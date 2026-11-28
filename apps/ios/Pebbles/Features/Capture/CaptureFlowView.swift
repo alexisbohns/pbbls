@@ -14,8 +14,9 @@ struct CaptureFlowView: View {
     /// Home's "New pebble": the final step saves and swaps straight to
     /// Complete, so the save/make-a-pebble choice is not offered.
     var chainsComplete = false
-    /// Home's "Quick moment" (D13): the page straight away, no photo screen
-    /// and no way back to it.
+    /// Home's "Quick moment" (D13): a native sheet (Cancel · title · Save) with
+    /// the when chip, the name and the photo/note pills; no photo screen, and
+    /// Save keeps it as a moment. Present it with `.sheet`.
     var startsAtMomentPage = false
 
     /// The onboarding's hand-off (#1510 D9): replaces the moment page's title and nothing else. It
@@ -26,6 +27,7 @@ struct CaptureFlowView: View {
     @Environment(CaptureDraftStore.self) private var drafts
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
+    @Environment(TabNavigation.self) private var nav
 
     @State private var model: CaptureFlowModel
     @State private var snaps: SnapUploadCoordinator?
@@ -51,6 +53,8 @@ struct CaptureFlowView: View {
     /// True from the camera's presentation until its `onDismiss`: `showsCamera`
     /// goes false at the shutter, while the cover is still animating away.
     @State private var isCameraOnScreen = false
+    /// The quick sheet's library picker, opened from its "Add a photo" menu.
+    @State private var showsLibrary = false
     @State private var isCloseConfirmPresented = false
     /// Drives the step transition direction so back slides back.
     @State private var isMovingBack = false
@@ -120,12 +124,21 @@ struct CaptureFlowView: View {
 
     // MARK: - Capture
 
+    @ViewBuilder
     private var capture: some View {
+        if startsAtMomentPage {
+            attachPresentations(to: quickSheet)
+        } else {
+            attachPresentations(to: fullFlow)
+        }
+    }
+
+    private var fullFlow: some View {
         VStack(spacing: 0) {
             RecordFlowChrome(
                 dotCount: CaptureStep.allCases.count,
                 dotIndex: model.step.dotIndex,
-                canGoBack: model.step.previous != nil && !model.isSaving && !startsAtMomentPage,
+                canGoBack: model.step.previous != nil && !model.isSaving,
                 onBack: { model.back() },
                 onClose: handleClose
             )
@@ -135,84 +148,104 @@ struct CaptureFlowView: View {
         .background(Color.pebbles.surface)
         .pebblesScreen()
         .animation(.snappy(duration: 0.28), value: model.step)
-        .onChange(of: model.step) { old, new in
-            isMovingBack = new.rawValue < old.rawValue
-        }
-        // A pick being read or cropped already counts: `Done`, not `Skip`.
-        .onChange(of: snaps?.formSnap != nil || snaps?.isProcessingPick == true || pickGate.isActive) { _, hasSnap in
-            model.hasSnap = hasSnap
-        }
-        .onChange(of: pickedPhoto) { _, picked in
-            guard let picked else { return }
-            beginCrop { await CropSource.make(from: picked) }
-        }
-        // Seed the when step as soon as the photo's date is read, before its
-        // upload finishes; the model keeps a date the user set.
-        .onChange(of: snaps?.pickedCaptureDate) { _, date in model.applyCaptureDate(date) }
-        .onChange(of: model.draft) { _, _ in scheduleAutosave() }
-        .onChange(of: model.hasEditedDate) { _, _ in scheduleAutosave() }
-        // D3: a new pick lands, a beat, the moment page. Photo step only (a
-        // restore moves to the page before seeding), new snap id only (an
-        // upload state change must not bounce a "Change photo" user back).
-        // A task outliving a dismiss just advances an unrendered model.
-        .onChange(of: snaps?.formSnap) { old, new in
-            scheduleAutosave()
-            guard model.step == .photo, case .pending(let attached) = new else { return }
-            if case .pending(let previous) = old, previous.id == attached.id { return }
-            Task {
-                try? await Task.sleep(for: .milliseconds(400))
-                if model.step == .photo { model.advance() }
+    }
+
+    /// The camera, the crop editor, the close dialog and the draft plumbing,
+    /// shared by the full flow and the quick sheet.
+    private func attachPresentations<V: View>(to content: V) -> some View {
+        presentingPhotoTools(observingDraft(content))
+    }
+
+    /// A pick being read or cropped already counts: `Done`, not `Skip`.
+    private var snapIsComing: Bool {
+        snaps?.formSnap != nil || snaps?.isProcessingPick == true || pickGate.isActive
+    }
+
+    private func observingDraft<V: View>(_ content: V) -> some View {
+        content
+            .onChange(of: model.step) { old, new in
+                isMovingBack = new.rawValue < old.rawValue
             }
-        }
-        .onChange(of: scenePhase) { _, phase in
-            // Last reliable moment before a process kill.
-            if phase != .active { autosaver?.flush() }
-        }
-        .fullScreenCover(isPresented: $showsCamera, onDismiss: {
-            isCameraOnScreen = false
-            promotePendingCrop()
-        }, content: {
-            CameraPicker(
-                onCapture: { image, shutter in
-                    showsCamera = false
-                    guard let data = image.jpegData(compressionQuality: 0.9) else { return }
-                    // The shutter is when, unless the user says otherwise; it
-                    // reaches the form on Done, with a library photo's date.
-                    beginCrop {
-                        await CropSource.make(from: data).map {
-                            CropSource(image: $0.image, captureDate: $0.captureDate ?? shutter)
+            .onChange(of: snapIsComing) { _, hasSnap in
+                model.hasSnap = hasSnap
+            }
+            .onChange(of: pickedPhoto) { _, picked in
+                guard let picked else { return }
+                beginCrop { await CropSource.make(from: picked) }
+            }
+            // Seed the when step as soon as the photo's date is read, before its
+            // upload finishes; the model keeps a date the user set.
+            .onChange(of: snaps?.pickedCaptureDate) { _, date in model.applyCaptureDate(date) }
+            .onChange(of: model.draft) { _, _ in scheduleAutosave() }
+            .onChange(of: model.hasEditedDate) { _, _ in scheduleAutosave() }
+            // D3: a new pick lands, a beat, the moment page. Photo step only (a
+            // restore moves to the page before seeding), new snap id only (an
+            // upload state change must not bounce a "Change photo" user back).
+            // A task outliving a dismiss just advances an unrendered model.
+            .onChange(of: snaps?.formSnap) { old, new in
+                scheduleAutosave()
+                guard model.step == .photo, case .pending(let attached) = new else { return }
+                if case .pending(let previous) = old, previous.id == attached.id { return }
+                Task {
+                    try? await Task.sleep(for: .milliseconds(400))
+                    if model.step == .photo { model.advance() }
+                }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                // Last reliable moment before a process kill.
+                if phase != .active { autosaver?.flush() }
+            }
+    }
+
+    private func presentingPhotoTools<V: View>(_ content: V) -> some View {
+        content
+            .fullScreenCover(isPresented: $showsCamera, onDismiss: {
+                isCameraOnScreen = false
+                promotePendingCrop()
+            }, content: {
+                CameraPicker(
+                    onCapture: { image, shutter in
+                        showsCamera = false
+                        guard let data = image.jpegData(compressionQuality: 0.9) else { return }
+                        // The shutter is when, unless the user says otherwise; it
+                        // reaches the form on Done, with a library photo's date.
+                        beginCrop {
+                            await CropSource.make(from: data).map {
+                                CropSource(image: $0.image, captureDate: $0.captureDate ?? shutter)
+                            }
                         }
-                    }
-                },
-                onCancel: { showsCamera = false }
-            )
-            .ignoresSafeArea()
-        })
-        .fullScreenCover(item: $cropping) { session in
-            PhotoCropEditor(
-                source: session.source,
-                onCancel: {
-                    cropping = nil
-                    pickGate.release(session.token)
-                    resetPicker()
-                },
-                onDone: { image, date in finishCrop(session, image: image, captureDate: date) }
-            )
-        }
-        .onChange(of: isCloseConfirmPresented) { _, presented in
-            if !presented { promotePendingCrop() }
-        }
-        .confirmationDialog(
-            "Keep this moment?",
-            isPresented: $isCloseConfirmPresented,
-            titleVisibility: .visible
-        ) {
-            if canSaveNow {
-                Button("Save moment") { Task { await save(thenComplete: false) } }
+                    },
+                    onCancel: { showsCamera = false }
+                )
+                .ignoresSafeArea()
+            })
+            .fullScreenCover(item: $cropping) { session in
+                PhotoCropEditor(
+                    source: session.source,
+                    onCancel: {
+                        cropping = nil
+                        pickGate.release(session.token)
+                        resetPicker()
+                    },
+                    onDone: { image, date in finishCrop(session, image: image, captureDate: date) }
+                )
+                // Over the quick sheet the cover reports no safe area (see the modifier).
+                .modifier(WindowSafeAreaFallback())
             }
-            Button("Discard", role: .destructive) { Task { await discard() } }
-            Button("Keep going", role: .cancel) {}
-        }
+            .onChange(of: isCloseConfirmPresented) { _, presented in
+                if !presented { promotePendingCrop() }
+            }
+            .confirmationDialog(
+                "Keep this moment?",
+                isPresented: $isCloseConfirmPresented,
+                titleVisibility: .visible
+            ) {
+                if canSaveNow {
+                    Button("Save moment") { Task { await save(thenComplete: false) } }
+                }
+                Button("Discard", role: .destructive) { Task { await discard() } }
+                Button("Keep going", role: .cancel) {}
+            }
     }
 
     @ViewBuilder
@@ -273,13 +306,7 @@ struct CaptureFlowView: View {
                         Task { await snaps.retryCurrent(userId: userId) }
                     }
                 },
-                onRemove: {
-                    pickedPhoto = nil
-                    // A restored photo is pending too, so this deletes its files.
-                    if let userId = currentUserId, let snaps {
-                        Task { await snaps.removePending(userId: userId) }
-                    }
-                }
+                onRemove: removePhoto
             )
         }
     }
@@ -359,6 +386,7 @@ struct CaptureFlowView: View {
                 completing = CompleteTarget(momentId: momentId, name: MomentName.display(model.draft.name))
             } else {
                 dismiss()
+                if startsAtMomentPage { showOnPath(momentId) }
             }
         } catch {
             // A2: the uploaded photo stays so a retry can use it.
@@ -366,6 +394,12 @@ struct CaptureFlowView: View {
             snaps?.abortCommit()
             failSave(userMessageForMomentWriteError(error))
         }
+    }
+
+    /// The quick moment's Save (D13): the Path opens the saved moment's held
+    /// card on its week, once its reload holds it.
+    private func showOnPath(_ momentId: UUID) {
+        nav.go(.path, intent: .openMoment(momentId))
     }
 
     /// A save can start from the close dialog on any step; the error lives on
@@ -511,5 +545,66 @@ extension CaptureFlowView {
         self.chainsComplete = chainsComplete
         self.startsAtMomentPage = startsAtMomentPage
         _model = State(initialValue: CaptureFlowModel(startingAt: startsAtMomentPage ? .moment : .photo))
+    }
+}
+
+// MARK: - Quick sheet
+
+extension CaptureFlowView {
+    /// Home's Quick moment (D13) as a native sheet: Cancel, the title, Save.
+    /// Save keeps the moment as it is; making it a pebble is the full flow's.
+    private var quickSheet: some View {
+        NavigationStack {
+            quickForm
+                .disabled(model.isSaving)
+                .pebblesToolbarTitle("Quick moment")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        PebbleToolbarButton("Cancel", action: handleClose)
+                            .disabled(model.isSaving)
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        if model.isSaving {
+                            ProgressView()
+                        } else {
+                            Button("Save") { Task { await save(thenComplete: false) } }
+                                .fontWeight(.semibold)
+                                .tint(Color.pebbles.primary)
+                                .disabled(!canSaveNow)
+                        }
+                    }
+                }
+                .pebblesScreen()
+        }
+        .photosPicker(isPresented: $showsLibrary, selection: $pickedPhoto, matching: .images)
+        // A swipe down would skip the keep-or-discard question.
+        .interactiveDismissDisabled(hasSomethingToKeep || model.hasEditedDate || !model.draft.description.isEmpty)
+        .presentationBackground(Color.pebbles.surface)
+        .presentationDragIndicator(.visible)
+    }
+
+    private var quickForm: some View {
+        QuickMomentForm(
+            model: model,
+            snap: snaps?.formSnap,
+            blockedMessage: snapBlockedMessage,
+            prompt: prompt,
+            onCamera: openCamera,
+            onLibrary: { if !model.isSaving { showsLibrary = true } },
+            onRetry: {
+                if let userId = currentUserId, let snaps {
+                    Task { await snaps.retryCurrent(userId: userId) }
+                }
+            },
+            onRemovePhoto: removePhoto
+        )
+    }
+
+    private func removePhoto() {
+        pickedPhoto = nil
+        // A restored photo is pending too, so this deletes its files.
+        if let userId = currentUserId, let snaps {
+            Task { await snaps.removePending(userId: userId) }
+        }
     }
 }

@@ -33,10 +33,23 @@ struct PathView: View {
     private var service: MomentsService { MomentsService(client: supabase.client) }
 
     /// Peeked until the pages exist, so a cold Path does not drop Home's week.
+    /// A saved moment waits for the reload that brings it in, then opens on its week.
     private func takeWeekIntent() {
-        guard case let .focusWeek(day)? = nav.peekIntent(for: .path), !model.pages.isEmpty else { return }
-        _ = nav.takeIntent(for: .path)
-        model.focus(weekStarting: day)
+        guard !model.pages.isEmpty else { return }
+        switch nav.peekIntent(for: .path) {
+        case let .focusWeek(day)?:
+            _ = nav.takeIntent(for: .path)
+            model.focus(weekStarting: day)
+        case let .openMoment(id)?:
+            guard model.momentsById[id.uuidString.lowercased()] != nil else { return }
+            _ = nav.takeIntent(for: .path)
+            model.focusWeek(containing: id)
+            model.returnFocus = nil
+            heldCard.open(HeldCardRequest(momentId: id, origin: .path, onChanged: { reloadAfterCard() }),
+                          reduceMotion: reduceMotion)
+        default:
+            return
+        }
     }
 
     var body: some View {
@@ -60,6 +73,7 @@ struct PathView: View {
             // Home asked for a week (#1382 D9): taken on arrival, or once the pages land.
             .onAppear { takeWeekIntent() }
             .onChange(of: model.pages.isEmpty) { takeWeekIntent() }
+            .onChange(of: model.pagesRevision) { takeWeekIntent() }
             // #903 D5: a moment changed from another tab or a sheet.
             .onChange(of: revision.value) {
                 guard revision.changedOutside(.path) else { return }
