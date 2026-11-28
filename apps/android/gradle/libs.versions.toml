@@ -9,7 +9,7 @@ coreKtx = "1.19.1"
 # Preferences DataStore (#1207, D15): the settings that moved off SharedPreferences.
 datastore = "1.3.0"
 activityCompose = "1.13.0"
-lifecycleRuntimeKtx = "2.11.0"
+lifecycleRuntimeKtx = "2.11.1"
 composeBom = "2026.09.00"
 # Over the BOM's 1.4.0 (#853): 1.4.0 keeps MotionScheme.expressive(), the
 # *Emphasized type getters and the increased shape steps internal. alpha27 is
@@ -89,7 +89,7 @@ hiltNavigationCompose = "1.4.0"
 # scopes a ViewModel to a NavEntry rather than to the screen hosting it.
 #
 # lifecycleViewmodelNavigation3 deliberately tracks `lifecycleRuntimeKtx`
-# (2.11.0) rather than carrying its own number: androidx ships lifecycle-* as
+# (2.11.1) rather than carrying its own number: androidx ships lifecycle-* as
 # one coordinated release and mixing versions across the group is the classic
 # NoSuchMethodError.
 navigation3 = "1.2.1"
