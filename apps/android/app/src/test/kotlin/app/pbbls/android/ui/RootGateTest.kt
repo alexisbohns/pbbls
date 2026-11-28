@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.test.espresso.Espresso
 import app.pbbls.android.R
 import app.pbbls.android.core.common.JourneyTags
 import app.pbbls.android.core.model.ConsentGateLogic
@@ -96,7 +97,9 @@ class RootGateTest : AppUiTest() {
         assertEquals(listOf(OnboardingReason.KEEP_PEOPLE), answers.reasons)
         assertEquals(OnboardingPace.WEEKLY_WRAP, answers.pace)
 
-        pressBack()
+        // The sheet is its own window: Espresso's back reaches it, as a device's does (#1717).
+        Espresso.pressBack()
+        compose.waitForIdle()
         compose.onNodeWithTag(JourneyTags.HOME).assertIsDisplayed()
         // Taken once: Home's next resume opens nothing.
         onText(R.string.onboarding_handoff_prompt_keep_people).assertDoesNotExist()
