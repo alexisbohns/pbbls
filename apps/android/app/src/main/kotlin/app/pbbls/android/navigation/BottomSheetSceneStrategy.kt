@@ -54,6 +54,9 @@ import androidx.navigation3.scene.SceneStrategyScope
 class BottomSheetSceneStrategy<T : Any> : SceneStrategy<T> {
     override fun SceneStrategyScope<T>.calculateScene(entries: List<NavEntry<T>>): Scene<T>? {
         val last = entries.lastOrNull() ?: return null
+        if (last.metadata[SelfSheetKey] == true) {
+            return SelfSheetScene(key = last.contentKey, entry = last, previousEntries = entries.dropLast(1))
+        }
         if (last.metadata[BottomSheetKey] != true) return null
         return BottomSheetScene(
             key = last.contentKey,
@@ -67,9 +70,19 @@ class BottomSheetSceneStrategy<T : Any> : SceneStrategy<T> {
     /** Marks an entry as a docked sheet on compact windows. */
     object BottomSheetKey : NavMetadataKey<Boolean>
 
+    /** Marks an entry that draws its own `ModalBottomSheet`, at every window size. */
+    object SelfSheetKey : NavMetadataKey<Boolean>
+
     companion object {
         /** Metadata marking an entry as a docked sheet on compact windows. */
         fun bottomSheet(): Map<String, Any> = metadata { put(BottomSheetKey, true) }
+
+        /**
+         * Metadata for an entry that is a sheet on every window and owns it (the quick moment, #1717):
+         * the scene only overlays the entry, which draws its own `ModalBottomSheet`, so it decides
+         * when a swipe or a scrim tap may close it and animates the sheet away before it pops.
+         */
+        fun selfSheet(): Map<String, Any> = metadata { put(SelfSheetKey, true) }
     }
 }
 
@@ -138,4 +151,27 @@ private class BottomSheetScene<T : Any>(
     override fun hashCode(): Int = listOf(key, entry, previousEntries, overlaidEntries).hashCode()
 
     override fun toString(): String = "BottomSheetScene(key=$key, entry=$entry)"
+}
+
+/**
+ * An entry over the ones below it that draws its own sheet ([BottomSheetSceneStrategy.selfSheet]).
+ * Like [BottomSheetScene], the entry's lifecycle is the overlay's: everything that reads it (the
+ * ViewModel's collection, the camera's resume check) sits outside the sheet's own window.
+ */
+private class SelfSheetScene<T : Any>(
+    override val key: Any,
+    private val entry: NavEntry<T>,
+    override val previousEntries: List<NavEntry<T>>,
+) : OverlayScene<T> {
+    override val entries: List<NavEntry<T>> = listOf(entry)
+    override val overlaidEntries: List<NavEntry<T>> = previousEntries
+
+    override val content: @Composable () -> Unit = { entry.Content() }
+
+    override fun equals(other: Any?): Boolean =
+        other is SelfSheetScene<*> && key == other.key && entry == other.entry && previousEntries == other.previousEntries
+
+    override fun hashCode(): Int = listOf(key, entry, previousEntries).hashCode()
+
+    override fun toString(): String = "SelfSheetScene(key=$key, entry=$entry)"
 }

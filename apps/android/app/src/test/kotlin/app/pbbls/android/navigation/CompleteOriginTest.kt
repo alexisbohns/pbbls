@@ -10,7 +10,7 @@ class CompleteOriginTest {
     fun `each origin restarts the kind of capture that began it, and the card has none`() {
         assertEquals(PebblesKey.Capture(), CompleteOrigin.CAPTURE.restart())
         assertEquals(PebblesKey.Capture(chainsComplete = true), CompleteOrigin.HOME_NEW_PEBBLE.restart())
-        assertEquals(PebblesKey.Capture(startsAtMomentPage = true), CompleteOrigin.QUICK_MOMENT.restart())
+        assertEquals(PebblesKey.QuickMoment(), CompleteOrigin.QUICK_MOMENT.restart())
         assertNull(CompleteOrigin.CARD.restart())
     }
 }

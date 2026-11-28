@@ -69,6 +69,8 @@ class PebblesKeysTest {
                 PebblesKey.Capture(),
                 PebblesKey.Capture(chainsComplete = true),
                 PebblesKey.Capture(startsAtMomentPage = true, promptReason = "remember"),
+                PebblesKey.QuickMoment(),
+                PebblesKey.QuickMoment(promptReason = "remember"),
                 PebblesKey.PebbleDetail(momentId = "m-1"),
                 PebblesKey.PebbleDetail(momentId = "m-1", face = CardFace.VERSO),
                 PebblesKey.PebbleDetail(momentId = "m-1", face = CardFace.RECTO, request = 3),

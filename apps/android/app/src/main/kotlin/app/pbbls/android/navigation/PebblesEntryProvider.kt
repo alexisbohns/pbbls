@@ -39,6 +39,7 @@ import app.pbbls.android.features.path.EditPebbleScreen
 import app.pbbls.android.features.path.PathScreen
 import app.pbbls.android.features.path.PebbleDetailScreen
 import app.pbbls.android.features.path.capture.CaptureFlowScreen
+import app.pbbls.android.features.path.capture.QuickMomentSheet
 import app.pbbls.android.features.path.complete.CompleteFlowScreen
 import app.pbbls.android.features.path.wrap.month.HomeMonthGrid
 import app.pbbls.android.features.path.wrap.month.HomeWrapPage
@@ -81,13 +82,13 @@ fun EntryProviderScope<NavKey>.pebblesEntries(
     entry<PebblesKey.Home>(metadata = NavTransitions.forKey(PebblesKey.Home)) {
         val reselected = remember(navigator) { navigator.reselectEvents.filter { it == PebblesKey.Home }.map {} }
         // The camera moment is Home's own; New pebble chains Capture into Complete (#1383 D7), and the
-        // quick moment is the moment page straight away (record-flow D13).
+        // quick moment is a sheet over Home (record-flow D13, #1717).
         HomeScreen(
             reselected = reselected,
             monthSlot = homeMonth,
             onOpenPath = { navigator.navigate(PebblesKey.Path) },
             onPebble = { navigator.navigate(PebblesKey.Capture(chainsComplete = true)) },
-            onQuickMoment = { reason -> navigator.navigate(PebblesKey.Capture(startsAtMomentPage = true, promptReason = reason)) },
+            onQuickMoment = { reason -> navigator.navigate(PebblesKey.QuickMoment(promptReason = reason)) },
             onOpenComplete = { navigator.navigate(PebblesKey.CompletePebble(it)) },
             onNameMoment = { navigator.navigate(PebblesKey.EditMoment(it)) },
             // The first five's tab tasks (D11): their intent is taken by the tab's root, so it opens there.
@@ -364,6 +365,22 @@ fun EntryProviderScope<NavKey>.pebblesEntries(
             onSavedThenComplete = { momentId ->
                 navigator.goBack()
                 navigator.navigate(PebblesKey.CompletePebble(momentId, origin))
+            },
+        )
+    }
+
+    // A sheet over Home on every window, the bar kept under its scrim (#1717). Save opens the moment on
+    // the Path, on its week (Capture's focus request) with its pebble detail open, as iOS's `openMoment`.
+    entry<PebblesKey.QuickMoment>(
+        metadata = NavTransitions.push + BottomSheetSceneStrategy.selfSheet(),
+    ) { key ->
+        QuickMomentSheet(
+            promptReason = key.promptReason,
+            onDismiss = navigator::goBack,
+            onSaved = { momentId ->
+                navigator.goBack()
+                navigator.openAtRoot(PebblesKey.Path)
+                navigator.navigateToDetail(PebblesKey.PebbleDetail(momentId))
             },
         )
     }

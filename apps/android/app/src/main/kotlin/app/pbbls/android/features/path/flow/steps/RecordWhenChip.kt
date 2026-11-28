@@ -221,7 +221,7 @@ private const val WEEKDAY_DATE_SKELETON = "EEEdMMM"
  *
  * Material's `DatePicker` is **not** safe to render inline in a scrolling step: its year selector is a
  * lazy grid, which throws at measure time inside one (see `RecordWhenStep`'s history). It lives here,
- * in a sheet of its own, and the time sits beside it as a row that opens Material's own dialog.
+ * in a sheet of its own, and the time sits above it as a row that opens Material's own dialog.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -262,14 +262,7 @@ private fun RecordWhenSheet(
                 style = MaterialTheme.typography.titleLarge,
                 color = colors.onSurface,
             )
-            DatePicker(
-                state = dateState,
-                title = null,
-                headline = null,
-                showModeToggle = false,
-                colors = DatePickerDefaults.colors(containerColor = colors.surfaceContainerLow),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            // The time sits above the calendar, so it is on screen without a drag at any height (#1717).
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 OutlinedButton(
                     onClick = { isTimeOpen = true },
@@ -293,6 +286,14 @@ private fun RecordWhenSheet(
                     )
                 }
             }
+            DatePicker(
+                state = dateState,
+                title = null,
+                headline = null,
+                showModeToggle = false,
+                colors = DatePickerDefaults.colors(containerColor = colors.surfaceContainerLow),
+                modifier = Modifier.fillMaxWidth(),
+            )
             PebblesPrimaryButton(
                 text = stringResource(R.string.souls_done),
                 onClick = {

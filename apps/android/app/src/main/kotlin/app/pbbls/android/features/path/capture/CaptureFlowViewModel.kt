@@ -73,6 +73,11 @@ sealed interface CaptureFlowEffect {
 
     data object Saved : CaptureFlowEffect
 
+    /** A quick moment's save (#1717): the host opens [momentId] on the Path. */
+    data class QuickSaved(
+        val momentId: String,
+    ) : CaptureFlowEffect
+
     data class SavedThenComplete(
         val momentId: String,
     ) : CaptureFlowEffect
@@ -547,7 +552,11 @@ class CaptureFlowViewModel
                             // path: Complete fires it, and a celebration over the valence step would be wrong.
                             if (!thenComplete) achievements.fireCheck()
                             effectsOut.emit(
-                                if (thenComplete) CaptureFlowEffect.SavedThenComplete(momentId) else CaptureFlowEffect.Saved,
+                                when {
+                                    thenComplete -> CaptureFlowEffect.SavedThenComplete(momentId)
+                                    _uiState.value.startsAtMomentPage -> CaptureFlowEffect.QuickSaved(momentId)
+                                    else -> CaptureFlowEffect.Saved
+                                },
                             )
                         },
                         onFailure = {

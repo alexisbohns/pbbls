@@ -139,6 +139,18 @@ sealed interface PebblesKey : NavKey {
     ) : PebblesKey,
         BarKey
 
+    /**
+     * The quick moment (#1717, iOS #1715): a Material bottom sheet over Home, the bar kept under its
+     * scrim, that saves the moment as it is and then opens it on the Path. The sheet is the entry's own
+     * ([BottomSheetSceneStrategy.selfSheet]), so it can hold a swipe back while something is typed.
+     * [promptReason] is the onboarding hand-off's slug (#1510 D9).
+     */
+    @Serializable
+    data class QuickMoment(
+        val promptReason: String? = null,
+    ) : PebblesKey,
+        BarKey
+
     // ---- Modal: full-screen, the bar is covered ----
 
     /**
@@ -150,7 +162,7 @@ sealed interface PebblesKey : NavKey {
     @Serializable
     data class Capture(
         val chainsComplete: Boolean = false,
-        /** Quick moment (D13): the page straight away, no photo screen and no way back to it. */
+        /** Quick moment (D13) as a full page: kept so a stack saved before [QuickMoment] still decodes. */
         val startsAtMomentPage: Boolean = false,
         /** The onboarding hand-off's reason, a stable slug: picks the name field's prompt (#1510 D9). */
         val promptReason: String? = null,
@@ -258,7 +270,7 @@ enum class CompleteOrigin {
             CARD -> null
             CAPTURE -> PebblesKey.Capture()
             HOME_NEW_PEBBLE -> PebblesKey.Capture(chainsComplete = true)
-            QUICK_MOMENT -> PebblesKey.Capture(startsAtMomentPage = true)
+            QUICK_MOMENT -> PebblesKey.QuickMoment()
         }
 }
 

@@ -233,7 +233,7 @@ private fun Field(
  * another. Local state is the fix; [onChange] carries the already-clamped value up.
  */
 @Composable
-private fun ClampedField(
+internal fun ClampedField(
     text: String,
     limit: Int,
     onChange: (String) -> Unit,
@@ -356,7 +356,7 @@ private fun PhotoRow(
 }
 
 @Composable
-private fun stateLabel(
+internal fun stateLabel(
     state: AttachedSnap.UploadState,
 ): Pair<String, (androidx.compose.material3.ColorScheme) -> androidx.compose.ui.graphics.Color> =
     when (state) {
@@ -371,7 +371,7 @@ private fun stateLabel(
  * square. Hidden from TalkBack: the state label beside it says everything.
  */
 @Composable
-private fun Thumbnail(snap: AttachedSnap) {
+internal fun Thumbnail(snap: AttachedSnap) {
     val colors = MaterialTheme.colorScheme
     val bitmap =
         remember(snap.localThumb) {
