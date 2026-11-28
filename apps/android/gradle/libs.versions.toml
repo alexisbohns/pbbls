@@ -92,7 +92,7 @@ hiltNavigationCompose = "1.4.0"
 # (2.11.1) rather than carrying its own number: androidx ships lifecycle-* as
 # one coordinated release and mixing versions across the group is the classic
 # NoSuchMethodError.
-navigation3 = "1.2.1"
+navigation3 = "1.2.2"
 navigationEvent = "1.2.0"
 
 # Konsist (#851) — the architecture boundary test. A plain JVM unit test that
