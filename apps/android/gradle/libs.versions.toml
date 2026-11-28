@@ -10,7 +10,7 @@ coreKtx = "1.19.1"
 datastore = "1.3.0"
 activityCompose = "1.13.0"
 lifecycleRuntimeKtx = "2.11.1"
-composeBom = "2026.09.00"
+composeBom = "2026.11.01"
 # Over the BOM's 1.4.0 (#853): 1.4.0 keeps MotionScheme.expressive(), the
 # *Emphasized type getters and the increased shape steps internal. alpha27 is
 # the newest alpha whose Compose deps (1.12.0-beta01) sit under the BOM's
