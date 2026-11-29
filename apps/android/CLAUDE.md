@@ -375,9 +375,9 @@ ceremony. The trigger to revisit is a **second regular contributor** or a
   with warm ink): a Theme Builder re-export resets the error roles and drops
   Sand, so redo those by hand first (as #990 did), then run it through the
   recipe, or the neutrals revert to the seed's.
-- **material3 is pinned to `1.5.0-rc01`** in `libs.versions.toml` for the
-  Expressive API. Drop the pin when 1.5.0 stable is in the BOM, and do not
-  move to an alpha that drags Compose ui/foundation off the BOM's stable line.
+- **material3 comes from the Compose BOM** (1.5.0 stable, with the Expressive
+  API, since the 2026.11.01 BOM). Do not pin it to an alpha that drags Compose
+  ui/foundation off the BOM's stable line.
 - **Large screens (#855):** every screen's content is capped at 600 dp by
   `Modifier.readableWidth()` (tab roots get it through `PebblesScreen`). A new
   screen must apply it or it stretches on tablets. Sheets cap themselves.
