@@ -8,6 +8,11 @@ struct RecordWhenChip: View {
     let source: CaptureFlowModel.WhenSource
 
     @State private var isPresented = false
+    /// The graphical picker's own height, measured, so the sheet fits it.
+    @State private var pickerHeight: CGFloat = 420
+
+    /// The sheet's navigation bar and grabber above the picker.
+    private static let barAllowance: CGFloat = 72
 
     private var locale: Locale { SpineStrings.appLocale }
 
@@ -33,20 +38,29 @@ struct RecordWhenChip: View {
         .accessibilityValue(Text(verbatim: label))
         .sheet(isPresented: $isPresented) {
             NavigationStack {
-                DatePicker("When", selection: $happenedAt, displayedComponents: [.date, .hourAndMinute])
-                    .datePickerStyle(.graphical)
-                    .labelsHidden()
-                    .tint(Color.pebbles.primary)
-                    .padding(Spacing.lg)
-                    .pebblesToolbarTitle("When did it happen?")
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            PebbleToolbarButton("Done") { isPresented = false }
-                        }
+                ScrollView {
+                    DatePicker("When", selection: $happenedAt, displayedComponents: [.date, .hourAndMinute])
+                        .datePickerStyle(.graphical)
+                        .labelsHidden()
+                        .tint(Color.pebbles.primary)
+                        .padding(.horizontal, Spacing.lg)
+                        .padding(.bottom, Spacing.lg)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pickerHeight = $0 }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .pebblesToolbarTitle("When did it happen?")
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        PebbleToolbarButton("Done") { isPresented = false }
                     }
-                    .pebblesScreen()
+                }
+                .pebblesScreen()
             }
-            .presentationDetents([.medium, .large])
+            // The calendar and its time row both fit without a drag (a
+            // medium detent cut the time off); large stays for big type.
+            .presentationDetents([.height(pickerHeight + Self.barAllowance), .large])
+            .presentationDragIndicator(.visible)
+            .presentationBackground(Color.pebbles.surface)
         }
     }
 

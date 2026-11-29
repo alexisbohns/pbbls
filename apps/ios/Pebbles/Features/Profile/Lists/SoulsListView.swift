@@ -58,7 +58,7 @@ struct SoulsListView: View {
                 }
             }
             .task { await load() }
-            .fullScreenCover(isPresented: $quickMoment) {
+            .sheet(isPresented: $quickMoment) {
                 CaptureFlowView(onMomentChanged: { _ in
                     revision.bump(from: .people)
                     Task { await load() }

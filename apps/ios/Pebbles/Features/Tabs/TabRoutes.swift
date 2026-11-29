@@ -42,6 +42,8 @@ enum TabIntent: Equatable {
     case createSoul, createCollection, carveGlyph
     /// Home's week columns and the wrap sheet (#1382 D9): open the Path on the week starting that Monday.
     case focusWeek(CalendarDay)
+    /// The quick moment's Save (D13): the Path on the saved moment's week, its held card open.
+    case openMoment(UUID)
 }
 
 /// Routes carry ids, never models (#903 §3): `SoulWithGlyph` and `Collection`

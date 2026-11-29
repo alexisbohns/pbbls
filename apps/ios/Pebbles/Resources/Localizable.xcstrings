@@ -38,6 +38,22 @@
         }
       }
     },
+    "A few words" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A few words"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quelques mots"
+          }
+        }
+      }
+    },
     "A glyph for %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -153,6 +169,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajoute d'abord un nom ou une photo."
+          }
+        }
+      }
+    },
+    "Add a note" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a note"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter une note"
           }
         }
       }
@@ -303,6 +335,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Changer le glyphe de %@"
+          }
+        }
+      }
+    },
+    "Choose from library" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose from library"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir dans la photothèque"
           }
         }
       }
@@ -1189,6 +1237,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choisis d'abord ce que ça t'a fait."
+          }
+        }
+      }
+    },
+    "Quick moment" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quick moment"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moment rapide"
           }
         }
       }

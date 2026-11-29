@@ -69,10 +69,9 @@ struct HomeView: View {
         .pebblesScreen()
         // Like the Path root: the greeting is the title, so the bar stays hidden.
         .toolbar(.hidden, for: .navigationBar)
-        // D13: the quick moment is the moment page itself, no photo screen; the
-        // flow chains into Complete on its own.
+        // D13: the quick moment is a native sheet, no photo screen; Save keeps it as a moment.
         // The capture list reads the prompt in `body`, so the content never holds a stale one.
-        .fullScreenCover(isPresented: $showsQuick, onDismiss: {
+        .sheet(isPresented: $showsQuick, onDismiss: {
             quickPrompt = nil
             if quickIsHandoff { handoff.composerClosed() }
             quickIsHandoff = false
