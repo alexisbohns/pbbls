@@ -953,6 +953,13 @@
     <!-- Home's quick actions (#1376, iOS home.shortcut.*): each one's label and spoken name. -->
     <string name="home_shortcut_camera">Camera</string>
     <string name="home_shortcut_quick">Quick moment</string>
+    <!-- The quick moment sheet (#1717, iOS QuickMomentForm). -->
+    <string name="quick_moment_title">Quick moment</string>
+    <string name="quick_moment_name_placeholder">What happened?</string>
+    <string name="quick_moment_note_placeholder">A few words</string>
+    <string name="quick_moment_add_note">Add a note</string>
+    <string name="quick_moment_take_photo">Take a photo</string>
+    <string name="quick_moment_choose_library">Choose from library</string>
     <string name="home_shortcut_pebble">New pebble</string>
     <!-- The camera moment's refused save (the quick moment sheet that shared it is gone, record-flow D13). -->
     <string name="home_quick_error">Couldn\'t save the moment. Try again.</string>

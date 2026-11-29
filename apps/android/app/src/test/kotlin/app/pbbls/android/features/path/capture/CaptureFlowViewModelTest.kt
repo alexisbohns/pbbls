@@ -661,6 +661,21 @@ class CaptureFlowViewModelTest {
         }
 
     @Test
+    fun `a quick moment's save hands its id over to open it`() =
+        runTest {
+            val h = Harness()
+            h.writes.nextMomentId = "m-quick"
+            val effects = recordEffects(h.viewModel.effects)
+            h.viewModel.start(chainsComplete = false, startsAtMomentPage = true)
+            h.viewModel.machine().setName("Swim at dawn")
+            h.viewModel.save(thenComplete = false)
+            advanceUntilIdle()
+            val saved = effects.values.filterIsInstance<CaptureFlowEffect.QuickSaved>().single()
+            assertEquals("m-quick", saved.momentId)
+            effects.stop()
+        }
+
+    @Test
     fun `a quick moment opens on the page with no way back to the photo`() =
         runTest {
             val h = Harness()

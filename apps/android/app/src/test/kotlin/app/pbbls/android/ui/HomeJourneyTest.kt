@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.test.espresso.Espresso
 import app.pbbls.android.R
 import app.pbbls.android.core.common.JourneyTags
 import app.pbbls.android.core.data.AchievementRecord
@@ -42,6 +43,7 @@ import app.pbbls.android.testing.TestGuides
 import app.pbbls.android.testing.UiFixtures
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.YearMonth
@@ -112,41 +114,43 @@ class HomeJourneyTest : AppUiTest() {
     }
 
     @Test
-    fun `Quick moment opens the moment page with no photo step, and Save and make it a pebble lands on Complete, then Home`() {
+    fun `Quick moment is a sheet whose Save opens the moment on the Path`() {
         writes.nextMomentId = "moment-quick"
         skipOnboarding()
         launch()
         signIn()
 
         onText(R.string.home_shortcut_quick).performClick()
-        // The page straight away: no photo step to choose from, and no way back to one.
+        // A sheet over Home (#1717): no photo step, and one Save that keeps it as a moment.
+        onText(R.string.quick_moment_name_placeholder).assertIsDisplayed()
         onText(R.string.capture_just_write).assertDoesNotExist()
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("Coffee with Mo")
-        onText(R.string.capture_save_and_pebble).performClick()
+        onText(R.string.action_save).performClick()
         compose.waitForIdle()
 
-        onText(R.string.record_valence_title).assertIsDisplayed()
         assertEquals("Coffee with Mo", writes.saved.single().name)
-
-        // Complete replaced Capture, so leaving it lands back on Home.
-        pressBack()
-        compose.onNodeWithTag(JourneyTags.HOME).assertIsDisplayed()
-        onText(R.string.capture_save_and_pebble).assertDoesNotExist()
+        onText(R.string.quick_moment_name_placeholder).assertDoesNotExist()
+        onTab(R.string.tab_path).assertIsSelected()
     }
 
     @Test
-    fun `Quick moment's Just save returns to Home`() {
-        writes.nextMomentId = "moment-quick"
+    fun `Quick moment asks before back throws a typed name away`() {
         skipOnboarding()
         launch()
         signIn()
 
         onText(R.string.home_shortcut_quick).performClick()
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("Coffee with Mo")
-        onText(R.string.capture_just_save).performClick()
+        // Espresso's back reaches the focused window, the sheet's, as a device's does.
+        Espresso.closeSoftKeyboard()
+        Espresso.pressBack()
+        compose.waitForIdle()
+        onText(R.string.capture_close_title).assertIsDisplayed()
+        onText(R.string.record_close_discard).performClick()
         compose.waitForIdle()
 
-        assertEquals("Coffee with Mo", writes.saved.single().name)
+        assertTrue(writes.saved.isEmpty())
+        onText(R.string.quick_moment_name_placeholder).assertDoesNotExist()
         compose.onNodeWithTag(JourneyTags.HOME).assertIsDisplayed()
     }
 

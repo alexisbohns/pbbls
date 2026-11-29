@@ -92,7 +92,7 @@ fun CaptureFlowScreen(
     ObserveUiEffects(viewModel.effects) { effect ->
         when (effect) {
             is CaptureFlowEffect.Haptic -> haptic(effect.flavor)
-            CaptureFlowEffect.Saved -> onSaved()
+            CaptureFlowEffect.Saved, is CaptureFlowEffect.QuickSaved -> onSaved()
             is CaptureFlowEffect.SavedThenComplete -> onSavedThenComplete(effect.momentId)
             CaptureFlowEffect.Dismiss -> onDismiss()
         }
@@ -289,7 +289,7 @@ fun CaptureFlowContent(
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun CaptureCloseDialog(
+internal fun CaptureCloseDialog(
     offersSave: Boolean,
     onSave: () -> Unit,
     onDiscard: () -> Unit,
