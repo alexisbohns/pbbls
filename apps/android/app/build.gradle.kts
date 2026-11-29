@@ -40,7 +40,10 @@ fun secret(key: String): String {
 
 android {
     namespace = "app.pbbls.android"
-    compileSdk = 37
+    // 37.1: Compose 1.13 (the 2026.11.01 BOM) requires it.
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "app.pbbls.android"
