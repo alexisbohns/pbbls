@@ -61,7 +61,9 @@ struct VoicePlayerTests {
 
     @MainActor
     private final class Rig {
-        let player: VoicePlayer
+        /// Implicitly unwrapped so a test can release the player (`= nil`) and
+        /// watch what its teardown does to the fakes.
+        var player: VoicePlayer!
         let clock = ManualTestClock()
         let session = PlaybackSessionSpy()
         var engines: [FakeEngine] = []
@@ -399,10 +401,79 @@ struct VoicePlayerTests {
         let rig = try makeRig()
         rig.session.beginError = FakeVoiceFailure(tag: "busy")
         rig.player.load(local: local)
+        let restoredBefore = rig.session.restoreCalls
 
         rig.player.toggle()
 
         #expect(rig.player.state == .ready)
         #expect(rig.engine?.playCalls == 0)
+        // `beginPlayback` may have set the category before it threw.
+        #expect(rig.session.restoreCalls == restoredBefore + 1)
+    }
+
+    @Test("pausing gives the audio session back to ambient")
+    func pausingRestoresAmbient() throws {
+        let rig = try makeRig()
+        rig.player.load(local: local)
+        rig.player.toggle()
+        let restoredBefore = rig.session.restoreCalls
+
+        rig.player.toggle()
+
+        #expect(rig.player.state == .paused)
+        #expect(rig.session.restoreCalls == restoredBefore + 1)
+    }
+
+    @Test("resuming begins playback again")
+    func resumingBeginsPlaybackAgain() throws {
+        let rig = try makeRig()
+        rig.player.load(local: local)
+        rig.player.toggle()
+        rig.player.toggle()
+        #expect(rig.session.beginCalls == 1)
+
+        rig.player.toggle()
+
+        #expect(rig.player.state == .playing)
+        #expect(rig.session.beginCalls == 2)
+        #expect(rig.engine?.playCalls == 2)
+    }
+
+    @Test("releasing a paused player leaves the session on ambient")
+    func releasingAPausedPlayerLeavesAmbient() async throws {
+        let rig = try makeRig()
+        rig.player.load(local: local)
+        let engine = try #require(rig.engine)
+        rig.player.toggle()
+        rig.player.toggle()
+        let restoredBefore = rig.session.restoreCalls
+        #expect(engine.stopCalls == 0)
+
+        rig.player = nil
+        await waitUntil { rig.session.restoreCalls > restoredBefore && engine.stopCalls > 0 }
+
+        #expect(rig.session.restoreCalls > restoredBefore)
+        #expect(!engine.isPlaying)
+        #expect(engine.stopCalls > 0)
+    }
+
+    @Test("releasing a playing player stops the engine and restores ambient")
+    func releasingAPlayingPlayerStopsTheEngineAndRestoresAmbient() async throws {
+        let rig = try makeRig()
+        rig.player.load(local: local)
+        let engine = try #require(rig.engine)
+        rig.player.toggle()
+        await waitUntil { rig.clock.sleeperCount == 1 }
+        #expect(engine.isPlaying)
+
+        rig.player = nil
+        await waitUntil { rig.session.restoreCalls >= 1 && engine.stopCalls >= 1 }
+
+        #expect(!engine.isPlaying)
+        #expect(engine.stopCalls >= 1)
+        #expect(rig.session.restoreCalls >= 1)
+        // The ticker let go with the player: nothing is left on the clock.
+        await waitUntil { rig.clock.sleeperCount == 0 }
+        #expect(rig.clock.sleeperCount == 0)
     }
 }

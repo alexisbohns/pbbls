@@ -43,7 +43,7 @@ final class VoicePlayer {
     private(set) var progress: Double = 0
 
     @ObservationIgnored private let clock: any Clock<Duration>
-    @ObservationIgnored private let makeEngine: (URL) throws -> VoicePlaybackEngine
+    @ObservationIgnored private let makeEngine: @MainActor (URL) throws -> VoicePlaybackEngine
     @ObservationIgnored private let download: (URL) async throws -> URL
     @ObservationIgnored private let beginSession: () throws -> Void
     @ObservationIgnored private let restoreSession: () -> Void
@@ -58,7 +58,7 @@ final class VoicePlayer {
 
     init(
         clock: any Clock<Duration> = ContinuousClock(),
-        makeEngine: @escaping (URL) throws -> VoicePlaybackEngine = SystemVoicePlaybackEngine.make,
+        makeEngine: @escaping @MainActor (URL) throws -> VoicePlaybackEngine = SystemVoicePlaybackEngine.make,
         download: @escaping (URL) async throws -> URL = VoiceDownload.toTempFile,
         beginSession: @escaping () throws -> Void = VoiceAudioSession.beginPlayback,
         restoreSession: @escaping () -> Void = VoiceAudioSession.restoreAmbient
@@ -70,8 +70,24 @@ final class VoicePlayer {
         self.restoreSession = restoreSession
     }
 
+    /// A released player must not leave a voice playing or the audio session
+    /// on `.playback`. A `@MainActor` class's deinit is not main-actor
+    /// isolated, so the engine and the session are handed to a main-actor task
+    /// (a player is released on the main thread in practice, but a hop is
+    /// correct wherever it is). The task captures the engine and the restore
+    /// closure, never `self`, which is already gone. The ticker holds the
+    /// player only weakly (see `startTicker`), so releasing it ends playback
+    /// here rather than letting the clock loop keep it alive. The temp
+    /// download is deleted right away.
     deinit {
+        ticker?.cancel()
         if let downloadedFile { try? FileManager.default.removeItem(at: downloadedFile) }
+        guard let engine else { return }
+        let restore = restoreSession
+        Task { @MainActor in
+            engine.stop()
+            restore()
+        }
     }
 
     // MARK: - Loading
@@ -124,6 +140,9 @@ final class VoicePlayer {
                 try beginSession()
             } catch {
                 Self.logger.error("could not begin playback: \(error.localizedDescription, privacy: .public)")
+                // `beginPlayback` sets the category before it activates, so a
+                // failed activation has still left the session off ambient.
+                restoreSession()
                 return
             }
             guard engine.play() else {
@@ -138,6 +157,9 @@ final class VoicePlayer {
             stopTicker()
             refreshProgress()
             state = .paused
+            // Every state but playing rests on the ambient session; resuming
+            // begins playback again.
+            restoreSession()
         case .idle, .loading, .unavailable:
             break
         }
@@ -210,10 +232,14 @@ final class VoicePlayer {
         restoreSession()
     }
 
+    /// The loop owns only the clock; the player is reached through a weak
+    /// closure on each tick, so a released player is not kept alive by it.
     private func startTicker() {
         stopTicker()
         let clock = self.clock
-        ticker = Task { [weak self] in await self?.runTicker(clock) }
+        ticker = Task { [weak self] in
+            await Self.runTicker(clock) { self?.tick() ?? false }
+        }
     }
 
     private func stopTicker() {
@@ -221,26 +247,38 @@ final class VoicePlayer {
         ticker = nil
     }
 
-    /// Reads the engine every `tickMs` on the injected clock while playing. An
-    /// engine that stopped without saying so (a call took the audio) leaves the
-    /// voice paused rather than stuck on playing.
-    private func runTicker<C: Clock>(_ clock: C) async where C.Duration == Duration {
+    /// Calls `tick` every `tickMs` on the injected clock until it says to stop
+    /// (or the task is cancelled), one deadline per step measured from the
+    /// start so ticks do not drift.
+    private nonisolated static func runTicker<C: Clock>(
+        _ clock: C,
+        tick: @MainActor () -> Bool
+    ) async where C.Duration == Duration {
         let start = clock.now
-        var tick = 0
+        var count = 0
         while !Task.isCancelled {
-            tick += 1
+            count += 1
             do {
-                try await clock.sleep(until: start.advanced(by: .milliseconds(tick * Self.tickMs)), tolerance: nil)
+                try await clock.sleep(until: start.advanced(by: .milliseconds(count * tickMs)), tolerance: nil)
             } catch {
                 return
             }
-            guard state == .playing, let engine else { return }
-            refreshProgress()
-            if !engine.isPlaying {
-                state = .paused
-                return
-            }
+            guard await tick() else { return }
         }
+    }
+
+    /// One progress step. False ends the loop: not playing any more, or an
+    /// engine that stopped without saying so (a call took the audio), which
+    /// leaves the voice paused rather than stuck on playing.
+    private func tick() -> Bool {
+        guard state == .playing, let engine else { return false }
+        refreshProgress()
+        if !engine.isPlaying {
+            state = .paused
+            restoreSession()
+            return false
+        }
+        return true
     }
 
     private func refreshProgress() {
