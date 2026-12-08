@@ -2743,23 +2743,6 @@
         }
       }
     },
-    "A moment needs a name or a photo." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A moment needs a name or a photo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un moment a besoin d'un nom ou d'une photo."
-          }
-        }
-      }
-    },
     "A new link retires this one. Anyone still holding it won't be able to connect." : {
       "extractionState" : "manual",
       "localizations" : {

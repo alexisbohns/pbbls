@@ -1,13 +1,15 @@
 import SwiftUI
 import os
 
-/// Edit moment (R5): when, name, description, photo → `save_moment` only.
-/// The pebble's fields edit in `EditPebbleSheet`.
+/// Edit moment (R5): when, name, description, photo, voice → `save_moment`
+/// only. The pebble's fields edit in `EditPebbleSheet`.
 ///
 /// Removing the photo only detaches it (R6): Save sends the whole `snaps`
 /// set (`[]` when removed) and the server checks `moment_empty` in that same
 /// write. The detached files are deleted best-effort after a successful save;
-/// a failed save or Cancel keeps them.
+/// a failed save or Cancel keeps them. The voice note (#1728) follows the same
+/// rule: removing or replacing it detaches the saved note (`remove_voice`, or
+/// the replacing `voice`), and its file goes only after a successful save.
 struct EditMomentSheet: View {
     let detail: MomentDetail
     let onSaved: () -> Void
@@ -32,6 +34,18 @@ struct EditMomentSheet: View {
     /// has it. While it holds one the photo counts as coming: Save and the
     /// swipe-dismiss wait, and a later pick supersedes an earlier one.
     @State private var pickGate = CropPickGate()
+    /// The moment's voice note: built in `.task` with the saved note.
+    @State private var voices: VoiceUploadCoordinator?
+    /// The one player of the sheet. Replaced by a fresh one whenever the voice
+    /// changes: the old one may hold the previous note, or have given up on it.
+    @State private var voicePlayer = VoicePlayer()
+    @State private var showsVoiceRecorder = false
+    /// The player whose first tap is loading, so a second tap in that gap
+    /// starts nothing.
+    @State private var playerStarting: ObjectIdentifier?
+    /// Set once a save succeeded: the sheet going away then must not clean up
+    /// the voice the moment now holds.
+    @State private var didSave = false
     @State private var isSaving = false
     @State private var saveError: String?
 
@@ -50,8 +64,14 @@ struct EditMomentSheet: View {
         if case .pending = snaps?.formSnap { return true }
         return false
     }
+    /// A newly recorded voice, not yet saved: swipe-dismiss would skip its cleanup.
+    private var hasPendingVoice: Bool {
+        if case .pending = voices?.formVoice { return true }
+        return false
+    }
     private var canSave: Bool {
-        draft.canSave(hasSnap: hasSnap) && snaps?.isBlocking != true && !pickGate.isActive
+        draft.canSave(hasSnap: hasSnap, hasVoice: voices?.formVoice != nil)
+            && snaps?.isBlocking != true && voices?.isBlocking != true && !pickGate.isActive
     }
 
     /// Non-nil while the attached photo blocks saving.
@@ -61,16 +81,24 @@ struct EditMomentSheet: View {
         return nil
     }
 
+    /// Non-nil while the voice blocks saving: neither in flight nor failed.
+    private var voiceBlockedMessage: String? {
+        if voices?.isUploading == true { return String(localized: "Voice is still uploading.") }
+        if voices?.hasFailed == true { return String(localized: "Voice upload failed. Retry or remove it.") }
+        return nil
+    }
+
     var body: some View {
         NavigationStack {
             EditMomentForm(
                 draft: $draft,
                 hasSnap: hasSnap || snaps?.isProcessingPick == true || pickGate.isActive,
+                hasVoice: voices?.formVoice != nil,
                 isSaving: isSaving,
-                saveError: saveError
-            ) {
-                photoRow
-            }
+                saveError: saveError,
+                photoRow: { photoRow },
+                voiceRow: { voiceRow }
+            )
             .pebblesToolbarTitle("Edit moment")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -89,9 +117,12 @@ struct EditMomentSheet: View {
             .pebblesScreen()
         }
         .interactiveDismissDisabled(
-            isSaving || hasPendingSnap || snaps?.isProcessingPick == true || pickGate.isActive
+            isSaving || hasPendingSnap || hasPendingVoice
+                || snaps?.isProcessingPick == true || pickGate.isActive
         )
         .onDisappear {
+            // Leaving the sheet ends playback, whatever the state.
+            voicePlayer.stop()
             // Presenting the crop editor's full-screen cover can fire the
             // sheet's `onDisappear` although the sheet stays: cleaning up then
             // would close the coordinator and reject the photo Done is about
@@ -106,7 +137,21 @@ struct EditMomentSheet: View {
             guard let snaps, !snaps.isCommitted, let userId = currentUserId else { return }
             Task { await snaps.cancelAndCleanup(userId: userId) }
         }
+        .onDisappear {
+            // Safety net for any dismissal that skipped Cancel, gated by the
+            // save flag: after a save the voice belongs to the moment. The
+            // recorder sheet over this one is not a dismissal. Idempotent:
+            // deletes only a pending voice's files, never a saved note's.
+            guard !didSave, !showsVoiceRecorder, let voices, let userId = currentUserId else { return }
+            Task { await voices.cancelAndCleanup(userId: userId) }
+        }
         .task {
+            if voices == nil {
+                voices = VoiceUploadCoordinator(
+                    repo: PebbleVoiceRepository(client: supabase.client),
+                    initialVoice: detail.voice
+                )
+            }
             guard snaps == nil else { return }
             // Single-photo assumption: iOS shows one photo per moment, so only
             // the first is seeded; save sends the whole set.
@@ -126,6 +171,17 @@ struct EditMomentSheet: View {
                 beginCrop(picked)
             }
         })
+        .sheet(isPresented: $showsVoiceRecorder) {
+            // `onCancel` can arrive after the sheet has already closed: setting
+            // the flag again is harmless.
+            VoiceRecorderSheet(
+                onDone: { recorded in
+                    showsVoiceRecorder = false
+                    attachVoice(recorded)
+                },
+                onCancel: { showsVoiceRecorder = false }
+            )
+        }
         .fullScreenCover(item: $cropping) { session in
             PhotoCropEditor(
                 source: session.source,
@@ -175,6 +231,30 @@ struct EditMomentSheet: View {
             }
         }
         // The coordinator also refuses changes once the save began.
+        .disabled(isSaving)
+        .pebblesListRow(position: .only)
+    }
+
+    /// The player once there is a voice; the "Add a voice" row while there is
+    /// none. Locked while the save runs.
+    @ViewBuilder
+    private var voiceRow: some View {
+        Group {
+            if let voice = voices?.formVoice {
+                VoicePlayerRow(
+                    voice: voice,
+                    player: voicePlayer,
+                    onFirstPlay: playVoice,
+                    onRedo: openVoiceRecorder,
+                    onRemove: removeVoice,
+                    onRetry: retryVoice
+                )
+            } else {
+                Button(action: openVoiceRecorder) {
+                    Label { Text("Add a voice") } icon: { PbblsGlyphView(.microphone, .row) }
+                }
+            }
+        }
         .disabled(isSaving)
         .pebblesListRow(position: .only)
     }
@@ -238,17 +318,23 @@ struct EditMomentSheet: View {
             // Deletes only a newly picked photo's files; the saved one stays.
             await snaps.cancelAndCleanup(userId: userId)
         }
+        // Same for the voice: a newly recorded one loses its files, the saved
+        // note and the notes the form detached stay where they are.
+        voicePlayer.stop()
+        if let userId = currentUserId, let voices {
+            await voices.cancelAndCleanup(userId: userId)
+        }
         dismiss()
     }
 
     private func save() async {
-        guard !isSaving, let snaps else { return }
+        guard !isSaving, let snaps, let voices else { return }
         guard let userId = currentUserId else {
             logger.error("save_moment (edit): no current user id")
             saveError = MomentWriteError.notAuthenticated.userMessage
             return
         }
-        if let blocked = snapBlockedMessage {
+        if let blocked = snapBlockedMessage ?? voiceBlockedMessage {
             saveError = blocked
             return
         }
@@ -257,12 +343,29 @@ struct EditMomentSheet: View {
         // From here until the save settles, no pick or Remove can change the
         // photo the payload sends.
         snaps.beginCommit()
-        let payload = SaveMomentPayload(edit: draft, momentId: detail.id, formSnap: snaps.formSnap, userId: userId)
+        // `removeVoice` only when a saved note was detached and nothing replaced
+        // it; the draft never sends both keys.
+        let payload = SaveMomentPayload(
+            edit: draft,
+            momentId: detail.id,
+            formSnap: snaps.formSnap,
+            voice: voices.payloadVoice(userId: userId),
+            removeVoice: voices.removedExisting,
+            userId: userId
+        )
         // Only these are purged on success.
         let detachedAtSave = snaps.detachedStoragePaths
         do {
             _ = try await MomentsService(client: supabase.client).saveMoment(payload)
             snaps.markCommitted()
+            didSave = true
+            // The voice: files of the notes the form detached, then the pending
+            // voice becomes the saved note, the player lets go, and the local
+            // recording goes. A failed save does none of it.
+            await voices.purgeDetached()
+            voices.markSaved(userId: userId)
+            voicePlayer.stop()
+            voices.discardLocalFiles()
             // R6: the rows are gone; now the files, best-effort and without
             // holding the sheet open.
             Task { await snaps.purgeDetached(detachedAtSave) }
@@ -278,14 +381,95 @@ struct EditMomentSheet: View {
     }
 }
 
-/// Edit moment's list: when, name, description, the photo row the sheet
-/// passes in, the R6 hint and the save error. Pure UI.
-struct EditMomentForm<PhotoRow: View>: View {
+// MARK: - Voice (#1728)
+
+extension EditMomentSheet {
+    /// "Add a voice" and "Record again": the same recorder. The player lets go
+    /// of the audio session first.
+    fileprivate func openVoiceRecorder() {
+        guard !isSaving else { return }
+        voicePlayer.stop()
+        showsVoiceRecorder = true
+    }
+
+    /// The recording is the coordinator's now (it uploads it, and queues the
+    /// saved note it replaces for deletion after the save); the sheet no
+    /// longer discards it.
+    fileprivate func attachVoice(_ recorded: RecordedVoice) {
+        guard !isSaving, let userId = currentUserId, let voices else {
+            logger.error("voice recorded without a user, a coordinator or while saving: dropped")
+            try? FileManager.default.removeItem(at: recorded.fileURL)
+            return
+        }
+        resetVoicePlayer()
+        voices.attach(recorded, userId: userId)
+    }
+
+    /// A new player for a new voice.
+    fileprivate func resetVoicePlayer() {
+        voicePlayer.stop()
+        voicePlayer = VoicePlayer()
+    }
+
+    /// The first tap on play: a pending voice plays from its recording, a saved
+    /// one from a signed download (never on appear). It plays only if the user
+    /// is still where they tapped: the same player, no recorder over it, and a
+    /// load that finished (`.ready`). A tap while the load is running does
+    /// nothing, by `playerStarting`.
+    fileprivate func playVoice() {
+        guard let voices, let voice = voices.formVoice, let userId = currentUserId else { return }
+        let player = voicePlayer
+        let id = ObjectIdentifier(player)
+        guard playerStarting != id else { return }
+        playerStarting = id
+        let repo = PebbleVoiceRepository(client: supabase.client)
+        Task {
+            defer { if playerStarting == id { playerStarting = nil } }
+            if let url = voices.localPlaybackURL {
+                player.load(local: url)
+            } else {
+                await player.load(storagePath: Self.storagePath(of: voice, userId: userId), repo: repo)
+            }
+            guard player === voicePlayer, !showsVoiceRecorder, player.state == .ready else { return }
+            player.toggle()
+        }
+    }
+
+    private static func storagePath(of voice: FormVoice, userId: UUID) -> String {
+        switch voice {
+        case .existing(let note): note.storagePath
+        case .pending(let attached): VoicePath.make(userId: userId, voiceId: attached.id)
+        }
+    }
+
+    /// A saved note is only detached (no network: `remove_voice` takes effect
+    /// at save); a pending one loses its files now.
+    fileprivate func removeVoice() {
+        guard !isSaving, let userId = currentUserId, let voices else { return }
+        resetVoicePlayer()
+        if case .existing = voices.formVoice {
+            voices.detachExisting()
+        } else {
+            Task { await voices.removePending(userId: userId) }
+        }
+    }
+
+    fileprivate func retryVoice() {
+        guard !isSaving, let userId = currentUserId else { return }
+        voices?.retryCurrent(userId: userId)
+    }
+}
+
+/// Edit moment's list: when, name, description, the photo and voice rows the
+/// sheet passes in, the R6 hint and the save error. Pure UI.
+struct EditMomentForm<PhotoRow: View, VoiceRow: View>: View {
     @Binding var draft: EditMomentDraft
     let hasSnap: Bool
+    let hasVoice: Bool
     let isSaving: Bool
     let saveError: String?
     @ViewBuilder let photoRow: () -> PhotoRow
+    @ViewBuilder let voiceRow: () -> VoiceRow
 
     var body: some View {
         List {
@@ -309,17 +493,23 @@ struct EditMomentForm<PhotoRow: View>: View {
 
             Section {
                 photoRow()
+            } header: {
+                Text("Photo").pebblesSectionHeader()
+            }
+
+            Section {
+                voiceRow()
                 // R6 hint. A plain row, not a `footer:`: a plain-style list
                 // draws footers as opaque, separated cells.
-                if !draft.canSave(hasSnap: hasSnap) {
-                    Text("A moment needs a name or a photo.")
+                if !draft.canSave(hasSnap: hasSnap, hasVoice: hasVoice) {
+                    Text("A moment needs a name, a photo or a voice.")
                         .font(.footnote)
                         .foregroundStyle(Color.pebbles.onSurfaceVariant)
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                 }
             } header: {
-                Text("Photo").pebblesSectionHeader()
+                Text("Voice").pebblesSectionHeader()
             }
 
             if let saveError {
