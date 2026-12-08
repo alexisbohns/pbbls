@@ -1457,7 +1457,8 @@
         "p_moment_id": "$moment"
       },
       "intact": [
-        "moments"
+        "moments",
+        "voice_notes"
       ],
       "note": "Takes an id; a stranger passing the owner's id is refused and the owner's row is untouched."
     },
@@ -1746,11 +1747,13 @@
       "args": {
         "payload": {
           "id": "$moment",
-          "name": "rls-probe"
+          "name": "rls-probe",
+          "remove_voice": true
         }
       },
       "intact": [
-        "moments"
+        "moments",
+        "voice_notes"
       ],
       "note": "Takes an id; a stranger passing the owner's id is refused and the owner's row is untouched."
     },
