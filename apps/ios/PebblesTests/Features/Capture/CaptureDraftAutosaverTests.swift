@@ -84,14 +84,54 @@ struct CaptureDraftAutosaverTests {
         #expect(CaptureDraftAutosaver.savedVoice(from: nil, userId: userId) == nil)
     }
 
-    @Test("savedVoice keeps an uploaded pending voice and an existing one")
+    @Test("savedVoice keeps an uploaded pending voice")
     func savedVoiceKeepsAnUploadedVoice() {
         let userId = UUID(), voiceId = UUID()
         let uploaded = AttachedVoice(id: voiceId, localURL: nil, durationMs: 4_000, state: .uploaded)
         #expect(CaptureDraftAutosaver.savedVoice(from: .pending(uploaded), userId: userId)
             == .init(id: voiceId, storagePath: VoicePath.make(userId: userId, voiceId: voiceId), durationMs: 4_000))
-        let note = VoiceNote(id: voiceId, storagePath: "u/v/voice.m4a", durationMs: 9_000)
-        #expect(CaptureDraftAutosaver.savedVoice(from: .existing(note), userId: userId)
-            == .init(id: voiceId, storagePath: "u/v/voice.m4a", durationMs: 9_000))
+    }
+
+    @Test("savedVoice never keeps a saved note: a restore would delete its file")
+    func savedVoiceIsNilForAnExistingNote() {
+        let note = VoiceNote(id: UUID(), storagePath: "u/v/voice.m4a", durationMs: 9_000)
+        #expect(CaptureDraftAutosaver.savedVoice(from: .existing(note), userId: UUID()) == nil)
+    }
+
+    @Test("the quick sheet writes a carried voice back unchanged")
+    func quickSheetAutosaveKeepsACarriedVoice() {
+        let (store, dir) = store()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let owner = UUID()
+        let carried = CaptureDraftVoice(id: UUID(), storagePath: "u/v/voice.m4a", durationMs: 5_000)
+        let autosaver = CaptureDraftAutosaver(store: store, debounce: .seconds(60), ownerId: { owner })
+        autosaver.enabled = true
+        autosaver.carriedVoice = carried
+        // The quick sheet's own state never holds a voice, even with nothing else entered.
+        autosaver.schedule(.init(draft: CaptureDraft(), hasEditedDate: false, snap: nil, voice: nil))
+        autosaver.flush()
+        #expect(store.load(ownerId: owner)?.voice == carried)
+        autosaver.schedule(saved(name: "Lake"))
+        autosaver.flush()
+        #expect(store.load(ownerId: owner)?.voice == carried)
+        #expect(store.load(ownerId: owner)?.draft.name == "Lake")
+    }
+
+    @Test("the full flow writes its own voice, and none once it was removed")
+    func fullFlowAutosaveWritesItsOwnVoice() {
+        let (store, dir) = store()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let owner = UUID()
+        let own = CaptureDraftVoice(id: UUID(), storagePath: "u/v/voice.m4a", durationMs: 5_000)
+        let autosaver = CaptureDraftAutosaver(store: store, debounce: .seconds(60), ownerId: { owner })
+        autosaver.enabled = true
+        var page = saved(name: "Lake")
+        page.voice = own
+        autosaver.schedule(page)
+        autosaver.flush()
+        #expect(store.load(ownerId: owner)?.voice == own)
+        autosaver.schedule(saved(name: "Lake"))
+        autosaver.flush()
+        #expect(store.load(ownerId: owner)?.voice == nil)
     }
 }

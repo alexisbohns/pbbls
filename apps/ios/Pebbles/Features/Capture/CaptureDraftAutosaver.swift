@@ -16,6 +16,11 @@ final class CaptureDraftAutosaver {
     private var pendingOwner: UUID?
 
     var enabled = false
+    /// A voice this surface cannot show or edit but must not lose: the quick
+    /// sheet restores a full-flow draft that holds one. Every write keeps it
+    /// unchanged. The full flow sets none and writes its own voice (or none,
+    /// once the user removed it).
+    var carriedVoice: CaptureDraftSnapshot.Voice?
 
     init(store: CaptureDraftStore, debounce: Duration = .milliseconds(800), ownerId: @escaping () -> UUID?) {
         self.store = store
@@ -36,13 +41,12 @@ final class CaptureDraftAutosaver {
         }
     }
 
-    /// The voice reference worth keeping across a kill: one that already lives
-    /// in Storage (an uploaded pending voice, or a saved note). A voice still
-    /// uploading, or failed, is recorded again after a restore.
+    /// The voice reference worth keeping across a kill: a pending voice that
+    /// already lives in Storage. One still uploading, or failed, is recorded
+    /// again after a restore. A saved note is never kept: a restore re-seeds the
+    /// voice as a pending upload, whose discard deletes the stored file.
     static func savedVoice(from voice: FormVoice?, userId: UUID) -> CaptureDraftSnapshot.Voice? {
         switch voice {
-        case .existing(let note):
-            return .init(id: note.id, storagePath: note.storagePath, durationMs: note.durationMs)
         case .pending(let attached) where attached.state == .uploaded:
             return .init(id: attached.id,
                          storagePath: VoicePath.make(userId: userId, voiceId: attached.id),
@@ -54,6 +58,8 @@ final class CaptureDraftAutosaver {
 
     func schedule(_ saved: CaptureDraftSnapshot.Saved) {
         guard enabled else { return }
+        var saved = saved
+        if saved.voice == nil { saved.voice = carriedVoice }
         pending = saved
         pendingOwner = ownerId()
         task?.cancel()

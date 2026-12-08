@@ -38,6 +38,9 @@ struct CaptureFlowView: View {
     /// changes, so a new recording never starts from the previous one's file.
     @State private var voicePlayer = VoicePlayer()
     @State private var showsVoiceRecorder = false
+    /// The quick sheet only: the voice of a restored full-flow draft, which it can
+    /// neither show nor send (see `restoreIfNeeded`).
+    @State private var carriedVoice: CaptureDraftVoice?
     /// The player whose first play is being prepared (its load is running). A
     /// second tap meanwhile finds it here and does nothing; a new player after
     /// a redo is a different identity, so it is never held up by a stale one.
@@ -412,6 +415,7 @@ struct CaptureFlowView: View {
         if let userId = currentUserId, let voices {
             await voices.cancelAndCleanup(userId: userId)
         }
+        await deleteCarriedVoice()
         dismiss()
     }
 
@@ -442,6 +446,8 @@ struct CaptureFlowView: View {
             snaps?.markCommitted()
             await finishVoiceAfterSave(userId: userId)
             autosaver?.clear()
+            // The save consumed the draft: its carried voice is not on this moment.
+            Task { await deleteCarriedVoice() }
             model.succeed()
             onMomentChanged(momentId)
             if thenComplete {
@@ -546,6 +552,16 @@ extension CaptureFlowView {
     private func retryVoice() {
         guard !model.isSaving, let userId = currentUserId else { return }
         voices?.retryCurrent(userId: userId)
+    }
+
+    /// Best-effort delete of the stored file of a voice the quick sheet carried
+    /// for a draft that is gone now (saved without it, or discarded).
+    private func deleteCarriedVoice() async {
+        guard let carried = carriedVoice, let userId = currentUserId else { return }
+        carriedVoice = nil
+        autosaver?.carriedVoice = nil
+        await PebbleVoiceRepository(client: supabase.client)
+            .deleteFile(storagePath: VoicePath.make(userId: userId, voiceId: carried.id))
     }
 
     /// After a SUCCESSFUL save only, in this order: drop the files of notes the
@@ -686,9 +702,16 @@ extension CaptureFlowView {
         }
         // Likewise the voice: pending, already uploaded, no recording on this device,
         // so leaving without saving deletes its file and playing downloads it.
-        // The quick sheet has no voice row, so it never takes one on silently.
-        if let voice = saved.voice, !startsAtMomentPage {
-            voices?.restoreUploaded(id: voice.id, durationMs: voice.durationMs)
+        if let voice = saved.voice {
+            if startsAtMomentPage {
+                // The quick sheet has no voice row, so it never takes one on silently. It
+                // keeps the draft's voice aside, writes it back with every autosave, and
+                // deletes its file once its own save or discard consumes the draft.
+                carriedVoice = voice
+                autosaver?.carriedVoice = voice
+            } else {
+                voices?.restoreUploaded(id: voice.id, durationMs: voice.durationMs)
+            }
         }
     }
 }
