@@ -1427,6 +1427,51 @@ export type Database = {
         }
         Relationships: []
       }
+      voice_notes: {
+        Row: {
+          created_at: string
+          duration_ms: number
+          id: string
+          moment_id: string
+          shared: boolean
+          storage_path: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          duration_ms: number
+          id: string
+          moment_id: string
+          shared?: boolean
+          storage_path: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          duration_ms?: number
+          id?: string
+          moment_id?: string
+          shared?: boolean
+          storage_path?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "voice_notes_moment_id_fkey"
+            columns: ["moment_id"]
+            isOneToOne: true
+            referencedRelation: "moments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "voice_notes_moment_id_fkey"
+            columns: ["moment_id"]
+            isOneToOne: true
+            referencedRelation: "v_moments_full"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       wallet_balances: {
         Row: {
           balance: number
@@ -1694,6 +1739,7 @@ export type Database = {
           snaps: Json | null
           updated_at: string | null
           user_id: string | null
+          voice: Json | null
         }
         Insert: {
           created_at?: string | null
@@ -1706,6 +1752,7 @@ export type Database = {
           snaps?: never
           updated_at?: string | null
           user_id?: string | null
+          voice?: never
         }
         Update: {
           created_at?: string | null
@@ -1718,6 +1765,7 @@ export type Database = {
           snaps?: never
           updated_at?: string | null
           user_id?: string | null
+          voice?: never
         }
         Relationships: []
       }
@@ -2206,6 +2254,14 @@ export type Database = {
           size: number
         }[]
       }
+      list_orphan_voice_files: {
+        Args: { p_min_age_seconds?: number; p_owner?: string }
+        Returns: {
+          created_at: string
+          name: string
+          size: number
+        }[]
+      }
       log_reaction_count: { Args: { p_log_id: string }; Returns: number }
       mark_achievements_seen: { Args: { p_card: string }; Returns: undefined }
       path_moments: {
@@ -2214,6 +2270,7 @@ export type Database = {
           created_at: string
           first_snap_path: string
           happened_at: string
+          has_voice: boolean
           id: string
           name: string
           pebble: Json
