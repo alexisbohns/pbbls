@@ -98,23 +98,75 @@ struct CaptureDraftAutosaverTests {
         #expect(CaptureDraftAutosaver.savedVoice(from: .existing(note), userId: UUID()) == nil)
     }
 
-    @Test("the quick sheet writes a carried voice back unchanged")
-    func quickSheetAutosaveKeepsACarriedVoice() {
+    // MARK: - A parked draft (the quick sheet and a draft holding a voice)
+
+    private func withVoice(_ page: CaptureDraftSnapshot.Saved) -> CaptureDraftSnapshot.Saved {
+        var page = page
+        page.voice = CaptureDraftVoice(id: UUID(), storagePath: "u/v/voice.m4a", durationMs: 5_000)
+        return page
+    }
+
+    /// Every file of the store's directory, byte for byte.
+    private func files(in dir: URL) -> [String: Data] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        var out: [String: Data] = [:]
+        for name in names {
+            out[name] = FileManager.default.contents(atPath: dir.appendingPathComponent(name).path)
+        }
+        return out
+    }
+
+    @Test("the quick sheet parks a draft that carries a voice")
+    func quickSheetParksADraftThatCarriesAVoice() {
+        #expect(CaptureDraftAutosaver.parksDraft(isQuickSheet: true, saved: withVoice(saved(name: "Lake"))))
+        // A voice alone, with nothing else on the page, is parked too.
+        #expect(CaptureDraftAutosaver.parksDraft(
+            isQuickSheet: true,
+            saved: withVoice(.init(draft: CaptureDraft(), hasEditedDate: false, snap: nil))
+        ))
+    }
+
+    @Test("the quick sheet restores a draft without a voice")
+    func quickSheetRestoresADraftWithoutAVoice() {
+        #expect(!CaptureDraftAutosaver.parksDraft(isQuickSheet: true, saved: saved(name: "Lake")))
+        #expect(!CaptureDraftAutosaver.parksDraft(isQuickSheet: true, saved: nil))
+    }
+
+    @Test("the full flow never parks a draft")
+    func fullFlowNeverParks() {
+        #expect(!CaptureDraftAutosaver.parksDraft(isQuickSheet: false, saved: withVoice(saved(name: "Lake"))))
+        #expect(!CaptureDraftAutosaver.parksDraft(isQuickSheet: false, saved: saved(name: "Lake")))
+        #expect(!CaptureDraftAutosaver.parksDraft(isQuickSheet: false, saved: nil))
+    }
+
+    @Test("a parked autosaver never writes or clears the stored draft")
+    func aParkedAutosaverNeverWritesOrClears() {
         let (store, dir) = store()
         defer { try? FileManager.default.removeItem(at: dir) }
         let owner = UUID()
-        let carried = CaptureDraftVoice(id: UUID(), storagePath: "u/v/voice.m4a", durationMs: 5_000)
+        let parked = withVoice(saved(name: "Lake at dawn"))
+        store.save(parked, ownerId: owner)
+        let before = files(in: dir)
+        #expect(!before.isEmpty)
+
         let autosaver = CaptureDraftAutosaver(store: store, debounce: .seconds(60), ownerId: { owner })
+        autosaver.park()
+        // The restore's `defer` re-enables every autosaver; a parked one stays parked.
         autosaver.enabled = true
-        autosaver.carriedVoice = carried
-        // The quick sheet's own state never holds a voice, even with nothing else entered.
-        autosaver.schedule(.init(draft: CaptureDraft(), hasEditedDate: false, snap: nil, voice: nil))
+        #expect(autosaver.isParked)
+
+        autosaver.schedule(saved(name: "Typed in the quick sheet"))
         autosaver.flush()
-        #expect(store.load(ownerId: owner)?.voice == carried)
-        autosaver.schedule(saved(name: "Lake"))
+        #expect(files(in: dir) == before)
+        #expect(store.load(ownerId: owner) == parked)
+
+        // Its Save and its Cancel both end in clear(): the parked draft survives.
+        autosaver.clear()
+        #expect(files(in: dir) == before)
+        #expect(store.load(ownerId: owner) == parked)
+        autosaver.schedule(saved(name: "After the clear"))
         autosaver.flush()
-        #expect(store.load(ownerId: owner)?.voice == carried)
-        #expect(store.load(ownerId: owner)?.draft.name == "Lake")
+        #expect(files(in: dir) == before)
     }
 
     @Test("the full flow writes its own voice, and none once it was removed")
