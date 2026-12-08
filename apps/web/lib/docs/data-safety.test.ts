@@ -59,6 +59,7 @@ const COLLECTED: Record<string, Label> = {
   PSL_EMAIL: { en: "Your email address", fr: "Votre adresse e-mail" },
   PSL_USER_ACCOUNT: { en: "Your account ID", fr: "Votre identifiant de compte" },
   PSL_PHOTOS: { en: "Photos you add", fr: "Les photos que vous ajoutez" },
+  PSL_AUDIO: { en: "Voice notes you record", fr: "Les notes vocales que vous enregistrez" },
   PSL_HEALTH: { en: "How you feel", fr: "Ce que vous ressentez" },
   PSL_USER_GENERATED_CONTENT: { en: "What you write and make", fr: "Ce que vous écrivez et créez" },
   PSL_USER_INTERACTION: { en: "Your activity", fr: "Votre activité" },
@@ -70,7 +71,7 @@ const NOT_COLLECTED: { types: string[]; label: Label }[] = [
   { types: ["PSL_CONTACTS"], label: { en: "Your phone's contacts", fr: "Les contacts de votre téléphone" } },
   { types: ["PSL_EMAILS", "PSL_SMS_CALL_LOG", "PSL_OTHER_MESSAGES"], label: { en: "Your emails, texts or calls", fr: "Vos e-mails, SMS ou appels" } },
   { types: ["PSL_VIDEOS"], label: { en: "Videos", fr: "Vidéos" } },
-  { types: ["PSL_AUDIO", "PSL_MUSIC", "PSL_OTHER_AUDIO"], label: { en: "Voice or audio recordings", fr: "Enregistrements vocaux ou audio" } },
+  { types: ["PSL_MUSIC", "PSL_OTHER_AUDIO"], label: { en: "Music or other audio files", fr: "Musique ou autres fichiers audio" } },
   { types: ["PSL_FILES_AND_DOCS", "PSL_CALENDAR"], label: { en: "Your files or calendar", fr: "Vos fichiers ou votre agenda" } },
   {
     types: ["PSL_CREDIT_DEBIT_BANK_ACCOUNT_NUMBER", "PSL_PURCHASE_HISTORY", "PSL_CREDIT_SCORE", "PSL_OTHER"],

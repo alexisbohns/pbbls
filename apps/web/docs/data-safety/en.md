@@ -2,7 +2,7 @@
 title: What Pebbles collects
 locale: en
 slug: data-safety
-last_updated: 2026-11-07
+last_updated: 2026-12-08
 ---
 
 # What Pebbles collects
@@ -22,6 +22,7 @@ This is the plain version of what we declare to Google Play in its Data safety f
 - **Your email address**, to sign you in and send you emails about your account. Needed for your account.
 - **Your account ID**, a random code that ties your data to you. Needed for your account.
 - **Photos you add** to your pebbles. Optional.
+- **Voice notes you record** on your moments, heard only by you. Optional.
 - **How you feel**: the emotions, intensity, positiveness and life domains you record. This counts as health data. Needed to use the app.
 - **What you write and make**: your moments and their names, your souls, collections and glyphs, and your reactions in the Lab. Needed to use the app.
 - **Your activity**: your karma, your achievements and when you use the app. Needed to use the app.
@@ -39,7 +40,7 @@ This is the plain version of what we declare to Google Play in its Data safety f
 - Your phone's contacts
 - Your emails, texts or calls
 - Videos
-- Voice or audio recordings
+- Music or other audio files
 - Your files or calendar
 - Payment or financial information
 - Device or advertising identifiers
