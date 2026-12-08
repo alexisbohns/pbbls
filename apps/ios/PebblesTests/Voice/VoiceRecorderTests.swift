@@ -2,6 +2,13 @@ import Foundation
 import Testing
 @testable import Pebbles
 
+/// One ordered log both fakes append to, so a test can assert the order
+/// of calls across them.
+@MainActor
+private final class EventLog {
+    var events: [String] = []
+}
+
 /// A `VoiceCapturing` with no audio: it writes a stub file, reports whatever
 /// duration the test sets, and lets the test raise an interruption.
 @MainActor
@@ -9,6 +16,13 @@ private final class FakeVoiceCapture: VoiceCapturing {
     var permissionGranted = true
     var beginError: Error?
     var endMs = 0
+    /// When true, `requestPermission` suspends until `resolvePermission`.
+    var holdPermission = false
+    var log = EventLog()
+
+    private var pendingPermission: CheckedContinuation<Bool, Never>?
+    var isAwaitingPermission: Bool { pendingPermission != nil }
+    private(set) var lastMaxMs: Int?
 
     private(set) var permissionRequests = 0
     private(set) var beginCalls = 0
@@ -18,14 +32,25 @@ private final class FakeVoiceCapture: VoiceCapturing {
 
     func requestPermission() async -> Bool {
         permissionRequests += 1
+        if holdPermission {
+            return await withCheckedContinuation { pendingPermission = $0 }
+        }
         return permissionGranted
     }
 
-    func begin(to url: URL) throws {
+    func resolvePermission(_ granted: Bool) {
+        pendingPermission?.resume(returning: granted)
+        pendingPermission = nil
+    }
+
+    func begin(to url: URL, maxMs: Int) throws {
+        log.events.append("capture.begin")
         beginCalls += 1
         lastURL = url
-        if let beginError { throw beginError }
+        lastMaxMs = maxMs
+        // Writes the file first, so a throwing begin leaves something to clean up.
         try Data("stub".utf8).write(to: url)
+        if let beginError { throw beginError }
     }
 
     func end() -> Int {
@@ -44,18 +69,18 @@ private struct BeginFailure: Error {}
 private final class SessionSpy {
     private(set) var beginCalls = 0
     private(set) var restoreCalls = 0
-    private(set) var order: [String] = []
+    var log = EventLog()
     var beginError: Error?
 
     func begin() throws {
         beginCalls += 1
-        order.append("begin")
+        log.events.append("session.begin")
         if let beginError { throw beginError }
     }
 
     func restore() {
         restoreCalls += 1
-        order.append("restore")
+        log.events.append("session.restore")
     }
 }
 
@@ -68,19 +93,23 @@ struct VoiceRecorderTests {
         let capture: FakeVoiceCapture
         let clock: ManualTestClock
         let session: SessionSpy
+        let log: EventLog
     }
 
     private func makeRig() -> Rig {
         let capture = FakeVoiceCapture()
         let clock = ManualTestClock()
         let session = SessionSpy()
+        let log = EventLog()
+        capture.log = log
+        session.log = log
         let recorder = VoiceRecorder(
             capture: capture,
             clock: clock,
             beginSession: { try session.begin() },
             restoreSession: { session.restore() }
         )
-        return Rig(recorder: recorder, capture: capture, clock: clock, session: session)
+        return Rig(recorder: recorder, capture: capture, clock: clock, session: session, log: log)
     }
 
     /// Polls (yielding) until `condition` holds. Bounded in real time so a
@@ -217,6 +246,7 @@ struct VoiceRecorderTests {
         await rig.recorder.start()
 
         #expect(rig.recorder.state == .failed)
+        #expect(rig.capture.lastURL != nil)
         #expect(!fileExists(rig.capture.lastURL))
         #expect(rig.session.restoreCalls == 1)
         #expect(rig.clock.sleeperCount == 0)
@@ -238,8 +268,15 @@ struct VoiceRecorderTests {
     func sessionBeginsBeforeCapture() async {
         let rig = makeRig()
         await startRecording(rig)
-        #expect(rig.session.order == ["begin"])
-        #expect(rig.capture.beginCalls == 1)
+        #expect(rig.log.events == ["session.begin", "capture.begin"])
+    }
+
+    @Test("the capture is handed the cap as its hard stop")
+    func captureReceivesTheCap() async {
+        let rig = makeRig()
+        await startRecording(rig)
+        #expect(rig.capture.lastMaxMs == VoiceLimits.maxMs)
+        rig.recorder.discard()
     }
 
     @Test("stopping keeps a recording of a second or more")
@@ -306,10 +343,16 @@ struct VoiceRecorderTests {
         }
         #expect(fileExists(first.fileURL))
 
-        await startRecording(rig)
+        rig.capture.holdPermission = true
+        let starting = Task { await rig.recorder.start() }
+        await waitUntil { rig.capture.isAwaitingPermission }
+        #expect(rig.recorder.state == .idle)
+        #expect(!fileExists(first.fileURL))
+        rig.capture.resolvePermission(true)
+        await starting.value
+        await waitUntil { rig.clock.sleeperCount == 1 }
 
         #expect(rig.recorder.state == .recording)
-        #expect(!fileExists(first.fileURL))
         #expect(rig.capture.lastURL != first.fileURL)
         #expect(rig.recorder.remainingSeconds == 60)
         rig.recorder.discard()
@@ -347,6 +390,73 @@ struct VoiceRecorderTests {
         #expect(url?.pathExtension == "m4a")
         #expect(url?.deletingLastPathComponent().standardizedFileURL
             == FileManager.default.temporaryDirectory.standardizedFileURL)
+        rig.recorder.discard()
+    }
+
+    // MARK: - stop / discard / start during the permission prompt
+
+    @Test("discarding during the permission prompt never starts recording")
+    func discardDuringPermissionPromptNeverStartsRecording() async {
+        let rig = makeRig()
+        rig.capture.holdPermission = true
+        let starting = Task { await rig.recorder.start() }
+        await waitUntil { rig.capture.isAwaitingPermission }
+
+        rig.recorder.discard()
+        rig.capture.resolvePermission(true)
+        await starting.value
+
+        #expect(rig.recorder.state == .idle)
+        #expect(rig.capture.beginCalls == 0)
+        #expect(rig.session.beginCalls == 0)
+        #expect(rig.clock.sleeperCount == 0)
+    }
+
+    @Test("stopping during the permission prompt never starts recording")
+    func stopDuringPermissionPromptNeverStartsRecording() async {
+        let rig = makeRig()
+        rig.capture.holdPermission = true
+        let starting = Task { await rig.recorder.start() }
+        await waitUntil { rig.capture.isAwaitingPermission }
+
+        rig.recorder.stop()
+        rig.capture.resolvePermission(true)
+        await starting.value
+
+        #expect(rig.recorder.state == .idle)
+        #expect(rig.capture.beginCalls == 0)
+        #expect(rig.clock.sleeperCount == 0)
+    }
+
+    @Test("a refusal after the user already left does not show as denied")
+    func refusalAfterLeavingIsIdle() async {
+        let rig = makeRig()
+        rig.capture.holdPermission = true
+        let starting = Task { await rig.recorder.start() }
+        await waitUntil { rig.capture.isAwaitingPermission }
+
+        rig.recorder.discard()
+        rig.capture.resolvePermission(false)
+        await starting.value
+
+        #expect(rig.recorder.state == .idle)
+    }
+
+    @Test("starting twice during the permission prompt begins once")
+    func startTwiceDuringPermissionPromptBeginsOnce() async {
+        let rig = makeRig()
+        rig.capture.holdPermission = true
+        let first = Task { await rig.recorder.start() }
+        await waitUntil { rig.capture.isAwaitingPermission }
+
+        await rig.recorder.start()
+        rig.capture.resolvePermission(true)
+        await first.value
+        await waitUntil { rig.clock.sleeperCount == 1 }
+
+        #expect(rig.capture.permissionRequests == 1)
+        #expect(rig.capture.beginCalls == 1)
+        #expect(rig.recorder.state == .recording)
         rig.recorder.discard()
     }
 }

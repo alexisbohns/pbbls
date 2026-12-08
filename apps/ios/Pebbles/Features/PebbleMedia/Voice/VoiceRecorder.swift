@@ -13,7 +13,9 @@ struct RecordedVoice: Equatable {
 @MainActor
 protocol VoiceCapturing: AnyObject {
     func requestPermission() async -> Bool
-    func begin(to url: URL) throws
+    /// Starts recording into `url`. `maxMs` is a hard stop the capture enforces
+    /// itself, so a stalled main actor cannot let a recording run long.
+    func begin(to url: URL, maxMs: Int) throws
     /// Stops and returns how long was recorded, in milliseconds.
     func end() -> Int
     /// Raised when the system takes the microphone away (a call, the app
@@ -51,6 +53,9 @@ final class VoiceRecorder {
     @ObservationIgnored private var countdown: Task<Void, Never>?
     @ObservationIgnored private var currentFile: URL?
     @ObservationIgnored private var isStarting = false
+    /// Bumped by `stop()` and `discard()`: a `start()` waiting on the permission
+    /// prompt compares it afterwards and gives up if the user already left.
+    @ObservationIgnored private var generation = 0
     @ObservationIgnored private static let logger = Logger(subsystem: "app.pbbls.ios", category: "voice-recorder")
 
     private static let capSeconds = VoiceLimits.maxMs / 1000
@@ -75,12 +80,18 @@ final class VoiceRecorder {
     func start() async {
         guard state != .recording, !isStarting else { return }
         isStarting = true
-        defer { isStarting = false }
+        let myGeneration = generation
+        defer {
+            if myGeneration == generation { isStarting = false }
+        }
 
         deleteCurrentFile()
         remainingSeconds = Self.capSeconds
+        state = .idle
 
-        guard await capture.requestPermission() else {
+        let granted = await capture.requestPermission()
+        guard myGeneration == generation else { return }
+        guard granted else {
             state = .denied
             return
         }
@@ -90,7 +101,7 @@ final class VoiceRecorder {
             .appendingPathExtension("m4a")
         do {
             try beginSession()
-            try capture.begin(to: url)
+            try capture.begin(to: url, maxMs: VoiceLimits.maxMs)
         } catch {
             Self.logger.error("could not start recording: \(error.localizedDescription, privacy: .public)")
             restoreSession()
@@ -107,6 +118,7 @@ final class VoiceRecorder {
 
     /// Ends the recording and keeps it, unless it is under a second.
     func stop() {
+        cancelPendingStart()
         guard state == .recording else { return }
         finishRecording()
     }
@@ -114,6 +126,7 @@ final class VoiceRecorder {
     /// Throws away whatever there is (a running recording, a finished one) and
     /// goes back to idle.
     func discard() {
+        cancelPendingStart()
         if state == .recording {
             countdown?.cancel()
             countdown = nil
@@ -126,6 +139,14 @@ final class VoiceRecorder {
     }
 
     // MARK: - Private
+
+    /// A `start()` still waiting on the permission prompt must not begin once
+    /// the user has stopped or discarded.
+    private func cancelPendingStart() {
+        guard isStarting else { return }
+        generation += 1
+        isStarting = false
+    }
 
     private func interrupted() {
         guard state == .recording else { return }
