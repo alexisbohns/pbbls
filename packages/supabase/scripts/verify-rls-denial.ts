@@ -369,6 +369,16 @@ function field(label: string, data: unknown, name: string): string {
 // Seeding A's world (every write a client makes, the way it makes it)
 // ---------------------------------------------------------------------------
 
+const VOICE_BUCKET = "pebbles-voice";
+// Objects this run put in the voice bucket, removed by their owner at cleanup
+// (purge_account does not touch storage, and the local stack refuses direct deletes).
+const voiceObjects: string[] = [];
+let voiceOwner: TestUser | null = null;
+
+function voiceBlob(): Blob {
+  return new Blob([new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112, 77, 52, 65, 32])], { type: "audio/mp4" });
+}
+
 const STROKES = [{ d: "M10,10 L90,90", width: 6 }];
 
 async function seedWorld(a: TestUser, b: TestUser, c: TestUser, d: TestUser) {
@@ -439,6 +449,13 @@ async function seedWorld(a: TestUser, b: TestUser, c: TestUser, d: TestUser) {
   ctx.set("moment", momentId);
   ctx.set("snap", await sql(`select id from public.snaps where moment_id = ${literal(momentId)} limit 1`));
   ctx.set("voice", await sql(`select id from public.voice_notes where moment_id = ${literal(momentId)} limit 1`));
+  // The voice file itself, uploaded as A the way the clients do, at the path the row names.
+  const voicePath = await sql(`select storage_path from public.voice_notes where moment_id = ${literal(momentId)}`);
+  ctx.set("voice_path", voicePath);
+  const up = await a.client.storage.from(VOICE_BUCKET).upload(voicePath, voiceBlob(), { contentType: "audio/mp4" });
+  if (up.error) throw new Error(`voice upload: ${up.error.message}`);
+  voiceOwner = a;
+  voiceObjects.push(voicePath);
 
   const pebbleId = idOf(
     "complete_pebble",
@@ -718,6 +735,83 @@ async function probeFunction(
   }
 }
 
+// ---------------------------------------------------------------------------
+// storage: pebbles-voice
+// ---------------------------------------------------------------------------
+// The file is as private as the row: no one but its author reaches it, not a
+// stranger, not anon, not a connection who can see A's public pebbles. Storage
+// answers a hidden object with "not found" or an empty success rather than 42501,
+// so each refusal is paired with a positive control (A reaches the object) and,
+// for remove and upload, a superuser witness that the bucket is unchanged.
+
+type StorageActor = { label: string; client: SupabaseClient };
+
+async function probeVoiceStorage(a: TestUser, actors: StorageActor[], connection: TestUser) {
+  const path = ctx.get("voice_path");
+  const voiceId = ctx.get("voice");
+  if (path === undefined || voiceId === undefined) {
+    check("storage: pebbles-voice: the seed left a voice object to probe", false, "no voice_path in the fixture context");
+    return;
+  }
+  const folder = `${a.id}/${voiceId}`;
+  const bucket = (client: SupabaseClient) => client.storage.from(VOICE_BUCKET);
+  const objectsNamed = async (name: string) =>
+    Number(await sql(`select count(*) from storage.objects where bucket_id = ${literal(VOICE_BUCKET)} and name = ${literal(name)}`));
+
+  // Positive controls: without them every denial below could pass on a missing object.
+  const own = await bucket(a.client).download(path);
+  check("storage: pebbles-voice: the owner downloads the object", own.error === null && (own.data?.size ?? 0) > 0, own.error?.message);
+  const ownList = await bucket(a.client).list(folder);
+  check(
+    "storage: pebbles-voice: the owner lists the object",
+    ownList.error === null && (ownList.data ?? []).some((o) => o.name === "voice.m4a"),
+    ownList.error?.message ?? JSON.stringify(ownList.data),
+  );
+  check("storage: pebbles-voice: the object exists for the superuser", (await objectsNamed(path)) === 1);
+
+  for (const { label, client } of actors) {
+    const dl = await bucket(client).download(path);
+    check(`storage: pebbles-voice: ${label} cannot download the object`, dl.error !== null, dl.data ? `${dl.data.size} bytes` : undefined);
+
+    const signed = await bucket(client).createSignedUrl(path, 60);
+    check(`storage: pebbles-voice: ${label} cannot sign a url for the object`, signed.error !== null, "got a signed url");
+
+    const ls = await bucket(client).list(folder);
+    check(
+      `storage: pebbles-voice: ${label} lists no entry in the owner's folder`,
+      (ls.data ?? []).length === 0,
+      JSON.stringify(ls.data),
+    );
+
+    // remove reports success with an empty array when RLS hides the row: the witness is the object itself.
+    const rm = await bucket(client).remove([path]);
+    check(
+      `storage: pebbles-voice: ${label} cannot remove the object`,
+      (rm.data ?? []).length === 0 && (await objectsNamed(path)) === 1,
+      rm.error?.message ?? `removed ${JSON.stringify(rm.data)}`,
+    );
+
+    const forged = `${a.id}/${crypto.randomUUID()}/voice.m4a`;
+    const ins = await bucket(client).upload(forged, voiceBlob(), { contentType: "audio/mp4" });
+    if (!ins.error) voiceObjects.push(forged);
+    check(
+      `storage: pebbles-voice: ${label} cannot upload into the owner's folder`,
+      ins.error !== null && (await objectsNamed(forged)) === 0,
+      ins.error?.message ?? "uploaded",
+    );
+  }
+
+  // The connection can see A's public pebbles; the voice row must still be A's alone.
+  const ownRow = await a.client.from("voice_notes").select("id").eq("id", voiceId);
+  check("voice_notes: the owner selects the row", !ownRow.error && rowsOf(ownRow.data) === 1, ownRow.error?.message);
+  const row = await connection.client.from("voice_notes").select("*").eq("id", voiceId);
+  check(
+    "voice_notes: a connection selects no row",
+    !row.error && rowsOf(row.data) === 0,
+    row.error?.message ?? `${rowsOf(row.data)} row(s) visible`,
+  );
+}
+
 function argsOf(entry: FunctionEntry): Record<string, unknown> {
   const r = resolve(entry.args ?? {});
   return isObject(r) ? r : {};
@@ -728,6 +822,15 @@ function argsOf(entry: FunctionEntry): Record<string, unknown> {
 // ---------------------------------------------------------------------------
 
 async function cleanup() {
+  // Storage first: purge_account does not delete files, and A's session is still valid here.
+  if (voiceOwner && voiceObjects.length > 0) {
+    try {
+      const r = await voiceOwner.client.storage.from(VOICE_BUCKET).remove(voiceObjects);
+      if (r.error) console.log(`  (cleanup: voice objects: ${r.error.message})`);
+    } catch (e) {
+      console.log(`  (cleanup: voice objects: ${e instanceof Error ? e.message : String(e)})`);
+    }
+  }
   for (const u of users) {
     try {
       await sql(`select public.purge_account(${literal(u.id)})`);
@@ -813,6 +916,7 @@ try {
       const row = byKey.get(`function:${k}`);
       if (row) await probeFunction(k, row, e, b, tablesByName);
     }
+    await probeVoiceStorage(a, [...actors, { label: "connection", client: c.client }], c);
     if (unwitnessed.length > 0) {
       console.log(`Unwitnessed (no seedable row; only the blanket read is probed): ${unwitnessed.join(", ")}`);
     }
