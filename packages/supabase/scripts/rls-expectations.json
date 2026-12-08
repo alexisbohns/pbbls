@@ -967,6 +967,38 @@
       },
       "note": "Consent ledger; written by record_consent / withdraw_consent only."
     },
+    "public.voice_notes": {
+      "anon": {
+        "select": "none",
+        "insert": "none",
+        "update": "none",
+        "delete": "none"
+      },
+      "authenticated": {
+        "select": "own",
+        "insert": "own",
+        "update": "own",
+        "delete": "own"
+      },
+      "seed": {
+        "via": "rpc",
+        "name": "save_moment"
+      },
+      "key": {
+        "id": "$voice"
+      },
+      "forge": {
+        "id": "00000000-0000-4000-8000-000000000000",
+        "user_id": "$A",
+        "moment_id": "$moment",
+        "storage_path": "rls-probe.m4a",
+        "duration_ms": 2000
+      },
+      "update": {
+        "duration_ms": 3000
+      },
+      "note": "A moment's voice note; owner only, whatever the pebble's visibility (the file's bucket has its own policies)."
+    },
     "public.wallet_balances": {
       "anon": {
         "select": "none",

@@ -417,6 +417,7 @@ async function seedWorld(a: TestUser, b: TestUser, c: TestUser, d: TestUser) {
   );
   ctx.set("submission", idOf("submit_glyph", submission));
 
+  const voiceId = crypto.randomUUID();
   const momentId = idOf(
     "save_moment",
     await must(
@@ -426,12 +427,18 @@ async function seedWorld(a: TestUser, b: TestUser, c: TestUser, d: TestUser) {
           name: `moment ${runId}`,
           happened_at: "2026-10-11T10:00:00Z",
           snaps: [{ storage_path: `${a.id}/rls-${runId}.jpg` }],
+          voice: {
+            id: voiceId,
+            storage_path: `${a.id}/${voiceId}/voice.m4a`.toLowerCase(),
+            duration_ms: 2000,
+          },
         },
       }),
     ),
   );
   ctx.set("moment", momentId);
   ctx.set("snap", await sql(`select id from public.snaps where moment_id = ${literal(momentId)} limit 1`));
+  ctx.set("voice", await sql(`select id from public.voice_notes where moment_id = ${literal(momentId)} limit 1`));
 
   const pebbleId = idOf(
     "complete_pebble",
