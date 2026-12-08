@@ -4,7 +4,8 @@
  * Ops-only (#322). Deletes objects that nothing references any more, in two
  * buckets — `pebbles-media` (no `public.snaps` row naming them) and
  * `pebbles-voice` (no `public.voice_notes` row naming them), older than 24
- * hours — and reports `deleted_count` / `bytes_freed` summed across buckets,
+ * hours for photos and thirty days for voice (a capture draft can hold a
+ * recording that long before its save) — and reports `deleted_count` / `bytes_freed` summed across buckets,
  * with a `by_bucket` breakdown. The orphans come from deleted pebbles and
  * moments (the `snaps` and `voice_notes` cascades cannot reach Storage) and
  * from composes abandoned after upload (client cleanup is best-effort on every
@@ -20,7 +21,9 @@
  * Body (all optional): `{ dry_run: boolean = true, min_age_seconds: integer =
  * 86400, owner: uuid }`. Deleting needs `dry_run: false` spelled out. A grace
  * period under 24 hours is accepted only together with `owner`, which scopes
- * the sweep to one `{user_id}/` prefix (the harness uses this).
+ * the sweep to one `{user_id}/` prefix (the harness uses this). Without
+ * `owner`, the voice bucket never goes under thirty days, whatever is asked;
+ * `by_bucket[bucket].min_age_seconds` says which age each bucket used.
  *
  * The orphan definitions live in SQL, in `public.list_orphan_snap_files` and
  * `public.list_orphan_voice_files`.
