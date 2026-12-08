@@ -1,0 +1,267 @@
+import Foundation
+import os
+
+/// Single source of truth for the voice note attached to an in-progress moment
+/// form: the form-layer state (`formVoice`) and every transition (record →
+/// upload → retry → replace → remove → cancel). It is `SnapUploadCoordinator`
+/// for one audio file, without the commit lock: the form sends the voice in
+/// `save_moment` and a failed save simply leaves the form open.
+///
+/// Storage deletes happen in exactly two situations: a pending upload the user
+/// discarded or replaced, and, after the save that dropped their row, the
+/// files of existing notes the form detached (`purgeDetached`). An existing
+/// note's file is never deleted before that save, because until then the
+/// moment still references it.
+///
+/// Local temp recording: the coordinator keeps `localURL` for its whole life so
+/// the player can play the pending voice without a download. The file is
+/// deleted when the voice is removed, replaced or cancelled, and by
+/// `discardLocalFiles()` once the save succeeded.
+@MainActor
+@Observable
+final class VoiceUploadCoordinator {
+
+    // MARK: - State
+
+    private(set) var formVoice: FormVoice?
+
+    /// Storage paths of saved notes the user removed or replaced in this form.
+    /// Their row goes with the next save (`remove_voice`, or the replacing
+    /// `voice`); their file goes in `purgeDetached()`, after it succeeds.
+    @ObservationIgnored private var detachedStoragePaths: [String] = []
+
+    @ObservationIgnored private var uploadTasks: [Task<Void, Never>] = []
+
+    @ObservationIgnored private let repo: PebbleVoiceRepositoryProtocol
+    @ObservationIgnored private let retryDelay: Duration
+    private static let logger = Logger(subsystem: "app.pbbls.ios", category: "voice-coordinator")
+
+    // MARK: - Derived state
+
+    /// True while the pending voice is uploading.
+    var isUploading: Bool {
+        if case .pending(let voice) = formVoice, voice.state == .uploading { return true }
+        return false
+    }
+
+    /// True when the pending voice's last upload attempt failed.
+    var hasFailed: Bool {
+        if case .pending(let voice) = formVoice, voice.state == .failed { return true }
+        return false
+    }
+
+    /// True while save must wait: the voice is uploading, or failed and needs
+    /// the user to retry or remove it.
+    var isBlocking: Bool { isUploading || hasFailed }
+
+    /// True when a saved note was detached and no new voice replaced it: the
+    /// save carries `removeVoice = true`.
+    var removedExisting: Bool { !detachedStoragePaths.isEmpty && formVoice == nil }
+
+    // MARK: - Init
+
+    init(
+        repo: PebbleVoiceRepositoryProtocol,
+        initialVoice: VoiceNote? = nil,
+        retryDelay: Duration = .seconds(2)
+    ) {
+        self.repo = repo
+        self.formVoice = initialVoice.map { .existing($0) }
+        self.retryDelay = retryDelay
+    }
+
+    // MARK: - User-driven transitions
+
+    /// A finished recording: it replaces whatever voice the form holds and
+    /// starts uploading under a fresh id. A saved note it replaces is queued
+    /// for `purgeDetached()`; a pending one it replaces loses its files now.
+    func attach(_ recorded: RecordedVoice, userId: UUID) {
+        switch formVoice {
+        case .existing(let note):
+            detachedStoragePaths.append(note.storagePath)
+        case .pending(let replaced):
+            Self.logger.notice("replacing pending voice \(replaced.id.uuidString, privacy: .public)")
+            discardPending(replaced, userId: userId)
+        case nil:
+            break
+        }
+
+        let voice = AttachedVoice(
+            id: UUID(),
+            localURL: recorded.fileURL,
+            durationMs: recorded.durationMs,
+            state: .uploading
+        )
+        formVoice = .pending(voice)
+        startUpload(voice, userId: userId)
+    }
+
+    /// Re-run the upload after the user tapped retry. Only valid for a pending
+    /// voice that failed and still has its local file. No-op otherwise.
+    func retryCurrent(userId: UUID) {
+        guard case .pending(let voice) = formVoice, voice.state == .failed, voice.localURL != nil else { return }
+        applyState(.uploading, voiceId: voice.id)
+        startUpload(voice, userId: userId)
+    }
+
+    /// Remove the pending voice, delete its Storage file and its local
+    /// recording. Safe in any state. No-op unless the voice is `.pending`.
+    func removePending(userId: UUID) async {
+        guard case .pending(let voice) = formVoice else { return }
+        formVoice = nil
+        deleteLocalFile(voice.localURL)
+        await deleteFileUncancelled(voice.id, userId: userId)
+    }
+
+    /// Remove the saved note from the form. No RPC: the next `save_moment`
+    /// carries `remove_voice` and the file goes in `purgeDetached()`. No-op
+    /// unless the voice is `.existing`.
+    func detachExisting() {
+        guard case .existing(let note) = formVoice else { return }
+        detachedStoragePaths.append(note.storagePath)
+        formVoice = nil
+    }
+
+    /// The voice `save_moment` should set: only a pending voice whose upload
+    /// finished. Nil while uploading, when failed, and for an existing note,
+    /// which the server already holds and must not be re-sent.
+    func payloadVoice(userId: UUID) -> SaveMomentPayload.Voice? {
+        guard case .pending(let voice) = formVoice, voice.state == .uploaded else { return nil }
+        return SaveMomentPayload.Voice(
+            id: voice.id,
+            storagePath: VoicePath.make(userId: userId, voiceId: voice.id),
+            durationMs: voice.durationMs
+        )
+    }
+
+    /// Best-effort file cleanup for the saved notes the form detached. Call
+    /// only after the save that dropped their rows succeeded; the orphan sweep
+    /// is the backstop.
+    func purgeDetached() async {
+        let paths = detachedStoragePaths
+        detachedStoragePaths = []
+        for path in paths {
+            await repo.deleteFile(storagePath: path)
+        }
+    }
+
+    /// Delete the local recording once a save succeeded and the form is done
+    /// with it. The voice stays `.pending(.uploaded)` but can no longer be
+    /// played from disk.
+    func discardLocalFiles() {
+        guard case .pending(let voice) = formVoice, voice.localURL != nil else { return }
+        deleteLocalFile(voice.localURL)
+        formVoice = .pending(AttachedVoice(
+            id: voice.id, localURL: nil, durationMs: voice.durationMs, state: voice.state
+        ))
+    }
+
+    /// The form was cancelled. A pending voice loses its Storage file and its
+    /// local recording; a saved note is never touched, and the notes the form
+    /// had detached stay where they are.
+    func cancelAndCleanup(userId: UUID) async {
+        detachedStoragePaths = []
+        guard case .pending(let voice) = formVoice else {
+            formVoice = nil
+            return
+        }
+        formVoice = nil
+        deleteLocalFile(voice.localURL)
+        await deleteFileUncancelled(voice.id, userId: userId)
+    }
+
+    /// Waits for every upload started so far, retries included. For tests and
+    /// teardown; the UI observes `isUploading` instead.
+    func settleUploads() async {
+        while !uploadTasks.isEmpty {
+            await uploadTasks.removeFirst().value
+        }
+    }
+
+    // MARK: - Private
+
+    private func startUpload(_ voice: AttachedVoice, userId: UUID) {
+        guard let fileURL = voice.localURL else { return }
+        uploadTasks.append(Task {
+            await self.upload(fileURL: fileURL, voiceId: voice.id, userId: userId)
+        })
+    }
+
+    /// Upload, then clean up after the form if it moved on meanwhile: a voice
+    /// removed, replaced or cancelled while uploading is no longer held, so its
+    /// freshly landed file goes too (a delete issued earlier may have found
+    /// nothing yet).
+    private func upload(fileURL: URL, voiceId: UUID, userId: UUID) async {
+        let uploaded = await performUpload(fileURL: fileURL, voiceId: voiceId, userId: userId)
+        guard uploaded, pendingVoiceId != voiceId else { return }
+        Self.logger.notice("late upload: deleting orphaned \(voiceId.uuidString, privacy: .public)")
+        await deleteFileUncancelled(voiceId, userId: userId)
+    }
+
+    /// One automatic retry after `retryDelay`, then `.failed`.
+    private func performUpload(fileURL: URL, voiceId: UUID, userId: UUID) async -> Bool {
+        do {
+            try await repo.upload(fileURL: fileURL, voiceId: voiceId, userId: userId)
+            applyState(.uploaded, voiceId: voiceId)
+            return true
+        } catch {
+            Self.logger.warning(
+                "voice upload failed (first attempt): \(error.localizedDescription, privacy: .private)"
+            )
+        }
+        try? await Task.sleep(for: retryDelay)
+        do {
+            try await repo.upload(fileURL: fileURL, voiceId: voiceId, userId: userId)
+            applyState(.uploaded, voiceId: voiceId)
+            return true
+        } catch {
+            Self.logger.error(
+                "voice upload failed (retry): \(error.localizedDescription, privacy: .private)"
+            )
+            applyState(.failed, voiceId: voiceId)
+            return false
+        }
+    }
+
+    /// Mutates the pending voice's state only while it is still the voice that
+    /// upload belongs to.
+    private func applyState(_ state: AttachedVoice.UploadState, voiceId: UUID) {
+        guard case .pending(var voice) = formVoice, voice.id == voiceId else { return }
+        voice.state = state
+        formVoice = .pending(voice)
+    }
+
+    private var pendingVoiceId: UUID? {
+        if case .pending(let voice) = formVoice { return voice.id }
+        return nil
+    }
+
+    /// A pending voice that is replaced: its local file goes now, its Storage
+    /// file as soon as it has one (an upload still in flight deletes its own
+    /// file when it lands).
+    private func discardPending(_ voice: AttachedVoice, userId: UUID) {
+        deleteLocalFile(voice.localURL)
+        guard voice.state != .uploading else { return }
+        Task { await self.deleteFileUncancelled(voice.id, userId: userId) }
+    }
+
+    /// A cleanup delete that must run even when its caller's task was
+    /// cancelled: the unstructured task keeps the main actor but not the
+    /// cancellation, which would make the Storage request throw before it is
+    /// sent and orphan the file.
+    private func deleteFileUncancelled(_ voiceId: UUID, userId: UUID) async {
+        let path = VoicePath.make(userId: userId, voiceId: voiceId)
+        await Task { await self.repo.deleteFile(storagePath: path) }.value
+    }
+
+    private func deleteLocalFile(_ url: URL?) {
+        guard let url, FileManager.default.fileExists(atPath: url.path) else { return }
+        do {
+            try FileManager.default.removeItem(at: url)
+        } catch {
+            let name = url.lastPathComponent
+            let reason = error.localizedDescription
+            Self.logger.error("could not delete \(name, privacy: .public): \(reason, privacy: .public)")
+        }
+    }
+}
