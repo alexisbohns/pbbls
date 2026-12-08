@@ -113,12 +113,16 @@ async function countRows(table: string, column: string, value: string): Promise<
   return count ?? 0;
 }
 
-async function listStorageFiles(prefix: string): Promise<string[]> {
+/** The private buckets that keep files under a `{user_id}/` prefix. */
+const MEDIA_BUCKET = "pebbles-media";
+const VOICE_BUCKET = "pebbles-voice";
+
+async function listStorageFiles(bucket: string, prefix: string): Promise<string[]> {
   const files: string[] = [];
   const dirs = [prefix];
   while (dirs.length > 0) {
     const dir = dirs.pop() as string;
-    const { data, error } = await admin.storage.from("pebbles-media").list(dir, { limit: 100 });
+    const { data, error } = await admin.storage.from(bucket).list(dir, { limit: 100 });
     if (error) throw new Error(`storage list ${dir} failed: ${error.message}`);
     for (const entry of data ?? []) {
       if (entry.id === null) dirs.push(`${dir}/${entry.name}`);
@@ -193,8 +197,10 @@ async function forceCleanup(userId: string | null, label: string) {
   if (!data?.user) return;
   console.log(`… force-cleaning ${label} via service role`);
   await admin.rpc("purge_account", { p_user_id: userId });
-  for (const path of await listStorageFiles(userId).catch(() => [] as string[])) {
-    await admin.storage.from("pebbles-media").remove([path]);
+  for (const bucket of [MEDIA_BUCKET, VOICE_BUCKET]) {
+    for (const path of await listStorageFiles(bucket, userId).catch(() => [] as string[])) {
+      await admin.storage.from(bucket).remove([path]);
+    }
   }
   await admin.auth.admin.deleteUser(userId);
 }
@@ -281,9 +287,19 @@ try {
   const jpegByte = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
   for (const file of ["original.jpg", "thumb.jpg"]) {
     const { error } = await admin.storage
-      .from("pebbles-media")
+      .from(MEDIA_BUCKET)
       .upload(`${sellerId}/${snapId}/${file}`, jpegByte, { contentType: "image/jpeg" });
     if (error) throw new Error(`storage upload ${file}: ${error.message}`);
+  }
+
+  // The voice note's file, in its own private bucket ({user_id}/{voice_id}/voice.m4a).
+  const voiceId = crypto.randomUUID();
+  const voicePath = `${sellerId}/${voiceId}/voice.m4a`;
+  {
+    const { error } = await admin.storage
+      .from(VOICE_BUCKET)
+      .upload(voicePath, new Uint8Array([0x00]), { contentType: "audio/mp4" });
+    if (error) throw new Error(`storage upload voice.m4a: ${error.message}`);
   }
 
   // The pebble goes through the real RPC as the signed-in seller so cards,
@@ -311,6 +327,7 @@ try {
       description: "Seeded by verify-account-purge",
       happened_at: new Date().toISOString(),
       snaps: [{ id: snapId, storage_path: `${sellerId}/${snapId}`, sort_order: 0 }],
+      voice: { id: voiceId, storage_path: voicePath, duration_ms: 1000 },
     },
   }));
   const pebbleId = must<string>("complete_pebble", await seller.rpc("complete_pebble", {
@@ -829,6 +846,7 @@ try {
     ["moments", 3], // the pebble's moment, the bare moment, the reported public moment
     ["pebbles", 0], // cascaded by the moments delete
     ["snaps", 0], // cascaded by the moments delete
+    ["voice_notes", 0], // cascaded by the moments delete (#1727)
     ["connections", 1], // the seller↔buyer row
     ["connection_invites", 1], // the seller's live invite
     ["connection_blocks", 2], // both directions
@@ -853,6 +871,7 @@ try {
     ["pebbles", "user_id"],
     ["collections", "user_id"],
     ["snaps", "user_id"],
+    ["voice_notes", "user_id"],
     ["karma_events", "user_id"],
     ["glyph_entitlements", "user_id"],
     ["glyph_favourites", "user_id"],
@@ -1016,8 +1035,10 @@ try {
   const unsoldCount = await countRows("glyphs", "id", unsoldGlyph.id);
   check("unsold glyph deleted", unsoldCount === 0, `found ${unsoldCount}`);
 
-  const leftover = await listStorageFiles(sellerId);
+  const leftover = await listStorageFiles(MEDIA_BUCKET, sellerId);
   check("storage prefix empty", leftover.length === 0, `found ${leftover.join(", ")}`);
+  const leftoverVoice = await listStorageFiles(VOICE_BUCKET, sellerId);
+  check("voice storage prefix empty", leftoverVoice.length === 0, `found ${leftoverVoice.join(", ")}`);
 
   // M50: the profiles-row delete freed the handle — the public projection
   // resolves null (indistinguishable from never-existed).

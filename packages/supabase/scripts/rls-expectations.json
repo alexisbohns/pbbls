@@ -1618,6 +1618,14 @@
       },
       "note": "Edge functions / migrations only; execute revoked from anon and authenticated."
     },
+    "public.list_orphan_voice_files": {
+      "kind": "service-only",
+      "args": {
+        "p_min_age_seconds": 0,
+        "p_owner": "$A"
+      },
+      "note": "Edge functions / migrations only; execute revoked from anon and authenticated."
+    },
     "public.log_reaction_count": {
       "kind": "public-read",
       "args": {
