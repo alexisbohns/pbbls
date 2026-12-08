@@ -18,6 +18,7 @@ import {
   type SweepClient,
   type SweepDeps,
   TARGETS,
+  VOICE_MIN_AGE_SECONDS,
 } from "./sweep.ts";
 
 const SNAP_FN = "list_orphan_snap_files";
@@ -327,8 +328,20 @@ Deno.test("the top-level counts are the sum of by_bucket", async () => {
   });
   const result = await runSweep(client, LIVE);
   assertEquals(result.by_bucket, {
-    "pebbles-media": { candidate_count: 3, candidate_bytes: 30, deleted_count: 3, bytes_freed: 30 },
-    "pebbles-voice": { candidate_count: 2, candidate_bytes: 200, deleted_count: 2, bytes_freed: 200 },
+    "pebbles-media": {
+      min_age_seconds: DEFAULT_MIN_AGE_SECONDS,
+      candidate_count: 3,
+      candidate_bytes: 30,
+      deleted_count: 3,
+      bytes_freed: 30,
+    },
+    "pebbles-voice": {
+      min_age_seconds: VOICE_MIN_AGE_SECONDS,
+      candidate_count: 2,
+      candidate_bytes: 200,
+      deleted_count: 2,
+      bytes_freed: 200,
+    },
   });
   assertEquals(result.candidate_count, 5);
   assertEquals(result.candidate_bytes, 230);
@@ -409,4 +422,50 @@ Deno.test("a remove on the voice bucket that stalls twice stops the sweep", asyn
   assert(caught instanceof SweepError);
   // One stalled pass is tolerated as a race; the second one stops the sweep.
   assertEquals(calls.remove.filter((c) => c.bucket === "pebbles-voice").length, 2);
+});
+
+// ── Per-target grace ────────────────────────────────────────
+// A capture draft never expires, so a voice file can wait days for the save
+// that references it: the voice bucket keeps its files thirty days.
+
+Deno.test("the voice target never sweeps younger than 30 days", async () => {
+  assertEquals(VOICE_MIN_AGE_SECONDS, 2_592_000);
+  const { client, calls } = fakeClient({ listings: [[]], voiceListings: [[]] });
+  const res = await handleSweepRequest(post(undefined, SWEEP_TOKEN), deps(client));
+  assertEquals(res.status, 200);
+  assertEquals(callsTo(calls, SNAP_FN)[0].args, { p_min_age_seconds: 86_400, p_owner: null });
+  assertEquals(callsTo(calls, VOICE_FN)[0].args, { p_min_age_seconds: 2_592_000, p_owner: null });
+});
+
+Deno.test("an explicit shorter age does not lower the voice floor", async () => {
+  const { client, calls } = fakeClient({ listings: [[]], voiceListings: [[]] });
+  await runSweep(client, { dryRun: true, minAgeSeconds: 172_800, owner: null });
+  assertEquals(callsTo(calls, SNAP_FN)[0].args, { p_min_age_seconds: 172_800, p_owner: null });
+  assertEquals(callsTo(calls, VOICE_FN)[0].args, { p_min_age_seconds: 2_592_000, p_owner: null });
+  // A longer one is honoured on both.
+  const longer = fakeClient({ listings: [[]], voiceListings: [[]] });
+  await runSweep(longer.client, { dryRun: true, minAgeSeconds: 5_000_000, owner: null });
+  assertEquals(callsTo(longer.calls, VOICE_FN)[0].args, { p_min_age_seconds: 5_000_000, p_owner: null });
+});
+
+Deno.test("an owner-scoped run may go below the floor on both targets", async () => {
+  const parsed = parseBody({ min_age_seconds: 0, owner: OWNER, dry_run: true });
+  assert(parsed.ok);
+  const { client, calls } = fakeClient({ listings: [[]], voiceListings: [[]] });
+  await runSweep(client, parsed.opts);
+  assertEquals(callsTo(calls, SNAP_FN)[0].args, { p_min_age_seconds: 0, p_owner: OWNER });
+  assertEquals(callsTo(calls, VOICE_FN)[0].args, { p_min_age_seconds: 0, p_owner: OWNER });
+});
+
+Deno.test("by_bucket reports the age each bucket used", async () => {
+  const { client } = fakeClient({ listings: [[]], voiceListings: [[]] });
+  const res = await handleSweepRequest(post({ dry_run: true }, SWEEP_TOKEN), deps(client));
+  const body = await res.json();
+  assertEquals(body.min_age_seconds, DEFAULT_MIN_AGE_SECONDS);
+  assertEquals(body.by_bucket["pebbles-media"].min_age_seconds, 86_400);
+  assertEquals(body.by_bucket["pebbles-voice"].min_age_seconds, 2_592_000);
+  const scoped = fakeClient({ listings: [[]], voiceListings: [[]] });
+  const result = await runSweep(scoped.client, { dryRun: true, minAgeSeconds: 60, owner: OWNER });
+  assertEquals(result.by_bucket["pebbles-media"].min_age_seconds, 60);
+  assertEquals(result.by_bucket["pebbles-voice"].min_age_seconds, 60);
 });

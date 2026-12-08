@@ -42,6 +42,7 @@ struct VoiceRecorderSheet: View {
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        .interactiveDismissDisabled(VoiceRecorderSheetLogic.blocksSwipeDismiss(state: recorder.state))
         .pebblesScreen()
         .onChange(of: recorder.state) { _, state in
             guard case .finished(let recorded) = state, !isHandled else { return }

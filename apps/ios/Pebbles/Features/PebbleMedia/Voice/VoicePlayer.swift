@@ -109,7 +109,7 @@ final class VoicePlayer {
         do {
             remote = try await repo.signedURL(storagePath: storagePath)
         } catch {
-            fail("signed URL failed: \(error.localizedDescription)", generation: generation, error: error)
+            fail("signed URL failed", generation: generation, error: error)
             return
         }
         // Stopped, or a newer source loaded, while the URL was coming: no download.
@@ -119,7 +119,7 @@ final class VoicePlayer {
         do {
             file = try await download(remote)
         } catch {
-            fail("download failed: \(error.localizedDescription)", generation: generation, error: error)
+            fail("download failed", generation: generation, error: error)
             return
         }
 
@@ -141,7 +141,7 @@ final class VoicePlayer {
             do {
                 try beginSession()
             } catch {
-                Self.logger.error("could not begin playback: \(error.localizedDescription, privacy: .public)")
+                Self.logger.error("could not begin playback: \(error.localizedDescription, privacy: .private)")
                 // `beginPlayback` sets the category before it activates, so a
                 // failed activation has still left the session off ambient.
                 restoreSession()
@@ -219,14 +219,16 @@ final class VoicePlayer {
             self.engine = engine
             state = .ready
         } catch {
-            Self.logger.error("could not open the voice: \(error.localizedDescription, privacy: .public)")
+            Self.logger.error("could not open the voice: \(error.localizedDescription, privacy: .private)")
             state = .unavailable
         }
     }
 
-    private func fail(_ message: String, generation: Int, error: Error) {
+    /// `step` is a fixed phrase and stays readable; the error text can carry a
+    /// signed URL or a path, so it is private, as in `PebbleVoiceRepository`.
+    private func fail(_ step: String, generation: Int, error: Error) {
         guard generation == loadGeneration else { return }
-        Self.logger.error("\(message, privacy: .public)")
+        Self.logger.error("\(step, privacy: .public): \(error.localizedDescription, privacy: .private)")
         // A load abandoned by its caller is not a missing voice.
         state = error is CancellationError ? .idle : .unavailable
     }

@@ -17,11 +17,22 @@
  * orphans by design. Seeds go through save_moment + complete_pebble, not the
  * deprecated create_pebble wrapper, so this harness outlives #1050.
  *
+ * The voice bucket (#1727) gets the same treatment with two cases, each a
+ * `{user_id}/{voice_id}/voice.m4a` object in `pebbles-voice`:
+ *
+ *   referenced voice  a voice_notes row names it (save_moment `voice`) → kept
+ *   aged voice orphan no reference, older than the grace period       → deleted
+ *
  * then proves `list_orphan_snap_files` returns exactly the aged orphan, that
  * the `sweep-orphan-snaps` edge function's dry run deletes nothing, and that a
  * real run removes only the aged orphan through the Storage API. It also
  * proves the lister is not callable by a signed-in user and the function
- * refuses a user JWT, the anon key, and a sub-24h global sweep.
+ * refuses a user JWT, the anon key, and a sub-24h global sweep. For voice it
+ * proves `list_orphan_voice_files` returns exactly the voice orphan, that the
+ * function reports `by_bucket["pebbles-voice"]` (with the age it used: an
+ * owner-scoped run may go under the bucket's thirty-day floor), and that the
+ * live run removes the orphan and never the referenced file. The counts are
+ * asserted per bucket; the top-level counts are their sum.
  *
  * "Aged" is relative: real orphans wait 24 hours, which no harness can. The
  * aged files are uploaded first, the run waits GRACE_SECONDS + 2, the fresh
@@ -38,7 +49,10 @@
  * service-role only, and so is the function. It is therefore a manual run and
  * deliberately NOT a step in .github/workflows/supabase.yml (see
  * packages/supabase/CLAUDE.md on why CI holds no service-role key).
- * Cleanup runs even on failure. Exits non-zero if any assertion fails.
+ * Cleanup runs even on failure, rows first (purge_account), then the files with
+ * the service role: the voice bucket's delete policy refuses an owner a file a
+ * voice_notes row names, and the service role bypasses it anyway. Exits
+ * non-zero if any assertion fails.
  */
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -53,6 +67,9 @@ if (!SUPABASE_URL || !ANON_KEY || !SERVICE_ROLE) {
 }
 
 const BUCKET = "pebbles-media";
+const VOICE_BUCKET = "pebbles-voice";
+const VOICE_FILE = "voice.m4a";
+const M4A = new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112, 77, 52, 65, 32]);
 const GRACE_SECONDS = 5;
 const FILES = ["original.jpg", "thumb.jpg"];
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
@@ -83,12 +100,12 @@ function sameSet(a: string[], b: string[]): boolean {
   return a.length === b.length && [...a].sort().every((x, i) => x === [...b].sort()[i]);
 }
 
-async function listStorageFiles(prefix: string): Promise<string[]> {
+async function listStorageFiles(prefix: string, bucket: string = BUCKET): Promise<string[]> {
   const files: string[] = [];
   const dirs = [prefix];
   while (dirs.length > 0) {
     const dir = dirs.pop() as string;
-    const { data, error } = await admin.storage.from(BUCKET).list(dir, { limit: 100 });
+    const { data, error } = await admin.storage.from(bucket).list(dir, { limit: 100 });
     if (error) throw new Error(`storage list ${dir} failed: ${error.message}`);
     for (const entry of data ?? []) {
       if (entry.id === null) dirs.push(`${dir}/${entry.name}`);
@@ -105,6 +122,23 @@ async function invokeSweep(token: string, body: unknown): Promise<{ status: numb
     body: JSON.stringify(body),
   });
   return { status: res.status, body: await res.json().catch(() => ({})) };
+}
+
+interface BucketReport {
+  min_age_seconds: number;
+  candidate_count: number;
+  candidate_bytes: number;
+  deleted_count: number;
+  bytes_freed: number;
+}
+
+/** One bucket's entry in the function's `by_bucket`, or null when it is missing. */
+function bucketOf(body: Record<string, unknown>, bucket: string): BucketReport | null {
+  const byBucket = body.by_bucket;
+  if (byBucket === null || typeof byBucket !== "object") return null;
+  const entry = (byBucket as Record<string, unknown>)[bucket];
+  if (entry === null || typeof entry !== "object") return null;
+  return entry as BucketReport;
 }
 
 const runId = crypto.randomUUID().slice(0, 8);
@@ -142,8 +176,19 @@ try {
     }
   }
 
+  // The voice objects, uploaded the same way: one the moment will reference,
+  // one nothing ever will.
+  const voice = { referenced: crypto.randomUUID(), orphan: crypto.randomUUID() };
+  const voicePath = (id: string) => `${owner}/${id}/${VOICE_FILE}`;
+  async function uploadVoice(id: string) {
+    const { error } = await user.storage.from(VOICE_BUCKET).upload(voicePath(id), M4A, { contentType: "audio/mp4" });
+    if (error) throw new Error(`upload ${voicePath(id)}: ${error.message}`);
+  }
+
   await upload(snap.published);
   await upload(snap.aged);
+  await uploadVoice(voice.referenced);
+  await uploadVoice(voice.orphan);
 
   const { data: emotion } = await admin.from("emotions").select("id").limit(1).single();
   const { data: domain } = await admin.from("domains").select("id").limit(1).single();
@@ -156,6 +201,7 @@ try {
       name: `sweep-verify ${runId}`,
       happened_at: "2026-10-07T12:00:00Z",
       snaps: [{ id: snap.published, storage_path: folder(snap.published), sort_order: 0 }],
+      voice: { id: voice.referenced, storage_path: voicePath(voice.referenced), duration_ms: 2000 },
     },
   });
   const momentId = must<string>("save_moment", saved);
@@ -175,6 +221,11 @@ try {
     .from("snaps").select("moment_id").eq("id", snap.published).maybeSingle();
   check("the published snap row hangs off its moment (snaps.moment_id)",
     snapRow?.moment_id === momentId, JSON.stringify(snapRow));
+  const { data: voiceRow } = await admin
+    .from("voice_notes").select("moment_id, storage_path").eq("id", voice.referenced).maybeSingle();
+  check("the referenced voice has its voice_notes row on the moment",
+    voiceRow?.moment_id === momentId && voiceRow?.storage_path === voicePath(voice.referenced),
+    JSON.stringify(voiceRow));
 
   await new Promise((r) => setTimeout(r, (GRACE_SECONDS + 2) * 1000));
   await upload(snap.fresh);
@@ -206,6 +257,15 @@ try {
   });
   check("a signed-in user cannot call the lister", userListErr !== null, "the call succeeded");
 
+  const { data: listedVoice, error: listVoiceErr } = await admin.rpc("list_orphan_voice_files", {
+    p_min_age_seconds: GRACE_SECONDS,
+    p_owner: owner,
+  });
+  const listedVoiceNames = ((listedVoice ?? []) as { name: string }[]).map((r) => r.name);
+  check("the voice lister returns exactly the voice orphan, never the referenced file",
+    !listVoiceErr && sameSet(listedVoiceNames, [voicePath(voice.orphan)]),
+    listVoiceErr ? listVoiceErr.message : JSON.stringify(listedVoiceNames));
+
   // ---------------------------------------------------------------------------
   // 2. The edge function's guard.
   // ---------------------------------------------------------------------------
@@ -221,22 +281,41 @@ try {
   // 3. Dry run, then the real thing.
   // ---------------------------------------------------------------------------
   const dry = await invokeSweep(SERVICE_ROLE, scoped);
+  const dryMedia = bucketOf(dry.body, BUCKET);
+  const dryVoice = bucketOf(dry.body, VOICE_BUCKET);
   check("an omitted dry_run is a dry run that finds the aged orphan",
-    dry.status === 200 && dry.body.dry_run === true && dry.body.candidate_count === 2 &&
+    dry.status === 200 && dry.body.dry_run === true && dryMedia?.candidate_count === 2 &&
       dry.body.deleted_count === 0,
     `status=${dry.status} body=${JSON.stringify(dry.body)}`);
+  check("the dry run reports by_bucket[\"pebbles-voice\"] with the voice orphan, at the owner-scoped age",
+    dryVoice !== null && dryVoice.candidate_count === 1 && dryVoice.deleted_count === 0 &&
+      dryVoice.min_age_seconds === GRACE_SECONDS,
+    JSON.stringify(dry.body.by_bucket));
+  check("the top-level candidate_count is the sum of both buckets",
+    dry.body.candidate_count === 3, JSON.stringify(dry.body));
   const afterDry = await listStorageFiles(owner);
   check("the dry run deleted nothing", afterDry.length === 6, `found ${afterDry.length} files`);
+  const afterDryVoice = await listStorageFiles(owner, VOICE_BUCKET);
+  check("the dry run deleted no voice file", afterDryVoice.length === 2, `found ${afterDryVoice.length} files`);
 
   const live = await invokeSweep(SERVICE_ROLE, { ...scoped, dry_run: false });
+  const liveMedia = bucketOf(live.body, BUCKET);
+  const liveVoice = bucketOf(live.body, VOICE_BUCKET);
   check("the live run deletes the two aged-orphan files and reports their bytes",
-    live.status === 200 && live.body.deleted_count === 2 && live.body.bytes_freed === 2 * JPEG.length,
+    live.status === 200 && liveMedia?.deleted_count === 2 && liveMedia?.bytes_freed === 2 * JPEG.length,
+    `status=${live.status} body=${JSON.stringify(live.body)}`);
+  check("the live run deletes the voice orphan and reports its bytes",
+    live.status === 200 && liveVoice?.deleted_count === 1 && liveVoice?.bytes_freed === M4A.length,
     `status=${live.status} body=${JSON.stringify(live.body)}`);
 
   const remaining = await listStorageFiles(owner);
   check("only the aged orphan is gone (published and fresh survive)",
     sameSet(remaining, [...filesOf(snap.published), ...filesOf(snap.fresh)]),
     JSON.stringify(remaining));
+  const remainingVoice = await listStorageFiles(owner, VOICE_BUCKET);
+  check("only the voice orphan is gone (the referenced voice survives)",
+    sameSet(remainingVoice, [voicePath(voice.referenced)]),
+    JSON.stringify(remainingVoice));
 
   const again = await invokeSweep(SERVICE_ROLE, { ...scoped, dry_run: false });
   check("a second run converges (nothing left to delete)",
@@ -249,8 +328,12 @@ try {
   if (userId) {
     try {
       await admin.rpc("purge_account", { p_user_id: userId });
-      const leftover = await listStorageFiles(userId).catch(() => [] as string[]);
-      if (leftover.length > 0) await admin.storage.from(BUCKET).remove(leftover);
+      // Rows are gone now; the service role removes the files (it bypasses the
+      // voice bucket's delete guard in any case).
+      for (const bucket of [BUCKET, VOICE_BUCKET]) {
+        const leftover = await listStorageFiles(userId, bucket).catch(() => [] as string[]);
+        if (leftover.length > 0) await admin.storage.from(bucket).remove(leftover);
+      }
       await admin.auth.admin.deleteUser(userId);
     } catch (err) {
       console.error(`cleanup failed — remove ${email} manually: ${err}`);

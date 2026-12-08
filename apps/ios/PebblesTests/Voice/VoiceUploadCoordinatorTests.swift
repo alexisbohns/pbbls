@@ -526,6 +526,32 @@ struct VoiceUploadCoordinatorTests {
         #expect(repo.deletedPaths == [savedPath])
     }
 
+    @Test("cancelling a new recording after the save deletes only that recording, never the saved note")
+    func cancelAndCleanupAfterMarkSavedThenAttachNeverDeletesTheSavedNote() async throws {
+        let repo = FakeVoiceRepository()
+        let (coordinator, saved) = try await savedCoordinator(repo, recording: try makeRecording())
+        coordinator.markSaved(userId: userId)
+
+        coordinator.attach(try makeRecording(), userId: userId)
+        await coordinator.settleUploads()
+        let replacement = try #require(pendingVoice(coordinator))
+        #expect(replacement.state == .uploaded)
+        #expect(repo.deletedPaths.isEmpty)
+
+        await coordinator.cancelAndCleanup(userId: userId)
+        await Task.yield()
+
+        let savedPath = VoicePath.make(userId: userId, voiceId: saved.id)
+        let replacementPath = VoicePath.make(userId: userId, voiceId: replacement.id)
+        #expect(repo.deletedPaths == [replacementPath])
+        #expect(!repo.deletedPaths.contains(savedPath))
+        #expect(coordinator.formVoice == nil)
+
+        // The detached list went with the cancel: a later purge deletes nothing.
+        await coordinator.purgeDetached()
+        #expect(repo.deletedPaths == [replacementPath])
+    }
+
     @Test("marking saved while the upload runs changes nothing")
     func markSavedWhileUploadingIsANoOp() async throws {
         let repo = FakeVoiceRepository()

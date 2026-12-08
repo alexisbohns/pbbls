@@ -810,6 +810,28 @@ async function probeVoiceStorage(a: TestUser, actors: StorageActor[], connection
     !row.error && rowsOf(row.data) === 0,
     row.error?.message ?? `${rowsOf(row.data)} row(s) visible`,
   );
+
+  // The delete guard (20261208022744): not even the owner removes a file a
+  // voice_notes row still names. These two run last, because the second one
+  // takes the row and the object away. Refused, Storage answers an empty list
+  // with no error: the witness is the object itself.
+  const guarded = await bucket(a.client).remove([path]);
+  check(
+    "storage: pebbles-voice: the owner cannot remove an object a voice note references",
+    (guarded.data ?? []).length === 0 && (await objectsNamed(path)) === 1,
+    guarded.error?.message ?? `removed ${JSON.stringify(guarded.data)}`,
+  );
+  // The guard releases once the row is gone. The seeded moment has a name and a
+  // photo, so dropping its voice note leaves it valid.
+  const momentId = ctx.get("moment");
+  const dropped = await rpc(a.client, "save_moment", { payload: { id: momentId, remove_voice: true } });
+  check("storage: pebbles-voice: the owner drops the voice note (remove_voice)", dropped.error === null, dropped.error?.message);
+  const released = await bucket(a.client).remove([path]);
+  check(
+    "storage: pebbles-voice: the owner removes the object once no voice note references it",
+    released.error === null && (await objectsNamed(path)) === 0,
+    released.error?.message ?? `removed ${JSON.stringify(released.data)}`,
+  );
 }
 
 function argsOf(entry: FunctionEntry): Record<string, unknown> {
@@ -822,7 +844,17 @@ function argsOf(entry: FunctionEntry): Record<string, unknown> {
 // ---------------------------------------------------------------------------
 
 async function cleanup() {
-  // Storage first: purge_account does not delete files, and A's session is still valid here.
+  // Rows first, then files, then accounts. The delete guard refuses the owner a
+  // file a voice_notes row still names, so the purge (which takes the rows but no
+  // files) must run before A removes its objects; A's session is still valid
+  // until its auth.users row goes, which is why the accounts are deleted last.
+  for (const u of users) {
+    try {
+      await sql(`select public.purge_account(${literal(u.id)})`);
+    } catch (e) {
+      console.log(`  (cleanup: purge_account ${u.id}: ${e instanceof Error ? e.message : String(e)})`);
+    }
+  }
   if (voiceOwner && voiceObjects.length > 0) {
     try {
       const r = await voiceOwner.client.storage.from(VOICE_BUCKET).remove(voiceObjects);
@@ -832,11 +864,6 @@ async function cleanup() {
     }
   }
   for (const u of users) {
-    try {
-      await sql(`select public.purge_account(${literal(u.id)})`);
-    } catch (e) {
-      console.log(`  (cleanup: purge_account ${u.id}: ${e instanceof Error ? e.message : String(e)})`);
-    }
     try {
       await sql(`delete from auth.users where id = ${literal(u.id)}`);
     } catch (e) {

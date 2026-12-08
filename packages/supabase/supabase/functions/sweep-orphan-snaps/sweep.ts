@@ -6,11 +6,19 @@
  * `public.list_orphan_snap_files` (20261007131500) for `pebbles-media` (no
  * `public.snaps` row naming the file) and `public.list_orphan_voice_files`
  * (voice_notes_housekeeping) for `pebbles-voice` (no `public.voice_notes` row
- * naming the file), each older than the grace period. This file only
+ * naming the file), each older than its bucket's grace period. This file only
  * authenticates the caller, asks those functions, and removes what they return
  * through the Storage API. A SQL `delete from storage.objects` is refused by Supabase's
  * storage schema, which is why the old `sweep_orphan_snap_files()` never
  * deleted anything (#322).
+ *
+ * Grace periods. Each target has its own minimum age: 24 hours for photos (an
+ * upload waits minutes for its save), thirty days for voice (a capture draft
+ * never expires, so a recording can wait days for the save that references
+ * it). A request's `min_age_seconds` can raise a target's age but not lower
+ * it, except in an owner-scoped run, where the requested age is used on every
+ * target as is: the same relaxation that lets an operator go under 24 hours
+ * for one account. `by_bucket[bucket].min_age_seconds` reports the age used.
  */
 
 /**
@@ -18,15 +26,18 @@
  * snaps come first so a failure in the newer voice bucket never hides the
  * counts of the established one.
  */
+/** The lister's default, and the floor for a sweep across every account. */
+export const DEFAULT_MIN_AGE_SECONDS = 86_400;
+/** Thirty days: the voice bucket's floor, so a restored draft still finds its file. */
+export const VOICE_MIN_AGE_SECONDS = 2_592_000;
+
 export const TARGETS = [
-  { fn: "list_orphan_snap_files", bucket: "pebbles-media" },
-  { fn: "list_orphan_voice_files", bucket: "pebbles-voice" },
+  { fn: "list_orphan_snap_files", bucket: "pebbles-media", minAgeSeconds: DEFAULT_MIN_AGE_SECONDS },
+  { fn: "list_orphan_voice_files", bucket: "pebbles-voice", minAgeSeconds: VOICE_MIN_AGE_SECONDS },
 ] as const;
 export type SweepTarget = (typeof TARGETS)[number];
 /** Storage `remove()` accepts many paths per call; 100 matches delete-account. */
 export const REMOVE_BATCH = 100;
-/** The lister's default, and the floor for a sweep across every account. */
-export const DEFAULT_MIN_AGE_SECONDS = 86_400;
 /**
  * PostgREST caps an RPC's result set at `max_rows` (1000), so one listing can
  * be a partial view. A live sweep re-lists after deleting until a listing comes
@@ -74,16 +85,29 @@ export interface BucketCounts {
   bytes_freed: number;
 }
 
+/** One bucket's counts, and the grace period that bucket actually used. */
+export interface BucketReport extends BucketCounts {
+  min_age_seconds: number;
+}
+
 /**
  * The four counts at the top level are summed across buckets, so the nightly
  * workflow and anything else reading them keeps its meaning; `by_bucket` is
- * the breakdown.
+ * the breakdown. The top-level `min_age_seconds` is the age requested.
  */
 export interface SweepResult extends BucketCounts {
   dry_run: boolean;
   min_age_seconds: number;
   owner: string | null;
-  by_bucket: Record<string, BucketCounts>;
+  by_bucket: Record<string, BucketReport>;
+}
+
+/**
+ * The age a target is listed with: the requested age, raised to the target's
+ * floor unless the run is scoped to one owner.
+ */
+export function effectiveMinAge(target: SweepTarget, opts: SweepOptions): number {
+  return opts.owner === null ? Math.max(opts.minAgeSeconds, target.minAgeSeconds) : opts.minAgeSeconds;
 }
 
 export interface SweepDeps {
@@ -120,11 +144,18 @@ export async function runSweep(client: SweepClient, opts: SweepOptions): Promise
     by_bucket: {},
   };
   for (const target of TARGETS) {
-    const counts: BucketCounts = { candidate_count: 0, candidate_bytes: 0, deleted_count: 0, bytes_freed: 0 };
+    const minAgeSeconds = effectiveMinAge(target, opts);
+    const counts: BucketReport = {
+      min_age_seconds: minAgeSeconds,
+      candidate_count: 0,
+      candidate_bytes: 0,
+      deleted_count: 0,
+      bytes_freed: 0,
+    };
     result.by_bucket[target.bucket] = counts;
     let failure: Error | null = null;
     try {
-      await sweepTarget(client, target, opts, counts);
+      await sweepTarget(client, target, opts, minAgeSeconds, counts);
     } catch (err) {
       failure = err instanceof Error ? err : new Error(String(err));
     }
@@ -143,12 +174,13 @@ async function sweepTarget(
   client: SweepClient,
   target: SweepTarget,
   opts: SweepOptions,
+  minAgeSeconds: number,
   counts: BucketCounts,
 ): Promise<void> {
   let stalled = false;
   for (let pass = 0; pass < MAX_PASSES; pass++) {
     const { data, error } = await client.rpc(target.fn, {
-      p_min_age_seconds: opts.minAgeSeconds,
+      p_min_age_seconds: minAgeSeconds,
       p_owner: opts.owner,
     });
     if (error) throw new Error(`${target.fn} failed: ${error.message}`);
@@ -198,7 +230,9 @@ type Parsed = { ok: true; opts: SweepOptions } | { ok: false; error: string };
  * Body: `{ dry_run?: boolean, min_age_seconds?: integer, owner?: uuid }`.
  * `dry_run` defaults to TRUE: a caller has to ask for deletion in so many
  * words. A grace period under 24 hours is refused unless `owner` scopes the
- * sweep to one account, so no call can sweep everyone's in-flight uploads.
+ * sweep to one account, so no call can sweep everyone's in-flight uploads;
+ * without an owner, each target also raises the age to its own floor
+ * (`effectiveMinAge`), thirty days for voice.
  */
 export function parseBody(body: unknown): Parsed {
   if (body === null || typeof body !== "object" || Array.isArray(body)) {

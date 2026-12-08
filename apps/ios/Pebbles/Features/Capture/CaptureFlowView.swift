@@ -38,9 +38,6 @@ struct CaptureFlowView: View {
     /// changes, so a new recording never starts from the previous one's file.
     @State private var voicePlayer = VoicePlayer()
     @State private var showsVoiceRecorder = false
-    /// The quick sheet only: the voice of a restored full-flow draft, which it can
-    /// neither show nor send (see `restoreIfNeeded`).
-    @State private var carriedVoice: CaptureDraftVoice?
     /// The player whose first play is being prepared (its load is running). A
     /// second tap meanwhile finds it here and does nothing; a new player after
     /// a redo is a different identity, so it is never held up by a stale one.
@@ -415,7 +412,6 @@ struct CaptureFlowView: View {
         if let userId = currentUserId, let voices {
             await voices.cancelAndCleanup(userId: userId)
         }
-        await deleteCarriedVoice()
         dismiss()
     }
 
@@ -445,9 +441,8 @@ struct CaptureFlowView: View {
             // The photo is the saved moment's now; a late pick must not touch it.
             snaps?.markCommitted()
             await finishVoiceAfterSave(userId: userId)
+            // A no-op on a parked quick sheet: the stored draft is not this page's.
             autosaver?.clear()
-            // The save consumed the draft: its carried voice is not on this moment.
-            Task { await deleteCarriedVoice() }
             model.succeed()
             onMomentChanged(momentId)
             if thenComplete {
@@ -552,16 +547,6 @@ extension CaptureFlowView {
     private func retryVoice() {
         guard !model.isSaving, let userId = currentUserId else { return }
         voices?.retryCurrent(userId: userId)
-    }
-
-    /// Best-effort delete of the stored file of a voice the quick sheet carried
-    /// for a draft that is gone now (saved without it, or discarded).
-    private func deleteCarriedVoice() async {
-        guard let carried = carriedVoice, let userId = currentUserId else { return }
-        carriedVoice = nil
-        autosaver?.carriedVoice = nil
-        await PebbleVoiceRepository(client: supabase.client)
-            .deleteFile(storagePath: VoicePath.make(userId: userId, voiceId: carried.id))
     }
 
     /// After a SUCCESSFUL save only, in this order: drop the files of notes the
@@ -691,27 +676,29 @@ extension CaptureFlowView {
     /// bytes), so Discard, Remove and a new pick delete its Storage files by
     /// id exactly as for a fresh upload; `savedSnap` reads it back through
     /// `storagePrefix`.
+    ///
+    /// The quick sheet parks a draft that holds a voice (`parksDraft`): it opens
+    /// blank and its autosaver never writes or clears, so the draft, voice
+    /// included, waits untouched for the full flow.
     private func restoreIfNeeded() {
         guard !hasRestored else { return }
         hasRestored = true
         defer { autosaver?.enabled = true }
         guard let userId = currentUserId, let saved = drafts.load(ownerId: userId) else { return }
+        if CaptureDraftAutosaver.parksDraft(isQuickSheet: startsAtMomentPage, saved: saved) {
+            autosaver?.park()
+            logger.notice("quick moment: a draft with a voice is parked for the full flow")
+            return
+        }
         model.restore(saved.draft, hasEditedDate: saved.hasEditedDate)
         if let snap = saved.snap {
             snaps?.seedExisting(.pending(AttachedSnap(id: snap.id, localThumb: Data(), state: .uploaded)))
         }
         // Likewise the voice: pending, already uploaded, no recording on this device,
         // so leaving without saving deletes its file and playing downloads it.
+        // Only the full flow gets here with a voice: the quick sheet parked it above.
         if let voice = saved.voice {
-            if startsAtMomentPage {
-                // The quick sheet has no voice row, so it never takes one on silently. It
-                // keeps the draft's voice aside, writes it back with every autosave, and
-                // deletes its file once its own save or discard consumes the draft.
-                carriedVoice = voice
-                autosaver?.carriedVoice = voice
-            } else {
-                voices?.restoreUploaded(id: voice.id, durationMs: voice.durationMs)
-            }
+            voices?.restoreUploaded(id: voice.id, durationMs: voice.durationMs)
         }
     }
 }

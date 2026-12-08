@@ -7,7 +7,7 @@ import os
 /// the bucket allows). Deliberately thin: every rule (cap, floor, what an
 /// interruption means) lives in `VoiceRecorder`, where a fake can exercise it.
 @MainActor
-final class SystemVoiceCapture: NSObject, VoiceCapturing, AVAudioRecorderDelegate {
+final class SystemVoiceCapture: NSObject, VoiceCapturing {
 
     var onInterruption: (() -> Void)?
 
@@ -22,9 +22,6 @@ final class SystemVoiceCapture: NSObject, VoiceCapturing, AVAudioRecorderDelegat
     private var recorder: AVAudioRecorder?
     private var observers: [NSObjectProtocol] = []
     private var maxMs = 0
-    /// Set by the delegate when the recorder reached its own hard stop. The
-    /// delegate may call on any thread, so the flag has its own lock.
-    private let reachedHardStop = OSAllocatedUnfairLock(initialState: false)
 
     func requestPermission() async -> Bool {
         await AVAudioApplication.requestRecordPermission()
@@ -32,8 +29,6 @@ final class SystemVoiceCapture: NSObject, VoiceCapturing, AVAudioRecorderDelegat
 
     func begin(to url: URL, maxMs: Int) throws {
         let recorder = try AVAudioRecorder(url: url, settings: Self.settings)
-        recorder.delegate = self
-        reachedHardStop.withLock { $0 = false }
         guard recorder.record(forDuration: TimeInterval(maxMs) / 1000) else {
             throw CaptureError.couldNotStart
         }
@@ -43,27 +38,28 @@ final class SystemVoiceCapture: NSObject, VoiceCapturing, AVAudioRecorderDelegat
     }
 
     /// How long was recorded, best reading first: the length of the finished
-    /// file; else, if the recorder stopped itself at the hard stop, the limit;
-    /// else the recorder's own time read just before stopping. An
-    /// `AVAudioRecorder` reports `currentTime` 0 once stopped, so the live
-    /// reading is only valid before `stop()`.
+    /// file; else, if the recorder had already stopped itself (the
+    /// `record(forDuration:)` hard stop), the limit; else the recorder's own
+    /// time read just before stopping. An `AVAudioRecorder` reports
+    /// `currentTime` 0 once stopped, so the live reading is only valid before
+    /// `stop()`.
+    ///
+    /// Whether the hard stop fired is read here, from `isRecording`, before
+    /// `stop()`, and not from `audioRecorderDidFinishRecording`: that callback
+    /// also fires for our own `stop()`, and a late one could mark the NEXT
+    /// recording as stopped by the limit. So the recorder has no delegate.
     func end() -> Int {
         guard let recorder else { return 0 }
-        let liveSeconds = recorder.isRecording ? recorder.currentTime : 0
+        let stoppedItself = !recorder.isRecording
+        let liveSeconds = stoppedItself ? 0 : recorder.currentTime
         recorder.stop()
         self.recorder = nil
         stopObserving()
         if let seconds = Self.fileSeconds(recorder.url), seconds > 0 {
             return Int((seconds * 1000).rounded())
         }
-        if reachedHardStop.withLock({ $0 }) { return maxMs }
+        if stoppedItself { return maxMs }
         return Int((liveSeconds * 1000).rounded())
-    }
-
-    /// Called (on any thread) when the recorder finishes by itself, which is
-    /// the `record(forDuration:)` hard stop. Not called for `stop()`.
-    nonisolated func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {
-        if flag { reachedHardStop.withLock { $0 = true } }
     }
 
     // MARK: - Private
