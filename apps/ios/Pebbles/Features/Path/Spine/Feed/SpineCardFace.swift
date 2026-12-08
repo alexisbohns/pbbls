@@ -28,6 +28,9 @@ struct SpineCardFace: View {
     var leaf: AnyView?
     /// The held card's VoiceOver landing on the title; nil on the Spine.
     var titleFocus: AccessibilityFocusState<CardFocus?>.Binding?
+    /// The Spine's waveform mark in the rail for a moment with a voice (#1728); the
+    /// held card shows the player under it instead.
+    var marksVoice = true
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.spineSnapSource) private var snaps
@@ -251,6 +254,11 @@ struct SpineCardFace: View {
                     Text(verbatim: emotion.localizedName)
                         .spineType(.cardRailEmotion(u: u))
                         .foregroundStyle(spot)
+                }
+                if marksVoice, moment.hasVoice {
+                    // Upright in the turned rail; the gutter is as wide as the card's ink needs.
+                    VoiceMark(side: 2.2 * u, textStyle: .caption2)
+                        .rotationEffect(.degrees(-90))
                 }
             }
             .fixedSize()

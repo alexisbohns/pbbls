@@ -66,7 +66,7 @@ struct SpineStringsTests {
         let root = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         let strings = try #require(root["strings"] as? [String: Any])
         let keys = strings.keys.filter { $0.hasPrefix("path.spine.") }
-        #expect(keys.count == 29)
+        #expect(keys.count == 30)
         for key in keys {
             let entry = try #require(strings[key] as? [String: Any])
             let localizations = try #require(entry["localizations"] as? [String: Any], "\(key)")

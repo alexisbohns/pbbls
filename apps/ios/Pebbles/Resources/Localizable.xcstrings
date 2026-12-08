@@ -12601,6 +12601,23 @@
         }
       }
     },
+    "path.spine.voiceA11y" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Has a voice note"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contient une note vocale"
+          }
+        }
+      }
+    },
     "path.spine.weekEnds" : {
       "extractionState" : "manual",
       "localizations" : {

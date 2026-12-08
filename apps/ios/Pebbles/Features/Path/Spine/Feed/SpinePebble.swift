@@ -101,9 +101,11 @@ struct SpinePebble: View {
     }
 
     private var description: String {
-        SpineStoneDescription.text(moment, names: context.page.soulNames, order: context.soulOrder,
+        let text = SpineStoneDescription.text(moment, names: context.page.soulNames, order: context.soulOrder,
                                    calendar: SpineCalendar.current, locale: SpineStrings.appLocale,
                                    dateLocale: SpineStrings.dateLocale)
+        // A voice note is mentioned after the sentence; the mark itself is hidden inside the slot.
+        return moment.hasVoice ? "\(text) \(SpineCopy.voiceA11y(locale: SpineStrings.appLocale))." : text
     }
 
     var body: some View {

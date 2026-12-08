@@ -25,6 +25,8 @@ enum SpineCopy {
     }
 
     static func still(locale: Locale) -> String { SpineStrings.string("path.spine.still", locale: locale) }
+    /// A moment that carries a voice note: the Path's waveform mark, for VoiceOver.
+    static func voiceA11y(locale: Locale) -> String { SpineStrings.string("path.spine.voiceA11y", locale: locale) }
     static func untitled(locale: Locale) -> String { SpineStrings.string("path.spine.untitled", locale: locale) }
     static func photoUnavailable(locale: Locale) -> String {
         SpineStrings.string("path.spine.photoUnavailable", locale: locale)
