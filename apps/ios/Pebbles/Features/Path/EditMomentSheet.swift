@@ -132,18 +132,22 @@ struct EditMomentSheet: View {
             // A photo still loading must open nothing once the sheet is gone.
             pickGate.clear()
             pendingCrop = nil
+            // The voice's safety net, for any dismissal that skipped Cancel. It
+            // runs only when the sheet itself is going away without a save, never
+            // for the crop editor, the photo picker or the recorder over it.
+            // Idempotent: deletes only a pending voice's files, never a saved note's.
+            if EditMomentSheetLogic.shouldCleanUpVoiceOnDisappear(
+                didSave: didSave,
+                isCropping: cropping != nil,
+                showsVoiceRecorder: showsVoiceRecorder,
+                isPhotoPickerOnScreen: isPickerOnScreen
+            ), let voices, let userId = currentUserId {
+                Task { await voices.cancelAndCleanup(userId: userId) }
+            }
             // Safety net for any dismissal that skipped Cancel. Idempotent:
             // deletes only a pending photo, never the saved or committed one.
             guard let snaps, !snaps.isCommitted, let userId = currentUserId else { return }
             Task { await snaps.cancelAndCleanup(userId: userId) }
-        }
-        .onDisappear {
-            // Safety net for any dismissal that skipped Cancel, gated by the
-            // save flag: after a save the voice belongs to the moment. The
-            // recorder sheet over this one is not a dismissal. Idempotent:
-            // deletes only a pending voice's files, never a saved note's.
-            guard !didSave, !showsVoiceRecorder, let voices, let userId = currentUserId else { return }
-            Task { await voices.cancelAndCleanup(userId: userId) }
         }
         .task {
             if voices == nil {
@@ -359,13 +363,19 @@ struct EditMomentSheet: View {
             _ = try await MomentsService(client: supabase.client).saveMoment(payload)
             snaps.markCommitted()
             didSave = true
-            // The voice: files of the notes the form detached, then the pending
-            // voice becomes the saved note, the player lets go, and the local
-            // recording goes. A failed save does none of it.
-            await voices.purgeDetached()
-            voices.markSaved(userId: userId)
-            voicePlayer.stop()
-            voices.discardLocalFiles()
+            // The voice, after a successful save only: the player lets go now;
+            // then, off the sheet's lifetime like the photo's purge, the files of
+            // the notes the form detached, the pending voice becoming the saved
+            // note, and the local recording going, in that order. The task holds
+            // the coordinator and the player, not the view.
+            let player = voicePlayer
+            player.stop()
+            Task {
+                await voices.purgeDetached()
+                voices.markSaved(userId: userId)
+                player.stop()
+                voices.discardLocalFiles()
+            }
             // R6: the rows are gone; now the files, best-effort and without
             // holding the sheet open.
             Task { await snaps.purgeDetached(detachedAtSave) }
