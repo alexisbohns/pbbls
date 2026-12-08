@@ -26,6 +26,12 @@ enum VoiceRecorderSheetLogic {
     static func shouldResetDenied(phase: ScenePhase, didOpenSettings: Bool, state: VoiceRecorder.State) -> Bool {
         phase == .active && didOpenSettings && state == .denied
     }
+
+    /// A swipe down must not close the sheet while it records: that would
+    /// throw away up to a minute without a question. Cancel still discards.
+    static func blocksSwipeDismiss(state: VoiceRecorder.State) -> Bool {
+        state == .recording
+    }
 }
 
 /// The player row's seek line, as pure functions.

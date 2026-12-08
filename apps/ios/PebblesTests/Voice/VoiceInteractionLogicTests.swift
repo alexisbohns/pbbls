@@ -46,6 +46,15 @@ struct VoiceRecorderSheetLogicTests {
         #expect(!VoiceRecorderSheetLogic.shouldResetDenied(phase: .inactive, didOpenSettings: true, state: .denied))
         #expect(!VoiceRecorderSheetLogic.shouldResetDenied(phase: .background, didOpenSettings: true, state: .denied))
     }
+
+    @Test("a swipe cannot close the sheet while it records, and can in every other state")
+    func swipeDismissBlockedOnlyWhileRecording() {
+        #expect(VoiceRecorderSheetLogic.blocksSwipeDismiss(state: .recording))
+        let others: [VoiceRecorder.State] = [.idle, .finished(recorded), .denied, .failed]
+        for state in others {
+            #expect(!VoiceRecorderSheetLogic.blocksSwipeDismiss(state: state))
+        }
+    }
 }
 
 @Suite("Voice seek logic")
