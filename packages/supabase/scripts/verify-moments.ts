@@ -22,7 +22,7 @@
  *   6. delete_pebble keeps the moment; delete_moment removes all and reverses karma.
  *
  * Run: set -a; . ./.env; set +a; npm run db:verify:moments --workspace=packages/supabase
- * Expected: `Summary: passed=61 failed=0` (61 executed checks, a loop counting per iteration, each if/else pair counting once — recount if you add one).
+ * Expected: `Summary: passed=62 failed=0` (62 executed checks, a loop counting per iteration, each if/else pair counting once — recount if you add one).
  * A founding write that fails (first save_moment, first complete_pebble, the
  * collection insert) aborts the run with one `✗ aborted:` line instead of a
  * cascade of dependent reds.
@@ -273,9 +273,11 @@ try {
   const { data: pathVoice } = await a.rpc("path_moments");
   const pathVoiceRows = (pathVoice ?? []) as Array<{ id: string; has_voice: boolean }>;
   check("path_moments has_voice is true on a voiced moment",
-    pathVoiceRows.find((r) => r.id === voiceMoment)?.has_voice === true);
+    pathVoiceRows.find((r) => r.id === voiceMoment)?.has_voice === true,
+    JSON.stringify(pathVoiceRows.find((r) => r.id === voiceMoment) ?? pathVoice));
   check("path_moments has_voice is false on a moment without a voice note",
-    pathVoiceRows.find((r) => r.id === momentId)?.has_voice === false);
+    pathVoiceRows.find((r) => r.id === momentId)?.has_voice === false,
+    JSON.stringify(pathVoiceRows.find((r) => r.id === momentId) ?? pathVoice));
 
   // Cross-user: momentId's pebble is public here, so bob can read the moment. The
   // harness has no connected pair; the same RLS gate (voice_notes_select is owner-only)
@@ -284,6 +286,10 @@ try {
   const voiceX = crypto.randomUUID();
   const attachX = await a.rpc("save_moment", { payload: { id: momentId, voice: voiceFor(alice.id, voiceX) } });
   if (attachX.error) throw new Error(`save_moment (voice on the public moment): ${attachX.error.message}`);
+  // Prove the voice is attached first, or bob's null below would pass on a no-op attach.
+  const { data: aliceFull } = await a.from("v_moments_full").select("voice").eq("id", momentId).single();
+  check("the owner reads the voice just attached to the public moment",
+    aliceFull?.voice?.id === voiceX, JSON.stringify(aliceFull));
   const { data: bobFull } = await b.from("v_moments_full").select("id, voice").eq("id", momentId);
   check("another user reading a voiced moment gets voice === null",
     (bobFull ?? []).length === 1 && bobFull![0].voice === null, JSON.stringify(bobFull));

@@ -164,7 +164,7 @@ async function sweepTarget(
     for (let i = 0; i < rows.length; i += REMOVE_BATCH) {
       const batch = rows.slice(i, i + REMOVE_BATCH).map((r) => r.name);
       const { data: removed, error: removeError } = await client.storage.from(target.bucket).remove(batch);
-      if (removeError) throw new Error(`remove failed: ${removeError.message}`);
+      if (removeError) throw new Error(`remove on ${target.bucket} failed: ${removeError.message}`);
       for (const obj of removed ?? []) {
         removedThisPass += 1;
         counts.deleted_count += 1;

@@ -395,16 +395,18 @@ Deno.test("the HTTP response keeps the seven fields the nightly reads, and adds 
 
 Deno.test("a remove on the voice bucket that stalls twice stops the sweep", async () => {
   const voices = voiceRows(2);
-  const { client } = fakeClient({
+  const { client, calls } = fakeClient({
     listings: [[]],
     voiceListings: [voices],
     alreadyGone: new Set(voices.map((r) => r.name)),
   });
-  let threw = false;
+  let caught: unknown = null;
   try {
     await runSweep(client, LIVE);
-  } catch {
-    threw = true;
+  } catch (err) {
+    caught = err;
   }
-  assert(threw);
+  assert(caught instanceof SweepError);
+  // One stalled pass is tolerated as a race; the second one stops the sweep.
+  assertEquals(calls.remove.filter((c) => c.bucket === "pebbles-voice").length, 2);
 });
