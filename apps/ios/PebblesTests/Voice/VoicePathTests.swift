@@ -15,3 +15,27 @@ struct VoicePathTests {
             == "6f7265ea-320e-4231-b94c-1f3f37bdf18c/02886352-41ed-44fd-85d9-4211eefaffa3/voice.m4a")
     }
 }
+
+/// The size guard in front of the voice upload (#1728): the bucket takes
+/// 1 to 1 048 576 bytes, so anything else is refused before the network.
+@Suite("Voice upload size guard")
+struct VoiceUploadValidationTests {
+
+    @Test("zero bytes is an empty file")
+    func empty() {
+        #expect(throws: VoiceUploadError.emptyFile) { try PebbleVoiceRepository.validate(byteCount: 0) }
+    }
+
+    @Test("one byte and exactly the cap are accepted")
+    func bounds() throws {
+        try PebbleVoiceRepository.validate(byteCount: 1)
+        try PebbleVoiceRepository.validate(byteCount: 1_048_576)
+    }
+
+    @Test("one byte over the cap is refused")
+    func tooLarge() {
+        #expect(throws: VoiceUploadError.fileTooLarge(byteCount: 1_048_577)) {
+            try PebbleVoiceRepository.validate(byteCount: 1_048_577)
+        }
+    }
+}

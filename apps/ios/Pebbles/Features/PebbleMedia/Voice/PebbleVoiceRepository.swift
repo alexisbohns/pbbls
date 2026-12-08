@@ -20,6 +20,12 @@ enum VoicePath {
     }
 }
 
+/// Why a voice file was refused before any network call.
+enum VoiceUploadError: Error, Equatable {
+    case emptyFile
+    case fileTooLarge(byteCount: Int)
+}
+
 /// Storage operations for `pebbles-voice`. Stateless except for the injected
 /// `SupabaseClient`. Errors propagate; callers decide whether to retry, surface
 /// to the user, or fire-and-forget.
@@ -27,6 +33,10 @@ enum VoicePath {
 struct PebbleVoiceRepository: PebbleVoiceRepositoryProtocol {
 
     private static let bucketId = "pebbles-voice"
+    /// What the bucket's `allowed_mime_types` accepts.
+    nonisolated static let contentType = "audio/mp4"
+    /// The bucket's `file_size_limit`.
+    nonisolated static let maxBytes = 1_048_576
     private static let signedUrlTTL: Int = 3600    // 1 h
     private static let logger = Logger(subsystem: "app.pbbls.ios", category: "voice-repo")
 
@@ -34,14 +44,26 @@ struct PebbleVoiceRepository: PebbleVoiceRepositoryProtocol {
 
     /// Upload the recorded file at `{user}/{voice}/voice.m4a`. Never an upsert:
     /// the bucket has no update policy, so a retry that finds the object there
-    /// already is a conflict the caller decides about.
+    /// already is a conflict the caller decides about. A missing, empty or
+    /// oversize file throws before or instead of a successful upload.
     func upload(fileURL: URL, voiceId: UUID, userId: UUID) async throws {
+        let data = try await Task.detached { try Data(contentsOf: fileURL) }.value
+        try Self.validate(byteCount: data.count)
         let path = VoicePath.make(userId: userId, voiceId: voiceId)
+        // `data:`, not `fileURL:`: the library ignores `contentType` for a URL
+        // and derives the part's type from the extension (`audio/x-m4a` for
+        // .m4a), which the bucket's `audio/mp4` allow-list rejects.
         _ = try await client.storage.from(Self.bucketId).upload(
             path,
-            fileURL: fileURL,
-            options: FileOptions(contentType: "audio/mp4", upsert: false)
+            data: data,
+            options: FileOptions(contentType: Self.contentType, upsert: false)
         )
+    }
+
+    /// Refuses what the bucket would: an empty file, or one over the size cap.
+    nonisolated static func validate(byteCount: Int) throws {
+        guard byteCount > 0 else { throw VoiceUploadError.emptyFile }
+        guard byteCount <= maxBytes else { throw VoiceUploadError.fileTooLarge(byteCount: byteCount) }
     }
 
     /// Best-effort cleanup of a voice note's file. Logs failures but does not
