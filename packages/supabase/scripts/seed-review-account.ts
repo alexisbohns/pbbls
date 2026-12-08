@@ -44,7 +44,7 @@ const RECREATE = Deno.args.includes("--recreate");
 // The versions the native consent gates require (apps/ios/Pebbles/Services/LegalVersions.swift
 // and Android's twin). health_data and age_assurance are recorded against the privacy version.
 const TERMS_VERSION = "1.2.0";
-const PRIVACY_VERSION = "1.5.0";
+const PRIVACY_VERSION = "1.6.0";
 const CONSENTS: { kind: string; version: string }[] = [
   { kind: "terms", version: TERMS_VERSION },
   { kind: "privacy", version: PRIVACY_VERSION },
