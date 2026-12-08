@@ -23,7 +23,7 @@ extension References {
         private static func sheet(_ state: VoiceRecorder.State, remaining: Int) -> some View {
             VoiceRecorderContent(
                 state: state, remainingSeconds: remaining,
-                onStart: {}, onStop: {}, onOpenSettings: {}
+                onStart: {}, onStop: {}, onOpenSettings: {}, scrolls: false
             )
             .frame(width: ReferenceConfig.phoneWidth, height: sheetHeight)
             .background(Color.pebbles.surface)
@@ -39,7 +39,8 @@ extension References {
                 onPlay: {}, onSeek: { _ in },
                 onRedo: withControls ? {} : nil,
                 onRemove: withControls ? {} : nil,
-                onRetry: upload == .failed ? {} : nil
+                onRetry: upload == .failed ? {} : nil,
+                animatesSpinner: false
             )
             .padding(Spacing.lg)
             .frame(width: ReferenceConfig.phoneWidth, alignment: .leading)
@@ -57,6 +58,14 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func sheetRecording(scheme: ReferenceScheme) {
             ReferenceImage.assertMatches(Self.sheet(.recording, remaining: 42), named: "sheetRecording",
+                                         config: Self.config(scheme))
+        }
+
+        /// Handed over: the countdown frozen, no button.
+        @Test(arguments: ReferenceScheme.allCases)
+        func sheetFinished(scheme: ReferenceScheme) {
+            let recorded = RecordedVoice(fileURL: URL(fileURLWithPath: "/dev/null"), durationMs: 17_000)
+            ReferenceImage.assertMatches(Self.sheet(.finished(recorded), remaining: 43), named: "sheetFinished",
                                          config: Self.config(scheme))
         }
 

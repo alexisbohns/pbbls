@@ -20,6 +20,8 @@ struct VoiceRecorderSheet: View {
     @State private var recorder = VoiceRecorder(capture: SystemVoiceCapture())
     /// True once the sheet has handed its recording over or been cancelled.
     @State private var isHandled = false
+    /// Set when the user goes to Settings from the denied message.
+    @State private var didOpenSettings = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -27,7 +29,7 @@ struct VoiceRecorderSheet: View {
             VoiceRecorderContent(
                 state: recorder.state,
                 remainingSeconds: recorder.remainingSeconds,
-                onStart: { Task { await recorder.start() } },
+                onStart: start,
                 onStop: { recorder.stop() },
                 onOpenSettings: openSettings
             )
@@ -38,7 +40,7 @@ struct VoiceRecorderSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .pebblesScreen()
         .onChange(of: recorder.state) { _, state in
@@ -49,7 +51,13 @@ struct VoiceRecorderSheet: View {
         // Coming back from Settings with the microphone allowed: start over from
         // the record button instead of leaving the old refusal on screen.
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active, recorder.state == .denied { recorder.discard() }
+            let reset = VoiceRecorderSheetLogic.shouldResetDenied(
+                phase: phase, didOpenSettings: didOpenSettings, state: recorder.state
+            )
+            if reset {
+                didOpenSettings = false
+                recorder.discard()
+            }
         }
         .onDisappear {
             guard !isHandled else { return }
@@ -57,6 +65,12 @@ struct VoiceRecorderSheet: View {
             recorder.discard()
             onCancel()
         }
+    }
+
+    /// Never once the recording has been handed over: starting deletes the file.
+    private func start() {
+        guard VoiceRecorderSheetLogic.canStart(state: recorder.state, isHandled: isHandled) else { return }
+        Task { await recorder.start() }
     }
 
     private func cancel() {
@@ -68,6 +82,7 @@ struct VoiceRecorderSheet: View {
 
     private func openSettings() {
         guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        didOpenSettings = true
         UIApplication.shared.open(url)
     }
 }
@@ -80,10 +95,26 @@ struct VoiceRecorderContent: View {
     let onStart: () -> Void
     let onStop: () -> Void
     let onOpenSettings: () -> Void
+    /// The reference render cannot draw a `ScrollView`; the app always scrolls
+    /// (at accessibility sizes the message and the button outgrow the detent).
+    var scrolls = true
 
     @ScaledMetric(relativeTo: .largeTitle) private var recordSide: CGFloat = 88
 
     var body: some View {
+        if scrolls {
+            GeometryReader { proxy in
+                ScrollView {
+                    column.frame(minHeight: proxy.size.height, alignment: .top)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            }
+        } else {
+            column.frame(maxHeight: .infinity, alignment: .top)
+        }
+    }
+
+    private var column: some View {
         VStack(spacing: Spacing.xl) {
             Text("Say it")
                 .pebblesFont(.headline)
@@ -96,7 +127,7 @@ struct VoiceRecorderContent: View {
         .padding(.horizontal, Spacing.lg)
         .padding(.top, Spacing.md)
         .padding(.bottom, Spacing.lg)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder
@@ -107,6 +138,10 @@ struct VoiceRecorderContent: View {
                 countdown
                 stopButton
             }
+        case .finished:
+            // Handed over: nothing to tap while the sheet closes. Starting again
+            // would delete the file the upload now owns.
+            countdown
         case .denied:
             VStack(spacing: Spacing.lg) {
                 Text("Pebbles can't use the microphone. Allow it in Settings to record a voice.")
@@ -126,7 +161,7 @@ struct VoiceRecorderContent: View {
                     .fixedSize(horizontal: false, vertical: true)
                 recordButton
             }
-        case .idle, .finished:
+        case .idle:
             recordButton
         }
     }

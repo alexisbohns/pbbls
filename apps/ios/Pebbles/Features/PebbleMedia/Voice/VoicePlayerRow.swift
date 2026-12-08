@@ -105,6 +105,8 @@ struct VoicePlayerRowContent: View {
     let onRedo: (() -> Void)?
     let onRemove: (() -> Void)?
     let onRetry: (() -> Void)?
+    /// False in the reference renders: the wait arc then stands still at a fixed angle.
+    var animatesSpinner = true
 
     /// The play glyph's side: the photo row's 44 pt hit target.
     @ScaledMetric(relativeTo: .body) private var playSide: CGFloat = 44
@@ -142,7 +144,7 @@ struct VoicePlayerRowContent: View {
     @ViewBuilder
     private var leading: some View {
         if isUploading || playerState == .loading {
-            VoiceSpinner().frame(width: playSide, height: playSide)
+            VoiceSpinner(animated: animatesSpinner).frame(width: playSide, height: playSide)
         } else if hasFailed {
             PbblsGlyphView(.waveform, size: 24, style: AnyShapeStyle(Color.pebbles.onSurfaceVariant))
                 .frame(width: playSide, height: playSide)
@@ -180,6 +182,7 @@ struct VoicePlayerRowContent: View {
             Button("Retry", action: onRetry)
                 .pebblesFont(.subhead)
                 .foregroundStyle(Color.pebbles.primary)
+                .frame(minWidth: 44, minHeight: 44)
         }
         if let onRedo {
             Button(action: onRedo) {
@@ -211,9 +214,10 @@ struct VoicePlayerRowContent: View {
 }
 
 /// The wait indicator in the play slot: the photo row's 270 degree arc, turning
-/// slowly (still under Reduce Motion). A `ProgressView` is UIKit-backed and
-/// cannot be drawn by the reference render.
+/// slowly when `animated` (still under Reduce Motion, and still in the reference
+/// renders). A `ProgressView` is UIKit-backed and cannot be drawn by them.
 private struct VoiceSpinner: View {
+    let animated: Bool
     @State private var angle = -90.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -223,7 +227,7 @@ private struct VoiceSpinner: View {
             .frame(width: 28, height: 28)
             .rotationEffect(.degrees(angle))
             .onAppear {
-                guard !reduceMotion else { return }
+                guard animated, !reduceMotion else { return }
                 withAnimation(.linear(duration: 1).repeatForever(autoreverses: false)) { angle = 270 }
             }
     }
@@ -252,10 +256,22 @@ private struct VoiceProgressLine: View {
             .frame(height: Self.thickness)
             .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 0).onChanged { value in
-                    guard isEnabled, width > 0 else { return }
-                    onSeek(min(max(value.location.x / width, 0), 1))
+            // A tap seeks; a drag seeks only while it runs sideways. Simultaneous
+            // and with a small minimum distance, so a vertical swipe that starts
+            // on the line still scrolls the page or dismisses the sheet.
+            .simultaneousGesture(
+                SpatialTapGesture().onEnded { value in
+                    guard isEnabled, let fraction = VoiceSeekLogic.fraction(x: value.location.x, width: width)
+                    else { return }
+                    onSeek(fraction)
+                }
+            )
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 8).onChanged { value in
+                    guard isEnabled, VoiceSeekLogic.isHorizontal(translation: value.translation),
+                          let fraction = VoiceSeekLogic.fraction(x: value.location.x, width: width)
+                    else { return }
+                    onSeek(fraction)
                 }
             )
         }
