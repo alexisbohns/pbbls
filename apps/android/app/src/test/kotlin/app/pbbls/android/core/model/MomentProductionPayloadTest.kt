@@ -1,11 +1,15 @@
 package app.pbbls.android.core.model
 
+import app.pbbls.android.core.data.DeleteMomentResult
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,6 +26,10 @@ import java.time.Instant
  * Every body is checked against its captured byte length first, so an editor
  * that trims the trailing spaces inside the raw strings fails here, not silently.
  * The ids belong to a throwaway account deleted at the end of the capture.
+ *
+ * The voice-note bodies (#1727) were captured on 2026-12-08 the same way: they
+ * prove today's decoders tolerate the trailing `voice` / `has_voice` keys and the
+ * `voice_storage_paths` result key before any client reads them.
  */
 class MomentProductionPayloadTest {
     // supabase-kt's default decoder configuration.
@@ -38,6 +46,10 @@ class MomentProductionPayloadTest {
         assertEquals(4, RESOLVE_PEBBLE_GLYPH_UNKNOWN_ID.length)
         assertEquals(38, SAVE_MOMENT_NAMED.length)
         assertEquals(38, COMPLETE_PEBBLE.length)
+        assertEquals(394, V_MOMENTS_FULL_VOICED.length)
+        assertEquals(216, V_MOMENTS_FULL_VOICE_NULL.length)
+        assertEquals(440, PATH_MOMENTS_WITH_VOICE.length)
+        assertEquals(133, DELETE_MOMENT_WITH_VOICE.length)
     }
 
     @Test
@@ -173,6 +185,49 @@ class MomentProductionPayloadTest {
         assertEquals(PEBBLE_ID, json.decodeFromString<String>(COMPLETE_PEBBLE))
     }
 
+    @Test
+    fun `voice key is ignored by today's decoder`() {
+        for (body in listOf(V_MOMENTS_FULL_VOICED, V_MOMENTS_FULL_VOICE_NULL)) {
+            // The body really carries the key, so equality below is not vacuous.
+            assertTrue(body.contains("\"voice\":"))
+            val stripped = withoutKey(body, "voice")
+            assertFalse(stripped.contains("\"voice\""))
+            val withVoice = json.decodeFromString<List<MomentDetail>>(body).single()
+            assertEquals(json.decodeFromString<List<MomentDetail>>(stripped).single(), withVoice)
+        }
+        assertEquals(VOICED_ID, json.decodeFromString<List<MomentDetail>>(V_MOMENTS_FULL_VOICED).single().id)
+        assertEquals(VOICE_NULL_ID, json.decodeFromString<List<MomentDetail>>(V_MOMENTS_FULL_VOICE_NULL).single().id)
+    }
+
+    @Test
+    fun `has_voice is ignored by today's path decoder`() {
+        assertTrue(PATH_MOMENTS_WITH_VOICE.contains("\"has_voice\":true"))
+        assertTrue(PATH_MOMENTS_WITH_VOICE.contains("\"has_voice\":false"))
+        val stripped = withoutKey(PATH_MOMENTS_WITH_VOICE, "has_voice")
+        assertFalse(stripped.contains("has_voice"))
+        val rows = json.decodeFromString<List<PathMoment>>(PATH_MOMENTS_WITH_VOICE)
+        assertEquals(listOf(VOICED_ID, VOICE_NULL_ID), rows.map { it.id })
+        assertEquals(json.decodeFromString<List<PathMoment>>(stripped), rows)
+    }
+
+    // DeleteMomentResult is internal to the module and decodeAs() applies supabase-kt's
+    // default decoder configuration, so this decodes with the same type and configuration.
+    @Test
+    fun `delete_moment result tolerates voice_storage_paths`() {
+        val result = json.decodeFromString<DeleteMomentResult>(DELETE_MOMENT_WITH_VOICE)
+        assertTrue(result.storagePaths.isEmpty())
+    }
+
+    private fun withoutKey(
+        body: String,
+        key: String,
+    ): String =
+        JsonArray(
+            json.parseToJsonElement(body).jsonArray.map { row ->
+                JsonObject(row.jsonObject.filterKeys { it != key })
+            },
+        ).toString()
+
     private fun assertCommunityGlyph(glyph: PebbleGlyph) {
         assertEquals("fcdf4f49-f94b-49ca-aba6-e6c6f6837e81", glyph.id)
         assertEquals("domain:community", glyph.name)
@@ -239,5 +294,30 @@ class MomentProductionPayloadTest {
         // POST rpc/complete_pebble {payload:{moment_id, emotion_id, …}} — HTTP 200.
         const val COMPLETE_PEBBLE =
             """"e4ee586b-c229-4a7e-ab7d-bc820e51e1a5""""
+
+        const val VOICED_ID = "da733068-331e-4152-b382-551fe60f1328"
+        const val VOICE_NULL_ID = "1ef1025f-74da-4e82-939f-0edcbc94636b"
+
+        // GET v_moments_full?select=id,name,description,happened_at,created_at,snaps,pebble,voice&id=eq.<voiced> — HTTP 200.
+        // The columns are `MomentReadService.COLUMNS` plus the new trailing `voice`.
+        @Suppress("ktlint:standard:max-line-length") // one-line body, kept byte for byte
+        const val V_MOMENTS_FULL_VOICED =
+            """[{"id":"da733068-331e-4152-b382-551fe60f1328","name":"Voice note on the train","description":null,"happened_at":"2026-12-08T08:15:00+00:00","created_at":"2026-12-08T00:36:37.075622+00:00","snaps":[],"pebble":null,"voice":{"id": "02886352-41ed-44fd-85d9-4211eefaffa3", "duration_ms": 42000, "storage_path": "6f7265ea-320e-4231-b94c-1f3f37bdf18c/02886352-41ed-44fd-85d9-4211eefaffa3/voice.m4a"}}]"""
+
+        // Same select, id=eq.<voiceless> — HTTP 200, an explicit `"voice":null`.
+        @Suppress("ktlint:standard:max-line-length") // one-line body, kept byte for byte
+        const val V_MOMENTS_FULL_VOICE_NULL =
+            """[{"id":"1ef1025f-74da-4e82-939f-0edcbc94636b","name":"Quiet morning","description":null,"happened_at":"2026-12-08T07:00:00+00:00","created_at":"2026-12-08T00:36:37.14683+00:00","snaps":[],"pebble":null,"voice":null}]"""
+
+        // POST rpc/path_moments {} — HTTP 200, with the trailing `has_voice`.
+        @Suppress("ktlint:standard:max-line-length") // one-line body, kept byte for byte
+        const val PATH_MOMENTS_WITH_VOICE =
+            """[{"id":"da733068-331e-4152-b382-551fe60f1328","name":"Voice note on the train","happened_at":"2026-12-08T08:15:00+00:00","created_at":"2026-12-08T00:36:37.075622+00:00","first_snap_path":null,"pebble":null,"has_voice":true}, 
+ {"id":"1ef1025f-74da-4e82-939f-0edcbc94636b","name":"Quiet morning","happened_at":"2026-12-08T07:00:00+00:00","created_at":"2026-12-08T00:36:37.14683+00:00","first_snap_path":null,"pebble":null,"has_voice":false}]"""
+
+        // POST rpc/delete_moment {p_moment_id:<voiced>} — HTTP 200, with `voice_storage_paths`.
+        @Suppress("ktlint:standard:max-line-length") // one-line body, kept byte for byte
+        const val DELETE_MOMENT_WITH_VOICE =
+            """{"storage_paths": [], "voice_storage_paths": ["6f7265ea-320e-4231-b94c-1f3f37bdf18c/02886352-41ed-44fd-85d9-4211eefaffa3/voice.m4a"]}"""
     }
 }
