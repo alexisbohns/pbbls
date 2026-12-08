@@ -104,6 +104,67 @@ struct VoiceUploadCoordinatorTests {
         #expect(repo.uploads.count == 3)
     }
 
+    @Test("a retry that finds the object already stored counts as uploaded")
+    func alreadyStoredAfterALostResponseIsUploaded() async throws {
+        let repo = FakeVoiceRepository()
+        repo.uploadResults = [
+            .failure(URLError(.timedOut)),
+            .failure(VoiceUploadError.alreadyExists)
+        ]
+        let coordinator = makeCoordinator(repo)
+        coordinator.attach(try makeRecording(), userId: userId)
+        await coordinator.settleUploads()
+
+        let voice = try #require(pendingVoice(coordinator))
+        #expect(voice.state == .uploaded)
+        #expect(!coordinator.hasFailed)
+        #expect(coordinator.payloadVoice(userId: userId) != nil)
+        #expect(repo.uploads.count == 2)
+        #expect(repo.deletedPaths.isEmpty)
+    }
+
+    @Test("a manual retry that finds the object already stored recovers")
+    func manualRetryAfterALandedUploadRecovers() async throws {
+        let repo = FakeVoiceRepository()
+        repo.uploadResults = [.failure(URLError(.timedOut)), .failure(URLError(.timedOut))]
+        let coordinator = makeCoordinator(repo)
+        coordinator.attach(try makeRecording(), userId: userId)
+        await coordinator.settleUploads()
+        #expect(coordinator.hasFailed)
+
+        repo.uploadResults = [.failure(VoiceUploadError.alreadyExists)]
+        coordinator.retryCurrent(userId: userId)
+        await coordinator.settleUploads()
+
+        #expect(pendingVoice(coordinator)?.state == .uploaded)
+        #expect(coordinator.payloadVoice(userId: userId) != nil)
+    }
+
+    @Test("a voice replaced during the retry delay is not retried")
+    func supersededVoiceIsNotRetried() async throws {
+        let repo = FakeVoiceRepository()
+        let coordinator = makeCoordinator(repo)
+        let second = try makeRecording(durationMs: 2_000)
+        var firstId: UUID?
+        repo.uploadResults = [.failure(FakeVoiceFailure(tag: "first"))]
+        repo.onUpload = { [userId] id in
+            repo.onUpload = nil
+            firstId = id
+            coordinator.attach(second, userId: userId)
+        }
+
+        coordinator.attach(try makeRecording(), userId: userId)
+        await coordinator.settleUploads()
+
+        let first = try #require(firstId)
+        #expect(repo.uploads.filter { $0 == .upload(voiceId: first, userId: userId) }.count == 1)
+        let current = try #require(pendingVoice(coordinator))
+        #expect(current.id != first)
+        #expect(current.state == .uploaded)
+        // Whatever the failed attempt may have left behind goes.
+        #expect(repo.deletedPaths == [VoicePath.make(userId: userId, voiceId: first)])
+    }
+
     @Test("the first failure is retried once by itself")
     func oneAutomaticRetry() async throws {
         let repo = FakeVoiceRepository()
@@ -291,29 +352,27 @@ struct VoiceUploadCoordinatorTests {
 
     // MARK: - Cancel and discard
 
-    @Test("cancelling deletes a pending upload")
-    func cancelAndCleanupDeletesAPendingUpload() async throws {
-        let repo = FakeVoiceRepository()
-        let coordinator = makeCoordinator(repo)
+    @Test("cancelling deletes a pending upload but never an existing note")
+    func cancelAndCleanupDeletesAPendingUploadButNeverAnExistingNote() async throws {
+        // A pending upload goes: its Storage file and its local recording.
+        let pendingRepo = FakeVoiceRepository()
+        let pending = makeCoordinator(pendingRepo)
         let recording = try makeRecording()
-        coordinator.attach(recording, userId: userId)
-        await coordinator.settleUploads()
-        let voice = try #require(pendingVoice(coordinator))
+        pending.attach(recording, userId: userId)
+        await pending.settleUploads()
+        let voice = try #require(pendingVoice(pending))
 
-        await coordinator.cancelAndCleanup(userId: userId)
+        await pending.cancelAndCleanup(userId: userId)
 
-        #expect(coordinator.formVoice == nil)
-        #expect(repo.deletedPaths == [VoicePath.make(userId: userId, voiceId: voice.id)])
+        #expect(pending.formVoice == nil)
+        #expect(pendingRepo.deletedPaths == [VoicePath.make(userId: userId, voiceId: voice.id)])
         #expect(!exists(recording.fileURL))
-    }
 
-    @Test("cancelling never deletes a saved note, even one the form detached")
-    func cancelAndCleanupNeverDeletesAnExistingNote() async throws {
+        // An existing note stays, even one the form detached or replaced.
         let repo = FakeVoiceRepository()
         let note = makeNote()
-        let coordinator = makeCoordinator(repo, initialVoice: note)
-
-        await coordinator.cancelAndCleanup(userId: userId)
+        let untouched = makeCoordinator(repo, initialVoice: note)
+        await untouched.cancelAndCleanup(userId: userId)
         #expect(repo.calls.isEmpty)
 
         let detaching = makeCoordinator(repo, initialVoice: note)
@@ -367,5 +426,134 @@ struct VoiceUploadCoordinatorTests {
         #expect(!exists(recording.fileURL))
         #expect(repo.deletedPaths.isEmpty)
         #expect(coordinator.payloadVoice(userId: userId)?.id == before.id)
+    }
+
+    // MARK: - After the save
+
+    private func savedCoordinator(
+        _ repo: FakeVoiceRepository,
+        initialVoice: VoiceNote? = nil,
+        recording: RecordedVoice
+    ) async throws -> (VoiceUploadCoordinator, AttachedVoice) {
+        let coordinator = makeCoordinator(repo, initialVoice: initialVoice)
+        coordinator.attach(recording, userId: userId)
+        await coordinator.settleUploads()
+        let voice = try #require(pendingVoice(coordinator))
+        return (coordinator, voice)
+    }
+
+    @Test("marking saved turns the uploaded voice into the saved note")
+    func markSavedMakesTheVoiceExisting() async throws {
+        let repo = FakeVoiceRepository()
+        let recording = try makeRecording(durationMs: 6_000)
+        let (coordinator, voice) = try await savedCoordinator(repo, recording: recording)
+
+        coordinator.markSaved(userId: userId)
+
+        let expected = VoiceNote(
+            id: voice.id,
+            storagePath: VoicePath.make(userId: userId, voiceId: voice.id),
+            durationMs: 6_000
+        )
+        #expect(coordinator.formVoice == .existing(expected))
+        #expect(coordinator.payloadVoice(userId: userId) == nil)
+        #expect(!coordinator.removedExisting)
+        #expect(!coordinator.isBlocking)
+        // The recording stays playable until it is discarded.
+        #expect(coordinator.localPlaybackURL == recording.fileURL)
+        #expect(exists(recording.fileURL))
+
+        coordinator.discardLocalFiles()
+        #expect(!exists(recording.fileURL))
+        #expect(coordinator.localPlaybackURL == nil)
+        #expect(coordinator.formVoice == .existing(expected))
+    }
+
+    @Test("cancelling after the save deletes nothing a saved moment references")
+    func cancelAndCleanupAfterMarkSavedDeletesNothing() async throws {
+        let repo = FakeVoiceRepository()
+        let (coordinator, _) = try await savedCoordinator(repo, recording: try makeRecording())
+        coordinator.markSaved(userId: userId)
+
+        await coordinator.cancelAndCleanup(userId: userId)
+        await coordinator.purgeDetached()
+
+        #expect(repo.deletedPaths.isEmpty)
+    }
+
+    @Test("removing a pending voice after the save deletes nothing")
+    func removePendingAfterMarkSavedDeletesNothing() async throws {
+        let repo = FakeVoiceRepository()
+        let (coordinator, voice) = try await savedCoordinator(repo, recording: try makeRecording())
+        coordinator.markSaved(userId: userId)
+
+        await coordinator.removePending(userId: userId)
+
+        #expect(repo.deletedPaths.isEmpty)
+        guard case .existing(let note) = coordinator.formVoice else {
+            Issue.record("expected the saved note to stay")
+            return
+        }
+        #expect(note.id == voice.id)
+
+        // Removing a saved voice is a detach: no RPC, file after the next save.
+        coordinator.detachExisting()
+        #expect(coordinator.removedExisting)
+        #expect(repo.deletedPaths.isEmpty)
+        await coordinator.purgeDetached()
+        #expect(repo.deletedPaths == [VoicePath.make(userId: userId, voiceId: voice.id)])
+    }
+
+    @Test("a new recording after the save queues the saved note for the next purge")
+    func attachAfterMarkSavedQueuesTheSavedNoteAsDetached() async throws {
+        let repo = FakeVoiceRepository()
+        let firstRecording = try makeRecording()
+        let (coordinator, first) = try await savedCoordinator(repo, recording: firstRecording)
+        coordinator.markSaved(userId: userId)
+
+        coordinator.attach(try makeRecording(), userId: userId)
+        await coordinator.settleUploads()
+        await Task.yield()
+
+        let savedPath = VoicePath.make(userId: userId, voiceId: first.id)
+        #expect(repo.deletedPaths.isEmpty)
+        #expect(!exists(firstRecording.fileURL))
+        #expect(!coordinator.removedExisting)
+        let second = try #require(pendingVoice(coordinator))
+        #expect(second.id != first.id)
+
+        await coordinator.purgeDetached()
+        #expect(repo.deletedPaths == [savedPath])
+    }
+
+    @Test("marking saved while the upload runs changes nothing")
+    func markSavedWhileUploadingIsANoOp() async throws {
+        let repo = FakeVoiceRepository()
+        let coordinator = makeCoordinator(repo)
+        coordinator.attach(try makeRecording(), userId: userId)
+        #expect(coordinator.isUploading)
+
+        coordinator.markSaved(userId: userId)
+
+        #expect(coordinator.isUploading)
+        #expect(pendingVoice(coordinator) != nil)
+        await coordinator.settleUploads()
+        #expect(pendingVoice(coordinator)?.state == .uploaded)
+    }
+
+    @Test("marking saved does nothing for a failed voice or an existing note")
+    func markSavedIgnoresOtherStates() async throws {
+        let note = makeNote()
+        let existing = makeCoordinator(FakeVoiceRepository(), initialVoice: note)
+        existing.markSaved(userId: userId)
+        #expect(existing.formVoice == .existing(note))
+
+        let repo = FakeVoiceRepository()
+        repo.uploadResults = [.failure(FakeVoiceFailure(tag: "a")), .failure(FakeVoiceFailure(tag: "b"))]
+        let failed = makeCoordinator(repo)
+        failed.attach(try makeRecording(), userId: userId)
+        await failed.settleUploads()
+        failed.markSaved(userId: userId)
+        #expect(failed.hasFailed)
     }
 }

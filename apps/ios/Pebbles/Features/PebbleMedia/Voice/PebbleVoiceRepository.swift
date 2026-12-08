@@ -24,6 +24,10 @@ enum VoicePath {
 enum VoiceUploadError: Error, Equatable {
     case emptyFile
     case fileTooLarge(byteCount: Int)
+    /// Storage already holds an object at this path. The path is a UUID only
+    /// one attachment ever writes, so this means an earlier attempt landed and
+    /// its response was lost: the file is there.
+    case alreadyExists
 }
 
 /// Storage operations for `pebbles-voice`. Stateless except for the injected
@@ -53,11 +57,28 @@ struct PebbleVoiceRepository: PebbleVoiceRepositoryProtocol {
         // `data:`, not `fileURL:`: the library ignores `contentType` for a URL
         // and derives the part's type from the extension (`audio/x-m4a` for
         // .m4a), which the bucket's `audio/mp4` allow-list rejects.
-        _ = try await client.storage.from(Self.bucketId).upload(
-            path,
-            data: data,
-            options: FileOptions(contentType: Self.contentType, upsert: false)
-        )
+        do {
+            _ = try await client.storage.from(Self.bucketId).upload(
+                path,
+                data: data,
+                options: FileOptions(contentType: Self.contentType, upsert: false)
+            )
+        } catch where Self.isAlreadyExists(error) {
+            throw VoiceUploadError.alreadyExists
+        }
+    }
+
+    /// Whether `error` is Storage's duplicate-object answer. Storage replies
+    /// `{"statusCode":"409","error":"Duplicate","message":"The resource
+    /// already exists"}`, with HTTP status 409 or, on older servers, 400 (the
+    /// library then throws a decoded `StorageError`); a body it cannot decode
+    /// surfaces as an `HTTPError` carrying the response.
+    nonisolated static func isAlreadyExists(_ error: Error) -> Bool {
+        if let error = error as? StorageError {
+            return error.statusCode == "409" || error.error?.lowercased() == "duplicate"
+        }
+        if let error = error as? HTTPError { return error.response.statusCode == 409 }
+        return false
     }
 
     /// Refuses what the bucket would: an empty file, or one over the size cap.
