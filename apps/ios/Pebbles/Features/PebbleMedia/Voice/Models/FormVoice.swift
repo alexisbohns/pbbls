@@ -11,7 +11,7 @@ struct AttachedVoice: Equatable {
     }
 
     /// Generated client-side for every recording. Becomes both the Storage
-    /// folder name and `moment_voices.id`; never reused, because the bucket has
+    /// folder name and `voice_notes.id`; never reused, because the bucket has
     /// no update policy and a path is written once.
     let id: UUID
 
