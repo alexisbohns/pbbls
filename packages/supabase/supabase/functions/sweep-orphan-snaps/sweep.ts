@@ -2,16 +2,27 @@
  * The sweep-orphan-snaps handler, kept apart from `index.ts` so the tests can
  * drive it with a mocked client and fixed secrets (no network, no env).
  *
- * Which objects are orphans is decided in SQL by
- * `public.list_orphan_snap_files` (20261007131500): no `public.snaps` row naming
- * the file, older than the grace period. This file only authenticates
- * the caller, asks that function, and removes what it returns through the
- * Storage API. A SQL `delete from storage.objects` is refused by Supabase's
+ * Which objects are orphans is decided in SQL, one lister per bucket (TARGETS):
+ * `public.list_orphan_snap_files` (20261007131500) for `pebbles-media` (no
+ * `public.snaps` row naming the file) and `public.list_orphan_voice_files`
+ * (voice_notes_housekeeping) for `pebbles-voice` (no `public.voice_notes` row
+ * naming the file), each older than the grace period. This file only
+ * authenticates the caller, asks those functions, and removes what they return
+ * through the Storage API. A SQL `delete from storage.objects` is refused by Supabase's
  * storage schema, which is why the old `sweep_orphan_snap_files()` never
  * deleted anything (#322).
  */
 
-export const BUCKET = "pebbles-media";
+/**
+ * The orphan listers and the bucket each one reads. Run in this order; the
+ * snaps come first so a failure in the newer voice bucket never hides the
+ * counts of the established one.
+ */
+export const TARGETS = [
+  { fn: "list_orphan_snap_files", bucket: "pebbles-media" },
+  { fn: "list_orphan_voice_files", bucket: "pebbles-voice" },
+] as const;
+export type SweepTarget = (typeof TARGETS)[number];
 /** Storage `remove()` accepts many paths per call; 100 matches delete-account. */
 export const REMOVE_BATCH = 100;
 /** The lister's default, and the floor for a sweep across every account. */
@@ -39,7 +50,7 @@ interface ClientError {
 /** The two calls the sweep makes — a structural subset of SupabaseClient. */
 export interface SweepClient {
   rpc(
-    fn: "list_orphan_snap_files",
+    fn: SweepTarget["fn"],
     args: { p_min_age_seconds: number; p_owner: string | null },
   ): PromiseLike<{ data: OrphanRow[] | null; error: ClientError | null }>;
   storage: {
@@ -55,15 +66,24 @@ export interface SweepOptions {
   owner: string | null;
 }
 
-export interface SweepResult {
-  dry_run: boolean;
-  min_age_seconds: number;
-  owner: string | null;
+export interface BucketCounts {
   /** Orphans found by the first listing (what a dry run would delete). */
   candidate_count: number;
   candidate_bytes: number;
   deleted_count: number;
   bytes_freed: number;
+}
+
+/**
+ * The four counts at the top level are summed across buckets, so the nightly
+ * workflow and anything else reading them keeps its meaning; `by_bucket` is
+ * the breakdown.
+ */
+export interface SweepResult extends BucketCounts {
+  dry_run: boolean;
+  min_age_seconds: number;
+  owner: string | null;
+  by_bucket: Record<string, BucketCounts>;
 }
 
 export interface SweepDeps {
@@ -81,11 +101,12 @@ export class SweepError extends Error {
 }
 
 /**
- * Lists the orphans, then (unless dry-running) removes them in batches of
- * REMOVE_BATCH. Counts come from what Storage reports as removed, so an object
- * a client deleted in the meantime is not counted twice. Stops at the first
- * failed call and throws a SweepError carrying the counts so far: the sweep is
- * idempotent, so the next run picks up the rest.
+ * For each target in TARGETS: lists the orphans, then (unless dry-running)
+ * removes them in batches of REMOVE_BATCH. Counts come from what Storage
+ * reports as removed, so an object a client deleted in the meantime is not
+ * counted twice. Stops at the first failed call, in whichever bucket, and
+ * throws a SweepError carrying the counts so far: the sweep is idempotent, so
+ * the next run picks up the rest.
  */
 export async function runSweep(client: SweepClient, opts: SweepOptions): Promise<SweepResult> {
   const result: SweepResult = {
@@ -96,43 +117,69 @@ export async function runSweep(client: SweepClient, opts: SweepOptions): Promise
     candidate_bytes: 0,
     deleted_count: 0,
     bytes_freed: 0,
+    by_bucket: {},
   };
+  for (const target of TARGETS) {
+    const counts: BucketCounts = { candidate_count: 0, candidate_bytes: 0, deleted_count: 0, bytes_freed: 0 };
+    result.by_bucket[target.bucket] = counts;
+    let failure: Error | null = null;
+    try {
+      await sweepTarget(client, target, opts, counts);
+    } catch (err) {
+      failure = err instanceof Error ? err : new Error(String(err));
+    }
+    // Summed even on failure, so the SweepError's partial result agrees with
+    // by_bucket and carries the buckets that finished before this one.
+    result.candidate_count += counts.candidate_count;
+    result.candidate_bytes += counts.candidate_bytes;
+    result.deleted_count += counts.deleted_count;
+    result.bytes_freed += counts.bytes_freed;
+    if (failure) throw new SweepError(failure.message, result);
+  }
+  return result;
+}
 
+async function sweepTarget(
+  client: SweepClient,
+  target: SweepTarget,
+  opts: SweepOptions,
+  counts: BucketCounts,
+): Promise<void> {
   let stalled = false;
   for (let pass = 0; pass < MAX_PASSES; pass++) {
-    const { data, error } = await client.rpc("list_orphan_snap_files", {
+    const { data, error } = await client.rpc(target.fn, {
       p_min_age_seconds: opts.minAgeSeconds,
       p_owner: opts.owner,
     });
-    if (error) throw new SweepError(`list_orphan_snap_files failed: ${error.message}`, result);
+    if (error) throw new Error(`${target.fn} failed: ${error.message}`);
     const rows = data ?? [];
     if (pass === 0) {
-      result.candidate_count = rows.length;
-      result.candidate_bytes = rows.reduce((sum, r) => sum + (r.size ?? 0), 0);
+      counts.candidate_count = rows.length;
+      counts.candidate_bytes = rows.reduce((sum, r) => sum + (r.size ?? 0), 0);
     }
-    if (opts.dryRun || rows.length === 0) return result;
+    if (opts.dryRun || rows.length === 0) return;
 
     const sizeByName = new Map(rows.map((r) => [r.name, r.size ?? 0]));
     let removedThisPass = 0;
     for (let i = 0; i < rows.length; i += REMOVE_BATCH) {
       const batch = rows.slice(i, i + REMOVE_BATCH).map((r) => r.name);
-      const { data: removed, error: removeError } = await client.storage.from(BUCKET).remove(batch);
-      if (removeError) throw new SweepError(`remove failed: ${removeError.message}`, result);
+      const { data: removed, error: removeError } = await client.storage.from(target.bucket).remove(batch);
+      if (removeError) throw new Error(`remove failed: ${removeError.message}`);
       for (const obj of removed ?? []) {
         removedThisPass += 1;
-        result.deleted_count += 1;
-        result.bytes_freed += sizeByName.get(obj.name) ?? 0;
+        counts.deleted_count += 1;
+        counts.bytes_freed += sizeByName.get(obj.name) ?? 0;
       }
     }
     // One empty pass can be a race (a client removed the files between the
     // listing and the remove). Two in a row means Storage will not remove what
     // the lister keeps returning, which would otherwise loop MAX_PASSES times.
     if (removedThisPass === 0 && stalled) {
-      throw new SweepError(`listed ${rows.length} orphans but storage removed none`, result);
+      throw new Error(`listed ${rows.length} orphans but storage removed none`);
     }
     stalled = removedThisPass === 0;
   }
-  throw new SweepError(`orphans still listed after ${MAX_PASSES} passes`, result);
+  throw new Error(`orphans still listed after ${MAX_PASSES} passes`);
 }
 
 /** Constant-time compare; an empty expected secret never matches. */

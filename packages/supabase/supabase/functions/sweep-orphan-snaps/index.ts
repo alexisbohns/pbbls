@@ -1,11 +1,14 @@
 /**
  * Edge function: sweep-orphan-snaps
  *
- * Ops-only (#322). Deletes `pebbles-media` objects that nothing references any
- * more — no `public.snaps` row naming them, older than 24
- * hours — and reports `deleted_count` / `bytes_freed`. The orphans come from
- * deleted pebbles (the `snaps` cascade cannot reach Storage) and from composes
- * abandoned after upload (client cleanup is best-effort on every surface).
+ * Ops-only (#322). Deletes objects that nothing references any more, in two
+ * buckets — `pebbles-media` (no `public.snaps` row naming them) and
+ * `pebbles-voice` (no `public.voice_notes` row naming them), older than 24
+ * hours — and reports `deleted_count` / `bytes_freed` summed across buckets,
+ * with a `by_bucket` breakdown. The orphans come from deleted pebbles and
+ * moments (the `snaps` and `voice_notes` cascades cannot reach Storage) and
+ * from composes abandoned after upload (client cleanup is best-effort on every
+ * surface).
  *
  * Callers: `.github/workflows/orphan-snap-sweep.yml` nightly, with
  * ORPHAN_SWEEP_TOKEN; a maintainer by hand, with either that token or the
@@ -19,7 +22,8 @@
  * period under 24 hours is accepted only together with `owner`, which scopes
  * the sweep to one `{user_id}/` prefix (the harness uses this).
  *
- * The orphan definition lives in SQL, in `public.list_orphan_snap_files`.
+ * The orphan definitions live in SQL, in `public.list_orphan_snap_files` and
+ * `public.list_orphan_voice_files`.
  */
 
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";

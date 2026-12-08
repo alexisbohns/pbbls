@@ -8,16 +8,20 @@
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 
 import {
-  BUCKET,
   DEFAULT_MIN_AGE_SECONDS,
   handleSweepRequest,
   type OrphanRow,
   parseBody,
   REMOVE_BATCH,
   runSweep,
+  SweepError,
   type SweepClient,
   type SweepDeps,
+  TARGETS,
 } from "./sweep.ts";
+
+const SNAP_FN = "list_orphan_snap_files";
+const VOICE_FN = "list_orphan_voice_files";
 
 const SERVICE_ROLE = "service-role-key-for-tests";
 const SWEEP_TOKEN = "orphan-sweep-token-for-tests";
@@ -31,10 +35,22 @@ function rows(n: number, size = 10): OrphanRow[] {
   }));
 }
 
+function voiceRows(n: number, size = 10): OrphanRow[] {
+  return Array.from({ length: n }, () => ({
+    name: `${OWNER}/${crypto.randomUUID()}/voice.m4a`,
+    size,
+    created_at: "2026-10-01T00:00:00Z",
+  }));
+}
+
 interface FakeOptions {
-  /** Successive listings; the last one repeats once exhausted. */
+  /** Successive snap listings; the last one repeats once exhausted. */
   listings: OrphanRow[][];
+  /** Successive voice listings, same rule; default: nothing to sweep. */
+  voiceListings?: OrphanRow[][];
   listError?: string;
+  /** Restrict `listError` to one lister; default: every lister fails. */
+  listErrorOn?: string;
   removeError?: string;
   /** Paths Storage pretends are already gone (removed by someone else). */
   alreadyGone?: Set<string>;
@@ -45,14 +61,18 @@ function fakeClient(opts: FakeOptions) {
     rpc: [] as { fn: string; args: unknown }[],
     remove: [] as { bucket: string; paths: string[] }[],
   };
-  let listing = 0;
+  const listing: Record<string, number> = {};
   const removed = new Set<string>();
   const client: SweepClient = {
     rpc(fn, args) {
       calls.rpc.push({ fn, args });
-      if (opts.listError) return Promise.resolve({ data: null, error: { message: opts.listError } });
-      const page = opts.listings[Math.min(listing, opts.listings.length - 1)] ?? [];
-      listing += 1;
+      if (opts.listError && (opts.listErrorOn === undefined || opts.listErrorOn === fn)) {
+        return Promise.resolve({ data: null, error: { message: opts.listError } });
+      }
+      const sequence = fn === VOICE_FN ? (opts.voiceListings ?? [[]]) : opts.listings;
+      const n = listing[fn] ?? 0;
+      const page = sequence[Math.min(n, sequence.length - 1)] ?? [];
+      listing[fn] = n + 1;
       return Promise.resolve({ data: page.filter((r) => !removed.has(r.name)), error: null });
     },
     storage: {
@@ -72,6 +92,10 @@ function fakeClient(opts: FakeOptions) {
     },
   };
   return { client, calls };
+}
+
+function callsTo(calls: { rpc: { fn: string; args: unknown }[] }, fn: string) {
+  return calls.rpc.filter((c) => c.fn === fn);
 }
 
 function deps(client: SweepClient, overrides: Partial<SweepDeps> = {}): SweepDeps {
@@ -193,13 +217,13 @@ Deno.test("removes in batches of REMOVE_BATCH and reports deleted_count / bytes_
   const result = await runSweep(client, { dryRun: false, minAgeSeconds: DEFAULT_MIN_AGE_SECONDS, owner: null });
 
   assertEquals(calls.remove.map((c) => c.paths.length), [REMOVE_BATCH, REMOVE_BATCH, 37]);
-  assert(calls.remove.every((c) => c.bucket === BUCKET));
+  assert(calls.remove.every((c) => c.bucket === "pebbles-media"));
   assertEquals(calls.remove.flatMap((c) => c.paths), listed.map((r) => r.name));
   assertEquals(result.candidate_count, listed.length);
   assertEquals(result.deleted_count, listed.length);
   assertEquals(result.bytes_freed, listed.length * 7);
   // The re-listing after the deletes came back empty, which ended the sweep.
-  assertEquals(calls.rpc.length, 2);
+  assertEquals(callsTo(calls, SNAP_FN).length, 2);
 });
 
 Deno.test("re-lists until empty, for a listing PostgREST truncated", async () => {
@@ -209,7 +233,7 @@ Deno.test("re-lists until empty, for a listing PostgREST truncated", async () =>
   const result = await runSweep(client, { dryRun: false, minAgeSeconds: DEFAULT_MIN_AGE_SECONDS, owner: null });
   assertEquals(result.candidate_count, 5);
   assertEquals(result.deleted_count, 8);
-  assertEquals(calls.rpc.length, 3);
+  assertEquals(callsTo(calls, SNAP_FN).length, 3);
 });
 
 Deno.test("counts only what Storage reports removed", async () => {
@@ -225,7 +249,8 @@ Deno.test("a dry run lists once and removes nothing", async () => {
   const { client, calls } = fakeClient({ listings: [rows(250, 4)] });
   const result = await runSweep(client, { dryRun: true, minAgeSeconds: DEFAULT_MIN_AGE_SECONDS, owner: OWNER });
   assertEquals(calls.remove.length, 0);
-  assertEquals(calls.rpc.length, 1);
+  // One listing per target, no re-listing.
+  assertEquals(calls.rpc.map((c) => c.fn), [SNAP_FN, VOICE_FN]);
   assertEquals(calls.rpc[0].args, { p_min_age_seconds: DEFAULT_MIN_AGE_SECONDS, p_owner: OWNER });
   assertEquals(result.candidate_count, 250);
   assertEquals(result.candidate_bytes, 1000);
@@ -260,5 +285,126 @@ Deno.test("stops when Storage keeps refusing to remove what the lister returns",
   }
   assert(threw);
   // One stalled pass is tolerated as a race; the second one stops the sweep.
-  assertEquals(calls.rpc.length, 2);
+  assertEquals(callsTo(calls, SNAP_FN).length, 2);
+});
+
+// ── Two buckets ─────────────────────────────────────────────
+
+const LIVE = { dryRun: false, minAgeSeconds: DEFAULT_MIN_AGE_SECONDS, owner: null };
+
+Deno.test("TARGETS pairs each lister with its own bucket, snaps first", () => {
+  assertEquals(
+    TARGETS.map((t) => [t.fn, t.bucket]),
+    [[SNAP_FN, "pebbles-media"], [VOICE_FN, "pebbles-voice"]],
+  );
+});
+
+Deno.test("lists both buckets in order with the same arguments", async () => {
+  const { client, calls } = fakeClient({ listings: [rows(1), []], voiceListings: [voiceRows(1), []] });
+  await runSweep(client, { dryRun: false, minAgeSeconds: 172_800, owner: OWNER });
+  const first = callsTo(calls, SNAP_FN)[0];
+  const voice = callsTo(calls, VOICE_FN)[0];
+  assertEquals(calls.rpc.map((c) => c.fn), [SNAP_FN, SNAP_FN, VOICE_FN, VOICE_FN]);
+  assertEquals(first.args, { p_min_age_seconds: 172_800, p_owner: OWNER });
+  assertEquals(voice.args, first.args);
+});
+
+Deno.test("removes each listing from the bucket it came from", async () => {
+  const snaps = rows(3);
+  const voices = voiceRows(2);
+  const { client, calls } = fakeClient({ listings: [snaps, []], voiceListings: [voices, []] });
+  await runSweep(client, LIVE);
+  assertEquals(calls.remove, [
+    { bucket: "pebbles-media", paths: snaps.map((r) => r.name) },
+    { bucket: "pebbles-voice", paths: voices.map((r) => r.name) },
+  ]);
+});
+
+Deno.test("the top-level counts are the sum of by_bucket", async () => {
+  const { client } = fakeClient({
+    listings: [rows(3, 10), []],
+    voiceListings: [voiceRows(2, 100), []],
+  });
+  const result = await runSweep(client, LIVE);
+  assertEquals(result.by_bucket, {
+    "pebbles-media": { candidate_count: 3, candidate_bytes: 30, deleted_count: 3, bytes_freed: 30 },
+    "pebbles-voice": { candidate_count: 2, candidate_bytes: 200, deleted_count: 2, bytes_freed: 200 },
+  });
+  assertEquals(result.candidate_count, 5);
+  assertEquals(result.candidate_bytes, 230);
+  assertEquals(result.deleted_count, 5);
+  assertEquals(result.bytes_freed, 230);
+});
+
+Deno.test("a dry run reports voice candidates and removes nothing", async () => {
+  const { client, calls } = fakeClient({ listings: [rows(1, 5)], voiceListings: [voiceRows(4, 25)] });
+  const result = await runSweep(client, { dryRun: true, minAgeSeconds: DEFAULT_MIN_AGE_SECONDS, owner: null });
+  assertEquals(calls.remove.length, 0);
+  assertEquals(result.candidate_count, 5);
+  assertEquals(result.candidate_bytes, 105);
+  assertEquals(result.deleted_count, 0);
+  assertEquals(result.by_bucket["pebbles-voice"].candidate_count, 4);
+});
+
+Deno.test("an error listing the second bucket fails the run with the first bucket's counts", async () => {
+  const { client } = fakeClient({
+    listings: [rows(2, 10), []],
+    listError: "permission denied",
+    listErrorOn: VOICE_FN,
+  });
+  let caught: unknown;
+  try {
+    await runSweep(client, LIVE);
+  } catch (err) {
+    caught = err;
+  }
+  assert(caught instanceof SweepError);
+  assertEquals(caught.message, "list_orphan_voice_files failed: permission denied");
+  assertEquals(caught.partial.deleted_count, 2);
+  assertEquals(caught.partial.by_bucket["pebbles-media"].deleted_count, 2);
+});
+
+Deno.test("an error on the second bucket is a 500 that still carries the summed fields", async () => {
+  const { client } = fakeClient({ listings: [rows(1), []], listError: "boom", listErrorOn: VOICE_FN });
+  const res = await handleSweepRequest(post({ dry_run: false }, SWEEP_TOKEN), deps(client));
+  assertEquals(res.status, 500);
+  const body = await res.json();
+  assertEquals(body.deleted_count, 1);
+  assert(String(body.error).includes("list_orphan_voice_files"));
+});
+
+Deno.test("the HTTP response keeps the seven fields the nightly reads, and adds by_bucket", async () => {
+  const { client } = fakeClient({ listings: [rows(1), []], voiceListings: [voiceRows(1), []] });
+  const res = await handleSweepRequest(post({ dry_run: false }, SWEEP_TOKEN), deps(client));
+  const body = await res.json();
+  for (
+    const key of [
+      "dry_run",
+      "min_age_seconds",
+      "owner",
+      "candidate_count",
+      "candidate_bytes",
+      "deleted_count",
+      "bytes_freed",
+    ]
+  ) {
+    assert(key in body, key);
+  }
+  assertEquals(Object.keys(body.by_bucket), ["pebbles-media", "pebbles-voice"]);
+});
+
+Deno.test("a remove on the voice bucket that stalls twice stops the sweep", async () => {
+  const voices = voiceRows(2);
+  const { client } = fakeClient({
+    listings: [[]],
+    voiceListings: [voices],
+    alreadyGone: new Set(voices.map((r) => r.name)),
+  });
+  let threw = false;
+  try {
+    await runSweep(client, LIVE);
+  } catch {
+    threw = true;
+  }
+  assert(threw);
 });
