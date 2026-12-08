@@ -71,6 +71,10 @@ struct VoicePlayerTests {
         var openError: Error?
         var downloadResult: Result<URL, Error>
         var downloadRequests: [URL] = []
+        /// When set, a download waits here until the test calls `releaseDownload()`.
+        private var downloadGate: CheckedContinuation<Void, Never>?
+        private(set) var isDownloadWaiting = false
+        var holdsDownloads = false
 
         var engine: FakeEngine? { engines.last }
 
@@ -102,7 +106,17 @@ struct VoicePlayerTests {
 
         func fetch(_ url: URL) async throws -> URL {
             downloadRequests.append(url)
+            if holdsDownloads {
+                isDownloadWaiting = true
+                await withCheckedContinuation { downloadGate = $0 }
+                isDownloadWaiting = false
+            }
             return try downloadResult.get()
+        }
+
+        func releaseDownload() {
+            downloadGate?.resume()
+            downloadGate = nil
         }
     }
 
@@ -184,6 +198,53 @@ struct VoicePlayerTests {
         #expect(rig.player.state == .ready)
         #expect(rig.player.progress == 0)
         #expect(rig.openedURLs.count == 1)
+    }
+
+    @Test("stopping during a stored voice's download cancels the load")
+    func stopDuringAStorageLoadCancelsIt() async throws {
+        let file = FileManager.default.temporaryDirectory
+            .appendingPathComponent("test-dl-\(UUID().uuidString.lowercased())")
+            .appendingPathExtension("m4a")
+        try Data("stub".utf8).write(to: file)
+        let rig = try makeRig(download: .success(file))
+        rig.holdsDownloads = true
+        let player = try #require(rig.player)
+
+        let load = Task { await player.load(storagePath: "u/v/voice.m4a", repo: FakeVoiceRepository()) }
+        await waitUntil { rig.isDownloadWaiting }
+        #expect(player.state == .loading)
+
+        player.stop()
+        #expect(player.state == .idle)
+        let restoresAfterStop = rig.session.restoreCalls
+
+        rig.releaseDownload()
+        await load.value
+
+        #expect(player.state == .idle)
+        #expect(rig.engines.isEmpty)
+        #expect(rig.session.beginCalls == 0)
+        #expect(rig.session.restoreCalls == restoresAfterStop)
+        #expect(!exists(file))
+    }
+
+    @Test("toggling after a cancelled load does nothing")
+    func toggleAfterACancelledLoadDoesNothing() async throws {
+        let rig = try makeRig()
+        rig.holdsDownloads = true
+        let player = try #require(rig.player)
+
+        let load = Task { await player.load(storagePath: "u/v/voice.m4a", repo: FakeVoiceRepository()) }
+        await waitUntil { rig.isDownloadWaiting }
+        player.stop()
+        rig.releaseDownload()
+        await load.value
+
+        player.toggle()
+
+        #expect(player.state == .idle)
+        #expect(rig.engines.isEmpty)
+        #expect(rig.session.beginCalls == 0)
     }
 
     @Test("a local voice is ready at once and its file is left alone")

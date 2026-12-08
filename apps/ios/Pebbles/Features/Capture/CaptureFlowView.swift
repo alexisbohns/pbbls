@@ -38,6 +38,10 @@ struct CaptureFlowView: View {
     /// changes, so a new recording never starts from the previous one's file.
     @State private var voicePlayer = VoicePlayer()
     @State private var showsVoiceRecorder = false
+    /// The player whose first play is being prepared (its load is running). A
+    /// second tap meanwhile finds it here and does nothing; a new player after
+    /// a redo is a different identity, so it is never held up by a stale one.
+    @State private var playerStarting: ObjectIdentifier?
     @State private var pickedPhoto: PhotosPickerItem?
     /// Bumped to give the photo step a brand-new picker. Clearing `pickedPhoto`
     /// does not reset the inline picker's own selection: tapping the same cell
@@ -501,17 +505,27 @@ extension CaptureFlowView {
     }
 
     /// The first tap on play: a pending voice plays from its recording, a restored
-    /// one from a signed download (never on appear), then it plays.
+    /// one from a signed download (never on appear). It plays only if the user is
+    /// still where they tapped: the same player, the moment page, no recorder over
+    /// it, and a load that finished (`.ready`). A tap while the load is running
+    /// does nothing, by `playerStarting`: the player's own `.loading` state starts
+    /// only inside the task, after the gap in which a second tap could slip in.
     private func playVoice() {
         guard let voices, let voice = voices.formVoice, let userId = currentUserId else { return }
         let player = voicePlayer
+        let id = ObjectIdentifier(player)
+        guard playerStarting != id else { return }
+        playerStarting = id
         let repo = PebbleVoiceRepository(client: supabase.client)
         Task {
+            defer { if playerStarting == id { playerStarting = nil } }
             if let url = voices.localPlaybackURL {
                 player.load(local: url)
             } else {
                 await player.load(storagePath: Self.storagePath(of: voice, userId: userId), repo: repo)
             }
+            guard player === voicePlayer, model.step == .moment, !showsVoiceRecorder,
+                  player.state == .ready else { return }
             player.toggle()
         }
     }

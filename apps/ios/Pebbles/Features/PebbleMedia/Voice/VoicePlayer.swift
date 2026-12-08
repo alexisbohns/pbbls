@@ -112,6 +112,8 @@ final class VoicePlayer {
             fail("signed URL failed: \(error.localizedDescription)", generation: generation, error: error)
             return
         }
+        // Stopped, or a newer source loaded, while the URL was coming: no download.
+        guard generation == loadGeneration else { return }
 
         let file: URL
         do {
@@ -174,8 +176,14 @@ final class VoicePlayer {
     }
 
     /// Halts playback and gives the audio session back. Safe in any state; the
-    /// views call it when they disappear.
+    /// views call it when they disappear. A load still in flight is cancelled:
+    /// its late completion attaches nothing (and deletes its own download), and
+    /// the player is `.idle`, so nothing can start playing after the user left.
     func stop() {
+        if state == .loading {
+            loadGeneration += 1
+            state = .idle
+        }
         stopTicker()
         if let engine {
             engine.stop()
