@@ -98,6 +98,56 @@ extension References {
             }
         }
 
+        /// A flat grey photo, so the row shows a thumbnail without a fixture file.
+        private static let thumbnail: Data = {
+            let size = CGSize(width: 72, height: 72)
+            let image = UIGraphicsImageRenderer(size: size).image { context in
+                UIColor.systemGray3.setFill()
+                context.fill(CGRect(origin: .zero, size: size))
+            }
+            return image.pngData() ?? Data()
+        }()
+
+        private static let photo: FormSnap = .pending(
+            AttachedSnap(id: uuid(41), localThumb: thumbnail, state: .uploaded)
+        )
+
+        private static let voice: FormVoice = .pending(
+            AttachedVoice(id: uuid(42), localURL: nil, durationMs: 42_000, state: .uploaded)
+        )
+
+        /// The moment page with the voice row (#1728): a ready voice, with or without a photo,
+        /// or the "Add a voice" row when there is none.
+        private static func momentPageVoice(snap: FormSnap? = nil, voice: FormVoice?) -> some View {
+            let model = CaptureFlowModel(haptic: { _ in }, startingAt: .moment)
+            model.draft.happenedAt = wednesday
+            model.setName("Coffee with Léa")
+            model.setDescription("We sat by the canal and talked until the light went.")
+            return host(height: pageHeight) {
+                RecordStepScaffold(
+                    title: "Your moment",
+                    action: .primary("Save & make it a pebble", enabled: true, loading: false) {},
+                    secondaryAction: RecordStepSecondaryAction(label: "Just save", enabled: true) {},
+                    scrolls: false
+                ) {
+                    RecordMomentStep(model: model, snap: snap, blockedMessage: nil,
+                                     onChangePhoto: {}, onRetry: {}, onRemove: {},
+                                     voice: voice, player: VoicePlayer(), onAddVoice: {}, onFirstPlayVoice: {},
+                                     onRedoVoice: {}, onRemoveVoice: {}, onRetryVoice: {},
+                                     drawsStaticFields: true)
+                }
+            }
+        }
+
+        /// The photo step's controls with the Voice entry, as the fixed slot draws them.
+        private static func photoControls() -> some View {
+            host(height: 120) {
+                RecordPhotoControls(onJustWrite: {}, onCamera: {}, onVoice: {})
+                    .padding(.horizontal, Spacing.lg)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+
         private static func valenceEmpty() -> some View {
             host(height: pageHeight) {
                 RecordStepScaffold(
@@ -174,6 +224,32 @@ extension References {
             let prompt = OnboardingHandoffNote(userId: "u", reason: .noticeFeelings).prompt
             ReferenceImage.assertMatches(Self.momentPage(title: CaptureStep.moment.title(prompt: prompt)),
                                          named: "momentPagePrompted", config: Self.config(scheme))
+        }
+
+        /// A voice and no photo (#1728): the moment started from a recording.
+        @Test(arguments: ReferenceScheme.allCases)
+        func momentPageVoice(scheme: ReferenceScheme) {
+            ReferenceImage.assertMatches(Self.momentPageVoice(voice: Self.voice),
+                                         named: "momentPageVoice", config: Self.config(scheme))
+        }
+
+        @Test(arguments: ReferenceScheme.allCases)
+        func momentPagePhotoAndVoice(scheme: ReferenceScheme) {
+            ReferenceImage.assertMatches(Self.momentPageVoice(snap: Self.photo, voice: Self.voice),
+                                         named: "momentPagePhotoAndVoice", config: Self.config(scheme))
+        }
+
+        /// No voice yet: the "Add a voice" row in the "Add a photo" row's style.
+        @Test(arguments: ReferenceScheme.allCases)
+        func momentPageAddVoice(scheme: ReferenceScheme) {
+            ReferenceImage.assertMatches(Self.momentPageVoice(voice: nil),
+                                         named: "momentPageAddVoice", config: Self.config(scheme))
+        }
+
+        /// The chooser's controls: Just write, the camera (where there is one) and Voice.
+        @Test(arguments: ReferenceScheme.allCases)
+        func photoControls(scheme: ReferenceScheme) {
+            ReferenceImage.assertMatches(Self.photoControls(), named: "photoControls", config: Self.config(scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)

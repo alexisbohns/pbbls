@@ -107,6 +107,15 @@ final class VoiceUploadCoordinator {
         startUpload(voice, userId: userId)
     }
 
+    /// A draft restored after a process kill held an uploaded voice: seed it as a
+    /// pending, already-uploaded one with no local recording, so leaving without
+    /// saving still deletes its stored file (`cancelAndCleanup`), and a new
+    /// recording replaces it. A no-op when the form already holds a voice.
+    func restoreUploaded(id: UUID, durationMs: Int) {
+        guard formVoice == nil else { return }
+        formVoice = .pending(AttachedVoice(id: id, localURL: nil, durationMs: durationMs, state: .uploaded))
+    }
+
     /// Re-run the upload after the user tapped retry. Only valid for a pending
     /// voice that failed and still has its local file. No-op otherwise.
     func retryCurrent(userId: UUID) {

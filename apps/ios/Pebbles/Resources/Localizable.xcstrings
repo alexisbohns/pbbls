@@ -2045,6 +2045,40 @@
         }
       }
     },
+    "Voice is still uploading." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voice is still uploading."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La voix est encore en cours d'envoi."
+          }
+        }
+      }
+    },
+    "Voice upload failed. Retry or remove it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voice upload failed. Retry or remove it."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'envoi de la voix a échoué. Réessaie ou retire-la."
+          }
+        }
+      }
+    },
     "Voice position" : {
       "extractionState" : "manual",
       "localizations" : {

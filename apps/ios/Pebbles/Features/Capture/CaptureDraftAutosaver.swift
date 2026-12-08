@@ -36,6 +36,22 @@ final class CaptureDraftAutosaver {
         }
     }
 
+    /// The voice reference worth keeping across a kill: one that already lives
+    /// in Storage (an uploaded pending voice, or a saved note). A voice still
+    /// uploading, or failed, is recorded again after a restore.
+    static func savedVoice(from voice: FormVoice?, userId: UUID) -> CaptureDraftSnapshot.Voice? {
+        switch voice {
+        case .existing(let note):
+            return .init(id: note.id, storagePath: note.storagePath, durationMs: note.durationMs)
+        case .pending(let attached) where attached.state == .uploaded:
+            return .init(id: attached.id,
+                         storagePath: VoicePath.make(userId: userId, voiceId: attached.id),
+                         durationMs: attached.durationMs)
+        default:
+            return nil
+        }
+    }
+
     func schedule(_ saved: CaptureDraftSnapshot.Saved) {
         guard enabled else { return }
         pending = saved

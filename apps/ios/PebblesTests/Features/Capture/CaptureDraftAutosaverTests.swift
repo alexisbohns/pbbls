@@ -73,4 +73,25 @@ struct CaptureDraftAutosaverTests {
         #expect(CaptureDraftAutosaver.savedSnap(from: .pending(uploading), userId: userId) == nil)
         #expect(CaptureDraftAutosaver.savedSnap(from: nil, userId: userId) == nil)
     }
+
+    @Test("savedVoice is nil while the voice is uploading, failed, or absent")
+    func savedVoiceIsNilWhileUploading() {
+        let userId = UUID(), voiceId = UUID()
+        let uploading = AttachedVoice(id: voiceId, localURL: nil, durationMs: 4_000, state: .uploading)
+        #expect(CaptureDraftAutosaver.savedVoice(from: .pending(uploading), userId: userId) == nil)
+        let failed = AttachedVoice(id: voiceId, localURL: nil, durationMs: 4_000, state: .failed)
+        #expect(CaptureDraftAutosaver.savedVoice(from: .pending(failed), userId: userId) == nil)
+        #expect(CaptureDraftAutosaver.savedVoice(from: nil, userId: userId) == nil)
+    }
+
+    @Test("savedVoice keeps an uploaded pending voice and an existing one")
+    func savedVoiceKeepsAnUploadedVoice() {
+        let userId = UUID(), voiceId = UUID()
+        let uploaded = AttachedVoice(id: voiceId, localURL: nil, durationMs: 4_000, state: .uploaded)
+        #expect(CaptureDraftAutosaver.savedVoice(from: .pending(uploaded), userId: userId)
+            == .init(id: voiceId, storagePath: VoicePath.make(userId: userId, voiceId: voiceId), durationMs: 4_000))
+        let note = VoiceNote(id: voiceId, storagePath: "u/v/voice.m4a", durationMs: 9_000)
+        #expect(CaptureDraftAutosaver.savedVoice(from: .existing(note), userId: userId)
+            == .init(id: voiceId, storagePath: "u/v/voice.m4a", durationMs: 9_000))
+    }
 }

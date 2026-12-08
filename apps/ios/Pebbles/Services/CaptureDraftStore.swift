@@ -61,16 +61,19 @@ final class CaptureDraftStore {
 /// The file body. `happened_at` at whole seconds (the standing timestamp rule).
 struct CaptureDraftSnapshot: Codable, Equatable {
     typealias Snap = CaptureDraftSnap
+    typealias Voice = CaptureDraftVoice
 
     struct Saved: Equatable {
         var draft: CaptureDraft
         var hasEditedDate: Bool
         var snap: Snap?
+        var voice: Voice?
 
         var isEmpty: Bool {
             draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 && draft.description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 && snap == nil
+                && voice == nil
         }
     }
 
@@ -80,9 +83,11 @@ struct CaptureDraftSnapshot: Codable, Equatable {
     var happenedAt: String
     var hasEditedDate: Bool
     var snap: Snap?
+    /// Absent in files written before voices existed.
+    var voice: Voice?
 
     private enum CodingKeys: String, CodingKey {
-        case name, description, snap
+        case name, description, snap, voice
         case ownerId = "owner_id"
         case happenedAt = "happened_at"
         case hasEditedDate = "has_edited_date"
@@ -95,6 +100,7 @@ struct CaptureDraftSnapshot: Codable, Equatable {
         happenedAt = ISO8601Flexible.string(from: saved.draft.happenedAt)
         hasEditedDate = saved.hasEditedDate
         snap = saved.snap
+        voice = saved.voice
     }
 
     var saved: Saved {
@@ -102,7 +108,7 @@ struct CaptureDraftSnapshot: Codable, Equatable {
         draft.name = name ?? ""
         draft.description = description ?? ""
         draft.happenedAt = ISO8601Flexible.parse(happenedAt) ?? Date()
-        return Saved(draft: draft, hasEditedDate: hasEditedDate, snap: snap)
+        return Saved(draft: draft, hasEditedDate: hasEditedDate, snap: snap, voice: voice)
     }
 }
 
@@ -111,4 +117,17 @@ struct CaptureDraftSnap: Codable, Equatable {
     let id: UUID
     let storagePath: String
     private enum CodingKeys: String, CodingKey { case id; case storagePath = "storage_path" }
+}
+
+/// The uploaded voice note the page was holding: enough to send it with the
+/// save, and to play and delete it after a restore.
+struct CaptureDraftVoice: Codable, Equatable {
+    let id: UUID
+    let storagePath: String
+    let durationMs: Int
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case storagePath = "storage_path"
+        case durationMs = "duration_ms"
+    }
 }
