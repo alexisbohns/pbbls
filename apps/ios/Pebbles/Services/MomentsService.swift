@@ -11,7 +11,7 @@ struct MomentsService {
     /// Explicit, so a dropped column fails loudly here rather than silently
     /// in a `*` (the web break, #1053).
     static let detailColumns =
-        "id, user_id, name, description, happened_at, hidden_at, created_at, updated_at, snaps, pebble"
+        "id, user_id, name, description, happened_at, hidden_at, created_at, updated_at, snaps, pebble, voice"
 
     // MARK: - Reads
 

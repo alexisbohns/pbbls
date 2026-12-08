@@ -12,6 +12,7 @@ extension MomentSummary {
                           souls: pebble.souls.map { PathSoul(id: $0.id, name: $0.name, glyphId: nil) })
         }
         self.init(id: detail.id, name: detail.name, happenedAt: detail.happenedAt, createdAt: detail.createdAt,
-                  firstSnapPath: detail.snaps.first?.storagePath, pebble: pebble)
+                  firstSnapPath: detail.snaps.first?.storagePath, pebble: pebble,
+                  hasVoice: detail.voice != nil)
     }
 }

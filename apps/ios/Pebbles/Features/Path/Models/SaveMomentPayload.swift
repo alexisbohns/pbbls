@@ -6,7 +6,9 @@ import Foundation
 /// Every key is optional and **omitted** when nil: the server reads an
 /// explicit JSON null as "absent" (keep), so null can never clear a field.
 /// To clear `name` or `description`, send `""` (A2). `snaps` replaces the
-/// whole set when present; `[]` removes the photo.
+/// whole set when present; `[]` removes the photo. `voice` sets or replaces
+/// the voice note and `removeVoice: true` removes it; both are omitted when
+/// nil, like the rest.
 struct SaveMomentPayload: Encodable, Equatable {
 
     struct Snap: Encodable, Equatable {
@@ -28,14 +30,37 @@ struct SaveMomentPayload: Encodable, Equatable {
         }
     }
 
+    /// The moment's voice note (#1728). The bytes are already in Storage.
+    struct Voice: Encodable, Equatable {
+        let id: UUID
+        let storagePath: String
+        let durationMs: Int
+
+        private enum CodingKeys: String, CodingKey {
+            case id
+            case storagePath = "storage_path"
+            case durationMs = "duration_ms"
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(id.uuidString.lowercased(), forKey: .id)
+            try container.encode(storagePath, forKey: .storagePath)
+            try container.encode(durationMs, forKey: .durationMs)
+        }
+    }
+
     var id: UUID?
     var name: String?
     var description: String?
     var happenedAt: Date?
     var snaps: [Snap]?
+    var voice: Voice?
+    var removeVoice: Bool?
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, description, snaps
+        case id, name, description, snaps, voice
+        case removeVoice = "remove_voice"
         case happenedAt = "happened_at"
     }
 
@@ -47,6 +72,8 @@ struct SaveMomentPayload: Encodable, Equatable {
         // Whole seconds (standing timestamp rule); the server truncates too.
         try container.encodeIfPresent(happenedAt.map(ISO8601Flexible.string(from:)), forKey: .happenedAt)
         try container.encodeIfPresent(snaps, forKey: .snaps)
+        try container.encodeIfPresent(voice, forKey: .voice)
+        try container.encodeIfPresent(removeVoice, forKey: .removeVoice)
     }
 
     /// The snap set for the coordinator's current photo: empty without one.
