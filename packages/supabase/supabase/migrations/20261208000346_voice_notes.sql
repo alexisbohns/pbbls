@@ -23,6 +23,7 @@
 -- ============================================================
 
 create table public.voice_notes (
+  -- No default on purpose: the id is also the storage path segment, so the client supplies it.
   id uuid primary key,
   moment_id uuid not null unique references public.moments(id) on delete cascade,
   user_id uuid not null references auth.users(id),
@@ -40,10 +41,19 @@ alter table public.voice_notes enable row level security;
 
 create policy "voice_notes_select" on public.voice_notes
   for select using (user_id = (select auth.uid()));
+-- insert and update also require owning the moment: with unique(moment_id), a
+-- row planted on someone else's moment would block the owner's own voice note.
 create policy "voice_notes_insert" on public.voice_notes
-  for insert with check (user_id = (select auth.uid()));
+  for insert with check (
+    user_id = (select auth.uid())
+    and exists (select 1 from public.moments m where m.id = moment_id and m.user_id = (select auth.uid()))
+  );
 create policy "voice_notes_update" on public.voice_notes
-  for update using (user_id = (select auth.uid()));
+  for update using (user_id = (select auth.uid()))
+  with check (
+    user_id = (select auth.uid())
+    and exists (select 1 from public.moments m where m.id = moment_id and m.user_id = (select auth.uid()))
+  );
 create policy "voice_notes_delete" on public.voice_notes
   for delete using (user_id = (select auth.uid()));
 
