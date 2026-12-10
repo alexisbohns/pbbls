@@ -20,6 +20,7 @@ final class SystemVoicePlaybackEngine: NSObject, VoicePlaybackEngine, AVAudioPla
     private init(url: URL) throws {
         player = try AVAudioPlayer(contentsOf: url)
         super.init()
+        player.isMeteringEnabled = true
         guard player.prepareToPlay() else { throw EngineError.notPlayable }
         player.delegate = self
     }
@@ -30,6 +31,12 @@ final class SystemVoicePlaybackEngine: NSObject, VoicePlaybackEngine, AVAudioPla
     var currentTime: TimeInterval {
         get { player.currentTime }
         set { player.currentTime = newValue }
+    }
+
+    var level: Double {
+        guard player.isPlaying else { return 0 }
+        player.updateMeters()
+        return VoiceLevel.normalized(decibels: player.averagePower(forChannel: 0))
     }
 
     func play() -> Bool { player.play() }

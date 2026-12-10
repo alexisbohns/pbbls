@@ -9,6 +9,7 @@ private final class StubEngine: VoicePlaybackEngine {
     var currentTime: TimeInterval = 0
     private(set) var isPlaying = false
     var onFinish: (() -> Void)?
+    var level: Double = 0
     private(set) var playCalls = 0
 
     func play() -> Bool {

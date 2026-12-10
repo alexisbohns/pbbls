@@ -12,6 +12,9 @@ protocol VoicePlaybackEngine: AnyObject {
     var isPlaying: Bool { get }
     /// Raised when playback reaches the end of the file by itself.
     var onFinish: (() -> Void)? { get set }
+    /// How loud it is right now, 0 to 1. Read each frame by the machine; only
+    /// meaningful while playing.
+    var level: Double { get }
     /// False when the engine could not start.
     func play() -> Bool
     func pause()
@@ -41,6 +44,9 @@ final class VoicePlayer {
     private(set) var state: State = .idle
     /// 0 to 1.
     private(set) var progress: Double = 0
+    /// Bumped each time playback reaches the end by itself (not on `stop()`,
+    /// `pause()` or a new load), so a view can react to the finish.
+    private(set) var finishCount = 0
 
     @ObservationIgnored private let clock: any Clock<Duration>
     @ObservationIgnored private let makeEngine: @MainActor (URL) throws -> VoicePlaybackEngine
@@ -167,6 +173,13 @@ final class VoicePlayer {
         }
     }
 
+    /// How loud the voice is right now, 0 to 1: the engine's level while
+    /// playing, silence otherwise. A plain method, not an observed property:
+    /// the host polls it every frame.
+    func currentLevel() -> Double {
+        state == .playing ? (engine?.level ?? 0) : 0
+    }
+
     /// Jump to `fraction` (clamped to 0...1) of the voice.
     func seek(to fraction: Double) {
         guard let engine, [.ready, .playing, .paused].contains(state) else { return }
@@ -235,6 +248,7 @@ final class VoicePlayer {
 
     private func finished(_ finishedEngine: VoicePlaybackEngine) {
         guard let engine, engine === finishedEngine else { return }
+        finishCount += 1
         stopTicker()
         engine.currentTime = 0
         progress = 0

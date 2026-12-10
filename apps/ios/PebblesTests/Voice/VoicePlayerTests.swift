@@ -2,43 +2,6 @@ import Foundation
 import Testing
 @testable import Pebbles
 
-/// An audio engine with no audio: the test sets `currentTime`, reads what the
-/// player asked of it, and raises the end of the file.
-@MainActor
-private final class FakeEngine: VoicePlaybackEngine {
-    var duration: TimeInterval = 10
-    var currentTime: TimeInterval = 0
-    private(set) var isPlaying = false
-    var onFinish: (() -> Void)?
-    var playResult = true
-
-    private(set) var playCalls = 0
-    private(set) var pauseCalls = 0
-    private(set) var stopCalls = 0
-
-    func play() -> Bool {
-        playCalls += 1
-        guard playResult else { return false }
-        isPlaying = true
-        return true
-    }
-
-    func pause() {
-        pauseCalls += 1
-        isPlaying = false
-    }
-
-    func stop() {
-        stopCalls += 1
-        isPlaying = false
-    }
-
-    func finish() {
-        isPlaying = false
-        onFinish?()
-    }
-}
-
 /// Counts the audio-session calls so a test can assert the ambient session
 /// came back without touching the real `AVAudioSession`.
 @MainActor
@@ -389,6 +352,43 @@ struct VoicePlayerTests {
 
         rig.player.toggle()
         #expect(rig.player.state == .playing)
+    }
+
+    @Test("the level is silent until the voice plays, then the engine's")
+    func levelFollowsPlayback() throws {
+        let rig = try makeRig()
+        rig.player.load(local: local)
+        #expect(rig.player.currentLevel() == 0)
+
+        rig.player.toggle()
+        #expect(rig.player.currentLevel() == 0.4)
+
+        rig.player.toggle()
+        #expect(rig.player.state == .paused)
+        #expect(rig.player.currentLevel() == 0)
+    }
+
+    @Test("the finish counter moves only when the voice ends by itself")
+    func finishCountCountsNaturalEnds() throws {
+        let rig = try makeRig()
+        rig.player.load(local: local)
+        let engine = try #require(rig.engine)
+        #expect(rig.player.finishCount == 0)
+        rig.player.toggle()
+
+        engine.finish()
+        #expect(rig.player.finishCount == 1)
+
+        rig.player.toggle()
+        rig.player.stop()
+        #expect(rig.player.finishCount == 1)
+
+        rig.player.toggle()
+        rig.player.toggle()
+        #expect(rig.player.finishCount == 1)
+
+        rig.player.load(local: local)
+        #expect(rig.player.finishCount == 1)
     }
 
     @Test("stopping halts playback, rewinds and restores the ambient session")

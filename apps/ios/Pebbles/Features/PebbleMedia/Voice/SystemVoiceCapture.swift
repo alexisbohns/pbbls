@@ -29,12 +29,19 @@ final class SystemVoiceCapture: NSObject, VoiceCapturing {
 
     func begin(to url: URL, maxMs: Int) throws {
         let recorder = try AVAudioRecorder(url: url, settings: Self.settings)
+        recorder.isMeteringEnabled = true
         guard recorder.record(forDuration: TimeInterval(maxMs) / 1000) else {
             throw CaptureError.couldNotStart
         }
         self.recorder = recorder
         self.maxMs = maxMs
         observeInterruptions()
+    }
+
+    var level: Double {
+        guard let recorder, recorder.isRecording else { return 0 }
+        recorder.updateMeters()
+        return VoiceLevel.normalized(decibels: recorder.averagePower(forChannel: 0))
     }
 
     /// How long was recorded, best reading first: the length of the finished
