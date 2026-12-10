@@ -91,7 +91,7 @@ struct MagnetoReel: View {
     }
 
     private static func point(radius: CGFloat, degrees: Double) -> CGPoint {
-        let radians = degrees * .pi / 180
+        let radians = CGFloat(degrees) * .pi / 180
         return CGPoint(x: radius * cos(radians), y: radius * sin(radians))
     }
 }
