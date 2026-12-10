@@ -25,6 +25,7 @@ extension MomentDetail {
         updatedAt = seed.createdAt
         snaps = seed.firstSnapPath.map { [Snap(id: seed.id, storagePath: $0, sortOrder: 0)] } ?? []
         self.pebble = pebble
+        voice = nil
     }
 
     /// A seed names no owner; the page never reads it before the load.

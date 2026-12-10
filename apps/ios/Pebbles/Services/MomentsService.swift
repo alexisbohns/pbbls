@@ -11,7 +11,7 @@ struct MomentsService {
     /// Explicit, so a dropped column fails loudly here rather than silently
     /// in a `*` (the web break, #1053).
     static let detailColumns =
-        "id, user_id, name, description, happened_at, hidden_at, created_at, updated_at, snaps, pebble"
+        "id, user_id, name, description, happened_at, hidden_at, created_at, updated_at, snaps, pebble, voice"
 
     // MARK: - Reads
 
@@ -100,13 +100,13 @@ struct MomentsService {
     }
 
     /// The moment, its pebbles and snap rows. Returns the snap storage
-    /// prefixes whose files the client removes (spec §3).
-    func deleteMoment(id: UUID) async throws -> [String] {
+    /// prefixes and the voice file paths whose files the client removes (spec §3).
+    func deleteMoment(id: UUID) async throws -> DeleteMomentResult {
         let result: DeleteMomentResult = try await client
             .rpc("delete_moment", params: ["p_moment_id": id.uuidString.lowercased()])
             .execute()
             .value
-        return result.storagePaths
+        return result
     }
 }
 
@@ -117,9 +117,18 @@ struct PayloadParams<Payload: Encodable>: Encodable {
 
 struct DeleteMomentResult: Decodable, Equatable {
     let storagePaths: [String]
+    /// Absent from an older server's answer, which decodes as none.
+    let voiceStoragePaths: [String]
 
     private enum CodingKeys: String, CodingKey {
         case storagePaths = "storage_paths"
+        case voiceStoragePaths = "voice_storage_paths"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        storagePaths = try container.decode([String].self, forKey: .storagePaths)
+        voiceStoragePaths = try container.decodeIfPresent([String].self, forKey: .voiceStoragePaths) ?? []
     }
 }
 

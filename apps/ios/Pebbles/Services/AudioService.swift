@@ -15,6 +15,11 @@ final class AudioService {
     private let logger = Logger(subsystem: "app.pbbls.ios", category: "audio")
     private var player: AVAudioPlayer?
 
+    /// The shared session's resting configuration, named once so the voice
+    /// recorder can put back exactly what this service sets.
+    static let sessionCategory: AVAudioSession.Category = .ambient
+    static let sessionOptions: AVAudioSession.CategoryOptions = [.mixWithOthers]
+
     /// Bundled karma-earned sound (see `apps/ios/Pebbles/Resources/`).
     private static let karmaEarnedSound = (name: "pbbls-sfx-ceramic", ext: "m4a")
 
@@ -36,7 +41,7 @@ final class AudioService {
             // deactivate: leaving an ambient/mixing session active is inert for
             // other audio, and deactivating could notify/resume other sessions.
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.ambient, options: [.mixWithOthers])
+            try session.setCategory(Self.sessionCategory, options: Self.sessionOptions)
             try session.setActive(true)
 
             let player = try AVAudioPlayer(contentsOf: url)
@@ -57,7 +62,7 @@ final class AudioService {
         }
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.ambient, options: [.mixWithOthers])
+            try session.setCategory(Self.sessionCategory, options: Self.sessionOptions)
             try session.setActive(true)
             let player = try AVAudioPlayer(contentsOf: url)
             self.player = player
@@ -89,7 +94,7 @@ final class AudioService {
         }
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.ambient, options: [.mixWithOthers])
+            try session.setCategory(Self.sessionCategory, options: Self.sessionOptions)
             try session.setActive(true)
             let looper = try AVAudioPlayer(contentsOf: url)
             looper.numberOfLoops = -1

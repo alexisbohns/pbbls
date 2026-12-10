@@ -76,9 +76,12 @@ struct MomentDetail: Identifiable, Decodable, Hashable {
     let updatedAt: Date
     let snaps: [Snap]
     let pebble: Pebble?
+    /// Nil for no voice note, and for one this build cannot read: a malformed
+    /// `voice` never fails the moment.
+    let voice: VoiceNote?
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, description, snaps, pebble
+        case id, name, description, snaps, pebble, voice
         case userId = "user_id"
         case happenedAt = "happened_at"
         case hiddenAt = "hidden_at"
@@ -99,5 +102,6 @@ struct MomentDetail: Identifiable, Decodable, Hashable {
         snaps = (try container.decodeIfPresent([Snap].self, forKey: .snaps) ?? [])
             .sorted { $0.sortOrder < $1.sortOrder }
         pebble = try container.decodeIfPresent(Pebble.self, forKey: .pebble)
+        voice = try? container.decodeIfPresent(VoiceNote.self, forKey: .voice)
     }
 }

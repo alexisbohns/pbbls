@@ -30,6 +30,8 @@ struct MomentSummary: Identifiable, Decodable, Hashable {
     let createdAt: Date
     let firstSnapPath: String?
     let pebble: PebbleSummary?
+    /// `path_moments.has_voice`; a row from before voice notes reads `false`.
+    let hasVoice: Bool
 
     var isCompleted: Bool { pebble != nil }
 
@@ -38,6 +40,7 @@ struct MomentSummary: Identifiable, Decodable, Hashable {
         case happenedAt = "happened_at"
         case createdAt = "created_at"
         case firstSnapPath = "first_snap_path"
+        case hasVoice = "has_voice"
     }
 
     init(
@@ -46,7 +49,8 @@ struct MomentSummary: Identifiable, Decodable, Hashable {
         happenedAt: Date,
         createdAt: Date,
         firstSnapPath: String?,
-        pebble: PebbleSummary?
+        pebble: PebbleSummary?,
+        hasVoice: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -54,6 +58,7 @@ struct MomentSummary: Identifiable, Decodable, Hashable {
         self.createdAt = createdAt
         self.firstSnapPath = firstSnapPath
         self.pebble = pebble
+        self.hasVoice = hasVoice
     }
 
     init(from decoder: Decoder) throws {
@@ -64,6 +69,7 @@ struct MomentSummary: Identifiable, Decodable, Hashable {
         createdAt = try container.decodeFlexibleDate(forKey: .createdAt)
         firstSnapPath = try container.decodeIfPresent(String.self, forKey: .firstSnapPath)
         pebble = try container.decodeIfPresent(PebbleSummary.self, forKey: .pebble)
+        hasVoice = try container.decodeIfPresent(Bool.self, forKey: .hasVoice) ?? false
     }
 }
 
