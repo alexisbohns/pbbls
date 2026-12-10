@@ -806,6 +806,23 @@
         }
       }
     },
+    "Keep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garder"
+          }
+        }
+      }
+    },
     "Keep %@, %@ and %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1444,23 +1461,6 @@
         }
       }
     },
-    "Record a voice" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Record a voice"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enregistrer une voix"
-          }
-        }
-      }
-    },
     "Record again" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1943,23 +1943,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cette voix ne peut pas être lue pour le moment."
-          }
-        }
-      }
-    },
-    "Time left" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Time left"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Temps restant"
           }
         }
       }
@@ -5402,6 +5385,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abandonner"
+          }
+        }
+      }
+    },
+    "Discard this recording?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard this recording?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abandonner cet enregistrement ?"
           }
         }
       }

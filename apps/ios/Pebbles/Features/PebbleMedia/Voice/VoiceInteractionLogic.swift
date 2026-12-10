@@ -5,20 +5,6 @@ import SwiftUI
 /// without a view or a microphone.
 enum VoiceRecorderSheetLogic {
 
-    /// May a tap on the record button start a recording? Never once the sheet
-    /// has handed its recording over (`isHandled`): `VoiceRecorder.start()`
-    /// deletes the previous file first, and by then that file belongs to the
-    /// upload coordinator. Only the idle and failed states offer the button;
-    /// `.denied` goes through Settings, and a running or finished recording
-    /// has nothing to start.
-    static func canStart(state: VoiceRecorder.State, isHandled: Bool) -> Bool {
-        guard !isHandled else { return false }
-        switch state {
-        case .idle, .failed: return true
-        case .recording, .finished, .denied: return false
-        }
-    }
-
     /// Back from Settings with the refusal still on screen: start over from the
     /// record button. Only after the user went to Settings from this sheet, so
     /// the scene's inactive/active hop around the system permission alert never
@@ -27,10 +13,26 @@ enum VoiceRecorderSheetLogic {
         phase == .active && didOpenSettings && state == .denied
     }
 
-    /// A swipe down must not close the sheet while it records: that would
-    /// throw away up to a minute without a question. Cancel still discards.
+    /// A swipe down must not close the sheet while it records, nor while a
+    /// take waits to be kept: that would throw it away without a question.
+    /// Cancel still discards, after asking where there is a take.
     static func blocksSwipeDismiss(state: VoiceRecorder.State) -> Bool {
-        state == .recording
+        switch state {
+        case .recording, .finished: return true
+        case .idle, .denied, .failed: return false
+        }
+    }
+
+    /// Only a finished take can be handed to the form.
+    static func canKeep(state: VoiceRecorder.State) -> Bool {
+        if case .finished = state { return true }
+        return false
+    }
+
+    /// Cancel asks first only when there is a take to lose.
+    static func needsDiscardConfirmation(state: VoiceRecorder.State) -> Bool {
+        if case .finished = state { return true }
+        return false
     }
 }
 
