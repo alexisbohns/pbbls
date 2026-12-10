@@ -23,6 +23,11 @@ struct VoiceMachineSnapshot: Equatable {
     var canRedo: Bool
     /// The moment's date, for a label.
     var date: Date?
+    /// Whole seconds left to the cap, rounded up (so 60 at the start and 0 only at the cap) while
+    /// recording; 0 otherwise.
+    var secondsLeft: Int = 0
+    /// True only while recording, with 5 s or less to the cap: the last-seconds warning.
+    var isNearCap: Bool = false
 }
 
 /// What a skin can ask of the machine. No remove and no seek: remove is host

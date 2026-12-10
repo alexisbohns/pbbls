@@ -271,4 +271,63 @@ struct VoiceMachineModelTests {
         #expect(abs(rig.snapshot(at: 0).level - 0.5) < 1e-9)
         #expect(abs(rig.snapshot(at: 0.1).level - 0.75) < 1e-9)
     }
+
+    @Test("the level is 0 whenever the tape is not moving")
+    func levelAtRest() async {
+        let rig = Rig()
+        rig.capture.endMs = 5_000
+        await startRecording(rig)
+        rig.capture.level = 1
+        #expect(rig.snapshot(at: 0).level > 0.4)
+
+        rig.model.send(.stop)
+        #expect(rig.snapshot().phase == .recorded)
+        #expect(rig.snapshot().level == 0)
+
+        // The smoother restarts from silence, not from where the last take left it.
+        rig.loadVoice()
+        rig.model.send(.play)
+        #expect(rig.snapshot().phase == .playing)
+        rig.model.send(.pause)
+        #expect(rig.snapshot().phase == .paused)
+        #expect(rig.snapshot().level == 0)
+    }
+
+    @Test("seconds left round up, and the warning holds for the last five")
+    func secondsLeftAndNearCap() async {
+        let rig = Rig()
+        await startRecording(rig)
+        await tick(rig, seconds: 54)
+        await waitUntil { rig.recorder.remainingSeconds == 6 }
+        _ = rig.snapshot(at: 0)
+        let early = rig.snapshot(at: 0.2)
+        #expect(early.phase == .recording)
+        #expect(abs(early.elapsed - 54.2) < 1e-6)
+        #expect(early.secondsLeft == 6)
+        #expect(early.isNearCap == false)
+
+        await tick(rig, seconds: 1)
+        await waitUntil { rig.recorder.remainingSeconds == 5 }
+        let edge = rig.snapshot(at: 1)
+        #expect(abs(edge.elapsed - 55) < 1e-6)
+        #expect(edge.secondsLeft == 5)
+        #expect(edge.isNearCap)
+
+        await tick(rig, seconds: 4)
+        await waitUntil { rig.recorder.remainingSeconds == 1 }
+        _ = rig.snapshot(at: 2)
+        let last = rig.snapshot(at: 2.9)
+        #expect(abs(last.elapsed - 59.9) < 1e-6)
+        #expect(last.secondsLeft == 1)
+        #expect(last.isNearCap)
+    }
+
+    @Test("outside a recording there are no seconds left and no warning")
+    func secondsLeftAtRest() {
+        let rig = Rig(withRecorder: false, keptMs: 10_000)
+        rig.loadVoice()
+        let snapshot = rig.snapshot()
+        #expect(snapshot.secondsLeft == 0)
+        #expect(snapshot.isNearCap == false)
+    }
 }
