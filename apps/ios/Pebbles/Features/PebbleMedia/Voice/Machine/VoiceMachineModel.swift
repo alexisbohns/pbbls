@@ -39,6 +39,8 @@ final class VoiceMachineModel {
     private static let capSeconds = TimeInterval(VoiceLimits.maxMs / 1000)
     /// Keeps the in-between time from ever reaching the next whole second.
     private static let justUnderASecond: TimeInterval = 0.999
+    /// The last seconds before the cap that a skin warns about.
+    private static let warningSeconds = 5
 
     init(
         recorder: VoiceRecorder?,
@@ -66,8 +68,8 @@ final class VoiceMachineModel {
         let phase = currentPhase()
 
         let timing = timing(for: phase, now: now)
-        let target = phase == .recording ? recorder?.currentLevel() : player.currentLevel()
-        let level = smoother.step(toward: target ?? 0)
+        let level = smoothedLevel(in: phase)
+        let secondsLeft = phase == .recording ? Self.wholeSecondsLeft(timing.remaining) : 0
 
         return VoiceMachineSnapshot(
             phase: phase,
@@ -79,8 +81,29 @@ final class VoiceMachineModel {
             canPlay: permits(.play, in: phase),
             canStop: permits(.stop, in: phase),
             canRedo: permits(.redo, in: phase),
-            date: source.date
+            date: source.date,
+            secondsLeft: secondsLeft,
+            isNearCap: phase == .recording && secondsLeft <= Self.warningSeconds
         )
+    }
+
+    /// The meter's loudness, smoothed while the tape moves; at rest the smoother
+    /// is cleared and the level reads 0, as the contract says.
+    private func smoothedLevel(in phase: VoiceMachineSnapshot.Phase) -> Double {
+        let target: Double
+        switch phase {
+        case .recording: target = recorder?.currentLevel() ?? 0
+        case .playing: target = player.currentLevel()
+        default:
+            smoother = VoiceLevelSmoother()
+            return 0
+        }
+        return smoother.step(toward: target)
+    }
+
+    /// Whole seconds, rounded up, clamped to the cap.
+    private static func wholeSecondsLeft(_ remaining: TimeInterval) -> Int {
+        min(max(Int((remaining - 1e-9).rounded(.up)), 0), Int(capSeconds))
     }
 
     private func currentPhase() -> VoiceMachineSnapshot.Phase {
