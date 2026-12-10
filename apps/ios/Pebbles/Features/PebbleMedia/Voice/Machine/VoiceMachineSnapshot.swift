@@ -1,0 +1,32 @@
+import Foundation
+
+/// Everything a voice machine skin draws, as one value. A skin reads this and
+/// sends `VoiceMachineIntent`s; it holds no state of its own.
+struct VoiceMachineSnapshot: Equatable {
+    enum Phase: Equatable, Sendable {
+        case empty, recording, recorded, playing, paused, finished
+        case loading, unavailable, denied, uploading, uploadFailed
+    }
+
+    var phase: Phase
+    /// Into the take (recording) or into playback.
+    var elapsed: TimeInterval
+    /// Length of the take; 0 while empty.
+    var duration: TimeInterval
+    /// To the 60 s cap while recording, else to the end.
+    var remaining: TimeInterval
+    /// 0...1 live loudness while recording or playing, else 0.
+    var level: Double
+    var canRecord: Bool
+    var canPlay: Bool
+    var canStop: Bool
+    var canRedo: Bool
+    /// The moment's date, for a label.
+    var date: Date?
+}
+
+/// What a skin can ask of the machine. No remove and no seek: remove is host
+/// chrome, and the clip is at most 60 s.
+enum VoiceMachineIntent: Hashable, Sendable {
+    case record, stop, play, pause, redo, retryUpload
+}
