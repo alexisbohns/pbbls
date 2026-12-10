@@ -2,7 +2,8 @@ import SwiftUI
 
 /// What the magnéto's display reads, as a pure value: the time left while
 /// recording (and the full minute before a take exists), the time into the
-/// take over its length otherwise.
+/// take over its length otherwise. Whole seconds left and the warning come
+/// from the snapshot; the display does not work them out.
 struct MagnetoReadout: Equatable {
     enum Caption: Equatable {
         /// "LEFT" under a countdown.
@@ -18,15 +19,12 @@ struct MagnetoReadout: Equatable {
     let isRecording: Bool
 
     private static let capSeconds = VoiceLimits.maxMs / 1000
-    private static let warningSeconds = 5
 
     init(_ snapshot: VoiceMachineSnapshot) {
         if snapshot.phase == .recording {
-            // Whole seconds rounded up, so the display reads 1:00 at the start and 0:00 only at the cap.
-            let left = min(max(Int((snapshot.remaining - 1e-9).rounded(.up)), 0), Self.capSeconds)
-            time = VoiceTimeFormat.clock(seconds: left)
+            time = VoiceTimeFormat.clock(seconds: snapshot.secondsLeft)
             caption = .left
-            isWarning = left <= Self.warningSeconds
+            isWarning = snapshot.isNearCap
             isRecording = true
             return
         }

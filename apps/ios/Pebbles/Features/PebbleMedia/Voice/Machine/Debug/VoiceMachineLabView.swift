@@ -67,7 +67,9 @@ struct VoiceMachineLabView: View {
             canPlay: allowed.contains(.play),
             canStop: allowed.contains(.stop),
             canRedo: allowed.contains(.redo),
-            date: nil
+            date: nil,
+            secondsLeft: recording ? Int((Self.capSeconds - seconds).rounded(.up)) : 0,
+            isNearCap: recording && Self.capSeconds - seconds <= 5
         )
     }
 

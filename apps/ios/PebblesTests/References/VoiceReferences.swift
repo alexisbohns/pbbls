@@ -38,7 +38,9 @@ extension References {
                 canPlay: allowed.contains(.play),
                 canStop: allowed.contains(.stop),
                 canRedo: allowed.contains(.redo),
-                date: nil
+                date: nil,
+                secondsLeft: recording ? Int((cap - elapsed).rounded(.up)) : 0,
+                isNearCap: recording && cap - elapsed <= 5
             )
             return VoiceRecorderContent(
                 state: state, canKeep: VoiceRecorderSheetLogic.canKeep(state: state),

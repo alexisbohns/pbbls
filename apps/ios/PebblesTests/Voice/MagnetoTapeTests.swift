@@ -62,11 +62,15 @@ struct MagnetoTapeTests {
         expectClose(reels.takeUp, 15)
     }
 
-    @Test("A full minute played to the end moves all the tape to the take-up")
-    func finishedFullMinute() {
-        let reels = MagnetoTape.reels(Self.snapshot(.finished, elapsed: 60, duration: 60))
-        expectClose(reels.supply, 15)
-        expectClose(reels.takeUp, 40)
+    @Test("A full minute recorded: the supply held it all at rest, the take-up holds it at the cap")
+    func fullMinute() {
+        let recorded = MagnetoTape.reels(Self.snapshot(.recorded, elapsed: 0, duration: 60))
+        expectClose(recorded.supply, MagnetoTape.packRadius(seconds: 60))
+        expectClose(recorded.takeUp, MagnetoTape.hubRadius)
+
+        let atCap = MagnetoTape.reels(Self.snapshot(.recording, elapsed: 60, duration: 60))
+        expectClose(atCap.supply, MagnetoTape.hubRadius)
+        expectClose(atCap.takeUp, MagnetoTape.packRadius(seconds: 60))
     }
 
     @Test("While playing the tape moves from supply to take-up")
