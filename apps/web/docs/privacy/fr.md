@@ -2,9 +2,9 @@
 title: Politique de confidentialité
 locale: fr
 slug: privacy
-version: 1.5.0
-effective_date: 2026-11-07
-last_updated: 2026-11-07
+version: 1.6.0
+effective_date: 2026-12-08
+last_updated: 2026-12-08
 ---
 
 # Politique de Confidentialité de Pebbles
@@ -36,6 +36,7 @@ Lors de votre inscription et utilisation de Pebbles, vous nous fournissez volont
 - **Humeurs (moods) :** Le type d'humeur enregistrée (humeur quotidienne ou émotion momentanée), votre évaluation sur une échelle de 7 points, jusqu'à 38 étiquettes d'émotions, jusqu'à 18 associations aux domaines de vie, et les scores d'intensité et d'impact.
 - **Souls :** Les prénoms ou noms des personnes auxquelles vous associez vos événements (données de tiers entrées par vos soins).
 - **Photos :** Les photos que vous ajoutez à vos galets. Elles sont stockées de manière privée dans votre compte, et vous êtes la seule personne à pouvoir les voir.
+- **Notes vocales :** Les notes vocales que vous enregistrez sur vos galets, de 60 secondes au plus. Le micro de votre appareil n'est utilisé que lorsque vous choisissez d'en enregistrer une, avec votre autorisation. Elles sont stockées de manière privée dans votre compte, et vous êtes la seule personne à pouvoir les écouter. Elles servent uniquement à ce que vous puissiez les réécouter : elles ne sont ni transcrites ni analysées.
 - **Réponses d'accueil :** Si vous y répondez à votre arrivée, ce qui vous amène sur Pebbles et à quelle fréquence vous souhaitez enregistrer. Elles déterminent la première invitation que l'application vous propose. Les deux sont facultatives.
 
 ### 2.2 Données Générées par Votre Utilisation
@@ -112,7 +113,7 @@ Ces données ne sont traitées que :
 
 Vous pouvez retirer votre consentement à tout moment depuis les Réglages.
 
-Pebbles ne peut pas fonctionner sans l'autorisation d'enregistrer ce que vous ressentez : ce traitement constitue le service lui-même. Le retrait de votre consentement ferme donc votre compte et efface définitivement tout ce qu'il contient, y compris vos galets, vos photos, vos âmes, vos collections, vos glyphes et votre karma. Les glyphes achetés par d'autres personnes restent disponibles pour elles, sans votre nom. Le retrait ne rend pas le traitement antérieur illicite.
+Pebbles ne peut pas fonctionner sans l'autorisation d'enregistrer ce que vous ressentez : ce traitement constitue le service lui-même. Le retrait de votre consentement ferme donc votre compte et efface définitivement tout ce qu'il contient, y compris vos galets, vos photos, vos notes vocales, vos âmes, vos collections, vos glyphes et votre karma. Les glyphes achetés par d'autres personnes restent disponibles pour elles, sans votre nom. Le retrait ne rend pas le traitement antérieur illicite.
 
 L'autorisation de publier votre profil public est distincte. Vous pouvez la désactiver à tout moment depuis les Réglages sans fermer votre compte, et votre profil redevient immédiatement privé.
 
@@ -159,7 +160,7 @@ Nos polices de caractères sont auto-hébergées : aucune requête n'est adress�
 - Effacées immédiatement et définitivement lors de cette suppression. Il n'existe aucun délai de grâce : un compte supprimé ne peut pas être restauré.
 - Il en va de même pour vos réponses d'accueil.
 
-### 7.2 Événements, Humeurs, Réponses et Photos
+### 7.2 Événements, Humeurs, Réponses, Photos et Notes Vocales
 
 - Conservées jusqu'à ce que vous supprimiez le galet concerné ou votre compte, selon ce qui intervient en premier. Rien ne les supprime automatiquement avec le temps.
 - Effacées immédiatement lorsque vous les supprimez.
@@ -317,9 +318,9 @@ Pour toute question, demande ou préoccupation concernant cette politique de con
 
 ---
 
-- **Version :** 1.5.0
-- **Date d'entrée en vigueur :** 7 novembre 2026
-- **Dernière mise à jour :** 7 novembre 2026
+- **Version :** 1.6.0
+- **Date d'entrée en vigueur :** 8 décembre 2026
+- **Dernière mise à jour :** 8 décembre 2026
 
 ---
 

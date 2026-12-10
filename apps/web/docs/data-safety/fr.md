@@ -2,7 +2,7 @@
 title: Ce que Pebbles collecte
 locale: fr
 slug: data-safety
-last_updated: 2026-11-07
+last_updated: 2026-12-08
 ---
 
 # Ce que Pebbles collecte
@@ -22,6 +22,7 @@ Voici, en clair, ce que nous déclarons à Google Play dans son formulaire sur l
 - **Votre adresse e-mail**, pour vous connecter et vous envoyer des e-mails sur votre compte. Nécessaire pour votre compte.
 - **Votre identifiant de compte**, un code aléatoire qui relie vos données à vous. Nécessaire pour votre compte.
 - **Les photos que vous ajoutez** à vos galets. Facultatif.
+- **Les notes vocales que vous enregistrez** sur vos moments, que personne d'autre ne peut écouter. Facultatif.
 - **Ce que vous ressentez** : les émotions, l'intensité, la tonalité et les domaines de vie que vous enregistrez. Ce sont des données de santé. Nécessaire pour utiliser l'application.
 - **Ce que vous écrivez et créez** : vos moments et leurs noms, vos âmes, collections et glyphes, et vos réactions dans le Lab. Nécessaire pour utiliser l'application.
 - **Votre activité** : votre karma, vos réussites et les moments où vous utilisez l'application. Nécessaire pour utiliser l'application.
@@ -39,7 +40,7 @@ Voici, en clair, ce que nous déclarons à Google Play dans son formulaire sur l
 - Les contacts de votre téléphone
 - Vos e-mails, SMS ou appels
 - Vidéos
-- Enregistrements vocaux ou audio
+- Musique ou autres fichiers audio
 - Vos fichiers ou votre agenda
 - Vos informations de paiement ou financières
 - Identifiants d'appareil ou publicitaires
