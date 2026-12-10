@@ -1191,23 +1191,6 @@
         }
       }
     },
-    "Pause voice" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pause voice"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mettre la voix en pause"
-          }
-        }
-      }
-    },
     "Pebbles can't use the microphone. Allow it in Settings to record a voice." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1373,23 +1356,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Écouter"
-          }
-        }
-      }
-    },
-    "Play voice" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Play voice"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lire la voix"
           }
         }
       }
@@ -2126,23 +2092,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L'envoi de la voix a échoué. Réessaie ou retire-la."
-          }
-        }
-      }
-    },
-    "Voice position" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voice position"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Position dans la voix"
           }
         }
       }

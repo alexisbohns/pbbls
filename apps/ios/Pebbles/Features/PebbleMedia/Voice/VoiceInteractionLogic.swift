@@ -1,4 +1,3 @@
-import CoreGraphics
 import SwiftUI
 
 /// The recorder sheet's decisions as pure functions, so a test pins them
@@ -33,23 +32,5 @@ enum VoiceRecorderSheetLogic {
     static func needsDiscardConfirmation(state: VoiceRecorder.State) -> Bool {
         if case .finished = state { return true }
         return false
-    }
-}
-
-/// The player row's seek line, as pure functions.
-enum VoiceSeekLogic {
-
-    /// Where a touch at `x` lands on a line `width` wide, as a fraction clamped
-    /// to 0...1. Nil on a line with no width.
-    static func fraction(x: CGFloat, width: CGFloat) -> Double? {
-        guard width > 0 else { return nil }
-        return Double(min(max(x / width, 0), 1))
-    }
-
-    /// A drag seeks only when it travels more sideways than up or down, so a
-    /// vertical swipe that starts on the line still scrolls the page or
-    /// dismisses the sheet.
-    static func isHorizontal(translation: CGSize) -> Bool {
-        abs(translation.width) > abs(translation.height)
     }
 }

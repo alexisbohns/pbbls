@@ -1,4 +1,3 @@
-import CoreGraphics
 import SwiftUI
 import Testing
 @testable import Pebbles
@@ -51,31 +50,5 @@ struct VoiceRecorderSheetLogicTests {
             let isTake = state == .finished(recorded)
             #expect(VoiceRecorderSheetLogic.needsDiscardConfirmation(state: state) == isTake)
         }
-    }
-}
-
-@Suite("Voice seek logic")
-struct VoiceSeekLogicTests {
-
-    @Test("a touch maps to a fraction of the line, clamped")
-    func fraction() {
-        #expect(VoiceSeekLogic.fraction(x: 100, width: 200) == 0.5)
-        #expect(VoiceSeekLogic.fraction(x: 0, width: 200) == 0)
-        #expect(VoiceSeekLogic.fraction(x: -30, width: 200) == 0)
-        #expect(VoiceSeekLogic.fraction(x: 260, width: 200) == 1)
-    }
-
-    @Test("a line with no width has no fraction")
-    func zeroWidth() {
-        #expect(VoiceSeekLogic.fraction(x: 10, width: 0) == nil)
-        #expect(VoiceSeekLogic.fraction(x: 10, width: -4) == nil)
-    }
-
-    @Test("only sideways drags seek")
-    func horizontal() {
-        #expect(VoiceSeekLogic.isHorizontal(translation: CGSize(width: 20, height: 3)))
-        #expect(VoiceSeekLogic.isHorizontal(translation: CGSize(width: -20, height: 3)))
-        #expect(!VoiceSeekLogic.isHorizontal(translation: CGSize(width: 3, height: 20)))
-        #expect(!VoiceSeekLogic.isHorizontal(translation: CGSize(width: 10, height: -10)))
     }
 }
