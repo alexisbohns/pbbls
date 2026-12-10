@@ -100,10 +100,18 @@ struct MagnetoTapeTests {
         #expect(abs(playing.degrees - 600) < 0.001)
     }
 
-    @Test("The reels stand still in the other phases")
+    @Test("Pausing holds the angle: paused and playing at the same position agree")
+    func angleHoldsOnPause() {
+        let paused = MagnetoTape.angle(Self.snapshot(.paused, elapsed: 10, duration: 42), reduceMotion: false)
+        let playing = MagnetoTape.angle(Self.snapshot(.playing, elapsed: 10, duration: 42), reduceMotion: false)
+        #expect(abs(paused.degrees - 1200) < 0.001)
+        #expect(paused == playing)
+    }
+
+    @Test("Where nothing has moved the angle is zero")
     func angleAtRest() {
-        for phase: VoiceMachineSnapshot.Phase in [.empty, .recorded, .paused, .finished] {
-            let angle = MagnetoTape.angle(Self.snapshot(phase, elapsed: 4, duration: 10), reduceMotion: false)
+        for phase: VoiceMachineSnapshot.Phase in [.empty, .recorded] {
+            let angle = MagnetoTape.angle(Self.snapshot(phase, elapsed: 0, duration: 10), reduceMotion: false)
             #expect(angle == .zero)
         }
     }

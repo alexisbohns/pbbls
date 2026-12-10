@@ -36,9 +36,10 @@ enum MagnetoTape {
         return (packRadius(seconds: s.duration - s.elapsed), packRadius(seconds: s.elapsed))
     }
 
-    /// The reels turn only while recording or playing, and never with Reduce Motion.
+    /// A pure function of position: the reels sit at 120 degrees per second of
+    /// elapsed time in every phase, so pausing holds the angle. Reduce Motion keeps them still.
     static func angle(_ s: VoiceMachineSnapshot, reduceMotion: Bool) -> Angle {
-        guard !reduceMotion, s.phase == .recording || s.phase == .playing else { return .zero }
+        guard !reduceMotion else { return .zero }
         return .degrees(s.elapsed * degreesPerSecond)
     }
 }
