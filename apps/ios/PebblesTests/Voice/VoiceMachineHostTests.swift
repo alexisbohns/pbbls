@@ -10,11 +10,14 @@ struct VoiceMachineHostTests {
         remaining: TimeInterval? = nil, canRecord: Bool = true, canRedo: Bool = true
     ) -> VoiceMachineSnapshot {
         let allowed = VoiceMachinePhaseLogic.allowed(phase)
+        // What the model works out while recording: whole seconds left, rounded up, and the warning.
+        let secondsLeft = phase == .recording ? Int((remaining ?? duration - elapsed).rounded(.up)) : 0
         return VoiceMachineSnapshot(
             phase: phase, elapsed: elapsed, duration: duration,
             remaining: remaining ?? duration - elapsed, level: 0,
             canRecord: canRecord && allowed.contains(.record), canPlay: allowed.contains(.play),
-            canStop: allowed.contains(.stop), canRedo: canRedo && allowed.contains(.redo), date: nil
+            canStop: allowed.contains(.stop), canRedo: canRedo && allowed.contains(.redo), date: nil,
+            secondsLeft: secondsLeft, isNearCap: phase == .recording && secondsLeft <= 5
         )
     }
 
@@ -26,7 +29,7 @@ struct VoiceMachineHostTests {
         #expect(VoiceMachineHost.actions(for: snapshot(.recording, elapsed: 20, duration: 20, remaining: 40))
                 == [.stop])
         #expect(VoiceMachineHost.actions(for: snapshot(.playing, elapsed: 21)) == [.stop, .pause, .redo])
-        #expect(VoiceMachineHost.actions(for: snapshot(.uploadFailed)) == [.play, .redo, .retryUpload])
+        #expect(VoiceMachineHost.actions(for: snapshot(.uploadFailed)) == [.play, .redo])
         #expect(VoiceMachineHost.actions(for: snapshot(.denied, duration: 0)).isEmpty)
     }
 
@@ -71,7 +74,7 @@ struct VoiceMachineHostTests {
         #expect(frame == later)
     }
 
-    @Test("VoiceOver follows the drawn order: record or stop, play or pause, redo, retry")
+    @Test("VoiceOver follows the drawn order: record or stop, play or pause, redo")
     func actionsInDrawnOrder() {
         #expect(VoiceMachineHost.actions(for: snapshot(.paused, elapsed: 21)) == [.stop, .play, .redo])
         #expect(VoiceMachineHost.actions(for: snapshot(.unavailable, duration: 0)) == [.record, .redo])
@@ -90,6 +93,42 @@ struct VoiceMachineHostTests {
         #expect(VoiceMachineHost.value(for: .record, in: snapshot(.empty, duration: 0)) == nil)
         #expect(VoiceMachineHost.value(for: .redo, in: playing) == nil)
         #expect(VoiceMachineHost.value(for: .retryUpload, in: snapshot(.uploadFailed)) == nil)
+    }
+
+    // MARK: - VoiceOver slots
+
+    private func slots(_ snapshot: VoiceMachineSnapshot) -> [VoiceMachineHost.KeySlot] {
+        VoiceMachineHost.keys(for: snapshot).map(\.slot)
+    }
+
+    @Test("record and stop share one VoiceOver identity, play and pause another")
+    func slotIdentities() {
+        #expect(VoiceMachineHost.slot(of: .record) == VoiceMachineHost.slot(of: .stop))
+        #expect(VoiceMachineHost.slot(of: .play) == VoiceMachineHost.slot(of: .pause))
+        #expect(VoiceMachineHost.slot(of: .record) != VoiceMachineHost.slot(of: .play))
+        #expect(VoiceMachineHost.slot(of: .redo) != VoiceMachineHost.slot(of: .play))
+        #expect(VoiceMachineHost.slot(of: .retryUpload) == nil)
+    }
+
+    @Test("the element keeps its identity while its action changes")
+    func slotsSurviveAPhaseChange() {
+        // Record, stop: the same element, then play joins it.
+        let empty = slots(snapshot(.empty, duration: 0))
+        let recording = slots(snapshot(.recording, elapsed: 20, duration: 20, remaining: 40))
+        let recorded = slots(snapshot(.recorded))
+        #expect(empty == [.recordOrStop])
+        #expect(recording == [.recordOrStop])
+        #expect(recorded == [.playOrPause, .redo])
+
+        // Play, pause, play again: the play slot holds still, and stop keeps the first slot.
+        #expect(slots(snapshot(.playing, elapsed: 5)) == [.recordOrStop, .playOrPause, .redo])
+        #expect(slots(snapshot(.paused, elapsed: 5)) == [.recordOrStop, .playOrPause, .redo])
+        #expect(Set(slots(snapshot(.playing, elapsed: 5))).count == 3)
+    }
+
+    @Test("retry upload is never a VoiceOver element over the machine")
+    func noRetryElement() {
+        #expect(VoiceMachineHost.keys(for: snapshot(.uploadFailed)).map(\.intent) == [.play, .redo])
     }
 
     // MARK: - Record key
@@ -135,11 +174,21 @@ struct VoiceMachineHostTests {
         #expect(!readout.isWarning)
     }
 
-    @Test("the last five seconds warn, not the sixth")
+    @Test("the display shows the contract's seconds left and warns when the snapshot says so")
     func readoutWarning() {
-        #expect(MagnetoReadout(snapshot(.recording, elapsed: 55, duration: 55, remaining: 5)).isWarning)
-        #expect(MagnetoReadout(snapshot(.recording, elapsed: 56.5, duration: 56.5, remaining: 3.5)).isWarning)
-        #expect(!MagnetoReadout(snapshot(.recording, elapsed: 54.5, duration: 54.5, remaining: 5.5)).isWarning)
+        var s = snapshot(.recording, elapsed: 56.5, duration: 56.5, remaining: 3.5)
+        s.secondsLeft = 4
+        s.isNearCap = true
+        let readout = MagnetoReadout(s)
+        #expect(readout.time == "0:04")
+        #expect(readout.isWarning)
+
+        s.isNearCap = false
+        #expect(!MagnetoReadout(s).isWarning)
+        // Not recording: a stale warning flag is not drawn.
+        var resting = snapshot(.recorded)
+        resting.isNearCap = true
+        #expect(!MagnetoReadout(resting).isWarning)
     }
 
     @Test("listening reads the time into the take over its length")
