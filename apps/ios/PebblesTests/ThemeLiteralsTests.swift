@@ -71,7 +71,10 @@ struct ThemeLiteralsTests {
         "Features/Connections/ConnectionsListView.swift": (2, "role: .destructive in a system dialog"),
         "Features/Profile/Lists/CollectionsListView.swift": (1, "role: .destructive in a system dialog"),
         "Features/Glyph/Views/GlyphCarveSheet.swift": (1, "role: .destructive in a system dialog"),
-        "Features/PebbleMedia/Voice/VoicePlayerRow.swift": (2, "role: .destructive in two system dialogs")
+        "Features/PebbleMedia/Voice/VoicePlayerRow.swift": (2, "role: .destructive in two system dialogs"),
+        // One line: the palette's `hex(_:)` builder; every material is named through it.
+        "Features/PebbleMedia/Voice/Machine/Magneto/MagnetoPalette.swift":
+            (1, "the magnéto's own materials, light and night")
     ]
 
     /// `apps/ios/Pebbles`, two levels up from this file (`apps/ios/PebblesTests/`).
