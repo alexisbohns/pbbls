@@ -46,3 +46,21 @@ export const ANDROID_DETAIL_BARE_NAMED = String.raw`[{"id":"ffd58f73-0339-4590-a
 // ---------------------------------------------------------------------------
 
 export const FRACTIONAL_WEB_ROW = String.raw`{"id":"492238c2-e6c2-4cea-943b-26ea8e16b961","user_id":"907e7d76-00d3-4e53-82a3-4849bf0a9614","name":null,"description":"","happened_at":"2026-10-06T17:42:09.123456+00:00","hidden_at":null,"created_at":"2026-10-13T00:12:41.284597+00:00","updated_at":"2026-10-06T17:42:10.654321+00:00","snaps":[{"id": "d49168b5-b97a-4888-a787-43ec65bb416a", "sort_order": 0, "storage_path": "907e7d76-00d3-4e53-82a3-4849bf0a9614/d49168b5-b97a-4888-a787-43ec65bb416a"}],"pebble":null}`
+
+// ---------------------------------------------------------------------------
+// Voice notes (#1727) — captured from the linked project on 2026-12-08, the
+// owner's own rows, copied BYTE FOR BYTE. The web does not read them yet: these
+// prove today's reader tolerates the trailing `voice` column and the
+// `voice_storage_paths` key. select=id,user_id,name,description,happened_at,
+// created_at,updated_at,snaps,pebble,voice (the web's list plus `voice`).
+// The ids belong to a throwaway account deleted at the end of the capture.
+// ---------------------------------------------------------------------------
+
+/** GET v_moments_full, "Voice note on the train": `voice` is `{id, duration_ms, storage_path}`, in jsonb key order. */
+export const WEB_DETAIL_VOICED = String.raw`[{"id":"da733068-331e-4152-b382-551fe60f1328","user_id":"6f7265ea-320e-4231-b94c-1f3f37bdf18c","name":"Voice note on the train","description":null,"happened_at":"2026-12-08T08:15:00+00:00","created_at":"2026-12-08T00:36:37.075622+00:00","updated_at":"2026-12-08T00:36:37.075622+00:00","snaps":[],"pebble":null,"voice":{"id": "02886352-41ed-44fd-85d9-4211eefaffa3", "duration_ms": 42000, "storage_path": "6f7265ea-320e-4231-b94c-1f3f37bdf18c/02886352-41ed-44fd-85d9-4211eefaffa3/voice.m4a"}}]`
+
+/** GET v_moments_full, "Quiet morning": an explicit `"voice":null`. */
+export const WEB_DETAIL_VOICE_NULL = String.raw`[{"id":"1ef1025f-74da-4e82-939f-0edcbc94636b","user_id":"6f7265ea-320e-4231-b94c-1f3f37bdf18c","name":"Quiet morning","description":null,"happened_at":"2026-12-08T07:00:00+00:00","created_at":"2026-12-08T00:36:37.14683+00:00","updated_at":"2026-12-08T00:36:37.14683+00:00","snaps":[],"pebble":null,"voice":null}]`
+
+/** POST rpc/delete_moment on the voiced moment: the snap paths stay empty, the file is under `voice_storage_paths`. */
+export const WEB_DELETE_MOMENT_VOICE = String.raw`{"storage_paths": [], "voice_storage_paths": ["6f7265ea-320e-4231-b94c-1f3f37bdf18c/02886352-41ed-44fd-85d9-4211eefaffa3/voice.m4a"]}`

@@ -4,7 +4,8 @@
  * Client-facing. Full erasure for the CALLING user (identity from the
  * forwarded JWT — never from the body, so nobody deletes anyone else):
  *   1. purge_account(p_user_id)          — single-transaction SQL purge
- *   2. empty storage prefix pebbles-media/{user_id}/
+ *   2. empty storage prefix {user_id}/ in each of BUCKETS (pebbles-media,
+ *      pebbles-voice)
  *   3. auth.admin.deleteUser(user_id)
  *
  * Idempotent & resumable. The order is load-bearing: the storage prefix is
@@ -49,7 +50,8 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-const BUCKET = "pebbles-media";
+/** Every private bucket that keeps files under a `{user_id}/` prefix. */
+const BUCKETS = ["pebbles-media", "pebbles-voice"];
 const LIST_PAGE = 100;
 const REMOVE_BATCH = 100;
 // Removing while paginating can skip entries, so we re-walk until a pass
@@ -111,21 +113,24 @@ serve(async (req: Request) => {
     return json({ error: `purge failed: ${purgeError.message}` }, 500);
   }
 
-  // Step 2 — storage. list() is non-recursive and paginated, so BFS the
-  // folder tree ({user_id}/{snap_id}/*.jpg today, deeper tomorrow) and
-  // remove in batches, sweeping until an empty pass.
+  // Step 2 — storage, once per bucket. list() is non-recursive and paginated,
+  // so BFS the folder tree ({user_id}/{snap_id}/*.jpg, {user_id}/{voice_id}/
+  // voice.m4a, deeper tomorrow) and remove in batches, sweeping until an empty
+  // pass. Any bucket failing is the same 500; a retry resumes where it stopped.
   try {
-    for (let sweep = 0; ; sweep++) {
-      const files = await listAllFiles(admin, userId);
-      if (files.length === 0) break;
-      if (sweep >= MAX_SWEEPS) {
-        throw new Error(`prefix not empty after ${MAX_SWEEPS} sweeps`);
-      }
-      for (let i = 0; i < files.length; i += REMOVE_BATCH) {
-        const { error } = await admin.storage
-          .from(BUCKET)
-          .remove(files.slice(i, i + REMOVE_BATCH));
-        if (error) throw new Error(`remove failed: ${error.message}`);
+    for (const bucket of BUCKETS) {
+      for (let sweep = 0; ; sweep++) {
+        const files = await listAllFiles(admin, bucket, userId);
+        if (files.length === 0) break;
+        if (sweep >= MAX_SWEEPS) {
+          throw new Error(`${bucket} prefix not empty after ${MAX_SWEEPS} sweeps`);
+        }
+        for (let i = 0; i < files.length; i += REMOVE_BATCH) {
+          const { error } = await admin.storage
+            .from(bucket)
+            .remove(files.slice(i, i + REMOVE_BATCH));
+          if (error) throw new Error(`${bucket} remove failed: ${error.message}`);
+        }
       }
     }
   } catch (err) {
@@ -158,7 +163,7 @@ async function readAppleCode(req: Request): Promise<string | null> {
 }
 
 // deno-lint-ignore no-explicit-any
-async function listAllFiles(admin: any, userId: string): Promise<string[]> {
+async function listAllFiles(admin: any, bucket: string, userId: string): Promise<string[]> {
   const files: string[] = [];
   const dirs = [userId];
   while (dirs.length > 0) {
@@ -166,9 +171,9 @@ async function listAllFiles(admin: any, userId: string): Promise<string[]> {
     let offset = 0;
     for (;;) {
       const { data, error } = await admin.storage
-        .from(BUCKET)
+        .from(bucket)
         .list(dir, { limit: LIST_PAGE, offset });
-      if (error) throw new Error(`list ${dir} failed: ${error.message}`);
+      if (error) throw new Error(`list ${bucket}/${dir} failed: ${error.message}`);
       for (const entry of data ?? []) {
         // Storage returns folders as entries with a null id.
         if (entry.id === null) dirs.push(`${dir}/${entry.name}`);

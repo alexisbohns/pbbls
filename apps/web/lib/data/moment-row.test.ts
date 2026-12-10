@@ -15,6 +15,9 @@ import {
   IOS_DELETE_MOMENT,
   IOS_DETAIL_COMPLETED,
   IOS_DETAIL_PHOTO,
+  WEB_DELETE_MOMENT_VOICE,
+  WEB_DETAIL_VOICE_NULL,
+  WEB_DETAIL_VOICED,
 } from "./__fixtures__/moments-captured"
 
 const row = (json: string): Record<string, unknown> => JSON.parse(json)
@@ -27,6 +30,10 @@ describe("captured fixtures", () => {
     expect(ANDROID_DETAIL_BARE_NAMED.length).toBe(251)
     expect(IOS_DETAIL_COMPLETED.length).toBe(3065)
     expect(IOS_DETAIL_PHOTO.length).toBe(461)
+    // Captured 2026-12-08 on the web's own column list plus `voice` (#1727).
+    expect(WEB_DETAIL_VOICED.length).toBe(491)
+    expect(WEB_DETAIL_VOICE_NULL.length).toBe(312)
+    expect(WEB_DELETE_MOMENT_VOICE.length).toBe(133)
   })
 })
 
@@ -100,6 +107,23 @@ describe("momentFromViewRow", () => {
     expect(glyph?.strokes.length).toBe(12)
     expect(glyph?.strokes.every((s) => s.width === 6)).toBe(true)
     expect(glyph?.strokes[glyph.strokes.length - 1].d).toBe("M196.4,46.87 L211.07,38.6")
+  })
+
+  it("momentFromViewRow ignores voice", () => {
+    for (const body of [WEB_DETAIL_VOICED, WEB_DETAIL_VOICE_NULL]) {
+      const withVoice = firstRow(body)
+      // The body really carries the key, so the equality below is not vacuous.
+      expect("voice" in withVoice).toBe(true)
+      const withoutVoice = Object.fromEntries(Object.entries(withVoice).filter(([key]) => key !== "voice"))
+      expect("voice" in withoutVoice).toBe(false)
+      expect(momentFromViewRow(withVoice, new Map())).toEqual(momentFromViewRow(withoutVoice, new Map()))
+    }
+    expect(firstRow(WEB_DETAIL_VOICED).voice).toEqual({
+      id: "02886352-41ed-44fd-85d9-4211eefaffa3",
+      duration_ms: 42000,
+      storage_path: "6f7265ea-320e-4231-b94c-1f3f37bdf18c/02886352-41ed-44fd-85d9-4211eefaffa3/voice.m4a",
+    })
+    expect(firstRow(WEB_DETAIL_VOICE_NULL).voice).toBeNull()
   })
 
   it("reads the web's pre-split precision and empty description", () => {
@@ -182,6 +206,11 @@ describe("deleteMomentPaths", () => {
     expect(deleteMomentPaths(JSON.parse(IOS_DELETE_MOMENT))).toEqual([
       "907e7d76-00d3-4e53-82a3-4849bf0a9614/d49168b5-b97a-4888-a787-43ec65bb416a",
     ])
+  })
+
+  it("reads the captured delete_moment body that carries voice_storage_paths", () => {
+    // The voice file is not the web's to delete yet: only the snap paths are read.
+    expect(deleteMomentPaths(JSON.parse(WEB_DELETE_MOMENT_VOICE))).toEqual([])
   })
 
   it("is empty for anything else", () => {

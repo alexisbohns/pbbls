@@ -12,10 +12,17 @@
  *      v_moments_full nests only the caller's pebble; a second user reads
  *      nothing until the pebble is public, and never the sharer's pebble body.
  *   5. happened_at is truncated to whole seconds by save_moment.
+ *   5b. Voice notes (#1727): save_moment sets, replaces and removes a moment's
+ *      voice note (one per moment, path {caller}/{voice id}/voice.m4a, 1-60 s); a
+ *      null `voice` leaves it alone; a voice alone satisfies the moment_empty rule;
+ *      removing it from an unnamed, photo-less moment is refused; delete_moment
+ *      returns the file under `voice_storage_paths`. Readers: v_moments_full.voice
+ *      is the owner's { id, storage_path, duration_ms } (no `shared`), null when
+ *      there is none and null for another user; path_moments.has_voice marks it.
  *   6. delete_pebble keeps the moment; delete_moment removes all and reverses karma.
  *
  * Run: set -a; . ./.env; set +a; npm run db:verify:moments --workspace=packages/supabase
- * Expected: `Summary: passed=33 failed=0` (33 executed checks, each if/else pair counting once — recount if you add one).
+ * Expected: `Summary: passed=62 failed=0` (62 executed checks, a loop counting per iteration, each if/else pair counting once — recount if you add one).
  * A founding write that fails (first save_moment, first complete_pebble, the
  * collection insert) aborts the run with one `✗ aborted:` line instead of a
  * cascade of dependent reds.
@@ -230,6 +237,144 @@ try {
     !shared.error && shared.data?.name === `coffee ${runId}` && !!shared.data?.glyph?.id,
     shared.error?.message ?? JSON.stringify(shared.data));
 
+  // 5b. voice notes (#1727) ---------------------------------------------------------
+  // The path shape is the one the clients upload to: {user id}/{voice id}/voice.m4a.
+  const voiceFor = (uid: string, voiceId: string, durationMs = 12000) => ({
+    id: voiceId, storage_path: `${uid}/${voiceId}/voice.m4a`, duration_ms: durationMs,
+  });
+  type VoiceRow = { id: string; storage_path: string; duration_ms: number };
+  const voiceRows = async (momentRef: string): Promise<VoiceRow[]> => {
+    const { data } = await a.from("voice_notes").select("id, storage_path, duration_ms").eq("moment_id", momentRef);
+    return (data ?? []) as VoiceRow[];
+  };
+
+  const voiceA = crypto.randomUUID();
+  const voiceOnly = await a.rpc("save_moment", {
+    payload: { happened_at: "2026-10-12T09:00:00Z", voice: voiceFor(alice.id, voiceA) },
+  });
+  check("a voice note alone saves a moment, no name or photo",
+    !voiceOnly.error && typeof voiceOnly.data === "string", voiceOnly.error?.message);
+  const voiceMoment = must<string>("save_moment (voice only)", voiceOnly);
+  const rowsA = await voiceRows(voiceMoment);
+  check("the voice note row carries the id, path and duration",
+    rowsA.length === 1 && rowsA[0].id === voiceA && rowsA[0].duration_ms === 12000 &&
+      rowsA[0].storage_path === `${alice.id}/${voiceA}/voice.m4a`.toLowerCase(), JSON.stringify(rowsA));
+
+  // Readers: the owner's v_moments_full carries the note, path_moments marks it.
+  const { data: fullVoiced } = await a.from("v_moments_full").select("voice").eq("id", voiceMoment).single();
+  check("v_moments_full gives the owner voice.id, storage_path and duration_ms",
+    fullVoiced?.voice?.id === voiceA && fullVoiced?.voice?.duration_ms === 12000 &&
+      fullVoiced?.voice?.storage_path === `${alice.id}/${voiceA}/voice.m4a`.toLowerCase(),
+    JSON.stringify(fullVoiced));
+  check("the voice object exposes no shared key (reserved, never projected)",
+    !!fullVoiced?.voice && !("shared" in fullVoiced.voice), JSON.stringify(fullVoiced?.voice));
+  const { data: fullBare } = await a.from("v_moments_full").select("voice").eq("id", momentId).single();
+  check("a moment without a voice note has voice === null", !!fullBare && fullBare.voice === null, JSON.stringify(fullBare));
+  const { data: pathVoice } = await a.rpc("path_moments");
+  const pathVoiceRows = (pathVoice ?? []) as Array<{ id: string; has_voice: boolean }>;
+  check("path_moments has_voice is true on a voiced moment",
+    pathVoiceRows.find((r) => r.id === voiceMoment)?.has_voice === true,
+    JSON.stringify(pathVoiceRows.find((r) => r.id === voiceMoment) ?? pathVoice));
+  check("path_moments has_voice is false on a moment without a voice note",
+    pathVoiceRows.find((r) => r.id === momentId)?.has_voice === false,
+    JSON.stringify(pathVoiceRows.find((r) => r.id === momentId) ?? pathVoice));
+
+  // Cross-user: momentId's pebble is public here, so bob can read the moment. The
+  // harness has no connected pair; the same RLS gate (voice_notes_select is owner-only)
+  // answers null for a stranger as for a connection. A voice is attached for the read
+  // and removed again, so section 6's empty voice_storage_paths still holds.
+  const voiceX = crypto.randomUUID();
+  const attachX = await a.rpc("save_moment", { payload: { id: momentId, voice: voiceFor(alice.id, voiceX) } });
+  if (attachX.error) throw new Error(`save_moment (voice on the public moment): ${attachX.error.message}`);
+  // Prove the voice is attached first, or bob's null below would pass on a no-op attach.
+  const { data: aliceFull } = await a.from("v_moments_full").select("voice").eq("id", momentId).single();
+  check("the owner reads the voice just attached to the public moment",
+    aliceFull?.voice?.id === voiceX, JSON.stringify(aliceFull));
+  const { data: bobFull } = await b.from("v_moments_full").select("id, voice").eq("id", momentId);
+  check("another user reading a voiced moment gets voice === null",
+    (bobFull ?? []).length === 1 && bobFull![0].voice === null, JSON.stringify(bobFull));
+  const detachX = await a.rpc("save_moment", { payload: { id: momentId, remove_voice: true } });
+  if (detachX.error) throw new Error(`save_moment (remove voice from the public moment): ${detachX.error.message}`);
+
+  const keep = await a.rpc("save_moment", { payload: { id: voiceMoment, voice: null } });
+  check("a null voice leaves the note in place",
+    !keep.error && (await voiceRows(voiceMoment)).map((r) => r.id).join() === voiceA, keep.error?.message);
+
+  const removeBare = await a.rpc("save_moment", { payload: { id: voiceMoment, remove_voice: true } });
+  check("removing the voice of an unnamed, photo-less moment is refused",
+    !!removeBare.error && removeBare.error.message.includes("moment_empty"), removeBare.error?.message);
+  const rowsAfterRefusal = await voiceRows(voiceMoment);
+  check("the refused removal rolls back: the same note (voiceA) is still there",
+    rowsAfterRefusal.length === 1 && rowsAfterRefusal[0].id === voiceA, JSON.stringify(rowsAfterRefusal));
+
+  const voiceB = crypto.randomUUID();
+  const replaced = await a.rpc("save_moment", { payload: { id: voiceMoment, voice: voiceFor(alice.id, voiceB) } });
+  const rowsB = await voiceRows(voiceMoment);
+  check("a voice with a new id replaces the note: one row, the new id",
+    !replaced.error && rowsB.length === 1 && rowsB[0].id === voiceB, replaced.error?.message ?? JSON.stringify(rowsB));
+
+  const badVoices: Array<[string, unknown]> = [
+    ["another user's id in the path", { ...voiceFor(alice.id, voiceB), storage_path: `${bob.id}/${voiceB}/voice.m4a` }],
+    ["a file name other than voice.m4a", { ...voiceFor(alice.id, voiceB), storage_path: `${alice.id}/${voiceB}/original.jpg` }],
+    ["uppercase uuid segments in the path", {
+      ...voiceFor(alice.id, voiceB),
+      storage_path: `${alice.id.toUpperCase()}/${voiceB.toUpperCase()}/voice.m4a`,
+    }],
+    ["a duration of 999 ms", voiceFor(alice.id, voiceB, 999)],
+    ["a duration of 60001 ms", voiceFor(alice.id, voiceB, 60001)],
+    ["a string instead of an object", "x"],
+    ["an array instead of an object", []],
+  ];
+  for (const [label, voice] of badVoices) {
+    const bad = await a.rpc("save_moment", { payload: { id: voiceMoment, voice } });
+    check(`a voice with ${label} is refused as invalid_voice`,
+      !!bad.error && bad.error.message.includes("invalid_voice"), bad.error?.message);
+  }
+  check("the refused voices left the note untouched", (await voiceRows(voiceMoment)).map((r) => r.id).join() === voiceB);
+
+  const both = await a.rpc("save_moment", {
+    payload: { id: voiceMoment, voice: voiceFor(alice.id, crypto.randomUUID()), remove_voice: true },
+  });
+  check("voice together with remove_voice is refused as invalid_payload",
+    !!both.error && both.error.message.includes("invalid_payload"), both.error?.message);
+
+  // The bounds themselves are inside the range: 1 s and 60 s are accepted.
+  for (const ms of [1000, 60000]) {
+    const edgeId = crypto.randomUUID();
+    const edge = await a.rpc("save_moment", { payload: { id: voiceMoment, voice: voiceFor(alice.id, edgeId, ms) } });
+    const edgeRows = await voiceRows(voiceMoment);
+    check(`a duration of exactly ${ms} ms is accepted`,
+      !edge.error && edgeRows.length === 1 && edgeRows[0].id === edgeId && edgeRows[0].duration_ms === ms,
+      edge.error?.message ?? JSON.stringify(edgeRows));
+  }
+
+  // A named moment: removing the voice is fine, the name satisfies the rule.
+  const voiceC = crypto.randomUUID();
+  const named = must<string>("save_moment (named + voice)", await a.rpc("save_moment", {
+    payload: { name: `voiced ${runId}`, happened_at: "2026-10-12T10:00:00Z", voice: voiceFor(alice.id, voiceC) },
+  }));
+  check("a named moment keeps its voice note", (await voiceRows(named)).length === 1);
+  const dropped = await a.rpc("save_moment", { payload: { id: named, remove_voice: true } });
+  check("remove_voice removes the note from a named moment",
+    !dropped.error && (await voiceRows(named)).length === 0, dropped.error?.message);
+
+  // delete_moment hands back the file to delete, and the row goes with the moment.
+  const voiceD = crypto.randomUUID();
+  const toDelete = must<string>("save_moment (to delete)", await a.rpc("save_moment", {
+    payload: { name: `bye ${runId}`, happened_at: "2026-10-12T11:00:00Z", voice: voiceFor(alice.id, voiceD) },
+  }));
+  const delVoiced = await a.rpc("delete_moment", { p_moment_id: toDelete });
+  check("delete_moment returns the voice file path under voice_storage_paths",
+    !delVoiced.error && Array.isArray(delVoiced.data?.voice_storage_paths) &&
+      delVoiced.data.voice_storage_paths.join() === `${alice.id}/${voiceD}/voice.m4a`.toLowerCase(),
+    delVoiced.error?.message ?? JSON.stringify(delVoiced.data));
+  const { count: orphanVoices } = await a.from("voice_notes").select("*", { count: "exact", head: true }).eq("moment_id", toDelete);
+  check("the voice note row goes with its moment", orphanVoices === 0, `count=${orphanVoices}`);
+  const delVoiceOnly = await a.rpc("delete_moment", { p_moment_id: voiceMoment });
+  if (delVoiceOnly.error) throw new Error(`delete_moment (voice only): ${delVoiceOnly.error.message}`);
+  const delNamed = await a.rpc("delete_moment", { p_moment_id: named });
+  if (delNamed.error) throw new Error(`delete_moment (named): ${delNamed.error.message}`);
+
   // 6. deletes -------------------------------------------------------------------------
   const delP = await a.rpc("delete_pebble", { p_pebble_id: pebbleId });
   check("delete_pebble removes the pebble", !delP.error, delP.error?.message);
@@ -240,6 +385,9 @@ try {
   const delM = await a.rpc("delete_moment", { p_moment_id: momentId });
   check("delete_moment returns the snap paths to remove",
     !delM.error && Array.isArray(delM.data?.storage_paths), delM.error?.message ?? JSON.stringify(delM.data));
+  check("delete_moment returns an empty voice_storage_paths when there is no voice note",
+    !delM.error && Array.isArray(delM.data?.voice_storage_paths) && delM.data.voice_storage_paths.length === 0,
+    delM.error?.message ?? JSON.stringify(delM.data));
   const { data: gone } = await a.from("moments").select("id").eq("id", momentId);
   check("the moment is gone", (gone ?? []).length === 0);
 } catch (err) {
