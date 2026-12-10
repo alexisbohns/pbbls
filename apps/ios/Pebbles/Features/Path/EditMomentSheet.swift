@@ -40,6 +40,7 @@ struct EditMomentSheet: View {
     /// changes: the old one may hold the previous note, or have given up on it.
     @State private var voicePlayer = VoicePlayer()
     @State private var showsVoiceRecorder = false
+    @State private var listensToVoice = false
     /// The player whose first tap is loading, so a second tap in that gap
     /// starts nothing.
     @State private var playerStarting: ObjectIdentifier?
@@ -175,6 +176,10 @@ struct EditMomentSheet: View {
                 beginCrop(picked)
             }
         })
+        .voiceListeningSheet(
+            isPresented: $listensToVoice, voice: voices?.formVoice, player: voicePlayer,
+            onFirstPlay: playVoice, onRedo: openVoiceRecorder, onRemove: removeVoice, onRetry: retryVoice
+        )
         .sheet(isPresented: $showsVoiceRecorder) {
             // `onCancel` can arrive after the sheet has already closed: setting
             // the flag again is harmless.
@@ -245,14 +250,9 @@ struct EditMomentSheet: View {
     private var voiceRow: some View {
         Group {
             if let voice = voices?.formVoice {
-                VoicePlayerRow(
-                    voice: voice,
-                    player: voicePlayer,
-                    onFirstPlay: playVoice,
-                    onRedo: openVoiceRecorder,
-                    onRemove: removeVoice,
-                    onRetry: retryVoice
-                )
+                VoiceChip(durationMs: voice.durationMs, date: nil, upload: voice.uploadState) {
+                    listensToVoice = true
+                }
             } else {
                 Button(action: openVoiceRecorder) {
                     Label { Text("Add a voice") } icon: { PbblsGlyphView(.microphone, .row) }

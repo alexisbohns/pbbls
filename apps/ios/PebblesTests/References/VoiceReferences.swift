@@ -3,8 +3,8 @@ import Testing
 @testable import Pebbles
 
 extension References {
-    /// The voice recorder sheet (#1728, #1735) and the voice player row at the phone
-    /// width: both schemes, English and French on Paper.
+    /// The voice recorder sheet (#1728, #1735), the voice chip and its listening
+    /// sheet, and the voice player row at the phone width: both schemes, English and French on Paper.
     @Suite("Voice references") @MainActor
     struct VoiceReferences {
         /// A medium detent on an iPhone 15: about half of 852 pt.
@@ -67,6 +67,37 @@ extension References {
             .background(Color.pebbles.surface)
         }
 
+        /// The chip as a page draws it: leading-aligned on the surface, in the page's gutters.
+        private static func chip(upload: AttachedVoice.UploadState?) -> some View {
+            VoiceChip(durationMs: 42_000, date: nil, upload: upload, action: {})
+                .padding(Spacing.lg)
+                .frame(width: ReferenceConfig.phoneWidth, alignment: .leading)
+                .background(Color.pebbles.surface)
+        }
+
+        /// The listening sheet around a machine that reads a literal snapshot (no engines).
+        private static func listeningSheet(
+            phase: VoiceMachineSnapshot.Phase, upload: AttachedVoice.UploadState? = nil,
+            elapsed: TimeInterval = 0, withControls: Bool = true
+        ) -> some View {
+            let duration: TimeInterval = 42
+            let allowed = VoiceMachinePhaseLogic.allowed(phase)
+            let snapshot = VoiceMachineSnapshot(
+                phase: phase, elapsed: elapsed, duration: duration, remaining: duration - elapsed, level: 0,
+                canRecord: false, canPlay: allowed.contains(.play), canStop: allowed.contains(.stop),
+                canRedo: withControls && allowed.contains(.redo), date: nil
+            )
+            return VoiceListeningContent(
+                upload: upload,
+                onRetry: upload == .failed ? {} : nil,
+                onRemove: withControls ? {} : nil,
+                scrolls: false,
+                machine: { VoiceMachineHost(snapshot: { _ in snapshot }, send: { _ in }) }
+            )
+            .frame(width: ReferenceConfig.phoneWidth, height: sheetHeight)
+            .background(Color.pebbles.surface)
+        }
+
         // MARK: - Tests
 
         /// Nothing recorded yet: the record key is the only one lit, Keep waits.
@@ -94,6 +125,50 @@ extension References {
         func sheetDenied(scheme: ReferenceScheme) {
             ReferenceImage.assertMatches(Self.sheet(.denied, phase: .denied), named: "sheetDenied",
                                          config: Self.config(scheme))
+        }
+
+        @Test(arguments: ReferenceScheme.allCases)
+        func chipSaved(scheme: ReferenceScheme) {
+            ReferenceImage.assertMatches(Self.chip(upload: nil), named: "chipSaved", config: Self.config(scheme))
+        }
+
+        @Test(arguments: ReferenceScheme.allCases)
+        func chipUploading(scheme: ReferenceScheme) {
+            ReferenceImage.assertMatches(Self.chip(upload: .uploading), named: "chipUploading",
+                                         config: Self.config(scheme))
+        }
+
+        @Test(arguments: ReferenceScheme.allCases)
+        func chipFailed(scheme: ReferenceScheme) {
+            ReferenceImage.assertMatches(Self.chip(upload: .failed), named: "chipFailed",
+                                         config: Self.config(scheme))
+        }
+
+        /// A saved voice in the edit form's listening sheet: the machine, then Remove.
+        @Test(arguments: ReferenceScheme.allCases)
+        func listeningRecorded(scheme: ReferenceScheme) {
+            ReferenceImage.assertMatches(Self.listeningSheet(phase: .recorded), named: "listeningRecorded",
+                                         config: Self.config(scheme))
+        }
+
+        @Test(arguments: ReferenceScheme.allCases)
+        func listeningPlaying(scheme: ReferenceScheme) {
+            ReferenceImage.assertMatches(Self.listeningSheet(phase: .playing, elapsed: 17),
+                                         named: "listeningPlaying", config: Self.config(scheme))
+        }
+
+        /// A failed upload: the wording and a tonal Retry under the machine.
+        @Test(arguments: ReferenceScheme.allCases)
+        func listeningFailed(scheme: ReferenceScheme) {
+            ReferenceImage.assertMatches(Self.listeningSheet(phase: .uploadFailed, upload: .failed),
+                                         named: "listeningFailed", config: Self.config(scheme))
+        }
+
+        /// The moment page: nothing to redo or remove, the redo key is dead.
+        @Test
+        func listeningReadOnly() {
+            ReferenceImage.assertMatches(Self.listeningSheet(phase: .recorded, withControls: false),
+                                         named: "listeningReadOnly", config: ReferenceConfig(scheme: .paper))
         }
 
         @Test(arguments: ReferenceScheme.allCases)

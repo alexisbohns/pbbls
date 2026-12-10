@@ -2079,6 +2079,23 @@
         }
       }
     },
+    "Voice, %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voice, %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voix, %@"
+          }
+        }
+      }
+    },
     "Voice is still uploading." : {
       "extractionState" : "manual",
       "localizations" : {
