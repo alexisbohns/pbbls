@@ -24,10 +24,8 @@ struct VoiceChip: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Voice, \(VoiceTimeFormat.spoken(ms: durationMs))"))
         .accessibilityValue(Text(verbatim: spokenValue))
-        .accessibilityAddTraits(.isButton)
     }
 
     @ViewBuilder

@@ -252,6 +252,27 @@ struct VoiceMachineModelTests {
         #expect(empty.capture.beginCalls == 0)
     }
 
+    @Test("a locked source drops every intent and reads every key dead")
+    func locked() {
+        let rig = Rig(keptMs: 10_000)
+        rig.loadVoice()
+        var locked = false
+        rig.model = VoiceMachineModel(
+            recorder: rig.recorder, player: rig.player,
+            source: .init(upload: { nil }, keptDurationMs: { 10_000 }, date: nil, allowsRedo: true,
+                          isLocked: { locked }),
+            onRedo: { rig.redoCalls += 1 }, onRetryUpload: {}, onFirstPlay: {}
+        )
+        #expect(rig.snapshot().canPlay)
+        locked = true
+        let snapshot = rig.snapshot()
+        #expect(!snapshot.canPlay && !snapshot.canRedo && !snapshot.canStop && !snapshot.canRecord)
+        rig.model.send(.redo)
+        rig.model.send(.play)
+        #expect(rig.redoCalls == 0)
+        #expect(rig.player.state != .playing)
+    }
+
     @Test("retry upload reaches the host only from a failed upload")
     func retry() {
         let rig = Rig(keptMs: 10_000)

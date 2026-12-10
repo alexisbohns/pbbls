@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// The voice recorder as a native medium sheet (#1728): the voice machine
+/// The voice recorder as a native sheet sized to its content (#1728): the voice machine
 /// (#1735) under a "Say it" heading. Recording stops by the stop key, at 60 s
 /// or on an interruption, and the sheet then stays open on a review step: the
 /// person can listen, redo, or press Keep, which is the only thing that hands
@@ -19,6 +19,8 @@ struct VoiceRecorderSheet: View {
     /// Set when the user goes to Settings from the denied message.
     @State private var didOpenSettings = false
     @State private var asksToDiscard = false
+    /// The content column's measured height; the detent follows it so Keep is never below the fold.
+    @State private var contentHeight = VoiceSheetDetent.initialContentHeight
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
 
@@ -38,8 +40,11 @@ struct VoiceRecorderSheet: View {
                 canKeep: model.canKeep,
                 onKeep: keep,
                 onOpenSettings: openSettings,
-                machine: { VoiceMachineHost(model: model.machine) }
+                machine: { VoiceMachineHost(model: model.machine).disabled(model.isHandled) }
             )
+            .onPreferenceChange(VoiceSheetContentHeightKey.self) { height in
+                if height > 0 { contentHeight = height }
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -47,7 +52,7 @@ struct VoiceRecorderSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(VoiceSheetDetent.detents(forContentHeight: contentHeight))
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(VoiceRecorderSheetLogic.blocksSwipeDismiss(state: model.recorder.state))
         .pebblesScreen()
@@ -105,7 +110,9 @@ struct VoiceRecorderContent<Machine: View>: View {
         if scrolls {
             GeometryReader { proxy in
                 ScrollView {
-                    column.frame(minHeight: proxy.size.height, alignment: .top)
+                    column
+                        .reportsVoiceSheetContentHeight()
+                        .frame(minHeight: proxy.size.height, alignment: .top)
                 }
                 .scrollBounceBehavior(.basedOnSize)
             }

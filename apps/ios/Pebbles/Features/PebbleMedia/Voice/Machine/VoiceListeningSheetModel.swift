@@ -8,6 +8,25 @@ import Observation
 /// The voice is a value the owner keeps changing (an upload finishes, fails or
 /// is retried), so the sheet hands every new value to `update(voice:)` and the
 /// machine reads it live.
+/// What the owner is told once the listening sheet has finished closing. The
+/// sheet asks while it is still on screen; the presenter takes it in `onDismiss`,
+/// so the sheet never shows an emptied voice on its way down.
+struct VoiceListeningFollowUp: Equatable {
+    enum Action: Equatable { case redo, remove }
+
+    private(set) var pending: Action?
+
+    mutating func ask(_ action: Action) {
+        pending = action
+    }
+
+    /// The asked action, once; nil when there is none.
+    mutating func take() -> Action? {
+        defer { pending = nil }
+        return pending
+    }
+}
+
 @MainActor
 @Observable
 final class VoiceListeningSheetModel {

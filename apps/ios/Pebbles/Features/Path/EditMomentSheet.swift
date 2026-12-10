@@ -135,12 +135,13 @@ struct EditMomentSheet: View {
             pendingCrop = nil
             // The voice's safety net, for any dismissal that skipped Cancel. It
             // runs only when the sheet itself is going away without a save, never
-            // for the crop editor, the photo picker or the recorder over it.
+            // for the crop editor, the photo picker, the recorder or the listening sheet over it.
             // Idempotent: deletes only a pending voice's files, never a saved note's.
             if EditMomentSheetLogic.shouldCleanUpVoiceOnDisappear(
                 didSave: didSave,
                 isCropping: cropping != nil,
                 showsVoiceRecorder: showsVoiceRecorder,
+                listensToVoice: listensToVoice,
                 isPhotoPickerOnScreen: isPickerOnScreen
             ), let voices, let userId = currentUserId {
                 Task { await voices.cancelAndCleanup(userId: userId) }

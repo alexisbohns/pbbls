@@ -7,11 +7,14 @@ import SwiftUI
 ///
 /// Calling rules: the sheet never loads the player (`onFirstPlay` does, as the
 /// old row's did) and stops it however the sheet goes away. Redo and remove each
-/// ask first, since a recording cannot be recovered, then dismiss the sheet and
-/// call `onRedo` / `onRemove`. A nil closure hides its control. A failed upload
-/// is shown here, under the machine, with its Retry; the machine only blocks its keys.
+/// ask first, since a recording cannot be recovered, then dismiss the sheet; the
+/// presenter calls `onRedo` / `onRemove` once the sheet has finished closing. A nil
+/// closure hides its control. A failed upload is shown here, under the machine,
+/// with its Retry; the machine only blocks its keys.
 struct VoiceListeningSheet: View {
     @State private var model: VoiceListeningSheetModel
+    /// The content column's measured height; the detent follows it so Remove is never below the fold.
+    @State private var contentHeight = VoiceSheetDetent.initialContentHeight
     private let voice: FormVoice
     private let onRedo: (() -> Void)?
     private let onRemove: (() -> Void)?
@@ -42,10 +45,14 @@ struct VoiceListeningSheet: View {
             VoiceListeningContent(
                 upload: model.upload,
                 isUnavailable: model.player.state == .unavailable,
+                isLoading: model.player.state == .loading,
                 onRetry: onRetry,
                 onRemove: onRemove == nil ? nil : { model.requestRemove() },
                 machine: { VoiceMachineHost(model: model.machine) }
             )
+            .onPreferenceChange(VoiceSheetContentHeightKey.self) { height in
+                if height > 0 { contentHeight = height }
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -53,7 +60,7 @@ struct VoiceListeningSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(VoiceSheetDetent.detents(forContentHeight: contentHeight))
         .presentationDragIndicator(.visible)
         .pebblesScreen()
         .confirmationDialog(
@@ -90,6 +97,8 @@ struct VoiceListeningContent<Machine: View>: View {
     let upload: AttachedVoice.UploadState?
     /// The voice could not be loaded or played.
     var isUnavailable = false
+    /// The voice is being fetched: the keys are dead until it ends.
+    var isLoading = false
     let onRetry: (() -> Void)?
     let onRemove: (() -> Void)?
     /// The reference render cannot draw a `ScrollView`; the app always scrolls
@@ -101,7 +110,9 @@ struct VoiceListeningContent<Machine: View>: View {
         if scrolls {
             GeometryReader { proxy in
                 ScrollView {
-                    column.frame(minHeight: proxy.size.height, alignment: .top)
+                    column
+                        .reportsVoiceSheetContentHeight()
+                        .frame(minHeight: proxy.size.height, alignment: .top)
                 }
                 .scrollBounceBehavior(.basedOnSize)
             }
@@ -169,7 +180,11 @@ struct VoiceListeningContent<Machine: View>: View {
             }
             .padding(.horizontal, Spacing.lg)
         case .uploaded, nil:
-            EmptyView()
+            if isLoading {
+                Text("Loading")
+                    .pebblesFont(.subhead)
+                    .foregroundStyle(Color.pebbles.onSurfaceVariant)
+            }
         }
     }
 }
@@ -208,8 +223,8 @@ private struct VoiceListeningPresenter: ViewModifier {
     let onRemove: (() -> Void)?
     let onRetry: (() -> Void)?
 
-    /// The sheet's redo was confirmed: run the caller's once the sheet is gone.
-    @State private var redoAfterDismiss = false
+    /// A redo or a remove confirmed in the sheet: run the caller's once the sheet is gone.
+    @State private var followUp = VoiceListeningFollowUp()
 
     func body(content: Content) -> some View {
         content
@@ -217,8 +232,9 @@ private struct VoiceListeningPresenter: ViewModifier {
                 if let voice, let player {
                     VoiceListeningSheet(
                         voice: voice, player: player, date: date, onFirstPlay: onFirstPlay,
-                        onRedo: onRedo == nil ? nil : { redoAfterDismiss = true },
-                        onRemove: onRemove, onRetry: onRetry
+                        onRedo: onRedo == nil ? nil : { followUp.ask(.redo) },
+                        onRemove: onRemove == nil ? nil : { followUp.ask(.remove) },
+                        onRetry: onRetry
                     )
                 }
             }
@@ -228,9 +244,11 @@ private struct VoiceListeningPresenter: ViewModifier {
     }
 
     private func dismissed() {
-        guard redoAfterDismiss else { return }
-        redoAfterDismiss = false
-        onRedo?()
+        switch followUp.take() {
+        case .redo: onRedo?()
+        case .remove: onRemove?()
+        case nil: break
+        }
     }
 }
 

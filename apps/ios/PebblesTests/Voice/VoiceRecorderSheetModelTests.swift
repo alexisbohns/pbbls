@@ -139,6 +139,8 @@ struct VoiceRecorderSheetModelTests {
 
         #expect(rig.engine.stopCalls >= 1)
         #expect(!rig.engine.isPlaying)
+        // The player gave the file up before the recorder deleted it.
+        #expect(rig.fileExistedAtLastPlayerStop == true)
         #expect(rig.recorder.state == .idle)
         #expect(!FileManager.default.fileExists(atPath: file.path))
         #expect(rig.snapshot().phase == .empty)
@@ -185,6 +187,29 @@ struct VoiceRecorderSheetModelTests {
         #expect(rig.cancelCalls == 0)
         #expect(FileManager.default.fileExists(atPath: take.fileURL.path))
         #expect(rig.recorder.state == .finished(take))
+    }
+
+    @Test("after keep the machine is dead: redo, record and play cannot touch the handed-over file")
+    func nothingTouchesAKeptTake() async throws {
+        let rig = Rig()
+        await rig.recordTake()
+        let take = try #require(rig.model.take)
+        #expect(rig.model.keep())
+        let stopsAfterKeep = rig.engine.stopCalls
+
+        for intent: VoiceMachineIntent in [.redo, .record, .play, .pause, .stop] {
+            rig.model.machine.send(intent)
+        }
+        let snapshot = rig.snapshot()
+
+        #expect(FileManager.default.fileExists(atPath: take.fileURL.path))
+        #expect(rig.recorder.state == .finished(take))
+        #expect(rig.capture.beginCalls == 1)
+        #expect(!rig.engine.isPlaying)
+        #expect(rig.engine.stopCalls == stopsAfterKeep)
+        #expect(!snapshot.canRecord && !snapshot.canPlay && !snapshot.canStop && !snapshot.canRedo)
+        #expect(rig.kept == [take])
+        #expect(rig.cancelCalls == 0)
     }
 
     @Test("with no take there is nothing to keep")

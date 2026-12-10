@@ -40,7 +40,11 @@ final class VoiceRecorderSheetModel {
         machine = VoiceMachineModel(
             recorder: recorder,
             player: player,
-            source: .init(upload: { nil }, keptDurationMs: { nil }, date: date, allowsRedo: true),
+            source: .init(
+                upload: { nil }, keptDurationMs: { nil }, date: date, allowsRedo: true,
+                // Once Keep has handed the file over, nothing of the machine may touch it.
+                isLocked: { [weak self] in self?.isHandled ?? true }
+            ),
             onRedo: { [weak self] in self?.redo() },
             onRetryUpload: {},
             onFirstPlay: { [weak self] in self?.playTake() }
@@ -104,13 +108,14 @@ final class VoiceRecorderSheetModel {
 
     /// The machine has already stopped the player.
     private func redo() {
+        guard !isHandled else { return }
         recorder.discard()
         recorderStateDidChange()
     }
 
     /// The take was not loaded (it failed, or the player was reset): load it, then play.
     private func playTake() {
-        guard let take else { return }
+        guard !isHandled, let take else { return }
         loadedFile = take.fileURL
         player.load(local: take.fileURL)
         player.toggle()

@@ -112,6 +112,26 @@ struct VoiceListeningSheetModelTests {
     }
 
     @Test
+    func aConfirmedRemoveWaitsForTheSheetToClose() {
+        var followUp = VoiceListeningFollowUp()
+        #expect(followUp.take() == nil)
+
+        followUp.ask(.remove)
+        #expect(followUp.pending == .remove)
+        #expect(followUp.take() == .remove)
+        // Once: a second dismissal runs nothing.
+        #expect(followUp.take() == nil)
+    }
+
+    @Test
+    func aConfirmedRedoIsNotARemove() {
+        var followUp = VoiceListeningFollowUp()
+        followUp.ask(.redo)
+        #expect(followUp.take() == .redo)
+        #expect(followUp.take() == nil)
+    }
+
+    @Test
     func theRetryKeyReachesTheCallersRetry() {
         let rig = Rig(voice: pending(.failed))
         rig.model.machine.send(.retryUpload)

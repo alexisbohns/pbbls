@@ -8,12 +8,14 @@ struct EditMomentSheetLogicTests {
         didSave: Bool = false,
         isCropping: Bool = false,
         showsVoiceRecorder: Bool = false,
+        listensToVoice: Bool = false,
         isPhotoPickerOnScreen: Bool = false
     ) -> Bool {
         EditMomentSheetLogic.shouldCleanUpVoiceOnDisappear(
             didSave: didSave,
             isCropping: isCropping,
             showsVoiceRecorder: showsVoiceRecorder,
+            listensToVoice: listensToVoice,
             isPhotoPickerOnScreen: isPhotoPickerOnScreen
         )
     }
@@ -36,6 +38,11 @@ struct EditMomentSheetLogicTests {
     @Test("the voice recorder over the sheet does not clean up")
     func skipsWhileRecording() {
         #expect(!shouldClean(showsVoiceRecorder: true))
+    }
+
+    @Test("the listening sheet over the sheet does not clean up")
+    func skipsWhileListening() {
+        #expect(!shouldClean(listensToVoice: true))
     }
 
     @Test("the photo picker over the sheet does not clean up")
