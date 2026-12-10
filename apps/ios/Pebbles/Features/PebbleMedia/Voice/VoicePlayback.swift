@@ -47,8 +47,8 @@ final class VoicePlayback {
     }
 }
 
-/// A saved moment's voice, replayable: the plain player row (no redo, remove or
-/// retry) over the `VoicePlayback` its screen owns, so the screen can stop it
+/// A saved moment's voice, replayable: a chip that opens the voice machine in a
+/// sheet (no redo, remove or retry) over the `VoicePlayback` its screen owns, so the screen can stop it
 /// the moment the user leaves (the card closes, the edit sheet opens, a delete
 /// begins). Never loads on appear and never plays by itself; stops when it
 /// disappears. Callers give it `.id(voice.id)` and a fresh playback when an
@@ -58,6 +58,10 @@ final class VoicePlayback {
 struct MomentVoiceRow: View {
     let voice: VoiceNote
     let playback: VoicePlayback
+    /// The moment's date, for the machine's label.
+    var date: Date?
+
+    @State private var listens = false
 
     /// Optional so a reference render, which has no service, draws the row; the app always has one.
     @Environment(SupabaseService.self) private var supabase: SupabaseService?
@@ -65,7 +69,11 @@ struct MomentVoiceRow: View {
     private static let logger = Logger(subsystem: "app.pbbls.ios", category: "voice-player")
 
     var body: some View {
-        VoicePlayerRow(voice: .existing(voice), player: playback.player, onFirstPlay: play)
+        VoiceChip(durationMs: voice.durationMs, date: date, upload: nil) { listens = true }
+            .voiceListeningSheet(
+                isPresented: $listens, voice: .existing(voice), player: playback.player, date: date,
+                onFirstPlay: play
+            )
             .onDisappear { playback.stop() }
     }
 

@@ -33,6 +33,7 @@ struct RecordMomentStep: View {
     @State private var name: String
     @State private var words: String
     @FocusState private var focus: Field?
+    @State private var listensToVoice = false
 
     private enum Field { case name, words }
 
@@ -210,29 +211,34 @@ struct RecordMomentStep: View {
 
     // MARK: - Voice
 
-    /// The player once there is a voice; the "Add a voice" row, in the "Add a
-    /// photo" row's style, while there is none. Locked while the save runs.
-    @ViewBuilder
+    /// The voice chip once there is a voice, opening the machine in a sheet; the
+    /// "Add a voice" row, in the "Add a photo" row's style, while there is none.
+    /// Locked while the save runs. The sheet hangs off the container, which is
+    /// always there, so it closes with the voice.
     private var voiceRow: some View {
-        if let voice, let player {
-            VoicePlayerRow(
-                voice: voice,
-                player: player,
-                onFirstPlay: { onFirstPlayVoice?() },
-                onRedo: onRedoVoice,
-                onRemove: onRemoveVoice,
-                onRetry: onRetryVoice
-            )
-            .disabled(model.isSaving)
-        } else if let onAddVoice {
-            Button(action: onAddVoice) {
-                Label { Text("Add a voice") } icon: { PbblsGlyphView(.microphone, size: 20, relativeTo: .subheadline) }
-                    .pebblesFont(.subheadEmphasized)
-                    .foregroundStyle(Color.pebbles.primary)
+        Group {
+            if let voice, player != nil {
+                VoiceChip(durationMs: voice.durationMs, date: nil, upload: voice.uploadState) {
+                    listensToVoice = true
+                }
+                .disabled(model.isSaving)
+            } else if let onAddVoice {
+                Button(action: onAddVoice) {
+                    Label { Text("Add a voice") } icon: {
+                        PbblsGlyphView(.microphone, size: 20, relativeTo: .subheadline)
+                    }
+                        .pebblesFont(.subheadEmphasized)
+                        .foregroundStyle(Color.pebbles.primary)
+                }
+                .buttonStyle(.plain)
+                .disabled(model.isSaving)
             }
-            .buttonStyle(.plain)
-            .disabled(model.isSaving)
         }
+        .voiceListeningSheet(
+            isPresented: $listensToVoice, voice: voice, player: player,
+            onFirstPlay: { onFirstPlayVoice?() },
+            onRedo: onRedoVoice, onRemove: onRemoveVoice, onRetry: onRetryVoice
+        )
     }
 
     /// The upload ring is a static 270° arc over the thumbnail. A restored

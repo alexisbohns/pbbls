@@ -203,7 +203,7 @@ struct HeldCardPage: View {
             VStack(spacing: 16) {
                 card(detail, pebble, print: nil)
                 if let voice = detail.voice, turn.landing == .recto {
-                    MomentVoiceRow(voice: voice, playback: voicePlayback)
+                    MomentVoiceRow(voice: voice, playback: voicePlayback, date: detail.happenedAt)
                         .id(voice.id)
                         .frame(width: CardLayout.cardWidth(available: pageWidth))
                 }

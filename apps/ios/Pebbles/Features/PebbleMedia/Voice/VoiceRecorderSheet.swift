@@ -1,38 +1,50 @@
 import SwiftUI
 import UIKit
 
-/// The voice recorder as a native medium sheet (#1728). Opens on a large
-/// record button; recording shows the 60 s countdown and Stop; the sheet hands
-/// the finished recording to `onDone` the moment it exists (redo lives on the
-/// player row, so there is no keep/redo step here).
+/// The voice recorder as a native sheet sized to its content (#1728): the voice machine
+/// (#1735) under a "Say it" heading. Recording stops by the stop key, at 60 s
+/// or on an interruption, and the sheet then stays open on a review step: the
+/// person can listen, redo, or press Keep, which is the only thing that hands
+/// the take to `onDone`.
 ///
-/// Calling rules: the sheet owns its `VoiceRecorder` and `discard()`s it when
-/// it goes away without a kept recording (a dropped recorder would keep the
-/// microphone open). After `onDone` it never discards: the file now belongs to
-/// the caller's upload coordinator.
+/// Calling rules: the sheet owns its `VoiceRecorder` and `VoicePlayer` and
+/// discards the take when it goes away without a kept recording (a dropped
+/// recorder would keep the microphone open). After `onDone` it never discards:
+/// the file now belongs to the caller's upload coordinator.
 ///
-/// `onCancel` runs once when the user leaves without a recording, whether by
-/// Cancel or by swiping the sheet down.
+/// `onCancel` runs once when the user leaves without keeping, whether by
+/// Cancel (after a question, if there is a take) or by dismissal.
 struct VoiceRecorderSheet: View {
-    let onDone: (RecordedVoice) -> Void
-    let onCancel: () -> Void
-
-    @State private var recorder = VoiceRecorder(capture: SystemVoiceCapture())
-    /// True once the sheet has handed its recording over or been cancelled.
-    @State private var isHandled = false
+    @State private var model: VoiceRecorderSheetModel
     /// Set when the user goes to Settings from the denied message.
     @State private var didOpenSettings = false
+    @State private var asksToDiscard = false
+    /// The content column's measured height; the detent follows it so Keep is never below the fold.
+    @State private var contentHeight = VoiceSheetDetent.initialContentHeight
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dismiss) private var dismiss
+
+    init(onDone: @escaping (RecordedVoice) -> Void, onCancel: @escaping () -> Void) {
+        _model = State(initialValue: VoiceRecorderSheetModel(
+            recorder: VoiceRecorder(capture: SystemVoiceCapture()),
+            player: VoicePlayer(),
+            onDone: onDone,
+            onCancel: onCancel
+        ))
+    }
 
     var body: some View {
         NavigationStack {
             VoiceRecorderContent(
-                state: recorder.state,
-                remainingSeconds: recorder.remainingSeconds,
-                onStart: start,
-                onStop: { recorder.stop() },
-                onOpenSettings: openSettings
+                state: model.recorder.state,
+                canKeep: model.canKeep,
+                onKeep: keep,
+                onOpenSettings: openSettings,
+                machine: { VoiceMachineHost(model: model.machine).disabled(model.isHandled) }
             )
+            .onPreferenceChange(VoiceSheetContentHeightKey.self) { height in
+                if height > 0 { contentHeight = height }
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -40,45 +52,39 @@ struct VoiceRecorderSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(VoiceSheetDetent.detents(forContentHeight: contentHeight))
         .presentationDragIndicator(.visible)
-        .interactiveDismissDisabled(VoiceRecorderSheetLogic.blocksSwipeDismiss(state: recorder.state))
+        .interactiveDismissDisabled(VoiceRecorderSheetLogic.blocksSwipeDismiss(state: model.recorder.state))
         .pebblesScreen()
-        .onChange(of: recorder.state) { _, state in
-            guard case .finished(let recorded) = state, !isHandled else { return }
-            isHandled = true
-            onDone(recorded)
+        .confirmationDialog("Discard this recording?", isPresented: $asksToDiscard, titleVisibility: .visible) {
+            Button("Discard", role: .destructive) { model.cancel() }
+            Button("Cancel", role: .cancel) {}
         }
+        .onChange(of: model.recorder.state) { _, _ in model.recorderStateDidChange() }
         // Coming back from Settings with the microphone allowed: start over from
-        // the record button instead of leaving the old refusal on screen.
+        // the record key instead of leaving the old refusal on screen.
         .onChange(of: scenePhase) { _, phase in
             let reset = VoiceRecorderSheetLogic.shouldResetDenied(
-                phase: phase, didOpenSettings: didOpenSettings, state: recorder.state
+                phase: phase, didOpenSettings: didOpenSettings, state: model.recorder.state
             )
             if reset {
                 didOpenSettings = false
-                recorder.discard()
+                model.recorder.discard()
             }
         }
-        .onDisappear {
-            guard !isHandled else { return }
-            isHandled = true
-            recorder.discard()
-            onCancel()
-        }
+        .onDisappear { model.cancel() }
     }
 
-    /// Never once the recording has been handed over: starting deletes the file.
-    private func start() {
-        guard VoiceRecorderSheetLogic.canStart(state: recorder.state, isHandled: isHandled) else { return }
-        Task { await recorder.start() }
+    private func keep() {
+        if model.keep() { dismiss() }
     }
 
     private func cancel() {
-        guard !isHandled else { return }
-        isHandled = true
-        recorder.discard()
-        onCancel()
+        if model.needsDiscardConfirmation {
+            asksToDiscard = true
+        } else {
+            model.cancel()
+        }
     }
 
     private func openSettings() {
@@ -88,25 +94,25 @@ struct VoiceRecorderSheet: View {
     }
 }
 
-/// The sheet's body drawn from plain values, so a preview or a reference
-/// render can show any state without a microphone.
-struct VoiceRecorderContent: View {
+/// The sheet's body drawn from plain values and a machine view, so a preview
+/// or a reference render can show any state without a microphone.
+struct VoiceRecorderContent<Machine: View>: View {
     let state: VoiceRecorder.State
-    let remainingSeconds: Int
-    let onStart: () -> Void
-    let onStop: () -> Void
+    let canKeep: Bool
+    let onKeep: () -> Void
     let onOpenSettings: () -> Void
     /// The reference render cannot draw a `ScrollView`; the app always scrolls
     /// (at accessibility sizes the message and the button outgrow the detent).
     var scrolls = true
-
-    @ScaledMetric(relativeTo: .largeTitle) private var recordSide: CGFloat = 88
+    @ViewBuilder let machine: () -> Machine
 
     var body: some View {
         if scrolls {
             GeometryReader { proxy in
                 ScrollView {
-                    column.frame(minHeight: proxy.size.height, alignment: .top)
+                    column
+                        .reportsVoiceSheetContentHeight()
+                        .frame(minHeight: proxy.size.height, alignment: .top)
                 }
                 .scrollBounceBehavior(.basedOnSize)
             }
@@ -116,33 +122,44 @@ struct VoiceRecorderContent: View {
     }
 
     private var column: some View {
-        VStack(spacing: Spacing.xl) {
+        VStack(spacing: Spacing.lg) {
             Text("Say it")
                 .pebblesFont(.headline)
                 .foregroundStyle(Color.pebbles.onSurface)
                 .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 0)
-            centrepiece
-            Spacer(minLength: 0)
+            machineRow
+            message
+            if state != .denied {
+                Button(action: onKeep) { Text("Keep") }
+                    .buttonStyle(PebblesPrimaryButtonStyle())
+                    .disabled(!canKeep)
+                    .padding(.horizontal, Spacing.lg)
+            }
         }
-        .padding(.horizontal, Spacing.lg)
         .padding(.top, Spacing.md)
         .padding(.bottom, Spacing.lg)
         .frame(maxWidth: .infinity)
     }
 
+    /// The machine at its natural size, scaled down to the width and no further
+    /// than the host allows; narrower than that, it scrolls sideways.
     @ViewBuilder
-    private var centrepiece: some View {
-        switch state {
-        case .recording:
-            VStack(spacing: Spacing.xl) {
-                countdown
-                stopButton
+    private var machineRow: some View {
+        if scrolls {
+            ViewThatFits(in: .horizontal) {
+                machine()
+                ScrollView(.horizontal) { machine() }
+                    .scrollIndicators(.hidden)
             }
-        case .finished:
-            // Handed over: nothing to tap while the sheet closes. Starting again
-            // would delete the file the upload now owns.
-            countdown
+        } else {
+            machine()
+        }
+    }
+
+    /// Under the machine: why it cannot record, and how to fix it.
+    @ViewBuilder
+    private var message: some View {
+        switch state {
         case .denied:
             VStack(spacing: Spacing.lg) {
                 Text("Pebbles can't use the microphone. Allow it in Settings to record a voice.")
@@ -153,64 +170,49 @@ struct VoiceRecorderContent: View {
                 Button(action: onOpenSettings) { Text("Open Settings") }
                     .buttonStyle(PebblesPrimaryButtonStyle())
             }
+            .padding(.horizontal, Spacing.lg)
         case .failed:
-            VStack(spacing: Spacing.lg) {
-                Text("Recording didn't start. Try again.")
-                    .pebblesFont(.subhead)
-                    .foregroundStyle(Color.pebbles.onSurfaceVariant)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                recordButton
-            }
-        case .idle:
-            recordButton
+            Text("Recording didn't start. Try again.")
+                .pebblesFont(.subhead)
+                .foregroundStyle(Color.pebbles.onSurfaceVariant)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, Spacing.lg)
+        case .idle, .recording, .finished:
+            EmptyView()
         }
-    }
-
-    private var recordButton: some View {
-        Button(action: onStart) {
-            PbblsGlyphView(.microphone, size: 36, relativeTo: .largeTitle,
-                           style: AnyShapeStyle(Color.pebbles.onPrimary))
-                .frame(width: recordSide, height: recordSide)
-                .background(Circle().fill(Color.pebbles.primary))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Record a voice")
-    }
-
-    /// The largest element of the sheet, in the Spine's `title` rank.
-    private var countdown: some View {
-        Text(verbatim: VoiceTimeFormat.clock(seconds: remainingSeconds))
-            .spineType(.title)
-            .monospacedDigit()
-            .foregroundStyle(Color.pebbles.onSurface)
-            .accessibilityLabel("Time left")
-            .accessibilityValue(Text(verbatim: VoiceTimeFormat.countdownValue(seconds: remainingSeconds)))
-            .accessibilityAddTraits(.updatesFrequently)
-    }
-
-    private var stopButton: some View {
-        Button(action: onStop) {
-            HStack(spacing: Spacing.sm) {
-                PbblsGlyphView(.stopCircle, .row)
-                Text("Stop")
-            }
-        }
-        .buttonStyle(PebblesPrimaryButtonStyle())
     }
 }
 
-#Preview("Idle") {
-    VoiceRecorderContent(state: .idle, remainingSeconds: 60, onStart: {}, onStop: {}, onOpenSettings: {})
-        .background(Color.pebbles.surface)
+#if DEBUG
+private func previewSnapshot(_ phase: VoiceMachineSnapshot.Phase, duration: TimeInterval = 0) -> VoiceMachineSnapshot {
+    let allowed = VoiceMachinePhaseLogic.allowed(phase)
+    return VoiceMachineSnapshot(
+        phase: phase, elapsed: 0, duration: duration, remaining: duration, level: 0,
+        canRecord: allowed.contains(.record), canPlay: allowed.contains(.play),
+        canStop: allowed.contains(.stop), canRedo: allowed.contains(.redo), date: nil
+    )
 }
 
-#Preview("Recording") {
-    VoiceRecorderContent(state: .recording, remainingSeconds: 42, onStart: {}, onStop: {}, onOpenSettings: {})
-        .background(Color.pebbles.surface)
+#Preview("Ready") {
+    VoiceRecorderContent(state: .idle, canKeep: false, onKeep: {}, onOpenSettings: {},
+        machine: { VoiceMachineHost(snapshot: { _ in previewSnapshot(.empty) }, send: { _ in }) }
+    )
+    .background(Color.pebbles.surface)
+}
+
+#Preview("Review") {
+    let take = RecordedVoice(fileURL: URL(fileURLWithPath: "/dev/null"), durationMs: 17_000)
+    VoiceRecorderContent(state: .finished(take), canKeep: true, onKeep: {}, onOpenSettings: {},
+        machine: { VoiceMachineHost(snapshot: { _ in previewSnapshot(.recorded, duration: 17) }, send: { _ in }) }
+    )
+    .background(Color.pebbles.surface)
 }
 
 #Preview("Denied") {
-    VoiceRecorderContent(state: .denied, remainingSeconds: 60, onStart: {}, onStop: {}, onOpenSettings: {})
-        .background(Color.pebbles.surface)
+    VoiceRecorderContent(state: .denied, canKeep: false, onKeep: {}, onOpenSettings: {},
+        machine: { VoiceMachineHost(snapshot: { _ in previewSnapshot(.denied) }, send: { _ in }) }
+    )
+    .background(Color.pebbles.surface)
 }
+#endif

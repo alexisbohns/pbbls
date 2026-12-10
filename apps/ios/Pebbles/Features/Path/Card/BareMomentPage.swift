@@ -51,7 +51,7 @@ struct BareMomentPage: View {
             }
             // Under the photo, or where the photo would be: a voice-only moment leaves no empty slot.
             if let voice = detail.voice, let voicePlayback {
-                MomentVoiceRow(voice: voice, playback: voicePlayback)
+                MomentVoiceRow(voice: voice, playback: voicePlayback, date: detail.happenedAt)
                     .id(voice.id)
                     .padding(.top, detail.snaps.isEmpty ? 20 : 12)
             }

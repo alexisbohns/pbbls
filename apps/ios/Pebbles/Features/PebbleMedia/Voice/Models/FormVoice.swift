@@ -34,4 +34,16 @@ struct AttachedVoice: Equatable {
 enum FormVoice: Equatable {
     case existing(VoiceNote)
     case pending(AttachedVoice)
+
+    var durationMs: Int {
+        switch self {
+        case .existing(let note): note.durationMs
+        case .pending(let attached): attached.durationMs
+        }
+    }
+
+    /// The upload state of a pending voice; nil for a saved one.
+    var uploadState: AttachedVoice.UploadState? {
+        if case .pending(let attached) = self { attached.state } else { nil }
+    }
 }

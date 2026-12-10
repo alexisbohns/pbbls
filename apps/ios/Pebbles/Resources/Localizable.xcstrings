@@ -806,6 +806,23 @@
         }
       }
     },
+    "Keep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garder"
+          }
+        }
+      }
+    },
     "Keep %@, %@ and %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1174,23 +1191,6 @@
         }
       }
     },
-    "Pause voice" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pause voice"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mettre la voix en pause"
-          }
-        }
-      }
-    },
     "Pebbles can't use the microphone. Allow it in Settings to record a voice." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1360,23 +1360,6 @@
         }
       }
     },
-    "Play voice" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Play voice"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lire la voix"
-          }
-        }
-      }
-    },
     "Quick moment" : {
       "localizations" : {
         "en" : {
@@ -1440,23 +1423,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enregistrer"
-          }
-        }
-      }
-    },
-    "Record a voice" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Record a voice"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enregistrer une voix"
           }
         }
       }
@@ -1947,23 +1913,6 @@
         }
       }
     },
-    "Time left" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Time left"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Temps restant"
-          }
-        }
-      }
-    },
     "Tint" : {
       "localizations" : {
         "en" : {
@@ -2096,6 +2045,23 @@
         }
       }
     },
+    "Voice, %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voice, %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voix, %@"
+          }
+        }
+      }
+    },
     "Voice is still uploading." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2126,23 +2092,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L'envoi de la voix a échoué. Réessaie ou retire-la."
-          }
-        }
-      }
-    },
-    "Voice position" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voice position"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Position dans la voix"
           }
         }
       }
@@ -5402,6 +5351,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abandonner"
+          }
+        }
+      }
+    },
+    "Discard this recording?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard this recording?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abandonner cet enregistrement ?"
           }
         }
       }

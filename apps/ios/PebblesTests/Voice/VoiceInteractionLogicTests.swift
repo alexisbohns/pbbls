@@ -1,4 +1,3 @@
-import CoreGraphics
 import SwiftUI
 import Testing
 @testable import Pebbles
@@ -7,27 +6,6 @@ import Testing
 struct VoiceRecorderSheetLogicTests {
 
     private let recorded = RecordedVoice(fileURL: URL(fileURLWithPath: "/tmp/v.m4a"), durationMs: 5_000)
-
-    @Test("the record button starts from idle and after a failed start")
-    func startsWhenOffered() {
-        #expect(VoiceRecorderSheetLogic.canStart(state: .idle, isHandled: false))
-        #expect(VoiceRecorderSheetLogic.canStart(state: .failed, isHandled: false))
-    }
-
-    @Test("nothing starts while recording, once finished, or while denied")
-    func neverStartsOtherwise() {
-        #expect(!VoiceRecorderSheetLogic.canStart(state: .recording, isHandled: false))
-        #expect(!VoiceRecorderSheetLogic.canStart(state: .finished(recorded), isHandled: false))
-        #expect(!VoiceRecorderSheetLogic.canStart(state: .denied, isHandled: false))
-    }
-
-    @Test("once handed over, no state starts a recording")
-    func handledNeverStarts() {
-        let states: [VoiceRecorder.State] = [.idle, .recording, .finished(recorded), .denied, .failed]
-        for state in states {
-            #expect(!VoiceRecorderSheetLogic.canStart(state: state, isHandled: true))
-        }
-    }
 
     @Test("back from Settings while still denied resets to the record button")
     func resetsAfterSettings() {
@@ -47,38 +25,30 @@ struct VoiceRecorderSheetLogicTests {
         #expect(!VoiceRecorderSheetLogic.shouldResetDenied(phase: .background, didOpenSettings: true, state: .denied))
     }
 
-    @Test("a swipe cannot close the sheet while it records, and can in every other state")
-    func swipeDismissBlockedOnlyWhileRecording() {
+    private var everyState: [VoiceRecorder.State] { [.idle, .recording, .finished(recorded), .denied, .failed] }
+
+    @Test("a swipe cannot close the sheet while it records or while a take is unkept, and can otherwise")
+    func swipeDismissBlockedWhileRecordingAndInReview() {
         #expect(VoiceRecorderSheetLogic.blocksSwipeDismiss(state: .recording))
-        let others: [VoiceRecorder.State] = [.idle, .finished(recorded), .denied, .failed]
-        for state in others {
+        #expect(VoiceRecorderSheetLogic.blocksSwipeDismiss(state: .finished(recorded)))
+        for state in [VoiceRecorder.State.idle, .denied, .failed] {
             #expect(!VoiceRecorderSheetLogic.blocksSwipeDismiss(state: state))
         }
     }
-}
 
-@Suite("Voice seek logic")
-struct VoiceSeekLogicTests {
-
-    @Test("a touch maps to a fraction of the line, clamped")
-    func fraction() {
-        #expect(VoiceSeekLogic.fraction(x: 100, width: 200) == 0.5)
-        #expect(VoiceSeekLogic.fraction(x: 0, width: 200) == 0)
-        #expect(VoiceSeekLogic.fraction(x: -30, width: 200) == 0)
-        #expect(VoiceSeekLogic.fraction(x: 260, width: 200) == 1)
+    @Test("only a take can be kept")
+    func keepsOnlyATake() {
+        for state in everyState {
+            let isTake = state == .finished(recorded)
+            #expect(VoiceRecorderSheetLogic.canKeep(state: state) == isTake)
+        }
     }
 
-    @Test("a line with no width has no fraction")
-    func zeroWidth() {
-        #expect(VoiceSeekLogic.fraction(x: 10, width: 0) == nil)
-        #expect(VoiceSeekLogic.fraction(x: 10, width: -4) == nil)
-    }
-
-    @Test("only sideways drags seek")
-    func horizontal() {
-        #expect(VoiceSeekLogic.isHorizontal(translation: CGSize(width: 20, height: 3)))
-        #expect(VoiceSeekLogic.isHorizontal(translation: CGSize(width: -20, height: 3)))
-        #expect(!VoiceSeekLogic.isHorizontal(translation: CGSize(width: 3, height: 20)))
-        #expect(!VoiceSeekLogic.isHorizontal(translation: CGSize(width: 10, height: -10)))
+    @Test("only a take is worth a discard question")
+    func confirmsOnlyATake() {
+        for state in everyState {
+            let isTake = state == .finished(recorded)
+            #expect(VoiceRecorderSheetLogic.needsDiscardConfirmation(state: state) == isTake)
+        }
     }
 }

@@ -6,14 +6,16 @@ enum EditMomentSheetLogic {
     /// recording's files, the detached list). It may only when the edit sheet
     /// itself is going away without a save. Presenting the crop editor's
     /// full-screen cover can fire `onDisappear` while the sheet stays, and the
-    /// photo picker and the voice recorder are presented over the sheet too:
-    /// cleaning up then would drop the edit in progress (a removal, a redo).
+    /// photo picker, the voice recorder and the listening sheet are presented
+    /// over the sheet too: cleaning up then would drop the edit in progress (a
+    /// pending take, a removal, a redo).
     static func shouldCleanUpVoiceOnDisappear(
         didSave: Bool,
         isCropping: Bool,
         showsVoiceRecorder: Bool,
+        listensToVoice: Bool,
         isPhotoPickerOnScreen: Bool
     ) -> Bool {
-        !didSave && !isCropping && !showsVoiceRecorder && !isPhotoPickerOnScreen
+        !didSave && !isCropping && !showsVoiceRecorder && !listensToVoice && !isPhotoPickerOnScreen
     }
 }

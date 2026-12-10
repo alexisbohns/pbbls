@@ -17,13 +17,6 @@ enum VoiceTimeFormat {
         clock(ms: max(seconds, 0) * 1000)
     }
 
-    /// The milliseconds already played at `progress` (clamped to 0...1) of a
-    /// voice that runs `durationMs`.
-    static func elapsedMs(progress: Double, durationMs: Int) -> Int {
-        let clamped = min(max(progress, 0), 1)
-        return Int((clamped * Double(max(durationMs, 0))).rounded())
-    }
-
     /// A length as words for VoiceOver, in the user's language: "42 seconds",
     /// "1 minute, 5 seconds". The system formatter owns the plurals.
     static func spoken(ms: Int, locale: Locale = .current) -> String {
@@ -31,10 +24,5 @@ enum VoiceTimeFormat {
         return Duration.seconds(seconds).formatted(
             .units(allowed: [.minutes, .seconds], width: .wide).locale(locale)
         )
-    }
-
-    /// What VoiceOver reads as the countdown's value.
-    static func countdownValue(seconds: Int, locale: Locale = .current) -> String {
-        spoken(ms: max(seconds, 0) * 1000, locale: locale)
     }
 }

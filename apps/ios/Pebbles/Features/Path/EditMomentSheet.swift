@@ -40,6 +40,7 @@ struct EditMomentSheet: View {
     /// changes: the old one may hold the previous note, or have given up on it.
     @State private var voicePlayer = VoicePlayer()
     @State private var showsVoiceRecorder = false
+    @State private var listensToVoice = false
     /// The player whose first tap is loading, so a second tap in that gap
     /// starts nothing.
     @State private var playerStarting: ObjectIdentifier?
@@ -134,12 +135,13 @@ struct EditMomentSheet: View {
             pendingCrop = nil
             // The voice's safety net, for any dismissal that skipped Cancel. It
             // runs only when the sheet itself is going away without a save, never
-            // for the crop editor, the photo picker or the recorder over it.
+            // for the crop editor, the photo picker, the recorder or the listening sheet over it.
             // Idempotent: deletes only a pending voice's files, never a saved note's.
             if EditMomentSheetLogic.shouldCleanUpVoiceOnDisappear(
                 didSave: didSave,
                 isCropping: cropping != nil,
                 showsVoiceRecorder: showsVoiceRecorder,
+                listensToVoice: listensToVoice,
                 isPhotoPickerOnScreen: isPickerOnScreen
             ), let voices, let userId = currentUserId {
                 Task { await voices.cancelAndCleanup(userId: userId) }
@@ -175,6 +177,10 @@ struct EditMomentSheet: View {
                 beginCrop(picked)
             }
         })
+        .voiceListeningSheet(
+            isPresented: $listensToVoice, voice: voices?.formVoice, player: voicePlayer,
+            onFirstPlay: playVoice, onRedo: openVoiceRecorder, onRemove: removeVoice, onRetry: retryVoice
+        )
         .sheet(isPresented: $showsVoiceRecorder) {
             // `onCancel` can arrive after the sheet has already closed: setting
             // the flag again is harmless.
@@ -245,14 +251,9 @@ struct EditMomentSheet: View {
     private var voiceRow: some View {
         Group {
             if let voice = voices?.formVoice {
-                VoicePlayerRow(
-                    voice: voice,
-                    player: voicePlayer,
-                    onFirstPlay: playVoice,
-                    onRedo: openVoiceRecorder,
-                    onRemove: removeVoice,
-                    onRetry: retryVoice
-                )
+                VoiceChip(durationMs: voice.durationMs, date: nil, upload: voice.uploadState) {
+                    listensToVoice = true
+                }
             } else {
                 Button(action: openVoiceRecorder) {
                     Label { Text("Add a voice") } icon: { PbblsGlyphView(.microphone, .row) }

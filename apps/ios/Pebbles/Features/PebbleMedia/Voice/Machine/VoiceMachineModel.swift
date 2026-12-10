@@ -18,6 +18,9 @@ final class VoiceMachineModel {
         var date: Date?
         /// False on the read-only moment page.
         var allowsRedo: Bool
+        /// True once the owner has taken the recording over: the machine then
+        /// drops every intent and every key reads dead.
+        var isLocked: () -> Bool = { false }
     }
 
     @ObservationIgnored private let recorder: VoiceRecorder?
@@ -120,6 +123,7 @@ final class VoiceMachineModel {
     }
 
     private func permits(_ intent: VoiceMachineIntent, in phase: VoiceMachineSnapshot.Phase) -> Bool {
+        guard !source.isLocked() else { return false }
         guard VoiceMachinePhaseLogic.allowed(phase).contains(intent) else { return false }
         switch intent {
         case .record: return recorder != nil
