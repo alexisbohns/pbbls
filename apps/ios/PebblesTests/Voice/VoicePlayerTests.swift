@@ -2,44 +2,6 @@ import Foundation
 import Testing
 @testable import Pebbles
 
-/// An audio engine with no audio: the test sets `currentTime`, reads what the
-/// player asked of it, and raises the end of the file.
-@MainActor
-private final class FakeEngine: VoicePlaybackEngine {
-    var duration: TimeInterval = 10
-    var currentTime: TimeInterval = 0
-    private(set) var isPlaying = false
-    var onFinish: (() -> Void)?
-    var level: Double = 0.4
-    var playResult = true
-
-    private(set) var playCalls = 0
-    private(set) var pauseCalls = 0
-    private(set) var stopCalls = 0
-
-    func play() -> Bool {
-        playCalls += 1
-        guard playResult else { return false }
-        isPlaying = true
-        return true
-    }
-
-    func pause() {
-        pauseCalls += 1
-        isPlaying = false
-    }
-
-    func stop() {
-        stopCalls += 1
-        isPlaying = false
-    }
-
-    func finish() {
-        isPlaying = false
-        onFinish?()
-    }
-}
-
 /// Counts the audio-session calls so a test can assert the ambient session
 /// came back without touching the real `AVAudioSession`.
 @MainActor

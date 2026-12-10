@@ -29,12 +29,12 @@ final class SystemVoiceCapture: NSObject, VoiceCapturing {
 
     func begin(to url: URL, maxMs: Int) throws {
         let recorder = try AVAudioRecorder(url: url, settings: Self.settings)
+        recorder.isMeteringEnabled = true
         guard recorder.record(forDuration: TimeInterval(maxMs) / 1000) else {
             throw CaptureError.couldNotStart
         }
         self.recorder = recorder
         self.maxMs = maxMs
-        recorder.isMeteringEnabled = true
         observeInterruptions()
     }
 
