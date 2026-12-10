@@ -11,13 +11,16 @@ struct MagnetoKey: View {
     let glyph: MagnetoGlyph
     let isLatched: Bool
     let isEnabled: Bool
+    /// The key still shows its state, without the travel.
+    let reduceMotion: Bool
     let action: () -> Void
 
     static let size = CGSize(width: 44, height: 48)
 
     var body: some View {
         Button(action: action) { EmptyView() }
-            .buttonStyle(MagnetoKeyStyle(finish: finish, glyph: glyph, isLatched: isLatched, isEnabled: isEnabled))
+            .buttonStyle(MagnetoKeyStyle(finish: finish, glyph: glyph, isLatched: isLatched, isEnabled: isEnabled,
+                                         reduceMotion: reduceMotion))
             .disabled(!isEnabled)
     }
 }
@@ -27,11 +30,12 @@ private struct MagnetoKeyStyle: ButtonStyle {
     let glyph: MagnetoGlyph
     let isLatched: Bool
     let isEnabled: Bool
+    let reduceMotion: Bool
 
     func makeBody(configuration: Configuration) -> some View {
         MagnetoKeyCap(finish: finish, glyph: glyph,
                       isDown: isEnabled && (isLatched || configuration.isPressed),
-                      isLatched: isLatched, isEnabled: isEnabled)
+                      isLatched: isLatched, isEnabled: isEnabled, reduceMotion: reduceMotion)
             .contentShape(Rectangle())
     }
 }
@@ -43,6 +47,7 @@ private struct MagnetoKeyCap: View {
     let isDown: Bool
     let isLatched: Bool
     let isEnabled: Bool
+    let reduceMotion: Bool
 
     private let shape = RoundedRectangle(cornerRadius: 13, style: .circular)
     private typealias Tone = MagnetoPalette
@@ -61,7 +66,7 @@ private struct MagnetoKeyCap: View {
         .saturation(record && !isEnabled ? 0.45 : 1)
         .brightness(record && !isEnabled ? 0.05 : 0)
         .offset(y: isDown ? 2 : -1)
-        .animation(.easeOut(duration: 0.07), value: isDown)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.07), value: isDown)
     }
 
     private var record: Bool { finish == .record }

@@ -43,24 +43,77 @@ struct VoiceMachineHostTests {
         #expect(VoiceMachineHost.scale(forWidth: 250, natural: 340) == VoiceMachineHost.minimumScale)
     }
 
-    @Test("the clock runs only while the tape moves")
-    func moves() {
-        #expect(VoiceMachineHost.moves(.recording))
-        #expect(VoiceMachineHost.moves(.playing))
-        #expect(!VoiceMachineHost.moves(.paused))
-        #expect(!VoiceMachineHost.moves(.recorded))
+    @Test("the clock runs only while the tape moves", arguments: [
+        (VoiceMachineSnapshot.Phase.empty, false), (.recording, true), (.recorded, false), (.playing, true),
+        (.paused, false), (.finished, false), (.loading, false), (.unavailable, false), (.denied, false),
+        (.uploading, false), (.uploadFailed, false)
+    ])
+    func moves(phase: VoiceMachineSnapshot.Phase, moves: Bool) {
+        #expect(VoiceMachineHost.moves(phase) == moves)
     }
 
-    @Test("the spoken time left: the minute, to the cap, to the end")
-    func spokenTimeLeft() {
-        let en = Locale(identifier: "en")
-        #expect(VoiceMachineHost.spokenTimeLeft(snapshot(.empty, duration: 0))
-                == VoiceTimeFormat.spoken(ms: 60_000))
-        #expect(VoiceMachineHost.spokenTimeLeft(snapshot(.recording, elapsed: 20.4, duration: 20.4, remaining: 39.6))
-                == VoiceTimeFormat.spoken(ms: 40_000))
-        #expect(VoiceMachineHost.spokenTimeLeft(snapshot(.playing, elapsed: 21))
-                == VoiceTimeFormat.spoken(ms: 21_000))
-        #expect(VoiceTimeFormat.spoken(ms: 21_000, locale: en).contains("21"))
+    @Test("at rest a frame draws what the host read, so a phase change at rest reaches the skin")
+    func frameAtRest() {
+        var reads = 0
+        let recorded = snapshot(.recorded)
+        let frame = VoiceMachineHost.frameSnapshot(resting: recorded, now: .now) { _ in
+            reads += 1
+            return self.snapshot(.empty, duration: 0)
+        }
+        #expect(frame == recorded)
+        #expect(reads == 0)
+    }
+
+    @Test("while the tape moves a frame reads a fresh snapshot")
+    func frameWhileMoving() {
+        let later = snapshot(.playing, elapsed: 22)
+        let frame = VoiceMachineHost.frameSnapshot(resting: snapshot(.playing, elapsed: 21), now: .now) { _ in later }
+        #expect(frame == later)
+    }
+
+    @Test("VoiceOver follows the drawn order: record or stop, play or pause, redo, retry")
+    func actionsInDrawnOrder() {
+        #expect(VoiceMachineHost.actions(for: snapshot(.paused, elapsed: 21)) == [.stop, .play, .redo])
+        #expect(VoiceMachineHost.actions(for: snapshot(.unavailable, duration: 0)) == [.record, .redo])
+    }
+
+    @Test("a value only where it describes the element")
+    func values() {
+        let recording = snapshot(.recording, elapsed: 20.4, duration: 20.4, remaining: 39.6)
+        #expect(VoiceMachineHost.value(for: .stop, in: recording)
+                == "\(VoiceTimeFormat.spoken(ms: 40_000)) left")
+        let playing = snapshot(.playing, elapsed: 21.8)
+        let expected = "\(VoiceTimeFormat.spoken(ms: 21_000)) of \(VoiceTimeFormat.spoken(ms: 42_000))"
+        #expect(VoiceMachineHost.value(for: .pause, in: playing) == expected)
+        #expect(VoiceMachineHost.value(for: .play, in: snapshot(.paused, elapsed: 21.8)) == expected)
+        #expect(VoiceMachineHost.value(for: .stop, in: playing) == nil)
+        #expect(VoiceMachineHost.value(for: .record, in: snapshot(.empty, duration: 0)) == nil)
+        #expect(VoiceMachineHost.value(for: .redo, in: playing) == nil)
+        #expect(VoiceMachineHost.value(for: .retryUpload, in: snapshot(.uploadFailed)) == nil)
+    }
+
+    // MARK: - Record key
+
+    @Test("the record key: stop while recording, record where allowed, dead otherwise", arguments: [
+        (VoiceMachineSnapshot.Phase.empty, true, VoiceMachineIntent?.some(.record)),
+        (.empty, false, nil),
+        (.recording, true, .stop),
+        (.recorded, true, nil),
+        (.playing, true, nil),
+        (.paused, true, nil),
+        (.finished, true, nil),
+        (.loading, true, nil),
+        (.unavailable, true, .record),
+        (.unavailable, false, nil),
+        (.denied, true, nil),
+        (.uploading, true, nil),
+        (.uploadFailed, true, nil)
+    ])
+    func recordKey(phase: VoiceMachineSnapshot.Phase, recorderPresent: Bool, intent: VoiceMachineIntent?) {
+        let duration: TimeInterval = phase == .recording ? 20 : 42
+        let s = snapshot(phase, elapsed: phase == .recording ? 20 : 0, duration: duration,
+                         remaining: phase == .recording ? 40 : nil, canRecord: recorderPresent)
+        #expect(MagnetoSkin.recordKeyIntent(s) == intent)
     }
 
     // MARK: - Readout

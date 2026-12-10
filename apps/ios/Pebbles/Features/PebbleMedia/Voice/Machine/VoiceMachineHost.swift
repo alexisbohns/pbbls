@@ -14,7 +14,6 @@ struct VoiceMachineHost: View {
     private let send: Sender
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isMoving = false
 
     static let minimumScale: CGFloat = 0.9
 
@@ -30,8 +29,12 @@ struct VoiceMachineHost: View {
 
     var body: some View {
         let size = VoiceMachineSkins.default.size
-        TimelineView(.animation(paused: !isMoving)) { _ in
-            let snapshot = snapshotAt(.now)
+        // Read here, not only inside the timeline: Observation re-evaluates the host when the model
+        // changes while the clock is paused, so a phase change at rest reaches the skin and starts the clock.
+        let resting = snapshotAt(.now)
+        let paused = !Self.moves(resting.phase)
+        TimelineView(.animation(paused: paused)) { _ in
+            let snapshot = Self.frameSnapshot(resting: resting, now: .now, provider: snapshotAt)
             GeometryReader { proxy in
                 Self.skin(VoiceMachineSkins.default, snapshot: snapshot, reduceMotion: reduceMotion) { intent in
                     accept(intent, in: snapshot)
@@ -43,9 +46,6 @@ struct VoiceMachineHost: View {
             .aspectRatio(size.width / size.height, contentMode: .fit)
             .frame(minWidth: size.width * Self.minimumScale, maxWidth: size.width)
             .overlay { accessibilityKeys(snapshot) }
-            .onChange(of: Self.moves(snapshot.phase), initial: true) { _, moving in
-                isMoving = moving
-            }
         }
     }
 
@@ -71,7 +71,7 @@ struct VoiceMachineHost: View {
                 Color.clear
                     .accessibilityElement()
                     .accessibilityLabel(Self.label(intent))
-                    .accessibilityValue(Text("\(Self.spokenTimeLeft(snapshot)) left"))
+                    .accessibilityValue(Text(verbatim: Self.value(for: intent, in: snapshot) ?? ""))
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction { accept(intent, in: snapshot) }
             }
@@ -81,7 +81,16 @@ struct VoiceMachineHost: View {
 
     // MARK: - Rules
 
-    /// What the phase allows and the context permits, in the keys' order.
+    /// The snapshot a frame draws: the one the host read at rest, or a fresh
+    /// one at `now` while the tape moves. At rest the provider is not read twice.
+    static func frameSnapshot(
+        resting: VoiceMachineSnapshot, now: ContinuousClock.Instant, provider: SnapshotProvider
+    ) -> VoiceMachineSnapshot {
+        moves(resting.phase) ? provider(now) : resting
+    }
+
+    /// What the phase allows and the context permits, in the drawn order:
+    /// record or stop, play or pause, redo, then retry (which has no key).
     static func actions(for snapshot: VoiceMachineSnapshot) -> [VoiceMachineIntent] {
         let allowed = VoiceMachinePhaseLogic.allowed(snapshot.phase)
         let order: [VoiceMachineIntent] = [.record, .stop, .play, .pause, .redo, .retryUpload]
@@ -108,18 +117,24 @@ struct VoiceMachineHost: View {
         }
     }
 
-    /// The minute before a take, the time to the cap while recording, the time
-    /// to the end otherwise; spoken by the system formatter.
-    static func spokenTimeLeft(_ snapshot: VoiceMachineSnapshot) -> String {
-        let seconds: Int
-        if snapshot.phase == .recording {
-            seconds = Int((snapshot.remaining - 1e-9).rounded(.up))
-        } else if snapshot.duration <= 0 {
-            seconds = VoiceLimits.maxMs / 1000
-        } else {
-            seconds = Int((snapshot.duration - snapshot.elapsed).rounded())
+    /// The time an element describes, or nil: stop while recording reads the
+    /// time left; play and pause read the time into the take over its length;
+    /// record, redo and retry carry no value.
+    static func value(for intent: VoiceMachineIntent, in snapshot: VoiceMachineSnapshot) -> String? {
+        switch intent {
+        case .stop where snapshot.phase == .recording:
+            let left = Int((snapshot.remaining - 1e-9).rounded(.up))
+            return String(localized: "\(VoiceTimeFormat.spoken(ms: max(left, 0) * 1000)) left")
+        case .play, .pause:
+            guard snapshot.duration > 0 else { return nil }
+            let total = max(1, Int(snapshot.duration.rounded()))
+            let into = min(max(Int(snapshot.elapsed.rounded(.down)), 0), total)
+            let played = VoiceTimeFormat.spoken(ms: into * 1000)
+            let length = VoiceTimeFormat.spoken(ms: total * 1000)
+            return String(localized: "\(played) of \(length)")
+        default:
+            return nil
         }
-        return VoiceTimeFormat.spoken(ms: max(seconds, 0) * 1000)
     }
 
     static func moves(_ phase: VoiceMachineSnapshot.Phase) -> Bool {

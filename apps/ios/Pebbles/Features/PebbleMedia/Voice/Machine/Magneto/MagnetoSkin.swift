@@ -98,28 +98,35 @@ struct MagnetoSkin: VoiceMachineSkin {
         .frame(width: 104, height: 116)
     }
 
-    /// Latched while recording, where it stops the take; after a failed upload it retries.
+    /// Latched while recording, where it stops the take.
     private var recordKey: some View {
-        let phase = snapshot.phase
-        let intent: VoiceMachineIntent = switch phase {
-        case .recording: .stop
-        case .uploadFailed: .retryUpload
-        default: .record
+        let intent = Self.recordKeyIntent(snapshot)
+        return MagnetoKey(finish: .record, glyph: .record, isLatched: snapshot.phase == .recording,
+                          isEnabled: intent != nil, reduceMotion: reduceMotion) {
+            if let intent { send(intent) }
         }
-        let enabled = phase == .recording || phase == .uploadFailed || snapshot.canRecord
-        return MagnetoKey(finish: .record, glyph: .record, isLatched: phase == .recording,
-                          isEnabled: enabled) { send(intent) }
+    }
+
+    /// What the record key sends: stop while recording, record where recording
+    /// is allowed, nothing otherwise (a dead key, dimmed). Never a retry: that
+    /// lives in the host's chrome.
+    static func recordKeyIntent(_ snapshot: VoiceMachineSnapshot) -> VoiceMachineIntent? {
+        if snapshot.phase == .recording { return .stop }
+        return snapshot.canRecord ? .record : nil
     }
 
     /// Latched while playing, where it pauses.
     private var playKey: some View {
         let playing = snapshot.phase == .playing
         return MagnetoKey(finish: .cream, glyph: playing ? .pause : .play, isLatched: playing,
-                          isEnabled: playing || snapshot.canPlay) { send(playing ? .pause : .play) }
+                          isEnabled: playing || snapshot.canPlay, reduceMotion: reduceMotion) {
+            send(playing ? .pause : .play)
+        }
     }
 
     private func key(_ intent: VoiceMachineIntent, glyph: MagnetoGlyph, enabled: Bool) -> some View {
-        MagnetoKey(finish: .cream, glyph: glyph, isLatched: false, isEnabled: enabled) { send(intent) }
+        MagnetoKey(finish: .cream, glyph: glyph, isLatched: false, isEnabled: enabled,
+                   reduceMotion: reduceMotion) { send(intent) }
     }
 }
 
