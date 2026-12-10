@@ -31,6 +31,17 @@ struct CaptureFlowView: View {
 
     @State private var model: CaptureFlowModel
     @State private var snaps: SnapUploadCoordinator?
+    /// The moment's voice note (#1728): its upload state and every transition,
+    /// built in `.task` like `snaps`. The full flow only; the quick sheet has no voice.
+    @State private var voices: VoiceUploadCoordinator?
+    /// The one player of the page. Replaced by a fresh one whenever the voice
+    /// changes, so a new recording never starts from the previous one's file.
+    @State private var voicePlayer = VoicePlayer()
+    @State private var showsVoiceRecorder = false
+    /// The player whose first play is being prepared (its load is running). A
+    /// second tap meanwhile finds it here and does nothing; a new player after
+    /// a redo is a different identity, so it is never held up by a stale one.
+    @State private var playerStarting: ObjectIdentifier?
     @State private var pickedPhoto: PhotosPickerItem?
     /// Bumped to give the photo step a brand-new picker. Clearing `pickedPhoto`
     /// does not reset the inline picker's own selection: tapping the same cell
@@ -87,7 +98,17 @@ struct CaptureFlowView: View {
         return nil
     }
 
-    private var canSaveNow: Bool { model.canSave && snapBlockedMessage == nil && !model.isSaving }
+    /// Non-nil while the voice blocks saving: it must be neither in flight nor failed.
+    private var voiceBlockedMessage: String? {
+        if voices?.isUploading == true { return String(localized: "Voice is still uploading.") }
+        if voices?.hasFailed == true { return String(localized: "Voice upload failed. Retry or remove it.") }
+        return nil
+    }
+
+    /// What keeps Save off the moment page: the photo first, then the voice.
+    private var blockedMessage: String? { snapBlockedMessage ?? voiceBlockedMessage }
+
+    private var canSaveNow: Bool { model.canSave && blockedMessage == nil && !model.isSaving }
 
     /// R2: a picked photo counts as something entered from the moment it is
     /// picked, before the coordinator has a snap for it.
@@ -113,6 +134,9 @@ struct CaptureFlowView: View {
             TapHaptics.prepare()
             if snaps == nil {
                 snaps = SnapUploadCoordinator(repo: PebbleSnapRepository(client: supabase.client))
+            }
+            if voices == nil {
+                voices = VoiceUploadCoordinator(repo: PebbleVoiceRepository(client: supabase.client))
             }
             if autosaver == nil {
                 autosaver = CaptureDraftAutosaver(store: drafts, ownerId: { [supabase] in supabase.session?.user.id })
@@ -148,6 +172,17 @@ struct CaptureFlowView: View {
         .background(Color.pebbles.surface)
         .pebblesScreen()
         .animation(.snappy(duration: 0.28), value: model.step)
+        .sheet(isPresented: $showsVoiceRecorder) {
+            // `onCancel` can arrive after the sheet has already closed: setting
+            // the flag again is harmless.
+            VoiceRecorderSheet(
+                onDone: { recorded in
+                    showsVoiceRecorder = false
+                    attachVoice(recorded)
+                },
+                onCancel: { showsVoiceRecorder = false }
+            )
+        }
     }
 
     /// The camera, the crop editor, the close dialog and the draft plumbing,
@@ -165,7 +200,14 @@ struct CaptureFlowView: View {
         content
             .onChange(of: model.step) { old, new in
                 isMovingBack = new.rawValue < old.rawValue
+                // Leaving the moment page ends playback.
+                if new != .moment { voicePlayer.stop() }
             }
+            .onChange(of: voices?.formVoice) { _, voice in
+                model.hasVoice = voice != nil
+                scheduleAutosave()
+            }
+            .onDisappear { voicePlayer.stop() }
             .onChange(of: snapIsComing) { _, hasSnap in
                 model.hasSnap = hasSnap
             }
@@ -257,7 +299,11 @@ struct CaptureFlowView: View {
             // The grid fills the space above the two controls; nothing floats.
             contentFillsHeight: model.step == .photo,
             fixedSlot: model.step == .photo
-                ? AnyView(RecordPhotoControls(onJustWrite: { model.advance() }, onCamera: openCamera))
+                ? AnyView(RecordPhotoControls(
+                    onJustWrite: { model.advance() },
+                    onCamera: openCamera,
+                    onVoice: openVoiceRecorder
+                ))
                 : nil,
             secondaryAction: model.step == .moment && !chainsComplete
                 ? RecordStepSecondaryAction(
@@ -299,14 +345,21 @@ struct CaptureFlowView: View {
             RecordMomentStep(
                 model: model,
                 snap: snaps?.formSnap,
-                blockedMessage: snapBlockedMessage,
+                blockedMessage: blockedMessage,
                 onChangePhoto: { model.back() },
                 onRetry: {
                     if let userId = currentUserId, let snaps {
                         Task { await snaps.retryCurrent(userId: userId) }
                     }
                 },
-                onRemove: removePhoto
+                onRemove: removePhoto,
+                voice: voices?.formVoice,
+                player: voicePlayer,
+                onAddVoice: openVoiceRecorder,
+                onFirstPlayVoice: playVoice,
+                onRedoVoice: openVoiceRecorder,
+                onRemoveVoice: removeVoice,
+                onRetryVoice: retryVoice
             )
         }
     }
@@ -353,6 +406,12 @@ struct CaptureFlowView: View {
         if let userId = currentUserId, let snaps {
             await snaps.cancelAndCleanup(userId: userId)
         }
+        // Only a real discard reaches here, never a save, so a saved note is never
+        // touched: the coordinator deletes a pending voice's files and nothing else.
+        voicePlayer.stop()
+        if let userId = currentUserId, let voices {
+            await voices.cancelAndCleanup(userId: userId)
+        }
         dismiss()
     }
 
@@ -365,7 +424,7 @@ struct CaptureFlowView: View {
             failSave(MomentWriteError.notAuthenticated.userMessage)
             return
         }
-        if let blocked = snapBlockedMessage {
+        if let blocked = blockedMessage {
             failSave(blocked)
             return
         }
@@ -374,11 +433,15 @@ struct CaptureFlowView: View {
         // From here until the save settles, no pick or Remove can change the
         // photo the payload sends.
         snaps?.beginCommit()
-        let payload = SaveMomentPayload(capture: model.draft, formSnap: snaps?.formSnap, userId: userId)
+        var payload = SaveMomentPayload(capture: model.draft, formSnap: snaps?.formSnap, userId: userId)
+        // Capture never removes a voice: `removeVoice` stays unset.
+        payload.voice = voices?.payloadVoice(userId: userId)
         do {
             let momentId = try await MomentsService(client: supabase.client).saveMoment(payload)
             // The photo is the saved moment's now; a late pick must not touch it.
             snaps?.markCommitted()
+            await finishVoiceAfterSave(userId: userId)
+            // A no-op on a parked quick sheet: the stored draft is not this page's.
             autosaver?.clear()
             model.succeed()
             onMomentChanged(momentId)
@@ -407,6 +470,94 @@ struct CaptureFlowView: View {
     private func failSave(_ message: String) {
         if model.step != .moment { model.go(to: .moment) }
         model.fail(message)
+    }
+}
+
+// MARK: - Voice (#1728)
+
+extension CaptureFlowView {
+    /// "Voice" on the chooser, "Add a voice" on the moment page and "Record
+    /// again" on the row: the same recorder. The player lets go of the audio
+    /// session first.
+    private func openVoiceRecorder() {
+        guard !model.isSaving else { return }
+        voicePlayer.stop()
+        showsVoiceRecorder = true
+    }
+
+    /// The recording is the coordinator's now (it uploads it, and deletes the
+    /// one it replaces); the sheet no longer discards it.
+    private func attachVoice(_ recorded: RecordedVoice) {
+        guard let userId = currentUserId, let voices else {
+            logger.error("voice recorded without a user or a coordinator: dropped")
+            try? FileManager.default.removeItem(at: recorded.fileURL)
+            return
+        }
+        resetVoicePlayer()
+        voices.attach(recorded, userId: userId)
+        model.go(to: .moment)
+    }
+
+    /// A new player for a new voice: the old one may hold the previous
+    /// recording, or have given up on it for good (`.unavailable`).
+    private func resetVoicePlayer() {
+        voicePlayer.stop()
+        voicePlayer = VoicePlayer()
+    }
+
+    /// The first tap on play: a pending voice plays from its recording, a restored
+    /// one from a signed download (never on appear). It plays only if the user is
+    /// still where they tapped: the same player, the moment page, no recorder over
+    /// it, and a load that finished (`.ready`). A tap while the load is running
+    /// does nothing, by `playerStarting`: the player's own `.loading` state starts
+    /// only inside the task, after the gap in which a second tap could slip in.
+    private func playVoice() {
+        guard let voices, let voice = voices.formVoice, let userId = currentUserId else { return }
+        let player = voicePlayer
+        let id = ObjectIdentifier(player)
+        guard playerStarting != id else { return }
+        playerStarting = id
+        let repo = PebbleVoiceRepository(client: supabase.client)
+        Task {
+            defer { if playerStarting == id { playerStarting = nil } }
+            if let url = voices.localPlaybackURL {
+                player.load(local: url)
+            } else {
+                await player.load(storagePath: Self.storagePath(of: voice, userId: userId), repo: repo)
+            }
+            guard player === voicePlayer, model.step == .moment, !showsVoiceRecorder,
+                  player.state == .ready else { return }
+            player.toggle()
+        }
+    }
+
+    private static func storagePath(of voice: FormVoice, userId: UUID) -> String {
+        switch voice {
+        case .existing(let note): note.storagePath
+        case .pending(let attached): VoicePath.make(userId: userId, voiceId: attached.id)
+        }
+    }
+
+    private func removeVoice() {
+        guard !model.isSaving, let userId = currentUserId, let voices else { return }
+        resetVoicePlayer()
+        Task { await voices.removePending(userId: userId) }
+    }
+
+    private func retryVoice() {
+        guard !model.isSaving, let userId = currentUserId else { return }
+        voices?.retryCurrent(userId: userId)
+    }
+
+    /// After a SUCCESSFUL save only, in this order: drop the files of notes the
+    /// form detached, turn the pending voice into the saved note, let go of the
+    /// player, then delete the local recording. A failed save does none of it.
+    private func finishVoiceAfterSave(userId: UUID) async {
+        guard let voices else { return }
+        await voices.purgeDetached()
+        voices.markSaved(userId: userId)
+        voicePlayer.stop()
+        voices.discardLocalFiles()
     }
 }
 
@@ -501,6 +652,9 @@ extension CaptureFlowView {
         pendingCrop = nil
         pickGate.clear()
         snaps = SnapUploadCoordinator(repo: PebbleSnapRepository(client: supabase.client))
+        voices = VoiceUploadCoordinator(repo: PebbleVoiceRepository(client: supabase.client))
+        resetVoicePlayer()
+        showsVoiceRecorder = false
         savingThenComplete = false
         hasRestored = true
         // The save cleared the autosave; the restore that re-enables it is skipped here.
@@ -512,7 +666,8 @@ extension CaptureFlowView {
         autosaver?.schedule(.init(
             draft: model.draft,
             hasEditedDate: model.hasEditedDate,
-            snap: CaptureDraftAutosaver.savedSnap(from: snaps?.formSnap, userId: userId)
+            snap: CaptureDraftAutosaver.savedSnap(from: snaps?.formSnap, userId: userId),
+            voice: CaptureDraftAutosaver.savedVoice(from: voices?.formVoice, userId: userId)
         ))
     }
 
@@ -521,14 +676,29 @@ extension CaptureFlowView {
     /// bytes), so Discard, Remove and a new pick delete its Storage files by
     /// id exactly as for a fresh upload; `savedSnap` reads it back through
     /// `storagePrefix`.
+    ///
+    /// The quick sheet parks a draft that holds a voice (`parksDraft`): it opens
+    /// blank and its autosaver never writes or clears, so the draft, voice
+    /// included, waits untouched for the full flow.
     private func restoreIfNeeded() {
         guard !hasRestored else { return }
         hasRestored = true
         defer { autosaver?.enabled = true }
         guard let userId = currentUserId, let saved = drafts.load(ownerId: userId) else { return }
+        if CaptureDraftAutosaver.parksDraft(isQuickSheet: startsAtMomentPage, saved: saved) {
+            autosaver?.park()
+            logger.notice("quick moment: a draft with a voice is parked for the full flow")
+            return
+        }
         model.restore(saved.draft, hasEditedDate: saved.hasEditedDate)
         if let snap = saved.snap {
             snaps?.seedExisting(.pending(AttachedSnap(id: snap.id, localThumb: Data(), state: .uploaded)))
+        }
+        // Likewise the voice: pending, already uploaded, no recording on this device,
+        // so leaving without saving deletes its file and playing downloads it.
+        // Only the full flow gets here with a voice: the quick sheet parked it above.
+        if let voice = saved.voice {
+            voices?.restoreUploaded(id: voice.id, durationMs: voice.durationMs)
         }
     }
 }
@@ -587,7 +757,7 @@ extension CaptureFlowView {
         QuickMomentForm(
             model: model,
             snap: snaps?.formSnap,
-            blockedMessage: snapBlockedMessage,
+            blockedMessage: blockedMessage,
             prompt: prompt,
             onCamera: openCamera,
             onLibrary: { if !model.isSaving { showsLibrary = true } },

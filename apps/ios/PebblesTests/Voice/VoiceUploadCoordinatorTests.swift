@@ -582,4 +582,46 @@ struct VoiceUploadCoordinatorTests {
         failed.markSaved(userId: userId)
         #expect(failed.hasFailed)
     }
+
+    // MARK: - Restoring a draft
+
+    @Test("a restored draft voice is a pending, uploaded voice with no local file")
+    func restoreUploadedSeedsAnUploadedPendingVoice() {
+        let coordinator = makeCoordinator(FakeVoiceRepository())
+        let id = UUID()
+
+        coordinator.restoreUploaded(id: id, durationMs: 8_000)
+
+        #expect(coordinator.formVoice == .pending(
+            AttachedVoice(id: id, localURL: nil, durationMs: 8_000, state: .uploaded)
+        ))
+        #expect(!coordinator.isBlocking)
+        #expect(coordinator.localPlaybackURL == nil)
+        #expect(coordinator.payloadVoice(userId: userId)
+            == SaveMomentPayload.Voice(id: id, storagePath: VoicePath.make(userId: userId, voiceId: id),
+                                       durationMs: 8_000))
+    }
+
+    @Test("leaving without saving deletes a restored voice's stored file")
+    func restoredVoiceIsCleanedUpOnCancel() async {
+        let repo = FakeVoiceRepository()
+        let coordinator = makeCoordinator(repo)
+        let id = UUID()
+        coordinator.restoreUploaded(id: id, durationMs: 8_000)
+
+        await coordinator.cancelAndCleanup(userId: userId)
+
+        #expect(coordinator.formVoice == nil)
+        #expect(repo.deletedPaths == [VoicePath.make(userId: userId, voiceId: id)])
+    }
+
+    @Test("restoring never replaces a voice the form already holds")
+    func restoreUploadedKeepsAnExistingVoice() {
+        let note = makeNote()
+        let coordinator = makeCoordinator(FakeVoiceRepository(), initialVoice: note)
+
+        coordinator.restoreUploaded(id: UUID(), durationMs: 1_000)
+
+        #expect(coordinator.formVoice == .existing(note))
+    }
 }

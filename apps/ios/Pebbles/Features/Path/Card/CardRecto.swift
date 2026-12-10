@@ -54,7 +54,7 @@ struct CardRecto: View {
                       leaf: AnyView(CardLeaf(dateline: dateline,
                                              datelineLabel: dateline + ", " + pebble.emotion.localizedName,
                                              words: detail.description, u: u)),
-                      titleFocus: focus)
+                      titleFocus: focus, marksVoice: false)
             .accessibilityElement(children: .contain)
             .task(id: ratio) {
                 guard let ratio, ratio != shownRatio else { return }

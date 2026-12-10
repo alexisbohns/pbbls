@@ -4,6 +4,9 @@ import SwiftUI
 /// upload state and "Change photo", the NAME field (focused only when there
 /// is no photo), the WHEN chip, A FEW WORDS with a counter and the "+1 karma
 /// as a pebble" caption. The buttons live in the scaffold.
+///
+/// The voice row (#1728) sits under the photo row: the player when the moment
+/// has a voice, an "Add a voice" row when it has none and the flow can take one.
 struct RecordMomentStep: View {
     let model: CaptureFlowModel
     let snap: FormSnap?
@@ -11,6 +14,15 @@ struct RecordMomentStep: View {
     let onChangePhoto: () -> Void
     let onRetry: () -> Void
     let onRemove: () -> Void
+    /// The moment's voice note and its player. Nil without a voice.
+    let voice: FormVoice?
+    let player: VoicePlayer?
+    /// Opens the recorder. Nil hides the "Add a voice" row.
+    let onAddVoice: (() -> Void)?
+    let onFirstPlayVoice: (() -> Void)?
+    let onRedoVoice: (() -> Void)?
+    let onRemoveVoice: (() -> Void)?
+    let onRetryVoice: (() -> Void)?
     /// Reference renders only: ImageRenderer draws neither ScrollView content
     /// nor TextFields, so a static page draws each field's text as a `Text`.
     var drawsStaticFields = false
@@ -29,6 +41,9 @@ struct RecordMomentStep: View {
 
     init(model: CaptureFlowModel, snap: FormSnap?, blockedMessage: String?,
          onChangePhoto: @escaping () -> Void, onRetry: @escaping () -> Void, onRemove: @escaping () -> Void,
+         voice: FormVoice? = nil, player: VoicePlayer? = nil, onAddVoice: (() -> Void)? = nil,
+         onFirstPlayVoice: (() -> Void)? = nil, onRedoVoice: (() -> Void)? = nil,
+         onRemoveVoice: (() -> Void)? = nil, onRetryVoice: (() -> Void)? = nil,
          drawsStaticFields: Bool = false) {
         self.model = model
         self.drawsStaticFields = drawsStaticFields
@@ -37,6 +52,13 @@ struct RecordMomentStep: View {
         self.onChangePhoto = onChangePhoto
         self.onRetry = onRetry
         self.onRemove = onRemove
+        self.voice = voice
+        self.player = player
+        self.onAddVoice = onAddVoice
+        self.onFirstPlayVoice = onFirstPlayVoice
+        self.onRedoVoice = onRedoVoice
+        self.onRemoveVoice = onRemoveVoice
+        self.onRetryVoice = onRetryVoice
         _name = State(initialValue: model.draft.name)
         _words = State(initialValue: model.draft.description)
     }
@@ -46,6 +68,7 @@ struct RecordMomentStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.lg) {
             photoRow
+            voiceRow
             field("NAME") {
                 if drawsStaticFields {
                     staticField(name, placeholder: "Name").pebblesFont(.nameInputHand)
@@ -182,6 +205,33 @@ struct RecordMomentStep: View {
                     .foregroundStyle(Color.pebbles.primary)
             }
             .buttonStyle(.plain)
+        }
+    }
+
+    // MARK: - Voice
+
+    /// The player once there is a voice; the "Add a voice" row, in the "Add a
+    /// photo" row's style, while there is none. Locked while the save runs.
+    @ViewBuilder
+    private var voiceRow: some View {
+        if let voice, let player {
+            VoicePlayerRow(
+                voice: voice,
+                player: player,
+                onFirstPlay: { onFirstPlayVoice?() },
+                onRedo: onRedoVoice,
+                onRemove: onRemoveVoice,
+                onRetry: onRetryVoice
+            )
+            .disabled(model.isSaving)
+        } else if let onAddVoice {
+            Button(action: onAddVoice) {
+                Label { Text("Add a voice") } icon: { PbblsGlyphView(.microphone, size: 20, relativeTo: .subheadline) }
+                    .pebblesFont(.subheadEmphasized)
+                    .foregroundStyle(Color.pebbles.primary)
+            }
+            .buttonStyle(.plain)
+            .disabled(model.isSaving)
         }
     }
 

@@ -70,7 +70,8 @@ struct ThemeLiteralsTests {
         "Features/Profile/Lists/SoulsListView.swift": (1, "role: .destructive in a system dialog"),
         "Features/Connections/ConnectionsListView.swift": (2, "role: .destructive in a system dialog"),
         "Features/Profile/Lists/CollectionsListView.swift": (1, "role: .destructive in a system dialog"),
-        "Features/Glyph/Views/GlyphCarveSheet.swift": (1, "role: .destructive in a system dialog")
+        "Features/Glyph/Views/GlyphCarveSheet.swift": (1, "role: .destructive in a system dialog"),
+        "Features/PebbleMedia/Voice/VoicePlayerRow.swift": (2, "role: .destructive in two system dialogs")
     ]
 
     /// `apps/ios/Pebbles`, two levels up from this file (`apps/ios/PebblesTests/`).

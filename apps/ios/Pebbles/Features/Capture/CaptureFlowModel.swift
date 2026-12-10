@@ -18,6 +18,8 @@ final class CaptureFlowModel {
     private(set) var step: CaptureStep = .photo
     /// Mirrored from the `SnapUploadCoordinator` by the view.
     var hasSnap = false
+    /// Mirrored from the `VoiceUploadCoordinator` by the view.
+    var hasVoice = false
     private(set) var isSaving = false
     private(set) var saveError: String?
     /// Set once the user changes the date themselves: a photo's capture date
@@ -41,8 +43,8 @@ final class CaptureFlowModel {
         self.step = step
     }
 
-    /// D3: a moment needs a name or a photo.
-    var canSave: Bool { hasSnap || MomentName.display(draft.name) != nil }
+    /// D3: a moment needs a name, a photo or a voice.
+    var canSave: Bool { hasSnap || hasVoice || MomentName.display(draft.name) != nil }
 
     func advance() {
         guard let next = step.next else { return }

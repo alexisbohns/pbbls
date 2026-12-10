@@ -9,8 +9,9 @@ import os
 /// its dashed stone as `PrintAnchors` for the print, and its frame for the
 /// scroll that shows it whole.
 ///
-/// VoiceOver: the kicker, the title (a heading), the photo, the words, the
-/// place's kicker and sentence, then the button.
+/// VoiceOver: the kicker, the title (a heading), the photo, the voice's player
+/// (under the photo, or in its place), the words, the place's kicker and
+/// sentence, then the button.
 struct BareMomentPage: View {
     let detail: MomentDetail
     let ratio: CGFloat?
@@ -25,6 +26,9 @@ struct BareMomentPage: View {
     var hasDraft = false
     /// D14: "Add a few words", offered by the host only while the moment has none.
     var onAddWords: (() -> Void)?
+    /// The page's player for the moment's voice, owned by the host so it can stop
+    /// it when the user leaves (#1728). Without one the voice row is not drawn.
+    var voicePlayback: VoicePlayback?
 
     static let placeID = "bare-place"
 
@@ -44,6 +48,12 @@ struct BareMomentPage: View {
             if let path = detail.snaps.first?.storagePath {
                 BarePhoto(path: path, ratio: ratio ?? CardSizes.pendingRatio)
                     .padding(.top, 20)
+            }
+            // Under the photo, or where the photo would be: a voice-only moment leaves no empty slot.
+            if let voice = detail.voice, let voicePlayback {
+                MomentVoiceRow(voice: voice, playback: voicePlayback)
+                    .id(voice.id)
+                    .padding(.top, detail.snaps.isEmpty ? 20 : 12)
             }
             if let words = detail.description, !words.isEmpty {
                 Text(verbatim: words)

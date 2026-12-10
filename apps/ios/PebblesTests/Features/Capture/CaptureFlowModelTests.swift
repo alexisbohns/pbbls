@@ -76,6 +76,16 @@ struct CaptureFlowModelTests {
         #expect(model.canSave)
     }
 
+    @Test("a voice alone is enough to save")
+    func voiceAloneCanSave() {
+        let (model, _) = model()
+        #expect(!model.canSave)
+        model.hasVoice = true
+        #expect(model.canSave)
+        model.hasVoice = false
+        #expect(!model.canSave)
+    }
+
     @Test("the name is clamped to 40 characters")
     func clamp() {
         let (model, _) = model()

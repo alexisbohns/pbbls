@@ -66,6 +66,10 @@ struct SpineEntry: View {
                     .spineType(.entryEmotion)
                     .foregroundStyle(SpineColors.spot(palette, scheme: scheme))
             }
+            if moment.hasVoice {
+                // Inside the meta line's height (13 pt type, footnote scaling): the row does not grow.
+                VoiceMark(side: 13, textStyle: .footnote)
+            }
         }
     }
 

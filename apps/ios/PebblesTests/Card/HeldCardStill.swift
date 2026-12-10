@@ -12,6 +12,8 @@ struct HeldCardStill: View {
     var palette: EmotionPalette? = HeldCardFixtures.joy
     var showsBar = false
     var width: CGFloat = ReferenceConfig.phoneWidth
+    /// The page's voice player (#1728): drawn under the card while the recto is up, as `HeldCardPage` does.
+    var voicePlayback: VoicePlayback?
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 8) {
@@ -25,6 +27,13 @@ struct HeldCardStill: View {
                            collectionGlyphs: HeldCardFixtures.collectionGlyphs, soulGlyphs: HeldCardFixtures.soulGlyphs,
                            soulOrder: [], turn: CardTurnModel(face: face, progress: progress), turnByDrag: false)
                     .frame(maxWidth: .infinity)
+                if let voice = detail.voice, let voicePlayback, face == .recto {
+                    MomentVoiceRow(voice: voice, playback: voicePlayback)
+                        .frame(width: CardLayout.cardWidth(available: width))
+                        .frame(maxWidth: .infinity)
+                        // The page's 16 pt gap under the card, less this stack's 8.
+                        .padding(.top, 8)
+                }
             }
         }
         .padding(.vertical, 24)

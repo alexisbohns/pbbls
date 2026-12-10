@@ -16,6 +16,15 @@ extension References {
                                          config: ReferenceConfig(scheme: scheme, locales: [.en, .fr]))
         }
 
+        /// #1728: the card's recto is a fixed composition, so the voice's player sits on the
+        /// page directly under the card; the verso shows none.
+        @Test(arguments: ReferenceScheme.allCases)
+        func photoRectoVoice(scheme: ReferenceScheme) {
+            ReferenceImage.assertMatches(
+                HeldCardStill(detail: HeldCardFixtures.f1Voice, voicePlayback: VoicePlayback()),
+                named: "f1-recto-voice", config: ReferenceConfig(scheme: scheme, locales: [.en, .fr]))
+        }
+
         @Test(arguments: ReferenceScheme.allCases)
         func photoVerso(scheme: ReferenceScheme) {
             ReferenceImage.assertMatches(HeldCardStill(detail: HeldCardFixtures.f1, face: .verso), named: "f1-verso",

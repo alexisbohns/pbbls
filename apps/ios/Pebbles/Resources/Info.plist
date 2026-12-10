@@ -45,6 +45,8 @@
 	<string>Pebbles takes the photo for the moment you are recording.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Attach a photo to a pebble.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Pebbles records your voice for the moment you are recording.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Ysabeau.ttf</string>

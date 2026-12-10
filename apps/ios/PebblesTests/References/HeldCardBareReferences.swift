@@ -24,6 +24,28 @@ extension References {
                                          config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
         }
 
+        /// #1728: a voice-only moment (no name, no photo, no words): the player takes the photo's
+        /// place, and the page keeps no empty photo slot.
+        @Test(arguments: ReferenceScheme.allCases)
+        func bareVoiceOnly(scheme: ReferenceScheme) {
+            ReferenceImage.assertMatches(
+                HeldCardPrintStill(bare: HeldCardFixtures.f4VoiceOnly, voicePlayback: VoicePlayback()),
+                named: "bare-voice-only", config: ReferenceConfig(scheme: scheme, locales: [.en, .fr]))
+        }
+
+        /// #1728 Review Focus 4: the voice could not be fetched; the line says so and the page stays whole.
+        @Test(arguments: ReferenceScheme.allCases)
+        func bareVoiceUnavailable(scheme: ReferenceScheme) async {
+            let repo = FakeVoiceRepository()
+            repo.signedURLResult = .failure(FakeVoiceFailure(tag: "gone"))
+            let player = VoicePlayer()
+            await player.load(storagePath: "u/v/voice.m4a", repo: repo)
+            #expect(player.state == .unavailable)
+            ReferenceImage.assertMatches(
+                HeldCardPrintStill(bare: HeldCardFixtures.f4VoiceOnly, voicePlayback: VoicePlayback(player: player)),
+                named: "bare-voice-unavailable", config: ReferenceConfig(scheme: scheme, locales: [.en, .fr]))
+        }
+
         @Test(arguments: [0.2, 0.5, 0.9])
         func print(t: Double) {
             ReferenceImage.assertMatches(HeldCardPrintStill(t: t), named: "print-\(Int(t * 100))",

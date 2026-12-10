@@ -6,11 +6,13 @@ import SwiftUI
 struct HeldCardPrintStill: View {
     var bare: MomentDetail = HeldCardFixtures.f4
     var t: Double?
+    /// The page's voice player (#1728), for a bare moment that carries a voice.
+    var voicePlayback: VoicePlayback?
 
     var body: some View {
         let width = CardLayout.cardWidth(available: ReferenceConfig.phoneWidth)
         let ratio = bare.snaps.first.flatMap { HeldCardFixtures.ratio($0.storagePath) }
-        let page = BareMomentPage(detail: bare, ratio: ratio, onComplete: {})
+        let page = BareMomentPage(detail: bare, ratio: ratio, onComplete: {}, voicePlayback: voicePlayback)
         Group {
             if let t, let pebble = HeldCardFixtures.f1.pebble {
                 CardPrint(t: t, crossfade: false, page: page,

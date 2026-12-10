@@ -48,11 +48,19 @@ enum HeldCardFixtures {
         }
     }
 
+    /// A saved 42 s voice, as `v_moments_full.voice` carries it.
+    private static let voiceJSON = """
+    {"id": "77777777-7777-4777-8777-777777777701",
+     "storage_path": "5f0e1d2c-3b4a-4958-8776-655443322110/77777777-7777-4777-8777-777777777701/voice.m4a",
+     "duration_ms": 42000}
+    """
+
     // A fixture builder: its tuples are the JSON rows it writes, as they read in the fixtures below.
     // swiftlint:disable function_parameter_count large_tuple
     private static func detail(id: String, name: String?, words: String?, snap: String?, intensity: Int,
                                positiveness: Int, visibility: String, souls: [(String, String)],
-                               domains: [(UUID, String, String)], collections: [(UUID, String)]) -> MomentDetail {
+                               domains: [(UUID, String, String)], collections: [(UUID, String)],
+                               voice: Bool = false) -> MomentDetail {
         // swiftlint:enable function_parameter_count large_tuple
         let snaps = snap.map {
             #"[{"id": "\#(UUID().uuidString.lowercased())", "storage_path": "\#($0)", "sort_order": 0}]"#
@@ -71,6 +79,7 @@ enum HeldCardFixtures {
           "happened_at": "2026-10-08T19:00:00+00:00", "hidden_at": null,
           "created_at": "2026-10-08T19:10:00+00:00", "updated_at": "2026-10-08T19:10:00+00:00",
           "snaps": \(snaps),
+          "voice": \(voice ? voiceJSON : "null"),
           "pebble": {
             "id": "\(id)", "intensity": \(intensity), "positiveness": \(positiveness), "visibility": "\(visibility)",
             "emotion": {"id": "22222222-2222-4222-8222-222222222222", "slug": "joy", "name": "Joy"},
@@ -92,6 +101,16 @@ enum HeldCardFixtures {
                                    ("44444444-4444-4444-8444-444444444403", "Mara")],
                            domains: [(friends, "amis", "Friends"), (work, "zoe", "Work")],
                            collections: [(autumn, "Autumn")])
+
+    /// F1 with a saved voice (#1728): the recto's player sits under the card.
+    static let f1Voice = detail(id: "0b7c3f5e-2d41-4a8e-9f6b-1c2d3e4f5a05", name: "Fountain at dusk",
+                                words: "We stayed until the lights came on.", snap: fountain, intensity: 2,
+                                positiveness: 1, visibility: "private",
+                                souls: [("44444444-4444-4444-8444-444444444401", "Ana"),
+                                        ("44444444-4444-4444-8444-444444444402", "Elio"),
+                                        ("44444444-4444-4444-8444-444444444403", "Mara")],
+                                domains: [(friends, "amis", "Friends"), (work, "zoe", "Work")],
+                                collections: [(autumn, "Autumn")], voice: true)
 
     /// F2: a public portrait card, so Share shows.
     static let f2 = detail(id: "0b7c3f5e-2d41-4a8e-9f6b-1c2d3e4f5a02", name: "Seawall", words: nil, snap: seawall,
@@ -131,6 +150,17 @@ enum HeldCardFixtures {
       "happened_at": "2026-10-11T07:40:00+00:00", "hidden_at": null,
       "created_at": "2026-10-11T07:41:00+00:00", "updated_at": "2026-10-11T07:41:00+00:00",
       "snaps": [], "pebble": null
+    }
+    """)
+
+    /// A voice-only bare moment (#1728): no name, no photo, no words, a saved voice.
+    static let f4VoiceOnly = decode("""
+    {
+      "id": "1c8d4a6f-3e52-4b9f-a07c-2d3e4f5a6b03", "user_id": "5f0e1d2c-3b4a-4958-8776-655443322110",
+      "name": null, "description": null,
+      "happened_at": "2026-10-11T07:40:00+00:00", "hidden_at": null,
+      "created_at": "2026-10-11T07:41:00+00:00", "updated_at": "2026-10-11T07:41:00+00:00",
+      "snaps": [], "voice": \(voiceJSON), "pebble": null
     }
     """)
 }

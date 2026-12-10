@@ -40,6 +40,8 @@ struct HeldCardPage: View {
     /// the pebble stage goes, never per body (it is a file read).
     @State private var hasCompleteDraft = false
     @State private var pendingDeletion: MomentDeleteTarget?
+    /// The moment's voice player (#1728): the page owns it so every way out can stop it.
+    @State private var voicePlayback = VoicePlayback()
     @State private var deleteError: String?
     /// When the print started; nil when none runs (D6). Cleared only by its last frame.
     @State private var printStart: Date?
@@ -69,7 +71,7 @@ struct HeldCardPage: View {
     var body: some View {
         VStack(spacing: 0) {
             CardTopBar(shareURL: shareURL, menuItems: menuItems,
-                       isDisabled: model.detail == nil || model.isDeleting || printStart != nil, onBack: onClose)
+                       isDisabled: model.detail == nil || model.isDeleting || printStart != nil, onBack: close)
                 .opacity(host.chrome)
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -98,6 +100,11 @@ struct HeldCardPage: View {
             await aspects.probe(path)
         }
         .onChange(of: turn.landing) { _, face in host.land(face) }
+        .modifier(VoicePlaybackStops(
+            playback: voicePlayback, face: turn.landing, voiceId: model.detail?.voice?.id,
+            isLeaving: isPresentingEditMoment || isPresentingEditPebble || isPresentingComplete
+                || pendingDeletion != nil,
+            replace: { voicePlayback = VoicePlayback() }))
         .interactiveDismissDisabled(model.isDeleting)
         .sheet(isPresented: $isPresentingEditPebble) {
             if let detail = model.detail, let pebble = detail.pebble {
@@ -191,7 +198,16 @@ struct HeldCardPage: View {
                     }
             }
         } else if let pebble = detail.pebble, model.completion == nil {
-            card(detail, pebble, print: nil)
+            // The recto's composition is fixed (photo, legend, leaf), so the voice's player sits on
+            // the page, directly under the card, while the recto is up.
+            VStack(spacing: 16) {
+                card(detail, pebble, print: nil)
+                if let voice = detail.voice, turn.landing == .recto {
+                    MomentVoiceRow(voice: voice, playback: voicePlayback)
+                        .id(voice.id)
+                        .frame(width: CardLayout.cardWidth(available: pageWidth))
+                }
+            }
         } else {
             bare(detail)
         }
@@ -203,7 +219,8 @@ struct HeldCardPage: View {
                        isCompleteDisabled: model.detail == nil || model.completion != nil || printStart != nil,
                        onPlaceFrame: { placeFrame = $0 }, titleFocus: $focus,
                        hasDraft: hasCompleteDraft,
-                       onAddWords: detail.description?.isEmpty == false ? nil : { isPresentingEditMoment = true })
+                       onAddWords: detail.description?.isEmpty == false ? nil : { isPresentingEditMoment = true },
+                       voicePlayback: voicePlayback)
     }
 
     private func card(_ detail: MomentDetail, _ pebble: MomentDetail.Pebble, print: Double?) -> some View {
@@ -300,7 +317,14 @@ struct HeldCardPage: View {
         model.changed(revision)
     }
 
+    /// Every way out of the page stops the voice first.
+    private func close() {
+        voicePlayback.stop()
+        onClose()
+    }
+
     private func delete(_ option: MomentDeleteOption, on target: MomentDeleteTarget) async {
+        voicePlayback.stop()
         let outcome = await model.delete(option, target: target, revision: revision) { option, target in
             try await MomentDeletion.perform(option, on: target, client: supabase.client, drafts: completeDrafts)
         }
@@ -308,7 +332,7 @@ struct HeldCardPage: View {
         case .closes:
             // Before the close, so it fades: the slot has gone from the Path.
             host.markLeaving()
-            onClose()
+            close()
         case .reloads:
             // In place: the page keeps showing until the fresh detail lands.
             await reload()
