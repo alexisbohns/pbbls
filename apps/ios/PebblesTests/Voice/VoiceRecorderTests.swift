@@ -16,6 +16,7 @@ private final class FakeVoiceCapture: VoiceCapturing {
     var permissionGranted = true
     var beginError: Error?
     var endMs = 0
+    var level: Double = 0.7
     /// When true, `requestPermission` suspends until `resolvePermission`.
     var holdPermission = false
     var log = EventLog()
@@ -295,6 +296,19 @@ struct VoiceRecorderTests {
         #expect(fileExists(voice.fileURL))
         #expect(rig.session.restoreCalls == 1)
         #expect(rig.clock.sleeperCount == 0)
+    }
+
+    @Test("the level is silent when idle and the capture's while recording")
+    func levelFollowsRecording() async {
+        let rig = makeRig()
+        #expect(rig.recorder.currentLevel() == 0)
+
+        await startRecording(rig)
+        #expect(rig.recorder.currentLevel() == 0.7)
+
+        rig.capture.endMs = 5_000
+        rig.recorder.stop()
+        #expect(rig.recorder.currentLevel() == 0)
     }
 
     @Test("discard deletes the file and goes back to idle")

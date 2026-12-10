@@ -34,7 +34,14 @@ final class SystemVoiceCapture: NSObject, VoiceCapturing {
         }
         self.recorder = recorder
         self.maxMs = maxMs
+        recorder.isMeteringEnabled = true
         observeInterruptions()
+    }
+
+    var level: Double {
+        guard let recorder, recorder.isRecording else { return 0 }
+        recorder.updateMeters()
+        return VoiceLevel.normalized(decibels: recorder.averagePower(forChannel: 0))
     }
 
     /// How long was recorded, best reading first: the length of the finished

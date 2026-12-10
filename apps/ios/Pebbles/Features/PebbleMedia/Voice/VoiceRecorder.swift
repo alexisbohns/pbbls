@@ -21,6 +21,9 @@ protocol VoiceCapturing: AnyObject {
     /// Raised when the system takes the microphone away (a call, the app
     /// leaving the foreground). The recorder stops and keeps what was said.
     var onInterruption: (() -> Void)? { get set }
+    /// How loud it is right now, 0 to 1. Read each frame by the machine; only
+    /// meaningful while recording.
+    var level: Double { get }
 }
 
 /// The time-boxed voice recorder (#1728): a 60 s countdown that stops by
@@ -121,6 +124,13 @@ final class VoiceRecorder {
         cancelPendingStart()
         guard state == .recording else { return }
         finishRecording()
+    }
+
+    /// How loud the room is right now, 0 to 1: the capture's level while
+    /// recording, silence otherwise. A plain method, not an observed property:
+    /// the host polls it every frame.
+    func currentLevel() -> Double {
+        state == .recording ? capture.level : 0
     }
 
     /// Throws away whatever there is (a running recording, a finished one) and
