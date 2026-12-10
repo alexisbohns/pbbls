@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le magnéto</title>
+<style>
+:root{
+  --paper:#FEF9EF; --night:#161514; --ink:#1D1B16; --berry:#8E4955; --orange:#EA6B00;
+  --ground:var(--paper); --text:var(--ink); --muted:#6E665B;
+  --cast:rgba(70,48,22,.30); --cast-soft:rgba(70,48,22,.16);
+  font-family:"Inclusive Sans","Ysabeau Office",-apple-system,BlinkMacSystemFont,"Helvetica Neue",system-ui,sans-serif;
+}
+body{margin:0;background:var(--ground);color:var(--text);transition:background .3s,color .3s}
+body.night{--ground:var(--night);--text:#EDE5D6;--muted:#9C9384;--cast:rgba(0,0,0,.62);--cast-soft:rgba(0,0,0,.4)}
+.page{max-width:400px;margin:0 auto;padding:28px 20px 80px}
+h1{font-size:22px;font-weight:600;letter-spacing:-.01em;margin:0 0 4px}
+.lede{margin:0 0 18px;color:var(--muted);font-size:14px;line-height:1.45}
+.tools{display:flex;gap:8px;margin-bottom:8px}
+.tool{font:inherit;font-size:13px;min-height:44px;min-width:44px;padding:0 14px;border-radius:22px;border:1px solid color-mix(in srgb,var(--text) 22%,transparent);background:transparent;color:var(--text);cursor:pointer}
+.tool[aria-pressed="true"]{background:var(--text);color:var(--ground)}
+.tool:focus-visible{outline:2px solid var(--berry);outline-offset:2px}
+.obj{margin:40px 0 0}
+.obj h2{font-size:17px;font-weight:600;margin:0}
+.obj h2 span{color:var(--muted);font-weight:400;margin-right:6px}
+.obj p{margin:4px 0 0;font-size:14px;line-height:1.45;color:var(--muted)}
+.stage{width:360px;max-width:100%;height:300px;display:flex;align-items:center;justify-content:center;margin:6px auto 0}
+:where(.obj) button{-webkit-tap-highlight-color:transparent;font:inherit;padding:0;margin:0;border:0;cursor:pointer}
+:where(.obj) button:disabled{cursor:default}
+.obj button:focus{outline:none}
+.obj button:focus-visible{outline:2px solid var(--berry);outline-offset:3px}
+.a2-rec:focus-visible,.a3-key:focus-visible,.a4-key:focus-visible,.a5-key:focus-visible,body.night .obj button:focus-visible{outline-color:#F2C4CD}
+.ico{width:16px;height:16px;display:block;fill:currentColor}
+.ico-s{fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+.pp .i-pause{display:none}
+[data-state="playing"] .pp .i-play{display:none}
+[data-state="playing"] .pp .i-pause{display:block}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ============================== a1 · Le magnéto ============================== */
+.a1{position:relative;width:340px;height:226px}
+.a1::before{content:"";position:absolute;left:18px;right:18px;bottom:-6px;height:30px;border-radius:50%;background:var(--cast);filter:blur(12px)}
+.a1-body{position:absolute;inset:0;border-radius:34px;
+  background:linear-gradient(180deg,#FBF6EC 0%,#F2EADC 46%,#E6DBC8 100%);
+  box-shadow:inset 0 2px 1px rgba(255,255,255,.95),inset 0 -5px 10px rgba(122,96,60,.22),inset 4px 0 8px rgba(255,255,255,.5),
+    0 1px 0 #CDBFA8,0 3px 0 #C4B59B,0 5px 3px rgba(70,48,22,.18),0 16px 24px -10px var(--cast)}
+.a1-win{position:absolute;left:14px;top:14px;width:196px;height:150px;border-radius:20px;overflow:hidden;
+  background:radial-gradient(120% 90% at 50% 20%,#36302A 0%,#211D19 70%,#1A1714 100%);
+  box-shadow:inset 0 4px 8px rgba(0,0,0,.6),inset 0 -1px 0 rgba(255,255,255,.07),0 -1px 0 rgba(120,96,60,.35),0 1px 0 rgba(255,255,255,.95)}
+.a1-win::after{content:"";position:absolute;inset:0;border-radius:20px;pointer-events:none;
+  background:linear-gradient(112deg,rgba(255,255,255,.13) 0%,rgba(255,255,255,.05) 34%,rgba(255,255,255,0) 34.5%,rgba(255,255,255,0) 62%,rgba(255,255,255,.05) 62.5%,rgba(255,255,255,0) 74%),
+             linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,0) 22%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.05)}
+.a1-screw{position:absolute;width:7px;height:7px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#5a5149,#2a2520);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.5)}
+.a1-tapepath{position:absolute;inset:0}
+.a1-pack{position:absolute;border-radius:50%;
+  background:repeating-radial-gradient(circle,#3C2C22 0 1.4px,#33251D 1.4px 2.6px);
+  box-shadow:0 0 0 .5px rgba(0,0,0,.6),inset 0 0 6px rgba(0,0,0,.4);transform:translate(-50%,-50%)}
+.a1-reel{position:absolute;width:88px;height:88px;top:24px;filter:drop-shadow(0 3px 3px rgba(0,0,0,.55))}
+.a1-reel svg{width:100%;height:100%;display:block}
+.a1-head{position:absolute;left:87px;top:131px;width:22px;height:12px;border-radius:3px 3px 1px 1px;
+  background:linear-gradient(180deg,#D9D3C8,#9C958A);box-shadow:0 2px 2px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.7)}
+.a1-grille{position:absolute;left:24px;top:178px;width:176px;display:grid;gap:6px}
+.a1-grille i{display:block;height:6px;border-radius:3px;background:#3A332B;box-shadow:inset 0 2px 2px rgba(0,0,0,.6),0 1px 0 rgba(255,255,255,.9)}
+.a1-grille i:nth-child(1){margin:0 10px}
+.a1-grille i:nth-child(3){margin:0 10px}
+.a1-side{position:absolute;left:222px;top:14px;width:104px}
+.a1-count{position:relative;height:54px;border-radius:14px;background:linear-gradient(180deg,#2A2520,#1E1B17);
+  box-shadow:inset 0 3px 6px rgba(0,0,0,.6),0 -1px 0 rgba(120,96,60,.3),0 1px 0 rgba(255,255,255,.95);color:#F1E7D4;display:flex;flex-direction:column;justify-content:center;padding-left:12px}
+.a1-count b{font-size:24px;font-weight:500;letter-spacing:.02em;line-height:1}
+.a1-count small{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#A89C8A;margin-top:3px}
+.a1-lamp{position:absolute;right:11px;top:11px;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#5A4148,#3A2A2E);box-shadow:inset 0 1px 1px rgba(0,0,0,.6)}
+[data-state="recording"] .a1-count b{color:#F4BDC7}
+.a1-key.rec[aria-pressed="true"] .ico{filter:drop-shadow(0 0 3px #FFD3DB)}
+[data-state="recording"] .a1-lamp{background:radial-gradient(circle at 40% 35%,#F3B7C1,#C2697A 55%,#8E4955);box-shadow:0 0 6px 2px rgba(214,110,130,.6),0 0 14px 4px rgba(142,73,85,.35)}
+.a1-tray{position:relative;margin-top:10px;padding:6px;border-radius:16px;background:linear-gradient(180deg,#DDD1BD,#E9E0D0);
+  box-shadow:inset 0 3px 5px rgba(110,84,48,.30),inset 0 -1px 0 rgba(255,255,255,.7),0 1px 0 rgba(255,255,255,.9);
+  display:grid;grid-template-columns:44px 44px;gap:8px 4px;justify-content:space-between}
+.a1-key{width:44px;height:48px;border-radius:13px;color:#4A4239;
+  background:linear-gradient(180deg,#F6F0E6 0%,#E8DFD0 60%,#DBD0BE 100%);
+  box-shadow:inset 0 1px 0 #fff,inset 0 -2px 3px rgba(110,84,48,.18),0 3px 0 #B8A88E,0 4px 2px rgba(70,48,22,.28),0 7px 8px -2px rgba(70,48,22,.22);
+  transform:translateY(-1px);transition:transform .07s,box-shadow .07s,filter .15s}
+.a1-key .ico{margin:auto}
+.a1-key:hover:not(:disabled){filter:brightness(1.035)}
+.a1-key:active:not(:disabled),.a1-key[aria-pressed="true"]{transform:translateY(2px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -1px 2px rgba(110,84,48,.2),0 0 0 #B8A88E,0 1px 1px rgba(70,48,22,.35),0 2px 3px rgba(70,48,22,.15)}
+.a1-key:disabled{color:rgba(74,66,57,.28)}
+.a1-key.rec{color:#F8E6E9;background:linear-gradient(180deg,#AD6370 0%,#954E5B 55%,#7F3F4B 100%);
+  box-shadow:inset 0 1px 0 rgba(255,220,226,.55),inset 0 -2px 3px rgba(60,20,30,.3),0 3px 0 #5E2C36,0 4px 2px rgba(70,30,30,.3),0 7px 8px -2px rgba(70,30,30,.25)}
+.a1-key.rec:active:not(:disabled),.a1-key.rec[aria-pressed="true"]{box-shadow:inset 0 1px 0 rgba(255,220,226,.35),inset 0 -1px 2px rgba(60,20,30,.3),0 0 0 #5E2C36,0 1px 1px rgba(70,30,30,.4),0 0 12px rgba(190,96,114,.45)}
+.a1-key.rec:disabled{color:rgba(248,230,233,.45);filter:saturate(.45) brightness(1.08)}
+
+
+body.night .a5-body,body.night .a3-body,body.night .a1-body{filter:brightness(.94)}
+@media (prefers-reduced-motion: reduce){
+  .a3-drum span{transition:none}
+  .obj button{transition:none}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-rec" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.6"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 16 16"><rect x="3.8" y="3.8" width="8.4" height="8.4" rx="1.4"/></symbol>
+  <symbol id="i-play" viewBox="0 0 16 16"><path d="M5 3.3c0-.6.7-1 1.2-.7l6.6 4.3c.5.3.5 1 0 1.3L6.2 12.4c-.5.3-1.2-.1-1.2-.7z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 16 16"><rect x="4" y="3.4" width="2.9" height="9.2" rx="1"/><rect x="9.1" y="3.4" width="2.9" height="9.2" rx="1"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 16 16"><path class="ico-s" d="M3.6 8.4a4.5 4.5 0 1 0 1.5-3.6"/><path d="M2.4 2.6v4.1h4.1z"/></symbol>
+</svg>
+
+<main class="page">
+  <h1>Le magnéto</h1>
+  <p class="lede">Une voix, une minute au plus : un objet à toucher pour la garder et la réécouter.</p>
+  <div class="tools">
+    <button class="tool" id="t-night" aria-pressed="false">Nuit</button>
+    <button class="tool" id="t-speed" aria-pressed="false" aria-label="Accélérer le temps dix fois">×10</button>
+  </div>
+
+  <!-- ===================== a1 ===================== -->
+  <section class="obj" aria-labelledby="a1-h">
+    <h2 id="a1-h"><span>a1</span>Le magnéto</h2>
+    <p>Deux bobines derrière une vitre fumée : la bande passe de l'une à l'autre, on voit la minute s'enrouler.</p>
+    <div class="stage">
+      <div class="a1" id="a1" data-state="empty">
+        <div class="a1-body">
+          <div class="a1-win">
+            <svg class="a1-tapepath" viewBox="0 0 196 150" aria-hidden="true">
+              <polyline class="a1-tp" points="30,101 78,141.5 118,141.5 149,83" fill="none" stroke="#3a2a20" stroke-width="2.2"/>
+              <circle cx="78" cy="137" r="4.5" fill="#CFC8BC" stroke="#6f685e" stroke-width=".6"/><circle cx="118" cy="137" r="4.5" fill="#CFC8BC" stroke="#6f685e" stroke-width=".6"/>
+            </svg>
+            <div class="a1-pack" data-p="l" style="left:52px;top:68px;width:80px;height:80px"></div>
+            <div class="a1-pack" data-p="r" style="left:144px;top:68px;width:18px;height:18px"></div>
+            <div class="a1-reel" data-r="l" style="left:8px"><svg viewBox="-46 -46 92 92"><use href="#a1-reel"/></svg></div>
+            <div class="a1-reel" data-r="r" style="left:100px"><svg viewBox="-46 -46 92 92"><use href="#a1-reel"/></svg></div>
+            <div class="a1-head"></div>
+            <i class="a1-screw" style="left:8px;top:8px"></i><i class="a1-screw" style="right:8px;top:8px"></i>
+          </div>
+          <div class="a1-grille" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="a1-side">
+            <div class="a1-count" role="timer" aria-live="off"><b class="num" data-t>1:00</b><small data-l>reste</small><i class="a1-lamp"></i></div>
+            <div class="a1-tray">
+              <button class="a1-key rec" data-act="rec" aria-label="Enregistrer" aria-pressed="false"><svg class="ico"><use href="#i-rec"/></svg></button>
+              <button class="a1-key" data-act="stop" aria-label="Arrêter" disabled><svg class="ico"><use href="#i-stop"/></svg></button>
+              <button class="a1-key pp" data-act="play" aria-label="Écouter" aria-pressed="false" disabled><svg class="ico i-play"><use href="#i-play"/></svg><svg class="ico i-pause"><use href="#i-pause"/></svg></button>
+              <button class="a1-key" data-act="redo" aria-label="Recommencer" disabled><svg class="ico"><use href="#i-redo"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+          <defs>
+            <radialGradient id="a1-rg" cx="40%" cy="32%" r="75%"><stop offset="0" stop-color="#FFFCF6"/><stop offset=".6" stop-color="#F1E9DC"/><stop offset="1" stop-color="#D8CCB8"/></radialGradient>
+            <radialGradient id="a1-hg" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#B56A78"/><stop offset="1" stop-color="#7A3A46"/></radialGradient>
+            <mask id="a1-m" maskUnits="userSpaceOnUse" x="-46" y="-46" width="92" height="92">
+              <circle r="44" fill="#fff"/>
+              <g fill="#000" stroke="#000" stroke-width="8" stroke-linejoin="round">
+                <path id="a1-cut" d="M-14.24,-31.97 A35 35 0 0 1 14.24,-31.97 L8.95,-20.10 A22 22 0 0 0 -8.95,-20.10Z"/>
+                <use href="#a1-cut" transform="rotate(120)"/><use href="#a1-cut" transform="rotate(240)"/>
+              </g>
+              <circle r="4" fill="#000"/>
+            </mask>
+            <g id="a1-reel">
+              <g mask="url(#a1-m)">
+                <circle r="44" fill="url(#a1-rg)"/>
+                <circle r="42.6" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="1.2"/>
+                <circle r="44" fill="none" stroke="#B9AB94" stroke-width="1"/>
+                <g fill="none" stroke="#BFB29E" stroke-opacity=".7" stroke-width="1.2" stroke-linejoin="round">
+                  <path d="M-14.24,-31.97 A35 35 0 0 1 14.24,-31.97 L8.95,-20.10 A22 22 0 0 0 -8.95,-20.10Z" stroke-width="9.6" stroke="#CFC3AF" stroke-opacity=".55"/>
+                  <path d="M-14.24,-31.97 A35 35 0 0 1 14.24,-31.97 L8.95,-20.10 A22 22 0 0 0 -8.95,-20.10Z" stroke-width="9.6" stroke="#CFC3AF" stroke-opacity=".55" transform="rotate(120)"/>
+                  <path d="M-14.24,-31.97 A35 35 0 0 1 14.24,-31.97 L8.95,-20.10 A22 22 0 0 0 -8.95,-20.10Z" stroke-width="9.6" stroke="#CFC3AF" stroke-opacity=".55" transform="rotate(240)"/>
+                </g>
+              </g>
+              <circle r="12.5" fill="url(#a1-hg)"/>
+              <circle r="12.5" fill="none" stroke="#5E2C36" stroke-width=".8"/>
+              <circle r="8" fill="#26201C"/>
+              <g fill="#8E4955"><rect x="-1.6" y="-8.4" width="3.2" height="3.6" rx=".6"/><rect x="-1.6" y="-8.4" width="3.2" height="3.6" rx=".6" transform="rotate(120)"/><rect x="-1.6" y="-8.4" width="3.2" height="3.6" rx=".6" transform="rotate(240)"/></g>
+              <circle r="2.6" fill="#B4ACA0"/><circle r="2.6" fill="none" stroke="#6e665c" stroke-width=".6"/>
+              <path d="M-10 -6 A12 12 0 0 1 4 -11.5" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.2" stroke-linecap="round"/>
+            </g>
+          </defs>
+        </svg>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script id="engine">
+/* ---- shared take engine: empty → recording → ready ⇄ playing/paused → (redo) empty ---- */
+var PB = (function(){
+  var MAX = 60, RATE = 20;
+  function hash(n){ var x = Math.sin(n*127.1)*43758.5453; return x - Math.floor(x); }
+  // fake speech: syllables at ~4/s, phrases with breathing pauses
+  function speech(t){
+    var syl = Math.pow(Math.abs(Math.sin(Math.PI*t*4.1 + 1.7*Math.sin(t*1.3))), 1.6);
+    var phrase = Math.sin(t*0.83 + 2.2*Math.sin(t*0.29)) > -0.35 ? 1 : 0.06;
+    var grain = 0.75 + 0.25*hash(Math.floor(t*14));
+    return Math.max(0, Math.min(1, syl*phrase*grain*(0.55 + 0.4*hash(Math.floor(t*2.3)+7))));
+  }
+  function make(){ return {state:'empty', len:0, pos:0, env:[], lv:0, finished:false}; }
+  function reset(k){ var f = make(); for (var p in f) k[p] = f[p]; }
+  var act = {
+    rec: function(k){ if (k.state==='empty'){ k.state='recording'; k.len=0; k.env=[]; k.finished=false; } else if (k.state==='recording') act.stop(k); },
+    stop: function(k){ if (k.state==='recording'||k.state==='playing'||k.state==='paused'){ k.state='ready'; k.pos=0; } },
+    play: function(k){
+      if (k.state==='ready' && k.len>0){ k.state='playing'; k.pos=0; k.finished=false; }
+      else if (k.state==='playing') k.state='paused';
+      else if (k.state==='paused') k.state='playing';
+    },
+    redo: function(k){ if (k.state==='ready'||k.state==='paused') reset(k); }
+  };
+  function tick(k, dt){
+    if (k.state==='recording'){
+      k.len += dt;
+      if (k.len >= MAX){ k.len = MAX; k.state='ready'; k.pos=0; }
+      while (k.env.length < Math.ceil(k.len*RATE)) k.env.push(speech(k.env.length/RATE));
+      k.lv = k.state==='recording' ? speech(k.len) : 0;
+    } else if (k.state==='playing'){
+      k.pos += dt;
+      if (k.pos >= k.len){ k.pos=0; k.state='ready'; k.finished=true; k.lv=0; }
+      else k.lv = k.env[Math.min(k.env.length-1, Math.floor(k.pos*RATE))] || 0;
+    } else k.lv = 0;
+  }
+  function fmt(s){ s = Math.max(0, Math.round(s)); return Math.floor(s/60)+':'+(s%60<10?'0':'')+(s%60); }
+  function readout(k){
+    if (k.state==='empty') return {t:'1:00', s:60, l:'reste'};
+    if (k.state==='recording'){ var r = Math.ceil(MAX - k.len - 1e-9); return {t:fmt(r), s:r, l:'reste'}; }
+    if (k.state==='ready'){ var d = Math.max(1, Math.round(k.len)); return {t:fmt(d), s:d, l:'prise'}; }
+    var q = Math.ceil(k.len - k.pos - 1e-9); return {t:fmt(q), s:q, l:'écoute'};
+  }
+  return {MAX:MAX, make:make, act:act, tick:tick, speech:speech, fmt:fmt, readout:readout};
+})();
+if (typeof module !== 'undefined') module.exports = PB;
+</script>
+
+<script>
+(function(){
+  var speed = 1, reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  var objs = [];
+  var LABELS = {
+    rec: function(k){ return k.state==='recording' ? 'Arrêter l’enregistrement' : 'Enregistrer'; },
+    play: function(k){ return k.state==='playing' ? 'Pause' : k.state==='paused' ? 'Reprendre' : k.finished ? 'Réécouter' : 'Écouter'; },
+    stop: function(){ return 'Arrêter'; },
+    redo: function(){ return 'Recommencer'; }
+  };
+  function enabled(a, k){
+    if (a==='rec') return k.state==='empty' || k.state==='recording';
+    if (a==='stop') return k.state==='recording' || k.state==='playing' || k.state==='paused';
+    if (a==='play') return k.state==='ready' || k.state==='playing' || k.state==='paused';
+    return k.state==='ready' || k.state==='paused';
+  }
+  function mount(id, render, opts){
+    var root = document.getElementById(id), k = PB.make(), o = {root:root, k:k, render:render, st:{}};
+    var recLabel = opts && opts.recLabel;
+    var btns = root.querySelectorAll('button[data-act]');
+    o.sync = function(){
+      root.dataset.state = k.state;
+      btns.forEach(function(b){
+        var a = b.dataset.act, on = enabled(a, k);
+        if (b.disabled === on) b.disabled = !on;
+        var lab = LABELS[a](k); if (a==='rec' && recLabel && k.state!=='recording') lab = recLabel;
+        b.setAttribute('aria-label', lab);
+        if (a==='rec') b.setAttribute('aria-pressed', String(k.state==='recording'));
+        if (a==='play') b.setAttribute('aria-pressed', String(k.state==='playing'));
+      });
+      var rd = PB.readout(k);
+      root.querySelectorAll('[role="timer"]').forEach(function(t){ t.setAttribute('aria-label', (rd.l==='reste'?'Temps restant ':rd.l==='prise'?'Durée de la prise ':'Écoute, reste ')+rd.t); });
+    };
+    root.addEventListener('click', function(e){
+      var b = e.target.closest('button[data-act]'); if (!b || b.disabled) return;
+      PB.act[b.dataset.act](k); o.sync(); render(o, 0, reduce.matches);
+    });
+    o.sync(); render(o, 0, reduce.matches);
+    objs.push(o);
+  }
+  var last = performance.now();
+  function frame(now){
+    var real = (now-last)/1000; last = now;
+    objs.forEach(function(o){
+      var before = o.k.state;
+      PB.tick(o.k, real*speed);
+      if (o.k.state !== before){ o.sync(); }
+      o.render(o, real, reduce.matches);
+    });
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  document.getElementById('t-speed').addEventListener('click', function(){ speed = speed===1?10:1; this.setAttribute('aria-pressed', String(speed===10)); });
+  document.getElementById('t-night').addEventListener('click', function(){ var n = document.body.classList.toggle('night'); this.setAttribute('aria-pressed', String(n)); });
+  window.__speed = function(s){ speed = s; };
+  window.__objs = objs;
+
+  // tape helpers: physical tape fraction f (0..1 of 60 s) → pack radii, constant tape speed → reel angles
+  function packs(f, rh, rmax){ var a = rh*rh, b = rmax*rmax; return [Math.sqrt(a + (1-f)*(b-a)), Math.sqrt(a + f*(b-a))]; }
+  function tapeF(k){ return (k.state==='recording' ? k.len : (k.state==='playing'||k.state==='paused') ? k.pos : 0) / PB.MAX; }
+  // the shown tape follows the take; a stop rewinds it visibly (fast, but not instantly)
+  function tapeFollow(o, k, dt, rm){
+    var target = tapeF(k), cur = o.f === undefined ? target : o.f;
+    if (rm || moving(k)) cur = target;
+    else { var step = 0.25*dt; cur = Math.abs(target-cur) <= step ? target : cur + (target > cur ? step : -step); }
+    var d = cur - (o.f === undefined ? cur : o.f); o.f = cur; return d;
+  }
+  function moving(k){ return k.state==='recording' || k.state==='playing'; }
+  function setText(root, sel, v, st, key){ if (st[key] !== v){ st[key] = v; var el = root.querySelector(sel); if (el) el.textContent = v; } }
+
+  /* ---------- a1 ---------- */
+  (function(){
+    var root = document.getElementById('a1');
+    var pl = root.querySelector('[data-p="l"]'), pr = root.querySelector('[data-p="r"]');
+    var rl = root.querySelector('[data-r="l"]'), rr = root.querySelector('[data-r="r"]');
+    var tp = root.querySelector('.a1-tp');
+    var angL = 0, angR = 0;
+    mount('a1', function(o, dt, rm){
+      var k = o.k, dF = tapeFollow(o, k, dt, rm), f = o.f, r = packs(f, 9, 40);
+      pl.style.width = pl.style.height = (2*r[0]).toFixed(1)+'px';
+      pr.style.width = pr.style.height = (2*r[1]).toFixed(1)+'px';
+      tp.setAttribute('points', (52-r[0]*0.55).toFixed(1)+','+(68+r[0]*0.83).toFixed(1)+' 78,141.5 118,141.5 '+(144+r[1]*0.55).toFixed(1)+','+(68+r[1]*0.83).toFixed(1));
+      if (!rm){ var v = 4200*dF; angL += v/r[0]*57.3; angR += v/r[1]*57.3; }
+      rl.style.transform = 'rotate('+(angL%360)+'deg)'; rr.style.transform = 'rotate('+(angR%360)+'deg)';
+      var rd = PB.readout(k);
+      setText(root, '[data-t]', rd.t, o.st, 't'); setText(root, '[data-l]', rd.l, o.st, 'l');
+    });
+  })();
+
+
+  function speedNow(){ return speed; }
+})();
+</script>
+</body>
+</html>

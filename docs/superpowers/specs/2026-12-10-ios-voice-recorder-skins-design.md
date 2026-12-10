@@ -107,6 +107,8 @@ Source of truth for the look: object `a1` in the picks page. Cream moulded body,
 
 Built with SwiftUI shapes, gradients and shadows only. Colours come from `Color.pebbles` roles where a role exists; the machine's own materials (cream plastic, smoked glass, reel metal) are a small named palette local to the skin, in a light and a night variant, declared the way `ThemeLiteralsTests` allows for a deliberate exception (read the test first; if it has no such mechanism, the skin's palette goes through the colour generator instead of an allowlist of hex literals).
 
+The working prototype of `a1`, self-contained (open it in a browser; ×10 and Nuit toggles), is kept at `docs/superpowers/specs/assets/2026-12-10-voice-machine-magneto.html`: the look's reference once the git-ignored exploration folder is gone.
+
 ## Constraints
 
 - iOS 17, SwiftUI, `@Observable`, Swift Testing. No new dependency.
