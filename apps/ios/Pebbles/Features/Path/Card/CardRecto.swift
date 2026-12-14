@@ -2,9 +2,10 @@ import SwiftUI
 
 /// The recto (#1146 §Recto): the Spine card at the held card's width (a uniform
 /// scale of the Spine card, `u = width / 70`), every soul named up to eight, the
-/// photo at its own ratio, and the leaf with the full dateline and the words. A
-/// pebble with no photo shows `CardSlip` in place of the photo (F3). The field
-/// eases to the photo's ratio once probed, as the Spine card's does.
+/// photo at its own ratio, and no leaf: the full dateline and the words are on
+/// the page below the card (`MomentPageBlocks`). A pebble with no photo shows
+/// `CardSlip` in place of the photo (F3). The field eases to the photo's ratio
+/// once probed, as the Spine card's does.
 struct CardRecto: View {
     let detail: MomentDetail
     let pebble: MomentDetail.Pebble
@@ -44,16 +45,10 @@ struct CardRecto: View {
 
     var body: some View {
         let u = CardLayout.u(cardWidth: width)
-        // The time in the device's hour cycle, as the Spine's rail prints it (`dateLocale`).
-        let dateline = CardDateline.text(detail.happenedAt, calendar: SpineCalendar.current,
-                                         locale: SpineStrings.dateLocale)
         SpineCardFace(moment: MomentSummary(detail: detail), palette: stone, ratio: shownRatio, width: width, u: u,
                       soulNames: soulNames, soulGlyphs: soulGlyphs, soulOrder: soulOrder,
                       namedInFull: PeopleLines.namedOnCard, accessible: true,
                       slip: detail.snaps.isEmpty ? AnyView(slip(u: u)) : nil,
-                      leaf: AnyView(CardLeaf(dateline: dateline,
-                                             datelineLabel: dateline + ", " + pebble.emotion.localizedName,
-                                             words: detail.description, u: u)),
                       titleFocus: focus, marksVoice: false)
             .accessibilityElement(children: .contain)
             .task(id: ratio) {

@@ -10,35 +10,31 @@ struct MomentPageBlocks<Voice: View>: View {
     /// What VoiceOver reads for the dateline: the date and time, then the emotion.
     let datelineLabel: String
     let words: String?
-    let hasVoice: Bool
     let visibility: Visibility
     let turn: CardTurnModel
     /// The emotion's spot, for the turn's miniature.
     let stone: Color
     /// Until the moment has landed (the card drawn from its seed), the turn is disabled.
     let turnDisabled: Bool
-    let focus: AccessibilityFocusState<CardFocus?>.Binding?
+    /// The blocks to print, from `PageBlocks.shown`: the one source of what is drawn.
+    private let blocks: [PageBlock]
     private let voice: Voice?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// `voice` is drawn only when `hasVoice`; otherwise it is not called.
     init(dateline: String, datelineLabel: String, words: String?, hasVoice: Bool, visibility: Visibility,
-         turn: CardTurnModel, stone: Color, turnDisabled: Bool,
-         focus: AccessibilityFocusState<CardFocus?>.Binding?, @ViewBuilder voice: () -> Voice?) {
+         turn: CardTurnModel, stone: Color, turnDisabled: Bool, @ViewBuilder voice: () -> Voice?) {
         self.dateline = dateline
         self.datelineLabel = datelineLabel
         self.words = words
-        self.hasVoice = hasVoice
+        blocks = PageBlocks.shown(words: words, hasVoice: hasVoice)
         self.visibility = visibility
         self.turn = turn
         self.stone = stone
         self.turnDisabled = turnDisabled
-        self.focus = focus
         self.voice = hasVoice ? voice() : nil
     }
-
-    private var blocks: [PageBlock] { PageBlocks.shown(words: words, hasVoice: voice != nil) }
 
     var body: some View {
         VStack(spacing: 0) {

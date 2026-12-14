@@ -187,7 +187,8 @@ struct HeldCardPage: View {
                 let duration = printCrossfades ? CompletionMotion.crossfade : CompletionMotion.duration
                 let elapsed = context.date.timeIntervalSince(printStart)
                 let t = CompletionMotion.timeline(elapsed: elapsed, duration: duration)
-                CardPrint(t: t, crossfade: printCrossfades, page: bare(detail), card: card(detail, pebble, print: t))
+                CardPrint(t: t, crossfade: printCrossfades, page: bare(detail),
+                          card: cardAndBlocks(detail, pebble, print: t))
                     .onChange(of: t >= CompletionMotion.pressAt, initial: true) { _, pressed in
                         if pressed, !printCrossfades { versoPress = .next(after: nil, still: false, now: .now) }
                     }
@@ -198,16 +199,7 @@ struct HeldCardPage: View {
                     }
             }
         } else if let pebble = detail.pebble, model.completion == nil {
-            // The recto's composition is fixed (photo, legend, leaf), so the voice's player sits on
-            // the page, directly under the card, while the recto is up.
-            VStack(spacing: 16) {
-                card(detail, pebble, print: nil)
-                if let voice = detail.voice, turn.landing == .recto {
-                    MomentVoiceRow(voice: voice, playback: voicePlayback, date: detail.happenedAt)
-                        .id(voice.id)
-                        .frame(width: CardLayout.cardWidth(available: pageWidth))
-                }
-            }
+            cardAndBlocks(detail, pebble, print: nil)
         } else {
             bare(detail)
         }
@@ -221,6 +213,15 @@ struct HeldCardPage: View {
                        hasDraft: hasCompleteDraft,
                        onAddWords: detail.description?.isEmpty == false ? nil : { isPresentingEditMoment = true },
                        voicePlayback: voicePlayback)
+    }
+
+    /// The card, then the page's blocks at its width: the card never grows, the
+    /// page below it takes the date, the turn, the note, the voice and the privacy.
+    private func cardAndBlocks(_ detail: MomentDetail, _ pebble: MomentDetail.Pebble, print: Double?) -> some View {
+        HeldCardPageBlocks(detail: detail, pebble: pebble, turn: turn, voicePlayback: voicePlayback,
+                           pageWidth: pageWidth, turnDisabled: model.detail == nil, print: print) {
+            card(detail, pebble, print: print)
+        }
     }
 
     private func card(_ detail: MomentDetail, _ pebble: MomentDetail.Pebble, print: Double?) -> some View {

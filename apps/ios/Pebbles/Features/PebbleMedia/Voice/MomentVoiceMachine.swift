@@ -7,7 +7,7 @@ import os
 /// the screen can stop it the moment the user leaves.
 ///
 /// Never loads on appear and never plays by itself: the first play loads the
-/// stored voice through `playback.play`, exactly as `MomentVoiceRow` does. Stops
+/// stored voice through `playback.play`. Stops
 /// when it disappears. Callers give it `.id(voice.id)` and a fresh playback when
 /// an edit replaced the voice. A signed URL or a download that fails keeps the
 /// machine, blocks its keys and shows the catalogued "can't be played right now"

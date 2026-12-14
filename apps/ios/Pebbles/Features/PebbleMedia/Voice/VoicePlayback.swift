@@ -1,12 +1,11 @@
 import Observation
 import SwiftUI
-import os
 
 /// What a screen that only replays a saved voice needs (#1728): one
 /// `VoicePlayer` and the first-play rule the capture flow and the edit sheet
 /// each carry in their own copy.
 ///
-/// `play` is the row's `onFirstPlay`: it loads the stored voice (a signed
+/// `play` is the player's `onFirstPlay`: it loads the stored voice (a signed
 /// download, never on appear) and then toggles, but only if the player is still
 /// the one asked, `stop()` has not been called meanwhile, and the load finished
 /// (`.ready`). A tap while a load runs does nothing: the player's own `.loading`
@@ -44,44 +43,5 @@ final class VoicePlayback {
         generation += 1
         isStarting = false
         player.stop()
-    }
-}
-
-/// A saved moment's voice, replayable: a chip that opens the voice machine in a
-/// sheet (no redo, remove or retry) over the `VoicePlayback` its screen owns, so the screen can stop it
-/// the moment the user leaves (the card closes, the edit sheet opens, a delete
-/// begins). Never loads on appear and never plays by itself; stops when it
-/// disappears. Callers give it `.id(voice.id)` and a fresh playback when an
-/// edit replaced the voice; a removed voice removes the row. A signed URL or a
-/// download that fails leaves the catalogued "can't be played right now" line;
-/// the moment around it still opens and edits.
-struct MomentVoiceRow: View {
-    let voice: VoiceNote
-    let playback: VoicePlayback
-    /// The moment's date, for the machine's label.
-    var date: Date?
-
-    @State private var listens = false
-
-    /// Optional so a reference render, which has no service, draws the row; the app always has one.
-    @Environment(SupabaseService.self) private var supabase: SupabaseService?
-
-    private static let logger = Logger(subsystem: "app.pbbls.ios", category: "voice-player")
-
-    var body: some View {
-        VoiceChip(durationMs: voice.durationMs, date: date, upload: nil) { listens = true }
-            .voiceListeningSheet(
-                isPresented: $listens, voice: .existing(voice), player: playback.player, date: date,
-                onFirstPlay: play
-            )
-            .onDisappear { playback.stop() }
-    }
-
-    private func play() {
-        guard let supabase else {
-            Self.logger.error("voice play without a Supabase service in the environment")
-            return
-        }
-        playback.play(storagePath: voice.storagePath, repo: PebbleVoiceRepository(client: supabase.client))
     }
 }
