@@ -208,12 +208,16 @@ try {
   // Both moments are deleted at the end, so section 6's karma sum still holds.
   type SkinPathRow = { id: string; pebble: { skin?: string | null } | null; excerpt: string | null };
   const skinReads = async (momentRef: string) => {
-    const { data: pathData } = await a.rpc("path_moments");
+    const { data: pathData, error: pathErr } = await a.rpc("path_moments");
     const pathRow = ((pathData ?? []) as SkinPathRow[]).find((r) => r.id === momentRef);
-    const { data: fullRow } = await a.from("v_moments_full").select("pebble").eq("id", momentRef).single();
-    return { path: pathRow?.pebble?.skin, full: fullRow?.pebble?.skin, fullPebble: fullRow?.pebble ?? null };
+    const { data: fullRow, error: fullErr } = await a.from("v_moments_full").select("pebble").eq("id", momentRef).single();
+    return {
+      path: pathRow?.pebble?.skin, full: fullRow?.pebble?.skin, fullPebble: fullRow?.pebble ?? null,
+      pathError: pathErr?.message, fullError: fullErr?.message,
+    };
   };
-  const bothSkins = (r: { path: unknown; full: unknown }) => `path=${JSON.stringify(r.path)} full=${JSON.stringify(r.full)}`;
+  const bothSkins = (r: { path: unknown; full: unknown; pathError?: string; fullError?: string }) =>
+    `path=${r.pathError ?? JSON.stringify(r.path)} full=${r.fullError ?? JSON.stringify(r.full)}`;
   // Everything a pebble shows but its skin (and updated_at, which any write moves).
   const bodyWithoutSkin = (p: Record<string, unknown> | null) =>
     p === null ? null : JSON.stringify(Object.entries(p).filter(([k]) => k !== "skin" && k !== "updated_at"));
@@ -222,31 +226,35 @@ try {
   const words = ["the", "river", "kept", "its", "stones", "while", "we", "walked", "slowly", "toward", "a", "harbour"];
   const longDescription = "  \n" + Array.from({ length: 80 }, (_, i) => words[i % words.length] + (i % 7 === 0 ? "\n\n" : i % 5 === 0 ? "  " : " ")).join("") + "\t";
   if (longDescription.length < 400) throw new Error(`excerpt fixture is ${longDescription.length} characters, needs 400`);
-  const collapsed = longDescription.replace(/\s+/g, " ").trim();
+  // private.excerpt's rule: only the six ASCII whitespace characters collapse and
+  // trim (JavaScript's \s and trim() would also take Unicode spaces such as NBSP).
+  const collapsed = longDescription.replace(/[ \t\n\r\f\v]+/g, " ").replace(/^ | $/g, "");
   const head = collapsed.slice(0, 161);
-  const expectedExcerpt = head.length <= 160 ? head : head.slice(0, head.lastIndexOf(" ")).trimEnd();
+  const expectedExcerpt = head.length <= 160 ? head : head.slice(0, head.lastIndexOf(" ")).replace(/ +$/, "");
 
   const excerptMoment = must<string>("save_moment (excerpt)", await a.rpc("save_moment", {
     payload: { name: `excerpt ${runId}`, description: longDescription, happened_at: "2026-10-09T10:00:00Z" },
   }));
-  const { data: pathExcerpt } = await a.rpc("path_moments");
+  const { data: pathExcerpt, error: pathExcerptErr } = await a.rpc("path_moments");
   const excerptRows = (pathExcerpt ?? []) as SkinPathRow[];
   const excerptRow = excerptRows.find((r) => r.id === excerptMoment);
   const excerpt = excerptRow?.excerpt;
   check("excerptShape: a moment with no pebble still returns its excerpt",
-    !!excerptRow && excerptRow.pebble === null && typeof excerpt === "string", JSON.stringify(excerptRow));
+    !!excerptRow && excerptRow.pebble === null && typeof excerpt === "string",
+    pathExcerptErr?.message ?? JSON.stringify(excerptRow));
   check("excerptShape: the excerpt is the collapsed description cut on its last word within 160 characters",
-    excerpt === expectedExcerpt, `got=${JSON.stringify(excerpt)} expected=${JSON.stringify(expectedExcerpt)}`);
+    excerpt === expectedExcerpt, pathExcerptErr?.message ?? `got=${JSON.stringify(excerpt)} expected=${JSON.stringify(expectedExcerpt)}`);
   check("excerptShape: at most 160 characters, a prefix of the collapsed description, ending on a word, trimmed",
     typeof excerpt === "string" && excerpt.length > 0 && excerpt.length <= 160 &&
       collapsed.startsWith(excerpt) &&
       (collapsed.length === excerpt.length || collapsed[excerpt.length] === " ") &&
       excerpt === excerpt.trim(),
-    JSON.stringify(excerpt));
+    pathExcerptErr?.message ?? JSON.stringify(excerpt));
   // momentId was saved with a name only.
   const namedOnly = excerptRows.find((r) => r.id === momentId);
   check("excerptShape: a moment with no description returns a null excerpt",
-    !!namedOnly && namedOnly.excerpt === null, JSON.stringify(namedOnly));
+    !!namedOnly && namedOnly.excerpt === null,
+    pathExcerptErr?.message ?? JSON.stringify(namedOnly));
 
   must<string>("complete_pebble (no skin)", await a.rpc("complete_pebble", {
     payload: { moment_id: excerptMoment, emotion_id: emotion.id, intensity: 2, positiveness: 1, domain_ids: [domain.id] },

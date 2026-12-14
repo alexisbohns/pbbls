@@ -17,8 +17,22 @@ comment on column public.pebbles.skin is
 -- private.excerpt: whitespace collapsed to single spaces and trimmed; null when
 -- empty; when longer than max_chars, cut on the last word boundary within
 -- max_chars (a space at max_chars + 1 counts: the word ends exactly at the limit),
--- or at max_chars characters when there is none. left() counts characters, never
--- bytes, so a multi-byte character is never split.
+-- or at max_chars characters when there is none.
+--
+-- Whitespace is ASCII only: space, tab, newline, carriage return, form feed and
+-- vertical tab. A no-break space (U+00A0) or any other Unicode space is an
+-- ordinary character. Counting is in code points (left, char_length, strpos,
+-- reverse), never bytes; a cut with no space may split a multi-code-point
+-- grapheme (a flag, a skin-tone sequence). The iOS MomentExcerpt.make mirrors
+-- this rule exactly; change both together.
+--
+-- Escapes: the pattern and the trim set are E'' strings, so they read the same
+-- whatever standard_conforming_strings says. E'[ \\t\\n\\r\\f\\v]+' hands the
+-- regex engine the text [ \t\n\r\f\v]+ ; in an ARE, backslash stays special
+-- inside a bracket expression and the character-entry escapes \t \n \r \f \v
+-- (vertical tab, as in C) are recognised there, so the class is exactly the six
+-- characters, unlike \s, whose meaning follows the locale. The trim set spells
+-- vertical tab as \x0B because an E'' string has no \v escape (E'\v' is 'v').
 create or replace function private.excerpt(source text, max_chars int)
 returns text
 language sql
@@ -26,7 +40,7 @@ immutable
 strict
 set search_path = ''
 as $$
-  with c as (select nullif(btrim(regexp_replace(source, '\s+', ' ', 'g')), '') as s)
+  with c as (select nullif(btrim(regexp_replace(source, E'[ \\t\\n\\r\\f\\v]+', ' ', 'g'), E' \t\n\r\f\x0B'), '') as s)
   select case
     when c.s is null or max_chars < 1 then null
     when char_length(c.s) <= max_chars then c.s
@@ -242,7 +256,7 @@ $$;
 revoke all on function public.path_moments() from public, anon;
 grant execute on function public.path_moments() to authenticated;
 comment on function public.path_moments() is
-  'The caller''s timeline, newest happened_at first. A null pebble is an uncompleted moment; pebble.souls lists its souls ordered by name (#1121); has_voice is true when the moment carries a voice note (#1727).';
+  'The caller''s timeline, newest happened_at first. A null pebble is an uncompleted moment; pebble.souls lists its souls ordered by name (#1121); has_voice is true when the moment carries a voice note (#1727); excerpt is the description cut by private.excerpt(description, 160), null without one (#1742).';
 
 -- v_moments_full: copied verbatim from 20261208001331_voice_notes_readers.sql:13
 -- (every column keeps its name, type and order); only pebble.skin is new.
@@ -289,10 +303,14 @@ grant select on public.v_moments_full to authenticated;
 comment on view public.v_moments_full is
   'One row per readable moment. pebble is the CALLER''s pebble on that moment: null means uncompleted on the caller''s own moments and not yours on a connection''s moment. snaps is empty on cross-user rows because snaps_select is owner-only (v1 policy, 20260411000001). voice is the moment''s voice note ({ id, storage_path, duration_ms }) or null; it is null on cross-user rows because voice_notes_select is owner-only (#1727).';
 
--- private.excerpt assertions: a failure rolls the migration back.
+-- private.excerpt assertions: a failure rolls the migration back. Every
+-- comparison is null-safe (is distinct from, or an explicit null guard), so a
+-- null result raises instead of passing. Non-ASCII inputs are built with chr()
+-- so the block reads the same whatever standard_conforming_strings says.
 do $$
 declare
   v_long  text := btrim(repeat('pebbles in the river ', 20));
+  v_flags text := repeat(chr(127467) || chr(127479), 100);
   v_out   text;
 begin
   if private.excerpt(null, 160) is not null then
@@ -301,37 +319,63 @@ begin
   if private.excerpt('   ', 160) is not null then
     raise exception 'excerpt: blank source must give null';
   end if;
-  if private.excerpt(E' \n\t ', 160) is not null then
+  if private.excerpt(E' \n\t\r\f\x0B ', 160) is not null then
     raise exception 'excerpt: whitespace-only source must give null';
   end if;
 
   -- 400-odd characters: at most 160, a prefix of the source, ending on a whole word.
   v_out := private.excerpt(v_long, 160);
-  if char_length(v_long) < 400 or v_out is null or char_length(v_out) > 160
-     or left(v_long, char_length(v_out)) <> v_out
-     or substr(v_long, char_length(v_out) + 1, 1) <> ' '
-     or v_out <> btrim(v_out) then
+  if v_out is null
+     or char_length(v_long) < 400
+     or char_length(v_out) > 160
+     or left(v_long, char_length(v_out)) is distinct from v_out
+     or substr(v_long, char_length(v_out) + 1, 1) is distinct from ' '
+     or v_out is distinct from btrim(v_out) then
     raise exception 'excerpt: long sentence gave %', v_out;
   end if;
 
   -- A word ending exactly at the limit is kept whole.
-  if private.excerpt(repeat('a', 160) || ' b', 160) <> repeat('a', 160) then
+  if private.excerpt(repeat('a', 160) || ' b', 160) is distinct from repeat('a', 160) then
     raise exception 'excerpt: a word ending at the limit must be kept';
+  end if;
+  -- The same with a space before it, so a cut at the last space within the first
+  -- 160 characters (which gives 'x') fails here.
+  if private.excerpt('x ' || repeat('a', 158) || ' b', 160) is distinct from 'x ' || repeat('a', 158) then
+    raise exception 'excerpt: a word ending at the limit after a space must be kept';
   end if;
 
   -- No space: exactly 160 characters.
-  if char_length(private.excerpt(repeat('x', 300), 160)) <> 160 then
+  if char_length(private.excerpt(repeat('x', 300), 160)) is distinct from 160 then
     raise exception 'excerpt: no-space source must give 160 characters';
   end if;
 
   -- Multi-byte: counted in characters, never split.
   v_out := private.excerpt(repeat('🪨é', 150), 160);
-  if char_length(v_out) <> 160 or v_out <> left(repeat('🪨é', 150), 160) then
+  if char_length(v_out) is distinct from 160 or v_out is distinct from left(repeat('🪨é', 150), 160) then
     raise exception 'excerpt: multi-byte source gave % characters', char_length(v_out);
   end if;
 
-  if private.excerpt(E'  a\n\nb  ', 160) <> 'a b' then
+  -- Counted in code points: 100 two-code-point flags (200 code points, no space)
+  -- give exactly 160 code points.
+  v_out := private.excerpt(v_flags, 160);
+  if char_length(v_out) is distinct from 160 or v_out is distinct from left(v_flags, 160) then
+    raise exception 'excerpt: flag source gave % code points', char_length(v_out);
+  end if;
+
+  if private.excerpt(E'  a\n\nb  ', 160) is distinct from 'a b' then
     raise exception 'excerpt: whitespace must collapse and trim';
+  end if;
+  -- All six ASCII whitespace characters collapse and trim; the letter v is not one.
+  if private.excerpt(E'\x0B\r\fa\x0B\r\f\tv\n\x0B', 160) is distinct from 'a v' then
+    raise exception 'excerpt: every ASCII whitespace must collapse and trim, and only those';
+  end if;
+
+  -- A no-break space is an ordinary character: kept, never collapsed or trimmed.
+  if private.excerpt('a' || chr(160) || 'b', 160) is distinct from 'a' || chr(160) || 'b' then
+    raise exception 'excerpt: a no-break space must be kept as is';
+  end if;
+  if private.excerpt(chr(160), 160) is null then
+    raise exception 'excerpt: a lone no-break space is not blank';
   end if;
 end;
 $$;
