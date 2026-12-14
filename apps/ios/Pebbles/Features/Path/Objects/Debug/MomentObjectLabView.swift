@@ -73,7 +73,10 @@ struct MomentObjectLabContent: View {
     private func model(_ type: any MomentObject.Type) -> some View {
         let moment = sample.moment(charge: charge, skin: type.slug)
         let snapshot = MomentObjectSnapshot(summary: moment, ratio: sample.ratio)
-        let unmet = MomentObjectLabNeeds.reason(type.needs, snapshot: snapshot)
+        // The contract decides; the lab's reason only words it.
+        let unmet: String? = type.needs.met(by: snapshot)
+            ? nil
+            : MomentObjectLabNeeds.reason(type.needs, snapshot: snapshot) ?? "needs not met"
         return VStack(alignment: .leading, spacing: Spacing.md) {
             Text(verbatim: type.slug)
                 .font(.headline.monospaced())
@@ -144,7 +147,8 @@ struct MomentObjectLabContent: View {
     }
 }
 
-/// Why a model's needs are not met by a moment, in one line; nil when they are.
+/// Why a model's needs are not met by a moment, in one line; nil when it has
+/// no words for it. Text only: `MomentObjectNeeds.met(by:)` is the gate.
 enum MomentObjectLabNeeds {
     static func reason(_ needs: MomentObjectNeeds, snapshot: MomentObjectSnapshot) -> String? {
         if needs.photo == .required && !snapshot.hasPhoto { return "needs a photo" }
