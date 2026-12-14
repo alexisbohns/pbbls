@@ -103,23 +103,11 @@ struct PebbleCard: View {
     // MARK: - The button
 
     private func turnByButton() {
-        if reduceMotion {
-            // The outgoing face is hidden from VoiceOver at once; the picture crossfades.
-            withAnimation(.easeInOut(duration: 0.15)) { _ = turn.beginTurn(reduceMotion: true) }
-            return
-        }
-        guard turn.beginTurn(reduceMotion: false) else { return }
-        withAnimation(.spring(duration: 0.42, bounce: 0), completionCriteria: .logicallyComplete) {
-            turn.progress = 1
-        } completion: {
-            land()
-        }
+        CardTurnMotion.turn(turn, reduceMotion: reduceMotion)
     }
 
-    /// The landing commits the other face at 0 with no animation, so no frame
-    /// shows the new face at 180°.
     private func land() {
-        withTransaction(Transaction(animation: nil)) { turn.settled() }
+        CardTurnMotion.land(turn)
     }
 
     // MARK: - The drag
