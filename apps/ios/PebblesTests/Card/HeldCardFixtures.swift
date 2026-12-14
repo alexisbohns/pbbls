@@ -112,6 +112,54 @@ enum HeldCardFixtures {
                                 domains: [(friends, "amis", "Friends"), (work, "zoe", "Work")],
                                 collections: [(autumn, "Autumn")], voice: true)
 
+    /// F1 with all three blocks and a public grade, for the opened page's full-page reference.
+    static let fullPage = detail(id: "0b7c3f5e-2d41-4a8e-9f6b-1c2d3e4f5a06", name: "Fountain at dusk",
+                                 words: "We stayed until the lights came on.", snap: fountain, intensity: 2,
+                                 positiveness: 1, visibility: "public",
+                                 souls: [("44444444-4444-4444-8444-444444444401", "Ana"),
+                                         ("44444444-4444-4444-8444-444444444402", "Elio"),
+                                         ("44444444-4444-4444-8444-444444444403", "Mara")],
+                                 domains: [(friends, "amis", "Friends"), (work, "zoe", "Work")],
+                                 collections: [(autumn, "Autumn")], voice: true)
+
+    /// Nearly three thousand characters of plain prose, as a long note on the opened page.
+    static let longNoteWords: String = {
+        let sentences = [
+            "We walked down to the fountain a little before the lights came on.",
+            "Ana had brought a thermos of tea and Elio a bag of small oranges.",
+            "Nobody said much for a while, and it was good not to have to.",
+            "A child ran circles around the basin until her father caught her by the hood.",
+            "The water went from grey to gold and then, all at once, to a deep blue.",
+            "Mara told us about the summer she spent here as a student.",
+            "I kept thinking how ordinary it was, and how much I wanted to remember it."
+        ]
+        var text = ""
+        var index = 0
+        // Whole sentences only, up to 3,000 characters.
+        while true {
+            let next = (text.isEmpty ? "" : " ") + sentences[index % sentences.count]
+            guard text.count + next.count <= 3000 else { break }
+            text += next
+            index += 1
+        }
+        return text
+    }()
+
+    /// `fullPage` with a three thousand character note: only the page below the card grows.
+    static let longNote = detail(id: "0b7c3f5e-2d41-4a8e-9f6b-1c2d3e4f5a07", name: "Fountain at dusk",
+                                 words: longNoteWords, snap: fountain, intensity: 2, positiveness: 1,
+                                 visibility: "public",
+                                 souls: [("44444444-4444-4444-8444-444444444401", "Ana"),
+                                         ("44444444-4444-4444-8444-444444444402", "Elio"),
+                                         ("44444444-4444-4444-8444-444444444403", "Mara")],
+                                 domains: [(friends, "amis", "Friends"), (work, "zoe", "Work")],
+                                 collections: [(autumn, "Autumn")], voice: true)
+
+    /// No photo, no note, no voice: the page below the card holds the date row and the privacy only.
+    static let bareMinimum = detail(id: "0b7c3f5e-2d41-4a8e-9f6b-1c2d3e4f5a08", name: "A quiet Tuesday",
+                                    words: nil, snap: nil, intensity: 1, positiveness: 0, visibility: "private",
+                                    souls: [], domains: [(work, "zoe", "Work")], collections: [])
+
     /// F2: a public portrait card, so Share shows.
     static let f2 = detail(id: "0b7c3f5e-2d41-4a8e-9f6b-1c2d3e4f5a02", name: "Seawall", words: nil, snap: seawall,
                            intensity: 3, positiveness: 0, visibility: "public",
