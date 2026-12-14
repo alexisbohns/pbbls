@@ -15,8 +15,9 @@ struct PebbleSkinWireTests {
     func foreignPayloads() throws {
         // Today's production payload: no `skin` key, no `excerpt` column.
         let todayRows = try JSONDecoder().decode([MomentSummary].self, from: MomentFixtures.Captured.pathMoments)
-        #expect(try #require(todayRows[0].pebble).skin == nil)
-        #expect(todayRows[0].excerpt == nil)
+        let todayRow = try #require(todayRows.first)
+        #expect(try #require(todayRow.pebble).skin == nil)
+        #expect(todayRow.excerpt == nil)
         let todayDetail = try JSONDecoder().decode(MomentDetail.self, from: MomentFixtures.Captured.detailCompleted)
         #expect(try #require(todayDetail.pebble).skin == nil)
 
@@ -39,8 +40,9 @@ struct PebbleSkinWireTests {
     func excerptDecodes() throws {
         let present = try JSONDecoder().decode([MomentSummary].self,
                                                from: PebbleSkinFixtures.pathRow(skinLiteral: "null"))
-        #expect(present[0].excerpt == "Coffee with Ana before the train.")
+        #expect(try #require(present.first).excerpt == "Coffee with Ana before the train.")
         let rows = try JSONDecoder().decode([MomentSummary].self, from: PebbleSkinFixtures.pathExcerpts)
+        try #require(rows.count == 2)
         #expect(rows[1].excerpt == nil)
         let absent = try JSONDecoder().decode([MomentSummary].self, from: MomentFixtures.Captured.pathMomentsVoice)
         #expect(absent.allSatisfy { $0.excerpt == nil })
@@ -49,8 +51,9 @@ struct PebbleSkinWireTests {
     @Test("a moment with no pebble keeps its excerpt")
     func noPebbleKeepsExcerpt() throws {
         let rows = try JSONDecoder().decode([MomentSummary].self, from: PebbleSkinFixtures.pathExcerpts)
-        #expect(rows[0].pebble == nil)
-        #expect(rows[0].excerpt == "The rails hummed all the way to Lyon and I")
+        let row = try #require(rows.first)
+        #expect(row.pebble == nil)
+        #expect(row.excerpt == "The rails hummed all the way to Lyon and I")
     }
 
     @Test("complete_pebble omits an untouched skin and sends a chosen one")
@@ -68,7 +71,7 @@ struct PebbleSkinWireTests {
     func seedCarriesSkin() throws {
         let rows = try JSONDecoder().decode([MomentSummary].self,
                                             from: PebbleSkinFixtures.pathRow(skinLiteral: #""instant""#))
-        let summary = rows[0]
+        let summary = try #require(rows.first)
         let seeded = try #require(MomentDetail(seed: summary))
         #expect(seeded.pebble?.skin == "instant")
         #expect(MomentSummary(detail: seeded).pebble?.skin == "instant")
