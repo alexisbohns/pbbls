@@ -4,7 +4,8 @@ extension MomentSummary {
     /// A moment's detail as the Spine reads it (#1146 §Recto): the held card's
     /// recto is the Spine card at the card's width, drawn from this. A
     /// `v_moments_full` soul carries no glyph id; the marks come from the
-    /// reference cache by id, as on the Spine.
+    /// reference cache by id, as on the Spine. The excerpt is cut from the
+    /// description as `path_moments` cuts it, so both give the same snapshot.
     init(detail: MomentDetail) {
         let pebble = detail.pebble.map { pebble in
             PebbleSummary(id: pebble.id, intensity: pebble.intensity, positiveness: pebble.positiveness,
@@ -14,6 +15,6 @@ extension MomentSummary {
         }
         self.init(id: detail.id, name: detail.name, happenedAt: detail.happenedAt, createdAt: detail.createdAt,
                   firstSnapPath: detail.snaps.first?.storagePath, pebble: pebble,
-                  hasVoice: detail.voice != nil)
+                  hasVoice: detail.voice != nil, excerpt: MomentExcerpt.make(detail.description))
     }
 }
