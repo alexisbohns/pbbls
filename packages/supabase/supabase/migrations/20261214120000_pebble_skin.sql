@@ -349,7 +349,8 @@ begin
     raise exception 'excerpt: no-space source must give 160 characters';
   end if;
 
-  -- Multi-byte: counted in characters, never split.
+  -- Multi-byte: counted in code points, never in bytes, so no code point is
+  -- split; a multi-code-point grapheme still can be (see the flags below).
   v_out := private.excerpt(repeat('🪨é', 150), 160);
   if char_length(v_out) is distinct from 160 or v_out is distinct from left(repeat('🪨é', 150), 160) then
     raise exception 'excerpt: multi-byte source gave % characters', char_length(v_out);

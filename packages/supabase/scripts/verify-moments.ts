@@ -228,6 +228,8 @@ try {
   if (longDescription.length < 400) throw new Error(`excerpt fixture is ${longDescription.length} characters, needs 400`);
   // private.excerpt's rule: only the six ASCII whitespace characters collapse and
   // trim (JavaScript's \s and trim() would also take Unicode spaces such as NBSP).
+  // This oracle counts UTF-16 units (slice, length), not code points: it is valid
+  // only for the ASCII fixture above.
   const collapsed = longDescription.replace(/[ \t\n\r\f\v]+/g, " ").replace(/^ | $/g, "");
   const head = collapsed.slice(0, 161);
   const expectedExcerpt = head.length <= 160 ? head : head.slice(0, head.lastIndexOf(" ")).replace(/ +$/, "");

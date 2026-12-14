@@ -36,7 +36,7 @@ Issues: #1742 (backend), #1743 (iOS), mirrors #1744 (Android) and #1745 (web), a
 - `complete_pebble` rule, verbatim from the spec: absent or null means keep. Any slug is accepted, no check constraint on values.
 - Readers are tolerant: null or an unknown slug draws `classic`.
 - Slugs, verbatim: `classic`, `instant`, `old-print`, `tag`, `telegram`, `cassette`. Only `classic` exists after this stack.
-- Excerpt: the first 160 characters of the description, cut on a word; null when the description is null or blank.
+- Excerpt: the first 160 characters of the description, cut on a word; null when the description is null or blank. Its whitespace is the six ASCII characters (space, tab, newline, carriage return, form feed, vertical tab), and counting is in code points.
 - Two migrations in one PR must not re-emit the same function (the re-emission guard fails). Put every function this stack re-emits in **one** migration file.
 - Never widen RLS, never return `user_id`, no new view. `v_moments_full` keeps `security_invoker = true` and its grants.
 - Regenerate `packages/supabase/types/database.ts` and commit it; its diff must hold only `pebbles.skin` and `path_moments.excerpt`.
@@ -50,7 +50,7 @@ Issues: #1742 (backend), #1743 (iOS), mirrors #1744 (Android) and #1745 (web), a
 
 1. **A pebble completed on Android or web after it has a skin**: the skin survives. Pinned by `skinSurvivesForeignEdit` in Task 2.
 2. **A payload with `"skin": null`, with no `skin` key, and with an unknown slug**, exactly as each surface produces them: iOS decodes all three and draws `classic`. Pinned by `foreignPayloads` in Task 3.
-3. **A description with no space in its first 160 characters, with emoji, with leading whitespace or newlines**: the excerpt never splits a grapheme, never exceeds 160 characters, never starts or ends with whitespace. Pinned in Task 1's SQL assertions and A2's harness.
+3. **A description with no space in its first 160 characters, with emoji, with leading whitespace or newlines**: the excerpt never splits a code point; a cut with no space may split a multi-code-point grapheme, identically on both sides; never exceeds 160 characters, never starts or ends with whitespace. Pinned in Task 1's SQL assertions and A2's harness.
 4. **A moment with no pebble**: `skin` is absent because the pebble is null; `excerpt` is still returned. Pinned in A2 and B1.
 5. **A seeded open** (the held card drawn from the Path's summary before the detail loads): the same model is resolved from the summary and from the detail, so the card never swaps model when the load lands. Pinned by `seedKeepsTheModel` in Task 5.
 
