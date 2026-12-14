@@ -9,7 +9,8 @@ extension MomentSummary {
         let pebble = detail.pebble.map { pebble in
             PebbleSummary(id: pebble.id, intensity: pebble.intensity, positiveness: pebble.positiveness,
                           visibility: pebble.visibility, emotion: pebble.emotion, glyph: pebble.glyph,
-                          souls: pebble.souls.map { PathSoul(id: $0.id, name: $0.name, glyphId: nil) })
+                          souls: pebble.souls.map { PathSoul(id: $0.id, name: $0.name, glyphId: nil) },
+                          skin: pebble.skin)
         }
         self.init(id: detail.id, name: detail.name, happenedAt: detail.happenedAt, createdAt: detail.createdAt,
                   firstSnapPath: detail.snaps.first?.storagePath, pebble: pebble,
