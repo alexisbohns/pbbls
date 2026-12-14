@@ -165,6 +165,10 @@ struct SpinePebble: View {
 
     private var slot: some View {
         Button(action: pressSlot) {
+            // A moment with a photo draws its card model (`SpineCard`, through the
+            // moment object contract); a photo-less one keeps the Path's text line,
+            // `SpineEntry`, whatever its model: `classic` draws a photo-less moment
+            // only on the opened page, with its slip.
             if hasCard {
                 SpineCard(moment: moment, emotion: context.palette(moment), ratio: context.ratio(moment),
                           column: context.column, soulNames: context.page.soulNames,

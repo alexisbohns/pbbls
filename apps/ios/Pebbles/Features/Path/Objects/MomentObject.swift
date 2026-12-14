@@ -54,4 +54,14 @@ struct MomentObjectContext {
     var accessible = false
     /// The held card's VoiceOver landing on the title; nil on the Spine.
     var titleFocus: AccessibilityFocusState<CardFocus?>.Binding?
+    /// Which form the host draws: the Path's card or the opened page's.
+    var form: MomentObjectForm = .path
+}
+
+/// The two places a model is drawn. Today's card scales its units and marks
+/// differently on each (the Path caps them, the opened page shows a slip in
+/// place of a missing photo and the player in place of the voice mark); a
+/// later model needs the same distinction for sizing.
+enum MomentObjectForm: Equatable {
+    case path, opened
 }

@@ -8,8 +8,9 @@ import Foundation
 /// A moment with no pebble still gets a snapshot: the Spine draws a card for a
 /// bare moment with a photo. It reads as the Spine's blank card does today:
 /// intensity 2 and positiveness 0 (`neutralMedium`), no emotion, no glyph, no
-/// souls. A pebble always names an emotion (`pebbles.emotion_id` is not
-/// null), so a nil `emotion` is the blank card.
+/// souls, and `hasPebble` false: the blank card. `emotion` alone cannot say
+/// so, since a pebble whose emotion did not decode wears the brand ramp, not
+/// the blank one, as the Spine draws it today.
 struct MomentObjectSnapshot: Hashable {
     let name: String?
     let happenedAt: Date
@@ -20,6 +21,8 @@ struct MomentObjectSnapshot: Hashable {
     let photoRatio: CGFloat?
     let excerpt: String?
     let hasVoice: Bool
+    /// False for a moment with no pebble yet: the blank card.
+    let hasPebble: Bool
     let intensity: Int
     let positiveness: Int
     let emotion: EmotionRef?
@@ -37,10 +40,20 @@ struct MomentObjectSnapshot: Hashable {
         photoRatio = ratio
         excerpt = summary.excerpt
         hasVoice = summary.hasVoice
+        hasPebble = summary.pebble != nil
         intensity = summary.pebble?.intensity ?? 2
         positiveness = summary.pebble?.positiveness ?? 0
         emotion = summary.pebble?.emotion
         glyph = summary.pebble?.glyph
         souls = summary.pebble?.souls ?? []
     }
+}
+
+extension MomentObjectSnapshot {
+    /// The pebble's valence; `neutralMedium` for a moment with no pebble, as
+    /// the Spine draws a blank card.
+    var valence: Valence { Valence.resolved(positiveness: positiveness, intensity: intensity) }
+
+    /// The souls' ids lowercased, as `SpineMoment.soulIds` gives them.
+    var soulIds: [String] { souls.map { $0.id.uuidString.lowercased() } }
 }

@@ -119,6 +119,8 @@ struct MomentObjectsTests {
         let snapshot = MomentObjectSnapshot(summary: summary, ratio: 1.5)
         #expect(snapshot.intensity == 2)
         #expect(snapshot.positiveness == 0)
+        #expect(!snapshot.hasPebble)
+        #expect(snapshot.valence == .neutralMedium)
         #expect(snapshot.emotion == nil)
         #expect(snapshot.glyph == nil)
         #expect(snapshot.souls.isEmpty)
