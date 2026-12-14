@@ -32,6 +32,9 @@ struct MomentExcerptTests {
     func wordAtLimit() {
         let a160 = String(repeating: "a", count: 160)
         #expect(MomentExcerpt.make(a160 + " b") == a160)
+        // A cut of the first 160 at their last space would give "x".
+        let a158 = String(repeating: "a", count: 158)
+        #expect(MomentExcerpt.make("x " + a158 + " b") == "x " + a158)
     }
 
     @Test("a note with no space is cut at the limit")
@@ -39,11 +42,30 @@ struct MomentExcerptTests {
         #expect(MomentExcerpt.make(String(repeating: "x", count: 300))?.count == 160)
     }
 
-    @Test("a grapheme is never split")
-    func graphemes() throws {
-        let excerpt = try #require(MomentExcerpt.make(String(repeating: "🪨é", count: 150)))
-        #expect(excerpt.count == 160)
-        #expect(excerpt.hasPrefix("🪨é🪨é"))
+    @Test("the limit counts Unicode scalars, as Postgres counts code points")
+    func scalars() throws {
+        // "🪨" and the precomposed "é" are one scalar each.
+        let excerpt = try #require(MomentExcerpt.make(String(repeating: "🪨\u{E9}", count: 150)))
+        #expect(excerpt.unicodeScalars.count == 160)
+        #expect(excerpt.hasPrefix("🪨\u{E9}🪨\u{E9}"))
+    }
+
+    @Test("a flag is two scalars: 100 flags with no space keep the first 80")
+    func flags() throws {
+        let excerpt = try #require(MomentExcerpt.make(String(repeating: "🇫🇷", count: 100)))
+        #expect(excerpt.unicodeScalars.count == 160)
+        #expect(excerpt == String(repeating: "🇫🇷", count: 80))
+    }
+
+    @Test("a no-break space is an ordinary character: never collapsed, never trimmed")
+    func noBreakSpace() {
+        #expect(MomentExcerpt.make("\u{A0}a\u{A0}\u{A0}b\u{A0}") == "\u{A0}a\u{A0}\u{A0}b\u{A0}")
+        #expect(MomentExcerpt.make("\u{A0}") == "\u{A0}")
+    }
+
+    @Test("form feed and vertical tab are whitespace")
+    func asciiWhitespace() {
+        #expect(MomentExcerpt.make("\u{0C}a\u{0B}\r\nb\t") == "a b")
     }
 
     @Test("whitespace collapses and trims")

@@ -16,7 +16,10 @@ struct ClassicObjectTests {
     /// and the load replaces it with `v_moments_full`'s detail: the model
     /// resolved from the summary is the one the opened page resolves from the
     /// detail built from it, so the card never swaps model when the load lands.
-    @Test("a seeded open keeps the model the Path drew", arguments: ["null", #""classic""#, #""future-model""#])
+    /// `test-words` needs the excerpt: it resolves on the Path (the row has
+    /// one), so it must resolve on the seeded and the loaded card too.
+    @Test("a seeded open keeps the model the Path drew",
+          arguments: ["null", #""classic""#, #""future-model""#, #""test-words""#])
     func seedKeepsTheModel(_ skinLiteral: String) throws {
         let summary = try #require(try JSONDecoder()
             .decode([MomentSummary].self, from: PebbleSkinFixtures.pathRow(skinLiteral: skinLiteral)).first)
@@ -26,18 +29,46 @@ struct ClassicObjectTests {
                                               from: PebbleSkinFixtures.detailRow(skinLiteral: skinLiteral))
         let loadedPebble = try #require(loaded.pebble)
 
+        let registry = MomentObjectStubs.registry
         let onPath = MomentObjects.resolve(summary.pebble?.skin,
-                                           for: MomentObjectSnapshot(summary: summary, ratio: nil))
+                                           for: MomentObjectSnapshot(summary: summary, ratio: nil), among: registry)
         // The opened page resolves as `CardRecto` does: the detail's skin, the
         // snapshot of `MomentSummary(detail:)`.
         let seeded = MomentObjects.resolve(seedPebble.skin,
-                                           for: MomentObjectSnapshot(summary: MomentSummary(detail: seed), ratio: nil))
+                                           for: MomentObjectSnapshot(summary: MomentSummary(detail: seed), ratio: nil),
+                                           among: registry)
         let landed = MomentObjects.resolve(loadedPebble.skin,
                                            for: MomentObjectSnapshot(summary: MomentSummary(detail: loaded),
-                                                                     ratio: nil))
+                                                                     ratio: nil),
+                                           among: registry)
         #expect(ObjectIdentifier(onPath) == ObjectIdentifier(seeded))
         #expect(ObjectIdentifier(onPath) == ObjectIdentifier(landed))
         #expect(seedPebble.skin == summary.pebble?.skin)
+    }
+
+    @Test("a seeded detail gives back its summary's excerpt and voice, and the Path's snapshot")
+    func seedIsLossless() throws {
+        let summary = MomentSummary(
+            id: UUID(), name: "Lyon", happenedAt: Self.date, createdAt: Self.date,
+            firstSnapPath: "owner/moment/photo.jpg",
+            pebble: MomentSummary.PebbleSummary(
+                id: UUID(), intensity: 3, positiveness: -1, visibility: .private,
+                emotion: EmotionRef(id: UUID(), slug: "calm", name: "Calm"), glyph: nil,
+                souls: [PathSoul(id: UUID(), name: "Ana", glyphId: UUID())], skin: "classic"),
+            hasVoice: true, excerpt: "The rails hummed all the way.")
+        let seed = try #require(MomentDetail(seed: summary))
+        let back = MomentSummary(detail: seed)
+        #expect(back.excerpt == "The rails hummed all the way.")
+        #expect(back.hasVoice)
+        #expect(MomentObjectSnapshot(summary: back, ratio: 1.5) == MomentObjectSnapshot(summary: summary, ratio: 1.5))
+    }
+
+    @Test("a loaded detail carries nothing of a seed")
+    func loadedHasNoSeed() throws {
+        let loaded = try JSONDecoder().decode(MomentDetail.self,
+                                              from: PebbleSkinFixtures.detailRow(skinLiteral: "null"))
+        #expect(loaded.seeded == nil)
+        #expect(MomentSummary(detail: loaded).hasVoice == false)
     }
 
     // MARK: - Aspect

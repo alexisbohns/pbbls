@@ -11,7 +11,20 @@ import Foundation
 /// souls, and `hasPebble` false: the blank card. `emotion` alone cannot say
 /// so, since a pebble whose emotion did not decode wears the brand ramp, not
 /// the blank one, as the Spine draws it today.
+///
+/// Hosts key on the moment's id, never on the snapshot: its `photoRatio`
+/// changes when the probe lands, and the seed's snapshot is replaced by the
+/// loaded detail's.
 struct MomentObjectSnapshot: Hashable {
+    /// A soul as a model may read it: who, by name. Its mark comes from the
+    /// context's `soulGlyphs`, so a `path_moments` soul's `glyph_id` (which
+    /// `v_moments_full` does not carry) never makes the Path's snapshot differ
+    /// from the opened page's.
+    struct Soul: Hashable {
+        let id: UUID
+        let name: String
+    }
+
     let name: String?
     let happenedAt: Date
     let hasPhoto: Bool
@@ -27,10 +40,8 @@ struct MomentObjectSnapshot: Hashable {
     let positiveness: Int
     let emotion: EmotionRef?
     let glyph: PebbleGlyph?
-    /// Ordered as the summary carries them. A `path_moments` soul may carry a
-    /// `glyphId` that a detail's soul does not; models take the marks from the
-    /// context's `soulGlyphs`, never from here.
-    let souls: [PathSoul]
+    /// Ordered as the summary carries them.
+    let souls: [Soul]
 
     init(summary: MomentSummary, ratio: CGFloat?) {
         name = summary.name
@@ -45,7 +56,7 @@ struct MomentObjectSnapshot: Hashable {
         positiveness = summary.pebble?.positiveness ?? 0
         emotion = summary.pebble?.emotion
         glyph = summary.pebble?.glyph
-        souls = summary.pebble?.souls ?? []
+        souls = (summary.pebble?.souls ?? []).map { Soul(id: $0.id, name: $0.name) }
     }
 }
 

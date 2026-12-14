@@ -66,6 +66,26 @@ struct MomentObjectsTests {
         #expect(type.slug == "classic")
     }
 
+    @Test("a model whose photo need is unmet draws classic; met, it draws itself")
+    func resolveUnmetPhoto() {
+        let registry = MomentObjectStubs.registry
+        let bare = MomentObjects.resolve("test-photo", for: Self.snapshot(photo: false, words: false, voice: false),
+                                         among: registry)
+        let photo = MomentObjects.resolve("test-photo", for: Self.snapshot(photo: true, words: false, voice: false),
+                                          among: registry)
+        #expect(bare == ClassicObject.self)
+        #expect(photo == PhotoStubObject.self)
+    }
+
+    @Test("a model that needs words draws classic without an excerpt")
+    func resolveUnmetWords() {
+        let registry = MomentObjectStubs.registry
+        #expect(MomentObjects.resolve("test-words", for: Self.snapshot(photo: false, words: false, voice: false),
+                                      among: registry) == ClassicObject.self)
+        #expect(MomentObjects.resolve("test-words", for: Self.snapshot(photo: false, words: true, voice: false),
+                                      among: registry) == WordsStubObject.self)
+    }
+
     @Test("every registered slug is unique")
     func slugsAreUnique() {
         let slugs = MomentObjects.all.map { $0.slug }
@@ -86,6 +106,20 @@ struct MomentObjectsTests {
         #expect(fromRow == MomentObjectSnapshot(summary: MomentSummary(detail: detail), ratio: nil))
         #expect(fromRow.excerpt == "Coffee with Ana before the train.")
         #expect(fromRow.souls.map(\.name) == ["Ana"])
+    }
+
+    @Test("a Path soul's glyph id never makes its snapshot differ from the opened page's")
+    func snapshotIgnoresSoulGlyphId() throws {
+        let row0 = try #require(String(bytes: PebbleSkinFixtures.pathRow(skinLiteral: "null"), encoding: .utf8))
+        let glyphed = row0
+            .replacingOccurrences(of: #""name": "Ana", "glyph_id": null"#,
+                                  with: #""name": "Ana", "glyph_id": "5b0e7a52-3c1f-4c1e-9a3e-2f1f4c7d9b10""#)
+        let row = try #require(try JSONDecoder().decode([MomentSummary].self, from: Data(glyphed.utf8)).first)
+        #expect(row.pebble?.souls.first?.glyphId != nil)
+        let detail = try JSONDecoder().decode(MomentDetail.self,
+                                              from: PebbleSkinFixtures.detailRow(skinLiteral: "null"))
+        #expect(MomentObjectSnapshot(summary: row, ratio: nil)
+            == MomentObjectSnapshot(summary: MomentSummary(detail: detail), ratio: nil))
     }
 
     @Test("a long note cut by the database and by the opened page gives the same snapshot")
