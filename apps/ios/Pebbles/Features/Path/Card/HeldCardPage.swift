@@ -101,7 +101,7 @@ struct HeldCardPage: View {
         }
         .onChange(of: turn.landing) { _, face in host.land(face) }
         .modifier(VoicePlaybackStops(
-            playback: voicePlayback, face: turn.landing, voiceId: model.detail?.voice?.id,
+            playback: voicePlayback, voiceId: model.detail?.voice?.id,
             isLeaving: isPresentingEditMoment || isPresentingEditPebble || isPresentingComplete
                 || pendingDeletion != nil,
             replace: { voicePlayback = VoicePlayback() }))
