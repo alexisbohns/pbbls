@@ -7,6 +7,11 @@
  *      reward (one pebble_created event), later edits are enrichment deltas.
  *   2b. Souls (#1121): created inline via new_souls; path_moments carries them
  *      ordered by name with glyph_id, and [] on a soulless pebble.
+ *   2c. Card model (#1742): pebbles.skin is null until set, absent or null in a
+ *      complete_pebble payload keeps it (Android and web never send it), any slug is
+ *      stored as is; both readers carry pebble.skin. path_moments.excerpt is the
+ *      description cut on a word within 160 characters, null without one, and is
+ *      returned for a moment with no pebble.
  *   3. The glyph is derived: domain default first, a collection glyph wins once set.
  *   4. Readers: path_moments shows a null pebble for an uncompleted moment;
  *      v_moments_full nests only the caller's pebble; a second user reads
@@ -22,7 +27,7 @@
  *   6. delete_pebble keeps the moment; delete_moment removes all and reverses karma.
  *
  * Run: set -a; . ./.env; set +a; npm run db:verify:moments --workspace=packages/supabase
- * Expected: `Summary: passed=62 failed=0` (62 executed checks, a loop counting per iteration, each if/else pair counting once — recount if you add one).
+ * Expected: `Summary: passed=73 failed=0` (73 executed checks, a loop counting per iteration, each if/else pair counting once — recount if you add one).
  * A founding write that fails (first save_moment, first complete_pebble, the
  * collection insert) aborts the run with one `✗ aborted:` line instead of a
  * cascade of dependent reds.
@@ -196,6 +201,105 @@ try {
   // Its karma would break the zero-sum check in section 6.
   const delBare = await a.rpc("delete_moment", { p_moment_id: bareId });
   if (delBare.error) throw new Error(`delete_moment (bare): ${delBare.error.message}`);
+
+  // 2c. the card model and the excerpt (#1742) ------------------------------------
+  // skin: absent or null keeps; any slug is stored as is. excerpt: the description,
+  // whitespace collapsed, cut on a word within 160 characters; null without one.
+  // Both moments are deleted at the end, so section 6's karma sum still holds.
+  type SkinPathRow = { id: string; pebble: { skin?: string | null } | null; excerpt: string | null };
+  const skinReads = async (momentRef: string) => {
+    const { data: pathData } = await a.rpc("path_moments");
+    const pathRow = ((pathData ?? []) as SkinPathRow[]).find((r) => r.id === momentRef);
+    const { data: fullRow } = await a.from("v_moments_full").select("pebble").eq("id", momentRef).single();
+    return { path: pathRow?.pebble?.skin, full: fullRow?.pebble?.skin, fullPebble: fullRow?.pebble ?? null };
+  };
+  const bothSkins = (r: { path: unknown; full: unknown }) => `path=${JSON.stringify(r.path)} full=${JSON.stringify(r.full)}`;
+  // Everything a pebble shows but its skin (and updated_at, which any write moves).
+  const bodyWithoutSkin = (p: Record<string, unknown> | null) =>
+    p === null ? null : JSON.stringify(Object.entries(p).filter(([k]) => k !== "skin" && k !== "updated_at"));
+
+  // ASCII words of uneven length, with leading, doubled and newline whitespace.
+  const words = ["the", "river", "kept", "its", "stones", "while", "we", "walked", "slowly", "toward", "a", "harbour"];
+  const longDescription = "  \n" + Array.from({ length: 80 }, (_, i) => words[i % words.length] + (i % 7 === 0 ? "\n\n" : i % 5 === 0 ? "  " : " ")).join("") + "\t";
+  if (longDescription.length < 400) throw new Error(`excerpt fixture is ${longDescription.length} characters, needs 400`);
+  const collapsed = longDescription.replace(/\s+/g, " ").trim();
+  const head = collapsed.slice(0, 161);
+  const expectedExcerpt = head.length <= 160 ? head : head.slice(0, head.lastIndexOf(" ")).trimEnd();
+
+  const excerptMoment = must<string>("save_moment (excerpt)", await a.rpc("save_moment", {
+    payload: { name: `excerpt ${runId}`, description: longDescription, happened_at: "2026-10-09T10:00:00Z" },
+  }));
+  const { data: pathExcerpt } = await a.rpc("path_moments");
+  const excerptRows = (pathExcerpt ?? []) as SkinPathRow[];
+  const excerptRow = excerptRows.find((r) => r.id === excerptMoment);
+  const excerpt = excerptRow?.excerpt;
+  check("excerptShape: a moment with no pebble still returns its excerpt",
+    !!excerptRow && excerptRow.pebble === null && typeof excerpt === "string", JSON.stringify(excerptRow));
+  check("excerptShape: the excerpt is the collapsed description cut on its last word within 160 characters",
+    excerpt === expectedExcerpt, `got=${JSON.stringify(excerpt)} expected=${JSON.stringify(expectedExcerpt)}`);
+  check("excerptShape: at most 160 characters, a prefix of the collapsed description, ending on a word, trimmed",
+    typeof excerpt === "string" && excerpt.length > 0 && excerpt.length <= 160 &&
+      collapsed.startsWith(excerpt) &&
+      (collapsed.length === excerpt.length || collapsed[excerpt.length] === " ") &&
+      excerpt === excerpt.trim(),
+    JSON.stringify(excerpt));
+  // momentId was saved with a name only.
+  const namedOnly = excerptRows.find((r) => r.id === momentId);
+  check("excerptShape: a moment with no description returns a null excerpt",
+    !!namedOnly && namedOnly.excerpt === null, JSON.stringify(namedOnly));
+
+  must<string>("complete_pebble (no skin)", await a.rpc("complete_pebble", {
+    payload: { moment_id: excerptMoment, emotion_id: emotion.id, intensity: 2, positiveness: 1, domain_ids: [domain.id] },
+  }));
+  const noSkin = await skinReads(excerptMoment);
+  check("skinDefaultsToNull: a pebble completed without skin reads skin === null from both readers",
+    noSkin.path === null && noSkin.full === null, bothSkins(noSkin));
+
+  const skinMoment = must<string>("save_moment (skin)", await a.rpc("save_moment", {
+    payload: { name: `skin ${runId}`, happened_at: "2026-10-08T10:00:00Z" },
+  }));
+  // The first completion; the foreign edit below reuses these values.
+  const firstCompletion = {
+    moment_id: skinMoment, emotion_id: emotion.id, intensity: 2, positiveness: 1, visibility: "secret",
+    domain_ids: [domain.id], soul_ids: [] as string[], collection_ids: [] as string[],
+  };
+  must<string>("complete_pebble (instant)", await a.rpc("complete_pebble", {
+    payload: { ...firstCompletion, skin: "instant" },
+  }));
+  const stored = await skinReads(skinMoment);
+  check("skinIsStored: completing with skin \"instant\" reads back \"instant\" from both readers",
+    stored.path === "instant" && stored.full === "instant", bothSkins(stored));
+
+  // Exactly the keys Android sends, no skin key at all.
+  const android = await a.rpc("complete_pebble", { payload: firstCompletion });
+  const afterAndroid = await skinReads(skinMoment);
+  check("skinSurvivesForeignEdit: a completion with only Android's keys keeps \"instant\"",
+    !android.error && afterAndroid.path === "instant" && afterAndroid.full === "instant",
+    android.error?.message ?? bothSkins(afterAndroid));
+  const nullSkin = await a.rpc("complete_pebble", { payload: { moment_id: skinMoment, skin: null } });
+  const afterNull = await skinReads(skinMoment);
+  check("skinSurvivesForeignEdit: a completion carrying skin: null keeps \"instant\"",
+    !nullSkin.error && afterNull.path === "instant" && afterNull.full === "instant",
+    nullSkin.error?.message ?? bothSkins(afterNull));
+
+  const toTag = await a.rpc("complete_pebble", { payload: { moment_id: skinMoment, skin: "tag" } });
+  const afterTag = await skinReads(skinMoment);
+  check("skinChanges: moment_id + skin \"tag\" reads back \"tag\" from both readers",
+    !toTag.error && afterTag.path === "tag" && afterTag.full === "tag", toTag.error?.message ?? bothSkins(afterTag));
+  check("skinChanges: changing the skin changes no other pebble field",
+    afterNull.fullPebble !== null && bodyWithoutSkin(afterTag.fullPebble) === bodyWithoutSkin(afterNull.fullPebble),
+    `before=${bodyWithoutSkin(afterNull.fullPebble)} after=${bodyWithoutSkin(afterTag.fullPebble)}`);
+
+  const unknown = await a.rpc("complete_pebble", { payload: { moment_id: skinMoment, skin: "future-model" } });
+  const afterUnknown = await skinReads(skinMoment);
+  check("unknownSkinIsAccepted: skin \"future-model\" is stored as is",
+    !unknown.error && afterUnknown.path === "future-model" && afterUnknown.full === "future-model",
+    unknown.error?.message ?? bothSkins(afterUnknown));
+
+  for (const [ref, label] of [[excerptMoment, "excerpt"], [skinMoment, "skin"]] as const) {
+    const del = await a.rpc("delete_moment", { p_moment_id: ref });
+    if (del.error) throw new Error(`delete_moment (${label}): ${del.error.message}`);
+  }
 
   // 4. readers and RLS ------------------------------------------------------------
   const probeSecret = await b.rpc("resolve_pebble_glyph", { p_pebble_id: pebbleId });
