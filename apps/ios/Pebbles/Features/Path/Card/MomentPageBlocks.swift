@@ -21,6 +21,7 @@ struct MomentPageBlocks<Voice: View>: View {
     private let voice: Voice?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// `voice` is drawn only when `hasVoice`; otherwise it is not called.
     init(dateline: String, datelineLabel: String, words: String?, hasVoice: Bool, visibility: Visibility,
@@ -63,7 +64,8 @@ struct MomentPageBlocks<Voice: View>: View {
     // MARK: - Blocks
 
     private var dateRow: some View {
-        FooterLayout {
+        // At accessibility sizes the date takes the row and the turn sits under it.
+        FooterLayout(forcesStack: typeSize.isAccessibilitySize) {
             Text(verbatim: dateline)
                 .spineType(.entryTime)
                 .foregroundStyle(Color.pebbles.onSurfaceVariant)

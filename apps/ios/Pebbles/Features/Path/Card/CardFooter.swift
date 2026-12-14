@@ -4,6 +4,9 @@ import SwiftUI
 /// turn takes at most half the width, else the turn under the date,
 /// trailing-aligned. Both rows are at least the turn target tall.
 struct FooterLayout: Layout {
+    /// Stack whatever the widths: the page's date row at an accessibility type size.
+    var forcesStack = false
+
     private struct Sizes {
         var stacked: Bool
         var left: CGSize
@@ -15,7 +18,7 @@ struct FooterLayout: Layout {
     private func sizes(width: CGFloat, subviews: Subviews) -> Sizes {
         let natural = subviews[1].sizeThatFits(.unspecified)
         let turn = CGSize(width: min(natural.width, width), height: natural.height)
-        let stacked = FooterArrangement.stacked(turnWidth: turn.width, available: width)
+        let stacked = FooterArrangement.stacked(turnWidth: turn.width, available: width, accessibilitySize: forcesStack)
         let leftWidth = stacked ? width : max(0, width - turn.width - CardLayout.footerGap)
         let left = subviews[0].sizeThatFits(ProposedViewSize(width: leftWidth, height: nil))
         let turnHeight = max(turn.height, CardLayout.turnTarget)

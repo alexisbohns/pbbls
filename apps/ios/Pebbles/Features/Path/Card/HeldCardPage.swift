@@ -188,7 +188,7 @@ struct HeldCardPage: View {
                 let elapsed = context.date.timeIntervalSince(printStart)
                 let t = CompletionMotion.timeline(elapsed: elapsed, duration: duration)
                 CardPrint(t: t, crossfade: printCrossfades, page: bare(detail),
-                          card: cardAndBlocks(detail, pebble, print: t))
+                          card: card(detail, pebble, print: t), below: blocks(detail, pebble, print: t))
                     .onChange(of: t >= CompletionMotion.pressAt, initial: true) { _, pressed in
                         if pressed, !printCrossfades { versoPress = .next(after: nil, still: false, now: .now) }
                     }
@@ -199,7 +199,7 @@ struct HeldCardPage: View {
                     }
             }
         } else if let pebble = detail.pebble, model.completion == nil {
-            cardAndBlocks(detail, pebble, print: nil)
+            VStack(spacing: CardLayout.blocksGap) { card(detail, pebble); blocks(detail, pebble) }
         } else {
             bare(detail)
         }
@@ -215,16 +215,13 @@ struct HeldCardPage: View {
                        voicePlayback: voicePlayback)
     }
 
-    /// The card, then the page's blocks at its width: the card never grows, the
-    /// page below it takes the date, the turn, the note, the voice and the privacy.
-    private func cardAndBlocks(_ detail: MomentDetail, _ pebble: MomentDetail.Pebble, print: Double?) -> some View {
+    /// What the page prints below the card: the date, the turn, the note, the voice, the privacy.
+    private func blocks(_ detail: MomentDetail, _ pebble: MomentDetail.Pebble, print: Double? = nil) -> some View {
         HeldCardPageBlocks(detail: detail, pebble: pebble, turn: turn, voicePlayback: voicePlayback,
-                           pageWidth: pageWidth, turnDisabled: model.detail == nil, print: print) {
-            card(detail, pebble, print: print)
-        }
+                           pageWidth: pageWidth, turnDisabled: model.detail == nil, print: print)
     }
 
-    private func card(_ detail: MomentDetail, _ pebble: MomentDetail.Pebble, print: Double?) -> some View {
+    private func card(_ detail: MomentDetail, _ pebble: MomentDetail.Pebble, print: Double? = nil) -> some View {
         PebbleCard(detail: detail, pebble: pebble, palette: palettes.palette(for: pebble.emotion.id),
                    ratio: detail.snaps.first.flatMap { aspects.ratio(for: $0.storagePath) },
                    width: CardLayout.cardWidth(available: pageWidth), domains: refs.domains,

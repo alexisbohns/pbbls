@@ -40,4 +40,29 @@ struct TurnGeometryTests {
         #expect(abs(edgeOn - (1 - 180.5 / 864)) < 1e-9)
         #expect(edgeOn < TurnGeometry.fitScale(progress: 0.3, width: 361))
     }
+
+    @Test("the panel's height runs from the recto's to the verso's with the turn, with no jump at the landing")
+    func panelHeight() {
+        // Recto up: it grows to the verso's height by the half, before the verso shows.
+        #expect(TurnGeometry.versoShare(face: .recto, progress: 0) == 0)
+        #expect(TurnGeometry.versoShare(face: .recto, progress: 0.25) == 0.5)
+        #expect(TurnGeometry.versoShare(face: .recto, progress: 0.5) == 1)
+        #expect(TurnGeometry.versoShare(face: .recto, progress: 0.8) == 1)
+        // Verso committed: it holds while the verso is in front, then shrinks to the recto's.
+        #expect(TurnGeometry.versoShare(face: .verso, progress: 0) == 1)
+        #expect(TurnGeometry.versoShare(face: .verso, progress: 0.5) == 1)
+        #expect(TurnGeometry.versoShare(face: .verso, progress: 0.75) == 0.5)
+        #expect(TurnGeometry.versoShare(face: .verso, progress: 1) == 0)
+        // Out-of-range progress is held.
+        #expect(TurnGeometry.versoShare(face: .recto, progress: 1.4) == 1)
+        #expect(TurnGeometry.versoShare(face: .verso, progress: -0.2) == 1)
+        // A landing (recto at 1, then verso at 0) keeps the share, so the height never jumps.
+        let landedFromRecto = TurnGeometry.versoShare(face: .recto, progress: 1)
+        #expect(landedFromRecto == TurnGeometry.versoShare(face: .verso, progress: 0))
+        #expect(TurnGeometry.panelHeight(recto: 400, verso: 600, versoShare: 0) == 400)
+        #expect(TurnGeometry.panelHeight(recto: 400, verso: 600, versoShare: 1) == 600)
+        #expect(TurnGeometry.panelHeight(recto: 400, verso: 600, versoShare: 0.5) == 500)
+        // A verso shorter than the recto shrinks the panel the same way.
+        #expect(TurnGeometry.panelHeight(recto: 600, verso: 400, versoShare: 0.25) == 550)
+    }
 }

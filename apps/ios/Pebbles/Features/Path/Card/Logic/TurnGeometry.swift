@@ -28,4 +28,21 @@ enum TurnGeometry {
     static func fitScale(progress: Double, width: CGFloat) -> CGFloat {
         1 - CGFloat(sin(Double.pi * progress)) * (width / 2) / eyeDistance
     }
+
+    /// How far the panel's height is from the recto's toward the verso's, read
+    /// from the committed face and the turn's progress (which runs from it toward
+    /// the other). The panel is always tall enough for the face in front: from the
+    /// recto it grows to the verso's height by the half, before the verso shows
+    /// (edge-on there), and from the verso it holds until the half, then shrinks to
+    /// the recto's. Continuous across a landing (the recto at 1 and the verso at 0
+    /// are both 1), so no frame jumps, and a drag follows the finger.
+    static func versoShare(face: CardFace, progress: Double) -> Double {
+        let p = min(max(progress, 0), 1)
+        return face == .recto ? min(p / TurnSettle.half, 1) : min((1 - p) / TurnSettle.half, 1)
+    }
+
+    /// The panel's height: the recto's at 0, the verso's at 1, straight between.
+    static func panelHeight(recto: CGFloat, verso: CGFloat, versoShare: Double) -> CGFloat {
+        recto + (verso - recto) * CGFloat(min(max(versoShare, 0), 1))
+    }
 }

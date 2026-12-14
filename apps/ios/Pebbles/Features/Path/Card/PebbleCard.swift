@@ -72,7 +72,7 @@ struct PebbleCard: View {
     }
 
     private var panel: some View {
-        FaceStack {
+        FaceStack(versoShare: TurnGeometry.versoShare(face: turn.face, progress: shownProgress)) {
             face(.recto) {
                 CardRecto(detail: detail, pebble: pebble, palette: palette, ratio: ratio, width: width,
                           soulGlyphs: soulGlyphs, soulOrder: soulOrder, focus: focus)

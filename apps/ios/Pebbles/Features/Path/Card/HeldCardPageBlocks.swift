@@ -1,15 +1,15 @@
 import SwiftUI
 
-/// The card with what `HeldCardPage` prints below it: `MomentPageBlocks` at the
-/// card's width, centred, fed from the moment, 20 pt under the card. The blocks
-/// stay outside the card's flight and fade with the top bar (`host.chrome`), so
-/// they never fly. Under the print they arrive as the footer did
-/// (`PrintPart.footer`), seen but not pressed.
+/// What `HeldCardPage` prints below the card: `MomentPageBlocks` at the card's
+/// width, centred, fed from the moment. The blocks stay outside the card's
+/// flight and fade with the top bar (`host.chrome`), so they never fly; while
+/// hidden they are neither pressed nor read. Under the print they arrive as the
+/// footer did (`PrintPart.footer`), seen but not pressed.
 ///
 /// Drawn from the seed's detail before the moment loads; the note and the voice
 /// then ease in below without moving the card, and the turn is disabled until
 /// the load.
-struct HeldCardPageBlocks<Card: View>: View {
+struct HeldCardPageBlocks: View {
     let detail: MomentDetail
     let pebble: MomentDetail.Pebble
     let turn: CardTurnModel
@@ -19,33 +19,12 @@ struct HeldCardPageBlocks<Card: View>: View {
     let turnDisabled: Bool
     /// The print's timeline while the card prints into its place; nil at rest.
     var print: Double?
-    private let card: Card
 
     @Environment(HeldCardHostModel.self) private var host
     @Environment(EmotionPaletteService.self) private var palettes
     @Environment(\.colorScheme) private var scheme
 
-    init(detail: MomentDetail, pebble: MomentDetail.Pebble, turn: CardTurnModel, voicePlayback: VoicePlayback,
-         pageWidth: CGFloat, turnDisabled: Bool, print: Double? = nil, @ViewBuilder card: () -> Card) {
-        self.detail = detail
-        self.pebble = pebble
-        self.turn = turn
-        self.voicePlayback = voicePlayback
-        self.pageWidth = pageWidth
-        self.turnDisabled = turnDisabled
-        self.print = print
-        self.card = card()
-    }
-
     var body: some View {
-        VStack(spacing: 20) {
-            card
-            blocks
-        }
-    }
-
-    @ViewBuilder
-    private var blocks: some View {
         // The time in the device's hour cycle, as the Spine's rail prints it (`dateLocale`).
         let stone = SpineColors.palette(palettes.palette(for: pebble.emotion.id), isBlank: false)
         let dateline = CardDateline.text(detail.happenedAt, calendar: SpineCalendar.current,
@@ -63,7 +42,8 @@ struct HeldCardPageBlocks<Card: View>: View {
         .frame(maxWidth: .infinity)
         .animation(.easeOut(duration: 0.25), value: turnDisabled)
         .opacity(print.map { PrintPart.footer.alpha(CompletionMotion.print($0)) } ?? host.chrome)
-        // Printing in, the blocks are seen but not yet pressed.
-        .allowsHitTesting(print == nil)
+        // Printing in, the blocks are seen but not yet pressed; with the bar faded they are not there.
+        .allowsHitTesting(print == nil && host.chrome > 0)
+        .accessibilityHidden(host.chrome == 0)
     }
 }

@@ -27,11 +27,23 @@ struct PrintAnchors: PreferenceKey {
 ///
 /// The place is as wide as the card (both `CardLayout.cardWidth`), so the card
 /// prints at its own width.
-struct CardPrint<Card: View>: View {
+struct CardPrint<Card: View, Below: View>: View {
     let t: Double
     let crossfade: Bool
     let page: BareMomentPage
     let card: Card
+    /// Drawn `CardLayout.blocksGap` under the printed card, moving with it but
+    /// outside its mask and anchors (the opened page's blocks); the card's slot
+    /// stays the card alone, at the card's width.
+    let below: Below
+
+    init(t: Double, crossfade: Bool, page: BareMomentPage, card: Card, below: Below) {
+        self.t = t
+        self.crossfade = crossfade
+        self.page = page
+        self.card = card
+        self.below = below
+    }
 
     var body: some View {
         let rise = CompletionMotion.rise(t)
@@ -80,6 +92,10 @@ struct CardPrint<Card: View>: View {
             }
             .opacity(crossfade ? t : PrintPart.card.alpha(print))
             .frame(maxWidth: .infinity)
+            .overlay(alignment: .bottom) {
+                // Its top a gap under the card's foot; the overlay never sizes the card.
+                below.alignmentGuide(.bottom) { $0[.top] - CardLayout.blocksGap }
+            }
             .offset(y: top)
     }
 
@@ -96,5 +112,11 @@ struct CardPrint<Card: View>: View {
                 .opacity(CompletionMotion.ghostAlpha(stone))
                 .position(centre)
         }
+    }
+}
+
+extension CardPrint where Below == EmptyView {
+    init(t: Double, crossfade: Bool, page: BareMomentPage, card: Card) {
+        self.init(t: t, crossfade: crossfade, page: page, card: card, below: EmptyView())
     }
 }
