@@ -62,8 +62,8 @@ enum CompletionMotion {
 }
 
 /// The parts that print in turn across `CompletionMotion.print` (#1146 §The
-/// print): the card itself first, then the lockup, the postmarks, the band and
-/// the footer.
+/// print): the card itself first, then the lockup, the postmarks and the band;
+/// `footer` times the page's blocks under the card (`HeldCardPageBlocks`).
 enum PrintPart: CaseIterable {
     case card, lockup, postmarks, band, footer
 

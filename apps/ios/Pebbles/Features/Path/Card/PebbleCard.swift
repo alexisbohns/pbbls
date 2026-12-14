@@ -6,7 +6,7 @@ import SwiftUI
 /// animated progress (`CardFaceVisibility`), and only the one in front speaks
 /// to VoiceOver. The panel alone rotates on Y (`CardTurnEffect`).
 ///
-/// Ways to turn: the page's turn button (`MomentPageBlocks`, a 0.42 s spring, no
+/// Ways to turn: the turn button in the page's blocks (`MomentPageBlocks`, a 0.42 s spring, no
 /// bounce), and a horizontal pan on the panel (`TurnPanFallback`, a
 /// `UIPanGestureRecognizer` that leaves vertical drags to the scroll) measured
 /// in its unrotated parent (a flick carries, a release past the half
@@ -41,7 +41,8 @@ struct PebbleCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var layoutDirection
     private var rightToLeft: Bool { layoutDirection == .rightToLeft }
-    /// Reduce Motion never rotates: the progress the faces see stays 0.
+    /// Reduce Motion never rotates: the progress the faces see stays 0. The
+    /// panel's layout reads a 0/1 stand-in for the committed face instead.
     private var shownProgress: Double { reduceMotion ? 0 : turn.progress }
 
     var body: some View {

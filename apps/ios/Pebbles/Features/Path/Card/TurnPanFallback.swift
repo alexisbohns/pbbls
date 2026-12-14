@@ -9,7 +9,7 @@ import UIKit
 /// run beside the scroll view's pan; a failed one stays failed until the
 /// finger lifts, so a diagonal start resolves one way and stays there. It
 /// feeds the same `CardTurnModel` through the same callbacks as the SwiftUI
-/// drag did. Transparent to VoiceOver: the footer's button is the turn.
+/// drag did. Transparent to VoiceOver: the page's turn button is the turn.
 struct TurnPanFallback: UIViewRepresentable {
     /// A horizontal pan began; false when the card will not take it.
     let onBegan: () -> Bool

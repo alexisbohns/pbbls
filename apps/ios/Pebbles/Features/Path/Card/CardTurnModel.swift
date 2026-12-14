@@ -6,7 +6,7 @@ import Observation
 /// settle). One turn at a time: the button is ignored while a turn or a drag
 /// runs, and a drag that starts mid-turn is not taken.
 ///
-/// `front` is what the footer and VoiceOver follow; `landing` is what is saved,
+/// `front` is what the page's turn control and VoiceOver follow; `landing` is what is saved,
 /// so a restore mid-turn comes back on the face the turn was heading to.
 @Observable @MainActor
 final class CardTurnModel {
@@ -36,7 +36,7 @@ final class CardTurnModel {
     var landing: CardFace { settlingTo ?? (isDragging ? front : face) }
     var isBusy: Bool { isDragging || settlingTo != nil }
 
-    /// The footer's button. Under Reduce Motion the face changes at once (the
+    /// The page's turn button. Under Reduce Motion the face changes at once (the
     /// view crossfades); otherwise the view animates `progress` to 1, then calls
     /// `settled()`. False, and nothing happens, while a turn or a drag runs.
     func beginTurn(reduceMotion: Bool) -> Bool {

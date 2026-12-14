@@ -18,7 +18,7 @@ struct PrintAnchors: PreferenceKey {
 /// The completion (#1146 §The print, D6): over the bare page, the card appears
 /// verso up at the place, fed out of it top first (0–0.35); the dashed stone
 /// flies to the verso's clearing and the lit stone presses in (0.25–0.6, the
-/// press at 0.45); the lockup, the postmarks, the band and the footer print in
+/// press at 0.45); the lockup, the postmarks, the band and the page's blocks print in
 /// turn; then the page fades and steps back to 0.97 while the card rises to its
 /// rest at the page's top (0.6–1). A pure function of `t`: the caller's
 /// `TimelineView` drives it, and the frame that reaches 1 ends it. The place,

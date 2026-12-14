@@ -135,7 +135,7 @@ struct MomentPageBlocks<Voice: View>: View {
 /// face's miniature, one target of at least 44 pt. It names the face not in
 /// front and switches at the half, with the picture, because it reads the
 /// animated progress (`Animatable`), so a drag held past the half offers the
-/// turn back. Today's footer button, moved.
+/// turn back. The old in-card footer's button, moved to the page.
 private struct TurnControl: View, Animatable {
     var progress: Double
     let face: CardFace

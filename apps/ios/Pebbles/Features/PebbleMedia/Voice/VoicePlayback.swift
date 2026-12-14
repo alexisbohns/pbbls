@@ -11,8 +11,9 @@ import SwiftUI
 /// (`.ready`). A tap while a load runs does nothing: the player's own `.loading`
 /// state begins only inside the task, after the gap in which a second tap could
 /// slip in, so `isStarting` closes it. `stop()` is for every way the user
-/// leaves (the card closes, another face or moment, the edit sheet, a delete),
-/// whatever the state; it also cancels a load in flight.
+/// leaves (the card closes, another moment, the edit sheet, a delete), whatever
+/// the state; it also cancels a load in flight. Turning the card is not one:
+/// the machine shows on both faces, so a turn leaves playback running.
 @MainActor
 @Observable
 final class VoicePlayback {

@@ -5,7 +5,7 @@ import UIKit
 
 /// The panel's height as the layout computes it from its committed face and its
 /// animatable progress (`FaceStack`), and the animated turn that drives it.
-@Suite("FaceStack")
+@Suite("FaceStack", .serialized)
 @MainActor
 struct FaceStackTests {
     private let recto: CGFloat = 400

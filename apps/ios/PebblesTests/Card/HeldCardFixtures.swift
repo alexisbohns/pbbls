@@ -102,7 +102,7 @@ enum HeldCardFixtures {
                            domains: [(friends, "amis", "Friends"), (work, "zoe", "Work")],
                            collections: [(autumn, "Autumn")])
 
-    /// F1 with a saved voice (#1728): the recto's player sits under the card.
+    /// F1 with a saved voice (#1728): the machine shows on both faces.
     static let f1Voice = detail(id: "0b7c3f5e-2d41-4a8e-9f6b-1c2d3e4f5a05", name: "Fountain at dusk",
                                 words: "We stayed until the lights came on.", snap: fountain, intensity: 2,
                                 positiveness: 1, visibility: "private",

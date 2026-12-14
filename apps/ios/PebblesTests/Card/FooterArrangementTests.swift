@@ -2,7 +2,7 @@ import CoreGraphics
 import Testing
 @testable import Pebbles
 
-/// The opened page's date row (moment objects part 1): the footer's rule, plus
+/// The opened page's date row (moment objects part 1): the turn row's rule, plus
 /// always stacked at an accessibility type size.
 @Suite("FooterArrangement")
 struct FooterArrangementTests {
