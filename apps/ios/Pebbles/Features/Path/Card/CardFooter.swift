@@ -1,79 +1,12 @@
 import SwiftUI
 
-/// The card's still footer (#1146 §Footer), below the border inside the shell,
-/// the same on both faces. Left: the privacy glyph, the grade in small caps and
-/// the grade's sentence in italic, read as one element ("Secret. Only you can
-/// see this one."). Right: the turn, no container, one target of at least
-/// 44 pt from the label to the card's edge, never over the privacy sentence.
-/// It names the face not in front (`turnTo`), and VoiceOver reaches it last.
-struct CardFooter: View {
-    let visibility: Visibility
-    /// The face the button leads to: the one not in front.
-    let turnTo: CardFace
-    /// The emotion's spot, for the miniature's stone.
-    let stone: Color
-    let onTurn: () -> Void
-
-    var body: some View {
-        FooterLayout {
-            privacy
-            turn
-        }
-    }
-
-    private var privacy: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 8) {
-                Image(systemName: visibility.systemImageName)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 16, height: 16)
-                    .foregroundStyle(Color.pebbles.onSurface)
-                Text(visibility.label)
-                    .spineType(.cardFooterGrade)
-                    .foregroundStyle(Color.pebbles.onSurface)
-            }
-            // The sentence hangs under the grade, past the glyph.
-            Text(visibility.explanation)
-                .spineType(.cardFooterNote)
-                .foregroundStyle(Color.pebbles.onSurfaceVariant)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, 24)
-        }
-        .padding(.leading, CardLayout.footerPaddingH)
-        .padding(.vertical, CardLayout.footerPaddingV)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(visibility.label) + Text(verbatim: ". ") + Text(visibility.explanation))
-    }
-
-    private var turn: some View {
-        Button(action: onTurn) {
-            HStack(spacing: 8) {
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text(CardStrings.turn)
-                        .spineType(.cardFooterGrade)
-                        .foregroundStyle(Color.pebbles.onSurface)
-                    Text(turnTo == .verso ? CardStrings.turnToPebble : CardStrings.turnToMoment)
-                        .spineType(.cardTurnTarget)
-                        .foregroundStyle(Color.pebbles.onSurfaceVariant)
-                }
-                FaceMiniature(to: turnTo, stone: stone)
-            }
-            .padding(.leading, 8)
-            .padding(.trailing, CardLayout.footerPaddingH)
-            .frame(minHeight: CardLayout.turnTarget)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        // The label is the action alone; no hint repeats it (§VoiceOver).
-        .accessibilityLabel(Text(turnTo == .verso ? CardStrings.turnActionToPebble : CardStrings.turnActionToMoment))
-    }
-}
-
-/// The footer's two arrangements (`FooterArrangement`): side by side while the
-/// turn takes at most half the width, else the turn under the privacy,
+/// The date row's two arrangements (`FooterArrangement`): side by side while the
+/// turn takes at most half the width, else the turn under the date,
 /// trailing-aligned. Both rows are at least the turn target tall.
 struct FooterLayout: Layout {
+    /// Stack whatever the widths: the page's date row at an accessibility type size.
+    var forcesStack = false
+
     private struct Sizes {
         var stacked: Bool
         var left: CGSize
@@ -85,7 +18,7 @@ struct FooterLayout: Layout {
     private func sizes(width: CGFloat, subviews: Subviews) -> Sizes {
         let natural = subviews[1].sizeThatFits(.unspecified)
         let turn = CGSize(width: min(natural.width, width), height: natural.height)
-        let stacked = FooterArrangement.stacked(turnWidth: turn.width, available: width)
+        let stacked = FooterArrangement.stacked(turnWidth: turn.width, available: width, accessibilitySize: forcesStack)
         let leftWidth = stacked ? width : max(0, width - turn.width - CardLayout.footerGap)
         let left = subviews[0].sizeThatFits(ProposedViewSize(width: leftWidth, height: nil))
         let turnHeight = max(turn.height, CardLayout.turnTarget)

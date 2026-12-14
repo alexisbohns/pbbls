@@ -1,17 +1,18 @@
 import SwiftUI
 
-/// The held card (#1146): a still shell (`SpineCardShell`), a panel that turns,
-/// and the still footer. Both faces are built and laid out in one `FaceStack`,
-/// each `.compositingGroup()`; which is opaque is decided per frame from the
+/// The held card (#1146): a still shell (`SpineCardShell`) around a panel that
+/// turns; the Path card scaled up, nothing added. Both faces are built and laid
+/// out in one `FaceStack`, each `.compositingGroup()`; which is opaque is decided per frame from the
 /// animated progress (`CardFaceVisibility`), and only the one in front speaks
 /// to VoiceOver. The panel alone rotates on Y (`CardTurnEffect`).
 ///
-/// Ways to turn: the footer's button (a 0.42 s spring, no bounce), and a
-/// horizontal pan on the panel (`TurnPanFallback`, a `UIPanGestureRecognizer`
-/// that leaves vertical drags to the scroll) measured in its unrotated parent
-/// (a flick carries, a release past the half completes, `TurnSettle`). For VoiceOver the
-/// footer's button is the turn; the card has no custom action. Under Reduce
-/// Motion the faces crossfade in 0.15 s and a drag commits only on release.
+/// Ways to turn: the turn button in the page's blocks (`MomentPageBlocks`, a 0.42 s spring, no
+/// bounce), and a horizontal pan on the panel (`TurnPanFallback`, a
+/// `UIPanGestureRecognizer` that leaves vertical drags to the scroll) measured
+/// in its unrotated parent (a flick carries, a release past the half
+/// completes, `TurnSettle`). For VoiceOver the page's button is the turn; the
+/// card has no custom action. Under Reduce Motion the faces crossfade in 0.15 s
+/// and a drag commits only on release.
 struct PebbleCard: View {
     let detail: MomentDetail
     let pebble: MomentDetail.Pebble
@@ -26,7 +27,7 @@ struct PebbleCard: View {
     let turn: CardTurnModel
     /// Mounts the pan recogniser over the panel. False in the references' and
     /// the lab's still: `ImageRenderer` draws a platform view as a placeholder
-    /// over the whole panel. The footer's button turns either way.
+    /// over the whole panel. The page's button turns either way.
     var turnByDrag = true
     /// The print's timeline while the card prints into its place (E3); nil at rest.
     var print: Double?
@@ -34,18 +35,17 @@ struct PebbleCard: View {
     var stonePress: StonePress?
     var focus: AccessibilityFocusState<CardFocus?>.Binding?
     /// Until the moment has landed (the card drawn from its seed, #1160), the
-    /// footer shows but neither its button nor the pan turns the card.
+    /// pan does not turn the card (the page disables its button).
     var turnDisabled = false
 
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var layoutDirection
     private var rightToLeft: Bool { layoutDirection == .rightToLeft }
-    /// Reduce Motion never rotates: the progress the faces see stays 0.
+    /// Reduce Motion never rotates: the progress the faces see stays 0. The
+    /// panel's layout reads a 0/1 stand-in for the committed face instead.
     private var shownProgress: Double { reduceMotion ? 0 : turn.progress }
 
     var body: some View {
-        let stone = SpineColors.palette(palette, isBlank: false)
         SpineCardShell(emotion: palette, polarity: pebble.valence.polarity, intensity: pebble.intensity) {
             VStack(spacing: 0) {
                 panel
@@ -67,20 +67,14 @@ struct PebbleCard: View {
                     }
                     // No turning while the card prints.
                     .allowsHitTesting(print == nil)
-                TurnFooter(progress: shownProgress, face: turn.face, visibility: pebble.visibility,
-                           stone: SpineColors.spot(stone, scheme: scheme), onTurn: turnByButton)
-                    .frame(width: width)
-                    .disabled(turnDisabled)
-                    .opacity(print.map { PrintPart.footer.alpha(CompletionMotion.print($0)) } ?? 1)
-                    // Printing in, the footer is seen but not yet pressed.
-                    .allowsHitTesting(print == nil)
             }
         }
         .accessibilityElement(children: .contain)
     }
 
     private var panel: some View {
-        FaceStack {
+        FaceStack(face: reduceMotion ? .recto : turn.face,
+                  progress: reduceMotion ? (turn.face == .verso ? 1 : 0) : turn.progress) {
             face(.recto) {
                 CardRecto(detail: detail, pebble: pebble, palette: palette, ratio: ratio, width: width,
                           soulGlyphs: soulGlyphs, soulOrder: soulOrder, focus: focus)
@@ -100,26 +94,8 @@ struct PebbleCard: View {
             .accessibilityHidden(turn.front != role)
     }
 
-    // MARK: - The button
-
-    private func turnByButton() {
-        if reduceMotion {
-            // The outgoing face is hidden from VoiceOver at once; the picture crossfades.
-            withAnimation(.easeInOut(duration: 0.15)) { _ = turn.beginTurn(reduceMotion: true) }
-            return
-        }
-        guard turn.beginTurn(reduceMotion: false) else { return }
-        withAnimation(.spring(duration: 0.42, bounce: 0), completionCriteria: .logicallyComplete) {
-            turn.progress = 1
-        } completion: {
-            land()
-        }
-    }
-
-    /// The landing commits the other face at 0 with no animation, so no frame
-    /// shows the new face at 180°.
     private func land() {
-        withTransaction(Transaction(animation: nil)) { turn.settled() }
+        CardTurnMotion.land(turn)
     }
 
     // MARK: - The drag
@@ -147,26 +123,5 @@ struct PebbleCard: View {
         } completion: {
             land()
         }
-    }
-}
-
-/// The still footer for the turn: it names the face not in front and switches
-/// at the half, with the picture, because it reads the animated progress
-/// (`Animatable`), so a drag held past the half offers the turn back.
-private struct TurnFooter: View, Animatable {
-    var progress: Double
-    let face: CardFace
-    let visibility: Visibility
-    let stone: Color
-    let onTurn: () -> Void
-
-    var animatableData: Double {
-        get { progress }
-        set { progress = newValue }
-    }
-
-    var body: some View {
-        let front = progress < TurnSettle.half ? face : face.other
-        CardFooter(visibility: visibility, turnTo: front.other, stone: stone, onTurn: onTurn)
     }
 }

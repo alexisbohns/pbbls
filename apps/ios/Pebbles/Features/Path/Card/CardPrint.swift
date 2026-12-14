@@ -18,7 +18,7 @@ struct PrintAnchors: PreferenceKey {
 /// The completion (#1146 §The print, D6): over the bare page, the card appears
 /// verso up at the place, fed out of it top first (0–0.35); the dashed stone
 /// flies to the verso's clearing and the lit stone presses in (0.25–0.6, the
-/// press at 0.45); the lockup, the postmarks, the band and the footer print in
+/// press at 0.45); the lockup, the postmarks, the band and the page's blocks print in
 /// turn; then the page fades and steps back to 0.97 while the card rises to its
 /// rest at the page's top (0.6–1). A pure function of `t`: the caller's
 /// `TimelineView` drives it, and the frame that reaches 1 ends it. The place,
@@ -27,11 +27,23 @@ struct PrintAnchors: PreferenceKey {
 ///
 /// The place is as wide as the card (both `CardLayout.cardWidth`), so the card
 /// prints at its own width.
-struct CardPrint<Card: View>: View {
+struct CardPrint<Card: View, Below: View>: View {
     let t: Double
     let crossfade: Bool
     let page: BareMomentPage
     let card: Card
+    /// Drawn `CardLayout.blocksGap` under the printed card, moving with it but
+    /// outside its mask and anchors (the opened page's blocks); the card's slot
+    /// stays the card alone, at the card's width.
+    let below: Below
+
+    init(t: Double, crossfade: Bool, page: BareMomentPage, card: Card, below: Below) {
+        self.t = t
+        self.crossfade = crossfade
+        self.page = page
+        self.card = card
+        self.below = below
+    }
 
     var body: some View {
         let rise = CompletionMotion.rise(t)
@@ -80,6 +92,10 @@ struct CardPrint<Card: View>: View {
             }
             .opacity(crossfade ? t : PrintPart.card.alpha(print))
             .frame(maxWidth: .infinity)
+            .overlay(alignment: .bottom) {
+                // Its top a gap under the card's foot; the overlay never sizes the card.
+                below.alignmentGuide(.bottom) { $0[.top] - CardLayout.blocksGap }
+            }
             .offset(y: top)
     }
 
@@ -96,5 +112,11 @@ struct CardPrint<Card: View>: View {
                 .opacity(CompletionMotion.ghostAlpha(stone))
                 .position(centre)
         }
+    }
+}
+
+extension CardPrint where Below == EmptyView {
+    init(t: Double, crossfade: Bool, page: BareMomentPage, card: Card) {
+        self.init(t: t, crossfade: crossfade, page: page, card: card, below: EmptyView())
     }
 }

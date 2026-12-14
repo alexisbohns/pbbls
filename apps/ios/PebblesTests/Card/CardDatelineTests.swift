@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Pebbles
 
-/// #1146 §Recto: the leaf's full dateline, the locale's full weekday, day,
+/// #1146 §Recto: the page's full dateline, the locale's full weekday, day,
 /// month and year, then " · " and the short time, in the device's zone.
 /// Expected strings were formatted with these exact styles on 2026-10-21.
 @Suite("CardDateline")

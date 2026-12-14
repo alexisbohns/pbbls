@@ -9,6 +9,9 @@ enum CardLayout {
     /// Card units on the held card are not capped (the Spine caps them at 4.4).
     static let uDivisor: CGFloat = 70
 
+    /// The opened page's gap between the card and the blocks printed under it.
+    static let blocksGap: CGFloat = 20
+
     static let footerPaddingH: CGFloat = 16
     static let footerPaddingV: CGFloat = 12
     static let footerGap: CGFloat = 12

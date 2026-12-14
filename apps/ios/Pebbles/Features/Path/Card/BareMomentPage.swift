@@ -27,7 +27,7 @@ struct BareMomentPage: View {
     /// D14: "Add a few words", offered by the host only while the moment has none.
     var onAddWords: (() -> Void)?
     /// The page's player for the moment's voice, owned by the host so it can stop
-    /// it when the user leaves (#1728). Without one the voice row is not drawn.
+    /// it when the user leaves (#1728). Without one the voice machine is not drawn.
     var voicePlayback: VoicePlayback?
 
     static let placeID = "bare-place"
@@ -51,7 +51,7 @@ struct BareMomentPage: View {
             }
             // Under the photo, or where the photo would be: a voice-only moment leaves no empty slot.
             if let voice = detail.voice, let voicePlayback {
-                MomentVoiceRow(voice: voice, playback: voicePlayback, date: detail.happenedAt)
+                MomentVoiceMachine(voice: voice, playback: voicePlayback, date: detail.happenedAt)
                     .id(voice.id)
                     .padding(.top, detail.snaps.isEmpty ? 20 : 12)
             }

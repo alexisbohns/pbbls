@@ -6,8 +6,8 @@ import SwiftUI
 /// with the eye at 864 pt (`m34 = −1/864`), then scale by the fit about the
 /// centre. The same transform `rotation3DEffect` makes (the probe holds them
 /// together), without needing the panel's height before layout. Animatable on
-/// `progress`, so a spring drives it frame by frame; the shell and the footer
-/// never move.
+/// `progress`, so a spring drives it frame by frame; the shell and the page's
+/// blocks never move.
 struct CardTurnEffect: GeometryEffect {
     var progress: Double
     let rightToLeft: Bool

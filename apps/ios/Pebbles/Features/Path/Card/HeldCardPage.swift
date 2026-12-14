@@ -101,7 +101,7 @@ struct HeldCardPage: View {
         }
         .onChange(of: turn.landing) { _, face in host.land(face) }
         .modifier(VoicePlaybackStops(
-            playback: voicePlayback, face: turn.landing, voiceId: model.detail?.voice?.id,
+            playback: voicePlayback, voiceId: model.detail?.voice?.id,
             isLeaving: isPresentingEditMoment || isPresentingEditPebble || isPresentingComplete
                 || pendingDeletion != nil,
             replace: { voicePlayback = VoicePlayback() }))
@@ -187,7 +187,8 @@ struct HeldCardPage: View {
                 let duration = printCrossfades ? CompletionMotion.crossfade : CompletionMotion.duration
                 let elapsed = context.date.timeIntervalSince(printStart)
                 let t = CompletionMotion.timeline(elapsed: elapsed, duration: duration)
-                CardPrint(t: t, crossfade: printCrossfades, page: bare(detail), card: card(detail, pebble, print: t))
+                CardPrint(t: t, crossfade: printCrossfades, page: bare(detail),
+                          card: card(detail, pebble, print: t), below: blocks(detail, pebble, print: t))
                     .onChange(of: t >= CompletionMotion.pressAt, initial: true) { _, pressed in
                         if pressed, !printCrossfades { versoPress = .next(after: nil, still: false, now: .now) }
                     }
@@ -198,16 +199,7 @@ struct HeldCardPage: View {
                     }
             }
         } else if let pebble = detail.pebble, model.completion == nil {
-            // The recto's composition is fixed (photo, legend, leaf), so the voice's player sits on
-            // the page, directly under the card, while the recto is up.
-            VStack(spacing: 16) {
-                card(detail, pebble, print: nil)
-                if let voice = detail.voice, turn.landing == .recto {
-                    MomentVoiceRow(voice: voice, playback: voicePlayback, date: detail.happenedAt)
-                        .id(voice.id)
-                        .frame(width: CardLayout.cardWidth(available: pageWidth))
-                }
-            }
+            VStack(spacing: CardLayout.blocksGap) { card(detail, pebble); blocks(detail, pebble) }
         } else {
             bare(detail)
         }
@@ -223,7 +215,13 @@ struct HeldCardPage: View {
                        voicePlayback: voicePlayback)
     }
 
-    private func card(_ detail: MomentDetail, _ pebble: MomentDetail.Pebble, print: Double?) -> some View {
+    /// What the page prints below the card: the date, the turn, the note, the voice, the privacy.
+    private func blocks(_ detail: MomentDetail, _ pebble: MomentDetail.Pebble, print: Double? = nil) -> some View {
+        HeldCardPageBlocks(detail: detail, pebble: pebble, turn: turn, voicePlayback: voicePlayback,
+                           pageWidth: pageWidth, turnDisabled: model.detail == nil, print: print)
+    }
+
+    private func card(_ detail: MomentDetail, _ pebble: MomentDetail.Pebble, print: Double? = nil) -> some View {
         PebbleCard(detail: detail, pebble: pebble, palette: palettes.palette(for: pebble.emotion.id),
                    ratio: detail.snaps.first.flatMap { aspects.ratio(for: $0.storagePath) },
                    width: CardLayout.cardWidth(available: pageWidth), domains: refs.domains,

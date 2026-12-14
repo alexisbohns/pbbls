@@ -3,7 +3,7 @@ import Testing
 @testable import Pebbles
 
 /// #1146 §Band: the band's names wrap greedily and a line never starts or ends
-/// on a knot (Android's `BandFlow`). §Footer: the turn drops under the privacy
+/// on a knot (Android's `BandFlow`). §Footer: the turn drops under the date
 /// once it would take more than half the width.
 @Suite("Card flows")
 struct CardFlowTests {

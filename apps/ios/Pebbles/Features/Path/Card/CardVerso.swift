@@ -4,7 +4,7 @@ import SwiftUI
 /// and in it the valence lockup, the emotion once under a hairline, the lit
 /// stone centred in the room left, and the domains as postmarks; the collection
 /// band wraps across its foot. Given the face's height (`FaceStack` proposes
-/// the taller face's), the stone centres between the emotion and the postmarks.
+/// the taller of the two faces'), the stone centres between the emotion and the postmarks.
 ///
 /// VoiceOver: "Your pebble" (a heading, whose value is the valence, "Highlight
 /// of my month"), the emotion, the stone, the domains, the collections.

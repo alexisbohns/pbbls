@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Pebbles
 
-/// #1146 §Strings: the footer and the Complete flow's privacy step read the
+/// #1146 §Strings: the page's privacy block and the Complete flow's privacy step read the
 /// same three sentences.
 @Suite("Visibility explanation")
 struct VisibilityExplanationTests {
