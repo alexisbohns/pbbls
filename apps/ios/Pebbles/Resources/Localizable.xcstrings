@@ -12049,6 +12049,96 @@
         }
       }
     },
+    "path.objects.telegram.at" : {
+      "comment" : "Telegram moment object: the label of the box holding the time the moment was filed, printed in capitals on the form",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À"
+          }
+        }
+      }
+    },
+    "path.objects.telegram.filedOn" : {
+      "comment" : "Telegram moment object: the label of the box holding the date the moment was filed, printed in capitals on the form",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filed on"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déposé le"
+          }
+        }
+      }
+    },
+    "path.objects.telegram.header" : {
+      "comment" : "Telegram moment object: the word printed in capitals at the head of the form",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telegram"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Télégramme"
+          }
+        }
+      }
+    },
+    "path.objects.telegram.to" : {
+      "comment" : "Telegram moment object: the label of the row listing the people of the moment (the addressees), printed in capitals on the form",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destinataire"
+          }
+        }
+      }
+    },
+    "path.objects.telegram.words" : {
+      "comment" : "Telegram moment object: the label of the box holding the note's word count, printed in capitals on the form",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Words"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mots"
+          }
+        }
+      }
+    },
     "path.spine.blankA11y" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15477,6 +15567,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Toucher pour choisir"
+          }
+        }
+      }
+    },
+    "Telegram" : {
+      "comment" : "Name of the telegram moment object model: a telegram form with the message pasted as strips of tape and the pebble as a postmark",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telegram"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Télégramme"
           }
         }
       }
