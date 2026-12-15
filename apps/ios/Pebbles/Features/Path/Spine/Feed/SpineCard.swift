@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The Deck card (#1130 R4–R5): a `SpineCardFace` on a `SpineCardShell`, sized
-/// by `CardSizes` at the photo's ratio, `u = min(width / 70, 4.4)`; card text
+/// The Deck card (#1130 R4–R5): the moment's resolved model (`classic`, a
+/// `SpineCardFace`, in the Path form) on a `SpineCardShell`, sized by
+/// `CardSizes` at the photo's ratio, `u = min(width / 70, 4.4)`; card text
 /// scales through `SpineType`'s `.card(cap: 1.3)` (D11). Until the ratio is
 /// known the field is square, then it eases to the ratio over 240 ms (snaps
 /// under Reduce Motion).
@@ -46,14 +47,16 @@ struct SpineCard: View {
 
     private var intensity: Int { moment.pebble?.intensity ?? 2 }
     private var valence: Valence { moment.pebble?.valence ?? .neutralMedium }
-    private var palette: StonePalette { SpineColors.palette(emotion, isBlank: moment.pebble == nil) }
 
     var body: some View {
         let size = CardSizes.cardSize(intensity: intensity, ratio: shownRatio, column: column)
-        let u = min(size.width / 70, 4.4)
+        let snapshot = MomentObjectSnapshot(summary: moment, ratio: shownRatio)
         SpineCardShell(emotion: emotion, polarity: valence.polarity, intensity: intensity) {
-            SpineCardFace(moment: moment, palette: palette, ratio: shownRatio, width: size.width, u: u,
-                          soulNames: soulNames, soulGlyphs: soulGlyphs, soulOrder: soulOrder, namedInFull: namedInFull)
+            MomentObjects.view(MomentObjects.resolve(moment.pebble?.skin, for: snapshot), snapshot: snapshot,
+                               width: size.width,
+                               context: MomentObjectContext(palette: emotion, soulNames: soulNames,
+                                                            soulGlyphs: soulGlyphs, soulOrder: soulOrder,
+                                                            namedInFull: namedInFull))
         }
         .opacity(registry?.hidden == moment.id ? 0 : 1)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in

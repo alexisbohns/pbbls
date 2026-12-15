@@ -5,7 +5,8 @@ extension MomentDetail {
     /// the inverse of `MomentSummary(detail:)`, so the card is one card from
     /// its first frame and the load fills it in place. The seed has no words,
     /// domains or collections, and no owner; `hiddenAt` is nil, the dates are
-    /// the seed's. Nil when the seed's pebble names no emotion: a face cannot
+    /// the seed's. The seed's excerpt and voice flag ride in `seeded`, so the
+    /// card resolves the model the Path drew. Nil when the seed's pebble names no emotion: a face cannot
     /// be drawn without one.
     init?(seed: MomentSummary) {
         var pebble: Pebble?
@@ -27,6 +28,7 @@ extension MomentDetail {
         snaps = seed.firstSnapPath.map { [Snap(id: seed.id, storagePath: $0, sortOrder: 0)] } ?? []
         self.pebble = pebble
         voice = nil
+        seeded = Seeded(excerpt: seed.excerpt, hasVoice: seed.hasVoice)
     }
 
     /// A seed names no owner; the page never reads it before the load.
