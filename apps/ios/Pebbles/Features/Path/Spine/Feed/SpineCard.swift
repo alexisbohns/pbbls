@@ -7,6 +7,10 @@ import SwiftUI
 /// known the field is square, then it eases to the ratio over 240 ms (snaps
 /// under Reduce Motion).
 ///
+/// A model that brings its own ground (`wearsCardShell` false) is drawn bare,
+/// at `ObjectSizes.pathWidth` for its aspect, with the same frame reporting,
+/// hiding and ratio easing.
+///
 /// No button of its own: `SpinePebble` wraps it. It reports its global frame to
 /// `CardFrameRegistry` for stack E and hides while E flies it.
 struct SpineCard: View {
@@ -23,6 +27,8 @@ struct SpineCard: View {
     let soulOrder: [String]
     /// Up to this many souls are named in full: 3 on the Spine (R7), 8 on the held card (E).
     var namedInFull = 3
+    /// The model to draw; nil resolves the pebble's own (the references and the lab pass one).
+    var model: (any MomentObject.Type)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(CardFrameRegistry.self) private var registry: CardFrameRegistry?
@@ -32,7 +38,8 @@ struct SpineCard: View {
     @State private var reported = ReportedFrame()
 
     init(moment: MomentSummary, emotion: EmotionPalette?, ratio: CGFloat?, column: CGFloat,
-         soulNames: [String: String], soulGlyphs: [String: [GlyphStroke]], soulOrder: [String], namedInFull: Int = 3) {
+         soulNames: [String: String], soulGlyphs: [String: [GlyphStroke]], soulOrder: [String], namedInFull: Int = 3,
+         model: (any MomentObject.Type)? = nil) {
         self.moment = moment
         self.emotion = emotion
         self.ratio = ratio
@@ -41,6 +48,7 @@ struct SpineCard: View {
         self.soulGlyphs = soulGlyphs
         self.soulOrder = soulOrder
         self.namedInFull = namedInFull
+        self.model = model
         // A ratio already known draws at once (and under ImageRenderer); a later one eases.
         _shownRatio = State(initialValue: ratio)
     }
@@ -49,32 +57,47 @@ struct SpineCard: View {
     private var valence: Valence { moment.pebble?.valence ?? .neutralMedium }
 
     var body: some View {
-        let size = CardSizes.cardSize(intensity: intensity, ratio: shownRatio, column: column)
         let snapshot = MomentObjectSnapshot(summary: moment, ratio: shownRatio)
-        SpineCardShell(emotion: emotion, polarity: valence.polarity, intensity: intensity) {
-            MomentObjects.view(MomentObjects.resolve(moment.pebble?.skin, for: snapshot), snapshot: snapshot,
-                               width: size.width,
-                               context: MomentObjectContext(palette: emotion, soulNames: soulNames,
-                                                            soulGlyphs: soulGlyphs, soulOrder: soulOrder,
-                                                            namedInFull: namedInFull))
-        }
-        .opacity(registry?.hidden == moment.id ? 0 : 1)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-            reported.frame = frame
-            registry?.report(moment.id, frame: frame)
-        }
-        .onDisappear {
-            guard let frame = reported.frame else { return }
-            registry?.forget(moment.id, ifAt: frame)
-            reported.frame = nil
-        }
-        .onChange(of: ratio) { _, ratio in
-            guard let ratio, ratio != shownRatio else { return }
-            if reduceMotion {
-                shownRatio = ratio
-            } else {
-                withAnimation(.easeOut(duration: 0.24)) { shownRatio = ratio }
+        object(model ?? MomentObjects.resolve(moment.pebble?.skin, for: snapshot), snapshot: snapshot)
+            .opacity(registry?.hidden == moment.id ? 0 : 1)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                reported.frame = frame
+                registry?.report(moment.id, frame: frame)
             }
+            .onDisappear {
+                guard let frame = reported.frame else { return }
+                registry?.forget(moment.id, ifAt: frame)
+                reported.frame = nil
+            }
+            .onChange(of: ratio) { _, ratio in
+                guard let ratio, ratio != shownRatio else { return }
+                if reduceMotion {
+                    shownRatio = ratio
+                } else {
+                    withAnimation(.easeOut(duration: 0.24)) { shownRatio = ratio }
+                }
+            }
+    }
+
+    /// Today's card in its shell at `CardSizes`' width; a model with its own
+    /// ground bare, at `ObjectSizes.pathWidth`.
+    @ViewBuilder
+    private func object(_ type: any MomentObject.Type, snapshot: MomentObjectSnapshot) -> some View {
+        let context = MomentObjectContext(palette: emotion, soulNames: soulNames, soulGlyphs: soulGlyphs,
+                                          soulOrder: soulOrder, namedInFull: namedInFull)
+        if type.wearsCardShell {
+            let size = CardSizes.cardSize(intensity: intensity, ratio: shownRatio, column: column)
+            SpineCardShell(emotion: emotion, polarity: valence.polarity, intensity: intensity) {
+                MomentObjects.view(type, snapshot: snapshot, width: size.width, context: context)
+            }
+        } else {
+            let width = ObjectSizes.pathWidth(aspect: type.aspect(for: snapshot), intensity: intensity,
+                                              column: column, slug: type.slug)
+            // The object's whole frame takes the press (a model may leave parts
+            // transparent), and its parts read as one element.
+            MomentObjects.view(type, snapshot: snapshot, width: width, context: context)
+                .contentShape(Rectangle())
+                .accessibilityElement(children: .combine)
         }
     }
 }

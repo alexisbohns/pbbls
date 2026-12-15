@@ -38,7 +38,7 @@ struct SpineFeedContext {
 
 /// One moment on the Spine (#1130 §View tree, §Press-request state): the stone
 /// on the line at its anchor, the 1 pt leader from the line to the column, then
-/// the card (a photo) or the entry.
+/// the card (a photo, or a model other than `classic`) or the entry.
 ///
 /// - A stone press plays the press and, 360 ms later (at once under Reduce
 ///   Motion), asks to open on the verso (the recto for a bare moment).
@@ -70,7 +70,8 @@ struct SpinePebble: View {
         let face: CardFace
     }
 
-    private var hasCard: Bool { moment.firstSnapPath != nil }
+    /// The shared rule (`MomentObjects.drawsObject`), which the flight reads too.
+    private var hasCard: Bool { MomentObjects.drawsObject(moment) }
     private var size: ValenceSizeGroup { (moment.pebble?.valence ?? .neutralMedium).sizeGroup }
     private var stonePalette: StonePalette {
         SpineColors.palette(context.palette(moment), isBlank: moment.pebble == nil)
@@ -84,7 +85,7 @@ struct SpinePebble: View {
     /// stays centred on the name's first line at any Dynamic Type size (D11).
     static func anchor(for moment: MomentSummary, dynamicTypeSize: DynamicTypeSize,
                        legibilityWeight: LegibilityWeight?) -> CGFloat {
-        if moment.firstSnapPath != nil { return SpineLayout.cardAnchor }
+        if MomentObjects.drawsObject(moment) { return SpineLayout.cardAnchor }
         let name = SpineEntry.type(for: moment).name
         return 0.6 * SpineType.resolve(.entryName(name), dynamicTypeSize: dynamicTypeSize,
                                        legibilityWeight: legibilityWeight).size
@@ -165,10 +166,10 @@ struct SpinePebble: View {
 
     private var slot: some View {
         Button(action: pressSlot) {
-            // A moment with a photo draws its card model (`SpineCard`, through the
-            // moment object contract); a photo-less one keeps the Path's text line,
-            // `SpineEntry`, whatever its model: `classic` draws a photo-less moment
-            // only on the opened page, with its slip.
+            // A moment with a photo, or whose model is not `classic`, draws its
+            // model (`SpineCard`, through the moment object contract); a
+            // photo-less `classic` keeps the Path's text line, `SpineEntry`:
+            // `classic` draws a photo-less moment only on the opened page, with its slip.
             if hasCard {
                 SpineCard(moment: moment, emotion: context.palette(moment), ratio: context.ratio(moment),
                           column: context.column, soulNames: context.page.soulNames,

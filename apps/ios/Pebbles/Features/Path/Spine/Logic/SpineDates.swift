@@ -65,6 +65,11 @@ enum SpineDates {
         format(date, "jmm", calendar, locale)
     }
 
+    /// "07/11/26", "11/07/26": a postmark's struck date, numerals only, in the locale's order (#1751).
+    static func shortNumericDate(_ date: Date, calendar: Calendar, locale: Locale) -> String {
+        format(date, "ddMMyy", calendar, locale)
+    }
+
     // MARK: - Formatters, one per template, locale, hour cycle and zone
 
     private static let lock = NSLock()

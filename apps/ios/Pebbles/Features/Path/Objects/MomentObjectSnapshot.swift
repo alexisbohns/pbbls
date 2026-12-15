@@ -42,6 +42,10 @@ struct MomentObjectSnapshot: Hashable {
     let glyph: PebbleGlyph?
     /// Ordered as the summary carries them.
     let souls: [Soul]
+    /// What the stone is seeded from, as `SpineStone(moment:)` takes it: the
+    /// pebble's id, or the moment's for a moment with no pebble. Both ids
+    /// survive `MomentSummary(detail:)`, so the opened page seeds the Path's stone.
+    private let stoneSeedId: UUID
 
     init(summary: MomentSummary, ratio: CGFloat?) {
         name = summary.name
@@ -57,6 +61,7 @@ struct MomentObjectSnapshot: Hashable {
         emotion = summary.pebble?.emotion
         glyph = summary.pebble?.glyph
         souls = (summary.pebble?.souls ?? []).map { Soul(id: $0.id, name: $0.name) }
+        stoneSeedId = summary.pebble?.id ?? summary.id
     }
 }
 
@@ -67,4 +72,8 @@ extension MomentObjectSnapshot {
 
     /// The souls' ids lowercased, as `SpineMoment.soulIds` gives them.
     var soulIds: [String] { souls.map { $0.id.uuidString.lowercased() } }
+
+    /// The stone's seed, hashed when a model draws its stone, not for every
+    /// snapshot (`resolve` builds one per moment and never reads it).
+    var stoneSeed: UInt32 { StableHash.seed(stoneSeedId) }
 }

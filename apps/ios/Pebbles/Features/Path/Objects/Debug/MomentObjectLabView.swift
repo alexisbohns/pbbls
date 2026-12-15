@@ -5,11 +5,13 @@ import SwiftUI
 /// few fixed moments, each drawn twice, as the Path draws it (the Spine card at
 /// a mid intensity in this phone's column) and as the opened page draws it (the
 /// held card's recto at its width). Both go through the app's own hosts
-/// (`SpineCard`, `CardRecto` in its shell), so the lab shows what the app shows.
+/// (`SpineCard`, `CardRecto`, in its shell for a model that wears one), each
+/// given the listed model, so the lab shows what the app shows and a model
+/// draws as itself whatever the sample's skin.
 /// A model whose needs a moment does not meet stands as a greyed slot with
 /// the reason (the hosts would draw `classic` in its place).
-/// Fixed data, no network: the photos are the face's empty bed, since the app
-/// bundles no sample photo. Verbatim text throughout, so nothing reaches the
+/// Fixed data, no network: the photos are drawn in code
+/// (`MomentObjectLabPhotos`). Verbatim text throughout, so nothing reaches the
 /// string catalogue.
 struct MomentObjectLabView: View {
     @Environment(\.dismiss) private var dismiss
@@ -32,9 +34,11 @@ struct MomentObjectLabView: View {
                     }
                     .padding(.horizontal, CardLayout.pageMargin)
                     MomentObjectLabContent(sample: sample, charge: charge, width: proxy.size.width)
+                    formsSection(width: proxy.size.width)
                 }
             }
             .background(Color.pebbles.surface)
+            .task { ObjectGrain.prewarm() }
             .navigationTitle(Text(verbatim: "Moment objects"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -43,6 +47,20 @@ struct MomentObjectLabView: View {
                 }
             }
         }
+    }
+
+    /// The pebble's shared forms (ink stamp, postmark, laid stone), as `ObjectFormsReferences` draws them.
+    private func formsSection(width: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.lg) {
+            Text(verbatim: "Forms")
+                .font(.headline.monospaced())
+                .foregroundStyle(Color.pebbles.onSurface)
+                .padding(.horizontal, CardLayout.pageMargin)
+            ForEach(MomentObjectFormsSheet.Kind.allCases) { kind in
+                MomentObjectFormsSheet(kind: kind, width: width)
+            }
+        }
+        .padding(.bottom, Spacing.xxl)
     }
 }
 
@@ -64,9 +82,9 @@ struct MomentObjectLabContent: View {
         }
         .padding(.vertical, Spacing.lg)
         .frame(width: width, alignment: .leading)
-        // The lab's moments are not the app's: no signed fetch, no frame
-        // reported to the flight's registry.
-        .environment(\.spineSnapSource, .none)
+        // The lab's moments are not the app's: no signed fetch (its own drawn
+        // photos), no frame reported to the flight's registry.
+        .environment(\.spineSnapSource, MomentObjectLabPhotos.source)
         .environment(CardFrameRegistry?.none)
     }
 
@@ -87,12 +105,13 @@ struct MomentObjectLabContent: View {
                 placeholder(type, snapshot: snapshot, reason: unmet)
                     .padding(.horizontal, CardLayout.pageMargin)
             } else {
-                form("Path", note: sample.hasPhoto ? nil : "the Path draws this moment as a text line today") {
-                    path(moment)
+                let line = !sample.hasPhoto && ObjectIdentifier(type) == ObjectIdentifier(ClassicObject.self)
+                form("Path", note: line ? "the Path draws this moment as a text line today" : nil) {
+                    path(moment, type)
                         .padding(.leading, SpineLayout.colX)
                 }
                 form("Opened", note: nil) {
-                    opened(moment)
+                    opened(moment, type)
                         .frame(width: width)
                 }
             }
@@ -128,20 +147,27 @@ struct MomentObjectLabContent: View {
     }
 
     /// The Spine's card, as `SpinePebble` draws one: a mid intensity in this phone's column.
-    private func path(_ moment: MomentSummary) -> some View {
+    private func path(_ moment: MomentSummary, _ type: any MomentObject.Type) -> some View {
         SpineCard(moment: moment, emotion: charge.palette, ratio: sample.ratio,
                   column: SpineLayout.column(width: width), soulNames: MomentObjectLabSample.soulNames,
-                  soulGlyphs: MomentObjectLabSample.soulGlyphs, soulOrder: [])
+                  soulGlyphs: MomentObjectLabSample.soulGlyphs, soulOrder: [], model: type)
     }
 
-    /// The held card's recto in its shell, as `PebbleCard` draws it at rest.
+    /// The held card's recto as `PebbleCard` draws it at rest: in its shell for
+    /// a model that wears one, bare otherwise.
     @ViewBuilder
-    private func opened(_ moment: MomentSummary) -> some View {
+    private func opened(_ moment: MomentSummary, _ type: any MomentObject.Type) -> some View {
         if let detail = MomentDetail(seed: moment), let pebble = detail.pebble {
-            SpineCardShell(emotion: charge.palette, polarity: pebble.valence.polarity, intensity: pebble.intensity) {
-                CardRecto(detail: detail, pebble: pebble, palette: charge.palette, ratio: sample.ratio,
-                          width: CardLayout.cardWidth(available: width),
-                          soulGlyphs: MomentObjectLabSample.soulGlyphs, soulOrder: [])
+            let recto = CardRecto(detail: detail, pebble: pebble, palette: charge.palette, ratio: sample.ratio,
+                                  width: ObjectSizes.openedWidth(available: width),
+                                  soulGlyphs: MomentObjectLabSample.soulGlyphs, soulOrder: [], model: type)
+            if type.wearsCardShell {
+                SpineCardShell(emotion: charge.palette, polarity: pebble.valence.polarity,
+                               intensity: pebble.intensity) {
+                    recto
+                }
+            } else {
+                recto
             }
         }
     }
@@ -206,11 +232,11 @@ enum MomentObjectLabSample: String, CaseIterable, Identifiable {
 
     var hasPhoto: Bool { photoPath != nil }
 
-    /// Paths no cache holds: the face draws its empty bed.
+    /// The lab's drawn photos (`MomentObjectLabPhotos`), by path.
     private var photoPath: String? {
         switch self {
-        case .portrait: "lab/moment-object-portrait.jpg"
-        case .landscape: "lab/moment-object-landscape.jpg"
+        case .portrait: MomentObjectLabPhotos.portraitPath
+        case .landscape: MomentObjectLabPhotos.landscapePath
         case .words, .voice, .nothing: nil
         }
     }

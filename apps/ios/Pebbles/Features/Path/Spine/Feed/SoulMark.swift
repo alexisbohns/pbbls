@@ -31,7 +31,19 @@ struct SoulMark: View {
     }
 
     private static let logger = Logger(subsystem: "app.pbbls.ios", category: "spine")
-    @MainActor private static var images: [String: Image] = [:]
+    /// The rendered marks, bounded: a caller sizing marks continuously (an
+    /// object's unit) would otherwise grow it with every width it meets.
+    @MainActor private static let images: NSCache<NSString, MarkImage> = {
+        let cache = NSCache<NSString, MarkImage>()
+        cache.countLimit = 256
+        return cache
+    }()
+
+    /// An `Image` boxed for `NSCache`, which holds objects only.
+    private final class MarkImage {
+        let image: Image
+        init(_ image: Image) { self.image = image }
+    }
 
     /// The mark as a decorative `Image` for a `Text` concatenation (VoiceOver
     /// reads the names, never the marks), rendered once per glyph, side, inks
@@ -42,7 +54,7 @@ struct SoulMark: View {
         hasher.combine(strokes)
         hasher.combine(inks)
         let key = "\(hasher.finalize())|\(side)|\(scale)"
-        if let cached = images[key] { return cached }
+        if let cached = images.object(forKey: key as NSString) { return cached.image }
         let mark = SoulMark(strokes: strokes, side: side, glyphInk: Color(inks.glyph),
                             placeholderInk: Color(inks.placeholder))
         let renderer = ImageRenderer(content: mark)
@@ -54,7 +66,7 @@ struct SoulMark: View {
             logger.warning("soul mark did not render at side \(side, privacy: .public); leaving its room blank")
             image = blank(side: side, scale: scale)
         }
-        images[key] = image
+        images.setObject(MarkImage(image), forKey: key as NSString)
         return image
     }
 

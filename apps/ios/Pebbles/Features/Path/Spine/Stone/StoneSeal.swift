@@ -178,8 +178,9 @@ extension GraphicsContext {
     }
 }
 
-/// The seal's glyph and hatch paths.
-private enum SealGlyphs {
+/// The seal's glyph and hatch paths, and the one memo of a glyph's parsed
+/// strokes the printed pebbles share (`PebbleMarkGeometry.glyph`).
+enum SealGlyphs {
     static func carve(_ width: CGFloat) -> StrokeStyle {
         StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
     }
@@ -200,7 +201,8 @@ private enum SealGlyphs {
     private static let strokeCache = NSCache<NSString, CGPath>()
     private static let strokeLock = NSLock()
 
-    private static func strokes(of glyph: PebbleGlyph) -> CGPath? {
+    /// The glyph's strokes in its view box, parsed once per glyph; nil for a glyph with no usable stroke.
+    static func strokes(of glyph: PebbleGlyph) -> CGPath? {
         let key = glyph.id.uuidString as NSString
         strokeLock.lock()
         defer { strokeLock.unlock() }

@@ -4174,6 +4174,24 @@
         }
       }
     },
+    "Card" : {
+      "comment" : "Name of the classic moment object model",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carte"
+          }
+        }
+      }
+    },
     "card.collections.a11y" : {
       "comment" : "VoiceOver: before the band's collection names",
       "extractionState" : "manual",
@@ -11973,6 +11991,24 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "path.objects.speech.dateTime" : {
+      "comment" : "A moment object's VoiceOver label: its full date (1) and time (2).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ à %2$@"
           }
         }
       }

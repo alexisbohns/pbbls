@@ -13,6 +13,13 @@ import SwiftUI
 /// completes, `TurnSettle`). For VoiceOver the page's button is the turn; the
 /// card has no custom action. Under Reduce Motion the faces crossfade in 0.15 s
 /// and a drag commits only on release.
+///
+/// A model that brings its own ground (`wearsCardShell` false) has no still
+/// shell: the panel turns alone, its recto the bare object at `width`, its
+/// verso the same `CardVerso` in its own `SpineCardShell` at the same width.
+/// `FaceStack` is unchanged: the panel hugs the object at rest, eases to the
+/// verso's height through the turn, and gives the verso at least the object's
+/// height, so the back is the object's width and never shorter than it.
 struct PebbleCard: View {
     let detail: MomentDetail
     let pebble: MomentDetail.Pebble
@@ -37,6 +44,8 @@ struct PebbleCard: View {
     /// Until the moment has landed (the card drawn from its seed, #1160), the
     /// pan does not turn the card (the page disables its button).
     var turnDisabled = false
+    /// The model to draw; nil resolves the pebble's own (the references and the lab pass one).
+    var model: (any MomentObject.Type)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var layoutDirection
@@ -46,45 +55,65 @@ struct PebbleCard: View {
     private var shownProgress: Double { reduceMotion ? 0 : turn.progress }
 
     var body: some View {
-        SpineCardShell(emotion: palette, polarity: pebble.valence.polarity, intensity: pebble.intensity) {
-            VStack(spacing: 0) {
-                panel
-                    .frame(width: width)
-                    .modifier(CardTurnEffect(progress: shownProgress, rightToLeft: rightToLeft))
-                    .overlay {
-                        if turnByDrag {
-                            TurnPanFallback(
-                                onBegan: { !turnDisabled && print == nil && turn.startDrag() },
-                                onChanged: { dx in
-                                    turn.drag(to: TurnSettle.progress(drag: dx, width: width,
-                                                                      rightToLeft: rightToLeft),
-                                              reduceMotion: reduceMotion)
-                                },
-                                onEnded: { dx, vx in release(translation: dx, velocity: vx) },
-                                onCancelled: { if turn.cancelDrag() { settleBack() } }
-                            )
-                        }
-                    }
-                    // No turning while the card prints.
-                    .allowsHitTesting(print == nil)
+        let type = CardRecto.model(detail: detail, pebble: pebble, given: model)
+        if type.wearsCardShell {
+            SpineCardShell(emotion: palette, polarity: pebble.valence.polarity, intensity: pebble.intensity) {
+                turning(type)
             }
+            .accessibilityElement(children: .contain)
+        } else {
+            turning(type)
+                .accessibilityElement(children: .contain)
         }
-        .accessibilityElement(children: .contain)
     }
 
-    private var panel: some View {
+    private func turning(_ type: any MomentObject.Type) -> some View {
+        VStack(spacing: 0) {
+            panel(type)
+                .frame(width: width)
+                .modifier(CardTurnEffect(progress: shownProgress, rightToLeft: rightToLeft))
+                .overlay {
+                    if turnByDrag {
+                        TurnPanFallback(
+                            onBegan: { !turnDisabled && print == nil && turn.startDrag() },
+                            onChanged: { dx in
+                                turn.drag(to: TurnSettle.progress(drag: dx, width: width,
+                                                                  rightToLeft: rightToLeft),
+                                          reduceMotion: reduceMotion)
+                            },
+                            onEnded: { dx, vx in release(translation: dx, velocity: vx) },
+                            onCancelled: { if turn.cancelDrag() { settleBack() } }
+                        )
+                    }
+                }
+                // No turning while the card prints.
+                .allowsHitTesting(print == nil)
+        }
+    }
+
+    private func panel(_ type: any MomentObject.Type) -> some View {
         FaceStack(face: reduceMotion ? .recto : turn.face,
                   progress: reduceMotion ? (turn.face == .verso ? 1 : 0) : turn.progress) {
             face(.recto) {
                 CardRecto(detail: detail, pebble: pebble, palette: palette, ratio: ratio, width: width,
-                          soulGlyphs: soulGlyphs, soulOrder: soulOrder, focus: focus)
+                          soulGlyphs: soulGlyphs, soulOrder: soulOrder, focus: focus, model: type)
             }
             face(.verso) {
-                CardVerso(pebble: pebble, summary: MomentSummary(detail: detail), palette: palette, width: width,
-                          domains: domains, collectionGlyphs: collectionGlyphs, print: print, stonePress: stonePress,
-                          focus: focus)
+                if type.wearsCardShell {
+                    verso
+                } else {
+                    SpineCardShell(emotion: palette, polarity: pebble.valence.polarity, intensity: pebble.intensity) {
+                        verso
+                    }
+                }
             }
         }
+    }
+
+    private var verso: some View {
+        CardVerso(pebble: pebble, summary: MomentSummary(detail: detail), palette: palette, width: width,
+                  domains: domains, collectionGlyphs: collectionGlyphs, print: print, stonePress: stonePress,
+                  focus: focus)
     }
 
     private func face<Content: View>(_ role: CardFace, @ViewBuilder _ content: () -> Content) -> some View {
