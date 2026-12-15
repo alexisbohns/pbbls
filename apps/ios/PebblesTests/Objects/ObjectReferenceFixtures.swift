@@ -67,9 +67,10 @@ enum ObjectReferenceFixtures {
 
     // MARK: - Snapshots
 
-    static func photo(_ photo: Photo) -> MomentObjectSnapshot {
+    /// One of the three photos at `intensity` (1 draws the narrowest on the Path).
+    static func photo(_ photo: Photo, intensity: Int = 2) -> MomentObjectSnapshot {
         snapshot(id: 1 + (Photo.allCases.firstIndex(of: photo) ?? 0), name: photo.title, photo: photo,
-                 positiveness: photo.positiveness, intensity: 2, emotion: photo.emotion,
+                 positiveness: photo.positiveness, intensity: intensity, emotion: photo.emotion,
                  glyphFrom: photo.glyph, souls: photo.souls)
     }
 

@@ -10801,6 +10801,24 @@
         }
       }
     },
+    "Old print" : {
+      "comment" : "Name of the old print moment object model: a black-and-white photograph in a black frame",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Old print"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vieux tirage"
+          }
+        }
+      }
+    },
     "Only you can see this one." : {
       "extractionState" : "manual",
       "localizations" : {
