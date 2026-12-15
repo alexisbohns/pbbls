@@ -43,6 +43,7 @@ struct SettingsSheet: View {
     @State private var isPresentingIconLab = false
     @State private var isPresentingFilterLab = false
     @State private var isPresentingVoiceMachineLab = false
+    @State private var isPresentingMomentObjectLab = false
     #endif
     /// Delete account: its dialogs, recent sign-in and the edge-function call (#1533).
     @State private var deletion = AccountDeletion()
@@ -202,6 +203,9 @@ struct SettingsSheet: View {
             }
             .fullScreenCover(isPresented: $isPresentingVoiceMachineLab) {
                 VoiceMachineLabView()
+            }
+            .fullScreenCover(isPresented: $isPresentingMomentObjectLab) {
+                MomentObjectLabView()
             }
             #endif
             .accountDeletion(
@@ -535,6 +539,17 @@ struct SettingsSheet: View {
                     Text(verbatim: "Voice machine")
                 } icon: {
                     PbblsGlyphView(.waveform, .row)
+                }
+            }
+            .buttonStyle(.plain)
+            .pebblesListRow(position: .middle)
+            Button {
+                isPresentingMomentObjectLab = true
+            } label: {
+                Label {
+                    Text(verbatim: "Moment objects")
+                } icon: {
+                    PbblsGlyphView(.postcard, .row)
                 }
             }
             .buttonStyle(.plain)
