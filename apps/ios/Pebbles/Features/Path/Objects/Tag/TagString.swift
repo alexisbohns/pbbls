@@ -144,34 +144,50 @@ struct TagString: Shape {
                 last = to
                 visit(to, true)
             case .line(let to):
-                let from = last ?? to
-                let count = max(1, Int(hypot(to.x - from.x, to.y - from.y) / step))
+                let from: CGPoint = last ?? to
+                let length: CGFloat = hypot(to.x - from.x, to.y - from.y)
+                let count: Int = max(1, Int(length / step))
                 for index in 1...count {
-                    let f = CGFloat(index) / CGFloat(count)
-                    visit(CGPoint(x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * f), false)
+                    visit(lerp(from, to, CGFloat(index) / CGFloat(count)), false)
                 }
                 last = to
             case .quadCurve(let to, let control):
-                let from = last ?? to
+                let from: CGPoint = last ?? to
                 for index in 1...64 {
-                    let f = CGFloat(index) / 64, g = 1 - f
-                    visit(CGPoint(x: g * g * from.x + 2 * g * f * control.x + f * f * to.x,
-                                  y: g * g * from.y + 2 * g * f * control.y + f * f * to.y), false)
+                    let f: CGFloat = CGFloat(index) / 64
+                    let g: CGFloat = 1 - f
+                    let a: CGFloat = g * g
+                    let b: CGFloat = 2 * g * f
+                    let c: CGFloat = f * f
+                    let x: CGFloat = a * from.x + b * control.x + c * to.x
+                    let y: CGFloat = a * from.y + b * control.y + c * to.y
+                    visit(CGPoint(x: x, y: y), false)
                 }
                 last = to
             case .curve(let to, let control1, let control2):
-                let from = last ?? to
+                let from: CGPoint = last ?? to
                 for index in 1...96 {
-                    let f = CGFloat(index) / 96, g = 1 - f
-                    let a = g * g * g, b = 3 * g * g * f, c = 3 * g * f * f, d = f * f * f
-                    visit(CGPoint(x: a * from.x + b * control1.x + c * control2.x + d * to.x,
-                                  y: a * from.y + b * control1.y + c * control2.y + d * to.y), false)
+                    let f: CGFloat = CGFloat(index) / 96
+                    let g: CGFloat = 1 - f
+                    let a: CGFloat = g * g * g
+                    let b: CGFloat = 3 * g * g * f
+                    let c: CGFloat = 3 * g * f * f
+                    let d: CGFloat = f * f * f
+                    let x: CGFloat = a * from.x + b * control1.x + c * control2.x + d * to.x
+                    let y: CGFloat = a * from.y + b * control1.y + c * control2.y + d * to.y
+                    visit(CGPoint(x: x, y: y), false)
                 }
                 last = to
             case .closeSubpath:
                 break
             }
         }
+    }
+
+    private static func lerp(_ from: CGPoint, _ to: CGPoint, _ f: CGFloat) -> CGPoint {
+        let x: CGFloat = from.x + (to.x - from.x) * f
+        let y: CGFloat = from.y + (to.y - from.y) * f
+        return CGPoint(x: x, y: y)
     }
 
     /// Twice round the print, knotted on its face, then to the eyelet.
