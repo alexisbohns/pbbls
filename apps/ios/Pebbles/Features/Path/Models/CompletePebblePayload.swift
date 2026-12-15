@@ -14,13 +14,16 @@ struct CompletePebblePayload: Encodable, Equatable {
     var domainIds: [UUID]?
     var soulIds: [UUID]?
     var collectionIds: [UUID]?
+    /// The card model's slug. Nil omits the key, and `complete_pebble` keeps
+    /// the stored skin (absent or null means keep).
+    var skin: String?
 
     init(momentId: UUID) {
         self.momentId = momentId
     }
 
     private enum CodingKeys: String, CodingKey {
-        case intensity, positiveness, visibility
+        case intensity, positiveness, visibility, skin
         case momentId = "moment_id"
         case emotionId = "emotion_id"
         case domainIds = "domain_ids"
@@ -39,6 +42,7 @@ struct CompletePebblePayload: Encodable, Equatable {
         try container.encodeIfPresent(lower(domainIds), forKey: .domainIds)
         try container.encodeIfPresent(lower(soulIds), forKey: .soulIds)
         try container.encodeIfPresent(lower(collectionIds), forKey: .collectionIds)
+        try container.encodeIfPresent(skin, forKey: .skin)
     }
 }
 

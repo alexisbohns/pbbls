@@ -13,7 +13,8 @@ extension MomentDetail {
             guard let emotion = summary.emotion else { return nil }
             pebble = Pebble(id: summary.id, intensity: summary.intensity, positiveness: summary.positiveness,
                             visibility: summary.visibility, emotion: emotion, glyph: summary.glyph, domains: [],
-                            souls: summary.souls.map { SoulRef(id: $0.id, name: $0.name) }, collections: [])
+                            souls: summary.souls.map { SoulRef(id: $0.id, name: $0.name) }, collections: [],
+                            skin: summary.skin)
         }
         id = seed.id
         userId = Self.unknownUser
@@ -34,7 +35,8 @@ extension MomentDetail {
 
 extension MomentDetail.Pebble {
     init(id: UUID, intensity: Int, positiveness: Int, visibility: Visibility, emotion: EmotionRef, glyph: PebbleGlyph?,
-         domains: [DomainRef], souls: [MomentDetail.SoulRef], collections: [MomentDetail.CollectionRef]) {
+         domains: [DomainRef], souls: [MomentDetail.SoulRef], collections: [MomentDetail.CollectionRef],
+         skin: String? = nil) {
         self.id = id
         self.intensity = intensity
         self.positiveness = positiveness
@@ -44,5 +46,6 @@ extension MomentDetail.Pebble {
         self.domains = domains
         self.souls = souls
         self.collections = collections
+        self.skin = skin
     }
 }

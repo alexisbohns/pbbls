@@ -45,11 +45,14 @@ struct MomentDetail: Identifiable, Decodable, Hashable {
         let domains: [DomainRef]
         let souls: [SoulRef]
         let collections: [CollectionRef]
+        /// `pebble.skin`, the card model's slug, raw: nil when absent or null;
+        /// an unknown slug is kept as sent.
+        let skin: String?
 
         var valence: Valence { Valence.resolved(positiveness: positiveness, intensity: intensity) }
 
         private enum CodingKeys: String, CodingKey {
-            case id, intensity, positiveness, visibility, emotion, glyph, domains, souls, collections
+            case id, intensity, positiveness, visibility, emotion, glyph, domains, souls, collections, skin
         }
 
         init(from decoder: Decoder) throws {
@@ -63,6 +66,7 @@ struct MomentDetail: Identifiable, Decodable, Hashable {
             domains = try container.decodeIfPresent([DomainRef].self, forKey: .domains) ?? []
             souls = try container.decodeIfPresent([SoulRef].self, forKey: .souls) ?? []
             collections = try container.decodeIfPresent([CollectionRef].self, forKey: .collections) ?? []
+            skin = try container.decodeIfPresent(String.self, forKey: .skin)
         }
     }
 

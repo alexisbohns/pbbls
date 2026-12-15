@@ -15,12 +15,18 @@ struct MomentSummary: Identifiable, Decodable, Hashable {
         /// Ordered by name, as the server sends them (#1121). `[]` on a row
         /// from before #1121, so an older payload still decodes.
         let souls: [PathSoul]
+        /// `pebble.skin`, the card model's slug, raw: nil on a row from before
+        /// the column and on a pebble that never chose one. An unknown slug
+        /// is kept as sent; resolving it to a model is the reader's job.
+        /// A `var`, so the memberwise initialiser takes it last with a nil
+        /// default and the Spine's fixtures compile unchanged.
+        var skin: String?
 
         var valence: Valence { Valence.resolved(positiveness: positiveness, intensity: intensity) }
 
         // swiftlint:disable:next nesting
         fileprivate enum CodingKeys: String, CodingKey {
-            case id, intensity, positiveness, visibility, emotion, glyph, souls
+            case id, intensity, positiveness, visibility, emotion, glyph, souls, skin
         }
     }
 
@@ -32,6 +38,9 @@ struct MomentSummary: Identifiable, Decodable, Hashable {
     let pebble: PebbleSummary?
     /// `path_moments.has_voice`; a row from before voice notes reads `false`.
     let hasVoice: Bool
+    /// `path_moments.excerpt`: the start of the note, cut on a word, or nil
+    /// (no note, or a row from before the column).
+    let excerpt: String?
 
     var isCompleted: Bool { pebble != nil }
 
@@ -41,6 +50,7 @@ struct MomentSummary: Identifiable, Decodable, Hashable {
         case createdAt = "created_at"
         case firstSnapPath = "first_snap_path"
         case hasVoice = "has_voice"
+        case excerpt
     }
 
     init(
@@ -50,7 +60,8 @@ struct MomentSummary: Identifiable, Decodable, Hashable {
         createdAt: Date,
         firstSnapPath: String?,
         pebble: PebbleSummary?,
-        hasVoice: Bool = false
+        hasVoice: Bool = false,
+        excerpt: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -59,6 +70,7 @@ struct MomentSummary: Identifiable, Decodable, Hashable {
         self.firstSnapPath = firstSnapPath
         self.pebble = pebble
         self.hasVoice = hasVoice
+        self.excerpt = excerpt
     }
 
     init(from decoder: Decoder) throws {
@@ -70,6 +82,7 @@ struct MomentSummary: Identifiable, Decodable, Hashable {
         firstSnapPath = try container.decodeIfPresent(String.self, forKey: .firstSnapPath)
         pebble = try container.decodeIfPresent(PebbleSummary.self, forKey: .pebble)
         hasVoice = try container.decodeIfPresent(Bool.self, forKey: .hasVoice) ?? false
+        excerpt = try container.decodeIfPresent(String.self, forKey: .excerpt)
     }
 }
 
@@ -85,5 +98,6 @@ extension MomentSummary.PebbleSummary {
         emotion = try container.decodeIfPresent(EmotionRef.self, forKey: .emotion)
         glyph = try container.decodeIfPresent(PebbleGlyph.self, forKey: .glyph)
         souls = try container.decodeIfPresent([PathSoul].self, forKey: .souls) ?? []
+        skin = try container.decodeIfPresent(String.self, forKey: .skin)
     }
 }
