@@ -7,7 +7,7 @@ enum MomentObjects {
     /// Every model, in registry order: the order `resolve` searches and the
     /// lab lists them in. Not the picker's order (stack 3 sets that).
     static let all: [any MomentObject.Type] = [ClassicObject.self, InstantObject.self, OldPrintObject.self,
-                                                 TagObject.self, TelegramObject.self]
+                                                 TagObject.self, TelegramObject.self, CassetteObject.self]
 
     /// The snapshot is only built when the slug names a model other than
     /// `classic` (its needs are checked on it): a nil, `classic` or unknown
