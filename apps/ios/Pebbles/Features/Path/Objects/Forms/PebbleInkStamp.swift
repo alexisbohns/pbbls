@@ -128,7 +128,8 @@ extension GraphicsContext {
         context.translateBy(x: rect.midX, y: rect.midY)
         var fade = context
         let reach = max(rect.width, rect.height) / 2
-        let toward = CGPoint(x: cos(wear.light) * reach, y: sin(wear.light) * reach)
+        let light = CGFloat(wear.light)
+        let toward = CGPoint(x: cos(light) * reach, y: sin(light) * reach)
         // Only the alpha cuts; the role is any opaque one.
         let cut = Color.pebbles.onSurface
         let loss = PebbleMarkGeometry.pressureLoss
