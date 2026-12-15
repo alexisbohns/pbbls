@@ -125,7 +125,7 @@ struct TagString: Shape {
             travelled -= step
             guard travelled <= 0 else { return }
             travelled += spacing
-            let angle = atan2(dy, dx) + slant
+            let angle: CGFloat = atan2(dy, dx) + CGFloat(slant)
             let ux = cos(angle) * half, uy = sin(angle) * half
             hatches.move(to: CGPoint(x: point.x - ux, y: point.y - uy))
             hatches.addLine(to: CGPoint(x: point.x + ux, y: point.y + uy))

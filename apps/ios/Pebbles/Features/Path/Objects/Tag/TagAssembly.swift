@@ -150,7 +150,7 @@ enum TagAssembly {
     /// `point` turned by `degrees` (clockwise on screen, as `rotationEffect`) about `centre`.
     static func rotate(_ point: CGPoint, about centre: CGPoint, degrees: Double) -> CGPoint {
         guard degrees != 0 else { return point }
-        let angle = degrees * .pi / 180
+        let angle = CGFloat(degrees) * .pi / 180
         let dx = point.x - centre.x, dy = point.y - centre.y
         return CGPoint(x: centre.x + dx * cos(angle) - dy * sin(angle),
                        y: centre.y + dx * sin(angle) + dy * cos(angle))
