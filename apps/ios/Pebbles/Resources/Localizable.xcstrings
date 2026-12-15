@@ -15412,6 +15412,24 @@
         }
       }
     },
+    "Tag" : {
+      "comment" : "Name of the tag moment object model: a kraft luggage tag on a string, with the pebble laid on it",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Étiquette"
+          }
+        }
+      }
+    },
     "Take a photo" : {
       "extractionState" : "manual",
       "localizations" : {

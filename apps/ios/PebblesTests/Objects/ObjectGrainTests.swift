@@ -105,6 +105,18 @@ struct ObjectGrainTests {
         #expect(ObjectGrain.tiles(for: []).isEmpty)
     }
 
+    @Test("a Path with a tag makes the tag's tiles, and only those")
+    func tagMakesItsTiles() async {
+        let moments = [Self.moment(skin: nil), Self.moment(skin: "classic"), Self.moment(skin: TagObject.slug)]
+        let kinds = MomentObjects.grains(for: moments)
+        #expect(kinds == [.kraft, .fibre, .paper])
+        ObjectGrain.forgetTiles()
+        // Paper, fibre, and kraft's two passes: no plastic.
+        #expect(Set(ObjectGrain.missing(kinds)) == Set(ObjectGrain.tiles.filter { $0.kind != .plastic }))
+        await ObjectGrain.prewarm(kinds)?.value
+        #expect(ObjectGrain.missing(kinds).isEmpty)
+    }
+
     /// The tile is an alpha mask: where kraft's specks are, it is nearly
     /// opaque, so they print dark; they are few, or the kraft reads as dirt.
     @Test("kraft's specks are opaque in the mask, and rare")
