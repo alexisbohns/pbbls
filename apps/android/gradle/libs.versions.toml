@@ -37,7 +37,7 @@ screenshot = { strictly = "0.0.1-alpha16" }
 # The validation API moved to alpha17 on 2026-10-30 before the plugin did (#1341):
 # Android Lint's GradleDependency check fails the build on the older library,
 # so it is pinned on its own until the plugin catches up.
-screenshotValidationApi = { strictly = "0.0.1-alpha17" }
+screenshotValidationApi = { strictly = "0.0.1-alpha18" }
 # Entry funnel (sub-project C). supabase-kt is the auth/data client; it needs a
 # Ktor engine on the classpath — supabase-kt 3.1.4 is built against Ktor 3.1.2,
 # so the OkHttp engine is pinned to the same version to avoid Ktor version skew.
