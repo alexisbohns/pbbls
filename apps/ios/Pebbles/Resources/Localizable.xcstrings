@@ -9505,6 +9505,24 @@
         }
       }
     },
+    "Instant print" : {
+      "comment" : "Name of the instant print moment object model",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instant print"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instantané"
+          }
+        }
+      }
+    },
     "Invitation" : {
       "extractionState" : "manual",
       "localizations" : {
