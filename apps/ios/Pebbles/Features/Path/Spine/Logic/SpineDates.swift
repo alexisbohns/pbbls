@@ -65,6 +65,11 @@ enum SpineDates {
         format(date, "EEEdMMMy", calendar, locale)
     }
 
+    /// "08/03/2026", "03/08/2026": a film edge's numeric date, two-digit day and month (#1751).
+    static func numericDate(_ date: Date, calendar: Calendar, locale: Locale) -> String {
+        format(date, "ddMMyyyy", calendar, locale)
+    }
+
     /// "10:15 AM", "10:15": a moment's time on the locale's clock.
     static func time(_ date: Date, calendar: Calendar, locale: Locale) -> String {
         format(date, "jmm", calendar, locale)
