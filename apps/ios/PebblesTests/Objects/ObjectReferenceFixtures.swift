@@ -98,6 +98,14 @@ enum ObjectReferenceFixtures {
                  glyphFrom: "Forest walk, all of us", souls: 8, excerpt: MomentExcerpt.make(note + " " + note))
     }
 
+    /// A moment of words alone (the telegram's): its title, its note cut as the
+    /// database cuts it, and the first `souls` of the picnic's souls. Ids from 20.
+    static func words(id: Int, name: String?, note: String?, souls: Int = 0, positiveness: Int = 0,
+                      emotion: String = "peaceful") -> MomentObjectSnapshot {
+        snapshot(id: 20 + id, name: name, photo: nil, positiveness: positiveness, intensity: 2, emotion: emotion,
+                 glyphFrom: "Said no to the extra project", souls: souls, excerpt: MomentExcerpt.make(note))
+    }
+
     static var emojiTitle: MomentObjectSnapshot {
         snapshot(id: 13, name: "🎉🎉🎉", photo: .landscape, positiveness: 1, intensity: 2, emotion: "joyful",
                  glyphFrom: "Forest walk, all of us", souls: 2)
