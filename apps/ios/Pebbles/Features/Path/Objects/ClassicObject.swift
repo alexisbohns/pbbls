@@ -12,6 +12,8 @@ import SwiftUI
 /// `SpineEntry`, the Path's text line.
 struct ClassicObject: MomentObject {
     static let slug = "classic"
+    static let displayName: LocalizedStringResource = "Card"
+    static let wearsCardShell = true
     static let needs = MomentObjectNeeds(photo: .either, words: false, voice: false)
 
     /// The Spine card at its intensity's cap, width over height, from

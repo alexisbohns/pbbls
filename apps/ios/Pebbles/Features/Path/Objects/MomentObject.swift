@@ -9,11 +9,26 @@ protocol MomentObject: View {
     /// A stable slug, stored in `pebbles.skin`: `classic`, `instant`, `old-print`,
     /// `tag`, `telegram`, `cassette`.
     static var slug: String { get }
+    /// The model's name as the picker and the lab show it.
+    static var displayName: LocalizedStringResource { get }
+    /// True for a model drawn on the white card shell (`SpineCardShell`), as
+    /// today's card is; a model that brings its own ground (paper, a print, a
+    /// tag) is drawn bare by the hosts. Defaults to false.
+    static var wearsCardShell: Bool { get }
     /// What a moment must have for this model to draw it.
     static var needs: MomentObjectNeeds { get }
+    /// The material grains the model draws (`ObjectGrainLayer`), so the Path
+    /// makes only those tiles, and none for a Path of today's cards. Defaults
+    /// to none.
+    static var grains: [ObjectGrain] { get }
     /// The natural aspect, width over height, for this snapshot and its photo ratio.
     static func aspect(for snapshot: MomentObjectSnapshot) -> CGFloat
     init(snapshot: MomentObjectSnapshot, width: CGFloat, context: MomentObjectContext)
+}
+
+extension MomentObject {
+    static var wearsCardShell: Bool { false }
+    static var grains: [ObjectGrain] { [] }
 }
 
 /// What a model requires of a moment: a photo (required, forbidden or either),

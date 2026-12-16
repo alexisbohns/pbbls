@@ -9,14 +9,15 @@ import UIKit
 @Suite("PebbleCard height")
 @MainActor
 struct PebbleCardHeightTests {
-    private func height(of detail: MomentDetail, face: CardFace, progress: Double = 0) throws -> CGFloat {
+    private func height(of detail: MomentDetail, face: CardFace, progress: Double = 0,
+                        model: (any MomentObject.Type)? = nil) throws -> CGFloat {
         let pebble = try #require(detail.pebble)
         let card = PebbleCard(
             detail: detail, pebble: pebble, palette: HeldCardFixtures.joy,
             ratio: detail.snaps.first.flatMap { HeldCardFixtures.ratio($0.storagePath) },
             width: CardLayout.cardWidth(available: ReferenceConfig.phoneWidth), domains: HeldCardFixtures.domains,
             collectionGlyphs: HeldCardFixtures.collectionGlyphs, soulGlyphs: HeldCardFixtures.soulGlyphs,
-            soulOrder: [], turn: CardTurnModel(face: face, progress: progress), turnByDrag: false)
+            soulOrder: [], turn: CardTurnModel(face: face, progress: progress), turnByDrag: false, model: model)
             .environment(\.spineSnapSource, SpineFixturePhotos.source)
         let host = UIHostingController(rootView: card)
         return host.sizeThatFits(in: CGSize(width: ReferenceConfig.phoneWidth, height: .infinity)).height
@@ -45,5 +46,18 @@ struct PebbleCardHeightTests {
         #expect(abs(held - verso) < 1)
         let back = try height(of: HeldCardFixtures.fullPage, face: .verso, progress: 0.75)
         #expect(abs(back - early) < 1)
+    }
+
+    /// A model with its own ground has no shell around the panel: at rest the
+    /// card is the object's own height, and the turn still eases to the verso.
+    @Test("a bare object: the recto is the object, the turn eases to the verso")
+    func bareObject() throws {
+        let width = CardLayout.cardWidth(available: ReferenceConfig.phoneWidth)
+        let recto = try height(of: HeldCardFixtures.f1, face: .recto, model: BareStubObject.self)
+        #expect(abs(recto - width / BareStubObject.shape) < 0.5)
+        let verso = try height(of: HeldCardFixtures.f1, face: .verso, model: BareStubObject.self)
+        #expect(verso >= recto)
+        let early = try height(of: HeldCardFixtures.f1, face: .recto, progress: 0.25, model: BareStubObject.self)
+        #expect(abs(early - (recto + verso) / 2) < 1)
     }
 }

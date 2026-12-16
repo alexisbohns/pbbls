@@ -16,6 +16,8 @@ struct HeldCardStill: View {
     var width: CGFloat = ReferenceConfig.phoneWidth
     /// The page's blocks under the card: the date row and its turn, the note, the voice and the privacy.
     var showsBlocks = true
+    /// The model the card draws; nil resolves the pebble's own.
+    var model: (any MomentObject.Type)?
 
     @Environment(\.colorScheme) private var scheme
 
@@ -30,7 +32,7 @@ struct HeldCardStill: View {
                            ratio: detail.snaps.first.flatMap { HeldCardFixtures.ratio($0.storagePath) },
                            width: CardLayout.cardWidth(available: width), domains: HeldCardFixtures.domains,
                            collectionGlyphs: HeldCardFixtures.collectionGlyphs, soulGlyphs: HeldCardFixtures.soulGlyphs,
-                           soulOrder: [], turn: turn, turnByDrag: false)
+                           soulOrder: [], turn: turn, turnByDrag: false, model: model)
                     .frame(maxWidth: .infinity)
                 if showsBlocks {
                     blocks(pebble, turn: turn)
