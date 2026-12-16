@@ -4353,6 +4353,24 @@
         }
       }
     },
+    "Cassette" : {
+      "comment" : "Name of the cassette moment object model: a compact audio cassette with a handwritten label, for a moment with a voice recording",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cassette"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cassette"
+          }
+        }
+      }
+    },
     "Change photo" : {
       "extractionState" : "manual",
       "localizations" : {

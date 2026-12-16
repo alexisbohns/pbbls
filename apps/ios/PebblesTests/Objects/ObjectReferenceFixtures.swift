@@ -106,6 +106,15 @@ enum ObjectReferenceFixtures {
                  glyphFrom: "Said no to the extra project", souls: souls, excerpt: MomentExcerpt.make(note))
     }
 
+    /// A moment with a voice (the cassette's): its title, the first `souls` of
+    /// the picnic's souls, and a photo when given (a cassette refuses it). Ids from 30.
+    static func voice(id: Int, name: String?, souls: Int = 0, photo: Photo? = nil, positiveness: Int = -1,
+                      emotion: String = "sad", glyphFrom: String? = "Grandma’s call went quiet")
+        -> MomentObjectSnapshot {
+        snapshot(id: 30 + id, name: name, photo: photo, positiveness: positiveness, intensity: 2, emotion: emotion,
+                 glyphFrom: glyphFrom, souls: souls, hasVoice: true)
+    }
+
     static var emojiTitle: MomentObjectSnapshot {
         snapshot(id: 13, name: "🎉🎉🎉", photo: .landscape, positiveness: 1, intensity: 2, emotion: "joyful",
                  glyphFrom: "Forest walk, all of us", souls: 2)
