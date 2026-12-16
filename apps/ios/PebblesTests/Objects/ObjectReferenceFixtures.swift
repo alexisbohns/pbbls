@@ -91,6 +91,13 @@ enum ObjectReferenceFixtures {
                  glyphFrom: "Forest walk, all of us", souls: 8, excerpt: MomentExcerpt.make(note))
     }
 
+    /// The longest case on a model that takes no photo, or takes one optionally: a
+    /// 120-character title, eight souls and a full 160-character excerpt.
+    static func longest(photo: Photo?) -> MomentObjectSnapshot {
+        snapshot(id: 15, name: longTitle, photo: photo, positiveness: 1, intensity: 3, emotion: "joyful",
+                 glyphFrom: "Forest walk, all of us", souls: 8, excerpt: MomentExcerpt.make(note + " " + note))
+    }
+
     static var emojiTitle: MomentObjectSnapshot {
         snapshot(id: 13, name: "🎉🎉🎉", photo: .landscape, positiveness: 1, intensity: 2, emotion: "joyful",
                  glyphFrom: "Forest walk, all of us", souls: 2)
