@@ -133,7 +133,7 @@ After it, **the flow lands on the object**: it dismisses and opens the moment's 
 ### The Path without the rail
 
 - The 1 pt line, the stones on it and the leaders go. A day opens with a label line (weekday, day number, in the Spine's label type); its objects follow, centred in the full column with the page margins. Objects sit straight, no tilt.
-- ~~A moment with no pebble keeps today's entry drawing, in the full column.~~ Amended 2026-12-17: a moment with no pebble is an object too, drawn as its proposal without the pebble's mark. Every moment on the Path is therefore an object; the text line (`SpineEntry`) is only drawn for a stored `classic` with no photo. How a bare moment opens is the last open call below.
+- ~~A moment with no pebble keeps today's entry drawing, in the full column.~~ Amended 2026-12-17: a moment with no pebble is an object too, drawn as its proposal without the pebble's mark. Every moment on the Path is therefore an object; the text line (`SpineEntry`) is only drawn for a stored `classic` with no photo. How a bare moment opens: see "How a bare moment opens" below (its object flies to its page).
 - **Week calendar** (calls taken 2026-12-17: beside the Contents tile, not instead of it; an empty week draws none): the first row of each week page. Seven columns: the day's stone (flat form, the day's most intense pebble; a small count when the day holds more), weekday initial, day number. An empty day shows a dotted outline. Tapping a day scrolls to it. It replaces nothing above the pager.
 - The frame registry, the hide-while-open rule and the flight keep their contract; the source rect is the object's frame.
 - Until part 3, the rail-less layout is the only one; part 2 does not budget a second layout. If it disappoints on the device, that is a new decision with the maintainer (the likely answer being the models on today's rail, board j1), not a silent fallback.
@@ -144,9 +144,9 @@ After it, **the flow lands on the object**: it dismisses and opens the moment's 
 
 A per-device preference `path.layout` in Settings, next to the other Path and Home choices: "Avec le rail" or "Sans rail", default without (confirmed 2026-12-17). With the rail, objects sit in the rail's column as on board j1. A third value, passe-partout frames (board j3), is added only if the maintainer still wants it once the models are on the device: a frame around an object that is already an object may not hold.
 
-## Open call (2026-12-17): how a bare moment opens
+## How a bare moment opens (decided 2026-12-18: the second way)
 
-A moment with no pebble is now an object on the Path, but its page (part 1, "Bare moment") holds no object. Two ways, to be settled by the maintainer before stack 4's bare-moment part is built:
+A moment with no pebble is now an object on the Path, but its page (part 1, "Bare moment") held no object. Two ways were weighed; **the maintainer picked the second** (the bare page shows its object, which flies to it):
 
 - **Push, as today.** The object on the Path opens the bare page with the usual push; no flight. Smallest change; breaks "the opened object is the Path object" for bare moments only.
 - **The bare page shows its object.** The unsealed object sits at the top of the bare page, the Path object flies to it, the page blocks follow as for a pebble (no turn: there is no verso). The print of a completion becomes the pebble's mark landing on the object, in the model chosen on "Sa carte". One page shape for every moment; more work in stack 4.
