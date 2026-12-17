@@ -4,36 +4,25 @@ import app.pbbls.android.core.data.voice.VoicePlayerState
 import app.pbbls.android.core.data.voice.VoiceRecorderState
 import app.pbbls.android.core.model.AttachedVoice
 
-enum class VoiceMachinePhase {
-    EMPTY,
-    RECORDING,
-    RECORDED,
-    PLAYING,
-    PAUSED,
-    FINISHED,
-    UPLOADING,
-    UPLOAD_FAILED,
-    LOADING,
-    UNAVAILABLE,
-    DENIED,
+enum class VoiceMachinePhase(
+    /** What the phase accepts. The state still drops what its own context cannot do. */
+    val accepts: Set<VoiceMachineIntent>,
+) {
+    EMPTY(setOf(VoiceMachineIntent.RECORD)),
+    RECORDING(setOf(VoiceMachineIntent.STOP)),
+    RECORDED(setOf(VoiceMachineIntent.PLAY, VoiceMachineIntent.REDO)),
+    PLAYING(setOf(VoiceMachineIntent.PAUSE, VoiceMachineIntent.STOP, VoiceMachineIntent.REDO)),
+    PAUSED(setOf(VoiceMachineIntent.PLAY, VoiceMachineIntent.STOP, VoiceMachineIntent.REDO)),
+    FINISHED(setOf(VoiceMachineIntent.PLAY, VoiceMachineIntent.REDO)),
+    UPLOADING(setOf(VoiceMachineIntent.PLAY, VoiceMachineIntent.REDO)),
+    UPLOAD_FAILED(setOf(VoiceMachineIntent.RETRY_UPLOAD, VoiceMachineIntent.PLAY, VoiceMachineIntent.REDO)),
+    LOADING(emptySet()),
+    UNAVAILABLE(setOf(VoiceMachineIntent.RECORD, VoiceMachineIntent.REDO)),
+    DENIED(emptySet()),
     ;
 
     /** The tape runs: the only phases the frame clock runs in. */
     val isMoving: Boolean get() = this == RECORDING || this == PLAYING
-
-    /** What the phase accepts. The state still drops what its own context cannot do. */
-    val accepts: Set<VoiceMachineIntent>
-        get() =
-            when (this) {
-                EMPTY -> setOf(VoiceMachineIntent.RECORD)
-                RECORDING -> setOf(VoiceMachineIntent.STOP)
-                RECORDED, FINISHED, UPLOADING -> setOf(VoiceMachineIntent.PLAY, VoiceMachineIntent.REDO)
-                PLAYING -> setOf(VoiceMachineIntent.PAUSE, VoiceMachineIntent.STOP, VoiceMachineIntent.REDO)
-                PAUSED -> setOf(VoiceMachineIntent.PLAY, VoiceMachineIntent.STOP, VoiceMachineIntent.REDO)
-                UPLOAD_FAILED -> setOf(VoiceMachineIntent.RETRY_UPLOAD, VoiceMachineIntent.PLAY, VoiceMachineIntent.REDO)
-                UNAVAILABLE -> setOf(VoiceMachineIntent.RECORD, VoiceMachineIntent.REDO)
-                LOADING, DENIED -> emptySet()
-            }
 }
 
 /** What a machine can be asked. Removing a voice is the screen's, and there is no seeking in a minute. */

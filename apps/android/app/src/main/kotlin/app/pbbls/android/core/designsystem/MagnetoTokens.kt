@@ -16,6 +16,12 @@ object MagnetoRadii {
     const val KEY = 13f
     const val HEAD_TOP = 3f
     const val HEAD_FOOT = 1f
+    const val GRILLE = 3f
+    const val STOP_GLYPH = 1.4f
+    const val PAUSE_GLYPH = 1f
+
+    /** In the reel's own units. */
+    const val HUB_TAB = 0.6f
 }
 
 /**

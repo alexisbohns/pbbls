@@ -2,7 +2,6 @@ package app.pbbls.android.features.path.voice.machine.magneto
 
 import app.pbbls.android.features.path.voice.machine.VoiceMachinePhase
 import app.pbbls.android.features.path.voice.machine.VoiceMachinePhase.EMPTY
-import app.pbbls.android.features.path.voice.machine.VoiceMachinePhase.PAUSED
 import app.pbbls.android.features.path.voice.machine.VoiceMachinePhase.PLAYING
 import app.pbbls.android.features.path.voice.machine.VoiceMachinePhase.RECORDED
 import app.pbbls.android.features.path.voice.machine.VoiceMachinePhase.RECORDING
@@ -27,8 +26,8 @@ class MagnetoTapeTest {
         durationMs: Int = 42_000,
     ) {
         val snapshot = machineSnapshot(phase, elapsedMs, durationMs)
-        assertEquals("$message: supply", radius(supplySeconds), MagnetoTape.supplyRadius(snapshot), close)
-        assertEquals("$message: take-up", radius(takeUpSeconds), MagnetoTape.takeUpRadius(snapshot), close)
+        assertEquals("$message: supply", radius(supplySeconds), MagnetoTape.supplyRadius(snapshot.lengthMs, elapsedMs), close)
+        assertEquals("$message: take-up", radius(takeUpSeconds), MagnetoTape.takeUpRadius(snapshot.lengthMs, elapsedMs), close)
     }
 
     @Test
@@ -68,16 +67,15 @@ class MagnetoTapeTest {
     }
 
     @Test
-    fun `the reels turn 120 degrees a second and hold their angle in a pause`() {
-        assertEquals(300f, MagnetoTape.degrees(machineSnapshot(RECORDING, 2_500), reduceMotion = false), close)
-        assertEquals(240f, MagnetoTape.degrees(machineSnapshot(PLAYING, 5_000), reduceMotion = false), close)
-        assertEquals(240f, MagnetoTape.degrees(machineSnapshot(PAUSED, 5_000), reduceMotion = false), close)
-        assertEquals(0f, MagnetoTape.degrees(machineSnapshot(RECORDED), reduceMotion = false), close)
+    fun `the reels turn 120 degrees a second`() {
+        assertEquals(300f, MagnetoTape.degrees(2_500, reduceMotion = false), close)
+        assertEquals(240f, MagnetoTape.degrees(5_000, reduceMotion = false), close)
+        assertEquals(0f, MagnetoTape.degrees(0, reduceMotion = false), close)
     }
 
     @Test
     fun `reduced motion keeps the reels still`() {
-        assertEquals(0f, MagnetoTape.degrees(machineSnapshot(RECORDING, 20_500), reduceMotion = true), close)
-        assertEquals(0f, MagnetoTape.degrees(machineSnapshot(PLAYING, 5_300), reduceMotion = true), close)
+        assertEquals(0f, MagnetoTape.degrees(20_500, reduceMotion = true), close)
+        assertEquals(0f, MagnetoTape.degrees(5_300, reduceMotion = true), close)
     }
 }

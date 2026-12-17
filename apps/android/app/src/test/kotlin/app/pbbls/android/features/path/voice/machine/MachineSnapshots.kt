@@ -13,19 +13,15 @@ internal fun machineSnapshot(
     val recording = phase == VoiceMachinePhase.RECORDING
     val hasVoice =
         phase !in setOf(VoiceMachinePhase.EMPTY, VoiceMachinePhase.DENIED, VoiceMachinePhase.UNAVAILABLE)
-    val length =
-        if (recording) {
-            elapsedMs
-        } else if (hasVoice) {
-            durationMs
-        } else {
-            0
-        }
     return VoiceMachineSnapshot(
         phase = phase,
-        elapsedMs = elapsedMs,
-        durationMs = length,
-        remainingMs = if (recording) VoiceLimits.MAX_MS - elapsedMs else length - elapsedMs,
+        elapsedSeconds = elapsedMs / 1_000,
+        lengthMs =
+            when {
+                recording -> VoiceLimits.MAX_MS
+                hasVoice -> durationMs
+                else -> 0
+            },
         canRecord = canRecord && VoiceMachineIntent.RECORD in phase.accepts,
         canPlay = VoiceMachineIntent.PLAY in phase.accepts,
         canStop = VoiceMachineIntent.STOP in phase.accepts,

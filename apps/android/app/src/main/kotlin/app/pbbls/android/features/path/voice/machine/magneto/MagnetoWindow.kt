@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -71,23 +74,27 @@ internal fun DrawScope.drawGlass(colors: MagnetoColors) {
 }
 
 /**
- * Everything in the window that moves, between the glass behind it and the pane in front. [snapshot] is read while
- * drawing and while placing the layers, never while composing: a frame turns two textures and draws the tape.
+ * Everything in the window that moves, between the glass behind it and the pane in front. [elapsedMs] is read while
+ * drawing and while placing the layers, never while composing: a frame turns two textures and draws the tape, in a
+ * layer of its own so that nothing around it is drawn again.
  */
 @Composable
 internal fun MagnetoReels(
     snapshot: () -> VoiceMachineSnapshot,
+    elapsedMs: () -> Int,
     reduceMotion: Boolean,
     colors: MagnetoColors,
 ) {
+    val lengthMs by remember(snapshot) { derivedStateOf { snapshot().lengthMs } }
     Spacer(
         Modifier
             .offset(MagnetoWindow.X.dp, MagnetoWindow.Y.dp)
             .size(MagnetoWindow.WIDTH.dp, MagnetoWindow.HEIGHT.dp)
+            .graphicsLayer()
             .drawBehind {
-                val now = snapshot()
-                val supply = MagnetoTape.supplyRadius(now)
-                val takeUp = MagnetoTape.takeUpRadius(now)
+                val elapsed = elapsedMs()
+                val supply = MagnetoTape.supplyRadius(lengthMs, elapsed)
+                val takeUp = MagnetoTape.takeUpRadius(lengthMs, elapsed)
                 inUnits {
                     drawTapePath(supply, takeUp, colors)
                     drawPack(MagnetoWindow.SUPPLY, supply, colors)
@@ -98,7 +105,7 @@ internal fun MagnetoReels(
     listOf(MagnetoWindow.SUPPLY, MagnetoWindow.TAKE_UP).forEach { centre ->
         val x = MagnetoWindow.X + centre.x - REEL_SIZE / 2
         val y = MagnetoWindow.Y + centre.y - REEL_SIZE / 2
-        val turning = Modifier.graphicsLayer { rotationZ = MagnetoTape.degrees(snapshot(), reduceMotion) }
+        val turning = Modifier.graphicsLayer { rotationZ = MagnetoTape.degrees(elapsedMs(), reduceMotion) }
         MagnetoPart(x, y + REEL_SHADOW_DROP, REEL_SIZE, REEL_SIZE, turning, margin = REEL_SHADOW_BLUR * 2) {
             centred { drawReelShadow(colors) }
         }

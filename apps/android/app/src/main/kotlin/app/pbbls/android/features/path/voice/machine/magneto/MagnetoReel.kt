@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import app.pbbls.android.core.designsystem.MagnetoColors
+import app.pbbls.android.core.designsystem.MagnetoRadii
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -109,7 +110,7 @@ internal fun DrawScope.drawReel(colors: MagnetoColors) {
     drawCircle(colors.hubWell, 8f, Offset.Zero)
     THIRDS.forEach { turn ->
         rotate(turn, Offset.Zero) {
-            drawRoundRect(colors.hubTab, Offset(-1.6f, -8.4f), Size(3.2f, 3.6f), CornerRadius(0.6f))
+            drawRoundRect(colors.hubTab, Offset(-1.6f, -8.4f), Size(3.2f, 3.6f), CornerRadius(MagnetoRadii.HUB_TAB))
         }
     }
     drawCircle(colors.spindle, 2.6f, Offset.Zero)

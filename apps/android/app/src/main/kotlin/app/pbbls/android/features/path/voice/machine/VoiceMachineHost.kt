@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -27,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -51,8 +53,9 @@ internal fun machineScale(available: Dp): Float = (available / MAGNETO_WIDTH.dp)
 
 /**
  * The machine over [state], with everything a skin must not do (ports iOS `VoiceMachineHost`): following the engines,
- * the frame clock, fitting the width, TalkBack and haptics. The clock runs only while the tape moves and the screen
- * is in front; otherwise nothing here asks for a frame.
+ * the frame clock, fitting the width, TalkBack and haptics. The clock runs only while the tape moves, the screen is
+ * in front and motion is not reduced; otherwise nothing here asks for a frame, and the time follows the engines' own
+ * ticks.
  *
  * Its shadow falls about 40 dp below and 20 dp beside it: a parent that clips needs that much padding to show it all.
  */
@@ -63,49 +66,70 @@ fun VoiceMachineHost(
     modifier: Modifier = Modifier,
 ) {
     LaunchedEffect(state) { state.observe() }
+    val reduceMotion = rememberReduceMotion()
     val isMoving by remember(state) { derivedStateOf { state.snapshot.phase.isMoving } }
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    if (isMoving && lifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
-        LaunchedEffect(state) { while (true) withFrameNanos(state::onFrame) }
+    if (isMoving && !reduceMotion && lifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
+        LaunchedEffect(state) {
+            val onFrame = state::onFrame
+            while (true) withFrameNanos(onFrame)
+        }
     }
     VoiceMachine(
         snapshot = { state.snapshot },
-        onIntent = { intent -> if (state.send(intent)) onHaptic(TapHaptic.ADVANCE) },
+        onIntent = { intent -> state.send(intent).also { done -> if (done) onHaptic(TapHaptic.ADVANCE) } },
         modifier = modifier,
+        elapsedMs = { state.elapsedMs },
+        reduceMotion = reduceMotion,
     )
 }
 
-/** The machine drawing any [snapshot], with no engine behind it: what the previews and the lab show. */
+/**
+ * The machine drawing any [snapshot], with no engine behind it: what the previews and the lab show. [onIntent] returns
+ * whether it was done.
+ */
 @Composable
 internal fun VoiceMachine(
     snapshot: () -> VoiceMachineSnapshot,
-    onIntent: (VoiceMachineIntent) -> Unit,
+    onIntent: (VoiceMachineIntent) -> Boolean,
     modifier: Modifier = Modifier,
+    elapsedMs: () -> Int = { snapshot().elapsedSeconds * 1_000 },
     reduceMotion: Boolean = rememberReduceMotion(),
 ) {
-    // One lambda for the machine's whole life, so what is remembered on it holds.
-    val current by rememberUpdatedState(snapshot)
-    val read = remember { { current() } }
+    // One lambda each for the machine's whole life, so what is remembered on them holds.
+    val currentSnapshot by rememberUpdatedState(snapshot)
+    val currentElapsedMs by rememberUpdatedState(elapsedMs)
+    val readSnapshot = remember { { currentSnapshot() } }
+    val readElapsedMs = remember { { currentElapsedMs() } }
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val scale = machineScale(maxWidth)
         val density = LocalDensity.current
         Box(Modifier.size(MAGNETO_WIDTH.dp * scale, MAGNETO_HEIGHT.dp * scale), contentAlignment = Alignment.Center) {
             // The machine is drawn at its own density, so it stays sharp when it shrinks and ignores the font scale.
-            CompositionLocalProvider(LocalDensity provides Density(density.density * scale, fontScale = 1f)) {
+            // It is an object, not a layout: it does not turn round in a right-to-left language.
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density * scale, fontScale = 1f),
+                LocalLayoutDirection provides LayoutDirection.Ltr,
+            ) {
                 Box(Modifier.semantics { isTraversalGroup = true }) {
-                    MagnetoSkin(read, reduceMotion, MagnetoColors.of(PebblesTheme.spine.colors.isNight), onIntent)
-                    SpokenKeys(read, onIntent)
+                    MagnetoSkin(
+                        snapshot = readSnapshot,
+                        elapsedMs = readElapsedMs,
+                        reduceMotion = reduceMotion,
+                        colors = MagnetoColors.of(PebblesTheme.spine.colors.isNight),
+                        onIntent = { onIntent(it) },
+                    )
+                    SpokenKeys(readSnapshot, onIntent)
                 }
             }
         }
     }
 }
 
-/** A key on offer, with the seconds that describe it: a change of either is a change of what TalkBack says. */
+/** A key on offer, with the seconds into the voice and of it: a change of either is a change of what TalkBack says. */
 private data class SpokenKey(
     val key: VoiceMachineKey,
     val place: MagnetoKeyPlace,
-    val secondsLeft: Int?,
     val listening: Pair<Int, Int>?,
 )
 
@@ -121,8 +145,7 @@ private fun VoiceMachineSnapshot.spokenKeys(): List<SpokenKey> =
                     VoiceMachineSlot.RECORD_OR_STOP ->
                         if (canRecord || phase == VoiceMachinePhase.RECORDING) MagnetoKeyPlace.RECORD else MagnetoKeyPlace.STOP
                 },
-            secondsLeft = secondsLeft.takeIf { key.intent == VoiceMachineIntent.STOP && phase == VoiceMachinePhase.RECORDING },
-            listening = listeningSeconds.takeIf { key.slot == VoiceMachineSlot.PLAY_OR_PAUSE },
+            listening = listeningSeconds.takeIf { key.intent == VoiceMachineIntent.PLAY },
         )
     }
 
@@ -130,30 +153,26 @@ private fun VoiceMachineSnapshot.spokenKeys(): List<SpokenKey> =
  * What TalkBack finds: one button per key that does something, over the drawn one. A button belongs to its slot, not
  * to its action, so the focus stays on it when record becomes stop.
  *
- * The time is said with the label and is not a state description, because TalkBack reads a new state aloud by itself:
- * every second, into the recording.
+ * The time is said only at rest, with the play key. TalkBack reads a change of the focused key aloud by itself, so a
+ * running time would be spoken every second, into the recording or over the voice.
  */
 @Composable
 private fun SpokenKeys(
     snapshot: () -> VoiceMachineSnapshot,
-    onIntent: (VoiceMachineIntent) -> Unit,
+    onIntent: (VoiceMachineIntent) -> Boolean,
 ) {
     val spoken by remember(snapshot) { derivedStateOf { snapshot().spokenKeys() } }
     val locale = LocalConfiguration.current.locales[0]
-    spoken.forEach { (key, place, secondsLeft, listening) ->
+    spoken.forEach { (key, place, listening) ->
         key(key.slot) {
             val label = stringResource(key.intent.label)
             val time =
-                when {
-                    secondsLeft != null ->
-                        stringResource(R.string.voice_time_left, VoiceTimeFormat.spoken(secondsLeft * 1_000, locale))
-                    listening != null ->
-                        stringResource(
-                            R.string.voice_time_of,
-                            VoiceTimeFormat.spoken(listening.first * 1_000, locale),
-                            VoiceTimeFormat.spoken(listening.second * 1_000, locale),
-                        )
-                    else -> null
+                listening?.let { (into, total) ->
+                    stringResource(
+                        R.string.voice_time_of,
+                        VoiceTimeFormat.spoken(into * 1_000, locale),
+                        VoiceTimeFormat.spoken(total * 1_000, locale),
+                    )
                 }
             Box(
                 Modifier
@@ -163,10 +182,7 @@ private fun SpokenKeys(
                         contentDescription = listOfNotNull(label, time).joinToString()
                         role = Role.Button
                         traversalIndex = key.slot.ordinal.toFloat()
-                        onClick {
-                            onIntent(key.intent)
-                            true
-                        }
+                        onClick { onIntent(key.intent) }
                     },
             )
         }

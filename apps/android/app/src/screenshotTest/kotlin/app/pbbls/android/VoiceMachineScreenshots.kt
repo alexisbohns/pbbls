@@ -34,17 +34,17 @@ private annotation class Night
 @Composable
 private fun Machine(
     phase: VoiceMachinePhase,
-    elapsedMs: Int = 0,
+    elapsedSeconds: Int = 0,
     durationMs: Int = 42_000,
 ) {
-    val snapshot = voiceMachineAt(phase, elapsedMs, durationMs)
+    val snapshot = voiceMachineAt(phase, elapsedSeconds, durationMs)
     PebblesTheme {
         Box(
             Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(vertical = 17.dp),
             contentAlignment = Alignment.Center,
         ) {
-            // Previews ask for reduced motion; the reels are shown turned to their second, as on iOS.
-            VoiceMachine(snapshot = { snapshot }, onIntent = {}, reduceMotion = false)
+            // Reduced motion, which every preview reports, would leave the reels at 0 degrees; iOS's references turn them.
+            VoiceMachine(snapshot = { snapshot }, onIntent = { false }, reduceMotion = false)
         }
     }
 }
@@ -61,20 +61,20 @@ fun VoiceMachineEmpty() = Machine(VoiceMachinePhase.EMPTY, durationMs = 0)
 @Night
 @PreviewLargeFont
 @Composable
-fun VoiceMachineRecording() = Machine(VoiceMachinePhase.RECORDING, elapsedMs = 20_000)
+fun VoiceMachineRecording() = Machine(VoiceMachinePhase.RECORDING, elapsedSeconds = 20)
 
 /** The last five seconds: the digits turn to the error orange. */
 @PreviewTest
 @Paper
 @Night
 @Composable
-fun VoiceMachineNearCap() = Machine(VoiceMachinePhase.RECORDING, elapsedMs = 56_000)
+fun VoiceMachineNearCap() = Machine(VoiceMachinePhase.RECORDING, elapsedSeconds = 56)
 
 /** 320 dp is narrower than the machine, which shrinks to fit. */
 @PreviewTest
 @Preview(device = IOS_NARROW_FRAME)
 @Composable
-fun VoiceMachineNarrow() = Machine(VoiceMachinePhase.RECORDING, elapsedMs = 20_000)
+fun VoiceMachineNarrow() = Machine(VoiceMachinePhase.RECORDING, elapsedSeconds = 20)
 
 @PreviewTest
 @Paper
@@ -85,12 +85,12 @@ fun VoiceMachineRecorded() = Machine(VoiceMachinePhase.RECORDED)
 @Paper
 @Night
 @Composable
-fun VoiceMachinePlaying() = Machine(VoiceMachinePhase.PLAYING, elapsedMs = 21_000)
+fun VoiceMachinePlaying() = Machine(VoiceMachinePhase.PLAYING, elapsedSeconds = 21)
 
 @PreviewTest
 @Paper
 @Composable
-fun VoiceMachinePaused() = Machine(VoiceMachinePhase.PAUSED, elapsedMs = 21_000)
+fun VoiceMachinePaused() = Machine(VoiceMachinePhase.PAUSED, elapsedSeconds = 21)
 
 @PreviewTest
 @Paper

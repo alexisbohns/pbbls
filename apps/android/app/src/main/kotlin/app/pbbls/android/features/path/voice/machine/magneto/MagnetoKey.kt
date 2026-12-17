@@ -199,10 +199,10 @@ private fun DrawScope.drawGlyph(
 ) {
     when (glyph) {
         MagnetoGlyph.RECORD -> drawPath(RECORD_DOT, ink)
-        MagnetoGlyph.STOP -> drawRoundRect(ink, Offset(3.8f, 3.8f), Size(8.4f, 8.4f), CornerRadius(1.4f))
+        MagnetoGlyph.STOP -> drawRoundRect(ink, Offset(3.8f, 3.8f), Size(8.4f, 8.4f), CornerRadius(MagnetoRadii.STOP_GLYPH))
         MagnetoGlyph.PLAY -> drawPath(PLAY_HEAD, ink)
         MagnetoGlyph.PAUSE ->
-            listOf(4f, 9.1f).forEach { drawRoundRect(ink, Offset(it, 3.4f), Size(2.9f, 9.2f), CornerRadius(1f)) }
+            listOf(4f, 9.1f).forEach { drawRoundRect(ink, Offset(it, 3.4f), Size(2.9f, 9.2f), CornerRadius(MagnetoRadii.PAUSE_GLYPH)) }
         MagnetoGlyph.REDO -> {
             drawPath(REDO_ARC, ink, style = Stroke(2.1f, cap = StrokeCap.Round, join = StrokeJoin.Round))
             drawPath(REDO_HEAD, ink)

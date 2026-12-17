@@ -22,6 +22,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -111,16 +112,41 @@ class VoiceMachineStateTest {
 
             rig.frameAt(500)
             assertEquals(VoiceMachinePhase.RECORDING, rig.snapshot.phase)
-            assertEquals(20_000, rig.snapshot.elapsedMs)
+            assertEquals(20_000, rig.machine.elapsedMs)
 
             rig.frameAt(900)
-            assertEquals(20_400, rig.snapshot.elapsedMs)
-            assertEquals(39_600, rig.snapshot.remainingMs)
-            assertEquals(20_400, rig.snapshot.durationMs)
+            assertEquals(20_400, rig.machine.elapsedMs)
+            assertEquals(machineSnapshot(VoiceMachinePhase.RECORDING, 20_400), rig.snapshot)
 
             rig.frameAt(2_200)
-            assertEquals(20_999, rig.snapshot.elapsedMs)
+            assertEquals(20_999, rig.machine.elapsedMs)
         }
+
+    @Test
+    fun `the snapshot is one object until a second passes`() {
+        machineTest { rig ->
+            rig.send(RECORD)
+            rig.frameAt(0)
+            val first = rig.snapshot
+            rig.frameAt(900)
+            assertEquals(900, rig.machine.elapsedMs)
+            assertSame(first, rig.snapshot)
+            rig.advance(1_000)
+            assertEquals(1, rig.snapshot.elapsedSeconds)
+        }
+        machineTest(withRecorder = false, source = kept) { rig ->
+            rig.loadVoice()
+            rig.send(PLAY)
+            rig.engine.position = 2_500
+            rig.advance(100)
+            val first = rig.snapshot
+            rig.engine.position = 2_600
+            rig.advance(100)
+            rig.frameAt(0)
+            assertEquals(2_600, rig.machine.elapsedMs)
+            assertSame("the player's ticks too", first, rig.snapshot)
+        }
+    }
 
     @Test
     fun `with no frames the recorder's own seconds still show`() =
@@ -128,9 +154,9 @@ class VoiceMachineStateTest {
             rig.send(RECORD)
             rig.frameAt(100)
             rig.frameAt(700)
-            assertEquals(600, rig.snapshot.elapsedMs)
+            assertEquals(600, rig.machine.elapsedMs)
             rig.advance(3_000)
-            assertEquals(3_000, rig.snapshot.elapsedMs)
+            assertEquals(3_000, rig.machine.elapsedMs)
         }
 
     @Test
@@ -163,7 +189,7 @@ class VoiceMachineStateTest {
             assertTrue(rig.snapshot.canStop)
             assertTrue(rig.send(STOP))
             assertEquals(VoiceMachinePhase.RECORDED, rig.snapshot.phase)
-            assertEquals(5_000, rig.snapshot.durationMs)
+            assertEquals(5_000, rig.snapshot.lengthMs)
             assertEquals(VoicePlayerState.Idle, rig.player.state.value)
         }
 
@@ -211,7 +237,7 @@ class VoiceMachineStateTest {
             rig.engine.finish()
             runCurrent()
             assertEquals(VoiceMachinePhase.FINISHED, rig.snapshot.phase)
-            assertEquals(0, rig.snapshot.elapsedMs)
+            assertEquals(0, rig.machine.elapsedMs)
 
             rig.send(PLAY)
             assertEquals(VoiceMachinePhase.PLAYING, rig.snapshot.phase)
@@ -220,17 +246,16 @@ class VoiceMachineStateTest {
         }
 
     @Test
-    fun `the player's progress turns into elapsed and remaining, smoothed between its ticks`() =
+    fun `the player's progress turns into the elapsed time, smoothed between its ticks`() =
         machineTest(withRecorder = false, source = kept) { rig ->
             rig.loadVoice()
             rig.send(PLAY)
             rig.engine.position = 2_500
             rig.advance(100)
             rig.frameAt(1_000)
-            assertEquals(2_500, rig.snapshot.elapsedMs)
-            assertEquals(7_500, rig.snapshot.remainingMs)
+            assertEquals(2_500, rig.machine.elapsedMs)
             rig.frameAt(1_060)
-            assertEquals(2_560, rig.snapshot.elapsedMs)
+            assertEquals(2_560, rig.machine.elapsedMs)
         }
 
     @Test
@@ -242,13 +267,13 @@ class VoiceMachineStateTest {
             rig.advance(100)
             rig.frameAt(0)
             rig.frameAt(110)
-            assertEquals(2_110, rig.snapshot.elapsedMs)
+            assertEquals(2_110, rig.machine.elapsedMs)
             rig.engine.position = 2_095
             rig.advance(100)
             rig.frameAt(115)
-            assertEquals(2_110, rig.snapshot.elapsedMs)
+            assertEquals(2_110, rig.machine.elapsedMs)
             rig.frameAt(145)
-            assertEquals(2_125, rig.snapshot.elapsedMs)
+            assertEquals(2_125, rig.machine.elapsedMs)
         }
 
     @Test
@@ -262,9 +287,9 @@ class VoiceMachineStateTest {
             rig.frameAt(90)
             rig.send(PAUSE)
             assertEquals(VoiceMachinePhase.PAUSED, rig.snapshot.phase)
-            assertEquals(4_000, rig.snapshot.elapsedMs)
+            assertEquals(4_000, rig.machine.elapsedMs)
             rig.send(STOP)
-            assertEquals(0, rig.snapshot.elapsedMs)
+            assertEquals(0, rig.machine.elapsedMs)
         }
 
     @Test
@@ -276,8 +301,7 @@ class VoiceMachineStateTest {
             rig.advance(100)
             rig.frameAt(0)
             rig.frameAt(90)
-            assertEquals(10_000, rig.snapshot.elapsedMs)
-            assertEquals(0, rig.snapshot.remainingMs)
+            assertEquals(10_000, rig.machine.elapsedMs)
         }
 
     @Test

@@ -1224,7 +1224,6 @@
     <string name="voice_key_play">Écouter</string>
     <string name="voice_key_pause">Pause</string>
     <string name="voice_key_redo">Réenregistrer</string>
-    <string name="voice_time_left">%1$s restantes</string>
     <string name="voice_time_of">%1$s sur %2$s</string>
     <string name="voice_display_left">RESTE</string>
 </resources>

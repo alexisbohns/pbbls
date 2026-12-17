@@ -1,17 +1,24 @@
 package app.pbbls.android.features.path.voice.machine
 
 import android.app.Application
+import android.provider.Settings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -27,11 +34,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.testing.FakeVoiceMachineFactory
@@ -44,6 +53,8 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -82,7 +93,7 @@ class VoiceMachineHostTest {
         widthDp: Int = 400,
         snapshot: () -> VoiceMachineSnapshot,
     ) = compose.setContent {
-        PebblesTheme { Box(Modifier.width(widthDp.dp)) { VoiceMachine(snapshot, onIntent = { sent += it }, reduceMotion = false) } }
+        PebblesTheme { Box(Modifier.width(widthDp.dp)) { VoiceMachine(snapshot, onIntent = { sent.add(it) }, reduceMotion = false) } }
     }
 
     /** What TalkBack stops on, in its order. */
@@ -101,18 +112,22 @@ class VoiceMachineHostTest {
     // ---- TalkBack ----
 
     @Test
-    fun `one button per key that does something, with its time, in the drawn order`() {
+    fun `one button per key that does something, in the drawn order, with the time only at rest`() {
         var snapshot by mutableStateOf(machineSnapshot(VoiceMachinePhase.EMPTY))
         show { snapshot }
         assertEquals(listOf("Record"), spoken())
 
         snapshot = machineSnapshot(VoiceMachinePhase.RECORDING, 20_400)
         compose.waitForIdle()
-        assertEquals(listOf("Stop, 40 seconds left"), spoken())
+        assertEquals("nothing to read into the recording", listOf("Stop"), spoken())
 
         snapshot = machineSnapshot(VoiceMachinePhase.PLAYING, 21_800)
         compose.waitForIdle()
-        assertEquals(listOf("Stop", "Pause, 21 seconds of 42 seconds", "Record again"), spoken())
+        assertEquals("nothing to read over the voice", listOf("Stop", "Pause", "Record again"), spoken())
+
+        snapshot = machineSnapshot(VoiceMachinePhase.PAUSED, 21_800)
+        compose.waitForIdle()
+        assertEquals(listOf("Stop", "Play, 21 seconds of 42 seconds", "Record again"), spoken())
 
         snapshot = machineSnapshot(VoiceMachinePhase.UPLOAD_FAILED)
         compose.waitForIdle()
@@ -197,23 +212,43 @@ class VoiceMachineHostTest {
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                 PebblesTheme {
-                    VoiceMachine({ machineSnapshot(VoiceMachinePhase.RECORDING, 20_000) }, {}, reduceMotion = false)
+                    VoiceMachine({ machineSnapshot(VoiceMachinePhase.RECORDING, 20_000) }, { false }, reduceMotion = false)
                 }
             }
         }
-
-        fun pixels() =
-            compose
-                .onRoot()
-                .captureToImage()
-                .toPixelMap()
-                .buffer
-                .copyOf()
         val plain = pixels()
         assertTrue("something is drawn", plain.toSet().size > 100)
         fontScale = 2f
         compose.waitForIdle()
         assertArrayEquals(plain, pixels())
+    }
+
+    private fun pixels() =
+        compose
+            .onRoot()
+            .captureToImage()
+            .toPixelMap()
+            .buffer
+            .copyOf()
+
+    @Test
+    fun `a right-to-left phone shows the same object`() {
+        var direction by mutableStateOf(LayoutDirection.Ltr)
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                PebblesTheme {
+                    VoiceMachine({ machineSnapshot(VoiceMachinePhase.PLAYING, 21_000) }, { sent.add(it) }, reduceMotion = false)
+                }
+            }
+        }
+        val picture = pixels()
+        val keys = buttons().map { it.boundsInRoot }
+        direction = LayoutDirection.Rtl
+        compose.waitForIdle()
+        assertArrayEquals(picture, pixels())
+        assertEquals(keys, buttons().map { it.boundsInRoot })
+        compose.onRoot().performTouchInput { click(keys[1].center) }
+        assertEquals(listOf(VoiceMachineIntent.PAUSE), sent)
     }
 
     // ---- Haptics, over the real state ----
@@ -252,7 +287,12 @@ class VoiceMachineHostTest {
 
         // The take is gone before the screen knows: the press is dropped, in silence.
         recorder.discard()
-        compose.onNodeWithContentDescription("Stop", substring = true).performSemanticsAction(SemanticsActions.OnClick)
+        val stop =
+            buttons()
+                .single()
+                .config[SemanticsActions.OnClick]
+                .action!!
+        assertFalse("TalkBack is told it did nothing", stop())
         assertEquals(listOf(TapHaptic.ADVANCE), haptics)
     }
 
@@ -265,7 +305,7 @@ class VoiceMachineHostTest {
         compose.mainClock.advanceTimeByFrame()
         state.send(VoiceMachineIntent.RECORD)
         compose.mainClock.advanceTimeBy(500)
-        val running = state.snapshot.elapsedMs
+        val running = state.elapsedMs
         assertTrue("$running ms after 500", running in 400..500)
 
         machines.capture.recordedMs = 5_000
@@ -300,11 +340,88 @@ class VoiceMachineHostTest {
         compose.mainClock.advanceTimeByFrame()
         state.send(VoiceMachineIntent.RECORD)
         compose.mainClock.advanceTimeBy(500)
-        assertEquals(0, state.snapshot.elapsedMs)
+        assertEquals(0, state.elapsedMs)
         engineTime.scheduler.advanceTimeBy(2_100.milliseconds)
         compose.mainClock.advanceTimeBy(100)
-        assertEquals("the recorder's own seconds still show", 2_000, state.snapshot.elapsedMs)
+        assertEquals("the recorder's own seconds still show", 2_000, state.elapsedMs)
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
+    }
+
+    @Test
+    fun `between two seconds only the tape moves`() {
+        compose.mainClock.autoAdvance = false
+        val state = showHost()
+        compose.mainClock.advanceTimeByFrame()
+        state.send(VoiceMachineIntent.RECORD)
+        compose.mainClock.advanceTimeBy(400)
+
+        val recomposer = Recomposer.runningRecomposers.value.single()
+        val compositions = recomposer.changeCount
+        val before = state.snapshot
+        compose.mainClock.advanceTimeBy(400)
+        assertSame("the display, the keys and TalkBack have nothing new to read", before, state.snapshot)
+        assertEquals("and none of them composed", compositions, recomposer.changeCount)
+
+        engineTime.scheduler.advanceTimeBy(1_100.milliseconds)
+        compose.mainClock.advanceTimeBy(100)
+        assertTrue("the next second composes the digits", recomposer.changeCount > compositions)
+    }
+
+    @Test
+    fun `the screen around a moving machine is not drawn again`() {
+        var sheetDraws = 0
+        var elapsedMs by mutableIntStateOf(20_000)
+        compose.setContent {
+            PebblesTheme {
+                Box(
+                    Modifier.graphicsLayer().drawBehind {
+                        sheetDraws += 1
+                        drawRect(Color.White)
+                    },
+                ) {
+                    VoiceMachine(
+                        snapshot = { machineSnapshot(VoiceMachinePhase.RECORDING, elapsedMs) },
+                        onIntent = { false },
+                        elapsedMs = { elapsedMs },
+                        reduceMotion = false,
+                    )
+                }
+            }
+        }
+        val still = pixels()
+        val draws = sheetDraws
+        assertTrue(draws > 0)
+
+        elapsedMs = 20_400
+        compose.waitForIdle()
+        val turned = pixels()
+        assertFalse("the reels turned", still.contentEquals(turned))
+        assertEquals("by a frame", draws, sheetDraws)
+
+        elapsedMs = 21_000
+        compose.waitForIdle()
+        assertFalse("the digits changed", turned.contentEquals(pixels()))
+        assertEquals("by a second", draws, sheetDraws)
+    }
+
+    @Test
+    fun `with reduced motion no frame is asked for and the recorder's seconds still show`() {
+        val resolver = ApplicationProvider.getApplicationContext<Application>().contentResolver
+        Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        compose.mainClock.autoAdvance = false
+        val state = showHost()
+        compose.mainClock.advanceTimeByFrame()
+        state.send(VoiceMachineIntent.RECORD)
+        compose.mainClock.advanceTimeBy(500)
+        assertEquals(0, state.elapsedMs)
+        engineTime.scheduler.advanceTimeBy(2_100.milliseconds)
+        compose.mainClock.advanceTimeBy(100)
+        assertEquals(2_000, state.elapsedMs)
+        assertEquals(2, state.snapshot.elapsedSeconds)
+        // Still recording: a frame loop would never let this go idle.
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertEquals(VoiceMachinePhase.RECORDING, state.snapshot.phase)
     }
 }

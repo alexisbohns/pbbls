@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.designsystem.MagnetoColors
 import app.pbbls.android.core.designsystem.MagnetoRadii
@@ -48,20 +49,21 @@ private data class KeyStates(
  * reels, a display and four keys. Draws [snapshot] and sends intents; it has no state and no clock, and says nothing
  * to TalkBack.
  *
- * Built in layers so that a frame costs little: the body and the pane are still textures, and only
- * [MagnetoReels] and [MagnetoDisplay] read the time.
+ * Built in layers so that a frame costs little: the body and the pane are still textures, only [MagnetoReels] reads
+ * [elapsedMs], and the whole is a layer, so a new digit does not draw the screen around it again.
  */
 @Composable
 internal fun MagnetoSkin(
     snapshot: () -> VoiceMachineSnapshot,
+    elapsedMs: () -> Int,
     reduceMotion: Boolean,
     colors: MagnetoColors,
     onIntent: (VoiceMachineIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier.requiredSize(MAGNETO_WIDTH.dp, MAGNETO_HEIGHT.dp)) {
+    Box(modifier.requiredSize(MAGNETO_WIDTH.dp, MAGNETO_HEIGHT.dp).graphicsLayer()) {
         MagnetoPart(0f, 0f, MAGNETO_WIDTH, MAGNETO_HEIGHT, margin = BODY_MARGIN) { drawBody(colors) }
-        MagnetoReels(snapshot, reduceMotion, colors)
+        MagnetoReels(snapshot, elapsedMs, reduceMotion, colors)
         MagnetoPart(MagnetoWindow.X, MagnetoWindow.Y, MagnetoWindow.WIDTH, MagnetoWindow.HEIGHT) { drawPane(colors) }
         MagnetoDisplay(snapshot, colors)
         Keys(snapshot, reduceMotion, colors, onIntent)
@@ -173,7 +175,7 @@ private fun DrawScope.drawTray(colors: MagnetoColors) {
 /** Three slots under the window, the outer two shorter. */
 private fun DrawScope.drawGrille(colors: MagnetoColors) {
     listOf(10f, 0f, 10f).forEachIndexed { index, indent ->
-        val slot = roundRect(SLOT_WIDTH - indent * 2, SLOT_HEIGHT, SLOT_HEIGHT / 2)
+        val slot = roundRect(SLOT_WIDTH - indent * 2, SLOT_HEIGHT, MagnetoRadii.GRILLE)
         translate(indent, index * SLOT_HEIGHT * 2) {
             cast(slot, colors.grilleLip, y = 1f)
             drawPath(slot, colors.grilleSlot)

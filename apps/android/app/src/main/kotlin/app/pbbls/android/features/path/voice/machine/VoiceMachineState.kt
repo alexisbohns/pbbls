@@ -2,10 +2,13 @@ package app.pbbls.android.features.path.voice.machine
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.structuralEqualityPolicy
 import app.pbbls.android.core.data.voice.VoiceLimits
 import app.pbbls.android.core.data.voice.VoicePlayer
 import app.pbbls.android.core.data.voice.VoicePlayerState
@@ -38,8 +41,8 @@ data class VoiceMachineSource(
 )
 
 /**
- * Reads the recorder, the player and the [source] as one [snapshot], and turns a skin's intents into calls on them
- * (ports iOS `VoiceMachineModel`). [recorder] is null where the voice can only be listened to.
+ * Reads the recorder, the player and the [source] as one [snapshot] and a position, [elapsedMs], and turns a skin's
+ * intents into calls on them (ports iOS `VoiceMachineModel`). [recorder] is null where the voice can only be heard.
  *
  * [VoiceMachineHost] runs [observe] and [onFrame]; an owner only constructs it and keeps [source] up to date.
  * Main thread only.
@@ -60,13 +63,13 @@ class VoiceMachineState(
     private data class Engines(
         val recorder: VoiceRecorderState?,
         val player: VoicePlayerState,
-        val progress: Float,
         val finishCount: Int,
     )
 
     var source by mutableStateOf(source)
 
     private var engines by mutableStateOf(readEngines())
+    private var progress by mutableFloatStateOf(player.progress.value)
 
     /** The finish count when the voice was last played or thrown away: the player passed it, so it reached the end. */
     private var seenFinishes by mutableIntStateOf(player.finishCount.value)
@@ -74,8 +77,8 @@ class VoiceMachineState(
     /** Where the last frame put the tape; null when only the engine's own word counts. */
     private var frameElapsedMs by mutableStateOf<Int?>(null)
 
-    /** The engines as a frame first saw them, and when that was. */
-    private var tick: Engines? = null
+    /** Whether the engines spoke since the last frame, and the first frame that saw what they said. */
+    private var isNewTick = true
     private var tickFrameNanos = 0L
 
     /** Where the tape last was while playing, which the next frame does not turn back from. */
@@ -91,25 +94,30 @@ class VoiceMachineState(
                 hasVoice = source.keptDurationMs != null,
             )
 
-    /** Read it where it is drawn: while the tape moves it changes with every frame. */
-    val snapshot: VoiceMachineSnapshot
-        get() {
-            val phase = phase
-            val recording = engines.recorder as? VoiceRecorderState.Recording
-            val length = if (recording == null) voiceLengthMs() else VoiceLimits.MAX_MS
-            val elapsed = (frameElapsedMs ?: engineElapsedMs()).coerceIn(0, length)
-            return VoiceMachineSnapshot(
-                phase = phase,
-                elapsedMs = elapsed,
-                durationMs = if (recording == null) length else elapsed,
-                remainingMs = length - elapsed,
-                canRecord = permits(VoiceMachineIntent.RECORD, phase),
-                canPlay = permits(VoiceMachineIntent.PLAY, phase),
-                canStop = permits(VoiceMachineIntent.STOP, phase),
-                canRedo = permits(VoiceMachineIntent.REDO, phase),
-                date = source.date,
-            )
-        }
+    private val lengthMs: Int get() = if (engines.recorder is VoiceRecorderState.Recording) VoiceLimits.MAX_MS else voiceLengthMs()
+
+    /**
+     * Into the take while recording, else into the voice. Read it only where it is drawn: while the tape moves it
+     * changes with every frame.
+     */
+    val elapsedMs: Int get() = (frameElapsedMs ?: engineElapsedMs()).coerceIn(0, lengthMs)
+
+    private val elapsedSeconds by derivedStateOf { elapsedMs / 1_000 }
+
+    /** The same object until something in it changes, at most once a second: it can be read while composing. */
+    val snapshot: VoiceMachineSnapshot by derivedStateOf(structuralEqualityPolicy()) {
+        val phase = phase
+        VoiceMachineSnapshot(
+            phase = phase,
+            elapsedSeconds = elapsedSeconds,
+            lengthMs = lengthMs,
+            canRecord = permits(VoiceMachineIntent.RECORD, phase),
+            canPlay = permits(VoiceMachineIntent.PLAY, phase),
+            canStop = permits(VoiceMachineIntent.STOP, phase),
+            canRedo = permits(VoiceMachineIntent.REDO, phase),
+            date = source.date,
+        )
+    }
 
     /** Does what the phase and the context allow, and drops the rest. Returns whether it was done. */
     fun send(intent: VoiceMachineIntent): Boolean {
@@ -154,8 +162,8 @@ class VoiceMachineState(
      * the tape still until it catches up, rather than turning it back.
      */
     internal fun onFrame(frameNanos: Long) {
-        if (engines != tick) {
-            tick = engines
+        if (isNewTick) {
+            isNewTick = false
             tickFrameNanos = frameNanos
         }
         val sinceTickMs = ((frameNanos - tickFrameNanos) / NANOS_PER_MS).toInt().coerceAtLeast(0)
@@ -171,18 +179,21 @@ class VoiceMachineState(
 
     private fun refresh() {
         val now = readEngines()
-        if (now == engines) return
+        val nowProgress = player.progress.value
+        if (now == engines && nowProgress == progress) return
         engines = now
+        progress = nowProgress
         frameElapsedMs = null
+        isNewTick = true
         if (now.player != VoicePlayerState.Playing) playedToMs = null
     }
 
-    private fun readEngines() = Engines(recorder?.state?.value, player.state.value, player.progress.value, player.finishCount.value)
+    private fun readEngines() = Engines(recorder?.state?.value, player.state.value, player.finishCount.value)
 
     private fun engineElapsedMs(): Int =
         when (val recorder = engines.recorder) {
             is VoiceRecorderState.Recording -> recorder.elapsedSeconds * 1_000
-            else -> (engines.progress * voiceLengthMs()).roundToInt()
+            else -> (progress * voiceLengthMs()).roundToInt()
         }
 
     private fun voiceLengthMs(): Int = (engines.recorder as? VoiceRecorderState.Finished)?.voice?.durationMs ?: source.keptDurationMs ?: 0

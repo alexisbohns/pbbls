@@ -1,8 +1,6 @@
 package app.pbbls.android.features.path.voice.machine.magneto
 
 import app.pbbls.android.core.data.voice.VoiceLimits
-import app.pbbls.android.features.path.voice.machine.VoiceMachinePhase
-import app.pbbls.android.features.path.voice.machine.VoiceMachineSnapshot
 import kotlin.math.sqrt
 
 /**
@@ -20,17 +18,21 @@ internal object MagnetoTape {
         return sqrt(bare + share * (FULL_RADIUS * FULL_RADIUS - bare))
     }
 
-    /** What is left: of the minute while recording, of the voice otherwise. Full with no voice. */
-    fun supplyRadius(snapshot: VoiceMachineSnapshot): Float = packRadius(if (snapshot.hasTape) snapshot.remainingMs else VoiceLimits.MAX_MS)
+    /** What is left of [lengthMs]: the minute while recording, the voice otherwise. Full with no voice. */
+    fun supplyRadius(
+        lengthMs: Int,
+        elapsedMs: Int,
+    ): Float = packRadius(if (lengthMs > 0) lengthMs - elapsedMs else VoiceLimits.MAX_MS)
 
     /** What was recorded or heard. */
-    fun takeUpRadius(snapshot: VoiceMachineSnapshot): Float = packRadius(if (snapshot.hasTape) snapshot.elapsedMs else 0)
+    fun takeUpRadius(
+        lengthMs: Int,
+        elapsedMs: Int,
+    ): Float = packRadius(if (lengthMs > 0) elapsedMs else 0)
 
     /** A pure function of the position, so a pause holds it. */
     fun degrees(
-        snapshot: VoiceMachineSnapshot,
+        elapsedMs: Int,
         reduceMotion: Boolean,
-    ): Float = if (reduceMotion) 0f else (snapshot.elapsedMs * DEGREES_PER_SECOND % 360_000) / 1_000f
-
-    private val VoiceMachineSnapshot.hasTape: Boolean get() = phase == VoiceMachinePhase.RECORDING || durationMs > 0
+    ): Float = if (reduceMotion) 0f else (elapsedMs * DEGREES_PER_SECOND % 360_000) / 1_000f
 }

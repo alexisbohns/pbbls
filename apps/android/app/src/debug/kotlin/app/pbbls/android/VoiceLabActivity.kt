@@ -113,11 +113,11 @@ class VoiceLabActivity : ComponentActivity() {
 private val FIXED_PHASES =
     listOf(
         "Empty" to voiceMachineAt(VoiceMachinePhase.EMPTY, durationMs = 0),
-        "Recording, 20 s" to voiceMachineAt(VoiceMachinePhase.RECORDING, elapsedMs = 20_000),
-        "Recording, 56 s" to voiceMachineAt(VoiceMachinePhase.RECORDING, elapsedMs = 56_000),
+        "Recording, 20 s" to voiceMachineAt(VoiceMachinePhase.RECORDING, elapsedSeconds = 20),
+        "Recording, 56 s" to voiceMachineAt(VoiceMachinePhase.RECORDING, elapsedSeconds = 56),
         "Recorded" to voiceMachineAt(VoiceMachinePhase.RECORDED),
-        "Playing, 21 s" to voiceMachineAt(VoiceMachinePhase.PLAYING, elapsedMs = 21_000),
-        "Paused, 21 s" to voiceMachineAt(VoiceMachinePhase.PAUSED, elapsedMs = 21_000),
+        "Playing, 21 s" to voiceMachineAt(VoiceMachinePhase.PLAYING, elapsedSeconds = 21),
+        "Paused, 21 s" to voiceMachineAt(VoiceMachinePhase.PAUSED, elapsedSeconds = 21),
         "Finished" to voiceMachineAt(VoiceMachinePhase.FINISHED),
         "Uploading" to voiceMachineAt(VoiceMachinePhase.UPLOADING),
         "Upload failed" to voiceMachineAt(VoiceMachinePhase.UPLOAD_FAILED),
@@ -140,7 +140,7 @@ private fun VoiceLab(state: VoiceMachineState) {
             items(FIXED_PHASES, key = { it.first }) { (name, snapshot) ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    VoiceMachine(snapshot = { snapshot }, onIntent = {}, modifier = Modifier.fillMaxWidth(), reduceMotion = false)
+                    VoiceMachine(snapshot = { snapshot }, onIntent = { false }, modifier = Modifier.fillMaxWidth(), reduceMotion = false)
                 }
             }
         }

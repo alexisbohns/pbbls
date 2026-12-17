@@ -1219,7 +1219,6 @@
     <string name="voice_key_play">Play</string>
     <string name="voice_key_pause">Pause</string>
     <string name="voice_key_redo">Record again</string>
-    <string name="voice_time_left">%1$s left</string>
     <string name="voice_time_of">%1$s of %2$s</string>
     <string name="voice_display_left">LEFT</string>
 </resources>
