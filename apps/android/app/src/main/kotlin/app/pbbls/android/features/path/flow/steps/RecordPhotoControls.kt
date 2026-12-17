@@ -24,15 +24,17 @@ import app.pbbls.android.core.designsystem.Spacing
 
 /**
  * The photo step's controls under the picker, in thumb reach (record-flow D3, #1659; iOS `RecordPhotoControls`): the way past the
- * picture without one, and the camera, only where a camera app answers. "Just write" takes the width, so
- * the camera stays 48 dp at any font size and the label is what wraps. Owned by `CaptureFlowScreen`,
- * which advances and launches.
+ * picture without one, the camera, only where a camera app answers, and the voice, only where there is a
+ * microphone. "Just write" takes the width, so the two icons stay 48 dp at any font size and the label is what
+ * wraps. Owned by `CaptureFlowScreen`, which advances and launches.
  */
 @Composable
 fun RecordPhotoControls(
     enabled: Boolean,
     showsCamera: Boolean,
+    showsVoice: Boolean,
     onJustWrite: () -> Unit,
+    onVoice: () -> Unit,
     onCamera: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -55,22 +57,31 @@ fun RecordPhotoControls(
             Text(text = stringResource(R.string.capture_just_write), style = MaterialTheme.typography.labelLarge)
         }
         if (showsCamera) {
-            FilledTonalIconButton(
-                onClick = onCamera,
-                enabled = enabled,
-                colors =
-                    IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = colors.primaryContainer,
-                        contentColor = colors.onPrimaryContainer,
-                    ),
-                modifier = Modifier.size(48.dp),
-            ) {
-                PbblsGlyphImage(
-                    glyph = PbblsGlyph.CAMERA,
-                    size = PbblsGlyphSize.TOOLBAR,
-                    contentDescription = stringResource(R.string.capture_take_photo_a11y),
-                )
-            }
+            GlyphButton(PbblsGlyph.CAMERA, stringResource(R.string.capture_take_photo_a11y), enabled, onCamera)
         }
+        if (showsVoice) {
+            GlyphButton(PbblsGlyph.MICROPHONE, stringResource(R.string.voice_record_a11y), enabled, onVoice)
+        }
+    }
+}
+
+@Composable
+private fun GlyphButton(
+    glyph: PbblsGlyph,
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    FilledTonalIconButton(
+        onClick = onClick,
+        enabled = enabled,
+        colors =
+            IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ),
+        modifier = Modifier.size(48.dp),
+    ) {
+        PbblsGlyphImage(glyph = glyph, size = PbblsGlyphSize.TOOLBAR, contentDescription = label)
     }
 }

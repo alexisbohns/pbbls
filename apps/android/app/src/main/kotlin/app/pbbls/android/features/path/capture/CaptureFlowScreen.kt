@@ -53,6 +53,7 @@ import app.pbbls.android.features.path.flow.RecordStepScaffold
 import app.pbbls.android.features.path.flow.steps.RecordMomentStep
 import app.pbbls.android.features.path.flow.steps.RecordPhotoControls
 import app.pbbls.android.features.path.flow.steps.RecordPhotoStep
+import app.pbbls.android.features.path.voice.VoiceFormSheets
 
 private const val TAG = "capture-flow"
 
@@ -138,6 +139,8 @@ fun CaptureFlowScreen(
             },
             onRetryPhoto = viewModel::onRetryPhoto,
             onRemovePhoto = viewModel::onRemovePhoto,
+            onRecordVoice = viewModel.voiceForm::openRecorder,
+            onOpenVoice = viewModel.voiceForm::openListening,
             onSave = { viewModel.save(thenComplete = false) },
             onSaveThenComplete = { viewModel.save(thenComplete = true) },
             onClose = viewModel::onCloseRequested,
@@ -158,6 +161,7 @@ fun CaptureFlowScreen(
             )
         }
     }
+    VoiceFormSheets(viewModel.voiceForm, hapticsOn = { viewModel.hapticsOn })
 }
 
 /** Stateless, so the previews render every step and the close dialog without a ViewModel. */
@@ -176,6 +180,8 @@ fun CaptureFlowContent(
     onKeepGoing: () -> Unit,
     onDiscard: () -> Unit,
     modifier: Modifier = Modifier,
+    onRecordVoice: () -> Unit = {},
+    onOpenVoice: () -> Unit = {},
 ) {
     val flow = uiState.flow
     val labels =
@@ -226,7 +232,9 @@ fun CaptureFlowContent(
                             RecordPhotoControls(
                                 enabled = !flow.isFrozen,
                                 showsCamera = uiState.cameraAvailable,
+                                showsVoice = uiState.offersVoice,
                                 onJustWrite = model::advance,
+                                onVoice = onRecordVoice,
                                 onCamera = onTakePhoto,
                             )
                         }
@@ -264,6 +272,10 @@ fun CaptureFlowContent(
                             onChangePhoto = model::back,
                             onRetry = onRetryPhoto,
                             onRemove = onRemovePhoto,
+                            voice = uiState.voice,
+                            offersVoice = uiState.offersVoice,
+                            onAddVoice = onRecordVoice,
+                            onOpenVoice = onOpenVoice,
                             namePromptRes = onboardingPromptForSlug(uiState.promptReason),
                         )
                 }

@@ -24,6 +24,10 @@ class CaptureFlowModel(
         get() = _state.value.hasSnap
         set(value) = _state.update { it.copy(hasSnap = value) }
 
+    var hasVoice: Boolean
+        get() = _state.value.hasVoice
+        set(value) = _state.update { it.copy(hasVoice = value) }
+
     fun advance() {
         if (isFrozen) return
         val next = step.next ?: return

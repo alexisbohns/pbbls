@@ -11,7 +11,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.AttachedSnap
+import app.pbbls.android.core.model.AttachedVoice
 import app.pbbls.android.core.model.FormSnap
+import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.features.path.capture.CaptureDraft
 import app.pbbls.android.features.path.capture.CaptureFlowContent
 import app.pbbls.android.features.path.capture.CaptureFlowModel
@@ -64,12 +66,15 @@ private fun CapturePreview(
     chainsComplete: Boolean = false,
     cameraAvailable: Boolean = false,
     isPicking: Boolean = false,
+    voice: FormVoice? = null,
+    offersVoice: Boolean = true,
 ) {
     val flow =
         CaptureFlowState(
             draft = CaptureDraft(name = name, description = words, happenedAt = capturedAt),
             step = step,
             hasSnap = snap != null,
+            hasVoice = voice != null,
             seededFromPhoto = seededFromPhoto,
             errorRes = errorRes,
         )
@@ -86,6 +91,14 @@ private fun CapturePreview(
                 chainsComplete = chainsComplete,
                 cameraAvailable = cameraAvailable,
                 isPicking = isPicking,
+                voice = voice,
+                voiceBlockedMessageRes =
+                    when ((voice as? FormVoice.Pending)?.voice?.state) {
+                        AttachedVoice.UploadState.UPLOADING -> R.string.voice_save_error_uploading
+                        AttachedVoice.UploadState.FAILED -> R.string.voice_save_error_failed
+                        AttachedVoice.UploadState.UPLOADED, null -> null
+                    },
+                offersVoice = offersVoice,
             ),
         model = model,
         onPickPhoto = {},
@@ -101,7 +114,7 @@ private fun CapturePreview(
     )
 }
 
-/** Nothing picked yet: Just write, the camera and the Library tile. */
+/** Nothing picked yet: Just write, the camera, the voice and the Library tile. */
 @PreviewTest
 @Preview(showBackground = true, heightDp = 720)
 @Preview(name = "fr", showBackground = true, heightDp = 720, locale = "fr")
@@ -112,12 +125,20 @@ fun Capture_Photo() {
     PebblesTheme { CapturePreview(CaptureStep.PHOTO, cameraAvailable = true) }
 }
 
-/** No camera app: the camera button is not drawn, and "Just write" takes the row. */
+/** No camera app: the camera button is not drawn, and the voice stays. */
 @PreviewTest
 @Preview(showBackground = true, heightDp = 720)
 @Composable
 fun Capture_PhotoNoCamera() {
     PebblesTheme { CapturePreview(CaptureStep.PHOTO) }
+}
+
+/** Neither a camera nor a microphone: "Just write" takes the row. */
+@PreviewTest
+@Preview(showBackground = true, heightDp = 720)
+@Composable
+fun Capture_PhotoNoCameraNoMicrophone() {
+    PebblesTheme { CapturePreview(CaptureStep.PHOTO, offersVoice = false) }
 }
 
 /** Back here through Change photo: the tile shows the current photo. */
@@ -167,7 +188,7 @@ fun Capture_PhotoUploading() {
     }
 }
 
-/** Nothing typed and no photo: both saves disabled, "Add a photo". */
+/** Nothing typed, no photo and no voice: both saves disabled, "Add a photo" and "Add a voice". */
 @PreviewTest
 @Preview(showBackground = true, heightDp = 720)
 @Preview(name = "fr", showBackground = true, heightDp = 720, locale = "fr")
@@ -237,6 +258,40 @@ fun Capture_MomentFailed() {
             name = "Swim at dawn",
             snap = pendingSnap(AttachedSnap.UploadState.FAILED),
             blockedRes = R.string.pebble_save_error_photo_failed,
+        )
+    }
+}
+
+/** A voice alone is a moment: the chip with its length, both saves enabled without a name. */
+@PreviewTest
+@Preview(showBackground = true, heightDp = 720)
+@Preview(name = "dark", showBackground = true, heightDp = 720, uiMode = UI_MODE_NIGHT_YES)
+@PreviewLargeFontTall
+@Composable
+fun Capture_MomentVoice() {
+    PebblesTheme { CapturePreview(CaptureStep.MOMENT, voice = pendingVoice(AttachedVoice.UploadState.UPLOADED)) }
+}
+
+/** A voice still uploading: the chip says so, and the saves wait. */
+@PreviewTest
+@Preview(showBackground = true, heightDp = 720)
+@Preview(name = "fr", showBackground = true, heightDp = 720, locale = "fr")
+@Composable
+fun Capture_MomentVoiceUploading() {
+    PebblesTheme { CapturePreview(CaptureStep.MOMENT, voice = pendingVoice(AttachedVoice.UploadState.UPLOADING)) }
+}
+
+/** A voice that did not upload, beside a photo that did. */
+@PreviewTest
+@Preview(showBackground = true, heightDp = 720)
+@Preview(name = "fr", showBackground = true, heightDp = 720, locale = "fr")
+@Composable
+fun Capture_MomentVoiceFailed() {
+    PebblesTheme {
+        CapturePreview(
+            CaptureStep.MOMENT,
+            snap = pendingSnap(AttachedSnap.UploadState.UPLOADED, withThumb = true),
+            voice = pendingVoice(AttachedVoice.UploadState.FAILED),
         )
     }
 }

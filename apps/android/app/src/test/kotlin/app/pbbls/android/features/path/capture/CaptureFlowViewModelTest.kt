@@ -4,21 +4,28 @@ import android.app.Application
 import android.net.Uri
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelStore
 import app.pbbls.android.R
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.ProcessedImage
 import app.pbbls.android.core.model.AttachedSnap
+import app.pbbls.android.core.model.AttachedVoice
 import app.pbbls.android.core.model.FormSnap
+import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.core.model.MomentSavePayload
 import app.pbbls.android.core.model.PebbleSnapPayload
+import app.pbbls.android.core.model.VoiceSavePayload
 import app.pbbls.android.core.model.crop.CropRatio
 import app.pbbls.android.features.path.PathFocusRequests
+import app.pbbls.android.features.path.voice.VoiceQuestion
+import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent
 import app.pbbls.android.testing.FakeAchievementsService
 import app.pbbls.android.testing.FakeCameraPhotos
 import app.pbbls.android.testing.FakeComposerMedia
 import app.pbbls.android.testing.FakeMomentWriteService
 import app.pbbls.android.testing.FakeSnapWriteRepository
 import app.pbbls.android.testing.FakeSupabaseService
+import app.pbbls.android.testing.FakeVoiceForms
 import app.pbbls.android.testing.MainDispatcherRule
 import app.pbbls.android.testing.inMemorySettings
 import app.pbbls.android.testing.postgrestException
@@ -39,6 +46,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.IOException
 import java.time.OffsetDateTime
 
 /**
@@ -60,6 +68,7 @@ class CaptureFlowViewModelTest {
         val focusRequests = PathFocusRequests()
         val photos = FakeCameraPhotos()
         val achievements = FakeAchievementsService()
+        val voices = FakeVoiceForms()
         val viewModel =
             CaptureFlowViewModel(
                 savedState = handle,
@@ -71,7 +80,33 @@ class CaptureFlowViewModelTest {
                 haptics = HapticsPreference(inMemorySettings()),
                 photos = photos,
                 achievements = achievements,
+                voices = voices.controllers,
             )
+        val voiceForm get() = viewModel.voiceForm
+        val pendingVoice get() = (viewModel.uiState.value.voice as FormVoice.Pending).voice
+    }
+
+    /** Opens the recorder, records five seconds and keeps them. */
+    private fun TestScope.recordAndKeep(h: Harness) {
+        recordTake(h)
+        h.voiceForm.keep()
+        runCurrent()
+    }
+
+    private fun TestScope.recordTake(h: Harness) {
+        h.voices.machines.capture.recordedMs = 5_000
+        h.voiceForm.openRecorder()
+        h.voiceForm.recorderMachine.send(VoiceMachineIntent.RECORD)
+        advanceTimeBy(5_000)
+        h.voiceForm.recorderMachine.send(VoiceMachineIntent.STOP)
+        runCurrent()
+    }
+
+    /** What the system calls when the screen is gone for good. */
+    private fun clear(viewModel: CaptureFlowViewModel) {
+        val store = ViewModelStore()
+        store.put("capture", viewModel)
+        store.clear()
     }
 
     private val pick: Uri = Uri.parse("content://media/picked/1")
@@ -1363,5 +1398,294 @@ class CaptureFlowViewModelTest {
             assertFalse(h.viewModel.uiState.value.flow.hasSnap)
             assertTrue(h.snapRepo.uploaded.isEmpty())
             assertEquals(WhenSource.NOW, h.viewModel.uiState.value.flow.whenSource)
+        }
+
+    // ---- A voice (#1729) ----
+
+    @Test
+    fun `a voice alone makes a moment, which says its voice and no name`() =
+        runTest {
+            val h = Harness()
+            assertFalse(h.viewModel.uiState.value.canSaveNow)
+            recordAndKeep(h)
+            assertTrue(h.viewModel.uiState.value.canSaveNow)
+            val voice = h.pendingVoice
+            h.viewModel.save(thenComplete = false)
+            advanceUntilIdle()
+            val saved = h.writes.saved.single()
+            assertEquals(VoiceSavePayload(voice.id, voice.storagePath, 5_000), saved.voice)
+            assertNull(saved.name)
+            assertNull(saved.removeVoice)
+            assertTrue(
+                "the file is the moment's now",
+                h.voices.repo.deletedPaths
+                    .isEmpty(),
+            )
+            assertTrue("its recording is gone", h.voices.filesOnDisk.isEmpty())
+        }
+
+    @Test
+    fun `keeping a take goes to the moment page and uploads it`() =
+        runTest {
+            val h = Harness()
+            h.voices.repo.uploadResults += listOf(IOException("offline"), IOException("offline"))
+            recordAndKeep(h)
+            assertEquals(CaptureStep.MOMENT, h.viewModel.uiState.value.flow.step)
+            assertEquals(AttachedVoice.UploadState.UPLOADING, h.pendingVoice.state)
+            assertFalse(h.viewModel.uiState.value.canSaveNow)
+            advanceTimeBy(2_001)
+            assertEquals(AttachedVoice.UploadState.FAILED, h.pendingVoice.state)
+
+            h.viewModel.save(thenComplete = false)
+            advanceUntilIdle()
+            assertTrue(h.writes.saved.isEmpty())
+            assertEquals(R.string.voice_save_error_failed, h.viewModel.uiState.value.flow.errorRes)
+
+            h.voiceForm.retryUpload()
+            advanceUntilIdle()
+            assertTrue(h.viewModel.uiState.value.canSaveNow)
+        }
+
+    @Test
+    fun `a save while the voice uploads waits and says so`() =
+        runTest {
+            val h = Harness()
+            h.voices.repo.onUpload = { CompletableDeferred<Unit>().await() }
+            recordAndKeep(h)
+            h.viewModel.save(thenComplete = false)
+            runCurrent()
+            assertTrue(h.writes.saved.isEmpty())
+            assertEquals(R.string.voice_save_error_uploading, h.viewModel.uiState.value.flow.errorRes)
+            h.viewModel.onCloseRequested()
+            assertFalse(h.viewModel.uiState.value.closeOffersSave)
+        }
+
+    @Test
+    fun `an uploaded voice survives the process, plays from Storage and is sent by the save`() =
+        runTest {
+            val handle = SavedStateHandle()
+            val before = Harness(handle)
+            recordAndKeep(before)
+            val voice = before.pendingVoice
+
+            val after = Harness(handle)
+            runCurrent()
+            assertEquals(CaptureStep.MOMENT, after.viewModel.uiState.value.flow.step)
+            assertEquals(voice.copy(localFile = null), after.pendingVoice)
+            assertTrue(after.viewModel.uiState.value.canSaveNow)
+            after.voiceForm.openListening()
+            after.voiceForm.listeningMachine.send(VoiceMachineIntent.PLAY)
+            runCurrent()
+            assertEquals(listOf(voice.storagePath), after.voices.repo.signedUrlRequests)
+            after.voiceForm.closeListening()
+
+            after.viewModel.save(thenComplete = false)
+            advanceUntilIdle()
+            assertEquals(
+                voice.id,
+                after.writes.saved
+                    .single()
+                    .voice
+                    ?.id,
+            )
+            assertTrue("the draft is finished", handle.keys().none { it.startsWith("capture-voice") })
+        }
+
+    @Test
+    fun `a voice still uploading is not kept across a kill, nor is a removed one`() =
+        runTest {
+            val handle = SavedStateHandle()
+            val h = Harness(handle)
+            h.voices.repo.onUpload = { CompletableDeferred<Unit>().await() }
+            recordAndKeep(h)
+            assertNull(
+                Harness(handle)
+                    .viewModel.uiState.value.voice,
+            )
+
+            val other = SavedStateHandle()
+            val uploaded = Harness(other)
+            recordAndKeep(uploaded)
+            uploaded.voiceForm.openListening()
+            uploaded.voiceForm.askToRemove()
+            uploaded.voiceForm.confirmQuestion()
+            runCurrent()
+            assertNull(other.get<String>("capture-voice-id"))
+        }
+
+    @Test
+    fun `a kill during the save does not bring its voice back, and a refused save keeps it`() =
+        runTest {
+            val handle = SavedStateHandle()
+            val h = Harness(handle)
+            recordAndKeep(h)
+            val voice = h.pendingVoice
+            val gate = CompletableDeferred<Unit>()
+            h.writes.gate = gate
+            h.writes.failNext = postgrestException("media_quota_exceeded")
+            h.viewModel.save(thenComplete = false)
+            runCurrent()
+            assertNull(handle.get<String>("capture-voice-id"))
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(voice.id, handle.get<String>("capture-voice-id"))
+            assertEquals(voice, h.pendingVoice)
+            assertTrue(
+                h.voices.repo.deletedPaths
+                    .isEmpty(),
+            )
+            h.viewModel.save(thenComplete = false)
+            advanceUntilIdle()
+            assertEquals(
+                voice.id,
+                h.writes.saved
+                    .last()
+                    .voice
+                    ?.id,
+            )
+        }
+
+    @Test
+    fun `discarding a voice asks first, then deletes it everywhere`() =
+        runTest {
+            val handle = SavedStateHandle()
+            val h = Harness(handle)
+            recordAndKeep(h)
+            val voice = h.pendingVoice
+            h.viewModel.onCloseRequested()
+            assertTrue(h.viewModel.uiState.value.isCloseConfirmPresented)
+            h.viewModel.onDiscard()
+            advanceUntilIdle()
+            assertEquals(listOf(voice.storagePath), h.voices.repo.deletedPaths)
+            assertTrue(h.voices.filesOnDisk.isEmpty())
+            assertTrue(handle.keys().none { it.startsWith("capture-voice") })
+        }
+
+    @Test
+    fun `a double tap on keep attaches one voice`() =
+        runTest {
+            val h = Harness()
+            recordTake(h)
+            h.voiceForm.keep()
+            h.voiceForm.keep()
+            runCurrent()
+            assertEquals(1, h.voices.repo.uploads.size)
+        }
+
+    @Test
+    fun `nothing about the voice changes while the moment saves`() =
+        runTest {
+            val h = Harness()
+            recordAndKeep(h)
+            val voice = h.pendingVoice
+            h.voiceForm.openListening()
+            h.voiceForm.askToRemove()
+            val gate = CompletableDeferred<Unit>()
+            h.writes.gate = gate
+            h.viewModel.save(thenComplete = false)
+            runCurrent()
+            h.voiceForm.confirmQuestion()
+            h.voiceForm.openRecorder()
+            runCurrent()
+            assertEquals(voice, h.pendingVoice)
+            assertNull(h.voiceForm.state.value.sheet)
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertTrue(
+                h.voices.repo.deletedPaths
+                    .isEmpty(),
+            )
+        }
+
+    /** The write, and what follows it for the photo and the voice, outlive the screen. */
+    @Test
+    fun `a screen that goes as the save starts still saves, and leaves no recording and no lock`() =
+        runTest {
+            val h = Harness()
+            pickAndCrop(h.viewModel)
+            settle()
+            recordAndKeep(h)
+            val voice = h.pendingVoice
+            h.viewModel.save(thenComplete = false)
+            clear(h.viewModel)
+            advanceUntilIdle()
+            assertEquals(
+                voice.id,
+                h.writes.saved
+                    .single()
+                    .voice
+                    ?.id,
+            )
+            assertTrue(h.voices.filesOnDisk.isEmpty())
+            assertTrue(
+                h.voices.repo.deletedPaths
+                    .isEmpty(),
+            )
+            assertTrue(h.snapRepo.deletedSnapIds.isEmpty())
+        }
+
+    @Test
+    fun `a save refused once the screen is gone deletes the voice, one without an answer does not`() =
+        runTest {
+            for ((failure, deletes) in listOf(postgrestException("media_quota_exceeded") to true, IOException("offline") to false)) {
+                val h = Harness()
+                recordAndKeep(h)
+                val voice = h.pendingVoice
+                h.writes.failNext = failure
+                h.viewModel.save(thenComplete = false)
+                clear(h.viewModel)
+                advanceUntilIdle()
+                assertEquals("$failure", if (deletes) listOf(voice.storagePath) else emptyList<String>(), h.voices.repo.deletedPaths)
+                assertTrue(h.voices.filesOnDisk.isEmpty())
+            }
+        }
+
+    @Test
+    fun `a screen that goes during a take deletes it, and one that goes with a voice keeps it for the draft`() =
+        runTest {
+            val h = Harness()
+            recordTake(h)
+            clear(h.viewModel)
+            runCurrent()
+            assertTrue(h.voices.filesOnDisk.isEmpty())
+
+            val kept = Harness()
+            recordAndKeep(kept)
+            clear(kept.viewModel)
+            runCurrent()
+            assertTrue(
+                kept.voices.repo.deletedPaths
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun `a quick moment and a phone without a microphone offer no voice`() =
+        runTest {
+            val full = Harness()
+            full.viewModel.start(chainsComplete = false)
+            assertTrue(full.viewModel.uiState.value.offersVoice)
+            val quick = Harness()
+            quick.viewModel.start(chainsComplete = false, startsAtMomentPage = true)
+            assertFalse(quick.viewModel.uiState.value.offersVoice)
+            val deaf = Harness()
+            deaf.voices.microphone.exists = false
+            deaf.viewModel.start(chainsComplete = false)
+            assertFalse(deaf.viewModel.uiState.value.offersVoice)
+        }
+
+    @Test
+    fun `an unkept take asks before it goes, and leaves the moment as it was`() =
+        runTest {
+            val h = Harness()
+            recordTake(h)
+            h.voiceForm.cancelRecorder()
+            assertEquals(VoiceQuestion.DISCARD_TAKE, h.voiceForm.state.value.question)
+            h.voiceForm.confirmQuestion()
+            runCurrent()
+            assertNull(h.viewModel.uiState.value.voice)
+            assertEquals(CaptureStep.PHOTO, h.viewModel.uiState.value.flow.step)
+            assertFalse(h.viewModel.uiState.value.flow.hasInput)
         }
 }
