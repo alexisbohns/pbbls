@@ -2,6 +2,10 @@
 
 Surface: **iOS only**. Answer the maintainer in French, plain words; he judges visual work by eye.
 
+## Update 2026-12-17
+
+The seven calls below are **taken, all as recommended**, and one rule changed: a moment with no stored model (an old pebble, a quick moment with no pebble) draws its proposal instead of the classic card. See the spec's "Amended 2026-12-17" note, the decision log entry of that date, and the "Status on 2026-12-17" section at the top of each plan. One new call is open: how a bare moment opens (spec, "Open call (2026-12-17)"). The iOS reference gate is retired (#1781), so the label steps below are obsolete.
+
 ## Where things stand
 
 | Piece | State |
