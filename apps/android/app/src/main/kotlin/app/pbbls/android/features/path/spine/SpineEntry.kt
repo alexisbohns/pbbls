@@ -2,7 +2,9 @@ package app.pbbls.android.features.path.spine
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,12 +22,14 @@ import app.pbbls.android.R
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.features.path.spine.logic.EntryTypes
+import app.pbbls.android.features.path.voice.VoiceMark
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 private val META_GAP = 8.dp
 private val PEOPLE_GAP = 6.dp
+private val VOICE_MARK_GAP = 6.dp
 
 /** The web's `max-w-[22ch]`: a `ch` is about half the em of a text face. */
 private const val NAME_MAX_CH = 22f
@@ -87,6 +91,11 @@ internal fun SpineEntry(
             if (moment.pebble != null && emotionName.isNotEmpty()) {
                 Text(text = " · ", style = type.entryTime, color = colors.ink3)
                 Text(text = emotionName, style = type.entryEmotion, color = emotionInk)
+            }
+            // Inside the meta line's height (the time's 13 sp, scaled with it): the row does not grow.
+            if (moment.hasVoice) {
+                Spacer(Modifier.width(VOICE_MARK_GAP))
+                VoiceMark(with(LocalDensity.current) { type.entryTime.fontSize.toDp() })
             }
         }
         if (people != null) {
