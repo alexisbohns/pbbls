@@ -59,6 +59,8 @@ data class VoiceFormState(
     val question: VoiceQuestion? = null,
     /** Kept as it was while the recorder sheet slides away. */
     val stage: VoiceRecorderStage = VoiceRecorderStage.READY,
+    /** The length of the take under review; null in the other stages. */
+    val takeMs: Int? = null,
 )
 
 /** Makes the controller of one form; the recordings' cleanup runs on the application's scope and outlives it. */
@@ -297,7 +299,8 @@ class VoiceFormController internal constructor(
     private fun onRecorderState(now: VoiceRecorderState) {
         // However the take ended, it is ready to be heard.
         if (now is VoiceRecorderState.Finished) player.load(now.voice.file)
-        mutableState.update { if (it.sheet == VoiceSheet.RECORDER) it.copy(stage = now.stage) else it }
+        val takeMs = (now as? VoiceRecorderState.Finished)?.voice?.durationMs
+        mutableState.update { if (it.sheet == VoiceSheet.RECORDER) it.copy(stage = now.stage, takeMs = takeMs) else it }
     }
 
     // ---- The listening sheet ----

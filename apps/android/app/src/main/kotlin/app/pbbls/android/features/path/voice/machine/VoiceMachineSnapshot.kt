@@ -2,6 +2,7 @@ package app.pbbls.android.features.path.voice.machine
 
 import androidx.compose.runtime.Immutable
 import app.pbbls.android.core.data.voice.VoiceLimits
+import app.pbbls.android.features.path.voice.VoiceTimeFormat
 import java.time.Instant
 
 /** The last seconds before the cap that the machine warns about. */
@@ -43,6 +44,6 @@ data class VoiceMachineSnapshot(
 internal val VoiceMachineSnapshot.listeningSeconds: Pair<Int, Int>?
     get() {
         if (lengthMs <= 0) return null
-        val total = ((lengthMs + 500) / 1_000).coerceAtLeast(1)
+        val total = VoiceTimeFormat.nearestSeconds(lengthMs)
         return elapsedSeconds.coerceIn(0, total) to total
     }

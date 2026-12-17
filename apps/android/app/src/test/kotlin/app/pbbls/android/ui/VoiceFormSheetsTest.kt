@@ -10,6 +10,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -29,6 +32,7 @@ import app.pbbls.android.features.path.voice.VoiceFormController
 import app.pbbls.android.features.path.voice.VoiceFormControllerFactory
 import app.pbbls.android.features.path.voice.VoiceFormSheets
 import app.pbbls.android.features.path.voice.VoiceRecorderStage
+import app.pbbls.android.features.path.voice.VoiceTimeFormat
 import app.pbbls.android.testing.FakeVoiceMachineFactory
 import app.pbbls.android.testing.FakeVoiceMicrophone
 import app.pbbls.android.testing.FakeVoiceRepository
@@ -53,6 +57,7 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import java.io.IOException
 import java.time.Duration
+import java.util.Locale
 
 /**
  * The voice sheets over a real activity: what the controller cannot see by itself, which is the app leaving, a
@@ -184,6 +189,57 @@ class VoiceFormSheetsTest {
         assertEquals(VoiceRecorderStage.RECORDING, form.state.value.stage)
         assertEquals(1, machines.captures.size)
         key(R.string.voice_key_stop).assertExists()
+    }
+
+    /** What TalkBack is told of the take, without being asked: null until there is something to say. */
+    private fun announced(): String? =
+        compose
+            .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+            .fetchSemanticsNodes()
+            .mapNotNull { it.config.getOrNull(SemanticsProperties.ContentDescription)?.single() }
+            .singleOrNull()
+
+    private fun ready(seconds: Int) = app.getString(R.string.voice_take_ready_a11y, VoiceTimeFormat.spoken(seconds * 1_000, Locale.ENGLISH))
+
+    @Test
+    fun `TalkBack hears that a stopped take is ready and how long it is, and nothing while it records`() {
+        machines.capture.recordedMs = 12_600
+        compose.onNodeWithText("add").performClick()
+        compose.waitForIdle()
+        // There before it has something to say: TalkBack reads a live region that changes, not one that appears.
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).assertExists()
+        assertNull(announced())
+        key(R.string.voice_key_record).performClick()
+        repeat(12) {
+            pass(1)
+            assertNull(announced())
+        }
+        finishTake()
+        // As the machine counts it, to the nearest second.
+        assertEquals(ready(seconds = 13), announced())
+        // Listening to it says nothing more.
+        compose.onNodeWithContentDescription(app.getString(R.string.voice_key_play), substring = true).performClick()
+        pass(1)
+        assertEquals(ready(seconds = 13), announced())
+        key(R.string.voice_key_redo).performClick()
+        compose.waitForIdle()
+        assertNull(announced())
+    }
+
+    @Test
+    fun `TalkBack hears of a take the minute ended, and of one the app's leaving ended`() {
+        machines.capture.recordedMs = 60_000
+        record(seconds = 59)
+        pass(2)
+        assertEquals(VoiceRecorderStage.REVIEW, form.state.value.stage)
+        assertEquals(ready(seconds = 60), announced())
+
+        key(R.string.voice_key_redo).performClick()
+        machines.capture.recordedMs = 5_000
+        key(R.string.voice_key_record).performClick()
+        pass(5)
+        leaveAndReturn()
+        assertEquals(ready(seconds = 5), announced())
     }
 
     @Test

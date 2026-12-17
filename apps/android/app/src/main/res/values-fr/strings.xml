@@ -1234,6 +1234,7 @@
     <string name="voice_recorder_title">Dis-le</string>
     <string name="voice_cancel">Annuler</string>
     <string name="voice_keep">Garder</string>
+    <string name="voice_take_ready_a11y">Voix prête, %1$s</string>
     <string name="voice_denied">Pebbles n\'a pas accès au micro. Autorise-le dans les Paramètres pour enregistrer une voix.</string>
     <string name="voice_open_settings">Ouvrir les paramètres</string>
     <string name="voice_record_failed">L\'enregistrement n\'a pas démarré. Réessaie.</string>

@@ -13,6 +13,9 @@ object VoiceTimeFormat {
         return "${total / 60}:${(total % 60).toString().padStart(2, '0')}"
     }
 
+    /** A voice's length in whole seconds as the machine counts it: to the nearest, and never none. */
+    fun nearestSeconds(ms: Int): Int = ((ms + 500) / 1_000).coerceAtLeast(1)
+
     /** The time in words, for TalkBack: "42 seconds", "1 minute, 5 seconds". The platform owns the plurals. */
     fun spoken(
         ms: Int,
