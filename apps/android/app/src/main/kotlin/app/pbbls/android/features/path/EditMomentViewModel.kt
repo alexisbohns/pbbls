@@ -20,6 +20,7 @@ import app.pbbls.android.core.model.FormSnap
 import app.pbbls.android.core.model.MomentSavePayload
 import app.pbbls.android.core.model.PebbleDraft
 import app.pbbls.android.core.model.PebbleSnapPayload
+import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.ui.momentWriteErrorRes
 import app.pbbls.android.features.path.crop.CropPickGate
 import app.pbbls.android.features.path.crop.CropSession
@@ -47,13 +48,15 @@ sealed interface EditMomentUiState {
         /** Only when, name and description are read here; the pebble half is Edit pebble's. */
         val draft: PebbleDraft,
         val snap: FormSnap? = null,
+        /** The saved voice this screen loaded (M71); only its presence matters here, the capture part adds the rest. */
+        val voice: VoiceNote? = null,
         val isSaving: Boolean = false,
         @StringRes val saveErrorRes: Int? = null,
         /** The photo open in the crop editor (#1659), drawn over the form; null when the editor is closed. */
         val cropping: CropSession? = null,
     ) : EditMomentUiState {
-        /** A name or a photo (D3); the screen shows `edit_moment_needs_content` while false (R6). */
-        val hasContent: Boolean by lazy { draft.name.isNotBlank() || snap != null }
+        /** A name, a photo or a voice (D3); the screen shows `edit_moment_needs_content` while false (R6). */
+        val hasContent: Boolean by lazy { draft.name.isNotBlank() || snap != null || voice != null }
         val canSave: Boolean by lazy { !isSaving && hasContent }
     }
 }
@@ -130,7 +133,8 @@ class EditMomentViewModel
                             // At most one photo (M42 D1).
                             val existing = detail.sortedSnaps.firstOrNull()?.let { FormSnap.Existing(it.id, it.storagePath) }
                             snaps.seedExisting(existing)
-                            _uiState.value = EditMomentUiState.Content(draft = PebbleDraft.from(detail), snap = existing)
+                            _uiState.value =
+                                EditMomentUiState.Content(draft = PebbleDraft.from(detail), snap = existing, voice = detail.voice)
                         },
                         onFailure = {
                             Log.e(TAG, "edit moment load failed", it)

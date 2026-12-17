@@ -29,6 +29,7 @@ import app.pbbls.android.core.data.SnapWriteRepositing
 import app.pbbls.android.core.data.SoulsServicing
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.WrapDiskCaching
+import app.pbbls.android.core.data.voice.VoiceRepositing
 import app.pbbls.android.di.IoApplicationScope
 import app.pbbls.android.di.ServiceBindings
 import app.pbbls.android.di.ServiceModule
@@ -210,6 +211,9 @@ object FakeServicesModule {
     @Provides @Singleton
     fun fakeCameraPhotos() = FakeCameraPhotos()
 
+    @Provides @Singleton
+    fun fakeVoice() = FakeVoiceRepository()
+
     // ---- The seams, bound to the same instances ----
 
     @Provides
@@ -286,6 +290,9 @@ object FakeServicesModule {
 
     @Provides
     fun snapWrite(fake: FakeSnapWriteRepository): SnapWriteRepositing = fake
+
+    @Provides
+    fun voiceRepositing(fake: FakeVoiceRepository): VoiceRepositing = fake
 
     /** Nothing in a UI test is worth signing; an empty URL is a failed image load, which renders the placeholder. */
     @Provides
