@@ -1,19 +1,25 @@
 package app.pbbls.android.ui
 
+import android.provider.Settings
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import app.pbbls.android.R
 import app.pbbls.android.core.common.JourneyTags
 import app.pbbls.android.core.data.AchievementMomentCard
 import app.pbbls.android.core.data.AchievementNotificationService
+import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.testing.AppUiTest
 import app.pbbls.android.testing.FakeMomentReadService
+import app.pbbls.android.testing.FakeVoiceMachineFactory
 import app.pbbls.android.testing.UiFixtures
 import dagger.hilt.android.testing.HiltAndroidTest
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import javax.inject.Inject
 
@@ -29,6 +35,8 @@ class BackTest : AppUiTest() {
     @Inject lateinit var moments: FakeMomentReadService
 
     @Inject lateinit var achievements: AchievementNotificationService
+
+    @Inject lateinit var voices: FakeVoiceMachineFactory
 
     private fun onPath() {
         skipOnboarding()
@@ -111,6 +119,32 @@ class BackTest : AppUiTest() {
 
         onText(R.string.edit_pebble_title).assertDoesNotExist()
         compose.onNodeWithContentDescription(string(R.string.more_actions_a11y)).assertIsDisplayed()
+    }
+
+    /** No callback of the page runs on a system back: the display stops the popped entry's lifecycle. */
+    @Test
+    fun `back from a moment whose voice plays stops it before the page is gone`() {
+        // Reduced motion: the machine's frame loop would keep the test clock from ever being idle.
+        Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        moments.path = listOf(UiFixtures.pathMoment(happenedAt = UiFixtures.thisWeek()))
+        val note = VoiceNote(id = "voice-1", storagePath = "user-1/voice-1/voice.m4a", durationMs = 12_000)
+        moments.moments = mapOf("moment-1" to UiFixtures.momentDetail(voice = note))
+        onPath()
+        compose.onNodeWithTag(JourneyTags.PATH_PEBBLE_ROW).performClick()
+        val play = compose.onNodeWithContentDescription(string(R.string.voice_key_play), substring = true)
+        play.performScrollTo().performClick()
+        idleMainLooperFor(1_000)
+        assertTrue(voices.engines.last.isPlaying)
+
+        compose.mainClock.autoAdvance = false
+        sendBack()
+        repeat(3) {
+            compose.mainClock.advanceTimeByFrame()
+            idleMainLooperFor(1)
+        }
+        assertFalse(voices.engines.last.isPlaying)
+        compose.onNodeWithContentDescription(string(R.string.more_actions_a11y)).assertExists()
+        compose.mainClock.autoAdvance = true
     }
 
     @Test

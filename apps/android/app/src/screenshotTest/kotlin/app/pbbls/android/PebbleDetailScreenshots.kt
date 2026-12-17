@@ -13,10 +13,14 @@ import app.pbbls.android.core.model.GlyphStroke
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.SoulWithGlyph
+import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.ui.MomentDeleteDialog
 import app.pbbls.android.features.path.PebbleDetailContent
 import app.pbbls.android.features.path.PebbleDetailUiState
 import app.pbbls.android.features.path.card.CardCompletionState
+import app.pbbls.android.features.path.voice.MomentVoiceContent
+import app.pbbls.android.features.path.voice.machine.VoiceMachine
+import app.pbbls.android.features.path.voice.machine.VoiceMachinePhase
 import com.android.tools.screenshot.PreviewTest
 import java.time.OffsetDateTime
 
@@ -97,6 +101,7 @@ private fun PagePreview(
     detail: MomentDetail = PebbleCardFixtures.f1,
     initialMenuOpen: Boolean = false,
     printProgress: Float? = null,
+    voiceUnavailable: Boolean = false,
 ) {
     val completion = remember(printProgress) { printProgress?.let { CardCompletionState(frozenAt = it) } }
     CompositionLocalProvider(LocalReferenceDataService provides detailPreviewRefs) {
@@ -123,9 +128,20 @@ private fun PagePreview(
             requestedFace = if (completion != null) CardFace.VERSO else CardFace.RECTO,
             completion = completion,
             printed = completion != null,
+            // The page's machine as a listening-only one reads: stopped at its start, over a stored voice.
+            voice = {
+                val phase = if (voiceUnavailable) VoiceMachinePhase.UNAVAILABLE else VoiceMachinePhase.RECORDED
+                val snapshot = voiceMachineAt(phase, canPlay = true).copy(canRecord = false, canRedo = false)
+                MomentVoiceContent(isUnavailable = voiceUnavailable) { modifier ->
+                    // Reduced motion, which every preview reports, would leave the reels at 0 degrees.
+                    VoiceMachine(snapshot = { snapshot }, onIntent = { false }, modifier = modifier, reduceMotion = false)
+                }
+            },
         )
     }
 }
+
+private val voiceNote = VoiceNote(id = "voice-1", storagePath = "fixture/voice-1/voice.m4a", durationMs = 42_000)
 
 /** F4 come back from Complete with F1's pebble: the moment of the print frames below. */
 private val f4Completed = PebbleCardFixtures.f4.copy(pebble = PebbleCardFixtures.f1.pebble)
@@ -235,4 +251,48 @@ fun MomentDeleteDialog_WithPebbleDark() {
 @Composable
 fun MomentDeleteDialog_BareMoment() {
     PebblesTheme { MomentDeleteDialog(hasPebble = false, onConfirm = {}, onDismiss = {}) }
+}
+
+// ---- A moment's voice on its page (#1729) ----
+
+/** A moment with only a voice: no name, no photo, no pebble. The machine sits under the heading (iOS `bare-voice-only`). */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 393, heightDp = 760)
+@Preview(showBackground = true, widthDp = 393, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetail_BareVoiceOnly() {
+    PebblesTheme {
+        PagePreview(detail = untitledBareMoment.copy(description = null, snaps = emptyList(), voice = voiceNote))
+    }
+}
+
+/** A voice that cannot be fetched: the machine stays, the line says so, the rest of the page works (iOS `bare-voice-unavailable`). */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 393, heightDp = 760)
+@Composable
+fun PebbleDetail_BareVoiceUnavailable() {
+    PebblesTheme {
+        PagePreview(
+            detail = untitledBareMoment.copy(description = null, snaps = emptyList(), voice = voiceNote),
+            voiceUnavailable = true,
+        )
+    }
+}
+
+/** Under the photo, before the words. */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 393, heightDp = 1000)
+@Preview(showBackground = true, widthDp = 393, heightDp = 1000, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetail_BarePhotoAndVoice() {
+    PebblesTheme { PagePreview(detail = untitledBareMoment.copy(voice = voiceNote)) }
+}
+
+/** A pebble's page: the machine under the card, in the scrolling column. */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 393, heightDp = 1200)
+@Preview(showBackground = true, widthDp = 393, heightDp = 1200, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetail_CardWithVoice() {
+    PebblesTheme { PagePreview(detail = PebbleCardFixtures.f1.copy(voice = voiceNote)) }
 }

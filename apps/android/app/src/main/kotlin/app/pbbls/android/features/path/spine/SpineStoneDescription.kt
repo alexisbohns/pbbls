@@ -53,6 +53,16 @@ internal fun stoneDescription(
     return sentence.replace("  ", " ").replace(NAME_SLOT, title)
 }
 
+/**
+ * [description] with a voice note named after it, as its own sentence (iOS `SpineCopy.voiceA11y`): the mark itself is
+ * decorative, and the slot reads as one element. [voiceNote] is the words without the full stop.
+ */
+internal fun withVoiceNote(
+    description: String,
+    hasVoice: Boolean,
+    voiceNote: String,
+): String = if (hasVoice) "$description $voiceNote." else description
+
 /** A character no template or value carries, standing in for the name while the sentence is tidied. */
 private const val NAME_SLOT = "\u0000"
 

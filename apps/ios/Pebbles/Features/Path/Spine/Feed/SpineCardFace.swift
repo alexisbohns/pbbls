@@ -7,8 +7,9 @@ import os
 /// its valence cut, the souls strip and the inset rule, in card units `u`.
 /// `ratio` is the ratio to draw (nil holds the square); the caller eases it.
 /// The Spine passes `u = min(width / 70, 4.4)`, the held card `width / 70`.
+/// Drawn by `ClassicObject`, from a moment object snapshot.
 struct SpineCardFace: View {
-    let moment: MomentSummary
+    let snapshot: MomentObjectSnapshot
     let palette: StonePalette
     let ratio: CGFloat?
     let width: CGFloat
@@ -45,7 +46,7 @@ struct SpineCardFace: View {
     private var locale: Locale { SpineStrings.appLocale }
     private var dateLocale: Locale { SpineStrings.dateLocale }
     private var calendar: Calendar { SpineCalendar.current }
-    private var valence: Valence { moment.pebble?.valence ?? .neutralMedium }
+    private var valence: Valence { snapshot.valence }
     private var spot: Color { SpineColors.spot(palette, scheme: scheme) }
 
     var body: some View {
@@ -72,7 +73,7 @@ struct SpineCardFace: View {
                 .padding(1.6 * u)
                 .accessibilityHidden(true)
         }
-        .task(id: moment.firstSnapPath) { await loadPhoto() }
+        .task(id: snapshot.photoPath) { await loadPhoto() }
     }
 
     // MARK: - The photo's load
@@ -87,7 +88,7 @@ struct SpineCardFace: View {
     /// so the held card flying out of this slot draws it with no fetch and no
     /// empty frame. Nothing is reset while the path is unchanged.
     private func loadPhoto() async {
-        guard let path = moment.firstSnapPath, decoded(path) == nil else { return }
+        guard let path = snapshot.photoPath, decoded(path) == nil else { return }
         // Unsigned: the cache logged why; the bed stays.
         guard let url = await snaps.url(path) else { return }
         do {
@@ -153,7 +154,7 @@ struct SpineCardFace: View {
     /// letterboxed in the square rather than cut.
     @ViewBuilder
     private func photo(u: CGFloat) -> some View {
-        if let path = moment.firstSnapPath, let image = decoded(path) {
+        if let path = snapshot.photoPath, let image = decoded(path) {
             Image(uiImage: image).resizable().scaledToFit()
         } else if failedURL != nil {
             unavailable(u: u)
@@ -178,7 +179,7 @@ struct SpineCardFace: View {
 
     @ViewBuilder
     private func title(u: CGFloat) -> some View {
-        if let name = moment.name, !name.isEmpty {
+        if let name = snapshot.name, !name.isEmpty {
             Text(verbatim: name)
                 .spineType(.cardTitle(u: u, cut: EntryTypes.cardTitleCut(valence: valence.positiveness)))
                 .foregroundStyle(Color.pebbles.onSurface)
@@ -199,7 +200,7 @@ struct SpineCardFace: View {
 
     @ViewBuilder
     private func strip(u: CGFloat) -> some View {
-        let line = PeopleLines.peopleLine(moment.soulIds, order: soulOrder, locale: locale, namedInFull: namedInFull)
+        let line = PeopleLines.peopleLine(snapshot.soulIds, order: soulOrder, locale: locale, namedInFull: namedInFull)
         let others = SpineCopy.others(count: line.others, words: line.othersWords, locale: locale)
         let parts = PeopleLineParts.parts(line, names: names, with: "", others: others, style: .card)
         if !parts.isEmpty {
@@ -214,13 +215,13 @@ struct SpineCardFace: View {
     }
 
     private var everyone: String {
-        moment.soulIds.compactMap { names[$0] }.formatted(.list(type: .and).locale(locale))
+        snapshot.soulIds.compactMap { names[$0] }.formatted(.list(type: .and).locale(locale))
     }
 
     /// The page's names, falling back to the names `path_moments` carries on the pebble.
     private var names: [String: String] {
         var names = soulNames
-        for soul in moment.pebble?.souls ?? [] {
+        for soul in snapshot.souls {
             let key = soul.id.uuidString.lowercased()
             names[key] = names[key] ?? soul.name
         }
@@ -231,10 +232,10 @@ struct SpineCardFace: View {
 
     private func index(u: CGFloat) -> some View {
         VStack(spacing: 0.4 * u) {
-            Text(verbatim: "\(calendar.component(.day, from: moment.happenedAt))")
+            Text(verbatim: "\(calendar.component(.day, from: snapshot.happenedAt))")
                 .spineType(.cardIndexNumeral(u: u))
                 .foregroundStyle(Color.pebbles.onSurface)
-            Text(verbatim: SpineDates.shortWeekday(moment.happenedAt, calendar: calendar, locale: dateLocale))
+            Text(verbatim: SpineDates.shortWeekday(snapshot.happenedAt, calendar: calendar, locale: dateLocale))
                 .spineType(.cardIndexDay(u: u))
                 .foregroundStyle(Color.pebbles.onSurfaceVariant)
         }
@@ -246,16 +247,16 @@ struct SpineCardFace: View {
     private func rail(u: CGFloat) -> some View {
         QuarterTurn {
             HStack(spacing: 1.2 * u) {
-                Text(verbatim: SpineDates.time(moment.happenedAt, calendar: calendar, locale: dateLocale))
+                Text(verbatim: SpineDates.time(snapshot.happenedAt, calendar: calendar, locale: dateLocale))
                     .spineType(.cardRail(u: u))
                     .foregroundStyle(Color.pebbles.onSurfaceVariant)
-                if let emotion = moment.pebble?.emotion {
+                if let emotion = snapshot.emotion {
                     Rectangle().fill(Color.pebbles.cardRule).frame(width: 1, height: 1.8 * u)
                     Text(verbatim: emotion.localizedName)
                         .spineType(.cardRailEmotion(u: u))
                         .foregroundStyle(spot)
                 }
-                if marksVoice, moment.hasVoice {
+                if marksVoice, snapshot.hasVoice {
                     // Upright in the turned rail; the gutter is as wide as the card's ink needs.
                     VoiceMark(side: 2.2 * u, textStyle: .caption2)
                         .rotationEffect(.degrees(-90))

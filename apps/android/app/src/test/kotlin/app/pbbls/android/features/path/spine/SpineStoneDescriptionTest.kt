@@ -87,4 +87,22 @@ class SpineStoneDescriptionTest {
             describe(name = null, names = "Mara", blank = true),
         )
     }
+
+    @Test
+    fun `a voice note is its own sentence after the description`() {
+        assertEquals(
+            "Flag march with Nadia. 5 October 2026, 10:15. Large gem, Pride. With Nadia. Opens the pebble. Has a voice note.",
+            withVoiceNote(describe(), hasVoice = true, voiceNote = "Has a voice note"),
+        )
+        assertEquals(
+            "untitled. 5 October 2026, 10:15. Not a pebble yet. Opens the moment. Contient une note vocale.",
+            withVoiceNote(describe(name = null, names = "", blank = true), hasVoice = true, voiceNote = "Contient une note vocale"),
+        )
+    }
+
+    @Test
+    fun `a moment without a voice is described as it was`() {
+        val plain = describe()
+        assertEquals(plain, withVoiceNote(plain, hasVoice = false, voiceNote = "Has a voice note"))
+    }
 }

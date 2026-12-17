@@ -68,6 +68,71 @@ class MomentPayloadEncodingTest {
         )
     }
 
+    private val voice =
+        VoiceSavePayload(
+            id = "02886352-41ed-44fd-85d9-4211eefaffa3",
+            storagePath = "6f7265ea-320e-4231-b94c-1f3f37bdf18c/02886352-41ed-44fd-85d9-4211eefaffa3/voice.m4a",
+            durationMs = 42_000,
+        )
+
+    @Test
+    fun `an untouched voice sends neither key`() {
+        val edit = encoded(MomentSavePayload.edit(id = "m-1", name = "x", description = "", happenedAt = at, snaps = emptyList()))
+        val capture = encoded(MomentSavePayload.capture("Walk", "", at, null))
+        for (json in listOf(edit.toString(), capture.toString())) {
+            assertEquals(false, json.contains("voice"))
+        }
+    }
+
+    @Test
+    fun `a new voice sends the three snake_case keys and no removal`() {
+        val expected =
+            """{"id":"m-1","name":"","description":"","happened_at":"2026-10-12T06:40:00Z","snaps":[],
+             "voice":{"id":"02886352-41ed-44fd-85d9-4211eefaffa3","storage_path":"6f7265ea-320e-4231-b94c-1f3f37bdf18c/02886352-41ed-44fd-85d9-4211eefaffa3/voice.m4a","duration_ms":42000}}"""
+        val payload =
+            MomentSavePayload.edit(
+                id = "m-1",
+                name = " ",
+                description = "\n",
+                happenedAt = at,
+                snaps = emptyList(),
+                voice = voice,
+            )
+        assertEquals(Json.parseToJsonElement(expected), encoded(payload))
+        assertEquals(false, encoded(payload).toString().contains("remove_voice"))
+
+        val capture = encoded(MomentSavePayload.capture("Walk", "", at, null, voice = voice)).toString()
+        assertEquals(true, capture.contains(""""duration_ms":42000"""))
+    }
+
+    @Test
+    fun `a removal sends remove_voice true and no voice`() {
+        val expected = """{"id":"m-1","name":"x","description":"","happened_at":"2026-10-12T06:40:00Z","snaps":[],"remove_voice":true}"""
+        val payload =
+            MomentSavePayload.edit(
+                id = "m-1",
+                name = "x",
+                description = "",
+                happenedAt = at,
+                snaps = emptyList(),
+                removeVoice = true,
+            )
+        assertEquals(Json.parseToJsonElement(expected), encoded(payload))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `a voice and a removal together are refused`() {
+        MomentSavePayload.edit(
+            id = "m-1",
+            name = "x",
+            description = "",
+            happenedAt = at,
+            snaps = emptyList(),
+            voice = voice,
+            removeVoice = true,
+        )
+    }
+
     @Test
     fun `complete sends every pebble key and never a glyph, card or inline creation key`() {
         val answers =

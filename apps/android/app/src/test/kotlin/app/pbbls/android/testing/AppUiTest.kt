@@ -209,9 +209,14 @@ abstract class AppUiTest {
      * highest wins — `NavDisplay`'s, or a screen's own.
      */
     protected fun pressBack() {
+        sendBack()
+        compose.waitForIdle()
+    }
+
+    /** [pressBack] without waiting for what it starts, for a test that looks at the way out itself. */
+    protected fun sendBack() {
         val activity = checkNotNull(controller) { "launch() first" }.get()
         compose.runOnUiThread { activity.onBackPressedDispatcher.onBackPressed() }
-        compose.waitForIdle()
     }
 
     /**

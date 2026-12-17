@@ -1,11 +1,16 @@
 import SwiftUI
 
-/// The recto (#1146 §Recto): the Spine card at the held card's width (a uniform
-/// scale of the Spine card, `u = width / 70`), every soul named up to eight, the
-/// photo at its own ratio, and no leaf: the full dateline and the words are on
-/// the page below the card (`MomentPageBlocks`). A pebble with no photo shows
+/// The recto (#1146 §Recto): the pebble's resolved model in its opened form.
+/// For `classic`, the Spine card at the held card's width (a uniform scale of
+/// the Spine card, `u = width / 70`), every soul named up to eight, the photo
+/// at its own ratio, and no leaf: the full dateline and the words are on the
+/// page below the card (`MomentPageBlocks`). A pebble with no photo shows
 /// `CardSlip` in place of the photo (F3). The field eases to the photo's ratio
 /// once probed, as the Spine card's does.
+///
+/// A model that brings its own ground is the recto itself, bare at `width`
+/// (`PebbleCard` drops the shell around it), one element that takes the title
+/// focus; `classic` places that focus on its own title.
 struct CardRecto: View {
     let detail: MomentDetail
     let pebble: MomentDetail.Pebble
@@ -16,14 +21,15 @@ struct CardRecto: View {
     /// The Spine's persons-of-the-week order; `[]` keeps the pebble's own.
     let soulOrder: [String]
     var focus: AccessibilityFocusState<CardFocus?>.Binding?
+    /// The model to draw; nil resolves the pebble's own (the references and the lab pass one).
+    var model: (any MomentObject.Type)?
 
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shownRatio: CGFloat?
 
     init(detail: MomentDetail, pebble: MomentDetail.Pebble, palette: EmotionPalette?, ratio: CGFloat?,
          width: CGFloat, soulGlyphs: [String: [GlyphStroke]], soulOrder: [String],
-         focus: AccessibilityFocusState<CardFocus?>.Binding? = nil) {
+         focus: AccessibilityFocusState<CardFocus?>.Binding? = nil, model: (any MomentObject.Type)? = nil) {
         self.detail = detail
         self.pebble = pebble
         self.palette = palette
@@ -32,25 +38,30 @@ struct CardRecto: View {
         self.soulGlyphs = soulGlyphs
         self.soulOrder = soulOrder
         self.focus = focus
+        self.model = model
         _shownRatio = State(initialValue: ratio)
     }
-
-    private var locale: Locale { SpineStrings.appLocale }
-    private var stone: StonePalette { SpineColors.palette(palette, isBlank: false) }
 
     private var soulNames: [String: String] {
         Dictionary(pebble.souls.map { ($0.id.uuidString.lowercased(), $0.name) },
                    uniquingKeysWith: { first, _ in first })
     }
 
+    /// The model the recto draws: the given one, else the pebble's own resolved
+    /// from the opened page's snapshot. `PebbleCard` asks it to decide the
+    /// shell on every body, the turn's frames included: `resolve` builds the
+    /// summary and the snapshot only for a skin naming another model, so a
+    /// nil or `classic` skin costs nothing.
+    static func model(detail: MomentDetail, pebble: MomentDetail.Pebble,
+                      given: (any MomentObject.Type)?) -> any MomentObject.Type {
+        given ?? MomentObjects.resolve(pebble.skin,
+                                       for: MomentObjectSnapshot(summary: MomentSummary(detail: detail), ratio: nil))
+    }
+
     var body: some View {
-        let u = CardLayout.u(cardWidth: width)
-        SpineCardFace(moment: MomentSummary(detail: detail), palette: stone, ratio: shownRatio, width: width, u: u,
-                      soulNames: soulNames, soulGlyphs: soulGlyphs, soulOrder: soulOrder,
-                      namedInFull: PeopleLines.namedOnCard, accessible: true,
-                      slip: detail.snaps.isEmpty ? AnyView(slip(u: u)) : nil,
-                      titleFocus: focus, marksVoice: false)
-            .accessibilityElement(children: .contain)
+        let snapshot = MomentObjectSnapshot(summary: MomentSummary(detail: detail), ratio: shownRatio)
+        let type = model ?? MomentObjects.resolve(pebble.skin, for: snapshot)
+        object(type, snapshot: snapshot)
             .task(id: ratio) {
                 guard let ratio, ratio != shownRatio else { return }
                 if reduceMotion {
@@ -61,9 +72,24 @@ struct CardRecto: View {
             }
     }
 
-    private func slip(u: CGFloat) -> some View {
-        let name = detail.name.flatMap { $0.isEmpty ? nil : $0 } ?? SpineCopy.untitled(locale: locale)
-        let cut = EntryTypes.entryType(intensity: pebble.intensity, valence: pebble.valence.positiveness).name
-        return CardSlip(name: name, cut: cut, spot: SpineColors.spot(stone, scheme: scheme), u: u, focus: focus)
+    @ViewBuilder
+    private func object(_ type: any MomentObject.Type, snapshot: MomentObjectSnapshot) -> some View {
+        // A bare model's title focus is the host's, on the whole object: the
+        // context does not hand it in too.
+        let drawn = MomentObjects.view(type, snapshot: snapshot, width: width,
+                                       context: MomentObjectContext(palette: palette, soulNames: soulNames,
+                                                                    soulGlyphs: soulGlyphs, soulOrder: soulOrder,
+                                                                    namedInFull: PeopleLines.namedOnCard,
+                                                                    accessible: true,
+                                                                    titleFocus: type.wearsCardShell ? focus : nil,
+                                                                    form: .opened))
+        if type.wearsCardShell {
+            drawn.accessibilityElement(children: .contain)
+        } else {
+            // The object is one element with its model's label: VoiceOver lands on it.
+            drawn
+                .accessibilityElement(children: .combine)
+                .cardFocus(focus, .title)
+        }
     }
 }

@@ -29,7 +29,16 @@ data class MomentSavePayload(
     @Serializable(with = WholeSecondTimestampSerializer::class)
     val happenedAt: OffsetDateTime? = null,
     val snaps: List<PebbleSnapPayload>? = null,
+    /** A voice uploaded in this form. Absent for an untouched one; never together with [removeVoice]. */
+    val voice: VoiceSavePayload? = null,
+    /** True when the form dropped the moment's saved voice and nothing replaced it. */
+    @SerialName("remove_voice")
+    val removeVoice: Boolean? = null,
 ) {
+    init {
+        require(voice == null || removeVoice != true) { "a save sends a voice or removes one, never both" }
+    }
+
     companion object {
         /**
          * Capture creates, as iOS `SaveMomentPayload(capture:)`. A blank name is left out: a photo-only
@@ -40,18 +49,21 @@ data class MomentSavePayload(
             description: String,
             happenedAt: OffsetDateTime,
             snap: PebbleSnapPayload?,
+            voice: VoiceSavePayload? = null,
         ): MomentSavePayload =
             MomentSavePayload(
                 name = name.trim().ifEmpty { null },
                 description = description.trim().ifEmpty { null },
                 happenedAt = happenedAt,
                 snaps = snap?.let { listOf(it) },
+                voice = voice,
             )
 
         /**
          * Edit sends every moment key so the row ends up exactly as the form
          * shows it: `""` clears a text field (null would mean "keep"), and
-         * `snaps` is the whole set, `[]` when the photo was removed (R5, R6).
+         * `snaps` is the whole set, `[]` when the photo was removed (R5, R6). The voice is the exception to
+         * "every key": an untouched one sends neither [voice] nor [removeVoice].
          */
         fun edit(
             id: String,
@@ -59,6 +71,8 @@ data class MomentSavePayload(
             description: String,
             happenedAt: OffsetDateTime,
             snaps: List<PebbleSnapPayload>,
+            voice: VoiceSavePayload? = null,
+            removeVoice: Boolean = false,
         ): MomentSavePayload =
             MomentSavePayload(
                 id = id,
@@ -66,9 +80,21 @@ data class MomentSavePayload(
                 description = description.trim(),
                 happenedAt = happenedAt,
                 snaps = snaps,
+                voice = voice,
+                removeVoice = removeVoice.takeIf { it },
             )
     }
 }
+
+/** The `voice` object `save_moment` reads: a file already in Storage at [storagePath]. */
+@Serializable
+data class VoiceSavePayload(
+    val id: String,
+    @SerialName("storage_path")
+    val storagePath: String,
+    @SerialName("duration_ms")
+    val durationMs: Int,
+)
 
 /**
  * `complete_pebble(payload)`: inserts or updates the caller's one pebble on

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -71,6 +72,7 @@ import app.pbbls.android.core.ui.render.stone.StoneTones
 import app.pbbls.android.core.ui.render.stone.toStonePalette
 import app.pbbls.android.features.path.spine.logic.CardSizes
 import app.pbbls.android.features.path.spine.logic.EntryTypes
+import app.pbbls.android.features.path.voice.VoiceMark
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.memory.MemoryCache
@@ -333,6 +335,7 @@ internal fun SpineCardFace(
     leaf: (@Composable (u: Dp) -> Unit)? = null,
     slip: (@Composable (u: Dp) -> Unit)? = null,
     zone: ZoneId = ZoneId.systemDefault(),
+    marksVoice: Boolean = true,
 ) {
     val colors = PebblesTheme.spine.colors
 
@@ -365,6 +368,7 @@ internal fun SpineCardFace(
                     bottom = if (leaf != null) u * LEGEND_TO_LEAF_UNITS else u * 6.2f,
                     slip = slip,
                     zone = zone,
+                    marksVoice = marksVoice && moment.hasVoice,
                 )
             }
             if (leaf != null) {
@@ -391,6 +395,7 @@ private fun BoxScope.Print(
     bottom: Dp,
     slip: (@Composable (u: Dp) -> Unit)?,
     zone: ZoneId,
+    marksVoice: Boolean,
 ) {
     val colors = PebblesTheme.spine.colors
     val type = PebblesTheme.spine.type
@@ -495,6 +500,7 @@ private fun BoxScope.Print(
         emotionInk = emotionInk,
         timeStyle = type.cardRail(uSp),
         emotionStyle = type.cardRailEmotion(uSp),
+        marksVoice = marksVoice,
         rule = colors.ink2.copy(alpha = RAIL_RULE_ALPHA),
         ink = colors.ink2,
         modifier = Modifier.align(Alignment.TopEnd).offset(x = -(u * 3.7f), y = u * 4.7f),
@@ -575,7 +581,11 @@ private fun Field(
     }
 }
 
-/** The rail, read top to bottom: time | emotion. Decorative; the pebble's description says both. */
+/** The voice mark in the rail, in card units: its side, and the gap before it. */
+private const val VOICE_MARK_UNITS = 2.2f
+private const val VOICE_MARK_GAP_UNITS = 1.2f
+
+/** The rail, read top to bottom: time | emotion | the voice mark. Decorative; the pebble's description says all three. */
 @Composable
 private fun BoxScope.Rail(
     u: Dp,
@@ -584,6 +594,7 @@ private fun BoxScope.Rail(
     emotionInk: Color,
     timeStyle: TextStyle,
     emotionStyle: TextStyle,
+    marksVoice: Boolean,
     rule: Color,
     ink: Color,
     modifier: Modifier,
@@ -601,6 +612,11 @@ private fun BoxScope.Rail(
                     .background(rule),
             )
             Text(text = emotionName, style = emotionStyle, color = emotionInk, maxLines = 1, softWrap = false)
+        }
+        if (marksVoice) {
+            // Upright in the turned rail; the gutter is as wide as the card's ink needs.
+            Spacer(Modifier.width(u * VOICE_MARK_GAP_UNITS))
+            VoiceMark(u * VOICE_MARK_UNITS, Modifier.rotate(-90f))
         }
     }
 }
