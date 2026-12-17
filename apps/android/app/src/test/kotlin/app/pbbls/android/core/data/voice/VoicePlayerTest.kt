@@ -532,6 +532,21 @@ class VoicePlayerTest {
         }
 
     @Test
+    fun `clearing forgets the voice, and the next one loads as the first did`() =
+        playerTest { rig ->
+            rig.playLocal()
+            rig.player.clear()
+            assertEquals(VoicePlayerState.Idle, rig.state)
+            assertTrue(rig.engine.isReleased)
+            runCurrent()
+            rig.assertSilent()
+            rig.player.play()
+            runCurrent()
+            assertEquals("nothing is left to play", VoicePlayerState.Idle, rig.state)
+            rig.loadLocal()
+        }
+
+    @Test
     fun `loading a new source stops the old one first`() =
         playerTest { rig ->
             rig.playLocal()

@@ -129,9 +129,7 @@ class VoicePlayer(
     /** Silent and back at the start, whatever the state. A load in flight is cancelled and forgotten. */
     fun stop() {
         if (mutableState.value == VoicePlayerState.Loading) {
-            unload()
-            source = null
-            mutableState.value = VoicePlayerState.Idle
+            clear()
             return
         }
         halt()
@@ -140,12 +138,17 @@ class VoicePlayer(
         if (engine != null) mutableState.value = VoicePlayerState.Ready
     }
 
-    /** The owner is going: silent before this returns, and the downloaded copy is deleted. Nothing loads afterwards. */
-    fun release() {
-        isReleased = true
+    /** Silent, and nothing is loaded any more: the owner's voice changed, or its file is about to go. */
+    fun clear() {
         unload()
         source = null
         mutableState.value = VoicePlayerState.Idle
+    }
+
+    /** The owner is going: silent before this returns, and the downloaded copy is deleted. Nothing loads afterwards. */
+    fun release() {
+        isReleased = true
+        clear()
     }
 
     // ---- Private ----

@@ -50,7 +50,9 @@ import app.pbbls.android.core.data.WrapDiskCache
 import app.pbbls.android.core.data.WrapDiskCaching
 import app.pbbls.android.core.data.voice.PebbleVoiceRepository
 import app.pbbls.android.core.data.voice.SystemVoiceMachineFactory
+import app.pbbls.android.core.data.voice.SystemVoiceMicrophone
 import app.pbbls.android.core.data.voice.VoiceMachineFactory
+import app.pbbls.android.core.data.voice.VoiceMicrophone
 import app.pbbls.android.core.data.voice.VoiceRepositing
 import app.pbbls.android.features.path.AndroidComposerMedia
 import app.pbbls.android.features.path.ComposerMedia
@@ -180,4 +182,8 @@ interface ServiceBindings {
     @Binds
     @Singleton
     fun bindVoiceMachineFactory(impl: SystemVoiceMachineFactory): VoiceMachineFactory
+
+    @Binds
+    @Singleton
+    fun bindVoiceMicrophone(impl: SystemVoiceMicrophone): VoiceMicrophone
 }

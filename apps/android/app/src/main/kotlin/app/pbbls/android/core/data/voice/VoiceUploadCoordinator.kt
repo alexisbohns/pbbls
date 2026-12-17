@@ -251,6 +251,18 @@ class VoiceUploadCoordinator(
         }
     }
 
+    /**
+     * The recordings on this phone go; what is stored stays, and so does the voice the form holds. The save ends with
+     * it, and so does a form whose screen is gone, since only the form could play them.
+     */
+    fun discardLocalFiles() {
+        discardRetainedLocalFiles()
+        val voice = (state.value as? FormVoice.Pending)?.voice ?: return
+        if (voice.localFile == null) return
+        deleteLocalFile(voice.localFile)
+        state.value = FormVoice.Pending(voice.copy(localFile = null))
+    }
+
     // ---- Private ----
 
     private suspend fun purgeDetached() {
@@ -268,14 +280,6 @@ class VoiceUploadCoordinator(
         if (voice.id != committedVoiceId || voice.state != AttachedVoice.UploadState.UPLOADED) return
         voice.localFile?.let { retainedLocalFiles += it }
         state.value = FormVoice.Existing(VoiceNote(voice.id, voice.storagePath, voice.durationMs))
-    }
-
-    private fun discardLocalFiles() {
-        discardRetainedLocalFiles()
-        val voice = (state.value as? FormVoice.Pending)?.voice ?: return
-        if (voice.localFile == null) return
-        deleteLocalFile(voice.localFile)
-        state.value = FormVoice.Pending(voice.copy(localFile = null))
     }
 
     private fun startUpload(

@@ -7,9 +7,6 @@
       into the Path. Nothing here reaches a release build; src/debug is merged into
       the debug variant alone.
     -->
-    <!-- Debug builds only (#1729): the Voice Lab records. The release build does not ask for the microphone yet. -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-
     <application>
         <activity
             android:name=".SpineLabActivity"

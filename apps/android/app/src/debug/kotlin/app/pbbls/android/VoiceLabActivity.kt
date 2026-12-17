@@ -46,9 +46,9 @@ import kotlin.time.measureTime
 private const val TAG = "voice-lab"
 
 /**
- * The voice lab (#1729): a debug-only launcher entry with the magnéto over the real microphone and speaker, and every
- * phase below it, stopped, to hold against iOS. Nothing is uploaded and no account is needed; the take stays in the
- * cache until the next one or until the lab closes.
+ * The voice lab (#1729): a debug-only launcher entry with a form's voice and its real sheets ([VoiceLabForm]), the
+ * magnéto over the real microphone and speaker, and every phase below it, stopped, to hold against iOS. Nothing is
+ * uploaded and no account is needed; the take stays in the cache until the next one or until the lab closes.
  */
 @AndroidEntryPoint
 class VoiceLabActivity : ComponentActivity() {
@@ -130,6 +130,7 @@ private val FIXED_PHASES =
 private fun VoiceLab(state: VoiceMachineState) {
     val haptics = rememberTapHaptics { true }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        VoiceLabForm()
         VoiceMachineHost(state, onHaptic = haptics, modifier = Modifier.fillMaxWidth())
         LazyColumn(
             Modifier.weight(1f),

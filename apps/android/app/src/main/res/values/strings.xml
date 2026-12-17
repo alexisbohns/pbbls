@@ -1221,4 +1221,30 @@
     <string name="voice_key_redo">Record again</string>
     <string name="voice_time_of">%1$s of %2$s</string>
     <string name="voice_display_left">LEFT</string>
+
+    <!-- A voice in a form (#1729): the recorder sheet, the chip, the listening sheet, and what holds a save back. -->
+    <string name="voice_record_a11y">Voice</string>
+    <string name="voice_add">Add a voice</string>
+    <string name="voice_section">Voice</string>
+    <string name="voice_recorder_title">Say it</string>
+    <string name="voice_cancel">Cancel</string>
+    <string name="voice_keep">Keep</string>
+    <string name="voice_denied">Pebbles can\'t use the microphone. Allow it in Settings to record a voice.</string>
+    <string name="voice_open_settings">Open Settings</string>
+    <string name="voice_record_failed">Recording didn\'t start. Try again.</string>
+    <string name="voice_discard_title">Discard this recording?</string>
+    <string name="voice_discard">Discard</string>
+    <string name="voice_chip_a11y">Voice, %1$s</string>
+    <string name="voice_uploading">Uploading…</string>
+    <string name="voice_upload_failed">Upload failed</string>
+    <string name="voice_retry">Retry</string>
+    <string name="voice_loading">Loading</string>
+    <string name="voice_unavailable">This voice can\'t be played right now.</string>
+    <string name="voice_done">Done</string>
+    <string name="voice_redo_title">Record again? The current voice will be replaced.</string>
+    <string name="voice_remove">Remove voice</string>
+    <string name="voice_remove_title">Remove this voice? It can\'t be recovered.</string>
+    <string name="voice_remove_confirm">Remove</string>
+    <string name="voice_save_error_uploading">Voice is still uploading.</string>
+    <string name="voice_save_error_failed">Voice upload failed. Retry or remove it.</string>
 </resources>
