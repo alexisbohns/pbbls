@@ -64,8 +64,13 @@ final class CardChoiceModel {
         selection = options.contains(drawn) ? drawn : (options.first ?? drawn)
     }
 
-    /// Saves a changed choice; true when the caller may leave. A confirm while
-    /// a save is in flight returns false and makes no second call.
+    /// Saves a changed choice; true when the caller may leave.
+    ///
+    /// False is not an error signal: it is also what a confirm returns while a
+    /// save is in flight (no second call, `phase` stays `.saving`). Hosts read
+    /// `phase`, not the result: they show the error line on `.failed`, disable
+    /// the button on `.saving`, and leave when `phase` reaches `.done`, which
+    /// they observe, so a dropped result (a torn-down view's task) still lands.
     func confirm() async -> Bool {
         guard phase != .saving else { return false }
         guard needsSave else {

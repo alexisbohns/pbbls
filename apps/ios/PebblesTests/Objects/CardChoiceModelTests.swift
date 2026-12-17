@@ -129,6 +129,23 @@ struct CardChoiceModelTests {
         #expect(model.phase == .done)
     }
 
+    @Test("a confirm during a save is not a failure, and the phase reaches done when the save lands")
+    func secondConfirmIsNotAFailure() async {
+        let recorder = SaveRecorder()
+        recorder.holdsSave = true
+        let model = model(recorder, words: true, drawn: "telegram")
+        model.select("tag")
+        let first = Task { await model.confirm() }
+        await recorder.waitUntilHeld()
+        _ = await model.confirm()
+        #expect(model.phase == .saving)
+        #expect(recorder.payloads.count == 1)
+        recorder.releaseSave()
+        _ = await first.value
+        #expect(model.phase == .done)
+        #expect(recorder.payloads.count == 1)
+    }
+
     @Test("a model the moment does not meet cannot be selected")
     func selectIgnoresDisallowed() {
         let model = model(SaveRecorder())
