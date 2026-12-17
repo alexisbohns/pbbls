@@ -17,13 +17,15 @@ import app.pbbls.android.core.data.SnapWriteRepositing
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.FormSnap
+import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.core.model.MomentSavePayload
 import app.pbbls.android.core.model.PebbleDraft
 import app.pbbls.android.core.model.PebbleSnapPayload
-import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.ui.momentWriteErrorRes
 import app.pbbls.android.features.path.crop.CropPickGate
 import app.pbbls.android.features.path.crop.CropSession
+import app.pbbls.android.features.path.voice.VoiceFormController
+import app.pbbls.android.features.path.voice.VoiceFormControllerFactory
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -48,8 +50,9 @@ sealed interface EditMomentUiState {
         /** Only when, name and description are read here; the pebble half is Edit pebble's. */
         val draft: PebbleDraft,
         val snap: FormSnap? = null,
-        /** The saved voice this screen loaded (M71); only its presence matters here, the capture part adds the rest. */
-        val voice: VoiceNote? = null,
+        val voice: FormVoice? = null,
+        /** False on a device without a microphone. */
+        val offersVoice: Boolean = false,
         val isSaving: Boolean = false,
         @StringRes val saveErrorRes: Int? = null,
         /** The photo open in the crop editor (#1659), drawn over the form; null when the editor is closed. */
@@ -67,7 +70,7 @@ sealed interface EditMomentEffect {
     data object Dismissed : EditMomentEffect
 }
 
-/** Edit moment (R5): when, name, description and photo, written with `save_moment` and nothing else. */
+/** Edit moment (R5): when, name, description, photo and voice, written with `save_moment` and nothing else. */
 @HiltViewModel
 class EditMomentViewModel
     @Inject
@@ -78,6 +81,7 @@ class EditMomentViewModel
         private val snapFiles: SnapWriteRepositing,
         private val media: ComposerMedia,
         private val haptics: HapticsPreference,
+        voices: VoiceFormControllerFactory,
     ) : ViewModel() {
         private val effectsOut = UiEffects<EditMomentEffect>(viewModelScope)
         val effects: Flow<EditMomentEffect> = effectsOut.flow
@@ -108,7 +112,14 @@ class EditMomentViewModel
         private val content: EditMomentUiState.Content?
             get() = _uiState.value as? EditMomentUiState.Content
 
+        /** The moment's voice: the saved one, or the take that replaces it at the save. */
+        val voiceForm: VoiceFormController =
+            voices.create(scope = viewModelScope, userId = { userId }, isFrozen = { content?.isSaving != false })
+
         init {
+            viewModelScope.launch {
+                voiceForm.voice.collect { voice -> updateContent { it.copy(voice = voice) } }
+            }
             viewModelScope.launch {
                 snapshotFlow { snaps.formSnap }.collect { snap -> updateContent { it.copy(snap = snap) } }
             }
@@ -133,8 +144,14 @@ class EditMomentViewModel
                             // At most one photo (M42 D1).
                             val existing = detail.sortedSnaps.firstOrNull()?.let { FormSnap.Existing(it.id, it.storagePath) }
                             snaps.seedExisting(existing)
+                            voiceForm.seedExisting(detail.voice)
                             _uiState.value =
-                                EditMomentUiState.Content(draft = PebbleDraft.from(detail), snap = existing, voice = detail.voice)
+                                EditMomentUiState.Content(
+                                    draft = PebbleDraft.from(detail),
+                                    snap = existing,
+                                    voice = voiceForm.voice.value,
+                                    offersVoice = voiceForm.canRecord,
+                                )
                         },
                         onFailure = {
                             Log.e(TAG, "edit moment load failed", it)
@@ -241,6 +258,7 @@ class EditMomentViewModel
             cropGate.clear()
             loadJob?.cancel()
             updateContent { it.copy(cropping = null) }
+            voiceForm.cancel()
             viewModelScope.launch {
                 userId?.let { snaps.cancelAndCleanup(it) }
                 effectsOut.emit(EditMomentEffect.Dismissed)
@@ -258,6 +276,10 @@ class EditMomentViewModel
                 updateContent { it.copy(saveErrorRes = R.string.pebble_save_error_photo_failed) }
                 return
             }
+            voiceForm.block?.let { block ->
+                updateContent { it.copy(saveErrorRes = block.messageRes) }
+                return
+            }
             val momentId = loadedMomentId ?: return
             val id = userId
             // The whole set: existing echoed, a fresh upload as its pair, [] when removed.
@@ -272,10 +294,15 @@ class EditMomentViewModel
                 }
             // Captured with the payload: only the files this save drops are deleted after it.
             val dropped = detachedSnap
+            // Neither key for an untouched voice: the server leaves it alone.
+            val voice = voiceForm.payload
+            val removesVoice = voiceForm.removesExisting
             updateContent { it.copy(isSaving = true, saveErrorRes = null) }
             // From here a pick still being read lands nowhere, and the attached photo is the one this save sends.
             snaps.beginCommit()
-            viewModelScope.launch {
+            voiceForm.beginCommit()
+            // ATOMIC: a screen gone before this starts must not leave the photo and the voice locked in a save.
+            viewModelScope.launch(start = CoroutineStart.ATOMIC) {
                 // Popping the entry must not abort a write the server may have accepted (#852).
                 withContext(NonCancellable) {
                     runCatchingCancellable {
@@ -286,6 +313,8 @@ class EditMomentViewModel
                                 state.draft.description,
                                 state.draft.happenedAt,
                                 snapPayload,
+                                voice,
+                                removesVoice,
                             ),
                         )
                     }.fold(
@@ -295,16 +324,25 @@ class EditMomentViewModel
                             effectsOut.emit(EditMomentEffect.Saved)
                             // Best-effort, after the pop: the row is gone, the orphan sweep is the backstop.
                             dropped?.let { snapFiles.deleteFiles(storagePrefix = it.storagePath) }
+                            voiceForm.completeCommit()
                         },
                         onFailure = { failure ->
+                            val error = failure.toDataError()
                             Log.e(TAG, "save_moment failed", failure)
                             // Uploaded files stay for the retry; dismiss is the cleanup (A-3).
                             snaps.abortCommit()
-                            updateContent { it.copy(isSaving = false, saveErrorRes = momentWriteErrorRes(failure.toDataError())) }
+                            voiceForm.abortCommit(error)
+                            updateContent { it.copy(isSaving = false, saveErrorRes = momentWriteErrorRes(error)) }
                         },
                     )
                 }
             }
+        }
+
+        /** No draft is kept here, so a take not saved goes with the screen, however it goes. */
+        override fun onCleared() {
+            voiceForm.cancel()
+            voiceForm.release()
         }
 
         private inline fun updateContent(crossinline block: (EditMomentUiState.Content) -> EditMomentUiState.Content) =
