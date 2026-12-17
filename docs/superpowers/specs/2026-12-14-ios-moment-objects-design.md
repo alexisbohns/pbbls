@@ -8,6 +8,8 @@ Today a moment's card changes when it opens: a leaf "unfolds" under a dashed sco
 
 Second, next to the magnéto the cards look poor, and moments without a photo look worst (on the Path they are a line of text, not an object). A moment should be able to wear a **model**, the way the voice has a machine: an instant print, an old print, a tag, a telegram, a cassette. The app proposes one; the user can change it right after making the pebble.
 
+**Amended 2026-12-17** (the maintainer, after stacks 1 and 2 shipped with the models visible only in the lab): **a moment with no stored model is drawn as the proposal for its content**, not as the classic card. Old pebbles and quick moments (no pebble) become objects without anyone choosing; the proposal is drawn, never saved, until the owner picks. The "Sa carte" screen after the ceremony stays. The seven open calls of the 2026-12-16 handover are taken as recommended. Changed lines below say "amended 2026-12-17"; the decision log entry of the same date supersedes the classic fallback of 2026-12-16.
+
 Three rounds of boards (git-ignored, `apps/ios/build/card-exploration/`, hosted hub in the maintainer's account) settled the ideas below. Open the boards before drawing anything: tabs J (Path), K (opened moment), L (reworks) are the latest word; earlier tabs hold the first drawings of each model.
 
 ## What was learned (rules, not suggestions)
@@ -42,7 +44,7 @@ Each part ships alone and is checked on the maintainer's iPhone before the next 
 - A model that carries logic or state. A model draws a snapshot.
 - A pebble form that loses one of the four signs.
 - A moment that becomes unreadable on Android or the web, or loses its look when edited there.
-- Existing moments changing appearance without the user asking.
+- ~~Existing moments changing appearance without the user asking.~~ Dropped 2026-12-17: the maintainer wants the cards gone from the Path, so a moment with no stored model wears its proposal. What stays an anti-goal: a stored choice being overridden, and a look that shifts while the content has not changed.
 
 ## Approaches considered
 
@@ -80,8 +82,8 @@ The blocks belong to the page, not to the card: they do not fly with it. They fa
 - New nullable column on `pebbles`: `skin text`. A slug. Null means "classic", today's card.
 - `complete_pebble` accepts a `skin` key under the existing rule: absent or null means keep. Any slug is accepted (no check constraint), so adding a model never needs a migration.
 - `path_moments` and `v_moments_full` return it. `path_moments` also returns `excerpt`: the first 160 characters of the description, cut on a word, so a model can carry a few lines on the Path.
-- **Readers are tolerant**, never an error: null or an unknown slug (a model from a newer build) draws `classic`. A known slug whose needs the moment no longer meets (its photo or voice was removed, a photo was added to a telegram) draws as the proposal for the moment's current content, without saving it; the user changed the moment, so the change of look is theirs.
-- Android and web neither send nor read the key, so an edit there keeps the skin. Existing pebbles stay null, so they stay classic.
+- **Readers are tolerant**, never an error. *Amended 2026-12-17:* null, or an unknown slug (a model from a newer build), draws **the proposal for the moment's current content** (rules 1–4 below with no domains, since readers do not know them), without saving it. A stored `classic` draws `classic`: it is a choice. A known slug whose needs the moment no longer meets (its photo or voice was removed, a photo was added to a telegram) draws as the proposal for the moment's current content, without saving it; the user changed the moment, so the change of look is theirs.
+- Android and web neither send nor read the key, so an edit there keeps the skin. Existing pebbles stay null in the database; on iOS they draw their proposal (amended 2026-12-17). A moment with no pebble has no `skin` to store: it always draws its proposal, without the pebble's mark (no stamp, no stone, no postmark), since there is no pebble yet.
 - Run the contract harnesses; add `skin` and `excerpt` to the payload fixtures. `purge_account` is untouched (no new table). Data safety: no change (a presentation choice on content already collected); say so in the PR.
 
 ### The contract
@@ -118,21 +120,21 @@ A pure function on iOS, tested as a table. Content first, then the domains (a pe
 3. no photo, no words → `tag`
 4. photo: `old-print` when any domain is family, identity or spirituality; else `tag` when any is travel, hobbies or fitness; else `instant`.
 
-Collections do not weigh in yet. The picker only offers models whose needs the moment meets; the proposal is always one of them.
+Collections do not weigh in yet. On read paths (the Path, the held card, a moment with no stored model) the domains are unknown, so a photo reads as `instant`; `old-print` and the domain `tag` only come to new pebbles, through the saved proposal. The picker only offers models whose needs the moment meets; the proposal is always one of them.
 
 **The proposal is saved, so it is stable.** The Complete flow's `complete_pebble` call sends the proposal as `skin` when the pebble has none yet. From then on the look only changes when the user picks another model or removes what the model needs. A pebble made on Android or the web, or before this ships, has none and stays classic until its owner chooses.
 
 ### Choosing
 
-A new last screen in the Complete flow, **after the stone ceremony's second act**, as a further phase of the success step (no progress dot, no way back into the questions): "Sa carte". It appears on every completion, whether the flow came from capture or from a bare moment's page. A quick save makes a moment with no pebble, so it has no model and no picker. Editing a pebble does not show it, and the choice is not part of a Complete draft. It shows the moment in the proposed model, large, with the allowed models as a row to swipe or tap; one button, "C'est bon". A different choice is saved with a second `complete_pebble` call carrying only `moment_id` and `skin`; keeping the proposal saves nothing more. A failure keeps the screen with a retry.
+A new last screen in the Complete flow, **after the stone ceremony's second act**, as a further phase of the success step (no progress dot, no way back into the questions): "Sa carte". It appears on every completion, whether the flow came from capture or from a bare moment's page, except after "Record another" on the ceremony (the proposal is already saved). A quick save makes a moment with no pebble: it has no stored model and no picker, and draws its proposal, unsealed; its card is chosen when it becomes a pebble. Editing a pebble does not show it, and the choice is not part of a Complete draft. It shows the moment in the proposed model, large, with the allowed models as a row to swipe or tap; one button, "C'est bon". A different choice is saved with a second `complete_pebble` call carrying only `moment_id` and `skin`; keeping the proposal saves nothing more. A failure keeps the screen with a retry.
 
-After it, **the flow lands on the object**: it dismisses and opens the moment's held card on the Path (the route a quick save already uses). The same picker is reachable later from the held card's menu ("Changer de carte"), which is how an existing classic moment gets a model.
+After it, **the flow lands on the object**: it dismisses and opens the moment's held card on the Path (the route a quick save already uses). The same picker is reachable later from the held card's menu ("Changer de carte"), which is how an existing pebble gets a stored model. `classic` is offered in the row, last, so a user can go back to today's card. From a bare moment's page, the print waits for the skin save's reload, so the model never swaps mid-print.
 
 ### The Path without the rail
 
 - The 1 pt line, the stones on it and the leaders go. A day opens with a label line (weekday, day number, in the Spine's label type); its objects follow, centred in the full column with the page margins. Objects sit straight, no tilt.
-- A moment with no pebble keeps today's entry drawing, in the full column.
-- **Week calendar**: the first row of each week page. Seven columns: the day's stone (flat form, the day's most intense pebble; a small count when the day holds more), weekday initial, day number. An empty day shows a dotted outline. Tapping a day scrolls to it. It replaces nothing above the pager.
+- ~~A moment with no pebble keeps today's entry drawing, in the full column.~~ Amended 2026-12-17: a moment with no pebble is an object too, drawn as its proposal without the pebble's mark. Every moment on the Path is therefore an object; the text line (`SpineEntry`) is only drawn for a stored `classic` with no photo. How a bare moment opens: see "How a bare moment opens" below (its object flies to its page).
+- **Week calendar** (calls taken 2026-12-17: beside the Contents tile, not instead of it; an empty week draws none): the first row of each week page. Seven columns: the day's stone (flat form, the day's most intense pebble; a small count when the day holds more), weekday initial, day number. An empty day shows a dotted outline. Tapping a day scrolls to it. It replaces nothing above the pager.
 - The frame registry, the hide-while-open rule and the flight keep their contract; the source rect is the object's frame.
 - Until part 3, the rail-less layout is the only one; part 2 does not budget a second layout. If it disappoints on the device, that is a new decision with the maintainer (the likely answer being the models on today's rail, board j1), not a silent fallback.
 
@@ -140,7 +142,14 @@ After it, **the flow lands on the object**: it dismisses and opens the moment's 
 
 ## Part 3 — the layout setting
 
-A per-device preference `path.layout` in Settings, next to the other Path and Home choices: "Avec le rail" or "Sans rail", default without. With the rail, objects sit in the rail's column as on board j1. A third value, passe-partout frames (board j3), is added only if the maintainer still wants it once the models are on the device: a frame around an object that is already an object may not hold.
+A per-device preference `path.layout` in Settings, next to the other Path and Home choices: "Avec le rail" or "Sans rail", default without (confirmed 2026-12-17). With the rail, objects sit in the rail's column as on board j1. A third value, passe-partout frames (board j3), is added only if the maintainer still wants it once the models are on the device: a frame around an object that is already an object may not hold.
+
+## How a bare moment opens (decided 2026-12-18: the second way)
+
+A moment with no pebble is now an object on the Path, but its page (part 1, "Bare moment") held no object. Two ways were weighed; **the maintainer picked the second** (the bare page shows its object, which flies to it):
+
+- **Push, as today.** The object on the Path opens the bare page with the usual push; no flight. Smallest change; breaks "the opened object is the Path object" for bare moments only.
+- **The bare page shows its object.** The unsealed object sits at the top of the bare page, the Path object flies to it, the page blocks follow as for a pebble (no turn: there is no verso). The print of a completion becomes the pebble's mark landing on the object, in the model chosen on "Sa carte". One page shape for every moment; more work in stack 4.
 
 ## Constraints
 
@@ -155,7 +164,8 @@ A per-device preference `path.layout` in Settings, next to the other Path and Ho
 - How the page blocks time their fade against the flight; the exact spacing and type roles.
 - The silhouette source for the stamp and postmark forms.
 - Texture technique per material, and whether a model caches a raster.
-- The week calendar's exact measures and the scroll-to-day mechanics.
+- The week calendar's exact measures and the scroll-to-day mechanics. Start from column 330, 28 between objects, 40 between days (confirmed 2026-12-17 as a first guess; the maintainer tunes on the device).
+- **Weight, amended 2026-12-17:** with every moment an object, a week of the Path holds more rasters than the 2026-12-15 budget assumed (3–5 MiB per visible object). Measure a dense week on the device before calling stack 4 done; grain tiles are pre-warmed for the proposals' kinds too.
 - File layout under `Features/Path/` and the names of the contract's types.
 
 ## Later, each its own small project
