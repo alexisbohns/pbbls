@@ -7,7 +7,7 @@ import java.time.OffsetDateTime
 /**
  * One row of `path_moments()`: the caller's moments, newest `happened_at`
  * first. A null [pebble] is an uncompleted moment, drawn as a blank stone.
- * [name] is null on a photo-only moment (spec D3: a name or a photo).
+ * [name] is null on a photo-only or voice-only moment (spec D3: a name, a photo or a voice).
  */
 @Serializable
 data class PathMoment(
@@ -23,6 +23,9 @@ data class PathMoment(
     @SerialName("first_snap_path")
     val firstSnapPath: String? = null,
     val pebble: PathPebble? = null,
+    /** The moment has a voice (M71): a mark on the Path row, nothing more. Absent in pre-voice payloads. */
+    @SerialName("has_voice")
+    val hasVoice: Boolean = false,
 ) {
     val isCompleted: Boolean get() = pebble != null
 

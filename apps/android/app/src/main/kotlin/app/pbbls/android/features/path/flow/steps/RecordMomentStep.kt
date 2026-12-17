@@ -62,9 +62,12 @@ import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.Spacing
 import app.pbbls.android.core.model.AttachedSnap
 import app.pbbls.android.core.model.FormSnap
+import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.features.path.capture.CaptureDraft
 import app.pbbls.android.features.path.capture.CaptureFlowModel
 import app.pbbls.android.features.path.capture.WhenSource
+import app.pbbls.android.features.path.voice.AddVoiceButton
+import app.pbbls.android.features.path.voice.VoiceChip
 import java.time.OffsetDateTime
 
 /** The counter fades in once this many characters are left. */
@@ -85,7 +88,7 @@ private val FlushStart = PaddingValues(end = Spacing.md)
 private val MinTarget = 48.dp
 
 /**
- * The moment page (record-flow D5, Ledger treatment), ports iOS `RecordMomentStep`: the photo row, then
+ * The moment page (record-flow D5, Ledger treatment), ports iOS `RecordMomentStep`: the photo row, the voice, then
  * NAME, WHEN and A FEW WORDS, each an uppercase label over a `surfaceContainerLow` block. The buttons live
  * in the scaffold. Stateless: the draft arrives as a parameter and every edit goes up through a callback.
  *
@@ -104,6 +107,11 @@ fun RecordMomentStep(
     onRetry: () -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
+    voice: FormVoice? = null,
+    /** "Add a voice" when there is none; a voice already there shows either way. */
+    offersVoice: Boolean = false,
+    onAddVoice: () -> Unit = {},
+    onOpenVoice: () -> Unit = {},
     /** The onboarding hand-off's prompt, shown in the empty NAME field instead of "Name" (#1510 D9). */
     @StringRes namePromptRes: Int? = null,
 ) {
@@ -119,10 +127,15 @@ fun RecordMomentStep(
         verticalArrangement = Arrangement.spacedBy(Spacing.lg),
     ) {
         PhotoRow(snap = snap, onChangePhoto = onChangePhoto, onRetry = onRetry, onRemove = onRemove)
+        if (voice != null) {
+            VoiceChip(voice = voice, onClick = onOpenVoice)
+        } else if (offersVoice) {
+            AddVoiceButton(onClick = onAddVoice)
+        }
 
-        // Under the photo, not at the foot of the page as on iOS: here the page scrolls under the
+        // Under them, not at the foot of the page as on iOS: here the page scrolls under the
         // keyboard, and a refused save must be seen without scrolling to the end. There is no line for a
-        // photo still uploading: the buttons are disabled and the photo row already says why.
+        // photo or a voice still uploading: the buttons are disabled and their rows already say why.
         errorRes?.let {
             Text(text = stringResource(it), style = MaterialTheme.typography.bodyLarge, color = colors.error)
         }

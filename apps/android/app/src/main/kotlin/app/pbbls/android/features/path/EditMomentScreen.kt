@@ -32,13 +32,14 @@ import app.pbbls.android.core.designsystem.readableWidth
 import app.pbbls.android.core.model.PebbleDraft
 import app.pbbls.android.features.path.create.PebbleForm
 import app.pbbls.android.features.path.crop.PhotoCropEditor
+import app.pbbls.android.features.path.voice.VoiceFormSheets
 
 /**
- * Edit moment (R5): when, name, description and photo, saved with
+ * Edit moment (R5): when, name, description, photo and voice, saved with
  * `save_moment` and nothing else. Removing the saved photo only detaches it;
- * Save sends the whole snap set and the server enforces "a name or a photo"
- * in the same write (R6), so Save stays disabled, with the hint shown, while
- * the trimmed name is empty and no photo is attached.
+ * Save sends the whole snap set and the server enforces "a name, a photo or a
+ * voice" in the same write (R6), so Save stays disabled, with the hint shown,
+ * while the trimmed name is empty and neither is attached.
  *
  * Keeps a `NavigationBackHandler` like Edit pebble: `viewModel.dismiss()`
  * runs the pending-upload cleanup a bare `Navigator.goBack()` would skip.
@@ -84,6 +85,8 @@ fun EditMomentScreen(
             onRetryPhoto = viewModel::onRetryPhoto,
             onRemovePhoto = viewModel::onRemovePhoto,
             onRemoveExistingSnap = viewModel::onRemoveExistingSnap,
+            onAddVoice = viewModel.voiceForm::openRecorder,
+            onOpenVoice = viewModel.voiceForm::openListening,
             hapticsOn = { viewModel.hapticsOn },
             modifier = Modifier.fillMaxSize(),
         )
@@ -98,6 +101,7 @@ fun EditMomentScreen(
             )
         }
     }
+    VoiceFormSheets(viewModel.voiceForm, hapticsOn = { viewModel.hapticsOn })
 }
 
 /**
@@ -118,6 +122,8 @@ fun EditMomentContent(
     onRetryPhoto: () -> Unit = {},
     onRemovePhoto: () -> Unit = {},
     onRemoveExistingSnap: () -> Unit = {},
+    onAddVoice: () -> Unit = {},
+    onOpenVoice: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val content = uiState as? EditMomentUiState.Content
@@ -163,6 +169,10 @@ fun EditMomentContent(
                         onRetryPending = onRetryPhoto,
                         onRemovePending = onRemovePhoto,
                         onRemoveExistingSnap = onRemoveExistingSnap,
+                        voice = state.voice,
+                        offersVoice = state.offersVoice,
+                        onAddVoice = onAddVoice,
+                        onOpenVoice = onOpenVoice,
                         hapticsOn = hapticsOn,
                     )
                     if (!state.hasContent) {

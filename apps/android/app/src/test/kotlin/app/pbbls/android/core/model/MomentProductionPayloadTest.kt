@@ -27,9 +27,9 @@ import java.time.Instant
  * that trims the trailing spaces inside the raw strings fails here, not silently.
  * The ids belong to a throwaway account deleted at the end of the capture.
  *
- * The voice-note bodies (#1727) were captured on 2026-12-08 the same way: they
- * prove today's decoders tolerate the trailing `voice` / `has_voice` keys and the
- * `voice_storage_paths` result key before any client reads them.
+ * The voice-note bodies (#1727) were captured on 2026-12-08 the same way: the
+ * trailing `voice` / `has_voice` keys and the `voice_storage_paths` result key,
+ * as the server sends them.
  */
 class MomentProductionPayloadTest {
     // supabase-kt's default decoder configuration.
@@ -186,36 +186,62 @@ class MomentProductionPayloadTest {
     }
 
     @Test
-    fun `voice key is ignored by today's decoder`() {
-        for (body in listOf(V_MOMENTS_FULL_VOICED, V_MOMENTS_FULL_VOICE_NULL)) {
-            // The body really carries the key, so equality below is not vacuous.
-            assertTrue(body.contains("\"voice\":"))
-            val stripped = withoutKey(body, "voice")
-            assertFalse(stripped.contains("\"voice\""))
-            val withVoice = json.decodeFromString<List<MomentDetail>>(body).single()
-            assertEquals(json.decodeFromString<List<MomentDetail>>(stripped).single(), withVoice)
-        }
-        assertEquals(VOICED_ID, json.decodeFromString<List<MomentDetail>>(V_MOMENTS_FULL_VOICED).single().id)
-        assertEquals(VOICE_NULL_ID, json.decodeFromString<List<MomentDetail>>(V_MOMENTS_FULL_VOICE_NULL).single().id)
+    fun `a voiced moment decodes its voice and a voiceless one has none`() {
+        assertTrue(V_MOMENTS_FULL_VOICED.contains("\"voice\":"))
+        val voiced = json.decodeFromString<List<MomentDetail>>(V_MOMENTS_FULL_VOICED).single()
+        assertEquals(VOICED_ID, voiced.id)
+        assertEquals(
+            VoiceNote(
+                id = "02886352-41ed-44fd-85d9-4211eefaffa3",
+                storagePath = "6f7265ea-320e-4231-b94c-1f3f37bdf18c/02886352-41ed-44fd-85d9-4211eefaffa3/voice.m4a",
+                durationMs = 42_000,
+            ),
+            voiced.voice,
+        )
+
+        // An explicit null and a missing key both mean no voice.
+        assertTrue(V_MOMENTS_FULL_VOICE_NULL.contains("\"voice\":null"))
+        val silent = json.decodeFromString<List<MomentDetail>>(V_MOMENTS_FULL_VOICE_NULL).single()
+        assertEquals(VOICE_NULL_ID, silent.id)
+        assertNull(silent.voice)
+        val stripped = withoutKey(V_MOMENTS_FULL_VOICE_NULL, "voice")
+        assertFalse(stripped.contains("\"voice\""))
+        assertNull(json.decodeFromString<List<MomentDetail>>(stripped).single().voice)
     }
 
     @Test
-    fun `has_voice is ignored by today's path decoder`() {
+    fun `a voiced moment carries its voice to the path row`() {
+        val voiced = json.decodeFromString<List<MomentDetail>>(V_MOMENTS_FULL_VOICED).single()
+        assertTrue(voiced.toPathMoment().hasVoice)
+        val silent = json.decodeFromString<List<MomentDetail>>(V_MOMENTS_FULL_VOICE_NULL).single()
+        assertFalse(silent.toPathMoment().hasVoice)
+    }
+
+    @Test
+    fun `has_voice reads true, false and a missing key as false`() {
         assertTrue(PATH_MOMENTS_WITH_VOICE.contains("\"has_voice\":true"))
         assertTrue(PATH_MOMENTS_WITH_VOICE.contains("\"has_voice\":false"))
-        val stripped = withoutKey(PATH_MOMENTS_WITH_VOICE, "has_voice")
-        assertFalse(stripped.contains("has_voice"))
         val rows = json.decodeFromString<List<PathMoment>>(PATH_MOMENTS_WITH_VOICE)
         assertEquals(listOf(VOICED_ID, VOICE_NULL_ID), rows.map { it.id })
-        assertEquals(json.decodeFromString<List<PathMoment>>(stripped), rows)
+        assertEquals(listOf(true, false), rows.map { it.hasVoice })
+
+        // Every row of the older capture predates the key.
+        assertFalse(PATH_MOMENTS.contains("has_voice"))
+        assertTrue(json.decodeFromString<List<PathMoment>>(PATH_MOMENTS).none { it.hasVoice })
     }
 
     // DeleteMomentResult is internal to the module and decodeAs() applies supabase-kt's
     // default decoder configuration, so this decodes with the same type and configuration.
     @Test
-    fun `delete_moment result tolerates voice_storage_paths`() {
+    fun `delete_moment result carries the voice paths, and an older reply has none`() {
         val result = json.decodeFromString<DeleteMomentResult>(DELETE_MOMENT_WITH_VOICE)
         assertTrue(result.storagePaths.isEmpty())
+        assertEquals(
+            listOf("6f7265ea-320e-4231-b94c-1f3f37bdf18c/02886352-41ed-44fd-85d9-4211eefaffa3/voice.m4a"),
+            result.voiceStoragePaths,
+        )
+        val older = json.decodeFromString<DeleteMomentResult>("""{"storage_paths": []}""")
+        assertTrue(older.voiceStoragePaths.isEmpty())
     }
 
     private fun withoutKey(

@@ -1081,6 +1081,7 @@ export type Database = {
           intensity: number
           moment_id: string
           positiveness: number
+          skin: string | null
           updated_at: string
           user_id: string
           visibility: string
@@ -1092,6 +1093,7 @@ export type Database = {
           intensity: number
           moment_id: string
           positiveness: number
+          skin?: string | null
           updated_at?: string
           user_id: string
           visibility?: string
@@ -1103,6 +1105,7 @@ export type Database = {
           intensity?: number
           moment_id?: string
           positiveness?: number
+          skin?: string | null
           updated_at?: string
           user_id?: string
           visibility?: string
@@ -2268,6 +2271,7 @@ export type Database = {
         Args: never
         Returns: {
           created_at: string
+          excerpt: string
           first_snap_path: string
           happened_at: string
           has_voice: boolean

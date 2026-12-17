@@ -31,6 +31,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Debug builds only (#1729): the magneto over the real microphone and speaker, and its fixed phases. -->
+        <activity
+            android:name=".VoiceLabActivity"
+            android:exported="true"
+            android:label="Voice Lab"
+            android:taskAffinity="app.pbbls.android.voicelab"
+            android:theme="@style/Theme.Pebbles">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>

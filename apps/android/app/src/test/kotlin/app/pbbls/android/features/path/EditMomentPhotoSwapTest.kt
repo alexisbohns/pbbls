@@ -12,6 +12,7 @@ import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
 import app.pbbls.android.testing.FakeSnapWriteRepository
 import app.pbbls.android.testing.FakeSupabaseService
+import app.pbbls.android.testing.FakeVoiceForms
 import app.pbbls.android.testing.MainDispatcherRule
 import app.pbbls.android.testing.UiFixtures
 import app.pbbls.android.testing.inMemorySettings
@@ -55,6 +56,7 @@ class EditMomentPhotoSwapTest {
                 snapFiles = snapRepo,
                 media = media,
                 haptics = HapticsPreference(inMemorySettings()),
+                voices = FakeVoiceForms().controllers,
             )
     }
 

@@ -60,9 +60,29 @@ enum SpineDates {
         format(date, "dMMM", calendar, locale)
     }
 
+    /// "Sun, Jul 12, 2026", "dim. 12 juil. 2026": a moment object's date stamp (#1751).
+    static func stampDate(_ date: Date, calendar: Calendar, locale: Locale) -> String {
+        format(date, "EEEdMMMy", calendar, locale)
+    }
+
+    /// "Oct 8, 2026", "8 oct. 2026": a tag's struck date (#1751).
+    static func dayMonthYear(_ date: Date, calendar: Calendar, locale: Locale) -> String {
+        format(date, "dMMMy", calendar, locale)
+    }
+
+    /// "08/03/2026", "03/08/2026": a film edge's numeric date, two-digit day and month (#1751).
+    static func numericDate(_ date: Date, calendar: Calendar, locale: Locale) -> String {
+        format(date, "ddMMyyyy", calendar, locale)
+    }
+
     /// "10:15 AM", "10:15": a moment's time on the locale's clock.
     static func time(_ date: Date, calendar: Calendar, locale: Locale) -> String {
         format(date, "jmm", calendar, locale)
+    }
+
+    /// "07/11/26", "11/07/26": a postmark's struck date, numerals only, in the locale's order (#1751).
+    static func shortNumericDate(_ date: Date, calendar: Calendar, locale: Locale) -> String {
+        format(date, "ddMMyy", calendar, locale)
     }
 
     // MARK: - Formatters, one per template, locale, hour cycle and zone

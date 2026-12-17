@@ -139,6 +139,8 @@ internal fun CardRecto(
         time = time,
         emotionName = emotionName,
         zone = zone,
+        // The held card carries no mark: its page has the machine.
+        marksVoice = false,
         modifier = modifier.semantics { isTraversalGroup = true },
         people =
             if (line.named.isEmpty()) {

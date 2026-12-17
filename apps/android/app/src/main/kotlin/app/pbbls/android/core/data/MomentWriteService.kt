@@ -2,6 +2,7 @@ package app.pbbls.android.core.data
 
 import android.util.Log
 import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.core.data.voice.VoiceRepositing
 import app.pbbls.android.core.model.KarmaReason
 import app.pbbls.android.core.model.MomentSavePayload
 import app.pbbls.android.core.model.MomentWireJson
@@ -30,7 +31,7 @@ interface MomentWriteServicing {
     /** `delete_pebble`: the pebble only, the moment stays. Takes a PEBBLE id. */
     suspend fun deletePebble(pebbleId: String)
 
-    /** `delete_moment`, then a best-effort delete of the returned snap files; clears the moment's Complete autosave. */
+    /** `delete_moment`, then a best-effort delete of the returned snap and voice files; clears the moment's Complete autosave. */
     suspend fun deleteMoment(momentId: String)
 
     /**
@@ -54,6 +55,7 @@ class MomentWriteService
         private val supabase: SupabaseService,
         private val snapFiles: SnapWriteRepositing,
         private val completeSnapshots: CompleteSnapshotStoring,
+        private val voiceFiles: VoiceRepositing,
     ) : MomentWriteServicing {
         override suspend fun saveMoment(payload: MomentSavePayload): String =
             supabase.client.postgrest
@@ -84,6 +86,7 @@ class MomentWriteService
             // caller leaves. Best-effort: the orphan sweep is the backstop.
             withContext(NonCancellable) {
                 result.storagePaths.forEach { snapFiles.deleteFiles(storagePrefix = it) }
+                result.voiceStoragePaths.forEach { voiceFiles.delete(it) }
             }
         }
 
@@ -134,6 +137,9 @@ class MomentWriteService
 internal data class DeleteMomentResult(
     @SerialName("storage_paths")
     val storagePaths: List<String> = emptyList(),
+    /** The moment's voice object, absent from a reply that predates voice notes. */
+    @SerialName("voice_storage_paths")
+    val voiceStoragePaths: List<String> = emptyList(),
 )
 
 @Serializable
