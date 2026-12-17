@@ -46,6 +46,14 @@ final class EmotionPaletteService {
         }
     }
 
+    /// Stands the cache up without a network, so a reference can draw the emotion
+    /// picker. Internal for the same reason as `ReferenceDataService.replace`.
+    func replace(rows: [EmotionWithPalette]) {
+        byEmotionId = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
+        hasLoaded = true
+        didFinishLoading = true
+    }
+
     /// Look up the palette for an emotion id. Returns nil if the cache
     /// hasn't loaded yet or the row was rejected by the decoder.
     func palette(for emotionId: UUID) -> EmotionPalette? {
