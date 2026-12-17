@@ -50,8 +50,8 @@ struct CardRecto: View {
     /// The model the recto draws: the given one, else the pebble's own resolved
     /// from the opened page's snapshot. `PebbleCard` asks it to decide the
     /// shell on every body, the turn's frames included: `resolve` builds the
-    /// summary and the snapshot only for a skin naming another model, so a
-    /// nil or `classic` skin costs nothing.
+    /// summary and the snapshot for every skin but a stored `classic` (a nil
+    /// skin needs it for the proposal), so only `classic` costs nothing.
     static func model(detail: MomentDetail, pebble: MomentDetail.Pebble,
                       given: (any MomentObject.Type)?) -> any MomentObject.Type {
         given ?? MomentObjects.resolve(pebble.skin,
