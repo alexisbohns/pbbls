@@ -42,6 +42,7 @@ import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.EmotionWithPalette
 import app.pbbls.android.core.model.FormSnap
+import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.PebbleDraft
 import app.pbbls.android.core.model.SoulWithGlyph
@@ -54,6 +55,7 @@ import app.pbbls.android.core.ui.render.ValenceGlyph
 import app.pbbls.android.core.ui.souls.SoulChooserSheet
 import app.pbbls.android.features.path.create.pickers.EmotionPickerSheet
 import app.pbbls.android.features.path.create.pickers.ValencePickerSheet
+import app.pbbls.android.features.path.voice.VoiceChip
 
 /** Which picker sheet is open — exactly one `ModalBottomSheet` at a time (D5). */
 enum class PickerKind { EMOTION, VALENCE, SOUL }
@@ -82,7 +84,7 @@ fun PebbleForm(
     modifier: Modifier = Modifier,
     /** Above the fields: Edit pebble's stone. */
     header: (@Composable () -> Unit)? = null,
-    /** When, name, description and the photo section: Edit moment (R5). */
+    /** When, name, description, and the photo and voice sections: Edit moment (R5). */
     showMomentFields: Boolean = true,
     /** Mood, souls and the optional section: Edit pebble (R5). */
     showPebbleFields: Boolean = true,
@@ -91,6 +93,11 @@ fun PebbleForm(
     onRetryPending: () -> Unit = {},
     onRemovePending: () -> Unit = {},
     onRemoveExistingSnap: () -> Unit = {},
+    voice: FormVoice? = null,
+    /** "Add a voice" when there is none; a voice already there shows either way. */
+    offersVoice: Boolean = false,
+    onAddVoice: () -> Unit = {},
+    onOpenVoice: () -> Unit = {},
     onAchievementCheck: () -> Unit = {},
 ) {
     var activePicker by remember { mutableStateOf<PickerKind?>(null) }
@@ -151,7 +158,7 @@ fun PebbleForm(
             // Photo section (M42) — after Optional, before the inline error (iOS order).
             FormSectionHeader(stringResource(R.string.create_photo_header))
             when (formSnap) {
-                null -> AddPhotoRow(onClick = onAddPhoto)
+                null -> AddMediaRow(PbblsGlyph.CAMERA, stringResource(R.string.photo_add), onClick = onAddPhoto)
                 is FormSnap.Existing ->
                     ExistingSnapRow(
                         storagePath = formSnap.storagePath,
@@ -164,6 +171,14 @@ fun PebbleForm(
                         onRetry = onRetryPending,
                         onRemove = onRemovePending,
                     )
+            }
+            if (voice != null || offersVoice) {
+                FormSectionHeader(stringResource(R.string.voice_section))
+                if (voice != null) {
+                    VoiceChip(voice = voice, onClick = onOpenVoice)
+                } else {
+                    AddMediaRow(PbblsGlyph.MICROPHONE, stringResource(R.string.voice_add), onClick = onAddVoice)
+                }
             }
         }
         if (saveError != null) {
@@ -267,9 +282,13 @@ private fun FormSectionHeader(
     )
 }
 
-/** The empty photo slot — iOS `Label("Add a photo", systemImage: "photo.badge.plus")` row. */
+/** The empty photo or voice slot — iOS `Label("Add a photo", systemImage: "photo.badge.plus")` row. */
 @Composable
-private fun AddPhotoRow(onClick: () -> Unit) {
+private fun AddMediaRow(
+    glyph: PbblsGlyph,
+    label: String,
+    onClick: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     Row(
         modifier =
@@ -282,13 +301,13 @@ private fun AddPhotoRow(onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PbblsGlyphImage(
-            glyph = PbblsGlyph.CAMERA,
+            glyph = glyph,
             size = PbblsGlyphSize.ROW,
             contentDescription = null,
             tint = colors.primary,
         )
         Text(
-            text = stringResource(R.string.photo_add),
+            text = label,
             style = MaterialTheme.typography.bodyLarge,
             color = colors.onSurface,
         )

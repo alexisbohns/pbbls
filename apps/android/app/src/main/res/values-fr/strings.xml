@@ -1226,4 +1226,30 @@
     <string name="voice_key_redo">Réenregistrer</string>
     <string name="voice_time_of">%1$s sur %2$s</string>
     <string name="voice_display_left">RESTE</string>
+
+    <!-- A voice in a form (#1729): the recorder sheet, the chip, the listening sheet, and what holds a save back. -->
+    <string name="voice_record_a11y">Voix</string>
+    <string name="voice_add">Ajouter une voix</string>
+    <string name="voice_section">Voix</string>
+    <string name="voice_recorder_title">Dis-le</string>
+    <string name="voice_cancel">Annuler</string>
+    <string name="voice_keep">Garder</string>
+    <string name="voice_denied">Pebbles n\'a pas accès au micro. Autorise-le dans les Paramètres pour enregistrer une voix.</string>
+    <string name="voice_open_settings">Ouvrir les paramètres</string>
+    <string name="voice_record_failed">L\'enregistrement n\'a pas démarré. Réessaie.</string>
+    <string name="voice_discard_title">Abandonner cet enregistrement ?</string>
+    <string name="voice_discard">Abandonner</string>
+    <string name="voice_chip_a11y">Voix, %1$s</string>
+    <string name="voice_uploading">Envoi en cours…</string>
+    <string name="voice_upload_failed">Échec de l\'envoi</string>
+    <string name="voice_retry">Réessayer</string>
+    <string name="voice_loading">Chargement</string>
+    <string name="voice_unavailable">Cette voix ne peut pas être lue pour le moment.</string>
+    <string name="voice_done">Terminé</string>
+    <string name="voice_redo_title">Réenregistrer ? La voix actuelle sera remplacée.</string>
+    <string name="voice_remove">Retirer la voix</string>
+    <string name="voice_remove_title">Retirer cette voix ? Elle ne pourra pas être récupérée.</string>
+    <string name="voice_remove_confirm">Retirer</string>
+    <string name="voice_save_error_uploading">La voix est encore en cours d\'envoi.</string>
+    <string name="voice_save_error_failed">L\'envoi de la voix a échoué. Réessaie ou retire-la.</string>
 </resources>

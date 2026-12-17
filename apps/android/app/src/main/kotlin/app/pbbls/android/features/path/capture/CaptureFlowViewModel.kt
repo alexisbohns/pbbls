@@ -23,15 +23,20 @@ import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.AttachedSnap
 import app.pbbls.android.core.model.AttachedSnap.UploadState.UPLOADED
+import app.pbbls.android.core.model.AttachedVoice
 import app.pbbls.android.core.model.FormSnap
+import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.core.model.MomentSavePayload
 import app.pbbls.android.core.model.PebbleSnapPayload
+import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.ui.momentWriteErrorRes
 import app.pbbls.android.features.path.ComposerMedia
 import app.pbbls.android.features.path.PathFocusRequests
 import app.pbbls.android.features.path.crop.CropPickGate
 import app.pbbls.android.features.path.crop.CropPresentation
 import app.pbbls.android.features.path.crop.CropSession
+import app.pbbls.android.features.path.voice.VoiceFormController
+import app.pbbls.android.features.path.voice.VoiceFormControllerFactory
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -59,6 +64,9 @@ private const val KEY_WHEN = "capture-when-epoch"
 private const val KEY_WHEN_EDITED = "capture-when-edited"
 private const val KEY_WHEN_SEEDED = "capture-when-seeded"
 private const val KEY_SNAP_ID = "capture-snap-id"
+private const val KEY_VOICE_ID = "capture-voice-id"
+private const val KEY_VOICE_PATH = "capture-voice-path"
+private const val KEY_VOICE_MS = "capture-voice-ms"
 
 /** The camera's file while the camera app is in front: the process may die there, so it is saved state. */
 private const val KEY_SHOT = "capture-shot"
@@ -90,6 +98,11 @@ data class CaptureFlowUiState(
     val snap: FormSnap? = null,
     /** Non-null while the attached photo blocks saving: still uploading, or failed. */
     @StringRes val snapBlockedMessageRes: Int? = null,
+    val voice: FormVoice? = null,
+    /** As [snapBlockedMessageRes], for the voice. */
+    @StringRes val voiceBlockedMessageRes: Int? = null,
+    /** False on a phone without a microphone, and for a quick moment, which takes no voice (iOS). */
+    val offersVoice: Boolean = false,
     val isCloseConfirmPresented: Boolean = false,
     /** The close dialog offers Save moment only when the moment is savable now (R2). */
     val closeOffersSave: Boolean = false,
@@ -110,16 +123,16 @@ data class CaptureFlowUiState(
     val cropping: CropSession? = null,
 ) {
     /**
-     * Both saves on the moment page: a trimmed name or an uploaded photo, and
-     * nothing blocking. A photo still uploading, or failed, does not count.
+     * Both saves on the moment page: a trimmed name, an uploaded photo or an
+     * uploaded voice, and nothing blocking. One still uploading, or failed, does not count.
      */
-    val canSaveNow: Boolean get() = flow.canSave && snapBlockedMessageRes == null
+    val canSaveNow: Boolean get() = flow.canSave && snapBlockedMessageRes == null && voiceBlockedMessageRes == null
 }
 
 /**
- * Capture: a photo and a moment page, saved with `save_moment` (A-2). The page is an unsaved preview
+ * Capture: a photo or a voice and a moment page, saved with `save_moment` (A-2). The page is an unsaved preview
  * (D2): nothing is written until a save button. What `SavedStateHandle` holds (step, name, words, the
- * date and where it came from, an uploaded photo's id) is Android's draft store: it covers process
+ * date and where it came from, an uploaded photo's id, an uploaded voice) is Android's draft store: it covers process
  * death, where iOS needs its own autosaver (A-5).
  */
 @HiltViewModel
@@ -135,6 +148,7 @@ class CaptureFlowViewModel
         private val haptics: HapticsPreference,
         private val photos: CameraPhotos,
         private val achievements: AchievementsServicing,
+        voices: VoiceFormControllerFactory,
     ) : ViewModel() {
         private val effectsOut = UiEffects<CaptureFlowEffect>(viewModelScope)
         val effects: Flow<CaptureFlowEffect> = effectsOut.flow
@@ -157,6 +171,13 @@ class CaptureFlowViewModel
                 FormSnap.Pending(AttachedSnap(id = it, localThumb = ByteArray(0), state = AttachedSnap.UploadState.UPLOADED))
             }
 
+        /** An uploaded voice from before the process died: it is in Storage, its recording is gone. */
+        private val restoredVoice: VoiceNote? =
+            savedState.get<String>(KEY_VOICE_ID)?.let { id ->
+                val path = savedState.get<String>(KEY_VOICE_PATH) ?: return@let null
+                VoiceNote(id, path, savedState.get<Int>(KEY_VOICE_MS) ?: return@let null)
+            }
+
         private val model =
             CaptureFlowModel(
                 haptic = { effectsOut.emit(CaptureFlowEffect.Haptic(it)) },
@@ -171,15 +192,16 @@ class CaptureFlowViewModel
                                         OffsetDateTime.ofInstant(Instant.ofEpochSecond(it), ZoneId.systemDefault())
                                     } ?: OffsetDateTime.now(),
                             ),
-                        // A saved step from an older build resolves to the photo; a restored photo means the page.
+                        // A saved step from an older build resolves to the photo; a restored photo or voice means the page.
                         step =
-                            if (restoredSnap != null) {
+                            if (restoredSnap != null || restoredVoice != null) {
                                 CaptureStep.MOMENT
                             } else {
                                 savedState.get<String>(KEY_STEP)?.let { saved -> CaptureStep.entries.firstOrNull { it.name == saved } }
                                     ?: CaptureStep.PHOTO
                             },
                         hasSnap = restoredSnap != null,
+                        hasVoice = restoredVoice != null,
                         hasEditedDate = savedState.get<Boolean>(KEY_WHEN_EDITED) ?: false,
                         seededFromPhoto = savedState.get<Boolean>(KEY_WHEN_SEEDED) ?: false,
                     ),
@@ -187,6 +209,15 @@ class CaptureFlowViewModel
 
         /** Form-scoped (M42 D6), held by the ViewModel so a rotation mid-upload keeps the upload. */
         private val snaps = SnapUploadCoordinator(repo = snapRepo, initialSnap = restoredSnap)
+
+        /** The moment's voice, from the record key to the save. A kept take goes to the page, as on iOS. */
+        val voiceForm: VoiceFormController =
+            voices.create(
+                scope = viewModelScope,
+                userId = { userId },
+                isFrozen = { model.isFrozen },
+                onKept = { model.goTo(CaptureStep.MOMENT) },
+            )
 
         /**
          * Whether the draft is written to [savedState]. Off from a discard or a save on: a write after
@@ -199,7 +230,12 @@ class CaptureFlowViewModel
 
         private val _uiState =
             MutableStateFlow(
-                CaptureFlowUiState(flow = model.state.value, snap = restoredSnap, cameraAvailable = photos.isAvailable()),
+                CaptureFlowUiState(
+                    flow = model.state.value,
+                    snap = restoredSnap,
+                    offersVoice = voiceForm.canRecord,
+                    cameraAvailable = photos.isAvailable(),
+                ),
             )
         val uiState: StateFlow<CaptureFlowUiState> = _uiState.asStateFlow()
 
@@ -281,6 +317,24 @@ class CaptureFlowViewModel
                     _uiState.update { it.copy(snap = snap, snapBlockedMessageRes = blockedBySnap()) }
                 }
             }
+            restoredVoice?.let(voiceForm::restoreUploaded)
+            viewModelScope.launch {
+                voiceForm.voice.collect { voice ->
+                    // As for the photo: the screen keeps what it showed through the exit animation.
+                    if (model.state.value.isSaved) return@collect
+                    model.hasVoice = voice != null
+                    if (persistsDraft && !isCommitting) keepVoice(voice)
+                    _uiState.update { it.copy(voice = voice, voiceBlockedMessageRes = voiceForm.block?.messageRes) }
+                }
+            }
+        }
+
+        /** Like the photo, only a voice already in Storage outlives the process: an upload it cuts is recorded again. */
+        private fun keepVoice(voice: FormVoice?) {
+            val uploaded = (voice as? FormVoice.Pending)?.voice?.takeIf { it.state == AttachedVoice.UploadState.UPLOADED }
+            savedState[KEY_VOICE_ID] = uploaded?.id
+            savedState[KEY_VOICE_PATH] = uploaded?.storagePath
+            savedState[KEY_VOICE_MS] = uploaded?.durationMs
         }
 
         /** Every tap goes through the machine (M58 D4). */
@@ -304,6 +358,7 @@ class CaptureFlowViewModel
                     chainsComplete = chainsComplete,
                     startsAtMomentPage = startsAtMomentPage,
                     promptReason = promptReason,
+                    offersVoice = voiceForm.canRecord && !startsAtMomentPage,
                 )
             }
         }
@@ -510,33 +565,37 @@ class CaptureFlowViewModel
         }
 
         fun save(thenComplete: Boolean) {
-            if (model.isFrozen) return
+            if (model.isFrozen || voiceForm.isSheetOpen) return
             val id = userId
             if (id == null) {
                 Log.e(TAG, "save: no current user")
                 model.fail(R.string.record_signed_out_error)
                 return
             }
-            blockedBySnap()?.let {
+            (blockedBySnap() ?: voiceForm.block?.messageRes)?.let {
                 model.fail(it)
                 return
             }
             if (!model.state.value.canSave) return
             val draft = model.draft
             val snap = snaps.pendingSnapForPayload()?.let { PebbleSnapPayload(it.id, it.storagePrefix(id), 0) }
+            val voice = voiceForm.payload
             model.beginSave(thenComplete)
-            // Before the write: a kill after the server accepted it must not restore the saved moment's photo as a
-            // pending upload that Discard or Change photo would delete. Losing the reference beats deleting live files.
+            // Before the write: a kill after the server accepted it must not restore the saved moment's photo or voice
+            // as a pending upload that Discard or a replacement would delete. Losing the reference beats deleting live files.
             snaps.beginCommit()
+            voiceForm.beginCommit()
             isCommitting = true
             val keptSnapId = savedState.get<String>(KEY_SNAP_ID)
             savedState.remove<String>(KEY_SNAP_ID)
-            viewModelScope.launch {
+            keepVoice(null)
+            // ATOMIC: a screen gone before this starts must not leave the photo and the voice locked in a save.
+            viewModelScope.launch(start = CoroutineStart.ATOMIC) {
                 // Popping the entry must not abort a write the server may have accepted (#852).
                 withContext(NonCancellable) {
                     runCatchingCancellable {
                         writes.saveMoment(
-                            MomentSavePayload.capture(draft.name, draft.description, draft.happenedAt, snap),
+                            MomentSavePayload.capture(draft.name, draft.description, draft.happenedAt, snap, voice),
                         )
                     }.fold(
                         onSuccess = { momentId ->
@@ -558,14 +617,19 @@ class CaptureFlowViewModel
                                     else -> CaptureFlowEffect.Saved
                                 },
                             )
+                            // Last, because it deletes the voices this moment replaced, and the screen need not wait.
+                            voiceForm.completeCommit()
                         },
                         onFailure = {
+                            val error = it.toDataError()
                             Log.e(TAG, "save_moment failed", it)
                             // Files stay for the retry; discarding is the cleanup (A-3). The form is open again.
                             snaps.abortCommit()
                             isCommitting = false
                             if (persistsDraft && keptSnapId != null) savedState[KEY_SNAP_ID] = keptSnapId
-                            model.fail(momentWriteErrorRes(it.toDataError()))
+                            if (persistsDraft) keepVoice(voiceForm.voice.value)
+                            voiceForm.abortCommit(error)
+                            model.fail(momentWriteErrorRes(error))
                         },
                     )
                 }
@@ -589,7 +653,7 @@ class CaptureFlowViewModel
             if (model.isFrozen) return
             val state = model.state.value
             if (state.hasInput || isPicking || cropGate.isActive) {
-                val offersSave = state.canSave && blockedBySnap() == null
+                val offersSave = state.canSave && blockedBySnap() == null && voiceForm.block == null
                 _uiState.update { it.copy(isCloseConfirmPresented = true, closeOffersSave = offersSave) }
             } else {
                 discardAndClose()
@@ -623,6 +687,7 @@ class CaptureFlowViewModel
             loadJob?.cancel()
             _uiState.update { it.copy(cropping = null) }
             publishPick()
+            voiceForm.cancel()
             viewModelScope.launch {
                 // An upload finishing after the cleanup would leave its files behind.
                 photoJob?.cancelAndJoin()
@@ -642,6 +707,9 @@ class CaptureFlowViewModel
                 KEY_WHEN_EDITED,
                 KEY_WHEN_SEEDED,
                 KEY_SNAP_ID,
+                KEY_VOICE_ID,
+                KEY_VOICE_PATH,
+                KEY_VOICE_MS,
             ).forEach { savedState.remove<Any>(it) }
         }
 
@@ -653,5 +721,10 @@ class CaptureFlowViewModel
                 model.step.previous != null && !_uiState.value.startsAtMomentPage -> model.back()
                 else -> onCloseRequested()
             }
+        }
+
+        /** Not a discard: the system may have taken the screen and kept its saved state, and the voice with it. */
+        override fun onCleared() {
+            voiceForm.release()
         }
     }

@@ -31,6 +31,7 @@ import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.WrapDiskCaching
 import app.pbbls.android.core.data.voice.VoiceFileStore
 import app.pbbls.android.core.data.voice.VoiceMachineFactory
+import app.pbbls.android.core.data.voice.VoiceMicrophone
 import app.pbbls.android.core.data.voice.VoiceRepositing
 import app.pbbls.android.di.IoApplicationScope
 import app.pbbls.android.di.MainDispatcher
@@ -218,6 +219,9 @@ object FakeServicesModule {
     @Provides @Singleton
     fun fakeVoice() = FakeVoiceRepository()
 
+    @Provides @Singleton
+    fun fakeVoiceMicrophone() = FakeVoiceMicrophone()
+
     /** Real recorders and players over a fake microphone and engine, all on the looper a UI test drives. */
     @Provides @Singleton
     fun fakeVoiceMachines(
@@ -308,6 +312,9 @@ object FakeServicesModule {
 
     @Provides
     fun voiceMachines(fake: FakeVoiceMachineFactory): VoiceMachineFactory = fake
+
+    @Provides
+    fun voiceMicrophone(fake: FakeVoiceMicrophone): VoiceMicrophone = fake
 
     /** Nothing in a UI test is worth signing; an empty URL is a failed image load, which renders the placeholder. */
     @Provides

@@ -3,19 +3,25 @@ package app.pbbls.android.features.path
 import android.app.Application
 import android.net.Uri
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.lifecycle.ViewModelStore
 import app.pbbls.android.R
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.ProcessedImage
+import app.pbbls.android.core.model.AttachedVoice
+import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.core.model.MomentSavePayload
 import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.PebbleSnapPayload
 import app.pbbls.android.core.model.VoiceNote
+import app.pbbls.android.core.model.VoiceSavePayload
 import app.pbbls.android.core.model.crop.CropRatio
+import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent
 import app.pbbls.android.testing.FakeComposerMedia
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
 import app.pbbls.android.testing.FakeSnapWriteRepository
 import app.pbbls.android.testing.FakeSupabaseService
+import app.pbbls.android.testing.FakeVoiceForms
 import app.pbbls.android.testing.MainDispatcherRule
 import app.pbbls.android.testing.UiFixtures
 import app.pbbls.android.testing.inMemorySettings
@@ -23,6 +29,8 @@ import app.pbbls.android.testing.postgrestException
 import app.pbbls.android.testing.recordEffects
 import app.pbbls.android.testing.testSession
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -53,6 +61,7 @@ class EditMomentViewModelTest {
         val media: FakeComposerMedia = FakeComposerMedia(),
         val haptics: HapticsPreference = HapticsPreference(inMemorySettings()),
     ) {
+        val voices = FakeVoiceForms()
         val viewModel =
             EditMomentViewModel(
                 moments = read,
@@ -61,7 +70,44 @@ class EditMomentViewModelTest {
                 snapFiles = snapRepo,
                 media = media,
                 haptics = haptics,
+                voices = voices.controllers,
             )
+        val voiceForm get() = viewModel.voiceForm
+        val content get() = viewModel.uiState.value as EditMomentUiState.Content
+    }
+
+    private val savedVoice = VoiceNote("old", "user-1/old/voice.m4a", 12_000)
+
+    /** Loads a moment whose only content is [savedVoice]. */
+    private fun TestScope.loadVoice(h: Harness) {
+        h.read.moments = mapOf("moment-1" to UiFixtures.momentDetail(name = null, pebble = null, voice = savedVoice))
+        h.viewModel.start("moment-1")
+        runCurrent()
+        assertEquals(FormVoice.Existing(savedVoice), h.content.voice)
+    }
+
+    private fun TestScope.recordAndKeep(h: Harness): AttachedVoice {
+        h.voiceForm.openRecorder()
+        h.voiceForm.recorderMachine.send(VoiceMachineIntent.RECORD)
+        advanceTimeBy(5_000)
+        h.voiceForm.recorderMachine.send(VoiceMachineIntent.STOP)
+        runCurrent()
+        h.voiceForm.keep()
+        runCurrent()
+        return (h.content.voice as FormVoice.Pending).voice
+    }
+
+    private fun remove(h: Harness) {
+        h.voiceForm.openListening()
+        h.voiceForm.askToRemove()
+        h.voiceForm.confirmQuestion()
+    }
+
+    /** What the system calls when the screen is gone for good. */
+    private fun clear(viewModel: EditMomentViewModel) {
+        val store = ViewModelStore()
+        store.put("edit", viewModel)
+        store.clear()
     }
 
     @Test
@@ -233,7 +279,7 @@ class EditMomentViewModelTest {
             h.viewModel.start("moment-1")
             advanceUntilIdle()
             val state = h.viewModel.uiState.value as EditMomentUiState.Content
-            assertEquals(voice, state.voice)
+            assertEquals(FormVoice.Existing(voice), state.voice)
             assertTrue(state.hasContent)
             assertTrue(state.canSave)
 
@@ -444,5 +490,168 @@ class EditMomentViewModelTest {
             assertEquals(CropRatio.SQUARE, rendered.ratio)
             assertEquals(12.0, rendered.angle, 0.0)
             assertEquals(1, h.snapRepo.uploaded.size)
+        }
+
+    // ---- The voice (#1729) ----
+
+    @Test
+    fun `a replaced voice is sent by the save, and the old file goes only after it`() =
+        runTest {
+            val h = Harness()
+            loadVoice(h)
+            val voice = recordAndKeep(h)
+            assertTrue(
+                "replacing deletes nothing yet",
+                h.voices.repo.deletedPaths
+                    .isEmpty(),
+            )
+            val gate = CompletableDeferred<Unit>()
+            h.writes.gate = gate
+            h.viewModel.save()
+            runCurrent()
+            assertTrue(
+                h.voices.repo.deletedPaths
+                    .isEmpty(),
+            )
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+            val sent = h.writes.saved.single()
+            assertEquals(VoiceSavePayload(voice.id, voice.storagePath, voice.durationMs), sent.voice)
+            assertNull(sent.removeVoice)
+            assertEquals(listOf(savedVoice.storagePath), h.voices.repo.deletedPaths)
+            assertTrue(h.voices.filesOnDisk.isEmpty())
+        }
+
+    @Test
+    fun `a replaced voice whose save fails deletes nothing, and leaving then drops only the new one`() =
+        runTest {
+            val h = Harness()
+            loadVoice(h)
+            val voice = recordAndKeep(h)
+            h.writes.failNext = IOException("offline")
+            h.viewModel.save()
+            advanceUntilIdle()
+            assertTrue(
+                h.voices.repo.deletedPaths
+                    .isEmpty(),
+            )
+            assertEquals(FormVoice.Pending(voice), h.content.voice)
+
+            h.viewModel.dismiss()
+            advanceUntilIdle()
+            assertEquals(listOf(voice.storagePath), h.voices.repo.deletedPaths)
+        }
+
+    @Test
+    fun `a removed voice is removed by the save, and its file goes after it`() =
+        runTest {
+            val h = Harness()
+            h.read.moments = mapOf("moment-1" to UiFixtures.momentDetail(voice = savedVoice))
+            h.viewModel.start("moment-1")
+            runCurrent()
+            remove(h)
+            runCurrent()
+            assertNull(h.content.voice)
+            assertTrue(
+                h.voices.repo.deletedPaths
+                    .isEmpty(),
+            )
+
+            h.viewModel.save()
+            advanceUntilIdle()
+            val sent = h.writes.saved.single()
+            assertEquals(true, sent.removeVoice)
+            assertNull(sent.voice)
+            assertEquals(listOf(savedVoice.storagePath), h.voices.repo.deletedPaths)
+        }
+
+    @Test
+    fun `removing the only content of a moment holds the save back`() =
+        runTest {
+            val h = Harness()
+            loadVoice(h)
+            assertTrue(h.content.canSave)
+            remove(h)
+            runCurrent()
+            assertFalse(h.content.canSave)
+        }
+
+    @Test
+    fun `a voice that failed to upload blocks the save until a retry`() =
+        runTest {
+            val h = Harness()
+            loadVoice(h)
+            h.voices.repo.uploadResults += listOf(IOException("offline"), IOException("offline"))
+            recordAndKeep(h)
+            h.viewModel.save()
+            assertEquals(R.string.voice_save_error_uploading, h.content.saveErrorRes)
+            advanceUntilIdle()
+            h.viewModel.save()
+            assertEquals(R.string.voice_save_error_failed, h.content.saveErrorRes)
+            assertTrue(h.writes.saved.isEmpty())
+
+            h.voiceForm.retryUpload()
+            advanceUntilIdle()
+            h.viewModel.save()
+            advanceUntilIdle()
+            assertEquals(1, h.writes.saved.size)
+        }
+
+    @Test
+    fun `a screen that goes mid-save finishes the save and its cleanup`() =
+        runTest {
+            val h = Harness()
+            loadVoice(h)
+            val voice = recordAndKeep(h)
+            h.viewModel.save()
+            clear(h.viewModel)
+            advanceUntilIdle()
+            assertEquals(
+                voice.id,
+                h.writes.saved
+                    .single()
+                    .voice
+                    ?.id,
+            )
+            assertEquals(listOf(savedVoice.storagePath), h.voices.repo.deletedPaths)
+            assertTrue(h.voices.filesOnDisk.isEmpty())
+        }
+
+    @Test
+    fun `a screen that goes without a save drops the take and keeps the saved voice`() =
+        runTest {
+            val h = Harness()
+            loadVoice(h)
+            val voice = recordAndKeep(h)
+            clear(h.viewModel)
+            runCurrent()
+            assertEquals(listOf(voice.storagePath), h.voices.repo.deletedPaths)
+            assertTrue(h.voices.filesOnDisk.isEmpty())
+        }
+
+    @Test
+    fun `nothing saves while a voice sheet is open`() =
+        runTest {
+            val h = Harness()
+            loadVoice(h)
+            h.voiceForm.openListening()
+            h.viewModel.save()
+            advanceUntilIdle()
+            assertTrue(h.writes.saved.isEmpty())
+            assertFalse(h.content.isSaving)
+
+            h.voiceForm.closeListening()
+            h.viewModel.save()
+            advanceUntilIdle()
+            assertEquals(1, h.writes.saved.size)
+        }
+
+    @Test
+    fun `nothing is recorded before the moment has loaded`() =
+        runTest {
+            val h = Harness()
+            h.voiceForm.openRecorder()
+            assertNull(h.voiceForm.state.value.sheet)
         }
 }
