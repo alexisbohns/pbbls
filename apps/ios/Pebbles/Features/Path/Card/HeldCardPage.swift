@@ -36,6 +36,8 @@ struct HeldCardPage: View {
     @State private var isPresentingEditMoment = false
     @State private var isPresentingEditPebble = false
     @State private var isPresentingComplete = false
+    /// "Change card" (moment objects Decision 12): the picker's model while its sheet is up.
+    @State private var cardChoice: CardChoiceModel?
     /// D14: a Complete draft waits for this moment. Read once per load and after
     /// the pebble stage goes, never per body (it is a file read).
     @State private var hasCompleteDraft = false
@@ -103,7 +105,7 @@ struct HeldCardPage: View {
         .modifier(VoicePlaybackStops(
             playback: voicePlayback, voiceId: model.detail?.voice?.id,
             isLeaving: isPresentingEditMoment || isPresentingEditPebble || isPresentingComplete
-                || pendingDeletion != nil,
+                || cardChoice != nil || pendingDeletion != nil,
             replace: { voicePlayback = VoicePlayback() }))
         .interactiveDismissDisabled(model.isDeleting)
         .sheet(isPresented: $isPresentingEditPebble) {
@@ -114,6 +116,12 @@ struct HeldCardPage: View {
         .sheet(isPresented: $isPresentingEditMoment) {
             if let detail = model.detail {
                 EditMomentSheet(detail: detail, onSaved: saved)
+            }
+        }
+        .sheet(isPresented: Binding(get: { cardChoice != nil }, set: { if !$0 { cardChoice = nil } })) {
+            if let choice = cardChoice, let pebble = model.detail?.pebble {
+                MomentCardPicker(model: choice, context: cardContext(pebble), onDone: { cardChoice = nil })
+                    .presentationDetents([.large])
             }
         }
         .fullScreenCover(isPresented: $isPresentingComplete) {
@@ -299,6 +307,7 @@ struct HeldCardPage: View {
         HeldCardMenu.items(hasPebble: model.detail?.pebble != nil,
                            editMoment: { isPresentingEditMoment = true },
                            editPebble: { isPresentingEditPebble = true },
+                           changeCard: openCardChoice,
                            delete: {
                                if let detail = model.detail { pendingDeletion = MomentDeleteTarget(detail: detail) }
                            })
@@ -395,6 +404,32 @@ private struct FlightRaster: ViewModifier {
 }
 
 extension HeldCardPage {
+    // MARK: - Change card (moment objects Decisions 6 and 12)
+
+    /// Opens on the model the card draws now: a stored model the moment no longer
+    /// meets, or none, opens on its proposal, and keeping it saves nothing. A
+    /// changed choice carries only `moment_id` and `skin`, then reloads in place:
+    /// no landing, no print.
+    fileprivate func openCardChoice() {
+        guard let detail = model.detail, let pebble = detail.pebble else { return }
+        let snapshot = MomentObjectSnapshot(summary: MomentSummary(detail: detail),
+                                            ratio: detail.snaps.first.flatMap { aspects.ratio(for: $0.storagePath) })
+        let drawn = MomentObjects.resolve(pebble.skin, for: snapshot).slug
+        let service = service
+        cardChoice = CardChoiceModel(momentId: detail.id, snapshot: snapshot, drawn: drawn) { payload in
+            _ = try await service.completePebble(payload)
+            await MainActor.run { saved() }
+        }
+    }
+
+    /// The picker draws with the card's own palette and souls.
+    fileprivate func cardContext(_ pebble: MomentDetail.Pebble) -> MomentObjectContext {
+        let names = Dictionary(pebble.souls.map { ($0.id.uuidString.lowercased(), $0.name) },
+                               uniquingKeysWith: { first, _ in first })
+        return MomentObjectContext(palette: palettes.palette(for: pebble.emotion.id), soulNames: names,
+                                   soulGlyphs: soulGlyphs, soulOrder: request.soulOrder)
+    }
+
     /// D14: a Complete draft on the device for this moment and account.
     fileprivate func refreshDraftCheck() {
         hasCompleteDraft = supabase.session

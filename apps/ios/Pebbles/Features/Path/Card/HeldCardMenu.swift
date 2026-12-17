@@ -6,10 +6,12 @@ import Foundation
 /// included (decision 5). The card adds no menu of its own.
 enum HeldCardMenu {
     static func items(hasPebble: Bool, editMoment: @escaping () -> Void, editPebble: @escaping () -> Void,
-                      delete: @escaping () -> Void) -> [PebblesMenuItem] {
+                      changeCard: @escaping () -> Void, delete: @escaping () -> Void) -> [PebblesMenuItem] {
         var items = [PebblesMenuItem(title: "Edit moment", icon: .drawDotted, action: editMoment)]
         if hasPebble {
             items.append(PebblesMenuItem(title: "Edit pebble", icon: .pebbleRound, action: editPebble))
+            // Moment objects Decision 12; a bare moment has no pebble to store a skin on.
+            items.append(PebblesMenuItem(title: "Change card", icon: .postcard, action: changeCard))
         }
         items.append(.delete(delete))
         return items

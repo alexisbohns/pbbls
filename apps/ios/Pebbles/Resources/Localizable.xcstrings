@@ -339,6 +339,23 @@
         }
       }
     },
+    "Change card" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change card"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer de carte"
+          }
+        }
+      }
+    },
     "Change glyph" : {
       "extractionState" : "manual",
       "localizations" : {
