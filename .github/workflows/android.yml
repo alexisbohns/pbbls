@@ -10,6 +10,10 @@ name: Android
 # Android Lint (baselined, warnings-as-errors) and an UNSIGNED `bundleRelease`,
 # which is what runs R8 and lint-vital. A broken keep rule or a lint-vital error
 # fails the PR instead of failing the deploy (#845).
+#
+# The three gates run as parallel jobs, not one after the other: they share no
+# outputs, and each restores the Gradle cache that main's runs write. The run
+# lasts as long as the slowest job (tests) instead of the sum of all three.
 on:
   pull_request:
     paths:
@@ -31,8 +35,8 @@ permissions:
   security-events: write
 
 jobs:
-  build:
-    name: ktlint · lint · unit tests · assemble · bundle
+  test:
+    name: unit tests · assemble
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -65,12 +69,12 @@ jobs:
       # compileDebugScreenshotTestKotlin keeps the @PreviewTest sources
       # compiling. They are no longer rendered or compared here: the renders
       # run on demand in android-renders.yml (decision log 2026-12-17).
-      - name: ktlint, unit tests, coverage, assemble debug APK
+      - name: Unit tests, coverage, assemble debug APK
         working-directory: apps/android
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-        run: ./gradlew ktlintCheck testDebugUnitTest koverXmlReportDebug koverHtmlReportDebug assembleDebug compileDebugScreenshotTestKotlin
+        run: ./gradlew testDebugUnitTest koverXmlReportDebug koverHtmlReportDebug assembleDebug compileDebugScreenshotTestKotlin
 
       # Coverage is reported, not gated (#857): the totals and a per-package
       # table go to this run's summary, the HTML report to an artifact. Runs even
@@ -95,16 +99,35 @@ jobs:
           path: apps/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+  lint:
+    name: ktlint · lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          # Validate the committed wrapper JAR against known-good checksums.
+          validate-wrappers: true
+
       # Android Lint with `warningsAsErrors` + a committed baseline
       # (apps/android/app/lint-baseline.xml). Anything already in the baseline is
       # filtered out; anything new fails the PR. Regenerate the baseline with
       # `./gradlew updateLintBaseline` only when an issue is deliberately accepted.
-      - name: Android Lint
+      - name: ktlint and Android Lint
         working-directory: apps/android
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-        run: ./gradlew lint
+        run: ./gradlew ktlintCheck lint
 
       # Fork PRs get a read-only GITHUB_TOKEN, so the code-scanning upload would
       # fail there; the lint step above has already failed the job on any real
@@ -115,6 +138,25 @@ jobs:
         with:
           sarif_file: apps/android/app/build/reports/lint-results-debug.sarif
           category: android-lint
+
+  bundle:
+    name: release bundle (R8)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          # Validate the committed wrapper JAR against known-good checksums.
+          validate-wrappers: true
 
       # The real reason this step exists: `bundleRelease` is the only task that
       # runs R8 and lintVitalRelease. Without a keystore the AAB comes out
