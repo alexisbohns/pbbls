@@ -73,8 +73,16 @@ class VoiceRecorder(
 ) {
     private class Take {
         /** Completed by whatever ends the take first; the others find it done. */
-        val ending = CompletableDeferred<Unit>()
+        val ending = CompletableDeferred<Ending>()
         var file: File? = null
+    }
+
+    private enum class Ending {
+        /** The user, an interruption or the cap. */
+        STOPPED,
+
+        /** The encoder or the microphone gave up. */
+        BROKEN,
     }
 
     private val mutableState = MutableStateFlow<VoiceRecorderState>(VoiceRecorderState.Idle)
@@ -117,7 +125,7 @@ class VoiceRecorder(
 
     /** Ends the take and keeps it, unless it is under a second. */
     fun stop() {
-        if (mutableState.value is VoiceRecorderState.Recording) current?.ending?.complete(Unit)
+        if (mutableState.value is VoiceRecorderState.Recording) current?.ending?.complete(Ending.STOPPED)
     }
 
     /** A call, or the app leaving the screen: the take stops and what was said is kept, as with [stop]. */
@@ -160,7 +168,7 @@ class VoiceRecorder(
     private fun interrupt(take: Take) {
         if (take !== current) return
         if (mutableState.value is VoiceRecorderState.Recording) {
-            take.ending.complete(Unit)
+            take.ending.complete(Ending.STOPPED)
         } else {
             // Still opening: nothing was said, so there is nothing to keep.
             dropCurrent()
@@ -168,8 +176,10 @@ class VoiceRecorder(
     }
 
     private fun dropCurrent() {
-        current?.ending?.complete(Unit)
+        // Cleared first: ending a take can run the rest of its coroutine here and now, and it must not publish.
+        val dropped = current
         current = null
+        dropped?.ending?.complete(Ending.STOPPED)
     }
 
     private fun deleteFinished() {
@@ -202,11 +212,20 @@ class VoiceRecorder(
             return VoiceRecorderState.Failed
         }
         try {
-            withContext(io) { capture.begin(file, VoiceLimits.MAX_MS) { take.ending.complete(Unit) } }
+            withContext(io) {
+                capture.begin(file, VoiceLimits.MAX_MS) { why ->
+                    take.ending.complete(
+                        when (why) {
+                            VoiceCaptureEnd.LIMIT -> Ending.STOPPED
+                            VoiceCaptureEnd.ERROR -> Ending.BROKEN
+                        },
+                    )
+                }
+            }
             val started = timeSource.markNow()
             if (take === current) mutableState.value = VoiceRecorderState.Recording(0)
-            countUntilEnded(take, started)
-            return complete(file, started)
+            val ending = countUntilEnded(take, started)
+            return complete(file, started, ending)
         } catch (e: CancellationException) {
             // The scope is gone, and the owner may not have called release.
             capture.release()
@@ -223,31 +242,34 @@ class VoiceRecorder(
     private suspend fun countUntilEnded(
         take: Take,
         started: TimeMark,
-    ) {
+    ): Ending {
         for (second in 1..VoiceLimits.MAX_MS / 1_000) {
             val ended = withTimeoutOrNull(second.seconds - started.elapsedNow()) { take.ending.await() }
-            if (ended != null) return
+            if (ended != null) return ended
             if (take === current) mutableState.value = VoiceRecorderState.Recording(second)
         }
+        return Ending.STOPPED
     }
 
+    /** Closes the file and judges it. Too short is the user's doing and goes quietly, unless the take broke. */
     private suspend fun complete(
         file: File,
         started: TimeMark,
+        ending: Ending,
     ): VoiceRecorderState {
         val lasted = started.elapsedNow()
+        val tooShort = if (ending == Ending.BROKEN) VoiceRecorderState.Failed else VoiceRecorderState.Idle
         val recordedMs =
             try {
                 withContext(io) { capture.end() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                Log.e(TAG, "the take did not close after $lasted, $ending", e)
                 // The encoder cannot close a take with no sound in it yet, which is only a tap too short.
-                if (lasted < VoiceLimits.MIN_MS.milliseconds) return VoiceRecorderState.Idle
-                Log.e(TAG, "the take is broken", e)
-                return VoiceRecorderState.Failed
+                return if (lasted < VoiceLimits.MIN_MS.milliseconds) tooShort else VoiceRecorderState.Failed
             }
-        if (recordedMs < VoiceLimits.MIN_MS) return VoiceRecorderState.Idle
+        if (recordedMs < VoiceLimits.MIN_MS) return tooShort
         return VoiceRecorderState.Finished(RecordedVoice(file, recordedMs.coerceAtMost(VoiceLimits.MAX_MS)))
     }
 }

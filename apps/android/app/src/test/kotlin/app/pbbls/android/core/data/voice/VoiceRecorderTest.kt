@@ -9,9 +9,13 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -39,6 +43,8 @@ private class HoldingDispatcher(
             if (!value) waiting.forEach { (context, block) -> target.dispatch(context, block) }.also { waiting.clear() }
         }
 
+    override fun isDispatchNeeded(context: CoroutineContext) = isHeld || target.isDispatchNeeded(context)
+
     override fun dispatch(
         context: CoroutineContext,
         block: Runnable,
@@ -58,11 +64,11 @@ class VoiceRecorderTest {
 
     private inner class Rig(
         private val test: TestScope,
+        private val dispatcher: TestDispatcher = StandardTestDispatcher(test.testScheduler),
     ) {
         val log = mutableListOf<String>()
         val capture = FakeVoiceCapture(log)
         val focus = FakeVoiceAudioFocus(log)
-        private val dispatcher = StandardTestDispatcher(test.testScheduler)
         val io = HoldingDispatcher(dispatcher)
         val scope = CoroutineScope(SupervisorJob() + dispatcher)
         val directory = folder.root.resolve("voice")
@@ -154,7 +160,7 @@ class VoiceRecorderTest {
             advanceTimeBy(59_990.milliseconds)
             runCurrent()
 
-            rig.capture.endByItself()
+            rig.capture.endByItself(VoiceCaptureEnd.LIMIT)
             advanceTimeBy(5.seconds)
             runCurrent()
 
@@ -172,7 +178,7 @@ class VoiceRecorderTest {
             runCurrent()
             rig.startRecording()
 
-            firstEnded()
+            firstEnded(VoiceCaptureEnd.LIMIT)
             runCurrent()
 
             assertEquals(VoiceRecorderState.Recording(0), rig.state)
@@ -197,8 +203,9 @@ class VoiceRecorderTest {
     @Test
     fun `a recording under one second is discarded with its file`() =
         recorderTest { rig ->
-            rig.capture.recordedMs = 999
+            rig.capture.recordedMs = 300
             rig.startRecording()
+            advanceTimeBy(300.milliseconds)
             rig.recorder.stop()
             runCurrent()
 
@@ -293,10 +300,40 @@ class VoiceRecorderTest {
             rig.capture.recordedMs = 3_000
             rig.startRecording()
             advanceTimeBy(3.seconds)
-            rig.capture.endByItself()
+            rig.capture.endByItself(VoiceCaptureEnd.ERROR)
             runCurrent()
 
             assertEquals(3_000, rig.finished().durationMs)
+            rig.assertMicrophoneGivenBack()
+        }
+
+    @Test
+    fun `an encoder error in the first second is a failure, whether or not the file closes`() =
+        recorderTest { rig ->
+            for (endError in listOf(null, RuntimeException("stop failed: -1007"))) {
+                rig.capture.recordedMs = 300
+                rig.capture.endError = endError
+                rig.startRecording()
+                advanceTimeBy(300.milliseconds)
+                rig.capture.endByItself(VoiceCaptureEnd.ERROR)
+                runCurrent()
+
+                assertEquals(VoiceRecorderState.Failed, rig.state)
+                assertFalse(rig.take.exists())
+                rig.assertMicrophoneGivenBack()
+            }
+        }
+
+    @Test
+    fun `an encoder error while the microphone opens is a failure`() =
+        recorderTest { rig ->
+            rig.capture.recordedMs = 0
+            rig.capture.duringBegin = { rig.capture.endByItself(VoiceCaptureEnd.ERROR) }
+            rig.recorder.start()
+            runCurrent()
+
+            assertEquals(VoiceRecorderState.Failed, rig.state)
+            assertFalse(rig.take.exists())
             rig.assertMicrophoneGivenBack()
         }
 
@@ -422,6 +459,21 @@ class VoiceRecorderTest {
 
             assertEquals(VoiceRecorderState.Idle, rig.state)
             assertFalse(rig.take.exists())
+        }
+
+    @Test
+    fun `a discarded take is never published as finished, even when everything runs at once`() =
+        runTest {
+            // Unconfined: the take's coroutine resumes inside the discard itself.
+            val rig = Rig(this, UnconfinedTestDispatcher(testScheduler))
+            val seen = mutableListOf<VoiceRecorderState>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { rig.recorder.state.toList(seen) }
+            rig.recorder.start()
+            rig.recorder.discard()
+
+            assertEquals(listOf(VoiceRecorderState.Idle, VoiceRecorderState.Recording(0), VoiceRecorderState.Idle), seen)
+            assertFalse(rig.take.exists())
+            rig.assertMicrophoneGivenBack()
         }
 
     @Test

@@ -21,6 +21,7 @@ import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowMediaMetadataRetriever
 import org.robolectric.shadows.ShadowMediaRecorder
 import org.robolectric.shadows.ShadowSystemClock
+import java.io.IOException
 import java.time.Duration
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -31,7 +32,10 @@ import kotlin.concurrent.thread
  * records nothing: this pins the sequence, the settings and what is closed when, not the sound.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, shadows = [SystemVoiceCaptureTest.RecorderShadow::class])
+@Config(
+    application = Application::class,
+    shadows = [SystemVoiceCaptureTest.RecorderShadow::class, SystemVoiceCaptureTest.RetrieverShadow::class],
+)
 class SystemVoiceCaptureTest {
     /** `MediaRecorder` with a failure armed, and the last instance made. */
     @Implements(MediaRecorder::class)
@@ -68,13 +72,26 @@ class SystemVoiceCaptureTest {
         }
     }
 
+    /** A `MediaMetadataRetriever` whose closing can fail, which it declares it may. */
+    @Implements(MediaMetadataRetriever::class)
+    class RetrieverShadow : ShadowMediaMetadataRetriever() {
+        @Implementation
+        fun release() {
+            releaseError?.let { throw it }
+        }
+
+        companion object {
+            var releaseError: IOException? = null
+        }
+    }
+
     @get:Rule
     val folder = TemporaryFolder()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val capture = SystemVoiceCapture(context)
     private val file by lazy { folder.root.resolve("take.m4a") }
-    private var ends = 0
+    private val ends = mutableListOf<VoiceCaptureEnd>()
 
     private val recorder: RecorderShadow get() = checkNotNull(RecorderShadow.last)
 
@@ -84,9 +101,10 @@ class SystemVoiceCaptureTest {
         RecorderShadow.startError = null
         RecorderShadow.stopError = null
         RecorderShadow.duringPrepare = null
+        RetrieverShadow.releaseError = null
     }
 
-    private fun begin() = capture.begin(file, VoiceLimits.MAX_MS) { ends += 1 }
+    private fun begin() = capture.begin(file, VoiceLimits.MAX_MS) { ends += it }
 
     private inline fun <reified T : Throwable> assertThrows(block: () -> Unit) {
         val thrown = runCatching(block).exceptionOrNull()
@@ -122,6 +140,15 @@ class SystemVoiceCaptureTest {
     }
 
     @Test
+    fun `a reader that does not close does not cost the take`() {
+        ShadowMediaMetadataRetriever.addMetadata(file.path, MediaMetadataRetriever.METADATA_KEY_DURATION, "4321")
+        RetrieverShadow.releaseError = IOException("close failed")
+        begin()
+        ShadowSystemClock.advanceBy(Duration.ofMillis(4_300))
+        assertEquals(4_300, capture.end())
+    }
+
+    @Test
     fun `a stop the encoder refuses is thrown, with the microphone released`() {
         begin()
         RecorderShadow.stopError = RuntimeException("stop failed: -1007")
@@ -142,14 +169,14 @@ class SystemVoiceCaptureTest {
     }
 
     @Test
-    fun `only the limit and an error report the end`() {
+    fun `only the limit and an error report the end, each as itself`() {
         begin()
         recorder.infoListener.onInfo(null, MediaRecorder.MEDIA_RECORDER_INFO_UNKNOWN, 0)
-        assertEquals(0, ends)
+        assertTrue(ends.isEmpty())
         recorder.infoListener.onInfo(null, MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED, 0)
-        assertEquals(1, ends)
+        assertEquals(listOf(VoiceCaptureEnd.LIMIT), ends)
         recorder.errorListener.onError(null, MediaRecorder.MEDIA_RECORDER_ERROR_UNKNOWN, 0)
-        assertEquals(2, ends)
+        assertEquals(listOf(VoiceCaptureEnd.LIMIT, VoiceCaptureEnd.ERROR), ends)
     }
 
     @Test

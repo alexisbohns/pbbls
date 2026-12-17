@@ -1,6 +1,7 @@
 package app.pbbls.android.testing
 
 import app.pbbls.android.core.data.voice.VoiceCapture
+import app.pbbls.android.core.data.voice.VoiceCaptureEnd
 import java.io.File
 
 /** A microphone in memory: it writes a stub file, reports the length it is told to, and counts every open and close. */
@@ -29,14 +30,14 @@ class FakeVoiceCapture(
         private set
     var isReleased = false
         private set
-    private var onEnded: (() -> Unit)? = null
+    private var onEnded: ((VoiceCaptureEnd) -> Unit)? = null
 
     val beginCalls: Int get() = files.size
 
     override fun begin(
         file: File,
         maxMs: Int,
-        onEnded: () -> Unit,
+        onEnded: (VoiceCaptureEnd) -> Unit,
     ) {
         check(!isOpen) { "the microphone is already open" }
         log += "capture.begin"
@@ -68,10 +69,10 @@ class FakeVoiceCapture(
     }
 
     /** The platform ended the take by itself: its own limit, or an encoder error. */
-    fun endByItself() {
-        onEnded?.invoke()
+    fun endByItself(why: VoiceCaptureEnd) {
+        onEnded?.invoke(why)
     }
 
     /** The same report kept for later, as one that reaches the app after this take was stopped. */
-    fun endOfThisTake(): () -> Unit = checkNotNull(onEnded)
+    fun endOfThisTake(): (VoiceCaptureEnd) -> Unit = checkNotNull(onEnded)
 }

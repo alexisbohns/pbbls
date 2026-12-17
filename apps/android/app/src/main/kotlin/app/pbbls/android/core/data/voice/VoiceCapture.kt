@@ -11,6 +11,15 @@ import java.io.File
 
 private const val TAG = "voice-capture"
 
+/** Why a capture stopped without being asked to. */
+enum class VoiceCaptureEnd {
+    /** It reached its maximum length. */
+    LIMIT,
+
+    /** The encoder or the microphone gave up. */
+    ERROR,
+}
+
 /**
  * The microphone seam: [SystemVoiceCapture] is the real one; tests use a fake, so the recorder's rules never need
  * audio hardware.
@@ -23,13 +32,13 @@ interface VoiceCapture {
      * Opens the microphone and records into [file]. Throws, with the microphone closed, when it cannot.
      *
      * [maxMs] is a hard stop the capture enforces itself, so a stalled main thread cannot let a take run long.
-     * [onEnded] is called on the main thread when the capture stopped by itself: that limit, or an encoder error.
+     * [onEnded] is called on the main thread when the capture stopped by itself, with the reason.
      * [end] is still to be called.
      */
     fun begin(
         file: File,
         maxMs: Int,
-        onEnded: () -> Unit,
+        onEnded: (VoiceCaptureEnd) -> Unit,
     )
 
     /** Closes the microphone and returns how long was recorded, in milliseconds. Throws when the file is unusable. */
@@ -64,7 +73,7 @@ class SystemVoiceCapture(
     override fun begin(
         file: File,
         maxMs: Int,
-        onEnded: () -> Unit,
+        onEnded: (VoiceCaptureEnd) -> Unit,
     ) {
         synchronized(lock) {
             check(!isReleased) { "the capture was released" }
@@ -81,11 +90,11 @@ class SystemVoiceCapture(
                 recorder.setMaxDuration(maxMs)
                 recorder.setOutputFile(file)
                 recorder.setOnInfoListener { _, what, _ ->
-                    if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) onEnded()
+                    if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) onEnded(VoiceCaptureEnd.LIMIT)
                 }
                 recorder.setOnErrorListener { _, what, extra ->
                     Log.e(TAG, "the recorder failed: $what, $extra")
-                    onEnded()
+                    onEnded(VoiceCaptureEnd.ERROR)
                 }
                 recorder.prepare()
                 recorder.start()
@@ -140,7 +149,8 @@ class SystemVoiceCapture(
                 metadata.setDataSource(file.path)
                 metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toIntOrNull()?.takeIf { it > 0 }
             }
-        } catch (e: RuntimeException) {
+        } catch (e: Exception) {
+            // Closing the reader can throw an IOException, which says nothing about the take.
             Log.w(TAG, "could not read the take's length", e)
             null
         }
