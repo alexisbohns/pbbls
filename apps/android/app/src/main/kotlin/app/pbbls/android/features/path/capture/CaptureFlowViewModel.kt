@@ -617,7 +617,8 @@ class CaptureFlowViewModel
                                     else -> CaptureFlowEffect.Saved
                                 },
                             )
-                            // Last, because it deletes the voices this moment replaced, and the screen need not wait.
+                            // Last: it only drops the take's recording from this phone, which the screen need not wait
+                            // for. Nothing in Storage goes, since Capture never replaces a saved voice.
                             voiceForm.completeCommit()
                         },
                         onFailure = {

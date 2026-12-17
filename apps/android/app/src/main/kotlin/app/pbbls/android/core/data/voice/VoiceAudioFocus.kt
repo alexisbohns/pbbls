@@ -25,7 +25,7 @@ interface VoiceAudioFocus {
     /**
      * Asks for focus; false when it is refused (a call is in progress). [onLoss] is called on the main thread when
      * the sound must stop: another app took it, whether for good or for a moment, or, while playing, the headphones
-     * went. The caller still has to [abandon].
+     * went. An app that only asks the others to be quieter is no loss. The caller still has to [abandon].
      */
     fun request(
         use: Use,
@@ -73,9 +73,11 @@ class SystemVoiceAudioFocus(
                         VoiceAudioFocus.Use.PLAYBACK -> AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
                     },
                 ).setAudioAttributes(VoiceAudioAttributes)
-                // Speech under another sound is lost, so a request to duck comes here and pauses instead.
-                .setWillPauseWhenDucked(use == VoiceAudioFocus.Use.PLAYBACK)
-                .setOnAudioFocusChangeListener { change -> if (mustStop(use, change)) lost() }
+                // Ducking changes nothing: TalkBack asks for it to speak, so stopping here would stop a voice whose
+                // key it has just read out. Android never lowers speech by itself ([VoiceAudioAttributes]); it tells
+                // the listener, which lets it pass, so the voice goes on at its full volume.
+                .setWillPauseWhenDucked(false)
+                .setOnAudioFocusChangeListener { change -> if (mustStop(change)) lost() }
                 .build()
         if (audio.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false
         held = Held(request, if (use == VoiceAudioFocus.Use.PLAYBACK) registerNoisy(lost) else null)
@@ -110,13 +112,5 @@ class SystemVoiceAudioFocus(
         return receiver
     }
 
-    private fun mustStop(
-        use: VoiceAudioFocus.Use,
-        change: Int,
-    ): Boolean =
-        when (change) {
-            AudioManager.AUDIOFOCUS_LOSS, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> true
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> use == VoiceAudioFocus.Use.PLAYBACK
-            else -> false
-        }
+    private fun mustStop(change: Int): Boolean = change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
 }

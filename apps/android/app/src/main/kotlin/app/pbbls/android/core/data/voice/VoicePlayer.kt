@@ -94,16 +94,16 @@ class VoicePlayer(
     /** A stored voice, fetched now. */
     fun load(voice: VoiceNote) = load(Source.Stored(voice), thenPlay = false)
 
-    // ---- Transport ----
+    /**
+     * The first press on play, with nothing loaded: [file] loads and plays. One press is one try, even when the load
+     * fails before this returns.
+     */
+    fun loadAndPlay(file: File) = load(Source.Local(file), thenPlay = true)
 
-    /** The play key: plays or pauses. A tap while the voice loads does nothing. */
-    fun toggle() {
-        when (mutableState.value) {
-            VoicePlayerState.Playing -> pause()
-            VoicePlayerState.Loading -> Unit
-            else -> play()
-        }
-    }
+    /** The same for a stored voice. */
+    fun loadAndPlay(voice: VoiceNote) = load(Source.Stored(voice), thenPlay = true)
+
+    // ---- Transport ----
 
     /** Plays, as soon as it is loaded if need be. A voice that could not be loaded is loaded again. */
     fun play() {

@@ -59,6 +59,8 @@ data class VoiceFormState(
     val question: VoiceQuestion? = null,
     /** Kept as it was while the recorder sheet slides away. */
     val stage: VoiceRecorderStage = VoiceRecorderStage.READY,
+    /** The length of the take under review; null in the other stages. */
+    val takeMs: Int? = null,
 )
 
 /** Makes the controller of one form; the recordings' cleanup runs on the application's scope and outlives it. */
@@ -141,7 +143,6 @@ class VoiceFormController internal constructor(
             source = VoiceMachineSource(isLocked = true),
             onFirstPlay = ::playVoice,
             onRedo = { ask(VoiceQuestion.RECORD_AGAIN) },
-            onRetryUpload = ::retryUpload,
         )
 
     /** The record key was pressed before the microphone was allowed: the answer starts the take. */
@@ -291,14 +292,14 @@ class VoiceFormController internal constructor(
 
     private fun playTake() {
         val take = take ?: return
-        player.load(take.file)
-        player.play()
+        player.loadAndPlay(take.file)
     }
 
     private fun onRecorderState(now: VoiceRecorderState) {
         // However the take ended, it is ready to be heard.
         if (now is VoiceRecorderState.Finished) player.load(now.voice.file)
-        mutableState.update { if (it.sheet == VoiceSheet.RECORDER) it.copy(stage = now.stage) else it }
+        val takeMs = (now as? VoiceRecorderState.Finished)?.voice?.durationMs
+        mutableState.update { if (it.sheet == VoiceSheet.RECORDER) it.copy(stage = now.stage, takeMs = takeMs) else it }
     }
 
     // ---- The listening sheet ----
@@ -326,8 +327,7 @@ class VoiceFormController internal constructor(
     /** From the recording when this form made it, else signed and downloaded now, never before. */
     private fun playVoice() {
         val local = uploads.localPlaybackFile
-        if (local != null) player.load(local) else player.load(voice.value?.note ?: return)
-        player.play()
+        if (local != null) player.loadAndPlay(local) else player.loadAndPlay(voice.value?.note ?: return)
     }
 
     private fun remove() {
@@ -404,7 +404,11 @@ class VoiceFormController internal constructor(
         if (isReleased && error.isRefusal) uploads.cancelAndCleanup()
     }
 
-    /** The form is given up: a take made in it is deleted everywhere, a saved voice stays. */
+    /**
+     * The form is given up: a take made in it is deleted everywhere, a saved voice stays. After a save that got no
+     * answer the take may be a saved voice unknown to this form; the bucket then refuses the delete (migration
+     * 20261208022744), which is what makes cancelling safe.
+     */
     fun cancel() {
         dropTake()
         uploads.cancelAndCleanup()

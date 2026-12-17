@@ -33,6 +33,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,13 +66,18 @@ import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.SharedPebbleLink
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.Visibility
+import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.ui.MomentDeleteDialog
 import app.pbbls.android.features.path.card.BareMomentPage
 import app.pbbls.android.features.path.card.CardCompletion
 import app.pbbls.android.features.path.card.CardCompletionState
+import app.pbbls.android.features.path.card.CardPageVoice
 import app.pbbls.android.features.path.card.CardPlaceholder
 import app.pbbls.android.features.path.card.PebbleCard
 import app.pbbls.android.features.path.card.logic.CardFlight
+import app.pbbls.android.features.path.voice.MomentVoiceMachine
+import app.pbbls.android.features.path.voice.OnAppStopped
+import app.pbbls.android.features.path.voice.OnLeft
 import kotlinx.coroutines.delay
 import java.time.ZoneId
 import kotlin.math.min
@@ -137,6 +143,29 @@ fun PebbleDetailScreen(
     val context = LocalContext.current
 
     LaunchedEffect(momentId) { viewModel.start(momentId) }
+
+    // Every way out silences the voice: leaving the page for good (a rotation is not one), the app going, and the
+    // back arrow and the entries this page opens (the callbacks below); the delete dialog does it in the ViewModel.
+    // System back has no callback here: NavDisplay stops a popped entry's lifecycle before the page has slid away,
+    // which [OnAppStopped] hears.
+    OnLeft(viewModel::stopVoice)
+    OnAppStopped(viewModel::stopVoice)
+    val back = {
+        viewModel.stopVoice()
+        onBack()
+    }
+    val editMoment = {
+        viewModel.stopVoice()
+        onEditMoment()
+    }
+    val editPebble = {
+        viewModel.stopVoice()
+        onEditPebble()
+    }
+    val complete = {
+        viewModel.stopVoice()
+        onCompleteRequested()
+    }
 
     // The moment is deleted and the page closing: its card fades out with the page rather
     // than fly back into the slot of a row that is gone. Set before the pop, so the frame
@@ -265,8 +294,8 @@ fun PebbleDetailScreen(
     PebbleDetailContent(
         uiState = uiState,
         palette = palette,
-        onEditMoment = onEditMoment,
-        onEditPebble = onEditPebble,
+        onEditMoment = editMoment,
+        onEditPebble = editPebble,
         onDelete = viewModel::requestDelete,
         onShare = onShare,
         onRetry = viewModel::retry,
@@ -275,9 +304,9 @@ fun PebbleDetailScreen(
         soulsById = soulsById,
         domains = reference.domains,
         showBack = showBack,
-        onBack = onBack,
+        onBack = back,
         modifier = modifier,
-        onComplete = onCompleteRequested,
+        onComplete = complete,
         requestedFace = face,
         faceRequest = faceRequest,
         completion = completion,
@@ -286,6 +315,14 @@ fun PebbleDetailScreen(
         // card while the moment loads; the stone's verso opens in place.
         flightMomentId = CardFlight.placeholderFor(momentId, face),
         leaving = leaving,
+        voice = { note ->
+            MomentVoiceMachine(
+                voice = note,
+                player = viewModel.player,
+                onFirstPlay = viewModel::playVoice,
+                hapticsOn = { viewModel.hapticsOn },
+            )
+        },
     )
 
     if (pendingDelete && detail != null) {
@@ -325,6 +362,8 @@ fun PebbleDetailScreen(
  *   the page holds a blank card for the flight to land on ([CardPlaceholder]). Null, the
  *   spinner alone. Once loaded, the card flies by the face it shows ([PebbleCard]).
  * @param leaving the moment has been deleted and the page is closing: the card does not fly.
+ * @param voice draws the moment's voice machine: under the photo on a bare page, under the card on a pebble's
+ *   page. Null draws none (previews that are not about the voice).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -355,6 +394,7 @@ internal fun PebbleDetailContent(
     printed: Boolean = false,
     flightMomentId: String? = null,
     leaving: Boolean = false,
+    voice: (@Composable (VoiceNote) -> Unit)? = null,
 ) {
     val detail = (uiState as? PebbleDetailUiState.Content)?.detail
 
@@ -409,6 +449,7 @@ internal fun PebbleDetailContent(
                                         hasDraft = state.hasDraft,
                                         // Edit moment, where the words go; the page offers it only while there are none.
                                         onAddWords = if (print != null) null else onEditMoment,
+                                        voice = state.detail.voice?.let { note -> voice?.let { draw -> { key(note.id) { draw(note) } } } },
                                         modifier = Modifier.padding(bottom = 24.dp),
                                         placeModifier = placeModifier,
                                         ghostModifier = ghostModifier,
@@ -440,6 +481,9 @@ internal fun PebbleDetailContent(
                                         leaving = leaving,
                                         modifier = cardModifier,
                                     )
+                                    state.detail.voice?.let { note ->
+                                        if (voice != null) CardPageVoice(print) { key(note.id) { voice(note) } }
+                                    }
                                 }
                             }
                         } else {

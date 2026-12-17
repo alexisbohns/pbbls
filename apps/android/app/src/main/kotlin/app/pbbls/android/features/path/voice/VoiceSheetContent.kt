@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -23,8 +24,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.keepScreenOn
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -52,6 +55,8 @@ fun VoiceRecorderSheetContent(
     onKeep: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The length of the take under review, for TalkBack. */
+    takeMs: Int? = null,
     machine: @Composable (Modifier) -> Unit,
 ) {
     // A dark screen would end the take.
@@ -59,6 +64,7 @@ fun VoiceRecorderSheetContent(
         VoiceSheetBar(
             title = stringResource(R.string.voice_recorder_title),
             start = { VoiceBarButton(stringResource(R.string.voice_cancel), onCancel) },
+            end = { TakeReady(takeMs) },
         )
         VoiceMachineRow(machine)
         when (stage) {
@@ -79,6 +85,26 @@ fun VoiceRecorderSheetContent(
             )
         }
     }
+}
+
+/**
+ * Tells TalkBack, once, that a take has ended, whatever ended it: the screen shows it by the machine alone. It draws
+ * nothing. It is there from the start because TalkBack reads a live region that changes, not one that appears, and it
+ * holds nothing while recording, where a word would be spoken into the take.
+ */
+@Composable
+private fun TakeReady(takeMs: Int?) {
+    val locale = LocalConfiguration.current.locales[0]
+    val words =
+        takeMs?.let { ms ->
+            stringResource(R.string.voice_take_ready_a11y, VoiceTimeFormat.spoken(VoiceTimeFormat.nearestSeconds(ms) * 1_000, locale))
+        }
+    Box(
+        Modifier.fillMaxWidth().height(MinTarget).semantics {
+            liveRegion = LiveRegionMode.Polite
+            if (words != null) contentDescription = words
+        },
+    )
 }
 
 /**
@@ -181,7 +207,7 @@ private fun VoiceBarButton(
 
 /** The sheet's whole width is the machine's, with no side padding; under its smallest size it scrolls sideways. */
 @Composable
-private fun VoiceMachineRow(machine: @Composable (Modifier) -> Unit) {
+internal fun VoiceMachineRow(machine: @Composable (Modifier) -> Unit) {
     val smallest = (MAGNETO_WIDTH * MINIMUM_SCALE).dp
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (maxWidth < smallest) {
@@ -193,7 +219,7 @@ private fun VoiceMachineRow(machine: @Composable (Modifier) -> Unit) {
 }
 
 @Composable
-private fun VoiceSheetMessage(
+internal fun VoiceSheetMessage(
     text: String,
     style: TextStyle = MaterialTheme.typography.bodyMedium,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,

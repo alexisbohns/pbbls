@@ -15,9 +15,11 @@ enum class VoiceMachinePhase(
     PAUSED(setOf(VoiceMachineIntent.PLAY, VoiceMachineIntent.STOP, VoiceMachineIntent.REDO)),
     FINISHED(setOf(VoiceMachineIntent.PLAY, VoiceMachineIntent.REDO)),
     UPLOADING(setOf(VoiceMachineIntent.PLAY, VoiceMachineIntent.REDO)),
-    UPLOAD_FAILED(setOf(VoiceMachineIntent.RETRY_UPLOAD, VoiceMachineIntent.PLAY, VoiceMachineIntent.REDO)),
+    UPLOAD_FAILED(setOf(VoiceMachineIntent.PLAY, VoiceMachineIntent.REDO)),
     LOADING(emptySet()),
-    UNAVAILABLE(setOf(VoiceMachineIntent.RECORD, VoiceMachineIntent.REDO)),
+
+    /** Play is live only where there is a voice to try again ([VoiceMachineState]); iOS offers no play here. */
+    UNAVAILABLE(setOf(VoiceMachineIntent.RECORD, VoiceMachineIntent.PLAY, VoiceMachineIntent.REDO)),
     DENIED(emptySet()),
     ;
 
@@ -25,14 +27,13 @@ enum class VoiceMachinePhase(
     val isMoving: Boolean get() = this == RECORDING || this == PLAYING
 }
 
-/** What a machine can be asked. Removing a voice is the screen's, and there is no seeking in a minute. */
+/** What a machine can be asked. Removing a voice and retrying its upload are the screen's; there is no seeking in a minute. */
 enum class VoiceMachineIntent {
     RECORD,
     STOP,
     PLAY,
     PAUSE,
     REDO,
-    RETRY_UPLOAD,
 }
 
 /**
@@ -75,7 +76,7 @@ data class VoiceMachineKey(
     val intent: VoiceMachineIntent,
 )
 
-/** The keys that do something now. Retrying an upload is the screen's button, not a key. */
+/** The keys that do something now. */
 val VoiceMachineSnapshot.keys: List<VoiceMachineKey>
     get() =
         buildList {

@@ -2116,3 +2116,19 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** A typo in a slug is silent: it draws the classic card, so writers take slugs from the registry, never from literals. Android and web ignore the key until they draw models, and must keep the same fallback when they do. Models are drawn in code, with no bundled artwork, and nothing animates at rest. Choosing a model after recording and the rail-less Path are separate stacks, not shipped here.
 - **Supersedes / Superseded-by:** none.
 - **Refs:** #1742, #1743, #1751, migration `20261214120000_pebble_skin.sql`, `docs/superpowers/specs/2026-12-14-ios-moment-objects-design.md`, `apps/ios/Pebbles/Features/Path/Objects/`.
+
+## 2026-12-17 — The Android voice machine is the iOS magnéto, hand-drawn in Compose, with five deliberate differences (#1729)
+
+- **Status:** taken
+- **Scope:** android
+- **Context:** Android uses stock Material 3 controls instead of ports of the iOS ones (M3-evo, #854). Voice notes reach Android with one object on iOS that is not a control but a drawn recorder, the magnéto, and the two phones show the same voices.
+- **Decision:** We draw the magnéto again in Compose, value for value, over a small engine on the platform's `MediaRecorder` and `MediaPlayer`. Only the machine is hand-drawn: its sheets, dialogs, buttons and messages stay Material 3. Android differs from iOS on purpose in five places:
+  - Play stays live when a stored voice could not be fetched, and tries again; iOS offers no play there.
+  - The TalkBack labels carry no running time while the machine records or plays; iOS gives it as a value.
+  - The microphone is asked for when the recorder sheet opens, and nothing records before the record key.
+  - Another app asking to duck stops neither a voice nor a take (`setWillPauseWhenDucked(false)`, the duck callback ignored). A real loss of focus, even for a moment, still stops both.
+  - A device with no microphone shows no entry to record; a saved voice still plays there and can be removed.
+- **Why:** The maintainer chose the same object on both phones over a Material recorder first, which would have built the screen twice. TalkBack reads a changed label of the focused key by itself, so a running time would be spoken into the take, and it asks for ducking to speak, so stopping on a duck would stop a voice as its own key is pressed.
+- **Consequences:** The exception is for this one object: controls around it, and new ones elsewhere, stay stock. A change to the magnéto on one phone is owed on the other. A spoken GPS prompt is heard over a voice rather than pausing it. The bucket's delete guard (2026-12-08) is relied on when a save gets no answer. Media3 was left out: one short local file does not need it.
+- **Supersedes / Superseded-by:** none; narrows the stock Material 3 controls divergence (#854) for this one object.
+- **Refs:** #1729, `docs/superpowers/specs/2026-12-17-android-voice-notes-design.md`, `apps/android/app/src/main/kotlin/app/pbbls/android/features/path/voice/`, `core/data/voice/VoiceAudioFocus.kt`.

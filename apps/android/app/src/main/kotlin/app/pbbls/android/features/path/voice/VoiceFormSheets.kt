@@ -7,7 +7,6 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.util.Log
-import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
@@ -60,11 +59,7 @@ fun VoiceFormSheets(
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), controller::onMicrophoneAnswer)
     ObserveUiEffects(controller.microphoneRequests) { askForMicrophone.launch(Manifest.permission.RECORD_AUDIO) }
 
-    // Out here and not in a sheet, whose window has a lifecycle of its own.
-    val activity = LocalActivity.current
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        if (activity?.isChangingConfigurations != true) controller.onStopped()
-    }
+    OnAppStopped(controller::onStopped)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { controller.onResumed() }
 
     // The sheet on screen. It follows the controller's, but slides away before another takes its place.
@@ -76,6 +71,7 @@ fun VoiceFormSheets(
                 sheet = sheet,
                 controller = controller,
                 stage = state.stage,
+                takeMs = state.takeMs,
                 isLeaving = state.sheet != sheet,
                 onGone = { shown = null },
                 hapticsOn = hapticsOn,
@@ -93,6 +89,7 @@ private fun VoiceSheetWindow(
     sheet: VoiceSheet,
     controller: VoiceFormController,
     stage: VoiceRecorderStage,
+    takeMs: Int?,
     isLeaving: Boolean,
     onGone: () -> Unit,
     hapticsOn: () -> Boolean,
@@ -136,6 +133,7 @@ private fun VoiceSheetWindow(
                 val context = LocalContext.current
                 VoiceRecorderSheetContent(
                     stage = stage,
+                    takeMs = takeMs,
                     onCancel = controller::cancelRecorder,
                     onKeep = controller::keep,
                     onOpenSettings = context::openAppSettings,

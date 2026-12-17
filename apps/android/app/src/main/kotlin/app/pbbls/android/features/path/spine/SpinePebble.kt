@@ -168,7 +168,7 @@ internal fun SpinePebble(
     val names = remember(souls, locale) { if (souls.isEmpty()) "" else ListFormatter.getInstance(locale).format(souls.map { it.name }) }
 
     val deleteLabel = stringResource(R.string.pebble_delete)
-    val description =
+    val sentence =
         stoneDescription(
             name = moment.name,
             date = date,
@@ -185,6 +185,8 @@ internal fun SpinePebble(
                     untitled = stringResource(R.string.path_spine_untitled),
                 ),
         )
+    // The mark is decorative and the slot reads as one element, so the voice is said here, after the sentence.
+    val description = withVoiceNote(sentence, moment.hasVoice, stringResource(R.string.voice_mark))
 
     // The photo: signed once per prefix through the ambient cache, unless a preview
     // hands the URLs in. Keyed on the prefix, so a recycled row never shows the last

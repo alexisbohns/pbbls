@@ -47,7 +47,6 @@ class SystemVoiceAudioFocusTest {
         assertEquals(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT, asked.focusGain)
         assertEquals(AudioAttributes.USAGE_MEDIA, asked.audioAttributes.usage)
         assertEquals(AudioAttributes.CONTENT_TYPE_SPEECH, asked.audioAttributes.contentType)
-        assertTrue(asked.willPauseWhenDucked())
     }
 
     @Test
@@ -60,23 +59,21 @@ class SystemVoiceAudioFocusTest {
         assertNull(audio.lastAbandonedAudioFocusRequest)
     }
 
+    /** TalkBack asks for ducking each time it speaks, so right after a key is pressed. */
     @Test
-    fun `a loss for good or for a moment both stop a recording, ducking does not`() {
-        request(VoiceAudioFocus.Use.RECORDING)
-        change(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK)
-        change(AudioManager.AUDIOFOCUS_GAIN)
-        assertEquals(0, losses)
-        change(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
-        assertEquals(1, losses)
-        change(AudioManager.AUDIOFOCUS_LOSS)
-        assertEquals(2, losses)
-    }
-
-    @Test
-    fun `a voice that plays stops rather than duck`() {
-        request(VoiceAudioFocus.Use.PLAYBACK)
-        change(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK)
-        assertEquals(1, losses)
+    fun `a loss for good or for a moment both stop a take and a voice, ducking stops neither`() {
+        for (use in VoiceAudioFocus.Use.entries) {
+            losses = 0
+            request(use)
+            assertFalse("$use", asked.willPauseWhenDucked())
+            change(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK)
+            change(AudioManager.AUDIOFOCUS_GAIN)
+            assertEquals("$use", 0, losses)
+            change(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+            assertEquals("$use", 1, losses)
+            change(AudioManager.AUDIOFOCUS_LOSS)
+            assertEquals("$use", 2, losses)
+        }
     }
 
     @Test

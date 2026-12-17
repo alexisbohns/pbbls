@@ -28,6 +28,7 @@ and none crosses a data contract:
 | Large screens: readable column, navigation rail, list-detail panes | #855, #940 |
 | No Rive runtime; the Welcome logo is a static vector | #856 |
 | The system Photo Picker stays modal (Play policy): a photo moment is 4 taps, not iOS's 3 | #1515 |
+| The voice machine is the iOS magnéto, hand-drawn rather than stock Material; play retries a voice that would not load, TalkBack hears no running time, the microphone is asked for when the sheet opens, ducking stops nothing | #1729 |
 
 Anything else that differs is drift, not design. Fix it rather than documenting
 it.
@@ -514,7 +515,9 @@ Do not bring it back for a single asset.
   across scenes. Decision log 2026-10-20.
 - **A debug-only Spine Lab** (`src/debug/…/SpineLabActivity`, a second
   launcher icon) renders the stone gallery and the fixture week; use it to
-  check a change on a device before touching the real Path.
+  check a change on a device before touching the real Path. The **Voice Lab**
+  (`VoiceLabActivity`, its own icon) does the same for voices: every phase of
+  the machine, and a form that records for real and uploads nowhere.
 
 ## Behavior that mirrors iOS on purpose
 

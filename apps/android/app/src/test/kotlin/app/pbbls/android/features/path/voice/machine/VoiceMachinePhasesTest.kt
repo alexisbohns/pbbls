@@ -8,7 +8,6 @@ import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent.PAUSE
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent.PLAY
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent.RECORD
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent.REDO
-import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent.RETRY_UPLOAD
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent.STOP
 import app.pbbls.android.features.path.voice.machine.VoiceMachinePhase.DENIED
 import app.pbbls.android.features.path.voice.machine.VoiceMachinePhase.EMPTY
@@ -106,8 +105,8 @@ class VoiceMachinePhasesTest {
                 PLAYING to setOf(PAUSE, STOP, REDO),
                 PAUSED to setOf(PLAY, STOP, REDO),
                 UPLOADING to setOf(PLAY, REDO),
-                UPLOAD_FAILED to setOf(RETRY_UPLOAD, PLAY, REDO),
-                UNAVAILABLE to setOf(RECORD, REDO),
+                UPLOAD_FAILED to setOf(PLAY, REDO),
+                UNAVAILABLE to setOf(RECORD, PLAY, REDO),
                 LOADING to emptySet(),
                 DENIED to emptySet(),
             )
@@ -132,6 +131,11 @@ class VoiceMachinePhasesTest {
         assertEquals(listOf(record to STOP, play to PAUSE, redo to REDO), keys(machineSnapshot(PLAYING, 21_000)))
         assertEquals(listOf(record to STOP, play to PLAY, redo to REDO), keys(machineSnapshot(PAUSED, 21_000)))
         assertEquals(listOf(record to RECORD, redo to REDO), keys(machineSnapshot(UNAVAILABLE)))
+        assertEquals(
+            "a voice that would not play can be tried again",
+            listOf(record to RECORD, play to PLAY, redo to REDO),
+            keys(machineSnapshot(UNAVAILABLE, canPlay = true)),
+        )
         assertEquals(emptyList<Any>(), keys(machineSnapshot(DENIED)))
         assertEquals(emptyList<Any>(), keys(machineSnapshot(LOADING)))
     }

@@ -2,12 +2,10 @@ package app.pbbls.android.features.path.voice.machine
 
 import app.pbbls.android.core.data.voice.VoicePlayerState
 import app.pbbls.android.core.data.voice.VoiceRecorderState
-import app.pbbls.android.core.model.AttachedVoice.UploadState
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent.PAUSE
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent.PLAY
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent.RECORD
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent.REDO
-import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent.RETRY_UPLOAD
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent.STOP
 import app.pbbls.android.testing.FakeVoiceMachineFactory
 import kotlinx.coroutines.CoroutineScope
@@ -27,6 +25,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.IOException
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -50,7 +49,6 @@ class VoiceMachineStateTest {
         val recorder = machines.recorder(scope)
         val player = machines.player(scope)
         var firstPlays = 0
-        var retries = 0
 
         /** What the player was doing when the host was told of a redo. */
         val redos = mutableListOf<VoicePlayerState>()
@@ -61,7 +59,6 @@ class VoiceMachineStateTest {
                 source = source,
                 onFirstPlay = { firstPlays += 1 },
                 onRedo = { redos += player.state.value },
-                onRetryUpload = { retries += 1 },
             )
         val snapshot get() = machine.snapshot
         val engine get() = machines.engines.last
@@ -317,6 +314,67 @@ class VoiceMachineStateTest {
             assertEquals(VoicePlayerState.Paused, rig.player.state.value)
         }
 
+    // ---- A voice that could not be heard ----
+
+    private fun TestScope.breakPlayer(rig: Rig) {
+        rig.machines.engines.openError = IOException("broken")
+        rig.player.load(folder.newFile())
+        runCurrent()
+        assertEquals(VoiceMachinePhase.UNAVAILABLE, rig.snapshot.phase)
+    }
+
+    @Test
+    fun `a stored voice that would not load offers play, and play tries it again`() =
+        machineTest(withRecorder = false, source = kept) { rig ->
+            breakPlayer(rig)
+            assertTrue(rig.snapshot.canPlay)
+            assertFalse(rig.snapshot.canRecord)
+
+            rig.machines.engines.openError = null
+            assertTrue(rig.send(PLAY))
+            assertEquals(VoicePlayerState.Playing, rig.player.state.value)
+            assertEquals("the host is not asked to load: the player does", 0, rig.firstPlays)
+        }
+
+    @Test
+    fun `a kept take that would not play can be tried again`() =
+        machineTest { rig ->
+            rig.send(RECORD)
+            rig.advance(5_000)
+            rig.send(STOP)
+            assertEquals(VoiceMachinePhase.RECORDED, rig.snapshot.phase)
+            breakPlayer(rig)
+            assertTrue(rig.snapshot.canPlay)
+            assertTrue(rig.snapshot.canRecord)
+        }
+
+    @Test
+    fun `nothing to try again offers no play`() {
+        machineTest(withRecorder = false) { rig ->
+            breakPlayer(rig)
+            assertFalse(rig.snapshot.canPlay)
+            assertFalse(rig.send(PLAY))
+        }
+        machineTest(source = kept) { rig ->
+            rig.machines.capture.beginError = IOException("no microphone")
+            rig.recorder.start()
+            runCurrent()
+            assertEquals(VoiceMachinePhase.UNAVAILABLE, rig.snapshot.phase)
+            assertFalse("a recording that failed has nothing to play", rig.snapshot.canPlay)
+            assertFalse(rig.send(PLAY))
+            assertTrue(rig.snapshot.canRecord)
+        }
+    }
+
+    @Test
+    fun `a locked machine does not try a voice again`() =
+        machineTest(withRecorder = false, source = kept) { rig ->
+            breakPlayer(rig)
+            rig.machine.source = kept.copy(isLocked = true)
+            assertFalse(rig.snapshot.canPlay)
+            assertFalse(rig.send(PLAY))
+        }
+
     // ---- Redo, retry, and what a context cannot do ----
 
     @Test
@@ -355,16 +413,6 @@ class VoiceMachineStateTest {
             assertFalse(rig.send(PLAY))
             assertTrue(rig.redos.isEmpty())
             assertEquals(VoicePlayerState.Ready, rig.player.state.value)
-        }
-
-    @Test
-    fun `retry reaches the host only from a failed upload`() =
-        machineTest(source = kept) { rig ->
-            assertFalse(rig.send(RETRY_UPLOAD))
-            rig.machine.source = kept.copy(upload = UploadState.FAILED)
-            assertEquals(VoiceMachinePhase.UPLOAD_FAILED, rig.snapshot.phase)
-            assertTrue(rig.send(RETRY_UPLOAD))
-            assertEquals(1, rig.retries)
         }
 
     @Test

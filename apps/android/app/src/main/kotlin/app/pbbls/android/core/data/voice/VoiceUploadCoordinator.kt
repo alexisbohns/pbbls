@@ -32,6 +32,10 @@ private const val TAG = "voice-coordinator"
  * before that save, because until then the moment still references it. So a replaced voice whose save then fails is
  * still in Storage and still referenced.
  *
+ * One case this class cannot see: a save that went through and whose answer was lost. The form still holds the take as
+ * pending, so removing or cancelling it asks for the delete of a file the moment references. The bucket refuses that
+ * delete while a voice note names the file (migration 20261208022744); without that guard it would not be safe.
+ *
  * Both scopes must dispatch on the main thread: state and the bookkeeping lists are plain fields. [scope] runs the
  * uploads and goes with the form; [cleanupScope] (the application scope) runs every deletion that must survive it,
  * which is why none of them is lost when the screen goes while a take is uploading.
@@ -74,9 +78,6 @@ class VoiceUploadCoordinator(
 
     /** True when the pending voice's last upload attempt failed. */
     val hasFailed: Boolean get() = pendingState() == AttachedVoice.UploadState.FAILED
-
-    /** True while Save must wait: the voice is uploading, or failed and needs the user to retry or remove it. */
-    val isBlocking: Boolean get() = isUploading || hasFailed
 
     /**
      * The voice `save_moment` should set: only a pending voice whose upload finished. Null while uploading, when

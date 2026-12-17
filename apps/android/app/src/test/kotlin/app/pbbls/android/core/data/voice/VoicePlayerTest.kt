@@ -14,7 +14,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.job
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -43,12 +45,12 @@ class VoicePlayerTest {
 
     private inner class Rig(
         private val test: TestScope,
+        private val dispatcher: TestDispatcher = StandardTestDispatcher(test.testScheduler),
     ) {
         val focus = FakeVoiceAudioFocus()
         val engines = FakeVoiceEngines()
         val repo = FakeVoiceRepository()
         val fetcher = FakeVoiceFetcher()
-        private val dispatcher = StandardTestDispatcher(test.testScheduler)
         val scope = CoroutineScope(SupervisorJob() + dispatcher)
         val player =
             VoicePlayer(
@@ -189,7 +191,7 @@ class VoicePlayerTest {
             runCurrent()
             assertEquals(VoicePlayerState.Unavailable, rig.state)
 
-            rig.player.toggle()
+            rig.player.play()
             assertEquals(VoicePlayerState.Loading, rig.state)
             runCurrent()
             assertEquals(VoicePlayerState.Playing, rig.state)
@@ -214,13 +216,13 @@ class VoicePlayerTest {
         }
 
     @Test
-    fun `play during the load plays when ready, a toggle changes nothing`() =
+    fun `play during the load plays when ready, once however often it is asked`() =
         playerTest { rig ->
             rig.fetcher.gate = CompletableDeferred()
             rig.player.load(note)
             runCurrent()
             rig.player.play()
-            rig.player.toggle()
+            rig.player.play()
             assertEquals(VoicePlayerState.Loading, rig.state)
             assertNull("focus is only taken to play", rig.focus.held)
 
@@ -266,7 +268,7 @@ class VoicePlayerTest {
                     .single()
                     .exists(),
             )
-            rig.player.toggle()
+            rig.player.play()
             runCurrent()
             assertEquals(VoicePlayerState.Idle, rig.state)
             rig.assertSilent()
@@ -359,9 +361,8 @@ class VoicePlayerTest {
         }
 
     @Test
-    fun `toggling before anything is loaded does nothing`() =
+    fun `play and pause before anything is loaded do nothing`() =
         playerTest { rig ->
-            rig.player.toggle()
             rig.player.play()
             rig.player.pause()
             runCurrent()
@@ -369,23 +370,52 @@ class VoicePlayerTest {
             assertTrue(rig.focus.requests.isEmpty())
         }
 
+    @Test
+    fun `load and play fetches a stored voice, then plays it`() =
+        playerTest { rig ->
+            rig.player.loadAndPlay(note)
+            assertEquals(VoicePlayerState.Loading, rig.state)
+            runCurrent()
+            assertEquals(VoicePlayerState.Playing, rig.state)
+            assertEquals(1, rig.fetcher.urls.size)
+            assertEquals(1, rig.engine.playCalls)
+            rig.player.release()
+        }
+
+    /** On the main thread a load can fail before the call returns: it must not be taken for an older failure. */
+    @Test
+    fun `load and play tries once, also when the load fails at once`() =
+        runTest {
+            val rig = Rig(this, UnconfinedTestDispatcher(testScheduler))
+            rig.fetcher.results += IOException("offline")
+            rig.player.loadAndPlay(note)
+            assertEquals(VoicePlayerState.Unavailable, rig.state)
+            assertEquals(1, rig.fetcher.urls.size)
+
+            rig.engines.openError = IOException("corrupt")
+            rig.player.loadAndPlay(rig.local)
+            assertEquals(VoicePlayerState.Unavailable, rig.state)
+            assertEquals(listOf(rig.local), rig.engines.files)
+            rig.assertSilent()
+        }
+
     // ---- Playing ----
 
     @Test
-    fun `toggle plays, pauses and plays again, with focus only while playing`() =
+    fun `it plays, pauses and plays again, with focus only while playing`() =
         playerTest { rig ->
             rig.loadLocal()
-            rig.player.toggle()
+            rig.player.play()
             assertEquals(VoicePlayerState.Playing, rig.state)
             assertEquals(VoiceAudioFocus.Use.PLAYBACK, rig.focus.held)
             assertEquals(1, rig.engine.playCalls)
 
-            rig.player.toggle()
+            rig.player.pause()
             assertEquals(VoicePlayerState.Paused, rig.state)
             runCurrent()
             rig.assertSilent()
 
-            rig.player.toggle()
+            rig.player.play()
             assertEquals(VoicePlayerState.Playing, rig.state)
             assertEquals(VoiceAudioFocus.Use.PLAYBACK, rig.focus.held)
             assertEquals(2, rig.engine.playCalls)
@@ -477,7 +507,7 @@ class VoicePlayerTest {
             assertEquals(1, rig.finishCount)
             rig.assertSilent()
 
-            rig.player.toggle()
+            rig.player.play()
             assertEquals(VoicePlayerState.Playing, rig.state)
             rig.player.release()
         }
@@ -582,7 +612,7 @@ class VoicePlayerTest {
         playerTest { rig ->
             rig.loadLocal()
             rig.focus.isGranted = false
-            rig.player.toggle()
+            rig.player.play()
             runCurrent()
             assertEquals(VoicePlayerState.Ready, rig.state)
             assertEquals(0, rig.engine.playCalls)

@@ -1229,6 +1229,7 @@
     <string name="voice_recorder_title">Say it</string>
     <string name="voice_cancel">Cancel</string>
     <string name="voice_keep">Keep</string>
+    <string name="voice_take_ready_a11y">Voice ready, %1$s</string>
     <string name="voice_denied">Pebbles can\'t use the microphone. Allow it in Settings to record a voice.</string>
     <string name="voice_open_settings">Open Settings</string>
     <string name="voice_record_failed">Recording didn\'t start. Try again.</string>
