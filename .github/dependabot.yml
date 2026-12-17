@@ -55,6 +55,17 @@ updates:
     labels: [chore, android]
     commit-message:
       prefix: "chore(deps)"
+    # Kotlin 2.5 is unusable here until Hilt reads its metadata: Hilt 2.61's
+    # hiltJavaCompile fails with "Provided Metadata instance has version 2.5.0,
+    # while maximum supported version is 2.4.0". The compiler, its Gradle
+    # plugin and the compose/serialization plugins share one `kotlin` version,
+    # so all of them are held. Scoped to minors, so 2.4.x patches keep
+    # arriving. Delete this entry once a Hilt release supports Kotlin 2.5.
+    ignore:
+      - dependency-name: "org.jetbrains.kotlin:*"
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: "org.jetbrains.kotlin.*"
+        update-types: ["version-update:semver-minor"]
     groups:
       gradle:
         patterns: ["*"]
