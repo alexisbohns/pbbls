@@ -22,6 +22,8 @@ data class MomentDetail(
     val createdAt: OffsetDateTime,
     val snaps: List<MomentSnap> = emptyList(),
     val pebble: MomentPebble? = null,
+    /** The moment's voice (M71), null when it has none; an explicit null and a missing key read the same. */
+    val voice: VoiceNote? = null,
 ) {
     val sortedSnaps: List<MomentSnap> get() = snaps.sortedBy { it.sortOrder }
 
@@ -47,6 +49,7 @@ data class MomentDetail(
                         glyph = it.glyph,
                     )
                 },
+            hasVoice = voice != null,
         )
 }
 

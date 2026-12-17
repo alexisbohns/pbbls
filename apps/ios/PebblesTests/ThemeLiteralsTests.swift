@@ -76,7 +76,9 @@ struct ThemeLiteralsTests {
             (2, "role: .destructive in two system confirmationDialogs"),
         // One line: the palette's `hex(_:)` builder; every material is named through it.
         "Features/PebbleMedia/Voice/Machine/Magneto/MagnetoPalette.swift":
-            (1, "the magnéto's own materials, light and night")
+            (1, "the magnéto's own materials, light and night"),
+        // One line: the objects' `hex(_:_:)` builder; every model's palette names its materials through it.
+        "Features/Path/Objects/Forms/ObjectMaterials.swift": (1, "moment objects' physical materials, light and night")
     ]
 
     /// `apps/ios/Pebbles`, two levels up from this file (`apps/ios/PebblesTests/`).

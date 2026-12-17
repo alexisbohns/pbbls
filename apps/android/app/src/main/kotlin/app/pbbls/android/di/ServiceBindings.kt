@@ -48,6 +48,12 @@ import app.pbbls.android.core.data.SupabaseService
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.WrapDiskCache
 import app.pbbls.android.core.data.WrapDiskCaching
+import app.pbbls.android.core.data.voice.PebbleVoiceRepository
+import app.pbbls.android.core.data.voice.SystemVoiceMachineFactory
+import app.pbbls.android.core.data.voice.SystemVoiceMicrophone
+import app.pbbls.android.core.data.voice.VoiceMachineFactory
+import app.pbbls.android.core.data.voice.VoiceMicrophone
+import app.pbbls.android.core.data.voice.VoiceRepositing
 import app.pbbls.android.features.path.AndroidComposerMedia
 import app.pbbls.android.features.path.ComposerMedia
 import dagger.Binds
@@ -168,4 +174,16 @@ interface ServiceBindings {
     @Binds
     @Singleton
     fun bindReportServicing(impl: ReportService): ReportServicing
+
+    @Binds
+    @Singleton
+    fun bindVoiceRepositing(impl: PebbleVoiceRepository): VoiceRepositing
+
+    @Binds
+    @Singleton
+    fun bindVoiceMachineFactory(impl: SystemVoiceMachineFactory): VoiceMachineFactory
+
+    @Binds
+    @Singleton
+    fun bindVoiceMicrophone(impl: SystemVoiceMicrophone): VoiceMicrophone
 }

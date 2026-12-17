@@ -659,7 +659,7 @@
     <string name="pebble_save_error_photo_uploading">La photo est encore en cours d\'envoi.</string>
     <string name="pebble_save_error_photo_failed">L\'envoi de la photo a échoué. Réessayez ou retirez-la.</string>
     <string name="moment_save_error_generic">Impossible d\'enregistrer. Réessaie.</string>
-    <string name="moment_error_empty">Ajoute d\'abord un nom ou une photo.</string>
+    <string name="moment_error_empty">Ajoute d\'abord un nom, une photo ou une voix.</string>
     <string name="moment_error_media_quota">Limite de photos atteinte pour ce moment.</string>
     <string name="moment_error_not_found">Ce moment n\'existe plus.</string>
     <string name="pebble_error_needs_emotion">Choisis d\'abord une émotion.</string>
@@ -667,7 +667,7 @@
     <string name="pebble_error_needs_domain">Choisis d\'abord un domaine de ta vie.</string>
     <string name="pebble_error_soul_gone">Une de ces âmes n\'existe plus. Retire-la et réessaie.</string>
     <string name="pebble_error_collection_gone">Cette collection n\'existe plus. Choisis-en une autre.</string>
-    <string name="edit_moment_needs_content">Un moment a besoin d\'un nom ou d\'une photo.</string>
+    <string name="edit_moment_needs_content">Un moment a besoin d\'un nom, d\'une photo ou d\'une voix.</string>
     <string name="edit_moment">Modifier le moment</string>
     <string name="more_actions_a11y">Plus d\'actions</string>
     <string name="moment_untitled">Sans titre</string>
@@ -1216,4 +1216,41 @@
     <string name="crop_ratio_a11y">%1$d sur %2$d</string>
     <string name="crop_zoom_in">Zoomer</string>
     <string name="crop_zoom_out">Dézoomer</string>
+
+    <!-- The voice machine (#1729): its keys and times for TalkBack, the word on its display, and the mark of a moment with a voice. -->
+    <string name="voice_mark">Contient une note vocale</string>
+    <string name="voice_key_record">Enregistrer</string>
+    <string name="voice_key_stop">Arrêter</string>
+    <string name="voice_key_play">Écouter</string>
+    <string name="voice_key_pause">Pause</string>
+    <string name="voice_key_redo">Réenregistrer</string>
+    <string name="voice_time_of">%1$s sur %2$s</string>
+    <string name="voice_display_left">RESTE</string>
+
+    <!-- A voice in a form (#1729): the recorder sheet, the chip, the listening sheet, and what holds a save back. -->
+    <string name="voice_record_a11y">Voix</string>
+    <string name="voice_add">Ajouter une voix</string>
+    <string name="voice_section">Voix</string>
+    <string name="voice_recorder_title">Dis-le</string>
+    <string name="voice_cancel">Annuler</string>
+    <string name="voice_keep">Garder</string>
+    <string name="voice_take_ready_a11y">Voix prête, %1$s</string>
+    <string name="voice_denied">Pebbles n\'a pas accès au micro. Autorise-le dans les Paramètres pour enregistrer une voix.</string>
+    <string name="voice_open_settings">Ouvrir les paramètres</string>
+    <string name="voice_record_failed">L\'enregistrement n\'a pas démarré. Réessaie.</string>
+    <string name="voice_discard_title">Abandonner cet enregistrement ?</string>
+    <string name="voice_discard">Abandonner</string>
+    <string name="voice_chip_a11y">Voix, %1$s</string>
+    <string name="voice_uploading">Envoi en cours…</string>
+    <string name="voice_upload_failed">Échec de l\'envoi</string>
+    <string name="voice_retry">Réessayer</string>
+    <string name="voice_loading">Chargement</string>
+    <string name="voice_unavailable">Cette voix ne peut pas être lue pour le moment.</string>
+    <string name="voice_done">Terminé</string>
+    <string name="voice_redo_title">Réenregistrer ? La voix actuelle sera remplacée.</string>
+    <string name="voice_remove">Retirer la voix</string>
+    <string name="voice_remove_title">Retirer cette voix ? Elle ne pourra pas être récupérée.</string>
+    <string name="voice_remove_confirm">Retirer</string>
+    <string name="voice_save_error_uploading">La voix est encore en cours d\'envoi.</string>
+    <string name="voice_save_error_failed">L\'envoi de la voix a échoué. Réessaie ou retire-la.</string>
 </resources>

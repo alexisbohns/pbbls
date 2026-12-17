@@ -46,11 +46,28 @@ extension SpineType {
             uiFont = UIFont.pebblesCaveat(size: size, weight: weight)
         case .inclusive:
             uiFont = InclusiveFace.uiFont(size: size, weight: weight, italic: style.italic)
+        case .mono:
+            uiFont = UIFont.monospacedSystemFont(ofSize: size, weight: systemWeight(weight))
         }
         let factor = style.size > 0 ? size / style.size : 1
         let lineSpacing = style.lineHeight.map { $0 * factor - uiFont.lineHeight } ?? 0
         return Resolved(size: size, weight: weight, tracking: style.trackingEm * size,
                         lineSpacing: lineSpacing, uiFont: uiFont)
+    }
+
+    /// A CSS weight (100…900) as the system font's nearest weight.
+    static func systemWeight(_ weight: Int) -> UIFont.Weight {
+        switch weight {
+        case ..<150: return .ultraLight
+        case ..<250: return .thin
+        case ..<350: return .light
+        case ..<450: return .regular
+        case ..<550: return .medium
+        case ..<650: return .semibold
+        case ..<750: return .bold
+        case ..<850: return .heavy
+        default:     return .black
+        }
     }
 
     static func contentSizeCategory(_ size: DynamicTypeSize) -> UIContentSizeCategory {

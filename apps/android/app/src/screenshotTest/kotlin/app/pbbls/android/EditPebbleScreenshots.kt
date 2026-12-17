@@ -12,12 +12,14 @@ import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.EmotionWithPalette
+import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.core.model.Glyph
 import app.pbbls.android.core.model.GlyphStroke
 import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.PebbleDraft
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.Valence
+import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.features.path.EditMomentContent
 import app.pbbls.android.features.path.EditMomentUiState
 import app.pbbls.android.features.path.EditPebbleContent
@@ -209,7 +211,7 @@ fun EditPebble_Content() {
     PebblesTheme { EditPebblePreview(draftWith(Valence.HIGHLIGHT_MEDIUM)) }
 }
 
-/** Edit moment (R5): when, name, description and the photo section only. */
+/** Edit moment (R5): when, name, description, and the photo and voice sections only. */
 @PreviewTest
 @Preview(showBackground = true)
 @PreviewFrench
@@ -218,7 +220,7 @@ fun EditMoment_Content() {
     PebblesTheme {
         EditMomentContent(
             hapticsOn = { true },
-            uiState = EditMomentUiState.Content(draft = draftWith(Valence.HIGHLIGHT_MEDIUM)),
+            uiState = EditMomentUiState.Content(draft = draftWith(Valence.HIGHLIGHT_MEDIUM), offersVoice = true),
             onDraftChange = {},
             onCancel = {},
             onSave = {},
@@ -228,7 +230,31 @@ fun EditMoment_Content() {
     }
 }
 
-/** A blank name and no photo: Save disabled, the hint shown (R6). */
+/** A moment that has its voice, which shows even where none can be recorded. */
+@PreviewTest
+@Preview(showBackground = true)
+@Preview(name = "dark", showBackground = true, uiMode = UI_MODE_NIGHT_YES)
+@PreviewFrench
+@Composable
+fun EditMoment_Voice() {
+    PebblesTheme {
+        EditMomentContent(
+            hapticsOn = { true },
+            uiState =
+                EditMomentUiState.Content(
+                    draft = draftWith(Valence.HIGHLIGHT_MEDIUM),
+                    voice = FormVoice.Existing(VoiceNote("preview-voice", "user/preview-voice/voice.m4a", 42_000)),
+                ),
+            onDraftChange = {},
+            onCancel = {},
+            onSave = {},
+            onRetry = {},
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+/** A blank name, no photo and no voice: Save disabled, the hint shown (R6). */
 @PreviewTest
 @Preview(showBackground = true)
 @Preview(showBackground = true, uiMode = UI_MODE_NIGHT_YES)
@@ -237,7 +263,7 @@ fun EditMoment_NeedsContent() {
     PebblesTheme {
         EditMomentContent(
             hapticsOn = { true },
-            uiState = EditMomentUiState.Content(draft = draftWith(Valence.HIGHLIGHT_MEDIUM).copy(name = "")),
+            uiState = EditMomentUiState.Content(draft = draftWith(Valence.HIGHLIGHT_MEDIUM).copy(name = ""), offersVoice = true),
             onDraftChange = {},
             onCancel = {},
             onSave = {},

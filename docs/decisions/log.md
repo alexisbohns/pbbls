@@ -2105,3 +2105,30 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** The guard makes any ordering bug on any surface harmless for a saved note: Android (#1729) and web (#1730) inherit it without code. A refused delete is silent on the client (Storage `remove` answers an RLS-hidden object with an empty list), so a file wrongly kept is left to the sweep once its row goes. Not fixed: after a lost response the next Save of the same form fails on the `voice_notes` primary key (the voice id is reused); that needs an idempotent create and is follow-up work. The delete-guard migration must be pushed to the linked project before a build that records ships. While a voice draft is parked, the quick moment has no autosave: a kill loses what was typed in that sheet. The contract harness `verify-rls-denial.ts` proves the guard and its release; `verify-orphan-snap-sweep.ts` (manual, service role, deployed function) now covers the voice bucket.
 - **Supersedes / Superseded-by:** amends the housekeeping consequences of **2026-12-08 — Voice notes are their own table and bucket, private to their owner; removal is `remove_voice`, never `voice: null` (#1727)**: the owner's delete policy now has the guard, and the sweep's voice grace is thirty days, not 24 hours.
 - **Refs:** #1727, #1728, migration `20261208022744_voice_notes_delete_guard.sql`, `packages/supabase/supabase/functions/sweep-orphan-snaps/sweep.ts`, `apps/ios/Pebbles/Features/Capture/CaptureDraftAutosaver.swift`.
+
+## 2026-12-16 — A pebble's `skin` is its card model slug; every reader falls back to the classic card (#1742, #1743, #1751)
+
+- **Status:** taken
+- **Scope:** db, ios, android, web
+- **Context:** The iOS card under the Path becomes one object among several models (instant print, old print, tag, telegram, cassette). The model a moment wears has to be stored with the pebble so it is the same on every device, while only iOS draws models today.
+- **Decision:** `pebbles.skin` is a nullable text column holding the slug of a card model. The database does not constrain the slug to a list. A reader resolves it through one registry (`MomentObjects.resolve` on iOS): a null slug, a slug the build does not know, or a model whose needs the moment does not meet (a photo, a voice) all draw the classic card. The opened card is the same object as the card on the Path, only larger: nothing is added to it at opening.
+- **Why:** New models ship in a client release without a migration, and an older build or another surface meeting a newer slug must still show the moment. A constraint in the database would turn every new model into a cross-surface deploy order.
+- **Consequences:** A typo in a slug is silent: it draws the classic card, so writers take slugs from the registry, never from literals. Android and web ignore the key until they draw models, and must keep the same fallback when they do. Models are drawn in code, with no bundled artwork, and nothing animates at rest. Choosing a model after recording and the rail-less Path are separate stacks, not shipped here.
+- **Supersedes / Superseded-by:** none.
+- **Refs:** #1742, #1743, #1751, migration `20261214120000_pebble_skin.sql`, `docs/superpowers/specs/2026-12-14-ios-moment-objects-design.md`, `apps/ios/Pebbles/Features/Path/Objects/`.
+
+## 2026-12-17 — The Android voice machine is the iOS magnéto, hand-drawn in Compose, with five deliberate differences (#1729)
+
+- **Status:** taken
+- **Scope:** android
+- **Context:** Android uses stock Material 3 controls instead of ports of the iOS ones (M3-evo, #854). Voice notes reach Android with one object on iOS that is not a control but a drawn recorder, the magnéto, and the two phones show the same voices.
+- **Decision:** We draw the magnéto again in Compose, value for value, over a small engine on the platform's `MediaRecorder` and `MediaPlayer`. Only the machine is hand-drawn: its sheets, dialogs, buttons and messages stay Material 3. Android differs from iOS on purpose in five places:
+  - Play stays live when a stored voice could not be fetched, and tries again; iOS offers no play there.
+  - The TalkBack labels carry no running time while the machine records or plays; iOS gives it as a value.
+  - The microphone is asked for when the recorder sheet opens, and nothing records before the record key.
+  - Another app asking to duck stops neither a voice nor a take (`setWillPauseWhenDucked(false)`, the duck callback ignored). A real loss of focus, even for a moment, still stops both.
+  - A device with no microphone shows no entry to record; a saved voice still plays there and can be removed.
+- **Why:** The maintainer chose the same object on both phones over a Material recorder first, which would have built the screen twice. TalkBack reads a changed label of the focused key by itself, so a running time would be spoken into the take, and it asks for ducking to speak, so stopping on a duck would stop a voice as its own key is pressed.
+- **Consequences:** The exception is for this one object: controls around it, and new ones elsewhere, stay stock. A change to the magnéto on one phone is owed on the other. A spoken GPS prompt is heard over a voice rather than pausing it. The bucket's delete guard (2026-12-08) is relied on when a save gets no answer. Media3 was left out: one short local file does not need it.
+- **Supersedes / Superseded-by:** none; narrows the stock Material 3 controls divergence (#854) for this one object.
+- **Refs:** #1729, `docs/superpowers/specs/2026-12-17-android-voice-notes-design.md`, `apps/android/app/src/main/kotlin/app/pbbls/android/features/path/voice/`, `core/data/voice/VoiceAudioFocus.kt`.

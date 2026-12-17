@@ -13,22 +13,22 @@ struct CardFlightTests {
     private let rest = CGRect(x: 16, y: 100, width: 361, height: 700)
 
     private func request(face: CardFace = .recto, photo: Bool = true, pebble: Bool = true,
-                         seeded: Bool = true) -> HeldCardRequest {
+                         seeded: Bool = true, skin: String? = nil) -> HeldCardRequest {
         let id = UUID()
         let summary = MomentSummary(
             id: id, name: "Fountain", happenedAt: Vectors.at("2026-10-08T19:00:00Z"),
             createdAt: Vectors.at("2026-10-08T19:00:00Z"), firstSnapPath: photo ? "a/b.jpg" : nil,
             pebble: pebble ? MomentSummary.PebbleSummary(id: id, intensity: 2, positiveness: 1, visibility: .private,
-                                                         emotion: nil, glyph: nil, souls: []) : nil)
+                                                         emotion: nil, glyph: nil, souls: [], skin: skin) : nil)
         return HeldCardRequest(momentId: id, face: face, seed: seeded ? summary : nil, origin: .path)
     }
 
     @Test("a spine card flies only when its moment has a pebble")
     func spineCard() {
-        #expect(CardFlight.spineCardFlies(hasPhotoCard: true, hasPebble: true))
+        #expect(CardFlight.spineCardFlies(drawsObject: true, hasPebble: true))
         // A bare moment with a photo: a card on the Spine, the bare page in the hand.
-        #expect(!CardFlight.spineCardFlies(hasPhotoCard: true, hasPebble: false))
-        #expect(!CardFlight.spineCardFlies(hasPhotoCard: false, hasPebble: true))
+        #expect(!CardFlight.spineCardFlies(drawsObject: true, hasPebble: false))
+        #expect(!CardFlight.spineCardFlies(drawsObject: false, hasPebble: true))
     }
 
     @Test("the held card flies while its recto shows, and fades otherwise")
@@ -49,6 +49,20 @@ struct CardFlightTests {
         #expect(!CardFlight.opensFlying(request(seeded: false), sourceRect: slot, reduceMotion: false))
         #expect(!CardFlight.opensFlying(request(), sourceRect: nil, reduceMotion: false))
         #expect(!CardFlight.opensFlying(request(), sourceRect: slot, reduceMotion: true))
+    }
+
+    /// The flight follows the Path's own rule (`MomentObjects.drawsObject`):
+    /// a photo-less moment drawn as an object flies from its slot.
+    @Test("an open flies from every object the Path draws, photo or not")
+    func opensFromObjects() {
+        let stubs = MomentObjectStubs.registry
+        #expect(CardFlight.opensFlying(request(photo: false, skin: "test-bare"), sourceRect: slot,
+                                       reduceMotion: false, among: stubs))
+        #expect(!CardFlight.opensFlying(request(photo: false, skin: "classic"), sourceRect: slot,
+                                        reduceMotion: false, among: stubs))
+        #expect(!CardFlight.opensFlying(request(photo: false), sourceRect: slot, reduceMotion: false, among: stubs))
+        #expect(CardFlight.opensFlying(request(skin: "classic"), sourceRect: slot, reduceMotion: false, among: stubs))
+        #expect(CardFlight.opensFlying(request(), sourceRect: slot, reduceMotion: false, among: stubs))
     }
 
     @Test("the FLIP starts on the slot, fill-width and top-leading, and ends at rest")

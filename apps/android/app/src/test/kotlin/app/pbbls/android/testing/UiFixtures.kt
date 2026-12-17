@@ -22,6 +22,7 @@ import app.pbbls.android.core.model.SoulRef
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.Valence
 import app.pbbls.android.core.model.Visibility
+import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.features.path.WeekRollBuilder
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -133,6 +134,7 @@ object UiFixtures {
         description: String? = null,
         snaps: List<MomentSnap> = emptyList(),
         pebble: MomentPebble? = momentPebble(),
+        voice: VoiceNote? = null,
     ) = MomentDetail(
         id = id,
         name = name,
@@ -141,6 +143,7 @@ object UiFixtures {
         createdAt = OffsetDateTime.parse("2026-10-12T07:00:00Z"),
         snaps = snaps,
         pebble = pebble,
+        voice = voice,
     )
 
     fun momentPebble(

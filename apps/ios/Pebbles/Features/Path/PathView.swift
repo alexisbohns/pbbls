@@ -32,6 +32,9 @@ struct PathView: View {
 
     private var service: MomentsService { MomentsService(client: supabase.client) }
 
+    /// The grains the loaded moments' models draw (`MomentObjects.grains`).
+    private var objectGrains: Set<ObjectGrain> { MomentObjects.grains(for: model.moments) }
+
     /// Peeked until the pages exist, so a cold Path does not drop Home's week.
     /// A saved moment waits for the reload that brings it in, then opens on its week.
     private func takeWeekIntent() {
@@ -63,6 +66,9 @@ struct PathView: View {
                 onFirstLoad()
             }
             .task { await stats.load() }
+            // The grain the loaded moments' objects draw, made off the main thread before
+            // a card scrolls in; none for a Path of today's cards.
+            .task(id: objectGrains) { ObjectGrain.prewarm(objectGrains) }
             .task(id: references.souls) { syncSouls() }
             // A held card closed: VoiceOver returns to its slot (stack D3's focus state).
             .onChange(of: heldCard.returnFocus) { _, id in

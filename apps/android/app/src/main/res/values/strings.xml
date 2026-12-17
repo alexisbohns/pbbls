@@ -664,7 +664,7 @@
     <string name="pebble_save_error_photo_uploading">Photo is still uploading.</string>
     <string name="pebble_save_error_photo_failed">Photo upload failed. Retry or remove it.</string>
     <string name="moment_save_error_generic">Couldn\'t save. Please try again.</string>
-    <string name="moment_error_empty">Add a name or a photo first.</string>
+    <string name="moment_error_empty">Add a name, a photo or a voice first.</string>
     <string name="moment_error_media_quota">Photo limit reached on this moment.</string>
     <string name="moment_error_not_found">This moment no longer exists.</string>
     <string name="pebble_error_needs_emotion">Pick an emotion first.</string>
@@ -672,7 +672,7 @@
     <string name="pebble_error_needs_domain">Pick a part of life first.</string>
     <string name="pebble_error_soul_gone">One of those souls is gone. Remove it and try again.</string>
     <string name="pebble_error_collection_gone">That collection is gone. Pick another one.</string>
-    <string name="edit_moment_needs_content">A moment needs a name or a photo.</string>
+    <string name="edit_moment_needs_content">A moment needs a name, a photo or a voice.</string>
     <string name="edit_moment">Edit moment</string>
     <string name="more_actions_a11y">More actions</string>
     <string name="moment_untitled">Untitled</string>
@@ -1211,4 +1211,41 @@
     <string name="crop_ratio_a11y">%1$d by %2$d</string>
     <string name="crop_zoom_in">Zoom in</string>
     <string name="crop_zoom_out">Zoom out</string>
+
+    <!-- The voice machine (#1729): its keys and times for TalkBack, the word on its display, and the mark of a moment with a voice. -->
+    <string name="voice_mark">Has a voice note</string>
+    <string name="voice_key_record">Record</string>
+    <string name="voice_key_stop">Stop</string>
+    <string name="voice_key_play">Play</string>
+    <string name="voice_key_pause">Pause</string>
+    <string name="voice_key_redo">Record again</string>
+    <string name="voice_time_of">%1$s of %2$s</string>
+    <string name="voice_display_left">LEFT</string>
+
+    <!-- A voice in a form (#1729): the recorder sheet, the chip, the listening sheet, and what holds a save back. -->
+    <string name="voice_record_a11y">Voice</string>
+    <string name="voice_add">Add a voice</string>
+    <string name="voice_section">Voice</string>
+    <string name="voice_recorder_title">Say it</string>
+    <string name="voice_cancel">Cancel</string>
+    <string name="voice_keep">Keep</string>
+    <string name="voice_take_ready_a11y">Voice ready, %1$s</string>
+    <string name="voice_denied">Pebbles can\'t use the microphone. Allow it in Settings to record a voice.</string>
+    <string name="voice_open_settings">Open Settings</string>
+    <string name="voice_record_failed">Recording didn\'t start. Try again.</string>
+    <string name="voice_discard_title">Discard this recording?</string>
+    <string name="voice_discard">Discard</string>
+    <string name="voice_chip_a11y">Voice, %1$s</string>
+    <string name="voice_uploading">Uploading…</string>
+    <string name="voice_upload_failed">Upload failed</string>
+    <string name="voice_retry">Retry</string>
+    <string name="voice_loading">Loading</string>
+    <string name="voice_unavailable">This voice can\'t be played right now.</string>
+    <string name="voice_done">Done</string>
+    <string name="voice_redo_title">Record again? The current voice will be replaced.</string>
+    <string name="voice_remove">Remove voice</string>
+    <string name="voice_remove_title">Remove this voice? It can\'t be recovered.</string>
+    <string name="voice_remove_confirm">Remove</string>
+    <string name="voice_save_error_uploading">Voice is still uploading.</string>
+    <string name="voice_save_error_failed">Voice upload failed. Retry or remove it.</string>
 </resources>

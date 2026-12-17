@@ -45,11 +45,14 @@ struct MomentDetail: Identifiable, Decodable, Hashable {
         let domains: [DomainRef]
         let souls: [SoulRef]
         let collections: [CollectionRef]
+        /// `pebble.skin`, the card model's slug, raw: nil when absent or null;
+        /// an unknown slug is kept as sent.
+        let skin: String?
 
         var valence: Valence { Valence.resolved(positiveness: positiveness, intensity: intensity) }
 
         private enum CodingKeys: String, CodingKey {
-            case id, intensity, positiveness, visibility, emotion, glyph, domains, souls, collections
+            case id, intensity, positiveness, visibility, emotion, glyph, domains, souls, collections, skin
         }
 
         init(from decoder: Decoder) throws {
@@ -63,6 +66,7 @@ struct MomentDetail: Identifiable, Decodable, Hashable {
             domains = try container.decodeIfPresent([DomainRef].self, forKey: .domains) ?? []
             souls = try container.decodeIfPresent([SoulRef].self, forKey: .souls) ?? []
             collections = try container.decodeIfPresent([CollectionRef].self, forKey: .collections) ?? []
+            skin = try container.decodeIfPresent(String.self, forKey: .skin)
         }
     }
 
@@ -79,6 +83,16 @@ struct MomentDetail: Identifiable, Decodable, Hashable {
     /// Nil for no voice note, and for one this build cannot read: a malformed
     /// `voice` never fails the moment.
     let voice: VoiceNote?
+    /// What the Path's summary knew that a seed's detail cannot hold (it has no
+    /// description and no voice): set only by `init(seed:)`, nil on a loaded
+    /// detail, so `MomentSummary(detail:)` gives the seed's snapshot the Path's
+    /// excerpt and voice, and nothing of it outlives the load.
+    let seeded: Seeded?
+
+    struct Seeded: Hashable {
+        let excerpt: String?
+        let hasVoice: Bool
+    }
 
     private enum CodingKeys: String, CodingKey {
         case id, name, description, snaps, pebble, voice
@@ -103,5 +117,6 @@ struct MomentDetail: Identifiable, Decodable, Hashable {
             .sorted { $0.sortOrder < $1.sortOrder }
         pebble = try container.decodeIfPresent(Pebble.self, forKey: .pebble)
         voice = try? container.decodeIfPresent(VoiceNote.self, forKey: .voice)
+        seeded = nil
     }
 }

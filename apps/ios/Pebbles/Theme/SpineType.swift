@@ -16,15 +16,18 @@ import SwiftUI
 /// weight.
 enum SpineType {
     enum Face: Equatable {
-        case ysabeau, caveat, inclusive
+        /// `mono`: the system's monospaced face, for a moment object's dates (#1751).
+        case ysabeau, caveat, inclusive, mono
 
         /// The heaviest weight Bold Text may reach: the spec's 800 for Ysabeau
-        /// (its axis runs to 1000), Caveat's and Inclusive Sans's axis maximum, 700.
+        /// (its axis runs to 1000), Caveat's and Inclusive Sans's axis maximum,
+        /// 700, and the system mono's heavy, 800.
         var maxWeight: Int {
             switch self {
             case .ysabeau:   return 800
             case .caveat:    return 700
             case .inclusive: return 700
+            case .mono:      return 800
             }
         }
     }
@@ -258,6 +261,28 @@ extension SpineType.Style {
     /// The postmark ring: capitals (small caps are too small at ring size), sized by `RingFit`.
     static func postmarkRing(_ size: CGFloat) -> Self {
         Self(size: size, weight: 650, features: [.lining], scaling: .none)
+    }
+
+    // MARK: - Moment objects (#1751): sized in object units by the model, never scaled
+
+    /// The app's own hand on an object: Caveat 600, sparingly.
+    static func objectHand(size: CGFloat) -> Self {
+        Self(size: size, weight: 600, scaling: .none, face: .caveat)
+    }
+
+    /// An object's dates and figures: the system mono.
+    static func objectMono(size: CGFloat, weight: Int) -> Self {
+        Self(size: size, weight: weight, scaling: .none, face: .mono)
+    }
+
+    /// Printed capitals on an object (a tag's names, a label): Inclusive Sans 600.
+    static func objectCaps(size: CGFloat, trackingEm: CGFloat) -> Self {
+        Self(size: size, weight: 600, trackingEm: trackingEm, scaling: .none, face: .inclusive, isUppercase: true)
+    }
+
+    /// An object's printed line: Ysabeau 400, upright or italic.
+    static func objectPrint(size: CGFloat, italic: Bool) -> Self {
+        Self(size: size, weight: 400, italic: italic, scaling: .none)
     }
 }
 // swiftlint:enable line_length

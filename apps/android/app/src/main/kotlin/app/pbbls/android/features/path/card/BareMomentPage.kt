@@ -80,6 +80,9 @@ import kotlin.math.roundToInt
 // The opening (the synthesis's `.bp-*`, the Gathering's `.m-*`).
 private val TITLE_GAP = 10.dp
 private val PHOTO_GAP = 20.dp
+
+/** The voice's machine under a photo; under the heading, where a photo would be, it keeps the photo's gap. */
+private val VOICE_UNDER_PHOTO_GAP = 12.dp
 private val MAT_PADDING = 10.dp
 private val WORDS_GAP = 16.dp
 private val PLACE_GAP = 28.dp
@@ -123,14 +126,16 @@ private val BODY_TO_CTA = 22.dp
  * least the card's 1 : 1.12 and grows with its words, so a large font scale is never
  * clipped. The ⋮ menu (Edit moment, Delete) stays the top bar's.
  *
- * TalkBack reads the kicker and title as one heading, then the photo, the words, the
- * place's kicker (a heading) and sentence, and the button.
+ * TalkBack reads the kicker and title as one heading, then the photo, the voice's machine,
+ * the words, the place's kicker (a heading) and sentence, and the button.
  *
  * @param photoUrl the photo's signed original; null until signed, or with no photo.
  * @param ratio the photo's width / height; null until probed (the mat is square till then).
  * @param zone where the kicker's day and time fall, as the card's dateline does.
  * @param hasDraft Complete answers are kept on this device (record-flow D14): the place's kicker reads
  *   "You started this" and the button "Continue".
+ * @param voice the moment's voice machine, under the photo or, with none, under the heading, before
+ *   the words (iOS `BareMomentPage`); null draws none, so a page with no voice lays out as it always did.
  * @param onAddWords opens Edit moment; "Add a few words" sits under the button while the moment has
  *   no words, and is absent once it has some or when null.
  */
@@ -147,6 +152,7 @@ internal fun BareMomentPage(
     zone: ZoneId = ZoneId.systemDefault(),
     hasDraft: Boolean = false,
     onAddWords: (() -> Unit)? = null,
+    voice: (@Composable () -> Unit)? = null,
 ) {
     val colors = PebblesTheme.spine.colors
     val locale = LocalConfiguration.current.locales[0]
@@ -196,6 +202,9 @@ internal fun BareMomentPage(
                 ratio = ratio ?: CardSizes.PENDING_RATIO,
                 modifier = Modifier.padding(top = PHOTO_GAP),
             )
+        }
+        if (voice != null) {
+            Box(Modifier.fillMaxWidth().padding(top = if (hasPhoto) VOICE_UNDER_PHOTO_GAP else PHOTO_GAP)) { voice() }
         }
         if (description != null) {
             Text(

@@ -17,6 +17,8 @@ data class CaptureFlowState(
     val step: CaptureStep = CaptureStep.PHOTO,
     /** Mirrored from the upload coordinator, so the flow never owns media. */
     val hasSnap: Boolean = false,
+    /** Mirrored from the voice's controller, like [hasSnap]. */
+    val hasVoice: Boolean = false,
     val isSaving: Boolean = false,
     /** Whether the save in flight is the one that goes on to Complete: it picks which button spins. */
     val savingThenComplete: Boolean = false,
@@ -30,11 +32,11 @@ data class CaptureFlowState(
     /** Saving or saved: no step change, photo change, save or close until the screen leaves. */
     val isFrozen: Boolean get() = isSaving || isSaved
 
-    /** D3: a moment needs a name or a photo. Words alone do not make one. */
-    val canSave: Boolean get() = !isFrozen && (draft.name.isNotBlank() || hasSnap)
+    /** D3: a moment needs a name, a photo or a voice. Words alone do not make one. */
+    val canSave: Boolean get() = !isFrozen && (draft.name.isNotBlank() || hasSnap || hasVoice)
 
     /** Words count, unlike on iOS: leaving must never silently lose what was typed. */
-    val hasInput: Boolean get() = draft.name.isNotBlank() || draft.description.isNotBlank() || hasSnap
+    val hasInput: Boolean get() = draft.name.isNotBlank() || draft.description.isNotBlank() || hasSnap || hasVoice
 
     val whenSource: WhenSource
         get() =
