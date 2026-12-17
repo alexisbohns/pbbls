@@ -84,7 +84,7 @@ fun VoiceRecorderSheet_Denied() = RecorderSheet(VoiceRecorderStage.DENIED, voice
 @Preview
 @PreviewFrench
 @Composable
-fun VoiceRecorderSheet_Failed() = RecorderSheet(VoiceRecorderStage.FAILED, voiceMachineAt(VoiceMachinePhase.EMPTY, durationMs = 0))
+fun VoiceRecorderSheet_Failed() = RecorderSheet(VoiceRecorderStage.FAILED, voiceMachineAt(VoiceMachinePhase.UNAVAILABLE, durationMs = 0))
 
 /** A 320 dp phone: the machine shrinks to fit. */
 @PreviewTest

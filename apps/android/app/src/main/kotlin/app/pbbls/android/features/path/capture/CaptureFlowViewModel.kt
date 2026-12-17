@@ -565,7 +565,7 @@ class CaptureFlowViewModel
         }
 
         fun save(thenComplete: Boolean) {
-            if (model.isFrozen) return
+            if (model.isFrozen || voiceForm.isSheetOpen) return
             val id = userId
             if (id == null) {
                 Log.e(TAG, "save: no current user")

@@ -631,6 +631,23 @@ class EditMomentViewModelTest {
         }
 
     @Test
+    fun `nothing saves while a voice sheet is open`() =
+        runTest {
+            val h = Harness()
+            loadVoice(h)
+            h.voiceForm.openListening()
+            h.viewModel.save()
+            advanceUntilIdle()
+            assertTrue(h.writes.saved.isEmpty())
+            assertFalse(h.content.isSaving)
+
+            h.voiceForm.closeListening()
+            h.viewModel.save()
+            advanceUntilIdle()
+            assertEquals(1, h.writes.saved.size)
+        }
+
+    @Test
     fun `nothing is recorded before the moment has loaded`() =
         runTest {
             val h = Harness()

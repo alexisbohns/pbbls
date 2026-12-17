@@ -267,7 +267,7 @@ class EditMomentViewModel
 
         fun save() {
             val state = content ?: return
-            if (!state.canSave) return
+            if (!state.canSave || voiceForm.isSheetOpen) return
             if (snaps.isUploading || cropGate.isActive) {
                 updateContent { it.copy(saveErrorRes = R.string.pebble_save_error_photo_uploading) }
                 return

@@ -9,6 +9,7 @@ import java.io.File
 class FakeVoiceEngine(
     private val onFinished: () -> Unit,
     private val onFailed: () -> Unit,
+    private val file: File? = null,
 ) : VoiceEngine {
     override var durationMs = 10_000
 
@@ -48,7 +49,12 @@ class FakeVoiceEngine(
         position = 0
     }
 
+    /** Whether the voice's file was already gone when the engine let go of it. */
+    var outlivedItsFile = false
+        private set
+
     override fun release() {
+        if (!isReleased) outlivedItsFile = file?.exists() == false
         isPlaying = false
         isReleased = true
     }
@@ -88,6 +94,6 @@ class FakeVoiceEngines : VoiceEngineOpening {
         files += file
         gate?.await()
         openError?.let { throw it }
-        return FakeVoiceEngine(onFinished, onFailed).also { engines += it }
+        return FakeVoiceEngine(onFinished, onFailed, file).also { engines += it }
     }
 }

@@ -35,7 +35,13 @@ private const val TAG = "voice-form"
 enum class VoiceSheet { RECORDER, LISTENING }
 
 /** What cannot be undone asks first. */
-enum class VoiceQuestion { DISCARD_TAKE, RECORD_AGAIN, REMOVE }
+enum class VoiceQuestion(
+    val sheet: VoiceSheet,
+) {
+    DISCARD_TAKE(VoiceSheet.RECORDER),
+    RECORD_AGAIN(VoiceSheet.LISTENING),
+    REMOVE(VoiceSheet.LISTENING),
+}
 
 /** The recorder as its sheet shows it, without the seconds, which are the machine's. */
 enum class VoiceRecorderStage { READY, RECORDING, REVIEW, DENIED, FAILED }
@@ -117,13 +123,22 @@ class VoiceFormController internal constructor(
     val microphoneRequests: Flow<Unit> = requests.flow
 
     /** The take being made or reviewed. */
-    val recorderMachine = VoiceMachineState(recorder, player, onRecord = ::record, onFirstPlay = ::playTake, onRedo = ::redoTake)
+    val recorderMachine =
+        VoiceMachineState(
+            recorder = recorder,
+            player = player,
+            source = VoiceMachineSource(isLocked = true),
+            onRecord = ::record,
+            onFirstPlay = ::playTake,
+            onRedo = ::redoTake,
+        )
 
     /** The form's voice: no recorder, so it can only be heard, or asked to be taken again. */
     val listeningMachine =
         VoiceMachineState(
             recorder = null,
             player = player,
+            source = VoiceMachineSource(isLocked = true),
             onFirstPlay = ::playVoice,
             onRedo = { ask(VoiceQuestion.RECORD_AGAIN) },
             onRetryUpload = ::retryUpload,
@@ -139,6 +154,9 @@ class VoiceFormController internal constructor(
 
     /** False on a device without a microphone: nothing there offers to record. */
     val canRecord: Boolean get() = microphone.exists
+
+    /** A save waits for the sheet to close: what it holds is not settled. */
+    val isSheetOpen: Boolean get() = state.value.sheet != null
 
     /** Why a save must wait, or null. */
     val block: VoiceBlock?
@@ -168,6 +186,16 @@ class VoiceFormController internal constructor(
     /** A draft's voice, uploaded before the process died. Its recording is gone, so it plays from Storage. */
     fun restoreUploaded(note: VoiceNote) = uploads.restoreUploaded(note.id, note.storagePath, note.durationMs)
 
+    /**
+     * The one way a sheet comes and goes. Only the open sheet's machine has live keys: a sheet takes a moment to slide
+     * away, and a key pressed meanwhile must not open the microphone with nothing on screen.
+     */
+    private fun show(sheet: VoiceSheet?) {
+        recorderMachine.source = recorderMachine.source.copy(isLocked = sheet != VoiceSheet.RECORDER)
+        listeningMachine.source = listeningMachine.source.copy(isLocked = sheet != VoiceSheet.LISTENING)
+        mutableState.update { if (sheet == null) it.copy(sheet = null, question = null) else VoiceFormState(sheet) }
+    }
+
     // ---- The recorder sheet ----
 
     /**
@@ -175,11 +203,11 @@ class VoiceFormController internal constructor(
      * The form keeps the voice it has until another take is kept.
      */
     fun openRecorder() {
-        if (isLocked || !canRecord) return
+        if (isLocked || !canRecord || state.value.sheet == VoiceSheet.RECORDER) return
         player.clear()
         recorderMachine.source = VoiceMachineSource()
         startsOnceAllowed = false
-        mutableState.value = VoiceFormState(sheet = VoiceSheet.RECORDER)
+        show(VoiceSheet.RECORDER)
         if (!microphone.isAllowed) requests.emit(Unit)
     }
 
@@ -201,8 +229,8 @@ class VoiceFormController internal constructor(
         if (isLocked || state.value.sheet != VoiceSheet.RECORDER) return
         val take = take ?: return
         // The machine keeps showing the take, dead, while the sheet slides away.
-        recorderMachine.source = VoiceMachineSource(keptDurationMs = take.durationMs, isLocked = true)
-        mutableState.update { it.copy(sheet = null, question = null) }
+        recorderMachine.source = VoiceMachineSource(keptDurationMs = take.durationMs)
+        show(null)
         player.clear()
         recorder.handOver()
         val owner = userId()
@@ -236,13 +264,18 @@ class VoiceFormController internal constructor(
 
     /** The recorder sheet goes without a take. */
     fun closeRecorder() {
+        if (state.value.sheet == VoiceSheet.RECORDER) dropTake()
+    }
+
+    private fun dropTake() {
         startsOnceAllowed = false
-        mutableState.update { it.copy(sheet = null, question = null) }
+        show(null)
         player.clear()
         recorder.discard()
     }
 
     private fun record() {
+        if (state.value.sheet != VoiceSheet.RECORDER) return
         if (microphone.isAllowed) {
             recorder.start()
         } else {
@@ -273,12 +306,13 @@ class VoiceFormController internal constructor(
     fun openListening() {
         if (isLocked || voice.value == null) return
         describeVoice()
-        mutableState.value = VoiceFormState(sheet = VoiceSheet.LISTENING)
+        show(VoiceSheet.LISTENING)
     }
 
     /** However the sheet goes, nothing keeps playing. A voice that would not load is tried again next time. */
     fun closeListening() {
-        mutableState.update { it.copy(sheet = null, question = null) }
+        if (state.value.sheet != VoiceSheet.LISTENING) return
+        show(null)
         if (player.state.value == VoicePlayerState.Unavailable) player.clear() else player.stop()
     }
 
@@ -297,7 +331,7 @@ class VoiceFormController internal constructor(
     }
 
     private fun remove() {
-        mutableState.update { it.copy(sheet = null) }
+        show(null)
         if (isLocked) return
         player.clear()
         uploads.remove()
@@ -307,7 +341,7 @@ class VoiceFormController internal constructor(
     private fun describeVoice() {
         val held = voice.value ?: return
         listeningMachine.source =
-            VoiceMachineSource(
+            listeningMachine.source.copy(
                 upload = (held as? FormVoice.Pending)?.voice?.state,
                 keptDurationMs = held.durationMs,
                 allowsRedo = canRecord,
@@ -316,7 +350,8 @@ class VoiceFormController internal constructor(
 
     // ---- The questions ----
 
-    private fun ask(question: VoiceQuestion) = mutableState.update { it.copy(question = question) }
+    /** Only over the sheet it is about, not over one that is leaving. */
+    private fun ask(question: VoiceQuestion) = mutableState.update { if (it.sheet == question.sheet) it.copy(question = question) else it }
 
     fun dismissQuestion() = mutableState.update { it.copy(question = null) }
 
@@ -371,7 +406,7 @@ class VoiceFormController internal constructor(
 
     /** The form is given up: a take made in it is deleted everywhere, a saved voice stays. */
     fun cancel() {
-        closeRecorder()
+        dropTake()
         uploads.cancelAndCleanup()
     }
 
@@ -381,8 +416,9 @@ class VoiceFormController internal constructor(
      */
     fun release() {
         isReleased = true
-        recorder.release()
+        // First, because the recorder deletes the take it may be playing.
         player.release()
+        recorder.release()
         if (block != null) uploads.cancelAndCleanup() else uploads.discardLocalFiles()
     }
 }

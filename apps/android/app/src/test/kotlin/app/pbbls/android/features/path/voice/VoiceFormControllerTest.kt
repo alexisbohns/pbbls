@@ -88,8 +88,12 @@ class VoiceFormControllerTest {
     private fun voiceTest(block: suspend TestScope.(Rig) -> Unit) =
         runTest {
             val rig = Rig(this)
-            block(rig)
-            rig.scope.cancel()
+            // Even when the test fails: a voice left playing ticks for ever in virtual time.
+            try {
+                block(rig)
+            } finally {
+                rig.scope.cancel()
+            }
         }
 
     private val saved = VoiceNote("old", "user-1/old/voice.m4a", 42_000)
@@ -217,6 +221,84 @@ class VoiceFormControllerTest {
             assertNull(rig.sheet)
             assertNull(rig.voice)
             assertTrue(rig.forms.filesOnDisk.isEmpty())
+        }
+
+    @Test
+    fun `a recorder sheet on its way out records nothing, however it was closed`() =
+        voiceTest { rig ->
+            val closings =
+                listOf<() -> Unit>(
+                    rig.controller::cancelRecorder,
+                    rig.controller::closeRecorder,
+                    {
+                        rig.record()
+                        rig.controller.recorderMachine.send(VoiceMachineIntent.STOP)
+                        runCurrent()
+                        rig.controller.cancelRecorder()
+                        rig.controller.confirmQuestion()
+                    },
+                )
+            closings.forEach { close ->
+                rig.controller.openRecorder()
+                close()
+                runCurrent()
+                assertNull(rig.sheet)
+                val begun = rig.forms.machines.capture.beginCalls
+                assertFalse(rig.controller.recorderMachine.snapshot.canRecord)
+                assertFalse(rig.controller.recorderMachine.send(VoiceMachineIntent.RECORD))
+                advanceTimeBy(1_000)
+                assertEquals(begun, rig.forms.machines.capture.beginCalls)
+            }
+            rig.controller.openRecorder()
+            assertTrue("a sheet opened again records", rig.controller.recorderMachine.send(VoiceMachineIntent.RECORD))
+        }
+
+    @Test
+    fun `a listening sheet on its way out plays nothing and asks nothing`() =
+        voiceTest { rig ->
+            rig.keepTake()
+            rig.controller.openListening()
+            rig.controller.listeningMachine.send(VoiceMachineIntent.PLAY)
+            runCurrent()
+            rig.controller.closeListening()
+            assertFalse(rig.controller.listeningMachine.send(VoiceMachineIntent.PLAY))
+
+            // A change of the voice while no sheet is up gives no key back.
+            rig.keepTake()
+            assertFalse(rig.controller.listeningMachine.send(VoiceMachineIntent.PLAY))
+            assertFalse(rig.controller.listeningMachine.send(VoiceMachineIntent.REDO))
+            rig.controller.askToRemove()
+            assertNull(rig.question)
+
+            rig.controller.openListening()
+            assertTrue(rig.controller.listeningMachine.send(VoiceMachineIntent.PLAY))
+            runCurrent()
+            assertEquals(VoicePlayerState.Playing, rig.controller.player.state.value)
+            rig.controller.closeListening()
+        }
+
+    @Test
+    fun `the listening sheet giving way to the recorder can neither close it nor ask over it`() =
+        voiceTest { rig ->
+            rig.keepTake()
+            rig.controller.openListening()
+            rig.controller.listeningMachine.send(VoiceMachineIntent.REDO)
+            rig.controller.confirmQuestion()
+            rig.controller.closeListening()
+            rig.controller.askToRemove()
+            assertEquals(VoiceSheet.RECORDER, rig.sheet)
+            assertNull(rig.question)
+            assertFalse(rig.controller.listeningMachine.send(VoiceMachineIntent.PLAY))
+        }
+
+    @Test
+    fun `a double tap opens the recorder once`() =
+        voiceTest { rig ->
+            rig.forms.microphone.isAllowed = false
+            rig.controller.openRecorder()
+            rig.controller.openRecorder()
+            runCurrent()
+            assertEquals(1, rig.asks)
         }
 
     @Test
@@ -368,6 +450,7 @@ class VoiceFormControllerTest {
             rig.controller.recorderMachine.send(VoiceMachineIntent.RECORD)
             rig.controller.cancelRecorder()
             rig.controller.onMicrophoneAnswer(granted = true)
+            assertFalse(rig.controller.recorderMachine.send(VoiceMachineIntent.RECORD))
             runCurrent()
             assertEquals(0, rig.forms.machines.capture.beginCalls)
             assertNull(rig.sheet)
@@ -578,6 +661,19 @@ class VoiceFormControllerTest {
             runCurrent()
             assertTrue(path in other.repo.deletedPaths)
             assertTrue(other.forms.filesOnDisk.isEmpty())
+        }
+
+    @Test
+    fun `a screen that goes while a take plays silences it before its file is deleted`() =
+        voiceTest { rig ->
+            rig.recordTake()
+            rig.controller.recorderMachine.send(VoiceMachineIntent.PLAY)
+            runCurrent()
+            rig.controller.release()
+            assertTrue(rig.engines.last.isReleased)
+            assertFalse(rig.engines.last.outlivedItsFile)
+            runCurrent()
+            assertTrue(rig.forms.filesOnDisk.isEmpty())
         }
 
     @Test

@@ -1579,13 +1579,11 @@ class CaptureFlowViewModelTest {
             val h = Harness()
             recordAndKeep(h)
             val voice = h.pendingVoice
-            h.voiceForm.openListening()
-            h.voiceForm.askToRemove()
             val gate = CompletableDeferred<Unit>()
             h.writes.gate = gate
             h.viewModel.save(thenComplete = false)
             runCurrent()
-            h.voiceForm.confirmQuestion()
+            h.voiceForm.openListening()
             h.voiceForm.openRecorder()
             runCurrent()
             assertEquals(voice, h.pendingVoice)
@@ -1596,6 +1594,30 @@ class CaptureFlowViewModelTest {
                 h.voices.repo.deletedPaths
                     .isEmpty(),
             )
+        }
+
+    @Test
+    fun `nothing saves while a voice sheet is open`() =
+        runTest {
+            val h = Harness()
+            h.viewModel.machine().setName("Walk")
+            recordTake(h)
+            h.viewModel.save(thenComplete = false)
+            runCurrent()
+            assertFalse(
+                h.viewModel.uiState.value.flow.isSaving,
+            )
+            h.voiceForm.keep()
+            runCurrent()
+            h.voiceForm.openListening()
+            h.viewModel.save(thenComplete = false)
+            runCurrent()
+            assertTrue(h.writes.saved.isEmpty())
+
+            h.voiceForm.closeListening()
+            h.viewModel.save(thenComplete = false)
+            advanceUntilIdle()
+            assertEquals(1, h.writes.saved.size)
         }
 
     /** The write, and what follows it for the photo and the voice, outlive the screen. */
