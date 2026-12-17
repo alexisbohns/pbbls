@@ -26,8 +26,7 @@ import com.android.tools.screenshot.PreviewTest
  *
  * Since #849 each one takes its screen's sealed `UiState` rather than a bag of
  * nullables and flags, so a preview now names the case it renders instead of
- * spelling it out as "not loading, did not fail, these rows". No reference PNG
- * moves: the rendered trees are identical.
+ * spelling it out as "not loading, did not fail, these rows".
  */
 private val sampleGlyph =
     PeerGlyph(
@@ -53,8 +52,7 @@ private val sampleInvite =
     ConnectionInvite(token = "iH8sK2mQ4tZ9pL3vB6nX1cR5wY7dF0gJ2kM", expiresAt = "2026-08-06T10:00:00+00:00")
 
 @PreviewTest
-// No `name`: it would land in the reference file name, and this render is
-// mapped to V-connections-list in apps/android/arkaik-shots.json by its stem.
+// No `name`: it would land in the render's file name.
 @Preview(showBackground = true)
 @PreviewLargeFont
 @Composable

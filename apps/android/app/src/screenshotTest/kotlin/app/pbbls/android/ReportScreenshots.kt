@@ -11,8 +11,7 @@ import com.android.tools.screenshot.PreviewTest
 
 /**
  * Render-to-view previews for the report screen (#839). They drive the
- * stateless [ReportContent], never the ViewModel-backed screen. References are
- * re-baselined by CI (the `rebaseline-screenshots` label), never locally.
+ * stateless [ReportContent], never the ViewModel-backed screen.
  */
 @Composable
 private fun ReportPreviewFrame(

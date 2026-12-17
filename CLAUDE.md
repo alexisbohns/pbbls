@@ -25,7 +25,7 @@ Turborepo + npm workspaces at the root. Web and admin deploy to Vercel (root dir
 | `npm run build --workspace=@pbbls/android` | Gradle via `scripts/gradle-if-sdk.sh` (no-ops without an SDK); `lint` = ktlint, `test` = unit tests |
 | `npm run db:* --workspace=packages/supabase` | Supabase CLI: `db:start`, `db:reset`, `db:types`, `db:push`, `db:migration:new`, … |
 
-There is no root `test` task. Tests: Vitest on web, Swift Testing on iOS (never XCTest), JUnit + screenshot previews on Android. Database contract harnesses live in `packages/supabase/scripts/` (`npm run db:verify --workspace=packages/supabase`) and run against the linked project — they are the proof for anything crossing a surface boundary. The four anon-only ones are a CI gate; `verify-account-purge.ts` needs the service role and stays a manual run.
+There is no root `test` task. Tests: Vitest on web, Swift Testing on iOS (never XCTest), JUnit + Robolectric on Android. Native screenshots render on demand only (`ios-renders.yml`, `android-renders.yml`); no pixel gate. Database contract harnesses live in `packages/supabase/scripts/` (`npm run db:verify --workspace=packages/supabase`) and run against the linked project — they are the proof for anything crossing a surface boundary. The four anon-only ones are a CI gate; `verify-account-purge.ts` needs the service role and stays a manual run.
 
 ## Before you start
 

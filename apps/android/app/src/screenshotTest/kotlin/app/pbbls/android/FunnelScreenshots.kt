@@ -98,8 +98,7 @@ fun AuthScreenSignup() {
 
 /**
  * The onboarding (#1510), one preview per step over fixed states, in light, dark, French and at the
- * largest font scale. `OnboardingPromise` (light, default size, English) fills the view's slot in
- * `arkaik-shots.json`.
+ * largest font scale.
  */
 @Composable
 private fun OnboardingStepPreview(state: OnboardingUiState) {

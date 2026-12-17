@@ -3,18 +3,17 @@ package app.pbbls.android
 import androidx.compose.ui.tooling.preview.Preview
 
 /*
- * Shared preview variants for the screenshot-validation gate (#847).
+ * Shared preview variants for the on-demand screenshot renders (#847).
  *
- * The suite's baseline is one device at `fontScale = 1.0` in `en`, which is
+ * The default render is one device at `fontScale = 1.0` in `en`, which is
  * exactly the configuration that never renders the two failure modes the app
  * actually ships: a fixed-height control clipping its label at an accessibility
  * font scale, and a French string overflowing a row sized for its English
  * sibling. These multipreview annotations add those two axes to a preview
  * without duplicating its body — stacking one on an existing `@PreviewTest`
- * function emits an extra reference PNG and leaves the original's file name
- * untouched, so adding a variant never re-baselines what was already there.
+ * function emits an extra PNG and leaves the original's file name untouched.
  *
- * Only the extremes are rendered. Every variant doubles the committed baseline,
+ * Only the extremes are rendered. Every variant doubles the render time,
  * and 1.5x has never been the scale that breaks a layout 2.0x leaves intact —
  * the intermediate scales in `androidx`'s own `@PreviewFontScale` would cost
  * five more PNGs per preview to tell us nothing new.

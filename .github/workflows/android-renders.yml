@@ -1,0 +1,58 @@
+name: Android renders (on demand)
+
+# Renders every @PreviewTest composable in apps/android/app/src/screenshotTest/
+# to PNG and uploads them as a workflow artifact. Nothing is compared and
+# nothing is committed: since 2026-12-17 the renders are a way to look at screens
+# without a device, not a gate (decision log, "The native reference renders are
+# an on-demand tool"). android.yml compiles the previews on every PR.
+#
+# Run it from the Actions tab on any ref. The renders come off the runner, the
+# same renderer whatever machine asked for them; a local
+# `./gradlew updateDebugScreenshotTest` works too and lands in the same
+# git-ignored folder.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: android-renders-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    name: Render the Android previews
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          validate-wrappers: true
+
+      # Nothing rendered reads AppEnvironment, so the previews need no secrets.
+      - name: Render the previews
+        working-directory: apps/android
+        run: ./gradlew updateDebugScreenshotTest
+
+      - name: Count the renders
+        run: |
+          count=$(find apps/android/app/src/screenshotTestDebug/reference -name '*.png' 2>/dev/null | wc -l | tr -d ' ')
+          echo "$count PNGs rendered." | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the renders
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-renders
+          path: apps/android/app/src/screenshotTestDebug/reference/**
+          if-no-files-found: error
+          retention-days: 14
