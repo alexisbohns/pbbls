@@ -14,22 +14,22 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func cover(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(try Self.cover(), named: "cover",
+            ReferenceImage.renderAndSave(try Self.cover(), named: "cover",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
         @Test
         func coverAx2() throws {
-            ReferenceImage.assertMatches(try Self.cover(), named: "cover",
+            ReferenceImage.renderAndSave(try Self.cover(), named: "cover",
                                          config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func sections(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(try Self.weeksAndMilestones(), named: "weeks-milestones",
+            ReferenceImage.renderAndSave(try Self.weeksAndMilestones(), named: "weeks-milestones",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
-            ReferenceImage.assertMatches(try Self.personsAndDomains(), named: "persons-domains",
+            ReferenceImage.renderAndSave(try Self.personsAndDomains(), named: "persons-domains",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
@@ -37,8 +37,8 @@ extension References {
         @Test
         func sectionsAx2() throws {
             let config = ReferenceConfig(scheme: .paper, dynamicType: .accessibility2)
-            ReferenceImage.assertMatches(try Self.weeksAndMilestones(), named: "weeks-milestones", config: config)
-            ReferenceImage.assertMatches(try Self.personsAndDomains(), named: "persons-domains", config: config)
+            ReferenceImage.renderAndSave(try Self.weeksAndMilestones(), named: "weeks-milestones", config: config)
+            ReferenceImage.renderAndSave(try Self.personsAndDomains(), named: "persons-domains", config: config)
         }
 
         @Test(arguments: [MonthSection.persons, .gem, .domains])
@@ -52,7 +52,7 @@ extension References {
                 let schemes: [ReferenceScheme] = view == .circle ? ReferenceScheme.allCases : [.paper]
                 for scheme in schemes {
                     let locales: Set<ReferenceLocale> = scheme == .paper && view == .circle ? [.en, .fr] : [.en]
-                    ReferenceImage.assertMatches(page, named: "sheet-\(tab.rawValue)-\(view.rawValue)",
+                    ReferenceImage.renderAndSave(page, named: "sheet-\(tab.rawValue)-\(view.rawValue)",
                                                  config: ReferenceConfig(scheme: scheme, locales: locales))
                 }
             }

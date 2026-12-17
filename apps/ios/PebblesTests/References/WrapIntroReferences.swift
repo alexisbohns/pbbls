@@ -21,7 +21,7 @@ extension References {
                 .padding(.bottom, 24)
                 .background(Color.pebbles.surface)
                 .environment(\.introClock, clock)
-            ReferenceImage.assertMatches(view, named: "intro-garland-half", config: ReferenceConfig(scheme: .paper))
+            ReferenceImage.renderAndSave(view, named: "intro-garland-half", config: ReferenceConfig(scheme: .paper))
         }
 
         /// The persons with the first ring half drawn: the first glyph and name up, the rest to come.
@@ -37,7 +37,7 @@ extension References {
                 .padding(.bottom, 24)
                 .background(Color.pebbles.surface)
                 .environment(\.introClock, clock)
-            ReferenceImage.assertMatches(view, named: "intro-persons-ring", config: ReferenceConfig(scheme: .paper))
+            ReferenceImage.renderAndSave(view, named: "intro-persons-ring", config: ReferenceConfig(scheme: .paper))
         }
 
         /// The gem half way through its second family: the first lit, the second lighting, the rest blank.
@@ -58,7 +58,7 @@ extension References {
                 .padding(.bottom, 24)
                 .background(Color.pebbles.surface)
                 .environment(\.introClock, clock)
-            ReferenceImage.assertMatches(view, named: "intro-gem-second-family",
+            ReferenceImage.renderAndSave(view, named: "intro-gem-second-family",
                                          config: ReferenceConfig(scheme: .paper))
         }
     }

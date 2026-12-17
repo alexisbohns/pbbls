@@ -87,13 +87,13 @@ extension References {
         /// Nothing recorded yet: the record key is the only one lit, Keep waits.
         @Test(arguments: ReferenceScheme.allCases)
         func sheetReady(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.sheet(.idle, phase: .empty), named: "sheetReady",
+            ReferenceImage.renderAndSave(Self.sheet(.idle, phase: .empty), named: "sheetReady",
                                          config: Self.config(scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func sheetRecording(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.sheet(.recording, phase: .recording, elapsed: 18),
+            ReferenceImage.renderAndSave(Self.sheet(.recording, phase: .recording, elapsed: 18),
                                          named: "sheetRecording", config: Self.config(scheme))
         }
 
@@ -101,57 +101,57 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func sheetReview(scheme: ReferenceScheme) {
             let recorded = RecordedVoice(fileURL: URL(fileURLWithPath: "/dev/null"), durationMs: 17_000)
-            ReferenceImage.assertMatches(Self.sheet(.finished(recorded), phase: .recorded, duration: 17),
+            ReferenceImage.renderAndSave(Self.sheet(.finished(recorded), phase: .recorded, duration: 17),
                                          named: "sheetReview", config: Self.config(scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func sheetDenied(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.sheet(.denied, phase: .denied), named: "sheetDenied",
+            ReferenceImage.renderAndSave(Self.sheet(.denied, phase: .denied), named: "sheetDenied",
                                          config: Self.config(scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func chipSaved(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.chip(upload: nil), named: "chipSaved", config: Self.config(scheme))
+            ReferenceImage.renderAndSave(Self.chip(upload: nil), named: "chipSaved", config: Self.config(scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func chipUploading(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.chip(upload: .uploading), named: "chipUploading",
+            ReferenceImage.renderAndSave(Self.chip(upload: .uploading), named: "chipUploading",
                                          config: Self.config(scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func chipFailed(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.chip(upload: .failed), named: "chipFailed",
+            ReferenceImage.renderAndSave(Self.chip(upload: .failed), named: "chipFailed",
                                          config: Self.config(scheme))
         }
 
         /// A saved voice in the edit form's listening sheet: the machine, then Remove.
         @Test(arguments: ReferenceScheme.allCases)
         func listeningRecorded(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.listeningSheet(phase: .recorded), named: "listeningRecorded",
+            ReferenceImage.renderAndSave(Self.listeningSheet(phase: .recorded), named: "listeningRecorded",
                                          config: Self.config(scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func listeningPlaying(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.listeningSheet(phase: .playing, elapsed: 17),
+            ReferenceImage.renderAndSave(Self.listeningSheet(phase: .playing, elapsed: 17),
                                          named: "listeningPlaying", config: Self.config(scheme))
         }
 
         /// A failed upload: the wording and a tonal Retry under the machine.
         @Test(arguments: ReferenceScheme.allCases)
         func listeningFailed(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.listeningSheet(phase: .uploadFailed, upload: .failed),
+            ReferenceImage.renderAndSave(Self.listeningSheet(phase: .uploadFailed, upload: .failed),
                                          named: "listeningFailed", config: Self.config(scheme))
         }
 
         /// The moment page: nothing to redo or remove, the redo key is dead.
         @Test
         func listeningReadOnly() {
-            ReferenceImage.assertMatches(Self.listeningSheet(phase: .recorded, withControls: false),
+            ReferenceImage.renderAndSave(Self.listeningSheet(phase: .recorded, withControls: false),
                                          named: "listeningReadOnly", config: ReferenceConfig(scheme: .paper))
         }
     }

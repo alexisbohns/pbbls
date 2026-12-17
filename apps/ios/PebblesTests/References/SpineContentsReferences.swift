@@ -19,7 +19,7 @@ extension References {
                 .padding(.bottom, 24)
                 .frame(width: ReferenceConfig.phoneWidth)
                 .background(Color.pebbles.surface)
-            ReferenceImage.assertMatches(view, named: "contents",
+            ReferenceImage.renderAndSave(view, named: "contents",
                                          config: ReferenceConfig(scheme: scheme, locales: [.en, .fr]))
         }
 
@@ -46,7 +46,7 @@ extension References {
             }
             .padding(24)
             .background(Color.pebbles.surface)
-            ReferenceImage.assertMatches(view, named: "seals", config: ReferenceConfig(scheme: scheme, width: nil))
+            ReferenceImage.renderAndSave(view, named: "seals", config: ReferenceConfig(scheme: scheme, width: nil))
         }
     }
 }

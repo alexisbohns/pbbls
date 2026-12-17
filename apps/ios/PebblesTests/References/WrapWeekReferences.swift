@@ -27,7 +27,7 @@ extension References {
             }
             .padding(.bottom, 16)
             .background(Color.pebbles.surface)
-            ReferenceImage.assertMatches(view, named: "lines",
+            ReferenceImage.renderAndSave(view, named: "lines",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
@@ -42,14 +42,14 @@ extension References {
             }
             .fixedSize()
             .background(Color.pebbles.surface)
-            ReferenceImage.assertMatches(view, named: "tiles",
+            ReferenceImage.renderAndSave(view, named: "tiles",
                                          config: ReferenceConfig(scheme: scheme, locales: locales, width: nil))
         }
 
         @Test
         func tilesAx2() async throws {
             let page = try await Self.page()
-            ReferenceImage.assertMatches(Self.tileRow(F.weekWrap(live: false), page: page)
+            ReferenceImage.renderAndSave(Self.tileRow(F.weekWrap(live: false), page: page)
                                             .background(Color.pebbles.surface), named: "tiles",
                                          config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2,
                                                                  width: nil))
@@ -65,7 +65,7 @@ extension References {
                 .background(Color.pebbles.surface)
             for scheme in ReferenceScheme.allCases {
                 let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-                ReferenceImage.assertMatches(view, named: "sheet-\(tile.rawValue)",
+                ReferenceImage.renderAndSave(view, named: "sheet-\(tile.rawValue)",
                                              config: ReferenceConfig(scheme: scheme, locales: locales))
             }
         }
@@ -84,7 +84,7 @@ extension References {
             }
             .frame(width: ReferenceConfig.phoneWidth, alignment: .topLeading)
             .background(Color.pebbles.surface)
-            ReferenceImage.assertMatches(view, named: "invitation",
+            ReferenceImage.renderAndSave(view, named: "invitation",
                                          config: ReferenceConfig(scheme: .paper, locales: [.en, .fr]))
         }
 

@@ -13,13 +13,13 @@ extension References {
     struct SpineSeamReferences {
         @Test(arguments: ReferenceScheme.allCases)
         func seams(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(SeamsFixture(), named: "seams",
+            ReferenceImage.renderAndSave(SeamsFixture(), named: "seams",
                                          config: ReferenceConfig(scheme: scheme, locales: [.en, .fr]))
         }
 
         @Test
         func seamsAx2() {
-            ReferenceImage.assertMatches(StillDaysFixture(), named: "seams",
+            ReferenceImage.renderAndSave(StillDaysFixture(), named: "seams",
                                          config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
         }
     }

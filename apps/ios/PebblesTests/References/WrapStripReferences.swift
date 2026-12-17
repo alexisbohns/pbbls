@@ -14,13 +14,13 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func strip(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(try Self.row(), named: "strip",
+            ReferenceImage.renderAndSave(try Self.row(), named: "strip",
                                          config: ReferenceConfig(scheme: scheme, locales: locales, width: nil))
         }
 
         @Test
         func stripAx2() throws {
-            ReferenceImage.assertMatches(try Self.row(), named: "strip",
+            ReferenceImage.renderAndSave(try Self.row(), named: "strip",
                                          config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2,
                                                                  width: nil))
         }
@@ -47,7 +47,7 @@ extension References {
             .frame(width: 2 * 322, height: 2 * 100, alignment: .topLeading)
             .padding(24)
             .background(Color.pebbles.surface)
-            ReferenceImage.assertMatches(view, named: "marks", config: ReferenceConfig(scheme: scheme, width: nil))
+            ReferenceImage.renderAndSave(view, named: "marks", config: ReferenceConfig(scheme: scheme, width: nil))
         }
 
         private static func row() throws -> some View {

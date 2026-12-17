@@ -111,10 +111,9 @@ jobs:
     # karma pastille compiles `.glassEffect` behind an `if #available(iOS 26, *)`
     # guard, which needs the iOS 26 SDK to build at all.
     runs-on: macos-26
-    # The reference images depend on the simulator runtime, so the whole test
-    # job runs on one pinned device and runtime (#1159): iPhone 17 on iOS 26.2,
-    # the runtime Xcode 26.3's SDK targets on this image. Moving either is a
-    # deliberate PR that re-baselines every reference in one reviewed commit.
+    # One pinned device and runtime (#1159): iPhone 17 on iOS 26.2, the runtime
+    # Xcode 26.3's SDK targets on this image, so two runs of the suite compare.
+    # ios-renders.yml carries the same pins; change them together.
     env:
       SIM_DEVICE: iPhone 17
       SIM_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-26-2
@@ -175,9 +174,9 @@ jobs:
         working-directory: apps/ios
         run: swiftlint
 
-      # Pinned, not resolved: a reference rendered on whatever iPhone the image
-      # carries makes a drift impossible to bisect. Fails loudly when the image
-      # drops the pin, like the Xcode check above.
+      # Pinned, not resolved: a suite run on whatever iPhone the image carries
+      # makes a drift impossible to bisect. Fails loudly when the image drops the
+      # pin, like the Xcode check above.
       - name: Resolve the pinned simulator
         id: sim
         run: |
@@ -186,7 +185,7 @@ jobs:
           devices = json.load(sys.stdin)["devices"].get(os.environ["SIM_RUNTIME"], [])
           match = [d["udid"] for d in devices if d["name"] == os.environ["SIM_DEVICE"]]
           if not match:
-              raise SystemExit("%s on %s is gone from the runner image; raise the pin in its own PR and re-baseline" % (os.environ["SIM_DEVICE"], os.environ["SIM_RUNTIME"]))
+              raise SystemExit("%s on %s is gone from the runner image; raise the pin in its own PR" % (os.environ["SIM_DEVICE"], os.environ["SIM_RUNTIME"]))
           print(match[0])
           ')
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
@@ -194,6 +193,8 @@ jobs:
 
       # CODE_SIGNING_ALLOWED=NO because project.yml carries a DEVELOPMENT_TEAM
       # and the runner holds no identity; a simulator build needs neither.
+      # The reference renders compile here but skip themselves: they run on
+      # demand only (ios-renders.yml), never as a gate.
       - name: Run tests
         working-directory: apps/ios
         run: |
@@ -213,25 +214,6 @@ jobs:
         working-directory: apps/ios
         run: node Scripts/generate-licenses.mjs --check
 
-      # `String(localized:)` ignores the SwiftUI environment, so French is a
-      # second process-level pass over the references only. Each reference
-      # declares its locales and returns without a check in the other pass.
-      # It runs even when the English pass failed, so one round trip uploads
-      # both locales' diffs; it still needs the pinned simulator.
-      - name: French references
-        if: ${{ !cancelled() && steps.sim.outcome == 'success' }}
-        working-directory: apps/ios
-        run: |
-          xcodebuild test-without-building \
-            -scheme Pebbles \
-            -destination "id=${{ steps.sim.outputs.udid }}" \
-            -derivedDataPath build \
-            -testLanguage fr \
-            -testRegion FR \
-            -only-testing:PebblesTests/References \
-            -quiet \
-            CODE_SIGNING_ALLOWED=NO
-
       # The .xcresult is the readable account of which @Test failed, and -quiet
       # keeps the log short enough to be worth reading. Kept only on a red run;
       # -derivedDataPath above is what makes the location predictable.
@@ -241,16 +223,4 @@ jobs:
         with:
           name: xcresult
           path: apps/ios/build/Logs/Test/*.xcresult
-          if-no-files-found: ignore
-
-      # <name>.actual.png and <name>.diff.png (differing pixels in magenta) for
-      # every reference that moved. A change that moves pixels on purpose is
-      # re-baselined with the `rebaseline-ios-screenshots` label; never widen
-      # ReferenceImage.threshold instead.
-      - name: Upload reference diffs
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: ios-reference-diffs
-          path: apps/ios/build/reference-diffs/**
           if-no-files-found: ignore

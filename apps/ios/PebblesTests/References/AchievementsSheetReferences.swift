@@ -52,9 +52,9 @@ extension References {
         /// ready mark under the title rather than over it.
         @Test
         func sheetsAx2() throws {
-            ReferenceImage.assertMatches(try Self.readyExplorer(), named: "sheet-explorer-ready",
+            ReferenceImage.renderAndSave(try Self.readyExplorer(), named: "sheet-explorer-ready",
                                          config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
-            ReferenceImage.assertMatches(try Self.sheet(.year(2026)), named: "sheet-year-2026",
+            ReferenceImage.renderAndSave(try Self.sheet(.year(2026)), named: "sheet-year-2026",
                                          config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
         }
 
@@ -63,7 +63,7 @@ extension References {
             for sheet in Self.sheets {
                 let french = sheet == .emotions || sheet == .year(2026)
                 let locales: Set<ReferenceLocale> = scheme == .paper && french ? [.en, .fr] : [.en]
-                ReferenceImage.assertMatches(try Self.sheet(sheet), named: "sheet-\(sheet.id)",
+                ReferenceImage.renderAndSave(try Self.sheet(sheet), named: "sheet-\(sheet.id)",
                                              config: ReferenceConfig(scheme: scheme, locales: locales))
             }
         }

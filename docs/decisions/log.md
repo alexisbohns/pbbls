@@ -2132,3 +2132,21 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** The exception is for this one object: controls around it, and new ones elsewhere, stay stock. A change to the magnéto on one phone is owed on the other. A spoken GPS prompt is heard over a voice rather than pausing it. The bucket's delete guard (2026-12-08) is relied on when a save gets no answer. Media3 was left out: one short local file does not need it.
 - **Supersedes / Superseded-by:** none; narrows the stock Material 3 controls divergence (#854) for this one object.
 - **Refs:** #1729, `docs/superpowers/specs/2026-12-17-android-voice-notes-design.md`, `apps/android/app/src/main/kotlin/app/pbbls/android/features/path/voice/`, `core/data/voice/VoiceAudioFocus.kt`.
+
+## 2026-12-17 — The native reference renders are an on-demand tool, not a gate (#1780)
+
+- **Status:** taken
+- **Scope:** ios, android, quality
+- **Context:** Android's screenshot gate (#847) stood in for a device the maintainer did not have. The iOS gate (#1159) followed, to answer an audit and to keep a record of every screen. Between 2026-11-01 and 2026-12-17 the two gates went red 126 times over 64 PRs. Nearly all of those ended in a bot re-baseline because the PR had changed the UI on purpose; two or three were real regressions. Nobody read the image diffs, so a re-baseline accepted every moved pixel, wanted or not. The references weighed 220 MB in the tree and added 175–200 MB of PNG history a month. The renders took about 13 of the iOS test job's 20 minutes and 5 of Android's 25.
+- **Decision:**
+  - No pull request or push gates on rendered pixels, on either surface, and no reference image is committed.
+  - The render code stays, and CI still compiles it: iOS `PebblesTests/References/` (`ReferenceImage.renderAndSave`, skipped unless `PBBLS_RECORD_REFERENCES=1`, written to `apps/ios/build/references/`), Android `src/screenshotTest/` (`@PreviewTest`). `ios-renders.yml` and `android-renders.yml` render on demand and upload the PNGs as an artifact.
+  - The device pass is the visual check, in large text and in French where a screen reflows.
+- **Why:** The maintainer now tests on a Pixel 8 and an iPhone 15 and never read the diffs. A gate nobody reads is a ritual: label, re-baseline, approve, a round trip of 30 to 65 minutes per UI change. The record of every screen moves to Arkaik, which will take screenshots of the screens a change touches.
+- **Consequences:**
+  - A visual regression is caught on a device or not at all. The tests that assert behaviour (Swift Testing, Robolectric) are unchanged.
+  - The `rebaseline-ios-screenshots` and `rebaseline-screenshots` labels do nothing any more. The Arkaik map keeps the Android screenshots it already recorded; new ones wait for direct upload, so `android-screenshots-record.yml` and its manifest are gone.
+  - The PNG history (about 500 MB) stays: rewriting it would break every open branch and worktree.
+  - Whatever the Kritik audit scored on a visual gate is updated in Arkaik, not here.
+- **Supersedes / Superseded-by:** Supersedes the screenshot-gate half of **2026-09-26 — Android tests run Compose UI on Robolectric and gate on screenshots (#847, #857)** and **2026-10-20 — iOS reference images: a hand-rolled ImageRenderer gate, rendered on CI only (#1159)**. The pins of both stay with the renders.
+- **Refs:** #847, #1159, `.github/workflows/ios-renders.yml`, `.github/workflows/android-renders.yml`, `apps/ios/PebblesTests/References/Support/ReferenceImage.swift`, `apps/android/app/src/screenshotTest/`.

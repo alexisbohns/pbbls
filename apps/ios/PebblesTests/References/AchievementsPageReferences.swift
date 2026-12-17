@@ -45,25 +45,25 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func page(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(try Self.page("design-fixture"), named: "page",
+            ReferenceImage.renderAndSave(try Self.page("design-fixture"), named: "page",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
         @Test
         func pageAx2() throws {
-            ReferenceImage.assertMatches(try Self.page("design-fixture"), named: "page",
+            ReferenceImage.renderAndSave(try Self.page("design-fixture"), named: "page",
                                          config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func newUser(scheme: ReferenceScheme) throws {
-            ReferenceImage.assertMatches(try Self.page("new-user"), named: "new-user",
+            ReferenceImage.renderAndSave(try Self.page("new-user"), named: "new-user",
                                          config: ReferenceConfig(scheme: scheme))
         }
 
         @Test
         func readyMark() throws {
-            ReferenceImage.assertMatches(try Self.ready(), named: "ready", config: ReferenceConfig(scheme: .paper))
+            ReferenceImage.renderAndSave(try Self.ready(), named: "ready", config: ReferenceConfig(scheme: .paper))
         }
     }
 }

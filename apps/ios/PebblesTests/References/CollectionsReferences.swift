@@ -25,19 +25,19 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func collectionsNote(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(Self.card(), named: "collectionsNote",
+            ReferenceImage.renderAndSave(Self.card(), named: "collectionsNote",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
         @Test func collectionsNoteAx2() throws {
-            ReferenceImage.assertMatches(Self.card(), named: "collectionsNote",
+            ReferenceImage.renderAndSave(Self.card(), named: "collectionsNote",
                                          config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func collectionsFootnote(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(Self.footnote(), named: "collectionsFootnote",
+            ReferenceImage.renderAndSave(Self.footnote(), named: "collectionsFootnote",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
     }

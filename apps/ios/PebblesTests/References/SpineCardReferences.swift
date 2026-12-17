@@ -13,12 +13,12 @@ extension References {
     struct SpineCardReferences {
         @Test(arguments: ReferenceScheme.allCases)
         func ratios(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(cards([1, 4, 7, 9]), named: "ratios", config: ReferenceConfig(scheme: scheme))
+            ReferenceImage.renderAndSave(cards([1, 4, 7, 9]), named: "ratios", config: ReferenceConfig(scheme: scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func states(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(cards([13, 15]), named: "states",
+            ReferenceImage.renderAndSave(cards([13, 15]), named: "states",
                                          config: ReferenceConfig(scheme: scheme, locales: [.en, .fr]))
         }
 

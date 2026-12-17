@@ -22,7 +22,7 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func peopleNoPebbles(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(Self.view(.noPebbles), named: "peopleNoPebbles",
+            ReferenceImage.renderAndSave(Self.view(.noPebbles), named: "peopleNoPebbles",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
@@ -32,7 +32,7 @@ extension References {
             let prompts = PeoplePrompts(pebbles: payload.pebbles, souls: 0,
                                         prompts: payload.prompts, skipped: payload.skipped)
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(Self.view(PeopleOnboardingState.make(prompts, dismissed: false)),
+            ReferenceImage.renderAndSave(Self.view(PeopleOnboardingState.make(prompts, dismissed: false)),
                                          named: "peopleNoSouls",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
@@ -40,7 +40,7 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func peopleFewSouls(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(Self.view(PeopleOnboardingState.make(try Self.verbatim(), dismissed: false)),
+            ReferenceImage.renderAndSave(Self.view(PeopleOnboardingState.make(try Self.verbatim(), dismissed: false)),
                                          named: "peopleFewSouls",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
@@ -60,7 +60,7 @@ extension References {
             .environment(ReferenceDataService(client: supabase.client))
             .environment(AchievementsService(client: supabase.client))
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(view, named: "peopleTabWithPrompts",
+            ReferenceImage.renderAndSave(view, named: "peopleTabWithPrompts",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
     }

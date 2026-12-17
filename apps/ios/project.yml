@@ -113,14 +113,13 @@ targets:
     platform: iOS
     deploymentTarget: "17.0"
     sources:
-      # The reference PNGs are read and written through #filePath (the
-      # simulator shares the host filesystem), never from the bundle. Left in,
-      # XcodeGen copies them as resources, and two suites with the same file
-      # name would collide ("Multiple commands produce").
+      # Fixture files are read through #filePath (the simulator shares the host
+      # filesystem), never from the bundle. Left in, XcodeGen copies them as
+      # resources, and two files with the same name would collide ("Multiple
+      # commands produce").
       - path: PebblesTests
         excludes:
-          - "References/__References__/**"
-          # The Spine fixture photos are read through #filePath too (SpineFixturePhotos).
+          # The Spine fixture photos (SpineFixturePhotos).
           - "Spine/Fixtures/**"
           # The achievements payload fixtures are read through #filePath too (AchievementsFixtures).
           - "Achievements/Fixtures/**"

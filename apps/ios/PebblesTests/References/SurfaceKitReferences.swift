@@ -67,7 +67,7 @@ extension References {
 
         @Test(arguments: ReferenceScheme.allCases)
         func stones(scheme: ReferenceScheme) throws {
-            ReferenceImage.assertMatches(Self.stones(), named: "stones", config: ReferenceConfig(scheme: scheme))
+            ReferenceImage.renderAndSave(Self.stones(), named: "stones", config: ReferenceConfig(scheme: scheme))
         }
 
         /// A card holding text, with room for its shadow, and the box.
@@ -94,7 +94,7 @@ extension References {
 
         @Test(arguments: ReferenceScheme.allCases)
         func cardAndBox(scheme: ReferenceScheme) throws {
-            ReferenceImage.assertMatches(Self.cardAndBox(), named: "cardAndBox",
+            ReferenceImage.renderAndSave(Self.cardAndBox(), named: "cardAndBox",
                                          config: ReferenceConfig(scheme: scheme))
         }
 
@@ -113,7 +113,7 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func sectionHeads(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(Self.sectionHeads(), named: "sectionHeads",
+            ReferenceImage.renderAndSave(Self.sectionHeads(), named: "sectionHeads",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
@@ -128,11 +128,11 @@ extension References {
 
         @Test(arguments: ReferenceScheme.allCases)
         func linkRows(scheme: ReferenceScheme) throws {
-            ReferenceImage.assertMatches(Self.linkRows(), named: "linkRows", config: ReferenceConfig(scheme: scheme))
+            ReferenceImage.renderAndSave(Self.linkRows(), named: "linkRows", config: ReferenceConfig(scheme: scheme))
         }
 
         @Test func linkRowsAx2() throws {
-            ReferenceImage.assertMatches(Self.linkRows(), named: "linkRows",
+            ReferenceImage.renderAndSave(Self.linkRows(), named: "linkRows",
                                          config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
         }
     }

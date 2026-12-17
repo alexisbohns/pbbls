@@ -43,7 +43,7 @@ extension References {
 
         @Test(arguments: ReferenceScheme.allCases)
         func figures(scheme: ReferenceScheme) throws {
-            ReferenceImage.assertMatches(try Self.figures(), named: "figures",
+            ReferenceImage.renderAndSave(try Self.figures(), named: "figures",
                                          config: ReferenceConfig(scheme: scheme, width: nil))
         }
     }

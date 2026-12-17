@@ -13,6 +13,7 @@ Native iOS app for Pebbles. SwiftUI, iOS 17+, iPhone-only.
 - **Use `@Observable` not `ObservableObject`.** It's the iOS 17 replacement and works with `@Environment(Type.self)` injection.
 - **Use Swift Testing not XCTest.** `@Suite`, `@Test`, `#expect`. New code goes in `PebblesTests/` using the `Testing` module.
 - **No UI tests for now.** Add a `PebblesUITests` target in a dedicated PR when smoke tests are actually needed.
+- **Reference renders are a tool, not a gate.** `PebblesTests/References/` renders named views through `ReferenceImage.renderAndSave`. The suites skip themselves unless `PBBLS_RECORD_REFERENCES=1` (`TEST_RUNNER_PBBLS_RECORD_REFERENCES=1` through xcodebuild), and write to the git-ignored `build/references/`. `ios-renders.yml` renders them on CI on demand. Never commit a render.
 - **Use `os.Logger` not `print`.** When async operations land, every error path logs — mirror the web-side discipline that silent failures are bugs.
 - **Use `.task { ... }` for view-scoped async work.** It cancels automatically when the view disappears. Don't kick off `Task { ... }` from `.onAppear` without a reason.
 - **Colours are generated.** `npm run generate:colors` writes `Assets.xcassets/M3/` and `Shared/Theme/PebblesColors.swift` from Android's `ColorSchemes.kt`. Feature code uses `Color.pebbles.<role>` only, and `ThemeLiteralsTests` fails on anything else.

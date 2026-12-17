@@ -12,15 +12,15 @@ extension References {
     struct HeldCardBareReferences {
         @Test(arguments: ReferenceScheme.allCases)
         func bare(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(HeldCardPrintStill(), named: "bare-photo",
+            ReferenceImage.renderAndSave(HeldCardPrintStill(), named: "bare-photo",
                                          config: ReferenceConfig(scheme: scheme, locales: [.en, .fr]))
-            ReferenceImage.assertMatches(HeldCardPrintStill(bare: HeldCardFixtures.f4NoPhoto), named: "bare-plain",
+            ReferenceImage.renderAndSave(HeldCardPrintStill(bare: HeldCardFixtures.f4NoPhoto), named: "bare-plain",
                                          config: ReferenceConfig(scheme: scheme))
         }
 
         @Test
         func bareLargestType() {
-            ReferenceImage.assertMatches(HeldCardPrintStill(bare: HeldCardFixtures.f4NoPhoto), named: "bare-plain",
+            ReferenceImage.renderAndSave(HeldCardPrintStill(bare: HeldCardFixtures.f4NoPhoto), named: "bare-plain",
                                          config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
         }
 
@@ -28,7 +28,7 @@ extension References {
         /// place, and the page keeps no empty photo slot.
         @Test(arguments: ReferenceScheme.allCases)
         func bareVoiceOnly(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(
+            ReferenceImage.renderAndSave(
                 HeldCardPrintStill(bare: HeldCardFixtures.f4VoiceOnly, voicePlayback: VoicePlayback()),
                 named: "bare-voice-only", config: ReferenceConfig(scheme: scheme, locales: [.en, .fr]))
         }
@@ -41,14 +41,14 @@ extension References {
             let player = VoicePlayer()
             await player.load(storagePath: "u/v/voice.m4a", repo: repo)
             #expect(player.state == .unavailable)
-            ReferenceImage.assertMatches(
+            ReferenceImage.renderAndSave(
                 HeldCardPrintStill(bare: HeldCardFixtures.f4VoiceOnly, voicePlayback: VoicePlayback(player: player)),
                 named: "bare-voice-unavailable", config: ReferenceConfig(scheme: scheme, locales: [.en, .fr]))
         }
 
         @Test(arguments: [0.2, 0.5, 0.9])
         func print(t: Double) {
-            ReferenceImage.assertMatches(HeldCardPrintStill(t: t), named: "print-\(Int(t * 100))",
+            ReferenceImage.renderAndSave(HeldCardPrintStill(t: t), named: "print-\(Int(t * 100))",
                                          config: ReferenceConfig(scheme: .paper))
         }
     }

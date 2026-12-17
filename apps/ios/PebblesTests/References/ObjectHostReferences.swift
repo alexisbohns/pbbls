@@ -13,18 +13,18 @@ extension References {
     struct ObjectHostReferences {
         @Test(arguments: ReferenceScheme.allCases)
         func spineStub(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(SpineStubs(), named: "spine-stub", config: ReferenceConfig(scheme: scheme))
+            ReferenceImage.renderAndSave(SpineStubs(), named: "spine-stub", config: ReferenceConfig(scheme: scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func heldStubRecto(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(held(progress: 0), named: "held-stub-recto",
+            ReferenceImage.renderAndSave(held(progress: 0), named: "held-stub-recto",
                                          config: ReferenceConfig(scheme: scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func heldStubVerso(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(held(progress: 1), named: "held-stub-verso",
+            ReferenceImage.renderAndSave(held(progress: 1), named: "held-stub-verso",
                                          config: ReferenceConfig(scheme: scheme))
         }
 

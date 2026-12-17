@@ -16,19 +16,19 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func verso(scheme: ReferenceScheme) async throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(try await stack(.verso), named: "verso",
+            ReferenceImage.renderAndSave(try await stack(.verso), named: "verso",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
         @Test
         func versoAx2() async throws {
-            ReferenceImage.assertMatches(try await stack(.verso), named: "verso",
+            ReferenceImage.renderAndSave(try await stack(.verso), named: "verso",
                                          config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func mouth(scheme: ReferenceScheme) async throws {
-            ReferenceImage.assertMatches(try await stack(.closing), named: "mouth",
+            ReferenceImage.renderAndSave(try await stack(.closing), named: "mouth",
                                          config: ReferenceConfig(scheme: scheme))
         }
 
@@ -38,7 +38,7 @@ extension References {
             let august = MomentSummary(id: UUID(), name: "Late August", happenedAt: Vectors.at("2026-08-26T10:00:00Z"),
                                        createdAt: Vectors.at("2026-08-26T10:00:00Z"), firstSnapPath: nil, pebble: nil)
             let week = WeekRollBuilder.weekStart(for: august.happenedAt, calendar: F.calendar)
-            ReferenceImage.assertMatches(try await stack(.closing, extra: [august], week: week), named: "mouthPast",
+            ReferenceImage.renderAndSave(try await stack(.closing, extra: [august], week: week), named: "mouthPast",
                                          config: ReferenceConfig(scheme: scheme))
         }
 
@@ -47,7 +47,7 @@ extension References {
             let model = PathModel(calendar: F.calendar, now: { F.today })
             await model.load { [] }
             let page = try #require(model.page(for: F.weekStart))
-            ReferenceImage.assertMatches(SpineWeekStack(context: F.context(model, page: page)), named: "empty",
+            ReferenceImage.renderAndSave(SpineWeekStack(context: F.context(model, page: page)), named: "empty",
                                          config: ReferenceConfig(scheme: scheme, locales: [.en, .fr]))
         }
 

@@ -6,48 +6,26 @@ import Testing
 import UIKit
 import UniformTypeIdentifiers
 
-/// The iOS reference-image gate (#1159). Renders a view with `ImageRenderer`,
-/// compares it pixel for pixel with a committed PNG, and records a new PNG only
+/// The iOS reference renders (#1159). Renders a named view with `ImageRenderer`
+/// under fixed pins and writes it as a PNG to `apps/ios/build/references/<Suite>/`
 /// when the process sees `PBBLS_RECORD_REFERENCES=1` (xcodebuild passes it in as
-/// `TEST_RUNNER_PBBLS_RECORD_REFERENCES=1`). References are rendered on CI only
-/// (`ios-references.yml`, the `rebaseline-ios-screenshots` label): a local render
-/// is for looking at, never for committing.
+/// `TEST_RUNNER_PBBLS_RECORD_REFERENCES=1`).
 ///
-/// New pattern (raised in the B2 PR): a hand-rolled harness, no dependency, the
-/// same metric as Android's gate (the fraction of pixels that differ).
+/// A tool for looking at a screen without a device, not a gate: since 2026-12-17
+/// nothing is compared and no render is committed (decision log, "The native
+/// reference renders are an on-demand tool"). Without the variable the whole
+/// `References` suite is skipped. `ios-renders.yml` renders on demand on CI;
+/// a local run works the same way.
 enum ReferenceImage {
-    /// The fraction of pixels allowed to differ, exact per pixel (any RGBA
-    /// channel). Calibrated on CI (run 39513930756, iOS 26.2): re-wording the
-    /// welcome title moved 2.63–3.14 % of the slide's pixels, 50× this threshold;
-    /// a local iOS 26.3 render of the lit stones drifts by up to 0.125 %, which is
-    /// why references are rendered on CI only. NEVER widen it: a change that moves
-    /// pixels on purpose re-baselines. If a later calibration shows less headroom,
-    /// lower it.
-    static let threshold = 0.0005
-
     /// 2× keeps PNGs small; parity with Android is judged by eye.
     static let scale: CGFloat = 2
 
-    enum Comparison: Equatable {
-        /// One side could not be drawn into `Pixels`. Always a failure: two
-        /// bad decodes must never compare equal.
-        case undecodable
-        case sizeMismatch
-        case differing(fraction: Double)
-    }
-
     /// sRGB, 8 bits per channel, RGBA order with premultiplied alpha last: the
-    /// one layout every compare reads.
+    /// one layout every reader of these bytes expects.
     struct Pixels: Equatable {
         let bytes: [UInt8]
         let width: Int
         let height: Int
-    }
-
-    struct Paths {
-        let reference: URL
-        let actual: URL
-        let diff: URL
     }
 
     enum ReferenceError: Error {
@@ -92,73 +70,21 @@ enum ReferenceImage {
         )
     }
 
-    /// Re-draws any image into the `Pixels` layout, so a recorded PNG and a
-    /// fresh render are compared in the same bytes.
+    /// Re-draws any image into the `Pixels` layout, so every render is written
+    /// in the same bytes.
     static func normalized(_ image: CGImage) -> CGImage? {
         pixels(image).flatMap { Self.image(fromRGBA: $0.bytes, width: $0.width, height: $0.height) }
-    }
-
-    private static func differs(_ a: [UInt8], _ b: [UInt8], at i: Int) -> Bool {
-        a[i] != b[i] || a[i + 1] != b[i + 1] || a[i + 2] != b[i + 2] || a[i + 3] != b[i + 3]
-    }
-
-    static func compare(_ actual: CGImage, _ reference: CGImage) -> Comparison {
-        compare(pixels(actual), pixels(reference))
-    }
-
-    static func compare(_ actual: Pixels?, _ reference: Pixels?) -> Comparison {
-        guard let actual, let reference else { return .undecodable }
-        guard actual.width == reference.width, actual.height == reference.height else { return .sizeMismatch }
-        let count = actual.width * actual.height
-        guard count > 0 else { return .differing(fraction: 0) }
-        let a = actual.bytes
-        let b = reference.bytes
-        var differing = 0
-        for i in stride(from: 0, to: a.count, by: 4) where differs(a, b, at: i) {
-            differing += 1
-        }
-        return .differing(fraction: Double(differing) / Double(count))
-    }
-
-    static func diffImage(_ actual: CGImage, _ reference: CGImage) -> CGImage? {
-        guard let a = pixels(actual), let b = pixels(reference) else { return nil }
-        return diffImage(a, b)
-    }
-
-    /// Differing pixels in magenta over a 30 % grey copy of the reference.
-    static func diffImage(_ actual: Pixels, _ reference: Pixels) -> CGImage? {
-        guard actual.width == reference.width, actual.height == reference.height else { return nil }
-        let a = actual.bytes
-        let b = reference.bytes
-        var out = [UInt8](repeating: 255, count: a.count)
-        for i in stride(from: 0, to: a.count, by: 4) {
-            if differs(a, b, at: i) {
-                out[i] = 255; out[i + 1] = 0; out[i + 2] = 255
-            } else {
-                let luma = (Int(b[i]) * 299 + Int(b[i + 1]) * 587 + Int(b[i + 2]) * 114) / 1000
-                let grey = UInt8(255 - (255 - luma) * 3 / 10)
-                out[i] = grey; out[i + 1] = grey; out[i + 2] = grey
-            }
-        }
-        return image(fromRGBA: out, width: actual.width, height: actual.height)
     }
 
     // MARK: - Files
 
     /// `filePath` is the suite file's `#filePath`; the simulator shares the host
-    /// filesystem, so nothing is bundled.
-    static func paths(file: String, filePath: String) -> Paths {
+    /// filesystem, so the render lands in the checkout's git-ignored `build/`.
+    static func outputURL(file: String, filePath: String) -> URL {
         let suiteFile = URL(fileURLWithPath: filePath)
         let suite = suiteFile.deletingPathExtension().lastPathComponent
-        let referencesDir = suiteFile.deletingLastPathComponent()
-        let iosRoot = referencesDir.deletingLastPathComponent().deletingLastPathComponent()
-        let base = (file as NSString).deletingPathExtension
-        let diffs = iosRoot.appendingPathComponent("build/reference-diffs/\(suite)")
-        return Paths(
-            reference: referencesDir.appendingPathComponent("__References__/\(suite)/\(file)"),
-            actual: diffs.appendingPathComponent("\(base).actual.png"),
-            diff: diffs.appendingPathComponent("\(base).diff.png")
-        )
+        let iosRoot = suiteFile.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        return iosRoot.appendingPathComponent("build/references/\(suite)/\(file)")
     }
 
     static func readPNG(at url: URL) -> CGImage? {
@@ -174,7 +100,7 @@ enum ReferenceImage {
         guard CGImageDestinationFinalize(destination) else { throw ReferenceError.cannotWrite(url) }
     }
 
-    // MARK: - Render and assert
+    // MARK: - Render
 
     /// Renders under every pin of `config` and `locale`, then normalises the bytes.
     @MainActor
@@ -197,12 +123,11 @@ enum ReferenceImage {
         return image.flatMap(normalized)
     }
 
-    /// Compares `view` with `__References__/<Suite>/<name>-<scheme>-<locale>[-ax2].png`
-    /// beside the calling suite file. A missing reference fails; it is never
-    /// recorded implicitly. Returns without a check in a locale pass the config
-    /// does not declare.
+    /// Renders `view` and writes it to `build/references/<Suite>/<name>-<scheme>-<locale>[-ax2].png`.
+    /// Does nothing outside a recording run, or in a locale pass the config does
+    /// not declare. A view that renders nothing is still a failure.
     @MainActor
-    static func assertMatches<V: View>(
+    static func renderAndSave<V: View>(
         _ view: V,
         named name: String,
         config: ReferenceConfig,
@@ -210,69 +135,16 @@ enum ReferenceImage {
         sourceLocation: SourceLocation = #_sourceLocation
     ) {
         let locale = ReferenceLocale.current
-        guard config.runs(in: locale) else { return }
-        let paths = paths(file: config.fileName(name, locale: locale), filePath: filePath)
-        guard let actual = render(view, config: config, locale: locale) else {
+        guard isRecording, config.runs(in: locale) else { return }
+        let url = outputURL(file: config.fileName(name, locale: locale), filePath: filePath)
+        guard let image = render(view, config: config, locale: locale) else {
             Issue.record("\(name): ImageRenderer produced no image", sourceLocation: sourceLocation)
             return
         }
-        if isRecording {
-            do {
-                try writePNG(actual, to: paths.reference)
-            } catch {
-                Issue.record("\(name): could not record \(paths.reference.path): \(error)",
-                             sourceLocation: sourceLocation)
-            }
-            return
-        }
-        guard let reference = readPNG(at: paths.reference) else {
-            try? writePNG(actual, to: paths.actual)
-            Issue.record("""
-                \(name): no reference at \(paths.reference.path). References are rendered on CI only: \
-                add the rebaseline-ios-screenshots label to the PR. Actual at \(paths.actual.path)
-                """, sourceLocation: sourceLocation)
-            return
-        }
-        check(actual, against: reference, named: name, paths: paths, sourceLocation: sourceLocation)
-    }
-
-    /// Records a failure when `actual` and `reference` differ beyond the
-    /// threshold, writing the actual and the diff beside each other.
-    private static func check(
-        _ actual: CGImage,
-        against reference: CGImage,
-        named name: String,
-        paths: Paths,
-        sourceLocation: SourceLocation
-    ) {
-        // Decoded once: the compare and the diff read the same buffers.
-        let actualPixels = pixels(actual)
-        let referencePixels = pixels(reference)
-        switch compare(actualPixels, referencePixels) {
-        case .undecodable:
-            try? writePNG(actual, to: paths.actual)
-            let side = actualPixels == nil ? "the render" : "the reference at \(paths.reference.path)"
-            Issue.record("""
-                \(name): \(side) could not be decoded into sRGB RGBA8. Actual at \(paths.actual.path)
-                """, sourceLocation: sourceLocation)
-        case .sizeMismatch:
-            try? writePNG(actual, to: paths.actual)
-            Issue.record("""
-                \(name): size \(actual.width)×\(actual.height) px ≠ \
-                reference \(reference.width)×\(reference.height) px. Actual at \(paths.actual.path)
-                """, sourceLocation: sourceLocation)
-        case .differing(let fraction) where fraction > threshold:
-            try? writePNG(actual, to: paths.actual)
-            if let actualPixels, let referencePixels, let diff = diffImage(actualPixels, referencePixels) {
-                try? writePNG(diff, to: paths.diff)
-            }
-            let percent = String(format: "%.4f", fraction * 100)
-            Issue.record("""
-                \(name): \(percent) % of pixels differ (threshold \(threshold * 100) %). \
-                Actual and diff in \(paths.diff.deletingLastPathComponent().path)
-                """, sourceLocation: sourceLocation)
-        case .differing:
-            return
+        do {
+            try writePNG(image, to: url)
+        } catch {
+            Issue.record("\(name): could not write \(url.path): \(error)", sourceLocation: sourceLocation)
         }
     }
 }

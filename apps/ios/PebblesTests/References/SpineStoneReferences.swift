@@ -12,20 +12,20 @@ extension References {
     struct SpineStoneReferences {
         @Test(arguments: ReferenceScheme.allCases)
         func gallery(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(SpineStoneGallery(), named: "gallery", config: ReferenceConfig(scheme: scheme))
+            ReferenceImage.renderAndSave(SpineStoneGallery(), named: "gallery", config: ReferenceConfig(scheme: scheme))
         }
 
         /// Half a second in: the rings swollen, the sweep band crossing, the spark
         /// past its peak and two waves out; the dip is over (pinned in StoneMotionTests).
         @Test(arguments: ReferenceScheme.allCases)
         func midPress(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(SpineStoneGallery(frozenAt: 0.5), named: "midPress",
+            ReferenceImage.renderAndSave(SpineStoneGallery(frozenAt: 0.5), named: "midPress",
                                          config: ReferenceConfig(scheme: scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func seeds(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(SpineStoneGallery(seeds: true), named: "seeds",
+            ReferenceImage.renderAndSave(SpineStoneGallery(seeds: true), named: "seeds",
                                          config: ReferenceConfig(scheme: scheme))
         }
     }

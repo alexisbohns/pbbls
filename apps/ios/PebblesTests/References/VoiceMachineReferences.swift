@@ -45,7 +45,7 @@ extension References {
         }
 
         private func check(_ snapshot: VoiceMachineSnapshot, _ name: String, _ scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.machine(snapshot), named: name, config: Self.config(scheme))
+            ReferenceImage.renderAndSave(Self.machine(snapshot), named: name, config: Self.config(scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
@@ -102,7 +102,7 @@ extension References {
         /// Display Zoom: 320 pt offers less than 340, the host scales to 0.94.
         @Test
         func recordingNarrow() {
-            ReferenceImage.assertMatches(Self.machine(Self.snapshot(.recording, elapsed: 20)),
+            ReferenceImage.renderAndSave(Self.machine(Self.snapshot(.recording, elapsed: 20)),
                                          named: "machineRecordingNarrow",
                                          config: Self.config(.paper, width: 320))
         }

@@ -70,7 +70,7 @@ extension References {
                                                       width: ObjectReferenceFixtures.openedWidth, form: .opened,
                                                       padding: Self.room)
                 .environment(\.layoutDirection, direction)
-            ReferenceImage.assertMatches(view, named: name, config: ReferenceConfig(scheme: .paper),
+            ReferenceImage.renderAndSave(view, named: name, config: ReferenceConfig(scheme: .paper),
                                          sourceLocation: sourceLocation)
         }
 
@@ -80,7 +80,7 @@ extension References {
             let width = ObjectReferenceFixtures.pathWidth(for: CassetteObject.self, snapshot)
             let view = ObjectReferenceFixtures.render(CassetteObject.self, snapshot, width: width, form: .path,
                                                       padding: Self.room)
-            ReferenceImage.assertMatches(view, named: name, config: ReferenceConfig(scheme: scheme),
+            ReferenceImage.renderAndSave(view, named: name, config: ReferenceConfig(scheme: scheme),
                                          sourceLocation: sourceLocation)
         }
     }
