@@ -33,6 +33,7 @@ import app.pbbls.android.testing.PebblesTestHarness
 import app.pbbls.android.testing.UiFixtures
 import app.pbbls.android.testing.inMemorySettings
 import app.pbbls.android.testing.testSession
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -286,12 +287,40 @@ class PebbleDetailVoiceTest {
         assertEquals(VoicePlayerState.Ready, state)
     }
 
-    @Test
-    fun `the delete dialog opening stops it`() {
-        play()
+    private fun askToDelete() {
         compose.onNodeWithContentDescription(app.getString(R.string.more_actions_a11y)).performClick()
         compose.onNodeWithText(app.getString(R.string.action_delete)).performClick()
         pass(1)
+    }
+
+    private fun cancelDelete() {
+        compose.onNodeWithText(app.getString(R.string.action_cancel)).performClick()
+        pass(1)
+    }
+
+    @Test
+    fun `the delete dialog opening stops it, and cancelled, play works again`() {
+        play()
+        askToDelete()
         assertEquals(VoicePlayerState.Ready, state)
+        cancelDelete()
+        assertEquals("nothing plays by itself", VoicePlayerState.Ready, state)
+        play()
+        assertEquals("the copy it has is played again", 1, machines.fetcher.urls.size)
+    }
+
+    @Test
+    fun `the delete dialog opening over a load, and cancelled, leaves a play key that loads again`() {
+        machines.fetcher.gate = CompletableDeferred()
+        key(R.string.voice_key_play).performClick()
+        pass(1)
+        assertEquals(VoicePlayerState.Loading, state)
+        askToDelete()
+        assertEquals(VoicePlayerState.Idle, state)
+        machines.fetcher.gate = null
+        cancelDelete()
+        assertEquals(VoicePlayerState.Idle, state)
+        play()
+        assertEquals(2, machines.fetcher.urls.size)
     }
 }
