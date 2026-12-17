@@ -13,13 +13,13 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func insights(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(try Self.insights(), named: "insights",
+            ReferenceImage.renderAndSave(try Self.insights(), named: "insights",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
         @Test
         func insightsAx2() throws {
-            ReferenceImage.assertMatches(try Self.insights(), named: "insights",
+            ReferenceImage.renderAndSave(try Self.insights(), named: "insights",
                                          config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
         }
 

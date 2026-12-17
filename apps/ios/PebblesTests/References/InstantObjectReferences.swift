@@ -38,7 +38,7 @@ extension References {
             let view = ObjectReferenceFixtures.render(InstantObject.self, ObjectReferenceFixtures.photo(.landscape),
                                                       width: ObjectReferenceFixtures.openedWidth, form: .opened)
                 .environment(\.layoutDirection, .rightToLeft)
-            ReferenceImage.assertMatches(view, named: "instant-rtl", config: ReferenceConfig(scheme: .paper))
+            ReferenceImage.renderAndSave(view, named: "instant-rtl", config: ReferenceConfig(scheme: .paper))
         }
 
         /// The object is a picture: at `.accessibility5` it is the same size,
@@ -53,7 +53,7 @@ extension References {
             let ax5Image = ReferenceImage.render(ax5, config: config, locale: .current)
             #expect(largeImage?.width == ax5Image?.width)
             #expect(largeImage?.height == ax5Image?.height)
-            ReferenceImage.assertMatches(ax5, named: "instant-landscape-path", config: config)
+            ReferenceImage.renderAndSave(ax5, named: "instant-landscape-path", config: config)
         }
 
         /// At the width `SpineCard` gives the instant on the Path.
@@ -67,7 +67,7 @@ extension References {
                             named name: String, scheme: ReferenceScheme,
                             sourceLocation: SourceLocation = #_sourceLocation) {
             let view = ObjectReferenceFixtures.render(InstantObject.self, snapshot, width: width, form: form)
-            ReferenceImage.assertMatches(view, named: name, config: ReferenceConfig(scheme: scheme),
+            ReferenceImage.renderAndSave(view, named: name, config: ReferenceConfig(scheme: scheme),
                                          sourceLocation: sourceLocation)
         }
     }

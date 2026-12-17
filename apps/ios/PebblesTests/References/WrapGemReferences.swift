@@ -13,13 +13,13 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func gem(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(try Self.gem(), named: "gem",
+            ReferenceImage.renderAndSave(try Self.gem(), named: "gem",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
         @Test
         func gemAx2() throws {
-            ReferenceImage.assertMatches(try Self.gem(), named: "gem",
+            ReferenceImage.renderAndSave(try Self.gem(), named: "gem",
                                          config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
         }
 

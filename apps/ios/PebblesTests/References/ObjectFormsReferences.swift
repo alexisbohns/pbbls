@@ -38,7 +38,7 @@ extension References {
                 .background(Color.pebbles.surface)
                 // The postmark's date in one locale whatever the recording machine's region and clock.
                 .environment(\.objectDateLocale, Self.dateLocale)
-            ReferenceImage.assertMatches(sheet, named: name, config: ReferenceConfig(scheme: scheme),
+            ReferenceImage.renderAndSave(sheet, named: name, config: ReferenceConfig(scheme: scheme),
                                          sourceLocation: sourceLocation)
         }
 

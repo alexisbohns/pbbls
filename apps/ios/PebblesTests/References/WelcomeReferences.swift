@@ -11,7 +11,7 @@ extension References {
 
         @Test(arguments: ReferenceScheme.allCases)
         func slide(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(SlideFixture(), named: "slide",
+            ReferenceImage.renderAndSave(SlideFixture(), named: "slide",
                                          config: ReferenceConfig(scheme: scheme, locales: [.en, .fr]))
         }
 
@@ -19,7 +19,7 @@ extension References {
         @Test
         func slideAx2() {
             let config = ReferenceConfig(scheme: .paper, locales: [.fr], dynamicType: .accessibility2)
-            ReferenceImage.assertMatches(SlideFixture(), named: "slide", config: config)
+            ReferenceImage.renderAndSave(SlideFixture(), named: "slide", config: config)
         }
     }
 }

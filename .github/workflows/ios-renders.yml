@@ -1,0 +1,158 @@
+name: iOS renders (on demand)
+
+# Renders the reference suites under apps/ios/PebblesTests/References/ and
+# uploads the PNGs as a workflow artifact. Nothing is compared and nothing is
+# committed: since 2026-12-17 the renders are a way to look at screens without a
+# device, not a gate (decision log, "The native reference renders are an
+# on-demand tool"). ios.yml compiles the suites on every PR and skips them.
+#
+# Run it from the Actions tab on any ref. `suites` takes suite names separated
+# by spaces or commas (HomeReferences, VoiceReferences …); empty renders all of
+# them. The French pass renders only the references that declare French.
+#
+# The pins are ios.yml's: the same image, Xcode, device and runtime, so a render
+# here matches what the test job builds. Change them together.
+on:
+  workflow_dispatch:
+    inputs:
+      suites:
+        description: 'Suites to render, e.g. "HomeReferences VoiceReferences". Empty = all.'
+        type: string
+        default: ''
+      french:
+        description: 'Also render the French references'
+        type: boolean
+        default: true
+
+concurrency:
+  group: ios-renders-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    name: Render the iOS reference suites
+    runs-on: macos-26
+    env:
+      SIM_DEVICE: iPhone 17
+      SIM_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-26-2
+      TEST_RUNNER_TZ: Europe/Paris
+      # Read by ReferenceImage: without it the References suite skips itself.
+      TEST_RUNNER_PBBLS_RECORD_REFERENCES: '1'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Select Xcode 26.3
+        run: |
+          if [ ! -d /Applications/Xcode_26.3.app ]; then
+            echo "Xcode 26.3 is gone from the runner image. Installed:"
+            ls -d /Applications/Xcode*.app
+            echo "Raise the pin in ios.yml and here in one PR."
+            exit 1
+          fi
+          sudo xcode-select -s /Applications/Xcode_26.3.app
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      # Placeholders, as in ios.yml: the suite is offline.
+      # The $() escape is required: xcconfig parses // as a comment.
+      - name: Write placeholder Secrets.xcconfig
+        working-directory: apps/ios
+        run: |
+          cat > Config/Secrets.xcconfig <<'XCCONFIG'
+          SUPABASE_URL = https:/$()/placeholder.supabase.co
+          SUPABASE_ANON_KEY = placeholder-anon-key
+          XCCONFIG
+
+      - name: Generate Xcode project
+        working-directory: apps/ios
+        run: xcodegen generate
+
+      - name: Resolve the pinned simulator
+        id: sim
+        run: |
+          udid=$(xcrun simctl list devices available --json | python3 -c '
+          import json, os, sys
+          devices = json.load(sys.stdin)["devices"].get(os.environ["SIM_RUNTIME"], [])
+          match = [d["udid"] for d in devices if d["name"] == os.environ["SIM_DEVICE"]]
+          if not match:
+              raise SystemExit("%s on %s is gone from the runner image; raise the pin in its own PR" % (os.environ["SIM_DEVICE"], os.environ["SIM_RUNTIME"]))
+          print(match[0])
+          ')
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices available | grep -F "$udid"
+
+      # Through env, never `${{ }}` in the script: the input is free text.
+      # Each name must be a bare Swift identifier, so nothing else reaches
+      # xcodebuild's arguments.
+      - name: Choose the suites
+        id: only
+        env:
+          SUITES: ${{ inputs.suites }}
+        run: |
+          set -euo pipefail
+          args=""
+          for suite in $(printf '%s' "$SUITES" | tr ',' ' '); do
+            if ! printf '%s' "$suite" | grep -Eq '^[A-Za-z][A-Za-z0-9]*$'; then
+              echo "::error::'$suite' is not a suite name."
+              exit 1
+            fi
+            args="$args -only-testing:PebblesTests/References/$suite"
+          done
+          [ -n "$args" ] || args="-only-testing:PebblesTests/References"
+          echo "args=$args" >> "$GITHUB_OUTPUT"
+          {
+            echo "Runner image: \`${ImageOS:-unknown}\` \`${ImageVersion:-unknown}\`."
+            echo "Simulator: $SIM_DEVICE on \`$SIM_RUNTIME\`."
+            echo "Suites: ${SUITES:-all}."
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Render the English references
+        working-directory: apps/ios
+        run: |
+          xcodebuild test \
+            -scheme Pebbles \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build \
+            -skipMacroValidation \
+            ${{ steps.only.outputs.args }} \
+            -quiet \
+            CODE_SIGNING_ALLOWED=NO
+
+      # `String(localized:)` ignores the SwiftUI environment, so French is a
+      # second process-level pass. Each reference declares its locales and
+      # returns without rendering in the other pass.
+      - name: Render the French references
+        if: ${{ inputs.french && !cancelled() && steps.sim.outcome == 'success' }}
+        working-directory: apps/ios
+        run: |
+          xcodebuild test-without-building \
+            -scheme Pebbles \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build \
+            -testLanguage fr \
+            -testRegion FR \
+            ${{ steps.only.outputs.args }} \
+            -quiet \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Count the renders
+        if: ${{ !cancelled() }}
+        run: |
+          count=$(find apps/ios/build/references -name '*.png' 2>/dev/null | wc -l | tr -d ' ')
+          echo "$count PNGs rendered." | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the renders
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-renders
+          path: apps/ios/build/references/**
+          if-no-files-found: error
+          retention-days: 14

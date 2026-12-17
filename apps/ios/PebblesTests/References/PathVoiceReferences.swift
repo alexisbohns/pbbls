@@ -13,13 +13,13 @@ extension References {
     struct PathVoiceReferences {
         @Test(arguments: ReferenceScheme.allCases)
         func voiceMark(scheme: ReferenceScheme) async throws {
-            ReferenceImage.assertMatches(try await rows(), named: "voice-mark",
+            ReferenceImage.renderAndSave(try await rows(), named: "voice-mark",
                                          config: ReferenceConfig(scheme: scheme, locales: [.en, .fr]))
         }
 
         @Test
         func voiceMarkAx2() async throws {
-            ReferenceImage.assertMatches(try await rows(), named: "voice-mark",
+            ReferenceImage.renderAndSave(try await rows(), named: "voice-mark",
                                          config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
         }
 

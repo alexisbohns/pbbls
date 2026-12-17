@@ -26,24 +26,24 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func header(scheme: ReferenceScheme) async throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(await Self.header(glyph: true), named: "header",
+            ReferenceImage.renderAndSave(await Self.header(glyph: true), named: "header",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
         @Test func headerWithoutGlyph() async throws {
-            ReferenceImage.assertMatches(await Self.header(glyph: false), named: "headerWithoutGlyph",
+            ReferenceImage.renderAndSave(await Self.header(glyph: false), named: "headerWithoutGlyph",
                                          config: ReferenceConfig(scheme: .paper))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func counters(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(Self.page(YouCounters(stats: YouFixture.stats)), named: "counters",
+            ReferenceImage.renderAndSave(Self.page(YouCounters(stats: YouFixture.stats)), named: "counters",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
         @Test func countersLoading() throws {
-            ReferenceImage.assertMatches(Self.page(YouCounters(stats: YouStats())), named: "countersLoading",
+            ReferenceImage.renderAndSave(Self.page(YouCounters(stats: YouStats())), named: "countersLoading",
                                          config: ReferenceConfig(scheme: .paper))
         }
 
@@ -51,13 +51,13 @@ extension References {
         func glyphs(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
             let section = YouGlyphsSection(carved: YouFixture.stats.glyphsCarved, owned: YouFixture.stats.glyphsOwned)
-            ReferenceImage.assertMatches(Self.page(section), named: "glyphs",
+            ReferenceImage.renderAndSave(Self.page(section), named: "glyphs",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
         /// Today's live RPC sends no counts: the lines stay count-free.
         @Test func glyphsPlain() throws {
-            ReferenceImage.assertMatches(Self.page(YouGlyphsSection(carved: nil, owned: nil)), named: "glyphsPlain",
+            ReferenceImage.renderAndSave(Self.page(YouGlyphsSection(carved: nil, owned: nil)), named: "glyphsPlain",
                                          config: ReferenceConfig(scheme: .paper, locales: [.en, .fr]))
         }
 
@@ -71,12 +71,12 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func page(scheme: ReferenceScheme) async throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(await Self.wholePage(), named: "page",
+            ReferenceImage.renderAndSave(await Self.wholePage(), named: "page",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
         @Test func pageAx2() async throws {
-            ReferenceImage.assertMatches(await Self.wholePage(), named: "page",
+            ReferenceImage.renderAndSave(await Self.wholePage(), named: "page",
                                          config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
         }
 
@@ -90,17 +90,17 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func achievements(scheme: ReferenceScheme) async throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(await Self.achievements(shelf: true), named: "achievements",
+            ReferenceImage.renderAndSave(await Self.achievements(shelf: true), named: "achievements",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
         @Test func achievementsEmpty() async throws {
-            ReferenceImage.assertMatches(await Self.achievements(shelf: false), named: "achievementsEmpty",
+            ReferenceImage.renderAndSave(await Self.achievements(shelf: false), named: "achievementsEmpty",
                                          config: ReferenceConfig(scheme: .paper, locales: [.en, .fr]))
         }
 
         @Test func achievementsAx2() async throws {
-            ReferenceImage.assertMatches(await Self.achievements(shelf: true), named: "achievements",
+            ReferenceImage.renderAndSave(await Self.achievements(shelf: true), named: "achievements",
                                          config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
         }
 
@@ -113,19 +113,19 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func lab(scheme: ReferenceScheme) async throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(await Self.lab(announcement: true), named: "lab",
+            ReferenceImage.renderAndSave(await Self.lab(announcement: true), named: "lab",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
         @Test func labWithoutAnnouncement() async throws {
-            ReferenceImage.assertMatches(await Self.lab(announcement: false), named: "labWithoutAnnouncement",
+            ReferenceImage.renderAndSave(await Self.lab(announcement: false), named: "labWithoutAnnouncement",
                                          config: ReferenceConfig(scheme: .paper))
         }
 
         /// Both feeds failed: only the community stone stays.
         @Test(arguments: ReferenceScheme.allCases)
         func community(scheme: ReferenceScheme) throws {
-            ReferenceImage.assertMatches(Self.page(YouLabSection(announcement: nil, changelog: [])),
+            ReferenceImage.renderAndSave(Self.page(YouLabSection(announcement: nil, changelog: [])),
                                          named: "community", config: ReferenceConfig(scheme: scheme))
         }
     }

@@ -14,21 +14,21 @@ extension References {
         /// Photo, note, voice, public: all four blocks, the recto.
         @Test(arguments: ReferenceScheme.allCases)
         func fullPage(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(HeldCardStill(detail: HeldCardFixtures.fullPage), named: "page-full",
+            ReferenceImage.renderAndSave(HeldCardStill(detail: HeldCardFixtures.fullPage), named: "page-full",
                                          config: ReferenceConfig(scheme: scheme))
         }
 
         /// The verso: the voice block is still there, the turn control names the moment.
         @Test(arguments: ReferenceScheme.allCases)
         func fullPageVerso(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(HeldCardStill(detail: HeldCardFixtures.fullPage, face: .verso),
+            ReferenceImage.renderAndSave(HeldCardStill(detail: HeldCardFixtures.fullPage, face: .verso),
                                          named: "page-full-verso", config: ReferenceConfig(scheme: scheme))
         }
 
         /// No photo, no note, no voice: the date row and the privacy, one rule between.
         @Test(arguments: ReferenceScheme.allCases)
         func bareMinimum(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(
+            ReferenceImage.renderAndSave(
                 HeldCardStill(detail: HeldCardFixtures.bareMinimum, palette: HeldCardFixtures.blue),
                 named: "page-bare-minimum", config: ReferenceConfig(scheme: scheme))
         }
@@ -36,7 +36,7 @@ extension References {
         /// A 3,000 character note: the page grows below the card, the card keeps its size.
         @Test(arguments: ReferenceScheme.allCases)
         func longNote(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(HeldCardStill(detail: HeldCardFixtures.longNote), named: "page-long-note",
+            ReferenceImage.renderAndSave(HeldCardStill(detail: HeldCardFixtures.longNote), named: "page-long-note",
                                          config: ReferenceConfig(scheme: scheme))
         }
 
@@ -61,7 +61,7 @@ extension References {
         @Test
         func largestType() {
             // `ReferenceConfig` pins only `.large` and `.accessibility2`; the size is set here, inside its pin.
-            ReferenceImage.assertMatches(
+            ReferenceImage.renderAndSave(
                 HeldCardStill(detail: HeldCardFixtures.fullPage).environment(\.dynamicTypeSize, .accessibility5),
                 named: "page-full-ax5", config: ReferenceConfig(scheme: .paper))
         }
@@ -69,7 +69,7 @@ extension References {
         /// Right to left, one scheme: the blocks mirror.
         @Test
         func rightToLeft() {
-            ReferenceImage.assertMatches(
+            ReferenceImage.renderAndSave(
                 HeldCardStill(detail: HeldCardFixtures.fullPage).environment(\.layoutDirection, .rightToLeft),
                 named: "page-full-rtl", config: ReferenceConfig(scheme: .paper))
         }

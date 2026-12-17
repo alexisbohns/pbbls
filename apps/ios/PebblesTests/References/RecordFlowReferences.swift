@@ -215,83 +215,83 @@ extension References {
 
         @Test(arguments: ReferenceScheme.allCases)
         func momentPage(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.momentPage(), named: "momentPage", config: Self.config(scheme))
+            ReferenceImage.renderAndSave(Self.momentPage(), named: "momentPage", config: Self.config(scheme))
         }
 
         /// The first composer after the onboarding (#1510 D9): the same page under the prompt.
         @Test(arguments: ReferenceScheme.allCases)
         func momentPagePrompted(scheme: ReferenceScheme) {
             let prompt = OnboardingHandoffNote(userId: "u", reason: .noticeFeelings).prompt
-            ReferenceImage.assertMatches(Self.momentPage(title: CaptureStep.moment.title(prompt: prompt)),
+            ReferenceImage.renderAndSave(Self.momentPage(title: CaptureStep.moment.title(prompt: prompt)),
                                          named: "momentPagePrompted", config: Self.config(scheme))
         }
 
         /// A voice and no photo (#1728): the moment started from a recording.
         @Test(arguments: ReferenceScheme.allCases)
         func momentPageVoice(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.momentPageVoice(voice: Self.voice),
+            ReferenceImage.renderAndSave(Self.momentPageVoice(voice: Self.voice),
                                          named: "momentPageVoice", config: Self.config(scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func momentPagePhotoAndVoice(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.momentPageVoice(snap: Self.photo, voice: Self.voice),
+            ReferenceImage.renderAndSave(Self.momentPageVoice(snap: Self.photo, voice: Self.voice),
                                          named: "momentPagePhotoAndVoice", config: Self.config(scheme))
         }
 
         /// No voice yet: the "Add a voice" row in the "Add a photo" row's style.
         @Test(arguments: ReferenceScheme.allCases)
         func momentPageAddVoice(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.momentPageVoice(voice: nil),
+            ReferenceImage.renderAndSave(Self.momentPageVoice(voice: nil),
                                          named: "momentPageAddVoice", config: Self.config(scheme))
         }
 
         /// The chooser's controls: Just write, the camera (where there is one) and Voice.
         @Test(arguments: ReferenceScheme.allCases)
         func photoControls(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.photoControls(), named: "photoControls", config: Self.config(scheme))
+            ReferenceImage.renderAndSave(Self.photoControls(), named: "photoControls", config: Self.config(scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func valenceEmpty(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.valenceEmpty(), named: "valenceEmpty", config: Self.config(scheme))
+            ReferenceImage.renderAndSave(Self.valenceEmpty(), named: "valenceEmpty", config: Self.config(scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func valenceHelp(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.valenceHelp(), named: "valenceHelp", config: Self.config(scheme))
+            ReferenceImage.renderAndSave(Self.valenceHelp(), named: "valenceHelp", config: Self.config(scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func life(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.life(), named: "life", config: Self.config(scheme))
+            ReferenceImage.renderAndSave(Self.life(), named: "life", config: Self.config(scheme))
         }
 
         /// The device-pass gate: one column at this size, the bar still holds the strip and the button.
         @Test
         func lifeAx2() {
-            ReferenceImage.assertMatches(Self.life(height: Self.lifeAx2Height), named: "life",
+            ReferenceImage.renderAndSave(Self.life(height: Self.lifeAx2Height), named: "life",
                                          config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
         }
 
         /// The ceremony's pause: the carved hero stone, its name and karma, Continue.
         @Test(arguments: ReferenceScheme.allCases)
         func richerPause(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.richer(frozen: .pause, glyph: Self.glyph),
+            ReferenceImage.renderAndSave(Self.richer(frozen: .pause, glyph: Self.glyph),
                                          named: "richerPause", config: Self.config(scheme))
         }
 
         /// A quiet pebble's pause: the calm sentence, and Get support under Continue.
         @Test
         func richerPauseQuiet() {
-            ReferenceImage.assertMatches(Self.richer(frozen: .pause, valence: .lowlightLarge, glyph: Self.glyph),
+            ReferenceImage.renderAndSave(Self.richer(frozen: .pause, valence: .lowlightLarge, glyph: Self.glyph),
                                          named: "richerPauseQuiet", config: ReferenceConfig(scheme: .paper))
         }
 
         /// The name and the karma line under the hero stone never run under Continue.
         @Test
         func richerPauseAx2() {
-            ReferenceImage.assertMatches(Self.richer(frozen: .pause, glyph: Self.glyph), named: "richerPause",
+            ReferenceImage.renderAndSave(Self.richer(frozen: .pause, glyph: Self.glyph), named: "richerPause",
                                          config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
         }
 
@@ -299,7 +299,7 @@ extension References {
         /// accessibility2 on a short phone. The stone rises; the whole sentence stays above the bar.
         @Test
         func richerPauseQuietAx2() {
-            ReferenceImage.assertMatches(
+            ReferenceImage.renderAndSave(
                 Self.richer(frozen: .pause, valence: .lowlightLarge, glyph: Self.glyph, height: Self.shortPageHeight),
                 named: "richerPauseQuiet", config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
         }
@@ -307,13 +307,13 @@ extension References {
         /// The settled page: the stone on its day, the rows, Done and Record another.
         @Test(arguments: ReferenceScheme.allCases)
         func richer(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.richer(frozen: .settled), named: "richer", config: Self.config(scheme))
+            ReferenceImage.renderAndSave(Self.richer(frozen: .settled), named: "richer", config: Self.config(scheme))
         }
 
         /// No known day (D12): the stone lands in its own slot above the name.
         @Test
         func richerNoDay() {
-            ReferenceImage.assertMatches(Self.richer(frozen: .settled, happenedAt: nil), named: "richerNoDay",
+            ReferenceImage.renderAndSave(Self.richer(frozen: .settled, happenedAt: nil), named: "richerNoDay",
                                          config: ReferenceConfig(scheme: .paper))
         }
     }

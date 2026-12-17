@@ -48,7 +48,7 @@ extension References {
             let view = ObjectReferenceFixtures.render(TelegramObject.self, Self.fourLines,
                                                       width: ObjectReferenceFixtures.openedWidth, form: .opened,
                                                       padding: Self.room)
-            ReferenceImage.assertMatches(view, named: "telegram-four-lines-opened",
+            ReferenceImage.renderAndSave(view, named: "telegram-four-lines-opened",
                                          config: ReferenceConfig(scheme: .paper))
         }
 
@@ -69,7 +69,7 @@ extension References {
                                                       width: ObjectReferenceFixtures.openedWidth, form: .opened,
                                                       padding: Self.room)
                 .environment(\.layoutDirection, .rightToLeft)
-            ReferenceImage.assertMatches(view, named: "telegram-rtl", config: ReferenceConfig(scheme: .paper))
+            ReferenceImage.renderAndSave(view, named: "telegram-rtl", config: ReferenceConfig(scheme: .paper))
         }
 
         /// The form's deep shadow falls past the fixtures' default room.
@@ -81,7 +81,7 @@ extension References {
             let width = ObjectReferenceFixtures.pathWidth(for: TelegramObject.self, snapshot)
             let view = ObjectReferenceFixtures.render(TelegramObject.self, snapshot, width: width, form: .path,
                                                       padding: Self.room)
-            ReferenceImage.assertMatches(view, named: name, config: ReferenceConfig(scheme: scheme),
+            ReferenceImage.renderAndSave(view, named: name, config: ReferenceConfig(scheme: scheme),
                                          sourceLocation: sourceLocation)
         }
     }

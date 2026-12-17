@@ -22,7 +22,7 @@ enum ReferenceLocale: String, CaseIterable, Sendable {
 
 /// Every pin a reference carries (spec §B2 D3). Width, scale, scheme, locale,
 /// time zone and Dynamic Type are set here; the device and runtime are pinned
-/// in `ios.yml`.
+/// in `ios-renders.yml`.
 struct ReferenceConfig {
     /// The citable reference width: an iPhone 15, the maintainer's device.
     static let phoneWidth: CGFloat = 393

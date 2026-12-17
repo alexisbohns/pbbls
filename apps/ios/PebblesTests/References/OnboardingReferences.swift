@@ -147,74 +147,74 @@ extension References {
 
         @Test(arguments: ReferenceScheme.allCases)
         func promise(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.promise(), named: "promise", config: Self.config(scheme))
+            ReferenceImage.renderAndSave(Self.promise(), named: "promise", config: Self.config(scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func consentEmpty(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.consent(recorded: []), named: "consentEmpty",
+            ReferenceImage.renderAndSave(Self.consent(recorded: []), named: "consentEmpty",
                                          config: Self.config(scheme))
         }
 
         @Test
         func consentEmptyAx2() {
-            ReferenceImage.assertMatches(Self.consent(recorded: [], height: Self.ax2Height), named: "consentEmpty",
+            ReferenceImage.renderAndSave(Self.consent(recorded: [], height: Self.ax2Height), named: "consentEmpty",
                                          config: Self.config(.paper, ax2: true))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func consentTwoRecorded(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.consent(recorded: [.healthData, .terms]),
+            ReferenceImage.renderAndSave(Self.consent(recorded: [.healthData, .terms]),
                                          named: "consentTwoRecorded", config: Self.config(scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func reasons(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.reasons(), named: "reasons", config: Self.config(scheme))
+            ReferenceImage.renderAndSave(Self.reasons(), named: "reasons", config: Self.config(scheme))
         }
 
         @Test
         func reasonsAx2() {
-            ReferenceImage.assertMatches(Self.reasons(height: Self.ax2Height), named: "reasons",
+            ReferenceImage.renderAndSave(Self.reasons(height: Self.ax2Height), named: "reasons",
                                          config: Self.config(.paper, ax2: true))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func you(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.you(folded: false), named: "you", config: Self.config(scheme))
+            ReferenceImage.renderAndSave(Self.you(folded: false), named: "you", config: Self.config(scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func youFolded(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.you(folded: true), named: "youFolded", config: Self.config(scheme))
+            ReferenceImage.renderAndSave(Self.you(folded: true), named: "youFolded", config: Self.config(scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func peopleTwo(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.people(Self.twoPeople, cta: "These are my people"),
+            ReferenceImage.renderAndSave(Self.people(Self.twoPeople, cta: "These are my people"),
                                          named: "peopleTwo", config: Self.config(scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func peopleThirdTyped(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.people(Self.thirdTyped, cta: "These are my people"),
+            ReferenceImage.renderAndSave(Self.people(Self.thirdTyped, cta: "These are my people"),
                                          named: "peopleThirdTyped", config: Self.config(scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func pace(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.pace(), named: "pace", config: Self.config(scheme))
+            ReferenceImage.renderAndSave(Self.pace(), named: "pace", config: Self.config(scheme))
         }
 
         @Test
         func paceAx2() {
-            ReferenceImage.assertMatches(Self.pace(height: Self.ax2Height), named: "pace",
+            ReferenceImage.renderAndSave(Self.pace(height: Self.ax2Height), named: "pace",
                                          config: Self.config(.paper, ax2: true))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func glyphSheet(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.glyphSheet(), named: "glyphSheet", config: Self.config(scheme))
+            ReferenceImage.renderAndSave(Self.glyphSheet(), named: "glyphSheet", config: Self.config(scheme))
         }
     }
 }

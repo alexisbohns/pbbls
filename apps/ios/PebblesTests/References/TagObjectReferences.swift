@@ -25,7 +25,7 @@ extension References {
             let view = ObjectReferenceFixtures.render(TagObject.self, ObjectReferenceFixtures.photo(.landscape),
                                                       width: ObjectReferenceFixtures.openedWidth, form: .opened,
                                                       padding: Self.room)
-            ReferenceImage.assertMatches(view, named: "tag-landscape-opened", config: ReferenceConfig(scheme: .paper))
+            ReferenceImage.renderAndSave(view, named: "tag-landscape-opened", config: ReferenceConfig(scheme: .paper))
         }
 
         @Test func tagNight() {
@@ -41,7 +41,7 @@ extension References {
             let width = ObjectReferenceFixtures.pathWidth(for: TagObject.self, snapshot)
             let view = ObjectReferenceFixtures.render(TagObject.self, snapshot, width: width, padding: Self.room)
                 .environment(\.layoutDirection, .rightToLeft)
-            ReferenceImage.assertMatches(view, named: "tag-rtl", config: ReferenceConfig(scheme: .paper))
+            ReferenceImage.renderAndSave(view, named: "tag-rtl", config: ReferenceConfig(scheme: .paper))
         }
 
         /// The lone tag's deep shadow falls further than the fixtures' default room.
@@ -53,7 +53,7 @@ extension References {
             let width = ObjectReferenceFixtures.pathWidth(for: TagObject.self, snapshot)
             let view = ObjectReferenceFixtures.render(TagObject.self, snapshot, width: width, form: .path,
                                                       padding: Self.room)
-            ReferenceImage.assertMatches(view, named: name, config: ReferenceConfig(scheme: scheme),
+            ReferenceImage.renderAndSave(view, named: name, config: ReferenceConfig(scheme: scheme),
                                          sourceLocation: sourceLocation)
         }
     }

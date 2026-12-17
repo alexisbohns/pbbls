@@ -12,7 +12,7 @@ extension References {
     struct SpineFeedReferences {
         @Test(arguments: ReferenceScheme.allCases)
         func monday(scheme: ReferenceScheme) async throws {
-            ReferenceImage.assertMatches(try await stack(0...0), named: "monday",
+            ReferenceImage.renderAndSave(try await stack(0...0), named: "monday",
                                          config: ReferenceConfig(scheme: scheme))
         }
 
@@ -21,47 +21,47 @@ extension References {
         /// stays clear of the large gem's rings and of Tuesday's seam.
         @Test
         func mondayAx2() async throws {
-            ReferenceImage.assertMatches(try await stack(0...0), named: "monday",
+            ReferenceImage.renderAndSave(try await stack(0...0), named: "monday",
                                          config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func tuesday(scheme: ReferenceScheme) async throws {
-            ReferenceImage.assertMatches(try await stack(1...1), named: "tuesday",
+            ReferenceImage.renderAndSave(try await stack(1...1), named: "tuesday",
                                          config: ReferenceConfig(scheme: scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func wednesday(scheme: ReferenceScheme) async throws {
-            ReferenceImage.assertMatches(try await stack(2...2), named: "wednesday",
+            ReferenceImage.renderAndSave(try await stack(2...2), named: "wednesday",
                                          config: ReferenceConfig(scheme: scheme))
         }
 
         /// Thursday: the fourteen-soul picnic's people line, and the rooftop card.
         @Test(arguments: ReferenceScheme.allCases)
         func picnic(scheme: ReferenceScheme) async throws {
-            ReferenceImage.assertMatches(try await stack(3...3), named: "picnic",
+            ReferenceImage.renderAndSave(try await stack(3...3), named: "picnic",
                                          config: ReferenceConfig(scheme: scheme, locales: [.en, .fr]))
         }
 
         /// The still Friday among days with moments.
         @Test(arguments: ReferenceScheme.allCases)
         func friday(scheme: ReferenceScheme) async throws {
-            ReferenceImage.assertMatches(try await stack(4...4), named: "friday",
+            ReferenceImage.renderAndSave(try await stack(4...4), named: "friday",
                                          config: ReferenceConfig(scheme: scheme))
         }
 
         /// Saturday: the entry, the seawall portrait, the untitled photo.
         @Test(arguments: ReferenceScheme.allCases)
         func saturday(scheme: ReferenceScheme) async throws {
-            ReferenceImage.assertMatches(try await stack(5...5), named: "saturday",
+            ReferenceImage.renderAndSave(try await stack(5...5), named: "saturday",
                                          config: ReferenceConfig(scheme: scheme))
         }
 
         /// Sunday: the bare photo's grey card, then Bruno's uncarved stone, the week's last day.
         @Test(arguments: ReferenceScheme.allCases)
         func sunday(scheme: ReferenceScheme) async throws {
-            ReferenceImage.assertMatches(try await stack(6...6), named: "sunday",
+            ReferenceImage.renderAndSave(try await stack(6...6), named: "sunday",
                                          config: ReferenceConfig(scheme: scheme))
         }
 

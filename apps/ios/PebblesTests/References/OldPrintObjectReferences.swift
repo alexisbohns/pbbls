@@ -21,7 +21,7 @@ extension References {
         @Test func oldPrintOpened() {
             let view = ObjectReferenceFixtures.render(OldPrintObject.self, ObjectReferenceFixtures.photo(.landscape),
                                                       width: ObjectReferenceFixtures.openedWidth, form: .opened)
-            ReferenceImage.assertMatches(view, named: "old-print-landscape-opened",
+            ReferenceImage.renderAndSave(view, named: "old-print-landscape-opened",
                                          config: ReferenceConfig(scheme: .paper))
         }
 
@@ -37,7 +37,7 @@ extension References {
             let view = ObjectReferenceFixtures.render(OldPrintObject.self, ObjectReferenceFixtures.photo(.landscape),
                                                       width: ObjectReferenceFixtures.openedWidth, form: .opened)
                 .environment(\.layoutDirection, .rightToLeft)
-            ReferenceImage.assertMatches(view, named: "old-print-rtl", config: ReferenceConfig(scheme: .paper))
+            ReferenceImage.renderAndSave(view, named: "old-print-rtl", config: ReferenceConfig(scheme: .paper))
         }
 
         @Test func oldPrintNarrowTwelveHour() {
@@ -46,7 +46,7 @@ extension References {
             let american = SpineStrings.dateLocale(app: Locale(identifier: "en"), device: Locale(identifier: "en_US"))
             let view = ObjectReferenceFixtures.render(OldPrintObject.self, snapshot, width: width, form: .path,
                                                       dateLocale: american)
-            ReferenceImage.assertMatches(view, named: "old-print-portrait-narrow-12h",
+            ReferenceImage.renderAndSave(view, named: "old-print-portrait-narrow-12h",
                                          config: ReferenceConfig(scheme: .paper))
         }
 
@@ -55,7 +55,7 @@ extension References {
                             sourceLocation: SourceLocation = #_sourceLocation) {
             let width = ObjectReferenceFixtures.pathWidth(for: OldPrintObject.self, snapshot)
             let view = ObjectReferenceFixtures.render(OldPrintObject.self, snapshot, width: width, form: .path)
-            ReferenceImage.assertMatches(view, named: name, config: ReferenceConfig(scheme: scheme),
+            ReferenceImage.renderAndSave(view, named: name, config: ReferenceConfig(scheme: scheme),
                                          sourceLocation: sourceLocation)
         }
     }

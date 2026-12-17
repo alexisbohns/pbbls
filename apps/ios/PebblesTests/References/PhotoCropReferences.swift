@@ -19,12 +19,12 @@ extension References {
 
         @Test(arguments: ReferenceScheme.allCases)
         func ratio(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.editor(tool: .ratio), named: "cropRatio", config: Self.config(scheme))
+            ReferenceImage.renderAndSave(Self.editor(tool: .ratio), named: "cropRatio", config: Self.config(scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func rotate(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.editor(tool: .rotate), named: "cropRotate", config: Self.config(scheme))
+            ReferenceImage.renderAndSave(Self.editor(tool: .rotate), named: "cropRotate", config: Self.config(scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
@@ -36,7 +36,7 @@ extension References {
             let editor = PhotoCropEditor(source: .fixture, initialTool: .filter, look: look,
                                          onCancel: {}, onDone: { _, _ in })
                 .frame(width: ReferenceConfig.phoneWidth, height: Self.height)
-            ReferenceImage.assertMatches(editor, named: "cropFilter", config: Self.config(scheme))
+            ReferenceImage.renderAndSave(editor, named: "cropFilter", config: Self.config(scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
@@ -49,7 +49,7 @@ extension References {
             let editor = PhotoCropEditor(source: .fixture, initialTool: .adjust, look: look,
                                          onCancel: {}, onDone: { _, _ in })
                 .frame(width: ReferenceConfig.phoneWidth, height: Self.height)
-            ReferenceImage.assertMatches(editor, named: "cropAdjust", config: Self.config(scheme))
+            ReferenceImage.renderAndSave(editor, named: "cropAdjust", config: Self.config(scheme))
         }
     }
 }

@@ -12,9 +12,9 @@ extension References {
     struct HeldCardTurnReferences {
         @Test(arguments: ReferenceScheme.allCases)
         func midTurn(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(HeldCardStill(detail: HeldCardFixtures.f1, progress: 0.3), named: "turn-30",
+            ReferenceImage.renderAndSave(HeldCardStill(detail: HeldCardFixtures.f1, progress: 0.3), named: "turn-30",
                                          config: ReferenceConfig(scheme: scheme))
-            ReferenceImage.assertMatches(HeldCardStill(detail: HeldCardFixtures.f1, progress: 0.7), named: "turn-70",
+            ReferenceImage.renderAndSave(HeldCardStill(detail: HeldCardFixtures.f1, progress: 0.7), named: "turn-70",
                                          config: ReferenceConfig(scheme: scheme))
         }
     }

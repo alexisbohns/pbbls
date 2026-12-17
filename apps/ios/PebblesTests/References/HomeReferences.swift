@@ -20,7 +20,7 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func greeting(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(Self.greeting(), named: "greeting",
+            ReferenceImage.renderAndSave(Self.greeting(), named: "greeting",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
@@ -42,14 +42,14 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func shortcuts(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(Self.shortcuts(.row, stones: true, lead: .camera), named: "shortcuts",
+            ReferenceImage.renderAndSave(Self.shortcuts(.row, stones: true, lead: .camera), named: "shortcuts",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func shortcutsStonesBento(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(Self.shortcuts(.bento, stones: true, lead: .quick),
+            ReferenceImage.renderAndSave(Self.shortcuts(.bento, stones: true, lead: .quick),
                                          named: "shortcutsStonesBento",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
@@ -57,7 +57,7 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func shortcutsTilesRow(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(Self.shortcuts(.row, stones: false, lead: .camera),
+            ReferenceImage.renderAndSave(Self.shortcuts(.row, stones: false, lead: .camera),
                                          named: "shortcutsTilesRow",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
@@ -65,7 +65,7 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func shortcutsTilesBento(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(Self.shortcuts(.bento, stones: false, lead: .pebble),
+            ReferenceImage.renderAndSave(Self.shortcuts(.bento, stones: false, lead: .pebble),
                                          named: "shortcutsTilesBento",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
@@ -84,7 +84,7 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func toast(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(Self.toast(), named: "toast",
+            ReferenceImage.renderAndSave(Self.toast(), named: "toast",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
@@ -123,7 +123,7 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func wrapCards(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(try Self.wrapCards(), named: "wrapCards",
+            ReferenceImage.renderAndSave(try Self.wrapCards(), named: "wrapCards",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
@@ -141,7 +141,7 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func wrapsEmpty(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(try Self.wrapsEmpty(), named: "wrapsEmpty",
+            ReferenceImage.renderAndSave(try Self.wrapsEmpty(), named: "wrapsEmpty",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
@@ -155,7 +155,7 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func wrapSheetFolded(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(try Self.wrapSheetFolded(), named: "wrapSheetFolded",
+            ReferenceImage.renderAndSave(try Self.wrapSheetFolded(), named: "wrapSheetFolded",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
@@ -175,20 +175,20 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func checklistEmpty(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(Self.checklistView(Self.checklist([])), named: "checklistEmpty",
+            ReferenceImage.renderAndSave(Self.checklistView(Self.checklist([])), named: "checklistEmpty",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func checklistThree(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(Self.checklistView(Self.checklist([.moment, .pebble, .soul])),
+            ReferenceImage.renderAndSave(Self.checklistView(Self.checklist([.moment, .pebble, .soul])),
                                          named: "checklistThree",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
         @Test func checklistThreeAx2() throws {
-            ReferenceImage.assertMatches(Self.checklistView(Self.checklist([.moment, .pebble, .soul])),
+            ReferenceImage.renderAndSave(Self.checklistView(Self.checklist([.moment, .pebble, .soul])),
                                          named: "checklistThree",
                                          config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
         }
@@ -196,7 +196,7 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func checklistClaim(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(Self.checklistView(Self.checklist(Set(HomeChecklist.Task.allCases))),
+            ReferenceImage.renderAndSave(Self.checklistView(Self.checklist(Set(HomeChecklist.Task.allCases))),
                                          named: "checklistClaim",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
@@ -210,7 +210,7 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func taskSoul(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(Self.taskSoul(), named: "taskSoul",
+            ReferenceImage.renderAndSave(Self.taskSoul(), named: "taskSoul",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
@@ -241,7 +241,7 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func guidesList(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(Self.guidesList(), named: "guidesList",
+            ReferenceImage.renderAndSave(Self.guidesList(), named: "guidesList",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
@@ -255,7 +255,7 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func guidePageStones(scheme: ReferenceScheme) throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(Self.guidePageStones(), named: "guidePageStones",
+            ReferenceImage.renderAndSave(Self.guidePageStones(), named: "guidePageStones",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
@@ -274,21 +274,21 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func pageNewUser(scheme: ReferenceScheme) async throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(await Self.page(.newUser), named: "pageNewUser",
+            ReferenceImage.renderAndSave(await Self.page(.newUser), named: "pageNewUser",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func pageReturning(scheme: ReferenceScheme) async throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(await Self.page(.returning), named: "pageReturning",
+            ReferenceImage.renderAndSave(await Self.page(.returning), named: "pageReturning",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func pageClaim(scheme: ReferenceScheme) async throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.assertMatches(await Self.page(.claim), named: "pageClaim",
+            ReferenceImage.renderAndSave(await Self.page(.claim), named: "pageClaim",
                                          config: ReferenceConfig(scheme: scheme, locales: locales))
         }
     }
@@ -309,7 +309,7 @@ extension References.HomeReferences {
     }
 
     @Test func greetingLongFr() throws {
-        ReferenceImage.assertMatches(Self.greetingLongFr(), named: "greetingLongFr",
+        ReferenceImage.renderAndSave(Self.greetingLongFr(), named: "greetingLongFr",
                                      config: ReferenceConfig(scheme: .paper, locales: [.fr], width: nil))
     }
 
@@ -326,12 +326,12 @@ extension References.HomeReferences {
     @Test(arguments: ReferenceScheme.allCases)
     func monthGrid(scheme: ReferenceScheme) throws {
         let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-        ReferenceImage.assertMatches(Self.monthGrid(), named: "monthGrid",
+        ReferenceImage.renderAndSave(Self.monthGrid(), named: "monthGrid",
                                      config: ReferenceConfig(scheme: scheme, locales: locales))
     }
 
     @Test func monthGridAx2() throws {
-        ReferenceImage.assertMatches(Self.monthGrid(), named: "monthGrid",
+        ReferenceImage.renderAndSave(Self.monthGrid(), named: "monthGrid",
                                      config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
     }
 
@@ -351,7 +351,7 @@ extension References.HomeReferences {
 
     @Test(arguments: ReferenceScheme.allCases)
     func monthGridEmpty(scheme: ReferenceScheme) throws {
-        ReferenceImage.assertMatches(Self.monthGridEmpty(), named: "monthGridEmpty",
+        ReferenceImage.renderAndSave(Self.monthGridEmpty(), named: "monthGridEmpty",
                                      config: ReferenceConfig(scheme: scheme))
     }
 }

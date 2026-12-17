@@ -95,7 +95,7 @@ extension References {
 
         @Test(arguments: ReferenceScheme.allCases, pages)
         func sheet(scheme: ReferenceScheme, page: GlyphFormSheetPage) throws {
-            ReferenceImage.assertMatches(
+            ReferenceImage.renderAndSave(
                 Self.sheet(page),
                 named: "forms-\(page.group)-\(page.index + 1)",
                 config: ReferenceConfig(scheme: scheme)

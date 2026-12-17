@@ -32,7 +32,7 @@ extension References {
             }
             .padding(24)
             .background(Color.pebbles.surface)
-            ReferenceImage.assertMatches(view, named: "seals", config: ReferenceConfig(scheme: scheme, width: nil))
+            ReferenceImage.renderAndSave(view, named: "seals", config: ReferenceConfig(scheme: scheme, width: nil))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
@@ -56,17 +56,17 @@ extension References {
             }
             .padding(24)
             .background(Color.pebbles.surface)
-            ReferenceImage.assertMatches(view, named: "days", config: ReferenceConfig(scheme: scheme, width: nil))
+            ReferenceImage.renderAndSave(view, named: "days", config: ReferenceConfig(scheme: scheme, width: nil))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func pieces(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.pieces, named: "pieces", config: ReferenceConfig(scheme: scheme))
+            ReferenceImage.renderAndSave(Self.pieces, named: "pieces", config: ReferenceConfig(scheme: scheme))
         }
 
         @Test
         func piecesAx2() {
-            ReferenceImage.assertMatches(Self.pieces, named: "pieces",
+            ReferenceImage.renderAndSave(Self.pieces, named: "pieces",
                                          config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
         }
 
