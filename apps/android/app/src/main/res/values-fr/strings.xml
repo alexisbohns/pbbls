@@ -1216,4 +1216,15 @@
     <string name="crop_ratio_a11y">%1$d sur %2$d</string>
     <string name="crop_zoom_in">Zoomer</string>
     <string name="crop_zoom_out">Dézoomer</string>
+
+    <!-- The voice machine (#1729): its keys and times for TalkBack, the word on its display, and the mark of a moment with a voice. -->
+    <string name="voice_mark">Contient une note vocale</string>
+    <string name="voice_key_record">Enregistrer</string>
+    <string name="voice_key_stop">Arrêter</string>
+    <string name="voice_key_play">Écouter</string>
+    <string name="voice_key_pause">Pause</string>
+    <string name="voice_key_redo">Réenregistrer</string>
+    <string name="voice_time_left">%1$s restantes</string>
+    <string name="voice_time_of">%1$s sur %2$s</string>
+    <string name="voice_display_left">RESTE</string>
 </resources>

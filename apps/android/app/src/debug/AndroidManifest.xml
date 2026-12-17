@@ -7,6 +7,9 @@
       into the Path. Nothing here reaches a release build; src/debug is merged into
       the debug variant alone.
     -->
+    <!-- Debug builds only (#1729): the Voice Lab records. The release build does not ask for the microphone yet. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
     <application>
         <activity
             android:name=".SpineLabActivity"
@@ -25,6 +28,18 @@
             android:excludeFromRecents="true"
             android:label="Replay onboarding"
             android:taskAffinity="app.pbbls.android.replay"
+            android:theme="@style/Theme.Pebbles">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- Debug builds only (#1729): the magneto over the real microphone and speaker, and its fixed phases. -->
+        <activity
+            android:name=".VoiceLabActivity"
+            android:exported="true"
+            android:label="Voice Lab"
+            android:taskAffinity="app.pbbls.android.voicelab"
             android:theme="@style/Theme.Pebbles">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
