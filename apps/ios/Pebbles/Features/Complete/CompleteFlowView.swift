@@ -165,11 +165,8 @@ struct CompleteFlowView: View {
                     result: result,
                     draft: model.draft,
                     hasWords: momentHasWords,
-                    onExit: {
-                        // The owed check fires before the page goes, as Done's dismissal fired it.
-                        fireAchievementCheck()
-                        model.showCard()
-                    },
+                    // The owed check waits for the card: an unlock must not cover the picker.
+                    onExit: { model.showCard() },
                     onSettled: fireAchievementCheck,
                     onRecordAnother: onRecordAnother,
                     onEdited: { onCompleted(momentId) },
@@ -388,6 +385,7 @@ extension CompleteFlowView {
     /// keeps what it saved and lands nowhere (plan Decision 9).
     private func leaveAfterCard() {
         guard !model.isClosing else { return }
+        fireAchievementCheck()
         let exit = model.exit(landing: landing, momentId: momentId)
         dismiss()
         if case .dismissAndOpen(let id) = exit {
