@@ -24,6 +24,7 @@ import androidx.test.espresso.Espresso
 import app.pbbls.android.R
 import app.pbbls.android.core.data.voice.VoiceFileStore
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.features.path.voice.VoiceFormController
 import app.pbbls.android.features.path.voice.VoiceFormControllerFactory
 import app.pbbls.android.features.path.voice.VoiceFormSheets
@@ -50,6 +51,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import java.io.IOException
 import java.time.Duration
 
 /**
@@ -239,6 +241,20 @@ class VoiceFormSheetsTest {
         compose.waitForIdle()
         text(R.string.voice_done).assertDoesNotExist()
         text(R.string.voice_recorder_title).assertExists()
+    }
+
+    @Test
+    fun `offline, a press on play is one try`() {
+        compose.runOnUiThread {
+            form.seedExisting(VoiceNote("old", "user-1/old/voice.m4a", 42_000))
+            form.openListening()
+        }
+        compose.waitForIdle()
+        machines.fetcher.results.add(IOException("offline"))
+        compose.onNodeWithContentDescription(app.getString(R.string.voice_key_play), substring = true).performClick()
+        compose.waitForIdle()
+        text(R.string.voice_unavailable).assertExists()
+        assertEquals(1, machines.fetcher.urls.size)
     }
 
     @Test

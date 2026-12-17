@@ -14,7 +14,6 @@ import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.delete
 import app.pbbls.android.core.data.voice.VoiceMachineFactory
 import app.pbbls.android.core.data.voice.VoicePlayer
-import app.pbbls.android.core.data.voice.VoicePlayerState
 import app.pbbls.android.core.model.MomentDeleteChoice
 import app.pbbls.android.core.model.MomentDetail
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -149,9 +148,7 @@ class PebbleDetailViewModel
          */
         fun playVoice() {
             val voice = detail?.voice ?: return
-            player.load(voice)
-            // A load that failed on the spot is one press, not two: play would try it again.
-            if (player.state.value != VoicePlayerState.Unavailable) player.play()
+            player.loadAndPlay(voice)
         }
 
         /** Every way out of the page, whatever the player is doing; a load in flight is cancelled. */

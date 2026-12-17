@@ -14,7 +14,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.job
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -43,12 +45,12 @@ class VoicePlayerTest {
 
     private inner class Rig(
         private val test: TestScope,
+        private val dispatcher: TestDispatcher = StandardTestDispatcher(test.testScheduler),
     ) {
         val focus = FakeVoiceAudioFocus()
         val engines = FakeVoiceEngines()
         val repo = FakeVoiceRepository()
         val fetcher = FakeVoiceFetcher()
-        private val dispatcher = StandardTestDispatcher(test.testScheduler)
         val scope = CoroutineScope(SupervisorJob() + dispatcher)
         val player =
             VoicePlayer(
@@ -367,6 +369,35 @@ class VoicePlayerTest {
             runCurrent()
             assertEquals(VoicePlayerState.Idle, rig.state)
             assertTrue(rig.focus.requests.isEmpty())
+        }
+
+    @Test
+    fun `load and play fetches a stored voice, then plays it`() =
+        playerTest { rig ->
+            rig.player.loadAndPlay(note)
+            assertEquals(VoicePlayerState.Loading, rig.state)
+            runCurrent()
+            assertEquals(VoicePlayerState.Playing, rig.state)
+            assertEquals(1, rig.fetcher.urls.size)
+            assertEquals(1, rig.engine.playCalls)
+            rig.player.release()
+        }
+
+    /** On the main thread a load can fail before the call returns: it must not be taken for an older failure. */
+    @Test
+    fun `load and play tries once, also when the load fails at once`() =
+        runTest {
+            val rig = Rig(this, UnconfinedTestDispatcher(testScheduler))
+            rig.fetcher.results += IOException("offline")
+            rig.player.loadAndPlay(note)
+            assertEquals(VoicePlayerState.Unavailable, rig.state)
+            assertEquals(1, rig.fetcher.urls.size)
+
+            rig.engines.openError = IOException("corrupt")
+            rig.player.loadAndPlay(rig.local)
+            assertEquals(VoicePlayerState.Unavailable, rig.state)
+            assertEquals(listOf(rig.local), rig.engines.files)
+            rig.assertSilent()
         }
 
     // ---- Playing ----

@@ -291,8 +291,7 @@ class VoiceFormController internal constructor(
 
     private fun playTake() {
         val take = take ?: return
-        player.load(take.file)
-        player.play()
+        player.loadAndPlay(take.file)
     }
 
     private fun onRecorderState(now: VoiceRecorderState) {
@@ -326,8 +325,7 @@ class VoiceFormController internal constructor(
     /** From the recording when this form made it, else signed and downloaded now, never before. */
     private fun playVoice() {
         val local = uploads.localPlaybackFile
-        if (local != null) player.load(local) else player.load(voice.value?.note ?: return)
-        player.play()
+        if (local != null) player.loadAndPlay(local) else player.loadAndPlay(voice.value?.note ?: return)
     }
 
     private fun remove() {
