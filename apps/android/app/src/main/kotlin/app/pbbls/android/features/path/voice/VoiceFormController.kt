@@ -404,7 +404,11 @@ class VoiceFormController internal constructor(
         if (isReleased && error.isRefusal) uploads.cancelAndCleanup()
     }
 
-    /** The form is given up: a take made in it is deleted everywhere, a saved voice stays. */
+    /**
+     * The form is given up: a take made in it is deleted everywhere, a saved voice stays. After a save that got no
+     * answer the take may be a saved voice unknown to this form; the bucket then refuses the delete (migration
+     * 20261208022744), which is what makes cancelling safe.
+     */
     fun cancel() {
         dropTake()
         uploads.cancelAndCleanup()
