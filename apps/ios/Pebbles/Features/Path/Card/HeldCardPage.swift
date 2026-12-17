@@ -127,7 +127,9 @@ struct HeldCardPage: View {
                     saved()
                 },
                 momentHappenedAt: model.detail?.happenedAt,
-                momentHasWords: !(model.detail?.description ?? "").trimmingCharacters(in: .whitespaces).isEmpty
+                momentHasWords: !(model.detail?.description ?? "").trimmingCharacters(in: .whitespaces).isEmpty,
+                // The card is open already: its print is the landing.
+                landing: .stayOnHost
             )
         }
         .momentDeleteDialog(target: $pendingDeletion) { target, option in
