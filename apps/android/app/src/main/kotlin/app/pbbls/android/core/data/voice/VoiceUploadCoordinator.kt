@@ -39,15 +39,13 @@ private const val TAG = "voice-coordinator"
  * The local recording is kept for the whole life of a pending voice so it can play without a download. It is
  * deleted when the voice is removed, replaced or cancelled, and by [completeCommit] once the save succeeded.
  *
- * After a save succeeds the form calls [completeCommit]; after one fails, [abortCommit]. [onLog] is injectable because
- * the failure paths run in JVM unit tests.
+ * After a save succeeds the form calls [completeCommit]; after one fails, [abortCommit].
  */
 class VoiceUploadCoordinator(
     private val repo: VoiceRepositing,
     private val scope: CoroutineScope,
     private val cleanupScope: CoroutineScope,
     private val retryDelayMillis: Long = 2_000L,
-    private val onLog: (String, Exception?) -> Unit = { message, e -> Log.w(TAG, message, e) },
 ) {
     private val state = MutableStateFlow<FormVoice?>(null)
 
@@ -58,7 +56,7 @@ class VoiceUploadCoordinator(
 
     private var lifecycle = Lifecycle.OPEN
 
-    /** The pending voice a save sent: no cleanup ever deletes it, even when its upload ends late. */
+    /** The uploaded voice a save sent: no cleanup ever deletes it. Null when the save began with none uploaded. */
     private var committedVoiceId: String? = null
 
     /** Storage paths of saved voices the form removed or replaced; their file goes in [completeCommit]. */
@@ -105,7 +103,10 @@ class VoiceUploadCoordinator(
 
     // ---- Seeding ----
 
-    /** Edit moment learns its saved voice once the detail has loaded. */
+    /**
+     * Edit moment learns its saved voice once the detail has loaded. Call it once, after that load and before any
+     * [attach]: it replaces whatever the form holds, without deleting anything.
+     */
     fun seedExisting(voice: VoiceNote?) {
         state.value = voice?.let { FormVoice.Existing(it) }
     }
@@ -136,14 +137,14 @@ class VoiceUploadCoordinator(
         userId: String,
     ) {
         if (isCommitLocked) {
-            onLog("recording ignored: the form is saving", null)
+            Log.i(TAG, "recording ignored: the form is saving")
             return
         }
         discardRetainedLocalFiles()
         when (val held = state.value) {
             is FormVoice.Existing -> detachedPaths += held.voice.storagePath
             is FormVoice.Pending -> {
-                onLog("replacing pending voice ${held.voice.id}", null)
+                Log.i(TAG, "replacing pending voice ${held.voice.id}")
                 discardPending(held.voice)
             }
             null -> Unit
@@ -179,7 +180,7 @@ class VoiceUploadCoordinator(
      */
     fun remove() {
         if (isCommitLocked) {
-            onLog("remove ignored: the form is saving", null)
+            Log.i(TAG, "remove ignored: the form is saving")
             return
         }
         when (val held = state.value) {
@@ -205,7 +206,7 @@ class VoiceUploadCoordinator(
     fun beginCommit() {
         if (lifecycle != Lifecycle.OPEN) return
         lifecycle = Lifecycle.COMMITTING
-        committedVoiceId = (state.value as? FormVoice.Pending)?.voice?.id
+        committedVoiceId = payloadVoice?.id
     }
 
     /** The save failed: the form is open again and keeps what it held, so nothing is deleted and a retry can follow. */
@@ -237,7 +238,7 @@ class VoiceUploadCoordinator(
      */
     fun cancelAndCleanup() {
         if (isCommitLocked) {
-            onLog("cancel ignored: the form is saving", null)
+            Log.i(TAG, "cancel ignored: the form is saving")
             return
         }
         detachedPaths.clear()
@@ -256,14 +257,15 @@ class VoiceUploadCoordinator(
         val paths = detachedPaths.toList()
         detachedPaths.clear()
         paths.forEach { path ->
-            runCatchingCancellable { repo.delete(path) }.onFailure { onLog("voice delete failed: $path", it as? Exception) }
+            runCatchingCancellable { repo.delete(path) }.onFailure { Log.w(TAG, "voice delete failed: $path", it) }
         }
     }
 
     /** The pending, uploaded voice is now the moment's saved one; its recording stays for [discardLocalFiles]. */
     private fun markSaved() {
         val voice = (state.value as? FormVoice.Pending)?.voice ?: return
-        if (voice.state != AttachedVoice.UploadState.UPLOADED) return
+        // Only the voice the save sent: one that landed after the commit began is still the form's own.
+        if (voice.id != committedVoiceId || voice.state != AttachedVoice.UploadState.UPLOADED) return
         voice.localFile?.let { retainedLocalFiles += it }
         state.value = FormVoice.Existing(VoiceNote(voice.id, voice.storagePath, voice.durationMs))
     }
@@ -301,7 +303,7 @@ class VoiceUploadCoordinator(
             performUpload(file, voiceId, userId)
         } finally {
             if (!holds(voiceId) && voiceId != committedVoiceId) {
-                onLog("late upload: deleting orphaned $voiceId", null)
+                Log.i(TAG, "late upload: deleting orphaned $voiceId")
                 deleteStored(storagePath)
             }
         }
@@ -319,7 +321,7 @@ class VoiceUploadCoordinator(
         }
         delay(retryDelayMillis)
         if (pendingId() != voiceId) {
-            onLog("voice upload not retried: $voiceId was dropped", null)
+            Log.i(TAG, "voice upload not retried: $voiceId was dropped")
             return
         }
         applyState(
@@ -342,12 +344,12 @@ class VoiceUploadCoordinator(
             repo.upload(file, voiceId, userId)
             true
         } catch (e: VoiceUploadError.AlreadyExists) {
-            onLog("voice upload ($label): already stored, counted as uploaded", null)
+            Log.i(TAG, "voice upload ($label): already stored, counted as uploaded")
             true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            onLog("voice upload failed ($label)", e)
+            Log.w(TAG, "voice upload failed ($label)", e)
             false
         }
 
@@ -386,7 +388,7 @@ class VoiceUploadCoordinator(
     private fun deleteStored(storagePath: String) {
         cleanupScope.launch {
             runCatchingCancellable { repo.delete(storagePath) }
-                .onFailure { onLog("voice delete failed: $storagePath", it as? Exception) }
+                .onFailure { Log.w(TAG, "voice delete failed: $storagePath", it) }
         }
     }
 
@@ -397,6 +399,6 @@ class VoiceUploadCoordinator(
 
     private fun deleteLocalFile(file: File?) {
         if (file == null || !file.exists()) return
-        if (!file.delete()) onLog("could not delete ${file.name}", null)
+        if (!file.delete()) Log.w(TAG, "could not delete ${file.name}")
     }
 }

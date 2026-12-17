@@ -461,6 +461,29 @@ class VoiceUploadCoordinatorTest {
             assertEquals(listOf(pathOf(id), pathOf(id)), repo.deletedPaths)
         }
 
+    @Test
+    fun `a form cancelled after its upload scope went deletes the object`() =
+        runTest {
+            val repo = FakeVoiceRepository()
+            val uploadScope = CoroutineScope(Job() + StandardTestDispatcher(testScheduler))
+            val coordinator = coordinator(repo, scope = uploadScope)
+            val gate = CompletableDeferred<Unit>()
+            repo.onUpload = { gate.await() }
+
+            coordinator.attach(recording(), userId)
+            advanceUntilIdle()
+            val id = coordinator.pendingOrFail().id
+
+            // The scope stops the upload while the form still holds the voice: nothing is deleted yet.
+            uploadScope.cancel()
+            advanceUntilIdle()
+            assertTrue(repo.deletedPaths.isEmpty())
+
+            coordinator.cancelAndCleanup()
+            advanceUntilIdle()
+            assertEquals(listOf(pathOf(id)), repo.deletedPaths)
+        }
+
     // ---- The save ----
 
     /** Records a take and lets its upload finish, so a save has something to send. */
@@ -635,6 +658,36 @@ class VoiceUploadCoordinatorTest {
             assertTrue(take.file.exists())
             // The refused recording is the caller's: the coordinator never deletes what it did not take.
             assertTrue(late.file.exists())
+        }
+
+    @Test
+    fun `a voice landing during the commit is not the saved one and is cleaned up on cancel`() =
+        runTest {
+            val repo = FakeVoiceRepository()
+            val gate = CompletableDeferred<Unit>()
+            repo.onUpload = { gate.await() }
+            val coordinator = coordinator(repo)
+            val take = recording()
+            coordinator.attach(take, userId)
+            advanceUntilIdle()
+            val voice = coordinator.pendingOrFail()
+            assertTrue(coordinator.isUploading)
+
+            // The save began before this voice was uploaded, so it did not send it.
+            coordinator.beginCommit()
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(AttachedVoice.UploadState.UPLOADED, coordinator.pendingOrFail().state)
+            coordinator.completeCommit()
+
+            assertEquals(voice.id, coordinator.pendingOrFail().id)
+            assertEquals(AttachedVoice.UploadState.UPLOADED, coordinator.pendingOrFail().state)
+            assertTrue(repo.deletedPaths.isEmpty())
+
+            coordinator.cancelAndCleanup()
+            advanceUntilIdle()
+            assertEquals(listOf(pathOf(voice.id)), repo.deletedPaths)
+            assertFalse(take.file.exists())
         }
 
     @Test
