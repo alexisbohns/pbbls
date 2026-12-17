@@ -23,6 +23,16 @@ class MomentReadServiceTest {
 
     @Test
     fun `the view is read through an explicit column list`() {
-        assertEquals("id, name, description, happened_at, created_at, snaps, pebble", MomentReadService.COLUMNS)
+        assertEquals("id, name, description, happened_at, created_at, snaps, pebble, voice", MomentReadService.COLUMNS)
+    }
+
+    @Test
+    fun `the select is the one the recorded production read used, so the page gets its voice`() {
+        // GET v_moments_full?select=… as captured in MomentProductionPayloadTest.V_MOMENTS_FULL_VOICED (#1729).
+        // Without `voice` here the page never sees a voice, whatever MomentDetail can decode.
+        assertEquals(
+            "id,name,description,happened_at,created_at,snaps,pebble,voice",
+            MomentReadService.COLUMNS.replace(" ", ""),
+        )
     }
 }

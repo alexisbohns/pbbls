@@ -84,7 +84,7 @@ class MomentReadService
         companion object {
             private const val TAG = "moments"
             private const val VIEW = "v_moments_full"
-            internal const val COLUMNS = "id, name, description, happened_at, created_at, snaps, pebble"
+            internal const val COLUMNS = "id, name, description, happened_at, created_at, snaps, pebble, voice"
 
             internal fun withSoul(soulId: String): String =
                 buildJsonObject { putJsonArray("souls") { addJsonObject { put("id", soulId) } } }.toString()
