@@ -134,6 +134,9 @@ class MomentWriteService
 internal data class DeleteMomentResult(
     @SerialName("storage_paths")
     val storagePaths: List<String> = emptyList(),
+    /** The moment's voice object, absent from a reply that predates voice notes. */
+    @SerialName("voice_storage_paths")
+    val voiceStoragePaths: List<String> = emptyList(),
 )
 
 @Serializable
