@@ -144,10 +144,16 @@ fun PebbleDetailScreen(
 
     LaunchedEffect(momentId) { viewModel.start(momentId) }
 
-    // Every way out silences the voice: leaving the page for good (a rotation is not one), the app going, and
-    // the entries this page opens (the callbacks below); the delete dialog does it in the ViewModel.
+    // Every way out silences the voice: leaving the page for good (a rotation is not one), the app going, and the
+    // back arrow and the entries this page opens (the callbacks below); the delete dialog does it in the ViewModel.
+    // System back has no callback here: NavDisplay stops a popped entry's lifecycle before the page has slid away,
+    // which [OnAppStopped] hears.
     OnLeft(viewModel::stopVoice)
     OnAppStopped(viewModel::stopVoice)
+    val back = {
+        viewModel.stopVoice()
+        onBack()
+    }
     val editMoment = {
         viewModel.stopVoice()
         onEditMoment()
@@ -298,7 +304,7 @@ fun PebbleDetailScreen(
         soulsById = soulsById,
         domains = reference.domains,
         showBack = showBack,
-        onBack = onBack,
+        onBack = back,
         modifier = modifier,
         onComplete = complete,
         requestedFace = face,

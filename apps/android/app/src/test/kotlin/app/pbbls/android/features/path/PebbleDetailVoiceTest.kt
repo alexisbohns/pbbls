@@ -73,7 +73,7 @@ class PebbleDetailVoiceTest {
     private lateinit var viewModel: PebbleDetailViewModel
     private lateinit var activity: ActivityController<ComponentActivity>
     private var edits = 0
-    private var shown = true
+    private var backs = 0
 
     @Before
     fun launch() {
@@ -136,9 +136,12 @@ class PebbleDetailVoiceTest {
         activity.get().setContent {
             PebblesTheme {
                 PebblesTestHarness {
-                    if (shown) {
-                        PebbleDetailScreen(momentId = "m1", viewModel = viewModel, onEditMoment = { edits += 1 })
-                    }
+                    PebbleDetailScreen(
+                        momentId = "m1",
+                        viewModel = viewModel,
+                        onEditMoment = { edits += 1 },
+                        onBack = { backs += 1 },
+                    )
                 }
             }
         }
@@ -250,10 +253,19 @@ class PebbleDetailVoiceTest {
     @Test
     fun `leaving the page stops it`() {
         play()
-        compose.runOnUiThread { shown = false }
         activity.get().setContent { PebblesTheme { PebblesTestHarness {} } }
         pass(1)
         assertFalse(machines.engines.last.isPlaying)
+    }
+
+    /** The page stays composed while it slides away: the voice must not go on under the Path. */
+    @Test
+    fun `back stops it at once, before the page is gone`() {
+        play()
+        compose.onNodeWithContentDescription(app.getString(R.string.profile_back_a11y)).performClick()
+        assertEquals(1, backs)
+        assertFalse(machines.engines.last.isPlaying)
+        assertEquals(VoicePlayerState.Ready, state)
     }
 
     @Test
