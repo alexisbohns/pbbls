@@ -601,32 +601,24 @@ Do not bring it back for a single asset.
   `android-coverage`. Locally: `./gradlew koverHtmlReportDebug`. Add a `verify`
   floor only once a few PRs of numbers say where it belongs.
 
-### Screenshot validation gate (#847)
+### Screenshot renders (on demand)
 
 **Compose Preview Screenshot Testing** renders the `@PreviewTest` composables in
-`src/screenshotTest/` to PNGs on the JVM. The reference PNGs committed under
-`app/src/screenshotTestDebug/reference/` are a **regression gate** that
-`android.yml` runs on every PR. The mechanics (re-baseline workflow, approving
-held runs, the threshold, preview variants) are in the `android-screenshot-gate`
-skill. The rules that never bend:
+`src/screenshotTest/` to PNGs on the JVM. Since 2026-12-17 it is a tool for
+looking at a screen, not a gate: nothing is compared and no render is committed
+(decision log, "The native reference renders are an on-demand tool").
 
-- **Changing UI turns the check red. That is the gate working, not a bug.**
-  Re-baseline; never weaken the threshold or re-ignore the references.
-- **Re-baseline by adding the `rebaseline-screenshots` label to the PR**, then
-  approve the held `action_required` runs or push a further commit. Do **not**
-  re-run the failed run: it replays the tree from before the re-baseline.
-- **Never commit references rendered on your own machine.** macOS and the CI
-  runner disagree on every vector render; CI is the authority. Judge a local
-  run by diffing against `main`'s local run.
-- **Never widen the threshold in `app/build.gradle.kts`** to paper over a
-  host-platform difference, and keep the plugin's `strictly` pin.
-- **A mapped preview keeps its name, or the mapping moves with it.**
-  `apps/android/arkaik-shots.json` maps Arkaik node ids to reference stems;
-  the check step in `android.yml`, right after checkout and
-  before Gradle, fails when a stem no longer resolves to exactly one PNG.
-  Renaming a preview, adding a variant to it, or deleting it means editing the
-  mapping in the same PR. Only Light/Paper, default-size, English renders fill a
-  view's slot; a variant goes in only when mapped to an acceptance id.
+- **`android.yml` only compiles the previews** (`compileDebugScreenshotTestKotlin`),
+  so a preview that stops compiling still fails the PR.
+- **Render with `android-renders.yml`** (Actions tab, uploads an
+  `android-renders` artifact) or `./gradlew updateDebugScreenshotTest`
+  locally. Both write to the git-ignored `app/src/screenshotTestDebug/reference/`.
+  macOS and the CI runner disagree on vector antialiasing; neither is wrong.
+- **Variants are multipreview annotations in `PreviewVariants.kt`**
+  (`@PreviewLargeFont`, `@PreviewFrench`, `@PreviewWide` and their tall forms).
+  Add one only where it shows a real risk, such as text that reflows.
+- **The visual check is the device pass**, in large text and French where a
+  screen reflows.
 
 ## Baseline profile (#856)
 

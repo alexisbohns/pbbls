@@ -13,10 +13,9 @@ secrets.properties
 *.apk
 *.aab
 
-# NOTE: app/src/screenshotTest*/reference/ is deliberately NOT ignored (#847).
-# Those PNGs are the screenshot suite's baseline — `validateDebugScreenshotTest`
-# diffs every rendered @PreviewTest against them and fails CI on a mismatch, so
-# ignoring them again would turn the gate back into a no-op nobody notices.
+# Preview renders (`updateDebugScreenshotTest`, android-renders.yml). They are
+# for looking at, never committed: the screenshot gate was retired on 2026-12-17.
+app/src/screenshotTest*/reference/
 
 # Android Studio / IntelliJ
 .idea/

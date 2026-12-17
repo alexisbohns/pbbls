@@ -38,15 +38,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # The committed references are what the hosted Arkaik map shows, so a
-      # mapping that points at a missing or renamed reference fails here, in seconds,
-      # before any Gradle work.
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - name: Check the arkaik screenshot mapping
-        run: node scripts/arkaik/android-shots-manifest.mjs --check
-
       - name: Set up JDK 21
         uses: actions/setup-java@v6
         with:
@@ -70,12 +61,16 @@ jobs:
       # testDebugUnitTest also runs the Robolectric Compose UI suite (#857) —
       # whole-app tests over fakes, no emulator. The Kover reports ride the same
       # invocation so the tests run once, instrumented.
+      #
+      # compileDebugScreenshotTestKotlin keeps the @PreviewTest sources
+      # compiling. They are no longer rendered or compared here: the renders
+      # run on demand in android-renders.yml (decision log 2026-12-17).
       - name: ktlint, unit tests, coverage, assemble debug APK
         working-directory: apps/android
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-        run: ./gradlew ktlintCheck testDebugUnitTest koverXmlReportDebug koverHtmlReportDebug assembleDebug
+        run: ./gradlew ktlintCheck testDebugUnitTest koverXmlReportDebug koverHtmlReportDebug assembleDebug compileDebugScreenshotTestKotlin
 
       # Coverage is reported, not gated (#857): the totals and a per-package
       # table go to this run's summary, the HTML report to an artifact. Runs even
@@ -99,44 +94,6 @@ jobs:
           name: app-debug
           path: apps/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-
-      # The screenshot suite is a validation gate (#847). Every @PreviewTest is
-      # re-rendered and diffed against the PNG committed under
-      # apps/android/app/src/screenshotTestDebug/reference/; a rendered pixel that
-      # moves past the threshold in app/build.gradle.kts fails the PR here. This
-      # replaced `updateDebugScreenshotTest`, which re-rendered the references in
-      # place and so could never fail — render-to-view, not an oracle.
-      #
-      # A PR that changes UI on purpose is therefore red until its baseline is
-      # regenerated: label it `rebaseline-screenshots` and android-screenshots.yml
-      # commits the new PNGs to the branch. Reviewing the UI no longer needs an
-      # artifact download either — the references are in the repo, and the PR diff
-      # shows before/after for every render that moved.
-      #
-      # The Supabase config is passed here only to keep BuildConfig identical to
-      # the steps around it; flipping those values between steps invalidates the
-      # Kotlin compilation and rebuilds the app twice per run. Nothing rendered
-      # reads AppEnvironment, so the baseline does not depend on the secrets being
-      # present — which matters, because a fork PR has none.
-      - name: Validate UI screenshots
-        working-directory: apps/android
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-        run: ./gradlew validateDebugScreenshotTest
-
-      # The reference/actual/diff triptych for whatever failed, so the change is
-      # reviewable without an SDK. Only uploaded on failure: on a green run the
-      # renders are byte-identical to the committed references.
-      - name: Upload UI screenshot diffs
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: ui-screenshot-diffs
-          path: |
-            apps/android/app/build/reports/screenshotTest/preview/debug/**
-            apps/android/app/build/outputs/screenshotTest-results/preview/debug/**
-          if-no-files-found: warn
 
       # Android Lint with `warningsAsErrors` + a committed baseline
       # (apps/android/app/lint-baseline.xml). Anything already in the baseline is

@@ -14,8 +14,7 @@
   "scripts": {
     "dev": "turbo dev",
     "build": "turbo build",
-    "lint": "turbo lint",
-    "test:arkaik-shots": "node --test scripts/arkaik/android-shots-manifest.test.mjs"
+    "lint": "turbo lint"
   },
   "devDependencies": {
     "turbo": "^2"
