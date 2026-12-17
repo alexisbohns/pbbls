@@ -8,34 +8,48 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.R
+import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.SignedUrlProviding
 import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.SnapBoundsDecoder
 import app.pbbls.android.core.data.SnapURLCache
 import app.pbbls.android.core.data.SnapUrls
+import app.pbbls.android.core.data.voice.VoiceFileStore
+import app.pbbls.android.core.data.voice.VoicePlayerState
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.features.path.card.COMPLETION_PAGE_TAG
 import app.pbbls.android.testing.FakeCompleteSnapshotStore
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
 import app.pbbls.android.testing.FakeSupabaseService
+import app.pbbls.android.testing.FakeVoiceMachineFactory
+import app.pbbls.android.testing.FakeVoiceRepository
+import app.pbbls.android.testing.LooperTimeSource
 import app.pbbls.android.testing.PebblesTestHarness
 import app.pbbls.android.testing.UiFixtures
+import app.pbbls.android.testing.inMemorySettings
 import app.pbbls.android.testing.testSession
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -59,7 +73,15 @@ class CardCompletionTest {
     @get:Rule
     val compose = createComposeRule()
 
+    @get:Rule
+    val folder = TemporaryFolder()
+
     private val context = ApplicationProvider.getApplicationContext<Application>()
+
+    private val machines by lazy {
+        val main = Dispatchers.Main.immediate
+        FakeVoiceMachineFactory(VoiceFileStore(folder.root, main, System::currentTimeMillis), FakeVoiceRepository(), main, LooperTimeSource)
+    }
 
     @Before
     fun fullMotion() {
@@ -175,9 +197,10 @@ class CardCompletionTest {
     /** A bare moment on screen through [setContent], then the resume after Complete finds its pebble; the clock is held. */
     private fun completedOnScreen(
         description: String? = null,
+        voice: VoiceNote? = null,
         setContent: (@Composable () -> Unit) -> Unit,
     ): PebbleDetailViewModel {
-        val bare = UiFixtures.momentDetail(id = "m1", description = description, pebble = null)
+        val bare = UiFixtures.momentDetail(id = "m1", description = description, pebble = null, voice = voice)
         val service = FakeMomentReadService(moments = mapOf("m1" to bare))
         val vm =
             PebbleDetailViewModel(
@@ -186,15 +209,43 @@ class CardCompletionTest {
                 FakeCompleteSnapshotStore(),
                 FakeSupabaseService(session = testSession("user-1")),
                 snapAspect(),
+                machines,
+                HapticsPreference(inMemorySettings()),
             )
         setContent { PebblesTheme { PebblesTestHarness { PebbleDetailScreen(momentId = "m1", viewModel = vm) } } }
         compose.onNodeWithText(cta).assertExists()
 
         compose.mainClock.autoAdvance = false
-        service.moments = mapOf("m1" to UiFixtures.momentDetail(id = "m1", description = description))
+        service.moments = mapOf("m1" to UiFixtures.momentDetail(id = "m1", description = description, voice = voice))
         // The resume after Complete: the composition's own was the first.
         compose.runOnIdle { vm.onResumed() }
         return vm
+    }
+
+    /**
+     * The voice's machine is on the bare page and, printing in, under the card: neither takes a press while the card
+     * prints. The keys are found in the unmerged tree, where they stay though the layers are silent, and pressed
+     * where they are drawn.
+     */
+    @Test
+    fun `while a card prints over a bare page with a voice, no machine takes a press`() {
+        val note = VoiceNote(id = "voice-1", storagePath = "user-1/voice-1/voice.m4a", durationMs = 12_000)
+        val vm = completedOnScreen(voice = note) { content -> compose.setContent(content) }
+        compose.mainClock.advanceTimeBy(PART_WAY_MS)
+        assertPrinting(vm)
+
+        val play = context.getString(R.string.voice_key_play)
+        val keys =
+            compose
+                .onAllNodes(hasContentDescription(play, substring = true), useUnmergedTree = true)
+                .fetchSemanticsNodes()
+        assertTrue("the page's machine and the card's are both there", keys.size >= 2)
+        keys.forEach { key ->
+            compose.onRoot().performTouchInput { click(key.boundsInRoot.center) }
+        }
+        compose.mainClock.advanceTimeBy(FRAMES_MS)
+        assertEquals(VoicePlayerState.Idle, vm.player.state.value)
+        assertTrue(machines.fetcher.urls.isEmpty())
     }
 
     /** Mid-print: the page is up, silent, and its call to action out of reach; the heading is silent too. */

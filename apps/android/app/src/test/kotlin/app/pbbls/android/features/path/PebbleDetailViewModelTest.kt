@@ -1,25 +1,34 @@
 package app.pbbls.android.features.path
 
+import androidx.lifecycle.ViewModelStore
+import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.SignedUrlProviding
 import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.SnapBoundsDecoder
 import app.pbbls.android.core.data.SnapURLCache
 import app.pbbls.android.core.data.SnapUrls
+import app.pbbls.android.core.data.voice.VoicePlayerState
 import app.pbbls.android.core.model.CompleteSnapshot
 import app.pbbls.android.core.model.MomentDeleteChoice
+import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.PebbleAnswers
 import app.pbbls.android.core.model.Valence
+import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.testing.FakeCompleteSnapshotStore
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
 import app.pbbls.android.testing.FakeSupabaseService
+import app.pbbls.android.testing.FakeVoiceMachineFactory
 import app.pbbls.android.testing.MainDispatcherRule
 import app.pbbls.android.testing.UiFixtures
+import app.pbbls.android.testing.inMemorySettings
 import app.pbbls.android.testing.recordEffects
 import app.pbbls.android.testing.testSession
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -28,12 +37,19 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.io.IOException
+import kotlin.time.Duration.Companion.seconds
 
 /** The moment read page's load, resume-refresh and delete contract (#849, #852, #1048). */
 class PebbleDetailViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private fun machines() = FakeVoiceMachineFactory(mainDispatcherRule.dispatcher, folder.root)
 
     /** Never reached from a ViewModel test: the ratio probe belongs to the card. */
     private fun snapAspect(): SnapAspectCache {
@@ -61,6 +77,8 @@ class PebbleDetailViewModelTest {
                     FakeCompleteSnapshotStore(),
                     FakeSupabaseService(session = testSession("user-1")),
                     snapAspect(),
+                    machines(),
+                    HapticsPreference(inMemorySettings()),
                 )
 
             viewModel.start("moment-1")
@@ -83,6 +101,8 @@ class PebbleDetailViewModelTest {
                     FakeCompleteSnapshotStore(),
                     FakeSupabaseService(session = testSession("user-1")),
                     snapAspect(),
+                    machines(),
+                    HapticsPreference(inMemorySettings()),
                 )
 
             viewModel.start("moment-1")
@@ -105,6 +125,8 @@ class PebbleDetailViewModelTest {
                     FakeCompleteSnapshotStore(),
                     FakeSupabaseService(session = testSession("user-1")),
                     snapAspect(),
+                    machines(),
+                    HapticsPreference(inMemorySettings()),
                 )
 
             viewModel.start("moment-1")
@@ -129,6 +151,8 @@ class PebbleDetailViewModelTest {
                     FakeCompleteSnapshotStore(),
                     FakeSupabaseService(session = testSession("user-1")),
                     snapAspect(),
+                    machines(),
+                    HapticsPreference(inMemorySettings()),
                 )
 
             viewModel.start("moment-1")
@@ -154,6 +178,8 @@ class PebbleDetailViewModelTest {
                     FakeCompleteSnapshotStore(),
                     FakeSupabaseService(session = testSession("user-1")),
                     snapAspect(),
+                    machines(),
+                    HapticsPreference(inMemorySettings()),
                 )
             viewModel.start("moment-1")
             advanceUntilIdle()
@@ -192,6 +218,8 @@ class PebbleDetailViewModelTest {
                     FakeCompleteSnapshotStore(),
                     FakeSupabaseService(session = testSession("user-1")),
                     snapAspect(),
+                    machines(),
+                    HapticsPreference(inMemorySettings()),
                 )
             viewModel.start("moment-1")
             advanceUntilIdle()
@@ -216,6 +244,8 @@ class PebbleDetailViewModelTest {
                 FakeCompleteSnapshotStore(),
                 FakeSupabaseService(session = testSession("user-1")),
                 snapAspect(),
+                machines(),
+                HapticsPreference(inMemorySettings()),
             )
         vm.start("m1")
         advanceUntilIdle()
@@ -298,6 +328,8 @@ class PebbleDetailViewModelTest {
                     FakeCompleteSnapshotStore(),
                     FakeSupabaseService(session = testSession("user-1")),
                     snapAspect(),
+                    machines(),
+                    HapticsPreference(inMemorySettings()),
                 )
             val effects = recordEffects(vm.effects)
             vm.start("m1")
@@ -331,6 +363,8 @@ class PebbleDetailViewModelTest {
                     FakeCompleteSnapshotStore(),
                     FakeSupabaseService(session = testSession("user-1")),
                     snapAspect(),
+                    machines(),
+                    HapticsPreference(inMemorySettings()),
                 )
             vm.start("m1")
             advanceUntilIdle()
@@ -354,6 +388,8 @@ class PebbleDetailViewModelTest {
                     FakeCompleteSnapshotStore(),
                     FakeSupabaseService(session = testSession("user-1")),
                     snapAspect(),
+                    machines(),
+                    HapticsPreference(inMemorySettings()),
                 )
             val effects = recordEffects(vm.effects)
             vm.start("m-1")
@@ -382,6 +418,8 @@ class PebbleDetailViewModelTest {
                     FakeCompleteSnapshotStore(),
                     FakeSupabaseService(session = testSession("user-1")),
                     snapAspect(),
+                    machines(),
+                    HapticsPreference(inMemorySettings()),
                 )
             val effects = recordEffects(vm.effects)
             vm.start("m-1")
@@ -412,6 +450,8 @@ class PebbleDetailViewModelTest {
                     FakeCompleteSnapshotStore(),
                     FakeSupabaseService(session = testSession("user-1")),
                     snapAspect(),
+                    machines(),
+                    HapticsPreference(inMemorySettings()),
                 )
             val effects = recordEffects(vm.effects)
             vm.start("m-1")
@@ -443,6 +483,8 @@ class PebbleDetailViewModelTest {
                     FakeCompleteSnapshotStore(),
                     FakeSupabaseService(session = testSession("user-1")),
                     snapAspect(),
+                    machines(),
+                    HapticsPreference(inMemorySettings()),
                 )
             vm.start("m-1")
             advanceUntilIdle()
@@ -473,6 +515,8 @@ class PebbleDetailViewModelTest {
         snapshots,
         FakeSupabaseService(session = testSession("user-1")),
         snapAspect(),
+        machines(),
+        HapticsPreference(inMemorySettings()),
     )
 
     @Test
@@ -560,5 +604,211 @@ class PebbleDetailViewModelTest {
             assertTrue((vm.uiState.value as PebbleDetailUiState.Content).hasDraft)
             advanceUntilIdle()
             assertTrue((vm.uiState.value as PebbleDetailUiState.Content).hasDraft)
+        }
+
+    // ---- The voice (#1729) ----
+
+    private val note = VoiceNote(id = "voice-1", storagePath = "user-1/voice-1/voice.m4a", durationMs = 12_000)
+    private val withVoice get() = UiFixtures.momentDetail(voice = note)
+
+    private class VoiceRig(
+        val viewModel: PebbleDetailViewModel,
+        val machines: FakeVoiceMachineFactory,
+        val service: FakeMomentReadService,
+    ) {
+        val player get() = viewModel.player
+        val state get() = player.state.value
+    }
+
+    /** A playing voice has a ticker that never ends: the player is let go of before `runTest` waits for idle. */
+    private fun voiceTest(block: suspend TestScope.(VoiceRig) -> Unit) =
+        runTest {
+            val rig = voiceRig()
+            try {
+                block(rig)
+            } finally {
+                rig.player.release()
+            }
+        }
+
+    private fun TestScope.voiceRig(moment: MomentDetail = withVoice): VoiceRig {
+        val factory = machines()
+        val service = FakeMomentReadService(moments = mapOf("moment-1" to moment))
+        val viewModel =
+            PebbleDetailViewModel(
+                service,
+                FakeMomentWriteService(),
+                FakeCompleteSnapshotStore(),
+                FakeSupabaseService(session = testSession("user-1")),
+                snapAspect(),
+                factory,
+                HapticsPreference(inMemorySettings()),
+            )
+        viewModel.start("moment-1")
+        advanceUntilIdle()
+        return VoiceRig(viewModel, factory, service)
+    }
+
+    /** What the system calls when the screen is gone for good. */
+    private fun clear(viewModel: PebbleDetailViewModel) {
+        val store = ViewModelStore()
+        store.put("detail", viewModel)
+        store.clear()
+    }
+
+    @Test
+    fun `nothing is signed, fetched or opened before the first play`() =
+        voiceTest { rig ->
+            advanceTimeBy(5.seconds)
+
+            assertEquals(VoicePlayerState.Idle, rig.state)
+            assertTrue(
+                rig.machines.fetcher.urls
+                    .isEmpty(),
+            )
+            assertTrue(
+                rig.machines.engines.files
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun `the first play loads the stored voice, then plays it`() =
+        voiceTest { rig ->
+            rig.viewModel.playVoice()
+            advanceTimeBy(1.seconds)
+
+            assertEquals(1, rig.machines.fetcher.urls.size)
+            assertEquals(VoicePlayerState.Playing, rig.state)
+            assertEquals(1, rig.machines.engines.last.playCalls)
+        }
+
+    @Test
+    fun `offline the voice reads unavailable, and play tries again`() =
+        voiceTest { rig ->
+            rig.machines.fetcher.results
+                .add(IOException("offline"))
+            rig.viewModel.playVoice()
+            advanceTimeBy(1.seconds)
+            assertEquals(VoicePlayerState.Unavailable, rig.state)
+
+            rig.player.play()
+            advanceTimeBy(1.seconds)
+            assertEquals(2, rig.machines.fetcher.urls.size)
+            assertEquals(VoicePlayerState.Playing, rig.state)
+        }
+
+    @Test
+    fun `a stop during the load, then play, loads again`() =
+        voiceTest { rig ->
+            rig.machines.fetcher.gate = CompletableDeferred()
+            rig.viewModel.playVoice()
+            advanceTimeBy(1.seconds)
+            assertEquals(VoicePlayerState.Loading, rig.state)
+
+            rig.viewModel.stopVoice()
+            assertEquals(VoicePlayerState.Idle, rig.state)
+            rig.machines.fetcher.gate = null
+            rig.viewModel.playVoice()
+            advanceTimeBy(1.seconds)
+            assertEquals(VoicePlayerState.Playing, rig.state)
+            assertEquals(2, rig.machines.fetcher.urls.size)
+        }
+
+    @Test
+    fun `stopping silences the voice and keeps it ready`() =
+        voiceTest { rig ->
+            rig.viewModel.playVoice()
+            advanceTimeBy(1.seconds)
+            rig.viewModel.stopVoice()
+            assertEquals(VoicePlayerState.Ready, rig.state)
+            assertFalse(rig.machines.engines.last.isPlaying)
+            // The copy it has is played again, not fetched again.
+            rig.player.play()
+            advanceTimeBy(1.seconds)
+            assertEquals(1, rig.machines.fetcher.urls.size)
+        }
+
+    @Test
+    fun `asking to delete silences the voice`() =
+        voiceTest { rig ->
+            rig.viewModel.playVoice()
+            advanceTimeBy(1.seconds)
+            rig.viewModel.requestDelete()
+            assertEquals(VoicePlayerState.Ready, rig.state)
+            assertTrue(rig.viewModel.pendingDelete.value)
+        }
+
+    @Test
+    fun `a refresh with the same voice leaves it playing`() =
+        voiceTest { rig ->
+            rig.viewModel.playVoice()
+            advanceTimeBy(1.seconds)
+
+            rig.service.moments = mapOf("moment-1" to withVoice.copy(name = "Renamed"))
+            rig.viewModel.onResumed()
+            rig.viewModel.onResumed()
+            advanceTimeBy(1.seconds)
+
+            assertEquals("Renamed", (rig.viewModel.uiState.value as PebbleDetailUiState.Content).detail.name)
+            assertEquals(VoicePlayerState.Playing, rig.state)
+        }
+
+    @Test
+    fun `a refresh that brings another voice, or none, silences the old one`() =
+        voiceTest { rig ->
+            rig.viewModel.playVoice()
+            advanceTimeBy(1.seconds)
+            val first = rig.machines.engines.last
+
+            rig.service.moments = mapOf("moment-1" to UiFixtures.momentDetail(voice = note.copy(id = "voice-2")))
+            rig.viewModel.onResumed()
+            rig.viewModel.onResumed()
+            advanceTimeBy(1.seconds)
+            assertEquals(VoicePlayerState.Idle, rig.state)
+            assertTrue(first.isReleased)
+
+            rig.viewModel.playVoice()
+            advanceTimeBy(1.seconds)
+            assertEquals("the new voice is fetched, not the old copy", 2, rig.machines.fetcher.urls.size)
+            assertEquals(VoicePlayerState.Playing, rig.state)
+
+            rig.service.moments = mapOf("moment-1" to UiFixtures.momentDetail(voice = null))
+            rig.viewModel.onResumed()
+            advanceTimeBy(1.seconds)
+            assertEquals(VoicePlayerState.Idle, rig.state)
+            rig.viewModel.playVoice()
+            advanceTimeBy(1.seconds)
+            assertEquals("a moment with no voice has nothing to play", VoicePlayerState.Idle, rig.state)
+        }
+
+    @Test
+    fun `another moment in the same pane silences the voice`() =
+        voiceTest { rig ->
+            rig.service.moments = rig.service.moments + ("moment-2" to UiFixtures.momentDetail(id = "moment-2"))
+            rig.viewModel.playVoice()
+            advanceTimeBy(1.seconds)
+
+            rig.viewModel.start("moment-2")
+            assertEquals(VoicePlayerState.Idle, rig.state)
+            advanceUntilIdle()
+            assertEquals(VoicePlayerState.Idle, rig.state)
+        }
+
+    @Test
+    fun `leaving for good lets go of the voice`() =
+        voiceTest { rig ->
+            rig.viewModel.playVoice()
+            advanceTimeBy(1.seconds)
+            val engine = rig.machines.engines.last
+
+            clear(rig.viewModel)
+            assertTrue(engine.isReleased)
+            assertEquals(VoicePlayerState.Idle, rig.state)
+            assertTrue(
+                "the copy it downloaded is gone",
+                rig.machines.fetcher.files
+                    .none { it.exists() },
+            )
         }
 }

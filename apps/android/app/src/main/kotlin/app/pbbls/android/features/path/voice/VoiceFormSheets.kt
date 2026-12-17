@@ -7,7 +7,6 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.util.Log
-import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
@@ -60,11 +59,7 @@ fun VoiceFormSheets(
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), controller::onMicrophoneAnswer)
     ObserveUiEffects(controller.microphoneRequests) { askForMicrophone.launch(Manifest.permission.RECORD_AUDIO) }
 
-    // Out here and not in a sheet, whose window has a lifecycle of its own.
-    val activity = LocalActivity.current
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        if (activity?.isChangingConfigurations != true) controller.onStopped()
-    }
+    OnAppStopped(controller::onStopped)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { controller.onResumed() }
 
     // The sheet on screen. It follows the controller's, but slides away before another takes its place.

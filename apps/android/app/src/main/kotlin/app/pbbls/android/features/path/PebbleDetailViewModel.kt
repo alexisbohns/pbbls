@@ -6,11 +6,15 @@ import androidx.lifecycle.viewModelScope
 import app.pbbls.android.core.common.UiEffects
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.CompleteSnapshotStoring
+import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
 import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.delete
+import app.pbbls.android.core.data.voice.VoiceMachineFactory
+import app.pbbls.android.core.data.voice.VoicePlayer
+import app.pbbls.android.core.data.voice.VoicePlayerState
 import app.pbbls.android.core.model.MomentDeleteChoice
 import app.pbbls.android.core.model.MomentDetail
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -78,6 +82,11 @@ sealed interface PebbleDetailEffect {
  * process death the ViewModel is fresh, with no bare moment before the pebble,
  * so a completion then shows the resting card without the print: an accepted
  * fallback.
+ *
+ * The moment's voice (M71, #1729) is heard through one [player], which only plays: nothing is signed or
+ * fetched before the first [playVoice]. Every way out of the page silences it ([stopVoice]); so does a
+ * refresh that brings another voice or none, or another moment ([start]); the page's screen decides the
+ * rest (leaving, the app stopping). It is released with the ViewModel.
  */
 @HiltViewModel
 class PebbleDetailViewModel
@@ -93,7 +102,15 @@ class PebbleDetailViewModel
          * finds its ratio already known.
          */
         val snapAspect: SnapAspectCache,
+        machines: VoiceMachineFactory,
+        private val haptics: HapticsPreference,
     ) : ViewModel() {
+        /** The page's one player: the voice is only ever listened to here. */
+        val player: VoicePlayer = machines.player(viewModelScope)
+
+        /** Pebbles' haptics switch (#1242 D23), asked at each press so Settings applies at once. */
+        val hapticsOn: Boolean get() = haptics.isOn
+
         private val _uiState = MutableStateFlow<PebbleDetailUiState>(PebbleDetailUiState.Loading)
         val uiState: StateFlow<PebbleDetailUiState> = _uiState.asStateFlow()
 
@@ -122,8 +139,23 @@ class PebbleDetailViewModel
             if (momentId == id) return
             momentId = id
             completing = false
+            player.clear()
             load()
         }
+
+        /**
+         * The play key with nothing loaded: signs, downloads and plays the stored voice now. A voice
+         * that did not load is tried again by [VoicePlayer.play], not here.
+         */
+        fun playVoice() {
+            val voice = detail?.voice ?: return
+            player.load(voice)
+            // A load that failed on the spot is one press, not two: play would try it again.
+            if (player.state.value != VoicePlayerState.Unavailable) player.play()
+        }
+
+        /** Every way out of the page, whatever the player is doing; a load in flight is cancelled. */
+        fun stopVoice() = player.stop()
 
         fun retry() = load()
 
@@ -182,6 +214,8 @@ class PebbleDetailViewModel
                         // first load has nothing before it, and `start` with
                         // another id is a different moment.
                         val wasBare = detail?.let { before -> before.id == it.id && before.pebble == null } == true
+                        // Another voice, or none, is not the one that was playing: it starts clean.
+                        if (detail?.voice?.id != it.voice?.id) player.clear()
                         detail = it
                         // A snapshot with nothing in it loads as null, by design: only answers worth keeping count.
                         hasDraft = it.pebble == null &&
@@ -214,10 +248,14 @@ class PebbleDetailViewModel
                 }
         }
 
+        override fun onCleared() = player.release()
+
         // MARK: - Delete
 
         fun requestDelete() {
-            if (detail != null) _pendingDelete.value = true
+            if (detail == null) return
+            player.stop()
+            _pendingDelete.value = true
         }
 
         fun cancelDelete() {

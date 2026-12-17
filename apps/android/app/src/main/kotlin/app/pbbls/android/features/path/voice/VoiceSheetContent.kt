@@ -181,7 +181,7 @@ private fun VoiceBarButton(
 
 /** The sheet's whole width is the machine's, with no side padding; under its smallest size it scrolls sideways. */
 @Composable
-private fun VoiceMachineRow(machine: @Composable (Modifier) -> Unit) {
+internal fun VoiceMachineRow(machine: @Composable (Modifier) -> Unit) {
     val smallest = (MAGNETO_WIDTH * MINIMUM_SCALE).dp
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (maxWidth < smallest) {
@@ -193,7 +193,7 @@ private fun VoiceMachineRow(machine: @Composable (Modifier) -> Unit) {
 }
 
 @Composable
-private fun VoiceSheetMessage(
+internal fun VoiceSheetMessage(
     text: String,
     style: TextStyle = MaterialTheme.typography.bodyMedium,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,

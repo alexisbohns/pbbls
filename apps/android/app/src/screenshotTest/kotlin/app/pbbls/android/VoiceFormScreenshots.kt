@@ -122,4 +122,4 @@ fun VoiceListeningSheet_Loading() = ListeningSheet(voiceMachineAt(VoiceMachinePh
 @Preview
 @PreviewFrench
 @Composable
-fun VoiceListeningSheet_Unavailable() = ListeningSheet(voiceMachineAt(VoiceMachinePhase.UNAVAILABLE), isUnavailable = true)
+fun VoiceListeningSheet_Unavailable() = ListeningSheet(voiceMachineAt(VoiceMachinePhase.UNAVAILABLE, canPlay = true), isUnavailable = true)

@@ -17,7 +17,9 @@ enum class VoiceMachinePhase(
     UPLOADING(setOf(VoiceMachineIntent.PLAY, VoiceMachineIntent.REDO)),
     UPLOAD_FAILED(setOf(VoiceMachineIntent.RETRY_UPLOAD, VoiceMachineIntent.PLAY, VoiceMachineIntent.REDO)),
     LOADING(emptySet()),
-    UNAVAILABLE(setOf(VoiceMachineIntent.RECORD, VoiceMachineIntent.REDO)),
+
+    /** Play is live only where there is a voice to try again ([VoiceMachineState]); iOS offers no play here. */
+    UNAVAILABLE(setOf(VoiceMachineIntent.RECORD, VoiceMachineIntent.PLAY, VoiceMachineIntent.REDO)),
     DENIED(emptySet()),
     ;
 

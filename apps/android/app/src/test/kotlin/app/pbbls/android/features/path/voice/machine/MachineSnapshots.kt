@@ -9,10 +9,13 @@ internal fun machineSnapshot(
     durationMs: Int = 42_000,
     canRecord: Boolean = true,
     canRedo: Boolean = true,
+    /** Offered in an unavailable phase only where there is a voice to try again. */
+    canPlay: Boolean = phase != VoiceMachinePhase.UNAVAILABLE && VoiceMachineIntent.PLAY in phase.accepts,
 ): VoiceMachineSnapshot {
     val recording = phase == VoiceMachinePhase.RECORDING
     val hasVoice =
-        phase !in setOf(VoiceMachinePhase.EMPTY, VoiceMachinePhase.DENIED, VoiceMachinePhase.UNAVAILABLE)
+        phase !in setOf(VoiceMachinePhase.EMPTY, VoiceMachinePhase.DENIED, VoiceMachinePhase.UNAVAILABLE) ||
+            (phase == VoiceMachinePhase.UNAVAILABLE && canPlay)
     return VoiceMachineSnapshot(
         phase = phase,
         elapsedSeconds = elapsedMs / 1_000,
@@ -23,7 +26,7 @@ internal fun machineSnapshot(
                 else -> 0
             },
         canRecord = canRecord && VoiceMachineIntent.RECORD in phase.accepts,
-        canPlay = VoiceMachineIntent.PLAY in phase.accepts,
+        canPlay = canPlay && VoiceMachineIntent.PLAY in phase.accepts,
         canStop = VoiceMachineIntent.STOP in phase.accepts,
         canRedo = canRedo && VoiceMachineIntent.REDO in phase.accepts,
     )

@@ -211,6 +211,13 @@ class VoiceMachineState(
             when (intent) {
                 VoiceMachineIntent.RECORD -> recorder != null
                 VoiceMachineIntent.REDO -> source.allowsRedo
+                VoiceMachineIntent.PLAY -> phase != VoiceMachinePhase.UNAVAILABLE || hasVoiceToTryAgain
                 else -> true
             }
+
+    /** A stored voice or a kept take that would not play, as against a recording that never started. */
+    private val hasVoiceToTryAgain: Boolean
+        get() =
+            engines.recorder != VoiceRecorderState.Failed &&
+                (source.keptDurationMs != null || engines.recorder is VoiceRecorderState.Finished)
 }
