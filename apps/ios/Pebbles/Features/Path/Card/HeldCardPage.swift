@@ -245,9 +245,10 @@ struct HeldCardPage: View {
     // MARK: - The print (D6)
 
     /// A completion waits for the Complete flow's cover to go, so the print is
-    /// seen; then it starts once.
+    /// seen, and for any reload in flight (a card choice's save), so the card
+    /// prints in its chosen model; then it starts once.
     private var printReady: Bool {
-        model.completion != nil && !isPresentingComplete && printStart == nil
+        model.completion != nil && !isPresentingComplete && !model.isLoading && printStart == nil
     }
 
     private func beginPrint(_ proxy: ScrollViewProxy) async {

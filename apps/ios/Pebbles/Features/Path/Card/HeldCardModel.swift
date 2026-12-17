@@ -30,6 +30,9 @@ final class HeldCardModel {
 
     private(set) var phase: Phase = .loading
     private(set) var loaded: Loaded?
+    /// True while the latest load's fetch is in flight. The print waits on it, so
+    /// a card-choice save's reload lands before the card prints (no model swap mid-print).
+    private(set) var isLoading = false
     /// Keeps the card verso up after a print, until the next request.
     private(set) var printedOver = false
     /// The verso heading is announced once after a print, then this goes false.
@@ -60,6 +63,9 @@ final class HeldCardModel {
     func load(_ fetch: () async throws -> MomentDetail) async {
         loadGeneration += 1
         let generation = loadGeneration
+        isLoading = true
+        // Only the latest generation clears it, whether it lands, throws or is cancelled.
+        defer { if generation == loadGeneration { isLoading = false } }
         do {
             let fresh = try await fetch()
             guard !Task.isCancelled, generation == loadGeneration else { return }

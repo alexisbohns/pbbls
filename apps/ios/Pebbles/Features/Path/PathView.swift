@@ -80,6 +80,8 @@ struct PathView: View {
             .onAppear { takeWeekIntent() }
             .onChange(of: model.pages.isEmpty) { takeWeekIntent() }
             .onChange(of: model.pagesRevision) { takeWeekIntent() }
+            // An intent sent while Path is already showing (capture from Path's `+`).
+            .onChange(of: nav.intentRevision) { takeWeekIntent() }
             // #903 D5: a moment changed from another tab or a sheet.
             .onChange(of: revision.value) {
                 guard revision.changedOutside(.path) else { return }
