@@ -9,6 +9,7 @@ import app.pbbls.android.core.data.ProcessedImage
 import app.pbbls.android.core.model.MomentSavePayload
 import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.PebbleSnapPayload
+import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.model.crop.CropRatio
 import app.pbbls.android.testing.FakeComposerMedia
 import app.pbbls.android.testing.FakeMomentReadService
@@ -221,6 +222,38 @@ class EditMomentViewModelTest {
                     .snaps,
             )
             assertTrue(h.snapRepo.deletedPrefixes.isEmpty())
+        }
+
+    @Test
+    fun `a voice-only moment has content and can be saved without a voice key`() =
+        runTest {
+            val h = Harness()
+            val voice = VoiceNote("voice-1", "user-1/voice-1/voice.m4a", 12_000)
+            h.read.moments = mapOf("moment-1" to UiFixtures.momentDetail(name = null, pebble = null, voice = voice))
+            h.viewModel.start("moment-1")
+            advanceUntilIdle()
+            val state = h.viewModel.uiState.value as EditMomentUiState.Content
+            assertEquals(voice, state.voice)
+            assertTrue(state.hasContent)
+            assertTrue(state.canSave)
+
+            h.viewModel.save()
+            advanceUntilIdle()
+            val sent = h.writes.saved.single()
+            assertNull(sent.voice)
+            assertNull(sent.removeVoice)
+        }
+
+    @Test
+    fun `a moment with nothing at all still cannot be saved`() =
+        runTest {
+            val h = Harness()
+            h.read.moments = mapOf("moment-1" to UiFixtures.momentDetail(name = null, pebble = null))
+            h.viewModel.start("moment-1")
+            advanceUntilIdle()
+            val state = h.viewModel.uiState.value as EditMomentUiState.Content
+            assertFalse(state.hasContent)
+            assertFalse(state.canSave)
         }
 
     @Test
