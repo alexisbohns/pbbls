@@ -46,17 +46,17 @@ struct MomentObjectsTests {
 
     // MARK: - Resolve
 
-    @Test("no slug draws classic")
+    @Test("no slug draws the proposal")
     func resolveNil() {
         let type = MomentObjects.resolve(nil, for: Self.snapshot(photo: true, words: false, voice: false))
-        #expect(type == ClassicObject.self)
+        #expect(type == InstantObject.self)
     }
 
-    @Test("a slug this build does not know draws classic")
+    @Test("a slug this build does not know draws the proposal")
     func resolveUnknown() {
         let type = MomentObjects.resolve("polaroid-from-the-future",
                                          for: Self.snapshot(photo: false, words: false, voice: false))
-        #expect(type == ClassicObject.self)
+        #expect(type == TagObject.self)
     }
 
     @Test("classic resolves to classic")
@@ -66,24 +66,136 @@ struct MomentObjectsTests {
         #expect(type.slug == "classic")
     }
 
-    @Test("a model whose photo need is unmet draws classic; met, it draws itself")
+    @Test("a model whose photo need is unmet draws the proposal; met, it draws itself")
     func resolveUnmetPhoto() {
         let registry = MomentObjectStubs.registry
         let bare = MomentObjects.resolve("test-photo", for: Self.snapshot(photo: false, words: false, voice: false),
                                          among: registry)
         let photo = MomentObjects.resolve("test-photo", for: Self.snapshot(photo: true, words: false, voice: false),
                                           among: registry)
-        #expect(bare == ClassicObject.self)
+        #expect(bare == TagObject.self)
         #expect(photo == PhotoStubObject.self)
     }
 
-    @Test("a model that needs words draws classic without an excerpt")
+    @Test("a model that needs words draws the proposal without an excerpt")
     func resolveUnmetWords() {
         let registry = MomentObjectStubs.registry
         #expect(MomentObjects.resolve("test-words", for: Self.snapshot(photo: false, words: false, voice: false),
-                                      among: registry) == ClassicObject.self)
+                                      among: registry) == TagObject.self)
         #expect(MomentObjects.resolve("test-words", for: Self.snapshot(photo: false, words: true, voice: false),
                                       among: registry) == WordsStubObject.self)
+    }
+
+    @Test("a known model whose needs are unmet draws the proposal for the content")
+    func resolveUnmetGivesProposal() {
+        #expect(MomentObjects.resolve("instant", for: Self.snapshot(photo: false, words: true, voice: false))
+            == TelegramObject.self)
+        #expect(MomentObjects.resolve("telegram", for: Self.snapshot(photo: true, words: false, voice: false))
+            == InstantObject.self)
+        #expect(MomentObjects.resolve("cassette", for: Self.snapshot(photo: false, words: false, voice: false))
+            == TagObject.self)
+        #expect(MomentObjects.resolve("old-print", for: Self.snapshot(photo: false, words: false, voice: true))
+            == CassetteObject.self)
+    }
+
+    @Test("a known model whose needs are met draws itself")
+    func resolveMetKeeps() {
+        #expect(MomentObjects.resolve("tag", for: Self.snapshot(photo: true, words: false, voice: false))
+            == TagObject.self)
+        #expect(MomentObjects.resolve("cassette", for: Self.snapshot(photo: false, words: false, voice: true))
+            == CassetteObject.self)
+    }
+
+    // (photo, words, voice, the content proposal)
+    // swiftlint:disable:next large_tuple
+    private static let proposals: [(Bool, Bool, Bool, any MomentObject.Type)] = [
+        (true, false, false, InstantObject.self), (false, true, false, TelegramObject.self),
+        (false, false, true, CassetteObject.self), (false, false, false, TagObject.self)
+    ]
+
+    @Test("no slug and an unknown slug draw the proposal; only a stored classic draws classic")
+    func resolveNilAndUnknownDrawProposal() {
+        for (photo, words, voice, expected) in Self.proposals {
+            let snapshot = Self.snapshot(photo: photo, words: words, voice: voice)
+            #expect(MomentObjects.resolve(nil, for: snapshot) == expected)
+            #expect(MomentObjects.resolve("future-model", for: snapshot) == expected)
+            #expect(MomentObjects.resolve("classic", for: snapshot) == ClassicObject.self)
+        }
+    }
+
+    // MARK: - The Path's rule
+
+    private static func summary(photo: Bool, words: Bool, voice: Bool, pebble: Bool = true,
+                                skin: String? = nil) -> MomentSummary {
+        MomentSummary(
+            id: UUID(), name: "A moment", happenedAt: date, createdAt: date,
+            firstSnapPath: photo ? "owner/moment/photo.jpg" : nil,
+            pebble: pebble ? MomentSummary.PebbleSummary(id: UUID(), intensity: 2, positiveness: 1,
+                                                         visibility: .private, emotion: nil, glyph: nil,
+                                                         souls: [], skin: skin) : nil,
+            hasVoice: voice, excerpt: words ? "A few words." : nil)
+    }
+
+    /// Ruling R1 (2026-12-17): a bare moment's object and its flight come
+    /// with the Path stack, so a moment with no pebble draws as today.
+    @Test("a moment with no pebble stays as today: classic, an object only with a photo")
+    func bareMomentStaysAsToday() {
+        let words = Self.summary(photo: false, words: true, voice: false, pebble: false)
+        #expect(MomentObjects.resolve(nil, for: MomentObjectSnapshot(summary: words, ratio: nil))
+            == ClassicObject.self)
+        #expect(!MomentObjects.drawsObject(words))
+        let photo = Self.summary(photo: true, words: false, voice: false, pebble: false)
+        #expect(MomentObjects.resolve(nil, for: MomentObjectSnapshot(summary: photo, ratio: 1.5))
+            == ClassicObject.self)
+        #expect(MomentObjects.drawsObject(photo))
+        #expect(MomentObjects.grains(for: [words, photo]).isEmpty)
+    }
+
+    @Test("a pebble draws an object unless it stored classic and has no photo")
+    func drawsObjectFollowsResolve() {
+        #expect(MomentObjects.drawsObject(Self.summary(photo: false, words: false, voice: false)))
+        #expect(MomentObjects.drawsObject(Self.summary(photo: false, words: true, voice: false, skin: "instant")))
+        #expect(MomentObjects.drawsObject(Self.summary(photo: true, words: false, voice: false, skin: "classic")))
+        #expect(!MomentObjects.drawsObject(Self.summary(photo: false, words: true, voice: true, skin: "classic")))
+    }
+
+    @Test("a week of moments with no stored model makes its proposals' grains")
+    func grainsCountProposals() {
+        let week = [Self.summary(photo: true, words: false, voice: false),
+                    Self.summary(photo: false, words: true, voice: false),
+                    Self.summary(photo: false, words: false, voice: true)]
+        #expect(MomentObjects.grains(for: week) == [.paper, .fibre, .plastic])
+        #expect(MomentObjects.grains(for: [Self.summary(photo: false, words: false, voice: false, skin: "classic")])
+            .isEmpty)
+    }
+
+    // MARK: - Allowed, registered, proposal
+
+    @Test("the picker offers the models the content meets, in registry order, classic last")
+    func allowedFiltersNeeds() {
+        let slugs = { (photo: Bool, words: Bool, voice: Bool) in
+            MomentObjects.allowed(for: Self.snapshot(photo: photo, words: words, voice: voice)).map { $0.slug }
+        }
+        #expect(slugs(true, false, false) == ["instant", "old-print", "tag", "classic"])
+        #expect(slugs(false, true, false) == ["tag", "telegram", "classic"])
+        #expect(slugs(false, false, true) == ["tag", "cassette", "classic"])
+    }
+
+    @Test("a registered slug gives its model; an unknown one gives none")
+    func registered() {
+        #expect(MomentObjects.registered("telegram") == TelegramObject.self)
+        #expect(MomentObjects.registered("classic") == ClassicObject.self)
+        #expect(MomentObjects.registered("future-model") == nil)
+    }
+
+    @Test("the proposal weighs domains only with a photo")
+    func proposalReadsDomains() {
+        let photo = Self.snapshot(photo: true, words: true, voice: false)
+        #expect(MomentObjects.proposal(for: photo, domainSlugs: ["family"]) == OldPrintObject.self)
+        #expect(MomentObjects.proposal(for: photo, domainSlugs: ["travel"]) == TagObject.self)
+        #expect(MomentObjects.proposal(for: photo, domainSlugs: []) == InstantObject.self)
+        let words = Self.snapshot(photo: false, words: true, voice: false)
+        #expect(MomentObjects.proposal(for: words, domainSlugs: ["family"]) == TelegramObject.self)
     }
 
     @Test("every registered slug is unique")

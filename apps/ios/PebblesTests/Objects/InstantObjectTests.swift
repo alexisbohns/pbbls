@@ -42,10 +42,10 @@ struct InstantObjectTests {
         #expect(InstantLayout.aspect(ratio: nil) == InstantLayout.aspect(ratio: 1))
     }
 
-    @Test("a moment without a photo falls back to classic")
-    func resolvesWithoutPhotoToClassic() {
+    @Test("a moment without a photo reads as the proposal, telegram for its words")
+    func resolvesWithoutPhotoToProposal() {
         let type = MomentObjects.resolve("instant", for: ObjectReferenceFixtures.noPhotoWords)
-        #expect(ObjectIdentifier(type) == ObjectIdentifier(ClassicObject.self))
+        #expect(ObjectIdentifier(type) == ObjectIdentifier(TelegramObject.self))
         let photo = MomentObjects.resolve("instant", for: ObjectReferenceFixtures.photo(.portrait))
         #expect(ObjectIdentifier(photo) == ObjectIdentifier(InstantObject.self))
     }

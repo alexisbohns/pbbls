@@ -40,11 +40,11 @@ struct CardFlightTests {
         #expect(!CardFlight.heldCardFlies(showing: .recto, printing: false, leaving: false, reduceMotion: true))
     }
 
-    @Test("an open flies only for a seeded recto press on a photo card with a measured slot")
+    @Test("an open flies only for a seeded recto press on an object card with a measured slot")
     func opens() {
         #expect(CardFlight.opensFlying(request(), sourceRect: slot, reduceMotion: false))
         #expect(!CardFlight.opensFlying(request(face: .verso), sourceRect: slot, reduceMotion: false))
-        #expect(!CardFlight.opensFlying(request(photo: false), sourceRect: slot, reduceMotion: false))
+        #expect(!CardFlight.opensFlying(request(photo: false, skin: "classic"), sourceRect: slot, reduceMotion: false))
         #expect(!CardFlight.opensFlying(request(pebble: false), sourceRect: slot, reduceMotion: false))
         #expect(!CardFlight.opensFlying(request(seeded: false), sourceRect: slot, reduceMotion: false))
         #expect(!CardFlight.opensFlying(request(), sourceRect: nil, reduceMotion: false))
@@ -60,7 +60,8 @@ struct CardFlightTests {
                                        reduceMotion: false, among: stubs))
         #expect(!CardFlight.opensFlying(request(photo: false, skin: "classic"), sourceRect: slot,
                                         reduceMotion: false, among: stubs))
-        #expect(!CardFlight.opensFlying(request(photo: false), sourceRect: slot, reduceMotion: false, among: stubs))
+        // No stored model draws the proposal, an object: it flies.
+        #expect(CardFlight.opensFlying(request(photo: false), sourceRect: slot, reduceMotion: false, among: stubs))
         #expect(CardFlight.opensFlying(request(skin: "classic"), sourceRect: slot, reduceMotion: false, among: stubs))
         #expect(CardFlight.opensFlying(request(), sourceRect: slot, reduceMotion: false, among: stubs))
     }
