@@ -1,0 +1,94 @@
+import Foundation
+import Observation
+import os
+
+/// The card picker's state, shared by the Complete flow's card phase and the
+/// held card's "Change card" (plan Decisions 6, 7 and 13).
+///
+/// The row offers `MomentObjects.allowed(for:)`, so a model the moment does not
+/// meet is never selectable. `drawn` is the slug the picker opened on (the
+/// saved proposal, or the resolved stored model): keeping it saves nothing,
+/// and a change is one `complete_pebble` call carrying only `moment_id` and
+/// `skin`. The choice never enters `CompleteDraft` or its autosave.
+@Observable
+@MainActor
+final class CardChoiceModel {
+
+    enum Phase: Equatable { case choosing, saving, failed, done }
+
+    let momentId: UUID
+    private(set) var snapshot: MomentObjectSnapshot
+    /// Slugs of the models the snapshot meets, in registry order, `classic` last.
+    private(set) var options: [String]
+    private(set) var selection: String
+    private(set) var phase: Phase = .choosing
+    /// What the moment draws as stored: the opening slug, then the last saved one.
+    private(set) var drawn: String
+
+    @ObservationIgnored private let save: (CompletePebblePayload) async throws -> Void
+    @ObservationIgnored private let logger = Logger(subsystem: "app.pbbls.ios", category: "card-choice")
+
+    init(momentId: UUID, snapshot: MomentObjectSnapshot, drawn: String,
+         save: @escaping (CompletePebblePayload) async throws -> Void) {
+        self.momentId = momentId
+        self.snapshot = snapshot
+        self.options = Self.slugs(for: snapshot)
+        self.drawn = drawn
+        self.selection = drawn
+        self.save = save
+    }
+
+    var needsSave: Bool { selection != drawn }
+
+    /// Ignored for a model the moment does not meet, and while a save runs.
+    func select(_ slug: String) {
+        guard phase != .saving, options.contains(slug) else { return }
+        selection = slug
+        if phase == .failed { phase = .choosing }
+    }
+
+    /// VoiceOver's adjustable row: moves the selection, stopping at the ends.
+    func step(by offset: Int) {
+        guard !options.isEmpty else { return }
+        let current = options.firstIndex(of: selection) ?? 0
+        let target = min(max(current + offset, 0), options.count - 1)
+        select(options[target])
+    }
+
+    /// New content (words saved from the ceremony): the row follows it, the
+    /// selection stays when the moment still meets it, else returns to `drawn`.
+    func replaceSnapshot(_ snapshot: MomentObjectSnapshot) {
+        self.snapshot = snapshot
+        options = Self.slugs(for: snapshot)
+        guard !options.contains(selection) else { return }
+        selection = options.contains(drawn) ? drawn : (options.first ?? drawn)
+    }
+
+    /// Saves a changed choice; true when the caller may leave. A confirm while
+    /// a save is in flight returns false and makes no second call.
+    func confirm() async -> Bool {
+        guard phase != .saving else { return false }
+        guard needsSave else {
+            phase = .done
+            return true
+        }
+        let slug = selection
+        var payload = CompletePebblePayload(momentId: momentId)
+        payload.skin = slug
+        phase = .saving
+        do {
+            try await save(payload)
+            drawn = slug
+            phase = .done
+            return true
+        } catch {
+            logger.error("card choice save failed: \(error.localizedDescription, privacy: .private)")
+            phase = .failed
+            return false
+        }
+    }
+
+    private static func slugs(for snapshot: MomentObjectSnapshot) -> [String] {
+        MomentObjects.allowed(for: snapshot).map { $0.slug }
+    }
+}
