@@ -318,7 +318,6 @@ fun PebbleDetailScreen(
         voice = { note ->
             MomentVoiceMachine(
                 voice = note,
-                date = detail?.happenedAt?.toInstant(),
                 player = viewModel.player,
                 onFirstPlay = viewModel::playVoice,
                 hapticsOn = { viewModel.hapticsOn },

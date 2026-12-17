@@ -105,15 +105,6 @@ class VoicePlayer(
 
     // ---- Transport ----
 
-    /** The play key: plays or pauses. A tap while the voice loads does nothing. */
-    fun toggle() {
-        when (mutableState.value) {
-            VoicePlayerState.Playing -> pause()
-            VoicePlayerState.Loading -> Unit
-            else -> play()
-        }
-    }
-
     /** Plays, as soon as it is loaded if need be. A voice that could not be loaded is loaded again. */
     fun play() {
         when (mutableState.value) {

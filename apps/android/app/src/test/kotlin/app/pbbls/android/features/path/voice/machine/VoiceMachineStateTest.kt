@@ -2,12 +2,10 @@ package app.pbbls.android.features.path.voice.machine
 
 import app.pbbls.android.core.data.voice.VoicePlayerState
 import app.pbbls.android.core.data.voice.VoiceRecorderState
-import app.pbbls.android.core.model.AttachedVoice.UploadState
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent.PAUSE
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent.PLAY
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent.RECORD
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent.REDO
-import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent.RETRY_UPLOAD
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent.STOP
 import app.pbbls.android.testing.FakeVoiceMachineFactory
 import kotlinx.coroutines.CoroutineScope
@@ -51,7 +49,6 @@ class VoiceMachineStateTest {
         val recorder = machines.recorder(scope)
         val player = machines.player(scope)
         var firstPlays = 0
-        var retries = 0
 
         /** What the player was doing when the host was told of a redo. */
         val redos = mutableListOf<VoicePlayerState>()
@@ -62,7 +59,6 @@ class VoiceMachineStateTest {
                 source = source,
                 onFirstPlay = { firstPlays += 1 },
                 onRedo = { redos += player.state.value },
-                onRetryUpload = { retries += 1 },
             )
         val snapshot get() = machine.snapshot
         val engine get() = machines.engines.last
@@ -417,16 +413,6 @@ class VoiceMachineStateTest {
             assertFalse(rig.send(PLAY))
             assertTrue(rig.redos.isEmpty())
             assertEquals(VoicePlayerState.Ready, rig.player.state.value)
-        }
-
-    @Test
-    fun `retry reaches the host only from a failed upload`() =
-        machineTest(source = kept) { rig ->
-            assertFalse(rig.send(RETRY_UPLOAD))
-            rig.machine.source = kept.copy(upload = UploadState.FAILED)
-            assertEquals(VoiceMachinePhase.UPLOAD_FAILED, rig.snapshot.phase)
-            assertTrue(rig.send(RETRY_UPLOAD))
-            assertEquals(1, rig.retries)
         }
 
     @Test

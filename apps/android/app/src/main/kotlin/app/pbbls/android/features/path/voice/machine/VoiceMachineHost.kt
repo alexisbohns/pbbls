@@ -197,6 +197,4 @@ private val VoiceMachineIntent.label: Int
             VoiceMachineIntent.PLAY -> R.string.voice_key_play
             VoiceMachineIntent.PAUSE -> R.string.voice_key_pause
             VoiceMachineIntent.REDO -> R.string.voice_key_redo
-            // Never a key.
-            VoiceMachineIntent.RETRY_UPLOAD -> error("retrying is the screen's button")
         }

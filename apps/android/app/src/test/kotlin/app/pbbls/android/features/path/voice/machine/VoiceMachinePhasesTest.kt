@@ -8,7 +8,6 @@ import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent.PAUSE
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent.PLAY
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent.RECORD
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent.REDO
-import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent.RETRY_UPLOAD
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent.STOP
 import app.pbbls.android.features.path.voice.machine.VoiceMachinePhase.DENIED
 import app.pbbls.android.features.path.voice.machine.VoiceMachinePhase.EMPTY
@@ -106,7 +105,7 @@ class VoiceMachinePhasesTest {
                 PLAYING to setOf(PAUSE, STOP, REDO),
                 PAUSED to setOf(PLAY, STOP, REDO),
                 UPLOADING to setOf(PLAY, REDO),
-                UPLOAD_FAILED to setOf(RETRY_UPLOAD, PLAY, REDO),
+                UPLOAD_FAILED to setOf(PLAY, REDO),
                 UNAVAILABLE to setOf(RECORD, PLAY, REDO),
                 LOADING to emptySet(),
                 DENIED to emptySet(),

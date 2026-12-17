@@ -143,7 +143,6 @@ class VoiceFormController internal constructor(
             source = VoiceMachineSource(isLocked = true),
             onFirstPlay = ::playVoice,
             onRedo = { ask(VoiceQuestion.RECORD_AGAIN) },
-            onRetryUpload = ::retryUpload,
         )
 
     /** The record key was pressed before the microphone was allowed: the answer starts the take. */

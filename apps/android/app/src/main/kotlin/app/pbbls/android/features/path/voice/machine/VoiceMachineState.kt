@@ -16,7 +16,6 @@ import app.pbbls.android.core.data.voice.VoiceRecorder
 import app.pbbls.android.core.data.voice.VoiceRecorderState
 import app.pbbls.android.core.model.AttachedVoice
 import kotlinx.coroutines.flow.combine
-import java.time.Instant
 import kotlin.math.roundToInt
 
 /** Keeps the time between two of the recorder's seconds from ever reading the next one. */
@@ -33,7 +32,6 @@ data class VoiceMachineSource(
     val upload: AttachedVoice.UploadState? = null,
     /** A kept or saved voice's length; null when there is none. A take under review brings its own. */
     val keptDurationMs: Int? = null,
-    val date: Instant? = null,
     /** False where the voice can only be listened to. */
     val allowsRedo: Boolean = true,
     /** The owner has taken the recording over: every key is dead. */
@@ -58,7 +56,6 @@ class VoiceMachineState(
     private val onFirstPlay: () -> Unit = {},
     /** The player is already silent when this is called. */
     private val onRedo: () -> Unit = {},
-    private val onRetryUpload: () -> Unit = {},
 ) {
     private data class Engines(
         val recorder: VoiceRecorderState?,
@@ -115,7 +112,6 @@ class VoiceMachineState(
             canPlay = permits(VoiceMachineIntent.PLAY, phase),
             canStop = permits(VoiceMachineIntent.STOP, phase),
             canRedo = permits(VoiceMachineIntent.REDO, phase),
-            date = source.date,
         )
     }
 
@@ -140,7 +136,6 @@ class VoiceMachineState(
                 player.stop()
                 onRedo()
             }
-            VoiceMachineIntent.RETRY_UPLOAD -> onRetryUpload()
         }
         refresh()
         return true

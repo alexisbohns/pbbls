@@ -3,7 +3,6 @@ package app.pbbls.android.features.path.voice.machine
 import androidx.compose.runtime.Immutable
 import app.pbbls.android.core.data.voice.VoiceLimits
 import app.pbbls.android.features.path.voice.VoiceTimeFormat
-import java.time.Instant
 
 /** The last seconds before the cap that the machine warns about. */
 private const val WARNING_SECONDS = 5
@@ -24,8 +23,6 @@ data class VoiceMachineSnapshot(
     val canPlay: Boolean = false,
     val canStop: Boolean = false,
     val canRedo: Boolean = false,
-    /** The moment's, for a skin that shows one. */
-    val date: Instant? = null,
 ) {
     /** Whole seconds to the cap, so 60 at the start and 0 only at the cap; 0 when not recording. */
     val secondsLeft: Int

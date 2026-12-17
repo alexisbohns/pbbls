@@ -75,9 +75,6 @@ class VoiceUploadCoordinator(
     /** True when the pending voice's last upload attempt failed. */
     val hasFailed: Boolean get() = pendingState() == AttachedVoice.UploadState.FAILED
 
-    /** True while Save must wait: the voice is uploading, or failed and needs the user to retry or remove it. */
-    val isBlocking: Boolean get() = isUploading || hasFailed
-
     /**
      * The voice `save_moment` should set: only a pending voice whose upload finished. Null while uploading, when
      * failed, and for a saved one, which the server already holds and must not be sent again.

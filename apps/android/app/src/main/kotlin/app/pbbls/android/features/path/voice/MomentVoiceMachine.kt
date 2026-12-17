@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -21,7 +20,6 @@ import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.features.path.voice.machine.VoiceMachineHost
 import app.pbbls.android.features.path.voice.machine.VoiceMachineSource
 import app.pbbls.android.features.path.voice.machine.VoiceMachineState
-import java.time.Instant
 
 /**
  * A saved moment's voice drawn as the listening machine on its page (ports iOS `MomentVoiceMachine`): no chip, no
@@ -35,7 +33,6 @@ import java.time.Instant
 @Composable
 internal fun MomentVoiceMachine(
     voice: VoiceNote,
-    date: Instant?,
     player: VoicePlayer,
     onFirstPlay: () -> Unit,
     hapticsOn: () -> Boolean,
@@ -43,16 +40,14 @@ internal fun MomentVoiceMachine(
 ) {
     val firstPlay by rememberUpdatedState(onFirstPlay)
     val state =
-        remember(voice.id, player) {
+        remember(player) {
             VoiceMachineState(
                 recorder = null,
                 player = player,
-                source = VoiceMachineSource(keptDurationMs = voice.durationMs, date = date, allowsRedo = false),
+                source = VoiceMachineSource(keptDurationMs = voice.durationMs, allowsRedo = false),
                 onFirstPlay = { firstPlay() },
             )
         }
-    // The moment's time can change under an open page (an edit); the machine does not start over for it.
-    SideEffect { if (state.source.date != date) state.source = state.source.copy(date = date) }
     val playerState by player.state.collectAsStateWithLifecycle()
     val haptic = rememberTapHaptics(hapticsOn)
     MomentVoiceContent(isUnavailable = playerState == VoicePlayerState.Unavailable, modifier = modifier) { machineModifier ->

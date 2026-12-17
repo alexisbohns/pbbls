@@ -73,14 +73,13 @@ class VoiceUploadCoordinatorTest {
 
             coordinator.attach(take, userId)
             assertTrue(coordinator.isUploading)
-            assertTrue(coordinator.isBlocking)
             advanceUntilIdle()
 
             val voice = coordinator.pendingOrFail()
             assertEquals(AttachedVoice.UploadState.UPLOADED, voice.state)
             assertEquals(take.file, voice.localFile)
             assertFalse(coordinator.isUploading)
-            assertFalse(coordinator.isBlocking)
+            assertFalse(coordinator.hasFailed)
             assertEquals(listOf(FakeVoiceRepository.Call.Upload(voice.id, userId)), repo.uploads)
             assertEquals(
                 VoiceSavePayload(voice.id, pathOf(voice.id), 7_500),
@@ -110,7 +109,6 @@ class VoiceUploadCoordinatorTest {
             advanceUntilIdle()
 
             assertTrue(coordinator.hasFailed)
-            assertTrue(coordinator.isBlocking)
             assertFalse(coordinator.isUploading)
             assertNull(coordinator.payloadVoice)
             assertEquals(2, repo.uploads.size)
@@ -120,7 +118,7 @@ class VoiceUploadCoordinatorTest {
             advanceUntilIdle()
 
             assertEquals(AttachedVoice.UploadState.UPLOADED, coordinator.pendingOrFail().state)
-            assertFalse(coordinator.isBlocking)
+            assertFalse(coordinator.isUploading || coordinator.hasFailed)
             assertNotNull(coordinator.payloadVoice)
             // The same id every time: a retry never mints a new path.
             assertEquals(1, repo.uploads.toSet().size)
@@ -238,7 +236,7 @@ class VoiceUploadCoordinatorTest {
             assertEquals(saved.durationMs, coordinator.formVoice.value?.durationMs)
             assertNull(coordinator.payloadVoice)
             assertFalse(coordinator.removesExisting)
-            assertFalse(coordinator.isBlocking)
+            assertFalse(coordinator.isUploading || coordinator.hasFailed)
         }
 
     @Test
@@ -510,7 +508,7 @@ class VoiceUploadCoordinatorTest {
             assertEquals(FormVoice.Existing(VoiceNote(voice.id, pathOf(voice.id), 6_000)), coordinator.formVoice.value)
             assertNull(coordinator.payloadVoice)
             assertFalse(coordinator.removesExisting)
-            assertFalse(coordinator.isBlocking)
+            assertFalse(coordinator.isUploading || coordinator.hasFailed)
             assertNull(coordinator.localPlaybackFile)
             assertFalse(take.file.exists())
             assertTrue(repo.deletedPaths.isEmpty())
@@ -747,7 +745,7 @@ class VoiceUploadCoordinatorTest {
                 FormVoice.Pending(AttachedVoice(id, pathOf(id), null, 8_000, AttachedVoice.UploadState.UPLOADED)),
                 coordinator.formVoice.value,
             )
-            assertFalse(coordinator.isBlocking)
+            assertFalse(coordinator.isUploading || coordinator.hasFailed)
             assertNull(coordinator.localPlaybackFile)
             assertEquals(VoiceSavePayload(id, pathOf(id), 8_000), coordinator.payloadVoice)
         }
@@ -813,10 +811,9 @@ class VoiceUploadCoordinatorTest {
             coordinator.attach(recording(), userId)
             advanceUntilIdle()
             assertTrue(coordinator.isUploading)
-            assertTrue(coordinator.isBlocking)
 
             gate.complete(Unit)
             advanceUntilIdle()
-            assertFalse(coordinator.isBlocking)
+            assertFalse(coordinator.isUploading || coordinator.hasFailed)
         }
 }
