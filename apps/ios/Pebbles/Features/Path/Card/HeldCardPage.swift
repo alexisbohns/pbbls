@@ -120,6 +120,8 @@ struct HeldCardPage: View {
             CompleteFlowView(
                 momentId: request.momentId,
                 momentName: model.detail?.name,
+                content: model.detail.map(CompletingContent.init(detail:))
+                    ?? CompletingContent(description: nil, photoPath: nil, hasVoice: false),
                 onCompleted: { _ in
                     // In place, behind the end screen.
                     saved()

@@ -83,6 +83,8 @@ struct CaptureFlowView: View {
     private struct CompleteTarget: Equatable {
         let momentId: UUID
         let name: String?
+        /// What was saved, for the proposed card model.
+        let content: CompletingContent
     }
 
     private let logger = Logger(subsystem: "app.pbbls.ios", category: "capture-flow")
@@ -120,6 +122,7 @@ struct CaptureFlowView: View {
                 CompleteFlowView(
                     momentId: completing.momentId,
                     momentName: completing.name,
+                    content: completing.content,
                     onCompleted: onMomentChanged,
                     afterSave: true,
                     momentHappenedAt: model.draft.happenedAt,
@@ -436,6 +439,11 @@ struct CaptureFlowView: View {
         var payload = SaveMomentPayload(capture: model.draft, formSnap: snaps?.formSnap, userId: userId)
         // Capture never removes a voice: `removeVoice` stays unset.
         payload.voice = voices?.payloadVoice(userId: userId)
+        // What the save sends, read before it settles: the commit then owns the photo.
+        let content = CompletingContent(
+            description: model.draft.description,
+            photoPath: SaveMomentPayload.snaps(for: snaps?.formSnap, userId: userId).first?.storagePath,
+            hasVoice: model.hasVoice)
         do {
             let momentId = try await MomentsService(client: supabase.client).saveMoment(payload)
             // The photo is the saved moment's now; a late pick must not touch it.
@@ -446,7 +454,8 @@ struct CaptureFlowView: View {
             model.succeed()
             onMomentChanged(momentId)
             if thenComplete {
-                completing = CompleteTarget(momentId: momentId, name: MomentName.display(model.draft.name))
+                completing = CompleteTarget(momentId: momentId, name: MomentName.display(model.draft.name),
+                                            content: content)
             } else {
                 dismiss()
                 if startsAtMomentPage { showOnPath(momentId) }

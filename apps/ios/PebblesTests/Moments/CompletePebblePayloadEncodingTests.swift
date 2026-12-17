@@ -42,4 +42,40 @@ struct CompletePebblePayloadEncodingTests {
         #expect(json["new_souls"] == nil)
         #expect(json["cards"] == nil)
     }
+
+    private func completedDraft() -> CompleteDraft {
+        var draft = CompleteDraft()
+        draft.valence = .highlightMedium
+        draft.emotionId = UUID(uuidString: "22222222-2222-4222-8222-222222222222")!
+        draft.domainIds = [UUID(uuidString: "33333333-3333-4333-8333-333333333333")!]
+        return draft
+    }
+
+    @Test("the first call with a skin: the full completion plus the skin")
+    func firstCallWithSkin() throws {
+        var payload = try #require(CompletePebblePayload(momentId: momentId, draft: completedDraft()))
+        payload.skin = "old-print"
+        let json = try object(payload)
+        #expect(Set(json.keys) == ["moment_id", "emotion_id", "intensity", "positiveness", "visibility",
+                                   "domain_ids", "soul_ids", "collection_ids", "skin"])
+        #expect(json["skin"] as? String == "old-print")
+    }
+
+    @Test("the first call without a skin: no skin key")
+    func firstCallWithoutSkin() throws {
+        let payload = try #require(CompletePebblePayload(momentId: momentId, draft: completedDraft()))
+        #expect(payload.skin == nil)
+        let json = try object(payload)
+        #expect(json["skin"] == nil)
+        #expect(json["emotion_id"] != nil)
+    }
+
+    @Test("the second call: exactly moment_id and skin")
+    func secondCallKeys() throws {
+        var payload = CompletePebblePayload(momentId: momentId)
+        payload.skin = "telegram"
+        let json = try object(payload)
+        #expect(Set(json.keys) == ["moment_id", "skin"])
+        #expect(json["skin"] as? String == "telegram")
+    }
 }
