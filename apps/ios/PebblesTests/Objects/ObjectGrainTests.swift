@@ -79,10 +79,9 @@ struct ObjectGrainTests {
             hasVoice: false, excerpt: nil)
     }
 
-    @Test("a Path of today's cards makes no tile")
+    @Test("a Path of chosen classic cards makes no tile")
     func classicPathMakesNoTile() {
-        let moments = [Self.moment(skin: nil), Self.moment(skin: "classic"),
-                       Self.moment(skin: "polaroid-from-the-future")]
+        let moments = [Self.moment(skin: "classic"), Self.moment(skin: "classic")]
         let kinds = MomentObjects.grains(for: moments, among: MomentObjectStubs.registry)
         #expect(kinds.isEmpty)
         ObjectGrain.forgetTiles()
@@ -93,7 +92,7 @@ struct ObjectGrainTests {
 
     @Test("a model's moment makes only its model's tiles")
     func modelMakesItsTiles() async {
-        let moments = [Self.moment(skin: nil), Self.moment(skin: PhotoStubObject.slug)]
+        let moments = [Self.moment(skin: "classic"), Self.moment(skin: PhotoStubObject.slug)]
         let kinds = MomentObjects.grains(for: moments, among: MomentObjectStubs.registry)
         #expect(kinds == [.kraft])
         ObjectGrain.forgetTiles()
@@ -107,6 +106,7 @@ struct ObjectGrainTests {
 
     @Test("a Path with a tag makes the tag's tiles, and only those")
     func tagMakesItsTiles() async {
+        // No stored model draws the photo's proposal, `instant`, whose paper the tag draws too.
         let moments = [Self.moment(skin: nil), Self.moment(skin: "classic"), Self.moment(skin: TagObject.slug)]
         let kinds = MomentObjects.grains(for: moments)
         #expect(kinds == [.kraft, .fibre, .paper])

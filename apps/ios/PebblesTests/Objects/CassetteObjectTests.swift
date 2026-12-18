@@ -47,11 +47,11 @@ struct CassetteObjectTests {
         }
     }
 
-    @Test("a voice with a photo falls back to classic")
-    func resolvesWithPhotoToClassic() {
+    @Test("a voice with a photo reads as the proposal, instant")
+    func resolvesWithPhotoToProposal() {
         let withPhoto = MomentObjects.resolve("cassette",
                                               for: ObjectReferenceFixtures.voice(id: 4, name: "Call", photo: .portrait))
-        #expect(ObjectIdentifier(withPhoto) == ObjectIdentifier(ClassicObject.self))
+        #expect(ObjectIdentifier(withPhoto) == ObjectIdentifier(InstantObject.self))
         let voice = MomentObjects.resolve("cassette", for: ObjectReferenceFixtures.noPhotoVoice)
         #expect(ObjectIdentifier(voice) == ObjectIdentifier(CassetteObject.self))
     }
