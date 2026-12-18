@@ -51,17 +51,30 @@ enum SpineWeekRows {
             let lastDay = dayOffset == days.count - 1
             rows.append(.seam(day, isLast: lastDay))
             for (index, moment) in day.moments.enumerated() {
-                let bottom: CGFloat
-                if index < day.moments.count - 1 {
-                    bottom = SpineLayout.pebbleGap
-                } else {
-                    // The next seam's label hangs 14 pt into this day's bottom padding.
-                    bottom = lastDay ? SpineLayout.dayPadBottom : SpineLayout.dayPadBottom - SpineLayout.seamOverhang
+                let inside = index < day.moments.count - 1
+                let bottom = switch layout {
+                case .rail: railPad(inside: inside, lastDay: lastDay)
+                case .open: inside ? SpineLayout.Open.objectGap
+                    : lastDay ? SpineLayout.Open.dayBottom : SpineLayout.Open.dayTop
                 }
                 rows.append(.pebble(moment, day: day.index, bottom: bottom))
             }
         }
         return rows
+    }
+
+    private static func railPad(inside: Bool, lastDay: Bool) -> CGFloat {
+        if inside { return SpineLayout.pebbleGap }
+        // The next seam's label hangs 14 pt into this day's bottom padding.
+        return lastDay ? SpineLayout.dayPadBottom : SpineLayout.dayPadBottom - SpineLayout.seamOverhang
+    }
+
+    /// The pad under a day's line without the rail (#1796 D2–D3): `labelGap`
+    /// to its first object; a still day is its line alone, then `dayTop` to
+    /// the next line, or `dayBottom` under the week's last day.
+    static func linePad(_ day: SpineDay<MomentSummary>, isLast: Bool) -> CGFloat {
+        guard day.isStill else { return SpineLayout.Open.labelGap }
+        return isLast ? SpineLayout.Open.dayBottom : SpineLayout.Open.dayTop
     }
 
     /// The pad under a seam: none under a still day (it sizes itself), else
@@ -131,12 +144,19 @@ struct SpineRowView: View {
                 palette: context.palette, onGo: context.onGoDay
             )
         case .mouth:
-            WeekMouth(page: context.page, onFocus: context.onFocus)
+            WeekMouth(page: context.page, onFocus: context.onFocus, layout: context.layout)
         case let .seam(day, isLast):
-            DaySeam(date: day.date, isStill: day.isStill, isLast: isLast)
-                .modifier(DayFocus(focus: dayFocus, day: day.index))
-                .padding(.bottom, SpineWeekRows.seamPad(day, dynamicTypeSize: dynamicTypeSize,
-                                                        legibilityWeight: legibilityWeight))
+            switch context.layout {
+            case .rail:
+                DaySeam(date: day.date, isStill: day.isStill, isLast: isLast)
+                    .modifier(DayFocus(focus: dayFocus, day: day.index))
+                    .padding(.bottom, SpineWeekRows.seamPad(day, dynamicTypeSize: dynamicTypeSize,
+                                                            legibilityWeight: legibilityWeight))
+            case .open:
+                DayLine(date: day.date, isStill: day.isStill)
+                    .modifier(DayFocus(focus: dayFocus, day: day.index))
+                    .padding(.bottom, SpineWeekRows.linePad(day, isLast: isLast))
+            }
         case let .pebble(moment, _, bottom):
             SpinePebble(moment: moment, context: context, slotFocus: slotFocus)
                 .padding(.bottom, bottom)

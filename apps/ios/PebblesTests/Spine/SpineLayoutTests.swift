@@ -44,4 +44,52 @@ struct SpineLayoutTests {
     func seals() {
         #expect([ValenceSizeGroup.small, .medium, .large].map(SealSize.contents.width) == [20, 24, 27])
     }
+
+    // MARK: The Path without the rail (#1796 D2)
+
+    @Test("the open column is the width less two 20 pt margins, at most 330")
+    func openColumn() {
+        #expect(SpineLayout.Open.column(width: 393) == 330)
+        #expect(SpineLayout.Open.column(width: 440) == 330)
+        #expect(SpineLayout.Open.column(width: 375) == 330)
+        #expect(SpineLayout.Open.column(width: 320) == 280)
+        #expect(SpineLayout.column(width: 393, layout: .open) == 330)
+        #expect(SpineLayout.column(width: 393, layout: .rail) == SpineLayout.column(width: 393))
+        #expect(SpineLayout.column(width: 390, layout: .rail) == 290)
+    }
+
+    @Test("the open measures: margin 20, column 330, 12 / 40 / 14 / 28 / 34")
+    func openMeasures() {
+        #expect(SpineLayout.Open.margin == 20)
+        #expect(SpineLayout.Open.maxColumn == 330)
+        #expect(SpineLayout.Open.feedTop == 12)
+        #expect(SpineLayout.Open.dayTop == 40)
+        #expect(SpineLayout.Open.labelGap == 14)
+        #expect(SpineLayout.Open.objectGap == 28)
+        #expect(SpineLayout.Open.dayBottom == 34)
+    }
+
+    @Test("an object is centred in the page, never closer than the margin")
+    func objectFrameIsCentred() {
+        #expect(SpineLayout.Open.objectX(width: 393, objectWidth: 250) == 71.5)
+        #expect(SpineLayout.Open.objectX(width: 393, objectWidth: 330) == 31.5)
+        #expect(SpineLayout.Open.objectX(width: 393, objectWidth: 380) == 20)
+        #expect(SpineLayout.Open.objectX(width: 320, objectWidth: 400) == 20)
+    }
+
+    @Test("a 9:21 object stays under its intensity's cap and inside the column")
+    func tallPortraitCapped() {
+        let aspect: CGFloat = 9.0 / 21.0
+        let column = SpineLayout.Open.column(width: 393)
+        for (intensity, cap) in [(1, CGFloat(330)), (2, 370), (3, 400)] {
+            // A model with its own ground (stack 2's sizing).
+            let width = ObjectSizes.pathWidth(aspect: aspect, intensity: intensity, column: column)
+            #expect(width <= column, "object, intensity \(intensity)")
+            #expect(width / aspect <= cap + 0.001, "object, intensity \(intensity)")
+            // Today's card (`classic`), a photo of the same ratio.
+            let card = CardSizes.cardSize(intensity: intensity, ratio: aspect, column: column)
+            #expect(card.width <= column, "card, intensity \(intensity)")
+            #expect(card.height <= cap + 0.001, "card, intensity \(intensity)")
+        }
+    }
 }

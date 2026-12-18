@@ -8,16 +8,20 @@ import SwiftUI
 struct WeekMouth: View {
     let page: SpinePage
     let onFocus: (Date) -> Void
+    /// Without the rail (#1796 D1) there is no line to end: no 26 pt stub.
+    var layout: PathLayout = .rail
 
     private var locale: Locale { SpineStrings.appLocale }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Rectangle()
-                .fill(Color.pebbles.line)
-                .frame(width: SpineLayout.line, height: SpineLayout.mouthLine)
-                .padding(.leading, SpineLayout.spineX - SpineLayout.line / 2)
-                .accessibilityHidden(true)
+            if layout == .rail {
+                Rectangle()
+                    .fill(Color.pebbles.line)
+                    .frame(width: SpineLayout.line, height: SpineLayout.mouthLine)
+                    .padding(.leading, SpineLayout.spineX - SpineLayout.line / 2)
+                    .accessibilityHidden(true)
+            }
             cairn
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: SpineCopy.weekEnds(ordinal: page.words.ordinal, locale: locale))
