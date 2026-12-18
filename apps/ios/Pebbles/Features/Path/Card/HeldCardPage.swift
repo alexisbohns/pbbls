@@ -298,7 +298,7 @@ struct HeldCardPage: View {
         guard let detail = model.detail,
               PrintStart.cutsShort(printingFor: host.printingFor, momentId: request.momentId,
                                    hasPebble: detail.pebble != nil) else { return }
-        turn = CardTurnModel(face: .recto)
+        turn = CardTurnModel(face: PrintStart.endFace)
         model.cutShort()
         host.endPrinting()
     }

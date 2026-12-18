@@ -20,6 +20,19 @@ struct MarkPrintMotionTests {
         #expect(MarkPrintMotion.mark(0.8) == 1)
     }
 
+    @Test("the bare blocks leave before the pebble's arrive, never both at once")
+    func blocksInTurn() {
+        #expect(MarkPrintMotion.bareBlocksOut(0.6) == 0 && MarkPrintMotion.pebbleBlocksIn(0.6) == 0)
+        #expect(MarkPrintMotion.bareBlocksOut(0.8) == 1 && MarkPrintMotion.pebbleBlocksIn(0.8) == 0)
+        #expect(MarkPrintMotion.pebbleBlocksIn(1) == 1)
+        for step in 0...100 {
+            let t = Double(step) / 100
+            // Whenever the pebble's blocks show, the bare ones are gone.
+            #expect(MarkPrintMotion.pebbleBlocksIn(t) == 0 || MarkPrintMotion.bareBlocksOut(t) == 1)
+        }
+        #expect(MarkPrintMotion.firstHalf(0.5) == 1 && MarkPrintMotion.secondHalf(0.5) == 0)
+    }
+
     @Test("the timeline clamps to 0 and 1")
     func timeline() {
         let duration = MarkPrintMotion.duration

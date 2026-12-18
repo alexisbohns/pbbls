@@ -18,6 +18,10 @@ enum PrintStart: Equatable {
         return whole ? .print : .scrollThenPrint
     }
 
+    /// The face a print leaves the card on, and a restore mid-print lands on:
+    /// the recto, where the mark was laid (part C2, Decision 9).
+    static let endFace: CardFace = .recto
+
     /// D7: a relaunch that finds `printingFor` set for this moment lands the
     /// card at rest, recto up, rather than replaying the print.
     static func cutsShort(printingFor: UUID?, momentId: UUID, hasPebble: Bool) -> Bool {

@@ -140,7 +140,7 @@ final class HeldCardHostModel {
     func startPrinting(_ momentId: UUID) {
         guard var current = snapshot else { return }
         current.printingFor = momentId
-        current.face = .recto
+        current.face = PrintStart.endFace
         snapshot = current
     }
 

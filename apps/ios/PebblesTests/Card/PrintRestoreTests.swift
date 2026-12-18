@@ -47,5 +47,11 @@ struct PrintRestoreTests {
         await model.load { completed }
         model.cutShort()
         #expect(model.completion == nil && model.printedOver && !model.announcing)
+        // The page turns to this face when it cuts a print short, and the host saves it when one starts.
+        #expect(PrintStart.endFace == .recto)
+        let host = HeldCardHostModel()
+        host.open(HeldCardRequest(momentId: id, face: .verso, origin: .path))
+        host.startPrinting(id)
+        #expect(host.snapshot?.face == .recto)
     }
 }
