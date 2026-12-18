@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import Pebbles
 
@@ -11,7 +12,6 @@ struct PathLayoutTests {
         #expect(PathLayout.rail.rawValue == "rail")
         #expect(PathLayout.open.rawValue == "open")
         #expect(PathLayout.storageKey == "path.layout")
-        #expect(PathLayout.fallback == .rail)
     }
 
     @Test("a feed context defaults to the rail")
@@ -20,5 +20,33 @@ struct PathLayoutTests {
         let page = try #require(model.page(for: SpineFixtureWeek.weekStart))
         #expect(SpineFixtureWeek.context(model, page: page).layout == .rail)
         #expect(SpineFixtureWeek.context(model, page: page, layout: .open).layout == .open)
+    }
+
+    /// Part D (Decision 11): a device with no stored value reads the open layout.
+    @Test("the default is the open layout")
+    func defaultIsOpen() {
+        #expect(PathLayout.fallback == .open)
+    }
+
+    /// A value this build does not know (a passe-partout from a later build) reads as open.
+    @Test("an unknown stored value falls back to open")
+    func unknownStoredValueFallsBack() {
+        #expect((PathLayout(rawValue: "frames") ?? .fallback) == .open)
+    }
+
+    @Test("the titles are localised in en and fr")
+    func titlesLocalised() {
+        let english = Locale(identifier: "en")
+        let french = Locale(identifier: "fr")
+        #expect(resolve(PathLayout.rail.title, locale: english) == "With the rail")
+        #expect(resolve(PathLayout.open.title, locale: english) == "Without the rail")
+        #expect(resolve(PathLayout.rail.title, locale: french) == "Avec le rail")
+        #expect(resolve(PathLayout.open.title, locale: french) == "Sans rail")
+    }
+
+    private func resolve(_ resource: LocalizedStringResource, locale: Locale) -> String {
+        var copy = resource
+        copy.locale = locale
+        return String(localized: copy)
     }
 }

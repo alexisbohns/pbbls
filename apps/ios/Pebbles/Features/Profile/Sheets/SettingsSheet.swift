@@ -36,6 +36,7 @@ struct SettingsSheet: View {
     @AppStorage(HapticsPreference.storageKey) private var hapticsOn = true
     @AppStorage(HomeShortcutsPreference.layoutKey) private var shortcutsLayout = HomeShortcutsLayout.row
     @AppStorage(HomeShortcutsPreference.stonesKey) private var shortcutsStones = true
+    @AppStorage(PathLayout.storageKey) private var pathLayout = PathLayout.fallback
     @State private var isPresentingGlyphPicker = false
     #if DEBUG
     @Environment(OnboardingGateModel.self) private var onboardingGate
@@ -142,6 +143,7 @@ struct SettingsSheet: View {
                     }
                 }
                 homeSection
+                pathSection
                 hapticsSection
                 supportSection
                 linkSections
@@ -418,6 +420,23 @@ struct SettingsSheet: View {
             Text("Home").pebblesSectionHeader()
         } footer: {
             Text("The quick actions at the top of Home, on this iPhone.")
+        }
+    }
+
+    /// How the Path lays a week out on this device, with or without the rail.
+    private var pathSection: some View {
+        Section {
+            Picker(selection: $pathLayout) {
+                ForEach(PathLayout.allCases) { layout in
+                    Text(layout.title).tag(layout)
+                }
+            } label: {
+                Text("Layout")
+            }
+            .tint(Color.pebbles.primary)
+            .pebblesListRow(position: .only)
+        } header: {
+            Text("Path").pebblesSectionHeader()
         }
     }
 

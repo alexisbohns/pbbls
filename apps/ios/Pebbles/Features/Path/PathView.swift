@@ -21,6 +21,7 @@ struct PathView: View {
     @Environment(CardFrameRegistry.self) private var cardFrames
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @AppStorage(PathLayout.storageKey) private var layout = PathLayout.fallback
     @State private var model = PathModel()
     /// The Capture flow, what `+` opens.
     @State private var isPresentingCapture = false
@@ -136,6 +137,7 @@ struct PathView: View {
                     onCreate: { isPresentingCapture = true },
                     lookups: lookups,
                     scrollToTopToken: nav.scrollToTop[.path, default: 0],
+                    layout: layout,
                     intro: IntroContext(ledger: model.introLedger, haptics: IntroHaptics.shared)
                 )
                 // The focused page's wrap and its neighbours', fetched on each focus and after each load.
