@@ -129,7 +129,10 @@ struct HeldCardPage: View {
                 momentHappenedAt: model.detail?.happenedAt,
                 momentHasWords: !(model.detail?.description ?? "").trimmingCharacters(in: .whitespaces).isEmpty,
                 // The card is open already: its print is the landing.
-                landing: .stayOnHost
+                landing: .stayOnHost,
+                // ✕ can beat the card save: the print waits for it (its reload, or its failure).
+                onCardSaveStarted: { model.holdPrint() },
+                onCardSaveFailed: { model.releasePrint() }
             )
         }
         .momentDeleteDialog(target: $pendingDeletion) { target, option in
@@ -245,10 +248,12 @@ struct HeldCardPage: View {
     // MARK: - The print (D6)
 
     /// A completion waits for the Complete flow's cover to go, so the print is
-    /// seen, and for any reload in flight (a card choice's save), so the card
-    /// prints in its chosen model; then it starts once.
+    /// seen, for a card choice's save still in flight (✕ during "Looks good"),
+    /// and for any reload in flight (that save's), so the card prints in its
+    /// chosen model; then it starts once.
     private var printReady: Bool {
-        model.completion != nil && !isPresentingComplete && !model.isLoading && printStart == nil
+        model.completion != nil && !isPresentingComplete && !model.printHeld && !model.isLoading
+            && printStart == nil
     }
 
     private func beginPrint(_ proxy: ScrollViewProxy) async {

@@ -27,6 +27,11 @@ struct CompleteFlowView: View {
     /// Where "Looks good" lands (plan Decision 10): the Path's held card, or
     /// nowhere for the held card itself, whose print is the landing.
     var landing: CompleteLanding = .openOnPath
+    /// A changed card's save starts, and fails or is cancelled. On success
+    /// `onCompleted` reloads the host instead. The held card holds its print
+    /// on these, since ✕ can dismiss the cover while the save runs.
+    var onCardSaveStarted: () -> Void = {}
+    var onCardSaveFailed: () -> Void = {}
 
     @Environment(SupabaseService.self) private var supabase
     @Environment(ReferenceDataService.self) private var refs
@@ -165,7 +170,9 @@ struct CompleteFlowView: View {
                     result: result,
                     draft: model.draft,
                     hasWords: momentHasWords,
-                    // The owed check waits for the card: an unlock must not cover the picker.
+                    // The owed check fires when the ceremony comes to rest (`onSettled`), so an unlock
+                    // can still land on the card phase; "Looks good", ✕ and the flow's disappearance
+                    // only fire it if it is still owed.
                     onExit: { model.showCard() },
                     onSettled: fireAchievementCheck,
                     onRecordAnother: onRecordAnother,
@@ -352,9 +359,18 @@ extension CompleteFlowView {
         let snapshot = flowSnapshot(result: result, skin: result.skin)
         let drawn = MomentObjects.resolve(result.skin, for: snapshot).slug
         let reload = onCompleted
+        let started = onCardSaveStarted
+        let failed = onCardSaveFailed
         let id = momentId
         return CardChoiceModel(momentId: id, snapshot: snapshot, drawn: drawn) { payload in
-            _ = try await service.completePebble(payload)
+            await MainActor.run { started() }
+            do {
+                _ = try await service.completePebble(payload)
+            } catch {
+                // CardChoiceModel logs the failure; the host's hold must not outlive it.
+                await MainActor.run { failed() }
+                throw error
+            }
             await MainActor.run { reload(id) }
         }
     }

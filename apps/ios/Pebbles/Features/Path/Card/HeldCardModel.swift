@@ -33,6 +33,11 @@ final class HeldCardModel {
     /// True while the latest load's fetch is in flight. The print waits on it, so
     /// a card-choice save's reload lands before the card prints (no model swap mid-print).
     private(set) var isLoading = false
+    /// True while the Complete flow's card save is in flight: ✕ can dismiss the
+    /// cover before the save returns, and the print must not start in the
+    /// proposal and swap mid-print. The save's reload clears it when it ends,
+    /// whatever its outcome; a failed or cancelled save clears it at once.
+    private(set) var printHeld = false
     /// Keeps the card verso up after a print, until the next request.
     private(set) var printedOver = false
     /// The verso heading is announced once after a print, then this goes false.
@@ -63,9 +68,16 @@ final class HeldCardModel {
     func load(_ fetch: () async throws -> MomentDetail) async {
         loadGeneration += 1
         let generation = loadGeneration
+        // A load started under a hold is the save's reload: it ends the hold with `isLoading`.
+        let releasesHold = printHeld
         isLoading = true
         // Only the latest generation clears it, whether it lands, throws or is cancelled.
-        defer { if generation == loadGeneration { isLoading = false } }
+        defer {
+            if generation == loadGeneration {
+                isLoading = false
+                if releasesHold { printHeld = false }
+            }
+        }
         do {
             let fresh = try await fetch()
             guard !Task.isCancelled, generation == loadGeneration else { return }
@@ -76,6 +88,16 @@ final class HeldCardModel {
             logger.error("held card load failed: \(error.localizedDescription, privacy: .private)")
             if detail == nil { phase = .failed }
         }
+    }
+
+    /// The Complete flow's card save started: the print waits for its reload.
+    func holdPrint() {
+        printHeld = true
+    }
+
+    /// The card save failed or was cancelled: no reload follows, so the print may start.
+    func releasePrint() {
+        printHeld = false
     }
 
     /// A pebble on a moment that was bare is a completion; it survives later
