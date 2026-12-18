@@ -36,10 +36,6 @@ struct PebbleCard: View {
     /// the lab's still: `ImageRenderer` draws a platform view as a placeholder
     /// over the whole panel. The page's button turns either way.
     var turnByDrag = true
-    /// The print's timeline while the card prints into its place (E3); nil at rest.
-    var print: Double?
-    /// The verso stone's press, which the print plays at 0.45 (E3).
-    var stonePress: StonePress?
     var focus: AccessibilityFocusState<CardFocus?>.Binding?
     /// Until the moment has landed (the card drawn from its seed, #1160), the
     /// pan does not turn the card (the page disables its button).
@@ -77,7 +73,7 @@ struct PebbleCard: View {
                 .overlay {
                     if turnByDrag {
                         TurnPanFallback(
-                            onBegan: { !turnDisabled && print == nil && turn.startDrag() },
+                            onBegan: { !turnDisabled && turn.startDrag() },
                             onChanged: { dx in
                                 turn.drag(to: TurnSettle.progress(drag: dx, width: width,
                                                                   rightToLeft: rightToLeft),
@@ -88,8 +84,6 @@ struct PebbleCard: View {
                         )
                     }
                 }
-                // No turning while the card prints.
-                .allowsHitTesting(print == nil)
         }
     }
 
@@ -115,8 +109,7 @@ struct PebbleCard: View {
 
     private var verso: some View {
         CardVerso(pebble: pebble, summary: MomentSummary(detail: detail), palette: palette, width: width,
-                  domains: domains, collectionGlyphs: collectionGlyphs, print: print, stonePress: stonePress,
-                  focus: focus)
+                  domains: domains, collectionGlyphs: collectionGlyphs, focus: focus)
     }
 
     private func face<Content: View>(_ role: CardFace, @ViewBuilder _ content: () -> Content) -> some View {

@@ -3,8 +3,7 @@ import SwiftUI
 /// What `HeldCardPage` prints below the card: `MomentPageBlocks` at the card's
 /// width, centred, fed from the moment. The blocks stay outside the card's
 /// flight and fade with the top bar (`host.chrome`), so they never fly; while
-/// hidden they are neither pressed nor read. Under the print they arrive on
-/// `PrintPart.footer`'s window, seen but neither pressed nor read.
+/// hidden they are neither pressed nor read.
 ///
 /// Drawn from the seed's detail before the moment loads; the note and the voice
 /// then ease in below without moving the card, and the turn is disabled until
@@ -17,8 +16,6 @@ struct HeldCardPageBlocks: View {
     let pageWidth: CGFloat
     /// True until the moment has landed.
     let turnDisabled: Bool
-    /// The print's timeline while the card prints into its place; nil at rest.
-    var print: Double?
 
     @Environment(HeldCardHostModel.self) private var host
     @Environment(EmotionPaletteService.self) private var palettes
@@ -41,9 +38,9 @@ struct HeldCardPageBlocks: View {
         .frame(width: CardLayout.cardWidth(available: pageWidth))
         .frame(maxWidth: .infinity)
         .animation(.easeOut(duration: 0.25), value: turnDisabled)
-        .opacity(print.map { PrintPart.footer.alpha(CompletionMotion.print($0)) } ?? host.chrome)
-        // Printing in, the blocks are seen but not yet pressed or read; with the bar faded they are not there.
-        .allowsHitTesting(print == nil && host.chrome > 0)
-        .accessibilityHidden(host.chrome == 0 || print != nil)
+        .opacity(host.chrome)
+        // With the bar faded the blocks are neither pressed nor read.
+        .allowsHitTesting(host.chrome > 0)
+        .accessibilityHidden(host.chrome == 0)
     }
 }

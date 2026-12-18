@@ -5,8 +5,8 @@ import Foundation
 /// is built from a summary only, so the Path (a `path_moments` row) and the
 /// opened page (`MomentSummary(detail:)`) build the same value.
 ///
-/// A moment with no pebble still gets a snapshot: the Spine draws a card for a
-/// bare moment with a photo. It reads as the Spine's blank card does today:
+/// A moment with no pebble still gets a snapshot: the Spine draws every bare
+/// moment as its proposal's object. It reads as the Spine's blank card does today:
 /// intensity 2 and positiveness 0 (`neutralMedium`), no emotion, no glyph, no
 /// souls, and `hasPebble` false: the blank card. `emotion` alone cannot say
 /// so, since a pebble whose emotion did not decode wears the brand ramp, not
