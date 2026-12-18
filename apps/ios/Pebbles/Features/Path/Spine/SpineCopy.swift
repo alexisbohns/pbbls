@@ -67,6 +67,37 @@ enum SpineCopy {
         SpineStrings.string("path.spine.contentsHint", locale: locale)
     }
 
+    /// "Thursday 5, two pebbles, amused": a week calendar cell for VoiceOver (#1796 D9).
+    /// The count is omitted at 0, the emotion when blank; a still day says so; a future day is its date.
+    static func calendarDay(
+        _ cell: WeekCalendarCell, emotion: String?, calendar: Calendar, locale: Locale, dateLocale: Locale
+    ) -> String {
+        var clauses = [SpineDates.weekdayDay(cell.date, calendar: calendar, locale: dateLocale)]
+        switch cell.state {
+        case .future:
+            break
+        case .still:
+            clauses.append(still(locale: locale))
+        case .marked:
+            if cell.pebbles > 0 {
+                clauses.append(SpineStrings.format("path.spine.summaryPebbles", locale: locale, cell.pebbles,
+                                                   NumberWords.cardinal(cell.pebbles, locale: locale)))
+            }
+            if let emotion, !emotion.isEmpty { clauses.append(emotion) }
+        }
+        return clauses.dropFirst().reduce(clauses[0]) { joined, clause in
+            SpineStrings.format("path.spine.calendarDay", locale: locale, joined, clause)
+        }
+    }
+
+    static func calendarHint(locale: Locale) -> String {
+        SpineStrings.string("path.spine.calendarHint", locale: locale)
+    }
+
+    static func calendarA11y(locale: Locale) -> String {
+        SpineStrings.string("path.spine.calendarA11y", locale: locale)
+    }
+
     static func feedA11y(range: String, locale: Locale) -> String {
         SpineStrings.format("path.spine.feedA11y", locale: locale, range)
     }

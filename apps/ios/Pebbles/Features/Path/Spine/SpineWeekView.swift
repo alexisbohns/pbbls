@@ -23,9 +23,17 @@ struct SpineWeekView: View {
     /// The phone's size until the first layout reports the page's own.
     @State private var viewport = CGSize(width: 393, height: 800)
     @State private var go: GoRequest?
+    /// A week calendar tap (#1796 D8): the day to scroll to, and where VoiceOver lands after.
+    @State private var dayGo: DayGoRequest?
+    @AccessibilityFocusState private var dayFocus: Int?
 
     private struct GoRequest: Equatable {
         let momentId: UUID
+        let seq: Int
+    }
+
+    private struct DayGoRequest: Equatable {
+        let day: Int
         let seq: Int
     }
 
@@ -49,7 +57,8 @@ struct SpineWeekView: View {
             readingDay: model.readingDay[page.weekStart],
             wrap: wrap,
             onOpenTile: { openTile = $0 },
-            lookups: lookups
+            lookups: lookups,
+            onGoDay: { day in dayGo = DayGoRequest(day: day, seq: (dayGo?.seq ?? 0) + 1) }
         )
     }
 
@@ -61,19 +70,20 @@ struct SpineWeekView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     Color.clear.frame(height: 0).id(Self.top)
-                    rows(SpineWeekRows.verso(page, wrap: wrap), context: context)
-                    let days = SpineWeekRows.days(page)
+                    rows(SpineWeekRows.verso(page, wrap: wrap, layout: context.layout), context: context)
+                    let days = SpineWeekRows.days(page, layout: context.layout)
                     if !days.isEmpty {
                         LazyVStack(spacing: 0) {
                             ForEach(days) { row in
-                                SpineRowView(row: row, context: context, slotFocus: $slotFocus, markSpace: Self.space)
+                                SpineRowView(row: row, context: context, slotFocus: $slotFocus, dayFocus: $dayFocus,
+                                             markSpace: Self.space)
                                     .id(row.id)
                             }
                         }
                         .background(alignment: .top) { SpineGround() }
                         .padding(.top, SpineLayout.feedTop - SpineLayout.seamOverhang)
                     }
-                    rows(SpineWeekRows.closing(page), context: context)
+                    rows(SpineWeekRows.closing(page, layout: context.layout), context: context)
                 }
                 .padding(.bottom, SpineLayout.feedBottom)
             }
@@ -100,6 +110,7 @@ struct SpineWeekView: View {
                 model.returnFocus = nil
             }
             .task(id: go) { await perform(go, proxy: proxy) }
+            .task(id: dayGo) { await perform(dayGo, proxy: proxy) }
             .sheet(item: $openTile) { tile in
                 if let wrap {
                     WeekSheet(wrap: wrap, page: page, lookups: lookups, readingDay: model.readingDay[page.weekStart],
@@ -123,6 +134,17 @@ struct SpineWeekView: View {
         let sunday = LocalDays.adding(6, to: page.weekStart, calendar: calendar)
         return SpineCopy.feedA11y(range: SpineDates.dayRange(page.weekStart, sunday, calendar: calendar,
                                                              locale: locale), locale: locale)
+    }
+
+    /// A week calendar tap (#1796 D8): the day's row to the top (a target in the
+    /// lazy stack's `ForEach` is realised by `scrollTo`), then VoiceOver to its line.
+    private func perform(_ request: DayGoRequest?, proxy: ScrollViewProxy) async {
+        guard let request else { return }
+        let animation: Animation? = reduceMotion ? nil : .easeInOut(duration: 0.35)
+        withAnimation(animation) { proxy.scrollTo("seam-\(request.day)", anchor: .top) }
+        if !reduceMotion { try? await Task.sleep(for: .seconds(0.35)) }
+        guard !Task.isCancelled else { return }
+        dayFocus = request.day
     }
 
     /// A contents tap (D8): scroll the row in, which realises it; on the next
