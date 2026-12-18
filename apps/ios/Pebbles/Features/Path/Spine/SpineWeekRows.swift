@@ -4,6 +4,8 @@ import SwiftUI
 enum SpineRow: Identifiable {
     /// The week's line (#1226, D3): its number and its summary.
     case line
+    /// The week calendar (#1796 D5), under the line, only without the rail.
+    case calendar
     /// The wrap's tiles (#1226, D4), when the server lists any.
     case tiles
     case mouth
@@ -15,6 +17,7 @@ enum SpineRow: Identifiable {
     var id: String {
         switch self {
         case .line: return "line"
+        case .calendar: return "calendar"
         case .tiles: return "tiles"
         case .mouth: return "mouth"
         case let .seam(day, _): return "seam-\(day.index)"
@@ -27,17 +30,19 @@ enum SpineRow: Identifiable {
 /// its pebbles. `SpineWeekView` lays the rows out lazily and `SpineWeekStack`
 /// eagerly, so the app and the B2 references cannot disagree.
 enum SpineWeekRows {
-    /// The verso (#1226): the week's line, then its tiles when the wrap lists any.
-    static func verso(_ page: SpinePage, wrap: WeekWrap?) -> [SpineRow] {
-        [.line] + ((wrap?.tiles.isEmpty ?? true) ? [] : [.tiles])
+    /// The verso (#1226): the week's line, then (#1796 D5) without the rail the
+    /// week calendar when the page has contents, then its tiles when the wrap lists any.
+    static func verso(_ page: SpinePage, wrap: WeekWrap?, layout: PathLayout = .rail) -> [SpineRow] {
+        let calendar: [SpineRow] = layout == .open && !page.contents.isEmpty ? [.calendar] : []
+        return [.line] + calendar + ((wrap?.tiles.isEmpty ?? true) ? [] : [.tiles])
     }
 
     /// The mouth; an empty week is its line alone, with its way to a first pebble.
-    static func closing(_ page: SpinePage) -> [SpineRow] {
+    static func closing(_ page: SpinePage, layout: PathLayout = .rail) -> [SpineRow] {
         page.contents.isEmpty ? [] : [.mouth]
     }
     /// - Parameter only: the day indices to keep (a reference slice); nil keeps all.
-    static func days(_ page: SpinePage, only: ClosedRange<Int>? = nil) -> [SpineRow] {
+    static func days(_ page: SpinePage, only: ClosedRange<Int>? = nil, layout: PathLayout = .rail) -> [SpineRow] {
         // An empty week draws the fresh week, not seven still days.
         guard !page.contents.isEmpty else { return [] }
         let days = page.week.days.filter { only?.contains($0.index) ?? true }
@@ -79,6 +84,8 @@ struct SpineRowView: View {
     let context: SpineFeedContext
     /// Nil in the eager stack (see `SpinePebble.slotFocus`).
     let slotFocus: AccessibilityFocusState<UUID?>.Binding?
+    /// The day line a week calendar tap moves VoiceOver to (#1796 D8); nil in the eager stack.
+    var dayFocus: AccessibilityFocusState<Int?>.Binding?
     /// The page's coordinate space for the reading day; nil (the eager stack) reports nothing.
     var markSpace: String?
     /// The eager stack (references, the lab): no scroll views, which `ImageRenderer` draws blank.
@@ -117,10 +124,17 @@ struct SpineRowView: View {
                     WeekTiles(wrap: wrap, page: context.page, lookups: context.lookups, onOpen: context.onOpenTile)
                 }
             }
+        case .calendar:
+            WeekCalendarView(
+                cells: WeekCalendar.cells(weekStart: context.page.weekStart, days: context.page.week.days,
+                                          readingDay: context.readingDay, calendar: SpineCalendar.current),
+                palette: context.palette, onGo: context.onGoDay
+            )
         case .mouth:
             WeekMouth(page: context.page, onFocus: context.onFocus)
         case let .seam(day, isLast):
             DaySeam(date: day.date, isStill: day.isStill, isLast: isLast)
+                .modifier(DayFocus(focus: dayFocus, day: day.index))
                 .padding(.bottom, SpineWeekRows.seamPad(day, dynamicTypeSize: dynamicTypeSize,
                                                         legibilityWeight: legibilityWeight))
         case let .pebble(moment, _, bottom):
@@ -137,6 +151,20 @@ private struct DayMark: ViewModifier {
     func body(content: Content) -> some View {
         if let day, let space {
             content.spineDayMark(day, in: space)
+        } else {
+            content
+        }
+    }
+}
+
+/// `.accessibilityFocused` only where a focus binding is given (as `SpineSlot`'s).
+private struct DayFocus: ViewModifier {
+    let focus: AccessibilityFocusState<Int?>.Binding?
+    let day: Int
+
+    func body(content: Content) -> some View {
+        if let focus {
+            content.accessibilityFocused(focus, equals: day)
         } else {
             content
         }
