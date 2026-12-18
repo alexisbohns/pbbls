@@ -24,10 +24,13 @@ extension References {
         }
 
         /// The mark rides inside the line it joins: a row with a voice is as tall as the same row without.
+        /// Only moments with a photo: an object with no photo is drawn as its proposal (a cassette with a
+        /// voice, a tag or a telegram without), pebble or not, so its two rows differ by design. A photo
+        /// fixes the model whatever the voice: an old print (1), a tag (4), an instant (9, a pebble; 15, bare).
         @Test(arguments: [DynamicTypeSize.large, .accessibility2])
         func theMarkNeverGrowsTheRow(size: DynamicTypeSize) async throws {
             let context = try await Self.context()
-            for number in [8, 9, 14] {
+            for number in [1, 4, 9, 15] {
                 let plain = try Self.moment(number, hasVoice: false)
                 let voiced = try Self.moment(number, hasVoice: true)
                 let config = ReferenceConfig(scheme: .paper, dynamicType: size)
@@ -39,8 +42,8 @@ extension References {
 
         // MARK: - Rows
 
-        /// An entry with a name, an unnamed pebble-less entry, a card, each with a voice, then the
-        /// same entry without one.
+        /// An entry with a name, an unnamed bare moment (an unsealed object: a cassette with its voice),
+        /// a card, each with a voice, then the same entry without one.
         private func rows() async throws -> some View {
             let context = try await Self.context()
             let named = try Self.moment(8, hasVoice: true)

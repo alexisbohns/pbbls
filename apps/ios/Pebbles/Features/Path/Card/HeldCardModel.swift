@@ -41,8 +41,6 @@ final class HeldCardModel {
     /// proposal and swap mid-print. The save's reload clears it when it ends,
     /// whatever its outcome; a failed or cancelled save clears it at once.
     private(set) var printHeld = false
-    /// True once a print ended (or was cut short) on this page.
-    private(set) var printedOver = false
     /// "Your pebble" is announced once after a print, then this goes false.
     private(set) var announcing = false
 
@@ -136,7 +134,6 @@ final class HeldCardModel {
         if let loaded, loaded.completion != nil {
             self.loaded = Loaded(detail: loaded.detail, completion: nil)
         }
-        printedOver = true
     }
 
     /// A save, a delete or a completion: the opener reloads its list, and the

@@ -228,7 +228,7 @@ struct HeldCardModelTests {
         await model.load { completed }
         #expect(model.completion != nil)
         model.printEnded()
-        #expect(model.completion == nil && model.printedOver && model.announcing)
+        #expect(model.completion == nil && model.announcing)
         await model.load { completed }
         #expect(model.completion == nil)
         model.announced()

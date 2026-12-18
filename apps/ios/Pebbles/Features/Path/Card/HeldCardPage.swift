@@ -73,7 +73,8 @@ struct HeldCardPage: View {
     var body: some View {
         VStack(spacing: 0) {
             CardTopBar(shareURL: shareURL, menuItems: menuItems,
-                       isDisabled: model.detail == nil || model.isDeleting || printStart != nil, onBack: close)
+                       isDisabled: model.detail == nil || model.isDeleting || model.completion != nil
+                           || printStart != nil, onBack: close)
                 .opacity(host.chrome)
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -477,8 +478,11 @@ extension HeldCardPage {
                                    soulGlyphs: soulGlyphs, soulOrder: request.soulOrder)
     }
 
-    /// D14: a Complete draft on the device for this moment and account.
+    /// D14: a Complete draft on the device for this moment and account. Not
+    /// while a completion waits or prints: the Complete flow cleared the draft,
+    /// and the bare page under the print keeps what it showed until its blocks fade.
     fileprivate func refreshDraftCheck() {
+        guard model.completion == nil else { return }
         hasCompleteDraft = supabase.session
             .flatMap { completeDrafts.load(momentId: request.momentId, ownerId: $0.user.id) } != nil
     }

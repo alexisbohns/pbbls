@@ -21,8 +21,6 @@ struct BareMomentPage<Object: View>: View {
     let object: Object
     let onComplete: () -> Void
     var isCompleteDisabled = false
-    /// The place's global frame (the print reads the object's now).
-    var onPlaceFrame: (CGRect) -> Void = { _ in }
     /// D14: a Complete draft waits for this moment, so the place says "You
     /// started this" and the button reads Continue.
     var hasDraft = false
@@ -37,8 +35,7 @@ struct BareMomentPage<Object: View>: View {
             object
                 .id(BareMomentPageID.object)
             BareMomentBlocks(detail: detail, onComplete: onComplete, isCompleteDisabled: isCompleteDisabled,
-                             onPlaceFrame: onPlaceFrame, hasDraft: hasDraft, onAddWords: onAddWords,
-                             voicePlayback: voicePlayback)
+                             hasDraft: hasDraft, onAddWords: onAddWords, voicePlayback: voicePlayback)
         }
         .padding(.horizontal, CardLayout.pageMargin)
         .frame(maxWidth: CardLayout.maxWidth + 2 * CardLayout.pageMargin)
@@ -53,7 +50,6 @@ struct BareMomentBlocks: View {
     let detail: MomentDetail
     let onComplete: () -> Void
     var isCompleteDisabled = false
-    var onPlaceFrame: (CGRect) -> Void = { _ in }
     var hasDraft = false
     var onAddWords: (() -> Void)?
     var voicePlayback: VoicePlayback?
@@ -77,8 +73,6 @@ struct BareMomentBlocks: View {
         } place: {
             BarePlace(onComplete: onComplete, isDisabled: isCompleteDisabled,
                       hasDraft: hasDraft, onAddWords: onAddWords)
-                .id(BareMomentPageID.place)
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { onPlaceFrame($0) }
         }
         .opacity(chrome)
         // With the bar faded the blocks are neither pressed nor read.
@@ -87,13 +81,11 @@ struct BareMomentBlocks: View {
     }
 }
 
-/// The bare page's scroll targets, outside the generic page so callers name
-/// them without its object's type.
+/// The bare page's scroll target, outside the generic page so callers name
+/// it without its object's type.
 enum BareMomentPageID {
     /// The object at the page's top.
     static let object = "bare-object"
-    /// The place block at the page's foot.
-    static let place = "bare-place"
 }
 
 /// "Not a pebble yet": the kicker, one sentence, and the one call to action.

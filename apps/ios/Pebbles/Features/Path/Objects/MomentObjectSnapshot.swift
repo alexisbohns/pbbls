@@ -6,11 +6,11 @@ import Foundation
 /// opened page (`MomentSummary(detail:)`) build the same value.
 ///
 /// A moment with no pebble still gets a snapshot: the Spine draws every bare
-/// moment as its proposal's object. It reads as the Spine's blank card does today:
-/// intensity 2 and positiveness 0 (`neutralMedium`), no emotion, no glyph, no
-/// souls, and `hasPebble` false: the blank card. `emotion` alone cannot say
-/// so, since a pebble whose emotion did not decode wears the brand ramp, not
-/// the blank one, as the Spine draws it today.
+/// moment as its proposal's object, unsealed. It carries intensity 2 and
+/// positiveness 0 (`neutralMedium`), no emotion, no glyph, no souls, and
+/// `hasPebble` false: the unsealed object. `emotion` alone cannot say so,
+/// since a pebble whose emotion did not decode wears the brand ramp, not the
+/// neutral one.
 ///
 /// Hosts key on the moment's id, never on the snapshot: its `photoRatio`
 /// changes when the probe lands, and the seed's snapshot is replaced by the
@@ -34,7 +34,7 @@ struct MomentObjectSnapshot: Hashable {
     private(set) var photoRatio: CGFloat?
     let excerpt: String?
     let hasVoice: Bool
-    /// False for a moment with no pebble yet: the blank card.
+    /// False for a moment with no pebble yet: the object is unsealed.
     let hasPebble: Bool
     let intensity: Int
     let positiveness: Int
@@ -66,8 +66,8 @@ struct MomentObjectSnapshot: Hashable {
 }
 
 extension MomentObjectSnapshot {
-    /// The pebble's valence; `neutralMedium` for a moment with no pebble, as
-    /// the Spine draws a blank card.
+    /// The pebble's valence; `neutralMedium` for a moment with no pebble, the
+    /// unsealed object's.
     var valence: Valence { Valence.resolved(positiveness: positiveness, intensity: intensity) }
 
     /// The souls' ids lowercased, as `SpineMoment.soulIds` gives them.

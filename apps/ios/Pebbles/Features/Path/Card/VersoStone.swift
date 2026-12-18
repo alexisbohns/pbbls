@@ -1,30 +1,18 @@
 import SwiftUI
 
 /// The verso's lit stone (#1146 §Verso), 150 pt wide when large, in its rings:
-/// stack D's `SpineStone` layers at the verso's size, so the print can press it
-/// in with the Spine's dip, ripple and glint (E3). Drawn at its own width: the
-/// vector stone is painted at the size it is shown, so a scale would blur it.
+/// stack D's `SpineStone` layers at the verso's size, at rest. Drawn at its own
+/// width: the vector stone is painted at the size it is shown, so a scale would blur it.
 struct VersoStone: View {
     let valence: Valence
     let glyph: PebbleGlyph?
     let palette: EmotionPalette?
     let seed: UInt32
-    var press: StonePress?
 
     private var size: ValenceSizeGroup { valence.sizeGroup }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: nil, paused: press == nil)) { context in
-            layers(frame(at: context.date))
-        }
-    }
-
-    private func frame(at date: Date) -> StoneMotion.Frame {
-        guard let press else { return StoneMotion.Frame() }
-        return StoneMotion.frame(at: press.elapsed(at: date), still: press.still, size: size)
-    }
-
-    private func layers(_ frame: StoneMotion.Frame) -> some View {
+        let frame = StoneMotion.Frame()
         let stone = CardLayout.versoStoneSize(size)
         // Fitted to the verso's size: the Spine's geometry is in its own points.
         let geometry = StoneRingGeometry.forStone(valence, in: stone)
