@@ -15,6 +15,8 @@ struct SpineWeekView: View {
     let onCreate: () -> Void
     var lookups = WrapLookups()
     var scrollToTopToken = 0
+    /// How the week is laid out (#1796 D1); the rail until the setting lands (part D).
+    var layout: PathLayout = .rail
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The tile whose list the sheet opened on; the sheet's own state, never the model's.
@@ -42,7 +44,8 @@ struct SpineWeekView: View {
 
     private var context: SpineFeedContext {
         SpineFeedContext(
-            page: page, column: SpineLayout.column(width: viewport.width), palette: palette, ratio: ratio,
+            page: page, column: SpineLayout.column(width: viewport.width, layout: layout),
+            palette: palette, ratio: ratio,
             pressRequests: model.pressRequests,
             onOpen: { moment, face in
                 onOpen(SpineOpen(momentId: moment.id, face: face, summary: moment,
@@ -58,6 +61,7 @@ struct SpineWeekView: View {
             wrap: wrap,
             onOpenTile: { openTile = $0 },
             lookups: lookups,
+            layout: layout,
             onGoDay: { day in dayGo = DayGoRequest(day: day, seq: (dayGo?.seq ?? 0) + 1) }
         )
     }
@@ -80,8 +84,7 @@ struct SpineWeekView: View {
                                     .id(row.id)
                             }
                         }
-                        .background(alignment: .top) { SpineGround() }
-                        .padding(.top, SpineLayout.feedTop - SpineLayout.seamOverhang)
+                        .modifier(SpineFeedGround(layout: context.layout))
                     }
                     rows(SpineWeekRows.closing(page, layout: context.layout), context: context)
                 }
@@ -149,17 +152,39 @@ struct SpineWeekView: View {
 
     /// A contents tap (D8): scroll the row in, which realises it; on the next
     /// frame scroll its stone to the centre; after 620 ms ask the stone to press.
+    /// Without the rail the row's centre is the target and the object nudges.
     /// All of it instant under Reduce Motion.
     private func perform(_ request: GoRequest?, proxy: ScrollViewProxy) async {
         guard let request else { return }
         let animation: Animation? = reduceMotion ? nil : .easeInOut(duration: 0.35)
         withAnimation(animation) { proxy.scrollTo(request.momentId.uuidString, anchor: .center) }
-        try? await Task.sleep(for: .milliseconds(16))
-        // A newer tap, or the page leaving, cancels this one at every step.
-        guard !Task.isCancelled else { return }
-        withAnimation(animation) { proxy.scrollTo(SpinePebble.stoneAnchor(request.momentId), anchor: .center) }
+        // Without the rail (#1796 D4) the row is the object: one scroll, then the nudge.
+        if layout == .rail {
+            try? await Task.sleep(for: .milliseconds(16))
+            // A newer tap, or the page leaving, cancels this one at every step.
+            guard !Task.isCancelled else { return }
+            withAnimation(animation) { proxy.scrollTo(SpinePebble.stoneAnchor(request.momentId), anchor: .center) }
+        }
         if !reduceMotion { try? await Task.sleep(for: .seconds(StoneMotion.goPressDelay)) }
         guard !Task.isCancelled, page.weekStart == model.focusedWeekStart else { return }
         model.pressRequests.request(request.momentId)
+    }
+}
+
+/// The days block's ground and its top pad (#1796 D3): on the rail the raked
+/// ground and the seam's overhang; without it a plain page, `Open.feedTop` down.
+/// Shared by the lazy page and the eager stack.
+struct SpineFeedGround: ViewModifier {
+    let layout: PathLayout
+
+    func body(content: Content) -> some View {
+        switch layout {
+        case .rail:
+            content
+                .background(alignment: .top) { SpineGround() }
+                .padding(.top, SpineLayout.feedTop - SpineLayout.seamOverhang)
+        case .open:
+            content.padding(.top, SpineLayout.Open.feedTop)
+        }
     }
 }
