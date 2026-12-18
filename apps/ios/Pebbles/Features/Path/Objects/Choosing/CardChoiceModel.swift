@@ -102,3 +102,8 @@ final class CardChoiceModel {
         MomentObjects.allowed(for: snapshot).map { $0.slug }
     }
 }
+
+/// One choice per moment: the held card presents its "Change card" sheet by item.
+extension CardChoiceModel: Identifiable {
+    nonisolated var id: UUID { momentId }
+}

@@ -118,8 +118,9 @@ struct HeldCardPage: View {
                 EditMomentSheet(detail: detail, onSaved: saved)
             }
         }
-        .sheet(isPresented: Binding(get: { cardChoice != nil }, set: { if !$0 { cardChoice = nil } })) {
-            if let choice = cardChoice, let pebble = model.detail?.pebble {
+        // `item:` keeps the model through the dismissal, so the picker stays drawn as it slides away.
+        .sheet(item: $cardChoice) { choice in
+            if let pebble = model.detail?.pebble {
                 MomentCardPicker(model: choice, context: cardContext(pebble), onDone: { cardChoice = nil })
                     .presentationDetents([.large])
             }
