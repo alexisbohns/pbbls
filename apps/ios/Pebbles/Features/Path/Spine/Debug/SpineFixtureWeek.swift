@@ -213,10 +213,10 @@ extension SpineFixtureWeek {
     }
 
     /// The feed context over the fixture: its palettes, its primed photo ratios,
-    /// and (#1226) its wrap and lookups when given.
+    /// (#1226) its wrap and lookups when given, and the Path's layout (the rail by default).
     @MainActor
     static func context(_ model: PathModel, page: SpinePage, width: CGFloat = 393,
-                        wrap: WeekWrap? = nil) -> SpineFeedContext {
+                        wrap: WeekWrap? = nil, layout: PathLayout = .rail) -> SpineFeedContext {
         SpineFeedContext(
             page: page, column: SpineLayout.column(width: width),
             palette: { palette(for: $0) },
@@ -224,7 +224,8 @@ extension SpineFixtureWeek {
             pressRequests: model.pressRequests,
             onOpen: { _, _ in }, onDelete: { _ in },
             wrap: wrap,
-            lookups: lookups
+            lookups: lookups,
+            layout: layout
         )
     }
 
