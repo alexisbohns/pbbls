@@ -172,7 +172,14 @@ android {
         // internal that JDK 17+ no longer exports; without this every Robolectric
         // test dies in setup with "Failed to interact with raw FileDescriptor
         // internals". Harmless to the plain JVM tests, which never touch it.
-        unitTests.all { it.jvmArgs("--add-opens=java.base/jdk.internal.access=ALL-UNNAMED") }
+        //
+        // The suite runs in one test JVM per two cores: on CI's 4-vCPU runner
+        // that is 2 forks, which roughly halves the Robolectric suite. Each fork
+        // is its own JVM, so tests never share in-memory state across forks.
+        unitTests.all {
+            it.jvmArgs("--add-opens=java.base/jdk.internal.access=ALL-UNNAMED")
+            it.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
+        }
     }
 
     // Android Lint runs in android.yml on every PR (#845), so it has to be a
