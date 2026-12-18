@@ -31,7 +31,7 @@ struct MomentObjectSnapshot: Hashable {
     /// The first photo's storage path, as today's card draws it.
     let photoPath: String?
     /// The photo's probed ratio (width over height); nil while pending.
-    let photoRatio: CGFloat?
+    private(set) var photoRatio: CGFloat?
     let excerpt: String?
     let hasVoice: Bool
     /// False for a moment with no pebble yet: the blank card.
@@ -72,6 +72,14 @@ extension MomentObjectSnapshot {
 
     /// The souls' ids lowercased, as `SpineMoment.soulIds` gives them.
     var soulIds: [String] { souls.map { $0.id.uuidString.lowercased() } }
+
+    /// The same content at a photo ratio a host probed after building it (the
+    /// card picker's). Every other field is kept.
+    func with(ratio: CGFloat?) -> MomentObjectSnapshot {
+        var copy = self
+        copy.photoRatio = ratio
+        return copy
+    }
 
     /// The stone's seed, hashed when a model draws its stone, not for every
     /// snapshot (`resolve` builds one per moment and never reads it).
