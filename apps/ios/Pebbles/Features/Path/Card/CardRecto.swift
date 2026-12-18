@@ -27,13 +27,16 @@ struct CardRecto: View {
     var focus: AccessibilityFocusState<CardFocus?>.Binding?
     /// The model to draw; nil resolves the pebble's own (the references and the lab pass one).
     var model: (any MomentObject.Type)?
+    /// The pebble's mark, 0 (absent) to 1 (laid): the print lands it frame by frame.
+    var markLanding: Double = 1
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shownRatio: CGFloat?
 
     init(detail: MomentDetail, pebble: MomentDetail.Pebble?, palette: EmotionPalette?, ratio: CGFloat?,
          width: CGFloat, soulGlyphs: [String: [GlyphStroke]], soulOrder: [String],
-         focus: AccessibilityFocusState<CardFocus?>.Binding? = nil, model: (any MomentObject.Type)? = nil) {
+         focus: AccessibilityFocusState<CardFocus?>.Binding? = nil, model: (any MomentObject.Type)? = nil,
+         markLanding: Double = 1) {
         self.detail = detail
         self.pebble = pebble
         self.palette = palette
@@ -43,6 +46,7 @@ struct CardRecto: View {
         self.soulOrder = soulOrder
         self.focus = focus
         self.model = model
+        self.markLanding = markLanding
         _shownRatio = State(initialValue: ratio)
     }
 
@@ -86,7 +90,7 @@ struct CardRecto: View {
                                                                     namedInFull: PeopleLines.namedOnCard,
                                                                     accessible: true,
                                                                     titleFocus: type.wearsCardShell ? focus : nil,
-                                                                    form: .opened))
+                                                                    form: .opened, markLanding: markLanding))
         if type.wearsCardShell {
             drawn.accessibilityElement(children: .contain)
         } else {

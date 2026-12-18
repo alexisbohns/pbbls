@@ -135,11 +135,12 @@ final class HeldCardHostModel {
     /// The print under way, mirrored to the scene (D6–D7).
     var printingFor: UUID? { snapshot?.printingFor }
 
-    /// A print starts: saved with the card, verso up, so a restore lands there.
+    /// A print starts: saved with the card, recto up (the mark lands on the
+    /// recto, part C2 Decision 9), so a restore lands there.
     func startPrinting(_ momentId: UUID) {
         guard var current = snapshot else { return }
         current.printingFor = momentId
-        current.face = .verso
+        current.face = .recto
         snapshot = current
     }
 

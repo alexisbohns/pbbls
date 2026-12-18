@@ -200,7 +200,22 @@ struct HeldCardModelTests {
         #expect(model.completion == nil)
         await model.load { completed }
         #expect(model.detail?.pebble != nil)
-        #expect(model.completion == HeldCardModel.Completion(pebbleId: try #require(completed.pebble?.id)))
+        #expect(model.completion == HeldCardModel.Completion(pebbleId: try #require(completed.pebble?.id),
+                                                              unsealed: bare))
+    }
+
+    @Test("the completion keeps the bare detail the page draws until the print, through the skin save's reload")
+    func completionKeepsTheBareDetail() async throws {
+        let model = model()
+        let bare = try detail(MomentFixtures.photoOnlyMoment)
+        let completed = try detail()
+        await model.load { bare }
+        await model.load { completed }
+        #expect(model.completion?.unsealed == bare)
+        #expect(model.detail == completed)
+        await model.load { completed }
+        #expect(model.completion?.unsealed == bare)
+        #expect(model.detail == completed)
     }
 
     @Test("the completion holds through a later reload until it is shown")

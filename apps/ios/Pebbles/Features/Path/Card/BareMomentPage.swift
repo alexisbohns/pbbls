@@ -9,9 +9,9 @@ import SwiftUI
 /// page's one call to action, and "Add a few words" while the moment has none.
 /// The object carries the title and the photo; the date row the date.
 ///
-/// The blocks fade with the host's chrome and never fly. The place reports its
-/// frame for `PrintStart` and itself as `PrintAnchors.place` for the print,
-/// which still plays over this page until the mark's landing replaces it.
+/// The blocks fade with the host's chrome and never fly. A completion's print
+/// (`MarkPrint`) lands the pebble's mark on the object; it starts from the
+/// object's frame (`BareMomentPageID.object`, `PrintStart`).
 ///
 /// VoiceOver: the object (the title focus lands there after the open), the
 /// date, the note, the voice, the place's kicker and sentence, then the buttons.
@@ -21,7 +21,7 @@ struct BareMomentPage<Object: View>: View {
     let object: Object
     let onComplete: () -> Void
     var isCompleteDisabled = false
-    /// The place's global frame, for `PrintStart`.
+    /// The place's global frame (the print reads the object's now).
     var onPlaceFrame: (CGRect) -> Void = { _ in }
     /// D14: a Complete draft waits for this moment, so the place says "You
     /// started this" and the button reads Continue.
@@ -30,6 +30,32 @@ struct BareMomentPage<Object: View>: View {
     var onAddWords: (() -> Void)?
     /// The page's player for the moment's voice, owned by the host so it can stop
     /// it when the user leaves (#1728). Without one the voice machine is not drawn.
+    var voicePlayback: VoicePlayback?
+
+    var body: some View {
+        VStack(spacing: CardLayout.blocksGap) {
+            object
+                .id(BareMomentPageID.object)
+            BareMomentBlocks(detail: detail, onComplete: onComplete, isCompleteDisabled: isCompleteDisabled,
+                             onPlaceFrame: onPlaceFrame, hasDraft: hasDraft, onAddWords: onAddWords,
+                             voicePlayback: voicePlayback)
+        }
+        .padding(.horizontal, CardLayout.pageMargin)
+        .frame(maxWidth: CardLayout.maxWidth + 2 * CardLayout.pageMargin)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// The bare page's blocks under its object: the date row, the note, the voice
+/// and the place. On their own so the mark's print (`MarkPrint`) can fade them
+/// into the pebble's blocks while the object above stays put.
+struct BareMomentBlocks: View {
+    let detail: MomentDetail
+    let onComplete: () -> Void
+    var isCompleteDisabled = false
+    var onPlaceFrame: (CGRect) -> Void = { _ in }
+    var hasDraft = false
+    var onAddWords: (() -> Void)?
     var voicePlayback: VoicePlayback?
 
     /// Absent in the references, where the blocks show at full opacity.
@@ -41,31 +67,24 @@ struct BareMomentPage<Object: View>: View {
         // The time in the device's hour cycle, as a pebble's page prints it.
         let dateline = CardDateline.text(detail.happenedAt, calendar: SpineCalendar.current,
                                          locale: SpineStrings.dateLocale)
-        VStack(spacing: CardLayout.blocksGap) {
-            object
-                .id(BareMomentPageID.object)
-            MomentPageBlocks(dateline: dateline, datelineLabel: dateline, words: detail.description,
-                             hasVoice: detail.voice != nil && voicePlayback != nil, visibility: nil, turn: nil,
-                             stone: Color.pebbles.outline, turnDisabled: true) {
-                if let voice = detail.voice, let voicePlayback {
-                    MomentVoiceMachine(voice: voice, playback: voicePlayback, date: detail.happenedAt)
-                        .id(voice.id)
-                }
-            } place: {
-                BarePlace(onComplete: onComplete, isDisabled: isCompleteDisabled,
-                          hasDraft: hasDraft, onAddWords: onAddWords)
-                    .id(BareMomentPageID.place)
-                    .anchorPreference(key: PrintAnchors.self, value: .bounds) { [.place: $0] }
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { onPlaceFrame($0) }
+        MomentPageBlocks(dateline: dateline, datelineLabel: dateline, words: detail.description,
+                         hasVoice: detail.voice != nil && voicePlayback != nil, visibility: nil, turn: nil,
+                         stone: Color.pebbles.outline, turnDisabled: true) {
+            if let voice = detail.voice, let voicePlayback {
+                MomentVoiceMachine(voice: voice, playback: voicePlayback, date: detail.happenedAt)
+                    .id(voice.id)
             }
-            .opacity(chrome)
-            // With the bar faded the blocks are neither pressed nor read.
-            .allowsHitTesting(chrome > 0)
-            .accessibilityHidden(chrome == 0)
+        } place: {
+            BarePlace(onComplete: onComplete, isDisabled: isCompleteDisabled,
+                      hasDraft: hasDraft, onAddWords: onAddWords)
+                .id(BareMomentPageID.place)
+                .anchorPreference(key: PrintAnchors.self, value: .bounds) { [.place: $0] }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { onPlaceFrame($0) }
         }
-        .padding(.horizontal, CardLayout.pageMargin)
-        .frame(maxWidth: CardLayout.maxWidth + 2 * CardLayout.pageMargin)
-        .frame(maxWidth: .infinity)
+        .opacity(chrome)
+        // With the bar faded the blocks are neither pressed nor read.
+        .allowsHitTesting(chrome > 0)
+        .accessibilityHidden(chrome == 0)
     }
 }
 

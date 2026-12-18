@@ -46,6 +46,8 @@ struct PebbleCard: View {
     var turnDisabled = false
     /// The model to draw; nil resolves the pebble's own (the references and the lab pass one).
     var model: (any MomentObject.Type)?
+    /// The recto's pebble mark, 0 (absent) to 1 (laid): the mark's print lands it (part C2).
+    var markLanding: Double = 1
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var layoutDirection
@@ -96,7 +98,8 @@ struct PebbleCard: View {
                   progress: reduceMotion ? (turn.face == .verso ? 1 : 0) : turn.progress) {
             face(.recto) {
                 CardRecto(detail: detail, pebble: pebble, palette: palette, ratio: ratio, width: width,
-                          soulGlyphs: soulGlyphs, soulOrder: soulOrder, focus: focus, model: type)
+                          soulGlyphs: soulGlyphs, soulOrder: soulOrder, focus: focus, model: type,
+                          markLanding: markLanding)
             }
             face(.verso) {
                 if type.wearsCardShell {

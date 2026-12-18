@@ -6,8 +6,9 @@ import os
 /// overlay (E4). It loads the moment in `.task`, reloads it in place after an
 /// edit, a pebble delete or a completion, and presents the edit sheets, the
 /// Complete flow and the delete dialog over the window as before. A moment with
-/// no pebble opens as the bare page, and a completion prints its card into it
-/// (E3, D6); a restore mid-print lands the card at rest, verso up (D7).
+/// no pebble opens as the bare page, and a completion lands the pebble's mark on
+/// its object (part C2, `MarkPrint`); a restore mid-print lands the card at
+/// rest, recto up (D7).
 ///
 /// A seeded open (the Spine's press, #1160) draws the card from the seed's
 /// detail on its first frame and keeps that one view while the moment loads:
@@ -48,10 +49,9 @@ struct HeldCardPage: View {
     /// When the print started; nil when none runs (D6). Cleared only by its last frame.
     @State private var printStart: Date?
     @State private var printCrossfades = false
-    @State private var placeFrame: CGRect?
+    /// The bare object's global frame, for `PrintStart`.
+    @State private var objectFrame: CGRect?
     @State private var viewport: CGRect?
-    /// The verso stone's press, played at 0.45 and kept for its own length.
-    @State private var versoPress: StonePress?
     @AccessibilityFocusState private var focus: CardFocus?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -93,6 +93,8 @@ struct HeldCardPage: View {
         .onChange(of: isPresentingComplete) { _, presenting in if !presenting { refreshDraftCheck() } }
         .task(id: model.announcing) {
             guard model.announcing else { return }
+            // The print was hidden from VoiceOver: the card at rest takes the title focus.
+            focus = .title
             AccessibilityNotification.Announcement(String(localized: CardStrings.versoHeading)).post()
             try? await Task.sleep(for: .seconds(1))
             model.announced()
@@ -194,20 +196,29 @@ struct HeldCardPage: View {
         }
     }
 
-    /// The bare page until a completion has printed; the print while it runs;
-    /// the card at rest otherwise.
+    /// The print while it runs; the bare page drawn from the completion's bare
+    /// detail while the print waits; the card at rest otherwise.
     @ViewBuilder
     private func page(_ detail: MomentDetail) -> some View {
-        if let pebble = detail.pebble, let printStart {
+        if let pebble = detail.pebble, let completion = model.completion, let printStart {
             TimelineView(.animation) { context in
-                let duration = printCrossfades ? CompletionMotion.crossfade : CompletionMotion.duration
-                let elapsed = context.date.timeIntervalSince(printStart)
-                let t = CompletionMotion.timeline(elapsed: elapsed, duration: duration)
-                // The bare object under the print takes no part in the flight: only the card reports its rest.
-                CardPrint(t: t, crossfade: printCrossfades, page: bare(detail, flying: false),
-                          card: card(detail, pebble, print: t), below: blocks(detail, pebble, print: t))
-                    .onChange(of: t >= CompletionMotion.pressAt, initial: true) { _, pressed in
-                        if pressed, !printCrossfades { versoPress = .next(after: nil, still: false, now: .now) }
+                let duration = printCrossfades ? MarkPrintMotion.crossfade : MarkPrintMotion.duration
+                let t = MarkPrintMotion.timeline(elapsed: context.date.timeIntervalSince(printStart),
+                                                 duration: duration)
+                // Neither object binds the title focus nor flies while it runs: the end moves focus.
+                MarkPrint(t: t, crossfade: printCrossfades,
+                          unsealed: bareObject(completion.unsealed, flying: false),
+                          sealed: card(detail, pebble, markLanding: printCrossfades ? 1 : MarkPrintMotion.mark(t)),
+                          bareBlocks: bareBlocks(completion.unsealed)
+                              .frame(width: CardLayout.cardWidth(available: pageWidth))
+                              .frame(maxWidth: .infinity),
+                          pebbleBlocks: blocks(detail, pebble))
+                    .onChange(of: t >= MarkPrintMotion.pressAt, initial: true) { _, pressed in
+                        // A chosen `classic` has no mark, so nothing presses.
+                        if pressed, !printCrossfades, CardRecto.model(detail: detail, pebble: pebble, given: nil)
+                            .slug != ClassicObject.slug {
+                            TapHaptics.play(.selection)
+                        }
                     }
                     // The frame that reaches the end ends it (D6); `initial` covers a
                     // first frame already past the end after a late cover dismissal.
@@ -215,104 +226,79 @@ struct HeldCardPage: View {
                         if done { endPrint() }
                     }
             }
-        } else if let pebble = detail.pebble, model.completion == nil {
+        } else if let completion = model.completion {
+            // The reload behind the Complete flow's cover changes nothing on screen.
+            bare(completion.unsealed)
+        } else if let pebble = detail.pebble {
             VStack(spacing: CardLayout.blocksGap) { card(detail, pebble); blocks(detail, pebble) }
         } else {
             bare(detail)
         }
     }
 
-    /// The bare page (part C2): its object is the unsealed recto, which flies
-    /// from the Path's object and back as a pebble's card does.
-    private func bare(_ detail: MomentDetail, flying: Bool = true) -> some View {
-        BareMomentPage(detail: detail, object: bareObject(detail, flying: flying),
-                       onComplete: { isPresentingComplete = true },
-                       isCompleteDisabled: model.detail == nil || model.completion != nil || printStart != nil,
-                       onPlaceFrame: { placeFrame = $0 },
-                       hasDraft: hasCompleteDraft,
-                       onAddWords: detail.description?.isEmpty == false ? nil : { isPresentingEditMoment = true },
-                       voicePlayback: voicePlayback)
-    }
-
-    /// The bare moment's object: `CardRecto` with no pebble, at the card's
-    /// width, rasterised while it flies open and measured for the host's FLIP.
-    @ViewBuilder
-    private func bareObject(_ detail: MomentDetail, flying: Bool) -> some View {
-        let recto = CardRecto(detail: detail, pebble: nil, palette: nil,
-                              ratio: detail.snaps.first.flatMap { aspects.ratio(for: $0.storagePath) },
-                              width: CardLayout.cardWidth(available: pageWidth), soulGlyphs: soulGlyphs,
-                              soulOrder: request.soulOrder, focus: $focus)
-        if flying {
-            recto
-                .modifier(FlightRaster(on: host.phase == .opening && host.flies))
-                .modifier(Flying(host: host, onRest: onRest))
-                .frame(maxWidth: .infinity)
-        } else {
-            recto.frame(maxWidth: .infinity)
-        }
-    }
-
     /// What the page prints below the card: the date, the turn, the note, the voice, the privacy.
-    private func blocks(_ detail: MomentDetail, _ pebble: MomentDetail.Pebble, print: Double? = nil) -> some View {
+    private func blocks(_ detail: MomentDetail, _ pebble: MomentDetail.Pebble) -> some View {
         HeldCardPageBlocks(detail: detail, pebble: pebble, turn: turn, voicePlayback: voicePlayback,
-                           pageWidth: pageWidth, turnDisabled: model.detail == nil, print: print)
+                           pageWidth: pageWidth, turnDisabled: model.detail == nil)
     }
 
-    private func card(_ detail: MomentDetail, _ pebble: MomentDetail.Pebble, print: Double? = nil) -> some View {
-        PebbleCard(detail: detail, pebble: pebble, palette: palettes.palette(for: pebble.emotion.id),
-                   ratio: detail.snaps.first.flatMap { aspects.ratio(for: $0.storagePath) },
-                   width: CardLayout.cardWidth(available: pageWidth), domains: refs.domains,
-                   collectionGlyphs: collectionGlyphs, soulGlyphs: soulGlyphs, soulOrder: request.soulOrder,
-                   turn: turn,
-                   // The pan's platform view stays out of the flight's raster: mounted once the card is open.
-                   turnByDrag: host.phase == .open, print: print, stonePress: versoPress, focus: $focus,
-                   turnDisabled: model.detail == nil)
+    /// The card; `markLanding` below 1 only under the print, which it neither flies in nor focuses.
+    private func card(_ detail: MomentDetail, _ pebble: MomentDetail.Pebble, markLanding: Double? = nil) -> some View {
+        let printing = markLanding != nil
+        return PebbleCard(detail: detail, pebble: pebble, palette: palettes.palette(for: pebble.emotion.id),
+                          ratio: detail.snaps.first.flatMap { aspects.ratio(for: $0.storagePath) },
+                          width: CardLayout.cardWidth(available: pageWidth), domains: refs.domains,
+                          collectionGlyphs: collectionGlyphs, soulGlyphs: soulGlyphs, soulOrder: request.soulOrder,
+                          turn: turn,
+                          // The pan's platform view stays out of the flight's raster: mounted once the card is open.
+                          turnByDrag: host.phase == .open && !printing, focus: printing ? nil : $focus,
+                          turnDisabled: model.detail == nil, markLanding: markLanding ?? 1)
             // The load fills the seed's card in place: its height and new content ease in.
             .animation(.easeOut(duration: 0.25), value: model.detail != nil)
             .modifier(FlightRaster(on: host.phase == .opening && host.flies))
-            .modifier(Flying(host: host, onRest: onRest, active: print == nil))
+            .modifier(Flying(host: host, onRest: onRest, active: !printing))
             .frame(maxWidth: .infinity)
-            .stonePressLifetime($versoPress)
     }
 
-    // MARK: - The print (D6)
+    // MARK: - The print (part C2, Decisions 8 to 10)
 
     /// A completion waits for the Complete flow's cover to go, so the print is
     /// seen, for a card choice's save still in flight (✕ during "Looks good"),
-    /// and for any reload in flight (that save's), so the card prints in its
+    /// and for any reload in flight (that save's), so the mark lands in its
     /// chosen model; then it starts once.
     private var printReady: Bool {
         model.completion != nil && !isPresentingComplete && !model.printHeld && !model.isLoading
             && printStart == nil
     }
 
+    /// The object in view first (scrolled to the top when cut or off screen),
+    /// then the print; the turn stays recto.
     private func beginPrint(_ proxy: ScrollViewProxy) async {
-        let start = PrintStart.decide(place: placeFrame, viewport: viewport, reduceMotion: reduceMotion)
+        let start = PrintStart.decide(place: objectFrame, viewport: viewport, reduceMotion: reduceMotion)
         if start == .scrollThenPrint {
-            withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo(BareMomentPageID.place, anchor: .bottom) }
+            withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo(BareMomentPageID.object, anchor: .top) }
             try? await Task.sleep(for: .milliseconds(350))
             // The page left while it scrolled: nothing started, nothing to clear.
             guard !Task.isCancelled else { return }
         }
-        turn = CardTurnModel(face: .verso)
         printCrossfades = start == .crossfade
         host.startPrinting(request.momentId)
         printStart = .now
     }
 
-    /// The last frame: the card at rest, verso up; announced once.
+    /// The last frame: the card at rest, recto up, its mark laid; announced once.
     private func endPrint() {
         printStart = nil
         host.endPrinting()
         model.printEnded()
     }
 
-    /// D7: a relaunch mid-print lands the card at rest, verso up.
+    /// D7: a relaunch mid-print lands the card at rest, recto up, its mark laid.
     private func cutShortIfRestored() {
         guard let detail = model.detail,
               PrintStart.cutsShort(printingFor: host.printingFor, momentId: request.momentId,
                                    hasPebble: detail.pebble != nil) else { return }
-        turn = CardTurnModel(face: .verso)
+        turn = CardTurnModel(face: .recto)
         model.cutShort()
         host.endPrinting()
     }
@@ -426,6 +412,45 @@ private struct FlightRaster: ViewModifier {
 }
 
 extension HeldCardPage {
+    // MARK: - The bare page (part C2)
+
+    /// The bare page (part C2): its object is the unsealed recto, which flies
+    /// from the Path's object and back as a pebble's card does.
+    fileprivate func bare(_ detail: MomentDetail) -> some View {
+        BareMomentPage(detail: detail, object: bareObject(detail, flying: true),
+                       onComplete: { isPresentingComplete = true },
+                       isCompleteDisabled: model.detail == nil || model.completion != nil || printStart != nil,
+                       hasDraft: hasCompleteDraft,
+                       onAddWords: detail.description?.isEmpty == false ? nil : { isPresentingEditMoment = true },
+                       voicePlayback: voicePlayback)
+    }
+
+    /// The bare page's blocks alone, under the print's swap.
+    fileprivate func bareBlocks(_ detail: MomentDetail) -> some View {
+        BareMomentBlocks(detail: detail, onComplete: {}, isCompleteDisabled: true, hasDraft: hasCompleteDraft,
+                         onAddWords: detail.description?.isEmpty == false ? nil : {}, voicePlayback: voicePlayback)
+    }
+
+    /// The bare moment's object: `CardRecto` with no pebble, at the card's
+    /// width, rasterised while it flies open and measured for the host's FLIP
+    /// and for `PrintStart`. Under the print it neither flies nor holds focus.
+    @ViewBuilder
+    fileprivate func bareObject(_ detail: MomentDetail, flying: Bool) -> some View {
+        let recto = CardRecto(detail: detail, pebble: nil, palette: nil,
+                              ratio: detail.snaps.first.flatMap { aspects.ratio(for: $0.storagePath) },
+                              width: CardLayout.cardWidth(available: pageWidth), soulGlyphs: soulGlyphs,
+                              soulOrder: request.soulOrder, focus: flying ? $focus : nil)
+        if flying {
+            recto
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { objectFrame = $0 }
+                .modifier(FlightRaster(on: host.phase == .opening && host.flies))
+                .modifier(Flying(host: host, onRest: onRest))
+                .frame(maxWidth: .infinity)
+        } else {
+            recto.frame(maxWidth: .infinity)
+        }
+    }
+
     // MARK: - Change card (moment objects Decisions 6 and 12)
 
     /// Opens on the model the card draws now: a stored model the moment no longer

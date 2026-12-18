@@ -16,9 +16,12 @@ final class HeldCardModel {
     enum Phase: Equatable { case loading, failed, loaded }
     enum DeleteOutcome: Equatable { case closes, reloads, failed, ignored }
 
-    /// D6: a pebble appeared on a moment that was bare.
+    /// D6: a pebble appeared on a moment that was bare. `unsealed` is the last
+    /// detail without a pebble: the page draws the bare page from it until the
+    /// print starts, and the print swaps from its object (part C2, Decision 7).
     struct Completion: Equatable {
         let pebbleId: UUID
+        let unsealed: MomentDetail
     }
 
     /// The moment and its completion as one value, so a refresh publishes the
@@ -38,9 +41,9 @@ final class HeldCardModel {
     /// proposal and swap mid-print. The save's reload clears it when it ends,
     /// whatever its outcome; a failed or cancelled save clears it at once.
     private(set) var printHeld = false
-    /// Keeps the card verso up after a print, until the next request.
+    /// True once a print ended (or was cut short) on this page.
     private(set) var printedOver = false
-    /// The verso heading is announced once after a print, then this goes false.
+    /// "Your pebble" is announced once after a print, then this goes false.
     private(set) var announcing = false
 
     var detail: MomentDetail? { loaded?.detail }
@@ -103,23 +106,24 @@ final class HeldCardModel {
     /// A pebble on a moment that was bare is a completion; it survives later
     /// refreshes until shown, and clears if the pebble disappears.
     private func apply(_ fresh: MomentDetail) {
-        let wasBare = loaded.map { $0.detail.pebble == nil } ?? false
         var completion = loaded?.completion
         if let pebble = fresh.pebble {
-            if wasBare { completion = Completion(pebbleId: pebble.id) }
+            if let bare = loaded?.detail, bare.pebble == nil {
+                completion = Completion(pebbleId: pebble.id, unsealed: bare)
+            }
         } else {
             completion = nil
         }
         loaded = Loaded(detail: fresh, completion: completion)
     }
 
-    /// The frame where the print reached its end (D6): the card is at rest, verso up.
+    /// The frame where the print reached its end (D6): the card is at rest, recto up.
     func printEnded() {
         completionShown()
         announcing = true
     }
 
-    /// A restore found a print under way: land at rest, verso up, without it.
+    /// A restore found a print under way: land at rest, recto up, without it.
     func cutShort() {
         completionShown()
     }

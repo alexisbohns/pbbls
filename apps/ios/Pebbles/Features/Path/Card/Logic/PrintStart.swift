@@ -2,11 +2,12 @@ import CoreGraphics
 import Foundation
 
 /// How a completion's print starts (#1146 §The print, Android's
-/// `CardCompletionState.play`): the print happens in the place, so it plays
-/// only with the whole place on screen. A place on screen is printed into
-/// where it stands; one cut by the view's edge or off it is scrolled into view
-/// first; one taller than the view, or one not measured yet, crossfades, as
-/// Reduce Motion does.
+/// `CardCompletionState.play`): the mark lands on the bare page's object
+/// (part C2, Decision 10), so the print plays only with the whole object on
+/// screen; `place` is that object's frame (`BareMomentPageID.object`). An
+/// object on screen is printed on where it stands; one cut by the view's edge
+/// or off it is scrolled into view first (to the top); one taller than the
+/// view, or one not measured yet, crossfades, as Reduce Motion does.
 enum PrintStart: Equatable {
     case print, scrollThenPrint, crossfade
 
@@ -18,7 +19,7 @@ enum PrintStart: Equatable {
     }
 
     /// D7: a relaunch that finds `printingFor` set for this moment lands the
-    /// card at rest, verso up, rather than replaying the print.
+    /// card at rest, recto up, rather than replaying the print.
     static func cutsShort(printingFor: UUID?, momentId: UUID, hasPebble: Bool) -> Bool {
         hasPebble && printingFor == momentId
     }
