@@ -190,6 +190,28 @@ enum HeldCardFixtures {
     }
     """)
 
+    /// F4 once completed (part C2's print): the same moment, now a pebble with
+    /// Elio, Friends and joy, no stored model. The print's references force the model.
+    static let f4Sealed = decode("""
+    {
+      "id": "1c8d4a6f-3e52-4b9f-a07c-2d3e4f5a6b01", "user_id": "5f0e1d2c-3b4a-4958-8776-655443322110",
+      "name": "Sunday market", "description": "Elio wanted the yellow tomatoes.",
+      "happened_at": "2026-10-11T07:40:00+00:00", "hidden_at": null,
+      "created_at": "2026-10-11T07:41:00+00:00", "updated_at": "2026-10-11T07:42:00+00:00",
+      "snaps": [{"id": "b2c3d4e5-f6a7-4890-9bcd-ef0123456701", "storage_path": "\(fountain)", "sort_order": 0}],
+      "pebble": {
+        "id": "1c8d4a6f-3e52-4b9f-a07c-2d3e4f5a6bff", "intensity": 2, "positiveness": 1, "visibility": "private",
+        "emotion": {"id": "22222222-2222-4222-8222-222222222222", "slug": "joy", "name": "Joy"},
+        "glyph": {"id": "66666666-6666-4666-8666-666666666666", "name": null,
+                  "strokes": [{"d": "M 20,100 Q 100,20 180,100", "width": 6}], "view_box": "0 0 200 200",
+                  "source": "collection"},
+        "souls": [{"id": "44444444-4444-4444-8444-444444444402", "name": "Elio"}],
+        "domains": [{"id": "33333333-3333-4333-8333-333333333302", "slug": "amis", "name": "Friends"}],
+        "collections": []
+      }
+    }
+    """)
+
     /// F4 without a photo.
     static let f4NoPhoto = decode("""
     {

@@ -188,6 +188,9 @@ struct CassetteObject: MomentObject {
         return VStack(spacing: 0.8 * u) {
             PebbleInkStamp(valence: snapshot.valence, glyph: snapshot.glyph, palette: stone,
                            seed: snapshot.stoneSeed, width: CassetteLayout.stamp * u)
+                .pebbleMark(sealed: snapshot.hasPebble,
+                            room: PebbleMarkGeometry.frame(width: CassetteLayout.stamp * u, valence: snapshot.valence),
+                            landing: context.markLanding)
             if let emotion {
                 Text(verbatim: emotion)
                     .spineType(.objectCaps(size: CassetteLayout.emotion * u,

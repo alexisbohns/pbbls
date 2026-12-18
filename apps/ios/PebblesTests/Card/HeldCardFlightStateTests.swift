@@ -31,6 +31,23 @@ struct HeldCardFlightStateTests {
         #expect(host.phase == .opening && host.flight == 0 && host.chrome == 0 && host.pageOpacity == 1)
     }
 
+    /// Part C2: a bare moment's object flies to its page, and the page's object reports the rest.
+    @Test("a seeded recto open of a bare moment flies from its slot")
+    func bareOpenFlies() {
+        let id = UUID()
+        let summary = MomentSummary(id: id, name: nil, happenedAt: Vectors.at("2026-10-08T19:00:00Z"),
+                                    createdAt: Vectors.at("2026-10-08T19:00:00Z"), firstSnapPath: nil, pebble: nil,
+                                    excerpt: "Rain on the window.")
+        let host = HeldCardHostModel()
+        host.open(HeldCardRequest(momentId: id, face: .recto, seed: summary, origin: .path), sourceRect: slot,
+                  reduceMotion: false)
+        #expect(host.flies && host.sourceRect == slot)
+        #expect(host.flight == 0)
+        #expect(host.reportRest(rest))
+        // A bare page has no turn: its committed face stays the recto, so the close flies back.
+        #expect(host.beginClose(sourceRect: slot, reduceMotion: false))
+    }
+
     @Test("a stone press, a row without a seed and Reduce Motion fade in")
     func opensFading() {
         for (request, reduce) in [(photoRequest(face: .verso), false),

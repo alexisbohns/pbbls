@@ -68,21 +68,32 @@ enum ObjectReferenceFixtures {
     // MARK: - Snapshots
 
     /// One of the three photos at `intensity` (1 draws the narrowest on the Path).
-    static func photo(_ photo: Photo, intensity: Int = 2) -> MomentObjectSnapshot {
+    /// With `pebble` false, the same moment before it became a pebble: unsealed.
+    static func photo(_ photo: Photo, intensity: Int = 2, pebble: Bool = true) -> MomentObjectSnapshot {
         snapshot(id: 1 + (Photo.allCases.firstIndex(of: photo) ?? 0), name: photo.title, photo: photo,
                  positiveness: photo.positiveness, intensity: intensity, emotion: photo.emotion,
-                 glyphFrom: photo.glyph, souls: photo.souls)
+                 glyphFrom: photo.glyph, souls: photo.souls, pebble: pebble)
     }
 
-    static var noPhotoWords: MomentObjectSnapshot {
+    static var noPhotoWords: MomentObjectSnapshot { noPhotoWords(pebble: true) }
+
+    static func noPhotoWords(pebble: Bool) -> MomentObjectSnapshot {
         snapshot(id: 10, name: "Said no to the extra project", photo: nil, positiveness: 0, intensity: 2,
                  emotion: "proud", glyphFrom: "Said no to the extra project", souls: 0,
-                 excerpt: MomentExcerpt.make(note))
+                 excerpt: MomentExcerpt.make(note), pebble: pebble)
     }
 
-    static var noPhotoVoice: MomentObjectSnapshot {
+    static var noPhotoVoice: MomentObjectSnapshot { noPhotoVoice(pebble: true) }
+
+    static func noPhotoVoice(pebble: Bool) -> MomentObjectSnapshot {
         snapshot(id: 11, name: "Grandma’s call went quiet", photo: nil, positiveness: -1, intensity: 2,
-                 emotion: "sad", glyphFrom: "Grandma’s call went quiet", souls: 0, hasVoice: true)
+                 emotion: "sad", glyphFrom: "Grandma’s call went quiet", souls: 0, hasVoice: true, pebble: pebble)
+    }
+
+    /// Part C2: the three photos, words and a voice, sealed or unsealed, in a
+    /// fixed order, so the sealed and unsealed lists pair up moment by moment.
+    static func coverage(pebble: Bool) -> [MomentObjectSnapshot] {
+        Photo.allCases.map { photo($0, pebble: pebble) } + [noPhotoWords(pebble: pebble), noPhotoVoice(pebble: pebble)]
     }
 
     /// A 120-character title and eight souls, on the landscape photo.
@@ -153,7 +164,8 @@ enum ObjectReferenceFixtures {
     // swiftlint:disable:next function_parameter_count
     private static func snapshot(
         id: Int, name: String?, photo: Photo?, positiveness: Int, intensity: Int, emotion slug: String,
-        glyphFrom moment: String?, souls: Int, excerpt: String? = nil, hasVoice: Bool = false, skin: String? = nil
+        glyphFrom moment: String?, souls: Int, excerpt: String? = nil, hasVoice: Bool = false, skin: String? = nil,
+        pebble hasPebble: Bool = true
     ) -> MomentObjectSnapshot {
         let momentId = UUID(uuidString: String(format: "00000000-0000-4000-F0B2-%012ld", id)) ?? UUID()
         let glyph = moment.flatMap { title in SpineFixtureWeek.moments.first { $0.name == title }?.pebble?.glyph }
@@ -161,7 +173,8 @@ enum ObjectReferenceFixtures {
             id: momentId, intensity: intensity, positiveness: positiveness, visibility: .private,
             emotion: emotion(slug), glyph: glyph, souls: Array(allSouls.prefix(souls)), skin: skin)
         let summary = MomentSummary(id: momentId, name: name, happenedAt: date, createdAt: date,
-                                    firstSnapPath: photo?.path, pebble: pebble, hasVoice: hasVoice, excerpt: excerpt)
+                                    firstSnapPath: photo?.path, pebble: hasPebble ? pebble : nil, hasVoice: hasVoice,
+                                    excerpt: excerpt)
         return MomentObjectSnapshot(summary: summary, ratio: photo?.ratio)
     }
 
@@ -180,9 +193,12 @@ enum ObjectReferenceFixtures {
 
     // MARK: - Drawing
 
-    static func context(_ snapshot: MomentObjectSnapshot, form: MomentObjectForm) -> MomentObjectContext {
-        MomentObjectContext(palette: palette(snapshot), soulNames: SpineFixtureWeek.soulNames,
-                            soulGlyphs: SpineFixtureWeek.soulGlyphs, soulOrder: [], form: form)
+    static func context(_ snapshot: MomentObjectSnapshot, form: MomentObjectForm,
+                        markLanding: Double = 1) -> MomentObjectContext {
+        var context = MomentObjectContext(palette: palette(snapshot), soulNames: SpineFixtureWeek.soulNames,
+                                          soulGlyphs: SpineFixtureWeek.soulGlyphs, soulOrder: [], form: form)
+        context.markLanding = markLanding
+        return context
     }
 
     /// `model` drawing `snapshot` at `width` on the page's ground, with room
@@ -194,8 +210,9 @@ enum ObjectReferenceFixtures {
     /// The snapshot's skin does not matter: the model is passed.
     static func render(_ model: any MomentObject.Type, _ snapshot: MomentObjectSnapshot, width: CGFloat,
                        form: MomentObjectForm = .path, padding: CGFloat? = nil,
-                       dateLocale: Locale = dateLocale) -> some View {
-        MomentObjects.view(model, snapshot: snapshot, width: width, context: context(snapshot, form: form))
+                       dateLocale: Locale = dateLocale, markLanding: Double = 1) -> some View {
+        MomentObjects.view(model, snapshot: snapshot, width: width,
+                           context: context(snapshot, form: form, markLanding: markLanding))
             .padding(.vertical, padding ?? max(28, (width * 0.12).rounded(.up)))
             .frame(maxWidth: .infinity)
             .background(Color.pebbles.surface)

@@ -180,6 +180,10 @@ struct OldPrintObject: MomentObject {
                 .frame(maxWidth: .infinity, alignment: .leading)
             PebbleInkStamp(valence: snapshot.valence, glyph: snapshot.glyph, palette: snapshot.stone(context),
                            seed: snapshot.stoneSeed, width: OldPrintLayout.stampWidth * u)
+                .pebbleMark(sealed: snapshot.hasPebble,
+                            room: PebbleMarkGeometry.frame(width: OldPrintLayout.stampWidth * u,
+                                                           valence: snapshot.valence),
+                            landing: context.markLanding)
         }
         .padding(.horizontal, OldPrintLayout.textSide * u)
         .frame(height: OldPrintLayout.margin * u)

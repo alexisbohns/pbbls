@@ -4071,20 +4071,20 @@
         }
       }
     },
-    "bare.place.body" : {
-      "comment" : "Bare moment: the sentence in its card's place",
+    "bare.place.bodyObject" : {
+      "comment" : "Bare moment: the sentence over Make it a pebble, under its object",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Its card prints here once you say what it meant: a feeling and its weight, the parts of your life it touched, who was there."
+            "value" : "It becomes a pebble once you say what it meant: a feeling and its weight, the parts of your life it touched, who was there."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sa carte s'imprimera ici quand tu diras ce qu'il a compté : un sentiment et son poids, les parts de ta vie qu'il a touchées, qui était là."
+            "value" : "Il deviendra un galet quand tu diras ce qu'il a compté : un sentiment et son poids, les parts de ta vie qu'il a touchées, qui était là."
           }
         }
       }

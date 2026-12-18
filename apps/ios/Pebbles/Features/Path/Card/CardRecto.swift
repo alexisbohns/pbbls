@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The recto (#1146 §Recto): the pebble's resolved model in its opened form.
+/// The recto (#1146 §Recto): the moment's resolved model in its opened form.
 /// For `classic`, the Spine card at the held card's width (a uniform scale of
 /// the Spine card, `u = width / 70`), every soul named up to eight, the photo
 /// at its own ratio, and no leaf: the full dateline and the words are on the
@@ -11,9 +11,13 @@ import SwiftUI
 /// A model that brings its own ground is the recto itself, bare at `width`
 /// (`PebbleCard` drops the shell around it), one element that takes the title
 /// focus; `classic` places that focus on its own title.
+///
+/// A moment with no pebble (`pebble` nil) draws its proposal unsealed, with
+/// no mark (part C2): the bare page's object, the same view the flight
+/// measures on a pebble's page.
 struct CardRecto: View {
     let detail: MomentDetail
-    let pebble: MomentDetail.Pebble
+    let pebble: MomentDetail.Pebble?
     let palette: EmotionPalette?
     let ratio: CGFloat?
     let width: CGFloat
@@ -23,13 +27,16 @@ struct CardRecto: View {
     var focus: AccessibilityFocusState<CardFocus?>.Binding?
     /// The model to draw; nil resolves the pebble's own (the references and the lab pass one).
     var model: (any MomentObject.Type)?
+    /// The pebble's mark, 0 (absent) to 1 (laid): the print lands it frame by frame.
+    var markLanding: Double = 1
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shownRatio: CGFloat?
 
-    init(detail: MomentDetail, pebble: MomentDetail.Pebble, palette: EmotionPalette?, ratio: CGFloat?,
+    init(detail: MomentDetail, pebble: MomentDetail.Pebble?, palette: EmotionPalette?, ratio: CGFloat?,
          width: CGFloat, soulGlyphs: [String: [GlyphStroke]], soulOrder: [String],
-         focus: AccessibilityFocusState<CardFocus?>.Binding? = nil, model: (any MomentObject.Type)? = nil) {
+         focus: AccessibilityFocusState<CardFocus?>.Binding? = nil, model: (any MomentObject.Type)? = nil,
+         markLanding: Double = 1) {
         self.detail = detail
         self.pebble = pebble
         self.palette = palette
@@ -39,28 +46,29 @@ struct CardRecto: View {
         self.soulOrder = soulOrder
         self.focus = focus
         self.model = model
+        self.markLanding = markLanding
         _shownRatio = State(initialValue: ratio)
     }
 
     private var soulNames: [String: String] {
-        Dictionary(pebble.souls.map { ($0.id.uuidString.lowercased(), $0.name) },
+        Dictionary((pebble?.souls ?? []).map { ($0.id.uuidString.lowercased(), $0.name) },
                    uniquingKeysWith: { first, _ in first })
     }
 
     /// The model the recto draws: the given one, else the pebble's own resolved
-    /// from the opened page's snapshot. `PebbleCard` asks it to decide the
+    /// from the opened page's snapshot (a bare moment's proposal). `PebbleCard` asks it to decide the
     /// shell on every body, the turn's frames included: `resolve` builds the
     /// summary and the snapshot for every skin but a stored `classic` (a nil
     /// skin needs it for the proposal), so only `classic` costs nothing.
-    static func model(detail: MomentDetail, pebble: MomentDetail.Pebble,
+    static func model(detail: MomentDetail, pebble: MomentDetail.Pebble?,
                       given: (any MomentObject.Type)?) -> any MomentObject.Type {
-        given ?? MomentObjects.resolve(pebble.skin,
+        given ?? MomentObjects.resolve(pebble?.skin,
                                        for: MomentObjectSnapshot(summary: MomentSummary(detail: detail), ratio: nil))
     }
 
     var body: some View {
         let snapshot = MomentObjectSnapshot(summary: MomentSummary(detail: detail), ratio: shownRatio)
-        let type = model ?? MomentObjects.resolve(pebble.skin, for: snapshot)
+        let type = model ?? MomentObjects.resolve(pebble?.skin, for: snapshot)
         object(type, snapshot: snapshot)
             .task(id: ratio) {
                 guard let ratio, ratio != shownRatio else { return }
@@ -82,7 +90,7 @@ struct CardRecto: View {
                                                                     namedInFull: PeopleLines.namedOnCard,
                                                                     accessible: true,
                                                                     titleFocus: type.wearsCardShell ? focus : nil,
-                                                                    form: .opened))
+                                                                    form: .opened, markLanding: markLanding))
         if type.wearsCardShell {
             drawn.accessibilityElement(children: .contain)
         } else {

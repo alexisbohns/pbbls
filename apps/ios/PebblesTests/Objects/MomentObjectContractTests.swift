@@ -61,6 +61,29 @@ struct MomentObjectContractTests {
         #expect(MomentObjectSnapshot(summary: summary, ratio: nil).valence == pebble.valence)
     }
 
+    // MARK: - Unsealed
+
+    /// Part C2: a moment with no pebble keeps its mark's room, so the mark
+    /// lands in place with no reflow.
+    @Test("an unsealed object keeps the sealed one's aspect")
+    @MainActor
+    func unsealedKeepsAspect() {
+        let pairs = zip(ObjectReferenceFixtures.coverage(pebble: true),
+                        ObjectReferenceFixtures.coverage(pebble: false))
+        for type in MomentObjects.all {
+            for (sealed, unsealed) in pairs where type.needs.met(by: sealed) {
+                #expect(!unsealed.hasPebble)
+                #expect(type.aspect(for: unsealed) == type.aspect(for: sealed), "\(type.slug)")
+            }
+        }
+    }
+
+    @Test("a context built without a landing has its mark laid")
+    func contextDefaultsToLaid() {
+        let context = MomentObjectContext(palette: nil, soulNames: [:], soulGlyphs: [:], soulOrder: [])
+        #expect(context.markLanding == 1)
+    }
+
     // MARK: - drawsObject
 
     private static func moment(photo: Bool, skin: String?) -> MomentSummary {
