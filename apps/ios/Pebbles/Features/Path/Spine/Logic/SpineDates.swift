@@ -35,6 +35,11 @@ enum SpineDates {
         format(date, "EEEE", calendar, locale)
     }
 
+    /// "Thursday 5", "jeudi 5": a week calendar cell's name (#1796).
+    static func weekdayDay(_ date: Date, calendar: Calendar, locale: Locale) -> String {
+        format(date, "EEEEd", calendar, locale)
+    }
+
     /// "M", "L": the persons' day header, before lowercasing.
     static func narrowWeekday(_ date: Date, calendar: Calendar, locale: Locale) -> String {
         format(date, "EEEEE", calendar, locale)
