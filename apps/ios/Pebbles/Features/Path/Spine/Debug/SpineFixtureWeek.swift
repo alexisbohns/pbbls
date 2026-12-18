@@ -218,7 +218,7 @@ extension SpineFixtureWeek {
     static func context(_ model: PathModel, page: SpinePage, width: CGFloat = 393,
                         wrap: WeekWrap? = nil, layout: PathLayout = .rail) -> SpineFeedContext {
         SpineFeedContext(
-            page: page, column: SpineLayout.column(width: width),
+            page: page, column: SpineLayout.column(width: width, layout: layout),
             palette: { palette(for: $0) },
             ratio: { $0.firstSnapPath.flatMap { photos[$0]?.ratio } },
             pressRequests: model.pressRequests,
@@ -227,6 +227,27 @@ extension SpineFixtureWeek {
             lookups: lookups,
             layout: layout
         )
+    }
+
+    /// A Thursday of eight moments (#1796 Review Focus 1): the fixture's two on
+    /// Thursday 8 and six more, photos and photo-less pebbles, one bare entry.
+    static var crowded: [MomentSummary] {
+        let extra: [Spec] = [
+            Spec(n: 16, name: "Early swim before work", at: "08T07:10",
+                 pebble: PebbleSpec(intensity: 1, positiveness: 1, emotion: "peaceful", souls: [], glyph: "hobbies")),
+            Spec(n: 17, name: "Fountain stop on the way", at: "08T08:45", photo: "fountain.jpg",
+                 pebble: PebbleSpec(intensity: 2, positiveness: 0, emotion: "peaceful",
+                                    souls: ["jules"], glyph: "friends")),
+            Spec(n: 18, name: "The meeting ran over", at: "08T10:30",
+                 pebble: PebbleSpec(intensity: 2, positiveness: -1, emotion: "angry", souls: [], glyph: "identity")),
+            Spec(n: 19, name: "Postcard from Elio’s class", at: "08T15:20"),
+            Spec(n: 20, name: "Walk home through the woods", at: "08T17:40", photo: "forest-crew.jpg",
+                 pebble: PebbleSpec(intensity: 3, positiveness: 1, emotion: "joyful",
+                                    souls: ["mara", "elio"], glyph: "family")),
+            Spec(n: 21, name: "Called Dora back", at: "08T19:15",
+                 pebble: PebbleSpec(intensity: 1, positiveness: 1, emotion: "proud", souls: ["dora"], glyph: "travel"))
+        ]
+        return moments + extra.map { Self.moment($0) }
     }
 
     /// Twenty pebbles in one week: the fixture's thirteen and seven copies an

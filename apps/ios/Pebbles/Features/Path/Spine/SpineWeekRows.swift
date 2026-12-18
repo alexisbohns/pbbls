@@ -158,8 +158,14 @@ struct SpineRowView: View {
                     .padding(.bottom, SpineWeekRows.linePad(day, isLast: isLast))
             }
         case let .pebble(moment, _, bottom):
-            SpinePebble(moment: moment, context: context, slotFocus: slotFocus)
-                .padding(.bottom, bottom)
+            switch context.layout {
+            case .rail:
+                SpinePebble(moment: moment, context: context, slotFocus: slotFocus)
+                    .padding(.bottom, bottom)
+            case .open:
+                SpineObjectRow(moment: moment, context: context, slotFocus: slotFocus)
+                    .padding(.bottom, bottom)
+            }
         }
     }
 }

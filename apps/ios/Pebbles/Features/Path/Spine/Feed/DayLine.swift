@@ -15,25 +15,33 @@ struct DayLine: View {
     private var locale: Locale { SpineStrings.appLocale }
     private var dateLocale: Locale { SpineStrings.dateLocale }
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.legibilityWeight) private var legibilityWeight
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 0) {
-            Text(verbatim: SpineDates.shortWeekday(date, calendar: calendar, locale: dateLocale) + " ")
-                .spineType(.dayWeekday)
-                .foregroundStyle(Color.pebbles.onSurfaceVariant)
-            Text(verbatim: "\(calendar.component(.day, from: date))")
-                .spineType(.dayNumeral)
-                .foregroundStyle(Color.pebbles.onSurface)
-            if isStill {
-                Text(verbatim: " · " + SpineCopy.still(locale: locale))
-                    .spineType(.still)
-                    .foregroundStyle(Color.pebbles.outline)
-            }
-        }
-        .padding(.horizontal, SpineLayout.Open.margin)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: SpineDates.longDay(date, calendar: calendar, locale: dateLocale)))
-        .accessibilityValue(isStill ? SpineCopy.still(locale: locale) : "")
-        .accessibilityAddTraits(.isHeader)
+        // One concatenated text, so a large size wraps the line as one paragraph.
+        label
+            .lineSpacing(SpineType.resolve(.dayNumeral, dynamicTypeSize: dynamicTypeSize,
+                                           legibilityWeight: legibilityWeight).lineSpacing)
+            .padding(.horizontal, SpineLayout.Open.margin)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: SpineDates.longDay(date, calendar: calendar, locale: dateLocale)))
+            .accessibilityValue(isStill ? SpineCopy.still(locale: locale) : "")
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var label: Text {
+        let weekday = Text(verbatim: SpineDates.shortWeekday(date, calendar: calendar, locale: dateLocale) + " ")
+            .spineSpan(.dayWeekday, dynamicTypeSize: dynamicTypeSize, legibilityWeight: legibilityWeight)
+            .foregroundStyle(Color.pebbles.onSurfaceVariant)
+        let numeral = Text(verbatim: "\(calendar.component(.day, from: date))")
+            .spineSpan(.dayNumeral, dynamicTypeSize: dynamicTypeSize, legibilityWeight: legibilityWeight)
+            .foregroundStyle(Color.pebbles.onSurface)
+        guard isStill else { return weekday + numeral }
+        let still = Text(verbatim: " · " + SpineCopy.still(locale: locale))
+            .spineSpan(.still, dynamicTypeSize: dynamicTypeSize, legibilityWeight: legibilityWeight)
+            .foregroundStyle(Color.pebbles.outline)
+        return weekday + numeral + still
     }
 }
