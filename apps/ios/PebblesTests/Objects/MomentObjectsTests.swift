@@ -136,19 +136,32 @@ struct MomentObjectsTests {
             hasVoice: voice, excerpt: words ? "A few words." : nil)
     }
 
-    /// Ruling R1 (2026-12-17): a bare moment's object and its flight come
-    /// with the Path stack, so a moment with no pebble draws as today.
-    @Test("a moment with no pebble stays as today: classic, an object only with a photo")
-    func bareMomentStaysAsToday() {
+    /// Part C2 (decision log 2026-12-17, amended spec): a moment with no
+    /// pebble has no skin, so it draws its proposal, unsealed.
+    @Test("a moment with no pebble draws its proposal: words, photo, voice, nothing")
+    func bareMomentDrawsItsProposal() {
         let words = Self.summary(photo: false, words: true, voice: false, pebble: false)
-        #expect(MomentObjects.resolve(nil, for: MomentObjectSnapshot(summary: words, ratio: nil))
-            == ClassicObject.self)
-        #expect(!MomentObjects.drawsObject(words))
         let photo = Self.summary(photo: true, words: false, voice: false, pebble: false)
+        let voice = Self.summary(photo: false, words: false, voice: true, pebble: false)
+        let nothing = Self.summary(photo: false, words: false, voice: false, pebble: false)
+        #expect(MomentObjects.resolve(nil, for: MomentObjectSnapshot(summary: words, ratio: nil))
+            == TelegramObject.self)
         #expect(MomentObjects.resolve(nil, for: MomentObjectSnapshot(summary: photo, ratio: 1.5))
-            == ClassicObject.self)
-        #expect(MomentObjects.drawsObject(photo))
-        #expect(MomentObjects.grains(for: [words, photo]).isEmpty)
+            == InstantObject.self)
+        #expect(MomentObjects.resolve(nil, for: MomentObjectSnapshot(summary: voice, ratio: nil))
+            == CassetteObject.self)
+        #expect(MomentObjects.resolve(nil, for: MomentObjectSnapshot(summary: nothing, ratio: nil))
+            == TagObject.self)
+        for moment in [words, photo, voice, nothing] {
+            #expect(MomentObjects.drawsObject(moment))
+        }
+    }
+
+    @Test("bare moments make their proposals' grains")
+    func bareGrains() {
+        let photo = Self.summary(photo: true, words: false, voice: false, pebble: false)
+        let words = Self.summary(photo: false, words: true, voice: false, pebble: false)
+        #expect(MomentObjects.grains(for: [photo, words]) == [.paper, .fibre])
     }
 
     @Test("a pebble draws an object unless it stored classic and has no photo")
