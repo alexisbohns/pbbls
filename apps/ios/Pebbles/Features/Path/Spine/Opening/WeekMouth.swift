@@ -45,7 +45,7 @@ struct WeekMouth: View {
                     .padding(.top, 6)
                 }
             }
-            .padding(.leading, SpineLayout.colX)
+            .padding(.leading, textLeading)
             .padding(.trailing, SpineLayout.padRight)
             .padding(.top, 12)
         }
@@ -62,7 +62,13 @@ struct WeekMouth: View {
             }
         }
         .frame(width: 25)
-        .padding(.leading, SpineLayout.spineX - 12.5)
+        .padding(.leading, layout == .rail ? SpineLayout.spineX - 12.5 : SpineLayout.Open.margin)
         .accessibilityHidden(true)
+    }
+
+    /// The text's leading edge: the rail's content column, or, without the rail,
+    /// the page's margin where every day line and entry leads.
+    private var textLeading: CGFloat {
+        layout == .rail ? SpineLayout.colX : SpineLayout.Open.margin
     }
 }
