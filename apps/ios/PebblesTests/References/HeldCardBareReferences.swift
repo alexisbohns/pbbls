@@ -3,7 +3,9 @@ import Testing
 @testable import Pebbles
 
 extension References {
-    /// #1146 E3: the bare page with and without a photo (French row, ax2), and
+    /// Part C2: the bare page, its unsealed object at the top and the blocks
+    /// under it ending on the place, with and without a photo (French row,
+    /// ax2), voice only, with a draft waiting; and
     /// the print at 0.2 (the card feeding out of the place), 0.5 (the stone
     /// pressed, the parts printing) and 0.9 (the card rising, the page stepping
     /// back). Android: BareMomentPageScreenshots, CardCompletionScreenshots.
@@ -44,6 +46,14 @@ extension References {
             ReferenceImage.renderAndSave(
                 HeldCardPrintStill(bare: HeldCardFixtures.f4VoiceOnly, voicePlayback: VoicePlayback(player: player)),
                 named: "bare-voice-unavailable", config: ReferenceConfig(scheme: scheme, locales: [.en, .fr]))
+        }
+
+        /// D14: a Complete draft waits (Continue), and the moment has no words ("Add a few words").
+        @Test(arguments: ReferenceScheme.allCases)
+        func bareDraft(scheme: ReferenceScheme) {
+            ReferenceImage.renderAndSave(
+                HeldCardPrintStill(bare: HeldCardFixtures.f4VoiceOnly, voicePlayback: VoicePlayback(), hasDraft: true),
+                named: "bare-draft", config: ReferenceConfig(scheme: scheme))
         }
 
         @Test(arguments: [0.2, 0.5, 0.9])

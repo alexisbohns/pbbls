@@ -27,17 +27,18 @@ struct PrintAnchors: PreferenceKey {
 ///
 /// The place is as wide as the card (both `CardLayout.cardWidth`), so the card
 /// prints at its own width.
-struct CardPrint<Card: View, Below: View>: View {
+struct CardPrint<Page: View, Card: View, Below: View>: View {
     let t: Double
     let crossfade: Bool
-    let page: BareMomentPage
+    /// The bare page (`BareMomentPage`), which reports the place's anchor.
+    let page: Page
     let card: Card
     /// Drawn `CardLayout.blocksGap` under the printed card, moving with it but
     /// outside its mask and anchors (the opened page's blocks); the card's slot
     /// stays the card alone, at the card's width.
     let below: Below
 
-    init(t: Double, crossfade: Bool, page: BareMomentPage, card: Card, below: Below) {
+    init(t: Double, crossfade: Bool, page: Page, card: Card, below: Below) {
         self.t = t
         self.crossfade = crossfade
         self.page = page
@@ -72,6 +73,7 @@ struct CardPrint<Card: View, Below: View>: View {
         card
             .overlayPreferenceValue(PrintAnchors.self) { anchors in
                 GeometryReader { proxy in
+                    // A page with no dashed stone (part C2's bare page) flies none.
                     if !crossfade, let ghost, let stone = anchors[.versoStone].map({ proxy[$0] }) {
                         // Into the card's own space: its leading edge is the place's (the card
                         // is as wide as the place, both centred), its top `top` down the page.
@@ -116,7 +118,7 @@ struct CardPrint<Card: View, Below: View>: View {
 }
 
 extension CardPrint where Below == EmptyView {
-    init(t: Double, crossfade: Bool, page: BareMomentPage, card: Card) {
+    init(t: Double, crossfade: Bool, page: Page, card: Card) {
         self.init(t: t, crossfade: crossfade, page: page, card: card, below: EmptyView())
     }
 }

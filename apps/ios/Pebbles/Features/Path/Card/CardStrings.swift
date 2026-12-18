@@ -29,11 +29,11 @@ enum CardStrings {
     static let placeStartedKicker = LocalizedStringResource(
         "bare.place.startedKicker", defaultValue: "You started this",
         comment: "Bare moment: the kicker over its card's place when a Complete draft waits for it")
-    static let placeBody = LocalizedStringResource(
-        "bare.place.body",
+    static let placeBodyObject = LocalizedStringResource(
+        "bare.place.bodyObject",
         defaultValue: """
-        Its card prints here once you say what it meant: a feeling and its weight, \
+        It becomes a pebble once you say what it meant: a feeling and its weight, \
         the parts of your life it touched, who was there.
         """,
-        comment: "Bare moment: the sentence in its card's place")
+        comment: "Bare moment: the sentence over Make it a pebble, under its object")
 }

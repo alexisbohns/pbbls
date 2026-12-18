@@ -203,7 +203,8 @@ struct HeldCardPage: View {
                 let duration = printCrossfades ? CompletionMotion.crossfade : CompletionMotion.duration
                 let elapsed = context.date.timeIntervalSince(printStart)
                 let t = CompletionMotion.timeline(elapsed: elapsed, duration: duration)
-                CardPrint(t: t, crossfade: printCrossfades, page: bare(detail),
+                // The bare object under the print takes no part in the flight: only the card reports its rest.
+                CardPrint(t: t, crossfade: printCrossfades, page: bare(detail, flying: false),
                           card: card(detail, pebble, print: t), below: blocks(detail, pebble, print: t))
                     .onChange(of: t >= CompletionMotion.pressAt, initial: true) { _, pressed in
                         if pressed, !printCrossfades { versoPress = .next(after: nil, still: false, now: .now) }
@@ -221,14 +222,34 @@ struct HeldCardPage: View {
         }
     }
 
-    private func bare(_ detail: MomentDetail) -> BareMomentPage {
-        BareMomentPage(detail: detail, ratio: detail.snaps.first.flatMap { aspects.ratio(for: $0.storagePath) },
+    /// The bare page (part C2): its object is the unsealed recto, which flies
+    /// from the Path's object and back as a pebble's card does.
+    private func bare(_ detail: MomentDetail, flying: Bool = true) -> some View {
+        BareMomentPage(detail: detail, object: bareObject(detail, flying: flying),
                        onComplete: { isPresentingComplete = true },
                        isCompleteDisabled: model.detail == nil || model.completion != nil || printStart != nil,
-                       onPlaceFrame: { placeFrame = $0 }, titleFocus: $focus,
+                       onPlaceFrame: { placeFrame = $0 },
                        hasDraft: hasCompleteDraft,
                        onAddWords: detail.description?.isEmpty == false ? nil : { isPresentingEditMoment = true },
                        voicePlayback: voicePlayback)
+    }
+
+    /// The bare moment's object: `CardRecto` with no pebble, at the card's
+    /// width, rasterised while it flies open and measured for the host's FLIP.
+    @ViewBuilder
+    private func bareObject(_ detail: MomentDetail, flying: Bool) -> some View {
+        let recto = CardRecto(detail: detail, pebble: nil, palette: nil,
+                              ratio: detail.snaps.first.flatMap { aspects.ratio(for: $0.storagePath) },
+                              width: CardLayout.cardWidth(available: pageWidth), soulGlyphs: soulGlyphs,
+                              soulOrder: request.soulOrder, focus: $focus)
+        if flying {
+            recto
+                .modifier(FlightRaster(on: host.phase == .opening && host.flies))
+                .modifier(Flying(host: host, onRest: onRest))
+                .frame(maxWidth: .infinity)
+        } else {
+            recto.frame(maxWidth: .infinity)
+        }
     }
 
     /// What the page prints below the card: the date, the turn, the note, the voice, the privacy.
@@ -268,7 +289,7 @@ struct HeldCardPage: View {
     private func beginPrint(_ proxy: ScrollViewProxy) async {
         let start = PrintStart.decide(place: placeFrame, viewport: viewport, reduceMotion: reduceMotion)
         if start == .scrollThenPrint {
-            withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo(BareMomentPage.placeID, anchor: .bottom) }
+            withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo(BareMomentPageID.place, anchor: .bottom) }
             try? await Task.sleep(for: .milliseconds(350))
             // The page left while it scrolled: nothing started, nothing to clear.
             guard !Task.isCancelled else { return }

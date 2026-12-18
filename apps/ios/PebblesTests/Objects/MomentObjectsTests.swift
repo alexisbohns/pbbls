@@ -287,3 +287,46 @@ struct MomentObjectsTests {
         #expect(snapshot.photoRatio == 1.5)
     }
 }
+
+// MARK: - Bare moments (part C2)
+
+extension MomentObjectsTests {
+    /// Part C2: the bare page draws the object the Path drew, so the flight
+    /// lands on the same model. A bare moment's `path_moments` row and its
+    /// `v_moments_full` payload, verbatim (photo only, and words only).
+    @Test("a bare moment's Path row and its opened detail give the same snapshot and model")
+    @MainActor
+    func bareSnapshotsAgree() throws {
+        let rows = try JSONDecoder().decode([MomentSummary].self, from: MomentFixtures.pathMoments)
+        let photoId = "1c8d4a6f-3e52-4b9f-a07c-2d3e4f5a6b7c"
+        let photoRow = try #require(rows.first { $0.id.uuidString.lowercased() == photoId })
+        let photoDetail = try JSONDecoder().decode(MomentDetail.self, from: MomentFixtures.photoOnlyMoment)
+        let wordsRow = try #require(try JSONDecoder().decode([MomentSummary].self, from: Self.bareWordsRow).first)
+        let wordsDetail = try JSONDecoder().decode(MomentDetail.self, from: Self.bareWordsDetail)
+        for (row, detail) in [(photoRow, photoDetail), (wordsRow, wordsDetail)] {
+            #expect(row.pebble == nil && detail.pebble == nil)
+            let fromRow = MomentObjectSnapshot(summary: row, ratio: nil)
+            let fromDetail = MomentObjectSnapshot(summary: MomentSummary(detail: detail), ratio: nil)
+            #expect(fromRow == fromDetail)
+            #expect(!fromRow.hasPebble)
+            #expect(MomentObjects.resolve(nil, for: fromRow) == MomentObjects.resolve(nil, for: fromDetail))
+            #expect(CardRecto.model(detail: detail, pebble: nil, given: nil)
+                == MomentObjects.resolve(nil, for: fromRow))
+        }
+        #expect(MomentObjects.resolve(nil, for: MomentObjectSnapshot(summary: wordsRow, ratio: nil))
+            == TelegramObject.self)
+    }
+
+    private static let bareWordsRow = Data("""
+    [{"id": "2d9e5b70-4f63-4ca0-b18d-3e4f5a6b7c8d", "name": "Quiet evening",
+      "happened_at": "2026-09-30T21:15:07+00:00", "created_at": "2026-09-30T21:15:07.123456+00:00",
+      "first_snap_path": null, "pebble": null, "has_voice": false, "excerpt": "Rain on the window."}]
+    """.utf8)
+
+    private static let bareWordsDetail = Data("""
+    {"id": "2d9e5b70-4f63-4ca0-b18d-3e4f5a6b7c8d", "user_id": "5f0e1d2c-3b4a-4958-8776-655443322110",
+     "name": "Quiet evening", "description": "Rain on the window.", "happened_at": "2026-09-30T21:15:07+00:00",
+     "hidden_at": null, "created_at": "2026-09-30T21:15:07.123456+00:00",
+     "updated_at": "2026-09-30T21:15:07.123456+00:00", "snaps": [], "pebble": null}
+    """.utf8)
+}
