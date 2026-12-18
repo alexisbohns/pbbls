@@ -40,9 +40,10 @@ final class CardChoiceModel {
 
     var needsSave: Bool { selection != drawn }
 
-    /// Ignored for a model the moment does not meet, and while a save runs.
+    /// Ignored for a model the moment does not meet, while a save runs, and
+    /// once the choice is done (the host is leaving).
     func select(_ slug: String) {
-        guard phase != .saving, options.contains(slug) else { return }
+        guard phase != .saving, phase != .done, options.contains(slug) else { return }
         selection = slug
         if phase == .failed { phase = .choosing }
     }
@@ -55,13 +56,17 @@ final class CardChoiceModel {
         select(options[target])
     }
 
-    /// New content (words saved from the ceremony): the row follows it, the
-    /// selection stays when the moment still meets it, else returns to `drawn`.
+    /// New content (words saved from the ceremony): the row follows it, and
+    /// the selection stays when the moment still meets it. Otherwise it returns
+    /// to what the Path now draws for the stored model, `resolve(drawn)`: the
+    /// stored model while it is met, else the new content's proposal. `drawn`
+    /// follows, so keeping it saves nothing (Decision 6).
     func replaceSnapshot(_ snapshot: MomentObjectSnapshot) {
         self.snapshot = snapshot
         options = Self.slugs(for: snapshot)
         guard !options.contains(selection) else { return }
-        selection = options.contains(drawn) ? drawn : (options.first ?? drawn)
+        drawn = MomentObjects.resolve(drawn, for: snapshot).slug
+        selection = drawn
     }
 
     /// Saves a changed choice; true when the caller may leave.

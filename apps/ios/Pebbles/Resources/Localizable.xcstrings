@@ -4211,7 +4211,7 @@
       }
     },
     "Card" : {
-      "comment" : "Name of the classic moment object model",
+      "comment" : "Name of the classic moment object model; also the VoiceOver label of the card picker's row of models (its value is the selected model's name)",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {

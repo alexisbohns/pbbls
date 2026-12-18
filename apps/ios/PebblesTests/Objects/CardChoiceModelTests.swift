@@ -189,4 +189,24 @@ struct CardChoiceModelTests {
         model.replaceSnapshot(Self.snapshot(photo: false, words: false))
         #expect(model.selection == "tag")
     }
+
+    @Test("a stored model the new content no longer meets falls to what the Path draws, and keeping it saves nothing")
+    func replaceSnapshotFollowsThePath() async {
+        let recorder = SaveRecorder()
+        let model = model(recorder, photo: true, words: true, drawn: "instant")
+        model.replaceSnapshot(Self.snapshot(photo: false, words: true))
+        #expect(model.selection == "telegram")
+        #expect(model.selection == MomentObjects.resolve("instant", for: model.snapshot).slug)
+        #expect(model.needsSave == false)
+        #expect(await model.confirm())
+        #expect(recorder.payloads.isEmpty)
+    }
+
+    @Test("a tap after the choice is done changes nothing")
+    func selectIgnoredWhenDone() async {
+        let model = model(SaveRecorder(), words: true, drawn: "telegram")
+        #expect(await model.confirm())
+        model.select("tag")
+        #expect(model.selection == "telegram")
+    }
 }
