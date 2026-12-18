@@ -17,6 +17,10 @@ struct MomentObjectLabView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var sample: MomentObjectLabSample = .portrait
     @State private var charge: MomentObjectLabCharge = .positive
+    /// The moment before it became a pebble: every model drawn without its mark.
+    @State private var unsealed = false
+    /// How far the mark has landed (`PebbleMarkLanding`), 1 laid.
+    @State private var landing = 1.0
     /// The card picker over the selected sample (`MomentObjectLabPicker`).
     @State private var picker: MomentObjectLabPicker?
 
@@ -33,9 +37,18 @@ struct MomentObjectLabView: View {
                             ForEach(MomentObjectLabCharge.allCases) { Text(verbatim: $0.rawValue).tag($0) }
                         } label: { Text(verbatim: "Charge") }
                         .pickerStyle(.segmented)
+                        Toggle(isOn: $unsealed) { Text(verbatim: "Unsealed") }
+                        HStack {
+                            Text(verbatim: "Landing")
+                            Slider(value: $landing, in: 0...1)
+                            Text(verbatim: String(format: "%.2f", landing))
+                                .font(.caption.monospacedDigit())
+                        }
+                        .disabled(unsealed)
                     }
                     .padding(.horizontal, CardLayout.pageMargin)
-                    MomentObjectLabContent(sample: sample, charge: charge, width: proxy.size.width)
+                    MomentObjectLabContent(sample: sample, charge: charge, width: proxy.size.width,
+                                           unsealed: unsealed, landing: landing)
                     formsSection(width: proxy.size.width)
                 }
             }
@@ -119,6 +132,14 @@ struct MomentObjectLabContent: View {
     let charge: MomentObjectLabCharge
     /// The page's width: the Path's column and the held card's width come from it.
     let width: CGFloat
+    /// The moment with no pebble: the models draw no mark (part C2).
+    var unsealed = false
+    /// The mark's landing, 1 laid. Below 1, or unsealed, a model other than
+    /// `classic` is drawn by itself rather than through the hosts, which
+    /// always lay the mark.
+    var landing = 1.0
+
+    private var drawsDirect: Bool { unsealed || landing < 1 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xxl) {
@@ -137,8 +158,9 @@ struct MomentObjectLabContent: View {
     }
 
     private func model(_ type: any MomentObject.Type) -> some View {
-        let moment = sample.moment(charge: charge, skin: type.slug)
+        let moment = sample.moment(charge: charge, skin: type.slug, sealed: !unsealed)
         let snapshot = MomentObjectSnapshot(summary: moment, ratio: sample.ratio)
+        let direct = drawsDirect && ObjectIdentifier(type) != ObjectIdentifier(ClassicObject.self)
         // The contract decides; the lab's reason only words it.
         let unmet: String? = type.needs.met(by: snapshot)
             ? nil
@@ -152,6 +174,15 @@ struct MomentObjectLabContent: View {
                 // The hosts would fall back to `classic`: the model's own slot stands empty and greyed.
                 placeholder(type, snapshot: snapshot, reason: unmet)
                     .padding(.horizontal, CardLayout.pageMargin)
+            } else if direct {
+                form("Path", note: unsealed ? "unsealed" : "landing") {
+                    directly(type, snapshot: snapshot, form: .path)
+                        .padding(.leading, SpineLayout.colX)
+                }
+                form("Opened", note: nil) {
+                    directly(type, snapshot: snapshot, form: .opened)
+                        .frame(width: width)
+                }
             } else {
                 let line = !sample.hasPhoto && ObjectIdentifier(type) == ObjectIdentifier(ClassicObject.self)
                 form("Path", note: line ? "the Path draws this moment as a text line today" : nil) {
@@ -164,6 +195,21 @@ struct MomentObjectLabContent: View {
                 }
             }
         }
+    }
+
+    /// The model by itself, at the width its host would give it, with the
+    /// lab's landing: the hosts always lay the mark.
+    private func directly(_ type: any MomentObject.Type, snapshot: MomentObjectSnapshot,
+                          form: MomentObjectForm) -> some View {
+        var context = MomentObjectContext(palette: snapshot.hasPebble ? charge.palette : nil,
+                                          soulNames: MomentObjectLabSample.soulNames,
+                                          soulGlyphs: MomentObjectLabSample.soulGlyphs, soulOrder: [], form: form)
+        context.markLanding = landing
+        let objectWidth = form == .path
+            ? ObjectSizes.pathWidth(aspect: type.aspect(for: snapshot), intensity: snapshot.intensity,
+                                    column: SpineLayout.column(width: width), slug: type.slug)
+            : ObjectSizes.openedWidth(available: width)
+        return MomentObjects.view(type, snapshot: snapshot, width: objectWidth, context: context)
     }
 
     /// A model that cannot draw this moment: its natural shape at the Path's
@@ -337,13 +383,15 @@ enum MomentObjectLabSample: String, CaseIterable, Identifiable {
 
     private static let happenedAt = ISO8601Flexible.parse("2026-10-06T16:30:00+02:00") ?? .distantPast
 
-    func moment(charge: MomentObjectLabCharge, skin: String) -> MomentSummary {
+    /// With `sealed` false, the moment before it became a pebble.
+    func moment(charge: MomentObjectLabCharge, skin: String, sealed: Bool = true) -> MomentSummary {
         let pebble = MomentSummary.PebbleSummary(
             id: momentId, intensity: 2, positiveness: charge.positiveness, visibility: .private,
             emotion: charge.emotion, glyph: Self.source?.glyph, souls: Self.source?.souls ?? [], skin: skin
         )
         return MomentSummary(id: momentId, name: name, happenedAt: Self.happenedAt, createdAt: Self.happenedAt,
-                             firstSnapPath: photoPath, pebble: pebble, hasVoice: self == .voice, excerpt: excerpt)
+                             firstSnapPath: photoPath, pebble: sealed ? pebble : nil, hasVoice: self == .voice,
+                             excerpt: excerpt)
     }
 }
 #endif

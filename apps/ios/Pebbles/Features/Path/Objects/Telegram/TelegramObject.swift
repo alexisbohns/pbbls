@@ -286,6 +286,8 @@ struct TelegramObject: MomentObject {
         return PebblePostmark(valence: snapshot.valence, glyph: snapshot.glyph, palette: stone,
                               seed: snapshot.stoneSeed, emotionName: snapshot.emotion?.localizedName ?? "",
                               date: snapshot.happenedAt, diameter: diameter)
+            .pebbleMark(sealed: snapshot.hasPebble, room: CGSize(width: diameter, height: diameter),
+                        landing: context.markLanding)
             .padding(.trailing, inset)
             .padding(.bottom, inset)
     }

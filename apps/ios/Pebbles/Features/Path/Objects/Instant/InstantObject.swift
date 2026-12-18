@@ -69,6 +69,10 @@ struct InstantObject: MomentObject {
             margin(u: u, date: date)
             PebbleInkStamp(valence: snapshot.valence, glyph: snapshot.glyph, palette: stone,
                            seed: snapshot.stoneSeed, width: InstantLayout.stampWidth * u)
+                .pebbleMark(sealed: snapshot.hasPebble,
+                            room: PebbleMarkGeometry.frame(width: InstantLayout.stampWidth * u,
+                                                           valence: snapshot.valence),
+                            landing: context.markLanding)
                 .padding(InstantLayout.stampInset * u)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         }
