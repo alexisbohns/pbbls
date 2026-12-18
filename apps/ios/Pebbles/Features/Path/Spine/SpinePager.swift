@@ -18,7 +18,7 @@ struct SpinePager: View {
     let onCreate: () -> Void
     var lookups = WrapLookups()
     var scrollToTopToken = 0
-    /// How each week is laid out (#1796 D1); the rail until the setting lands (part D).
+    /// How each week is laid out (#1796 D1); `PathView` passes the Settings value (part D).
     var layout: PathLayout = .rail
     /// The month pages' intro (#1241): the launch's ledger and the haptics; nil draws them settled.
     var intro: IntroContext?
