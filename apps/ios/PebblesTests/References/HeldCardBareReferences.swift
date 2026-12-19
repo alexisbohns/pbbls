@@ -3,10 +3,13 @@ import Testing
 @testable import Pebbles
 
 extension References {
-    /// #1146 E3: the bare page with and without a photo (French row, ax2), and
-    /// the print at 0.2 (the card feeding out of the place), 0.5 (the stone
-    /// pressed, the parts printing) and 0.9 (the card rising, the page stepping
-    /// back). Android: BareMomentPageScreenshots, CardCompletionScreenshots.
+    /// Part C2: the bare page, its unsealed object at the top and the blocks
+    /// under it ending on the place, with and without a photo (French row,
+    /// ax2), voice only, with a draft waiting; and
+    /// the mark's print (`MarkPrint`): the swap to the chosen model, the mark
+    /// landing and pressed, the pebble's blocks arriving, in the proposal, in
+    /// another model and in `classic`. Android: BareMomentPageScreenshots,
+    /// CardCompletionScreenshots.
     @Suite("Held card bare references")
     @MainActor
     struct HeldCardBareReferences {
@@ -46,10 +49,35 @@ extension References {
                 named: "bare-voice-unavailable", config: ReferenceConfig(scheme: scheme, locales: [.en, .fr]))
         }
 
-        @Test(arguments: [0.2, 0.5, 0.9])
+        /// D14: a Complete draft waits (Continue), and the moment has no words ("Add a few words").
+        @Test(arguments: ReferenceScheme.allCases)
+        func bareDraft(scheme: ReferenceScheme) {
+            ReferenceImage.renderAndSave(
+                HeldCardPrintStill(bare: HeldCardFixtures.f4VoiceOnly, voicePlayback: VoicePlayback(), hasDraft: true),
+                named: "bare-draft", config: ReferenceConfig(scheme: scheme))
+        }
+
+        /// Part C2: F4's unsealed instant sealing as an instant. 0.15 mid-swap,
+        /// 0.5 the stamp falling, 0.6 the press, 0.9 the pebble's blocks arriving.
+        @Test(arguments: [0.15, 0.5, 0.6, 0.9])
         func print(t: Double) {
-            ReferenceImage.renderAndSave(HeldCardPrintStill(t: t), named: "print-\(Int(t * 100))",
+            ReferenceImage.renderAndSave(HeldCardPrintStill(t: t), named: "print-\(Int((t * 100).rounded()))",
                                          config: ReferenceConfig(scheme: .paper))
+        }
+
+        /// The completion chose another model: the unsealed instant swaps to an old print, which takes the mark.
+        @Test(arguments: [0.15, 0.6])
+        func printToOtherModel(t: Double) {
+            ReferenceImage.renderAndSave(HeldCardPrintStill(t: t, sealedModel: OldPrintObject.self),
+                                         named: "print-old-print-\(Int((t * 100).rounded()))",
+                                         config: ReferenceConfig(scheme: .paper))
+        }
+
+        /// A chosen `classic` has no mark: its print is the swap alone.
+        @Test
+        func printClassic() {
+            ReferenceImage.renderAndSave(HeldCardPrintStill(t: 0.5, sealedModel: ClassicObject.self),
+                                         named: "print-classic-50", config: ReferenceConfig(scheme: .paper))
         }
     }
 }

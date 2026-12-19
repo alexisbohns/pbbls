@@ -71,6 +71,10 @@ struct MomentObjectContext {
     var titleFocus: AccessibilityFocusState<CardFocus?>.Binding?
     /// Which form the host draws: the Path's card or the opened page's.
     var form: MomentObjectForm = .path
+    /// How far the pebble's mark has landed (`PebbleMarkLanding`): 0 absent,
+    /// 1 laid. Only the completion's print moves it; everywhere else it is
+    /// laid, and a moment with no pebble draws no mark whatever it says.
+    var markLanding: Double = 1
 }
 
 /// The two places a model is drawn. Today's card scales its units and marks

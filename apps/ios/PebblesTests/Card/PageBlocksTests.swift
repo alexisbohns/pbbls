@@ -11,4 +11,19 @@ import Testing
         // A seed has no words and no voice yet: the same call, so the blocks grow in place after the load.
         #expect(PageBlocks.shown(words: nil, hasVoice: false).first == .date)
     }
+
+    /// Part C2 Decision 6: a bare moment's page ends on the place, never the privacy.
+    @Test func bareBlocks() {
+        #expect(PageBlocks.shown(words: "x", hasVoice: true, isPebble: false) == [.date, .note, .voice, .place])
+        #expect(PageBlocks.shown(words: nil, hasVoice: false, isPebble: false) == [.date, .place])
+    }
+    @Test func pebbleHasNoPlace() {
+        for words in [nil, "", "x"] {
+            for hasVoice in [false, true] {
+                let blocks = PageBlocks.shown(words: words, hasVoice: hasVoice, isPebble: true)
+                #expect(!blocks.contains(.place))
+                #expect(blocks == PageBlocks.shown(words: words, hasVoice: hasVoice))
+            }
+        }
+    }
 }

@@ -2,10 +2,12 @@ import OSLog
 import SwiftUI
 
 /// The registry of moment objects: every model this build can draw, and the
-/// one a stored slug resolves to. Readers are tolerant: for a pebble, no slug,
-/// one this build does not know, or a model whose needs the content no longer
-/// meets draws the proposal for the content (no domains), without saving it;
-/// only a stored `classic` draws `classic` (decision log 2026-12-17).
+/// one a stored slug resolves to. Readers are tolerant: no slug (a moment with
+/// no pebble has none), one this build does not know, or a model whose needs
+/// the content no longer meets draws the proposal for the content (no
+/// domains), without saving it; only a stored `classic` draws `classic`
+/// (decision log 2026-12-17). A moment with no pebble draws its proposal
+/// unsealed: the model leaves its mark out (`MomentObjectSnapshot.hasPebble`).
 enum MomentObjects {
     private static let logger = Logger(subsystem: "app.pbbls.ios", category: "moment-objects")
 
@@ -27,8 +29,6 @@ enum MomentObjects {
                         among models: [any MomentObject.Type]) -> any MomentObject.Type {
         if slug == ClassicObject.slug { return ClassicObject.self }
         let snapshot = snapshot()
-        // A bare moment's object and its flight come with the Path stack (stack 4).
-        guard snapshot.hasPebble else { return ClassicObject.self }
         if let slug, let type = models.first(where: { $0.slug == slug }), type.needs.met(by: snapshot) {
             return type
         }
@@ -38,8 +38,8 @@ enum MomentObjects {
     /// Whether the Path draws this moment as an object (`SpineCard`) rather
     /// than its text line, `SpineEntry`: a moment with a photo, or one whose
     /// resolved model is not `classic` (`classic` draws a photo-less moment
-    /// only on the opened page). For a pebble that is every moment but a
-    /// stored `classic` with no photo; a moment with no pebble draws as today.
+    /// only on the opened page). That is every moment but a stored `classic`
+    /// with no photo; a moment with no pebble always draws its proposal.
     /// The one rule for the Path's slot, its anchor, and whether the held card
     /// flies from it (`CardFlight`), so they never disagree.
     static func drawsObject(_ moment: MomentSummary) -> Bool {
@@ -49,15 +49,14 @@ enum MomentObjects {
     /// `drawsObject` over a given list of models, so tests can register stubs.
     static func drawsObject(_ moment: MomentSummary, among models: [any MomentObject.Type]) -> Bool {
         if moment.firstSnapPath != nil { return true }
-        // A bare moment's object and its flight come with the Path stack (stack 4).
-        guard moment.pebble != nil else { return false }
         return resolve(moment.pebble?.skin, for: MomentObjectSnapshot(summary: moment, ratio: nil),
                        among: models) != ClassicObject.self
     }
 
     /// The grains the moments' models draw: the union of `grains` over every
-    /// moment's resolved model, proposals included. Empty for a Path of stored
-    /// `classic` cards and bare moments, so it makes no tile (`ObjectGrain.prewarm`).
+    /// moment's resolved model, proposals included (a moment with no pebble
+    /// counts its proposal). Empty for a Path of stored `classic` cards only,
+    /// so it makes no tile (`ObjectGrain.prewarm`).
     static func grains(for moments: [MomentSummary]) -> Set<ObjectGrain> {
         grains(for: moments, among: all)
     }
@@ -66,8 +65,9 @@ enum MomentObjects {
     static func grains(for moments: [MomentSummary], among models: [any MomentObject.Type]) -> Set<ObjectGrain> {
         var kinds = Set<ObjectGrain>()
         for moment in moments {
-            guard let pebble = moment.pebble, pebble.skin != ClassicObject.slug else { continue }
-            let model = resolve(pebble.skin, for: MomentObjectSnapshot(summary: moment, ratio: nil), among: models)
+            let skin = moment.pebble?.skin
+            guard skin != ClassicObject.slug else { continue }
+            let model = resolve(skin, for: MomentObjectSnapshot(summary: moment, ratio: nil), among: models)
             kinds.formUnion(model.grains)
         }
         return kinds

@@ -16,10 +16,6 @@ struct CardVerso: View {
     let width: CGFloat
     let domains: [Domain]
     let collectionGlyphs: [UUID: Glyph]
-    /// The print's timeline (E3); nil at rest.
-    var print: Double?
-    /// The verso stone's press, played by the print (E3).
-    var stonePress: StonePress?
     var focus: AccessibilityFocusState<CardFocus?>.Binding?
 
     /// One environment for the ramp's mix and its scheme, so both agree.
@@ -53,11 +49,9 @@ struct CardVerso: View {
                 PostmarkRow(domains: pebble.domains, references: domains,
                             ink: stone.color(CardColors.postmarkInkSlot(scheme: scheme)),
                             paper: Color.pebbles.stock, rowWidth: width - 2 * side)
-                    .opacity(print.map { PrintPart.postmarks.alpha(CompletionMotion.print($0)) } ?? 1)
             }
             if !pebble.collections.isEmpty {
                 CollectionBand(collections: pebble.collections, glyphs: collectionGlyphs, spot: spot)
-                    .opacity(print.map { PrintPart.band.alpha(CompletionMotion.print($0)) } ?? 1)
             }
         }
         .background { VersoFrame(polarity: pebble.valence.polarity, spot: spot, u: u) }
@@ -86,7 +80,6 @@ struct CardVerso: View {
         .accessibilityValue(Text(lockup.word) + Text(verbatim: " ") + Text(lockup.span))
         .accessibilityAddTraits(.isHeader)
         .cardFocus(focus, .versoHeading)
-        .opacity(print.map { PrintPart.lockup.alpha(CompletionMotion.print($0)) } ?? 1)
     }
 
     private func ink(_ ink: LockupInk, _ stone: StonePalette) -> AnyShapeStyle {
@@ -106,14 +99,12 @@ struct CardVerso: View {
     private var clearing: some View {
         let stone = CardLayout.versoStoneSize(pebble.valence.sizeGroup)
         return VersoStone(valence: pebble.valence, glyph: pebble.glyph, palette: palette,
-                          seed: StableHash.seed(pebble.id), press: stonePress)
+                          seed: StableHash.seed(pebble.id))
             .padding(.vertical, stone.width * 0.3)
-            .opacity(print.map { CompletionMotion.litStoneAlpha(CompletionMotion.stone($0)) } ?? 1)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: SpineStoneDescription.text(
                 summary, names: soulNames, order: [], calendar: SpineCalendar.current, locale: locale,
                 dateLocale: SpineStrings.dateLocale)))
-            .anchorPreference(key: PrintAnchors.self, value: .bounds) { [.versoStone: $0] }
     }
 }
 

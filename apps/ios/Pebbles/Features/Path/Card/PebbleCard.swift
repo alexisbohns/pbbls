@@ -36,16 +36,14 @@ struct PebbleCard: View {
     /// the lab's still: `ImageRenderer` draws a platform view as a placeholder
     /// over the whole panel. The page's button turns either way.
     var turnByDrag = true
-    /// The print's timeline while the card prints into its place (E3); nil at rest.
-    var print: Double?
-    /// The verso stone's press, which the print plays at 0.45 (E3).
-    var stonePress: StonePress?
     var focus: AccessibilityFocusState<CardFocus?>.Binding?
     /// Until the moment has landed (the card drawn from its seed, #1160), the
     /// pan does not turn the card (the page disables its button).
     var turnDisabled = false
     /// The model to draw; nil resolves the pebble's own (the references and the lab pass one).
     var model: (any MomentObject.Type)?
+    /// The recto's pebble mark, 0 (absent) to 1 (laid): the mark's print lands it (part C2).
+    var markLanding: Double = 1
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var layoutDirection
@@ -75,7 +73,7 @@ struct PebbleCard: View {
                 .overlay {
                     if turnByDrag {
                         TurnPanFallback(
-                            onBegan: { !turnDisabled && print == nil && turn.startDrag() },
+                            onBegan: { !turnDisabled && turn.startDrag() },
                             onChanged: { dx in
                                 turn.drag(to: TurnSettle.progress(drag: dx, width: width,
                                                                   rightToLeft: rightToLeft),
@@ -86,8 +84,6 @@ struct PebbleCard: View {
                         )
                     }
                 }
-                // No turning while the card prints.
-                .allowsHitTesting(print == nil)
         }
     }
 
@@ -96,7 +92,8 @@ struct PebbleCard: View {
                   progress: reduceMotion ? (turn.face == .verso ? 1 : 0) : turn.progress) {
             face(.recto) {
                 CardRecto(detail: detail, pebble: pebble, palette: palette, ratio: ratio, width: width,
-                          soulGlyphs: soulGlyphs, soulOrder: soulOrder, focus: focus, model: type)
+                          soulGlyphs: soulGlyphs, soulOrder: soulOrder, focus: focus, model: type,
+                          markLanding: markLanding)
             }
             face(.verso) {
                 if type.wearsCardShell {
@@ -112,8 +109,7 @@ struct PebbleCard: View {
 
     private var verso: some View {
         CardVerso(pebble: pebble, summary: MomentSummary(detail: detail), palette: palette, width: width,
-                  domains: domains, collectionGlyphs: collectionGlyphs, print: print, stonePress: stonePress,
-                  focus: focus)
+                  domains: domains, collectionGlyphs: collectionGlyphs, focus: focus)
     }
 
     private func face<Content: View>(_ role: CardFace, @ViewBuilder _ content: () -> Content) -> some View {

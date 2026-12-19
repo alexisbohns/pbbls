@@ -103,19 +103,15 @@ struct TagCard: View {
 
     /// The real stone, laid: its width snapped to whole points in pairs, so the
     /// lit stone cache holds one picture per size step, not one per width. A
-    /// moment with no pebble lays the blank stone, framed as `neutralMedium`.
-    @ViewBuilder
+    /// moment with no pebble lays no stone and keeps its room (its snapshot's
+    /// valence is `neutralMedium`), so the stone later lands in its place.
     private func stone(t: CGFloat) -> some View {
-        if snapshot.hasPebble {
-            LaidStone(valence: snapshot.valence, glyph: snapshot.glyph, palette: context.palette,
-                      seed: snapshot.stoneSeed, width: Self.stoneWidth(t: t, valence: snapshot.valence))
-        } else {
-            let size = PebbleMarkGeometry.frame(width: Self.stoneWidth(t: t, valence: .neutralMedium),
-                                                valence: .neutralMedium)
-            PebbleStoneView.blank(seed: snapshot.stoneSeed)
-                .frame(width: size.width, height: size.height)
-                .allowsHitTesting(false)
-        }
+        let width = Self.stoneWidth(t: t, valence: snapshot.valence)
+        return LaidStone(valence: snapshot.valence, glyph: snapshot.glyph, palette: context.palette,
+                         seed: snapshot.stoneSeed, width: width)
+            .pebbleMark(sealed: snapshot.hasPebble,
+                        room: PebbleMarkGeometry.frame(width: width, valence: snapshot.valence),
+                        landing: context.markLanding)
     }
 
     /// `TagAssembly.stoneWidth` tag units, narrowed so a tall stone stays
