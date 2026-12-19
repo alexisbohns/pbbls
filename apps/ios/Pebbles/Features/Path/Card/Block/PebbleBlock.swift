@@ -104,6 +104,8 @@ struct BlockCellText: View {
                 Text(label)
                     .spineType(.blockLabel)
                     .foregroundStyle(pulp.color(pulp.muted))
+                    // The small caps stop growing at xxxLarge; the values go on.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
             if let value = PebbleBlockWords.value(cell, content, locale: locale) {
                 Text(verbatim: value)

@@ -1,13 +1,29 @@
 import SwiftUI
 
 /// The block's polarity cell: its label and value, and on the trailing side
-/// the three polarity curves stacked, positive on top.
+/// the three polarity curves stacked, positive on top. At accessibility sizes
+/// the curves stand under the words, so no word breaks for their room.
 struct PolarityCell: View {
     let content: PebbleBlockContent
     let ink: Color
     let pulp: PulpPalette
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 8) {
+                BlockCellText(cell: .polarity, content: content, valueInk: pulp.color(pulp.ink), pulp: pulp)
+                PolarityCurves(chosen: content.polarity, ink: ink, pulp: pulp)
+                    .accessibilityHidden(true)
+            }
+            .blockCell(.polarity, content, pulp: pulp)
+        } else {
+            beside
+        }
+    }
+
+    private var beside: some View {
         // The curves stand beside the words but out of the layout: their stack (45 pt) is a
         // point taller than the band's room, so they centre on the cell instead of growing it.
         HStack(alignment: .top, spacing: 8) {

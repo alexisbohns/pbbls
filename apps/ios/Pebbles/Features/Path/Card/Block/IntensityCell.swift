@@ -2,13 +2,29 @@ import SwiftUI
 
 /// The block's intensity cell: its label and value, and on the trailing side,
 /// at the cell's foot, the three figures on their ground line: a flat pebble
-/// (a day), a menhir (a week), a dolmen (a month).
+/// (a day), a menhir (a week), a dolmen (a month). At accessibility sizes the
+/// figures stand under the words, so no word breaks for their room.
 struct IntensityCell: View {
     let content: PebbleBlockContent
     let ink: Color
     let pulp: PulpPalette
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 8) {
+                BlockCellText(cell: .intensity, content: content, valueInk: pulp.color(pulp.ink), pulp: pulp)
+                IntensityFigures(chosen: content.intensity, ink: ink, pulp: pulp)
+                    .accessibilityHidden(true)
+            }
+            .blockCell(.intensity, content, pulp: pulp)
+        } else {
+            beside
+        }
+    }
+
+    private var beside: some View {
         HStack(alignment: .top, spacing: 8) {
             BlockCellText(cell: .intensity, content: content, valueInk: pulp.color(pulp.ink), pulp: pulp)
             Spacer(minLength: 0)
