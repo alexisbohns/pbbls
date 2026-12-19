@@ -161,8 +161,8 @@ struct SpineWeekRowsTests {
                 + SpineWeekRows.days(page, layout: layout)
                 + SpineWeekRows.closing(page, layout: layout)).map(\.id)
         }
-        #expect(ids(page, .open).filter { $0 != "calendar" } == ids(page, .rail))
-        #expect(ids(page, .open).contains("calendar"))
+        #expect(ids(page, .open).filter { $0 != "week-calendar" } == ids(page, .rail))
+        #expect(ids(page, .open).contains("week-calendar"))
 
         // The bakery bread is bare; it gains a pebble.
         let bare = try #require(SpineFixtureWeek.moments.first { $0.pebble == nil && $0.name != nil })
