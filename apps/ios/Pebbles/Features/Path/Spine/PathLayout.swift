@@ -11,8 +11,17 @@ enum PathLayout: String, CaseIterable, Identifiable {
     case open
 
     static let storageKey = "path.layout"
-    /// The layout a device with no stored value reads.
-    static let fallback: PathLayout = .rail
+    /// The layout a device with no stored value, or one this build does not
+    /// know, reads (Decision 11: open by default from part D).
+    static let fallback: PathLayout = .open
 
     var id: String { rawValue }
+
+    /// The value's name in Settings' Path picker.
+    var title: LocalizedStringResource {
+        switch self {
+        case .rail: "With the rail"
+        case .open: "Without the rail"
+        }
+    }
 }
