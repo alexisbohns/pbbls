@@ -242,7 +242,7 @@ struct HeldCardPage: View {
     /// collections, then the pebble block.
     private func blocks(_ detail: MomentDetail, _ pebble: MomentDetail.Pebble) -> some View {
         HeldCardPageBlocks(detail: detail, pebble: pebble, voicePlayback: voicePlayback,
-                           pageWidth: pageWidth, turnDisabled: model.detail == nil, domains: refs.domains,
+                           pageWidth: pageWidth, awaitingDetail: model.detail == nil, domains: refs.domains,
                            collectionGlyphs: collectionGlyphs, focus: $focus)
     }
 

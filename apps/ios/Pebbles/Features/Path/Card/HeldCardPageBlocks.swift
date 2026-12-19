@@ -14,8 +14,8 @@ struct HeldCardPageBlocks: View {
     let pebble: MomentDetail.Pebble
     let voicePlayback: VoicePlayback
     let pageWidth: CGFloat
-    /// True until the moment has landed.
-    let turnDisabled: Bool
+    /// True while the page shows the open's seed, until the moment has loaded.
+    let awaitingDetail: Bool
     /// The reference domains, for the block's seals.
     let domains: [Domain]
     let collectionGlyphs: [UUID: Glyph]
@@ -41,7 +41,7 @@ struct HeldCardPageBlocks: View {
         }
         .frame(width: width)
         .frame(maxWidth: .infinity)
-        .animation(.easeOut(duration: 0.25), value: turnDisabled)
+        .animation(.easeOut(duration: 0.25), value: awaitingDetail)
         .opacity(host.chrome)
         // With the bar faded the blocks are neither pressed nor read.
         .allowsHitTesting(host.chrome > 0)

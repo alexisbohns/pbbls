@@ -115,13 +115,13 @@ final class HeldCardModel {
         loaded = Loaded(detail: fresh, completion: completion)
     }
 
-    /// The frame where the print reached its end (D6): the card is at rest, recto up.
+    /// The frame where the print reached its end (D6): the card is at rest on the page.
     func printEnded() {
         completionShown()
         announcing = true
     }
 
-    /// A restore found a print under way: land at rest, recto up, without it.
+    /// A restore found a print under way: land at rest on the page, without it.
     func cutShort() {
         completionShown()
     }

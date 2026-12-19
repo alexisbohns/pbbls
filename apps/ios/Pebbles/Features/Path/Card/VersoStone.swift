@@ -8,7 +8,7 @@ struct VersoStone: View {
     let glyph: PebbleGlyph?
     let palette: EmotionPalette?
     let seed: UInt32
-    /// The stone's size; nil keeps the verso's (`CardLayout.versoStoneSize`).
+    /// The stone's size; nil keeps the pebble block's (`CardLayout.versoStoneSize`).
     var size: CGSize?
 
     private var sizeGroup: ValenceSizeGroup { valence.sizeGroup }
