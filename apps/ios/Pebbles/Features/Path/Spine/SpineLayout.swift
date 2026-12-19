@@ -98,6 +98,32 @@ enum SpineLayout {
     static let mouthLine: CGFloat = 26
     static let emptyPadY: CGFloat = 48
 
+    /// The week calendar (#1796 D5–D7), a band of seven cells under the week's
+    /// line on the Path without the rail. Its fill is `surfaceContainerLow`.
+    enum Calendar {
+        /// The band's inset from the page's edges, and above it under the line (the tiles' 12).
+        static let inset: CGFloat = 20
+        static let top: CGFloat = 12
+        static let padY: CGFloat = 12
+        static let padX: CGFloat = 4
+        static let corner: CGFloat = 16
+        /// The stone's box; the seal (`.contents`) is centred in it.
+        static let box: CGFloat = 28
+        /// The weekday's initial under the box, the day's number under the initial.
+        static let initialGap: CGFloat = 6
+        static let numberGap: CGFloat = 2
+        /// The count badge: `.contentsTime` at this scale, top-trailing of the box, moved by `badgeOffset`.
+        static let badgeScale: CGFloat = 0.8
+        static let badgeOffset = CGSize(width: 6, height: -4)
+        /// A still or future day's dashed circle.
+        static let empty: CGFloat = 18
+        static let emptyDash: [CGFloat] = [2, 3]
+        /// A future day is drawn at this opacity, and is not a button.
+        static let futureOpacity: Double = 0.4
+        /// The reading day's dot (`readingDot`) this far under the number.
+        static let dotGap: CGFloat = 4
+    }
+
     static func stoneWidth(_ size: ValenceSizeGroup) -> CGFloat {
         switch size {
         case .small: return 34

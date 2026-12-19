@@ -91,4 +91,25 @@ struct SpineWeekRowsTests {
         #expect(SpineWeekRows.days(page).isEmpty)
         #expect(SpineWeekRows.closing(page).isEmpty)
     }
+
+    @Test("without the rail the week calendar follows the line, before the tiles; the rail keeps line and tiles")
+    func openVersoHasCalendar() async throws {
+        let model = await SpineFixtureWeek.model()
+        let page = try #require(model.page(for: SpineFixtureWeek.weekStart))
+        let wrap = SpineFixtureWeek.weekWrap(live: true)
+        #expect(SpineWeekRows.verso(page, wrap: wrap, layout: .open).map(\.id) == ["line", "week-calendar", "tiles"])
+        #expect(SpineWeekRows.verso(page, wrap: nil, layout: .open).map(\.id) == ["line", "week-calendar"])
+        #expect(SpineWeekRows.verso(page, wrap: wrap, layout: .rail).map(\.id) == ["line", "tiles"])
+        #expect(SpineWeekRows.verso(page, wrap: wrap).map(\.id) == ["line", "tiles"])
+    }
+
+    @Test("an empty week draws no calendar: its line alone, no days, no mouth, without the rail too")
+    func emptyWeekHasNoCalendar() async throws {
+        let model = PathModel(calendar: SpineFixtureWeek.calendar, now: { SpineFixtureWeek.today })
+        await model.load { [] }
+        let page = try #require(model.page(for: SpineFixtureWeek.weekStart))
+        #expect(SpineWeekRows.verso(page, wrap: nil, layout: .open).map(\.id) == ["line"])
+        #expect(SpineWeekRows.days(page, layout: .open).isEmpty)
+        #expect(SpineWeekRows.closing(page, layout: .open).isEmpty)
+    }
 }

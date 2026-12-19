@@ -17,10 +17,10 @@ struct SpineWeekStack: View {
     var body: some View {
         VStack(spacing: 0) {
             if part == .whole || part == .verso {
-                rows(SpineWeekRows.verso(context.page, wrap: context.wrap))
+                rows(SpineWeekRows.verso(context.page, wrap: context.wrap, layout: context.layout))
             }
             if part == .whole || part == .days {
-                let dayRows = SpineWeekRows.days(context.page, only: days)
+                let dayRows = SpineWeekRows.days(context.page, only: days, layout: context.layout)
                 if !dayRows.isEmpty {
                     rows(dayRows)
                         .background(alignment: .top) { SpineGround() }
@@ -28,7 +28,7 @@ struct SpineWeekStack: View {
                 }
             }
             if part == .whole || part == .closing {
-                rows(SpineWeekRows.closing(context.page))
+                rows(SpineWeekRows.closing(context.page, layout: context.layout))
             }
         }
         .padding(.bottom, SpineLayout.feedBottom)
