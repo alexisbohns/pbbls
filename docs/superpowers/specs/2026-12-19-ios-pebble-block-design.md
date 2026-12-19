@@ -114,7 +114,7 @@ The intensity scale is unchanged: small / medium / large still mean day / week /
 
 ### The bare moment
 
-The same box, every cell empty: blind hollows, blind figures, the italic questions in a muted ink. Under the box, the « En faire un galet » button (today's "Make it a pebble"), which opens the same completion flow as today. Tapping anywhere on the empty box does the same. The D14 draft case keeps its "Continue" wording on that button, with its « You started this » kicker just above it. D14's « Add a few words » stays where it is today, in place of the note while the moment has none. "Not a pebble yet" and its block go. *(Builder's call, made while writing: nothing D14 shipped is dropped.)*
+The same box, every cell empty: blind hollows, blind figures, the italic questions in a muted ink. Under the box, the « En faire un galet » button (today's "Make it a pebble"), which opens the same completion flow as today. Tapping anywhere on the empty box does the same. The D14 draft case keeps its "Continue" wording on that button, with its « You started this » kicker just above it. D14's « Add a few words » stays where it is today, under the button, while the moment has no note. "Not a pebble yet" and its block go. *(Builder's call, made while writing: nothing D14 shipped is dropped.)*
 
 ### When a completion lands
 
