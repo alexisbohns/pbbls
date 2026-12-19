@@ -25,8 +25,8 @@ enum PebbleBlockLayout {
     /// so even a small stone fills most of its hollow.
     static func sizeShare(_ size: ValenceSizeGroup) -> CGFloat {
         switch size {
-        case .small: 0.82
-        case .medium: 0.91
+        case .small: 0.58
+        case .medium: 0.72
         case .large: 1
         }
     }
