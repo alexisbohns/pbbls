@@ -12,7 +12,7 @@ struct CardFlightTests {
     private let slot = CGRect(x: 52, y: 300, width: 293, height: 330)
     private let rest = CGRect(x: 16, y: 100, width: 361, height: 700)
 
-    private func request(face: CardFace = .recto, photo: Bool = true, pebble: Bool = true,
+    private func request(photo: Bool = true, pebble: Bool = true,
                          seeded: Bool = true, skin: String? = nil) -> HeldCardRequest {
         let id = UUID()
         let summary = MomentSummary(
@@ -20,7 +20,7 @@ struct CardFlightTests {
             createdAt: Vectors.at("2026-10-08T19:00:00Z"), firstSnapPath: photo ? "a/b.jpg" : nil,
             pebble: pebble ? MomentSummary.PebbleSummary(id: id, intensity: 2, positiveness: 1, visibility: .private,
                                                          emotion: nil, glyph: nil, souls: [], skin: skin) : nil)
-        return HeldCardRequest(momentId: id, face: face, seed: seeded ? summary : nil, origin: .path)
+        return HeldCardRequest(momentId: id, seed: seeded ? summary : nil, origin: .path)
     }
 
     @Test("a spine card flies whenever the Path draws it as an object")
@@ -30,33 +30,36 @@ struct CardFlightTests {
     }
 
     /// Part C2 Decision 5: a bare moment's object flies to its page, as a pebble's does.
-    @Test("a seeded recto press on a bare moment's object flies; verso, no rect and Reduce Motion fade")
+    @Test("a seeded press on a bare moment's object flies; no rect and Reduce Motion fade")
     func bareOpensFlying() {
         let id = UUID()
         let words = MomentSummary(id: id, name: nil, happenedAt: Vectors.at("2026-10-08T19:00:00Z"),
                                   createdAt: Vectors.at("2026-10-08T19:00:00Z"), firstSnapPath: nil, pebble: nil,
                                   excerpt: "Rain on the window.")
-        let recto = HeldCardRequest(momentId: id, face: .recto, seed: words, origin: .path)
-        let verso = HeldCardRequest(momentId: id, face: .verso, seed: words, origin: .path)
+        let recto = HeldCardRequest(momentId: id, seed: words, origin: .path)
         #expect(CardFlight.opensFlying(recto, sourceRect: slot, reduceMotion: false))
-        #expect(!CardFlight.opensFlying(verso, sourceRect: slot, reduceMotion: false))
         #expect(!CardFlight.opensFlying(recto, sourceRect: nil, reduceMotion: false))
         #expect(!CardFlight.opensFlying(recto, sourceRect: slot, reduceMotion: true))
     }
 
-    @Test("the held card flies while its recto shows, and fades otherwise")
-    func heldCard() {
-        #expect(CardFlight.heldCardFlies(showing: .recto, printing: false, leaving: false, reduceMotion: false))
-        #expect(!CardFlight.heldCardFlies(showing: .verso, printing: false, leaving: false, reduceMotion: false))
-        #expect(!CardFlight.heldCardFlies(showing: .recto, printing: true, leaving: false, reduceMotion: false))
-        #expect(!CardFlight.heldCardFlies(showing: .recto, printing: false, leaving: true, reduceMotion: false))
-        #expect(!CardFlight.heldCardFlies(showing: .recto, printing: false, leaving: false, reduceMotion: true))
+    @Test("the close flies unless the card prints, leaves or keeps still")
+    func closeFliesUnlessPrintingLeavingOrStill() {
+        #expect(CardFlight.heldCardFlies(printing: false, leaving: false, reduceMotion: false))
+        #expect(!CardFlight.heldCardFlies(printing: true, leaving: false, reduceMotion: false))
+        #expect(!CardFlight.heldCardFlies(printing: false, leaving: true, reduceMotion: false))
+        #expect(!CardFlight.heldCardFlies(printing: false, leaving: false, reduceMotion: true))
     }
 
-    @Test("an open flies only for a seeded recto press on an object with a measured slot")
+    /// A stone press opens the page exactly as a slot press does: seeded, from the slot.
+    @Test("a stone press flies like a slot press")
+    func stonePressFlies() {
+        let seededPhotoRequest = request()
+        #expect(CardFlight.opensFlying(seededPhotoRequest, sourceRect: slot, reduceMotion: false))
+    }
+
+    @Test("an open flies only for a seeded press on an object with a measured slot")
     func opens() {
         #expect(CardFlight.opensFlying(request(), sourceRect: slot, reduceMotion: false))
-        #expect(!CardFlight.opensFlying(request(face: .verso), sourceRect: slot, reduceMotion: false))
         #expect(!CardFlight.opensFlying(request(photo: false, skin: "classic"), sourceRect: slot, reduceMotion: false))
         // A bare moment's object flies to its page (part C2).
         #expect(CardFlight.opensFlying(request(pebble: false), sourceRect: slot, reduceMotion: false))

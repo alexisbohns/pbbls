@@ -35,8 +35,6 @@ final class HeldCardHostModel {
     var pageOpacity: Double = 1
     /// The slot VoiceOver returns to; the Path hands it to stack D's focus state.
     private(set) var returnFocus: UUID?
-    /// The committed face, mirrored by the page: the close flies by it.
-    private(set) var committedFace: CardFace = .recto
     /// Set by the page before the close a delete triggers.
     private(set) var leaving = false
 
@@ -47,11 +45,10 @@ final class HeldCardHostModel {
     func open(_ request: HeldCardRequest, sourceRect: CGRect? = nil, reduceMotion: Bool = false) {
         guard self.request?.momentId != request.momentId else { return }
         self.request = request
-        snapshot = HeldCardSnapshot(momentId: request.momentId, face: request.face)
+        snapshot = HeldCardSnapshot(momentId: request.momentId)
         flies = CardFlight.opensFlying(request, sourceRect: sourceRect, reduceMotion: reduceMotion)
         self.sourceRect = flies ? sourceRect : nil
         restRect = nil
-        committedFace = request.face
         leaving = false
         returnFocus = nil
         phase = .opening
@@ -73,27 +70,15 @@ final class HeldCardHostModel {
         if phase == .opening { phase = .open }
     }
 
-    func faceCommitted(_ face: CardFace) {
-        committedFace = face
-    }
-
     func markLeaving() {
         leaving = true
-    }
-
-    /// The face the card will rest on changed (`CardTurnModel.landing`).
-    func land(_ face: CardFace) {
-        guard var current = snapshot, current.face != face else { return }
-        current.face = face
-        snapshot = current
     }
 
     // MARK: - Close
 
     /// Begins a close with the slot's rect read now. True when it flies back.
     func beginClose(sourceRect: CGRect?, reduceMotion: Bool) -> Bool {
-        let back = CardFlight.heldCardFlies(showing: committedFace, printing: printingFor != nil, leaving: leaving,
-                                            reduceMotion: reduceMotion)
+        let back = CardFlight.heldCardFlies(printing: printingFor != nil, leaving: leaving, reduceMotion: reduceMotion)
         flies = back && sourceRect != nil && restRect != nil
         self.sourceRect = flies ? sourceRect : nil
         phase = .closing(progress: 0)
@@ -135,12 +120,10 @@ final class HeldCardHostModel {
     /// The print under way, mirrored to the scene (D6–D7).
     var printingFor: UUID? { snapshot?.printingFor }
 
-    /// A print starts: saved with the card, recto up (the mark lands on the
-    /// recto, part C2 Decision 9), so a restore lands there.
+    /// A print starts: saved with the card, so a restore cuts it short.
     func startPrinting(_ momentId: UUID) {
         guard var current = snapshot else { return }
         current.printingFor = momentId
-        current.face = PrintStart.endFace
         snapshot = current
     }
 
@@ -151,17 +134,15 @@ final class HeldCardHostModel {
         snapshot = current
     }
 
-    /// A relaunch after a background kill: the card reopens at rest on the
-    /// saved face, with no flight, owned by no list (decision 3): it reports
+    /// A relaunch after a background kill: the card reopens at rest, with no flight, owned by no list (decision 3): it reports
     /// from `.you`, the tab that lists no moments.
     func restore(_ saved: HeldCardSnapshot) {
         guard request == nil else { return }
-        let request = HeldCardRequest(momentId: saved.momentId, face: saved.face, origin: .you)
+        let request = HeldCardRequest(momentId: saved.momentId, origin: .you)
         self.request = request
         snapshot = saved
         flies = false
         sourceRect = nil
-        committedFace = saved.face
         phase = .open
         flight = 1
         chrome = 1

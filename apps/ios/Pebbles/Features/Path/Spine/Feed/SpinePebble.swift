@@ -7,8 +7,8 @@ struct SpineFeedContext {
     let palette: (MomentSummary) -> EmotionPalette?
     let ratio: (MomentSummary) -> CGFloat?
     let pressRequests: StonePressRequests
-    /// A press asks to open the moment on a face; the host decides what opens (until stack E, the detail sheet).
-    let onOpen: (MomentSummary, CardFace) -> Void
+    /// A press asks to open the moment; the host decides what opens.
+    let onOpen: (MomentSummary) -> Void
     let onDelete: (MomentSummary) -> Void
     /// The mouth's link to the next page.
     var onFocus: (Date) -> Void = { _ in }
@@ -44,9 +44,7 @@ struct SpineFeedContext {
 /// on the line at its anchor, the 1 pt leader from the line to the column, then
 /// the slot (`SpineSlot`: the card, or the entry).
 ///
-/// - A stone press plays the press and, 360 ms later (at once under Reduce
-///   Motion), asks to open on the verso (the recto for a bare moment).
-/// - A card or entry press asks for the recto at once, and the stone plays its press.
+/// - A stone, card or entry press asks to open at once, and the stone plays its press.
 /// - A press request for this moment (a contents tap) is claimed when it
 ///   appears and plays the press without opening (D8).
 ///
@@ -64,12 +62,6 @@ struct SpinePebble: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.legibilityWeight) private var legibilityWeight
     @State private var press: StonePress?
-    @State private var pendingOpen: PendingOpen?
-
-    private struct PendingOpen: Equatable {
-        let seq: Int
-        let face: CardFace
-    }
 
     private var size: ValenceSizeGroup { (moment.pebble?.valence ?? .neutralMedium).sizeGroup }
 
@@ -117,17 +109,6 @@ struct SpinePebble: View {
             .accessibilityElement(children: .contain)
             .stonePressLifetime($press)
             .task(id: context.pressRequests.pending) { claim() }
-            .task(id: pendingOpen) {
-                guard let open = pendingOpen else { return }
-                try? await Task.sleep(for: .seconds(StoneMotion.openDelay))
-                guard pendingOpen == open else { return }
-                // A row that left a lazy stack keeps its state: a cancelled wait drops its
-                // open, or the row would open on its way back in. A newer press has already
-                // replaced the id, so this never clears a live one.
-                pendingOpen = nil
-                guard !Task.isCancelled else { return }
-                context.onOpen(moment, open.face)
-            }
     }
 
     static func stoneAnchor(_ id: UUID) -> String { "stone-\(id.uuidString)" }
@@ -156,22 +137,15 @@ struct SpinePebble: View {
 
     // MARK: - Presses
 
+    /// A stone press opens the page exactly as a slot press does.
     private func pressStone() {
         TapHaptics.play(.selection)
-        press = .next(after: press, still: reduceMotion, now: .now)
-        let face: CardFace = moment.pebble == nil ? .recto : .verso
-        if reduceMotion {
-            pendingOpen = nil
-            context.onOpen(moment, face)
-        } else {
-            pendingOpen = PendingOpen(seq: press?.seq ?? 0, face: face)
-        }
+        pressSlot()
     }
 
     private func pressSlot() {
         press = .next(after: press, still: reduceMotion, now: .now)
-        pendingOpen = nil
-        context.onOpen(moment, .recto)
+        context.onOpen(moment)
     }
 
     /// A contents tap's press (D8): played, never opened, and only by the claim that wins.

@@ -88,7 +88,7 @@ struct SpinePager: View {
 
     /// A milestone opens its held card, on the recto.
     private func openMilestone(_ moment: MomentSummary) {
-        onOpen(SpineOpen(momentId: moment.id, face: .recto, summary: moment, soulOrder: []))
+        onOpen(SpineOpen(momentId: moment.id, summary: moment, soulOrder: []))
     }
 
     private func ratio(_ moment: MomentSummary) -> CGFloat? {

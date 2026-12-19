@@ -1,5 +1,12 @@
 import Observation
 
+/// The two faces of the held card's turn.
+enum CardFace {
+    case recto, verso
+
+    var other: CardFace { self == .recto ? .verso : .recto }
+}
+
 /// The held card's turn (#1146 §State model, §Turn), the page's `@State`.
 /// `face` changes only when a turn lands; `progress` runs from it toward the
 /// other, 0 to 1, and the view animates it (the button's spring, the drag's

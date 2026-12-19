@@ -222,7 +222,7 @@ extension SpineFixtureWeek {
             palette: { palette(for: $0) },
             ratio: { $0.firstSnapPath.flatMap { photos[$0]?.ratio } },
             pressRequests: model.pressRequests,
-            onOpen: { _, _ in }, onDelete: { _ in },
+            onOpen: { _ in }, onDelete: { _ in },
             wrap: wrap,
             lookups: lookups,
             layout: layout

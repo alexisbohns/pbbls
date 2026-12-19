@@ -8,8 +8,8 @@ import SwiftUI
 ///
 /// It animates the host's flight state: the open from the slot's measured rect
 /// once the page reports its rest (a 0.45 s spring, the chrome in over its last
-/// 60 %), or a 0.2 s fade; the close back to the slot's rect read again when
-/// the committed face is the recto, else a 0.2 s fade. The slot hides for the
+/// 60 %), or a 0.2 s fade; the close back to the slot's rect read again, or a
+/// 0.2 s fade when it cannot fly. The slot hides for the
 /// flight and shows again on its last frame.
 ///
 /// VoiceOver: a modal layer (the tabs beneath are hidden by `RootView`), the

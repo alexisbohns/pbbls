@@ -63,7 +63,7 @@ struct HeldCardPage: View {
         seededDetail = request.seed.flatMap { MomentDetail(seed: $0) }
         _model = State(initialValue: HeldCardModel(momentId: request.momentId, origin: request.origin,
                                                    onChanged: request.onChanged))
-        _turn = State(initialValue: CardTurnModel(face: request.face))
+        _turn = State(initialValue: CardTurnModel(face: .recto))
     }
 
     private var service: MomentsService { MomentsService(client: supabase.client) }
@@ -80,7 +80,6 @@ struct HeldCardPage: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
-        .onChange(of: turn.face, initial: true) { _, face in host.faceCommitted(face) }
         // After the open: the title on the recto and the bare page, "Your pebble" on the verso.
         .onChange(of: host.phase == .open && model.detail != nil, initial: true) { _, ready in
             if ready { focus = model.detail?.pebble != nil && turn.face == .verso ? .versoHeading : .title }
@@ -104,7 +103,6 @@ struct HeldCardPage: View {
             guard let path = shownDetail?.snaps.first?.storagePath else { return }
             await aspects.probe(path)
         }
-        .onChange(of: turn.landing) { _, face in host.land(face) }
         .modifier(VoicePlaybackStops(
             playback: voicePlayback, voiceId: model.detail?.voice?.id,
             isLeaving: isPresentingEditMoment || isPresentingEditPebble || isPresentingComplete
@@ -301,7 +299,7 @@ struct HeldCardPage: View {
         guard let detail = model.detail,
               PrintStart.cutsShort(printingFor: host.printingFor, momentId: request.momentId,
                                    hasPebble: detail.pebble != nil) else { return }
-        turn = CardTurnModel(face: PrintStart.endFace)
+        turn = CardTurnModel(face: .recto)
         model.cutShort()
         host.endPrinting()
     }

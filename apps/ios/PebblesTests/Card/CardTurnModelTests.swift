@@ -8,6 +8,11 @@ import Testing
 @Suite("CardTurnModel")
 @MainActor
 struct CardTurnModelTests {
+    @Test("a card face turns to the other")
+    func other() {
+        #expect(CardFace.recto.other == .verso && CardFace.verso.other == .recto)
+    }
+
     @Test("the card opens on the face asked for, at rest")
     func opens() {
         let turn = CardTurnModel(face: .verso)

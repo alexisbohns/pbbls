@@ -48,7 +48,7 @@ struct SpineObjectRow: View {
     }
 
     private func pressSlot() {
-        context.onOpen(moment, .recto)
+        context.onOpen(moment)
     }
 
     /// A contents tap's press (D4, D8): played as a nudge, never opened, and only by the claim that wins.
