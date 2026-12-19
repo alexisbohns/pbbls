@@ -80,6 +80,7 @@ struct HeldCardStill: View {
     }
 
     private var menu: [PebblesMenuItem] {
-        HeldCardMenu.items(hasPebble: detail.pebble != nil, editMoment: {}, editPebble: {}, delete: {})
+        HeldCardMenu.items(hasPebble: detail.pebble != nil, editMoment: {}, editPebble: {}, changeCard: {},
+                           delete: {})
     }
 }
