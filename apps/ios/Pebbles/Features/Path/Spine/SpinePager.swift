@@ -18,6 +18,8 @@ struct SpinePager: View {
     let onCreate: () -> Void
     var lookups = WrapLookups()
     var scrollToTopToken = 0
+    /// How each week is laid out (#1796 D1); the rail until the setting lands (part D).
+    var layout: PathLayout = .rail
     /// The month pages' intro (#1241): the launch's ledger and the haptics; nil draws them settled.
     var intro: IntroContext?
 
@@ -35,7 +37,7 @@ struct SpinePager: View {
                             if let spinePage = model.page(for: weekStart) {
                                 SpineWeekView(page: spinePage, model: model, palette: palette, ratio: ratio,
                                               onOpen: onOpen, onDelete: onDelete, onCreate: onCreate,
-                                              lookups: lookups, scrollToTopToken: scrollToTopToken)
+                                              lookups: lookups, scrollToTopToken: scrollToTopToken, layout: layout)
                             }
                         case let .month(month):
                             if let wrap = model.monthWraps[month] {

@@ -16,6 +16,8 @@ struct SpineLabView: View {
     @State private var denseModel: PathModel?
     @State private var pagerModel: PathModel?
     @State private var lastOpen = ""
+    /// The Path's layout for the feed, dense and pager sections (#1796): the open page is reached here only.
+    @State private var layout: PathLayout = .rail
     /// The Month tab's intro: its own ledger, so *Replay intro* forgets October without touching the Path's.
     @State private var introLedger = IntroLedger()
     @State private var introRun = 0
@@ -82,8 +84,10 @@ struct SpineLabView: View {
             case .cards:
                 SpineCardGallery(numbers: [1, 4, 7, 9, 13, 15])
             case .feed:
+                layoutPicker
                 lazyDays(model)
             case .dense:
+                layoutPicker
                 lazyDays(denseModel)
             case .pager, .month, .home:
                 EmptyView()
@@ -95,15 +99,26 @@ struct SpineLabView: View {
     @ViewBuilder
     private func lazyDays(_ model: PathModel?) -> some View {
         if let model, let page = model.page(for: SpineFixtureWeek.weekStart) {
-            let context = SpineFixtureWeek.context(model, page: page)
+            let context = SpineFixtureWeek.context(model, page: page, layout: layout)
             LazyVStack(spacing: 0) {
-                ForEach(SpineWeekRows.days(page)) { row in
+                ForEach(SpineWeekRows.days(page, layout: layout)) { row in
                     SpineRowView(row: row, context: context, slotFocus: $slotFocus)
                 }
             }
-            .background(alignment: .top) { SpineGround() }
-            .padding(.top, SpineLayout.feedTop - SpineLayout.seamOverhang)
+            .modifier(SpineFeedGround(layout: layout))
         }
+    }
+
+    /// The Path's layout, with the rail or without (#1796), for the sections that draw a week.
+    private var layoutPicker: some View {
+        Picker(selection: $layout) {
+            Text(verbatim: "With the rail").tag(PathLayout.rail)
+            Text(verbatim: "Without the rail").tag(PathLayout.open)
+        } label: {
+            Text(verbatim: "Layout")
+        }
+        .pickerStyle(.segmented)
+        .padding(.horizontal, 16)
     }
 
     /// The harness's October as its page: the cover, the sections, the sheets.
@@ -197,13 +212,15 @@ struct SpineLabView: View {
                 PathStrip(items: pagerModel.stripItems, focus: pagerModel.focusedPage, calendar: pagerModel.calendar) {
                     pagerModel.focus($0)
                 }
+                layoutPicker
                 Text(verbatim: lastOpen).font(.caption.monospaced()).foregroundStyle(Color.pebbles.outline)
                 SpinePager(
                     model: pagerModel,
                     palette: { SpineFixtureWeek.palette(for: $0) },
                     onOpen: { lastOpen = "open \($0.summary.name ?? "untitled") on the \($0.face.rawValue)" },
                     onDelete: { lastOpen = "delete \($0.name ?? "untitled")" },
-                    onCreate: { lastOpen = "create" }
+                    onCreate: { lastOpen = "create" },
+                    layout: layout
                 )
                 .environment(\.spineSnapSource, .none)
             }

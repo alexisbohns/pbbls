@@ -2,7 +2,8 @@ import SwiftUI
 
 /// A Spine page as a plain `VStack` (#1130 D4): the B2 references (which cannot
 /// render a `ScrollView`) and the lab lay the rows out here, in the order
-/// `SpineWeekRows` gives. The ground runs behind the days block only.
+/// `SpineWeekRows` gives. The ground runs behind the days block only, and
+/// only on the rail (#1796 D3).
 /// It takes no slot focus: `.accessibilityFocused` blanks a slot under
 /// `ImageRenderer`, and VoiceOver's return focus belongs to the lazy page.
 struct SpineWeekStack: View {
@@ -23,8 +24,7 @@ struct SpineWeekStack: View {
                 let dayRows = SpineWeekRows.days(context.page, only: days, layout: context.layout)
                 if !dayRows.isEmpty {
                     rows(dayRows)
-                        .background(alignment: .top) { SpineGround() }
-                        .padding(.top, SpineLayout.feedTop - SpineLayout.seamOverhang)
+                        .modifier(SpineFeedGround(layout: context.layout))
                 }
             }
             if part == .whole || part == .closing {

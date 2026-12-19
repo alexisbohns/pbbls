@@ -124,6 +124,37 @@ enum SpineLayout {
         static let dotGap: CGFloat = 4
     }
 
+    /// The Path without the rail (#1796 D2): each day a label line, then its
+    /// objects straight and centred in the full column. Points, never scaled.
+    /// An object keeps its host's sizing (`ObjectSizes.pathWidth`,
+    /// `CardSizes.cardSize`) fed with this column, so it stays under its
+    /// intensity's height cap.
+    enum Open {
+        /// The page's side margin (the tiles' `versoPadX`); an entry leads here.
+        static let margin: CGFloat = 20
+        static let maxColumn: CGFloat = 330
+        /// Under the calendar or the tiles, above the first day's line.
+        static let feedTop: CGFloat = 12
+        /// From a day's last object (or a still day's line) to the next day's line.
+        static let dayTop: CGFloat = 40
+        /// From a day's line to its first object.
+        static let labelGap: CGFloat = 14
+        /// Between the objects of a day.
+        static let objectGap: CGFloat = 28
+        /// Under the week's last day (the rail's `dayPadBottom`).
+        static let dayBottom: CGFloat = 34
+
+        /// The width less both margins, at most `maxColumn`: 330 at 393.
+        static func column(width: CGFloat) -> CGFloat {
+            min(width - 2 * margin, maxColumn)
+        }
+
+        /// An object's leading x, centred in the page, never inside the margin.
+        static func objectX(width: CGFloat, objectWidth: CGFloat) -> CGFloat {
+            max((width - objectWidth) / 2, margin)
+        }
+    }
+
     static func stoneWidth(_ size: ValenceSizeGroup) -> CGFloat {
         switch size {
         case .small: return 34
@@ -161,6 +192,14 @@ enum SpineLayout {
     /// The content column: from `colX` to the width less `padRight`.
     static func column(width: CGFloat) -> CGFloat {
         width - colX - padRight
+    }
+
+    /// The content column for a layout: the rail's, or the open page's (#1796 D2).
+    static func column(width: CGFloat, layout: PathLayout) -> CGFloat {
+        switch layout {
+        case .rail: column(width: width)
+        case .open: Open.column(width: width)
+        }
     }
 
     static func stoneRow(anchor: CGFloat, stone: CGSize) -> StoneRow {
