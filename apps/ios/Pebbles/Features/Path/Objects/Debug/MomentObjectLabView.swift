@@ -17,6 +17,8 @@ struct MomentObjectLabView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var sample: MomentObjectLabSample = .portrait
     @State private var charge: MomentObjectLabCharge = .positive
+    /// The card picker over the selected sample (`MomentObjectLabPicker`).
+    @State private var picker: MomentObjectLabPicker?
 
     var body: some View {
         NavigationStack {
@@ -45,6 +47,17 @@ struct MomentObjectLabView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: { Text(verbatim: "Close") }
                 }
+                ToolbarItem(placement: .primaryAction) {
+                    Button { picker = MomentObjectLabPicker(sample: sample, charge: charge) } label: {
+                        Text(verbatim: "Picker")
+                    }
+                }
+            }
+            .sheet(item: $picker) { picker in
+                MomentCardPicker(model: picker.model, context: picker.context) { self.picker = nil }
+                    .environment(\.spineSnapSource, MomentObjectLabPhotos.source)
+                    .environment(CardFrameRegistry?.none)
+                    .presentationDetents([.large])
             }
         }
     }
@@ -61,6 +74,41 @@ struct MomentObjectLabView: View {
             }
         }
         .padding(.bottom, Spacing.xxl)
+    }
+}
+
+/// The card picker over a lab sample, as the flow opens it: on the proposal
+/// (no domains). Saving waits a moment; the first save fails and the next
+/// succeeds, so the error line, "Try again" and the spinner all show. No network.
+struct MomentObjectLabPicker: Identifiable {
+    let id = UUID()
+    let model: CardChoiceModel
+    let context: MomentObjectContext
+
+    @MainActor
+    init(sample: MomentObjectLabSample, charge: MomentObjectLabCharge) {
+        let moment = sample.moment(charge: charge, skin: ClassicObject.slug)
+        let snapshot = MomentObjectSnapshot(summary: moment, ratio: sample.ratio)
+        let attempts = MomentObjectLabAttempts()
+        model = CardChoiceModel(momentId: moment.id, snapshot: snapshot,
+                                drawn: MomentObjectProposal.slug(for: snapshot, domainSlugs: [])) { _ in
+            try await Task.sleep(for: .milliseconds(800))
+            if attempts.next() == 1 { throw MomentObjectLabAttempts.Failed() }
+        }
+        context = MomentObjectContext(palette: charge.palette, soulNames: MomentObjectLabSample.soulNames,
+                                      soulGlyphs: MomentObjectLabSample.soulGlyphs, soulOrder: [])
+    }
+}
+
+/// Counts the lab picker's saves, so its first one fails.
+@MainActor
+final class MomentObjectLabAttempts {
+    struct Failed: Error {}
+    private var count = 0
+
+    func next() -> Int {
+        count += 1
+        return count
     }
 }
 
