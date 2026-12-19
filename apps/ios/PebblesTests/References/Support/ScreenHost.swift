@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The service graph a whole screen reads from the environment, seeded without a
 /// network. The screen suites wrap their view in this and hand it to
-/// `ReferenceImage.assertHostedMatches`. Only the fixtures each screen needs are
+/// `ReferenceImage.renderHostedAndSave`. Only the fixtures each screen needs are
 /// passed; the rest stay empty.
 @MainActor
 enum ScreenHost {
@@ -31,7 +31,7 @@ enum ScreenHost {
     }
 
     /// A stable id for a fixture row.
-    static func uuid(_ n: Int) -> UUID {
-        UUID(uuidString: String(format: "aaaaaaaa-0000-4000-8000-%012d", n)) ?? UUID()
+    static func uuid(_ number: Int) -> UUID {
+        UUID(uuidString: String(format: "aaaaaaaa-0000-4000-8000-%012d", number)) ?? UUID()
     }
 }

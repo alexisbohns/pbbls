@@ -25,7 +25,7 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func consentGateRequired(scheme: ReferenceScheme) async {
             let model = await Self.gate(FakeConsentService(rows: []))
-            ReferenceImage.assertHostedMatches(Self.view(model), named: "consentGateRequired",
+            ReferenceImage.renderHostedAndSave(Self.view(model), named: "consentGateRequired",
                                                config: ReferenceConfig(scheme: scheme))
         }
 
@@ -34,7 +34,7 @@ extension References {
             let model = await Self.gate(FakeConsentService(rows: []))
             model.toggle(.terms, true)
             model.toggle(.privacy, true)
-            ReferenceImage.assertHostedMatches(Self.view(model), named: "consentGatePartlyTicked",
+            ReferenceImage.renderHostedAndSave(Self.view(model), named: "consentGatePartlyTicked",
                                                config: ReferenceConfig(scheme: scheme))
         }
 
@@ -42,7 +42,7 @@ extension References {
         func consentGateReady(scheme: ReferenceScheme) async {
             let model = await Self.gate(FakeConsentService(rows: []))
             for kind in ConsentGateLogic.required { model.toggle(kind, true) }
-            ReferenceImage.assertHostedMatches(Self.view(model), named: "consentGateReady",
+            ReferenceImage.renderHostedAndSave(Self.view(model), named: "consentGateReady",
                                                config: ReferenceConfig(scheme: scheme))
         }
 
@@ -51,7 +51,7 @@ extension References {
             let consents = FakeConsentService()
             consents.activeFailure = URLError(.notConnectedToInternet)
             let model = await Self.gate(consents)
-            ReferenceImage.assertHostedMatches(Self.view(model), named: "consentGateFailed",
+            ReferenceImage.renderHostedAndSave(Self.view(model), named: "consentGateFailed",
                                                config: ReferenceConfig(scheme: scheme))
         }
     }

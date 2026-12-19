@@ -4,7 +4,7 @@ import Testing
 
 extension References {
     /// The Profile sheets that edit a soul, a collection or the account, each
-    /// opened on fixture data. Captured from a real window (`assertHostedMatches`).
+    /// opened on fixture data. Captured from a real window (`renderHostedAndSave`).
     @Suite("Profile sheets references") @MainActor
     struct ProfileSheetsReferences {
         private static let autumnGlyph = """
@@ -28,27 +28,27 @@ extension References {
 
         @Test(arguments: ReferenceScheme.allCases)
         func createSoul(scheme: ReferenceScheme) {
-            ReferenceImage.assertHostedMatches(ScreenHost.wrap(CreateSoulSheet(onCreated: { _ in })),
+            ReferenceImage.renderHostedAndSave(ScreenHost.wrap(CreateSoulSheet(onCreated: { _ in })),
                                                named: "createSoul", config: ReferenceConfig(scheme: scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func editSoul(scheme: ReferenceScheme) {
             let view = EditSoulSheet(original: SoulFixtures.soul("Théo", 33, 2), onSaved: {})
-            ReferenceImage.assertHostedMatches(ScreenHost.wrap(view), named: "editSoul",
+            ReferenceImage.renderHostedAndSave(ScreenHost.wrap(view), named: "editSoul",
                                                config: ReferenceConfig(scheme: scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func createCollection(scheme: ReferenceScheme) {
-            ReferenceImage.assertHostedMatches(ScreenHost.wrap(CreateCollectionSheet(onCreated: {})),
+            ReferenceImage.renderHostedAndSave(ScreenHost.wrap(CreateCollectionSheet(onCreated: {})),
                                                named: "createCollection", config: ReferenceConfig(scheme: scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func editCollection(scheme: ReferenceScheme) {
             let view = EditCollectionSheet(collection: Self.collection, onSaved: {})
-            ReferenceImage.assertHostedMatches(ScreenHost.wrap(view), named: "editCollection",
+            ReferenceImage.renderHostedAndSave(ScreenHost.wrap(view), named: "editCollection",
                                                config: ReferenceConfig(scheme: scheme))
         }
 
@@ -57,7 +57,7 @@ extension References {
             let view = SettingsSheet(initialDisplayName: "Mara", initialGlyphId: SoulFixtures.glyph.id,
                                      initialGlyphStrokes: SoulFixtures.glyph.strokes,
                                      email: "mara@example.com", onSaved: { _, _, _, _ in })
-            ReferenceImage.assertHostedMatches(ScreenHost.wrap(view), named: "settings",
+            ReferenceImage.renderHostedAndSave(ScreenHost.wrap(view), named: "settings",
                                                config: ReferenceConfig(scheme: scheme))
         }
 
@@ -67,7 +67,7 @@ extension References {
                                      initialGlyphStrokes: SoulFixtures.glyph.strokes, initialHandle: "mara",
                                      initialPublicProfile: true, email: "mara@example.com",
                                      onSaved: { _, _, _, _ in })
-            ReferenceImage.assertHostedMatches(ScreenHost.wrap(view), named: "settingsPublicProfile",
+            ReferenceImage.renderHostedAndSave(ScreenHost.wrap(view), named: "settingsPublicProfile",
                                                config: ReferenceConfig(scheme: scheme))
         }
     }

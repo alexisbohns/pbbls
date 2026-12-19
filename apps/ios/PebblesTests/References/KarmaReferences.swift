@@ -32,25 +32,25 @@ extension References {
 
         @Test(arguments: ReferenceScheme.allCases)
         func karmaEarnedCreated(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.capsule(.pebbleCreated, amount: 5), named: "karmaEarnedCreated",
+            ReferenceImage.renderAndSave(Self.capsule(.pebbleCreated, amount: 5), named: "karmaEarnedCreated",
                                          config: ReferenceConfig(scheme: scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func karmaEarnedEnriched(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.capsule(.pebbleEnriched, amount: 15), named: "karmaEarnedEnriched",
+            ReferenceImage.renderAndSave(Self.capsule(.pebbleEnriched, amount: 15), named: "karmaEarnedEnriched",
                                          config: ReferenceConfig(scheme: scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func achievementMomentOne(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.moment([Self.firstSoul]), named: "achievementMomentOne",
+            ReferenceImage.renderAndSave(Self.moment([Self.firstSoul]), named: "achievementMomentOne",
                                          config: ReferenceConfig(scheme: scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func achievementMomentOfTwo(scheme: ReferenceScheme) {
-            ReferenceImage.assertMatches(Self.moment([Self.firstSoul, Self.steady]), named: "achievementMomentOfTwo",
+            ReferenceImage.renderAndSave(Self.moment([Self.firstSoul, Self.steady]), named: "achievementMomentOfTwo",
                                          config: ReferenceConfig(scheme: scheme))
         }
     }

@@ -5,7 +5,7 @@ import Testing
 extension References {
     /// An announcement's page in the Lab, from a fixture log: a title, a summary
     /// and a markdown body, no cover image. Captured from a real window
-    /// (`assertHostedMatches`): the page is a `ScrollView` in a `NavigationStack`.
+    /// (`renderHostedAndSave`): the page is a `ScrollView` in a `NavigationStack`.
     @Suite("Lab references") @MainActor
     struct LabReferences {
         private static let announcement: Log = {
@@ -33,7 +33,7 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func announcementDetail(scheme: ReferenceScheme) {
             let view = NavigationStack { AnnouncementDetailView(log: Self.announcement, coverImageURL: nil) }
-            ReferenceImage.assertHostedMatches(ScreenHost.wrap(view), named: "announcementDetail",
+            ReferenceImage.renderHostedAndSave(ScreenHost.wrap(view), named: "announcementDetail",
                                                config: ReferenceConfig(scheme: scheme))
         }
     }

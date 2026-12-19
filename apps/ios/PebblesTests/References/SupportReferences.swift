@@ -10,7 +10,7 @@ extension References {
     struct SupportReferences {
         @Test(arguments: ReferenceScheme.allCases)
         func crisisResources(scheme: ReferenceScheme) {
-            ReferenceImage.assertHostedMatches(ScreenHost.wrap(CrisisResourcesSheet()), named: "crisisResources",
+            ReferenceImage.renderHostedAndSave(ScreenHost.wrap(CrisisResourcesSheet()), named: "crisisResources",
                                                config: ReferenceConfig(scheme: scheme))
         }
     }

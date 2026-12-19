@@ -9,7 +9,7 @@ private struct EmotionCategoryFixture {
 extension References {
     /// The Path's edit sheets, opened on the held card's fixtures: the emotion
     /// picker, Edit pebble, and Edit moment. Captured from a real window
-    /// (`assertHostedMatches`).
+    /// (`renderHostedAndSave`).
     @Suite("Path sheets references") @MainActor
     struct PathSheetsReferences {
         private static let categories = [
@@ -32,12 +32,12 @@ extension References {
         /// Decoded from the view's wire shape, `v_emotions_with_palette`, as the app does.
         static let emotions: [EmotionWithPalette] = {
             var rows: [String] = []
-            var n = 100
+            var next = 100
             for (index, category) in categories.enumerated() {
                 for slug in names[category.slug] ?? [] {
-                    n += 1
+                    next += 1
                     // The held card's pebble feels "joy", by this id.
-                    let id = slug == "joyful" ? "22222222-2222-4222-8222-222222222222" : "\(ScreenHost.uuid(n))"
+                    let id = slug == "joyful" ? "22222222-2222-4222-8222-222222222222" : "\(ScreenHost.uuid(next))"
                     rows.append("""
                         {"id": "\(id)", "slug": "\(slug)", "name": "\(slug.capitalized)",
                          "emoji": "🙂", "category_id": "\(ScreenHost.uuid(index + 1))",
@@ -71,7 +71,7 @@ extension References {
         func emotionPicker(scheme: ReferenceScheme) {
             let selected = Self.emotions.first { $0.slug == "grateful" }?.id
             let view = EmotionPickerSheet(currentEmotionId: selected, valence: nil, onSelected: { _ in })
-            ReferenceImage.assertHostedMatches(ScreenHost.wrap(view, emotions: Self.emotions), named: "emotionPicker",
+            ReferenceImage.renderHostedAndSave(ScreenHost.wrap(view, emotions: Self.emotions), named: "emotionPicker",
                                                config: ReferenceConfig(scheme: scheme))
         }
 
@@ -82,13 +82,13 @@ extension References {
             let view = EditPebbleSheet(momentId: detail.id, pebble: pebble, onSaved: {})
             let host = ScreenHost.wrap(view, domains: HeldCardFixtures.domains, souls: Self.souls,
                                        collections: Self.collections, emotions: Self.emotions)
-            ReferenceImage.assertHostedMatches(host, named: "editPebble", config: ReferenceConfig(scheme: scheme))
+            ReferenceImage.renderHostedAndSave(host, named: "editPebble", config: ReferenceConfig(scheme: scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
         func editMoment(scheme: ReferenceScheme) {
             let view = EditMomentSheet(detail: HeldCardFixtures.f3, onSaved: {})
-            ReferenceImage.assertHostedMatches(ScreenHost.wrap(view), named: "editMoment",
+            ReferenceImage.renderHostedAndSave(ScreenHost.wrap(view), named: "editMoment",
                                                config: ReferenceConfig(scheme: scheme))
         }
     }

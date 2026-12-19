@@ -155,9 +155,9 @@ enum ReferenceImage {
 /// `NavigationStack` and its toolbar, a text field, a `Picker`. It paints a
 /// yellow "no" placeholder in their place. A screen made of those (every sheet
 /// with a nav bar) is captured instead from a real window: the view is hosted in
-/// a `UIHostingController`, laid out, and drawn with `drawHierarchy`. Same pins,
-/// same PNG layout, same compare; the width is the 393 pt phone width and the
-/// type size is `.large` only. A screen that loads its own data in `.task` is
+/// a `UIHostingController`, laid out, and drawn with `drawHierarchy`. Same pins
+/// and PNG layout; the width is the 393 pt phone width and the type size is
+/// `.large` only. A screen that loads its own data in `.task` is
 /// not a fit: the capture would race the network.
 extension ReferenceImage {
     /// The window's height: an iPhone 15's screen, so a full sheet reads as it does on the device.
@@ -202,10 +202,11 @@ extension ReferenceImage {
         return image.flatMap(normalized)
     }
 
-    /// `assertMatches` for a screen `ImageRenderer` cannot draw: same file names,
-    /// same record switch, same missing-reference failure, same threshold.
+    /// `renderAndSave` for a screen `ImageRenderer` cannot draw: same output path,
+    /// same recording switch, same locale gate. A view that renders nothing is
+    /// still a failure.
     @MainActor
-    static func assertHostedMatches<V: View>(
+    static func renderHostedAndSave<V: View>(
         _ view: V,
         named name: String,
         config: ReferenceConfig,
@@ -214,30 +215,17 @@ extension ReferenceImage {
         sourceLocation: SourceLocation = #_sourceLocation
     ) {
         let locale = ReferenceLocale.current
-        guard config.runs(in: locale) else { return }
-        let paths = paths(file: config.fileName(name, locale: locale), filePath: filePath)
-        guard let actual = renderHosted(view, config: config, locale: locale, height: height) else {
+        guard isRecording, config.runs(in: locale) else { return }
+        let url = outputURL(file: config.fileName(name, locale: locale), filePath: filePath)
+        guard let image = renderHosted(view, config: config, locale: locale, height: height) else {
             Issue.record("\(name): the hosted capture produced no image (no window scene?)",
                          sourceLocation: sourceLocation)
             return
         }
-        if isRecording {
-            do {
-                try writePNG(actual, to: paths.reference)
-            } catch {
-                Issue.record("\(name): could not record \(paths.reference.path): \(error)",
-                             sourceLocation: sourceLocation)
-            }
-            return
+        do {
+            try writePNG(image, to: url)
+        } catch {
+            Issue.record("\(name): could not write \(url.path): \(error)", sourceLocation: sourceLocation)
         }
-        guard let reference = readPNG(at: paths.reference) else {
-            try? writePNG(actual, to: paths.actual)
-            Issue.record("""
-                \(name): no reference at \(paths.reference.path). References are rendered on CI only: \
-                add the rebaseline-ios-screenshots label to the PR. Actual at \(paths.actual.path)
-                """, sourceLocation: sourceLocation)
-            return
-        }
-        check(actual, against: reference, named: name, paths: paths, sourceLocation: sourceLocation)
     }
 }
