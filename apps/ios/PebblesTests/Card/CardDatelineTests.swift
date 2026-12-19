@@ -27,6 +27,21 @@ struct CardDatelineTests {
             == "Sat, 12 Dec 2026 · 20:30")
     }
 
+    // What this ICU prints for these styles (2026-12-20), pinned.
+    @Test("the spoken header, in British English: the full weekday and month, the year, the time")
+    func spokenHeaderEnglish() throws {
+        let spoken = CardDateline.spokenHeader(
+            try #require(saturday), calendar: try paris(), locale: Locale(identifier: "en_GB"))
+        #expect(spoken == "Saturday, 12 December 2026 at 20:30")
+    }
+
+    @Test("the spoken header, in French")
+    func spokenHeaderFrench() throws {
+        let spoken = CardDateline.spokenHeader(
+            try #require(saturday), calendar: try paris(), locale: Locale(identifier: "fr_FR"))
+        #expect(spoken == "samedi 12 décembre 2026 à 20:30")
+    }
+
     @Test("the Spine's ISO 8601 calendar keeps the locale's order (ICU has no patterns for it)")
     func headerIsoCalendar() throws {
         var iso = Calendar(identifier: .iso8601)

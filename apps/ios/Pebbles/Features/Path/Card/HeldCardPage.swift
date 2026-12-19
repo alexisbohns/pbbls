@@ -125,7 +125,10 @@ struct HeldCardPage: View {
                     .presentationDetents([.large])
             }
         }
-        .sheet(item: $sharing) { CardShareSheet(url: $0.url) }
+        .sheet(item: $sharing) { link in
+            CardShareSheet(url: link.url, onDone: { sharing = nil })
+                .presentationDetents([.medium, .large])
+        }
         .fullScreenCover(isPresented: $isPresentingComplete) {
             CompleteFlowView(
                 momentId: request.momentId,
@@ -424,13 +427,10 @@ extension HeldCardPage {
                                               locale: SpineStrings.dateLocale) }
     }
 
-    /// What VoiceOver reads for the header's date: the weekday and month in full, then the time.
+    /// What VoiceOver reads for the header's date: the weekday and month in full, the year, then the time.
     fileprivate var headerDateLabel: String? {
-        shownDetail.map {
-            let spoken = CardDateline.kicker($0.happenedAt, calendar: SpineCalendar.current,
-                                             locale: SpineStrings.dateLocale)
-            return spoken.day + ", " + spoken.time
-        }
+        shownDetail.map { CardDateline.spokenHeader($0.happenedAt, calendar: SpineCalendar.current,
+                                                    locale: SpineStrings.dateLocale) }
     }
 
     // MARK: - The bare page (part C2)

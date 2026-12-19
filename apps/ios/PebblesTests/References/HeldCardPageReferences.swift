@@ -73,6 +73,17 @@ extension References {
                 named: "page-header-ax5-fr-date", config: ReferenceConfig(scheme: .paper))
         }
 
+        /// The same date at xxxLarge, the largest non-accessibility size: two centred lines at most,
+        /// never cut to "…" and never under a button.
+        @Test
+        func headerXxxLargeType() {
+            ReferenceImage.renderAndSave(
+                HeldCardStill(detail: HeldCardFixtures.septemberWednesday, showsBar: true, showsBlocks: false,
+                              dateLocale: Locale(identifier: "fr_FR"))
+                    .environment(\.dynamicTypeSize, .xxxLarge),
+                named: "page-header-xxxl-fr-date", config: ReferenceConfig(scheme: .paper))
+        }
+
         /// Right to left, one scheme: the blocks mirror, and ‹ trails.
         @Test
         func rightToLeft() {

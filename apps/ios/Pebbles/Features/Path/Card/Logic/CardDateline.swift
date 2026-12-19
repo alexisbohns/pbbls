@@ -18,9 +18,21 @@ enum CardDateline {
         return line.prefix(1).capitalized(with: locale) + line.dropFirst()
     }
 
-    /// The bare page's kicker (#1146 §Bare page): the full weekday, the day
-    /// and the month ("Sunday 11 October", "dimanche 11 octobre"), and the
-    /// short time, set in small caps by the view with " · " between.
+    /// What VoiceOver reads for the header's date: the full weekday, the day, the
+    /// full month and the year the screen shows, then the time, joined as the
+    /// locale joins them ("Saturday, 12 December 2026 at 20:30").
+    static func spokenHeader(_ date: Date, calendar: Calendar, locale: Locale) -> String {
+        var style = Date.FormatStyle(date: .complete, time: .shortened)
+        style.calendar = gregorian(in: calendar)
+        style.timeZone = calendar.timeZone
+        style.locale = locale
+        return date.formatted(style)
+    }
+
+    /// The full weekday, the day and the month ("Sunday 11 October",
+    /// "dimanche 11 octobre") and the short time, as two parts. No screen reads
+    /// it any more: the date moved into the header, which prints `header` and
+    /// speaks `spokenHeader`.
     static func kicker(_ date: Date, calendar: Calendar, locale: Locale) -> (day: String, time: String) {
         var day = Date.FormatStyle.dateTime.weekday(.wide).day().month(.wide)
         day.calendar = gregorian(in: calendar)

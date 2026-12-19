@@ -16,8 +16,6 @@ struct CardTopBar: View {
     let isDisabled: Bool
     let onBack: () -> Void
 
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
     var body: some View {
         HStack(spacing: 8) {
             Button(action: onBack) {
@@ -50,7 +48,7 @@ struct CardTopBar: View {
                 .spineType(.entryTime)
                 .foregroundStyle(Color.pebbles.onSurface)
                 .multilineTextAlignment(.center)
-                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+                .lineLimit(2)
                 .accessibilityLabel(Text(verbatim: dateLabel ?? date))
         } else {
             Color.clear.frame(height: 1).accessibilityHidden(true)
