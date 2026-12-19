@@ -50,6 +50,8 @@ struct PebbleBlock: View {
                         .accessibilitySortPriority(priority(.emotion))
                     DomainsCell(content: content, ink: ink, pulp: pulp, references: domains)
                         .frame(minHeight: Metrics.rowHeight)
+                        // Its names' lines first: the emotion takes what is left, never the names' room.
+                        .layoutPriority(1)
                         .accessibilitySortPriority(priority(.domains))
                 }
                 .frame(width: column)
