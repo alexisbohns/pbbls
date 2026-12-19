@@ -17,18 +17,6 @@ struct CardLayoutTests {
         #expect(CardLayout.u(cardWidth: 440) > 4.4)
     }
 
-    @Test("a postmark is 72 pt, or the row's share when four do not fit")
-    func postmark() {
-        #expect(CardLayout.postmarkDiameter(count: 1, rowWidth: 300) == 72)
-        #expect(CardLayout.postmarkDiameter(count: 4, rowWidth: 250) == CGFloat(250 - 18) / 4)
-        #expect(CardLayout.postmarkDiameter(count: 0, rowWidth: 250) == 72)
-    }
-
-    @Test("the band's foot is the mat and its padding, in card units")
-    func bandFoot() {
-        #expect(abs(CardLayout.bandFoot(u: 5) - 19) < 1e-9)
-    }
-
     @Test("the verso stone is 150 pt wide when large, the others in the Spine's proportions")
     func versoStone() {
         let large = CardLayout.versoStoneSize(.large)

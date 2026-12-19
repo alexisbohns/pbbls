@@ -13,6 +13,10 @@ struct SpineTypeResolveTests {
 
     private let ax2Traits = UITraitCollection(preferredContentSizeCategory: .accessibilityLarge)
     private let cut = SpineType.Cut(size: 19, weight: 480, italic: false, trackingEm: 0)
+    /// A card-scaled Caveat Bold rank, for the resolver's Caveat path (`objectHand` is unscaled).
+    private func caveat(_ size: CGFloat) -> SpineType.Style {
+        SpineType.Style(size: size, weight: 700, scaling: .card(cap: SpineType.cardCap), face: .caveat)
+    }
 
     @Test(".accessibility2 is UIKit's accessibilityLarge")
     func categoryMapping() {
@@ -41,8 +45,7 @@ struct SpineTypeResolveTests {
         let large = size(title, .large)
         #expect(abs(size(title, .accessibility2) - large * 1.3) < 0.0001)
         #expect(abs(size(title, .accessibility5) - large * 1.3) < 0.0001)
-        let lockup = SpineType.Style.lockupWord(.large)
-        #expect(abs(size(lockup, .accessibility2) - 56 * 1.3) < 0.0001)
+        #expect(abs(size(caveat(56), .accessibility2) - 56 * 1.3) < 0.0001)
     }
 
     @Test("postmarkRing never scales", arguments: DynamicTypeSize.allCases)
@@ -73,7 +76,7 @@ struct SpineTypeResolveTests {
 
     @Test("Bold Text never pushes Caveat past its axis maximum, 700")
     func boldTextCapsCaveat() throws {
-        let resolved = SpineType.resolve(.lockupWord(.large), dynamicTypeSize: .large, legibilityWeight: .bold)
+        let resolved = SpineType.resolve(caveat(56), dynamicTypeSize: .large, legibilityWeight: .bold)
         #expect(resolved.weight == 700)
         #expect(CTProbe.wght(resolved.uiFont) == 700)
         let axes = CTFontCopyVariationAxes(resolved.uiFont as CTFont) as? [[String: Any]] ?? []
@@ -105,9 +108,9 @@ struct SpineTypeResolveTests {
         #expect(a.size == b.size && a.weight == b.weight && a.tracking == b.tracking && a.uiFont === b.uiFont)
     }
 
-    @Test("lockupWord resolves through the Caveat descriptor at 700")
-    func lockupFace() {
-        let resolved = SpineType.resolve(.lockupWord(.medium), dynamicTypeSize: .large, legibilityWeight: nil)
+    @Test("a Caveat rank resolves through the Caveat descriptor at 700")
+    func caveatFace() {
+        let resolved = SpineType.resolve(caveat(44), dynamicTypeSize: .large, legibilityWeight: nil)
         #expect(resolved.uiFont.fontName.hasPrefix("Caveat"))
         #expect(CTProbe.wght(resolved.uiFont) == 700)
     }

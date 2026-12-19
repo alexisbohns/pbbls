@@ -117,7 +117,7 @@ struct HeldCardHost: View {
     /// layout direction) under the top bar, and runs more across than down,
     /// scrubs the close; anything else (a vertical scroll from that strip, a
     /// drag elsewhere) is left to the page. The card starts 16 pt in and turns
-    /// the other way. Release with the turn's rule: a flick of 1.5 screens a
+    /// the other way. Release with `TurnSettle`'s rule: a flick of 1.5 screens a
     /// second carries, else past the half completes; a cancel springs back in
     /// 0.21 s. A close Back started is not scrubbed.
     private func edgeSwipe(width: CGFloat) -> some Gesture {

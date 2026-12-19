@@ -44,8 +44,8 @@ extension PebblesFont {
     /// at the text's layout width.
     ///
     /// Caveat Bold's terminal `t` flicks to the right past the glyph's advance,
-    /// and `Text` is clipped to the advance — so "Moment" and "Lowlight" lose
-    /// the end of their last letter to a hard vertical cut.
+    /// and `Text` is clipped to the advance — so a word ending in `t`, as
+    /// "Moment", loses the end of its last letter to a hard vertical cut.
     ///
     /// Measured with CoreText (`CTLineGetImageBounds` against
     /// `CTLineGetTypographicBounds`): the ink runs 3–8pt past the advance on
@@ -209,7 +209,7 @@ extension UIFont {
     /// Caveat at an exact `wght`. `UIFont(name:)` only resolves the variable
     /// file's default instance (400), so the axis is set explicitly; `Caveat-Bold`
     /// is not a resolvable name. One descriptor for `PebblesFont.valenceWord*`
-    /// and `SpineType.Style.lockupWord`. Falls back to the bold system font.
+    /// and SpineType's Caveat ranks. Falls back to the bold system font.
     /// Memoised by (size, weight), like `YsabeauFace`, so a render never
     /// rebuilds the descriptor.
     static func pebblesCaveat(size: CGFloat, weight: Int) -> UIFont {

@@ -19,7 +19,7 @@ struct StoneCell: View {
         ZStack {
             if let pebble, let valence = content.valence {
                 VersoStone(valence: valence, glyph: pebble.glyph, palette: palette, seed: StableHash.seed(pebble.id),
-                           size: PebbleBlockLayout.stoneSize(valence.sizeGroup, column: column), rings: false)
+                           size: PebbleBlockLayout.stoneSize(valence.sizeGroup, column: column))
             } else {
                 Text(PebbleBlockWords.stoneQuestion)
                     .spineType(.blockValue)

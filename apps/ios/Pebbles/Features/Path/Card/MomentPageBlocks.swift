@@ -2,13 +2,12 @@ import SwiftUI
 
 /// What the opened page prints below the card (moment objects, part 1), at the
 /// card's width on the page ground, no container: the date row (the full
-/// dateline and the turn), the note, the voice, the privacy and a pebble's
+/// dateline), the note, the voice, the privacy and a pebble's
 /// collections, in `PageBlocks.shown` order with a hairline between neighbours, never before
 /// the first or after the last. VoiceOver reads them top to bottom.
 ///
-/// A bare moment (part C2) passes no turn and no visibility: the date takes
-/// the row, and the page prints no privacy (its empty pebble block and its
-/// call sit below these blocks, the host's).
+/// A bare moment (part C2) passes no visibility: the page prints no privacy
+/// (its empty pebble block and its call sit below these blocks, the host's).
 struct MomentPageBlocks<Voice: View>: View {
     let dateline: String
     /// What VoiceOver reads for the dateline: the date and time, then the emotion.
@@ -16,11 +15,8 @@ struct MomentPageBlocks<Voice: View>: View {
     let words: String?
     /// Nil on a bare moment's page: it has no privacy yet.
     let visibility: Visibility?
-    /// Nil on a bare moment's page: there is no verso to turn to.
-    let turn: CardTurnModel?
-    /// The emotion's spot, for the turn's miniature.
-    let stone: Color
-    /// Until the moment has landed (the card drawn from its seed), the turn is disabled.
+    /// Until the moment has landed (the card drawn from its seed). Nothing here
+    /// reads it since the turn went; the header part drops it.
     let turnDisabled: Bool
     /// The blocks to print, from `PageBlocks.shown`: the one source of what is drawn.
     private let blocks: [PageBlock]
@@ -29,29 +25,26 @@ struct MomentPageBlocks<Voice: View>: View {
     private let collectionGlyphs: [UUID: Glyph]
     private let voice: Voice?
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var typeSize
-
     /// `voice` is drawn only when `hasVoice`; otherwise it is not called. A
     /// page with no `visibility` is a bare moment's: it prints no privacy.
     init(dateline: String, datelineLabel: String, words: String?, hasVoice: Bool, visibility: Visibility?,
-         turn: CardTurnModel?, stone: Color, turnDisabled: Bool, @ViewBuilder voice: () -> Voice?) {
+         turnDisabled: Bool, @ViewBuilder voice: () -> Voice?) {
         self.init(dateline: dateline, datelineLabel: datelineLabel, words: words, hasVoice: hasVoice,
-                  visibility: visibility, turn: turn, stone: stone, turnDisabled: turnDisabled,
+                  visibility: visibility, turnDisabled: turnDisabled,
                   voice: hasVoice ? voice() : nil, collections: [], collectionGlyphs: [:])
     }
 
     /// A pebble's page: its collections last when it is in any.
     init(dateline: String, datelineLabel: String, words: String?, hasVoice: Bool, visibility: Visibility,
-         turn: CardTurnModel, stone: Color, turnDisabled: Bool, collections: [MomentDetail.CollectionRef] = [],
+         turnDisabled: Bool, collections: [MomentDetail.CollectionRef] = [],
          collectionGlyphs: [UUID: Glyph] = [:], @ViewBuilder voice: () -> Voice?) {
         self.init(dateline: dateline, datelineLabel: datelineLabel, words: words, hasVoice: hasVoice,
-                  visibility: visibility, turn: turn, stone: stone, turnDisabled: turnDisabled,
+                  visibility: visibility, turnDisabled: turnDisabled,
                   voice: hasVoice ? voice() : nil, collections: collections, collectionGlyphs: collectionGlyphs)
     }
 
     private init(dateline: String, datelineLabel: String, words: String?, hasVoice: Bool,
-                 visibility: Visibility?, turn: CardTurnModel?, stone: Color, turnDisabled: Bool,
+                 visibility: Visibility?, turnDisabled: Bool,
                  voice: Voice?, collections: [MomentDetail.CollectionRef], collectionGlyphs: [UUID: Glyph]) {
         self.dateline = dateline
         self.datelineLabel = datelineLabel
@@ -61,8 +54,6 @@ struct MomentPageBlocks<Voice: View>: View {
         self.collections = collections
         self.collectionGlyphs = collectionGlyphs
         self.visibility = visibility
-        self.turn = turn
-        self.stone = stone
         self.turnDisabled = turnDisabled
         self.voice = voice
     }
@@ -94,31 +85,14 @@ struct MomentPageBlocks<Voice: View>: View {
 
     // MARK: - Blocks
 
-    @ViewBuilder
+    /// The date takes the row, its trailing padding as its leading.
     private var dateRow: some View {
-        if let turn {
-            // At accessibility sizes the date takes the row and the turn sits under it.
-            FooterLayout(forcesStack: typeSize.isAccessibilitySize) {
-                datelineText
-                TurnControl(progress: reduceMotion ? 0 : turn.progress, face: turn.face, stone: stone) {
-                    CardTurnMotion.turn(turn, reduceMotion: reduceMotion)
-                }
-                .disabled(turnDisabled)
-            }
-        } else {
-            // No turn: the date takes the row, its trailing padding as its leading.
-            datelineText
-                .padding(.trailing, CardLayout.footerPaddingH)
-        }
-    }
-
-    private var datelineText: some View {
         Text(verbatim: dateline)
             .spineType(.entryTime)
             .foregroundStyle(Color.pebbles.onSurfaceVariant)
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, CardLayout.footerPaddingH)
+            .padding(.horizontal, CardLayout.footerPaddingH)
             .padding(.vertical, CardLayout.footerPaddingV)
             .accessibilityLabel(Text(verbatim: datelineLabel))
     }
@@ -183,46 +157,5 @@ struct MomentPageBlocks<Voice: View>: View {
         .padding(.vertical, CardLayout.footerPaddingV)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(visibility.label) + Text(verbatim: ". ") + Text(visibility.explanation))
-    }
-}
-
-/// The turn control: small caps "Turn" over the face it leads to, and that
-/// face's miniature, one target of at least 44 pt. It names the face not in
-/// front and switches at the half, with the picture, because it reads the
-/// animated progress (`Animatable`), so a drag held past the half offers the
-/// turn back. The old in-card footer's button, moved to the page.
-private struct TurnControl: View, Animatable {
-    var progress: Double
-    let face: CardFace
-    let stone: Color
-    let onTurn: () -> Void
-
-    var animatableData: Double {
-        get { progress }
-        set { progress = newValue }
-    }
-
-    var body: some View {
-        let turnTo = (progress < TurnSettle.half ? face : face.other).other
-        Button(action: onTurn) {
-            HStack(spacing: 8) {
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text(CardStrings.turn)
-                        .spineType(.cardFooterGrade)
-                        .foregroundStyle(Color.pebbles.onSurface)
-                    Text(turnTo == .verso ? CardStrings.turnToPebble : CardStrings.turnToMoment)
-                        .spineType(.cardTurnTarget)
-                        .foregroundStyle(Color.pebbles.onSurfaceVariant)
-                }
-                FaceMiniature(to: turnTo, stone: stone)
-            }
-            .padding(.leading, 8)
-            .padding(.trailing, CardLayout.footerPaddingH)
-            .frame(minHeight: CardLayout.turnTarget)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        // The label is the action alone; no hint repeats it.
-        .accessibilityLabel(Text(turnTo == .verso ? CardStrings.turnActionToPebble : CardStrings.turnActionToMoment))
     }
 }

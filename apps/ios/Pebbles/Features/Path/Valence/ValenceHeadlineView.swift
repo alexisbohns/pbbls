@@ -3,8 +3,8 @@ import SwiftUI
 /// The lockup under the fan naming the stone the user picked.
 ///
 /// Two lines, typeset to carry both axes without spelling them out: the word
-/// grows with the size group and takes the polarity's colour, so "Highlight"
-/// wears its stone's mesh while "Lowlight" reads as ink, and small events drop
+/// grows with the size group and takes the polarity's colour, so "positive"
+/// wears its stone's mesh while "negative" reads as ink, and small events drop
 /// to lowercase.
 struct ValenceHeadlineView: View {
     let valence: Valence

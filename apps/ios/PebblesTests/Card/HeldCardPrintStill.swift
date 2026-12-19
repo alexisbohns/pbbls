@@ -15,8 +15,6 @@ struct HeldCardPrintStill: View {
     /// D14: a Complete draft waits (Continue), and "Add a few words" is offered.
     var hasDraft = false
 
-    @Environment(\.colorScheme) private var scheme
-
     var body: some View {
         let width = CardLayout.cardWidth(available: ReferenceConfig.phoneWidth)
         let ratio = bare.snaps.first.flatMap { HeldCardFixtures.ratio($0.storagePath) }
@@ -45,9 +43,8 @@ struct HeldCardPrintStill: View {
 
     private func sealed(_ pebble: MomentDetail.Pebble, width: CGFloat, ratio: CGFloat?, t: Double) -> some View {
         PebbleCard(detail: HeldCardFixtures.f4Sealed, pebble: pebble, palette: HeldCardFixtures.joy, ratio: ratio,
-                   width: width, domains: HeldCardFixtures.domains, collectionGlyphs: HeldCardFixtures.collectionGlyphs,
-                   soulGlyphs: HeldCardFixtures.soulGlyphs, soulOrder: [], turn: CardTurnModel(face: .recto),
-                   turnByDrag: false, model: sealedModel, markLanding: MarkPrintMotion.mark(t))
+                   width: width, soulGlyphs: HeldCardFixtures.soulGlyphs, soulOrder: [], model: sealedModel,
+                   markLanding: MarkPrintMotion.mark(t))
             .frame(maxWidth: .infinity)
     }
 
@@ -59,8 +56,7 @@ struct HeldCardPrintStill: View {
         return VStack(spacing: CardLayout.blocksGap) {
             MomentPageBlocks(
                 dateline: dateline, datelineLabel: dateline, words: HeldCardFixtures.f4Sealed.description,
-                hasVoice: false, visibility: pebble.visibility, turn: CardTurnModel(face: .recto),
-                stone: SpineColors.spot(SpineColors.palette(HeldCardFixtures.joy, isBlank: false), scheme: scheme),
+                hasVoice: false, visibility: pebble.visibility,
                 turnDisabled: false, collections: pebble.collections,
                 collectionGlyphs: HeldCardFixtures.collectionGlyphs
             ) { EmptyView() }

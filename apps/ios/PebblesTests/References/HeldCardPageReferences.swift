@@ -18,13 +18,6 @@ extension References {
                                          config: ReferenceConfig(scheme: scheme))
         }
 
-        /// The verso: the voice block is still there, the turn control names the moment.
-        @Test(arguments: ReferenceScheme.allCases)
-        func fullPageVerso(scheme: ReferenceScheme) {
-            ReferenceImage.renderAndSave(HeldCardStill(detail: HeldCardFixtures.fullPage, face: .verso),
-                                         named: "page-full-verso", config: ReferenceConfig(scheme: scheme))
-        }
-
         /// No photo, no note, no voice: the date row and the privacy, one rule between.
         @Test(arguments: ReferenceScheme.allCases)
         func bareMinimum(scheme: ReferenceScheme) {
@@ -57,7 +50,7 @@ extension References {
             #expect(longPage.height > shortPage.height)
         }
 
-        /// Accessibility size 5, one scheme: the date and the turn stack instead of colliding.
+        /// Accessibility size 5, one scheme: the date wraps on its own row.
         @Test
         func largestType() {
             // `ReferenceConfig` pins only `.large` and `.accessibility2`; the size is set here, inside its pin.
@@ -81,9 +74,8 @@ extension References {
             let card = PebbleCard(
                 detail: detail, pebble: pebble, palette: HeldCardFixtures.joy,
                 ratio: detail.snaps.first.flatMap { HeldCardFixtures.ratio($0.storagePath) },
-                width: CardLayout.cardWidth(available: ReferenceConfig.phoneWidth), domains: HeldCardFixtures.domains,
-                collectionGlyphs: HeldCardFixtures.collectionGlyphs, soulGlyphs: HeldCardFixtures.soulGlyphs,
-                soulOrder: [], turn: CardTurnModel(face: .recto, progress: 0), turnByDrag: false)
+                width: CardLayout.cardWidth(available: ReferenceConfig.phoneWidth),
+                soulGlyphs: HeldCardFixtures.soulGlyphs, soulOrder: [])
                 .environment(\.spineSnapSource, SpineFixturePhotos.source)
             let host = UIHostingController(rootView: card)
             return host.sizeThatFits(in: CGSize(width: ReferenceConfig.phoneWidth, height: .infinity))

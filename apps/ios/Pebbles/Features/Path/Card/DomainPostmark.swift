@@ -24,7 +24,7 @@ struct PostmarkRingGlyph: Equatable {
 /// the fit measures a string as the sum of those same widths, so the ring
 /// closes exactly. Measured at font scale 1 through stack B's `postmarkRing`
 /// rank, a deliberate exception: decoration in a fixed stamp, the names read
-/// from the verso's list.
+/// elsewhere.
 struct PostmarkRing {
     let glyphs: [PostmarkRingGlyph]
     /// The baseline's radius, in absolute points (the type does not scale).
@@ -112,7 +112,7 @@ enum PostmarkNoiseImage {
 /// middle, the name ringing the edge per `RingFits`, an outer and an inner ring,
 /// in `ink`, with the restrained texture of D4. Drawn in one `Canvas`, its ink
 /// in one `drawLayer`, flattened once by `.drawingGroup()`. No rotation, no
-/// shadow, no tap; hidden from VoiceOver (`PostmarkRow` reads the names).
+/// shadow, no tap; hidden from VoiceOver.
 struct DomainPostmark: View {
     let name: String
     let strokes: [GlyphStroke]?

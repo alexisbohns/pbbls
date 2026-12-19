@@ -190,14 +190,6 @@ enum HeldCardFixtures {
                            words: "Nobody called my name for two hours.", snap: nil, intensity: 1, positiveness: -1,
                            visibility: "secret", souls: [], domains: [(work, "zoe", "Work")], collections: [])
 
-    /// The stress verso: four long domains, two long collections, a highlight of the month.
-    static let stress = detail(id: "0b7c3f5e-2d41-4a8e-9f6b-1c2d3e4f5a04", name: "Everything at once", words: nil,
-                               snap: nil, intensity: 3, positiveness: 1, visibility: "private", souls: [],
-                               domains: [(work, "zoe", "Work"), (friends, "amis", "Friends"),
-                                         (growth, "growth", "Personal growth"), (spirit, "spirit", "Spirituality")],
-                               collections: [(autumn, "Autumn evenings on the river"),
-                                             (UUID(), "Things I want to remember next year")])
-
     /// F4: a bare moment with a photo and words.
     static let f4 = decode("""
     {

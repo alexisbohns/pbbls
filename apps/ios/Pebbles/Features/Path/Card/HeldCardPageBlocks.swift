@@ -7,13 +7,11 @@ import SwiftUI
 /// hidden they are neither pressed nor read.
 ///
 /// Drawn from the seed's detail before the moment loads; the note and the voice
-/// then ease in below without moving the card, and the turn is disabled until
-/// the load. The seed has no domains: the block holds three blind hollows and
-/// its height until they land.
+/// then ease in below without moving the card. The seed has no domains: the
+/// block holds three blind hollows and its height until they land.
 struct HeldCardPageBlocks: View {
     let detail: MomentDetail
     let pebble: MomentDetail.Pebble
-    let turn: CardTurnModel
     let voicePlayback: VoicePlayback
     let pageWidth: CGFloat
     /// True until the moment has landed.
@@ -25,20 +23,17 @@ struct HeldCardPageBlocks: View {
 
     @Environment(HeldCardHostModel.self) private var host
     @Environment(EmotionPaletteService.self) private var palettes
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         // The time in the device's hour cycle, as the Spine's rail prints it (`dateLocale`).
         let palette = palettes.palette(for: pebble.emotion.id)
-        let stone = SpineColors.palette(palette, isBlank: false)
         let width = CardLayout.cardWidth(available: pageWidth)
         let dateline = CardDateline.text(detail.happenedAt, calendar: SpineCalendar.current,
                                          locale: SpineStrings.dateLocale)
         VStack(spacing: CardLayout.blocksGap) {
             MomentPageBlocks(dateline: dateline, datelineLabel: dateline + ", " + pebble.emotion.localizedName,
                              words: detail.description, hasVoice: detail.voice != nil,
-                             visibility: pebble.visibility, turn: turn, stone: SpineColors.spot(stone, scheme: scheme),
-                             turnDisabled: turnDisabled, collections: pebble.collections,
+                             visibility: pebble.visibility, turnDisabled: turnDisabled, collections: pebble.collections,
                              collectionGlyphs: collectionGlyphs) {
                 if let voice = detail.voice {
                     MomentVoiceMachine(voice: voice, playback: voicePlayback, date: detail.happenedAt)

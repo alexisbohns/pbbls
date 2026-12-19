@@ -8,12 +8,11 @@ import os
 /// Complete flow and the delete dialog over the window as before. A moment with
 /// no pebble opens as the bare page, and a completion lands the pebble's mark on
 /// its object (part C2, `MarkPrint`); a restore mid-print lands the card at
-/// rest, recto up (D7).
+/// rest (D7).
 ///
 /// A seeded open (the Spine's press, #1160) draws the card from the seed's
 /// detail on its first frame and keeps that one view while the moment loads:
-/// the words, the souls past three and the verso's stamps fill in in place,
-/// and the turn waits for the real detail.
+/// the words, the souls past three and the pebble block's seals fill in in place.
 struct HeldCardPage: View {
     let request: HeldCardRequest
     /// The card's resting global rect, for the host's FLIP; reported on every change.
@@ -32,7 +31,6 @@ struct HeldCardPage: View {
     private let seededDetail: MomentDetail?
 
     @State private var model: HeldCardModel
-    @State private var turn: CardTurnModel
     @State private var pageWidth: CGFloat = ReferencePhone.width
     @State private var isPresentingEditMoment = false
     @State private var isPresentingEditPebble = false
@@ -63,7 +61,6 @@ struct HeldCardPage: View {
         seededDetail = request.seed.flatMap { MomentDetail(seed: $0) }
         _model = State(initialValue: HeldCardModel(momentId: request.momentId, origin: request.origin,
                                                    onChanged: request.onChanged))
-        _turn = State(initialValue: CardTurnModel(face: .recto))
     }
 
     private var service: MomentsService { MomentsService(client: supabase.client) }
@@ -80,9 +77,9 @@ struct HeldCardPage: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
-        // After the open: the title on the recto and the bare page, "Your pebble" on the verso.
+        // After the open: the title, on a pebble's card and on the bare page.
         .onChange(of: host.phase == .open && model.detail != nil, initial: true) { _, ready in
-            if ready { focus = model.detail?.pebble != nil && turn.face == .verso ? .versoHeading : .title }
+            if ready { focus = .title }
         }
         .task {
             await reload()
@@ -235,10 +232,10 @@ struct HeldCardPage: View {
         }
     }
 
-    /// What the page prints below the card: the date, the turn, the note, the voice, the privacy, the
+    /// What the page prints below the card: the date, the note, the voice, the privacy, the
     /// collections, then the pebble block.
     private func blocks(_ detail: MomentDetail, _ pebble: MomentDetail.Pebble) -> some View {
-        HeldCardPageBlocks(detail: detail, pebble: pebble, turn: turn, voicePlayback: voicePlayback,
+        HeldCardPageBlocks(detail: detail, pebble: pebble, voicePlayback: voicePlayback,
                            pageWidth: pageWidth, turnDisabled: model.detail == nil, domains: refs.domains,
                            collectionGlyphs: collectionGlyphs, focus: $focus)
     }
@@ -248,12 +245,9 @@ struct HeldCardPage: View {
         let printing = markLanding != nil
         return PebbleCard(detail: detail, pebble: pebble, palette: palettes.palette(for: pebble.emotion.id),
                           ratio: detail.snaps.first.flatMap { aspects.ratio(for: $0.storagePath) },
-                          width: CardLayout.cardWidth(available: pageWidth), domains: refs.domains,
-                          collectionGlyphs: collectionGlyphs, soulGlyphs: soulGlyphs, soulOrder: request.soulOrder,
-                          turn: turn,
-                          // The pan's platform view stays out of the flight's raster: mounted once the card is open.
-                          turnByDrag: host.phase == .open && !printing, focus: printing ? nil : $focus,
-                          turnDisabled: model.detail == nil, markLanding: markLanding ?? 1)
+                          width: CardLayout.cardWidth(available: pageWidth), soulGlyphs: soulGlyphs,
+                          soulOrder: request.soulOrder, focus: printing ? nil : $focus,
+                          markLanding: markLanding ?? 1)
             // The load fills the seed's card in place: its height and new content ease in.
             .animation(.easeOut(duration: 0.25), value: model.detail != nil)
             .modifier(FlightRaster(on: host.phase == .opening && host.flies))
@@ -273,7 +267,7 @@ struct HeldCardPage: View {
     }
 
     /// The object in view first (scrolled to the top when cut or off screen),
-    /// then the print; the turn stays recto.
+    /// then the print.
     private func beginPrint(_ proxy: ScrollViewProxy) async {
         let start = PrintStart.decide(place: objectFrame, viewport: viewport, reduceMotion: reduceMotion)
         if start == .scrollThenPrint {
@@ -287,19 +281,18 @@ struct HeldCardPage: View {
         printStart = .now
     }
 
-    /// The last frame: the card at rest, recto up, its mark laid; announced once.
+    /// The last frame: the card at rest, its mark laid; announced once.
     private func endPrint() {
         printStart = nil
         host.endPrinting()
         model.printEnded()
     }
 
-    /// D7: a relaunch mid-print lands the card at rest, recto up, its mark laid.
+    /// D7: a relaunch mid-print lands the card at rest, its mark laid.
     private func cutShortIfRestored() {
         guard let detail = model.detail,
               PrintStart.cutsShort(printingFor: host.printingFor, momentId: request.momentId,
                                    hasPebble: detail.pebble != nil) else { return }
-        turn = CardTurnModel(face: .recto)
         model.cutShort()
         host.endPrinting()
     }
