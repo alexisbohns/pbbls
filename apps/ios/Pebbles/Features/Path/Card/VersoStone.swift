@@ -8,15 +8,17 @@ struct VersoStone: View {
     let glyph: PebbleGlyph?
     let palette: EmotionPalette?
     let seed: UInt32
+    /// The stone's size; nil keeps the verso's (`CardLayout.versoStoneSize`).
+    var size: CGSize?
 
-    private var size: ValenceSizeGroup { valence.sizeGroup }
+    private var sizeGroup: ValenceSizeGroup { valence.sizeGroup }
 
     var body: some View {
         let frame = StoneMotion.Frame()
-        let stone = CardLayout.versoStoneSize(size)
+        let stone = size ?? CardLayout.versoStoneSize(sizeGroup)
         // Fitted to the verso's size: the Spine's geometry is in its own points.
         let geometry = StoneRingGeometry.forStone(valence, in: stone)
-        let reach = (StoneMotion.Wave.reach[size] ?? 5.6) * stone.width / SpineLayout.stoneWidth(size)
+        let reach = (StoneMotion.Wave.reach[sizeGroup] ?? 5.6) * stone.width / SpineLayout.stoneWidth(sizeGroup)
         return ZStack {
             if let geometry {
                 StoneRings(geometry: geometry, stone: stone, scale: frame.rings, still: frame.stillRings)
