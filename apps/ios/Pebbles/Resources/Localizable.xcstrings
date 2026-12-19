@@ -4536,6 +4536,24 @@
         }
       }
     },
+    "Classic" : {
+      "comment" : "Name of the classic card model in the card picker: today's white card",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Classic"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Classique"
+          }
+        }
+      }
+    },
     "Clear" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9519,6 +9537,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Informations"
+          }
+        }
+      }
+    },
+    "Instant" : {
+      "comment" : "Name of the instant print card model in the card picker",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instant"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instantané"
           }
         }
       }

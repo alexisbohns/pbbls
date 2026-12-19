@@ -72,13 +72,13 @@ struct MomentObjectContractTests {
                       hasVoice: false, excerpt: nil)
     }
 
-    @Test("the Path draws an object for a photo or a model other than classic")
+    @Test("the Path draws an object for a photo or a model other than classic, the proposal included")
     func drawsObject() {
         let stubs = MomentObjectStubs.registry
         #expect(MomentObjects.drawsObject(Self.moment(photo: false, skin: "test-bare"), among: stubs))
         #expect(!MomentObjects.drawsObject(Self.moment(photo: false, skin: "classic"), among: stubs))
-        #expect(!MomentObjects.drawsObject(Self.moment(photo: false, skin: nil), among: stubs))
-        #expect(!MomentObjects.drawsObject(Self.moment(photo: false, skin: "future-model"), among: stubs))
+        #expect(MomentObjects.drawsObject(Self.moment(photo: false, skin: nil), among: stubs))
+        #expect(MomentObjects.drawsObject(Self.moment(photo: false, skin: "future-model"), among: stubs))
         #expect(MomentObjects.drawsObject(Self.moment(photo: true, skin: nil), among: stubs))
         #expect(MomentObjects.drawsObject(Self.moment(photo: true, skin: "test-bare"), among: stubs))
     }
