@@ -66,7 +66,6 @@ struct SpineTypeTests {
         Row(name: "cardSlipName", actual: .cardSlipName(u: u, cut: cut), expected: S(size: 6.4 * u, weight: 480, trackingEm: -0.014, lineHeight: 6.4 * u * 1.08, scaling: card)),
         Row(name: "cardSlipName·italic", actual: .cardSlipName(u: u, cut: italicCut), expected: S(size: 6.4 * u, weight: 360, trackingEm: -0.014, italic: true, lineHeight: 6.4 * u * 1.08, scaling: card)),
         Row(name: "cardFooterGrade", actual: .cardFooterGrade, expected: S(size: 10.5, weight: 650, trackingEm: 0.16, features: sc, scaling: .text(.caption2))),
-        Row(name: "cardFooterNote", actual: .cardFooterNote, expected: S(size: 12.5, weight: 380, italic: true, scaling: .text(.caption))),
         Row(name: "cardLeafDateline", actual: .cardLeafDateline, expected: S(size: 10.5, weight: 600, trackingEm: 0.18, features: [.smallCaps, .lining], scaling: .text(.caption2))),
         Row(name: "cardLeafBody", actual: .cardLeafBody, expected: S(size: 17, weight: 380, lineHeight: 27, scaling: .text(.body))),
         Row(name: "cardBandName", actual: .cardBandName, expected: S(size: 14, weight: 400, italic: true, scaling: .text(.footnote))),
