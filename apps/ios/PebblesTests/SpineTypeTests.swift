@@ -74,7 +74,6 @@ struct SpineTypeTests {
         Row(name: "cardEmotion", actual: .cardEmotion, expected: S(size: 20, weight: 400, scaling: .text(.title3))),
         Row(name: "cardBandName", actual: .cardBandName, expected: S(size: 14, weight: 400, italic: true, scaling: .text(.footnote))),
         Row(name: "bareTitle", actual: .bareTitle, expected: S(size: 34, weight: 300, trackingEm: -0.02, lineHeight: 38, scaling: .text(.largeTitle))),
-        Row(name: "placeBody", actual: .placeBody, expected: S(size: 16, weight: 380, lineHeight: 24, scaling: .text(.body))),
         Row(name: "blockLabel", actual: .blockLabel, expected: S(size: 10, weight: 650, trackingEm: 0.18, features: sc, scaling: .text(.caption2))),
         Row(name: "blockValue", actual: .blockValue, expected: S(size: 13, weight: 400, italic: true, scaling: .text(.footnote))),
         Row(name: "blockDomain", actual: .blockDomain, expected: S(size: 11, weight: 400, italic: true, scaling: .text(.caption2))),

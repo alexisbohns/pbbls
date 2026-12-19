@@ -242,7 +242,6 @@ extension SpineType.Style {
     static let cardEmotion = Self(size: 20, weight: 400, scaling: .text(.title3))
     static let cardBandName = Self(size: 14, weight: 400, italic: true, scaling: .text(.footnote))
     static let bareTitle = Self(size: 34, weight: 300, trackingEm: -0.02, lineHeight: 38, scaling: .text(.largeTitle))
-    static let placeBody = Self(size: 16, weight: 380, lineHeight: 24, scaling: .text(.body))
 
     // MARK: - The pebble block
 

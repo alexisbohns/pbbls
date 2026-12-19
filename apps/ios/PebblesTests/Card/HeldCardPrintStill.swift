@@ -2,7 +2,7 @@ import SwiftUI
 @testable import Pebbles
 
 /// The bare page alone, or the mark's print frozen at `t`, at 393 pt without a
-/// `ScrollView`: the page is F4's object, blocks and place; the print swaps
+/// `ScrollView`: the page is F4's object, blocks, empty block and call; the print swaps
 /// F4's unsealed object for F4 sealed in `sealedModel`, its mark landing at
 /// `MarkPrintMotion.mark(t)`, and fades F4's blocks into the pebble's.
 struct HeldCardPrintStill: View {
@@ -26,12 +26,13 @@ struct HeldCardPrintStill: View {
             if let t, let pebble = HeldCardFixtures.f4Sealed.pebble {
                 MarkPrint(t: t, crossfade: false, unsealed: object.frame(maxWidth: .infinity),
                           sealed: sealed(pebble, width: width, ratio: ratio, t: t),
-                          bareBlocks: BareMomentBlocks(detail: bare, onComplete: {}, isCompleteDisabled: true,
-                                                       hasDraft: hasDraft, voicePlayback: voicePlayback)
+                          bareBlocks: BareMomentBlocks(detail: bare, width: width, onComplete: {},
+                                                       isCompleteDisabled: true, hasDraft: hasDraft,
+                                                       voicePlayback: voicePlayback)
                               .frame(width: width).frame(maxWidth: .infinity),
                           pebbleBlocks: pebbleBlocks(pebble).frame(width: width).frame(maxWidth: .infinity))
             } else {
-                BareMomentPage(detail: bare, object: object, onComplete: {}, hasDraft: hasDraft,
+                BareMomentPage(detail: bare, object: object, width: width, onComplete: {}, hasDraft: hasDraft,
                                onAddWords: bare.description?.isEmpty == false ? nil : {},
                                voicePlayback: voicePlayback)
             }

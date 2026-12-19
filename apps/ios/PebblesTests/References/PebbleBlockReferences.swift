@@ -75,6 +75,19 @@ extension References {
             #expect(seeded.height > 0)
             #expect(seeded.height == filled.height)
         }
+
+        /// The empty block on a bare moment and the filled one stand the same height at the default
+        /// type, so the completion's crossfade from one to the other does not jump.
+        @Test
+        func emptyBlockKeepsItsHeight() throws {
+            let config = ReferenceConfig(scheme: .paper)
+            let empty = try #require(ReferenceImage.render(BlockStill(detail: HeldCardFixtures.f4),
+                                                           config: config, locale: .en))
+            let filled = try #require(ReferenceImage.render(BlockStill(detail: HeldCardFixtures.blockFilled),
+                                                            config: config, locale: .en))
+            #expect(empty.height > 0)
+            #expect(empty.height == filled.height)
+        }
     }
 }
 

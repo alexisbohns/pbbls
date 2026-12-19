@@ -4071,42 +4071,6 @@
         }
       }
     },
-    "bare.place.bodyObject" : {
-      "comment" : "Bare moment: the sentence over Make it a pebble, under its object",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "It becomes a pebble once you say what it meant: a feeling and its weight, the parts of your life it touched, who was there."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il deviendra un galet quand tu diras ce qu'il a compté : un sentiment et son poids, les parts de ta vie qu'il a touchées, qui était là."
-          }
-        }
-      }
-    },
-    "bare.place.kicker" : {
-      "comment" : "Bare moment: the kicker over its card's place",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not a pebble yet"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pas encore un galet"
-          }
-        }
-      }
-    },
     "bare.place.startedKicker" : {
       "comment" : "Bare moment: the kicker over its card's place when a Complete draft waits for it",
       "extractionState" : "manual",
@@ -4241,6 +4205,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carte"
+          }
+        }
+      }
+    },
+    "card.block.heading" : {
+      "comment" : "VoiceOver: announced when a completion lands on the pebble block",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your pebble"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ton galet"
           }
         }
       }

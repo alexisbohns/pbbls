@@ -3,25 +3,29 @@ import SwiftUI
 /// A moment with no pebble (part C2, Decision 6): its object at the top, the
 /// unsealed `CardRecto` the host hands in (the flight's `Flying` view, as a
 /// pebble's card is), then the page's blocks as for a pebble but with no turn
-/// and no privacy: the date row, the note, the voice, and last the place where
-/// it becomes a pebble: "Not a pebble yet" (or "You started this" with a
-/// draft), one sentence, **Make it a pebble** (Continue with a draft), the
-/// page's one call to action, and "Add a few words" while the moment has none.
-/// The object carries the title and the photo; the date row the date.
+/// and no privacy: the date row, the note, the voice; under them the empty
+/// pebble block, each cell asking its question (pebble block part 3), and last
+/// the call: **Make it a pebble** (Continue, under "You started this", with a
+/// draft), the page's one call to action, and "Add a few words" while the
+/// moment has none. The object carries the title and the photo; the date row
+/// the date.
 ///
 /// The blocks fade with the host's chrome and never fly. A completion's print
 /// (`MarkPrint`) lands the pebble's mark on the object; it starts from the
 /// object's frame (`BareMomentPageID.object`, `PrintStart`).
 ///
 /// VoiceOver: the object (the title focus lands there after the open), the
-/// date, the note, the voice, the place's kicker and sentence, then the buttons.
+/// date, the note, the voice, the empty block's cells, then the call's kicker
+/// and buttons.
 struct BareMomentPage<Object: View>: View {
     let detail: MomentDetail
     /// The moment's object at the card's width, flight modifiers included.
     let object: Object
+    /// The card's width, for the empty pebble block.
+    let width: CGFloat
     let onComplete: () -> Void
     var isCompleteDisabled = false
-    /// D14: a Complete draft waits for this moment, so the place says "You
+    /// D14: a Complete draft waits for this moment, so the call says "You
     /// started this" and the button reads Continue.
     var hasDraft = false
     /// D14: "Add a few words", offered by the host only while the moment has none.
@@ -34,7 +38,8 @@ struct BareMomentPage<Object: View>: View {
         VStack(spacing: CardLayout.blocksGap) {
             object
                 .id(BareMomentPageID.object)
-            BareMomentBlocks(detail: detail, onComplete: onComplete, isCompleteDisabled: isCompleteDisabled,
+            BareMomentBlocks(detail: detail, width: width, onComplete: onComplete,
+                             isCompleteDisabled: isCompleteDisabled,
                              hasDraft: hasDraft, onAddWords: onAddWords, voicePlayback: voicePlayback)
         }
         .padding(.horizontal, CardLayout.pageMargin)
@@ -43,11 +48,13 @@ struct BareMomentPage<Object: View>: View {
     }
 }
 
-/// The bare page's blocks under its object: the date row, the note, the voice
-/// and the place. On their own so the mark's print (`MarkPrint`) can fade them
-/// into the pebble's blocks while the object above stays put.
+/// The bare page's blocks under its object: the date row, the note, the voice,
+/// the empty pebble block and the call. On their own so the mark's print
+/// (`MarkPrint`) can fade them into the pebble's blocks while the object above
+/// stays put.
 struct BareMomentBlocks: View {
     let detail: MomentDetail
+    let width: CGFloat
     let onComplete: () -> Void
     var isCompleteDisabled = false
     var hasDraft = false
@@ -63,17 +70,22 @@ struct BareMomentBlocks: View {
         // The time in the device's hour cycle, as a pebble's page prints it.
         let dateline = CardDateline.text(detail.happenedAt, calendar: SpineCalendar.current,
                                          locale: SpineStrings.dateLocale)
-        MomentPageBlocks(dateline: dateline, datelineLabel: dateline, words: detail.description,
-                         hasVoice: detail.voice != nil && voicePlayback != nil, visibility: nil, turn: nil,
-                         stone: Color.pebbles.outline, turnDisabled: true) {
-            if let voice = detail.voice, let voicePlayback {
-                MomentVoiceMachine(voice: voice, playback: voicePlayback, date: detail.happenedAt)
-                    .id(voice.id)
+        VStack(spacing: CardLayout.blocksGap) {
+            MomentPageBlocks(dateline: dateline, datelineLabel: dateline, words: detail.description,
+                             hasVoice: detail.voice != nil && voicePlayback != nil, visibility: nil, turn: nil,
+                             stone: Color.pebbles.outline, turnDisabled: true) {
+                if let voice = detail.voice, let voicePlayback {
+                    MomentVoiceMachine(voice: voice, playback: voicePlayback, date: detail.happenedAt)
+                        .id(voice.id)
+                }
             }
-        } place: {
-            BarePlace(onComplete: onComplete, isDisabled: isCompleteDisabled,
-                      hasDraft: hasDraft, onAddWords: onAddWords)
+            // A tap anywhere on the empty box asks to fill it; the button below is VoiceOver's route.
+            PebbleBlock(content: .empty, pebble: nil, palette: nil, domains: [], width: width,
+                        onEmptyTap: isCompleteDisabled ? nil : onComplete)
+            BareCall(onComplete: onComplete, isDisabled: isCompleteDisabled,
+                     hasDraft: hasDraft, onAddWords: onAddWords)
         }
+        .frame(width: width)
         .opacity(chrome)
         // With the bar faded the blocks are neither pressed nor read.
         .allowsHitTesting(chrome > 0)
@@ -88,10 +100,11 @@ enum BareMomentPageID {
     static let object = "bare-object"
 }
 
-/// "Not a pebble yet": the kicker, one sentence, and the one call to action.
-/// With a draft waiting it reads "You started this" and offers to continue;
-/// "Add a few words" sits under the button while the moment has none (D14).
-private struct BarePlace: View {
+/// The call under the empty block: the one call to action, Make it a pebble.
+/// With a draft waiting, "You started this" stands over it and it offers to
+/// continue; "Add a few words" sits under the button while the moment has
+/// none (D14).
+private struct BareCall: View {
     let onComplete: () -> Void
     let isDisabled: Bool
     let hasDraft: Bool
@@ -99,16 +112,13 @@ private struct BarePlace: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(hasDraft ? CardStrings.placeStartedKicker : CardStrings.placeKicker)
-                .spineType(.sectionLabel)
-                .foregroundStyle(Color.pebbles.onSurfaceVariant)
-                .accessibilityAddTraits(.isHeader)
-            Text(CardStrings.placeBodyObject)
-                .spineType(.placeBody)
-                .foregroundStyle(Color.pebbles.onSurface)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 8)
+            if hasDraft {
+                Text(CardStrings.placeStartedKicker)
+                    .spineType(.sectionLabel)
+                    .foregroundStyle(Color.pebbles.onSurfaceVariant)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.bottom, 14)
+            }
             Button(action: onComplete) {
                 Label { Text(hasDraft ? "Continue" : "Make it a pebble") } icon: {
                     PbblsGlyphView(.plusCircle, .row)
@@ -116,7 +126,6 @@ private struct BarePlace: View {
             }
             .buttonStyle(PebblesPrimaryButtonStyle())
             .disabled(isDisabled)
-            .padding(.top, 22)
             if let onAddWords {
                 Button(action: onAddWords) {
                     Label { Text("Add a few words") } icon: {
@@ -129,6 +138,7 @@ private struct BarePlace: View {
                 .padding(.top, Spacing.xs)
             }
         }
+        .padding(.horizontal, CardLayout.footerPaddingH)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
     }

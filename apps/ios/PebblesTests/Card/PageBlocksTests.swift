@@ -12,20 +12,12 @@ import Testing
         #expect(PageBlocks.shown(words: nil, hasVoice: false).first == .date)
     }
 
-    /// Part C2 Decision 6: a bare moment's page ends on the place, never the privacy.
-    @Test func bareBlocks() {
-        #expect(PageBlocks.shown(words: "x", hasVoice: true, isPebble: false) == [.date, .note, .voice, .place])
-        #expect(PageBlocks.shown(words: nil, hasVoice: false, isPebble: false) == [.date, .place])
+    /// Part 3 of the pebble block: a bare moment's page prints no place; the empty block and the call
+    /// sit under the blocks, outside them.
+    @Test func bareWithWords() {
+        #expect(PageBlocks.shown(words: "x", hasVoice: true, isPebble: false) == [.date, .note, .voice])
     }
-    @Test func pebbleHasNoPlace() {
-        for words in [nil, "", "x"] {
-            for hasVoice in [false, true] {
-                let blocks = PageBlocks.shown(words: words, hasVoice: hasVoice, isPebble: true)
-                #expect(!blocks.contains(.place))
-                #expect(blocks == PageBlocks.shown(words: words, hasVoice: hasVoice))
-            }
-        }
-    }
+    @Test func bareWithoutWords() { #expect(PageBlocks.shown(words: nil, hasVoice: false, isPebble: false) == [.date]) }
 
     /// Part 2 of the pebble block: the collections line ends a pebble's page, under the privacy.
     @Test func collectionsLast() {
