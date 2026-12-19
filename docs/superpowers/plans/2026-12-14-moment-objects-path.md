@@ -12,7 +12,15 @@
 
 **Prerequisites:** part 2 stacks 1 to 3 are merged (`docs/superpowers/plans/2026-12-14-moment-objects-foundations.md` and its successors). From them this plan assumes: `SpineCard` draws `MomentObjects.resolve(slug, for: MomentObjectSnapshot)`; a photo-less pebble may resolve to an object (`tag`, `telegram`, `cassette`); a photo-less `classic` pebble and a moment with no pebble keep `SpineEntry`. Where `SpinePebble.slot` chooses between an object and `SpineEntry` after stack 3 is the code Task 1 moves.
 
-## Status on 2026-12-16 (read first)
+## Status on 2026-12-17 (read first, overrides what follows)
+
+- **The maintainer's calls are taken** (2026-12-17), all as recommended: the week calendar sits beside the Contents tile, not instead of it; an empty week draws no calendar; the rail-less layout becomes the default in part D, the rail stays in the setting; Decision 2's measures (column 330, 28, 40) are the start, tuned on the device. Decisions 2, 5, 6 and 11 are unblocked.
+- **New rule (amended spec, decision log 2026-12-17):** after stack 3 every moment resolves to an object: a nil skin draws its proposal, and a moment with no pebble draws its proposal without the pebble's mark. `SpineEntry` remains only for a stored `classic` with no photo. Read the prerequisites below with that in mind; the open feed must still lay out `SpineEntry` for that case.
+- **Weight:** a dense week is now all objects. Measure `SpineFixtureWeek.dense` with every moment an object (memory and scroll) on the device before part D makes the layout the default.
+- **Decided 2026-12-18: a bare moment's object flies to its page.** The bare page shows the unsealed object at the top (no turn, no verso), the page blocks follow as for a pebble, and a completion's print becomes the pebble's mark landing on the object in the model chosen on "Sa carte". Spec, "How a bare moment opens". This is new work with no task yet: plan it as its own part (after C, before D) before building it; it does not gate parts A–C.
+- **The iOS reference gate is retired** (#1781): ignore every `rebaseline-ios-screenshots` step; references render on demand only.
+
+## Status on 2026-12-16
 
 - Stacks 1 and 2 are merged (main `4061bb59f`); stack 3 (choosing) is not built. This stack runs after stack 3: both touch `PathView` and `HeldCardPage`, and Task 1 moves `SpinePebble.slot` as stack 3 leaves it (today it is at `SpinePebble.swift:167`, choosing `SpineCard` or `SpineEntry` through `MomentObjects.drawsObject`).
 - **#1743 is closed.** File a new issue (`[Feat] iOS: the Path without the rail, and its layout setting`, labels `feat`, `ios`, `ui`, milestone "M64 · New Path") and use its number in the four branch names and PR bodies instead of 1743.

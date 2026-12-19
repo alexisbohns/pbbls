@@ -10,7 +10,15 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-14-ios-moment-objects-design.md`, sections "The proposal", "Choosing", and the tolerant-reader rule in "The stored choice". Builds on `docs/superpowers/plans/2026-12-14-moment-objects-foundations.md` (stack 1) and assumes stack 2's five models are registered in `MomentObjects.all`.
 
-## Status on 2026-12-16 (read first)
+## Status on 2026-12-17 (read first, overrides what follows)
+
+- **The maintainer's calls are taken** (2026-12-17): the three stack 3 calls as recommended (Decisions 8, 7 and 10 as written: "Record another" skips "Sa carte"; `classic` offered last; the print waits for the skin save's reload). The "Sa carte" screen after the ceremony stays (he weighed landing straight on the object and chose the screen).
+- **New rule, amended spec and decision log 2026-12-17:** a null skin, an unknown slug, or an unmet known slug draws **the proposal** (content only, no domains), never `classic`; only a stored `classic` draws `classic`. A moment with no pebble draws its proposal too, without the pebble's mark. Task 2 changes accordingly (below): `resolve` takes the proposal on all three branches, `drawsObject` is true for every moment except a stored `classic` with no photo, and `grains(for:)` counts the proposals' kinds (it no longer skips a nil skin). Stack 1's `seedKeepsTheModel` and any test pinning "nil → classic" are updated in the same task, not deleted.
+- Decision 6's "drawn when the picker opened" is now the proposal for an old pebble opened from the menu: keeping it saves nothing, as written.
+- **The iOS reference gate is retired** (#1781, main `93b2a1d86`): reference suites only render on demand (`PBBLS_RECORD_REFERENCES=1`, manual `ios-renders.yml`) and compare nothing. Ignore every `rebaseline-ios-screenshots` step below; render the picker locally and show the PNGs to the maintainer instead.
+- #1751 is closed: file the stack's issue as Task 1 says.
+
+## Status on 2026-12-16
 
 - Stacks 1 and 2 are merged (main `4061bb59f`, decision log `bade9e7ad`). Checked against main: `MomentObjects.all` is `classic, instant, old-print, tag, telegram, cassette` (classic **first**, so `allowed(for:)` must move it last itself); `resolve`'s unmet branch still returns `ClassicObject` under the comment "Stack 3 replaces this fallback with the proposal"; the snapshot has `hasPhoto`, `photoPath`, `photoRatio`, `excerpt`, `hasVoice`; needs are as the proposal rules assume (`tag` takes a photo or none).
 - Weight and battery (maintainer, 2026-12-10 and 2026-12-15, binding): the picker draws each option once at the Path width, memoised; nothing animates at rest; no bundled artwork; measure scroll cost of the row before calling it done.
@@ -118,12 +126,14 @@
 - Test: `apps/ios/PebblesTests/Objects/MomentObjectsTests.swift` (extend), `MomentObjectNamesTests.swift`
 
 **Interfaces:**
-- Produces: `MomentObjects.registered(_ slug: String) -> (any MomentObject.Type)?`; `MomentObjects.proposal(for: MomentObjectSnapshot, domainSlugs: Set<String>) -> any MomentObject.Type` (falls back to `ClassicObject` with a `logger.fault` if the slug is unregistered); `MomentObjects.allowed(for: MomentObjectSnapshot) -> [any MomentObject.Type]` (registry order, met needs only, `classic` last); `resolve(_:for:)` unmet branch → `proposal(for: snapshot, domainSlugs: [])` (replace stack 1's one-line comment). `enum MomentObjectNames { static func name(for slug: String) -> LocalizedStringResource }` (unknown slug → "Classic").
+- Produces: `MomentObjects.registered(_ slug: String) -> (any MomentObject.Type)?`; `MomentObjects.proposal(for: MomentObjectSnapshot, domainSlugs: Set<String>) -> any MomentObject.Type` (falls back to `ClassicObject` with a `logger.fault` if the slug is unregistered); `MomentObjects.allowed(for: MomentObjectSnapshot) -> [any MomentObject.Type]` (registry order, met needs only, `classic` last); `resolve(_:for:)`: nil, unknown and unmet → `proposal(for: snapshot, domainSlugs: [])`; stored `classic` → `ClassicObject` (amended 2026-12-17; the snapshot is now built for a nil slug too, so measure the Path's body cost). `drawsObject` and `grains(for:)` follow `resolve` with no nil short-cut. `enum MomentObjectNames { static func name(for slug: String) -> LocalizedStringResource }` (unknown slug → "Classic").
 
 - [ ] **Step 1: Write the failing tests:**
   - `resolveUnmetGivesProposal`: stored `"instant"` on (no photo, words) → `telegram`; `"telegram"` on (photo) → `instant`; `"cassette"` on (no photo, no words, no voice) → `tag`; `"old-print"` on (no photo, voice) → `cassette`.
   - `resolveMetKeeps`: `"tag"` on (photo) → `tag`; `"cassette"` on (no photo, voice) → `cassette`.
-  - `resolveNilAndUnknownStayClassic`: nil and `"future-model"` → `classic` on every fixture.
+  - `resolveNilAndUnknownDrawProposal` (amended 2026-12-17): nil and `"future-model"` → the content proposal on every fixture (photo → `instant`, words → `telegram`, voice → `cassette`, nothing → `tag`); a stored `"classic"` → `classic` on every fixture.
+  - `bareMomentDrawsProposal`: a summary with no pebble resolves to its proposal and `drawsObject` is true; `drawsObject` is false only for a stored `classic` with no photo.
+  - `grainsCountProposals`: a week of nil-skin moments yields the proposals' grains, not an empty set.
   - `allowedFiltersNeeds`: (photo, no words, no voice) → `["instant","old-print","tag","classic"]`; (no photo, words, no voice) → `["tag","telegram","classic"]`; (no photo, no words, voice) → `["tag","cassette","classic"]`; `classic` is last in each.
   - `everyRegisteredSlugHasAName`: for each `MomentObjects.all`, `String(localized: name(for:))` in `en` is non-empty and differs from the slug for all but `cassette`.
 - [ ] **Step 2: Run, expect failure.**
