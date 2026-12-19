@@ -97,8 +97,8 @@ struct SpineWeekRowsTests {
         let model = await SpineFixtureWeek.model()
         let page = try #require(model.page(for: SpineFixtureWeek.weekStart))
         let wrap = SpineFixtureWeek.weekWrap(live: true)
-        #expect(SpineWeekRows.verso(page, wrap: wrap, layout: .open).map(\.id) == ["line", "calendar", "tiles"])
-        #expect(SpineWeekRows.verso(page, wrap: nil, layout: .open).map(\.id) == ["line", "calendar"])
+        #expect(SpineWeekRows.verso(page, wrap: wrap, layout: .open).map(\.id) == ["line", "week-calendar", "tiles"])
+        #expect(SpineWeekRows.verso(page, wrap: nil, layout: .open).map(\.id) == ["line", "week-calendar"])
         #expect(SpineWeekRows.verso(page, wrap: wrap, layout: .rail).map(\.id) == ["line", "tiles"])
         #expect(SpineWeekRows.verso(page, wrap: wrap).map(\.id) == ["line", "tiles"])
     }

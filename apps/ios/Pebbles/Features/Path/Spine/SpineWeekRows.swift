@@ -17,7 +17,7 @@ enum SpineRow: Identifiable {
     var id: String {
         switch self {
         case .line: return "line"
-        case .calendar: return "calendar"
+        case .calendar: return "week-calendar"
         case .tiles: return "tiles"
         case .mouth: return "mouth"
         case let .seam(day, _): return "seam-\(day.index)"
