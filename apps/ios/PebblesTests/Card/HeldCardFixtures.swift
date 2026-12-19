@@ -78,7 +78,8 @@ enum HeldCardFixtures {
     private static func detail(id: String, name: String?, words: String?, snap: String?, intensity: Int,
                                positiveness: Int, visibility: String, souls: [(String, String)],
                                domains: [(UUID, String, String)], collections: [(UUID, String)],
-                               voice: Bool = false, emotion: (slug: String, name: String) = ("joy", "Joy"))
+                               voice: Bool = false, emotion: (slug: String, name: String) = ("joy", "Joy"),
+                               happenedAt: String = "2026-10-08T19:00:00+00:00")
         -> MomentDetail {
         // swiftlint:enable function_parameter_count large_tuple
         let snaps = snap.map {
@@ -95,7 +96,7 @@ enum HeldCardFixtures {
         {
           "id": "\(id)", "user_id": "5f0e1d2c-3b4a-4958-8776-655443322110",
           "name": \(name.map { "\"\($0)\"" } ?? "null"), "description": \(words.map { "\"\($0)\"" } ?? "null"),
-          "happened_at": "2026-10-08T19:00:00+00:00", "hidden_at": null,
+          "happened_at": "\(happenedAt)", "hidden_at": null,
           "created_at": "2026-10-08T19:10:00+00:00", "updated_at": "2026-10-08T19:10:00+00:00",
           "snaps": \(snaps),
           "voice": \(voice ? voiceJSON : "null"),
@@ -141,6 +142,18 @@ enum HeldCardFixtures {
                                          ("44444444-4444-4444-8444-444444444403", "Mara")],
                                  domains: [(friends, "amis", "Friends"), (work, "zoe", "Work")],
                                  collections: [(autumn, "Autumn")], voice: true)
+
+    /// The full page on Wednesday 30 September 2026 at 20:30 in Paris: the header's longest French
+    /// date (« Mer. 30 sept. 2026 · 20:30 »), for the header at accessibility sizes.
+    static let septemberWednesday = detail(id: "0b7c3f5e-2d41-4a8e-9f6b-1c2d3e4f5a06", name: "Fountain at dusk",
+                                           words: "We stayed until the lights came on.", snap: fountain,
+                                           intensity: 2, positiveness: 1, visibility: "public",
+                                           souls: [("44444444-4444-4444-8444-444444444401", "Ana"),
+                                                   ("44444444-4444-4444-8444-444444444402", "Elio"),
+                                                   ("44444444-4444-4444-8444-444444444403", "Mara")],
+                                           domains: [(friends, "amis", "Friends"), (work, "zoe", "Work")],
+                                           collections: [(autumn, "Autumn")], voice: true,
+                                           happenedAt: "2026-09-30T18:30:00+00:00")
 
     /// Nearly three thousand characters of plain prose, as a long note on the opened page.
     static let longNoteWords: String = {
