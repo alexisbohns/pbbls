@@ -1,6 +1,6 @@
 # iOS opened page: no verso, a pebble block — design
 
-**Date:** 2026-12-19 · **Surface:** iOS (Android mirrors later, its own issue) · **Status:** draft for approval
+**Date:** 2026-12-19 · **Surface:** iOS (Android mirrors later, its own issue) · **Status:** approved 2026-12-19
 
 Reference mocks: the hosted hub « Le bloc galet » (https://claude.ai/artifact/4rxsiym4Wmp3pRm9bXCy3X), private to the maintainer. Board `boite2/` (round 10, latest version) is the target; `bande2/` and `bande3/` show the bottom band at 2×.
 
@@ -87,7 +87,7 @@ A moulded-pulp box (paper-pulp texture, pressed edges, cells hollowed into it). 
 
 - **Left, two rows tall: the stone.** The pebble's real stone (`VersoStone`'s rendering) resting in an oval hollow, centred. No label.
 - **Right top: Émotion.** Label, then the emotion's name.
-- **Right middle: Domaines.** Label, then one wax seal per domain in its round hollow, the domain's name under each seal. iOS caps a pebble at three domains; a pebble from another surface with more wraps its seals onto a second row and the box grows taller, seals keep their size. *(Builder's call.)*
+- **Right middle: Domaines.** Label, then one wax seal per domain in its round hollow, the domain's name under each seal. Three domains at most, one row of seals (the maintainer's rule); a payload carrying more shows its first three, defensively.
 - **Bottom band, two equal halves:**
   - **Polarité.** Label, the value under it; on the right, the three polarity curves stacked: positive on top (a smooth bell), neutral in the middle (a flat line with a dot), negative at the bottom (a sharp V). The chosen one is inked, the other two are blind (pressed into the pulp, no ink).
   - **Intensité.** Label, the value under it; on the right, three figures on a pressed ground line: a flat pebble (small), a standing menhir (medium), a dolmen (large), drawn from the Path rail's stone vocabulary (`DolmenMark`/`CairnMark` build from `FlatStone`). The chosen one is inked, the other two blind.
@@ -156,4 +156,5 @@ The verso and the turn: `CardVerso`, `VersoStack`/`VersoFrame`, `CardTurnModel`,
 - Polarity: three stacked curves (smooth bell / line with a dot / sharp V). Intensity: flat pebble / menhir / dolmen on a ground line.
 - A stone press opens like a slot press (the stone is leaving the Path).
 - Intensity keeps day / week / month.
+- Three domains at most.
 - « Creux » / « Temps fort » are renamed « négatif » / « positif » across iOS.
