@@ -7,6 +7,9 @@ struct CompleteFlowView: View {
     let momentId: UUID
     /// For the end screen's title line.
     let momentName: String?
+    /// The moment's note, first photo and voice, for the proposed card model.
+    /// Required, so every host passes what it knows.
+    let content: CompletingContent
     /// Fired as soon as `complete_pebble` succeeds, while the end screen is
     /// up, and again after each of its edits, so the parent reloads behind
     /// the cover.
@@ -24,6 +27,7 @@ struct CompleteFlowView: View {
 
     @Environment(SupabaseService.self) private var supabase
     @Environment(ReferenceDataService.self) private var refs
+    @Environment(EmotionPaletteService.self) private var palettes
     @Environment(KarmaNotificationService.self) private var karma
     @Environment(AchievementsService.self) private var achievements
     @Environment(CompleteDraftStore.self) private var drafts
@@ -209,7 +213,7 @@ struct CompleteFlowView: View {
 
     private func complete() async {
         guard !model.isCompleting else { return }
-        guard let payload = CompletePebblePayload(momentId: momentId, draft: model.draft) else {
+        guard var payload = CompletePebblePayload(momentId: momentId, draft: model.draft) else {
             logger.fault("complete pressed with an incomplete draft")
             model.fail(MomentWriteError.pebbleNeedsDomain.userMessage)
             return
@@ -221,7 +225,13 @@ struct CompleteFlowView: View {
         // Karma already earned by a pebble that exists on the moment (a stale
         // read, a retried chain): `complete_pebble` updates it in place, so
         // the delta is sum-after minus sum-before (R13). Nil = unknown.
-        let karmaBefore = await karmaBeforeWrite(service)
+        let before = await readBeforeWrite(service)
+        let karmaBefore = before.karma
+        // Content first, then the draft's domains: only completion knows them (Decision 1).
+        let proposal = MomentObjectProposal.slug(for: flowSnapshot(result: nil, skin: nil),
+                                                 domainSlugs: draftDomainSlugs)
+        payload.skin = CompleteSkin.firstCall(proposal: proposal, existing: before.existing)
+        let skin = CompleteSkin.kept(proposal: proposal, existing: before.existing)
         do {
             let pebbleId = try await service.completePebble(payload)
             let resolved = await resolveGlyph(service, pebbleId: pebbleId)
@@ -244,7 +254,7 @@ struct CompleteFlowView: View {
                 RecentDomains().record(model.draft.domainIds, owner: owner)
             }
             model.succeed(
-                with: CompletionResult(pebbleId: pebbleId, karmaDelta: karmaDelta, glyph: resolved),
+                with: CompletionResult(pebbleId: pebbleId, karmaDelta: karmaDelta, glyph: resolved, skin: skin),
                 quiet: quiet
             )
             onCompleted(momentId)
@@ -257,16 +267,38 @@ struct CompleteFlowView: View {
         }
     }
 
-    /// Karma total of the moment's existing pebble, 0 when there is none, nil
-    /// when it can't be read (R13: show nothing rather than a wrong number).
-    private func karmaBeforeWrite(_ service: MomentsService) async -> Int? {
+    /// The moment's pebble before the write: its karma total (0 when there is
+    /// none, nil when it can't be read, R13: show nothing rather than a wrong
+    /// number) and its stored skin, so the first call keeps a skin already chosen.
+    private func readBeforeWrite(_ service: MomentsService) async -> (karma: Int?, existing: CompleteSkin.Existing) {
         do {
-            guard let existing = try await service.moment(id: momentId).pebble?.id else { return 0 }
-            return await karmaTotal(service, refId: existing)
+            guard let pebble = try await service.moment(id: momentId).pebble else { return (0, .none) }
+            return (await karmaTotal(service, refId: pebble.id), .pebble(skin: pebble.skin))
         } catch {
             logger.warning("pre-completion moment read failed: \(error.localizedDescription, privacy: .private)")
-            return nil
+            return (nil, .unknown)
         }
+    }
+
+    // MARK: - Card model
+
+    /// The draft's domains as slugs, from the reference cache.
+    private var draftDomainSlugs: Set<String> {
+        let ids = Set(model.draft.domainIds)
+        return Set(refs.domains.filter { ids.contains($0.id) }.map(\.slug))
+    }
+
+    /// The moment as the flow knows it, without a reload (Decision 4).
+    private func flowSnapshot(result: CompletionResult?, skin: String?) -> MomentObjectSnapshot {
+        let draft = model.draft
+        let emotion = draft.emotionId.flatMap { palettes.byEmotionId[$0] }
+            .map { EmotionRef(id: $0.id, slug: $0.slug, name: $0.name) }
+        let souls = draft.soulIds.compactMap { id in refs.souls.first { $0.id == id } }
+            .map { PathSoul(id: $0.id, name: $0.name, glyphId: $0.glyphId) }
+        let summary = MomentSummary(completing: content, id: momentId, name: momentName,
+                                    happenedAt: momentHappenedAt ?? .now, draft: draft, result: result,
+                                    emotion: emotion, souls: souls, skin: skin)
+        return MomentObjectSnapshot(summary: summary, ratio: nil)
     }
 
     private func resolveGlyph(_ service: MomentsService, pebbleId: UUID) async -> PebbleGlyph? {

@@ -41,6 +41,8 @@ struct HomeView: View {
         var happenedAt: Date?
         /// The end screen offers "Add a few words" only when the moment has none.
         var hasWords = false
+        /// The moment's note, first photo and voice, for the proposed card model.
+        let content: CompletingContent
         var id: UUID { momentId }
     }
 
@@ -83,7 +85,7 @@ struct HomeView: View {
             }, startsAtMomentPage: true, prompt: quickPrompt)
         })
         .fullScreenCover(item: $completing) { target in
-            CompleteFlowView(momentId: target.momentId, momentName: target.name,
+            CompleteFlowView(momentId: target.momentId, momentName: target.name, content: target.content,
                              onCompleted: { _ in
                                  revision.bump(from: .home)
                                  reloadChecklist()
@@ -280,7 +282,8 @@ struct HomeView: View {
                 let detail = try await service.moment(id: bare.id)
                 completing = CompleteTarget(
                     momentId: detail.id, name: detail.name, happenedAt: detail.happenedAt,
-                    hasWords: !(detail.description ?? "").trimmingCharacters(in: .whitespaces).isEmpty)
+                    hasWords: !(detail.description ?? "").trimmingCharacters(in: .whitespaces).isEmpty,
+                    content: CompletingContent(detail: detail))
                 return
             }
         } catch {

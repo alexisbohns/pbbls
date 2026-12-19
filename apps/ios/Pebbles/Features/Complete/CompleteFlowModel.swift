@@ -6,6 +6,10 @@ struct CompletionResult: Equatable {
     let pebbleId: UUID
     let karmaDelta: Int?
     let glyph: PebbleGlyph?
+    /// The card model the pebble holds after the first call: the proposal it
+    /// sent, or the skin the pebble already had. A `var` with a nil default,
+    /// so the memberwise initialiser keeps its three-argument form.
+    var skin: String?
 }
 
 /// The Complete flow's state machine. Views own no flow state: a tap that
