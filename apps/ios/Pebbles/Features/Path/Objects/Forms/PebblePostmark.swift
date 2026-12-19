@@ -133,7 +133,7 @@ struct PebblePostmark: View {
         return Path(ellipseIn: CGRect(x: centre - radius, y: centre - radius, width: 2 * radius, height: 2 * radius))
     }
 
-    /// The outer and inner rings and the name between them: `DomainPostmark`'s at 72.
+    /// The outer and inner rings and the name between them, at the 72 pt unit.
     private static func drawRings(_ ring: PostmarkRing, ink: Color, in context: inout GraphicsContext) {
         let radius = unit / 2
         context.stroke(circle(radius - CardLayout.postmarkOuterRingInset), with: .color(ink),

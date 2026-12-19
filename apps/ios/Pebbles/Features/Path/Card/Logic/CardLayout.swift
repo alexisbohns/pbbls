@@ -19,7 +19,6 @@ enum CardLayout {
 
     static let versoStoneWidth: CGFloat = 150
     static let postmarkDiameter: CGFloat = 72
-    static let postmarkGlyph: CGFloat = 38
     static let postmarkOuterRing: CGFloat = 1.6
     /// The outer ring's inset at 72 pt; it scales with a shrunk stamp.
     static let postmarkOuterRingInset: CGFloat = 1.4
