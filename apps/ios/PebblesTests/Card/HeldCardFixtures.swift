@@ -11,6 +11,9 @@ enum HeldCardFixtures {
                                     surfaceHex: "#E8A23A1A", darkHex: "#5C3A0EFF", shadedHex: "#A4691FFF")
     static let blue = EmotionPalette(primaryHex: "#4A78B8FF", secondaryHex: "#86A7D6FF", lightHex: "#DCE7F5FF",
                                      surfaceHex: "#4A78B81A", darkHex: "#1B2F4DFF", shadedHex: "#33547FFF")
+    /// The seeded fear category's `secondary` and `shaded` (`BlockSeed`), the block's second ink.
+    static let fear = EmotionPalette(primaryHex: "#8A6BAEFF", secondaryHex: "#AE91CCFF", lightHex: "#EDE5F5FF",
+                                     surfaceHex: "#8A6BAE1A", darkHex: "#2E2340FF", shadedHex: "#56426BFF")
 
     static let fountain: String = SpineFixtureWeek.photos.first { $0.value.file == "fountain" }?.key ?? "missing"
     static let seawall: String = SpineFixtureWeek.photos.first { $0.value.file == "seawall-portrait" }?.key ?? "missing"
@@ -21,6 +24,10 @@ enum HeldCardFixtures {
     static let growth = UUID(uuidString: "33333333-3333-4333-8333-333333333303") ?? UUID()
     static let spirit = UUID(uuidString: "33333333-3333-4333-8333-333333333304") ?? UUID()
     static let autumn = UUID(uuidString: "55555555-5555-4555-8555-555555555501") ?? UUID()
+    static let river = UUID(uuidString: "55555555-5555-4555-8555-555555555502") ?? UUID()
+    static let growthFr = UUID(uuidString: "33333333-3333-4333-8333-333333333305") ?? UUID()
+    static let mind = UUID(uuidString: "33333333-3333-4333-8333-333333333306") ?? UUID()
+    static let family = UUID(uuidString: "33333333-3333-4333-8333-333333333307") ?? UUID()
 
     static let domains: [Domain] = [
         Domain(id: work, slug: "zoe", name: "Work", label: "Your job and your craft",
@@ -28,12 +35,23 @@ enum HeldCardFixtures {
         Domain(id: friends, slug: "amis", name: "Friends", label: "The people you choose",
                strokes: [GlyphStroke(d: "M 60,100 A 30,30 0 1 1 140,100", width: 6)], viewBox: "0 0 200 200"),
         Domain(id: growth, slug: "growth", name: "Personal growth", label: "Becoming", strokes: nil, viewBox: nil),
-        Domain(id: spirit, slug: "spirit", name: "Spirituality", label: "What you believe", strokes: nil, viewBox: nil)
+        Domain(id: spirit, slug: "spirit", name: "Spirituality", label: "What you believe", strokes: nil, viewBox: nil),
+        Domain(id: growthFr, slug: "developpement-personnel", name: "développement personnel", label: "Grandir",
+               strokes: [GlyphStroke(d: "M 100,170 L 100,40 M 60,80 L 100,40 L 140,80", width: 6)],
+               viewBox: "0 0 200 200"),
+        Domain(id: mind, slug: "sante-mentale", name: "santé mentale", label: "La tête",
+               strokes: [GlyphStroke(d: "M 50,100 A 50,50 0 1 1 150,100 A 50,50 0 1 1 50,100", width: 6)],
+               viewBox: "0 0 200 200"),
+        Domain(id: family, slug: "vie-de-famille", name: "vie de famille", label: "Les siens",
+               strokes: [GlyphStroke(d: "M 40,160 L 40,90 L 100,40 L 160,90 L 160,160 Z", width: 6)],
+               viewBox: "0 0 200 200")
     ]
 
     static let collectionGlyphs: [UUID: Glyph] = [
         autumn: Glyph(id: UUID(), name: "Autumn", strokes: [GlyphStroke(d: "M 20,100 Q 100,20 180,100", width: 6)],
-                      viewBox: "0 0 200 200", userId: nil)
+                      viewBox: "0 0 200 200", userId: nil),
+        river: Glyph(id: UUID(), name: "River", strokes: [GlyphStroke(d: "M 20,80 Q 60,120 100,80 T 180,80", width: 6)],
+                     viewBox: "0 0 200 200", userId: nil)
     ]
 
     static let soulGlyphs: [String: [GlyphStroke]] = [
@@ -60,7 +78,8 @@ enum HeldCardFixtures {
     private static func detail(id: String, name: String?, words: String?, snap: String?, intensity: Int,
                                positiveness: Int, visibility: String, souls: [(String, String)],
                                domains: [(UUID, String, String)], collections: [(UUID, String)],
-                               voice: Bool = false) -> MomentDetail {
+                               voice: Bool = false, emotion: (slug: String, name: String) = ("joy", "Joy"))
+        -> MomentDetail {
         // swiftlint:enable function_parameter_count large_tuple
         let snaps = snap.map {
             #"[{"id": "\#(UUID().uuidString.lowercased())", "storage_path": "\#($0)", "sort_order": 0}]"#
@@ -82,7 +101,8 @@ enum HeldCardFixtures {
           "voice": \(voice ? voiceJSON : "null"),
           "pebble": {
             "id": "\(id)", "intensity": \(intensity), "positiveness": \(positiveness), "visibility": "\(visibility)",
-            "emotion": {"id": "22222222-2222-4222-8222-222222222222", "slug": "joy", "name": "Joy"},
+            "emotion": {"id": "22222222-2222-4222-8222-222222222222", "slug": "\(emotion.slug)",
+                        "name": "\(emotion.name)"},
             "glyph": {"id": "66666666-6666-4666-8666-666666666666", "name": null,
                       "strokes": [{"d": "M 20,100 Q 100,20 180,100", "width": 6}], "view_box": "0 0 200 200",
                       "source": "collection"},
@@ -233,4 +253,48 @@ enum HeldCardFixtures {
       "snaps": [], "voice": \(voiceJSON), "pebble": null
     }
     """)
+    // MARK: - The pebble block (part 2)
+
+    /// The block's main case, after mock A: joy, a highlight of the week, two domains, two collections.
+    static let blockFilled = detail(id: "0b7c3f5e-2d41-4a8e-9f6b-1c2d3e4f5a11", name: "Fountain at dusk",
+                                    words: nil, snap: nil, intensity: 2, positiveness: 1, visibility: "private",
+                                    souls: [], domains: [(friends, "amis", "Friends"), (work, "zoe", "Work")],
+                                    collections: [(autumn, "Autumn"), (river, "Evenings on the river")])
+
+    /// `blockFilled` as the Path's seed opens it: no domains, no collections yet (`MomentDetail(seed:)`).
+    static let blockSeeded = detail(id: "0b7c3f5e-2d41-4a8e-9f6b-1c2d3e4f5a12", name: "Fountain at dusk",
+                                    words: nil, snap: nil, intensity: 2, positiveness: 1, visibility: "private",
+                                    souls: [], domains: [], collections: [])
+
+    /// The three kinds of stone the block's figures and curves must tell apart, in fear's ink.
+    static let blockKinds: [(name: String, detail: MomentDetail)] = [
+        ("highlight-small", kind(intensity: 1, positiveness: 1, id: "0b7c3f5e-2d41-4a8e-9f6b-1c2d3e4f5a13")),
+        ("neutral-medium", kind(intensity: 2, positiveness: 0, id: "0b7c3f5e-2d41-4a8e-9f6b-1c2d3e4f5a14")),
+        ("lowlight-large", kind(intensity: 3, positiveness: -1, id: "0b7c3f5e-2d41-4a8e-9f6b-1c2d3e4f5a15"))
+    ]
+
+    private static func kind(intensity: Int, positiveness: Int, id: String) -> MomentDetail {
+        detail(id: id, name: "A kind", words: nil, snap: nil, intensity: intensity, positiveness: positiveness,
+               visibility: "private", souls: [], domains: [(work, "zoe", "Work")], collections: [],
+               emotion: ("fear", "Fear"))
+    }
+
+    /// Three long domain names under 33 pt seals: they wrap centred, never truncated.
+    static let blockLongDomains = detail(id: "0b7c3f5e-2d41-4a8e-9f6b-1c2d3e4f5a16", name: "Long names",
+                                         words: nil, snap: nil, intensity: 3, positiveness: 1, visibility: "private",
+                                         souls: [],
+                                         domains: [(growthFr, "developpement-personnel", "développement personnel"),
+                                                   (mind, "sante-mentale", "santé mentale"),
+                                                   (family, "vie-de-famille", "vie de famille")],
+                                         collections: [])
+
+    /// A payload carrying five domains: the block shows its first three.
+    static let blockFiveDomains = detail(id: "0b7c3f5e-2d41-4a8e-9f6b-1c2d3e4f5a17", name: "Five domains",
+                                         words: nil, snap: nil, intensity: 2, positiveness: 1, visibility: "private",
+                                         souls: [],
+                                         domains: [(friends, "amis", "Friends"), (work, "zoe", "Work"),
+                                                   (mind, "sante-mentale", "santé mentale"),
+                                                   (growth, "growth", "Personal growth"),
+                                                   (spirit, "spirit", "Spirituality")],
+                                         collections: [])
 }

@@ -2,8 +2,8 @@ import SwiftUI
 
 /// What the opened page prints below the card (moment objects, part 1), at the
 /// card's width on the page ground, no container: the date row (the full
-/// dateline and the turn), the note, the voice and the privacy, in
-/// `PageBlocks.shown` order with a hairline between neighbours, never before
+/// dateline and the turn), the note, the voice, the privacy and a pebble's
+/// collections, in `PageBlocks.shown` order with a hairline between neighbours, never before
 /// the first or after the last. VoiceOver reads them top to bottom.
 ///
 /// A bare moment (part C2) passes no turn and no visibility: the date takes
@@ -24,6 +24,9 @@ struct MomentPageBlocks<Voice: View, Place: View>: View {
     let turnDisabled: Bool
     /// The blocks to print, from `PageBlocks.shown`: the one source of what is drawn.
     private let blocks: [PageBlock]
+    /// A pebble's collections; empty on a bare moment's page.
+    private let collections: [MomentDetail.CollectionRef]
+    private let collectionGlyphs: [UUID: Glyph]
     private let voice: Voice?
     private let place: Place?
 
@@ -37,16 +40,21 @@ struct MomentPageBlocks<Voice: View, Place: View>: View {
          @ViewBuilder place: () -> Place) {
         self.init(dateline: dateline, datelineLabel: datelineLabel, words: words, hasVoice: hasVoice,
                   visibility: visibility, turn: turn, stone: stone, turnDisabled: turnDisabled,
-                  voice: hasVoice ? voice() : nil, place: visibility == nil ? place() : nil)
+                  voice: hasVoice ? voice() : nil, place: visibility == nil ? place() : nil,
+                  collections: [], collectionGlyphs: [:])
     }
 
     fileprivate init(dateline: String, datelineLabel: String, words: String?, hasVoice: Bool,
                      visibility: Visibility?, turn: CardTurnModel?, stone: Color, turnDisabled: Bool,
-                     voice: Voice?, place: Place?) {
+                     voice: Voice?, place: Place?, collections: [MomentDetail.CollectionRef],
+                     collectionGlyphs: [UUID: Glyph]) {
         self.dateline = dateline
         self.datelineLabel = datelineLabel
         self.words = words
-        blocks = PageBlocks.shown(words: words, hasVoice: hasVoice, isPebble: visibility != nil)
+        blocks = PageBlocks.shown(words: words, hasVoice: hasVoice, isPebble: visibility != nil,
+                                  hasCollections: !collections.isEmpty)
+        self.collections = collections
+        self.collectionGlyphs = collectionGlyphs
         self.visibility = visibility
         self.turn = turn
         self.stone = stone
@@ -77,6 +85,7 @@ struct MomentPageBlocks<Voice: View, Place: View>: View {
         case .voice: voiceBlock
         case .privacy: privacy
         case .place: placeBlock
+        case .collections: collectionsLine
         }
     }
 
@@ -144,6 +153,12 @@ struct MomentPageBlocks<Voice: View, Place: View>: View {
         }
     }
 
+    private var collectionsLine: some View {
+        CollectionsLine(collections: collections, glyphs: collectionGlyphs)
+            .padding(.horizontal, CardLayout.footerPaddingH)
+            .padding(.vertical, CardLayout.footerPaddingV)
+    }
+
     @ViewBuilder
     private var privacy: some View {
         if let visibility {
@@ -179,12 +194,14 @@ struct MomentPageBlocks<Voice: View, Place: View>: View {
 }
 
 extension MomentPageBlocks where Place == EmptyView {
-    /// A pebble's page: no place.
+    /// A pebble's page: no place, and its collections last when it is in any.
     init(dateline: String, datelineLabel: String, words: String?, hasVoice: Bool, visibility: Visibility,
-         turn: CardTurnModel, stone: Color, turnDisabled: Bool, @ViewBuilder voice: () -> Voice?) {
+         turn: CardTurnModel, stone: Color, turnDisabled: Bool, collections: [MomentDetail.CollectionRef] = [],
+         collectionGlyphs: [UUID: Glyph] = [:], @ViewBuilder voice: () -> Voice?) {
         self.init(dateline: dateline, datelineLabel: datelineLabel, words: words, hasVoice: hasVoice,
                   visibility: visibility, turn: turn, stone: stone, turnDisabled: turnDisabled,
-                  voice: hasVoice ? voice() : nil, place: nil)
+                  voice: hasVoice ? voice() : nil, place: nil, collections: collections,
+                  collectionGlyphs: collectionGlyphs)
     }
 }
 

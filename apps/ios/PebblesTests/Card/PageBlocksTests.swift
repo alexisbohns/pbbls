@@ -26,4 +26,14 @@ import Testing
             }
         }
     }
+
+    /// Part 2 of the pebble block: the collections line ends a pebble's page, under the privacy.
+    @Test func collectionsLast() {
+        #expect(PageBlocks.shown(words: "x", hasVoice: true, hasCollections: true)
+            == [.date, .note, .voice, .privacy, .collections])
+    }
+    @Test func noCollectionsNoLine() {
+        #expect(!PageBlocks.shown(words: "x", hasVoice: true, hasCollections: false).contains(.collections))
+        #expect(!PageBlocks.shown(words: "x", hasVoice: true).contains(.collections))
+    }
 }

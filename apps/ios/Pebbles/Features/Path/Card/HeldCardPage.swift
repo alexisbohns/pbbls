@@ -237,10 +237,12 @@ struct HeldCardPage: View {
         }
     }
 
-    /// What the page prints below the card: the date, the turn, the note, the voice, the privacy.
+    /// What the page prints below the card: the date, the turn, the note, the voice, the privacy, the
+    /// collections, then the pebble block.
     private func blocks(_ detail: MomentDetail, _ pebble: MomentDetail.Pebble) -> some View {
         HeldCardPageBlocks(detail: detail, pebble: pebble, turn: turn, voicePlayback: voicePlayback,
-                           pageWidth: pageWidth, turnDisabled: model.detail == nil)
+                           pageWidth: pageWidth, turnDisabled: model.detail == nil, domains: refs.domains,
+                           collectionGlyphs: collectionGlyphs, focus: $focus)
     }
 
     /// The card; `markLanding` below 1 only under the print, which it neither flies in nor focuses.
