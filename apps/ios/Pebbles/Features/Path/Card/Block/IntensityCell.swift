@@ -39,8 +39,7 @@ struct IntensityCell: View {
 /// The intensity figures, built from the Path rail's stones (`FlatStone`, as
 /// `CairnMark` and `DolmenMark` draw them), standing on a 1 pt pressed ground
 /// line, `figureGap` apart. The chosen figure is in the emotion's ink; the
-/// others are blind, pressed into the pulp: a shade fill 0.5 pt down and along,
-/// under a lip fill.
+/// others are blind, cut into the pulp (`PulpEngraving`).
 struct IntensityFigures: View {
     let chosen: ValenceSizeGroup?
     let ink: Color
@@ -49,7 +48,6 @@ struct IntensityFigures: View {
     private static let pebble = CGSize(width: 16, height: 7)
     private static let menhir = CGSize(width: 8, height: 19)
     private static let ground: CGFloat = 1
-    private static let press: CGFloat = 0.5
 
     /// `DolmenMark`'s stones, in its own points: two uprights stood on end, a capstone sunk onto them.
     private enum Dolmen {
@@ -89,10 +87,7 @@ struct IntensityFigures: View {
                 if BlockFigures.inks(group, chosen: chosen) {
                     draw(context, ink)
                 } else {
-                    var shade = context
-                    shade.translateBy(x: Self.press, y: Self.press)
-                    draw(shade, pulp.color(pulp.shade))
-                    draw(context, pulp.color(pulp.lip))
+                    PulpEngraving.engrave(in: context, pulp: pulp, draw: draw)
                 }
                 x += width + PebbleBlockLayout.figureGap
             }

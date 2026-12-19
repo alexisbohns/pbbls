@@ -75,16 +75,22 @@ struct PulpPalette: Equatable {
     let lip: UInt32
     /// The shadowed rim of a hollow.
     let shade: UInt32
+    /// The floor of a figure cut into a hollow: a step below the hollow toward the shade.
+    let groove: UInt32
+    /// The shadowed top wall of a figure cut into a hollow: darker than the shade.
+    let wall: UInt32
     /// The plain ink of values.
     let ink: UInt32
     /// The quieter ink (labels, the empty block's questions).
     let muted: UInt32
 
     static let light = PulpPalette(
-        face: 0xDED6C6, hollow: 0xD3CBBB, lip: 0xE9E3D6, shade: 0xB9B09E, ink: 0x3B342B, muted: 0x5A5247)
+        face: 0xDED6C6, hollow: 0xD3CBBB, lip: 0xE9E3D6, shade: 0xB9B09E, groove: 0xC6BDAA, wall: 0x9E9480,
+        ink: 0x3B342B, muted: 0x5A5247)
 
     static let dark = PulpPalette(
-        face: 0x34363A, hollow: 0x2C2D2F, lip: 0x3F4146, shade: 0x1F2022, ink: 0xE6E1D8, muted: 0xB5B0A7)
+        face: 0x34363A, hollow: 0x2C2D2F, lip: 0x3F4146, shade: 0x1F2022, groove: 0x252628, wall: 0x141516,
+        ink: 0xE6E1D8, muted: 0xB5B0A7)
 
     static func of(_ scheme: ColorScheme) -> PulpPalette {
         scheme == .dark ? .dark : .light

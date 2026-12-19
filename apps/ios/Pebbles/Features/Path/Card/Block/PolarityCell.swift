@@ -41,15 +41,14 @@ struct PolarityCell: View {
 
 /// The three polarity curves, `curvePitch` apart, top to bottom: a smooth bell
 /// (positive), a flat line with a centre dot (neutral), a sharp V (negative).
-/// The chosen curve is in the emotion's ink; the others are blind, pressed
-/// into the pulp: a shade stroke 0.5 pt down and along, under a lip stroke.
+/// The chosen curve is in the emotion's ink; the others are blind, cut into
+/// the pulp (`PulpEngraving`).
 struct PolarityCurves: View {
     let chosen: ValencePolarity?
     let ink: Color
     let pulp: PulpPalette
 
     private static let lineWidth: CGFloat = 1.6
-    private static let press: CGFloat = 0.5
     private static let dot: CGFloat = 2.2
 
     private static var size: CGSize {
@@ -67,10 +66,9 @@ struct PolarityCurves: View {
                 if BlockFigures.inks(polarity, chosen: chosen) {
                     draw(line, dot: dot, color: ink, in: context)
                 } else {
-                    var shade = context
-                    shade.translateBy(x: Self.press, y: Self.press)
-                    draw(line, dot: dot, color: pulp.color(pulp.shade), in: shade)
-                    draw(line, dot: dot, color: pulp.color(pulp.lip), in: context)
+                    PulpEngraving.engrave(in: context, pulp: pulp) { target, color in
+                        draw(line, dot: dot, color: color, in: target)
+                    }
                 }
             }
         }

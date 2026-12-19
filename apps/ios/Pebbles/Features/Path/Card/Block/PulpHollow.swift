@@ -23,6 +23,27 @@ struct PulpHollow: ViewModifier {
     }
 }
 
+/// A figure cut into the pulp, lit from above as the mock's debossed figures are:
+/// its top wall in shadow, its floor in the groove tone a step lower, and a lit
+/// lip under its foot. Three flat copies of the figure, nothing filtered.
+/// `draw` paints the figure in one colour.
+enum PulpEngraving {
+    /// How far the floor sits under the wall, and the lip under the floor.
+    private static let floorDrop: CGFloat = 0.9
+    private static let lipDrop: CGFloat = 1.6
+
+    static func engrave(in context: GraphicsContext, pulp: PulpPalette,
+                        draw: (GraphicsContext, Color) -> Void) {
+        var lip = context
+        lip.translateBy(x: 0, y: lipDrop)
+        draw(lip, pulp.color(pulp.lip))
+        draw(context, pulp.color(pulp.wall))
+        var floor = context
+        floor.translateBy(x: 0, y: floorDrop)
+        draw(floor, pulp.color(pulp.groove))
+    }
+}
+
 /// The block's raised slab: the pulp face with its fibre grain, the lip on the
 /// top and leading edges and the shade on the bottom and trailing ones, 1 pt each.
 /// A soft static drop shadow falls under it.
