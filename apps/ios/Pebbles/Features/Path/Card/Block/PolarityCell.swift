@@ -8,13 +8,18 @@ struct PolarityCell: View {
     let pulp: PulpPalette
 
     var body: some View {
+        // The curves stand beside the words but out of the layout: their stack (45 pt) is a
+        // point taller than the band's room, so they centre on the cell instead of growing it.
         HStack(alignment: .top, spacing: 8) {
             BlockCellText(cell: .polarity, content: content, valueInk: pulp.color(pulp.ink), pulp: pulp)
-            Spacer(minLength: 0)
-            PolarityCurves(chosen: content.polarity, ink: ink, pulp: pulp)
-                .accessibilityHidden(true)
+            Spacer(minLength: PebbleBlockLayout.curve.width)
         }
         .blockCell(.polarity, content, pulp: pulp)
+        .overlay(alignment: .trailing) {
+            PolarityCurves(chosen: content.polarity, ink: ink, pulp: pulp)
+                .padding(.trailing, PebbleBlockLayout.cellPadding)
+                .accessibilityHidden(true)
+        }
     }
 }
 

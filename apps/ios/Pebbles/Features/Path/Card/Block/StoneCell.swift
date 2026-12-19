@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The block's stone cell, two rows tall: an oval hollow `cellPadding` in, the
-/// pebble's real stone resting in it, centred. No label. On a bare moment the
+/// The block's stone cell, two rows tall: a wide oval hollow centred in it
+/// (`PebbleBlockLayout.oval`), the pebble's real stone resting in it bare, with
+/// no rings, centred. No label. On a bare moment the
 /// hollow is empty and says « Une pierre » in the muted ink.
 struct StoneCell: View {
     let content: PebbleBlockContent
@@ -14,21 +15,21 @@ struct StoneCell: View {
     private var locale: Locale { SpineStrings.appLocale }
 
     var body: some View {
+        let oval = PebbleBlockLayout.oval(column: column)
         ZStack {
             if let pebble, let valence = content.valence {
                 VersoStone(valence: valence, glyph: pebble.glyph, palette: palette, seed: StableHash.seed(pebble.id),
-                           size: PebbleBlockLayout.stoneSize(valence.sizeGroup, column: column))
+                           size: PebbleBlockLayout.stoneSize(valence.sizeGroup, column: column), rings: false)
             } else {
                 Text(PebbleBlockWords.stoneQuestion)
                     .spineType(.blockValue)
                     .foregroundStyle(pulp.color(pulp.muted))
                     .multilineTextAlignment(.center)
-                    .padding(PebbleBlockLayout.cellPadding)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(width: oval.width, height: oval.height)
         .pulpHollow(.oval, pulp: pulp)
-        .padding(PebbleBlockLayout.cellPadding)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .pulpHollow(.cell, pulp: pulp)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: PebbleBlockWords.accessibilityLabel(.stone, content, locale: locale)))

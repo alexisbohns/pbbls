@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// The block's domains cell: its label, then three round hollows in one row, a
-/// wax seal in each filled one and the domain's name centred under it,
-/// wrapping, never truncated. A pebble whose domains have not arrived yet (a
-/// seeded open) shows three blind hollows and keeps a line of names' height, so
-/// the box does not grow when they land; the seals and names fade in.
+/// The block's domains cell: its label, then one round hollow per domain in a
+/// row of three thirds, a wax seal in each and the domain's name centred under
+/// it, wrapping, never truncated. The empty block shows three blind hollows,
+/// and so does a pebble whose domains have not arrived yet (a seeded open),
+/// which also keeps a line of names' height, so the box does not grow when
+/// they land; the seals and names fade in.
 struct DomainsCell: View {
     let content: PebbleBlockContent
     let ink: Color
@@ -21,8 +22,17 @@ struct DomainsCell: View {
             BlockCellText(cell: .domains, content: content, valueInk: pulp.color(pulp.ink), pulp: pulp)
             HStack(alignment: .top, spacing: 0) {
                 ForEach(0..<PebbleBlockContent.maxDomains, id: \.self) { slot in
-                    self.slot(slot < content.domains.count ? content.domains[slot] : nil)
-                        .frame(maxWidth: .infinity)
+                    Group {
+                        if slot < content.domains.count {
+                            self.slot(content.domains[slot])
+                        } else if content.domains.isEmpty {
+                            self.slot(nil)
+                        } else {
+                            // A filled cell shows only its own seals; the slot keeps its third of the row.
+                            Color.clear.frame(height: 0)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
                 }
             }
             .animation(.easeOut(duration: 0.25), value: content.domains)

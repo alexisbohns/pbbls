@@ -25,12 +25,22 @@ struct PulpHollow: ViewModifier {
 
 /// The block's raised slab: the pulp face with its fibre grain, the lip on the
 /// top and leading edges and the shade on the bottom and trailing ones, 1 pt each.
+/// A soft static drop shadow falls under it.
 struct PulpSlab: View {
     let pulp: PulpPalette
+
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         PulpRelief(shape: .slab, top: pulp.lip, bottom: pulp.shade, face: pulp.face)
             .overlay { ObjectGrainLayer(kind: .fibre).clipShape(PulpShape(kind: .slab)) }
+            .background {
+                PulpShape(kind: .slab)
+                    .fill(pulp.color(pulp.face))
+                    .shadow(color: ObjectMaterials.hex(0x000000).opacity(scheme == .dark
+                                ? PebbleBlockLayout.shadowOpacityDark : PebbleBlockLayout.shadowOpacityLight),
+                            radius: PebbleBlockLayout.shadowRadius, y: PebbleBlockLayout.shadowY)
+            }
     }
 }
 
@@ -56,9 +66,8 @@ private struct PulpRelief: View {
     }
 }
 
-/// The block's shapes: the slab and the cells are rounded rectangles whose
-/// corners stay concentric (the slab's radius is the cell's plus the gap
-/// between them), the stone's hollow an oval, a seal's a circle.
+/// The block's shapes: the slab and the cells are rounded rectangles (the
+/// mock's 16 and 12 pt corners), the stone's hollow an oval, a seal's a circle.
 struct PulpShape: InsettableShape {
     enum Kind {
         case slab, cell, oval, round
@@ -71,7 +80,7 @@ struct PulpShape: InsettableShape {
         let rect = rect.insetBy(dx: inset, dy: inset)
         switch kind {
         case .slab:
-            let radius = PebbleBlockLayout.hollowRadius + PebbleBlockLayout.gap - inset
+            let radius = PebbleBlockLayout.boxRadius - inset
             return RoundedRectangle(cornerRadius: max(radius, 0), style: .continuous).path(in: rect)
         case .cell:
             let radius = PebbleBlockLayout.hollowRadius - inset

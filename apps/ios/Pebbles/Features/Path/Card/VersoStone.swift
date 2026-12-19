@@ -10,6 +10,8 @@ struct VersoStone: View {
     let seed: UInt32
     /// The stone's size; nil keeps the verso's (`CardLayout.versoStoneSize`).
     var size: CGSize?
+    /// False draws the stone bare, without its rings (the pebble block's hollow).
+    var rings = true
 
     private var sizeGroup: ValenceSizeGroup { valence.sizeGroup }
 
@@ -20,7 +22,7 @@ struct VersoStone: View {
         let geometry = StoneRingGeometry.forStone(valence, in: stone)
         let reach = (StoneMotion.Wave.reach[sizeGroup] ?? 5.6) * stone.width / SpineLayout.stoneWidth(sizeGroup)
         return ZStack {
-            if let geometry {
+            if let geometry, rings {
                 StoneRings(geometry: geometry, stone: stone, scale: frame.rings, still: frame.stillRings)
                 if !frame.waves.isEmpty {
                     StoneRipple(geometry: geometry, stone: stone, waves: frame.waves, reach: reach)
