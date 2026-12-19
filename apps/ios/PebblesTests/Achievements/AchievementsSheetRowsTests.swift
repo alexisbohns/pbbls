@@ -39,7 +39,7 @@ struct AchievementsSheetRowsTests {
         #expect(five.rows[2].sub == "Elio, year one" && five.rows[2].date == "Apr 10")
         #expect(five.rows[1].accessibilityLabel == "First pebble, Mara moves in, Mar 2")
         let six = sections[1]
-        #expect(six.rows.map(\.name) == ["Small", "Medium", "Large", "Lowlight", "Neutral", "Highlight"])
+        #expect(six.rows.map(\.name) == ["Small", "Medium", "Large", "Negative", "Neutral", "Positive"])
         #expect(six.rows[3].sub == "Gym, finally" && six.rows[3].date == "Mar 8")
         #expect(sections[2].note == "twenty-five of twenty-five" && sections[2].rows.first?.name == "The 25th")
         let outer = sections[3].rows

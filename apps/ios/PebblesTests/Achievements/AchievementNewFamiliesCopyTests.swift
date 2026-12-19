@@ -32,7 +32,7 @@ struct AchievementNewFamiliesCopyTests {
             == "Your pebbles have carried every feeling on the wheel.")
         let six = Self.record("complete-six-firsts", "set_complete", title: "The six firsts")
         #expect(six.localizedDescription(emotionName: nil, domainName: nil)
-            == "Small, medium and large; lowlight, neutral and highlight.")
+            == "Small, medium and large; negative, neutral and positive.")
         #expect(Self.record("complete-souls", "set_complete", title: nil)
             .localizedDescription(emotionName: nil, domainName: nil) == nil)
     }

@@ -24,14 +24,14 @@ extension AchievementsCopy {
         return SpineStrings.string("achievement.family.\(family).title", locale: locale)
     }
 
-    /// The app's words for the six firsts: Small · Medium · Large · Lowlight ·
-    /// Neutral · Highlight; one this build does not know reads "A first".
+    /// The app's words for the six firsts: Small · Medium · Large · Negative ·
+    /// Neutral · Positive; one this build does not know reads "A first".
     static func kind(_ kind: Page.StoneKind?, locale: Locale) -> String {
         switch kind {
         case .small, .medium, .large: SpineStrings.string("achievements.kind.\(kind?.rawValue ?? "")", locale: locale)
-        case .lowlight: SpineStrings.string("Lowlight", locale: locale)
+        case .lowlight: SpineStrings.string("Negative", locale: locale)
         case .neutral: SpineStrings.string("Neutral", locale: locale)
-        case .highlight: SpineStrings.string("Highlight", locale: locale)
+        case .highlight: SpineStrings.string("Positive", locale: locale)
         case nil: sheet("unknownFirst", locale: locale)
         }
     }

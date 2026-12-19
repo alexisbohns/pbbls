@@ -19,7 +19,7 @@ struct AchievementsSheetCopyTests {
         #expect(AchievementsCopy.sheet("firstFive", locale: Self.fr) == "Les cinq premières fois")
         #expect(AchievementsCopy.firstFiveTitle(.collection, locale: Self.en) == "First collection")
         #expect(AchievementsCopy.firstFiveTitle(nil, locale: Self.fr) == "Une première fois")
-        #expect(AchievementsCopy.kind(.lowlight, locale: Self.fr) == "Creux")
+        #expect(AchievementsCopy.kind(.lowlight, locale: Self.fr) == "Négatif")
         #expect(AchievementsCopy.kind(.large, locale: Self.en) == "Large")
         #expect(AchievementsCopy.kind(nil, locale: Self.en) == "A first")
         #expect(AchievementsCopy.ofWords(5, 5, locale: Self.en) == "five of five")

@@ -13,15 +13,15 @@ enum Valence: String, CaseIterable, Identifiable, Hashable {
 
     var label: LocalizedStringResource {
         switch self {
-        case .lowlightSmall:   return "Lowlight — small"
-        case .lowlightMedium:  return "Lowlight — medium"
-        case .lowlightLarge:   return "Lowlight — large"
+        case .lowlightSmall:   return "Negative — small"
+        case .lowlightMedium:  return "Negative — medium"
+        case .lowlightLarge:   return "Negative — large"
         case .neutralSmall:    return "Neutral — small"
         case .neutralMedium:   return "Neutral — medium"
         case .neutralLarge:    return "Neutral — large"
-        case .highlightSmall:  return "Highlight — small"
-        case .highlightMedium: return "Highlight — medium"
-        case .highlightLarge:  return "Highlight — large"
+        case .highlightSmall:  return "Positive — small"
+        case .highlightMedium: return "Positive — medium"
+        case .highlightLarge:  return "Positive — large"
         }
     }
 
@@ -145,13 +145,13 @@ extension Valence {
     /// made from.
     private var headlineWord: LocalizedStringResource {
         switch polarity {
-        case .lowlight:  return "Lowlight"
+        case .lowlight:  return "Negative"
         case .neutral:   return "Neutral"
-        case .highlight: return "Highlight"
+        case .highlight: return "Positive"
         }
     }
 
-    /// The size as one lowercase word, for the summary pill ("Highlight · week").
+    /// The size as one lowercase word, for the summary pill ("Positive · week").
     var spanWord: LocalizedStringResource {
         switch sizeGroup {
         case .small:  return "day"
@@ -168,13 +168,13 @@ extension Valence {
         }
     }
 
-    /// Polarity-only label used inside an option button ("Lowlight" / "Neutral" / "Highlight").
+    /// Polarity-only label used inside an option button ("Negative" / "Neutral" / "Positive").
     /// Use `label` when the size axis also matters (e.g. the collapsed form row).
     var shortLabel: LocalizedStringResource {
         switch polarity {
-        case .lowlight:  return "Lowlight"
+        case .lowlight:  return "Negative"
         case .neutral:   return "Neutral"
-        case .highlight: return "Highlight"
+        case .highlight: return "Positive"
         }
     }
 }
@@ -183,9 +183,9 @@ extension ValencePolarity {
     /// The word under the fan's column (D7).
     var axisLabel: LocalizedStringResource {
         switch self {
-        case .lowlight:  return "Lowlight"
+        case .lowlight:  return "Negative"
         case .neutral:   return "Neutral"
-        case .highlight: return "Highlight"
+        case .highlight: return "Positive"
         }
     }
 }

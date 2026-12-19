@@ -7467,74 +7467,6 @@
         }
       }
     },
-    "Highlight" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Highlight"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Temps fort"
-          }
-        }
-      }
-    },
-    "Highlight — large" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Highlight — large"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Temps fort · grand"
-          }
-        }
-      }
-    },
-    "Highlight — medium" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Highlight — medium"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Temps fort · moyen"
-          }
-        }
-      }
-    },
-    "Highlight — small" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Highlight — small"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Temps fort · petit"
-          }
-        }
-      }
-    },
     "Home" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9893,19 +9825,19 @@
         }
       }
     },
-    "Left to right: lowlight, neutral, highlight." : {
+    "Left to right: negative, neutral, positive." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Left to right: lowlight, neutral, highlight."
+            "value" : "Left to right: negative, neutral, positive."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De gauche \u00e0 droite : creux, neutre, temps fort."
+            "value" : "De gauche à droite : négatif, neutre, positif."
           }
         }
       }
@@ -10077,74 +10009,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "C'est bon"
-          }
-        }
-      }
-    },
-    "Lowlight" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lowlight"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Creux"
-          }
-        }
-      }
-    },
-    "Lowlight — large" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lowlight — large"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Creux · grand"
-          }
-        }
-      }
-    },
-    "Lowlight — medium" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lowlight — medium"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Creux · moyen"
-          }
-        }
-      }
-    },
-    "Lowlight — small" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lowlight — small"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Creux · petit"
           }
         }
       }
@@ -10468,6 +10332,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nom (facultatif)"
+          }
+        }
+      }
+    },
+    "Negative" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Negative"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Négatif"
+          }
+        }
+      }
+    },
+    "Negative — large" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Negative — large"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Négatif · grand"
+          }
+        }
+      }
+    },
+    "Negative — medium" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Negative — medium"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Négatif · moyen"
+          }
+        }
+      }
+    },
+    "Negative — small" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Negative — small"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Négatif · petit"
           }
         }
       }
@@ -14488,6 +14420,74 @@
         }
       }
     },
+    "Positive" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Positive"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Positif"
+          }
+        }
+      }
+    },
+    "Positive — large" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Positive — large"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Positif · grand"
+          }
+        }
+      }
+    },
+    "Positive — medium" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Positive — medium"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Positif · moyen"
+          }
+        }
+      }
+    },
+    "Positive — small" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Positive — small"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Positif · petit"
+          }
+        }
+      }
+    },
     "Privacy" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17753,13 +17753,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Small, medium and large; lowlight, neutral and highlight."
+            "value" : "Small, medium and large; negative, neutral and positive."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Petit, moyen et grand ; creux, neutre et temps fort."
+            "value" : "Petit, moyen et grand ; négatif, neutre et positif."
           }
         }
       }
