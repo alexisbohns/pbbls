@@ -148,3 +148,84 @@ enum ReferenceImage {
         }
     }
 }
+
+// MARK: - Hosted capture
+
+/// `ImageRenderer` cannot draw anything UIKit backs: a `List`, a `ScrollView`, a
+/// `NavigationStack` and its toolbar, a text field, a `Picker`. It paints a
+/// yellow "no" placeholder in their place. A screen made of those (every sheet
+/// with a nav bar) is captured instead from a real window: the view is hosted in
+/// a `UIHostingController`, laid out, and drawn with `drawHierarchy`. Same pins
+/// and PNG layout; the width is the 393 pt phone width and the type size is
+/// `.large` only. A screen that loads its own data in `.task` is
+/// not a fit: the capture would race the network.
+extension ReferenceImage {
+    /// The window's height: an iPhone 15's screen, so a full sheet reads as it does on the device.
+    static let hostedHeight: CGFloat = 852
+
+    /// Run-loop turns the hosted view gets to lay out and settle, 50 ms each. The toolbar's glass buttons
+    /// take a good second to stop moving: at 0.4 s the Cancel pill still differed between two recordings.
+    private static let settleTurns = 24
+
+    @MainActor
+    static func renderHosted<V: View>(
+        _ view: V, config: ReferenceConfig, locale: ReferenceLocale, height: CGFloat
+    ) -> CGImage? {
+        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else {
+            return nil
+        }
+        let content = view
+            .environment(\.colorScheme, config.scheme.colorScheme)
+            .environment(\.locale, Locale(identifier: locale.rawValue))
+            .environment(\.timeZone, TimeZone(identifier: "Europe/Paris") ?? .gmt)
+            .environment(\.dynamicTypeSize, config.dynamicType)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: ReferenceConfig.phoneWidth, height: height)
+        window.overrideUserInterfaceStyle = config.scheme.userInterfaceStyle
+        window.rootViewController = UIHostingController(rootView: content)
+        window.isHidden = false
+        defer { window.isHidden = true }
+        UIView.setAnimationsEnabled(false)
+        defer { UIView.setAnimationsEnabled(true) }
+        for _ in 0..<settleTurns {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+        }
+        window.layoutIfNeeded()
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        var image: CGImage?
+        UITraitCollection(userInterfaceStyle: config.scheme.userInterfaceStyle).performAsCurrent {
+            image = UIGraphicsImageRenderer(size: window.bounds.size, format: format).image { _ in
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }.cgImage
+        }
+        return image.flatMap(normalized)
+    }
+
+    /// `renderAndSave` for a screen `ImageRenderer` cannot draw: same output path,
+    /// same recording switch, same locale gate. A view that renders nothing is
+    /// still a failure.
+    @MainActor
+    static func renderHostedAndSave<V: View>(
+        _ view: V,
+        named name: String,
+        config: ReferenceConfig,
+        height: CGFloat = hostedHeight,
+        filePath: String = #filePath,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) {
+        let locale = ReferenceLocale.current
+        guard isRecording, config.runs(in: locale) else { return }
+        let url = outputURL(file: config.fileName(name, locale: locale), filePath: filePath)
+        guard let image = renderHosted(view, config: config, locale: locale, height: height) else {
+            Issue.record("\(name): the hosted capture produced no image (no window scene?)",
+                         sourceLocation: sourceLocation)
+            return
+        }
+        do {
+            try writePNG(image, to: url)
+        } catch {
+            Issue.record("\(name): could not write \(url.path): \(error)", sourceLocation: sourceLocation)
+        }
+    }
+}
