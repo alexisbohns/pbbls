@@ -44,13 +44,10 @@ struct HeldCardStill: View {
     }
 
     private func blocks(_ pebble: MomentDetail.Pebble) -> some View {
-        let dateline = CardDateline.text(detail.happenedAt, calendar: SpineCalendar.current,
-                                         locale: SpineStrings.dateLocale)
-        return VStack(spacing: CardLayout.blocksGap) {
+        VStack(spacing: CardLayout.blocksGap) {
             MomentPageBlocks(
-                dateline: dateline, datelineLabel: dateline + ", " + pebble.emotion.localizedName,
                 words: detail.description, hasVoice: detail.voice != nil, visibility: pebble.visibility,
-                turnDisabled: false, collections: pebble.collections,
+                collections: pebble.collections,
                 collectionGlyphs: HeldCardFixtures.collectionGlyphs
             ) {
                 if detail.voice != nil {

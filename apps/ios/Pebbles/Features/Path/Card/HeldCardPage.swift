@@ -232,7 +232,7 @@ struct HeldCardPage: View {
         }
     }
 
-    /// What the page prints below the card: the date, the note, the voice, the privacy, the
+    /// What the page prints below the card: the sharing row, the note, the voice, the
     /// collections, then the pebble block.
     private func blocks(_ detail: MomentDetail, _ pebble: MomentDetail.Pebble) -> some View {
         HeldCardPageBlocks(detail: detail, pebble: pebble, voicePlayback: voicePlayback,

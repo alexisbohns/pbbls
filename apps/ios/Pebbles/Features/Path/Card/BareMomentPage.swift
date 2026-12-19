@@ -3,11 +3,11 @@ import SwiftUI
 /// A moment with no pebble (part C2, Decision 6): its object at the top, the
 /// unsealed `CardRecto` the host hands in (the flight's `Flying` view, as a
 /// pebble's card is), then the page's blocks as for a pebble but with no
-/// privacy: the date row, the note, the voice; under them the empty
-/// pebble block, each cell asking its question (pebble block part 3), and last
+/// sharing row: the note, the voice; under them the empty
+/// pebble block, each cell asking its question, and last
 /// the call: **Make it a pebble** (Continue, under "You started this", with a
 /// draft), the page's one call to action, and "Add a few words" while the
-/// moment has none. The object carries the title and the photo; the date row
+/// moment has none. The object carries the title and the photo; the header
 /// the date.
 ///
 /// The blocks fade with the host's chrome and never fly. A completion's print
@@ -15,7 +15,7 @@ import SwiftUI
 /// object's frame (`BareMomentPageID.object`, `PrintStart`).
 ///
 /// VoiceOver: the object (the title focus lands there after the open), the
-/// date, the note, the voice, the empty block's cells, then the call's kicker
+/// note, the voice, the empty block's cells, then the call's kicker
 /// and buttons.
 struct BareMomentPage<Object: View>: View {
     let detail: MomentDetail
@@ -48,7 +48,7 @@ struct BareMomentPage<Object: View>: View {
     }
 }
 
-/// The bare page's blocks under its object: the date row, the note, the voice,
+/// The bare page's blocks under its object: the note, the voice,
 /// the empty pebble block and the call. On their own so the mark's print
 /// (`MarkPrint`) can fade them into the pebble's blocks while the object above
 /// stays put.
@@ -67,13 +67,9 @@ struct BareMomentBlocks: View {
     private var chrome: Double { host?.chrome ?? 1 }
 
     var body: some View {
-        // The time in the device's hour cycle, as a pebble's page prints it.
-        let dateline = CardDateline.text(detail.happenedAt, calendar: SpineCalendar.current,
-                                         locale: SpineStrings.dateLocale)
         VStack(spacing: CardLayout.blocksGap) {
-            MomentPageBlocks(dateline: dateline, datelineLabel: dateline, words: detail.description,
-                             hasVoice: detail.voice != nil && voicePlayback != nil, visibility: nil,
-                             turnDisabled: true) {
+            MomentPageBlocks(words: detail.description,
+                             hasVoice: detail.voice != nil && voicePlayback != nil, visibility: nil) {
                 if let voice = detail.voice, let voicePlayback {
                     MomentVoiceMachine(voice: voice, playback: voicePlayback, date: detail.happenedAt)
                         .id(voice.id)

@@ -6,15 +6,6 @@ import Foundation
 /// and region, as the Spine's seams and cards do). iOS's `MomentDetail` has no zone of its own, so
 /// "the moment's zone" is the device's, as on the Spine.
 enum CardDateline {
-    /// "Thursday, 8 October 2026 · 21:00": the full date, then the short time.
-    static func text(_ date: Date, calendar: Calendar, locale: Locale) -> String {
-        var day = Date.FormatStyle.dateTime.weekday(.wide).day().month(.wide).year()
-        day.calendar = gregorian(in: calendar)
-        day.timeZone = calendar.timeZone
-        day.locale = locale
-        return date.formatted(day) + " · " + time(date, calendar: calendar, locale: locale)
-    }
-
     /// The opened page's header: "Sam. 12 déc. 2026 · 20:30". The weekday and
     /// month abbreviated, the day and year, " · ", then the short time, the
     /// first letter capitalised in `locale` (French abbreviates in lowercase).

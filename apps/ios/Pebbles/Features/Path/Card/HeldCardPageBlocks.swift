@@ -25,15 +25,11 @@ struct HeldCardPageBlocks: View {
     @Environment(EmotionPaletteService.self) private var palettes
 
     var body: some View {
-        // The time in the device's hour cycle, as the Spine's rail prints it (`dateLocale`).
         let palette = palettes.palette(for: pebble.emotion.id)
         let width = CardLayout.cardWidth(available: pageWidth)
-        let dateline = CardDateline.text(detail.happenedAt, calendar: SpineCalendar.current,
-                                         locale: SpineStrings.dateLocale)
         VStack(spacing: CardLayout.blocksGap) {
-            MomentPageBlocks(dateline: dateline, datelineLabel: dateline + ", " + pebble.emotion.localizedName,
-                             words: detail.description, hasVoice: detail.voice != nil,
-                             visibility: pebble.visibility, turnDisabled: turnDisabled, collections: pebble.collections,
+            MomentPageBlocks(words: detail.description, hasVoice: detail.voice != nil,
+                             visibility: pebble.visibility, collections: pebble.collections,
                              collectionGlyphs: collectionGlyphs) {
                 if let voice = detail.voice {
                     MomentVoiceMachine(voice: voice, playback: voicePlayback, date: detail.happenedAt)
