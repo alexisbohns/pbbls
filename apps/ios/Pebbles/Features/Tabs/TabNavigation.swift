@@ -37,15 +37,19 @@ final class TabNavigation {
     }
 
     @ObservationIgnored private var pendingIntent: (tab: AppTab, intent: TabIntent)?
+    /// Bumped each time `go` stores an intent, so a root that is already showing
+    /// (where `.onAppear` does not re-fire) can observe it and take the intent.
+    private(set) var intentRevision = 0
 
     /// Switches to `tab` and leaves one intent for its root. Cross-tab
     /// presentation never writes another tab's stack (tabs spec §11); the
     /// destination root reads the intent on appear and acts on it once.
-    /// A `go` to the CURRENT tab with an intent relies on that root's
-    /// `.onAppear`, which `popToRoot` re-fires only when a child was pushed.
+    /// A `go` to the CURRENT tab with an intent also bumps `intentRevision`,
+    /// since that root's `.onAppear` re-fires only when a child was pushed.
     func go(_ tab: AppTab, intent: TabIntent? = nil) {
         if let intent {
             pendingIntent = (tab, intent)
+            intentRevision += 1
             popToRoot(tab) // the root is the only place that consumes it
         }
         if selected != tab { selected = tab } else if intent == nil { popToRoot(tab) }

@@ -64,6 +64,86 @@ struct HeldCardModelTests {
         #expect(model.detail?.id == fresh.id)
     }
 
+    @Test("isLoading is true while the latest fetch is in flight, false after it succeeds or throws")
+    func isLoadingDuringFetch() async throws {
+        let model = model()
+        let fresh = try detail()
+        #expect(!model.isLoading)
+        let seen = Calls()
+        await model.load {
+            seen.count = model.isLoading ? 1 : -1
+            return fresh
+        }
+        #expect(seen.count == 1)
+        #expect(!model.isLoading)
+        await model.load { throw Failure() }
+        #expect(!model.isLoading)
+
+        // Two overlapping loads: false only once the latest returns, whatever the order.
+        let firstGate = AsyncStream<Void>.makeStream()
+        let secondGate = AsyncStream<Void>.makeStream()
+        let started = Calls()
+        async let first: Void = model.load {
+            started.count += 1
+            for await _ in firstGate.stream { break }
+            return fresh
+        }
+        while started.count < 1 { await Task.yield() }
+        async let second: Void = model.load {
+            started.count += 1
+            for await _ in secondGate.stream { break }
+            return fresh
+        }
+        while started.count < 2 { await Task.yield() }
+        #expect(model.isLoading)
+        firstGate.continuation.yield()
+        firstGate.continuation.finish()
+        await first
+        #expect(model.isLoading)
+        secondGate.continuation.yield()
+        secondGate.continuation.finish()
+        await second
+        #expect(!model.isLoading)
+    }
+
+    @Test("a card save's hold ends with its reload, or at once when the save fails")
+    func printHold() async throws {
+        let model = model()
+        let fresh = try detail()
+        await model.load { fresh }
+        #expect(!model.printHeld)
+
+        // The save lands: the reload that follows ends the hold, together with isLoading.
+        model.holdPrint()
+        #expect(model.printHeld)
+        let seen = Calls()
+        await model.load {
+            seen.count = model.printHeld ? 1 : -1
+            return fresh
+        }
+        #expect(seen.count == 1)
+        #expect(!model.printHeld && !model.isLoading)
+
+        // A load already in flight when the hold starts is not the save's reload.
+        let gate = AsyncStream<Void>.makeStream()
+        let started = Calls()
+        async let earlier: Void = model.load {
+            started.count = 1
+            for await _ in gate.stream { break }
+            return fresh
+        }
+        while started.count == 0 { await Task.yield() }
+        model.holdPrint()
+        gate.continuation.yield()
+        gate.continuation.finish()
+        await earlier
+        #expect(model.printHeld)
+
+        // The save fails: no reload follows, the release ends the hold.
+        model.releasePrint()
+        #expect(!model.printHeld)
+    }
+
     @Test("a change calls the opener once and bumps the revision once, from the opener's tab")
     func changed() {
         let calls = Calls()

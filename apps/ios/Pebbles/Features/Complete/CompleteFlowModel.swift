@@ -30,6 +30,12 @@ final class CompleteFlowModel {
     /// An achievement check owed for the pebble just made. The success step's ceremony plays first,
     /// so the unlock card lands on the rested page, not over Act 1 (#1691); the view takes it once.
     private(set) var achievementCheckPending = false
+    /// The success step's phase: the ceremony, then the card. Forward only.
+    private(set) var successPhase: SuccessPhase = .ceremony
+    /// The card picker's state, created at success. Never part of the draft or its autosave.
+    private(set) var cardChoice: CardChoiceModel?
+    /// Words were saved from the ceremony: the card phase rereads the moment once.
+    private(set) var contentStale = false
 
     private let haptic: @MainActor (TapHaptic) -> Void
 
@@ -170,12 +176,35 @@ final class CompleteFlowModel {
 
     /// The success step's ceremony plays the haptic (#1691), so this one is silent. `quiet` (a
     /// high-distress pebble) stays on the signature so the ceremony and the flow agree on it.
-    func succeed(with result: CompletionResult, quiet: Bool = false) {
+    func succeed(with result: CompletionResult, cardChoice: CardChoiceModel, quiet: Bool = false) {
         // A quiet (high-distress) pebble stays free of any achievement moment.
         achievementCheckPending = !quiet
         isCompleting = false
         completed = result
+        self.cardChoice = cardChoice
         step = .success
+    }
+
+    // MARK: Card phase
+
+    /// The ceremony's Continue, once the page is in: on to "Its card". Silent (the picker plays its
+    /// own feedback), and a no-op before a success or once there.
+    func showCard() {
+        guard step == .success, successPhase == .ceremony, cardChoice != nil else { return }
+        successPhase = .card
+    }
+
+    /// Words saved from the ceremony's "Add a few words": the flow's snapshot no longer holds them.
+    func momentEdited() {
+        contentStale = true
+    }
+
+    /// The way out after the card is confirmed.
+    func exit(landing: CompleteLanding, momentId: UUID) -> CompleteExit {
+        switch landing {
+        case .openOnPath: return .dismissAndOpen(momentId)
+        case .stayOnHost: return .dismiss
+        }
     }
 
     func fail(_ message: String) {

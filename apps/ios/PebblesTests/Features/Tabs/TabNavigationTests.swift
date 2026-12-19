@@ -189,6 +189,19 @@ struct TabNavigationHomeTests {
         #expect(nav.takeIntent(for: .path) == nil)
     }
 
+    @Test("an intent to the current tab bumps the revision once; a go without one does not")
+    func intentRevisionBumps() {
+        let nav = TabNavigation()
+        nav.select(.path)
+        let id = UUID(uuidString: "33333333-3333-3333-3333-333333333333")!
+        #expect(nav.intentRevision == 0)
+        nav.go(.path, intent: .openMoment(id))
+        #expect(nav.intentRevision == 1)
+        #expect(nav.peekIntent(for: .path) == .openMoment(id))
+        nav.go(.path)
+        #expect(nav.intentRevision == 1)
+    }
+
     @Test func peekingLeavesTheIntentForTheConsumer() {
         let nav = TabNavigation()
         nav.go(.you, intent: .carveGlyph)

@@ -7,8 +7,9 @@ import os
 /// comes in under it: the name, "+N karma", the week, then three rows that each
 /// edit the finished pebble: collection and visibility through `complete_pebble`
 /// (keyed on moment and caller, so a second call is an edit), words through
-/// `save_moment` (the edit sheet). Continue becomes Done in place (D6); Done
-/// returns to the origin, Record another starts a fresh capture.
+/// `save_moment` (the edit sheet). The capsule reads Continue throughout: the
+/// second Continue goes on to "Its card" (moment objects, Decision 8); Record
+/// another starts a fresh capture and skips the card.
 /// A high-distress pebble stays quiet: no karma line, a calm sentence and a
 /// way to support instead (#1551).
 struct CompleteRicherStep: View {
@@ -23,6 +24,8 @@ struct CompleteRicherStep: View {
     /// Nil when the host cannot start another capture (the held card).
     let onRecordAnother: (() -> Void)?
     let onEdited: () -> Void
+    /// Words saved from "Add a few words": the flow's card snapshot is stale.
+    var onWordsAdded: () -> Void = {}
     /// Reference renders only: ImageRenderer draws neither ScrollView content
     /// nor Menus, so `false` also draws the two menu rows as plain rows.
     var scrolls = true
@@ -56,6 +59,7 @@ struct CompleteRicherStep: View {
     init(momentId: UUID, name: String?, happenedAt: Date?, result: CompletionResult, draft: CompleteDraft,
          hasWords: Bool, onExit: @escaping () -> Void, onSettled: @escaping () -> Void = {},
          onRecordAnother: (() -> Void)?, onEdited: @escaping () -> Void,
+         onWordsAdded: @escaping () -> Void = {},
          scrolls: Bool = true, frozen: StoneCeremonyFreeze? = nil) {
         self.momentId = momentId
         self.scrolls = scrolls
@@ -67,6 +71,7 @@ struct CompleteRicherStep: View {
         self.onSettled = onSettled
         self.onRecordAnother = onRecordAnother
         self.onEdited = onEdited
+        self.onWordsAdded = onWordsAdded
         _collectionId = State(initialValue: draft.collectionId)
         _visibility = State(initialValue: draft.visibility)
         _hasWords = State(initialValue: hasWords)
@@ -142,6 +147,7 @@ struct CompleteRicherStep: View {
         .sheet(item: $words) { detail in
             EditMomentSheet(detail: detail, onSaved: {
                 hasWords = true
+                onWordsAdded()
                 onEdited()
             })
         }
@@ -300,10 +306,11 @@ struct CompleteRicherStep: View {
 
     // MARK: Bar
 
-    /// One capsule from the pause to the end (D6): Continue, which becomes Done in place.
-    /// A quiet pebble's Get support sits under it at the pause, then cross-fades to above Done, with
-    /// no instant where neither shows; Record another takes the slot under it. Every spot is held, so
-    /// nothing moves.
+    /// One capsule from the pause to the end (D6): Continue, and Continue again once the page is in
+    /// (moment objects, Decision 8: the second goes on to "Its card").
+    /// A quiet pebble's Get support sits under it at the pause, then cross-fades to above the second
+    /// Continue, with no instant where neither shows; Record another takes the slot under it. Every
+    /// spot is held, so nothing moves.
     private func bar(frame: StoneCeremonyFrame, accepts: Bool) -> some View {
         VStack(spacing: Spacing.xs) {
             if quiet {
@@ -315,13 +322,10 @@ struct CompleteRicherStep: View {
                     .accessibilityHidden(!shown)
             }
             Button(action: continueOrDone) {
-                ZStack {
-                    Text("Continue").opacity(1 - frame.buttonLabel)
-                    Text("Done").opacity(frame.buttonLabel)
-                }
+                // Both labels read Continue, so the D6 morph is a no-op and the capsule never changes.
+                Text("Continue")
             }
             .buttonStyle(PebblesPrimaryButtonStyle())
-            .accessibilityLabel(accepts ? Text("Done") : Text("Continue"))
             .opacity(frame.buttonOpacity)
             // Nothing draws until Continue fades in, so VoiceOver meets it then.
             .accessibilityHidden(frame.buttonOpacity == 0)
@@ -354,7 +358,7 @@ struct CompleteRicherStep: View {
         .padding(.vertical, Spacing.sm)
     }
 
-    /// Continue until the page is in, which only lands it if Act 2 is already playing; then Done.
+    /// Continue until the page is in, which only lands it if Act 2 is already playing; then on to the card.
     private func continueOrDone() {
         guard let driver else { return }
         if driver.ceremony.acceptsRicherInput(at: .now) {

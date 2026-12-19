@@ -24,6 +24,14 @@ struct CompleteFlowView: View {
     /// "Record another" on the end screen; nil where the host cannot start a
     /// fresh capture (the held card, Home's chained Complete).
     var onRecordAnother: (() -> Void)?
+    /// Where "Looks good" lands (plan Decision 10): the Path's held card, or
+    /// nowhere for the held card itself, whose print is the landing.
+    var landing: CompleteLanding = .openOnPath
+    /// A changed card's save starts, and fails or is cancelled. On success
+    /// `onCompleted` reloads the host instead. The held card holds its print
+    /// on these, since ✕ can dismiss the cover while the save runs.
+    var onCardSaveStarted: () -> Void = {}
+    var onCardSaveFailed: () -> Void = {}
 
     @Environment(SupabaseService.self) private var supabase
     @Environment(ReferenceDataService.self) private var refs
@@ -31,6 +39,7 @@ struct CompleteFlowView: View {
     @Environment(KarmaNotificationService.self) private var karma
     @Environment(AchievementsService.self) private var achievements
     @Environment(CompleteDraftStore.self) private var drafts
+    @Environment(TabNavigation.self) private var nav
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.displayScale) private var displayScale
     @Environment(\.dismiss) private var dismiss
@@ -111,18 +120,7 @@ struct CompleteFlowView: View {
     private var stepBody: some View {
         Group {
             if model.step == .success, let result = model.completed {
-                CompleteRicherStep(
-                    momentId: momentId,
-                    name: momentName,
-                    happenedAt: momentHappenedAt,
-                    result: result,
-                    draft: model.draft,
-                    hasWords: momentHasWords,
-                    onExit: { dismiss() },
-                    onSettled: fireAchievementCheck,
-                    onRecordAnother: onRecordAnother,
-                    onEdited: { onCompleted(momentId) }
-                )
+                successBody(result)
             } else {
                 RecordStepScaffold(
                     title: model.step.title,
@@ -154,6 +152,37 @@ struct CompleteFlowView: View {
             insertion: model.step == .success ? .opacity : slide,
             removal: model.isCompleting ? .opacity : slideOut
         )
+    }
+
+    /// The ceremony, then "Its card" (plan Decision 3). The phases cross-fade in place: no movement,
+    /// so Reduce Motion needs nothing more.
+    private func successBody(_ result: CompletionResult) -> some View {
+        ZStack {
+            if model.successPhase == .card, let choice = model.cardChoice {
+                MomentCardPicker(model: choice, context: cardContext, onDone: leaveAfterCard)
+                    .task { await refreshCardContent(choice) }
+                    .transition(.opacity)
+            } else {
+                CompleteRicherStep(
+                    momentId: momentId,
+                    name: momentName,
+                    happenedAt: momentHappenedAt,
+                    result: result,
+                    draft: model.draft,
+                    hasWords: momentHasWords,
+                    // The owed check fires when the ceremony comes to rest (`onSettled`), so an unlock
+                    // can still land on the card phase; "Looks good", ✕ and the flow's disappearance
+                    // only fire it if it is still owed.
+                    onExit: { model.showCard() },
+                    onSettled: fireAchievementCheck,
+                    onRecordAnother: onRecordAnother,
+                    onEdited: { onCompleted(momentId) },
+                    onWordsAdded: { model.momentEdited() }
+                )
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.28), value: model.successPhase)
     }
 
     private var valenceSubtitle: LocalizedStringResource? {
@@ -253,10 +282,8 @@ struct CompleteFlowView: View {
             if let owner = supabase.session?.user.id {
                 RecentDomains().record(model.draft.domainIds, owner: owner)
             }
-            model.succeed(
-                with: CompletionResult(pebbleId: pebbleId, karmaDelta: karmaDelta, glyph: resolved, skin: skin),
-                quiet: quiet
-            )
+            let result = CompletionResult(pebbleId: pebbleId, karmaDelta: karmaDelta, glyph: resolved, skin: skin)
+            model.succeed(with: result, cardChoice: cardChoice(result: result, service: service), quiet: quiet)
             onCompleted(momentId)
         } catch {
             logger.error("complete_pebble failed: \(error.localizedDescription, privacy: .private)")
@@ -316,6 +343,69 @@ struct CompleteFlowView: View {
         } catch {
             logger.warning("karma read failed: \(error.localizedDescription, privacy: .private)")
             return nil
+        }
+    }
+}
+
+// MARK: - Its card (moment objects, plan Decisions 4, 6, 9, 10)
+
+extension CompleteFlowView {
+
+    /// "Its card" opens on the model the pebble now draws: the kept skin, resolved so a stored model
+    /// the moment no longer meets opens on its proposal, as the Path draws it. A changed choice is a
+    /// second `complete_pebble` call carrying only `moment_id` and `skin`; it reloads the host and
+    /// nothing else: no karma notice, no achievement check, no recent domains, no autosave.
+    private func cardChoice(result: CompletionResult, service: MomentsService) -> CardChoiceModel {
+        let snapshot = flowSnapshot(result: result, skin: result.skin)
+        let drawn = MomentObjects.resolve(result.skin, for: snapshot).slug
+        let reload = onCompleted
+        let started = onCardSaveStarted
+        let failed = onCardSaveFailed
+        let id = momentId
+        return CardChoiceModel(momentId: id, snapshot: snapshot, drawn: drawn) { payload in
+            await MainActor.run { started() }
+            do {
+                _ = try await service.completePebble(payload)
+            } catch {
+                // CardChoiceModel logs the failure; the host's hold must not outlive it.
+                await MainActor.run { failed() }
+                throw error
+            }
+            await MainActor.run { reload(id) }
+        }
+    }
+
+    /// Words saved from the ceremony: the flow's snapshot misses them, so the moment is read once and
+    /// the row follows it; the flow's snapshot shows until it lands (plan Decision 4).
+    private func refreshCardContent(_ choice: CardChoiceModel) async {
+        guard model.contentStale else { return }
+        do {
+            let detail = try await MomentsService(client: supabase.client).moment(id: momentId)
+            choice.replaceSnapshot(MomentObjectSnapshot(summary: MomentSummary(detail: detail), ratio: nil))
+        } catch {
+            logger.warning("card content reread failed: \(error.localizedDescription, privacy: .private)")
+        }
+    }
+
+    /// The picker's context: the draft's emotion and the reference cache's souls.
+    private var cardContext: MomentObjectContext {
+        let palette = model.draft.emotionId.flatMap { palettes.palette(for: $0) }
+        let names = Dictionary(refs.souls.map { ($0.id.uuidString.lowercased(), $0.name) },
+                               uniquingKeysWith: { first, _ in first })
+        let glyphs = Dictionary(refs.souls.map { ($0.id.uuidString.lowercased(), $0.glyph.strokes) },
+                                uniquingKeysWith: { first, _ in first })
+        return MomentObjectContext(palette: palette, soulNames: names, soulGlyphs: glyphs, soulOrder: [])
+    }
+
+    /// "Looks good" saved or kept: leave, then land where the host asked. A save that finishes after ✕
+    /// keeps what it saved and lands nowhere (plan Decision 9).
+    private func leaveAfterCard() {
+        guard !model.isClosing else { return }
+        fireAchievementCheck()
+        let exit = model.exit(landing: landing, momentId: momentId)
+        dismiss()
+        if case .dismissAndOpen(let id) = exit {
+            nav.go(.path, intent: .openMoment(id))
         }
     }
 }
