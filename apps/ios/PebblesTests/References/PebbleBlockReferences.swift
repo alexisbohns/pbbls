@@ -55,6 +55,21 @@ extension References {
                 named: "block-long-domains-ax5", config: ReferenceConfig(scheme: .paper))
         }
 
+        /// The bare moment's block (part 3): the empty box asking to be filled, with no palette yet.
+        @Test(arguments: ReferenceScheme.allCases)
+        func empty(scheme: ReferenceScheme) {
+            ReferenceImage.renderAndSave(BlockStill(detail: HeldCardFixtures.f4, palette: nil), named: "block-empty",
+                                         config: ReferenceConfig(scheme: scheme))
+        }
+
+        /// Accessibility size 5, one scheme: the empty block reads whole words.
+        @Test
+        func emptyLargestType() {
+            ReferenceImage.renderAndSave(
+                BlockStill(detail: HeldCardFixtures.f4, palette: nil).environment(\.dynamicTypeSize, .accessibility5),
+                named: "block-empty-ax5", config: ReferenceConfig(scheme: .paper))
+        }
+
         /// Right to left, one scheme: the stone leads on the right.
         @Test
         func rightToLeft() {
