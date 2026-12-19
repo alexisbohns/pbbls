@@ -78,7 +78,7 @@ struct HeldCardStill: View {
     }
 
     private var menu: [PebblesMenuItem] {
-        HeldCardMenu.items(hasPebble: detail.pebble != nil, editMoment: {}, editPebble: {}, changeCard: {},
-                           delete: {})
+        HeldCardMenu.items(hasPebble: detail.pebble != nil, shareURL: nil, share: { _ in }, editMoment: {},
+                           editPebble: {}, changeCard: {}, delete: {})
     }
 }

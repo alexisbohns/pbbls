@@ -48,4 +48,19 @@ struct CardDatelineTests {
         #expect(CardDateline.text(date, calendar: newYork, locale: Locale(identifier: "fr_FR"))
             == "jeudi 8 octobre 2026 · 15:00")
     }
+
+    private let saturday = ISO8601Flexible.parse("2026-12-12T19:30:00Z")
+
+    @Test("the header, in French: the short weekday capitalised, the day, the short month, the year, the time")
+    func headerFrench() throws {
+        #expect(CardDateline.header(try #require(saturday), calendar: try paris(), locale: Locale(identifier: "fr_FR"))
+            == "Sam. 12 déc. 2026 · 20:30")
+    }
+
+    // The English string is what this ICU prints for these styles (2026-12-19), pinned.
+    @Test("the header, in British English")
+    func headerEnglish() throws {
+        #expect(CardDateline.header(try #require(saturday), calendar: try paris(), locale: Locale(identifier: "en_GB"))
+            == "Sat, 12 Dec 2026 · 20:30")
+    }
 }

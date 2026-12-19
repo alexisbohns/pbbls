@@ -18,7 +18,8 @@ struct HeldCardMenuTests {
     @Test("a pebble's menu: edit moment, edit pebble, change card, an orange delete last")
     func pebble() {
         let calls = Calls()
-        let items = HeldCardMenu.items(hasPebble: true, editMoment: { calls.names.append("moment") },
+        let items = HeldCardMenu.items(hasPebble: true, shareURL: nil, share: { _ in },
+                                       editMoment: { calls.names.append("moment") },
                                        editPebble: { calls.names.append("pebble") },
                                        changeCard: { calls.names.append("card") },
                                        delete: { calls.names.append("delete") })
@@ -30,8 +31,30 @@ struct HeldCardMenuTests {
 
     @Test("a bare moment's menu: edit moment and delete")
     func bare() {
-        let items = HeldCardMenu.items(hasPebble: false, editMoment: {}, editPebble: {},
+        let items = HeldCardMenu.items(hasPebble: false, shareURL: nil, share: { _ in }, editMoment: {}, editPebble: {},
                                        changeCard: {}, delete: {})
         #expect(items.map(english) == ["Edit moment", "Delete"])
+    }
+
+    @Test("a public pebble's menu opens with Share, which hands its link to the page")
+    func publicPebbleSharesFirst() throws {
+        let link = try #require(URL(string: "https://pbbls.app/p/x"))
+        let calls = Calls()
+        var shared: [URL] = []
+        let items = HeldCardMenu.items(hasPebble: true, shareURL: link, share: { shared.append($0) },
+                                       editMoment: { calls.names.append("moment") }, editPebble: {},
+                                       changeCard: {}, delete: {})
+        #expect(items.map(english) == ["Share", "Edit moment", "Edit pebble", "Change card", "Delete"])
+        #expect(items.map(\.isDestructive) == [false, false, false, false, true])
+        items.first?.action()
+        #expect(shared == [link])
+        #expect(calls.names.isEmpty)
+    }
+
+    @Test("a private pebble's menu has no Share")
+    func privatePebbleHasNoShare() {
+        let items = HeldCardMenu.items(hasPebble: true, shareURL: nil, share: { _ in }, editMoment: {},
+                                       editPebble: {}, changeCard: {}, delete: {})
+        #expect(!items.map(english).contains("Share"))
     }
 }

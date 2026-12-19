@@ -15,6 +15,18 @@ enum CardDateline {
         return date.formatted(day) + " · " + time(date, calendar: calendar, locale: locale)
     }
 
+    /// The opened page's header: "Sam. 12 déc. 2026 · 20:30". The weekday and
+    /// month abbreviated, the day and year, " · ", then the short time, the
+    /// first letter capitalised in `locale` (French abbreviates in lowercase).
+    static func header(_ date: Date, calendar: Calendar, locale: Locale) -> String {
+        var day = Date.FormatStyle.dateTime.weekday(.abbreviated).day().month(.abbreviated).year()
+        day.calendar = gregorian(in: calendar)
+        day.timeZone = calendar.timeZone
+        day.locale = locale
+        let line = date.formatted(day) + " · " + time(date, calendar: calendar, locale: locale)
+        return line.prefix(1).capitalized(with: locale) + line.dropFirst()
+    }
+
     /// The bare page's kicker (#1146 §Bare page): the full weekday, the day
     /// and the month ("Sunday 11 October", "dimanche 11 octobre"), and the
     /// short time, set in small caps by the view with " · " between.

@@ -307,6 +307,7 @@ struct HeldCardPage: View {
 
     private var menuItems: [PebblesMenuItem] {
         HeldCardMenu.items(hasPebble: model.detail?.pebble != nil,
+                           shareURL: nil, share: { _ in },   // the top bar still carries Share until the header lands
                            editMoment: { isPresentingEditMoment = true },
                            editPebble: { isPresentingEditPebble = true },
                            changeCard: openCardChoice,
