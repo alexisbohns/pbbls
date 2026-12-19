@@ -25,4 +25,14 @@ import Testing
         _ = WaxSealImage.image(domain: HeldCardFixtures.friends, strokes: nil, side: 33, scale: 3)
         #expect(WaxSealImage.renders == before + 2)
     }
+
+    @Test func glyphArrivingLaterRendersAfresh() {
+        let strokes = [GlyphStroke(d: "M 40,160 L 100,40 L 160,160 Z", width: 6)]
+        let before = WaxSealImage.renders
+        _ = WaxSealImage.image(domain: HeldCardFixtures.growth, strokes: nil, side: 33, scale: 2)
+        _ = WaxSealImage.image(domain: HeldCardFixtures.growth, strokes: strokes, side: 33, scale: 2)
+        #expect(WaxSealImage.renders == before + 2)
+        _ = WaxSealImage.image(domain: HeldCardFixtures.growth, strokes: strokes, side: 33, scale: 2)
+        #expect(WaxSealImage.renders == before + 2)
+    }
 }

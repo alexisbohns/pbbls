@@ -78,7 +78,8 @@ struct WaxSealArt: View {
             let origin = CGPoint(x: centre.x - glyphSide / 2, y: centre.y - glyphSide / 2)
             for (offset, ink) in [(-Self.press, Self.rim), (Self.press, Self.deep)] {
                 for stroke in strokes {
-                    let path = SVGPath.path(from: stroke.d).applying(
+                    guard let parsed = SVGPathParser.parse(stroke.d) else { continue }
+                    let path = Path(parsed).applying(
                         CGAffineTransform(scaleX: scale, y: scale)
                             .concatenating(CGAffineTransform(translationX: origin.x + offset, y: origin.y + offset)))
                     context.stroke(path, with: .color(ink),
@@ -90,7 +91,7 @@ struct WaxSealArt: View {
     }
 }
 
-/// The wax seals as images, rendered once per (domain, side, scale) and kept,
+/// The wax seals as images, rendered once per (domain, glyph, side, scale) and kept,
 /// so the block never redraws a seal's lighting. Made in a view's body, never
 /// inside a `Canvas` closure. A failed render is remembered as nil and logged
 /// once, the `PostmarkNoiseImage` rule.
@@ -98,6 +99,9 @@ struct WaxSealArt: View {
 enum WaxSealImage {
     private struct Key: Hashable {
         let domain: UUID
+        /// The glyph is in the key: a seal drawn before the domains load has
+        /// none, and must not stand in for the one drawn once they have.
+        let strokes: [GlyphStroke]?
         let side: CGFloat
         let scale: CGFloat
     }
@@ -109,7 +113,7 @@ enum WaxSealImage {
     static private(set) var renders = 0
 
     static func image(domain: UUID, strokes: [GlyphStroke]?, side: CGFloat, scale: CGFloat) -> Image? {
-        let key = Key(domain: domain, side: side, scale: scale)
+        let key = Key(domain: domain, strokes: strokes, side: side, scale: scale)
         if let cached = cache[key] { return cached }
         renders += 1
         let renderer = ImageRenderer(content: WaxSealArt(seed: UInt64(StableHash.seed(domain)), strokes: strokes)
