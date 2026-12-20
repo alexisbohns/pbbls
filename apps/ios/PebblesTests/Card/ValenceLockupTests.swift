@@ -15,15 +15,15 @@ struct ValenceLockupTests {
 
     // swiftlint:disable:next large_tuple
     static let expected: [(Valence, String, Bool, LockupRank, String, LockupInk)] = [
-        (.highlightLarge, "Highlight", false, .large, "OF MY MONTH", .stoneRamp),
-        (.highlightMedium, "Highlight", false, .medium, "OF MY WEEK", .stoneRamp),
-        (.highlightSmall, "Highlight", true, .small, "OF MY DAY", .stoneRamp),
+        (.highlightLarge, "Positive", false, .large, "OF MY MONTH", .stoneRamp),
+        (.highlightMedium, "Positive", false, .medium, "OF MY WEEK", .stoneRamp),
+        (.highlightSmall, "Positive", true, .small, "OF MY DAY", .stoneRamp),
         (.neutralLarge, "Neutral", false, .large, "OF MY MONTH", .primary),
         (.neutralMedium, "Neutral", false, .medium, "OF MY WEEK", .primary),
         (.neutralSmall, "Neutral", true, .small, "OF MY DAY", .primary),
-        (.lowlightLarge, "Lowlight", false, .large, "OF MY MONTH", .ink),
-        (.lowlightMedium, "Lowlight", false, .medium, "OF MY WEEK", .ink),
-        (.lowlightSmall, "Lowlight", true, .small, "OF MY DAY", .ink)
+        (.lowlightLarge, "Negative", false, .large, "OF MY MONTH", .ink),
+        (.lowlightMedium, "Negative", false, .medium, "OF MY WEEK", .ink),
+        (.lowlightSmall, "Negative", true, .small, "OF MY DAY", .ink)
     ]
 
     @Test("every valence maps to the record flow's lockup")

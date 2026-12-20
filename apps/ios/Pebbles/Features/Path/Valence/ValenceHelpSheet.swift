@@ -39,7 +39,7 @@ struct ValenceHelpSheet: View {
                 .clipped()
             VStack(alignment: .leading, spacing: Spacing.xs) {
                 line("Two questions, one stone.")
-                line("Left to right: lowlight, neutral, highlight.")
+                line("Left to right: negative, neutral, positive.")
                 line("Bottom to top: did it fill your day, your week, your month? Bigger moment, bigger stone.")
                 line("No wrong stone. You can change it later.")
             }

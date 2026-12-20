@@ -2161,3 +2161,14 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** Old pebbles change look on the update (anti-goal of the 2026-12-14 spec dropped by the maintainer). On read paths a photo always reads as `instant`: `old-print` and the domain-picked `tag` come only from a saved proposal or a choice. Every moment on the Path becomes an object, so the Path holds more rasters than stack 2 measured: measure a dense week on the device. Android and web are unchanged (they draw no models); when they do, they follow this fallback, not the classic one.
 - **Supersedes / Superseded-by:** supersedes the fallback rule of "2026-12-16 — A pebble's `skin` is its card model slug; every reader falls back to the classic card" (the column, the registry and the tolerance to unknown slugs stand).
 - **Refs:** #1751, `docs/superpowers/specs/2026-12-14-ios-moment-objects-design.md` (amended 2026-12-17), `docs/superpowers/plans/2026-12-14-moment-objects-choosing.md`, `docs/superpowers/plans/2026-12-14-moment-objects-path.md`.
+
+## 2026-12-19 — Polarity is named positive, neutral, negative (iOS first)
+
+- **Status:** taken
+- **Scope:** ios
+- **Context:** The three polarities were worded "Highlight / Neutral / Lowlight" in English and « Temps fort / Neutre / Creux » in French. The pebble block's polarity cell has to name them for a reader who has never seen the picker, and « creux » (a hollow) reads as a place, not as a feeling.
+- **Decision:** On iOS the polarity reads **Positive / Neutral / Negative** (« Positif / Neutre / Négatif »), in the picker's option labels (`Positive — small`, « Positif · petit »), the fan's headline and axis words, the help line, and the "six firsts" sheet and ceremony. The stored values stay `lowlight` / `neutral` / `highlight`, as do the `ValencePolarity` case names, the `Valence` cases and the asset names.
+- **Why:** Plain words every reader gets, and the stored values stay as they are, so no schema, RPC or payload changes. The photo filter's "Highlights" is a different word and stays.
+- **Consequences:** Web and Android keep the old words until they rename in their own issues, so the three surfaces say different words for the same value in the meantime. The stones' material names (gem, river pebble, lava stone; `path.spine.stone.*`) are not polarity words and stay.
+- **Supersedes / Superseded-by:** none.
+- **Refs:** `docs/superpowers/specs/2026-12-19-ios-pebble-block-design.md`, `docs/superpowers/plans/2026-12-19-ios-pebble-block.md`.
