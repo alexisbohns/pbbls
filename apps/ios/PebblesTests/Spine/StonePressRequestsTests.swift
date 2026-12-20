@@ -58,10 +58,4 @@ struct StonePressRequestsTests {
         #expect(one.seq == 1 && two.seq == 2 && two.still)
         #expect(one.elapsed(at: start.addingTimeInterval(0.25)) == 0.25)
     }
-
-    @Test("a card face turns to the other")
-    func face() {
-        #expect(CardFace.recto.other == .verso && CardFace.verso.other == .recto)
-        #expect(CardFace(rawValue: "verso") == .verso)
-    }
 }

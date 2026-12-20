@@ -2,8 +2,8 @@ import SwiftUI
 
 /// A moment with no pebble (part C2, Decision 6): its object at the top, the
 /// unsealed `CardRecto` the host hands in (the flight's `Flying` view, as a
-/// pebble's card is), then the page's blocks as for a pebble but with no turn
-/// and no privacy: the date row, the note, the voice; under them the empty
+/// pebble's card is), then the page's blocks as for a pebble but with no
+/// privacy: the date row, the note, the voice; under them the empty
 /// pebble block, each cell asking its question (pebble block part 3), and last
 /// the call: **Make it a pebble** (Continue, under "You started this", with a
 /// draft), the page's one call to action, and "Add a few words" while the
@@ -72,8 +72,8 @@ struct BareMomentBlocks: View {
                                          locale: SpineStrings.dateLocale)
         VStack(spacing: CardLayout.blocksGap) {
             MomentPageBlocks(dateline: dateline, datelineLabel: dateline, words: detail.description,
-                             hasVoice: detail.voice != nil && voicePlayback != nil, visibility: nil, turn: nil,
-                             stone: Color.pebbles.outline, turnDisabled: true) {
+                             hasVoice: detail.voice != nil && voicePlayback != nil, visibility: nil,
+                             turnDisabled: true) {
                 if let voice = detail.voice, let voicePlayback {
                     MomentVoiceMachine(voice: voice, playback: voicePlayback, date: detail.happenedAt)
                         .id(voice.id)

@@ -47,8 +47,8 @@ struct SpineWeekView: View {
             page: page, column: SpineLayout.column(width: viewport.width, layout: layout),
             palette: palette, ratio: ratio,
             pressRequests: model.pressRequests,
-            onOpen: { moment, face in
-                onOpen(SpineOpen(momentId: moment.id, face: face, summary: moment,
+            onOpen: { moment in
+                onOpen(SpineOpen(momentId: moment.id, summary: moment,
                                  soulOrder: wrap?.persons?.map(\.soulId) ?? []))
             },
             onDelete: onDelete,

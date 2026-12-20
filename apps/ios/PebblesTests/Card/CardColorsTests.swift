@@ -2,23 +2,10 @@ import SwiftUI
 import Testing
 @testable import Pebbles
 
-/// #1146 §Verso: which palette slot inks a postmark, how strong the band's
-/// paper is, and the Highlight word's ramp (decision 2), by scheme. Colours in
+/// #1146 §Verso: the mix, and the Highlight word's ramp (decision 2), by scheme. Colours in
 /// this test are fixtures (`ThemeLiteralsTests` scans `Features/` only).
 @Suite("CardColors")
 struct CardColorsTests {
-    @Test("postmark ink: the emotion's dark on paper, its light at Night")
-    func postmarkInk() {
-        #expect(CardColors.postmarkInkSlot(scheme: .light) == .dark)
-        #expect(CardColors.postmarkInkSlot(scheme: .dark) == .light)
-    }
-
-    @Test("the band's paper takes 19 % of the spot on paper, 24 % at Night")
-    func bandPaper() {
-        #expect(CardColors.bandPaperK(scheme: .light) == 0.19)
-        #expect(CardColors.bandPaperK(scheme: .dark) == 0.24)
-    }
-
     @Test("a mix moves the first colour toward the second by k")
     func mix() {
         let environment = EnvironmentValues()

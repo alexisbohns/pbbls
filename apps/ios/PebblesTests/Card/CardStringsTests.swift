@@ -13,13 +13,6 @@ struct CardStringsTests {
 
     // swiftlint:disable:next large_tuple
     static let rows: [(LocalizedStringResource, String, String)] = [
-        (CardStrings.turn, "Turn", "Retourner"),
-        (CardStrings.turnToPebble, "Pebble", "Galet"),
-        (CardStrings.turnToMoment, "Moment", "Moment"),
-        (CardStrings.turnActionToPebble, "Turn over to your pebble", "Retourner vers ton galet"),
-        (CardStrings.turnActionToMoment, "Turn over to the moment", "Retourner vers le moment"),
-        (CardStrings.versoHeading, "Your pebble", "Ton galet"),
-        (CardStrings.domainsA11y, "Life domains", "Domaines de vie"),
         (CardStrings.collectionsA11y, "Collections", "Collections"),
         (CardStrings.blockHeading, "Your pebble", "Ton galet")
     ]

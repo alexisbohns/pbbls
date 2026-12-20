@@ -54,7 +54,7 @@ struct StoneMotionTests {
         #expect(near(Motion.Wave.element(2).end, 2.57))
         #expect(near(Motion.total(still: false), 2.57))
         #expect(Motion.total(still: true) == 0.9)
-        #expect(Motion.openDelay == 0.36 && Motion.goPressDelay == 0.62)
+        #expect(Motion.goPressDelay == 0.62)
     }
 
     @Test("each element's delay and duration are the web's, one by one")

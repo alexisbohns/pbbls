@@ -8,19 +8,14 @@ import SwiftUI
 /// cannot draw; the menu is checked on the device.
 struct HeldCardStill: View {
     let detail: MomentDetail
-    var face: CardFace = .recto
-    /// A turn frozen part way (E2's references).
-    var progress: Double = 0
     var palette: EmotionPalette? = HeldCardFixtures.joy
     var showsBar = false
     var width: CGFloat = ReferenceConfig.phoneWidth
-    /// The page's blocks under the card: the date row and its turn, the note, the voice, the privacy and the
+    /// The page's blocks under the card: the date row, the note, the voice, the privacy and the
     /// collections, then the pebble block.
     var showsBlocks = true
     /// The model the card draws; nil resolves the pebble's own.
     var model: (any MomentObject.Type)?
-
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 8) {
@@ -28,15 +23,13 @@ struct HeldCardStill: View {
                 CardTopBar(shareURL: shareURL, menuItems: menu, isDisabled: false, onBack: {})
             }
             if let pebble = detail.pebble {
-                let turn = CardTurnModel(face: face, progress: progress)
                 PebbleCard(detail: detail, pebble: pebble, palette: palette,
                            ratio: detail.snaps.first.flatMap { HeldCardFixtures.ratio($0.storagePath) },
-                           width: CardLayout.cardWidth(available: width), domains: HeldCardFixtures.domains,
-                           collectionGlyphs: HeldCardFixtures.collectionGlyphs, soulGlyphs: HeldCardFixtures.soulGlyphs,
-                           soulOrder: [], turn: turn, turnByDrag: false, model: model)
+                           width: CardLayout.cardWidth(available: width), soulGlyphs: HeldCardFixtures.soulGlyphs,
+                           soulOrder: [], model: model)
                     .frame(maxWidth: .infinity)
                 if showsBlocks {
-                    blocks(pebble, turn: turn)
+                    blocks(pebble)
                         .frame(width: CardLayout.cardWidth(available: width))
                         .frame(maxWidth: .infinity)
                         // The page's 20 pt gap under the card, less this stack's 8.
@@ -50,14 +43,13 @@ struct HeldCardStill: View {
         .environment(\.spineSnapSource, SpineFixturePhotos.source)
     }
 
-    private func blocks(_ pebble: MomentDetail.Pebble, turn: CardTurnModel) -> some View {
+    private func blocks(_ pebble: MomentDetail.Pebble) -> some View {
         let dateline = CardDateline.text(detail.happenedAt, calendar: SpineCalendar.current,
                                          locale: SpineStrings.dateLocale)
         return VStack(spacing: CardLayout.blocksGap) {
             MomentPageBlocks(
                 dateline: dateline, datelineLabel: dateline + ", " + pebble.emotion.localizedName,
-                words: detail.description, hasVoice: detail.voice != nil, visibility: pebble.visibility, turn: turn,
-                stone: SpineColors.spot(SpineColors.palette(palette, isBlank: false), scheme: scheme),
+                words: detail.description, hasVoice: detail.voice != nil, visibility: pebble.visibility,
                 turnDisabled: false, collections: pebble.collections,
                 collectionGlyphs: HeldCardFixtures.collectionGlyphs
             ) {

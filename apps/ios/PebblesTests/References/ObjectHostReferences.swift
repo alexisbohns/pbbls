@@ -6,8 +6,7 @@ extension References {
     /// #1751: the hosts draw a model that brings its own ground, here the test
     /// stub (`BareStubObject`, a 1 pt outline at 3:2), with no card shell. On the
     /// Path at intensity 1 (no photo), 2 and 3 (`ObjectSizes.pathWidth` in the
-    /// 293 pt column); opened, the recto bare at the held card's width, and
-    /// turned (progress 1), the verso in its own shell at that same width.
+    /// 293 pt column); opened, the recto bare at the held card's width.
     @Suite("Object host references")
     @MainActor
     struct ObjectHostReferences {
@@ -18,19 +17,9 @@ extension References {
 
         @Test(arguments: ReferenceScheme.allCases)
         func heldStubRecto(scheme: ReferenceScheme) {
-            ReferenceImage.renderAndSave(held(progress: 0), named: "held-stub-recto",
-                                         config: ReferenceConfig(scheme: scheme))
-        }
-
-        @Test(arguments: ReferenceScheme.allCases)
-        func heldStubVerso(scheme: ReferenceScheme) {
-            ReferenceImage.renderAndSave(held(progress: 1), named: "held-stub-verso",
-                                         config: ReferenceConfig(scheme: scheme))
-        }
-
-        private func held(progress: Double) -> some View {
-            HeldCardStill(detail: HeldCardFixtures.f1, progress: progress, showsBlocks: false,
-                          model: BareStubObject.self)
+            ReferenceImage.renderAndSave(
+                HeldCardStill(detail: HeldCardFixtures.f1, showsBlocks: false, model: BareStubObject.self),
+                named: "held-stub-recto", config: ReferenceConfig(scheme: scheme))
         }
     }
 }

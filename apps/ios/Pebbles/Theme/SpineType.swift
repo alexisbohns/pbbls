@@ -234,12 +234,9 @@ extension SpineType.Style {
 
     static let cardFooterGrade = Self(size: 10.5, weight: 650, trackingEm: 0.16, features: [.smallCaps], scaling: .text(.caption2))
     static let cardFooterNote = Self(size: 12.5, weight: 380, italic: true, scaling: .text(.caption))
-    static let cardTurnTarget = Self(size: 13, weight: 380, italic: true, scaling: .text(.footnote))
     static let cardLeafDateline = Self(size: 10.5, weight: 600, trackingEm: 0.18, features: [.smallCaps, .lining],
                                        scaling: .text(.caption2))
     static let cardLeafBody = Self(size: 17, weight: 380, lineHeight: 27, scaling: .text(.body))
-    static let cardLockupSpan = Self(size: 10, weight: 650, trackingEm: 0.22, features: [.smallCaps], scaling: .text(.caption2))
-    static let cardEmotion = Self(size: 20, weight: 400, scaling: .text(.title3))
     static let cardBandName = Self(size: 14, weight: 400, italic: true, scaling: .text(.footnote))
     static let bareTitle = Self(size: 34, weight: 300, trackingEm: -0.02, lineHeight: 38, scaling: .text(.largeTitle))
 
@@ -251,20 +248,6 @@ extension SpineType.Style {
     static let blockValue = Self(size: 13, weight: 400, italic: true, scaling: .text(.footnote))
     /// A domain's name under its seal.
     static let blockDomain = Self(size: 11, weight: 400, italic: true, scaling: .text(.caption2))
-
-    /// The valence word at the top of the card's verso: Caveat Bold at 34 / 44 / 56
-    /// by size group, lowercase for a day event, with `PebblesFont.valenceWord*`'s
-    /// ink overhang. The one non-Ysabeau rank.
-    static func lockupWord(_ group: ValenceSizeGroup) -> Self {
-        switch group {
-        case .small:
-            return Self(size: 34, weight: 700, scaling: card, face: .caveat, isLowercase: true, inkOverhang: 6)
-        case .medium:
-            return Self(size: 44, weight: 700, scaling: card, face: .caveat, inkOverhang: 8)
-        case .large:
-            return Self(size: 56, weight: 700, scaling: card, face: .caveat, inkOverhang: 10)
-        }
-    }
 
     /// The postmark ring: capitals (small caps are too small at ring size), sized by `RingFit`.
     static func postmarkRing(_ size: CGFloat) -> Self {

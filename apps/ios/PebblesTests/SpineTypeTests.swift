@@ -67,11 +67,8 @@ struct SpineTypeTests {
         Row(name: "cardSlipName·italic", actual: .cardSlipName(u: u, cut: italicCut), expected: S(size: 6.4 * u, weight: 360, trackingEm: -0.014, italic: true, lineHeight: 6.4 * u * 1.08, scaling: card)),
         Row(name: "cardFooterGrade", actual: .cardFooterGrade, expected: S(size: 10.5, weight: 650, trackingEm: 0.16, features: sc, scaling: .text(.caption2))),
         Row(name: "cardFooterNote", actual: .cardFooterNote, expected: S(size: 12.5, weight: 380, italic: true, scaling: .text(.caption))),
-        Row(name: "cardTurnTarget", actual: .cardTurnTarget, expected: S(size: 13, weight: 380, italic: true, scaling: .text(.footnote))),
         Row(name: "cardLeafDateline", actual: .cardLeafDateline, expected: S(size: 10.5, weight: 600, trackingEm: 0.18, features: [.smallCaps, .lining], scaling: .text(.caption2))),
         Row(name: "cardLeafBody", actual: .cardLeafBody, expected: S(size: 17, weight: 380, lineHeight: 27, scaling: .text(.body))),
-        Row(name: "cardLockupSpan", actual: .cardLockupSpan, expected: S(size: 10, weight: 650, trackingEm: 0.22, features: sc, scaling: .text(.caption2))),
-        Row(name: "cardEmotion", actual: .cardEmotion, expected: S(size: 20, weight: 400, scaling: .text(.title3))),
         Row(name: "cardBandName", actual: .cardBandName, expected: S(size: 14, weight: 400, italic: true, scaling: .text(.footnote))),
         Row(name: "bareTitle", actual: .bareTitle, expected: S(size: 34, weight: 300, trackingEm: -0.02, lineHeight: 38, scaling: .text(.largeTitle))),
         Row(name: "blockLabel", actual: .blockLabel, expected: S(size: 10, weight: 650, trackingEm: 0.18, features: sc, scaling: .text(.caption2))),
@@ -101,9 +98,6 @@ struct SpineTypeTests {
         Row(name: "labEntry", actual: .labEntry, expected: S(size: 16, weight: 600, scaling: .text(.body), face: .inclusive)),
         Row(name: "labEntryLine", actual: .labEntryLine, expected: S(size: 14, weight: 400, scaling: .text(.footnote), face: .inclusive)),
         Row(name: "pillLabel", actual: .pillLabel, expected: S(size: 15, weight: 600, scaling: .text(.subheadline), face: .inclusive)),
-        Row(name: "lockupWord·small", actual: .lockupWord(.small), expected: S(size: 34, weight: 700, scaling: card, face: .caveat, isLowercase: true, inkOverhang: 6)),
-        Row(name: "lockupWord·medium", actual: .lockupWord(.medium), expected: S(size: 44, weight: 700, scaling: card, face: .caveat, inkOverhang: 8)),
-        Row(name: "lockupWord·large", actual: .lockupWord(.large), expected: S(size: 56, weight: 700, scaling: card, face: .caveat, inkOverhang: 10)),
         Row(name: "postmarkRing", actual: .postmarkRing(8), expected: S(size: 8, weight: 650, features: lin, scaling: .none))
     ]
     // swiftlint:enable line_length
@@ -121,12 +115,9 @@ struct SpineTypeTests {
         }
     }
 
-    @Test("lockupWord is the only Caveat rank; postmarkRing the only unscaled one")
+    @Test("postmarkRing is the only unscaled rank")
     func singletons() {
-        let caveat = Set(Self.rows.filter { $0.actual.face == .caveat }
-            .map { String($0.name.split(separator: "·")[0]) })
         let unscaled = Set(Self.rows.filter { $0.actual.scaling == .none }.map { $0.name })
-        #expect(caveat == ["lockupWord"])
         #expect(unscaled == ["postmarkRing"])
     }
 

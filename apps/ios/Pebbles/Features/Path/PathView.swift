@@ -180,8 +180,7 @@ struct PathView: View {
         moment.pebble?.emotion.flatMap { palettes.palette(for: $0.id) }
     }
 
-    /// A press opens the held card on the face it asked for (#1146): the stone
-    /// the verso, after its dip; the card or the entry the recto.
+    /// A press, on the stone, the card or the entry, opens the held card (#1146).
     private func open(_ open: SpineOpen) {
         model.returnFocus = nil
         heldCard.open(HeldCardRequest(open, origin: .path, onChanged: { reloadAfterCard() }),

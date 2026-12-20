@@ -3,8 +3,7 @@ import Testing
 @testable import Pebbles
 
 /// #1146 §Band: the band's names wrap greedily and a line never starts or ends
-/// on a knot (Android's `BandFlow`). §Footer: the turn drops under the date
-/// once it would take more than half the width.
+/// on a knot (Android's `BandFlow`).
 @Suite("Card flows")
 struct CardFlowTests {
     @Test("names that fit share one line")
@@ -31,11 +30,5 @@ struct CardFlowTests {
     func widths() {
         #expect(BandLines.width(of: [0, 1], widths: [50, 60, 70], knotRun: 25) == 135)
         #expect(BandLines.width(of: [2], widths: [50, 60, 70], knotRun: 25) == 70)
-    }
-
-    @Test("the turn sits beside the privacy up to half the width, then drops under it")
-    func footer() {
-        #expect(!FooterArrangement.stacked(turnWidth: 150, available: 300))
-        #expect(FooterArrangement.stacked(turnWidth: 151, available: 300))
     }
 }

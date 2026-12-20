@@ -8,8 +8,8 @@ import SwiftUI
 ///
 /// It animates the host's flight state: the open from the slot's measured rect
 /// once the page reports its rest (a 0.45 s spring, the chrome in over its last
-/// 60 %), or a 0.2 s fade; the close back to the slot's rect read again when
-/// the committed face is the recto, else a 0.2 s fade. The slot hides for the
+/// 60 %), or a 0.2 s fade; the close back to the slot's rect read again, or a
+/// 0.2 s fade when it cannot fly. The slot hides for the
 /// flight and shows again on its last frame.
 ///
 /// VoiceOver: a modal layer (the tabs beneath are hidden by `RootView`), the
@@ -117,7 +117,7 @@ struct HeldCardHost: View {
     /// layout direction) under the top bar, and runs more across than down,
     /// scrubs the close; anything else (a vertical scroll from that strip, a
     /// drag elsewhere) is left to the page. The card starts 16 pt in and turns
-    /// the other way. Release with the turn's rule: a flick of 1.5 screens a
+    /// the other way. Release with `TurnSettle`'s rule: a flick of 1.5 screens a
     /// second carries, else past the half completes; a cancel springs back in
     /// 0.21 s. A close Back started is not scrubbed.
     private func edgeSwipe(width: CGFloat) -> some Gesture {

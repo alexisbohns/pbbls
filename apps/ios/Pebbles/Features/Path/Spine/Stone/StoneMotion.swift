@@ -111,8 +111,6 @@ enum StoneMotion {
     /// Reduced motion: the rings darken and a still sheen at 0.9 holds this long.
     static let stillTouch = 0.9
     static let stillSheen = 0.9
-    /// A pressed stone opens its pebble once the dip has landed (D8).
-    static let openDelay = 0.36
     /// A contents row scrolls to its stone, then presses it after this, without opening.
     static let goPressDelay = 0.62
 
