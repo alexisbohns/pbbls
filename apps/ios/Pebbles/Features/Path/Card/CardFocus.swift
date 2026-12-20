@@ -1,9 +1,10 @@
 import SwiftUI
 
 /// Where VoiceOver lands when the held card opens (#1146 §Flight): the
-/// recto's title, or the verso's "Your pebble".
+/// recto's title, the verso's "Your pebble", or the pebble block once a
+/// completion lands.
 enum CardFocus: Hashable {
-    case title, versoHeading
+    case title, versoHeading, pebbleBlock
 }
 
 extension View {

@@ -14,7 +14,8 @@ struct HeldCardStill: View {
     var palette: EmotionPalette? = HeldCardFixtures.joy
     var showsBar = false
     var width: CGFloat = ReferenceConfig.phoneWidth
-    /// The page's blocks under the card: the date row and its turn, the note, the voice and the privacy.
+    /// The page's blocks under the card: the date row and its turn, the note, the voice, the privacy and the
+    /// collections, then the pebble block.
     var showsBlocks = true
     /// The model the card draws; nil resolves the pebble's own.
     var model: (any MomentObject.Type)?
@@ -52,16 +53,21 @@ struct HeldCardStill: View {
     private func blocks(_ pebble: MomentDetail.Pebble, turn: CardTurnModel) -> some View {
         let dateline = CardDateline.text(detail.happenedAt, calendar: SpineCalendar.current,
                                          locale: SpineStrings.dateLocale)
-        return MomentPageBlocks(
-            dateline: dateline, datelineLabel: dateline + ", " + pebble.emotion.localizedName,
-            words: detail.description, hasVoice: detail.voice != nil, visibility: pebble.visibility, turn: turn,
-            stone: SpineColors.spot(SpineColors.palette(palette, isBlank: false), scheme: scheme),
-            turnDisabled: false
-        ) {
-            if detail.voice != nil {
-                VoiceMachineHost(snapshot: { _ in Self.recorded }, send: { _ in })
-                    .frame(maxWidth: .infinity)
+        return VStack(spacing: CardLayout.blocksGap) {
+            MomentPageBlocks(
+                dateline: dateline, datelineLabel: dateline + ", " + pebble.emotion.localizedName,
+                words: detail.description, hasVoice: detail.voice != nil, visibility: pebble.visibility, turn: turn,
+                stone: SpineColors.spot(SpineColors.palette(palette, isBlank: false), scheme: scheme),
+                turnDisabled: false, collections: pebble.collections,
+                collectionGlyphs: HeldCardFixtures.collectionGlyphs
+            ) {
+                if detail.voice != nil {
+                    VoiceMachineHost(snapshot: { _ in Self.recorded }, send: { _ in })
+                        .frame(maxWidth: .infinity)
+                }
             }
+            PebbleBlock(content: .of(pebble), pebble: pebble, palette: palette, domains: HeldCardFixtures.domains,
+                        width: CardLayout.cardWidth(available: width))
         }
     }
 

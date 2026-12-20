@@ -244,6 +244,15 @@ extension SpineType.Style {
     static let bareTitle = Self(size: 34, weight: 300, trackingEm: -0.02, lineHeight: 38, scaling: .text(.largeTitle))
     static let placeBody = Self(size: 16, weight: 380, lineHeight: 24, scaling: .text(.body))
 
+    // MARK: - The pebble block
+
+    /// A cell's small-caps label at its top leading corner.
+    static let blockLabel = Self(size: 10, weight: 650, trackingEm: 0.18, features: [.smallCaps], scaling: .text(.caption2))
+    /// A cell's value under its label, italic and lowercase.
+    static let blockValue = Self(size: 13, weight: 400, italic: true, scaling: .text(.footnote))
+    /// A domain's name under its seal.
+    static let blockDomain = Self(size: 11, weight: 400, italic: true, scaling: .text(.caption2))
+
     /// The valence word at the top of the card's verso: Caveat Bold at 34 / 44 / 56
     /// by size group, lowercase for a day event, with `PebblesFont.valenceWord*`'s
     /// ink overhang. The one non-Ysabeau rank.

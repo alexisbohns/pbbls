@@ -7603,6 +7603,276 @@
         }
       }
     },
+    "pebble.block.ask.domains" : {
+      "comment" : "Pebble block: the domains cell asks on a bare moment",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "which ones?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lesquels ?"
+          }
+        }
+      }
+    },
+    "pebble.block.ask.emotion" : {
+      "comment" : "Pebble block: the emotion cell asks on a bare moment",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "which one?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "laquelle ?"
+          }
+        }
+      }
+    },
+    "pebble.block.ask.intensity" : {
+      "comment" : "Pebble block: the intensity cell asks on a bare moment",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "from when?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "de quand ?"
+          }
+        }
+      }
+    },
+    "pebble.block.ask.polarity" : {
+      "comment" : "Pebble block: the polarity cell asks on a bare moment",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "which way?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "quel sens ?"
+          }
+        }
+      }
+    },
+    "pebble.block.ask.stone" : {
+      "comment" : "Pebble block: the stone cell asks on a bare moment",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A stone"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une pierre"
+          }
+        }
+      }
+    },
+    "pebble.block.intensity.large" : {
+      "comment" : "Pebble block: the intensity value for a month event",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "of the month"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "du mois"
+          }
+        }
+      }
+    },
+    "pebble.block.intensity.medium" : {
+      "comment" : "Pebble block: the intensity value for a week event",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "of the week"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "de la semaine"
+          }
+        }
+      }
+    },
+    "pebble.block.intensity.small" : {
+      "comment" : "Pebble block: the intensity value for a day event",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "of the day"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "du jour"
+          }
+        }
+      }
+    },
+    "pebble.block.label.domains" : {
+      "comment" : "Pebble block: small-caps label of the domains cell",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Domains"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Domaines"
+          }
+        }
+      }
+    },
+    "pebble.block.label.emotion" : {
+      "comment" : "Pebble block: small-caps label of the emotion cell",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emotion"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Émotion"
+          }
+        }
+      }
+    },
+    "pebble.block.label.intensity" : {
+      "comment" : "Pebble block: small-caps label of the intensity cell",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intensity"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intensité"
+          }
+        }
+      }
+    },
+    "pebble.block.label.polarity" : {
+      "comment" : "Pebble block: small-caps label of the polarity cell",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Polarity"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Polarité"
+          }
+        }
+      }
+    },
+    "pebble.block.polarity.highlight" : {
+      "comment" : "Pebble block: the polarity value for a positive pebble",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "positive"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "positif"
+          }
+        }
+      }
+    },
+    "pebble.block.polarity.lowlight" : {
+      "comment" : "Pebble block: the polarity value for a negative pebble",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "negative"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "négatif"
+          }
+        }
+      }
+    },
+    "pebble.block.polarity.neutral" : {
+      "comment" : "Pebble block: the polarity value for a neutral pebble",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "neutral"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "neutre"
+          }
+        }
+      }
+    },
     "people.empty.kicker" : {
       "extractionState" : "manual",
       "localizations" : {
