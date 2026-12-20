@@ -2172,3 +2172,14 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** Web and Android keep the old words until they rename in their own issues, so the three surfaces say different words for the same value in the meantime. The stones' material names (gem, river pebble, lava stone; `path.spine.stone.*`) are not polarity words and stay.
 - **Supersedes / Superseded-by:** none.
 - **Refs:** `docs/superpowers/specs/2026-12-19-ios-pebble-block-design.md`, `docs/superpowers/plans/2026-12-19-ios-pebble-block.md`.
+
+## 2026-12-20 — The open Path labels each day with a material tag the user picks; tag faces ship as Latin subsets
+
+- **Status:** taken
+- **Scope:** ios
+- **Context:** Without the rail, a day started with « mon 14 » at the leading margin: a leftover of the rail's margin label, out of place among the Path's objects (instant, kraft tag, telegram, cassette).
+- **Decision:** On iOS the open Path's `DayLine` is a tag centred in the column, in one of four materials chosen per device in Settings › Path (`path.dayTag.style`, default `embossed`): embossed label-maker tape (Space Mono Bold), a typed paper strip (Courier Prime), a handwritten card in black photo corners (Caveat), torn masking tape (Reenie Beanie). Each is one raster like a moment object; its tilt, drift, cuts and tears are drawn from the day, never random. VoiceOver reads the same heading as before. Space Mono and Courier Prime are bundled as Latin subsets (16 and 23 KB, against 78 and 65 KB whole), because they serve one small label.
+- **Why:** The day reads as one more object of the same family. Letting the user pick the material keeps the Path theirs without a design argument over one look.
+- **Consequences:** A new face bundled for a small use is subset the same way (`pyftsubset`, Latin-1 plus Œ œ Ÿ, dashes, quotes, ellipsis); a character outside the subset falls back to the system font. The rail's `DaySeam` is unchanged. Android and web keep their day line until they draw objects.
+- **Supersedes / Superseded-by:** the day line half of #1796 D3 (« weekday then numeral at the leading margin ») for iOS.
+- **Refs:** `apps/ios/Pebbles/Features/Path/Spine/DayTag/`, `apps/ios/Pebbles/Features/Path/Spine/Feed/DayLine.swift`.
