@@ -37,6 +37,7 @@ struct SettingsSheet: View {
     @AppStorage(HomeShortcutsPreference.layoutKey) private var shortcutsLayout = HomeShortcutsLayout.row
     @AppStorage(HomeShortcutsPreference.stonesKey) private var shortcutsStones = true
     @AppStorage(PathLayout.storageKey) private var pathLayout = PathLayout.fallback
+    @AppStorage(DayTagStyle.storageKey) private var dayTag = DayTagStyle.fallback
     @State private var isPresentingGlyphPicker = false
     #if DEBUG
     @Environment(OnboardingGateModel.self) private var onboardingGate
@@ -423,7 +424,8 @@ struct SettingsSheet: View {
         }
     }
 
-    /// How the Path lays a week out on this device, with or without the rail.
+    /// How the Path lays a week out on this device, with or without the rail,
+    /// and without it, how each day is labelled (`DayTagStyle`).
     private var pathSection: some View {
         Section {
             Picker(selection: $pathLayout) {
@@ -434,9 +436,24 @@ struct SettingsSheet: View {
                 Text("Layout")
             }
             .tint(Color.pebbles.primary)
-            .pebblesListRow(position: .only)
+            .pebblesListRow(position: pathLayout == .open ? .top : .only)
+            if pathLayout == .open {
+                Picker(selection: $dayTag) {
+                    ForEach(DayTagStyle.allCases) { style in
+                        Text(style.title).tag(style)
+                    }
+                } label: {
+                    Text("Day labels")
+                }
+                .tint(Color.pebbles.primary)
+                .pebblesListRow(position: .bottom)
+            }
         } header: {
             Text("Path").pebblesSectionHeader()
+        } footer: {
+            if pathLayout == .open {
+                Text("How each day is labelled on the Path, on this iPhone.")
+            }
         }
     }
 

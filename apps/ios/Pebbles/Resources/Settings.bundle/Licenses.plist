@@ -18,6 +18,14 @@
 			<key>Type</key>
 			<string>PSChildPaneSpecifier</string>
 			<key>Title</key>
+			<string>Courier Prime</string>
+			<key>File</key>
+			<string>License-CourierPrime-OFL</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+			<key>Title</key>
 			<string>Inclusive Sans</string>
 			<key>File</key>
 			<string>License-InclusiveSans-OFL</string>
@@ -29,6 +37,14 @@
 			<string>Reenie Beanie</string>
 			<key>File</key>
 			<string>License-ReenieBeanie-OFL</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+			<key>Title</key>
+			<string>Space Mono</string>
+			<key>File</key>
+			<string>License-SpaceMono-OFL</string>
 		</dict>
 		<dict>
 			<key>Type</key>
