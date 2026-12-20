@@ -14,6 +14,7 @@ const resolved = path.join(root, "Pebbles.xcodeproj/project.xcworkspace/xcshared
 const check = process.argv.includes("--check")
 
 const TITLES = { "InclusiveSans-OFL": "Inclusive Sans", "Ysabeau-OFL": "Ysabeau", "Caveat-OFL": "Caveat", "ReenieBeanie-OFL": "Reenie Beanie",
+  "SpaceMono-OFL": "Space Mono", "CourierPrime-OFL": "Courier Prime",
   "supabase-swift": "Supabase Swift", svgview: "SVGView", "swift-crypto": "Swift Crypto", "swift-asn1": "Swift ASN.1",
   "swift-http-types": "Swift HTTP Types", "swift-clocks": "Swift Clocks", "swift-concurrency-extras": "Swift Concurrency Extras",
   "xctest-dynamic-overlay": "XCTest Dynamic Overlay" }
