@@ -22,6 +22,7 @@ struct PathView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @AppStorage(PathLayout.storageKey) private var layout = PathLayout.fallback
+    @AppStorage(DayTagStyle.storageKey) private var dayTag = DayTagStyle.fallback
     @State private var model = PathModel()
     /// The Capture flow, what `+` opens.
     @State private var isPresentingCapture = false
@@ -33,8 +34,12 @@ struct PathView: View {
 
     private var service: MomentsService { MomentsService(client: supabase.client) }
 
-    /// The grains the loaded moments' models draw (`MomentObjects.grains`).
-    private var objectGrains: Set<ObjectGrain> { MomentObjects.grains(for: model.moments) }
+    /// The grains the loaded moments' models draw (`MomentObjects.grains`), and
+    /// without the rail the day tags' (`DayTagStyle.grains`).
+    private var objectGrains: Set<ObjectGrain> {
+        let objects = MomentObjects.grains(for: model.moments)
+        return layout == .open ? objects.union(dayTag.grains) : objects
+    }
 
     /// Peeked until the pages exist, so a cold Path does not drop Home's week.
     /// A saved moment waits for the reload that brings it in, then opens on its week.
