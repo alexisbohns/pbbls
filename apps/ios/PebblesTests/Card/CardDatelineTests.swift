@@ -42,6 +42,17 @@ struct CardDatelineTests {
         #expect(spoken == "samedi 12 décembre 2026 à 20:30")
     }
 
+    private let dawn = ISO8601Flexible.parse("2026-11-12T03:30:00Z")
+
+    @Test("the header's hour keeps two digits before ten, as the stamps do")
+    func headerTwoDigitHour() throws {
+        let date = try #require(dawn)
+        #expect(CardDateline.header(date, calendar: try paris(), locale: Locale(identifier: "fr_FR"))
+            == "Jeu. 12 nov. 2026 · 04:30")
+        #expect(CardDateline.header(date, calendar: try paris(), locale: Locale(identifier: "en_GB"))
+            == "Thu, 12 Nov 2026 · 04:30")
+    }
+
     @Test("the Spine's ISO 8601 calendar keeps the locale's order (ICU has no patterns for it)")
     func headerIsoCalendar() throws {
         var iso = Calendar(identifier: .iso8601)

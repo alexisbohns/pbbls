@@ -14,7 +14,7 @@ enum CardDateline {
         day.calendar = gregorian(in: calendar)
         day.timeZone = calendar.timeZone
         day.locale = locale
-        let line = date.formatted(day) + " · " + time(date, calendar: calendar, locale: locale)
+        let line = date.formatted(day) + " · " + headerTime(date, calendar: calendar, locale: locale)
         return line.prefix(1).capitalized(with: locale) + line.dropFirst()
     }
 
@@ -39,6 +39,16 @@ enum CardDateline {
         day.timeZone = calendar.timeZone
         day.locale = locale
         return (date.formatted(day), time(date, calendar: calendar, locale: locale))
+    }
+
+    /// The header's time: the locale's clock, its hour always two digits ("04:30",
+    /// as the objects' stamps print it, never "4:30").
+    static func headerTime(_ date: Date, calendar: Calendar, locale: Locale) -> String {
+        var style = Date.FormatStyle().hour(.twoDigits(amPM: .abbreviated)).minute(.twoDigits)
+        style.calendar = gregorian(in: calendar)
+        style.timeZone = calendar.timeZone
+        style.locale = locale
+        return date.formatted(style)
     }
 
     /// The locale's short time.
