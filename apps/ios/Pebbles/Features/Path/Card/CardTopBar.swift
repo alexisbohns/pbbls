@@ -64,6 +64,44 @@ struct CardTopBar: View {
     }
 }
 
+extension View {
+    /// Pins the card's header over the page, which scrolls under it and fades out
+    /// beneath it as under the system's bars: iOS 26's soft scroll edge effect, and
+    /// on iOS 17 to 25 a material that thins out down a gradient. Nothing is cut.
+    @ViewBuilder
+    func cardHeader(@ViewBuilder _ bar: () -> some View) -> some View {
+        if #available(iOS 26.0, *) {
+            safeAreaBar(edge: .top, spacing: 0, content: bar)
+                .scrollEdgeEffectStyle(.soft, for: .top)
+        } else {
+            safeAreaInset(edge: .top, spacing: 0) {
+                bar().background(alignment: .top) { CardHeaderFade() }
+            }
+        }
+    }
+}
+
+/// The iOS 17 to 25 fade under the card's header: a thin material from the
+/// screen's top edge, thinning out a little past the bar.
+private struct CardHeaderFade: View {
+    private static let tail: CGFloat = 24
+
+    var body: some View {
+        Rectangle()
+            .fill(.ultraThinMaterial)
+            .mask {
+                LinearGradient(stops: [.init(color: Color.pebbles.surface, location: 0),
+                                       .init(color: Color.pebbles.surface, location: 0.55),
+                                       .init(color: Color.pebbles.surface.opacity(0), location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+            }
+            .padding(.bottom, -Self.tail)
+            .ignoresSafeArea(edges: .top)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
 private extension View {
     /// Copied from `SoulChooserBottomBar`'s, untinted: real Liquid Glass on
     /// iOS 26, a `surfaceContainerHigh` circle on iOS 17 to 25.

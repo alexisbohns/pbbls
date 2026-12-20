@@ -70,14 +70,15 @@ struct HeldCardPage: View {
     private var shownDetail: MomentDetail? { model.detail ?? seededDetail }
 
     var body: some View {
-        VStack(spacing: 0) {
-            CardTopBar(date: headerDate, dateLabel: headerDateLabel, menuItems: menuItems,
-                       isDisabled: model.detail == nil || model.isDeleting || model.completion != nil
-                           || printStart != nil, onBack: close)
-                .opacity(host.chrome)
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
+        // The page scrolls under the header, which fades it out as the system's bars do.
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .cardHeader {
+                CardTopBar(date: headerDate, dateLabel: headerDateLabel, menuItems: menuItems,
+                           isDisabled: model.detail == nil || model.isDeleting || model.completion != nil
+                               || printStart != nil, onBack: close)
+                    .opacity(host.chrome)
+            }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
         // After the open: the title, on a pebble's card and on the bare page.
         .onChange(of: host.phase == .open && model.detail != nil, initial: true) { _, ready in
