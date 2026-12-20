@@ -51,14 +51,20 @@ internal object ObjectPhotoSource {
 /**
  * The Coil request for a photo's storage path, once signed; null while it signs,
  * when [storagePath] is null, and for good when signing failed. The signing runs
- * once per path and is keyed on it, so a recomposition never signs again.
+ * once per path and is keyed on it, so a recomposition never signs again. The
+ * signed urls are held with the path they belong to, so a reused composition
+ * given another path shows no photo (never the previous moment's) while the new
+ * one signs.
  */
 @Composable
 fun rememberObjectPhotoRequest(storagePath: String?): ImageRequest? {
     val cache = LocalSnapURLCache.current
     val context = LocalPlatformContext.current
-    val urls by produceState<SnapUrls?>(initialValue = null, storagePath, cache) {
-        value = storagePath?.let { ObjectPhotoSource.sign(cache, it) }
+    val signed by produceState<Pair<String, SnapUrls>?>(initialValue = null, storagePath, cache) {
+        value = null
+        val path = storagePath ?: return@produceState
+        value = ObjectPhotoSource.sign(cache, path)?.let { path to it }
     }
+    val urls = signed?.takeIf { it.first == storagePath }?.second
     return remember(urls, context) { urls?.let { ObjectPhotoSource.request(context, it) } }
 }
