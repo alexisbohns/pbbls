@@ -187,6 +187,7 @@ struct RootView: View {
 
                     // The held card (#1160 D1): one layer above the tabs for every tab.
                     HeldCardHost()
+                        .environment(nav)
                         .environment(heldCard)
                         .environment(cardFrames)
                         .environment(\.spineSnapSource, .signed(snapURLs))
