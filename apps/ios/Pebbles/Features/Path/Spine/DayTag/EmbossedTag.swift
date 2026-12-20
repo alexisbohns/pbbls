@@ -6,10 +6,8 @@ import UIKit
 /// square, a hair off the line. The tape has a gloss along its top, a rolled
 /// edge at its foot, the plastic's tooth, ends cut by the maker's scissors,
 /// and lies a little askew. At night a lit rim keeps it off the dark ground.
-/// The still word sits beside it (`DayTagBeside`).
 struct EmbossedTag: View {
     let words: String
-    let still: String?
     let marks: DayTagMarks
     let font: UIFont
     let accessible: Bool
@@ -33,17 +31,15 @@ struct EmbossedTag: View {
         let tilt = accessible ? 0 : marks.tilt(range: 1.6)
         let width = DayTagFace.width(words, font: font, tracking: tracking) + padding.leading + padding.trailing
         let height = font.lineHeight + padding.top + padding.bottom
-        DayTagBeside(still: still, accessible: accessible) {
-            HStack(spacing: tracking) {
-                ForEach(letters.indices, id: \.self) { index in
-                    EmbossedLetter(letter: letters[index], font: font)
-                        .offset(y: drifts[index])
-                }
+        HStack(spacing: tracking) {
+            ForEach(letters.indices, id: \.self) { index in
+                EmbossedLetter(letter: letters[index], font: font)
+                    .offset(y: drifts[index])
             }
-            .padding(padding)
-            .background { tape(shape, size: size) }
-            .rotationEffect(.degrees(tilt))
         }
+        .padding(padding)
+        .background { tape(shape, size: size) }
+        .rotationEffect(.degrees(tilt))
         .objectRaster(room: DayTagRoom.room(width: width, height: height, degrees: tilt, shadows: Self.shadows))
     }
 

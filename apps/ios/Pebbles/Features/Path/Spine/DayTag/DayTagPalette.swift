@@ -40,9 +40,8 @@ enum DayTagPalette {
     static let stripBottom = ObjectMaterials.hex(0xF4EFE2)
     static let stripEdge = ObjectMaterials.hex(0x3C301E, 0.22)
     static let stripLight = ObjectMaterials.hex(0xFFFFFF, 0.7)
-    /// The ribbon's black half and its red half (the still word).
+    /// The ribbon's ink.
     static let ribbonBlack = ObjectMaterials.hex(0x24201B)
-    static let ribbonRed = ObjectMaterials.hex(0x9A3B2E)
 
     // MARK: Photo corners
 
@@ -57,9 +56,8 @@ enum DayTagPalette {
     /// The night's corners: the black paper lit enough to hold on the dark ground.
     static let cornerNightTop = ObjectMaterials.hex(0x55504A)
     static let cornerNightBottom = ObjectMaterials.hex(0x3A3632)
-    /// The fountain pen, and its still word a shade lighter.
+    /// The fountain pen.
     static let penInk = ObjectMaterials.hex(0x23201C)
-    static let penPale = ObjectMaterials.hex(0x6E675B)
 
     // MARK: Masking tape
 

@@ -5,13 +5,10 @@ import UIKit
 /// page by four black paper photo corners, as in an album with black pages
 /// and tissue. The card has the shared paper grain and lies flat and square;
 /// each corner is a pocket of black paper whose mouth catches the light and
-/// casts a hairline shade on the card. On a still day the still word follows
-/// on the card, a shade paler. At night the corners lighten to hold on the ground.
+/// casts a hairline shade on the card. At night the corners lighten to hold on the ground.
 struct CornersTag: View {
     let words: String
-    let still: String?
     let font: UIFont
-    let accessible: Bool
 
     @Environment(\.colorScheme) private var scheme
 
@@ -20,23 +17,14 @@ struct CornersTag: View {
         ObjectShadowLayer(opacity: 0.3, radius: 1.2, y: 0.9)
     ]
 
-    private var text: Text {
-        let face = Font(font)
-        let words = Text(verbatim: words).font(face).foregroundStyle(DayTagPalette.penInk)
-        guard let still else { return words }
-        let pale = Text(verbatim: (accessible ? "\n" : " ") + still)
-            .font(Font(font.withSize(0.78 * font.pointSize)))
-            .foregroundStyle(DayTagPalette.penPale)
-        return words + pale
-    }
-
     var body: some View {
         let size = font.pointSize
         let leg = 0.56 * size
         let outset = 0.12 * size
         let card = RoundedRectangle(cornerRadius: 1)
-        text
-            .multilineTextAlignment(.center)
+        Text(verbatim: words)
+            .font(Font(font))
+            .foregroundStyle(DayTagPalette.penInk)
             .fixedSize()
             .padding(.horizontal, 0.8 * size)
             .padding(.top, 0.12 * size)

@@ -6,10 +6,9 @@ import UIKit
 /// edges along its length, both ends torn in the day's own zigzag, the ink
 /// spreading a little into the crêpe. Translucent by day, so the ground shows
 /// through; denser by night. It lies flat (a faint edge shade, no lift) and
-/// askew. On a still day the still word follows, paler ("— calme").
+/// askew.
 struct MaskingTag: View {
     let words: String
-    let still: String?
     let marks: DayTagMarks
     let font: UIFont
     let accessible: Bool
@@ -17,13 +16,7 @@ struct MaskingTag: View {
     @Environment(\.colorScheme) private var scheme
 
     private var text: Text {
-        let face = Font(font)
-        let words = Text(verbatim: words).font(face).foregroundStyle(DayTagPalette.feltInk)
-        guard let still else { return words }
-        let pale = Text(verbatim: (accessible ? "\n" : " ") + "— " + still)
-            .font(face)
-            .foregroundStyle(DayTagPalette.feltInk.opacity(0.55))
-        return words + pale
+        Text(verbatim: words).font(Font(font)).foregroundStyle(DayTagPalette.feltInk)
     }
 
     var body: some View {
@@ -33,17 +26,13 @@ struct MaskingTag: View {
         let shape = TornTapeShape(leading: marks.tear(teeth: 6, depth: depth, salt: 1),
                                   trailing: marks.tear(teeth: 6, depth: depth, salt: 2))
         let tilt = accessible ? 0 : marks.tilt(range: 2)
-        let lines = accessible && still != nil ? 2 : 1
-        let longest = accessible || still == nil ? DayTagFace.width(words, font: font, tracking: 0)
-            : DayTagFace.width(words + " — " + (still ?? ""), font: font, tracking: 0)
-        let width = longest + 1.5 * size
-        let height = CGFloat(lines) * font.lineHeight * 0.9
+        let width = DayTagFace.width(words, font: font, tracking: 0) + 1.5 * size
+        let height = font.lineHeight * 0.9
         let cast = ObjectMaterials.cast(scheme)
         ZStack {
             text.blur(radius: 0.02 * size).opacity(0.35)
             text
         }
-        .multilineTextAlignment(.center)
         .fixedSize()
         .padding(.horizontal, 0.75 * size)
         .padding(.vertical, -0.06 * size)

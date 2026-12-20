@@ -3,11 +3,11 @@ import Testing
 @testable import Pebbles
 
 extension References {
-    /// The open Path's day tags, one image per style: a day with moments
-    /// (Monday 14 December 2026), a still day, and the longest weekday name
-    /// (Wednesday 30), by day and by night, in English and French, and at
-    /// the accessibility size, where the tag stands straight and the still
-    /// word takes its own line.
+    /// The open Path's day tags, one image per style: Monday 14 December
+    /// 2026, Wednesday 16, and the longest weekday name with two digits
+    /// (Wednesday 30), by day and by night, in English and French, and at the
+    /// accessibility size, where the tag stands straight. A still day draws
+    /// the same tag: no still word is written.
     @Suite("Day tag references")
     @MainActor
     struct DayTagReferences {
@@ -16,11 +16,10 @@ extension References {
         static let longest = Vectors.local(2026, 11, 30)
 
         static func column(_ style: DayTagStyle) -> some View {
-            let still = SpineCopy.still(locale: SpineStrings.appLocale)
-            return VStack(spacing: 36) {
-                DayTag(style: style, date: monday, still: nil)
-                DayTag(style: style, date: wednesday, still: still)
-                DayTag(style: style, date: longest, still: nil)
+            VStack(spacing: 36) {
+                DayTag(style: style, date: monday)
+                DayTag(style: style, date: wednesday)
+                DayTag(style: style, date: longest)
             }
             .padding(.vertical, 32)
             .padding(.horizontal, SpineLayout.Open.margin)
