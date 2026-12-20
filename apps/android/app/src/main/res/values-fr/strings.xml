@@ -1253,4 +1253,10 @@
     <string name="voice_remove_confirm">Retirer</string>
     <string name="voice_save_error_uploading">La voix est encore en cours d\'envoi.</string>
     <string name="voice_save_error_failed">L\'envoi de la voix a échoué. Réessaie ou retire-la.</string>
+    <string name="path_objects_name_classic">Carte</string>
+    <string name="path_objects_name_instant">Instantané</string>
+    <string name="path_objects_name_old_print">Vieux tirage</string>
+    <string name="path_objects_name_tag">Étiquette</string>
+    <string name="path_objects_name_telegram">Télégramme</string>
+    <string name="path_objects_name_cassette">Cassette</string>
 </resources>
