@@ -1,0 +1,15 @@
+package app.pbbls.android.features.path.objects
+
+import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
+
+/**
+ * The drawn models by slug: the registry's specs ([app.pbbls.android.features.path.objects.logic.MomentObjects])
+ * are data, these are their pictures. Each model part adds its line.
+ */
+object MomentObjectDrawings {
+    /** Every drawn model, by slug. */
+    val all: Map<String, MomentObject> = emptyMap()
+
+    /** The drawing of [spec], or null while this build draws none for it. */
+    fun of(spec: MomentObjectSpec): MomentObject? = all[spec.slug]
+}
