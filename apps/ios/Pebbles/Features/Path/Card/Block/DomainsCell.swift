@@ -8,10 +8,11 @@ import SwiftUI
 /// seals keep their thirds. At accessibility sizes the seals stand in a list
 /// instead, each name beside its seal across the cell.
 ///
-/// The empty block shows three blind hollows, and so does a pebble whose
-/// domains have not arrived yet (a seeded open), which also keeps a line of
-/// names' height, so the box does not grow when they land; the seals and
-/// names fade in.
+/// The empty block shows three blind hollows under its question, and so does
+/// a pebble whose domains have not arrived yet (a seeded open), with no
+/// question: it keeps a line of names' height instead, so the box does not
+/// grow when they land; the seals and names fade in. The names' line holds a
+/// question's height, so the empty box stands as tall as the filled one.
 struct DomainsCell: View {
     let content: PebbleBlockContent
     let ink: Color
@@ -60,10 +61,21 @@ struct DomainsCell: View {
                     .frame(maxWidth: .infinity)
                 }
             }
-            if content.domains.isEmpty {
-                // One line of names' height, held while no name is there to hold it.
-                Text(verbatim: " ").spineType(.blockDomain).hidden()
-            } else {
+            // The empty block asks above its hollows and prints no names' line.
+            if !content.isEmpty {
+                namesLine
+            }
+        }
+    }
+
+    /// The names under the seals, on a line at least a question's height (`blockValue`), held while
+    /// no name is there to hold it: the seeded box, the filled one and the empty one, whose question
+    /// takes the same room above its hollows, all stand one height, so neither the domains' arrival
+    /// nor the completion's crossfade moves the box.
+    private var namesLine: some View {
+        ZStack(alignment: .top) {
+            Text(verbatim: " ").spineType(.blockValue).hidden()
+            if !content.domains.isEmpty {
                 SealNames(slots: PebbleBlockContent.maxDomains, gap: 4) {
                     ForEach(content.domains, id: \.id) { domain in
                         name(domain, alignment: .center, shrink: Self.rowShrink)

@@ -55,6 +55,21 @@ extension References {
                 named: "block-long-domains-ax5", config: ReferenceConfig(scheme: .paper))
         }
 
+        /// The bare moment's block (part 3): the empty box asking to be filled, with no palette yet.
+        @Test(arguments: ReferenceScheme.allCases)
+        func empty(scheme: ReferenceScheme) {
+            ReferenceImage.renderAndSave(BlockStill(detail: HeldCardFixtures.f4, palette: nil), named: "block-empty",
+                                         config: ReferenceConfig(scheme: scheme))
+        }
+
+        /// Accessibility size 5, one scheme: the empty block reads whole words.
+        @Test
+        func emptyLargestType() {
+            ReferenceImage.renderAndSave(
+                BlockStill(detail: HeldCardFixtures.f4, palette: nil).environment(\.dynamicTypeSize, .accessibility5),
+                named: "block-empty-ax5", config: ReferenceConfig(scheme: .paper))
+        }
+
         /// Right to left, one scheme: the stone leads on the right.
         @Test
         func rightToLeft() {
@@ -74,6 +89,19 @@ extension References {
                                                             config: config, locale: .en))
             #expect(seeded.height > 0)
             #expect(seeded.height == filled.height)
+        }
+
+        /// The empty block on a bare moment and the filled one stand the same height at the default
+        /// type, so the completion's crossfade from one to the other does not jump.
+        @Test
+        func emptyBlockKeepsItsHeight() throws {
+            let config = ReferenceConfig(scheme: .paper)
+            let empty = try #require(ReferenceImage.render(BlockStill(detail: HeldCardFixtures.f4),
+                                                           config: config, locale: .en))
+            let filled = try #require(ReferenceImage.render(BlockStill(detail: HeldCardFixtures.blockFilled),
+                                                            config: config, locale: .en))
+            #expect(empty.height > 0)
+            #expect(empty.height == filled.height)
         }
     }
 }

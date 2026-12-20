@@ -24,16 +24,10 @@ enum CardStrings {
         "card.domains.a11y", defaultValue: "Life domains", comment: "VoiceOver: before the verso's domain names")
     static let collectionsA11y = LocalizedStringResource(
         "card.collections.a11y", defaultValue: "Collections", comment: "VoiceOver: before the band's collection names")
-    static let placeKicker = LocalizedStringResource(
-        "bare.place.kicker", defaultValue: "Not a pebble yet", comment: "Bare moment: the kicker over its card's place")
+    static let blockHeading = LocalizedStringResource(
+        "card.block.heading", defaultValue: "Your pebble",
+        comment: "VoiceOver: announced when a completion lands on the pebble block")
     static let placeStartedKicker = LocalizedStringResource(
         "bare.place.startedKicker", defaultValue: "You started this",
         comment: "Bare moment: the kicker over its card's place when a Complete draft waits for it")
-    static let placeBodyObject = LocalizedStringResource(
-        "bare.place.bodyObject",
-        defaultValue: """
-        It becomes a pebble once you say what it meant: a feeling and its weight, \
-        the parts of your life it touched, who was there.
-        """,
-        comment: "Bare moment: the sentence over Make it a pebble, under its object")
 }

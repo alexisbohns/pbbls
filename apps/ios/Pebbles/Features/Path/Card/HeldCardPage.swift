@@ -94,9 +94,9 @@ struct HeldCardPage: View {
         .onChange(of: isPresentingComplete) { _, presenting in if !presenting { refreshDraftCheck() } }
         .task(id: model.announcing) {
             guard model.announcing else { return }
-            // The print was hidden from VoiceOver: the card at rest takes the title focus.
-            focus = .title
-            AccessibilityNotification.Announcement(String(localized: CardStrings.versoHeading)).post()
+            // The print was hidden from VoiceOver: the pebble block at rest takes the focus.
+            focus = .pebbleBlock
+            AccessibilityNotification.Announcement(String(localized: CardStrings.blockHeading)).post()
             try? await Task.sleep(for: .seconds(1))
             model.announced()
         }
@@ -421,6 +421,7 @@ extension HeldCardPage {
     /// from the Path's object and back as a pebble's card does.
     fileprivate func bare(_ detail: MomentDetail) -> some View {
         BareMomentPage(detail: detail, object: bareObject(detail, flying: true),
+                       width: CardLayout.cardWidth(available: pageWidth),
                        onComplete: { isPresentingComplete = true },
                        isCompleteDisabled: model.detail == nil || model.completion != nil || printStart != nil,
                        hasDraft: hasCompleteDraft,
@@ -430,7 +431,8 @@ extension HeldCardPage {
 
     /// The bare page's blocks alone, under the print's swap.
     fileprivate func bareBlocks(_ detail: MomentDetail) -> some View {
-        BareMomentBlocks(detail: detail, onComplete: {}, isCompleteDisabled: true, hasDraft: hasCompleteDraft,
+        BareMomentBlocks(detail: detail, width: CardLayout.cardWidth(available: pageWidth), onComplete: {},
+                         isCompleteDisabled: true, hasDraft: hasCompleteDraft,
                          onAddWords: detail.description?.isEmpty == false ? nil : {}, voicePlayback: voicePlayback)
     }
 

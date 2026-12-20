@@ -7,9 +7,9 @@ import SwiftUI
 /// the first or after the last. VoiceOver reads them top to bottom.
 ///
 /// A bare moment (part C2) passes no turn and no visibility: the date takes
-/// the row, and the place (`place`, the host's) ends the page in place of the
-/// privacy.
-struct MomentPageBlocks<Voice: View, Place: View>: View {
+/// the row, and the page prints no privacy (its empty pebble block and its
+/// call sit below these blocks, the host's).
+struct MomentPageBlocks<Voice: View>: View {
     let dateline: String
     /// What VoiceOver reads for the dateline: the date and time, then the emotion.
     let datelineLabel: String
@@ -28,26 +28,31 @@ struct MomentPageBlocks<Voice: View, Place: View>: View {
     private let collections: [MomentDetail.CollectionRef]
     private let collectionGlyphs: [UUID: Glyph]
     private let voice: Voice?
-    private let place: Place?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// `voice` is drawn only when `hasVoice`; otherwise it is not called. A
-    /// page with no `visibility` is a bare moment's: it prints `place` last.
+    /// page with no `visibility` is a bare moment's: it prints no privacy.
     init(dateline: String, datelineLabel: String, words: String?, hasVoice: Bool, visibility: Visibility?,
-         turn: CardTurnModel?, stone: Color, turnDisabled: Bool, @ViewBuilder voice: () -> Voice?,
-         @ViewBuilder place: () -> Place) {
+         turn: CardTurnModel?, stone: Color, turnDisabled: Bool, @ViewBuilder voice: () -> Voice?) {
         self.init(dateline: dateline, datelineLabel: datelineLabel, words: words, hasVoice: hasVoice,
                   visibility: visibility, turn: turn, stone: stone, turnDisabled: turnDisabled,
-                  voice: hasVoice ? voice() : nil, place: visibility == nil ? place() : nil,
-                  collections: [], collectionGlyphs: [:])
+                  voice: hasVoice ? voice() : nil, collections: [], collectionGlyphs: [:])
     }
 
-    fileprivate init(dateline: String, datelineLabel: String, words: String?, hasVoice: Bool,
-                     visibility: Visibility?, turn: CardTurnModel?, stone: Color, turnDisabled: Bool,
-                     voice: Voice?, place: Place?, collections: [MomentDetail.CollectionRef],
-                     collectionGlyphs: [UUID: Glyph]) {
+    /// A pebble's page: its collections last when it is in any.
+    init(dateline: String, datelineLabel: String, words: String?, hasVoice: Bool, visibility: Visibility,
+         turn: CardTurnModel, stone: Color, turnDisabled: Bool, collections: [MomentDetail.CollectionRef] = [],
+         collectionGlyphs: [UUID: Glyph] = [:], @ViewBuilder voice: () -> Voice?) {
+        self.init(dateline: dateline, datelineLabel: datelineLabel, words: words, hasVoice: hasVoice,
+                  visibility: visibility, turn: turn, stone: stone, turnDisabled: turnDisabled,
+                  voice: hasVoice ? voice() : nil, collections: collections, collectionGlyphs: collectionGlyphs)
+    }
+
+    private init(dateline: String, datelineLabel: String, words: String?, hasVoice: Bool,
+                 visibility: Visibility?, turn: CardTurnModel?, stone: Color, turnDisabled: Bool,
+                 voice: Voice?, collections: [MomentDetail.CollectionRef], collectionGlyphs: [UUID: Glyph]) {
         self.dateline = dateline
         self.datelineLabel = datelineLabel
         self.words = words
@@ -60,7 +65,6 @@ struct MomentPageBlocks<Voice: View, Place: View>: View {
         self.stone = stone
         self.turnDisabled = turnDisabled
         self.voice = voice
-        self.place = place
     }
 
     var body: some View {
@@ -84,7 +88,6 @@ struct MomentPageBlocks<Voice: View, Place: View>: View {
         case .note: note
         case .voice: voiceBlock
         case .privacy: privacy
-        case .place: placeBlock
         case .collections: collectionsLine
         }
     }
@@ -143,16 +146,6 @@ struct MomentPageBlocks<Voice: View, Place: View>: View {
         }
     }
 
-    @ViewBuilder
-    private var placeBlock: some View {
-        if let place {
-            place
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, CardLayout.footerPaddingH)
-                .padding(.vertical, CardLayout.footerPaddingV)
-        }
-    }
-
     private var collectionsLine: some View {
         CollectionsLine(collections: collections, glyphs: collectionGlyphs)
             .padding(.horizontal, CardLayout.footerPaddingH)
@@ -190,18 +183,6 @@ struct MomentPageBlocks<Voice: View, Place: View>: View {
         .padding(.vertical, CardLayout.footerPaddingV)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(visibility.label) + Text(verbatim: ". ") + Text(visibility.explanation))
-    }
-}
-
-extension MomentPageBlocks where Place == EmptyView {
-    /// A pebble's page: no place, and its collections last when it is in any.
-    init(dateline: String, datelineLabel: String, words: String?, hasVoice: Bool, visibility: Visibility,
-         turn: CardTurnModel, stone: Color, turnDisabled: Bool, collections: [MomentDetail.CollectionRef] = [],
-         collectionGlyphs: [UUID: Glyph] = [:], @ViewBuilder voice: () -> Voice?) {
-        self.init(dateline: dateline, datelineLabel: datelineLabel, words: words, hasVoice: hasVoice,
-                  visibility: visibility, turn: turn, stone: stone, turnDisabled: turnDisabled,
-                  voice: hasVoice ? voice() : nil, place: nil, collections: collections,
-                  collectionGlyphs: collectionGlyphs)
     }
 }
 

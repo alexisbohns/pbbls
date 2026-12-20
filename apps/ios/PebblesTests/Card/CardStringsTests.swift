@@ -21,12 +21,7 @@ struct CardStringsTests {
         (CardStrings.versoHeading, "Your pebble", "Ton galet"),
         (CardStrings.domainsA11y, "Life domains", "Domaines de vie"),
         (CardStrings.collectionsA11y, "Collections", "Collections"),
-        (CardStrings.placeKicker, "Not a pebble yet", "Pas encore un galet"),
-        (CardStrings.placeBodyObject,
-         "It becomes a pebble once you say what it meant: a feeling and its weight, "
-             + "the parts of your life it touched, who was there.",
-         "Il deviendra un galet quand tu diras ce qu'il a compté : un sentiment et son poids, "
-             + "les parts de ta vie qu'il a touchées, qui était là.")
+        (CardStrings.blockHeading, "Your pebble", "Ton galet")
     ]
 
     @Test("every key resolves in English and French")
