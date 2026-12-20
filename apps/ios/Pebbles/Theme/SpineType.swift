@@ -233,7 +233,6 @@ extension SpineType.Style {
     // MARK: - The held card's fixed ranks
 
     static let cardFooterGrade = Self(size: 10.5, weight: 650, trackingEm: 0.16, features: [.smallCaps], scaling: .text(.caption2))
-    static let cardFooterNote = Self(size: 12.5, weight: 380, italic: true, scaling: .text(.caption))
     static let cardLeafDateline = Self(size: 10.5, weight: 600, trackingEm: 0.18, features: [.smallCaps, .lining],
                                        scaling: .text(.caption2))
     static let cardLeafBody = Self(size: 17, weight: 380, lineHeight: 27, scaling: .text(.body))

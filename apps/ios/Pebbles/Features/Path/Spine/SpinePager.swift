@@ -86,7 +86,7 @@ struct SpinePager: View {
         if reduceMotion { model.focus(start) } else { withAnimation { model.focus(start) } }
     }
 
-    /// A milestone opens its held card, on the recto.
+    /// A milestone opens its held card.
     private func openMilestone(_ moment: MomentSummary) {
         onOpen(SpineOpen(momentId: moment.id, summary: moment, soulOrder: []))
     }

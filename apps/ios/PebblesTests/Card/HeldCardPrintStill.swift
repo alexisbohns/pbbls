@@ -50,14 +50,12 @@ struct HeldCardPrintStill: View {
 
     /// What `HeldCardPageBlocks` prints for the sealed pebble: the page's blocks, then the filled pebble block.
     private func pebbleBlocks(_ pebble: MomentDetail.Pebble) -> some View {
-        let dateline = CardDateline.text(HeldCardFixtures.f4Sealed.happenedAt, calendar: SpineCalendar.current,
-                                         locale: SpineStrings.dateLocale)
         let width = CardLayout.cardWidth(available: ReferenceConfig.phoneWidth)
         return VStack(spacing: CardLayout.blocksGap) {
             MomentPageBlocks(
-                dateline: dateline, datelineLabel: dateline, words: HeldCardFixtures.f4Sealed.description,
+                words: HeldCardFixtures.f4Sealed.description,
                 hasVoice: false, visibility: pebble.visibility,
-                turnDisabled: false, collections: pebble.collections,
+                collections: pebble.collections,
                 collectionGlyphs: HeldCardFixtures.collectionGlyphs
             ) { EmptyView() }
             PebbleBlock(content: .of(pebble), pebble: pebble, palette: HeldCardFixtures.joy,

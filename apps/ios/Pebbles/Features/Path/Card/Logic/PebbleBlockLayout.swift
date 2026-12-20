@@ -19,11 +19,20 @@ enum PebbleBlockLayout {
     static let figureBox = CGSize(width: 22, height: 22)
     static let figureGap: CGFloat = 6
 
-    /// A large stone's width, as a share of its column.
-    static let largeStoneShare: CGFloat = 0.55
+    /// The widest a stone may be, as a share of its column.
+    static let largeStoneShare: CGFloat = 0.8
+    /// Each size's share of the largest fit in the oval: the shape says the size,
+    /// so even a small stone fills most of its hollow.
+    static func sizeShare(_ size: ValenceSizeGroup) -> CGFloat {
+        switch size {
+        case .small: 0.58
+        case .medium: 0.72
+        case .large: 1
+        }
+    }
     /// The stone's oval hollow: a share of the column wide, and its height as a share of its width.
-    static let ovalShare: CGFloat = 0.88
-    static let ovalAspect: CGFloat = 0.72
+    static let ovalShare: CGFloat = 0.92
+    static let ovalAspect: CGFloat = 0.84
     /// The most of the oval's height a stone may take: it rests in it, bare, never past its rim.
     static let stoneInOval: CGFloat = 0.95
 
@@ -53,16 +62,13 @@ enum PebbleBlockLayout {
         return CGSize(width: width, height: ovalAspect * width)
     }
 
-    /// The stone in its oval, bare (no rings): a large one `largeStoneShare` of the
-    /// column wide, the others in `CardLayout.versoStoneSize`'s proportions. The
-    /// large stone stops growing once it takes `stoneInOval` of the oval's height,
-    /// so no stone ever runs out of its hollow.
+    /// The stone in its oval, bare (no rings): each shape fitted to the oval's rest
+    /// box (`stoneInOval` of its height, `largeStoneShare` of the column wide), then
+    /// taken down to its size's `sizeShare`, so no stone ever runs out of its hollow.
     static func stoneSize(_ size: ValenceSizeGroup, column: CGFloat) -> CGSize {
-        let large = CardLayout.versoStoneSize(.large)
-        let tallest = stoneInOval * oval(column: column).height * large.width / large.height
-        let width = min(largeStoneShare * column, tallest)
-        let scale = width / large.width
-        let verso = CardLayout.versoStoneSize(size)
-        return CGSize(width: verso.width * scale, height: verso.height * scale)
+        let shape = CardLayout.versoStoneSize(size)
+        let rest = CGSize(width: largeStoneShare * column, height: stoneInOval * oval(column: column).height)
+        let fit = min(rest.width / shape.width, rest.height / shape.height) * sizeShare(size)
+        return CGSize(width: shape.width * fit, height: shape.height * fit)
     }
 }

@@ -3,8 +3,8 @@ import SwiftUI
 /// The recto (#1146 §Recto): the moment's resolved model in its opened form.
 /// For `classic`, the Spine card at the held card's width (a uniform scale of
 /// the Spine card, `u = width / 70`), every soul named up to eight, the photo
-/// at its own ratio, and no leaf: the full dateline and the words are on the
-/// page below the card (`MomentPageBlocks`). A pebble with no photo shows
+/// at its own ratio, and no leaf: the date is in the page's
+/// header and the words are on the page below the card (`MomentPageBlocks`). A pebble with no photo shows
 /// `CardSlip` in place of the photo (F3). The field eases to the photo's ratio
 /// once probed, as the Spine card's does.
 ///

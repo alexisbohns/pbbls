@@ -13,5 +13,5 @@ enum CardStrings {
         comment: "VoiceOver: announced when a completion lands on the pebble block")
     static let placeStartedKicker = LocalizedStringResource(
         "bare.place.startedKicker", defaultValue: "You started this",
-        comment: "Bare moment: the kicker over its card's place when a Complete draft waits for it")
+        comment: "Bare moment: the line over the Continue button when a Complete draft waits for it")
 }

@@ -9,7 +9,7 @@ import SwiftUI
 ///
 /// The day/week/month wording that used to head each row is gone from the
 /// screen — size carries it now — but `ValenceSizeGroup.name` still forms the
-/// VoiceOver label, so a screen reader hears "Day event, Highlight" as before.
+/// VoiceOver label, so a screen reader hears "Day event, Positive".
 struct ValencePickerContent: View {
     let selected: Valence?
     let onSelect: (Valence) -> Void
@@ -79,7 +79,7 @@ struct ValencePickerContent: View {
         .accessibilityAddTraits(isActive ? [.isSelected] : [])
     }
 
-    /// Lowlight · Neutral · Highlight under the fan, Month · Week · Day up its
+    /// Negative · Neutral · Positive under the fan, Month · Week · Day up its
     /// left margin (D7). Meta type in the variant ink; VoiceOver already hears
     /// both axes in each stone's label, so these are decorative.
     private var columnLabels: some View {

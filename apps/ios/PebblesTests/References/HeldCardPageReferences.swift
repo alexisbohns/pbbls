@@ -4,8 +4,9 @@ import UIKit
 @testable import Pebbles
 
 extension References {
-    /// Moment objects part 1: the whole opened page, the card with nothing added and
-    /// the date row, note, voice machine and privacy printed below it. Study k4,
+    /// Moment objects part 1: the whole opened page, the header (the date between ‹ and ⋯),
+    /// the card with nothing added and the sharing, note, voice machine, collections and
+    /// pebble block printed below it. Study k4,
     /// "la page nue". The still has no `ScrollView` (the B2 harness cannot render one),
     /// so a long page is a taller image.
     @Suite("Held card page references")
@@ -14,15 +15,16 @@ extension References {
         /// Photo, note, voice, public: all four blocks, the recto.
         @Test(arguments: ReferenceScheme.allCases)
         func fullPage(scheme: ReferenceScheme) {
-            ReferenceImage.renderAndSave(HeldCardStill(detail: HeldCardFixtures.fullPage), named: "page-full",
+            ReferenceImage.renderAndSave(HeldCardStill(detail: HeldCardFixtures.fullPage, showsBar: true),
+                                         named: "page-full",
                                          config: ReferenceConfig(scheme: scheme))
         }
 
-        /// No photo, no note, no voice: the date row and the privacy, one rule between.
+        /// No photo, no note, no voice: the header over the card, then the sharing and the pebble block.
         @Test(arguments: ReferenceScheme.allCases)
         func bareMinimum(scheme: ReferenceScheme) {
             ReferenceImage.renderAndSave(
-                HeldCardStill(detail: HeldCardFixtures.bareMinimum, palette: HeldCardFixtures.blue),
+                HeldCardStill(detail: HeldCardFixtures.bareMinimum, palette: HeldCardFixtures.blue, showsBar: true),
                 named: "page-bare-minimum", config: ReferenceConfig(scheme: scheme))
         }
 
@@ -50,20 +52,44 @@ extension References {
             #expect(longPage.height > shortPage.height)
         }
 
-        /// Accessibility size 5, one scheme: the date wraps on its own row.
+        /// Accessibility size 5, one scheme: the header's date takes two lines between the buttons.
         @Test
         func largestType() {
             // `ReferenceConfig` pins only `.large` and `.accessibility2`; the size is set here, inside its pin.
             ReferenceImage.renderAndSave(
-                HeldCardStill(detail: HeldCardFixtures.fullPage).environment(\.dynamicTypeSize, .accessibility5),
+                HeldCardStill(detail: HeldCardFixtures.fullPage, showsBar: true)
+                    .environment(\.dynamicTypeSize, .accessibility5),
                 named: "page-full-ax5", config: ReferenceConfig(scheme: .paper))
         }
 
-        /// Right to left, one scheme: the blocks mirror.
+        /// Review Focus 5: accessibility size 5 and the longest French date (« Mer. 30 sept. 2026 · 20:30 »).
+        /// The date wraps to two centred lines and never runs under a button; the buttons keep 44 pt.
+        @Test
+        func headerLargestType() {
+            ReferenceImage.renderAndSave(
+                HeldCardStill(detail: HeldCardFixtures.septemberWednesday, showsBar: true, showsBlocks: false,
+                              dateLocale: Locale(identifier: "fr_FR"))
+                    .environment(\.dynamicTypeSize, .accessibility5),
+                named: "page-header-ax5-fr-date", config: ReferenceConfig(scheme: .paper))
+        }
+
+        /// The same date at xxxLarge, the largest non-accessibility size: two centred lines at most,
+        /// never cut to "…" and never under a button.
+        @Test
+        func headerXxxLargeType() {
+            ReferenceImage.renderAndSave(
+                HeldCardStill(detail: HeldCardFixtures.septemberWednesday, showsBar: true, showsBlocks: false,
+                              dateLocale: Locale(identifier: "fr_FR"))
+                    .environment(\.dynamicTypeSize, .xxxLarge),
+                named: "page-header-xxxl-fr-date", config: ReferenceConfig(scheme: .paper))
+        }
+
+        /// Right to left, one scheme: the blocks mirror, and ‹ trails.
         @Test
         func rightToLeft() {
             ReferenceImage.renderAndSave(
-                HeldCardStill(detail: HeldCardFixtures.fullPage).environment(\.layoutDirection, .rightToLeft),
+                HeldCardStill(detail: HeldCardFixtures.fullPage, showsBar: true)
+                    .environment(\.layoutDirection, .rightToLeft),
                 named: "page-full-rtl", config: ReferenceConfig(scheme: .paper))
         }
 

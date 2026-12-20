@@ -41,6 +41,8 @@ struct HeldCardPage: View {
     /// the pebble stage goes, never per body (it is a file read).
     @State private var hasCompleteDraft = false
     @State private var pendingDeletion: MomentDeleteTarget?
+    /// The public pebble's link while the share sheet is up (the ⋯ menu's Share).
+    @State private var sharing: SharedLink?
     /// The moment's voice player (#1728): the page owns it so every way out can stop it.
     @State private var voicePlayback = VoicePlayback()
     @State private var deleteError: String?
@@ -68,14 +70,15 @@ struct HeldCardPage: View {
     private var shownDetail: MomentDetail? { model.detail ?? seededDetail }
 
     var body: some View {
-        VStack(spacing: 0) {
-            CardTopBar(shareURL: shareURL, menuItems: menuItems,
-                       isDisabled: model.detail == nil || model.isDeleting || model.completion != nil
-                           || printStart != nil, onBack: close)
-                .opacity(host.chrome)
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
+        // The page scrolls under the header, which fades it out as the system's bars do.
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .cardHeader {
+                CardTopBar(date: headerDate, dateLabel: headerDateLabel, menuItems: menuItems,
+                           isDisabled: model.detail == nil || model.isDeleting || model.completion != nil
+                               || printStart != nil, onBack: close)
+                    .opacity(host.chrome)
+            }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
         // After the open: the title, on a pebble's card and on the bare page.
         .onChange(of: host.phase == .open && model.detail != nil, initial: true) { _, ready in
@@ -103,7 +106,7 @@ struct HeldCardPage: View {
         .modifier(VoicePlaybackStops(
             playback: voicePlayback, voiceId: model.detail?.voice?.id,
             isLeaving: isPresentingEditMoment || isPresentingEditPebble || isPresentingComplete
-                || cardChoice != nil || pendingDeletion != nil,
+                || cardChoice != nil || pendingDeletion != nil || sharing != nil,
             replace: { voicePlayback = VoicePlayback() }))
         .interactiveDismissDisabled(model.isDeleting)
         .sheet(isPresented: $isPresentingEditPebble) {
@@ -122,6 +125,10 @@ struct HeldCardPage: View {
                 MomentCardPicker(model: choice, context: cardContext(pebble), onDone: { cardChoice = nil })
                     .presentationDetents([.large])
             }
+        }
+        .sheet(item: $sharing) { link in
+            CardShareSheet(url: link.url, onDone: { sharing = nil })
+                .presentationDetents([.medium, .large])
         }
         .fullScreenCover(isPresented: $isPresentingComplete) {
             CompleteFlowView(
@@ -232,11 +239,11 @@ struct HeldCardPage: View {
         }
     }
 
-    /// What the page prints below the card: the date, the note, the voice, the privacy, the
+    /// What the page prints below the card: the sharing row, the note, the voice, the
     /// collections, then the pebble block.
     private func blocks(_ detail: MomentDetail, _ pebble: MomentDetail.Pebble) -> some View {
         HeldCardPageBlocks(detail: detail, pebble: pebble, voicePlayback: voicePlayback,
-                           pageWidth: pageWidth, turnDisabled: model.detail == nil, domains: refs.domains,
+                           pageWidth: pageWidth, awaitingDetail: model.detail == nil, domains: refs.domains,
                            collectionGlyphs: collectionGlyphs, focus: $focus)
     }
 
@@ -307,6 +314,7 @@ struct HeldCardPage: View {
 
     private var menuItems: [PebblesMenuItem] {
         HeldCardMenu.items(hasPebble: model.detail?.pebble != nil,
+                           shareURL: shareURL, share: { sharing = SharedLink(url: $0) },
                            editMoment: { isPresentingEditMoment = true },
                            editPebble: { isPresentingEditPebble = true },
                            changeCard: openCardChoice,
@@ -363,6 +371,12 @@ struct HeldCardPage: View {
     }
 }
 
+/// A link the share sheet presents; `Identifiable` for `.sheet(item:)`.
+private struct SharedLink: Identifiable {
+    let url: URL
+    var id: URL { url }
+}
+
 /// The phone width the page assumes until its first layout reports its own.
 private enum ReferencePhone {
     static let width: CGFloat = 393
@@ -406,6 +420,20 @@ private struct FlightRaster: ViewModifier {
 }
 
 extension HeldCardPage {
+    // MARK: - The header's date
+
+    /// The header's date: the shown detail's (the seed's on a seeded open); nil on the blank placeholder.
+    fileprivate var headerDate: String? {
+        shownDetail.map { CardDateline.header($0.happenedAt, calendar: SpineCalendar.current,
+                                              locale: SpineStrings.dateLocale) }
+    }
+
+    /// What VoiceOver reads for the header's date: the weekday and month in full, the year, then the time.
+    fileprivate var headerDateLabel: String? {
+        shownDetail.map { CardDateline.spokenHeader($0.happenedAt, calendar: SpineCalendar.current,
+                                                    locale: SpineStrings.dateLocale) }
+    }
+
     // MARK: - The bare page (part C2)
 
     /// The bare page (part C2): its object is the unsealed recto, which flies

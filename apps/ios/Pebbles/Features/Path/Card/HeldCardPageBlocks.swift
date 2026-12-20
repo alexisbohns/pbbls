@@ -14,8 +14,8 @@ struct HeldCardPageBlocks: View {
     let pebble: MomentDetail.Pebble
     let voicePlayback: VoicePlayback
     let pageWidth: CGFloat
-    /// True until the moment has landed.
-    let turnDisabled: Bool
+    /// True while the page shows the open's seed, until the moment has loaded.
+    let awaitingDetail: Bool
     /// The reference domains, for the block's seals.
     let domains: [Domain]
     let collectionGlyphs: [UUID: Glyph]
@@ -25,15 +25,11 @@ struct HeldCardPageBlocks: View {
     @Environment(EmotionPaletteService.self) private var palettes
 
     var body: some View {
-        // The time in the device's hour cycle, as the Spine's rail prints it (`dateLocale`).
         let palette = palettes.palette(for: pebble.emotion.id)
         let width = CardLayout.cardWidth(available: pageWidth)
-        let dateline = CardDateline.text(detail.happenedAt, calendar: SpineCalendar.current,
-                                         locale: SpineStrings.dateLocale)
         VStack(spacing: CardLayout.blocksGap) {
-            MomentPageBlocks(dateline: dateline, datelineLabel: dateline + ", " + pebble.emotion.localizedName,
-                             words: detail.description, hasVoice: detail.voice != nil,
-                             visibility: pebble.visibility, turnDisabled: turnDisabled, collections: pebble.collections,
+            MomentPageBlocks(words: detail.description, hasVoice: detail.voice != nil,
+                             visibility: pebble.visibility, collections: pebble.collections,
                              collectionGlyphs: collectionGlyphs) {
                 if let voice = detail.voice {
                     MomentVoiceMachine(voice: voice, playback: voicePlayback, date: detail.happenedAt)
@@ -45,7 +41,7 @@ struct HeldCardPageBlocks: View {
         }
         .frame(width: width)
         .frame(maxWidth: .infinity)
-        .animation(.easeOut(duration: 0.25), value: turnDisabled)
+        .animation(.easeOut(duration: 0.25), value: awaitingDetail)
         .opacity(host.chrome)
         // With the bar faded the blocks are neither pressed nor read.
         .allowsHitTesting(host.chrome > 0)

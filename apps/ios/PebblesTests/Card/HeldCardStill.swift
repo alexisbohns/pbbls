@@ -4,23 +4,25 @@ import SwiftUI
 /// The held card without a `ScrollView` (the B2 harness cannot render one), on
 /// the page's ground at 393 pt: the card, optionally under its top bar, and the
 /// page's blocks below it (`showsBlocks`), the voice drawn as a recorded
-/// machine in place of the live one. The ⋮ list is a popover `ImageRenderer`
+/// machine in place of the live one. The ⋯ list is a popover `ImageRenderer`
 /// cannot draw; the menu is checked on the device.
 struct HeldCardStill: View {
     let detail: MomentDetail
     var palette: EmotionPalette? = HeldCardFixtures.joy
     var showsBar = false
     var width: CGFloat = ReferenceConfig.phoneWidth
-    /// The page's blocks under the card: the date row, the note, the voice, the privacy and the
-    /// collections, then the pebble block.
+    /// The page's blocks under the card: the sharing, the note, the voice and the collections,
+    /// then the pebble block.
     var showsBlocks = true
     /// The model the card draws; nil resolves the pebble's own.
     var model: (any MomentObject.Type)?
+    /// The header date's locale, independent of the render's language pass.
+    var dateLocale = Locale(identifier: "en_GB")
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 8) {
             if showsBar {
-                CardTopBar(shareURL: shareURL, menuItems: menu, isDisabled: false, onBack: {})
+                CardTopBar(date: headerDate, dateLabel: nil, menuItems: menu, isDisabled: false, onBack: {})
             }
             if let pebble = detail.pebble {
                 PebbleCard(detail: detail, pebble: pebble, palette: palette,
@@ -44,13 +46,10 @@ struct HeldCardStill: View {
     }
 
     private func blocks(_ pebble: MomentDetail.Pebble) -> some View {
-        let dateline = CardDateline.text(detail.happenedAt, calendar: SpineCalendar.current,
-                                         locale: SpineStrings.dateLocale)
-        return VStack(spacing: CardLayout.blocksGap) {
+        VStack(spacing: CardLayout.blocksGap) {
             MomentPageBlocks(
-                dateline: dateline, datelineLabel: dateline + ", " + pebble.emotion.localizedName,
                 words: detail.description, hasVoice: detail.voice != nil, visibility: pebble.visibility,
-                turnDisabled: false, collections: pebble.collections,
+                collections: pebble.collections,
                 collectionGlyphs: HeldCardFixtures.collectionGlyphs
             ) {
                 if detail.voice != nil {
@@ -72,13 +71,20 @@ struct HeldCardStill: View {
             canRedo: allowed.contains(.redo), date: nil, secondsLeft: 0, isNearCap: false)
     }
 
-    /// A public pebble's share link; the share button shows for no other grade.
+    /// The header's date in Paris, where the renders pin their zone.
+    private var headerDate: String {
+        var paris = Calendar(identifier: .iso8601)
+        paris.timeZone = TimeZone(identifier: "Europe/Paris") ?? .gmt
+        return CardDateline.header(detail.happenedAt, calendar: paris, locale: dateLocale)
+    }
+
+    /// A public pebble's share link: Share comes first in the ⋯ menu for no other grade.
     private var shareURL: URL? {
         detail.pebble.flatMap { $0.visibility == .public ? SharedPebbleLink.url(for: $0.id) : nil }
     }
 
     private var menu: [PebblesMenuItem] {
-        HeldCardMenu.items(hasPebble: detail.pebble != nil, editMoment: {}, editPebble: {}, changeCard: {},
-                           delete: {})
+        HeldCardMenu.items(hasPebble: detail.pebble != nil, shareURL: shareURL, share: { _ in }, editMoment: {},
+                           editPebble: {}, changeCard: {}, delete: {})
     }
 }

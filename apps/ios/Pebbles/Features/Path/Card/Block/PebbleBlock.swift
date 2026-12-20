@@ -132,8 +132,8 @@ extension View {
 
 #if DEBUG
 /// A pebble for the block's previews, after `HeldCardFixtures.f1` (the test
-/// target's fixtures are out of the app's reach): joy, a highlight of the
-/// week, Friends and Work.
+/// target's fixtures are out of the app's reach): joy, a positive
+/// week event, Friends and Work.
 enum PebbleBlockPreview {
     static let palette = EmotionPalette(primaryHex: "#E8A23AFF", secondaryHex: "#F2C46DFF", lightHex: "#FBE7C2FF",
                                         surfaceHex: "#E8A23A1A", darkHex: "#5C3A0EFF", shadedHex: "#A4691FFF")

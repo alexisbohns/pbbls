@@ -4072,7 +4072,7 @@
       }
     },
     "bare.place.startedKicker" : {
-      "comment" : "Bare moment: the kicker over its card's place when a Complete draft waits for it",
+      "comment" : "Bare moment: the line over the Continue button when a Complete draft waits for it",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
