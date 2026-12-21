@@ -1055,6 +1055,7 @@
         <item quantity="many">&amp; %1$s autres</item>
     </plurals>
     <string name="path_spine_still">calme</string>
+    <string name="path_calendar_join">%1$s, %2$s</string>
     <string name="path_spine_untitled">sans titre</string>
     <string name="path_spine_photo_unavailable">photo indisponible</string>
     <string name="path_spine_week_ends">la %1$s semaine s\'arrête ici</string>

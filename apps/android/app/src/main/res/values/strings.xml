@@ -1055,6 +1055,7 @@
         <item quantity="other">&amp; %1$s others</item>
     </plurals>
     <string name="path_spine_still">still</string>
+    <string name="path_calendar_join">%1$s, %2$s</string>
     <string name="path_spine_untitled">untitled</string>
     <string name="path_spine_photo_unavailable">photo unavailable</string>
     <string name="path_spine_week_ends">the %1$s week ends here</string>
