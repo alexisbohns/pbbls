@@ -5,8 +5,6 @@ import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -129,6 +127,10 @@ internal object TelegramObject : MomentObject {
     @VisibleForTesting
     const val STRIP_TAG = "telegram-strip"
 
+    /** Each printed thing above the strips (the header, the rules, the boxes' words, the addressee), in reading order. */
+    @VisibleForTesting
+    const val PRINTED_TAG = "telegram-printed"
+
     override fun aspect(snapshot: MomentObjectSnapshot): Float = FORM_ASPECT
 
     /** The five printed words in [locale]'s capitals. */
@@ -235,14 +237,8 @@ internal object TelegramObject : MomentObject {
                     .objectRaster(room),
             ) {
                 Paper(u, night)
-                Column(
-                    Modifier.fillMaxSize().padding(
-                        top = u * TelegramLayout.TOP,
-                        start = u * TelegramLayout.SIDE,
-                        end =
-                            u * TelegramLayout.SIDE,
-                    ),
-                ) {
+                // The printed form: each thing at its own place from the form's top ([placedAt]), none under another.
+                Box(Modifier.fillMaxSize().padding(start = u * TelegramLayout.SIDE, end = u * TelegramLayout.SIDE)) {
                     Header(printed.header, u)
                     Grid(printed, words, filed, u)
                     Addressee(printed.to, snapshot, souls, hasPeople, u)
@@ -260,6 +256,33 @@ internal object TelegramObject : MomentObject {
         thickness: Float,
         u: Dp,
     ): Dp = maxOf(u * thickness, TelegramLayout.RULE_MIN_DP.dp)
+
+    /** Its top at [top] units from the form's, rounded once; [from] is its parent's own place, when it has one. */
+    private fun Modifier.placedAt(
+        u: Dp,
+        top: Float,
+        from: Float = 0f,
+    ): Modifier =
+        layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints)
+            val y = (u * top).roundToPx() - (u * from).roundToPx()
+            layout(placeable.width, placeable.height) { placeable.place(0, y) }
+        }
+
+    /**
+     * [height] units tall, rounded once, whatever its content rounds to. The content is measured free of it, so nothing is
+     * cut: it starts at the top, or is [centred] on the box (a taller script's line then grows both ways).
+     */
+    private fun Modifier.heldTo(
+        u: Dp,
+        height: Float,
+        centred: Boolean = false,
+    ): Modifier =
+        layout { measurable, constraints ->
+            val content = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+            val tall = (u * height).roundToPx()
+            layout(content.width, tall) { content.place(0, if (centred) (tall - content.height) / 2 else 0) }
+        }
 
     @Composable
     private fun Paper(
@@ -337,31 +360,36 @@ internal object TelegramObject : MomentObject {
         u: Dp,
     ) {
         val size = with(LocalDensity.current) { (u * TelegramLayout.HEADER).toSp() }
-        Column(Modifier.fillMaxWidth()) {
-            Text(
-                header,
-                modifier =
-                    Modifier.padding(
-                        top = u * TelegramLayout.HEADER_TOP,
-                        bottom = u * TelegramLayout.HEADER_BOTTOM,
-                        start = u * TelegramLayout.HEADER_SIDE,
-                        end = u * TelegramLayout.HEADER_SIDE,
-                    ),
-                style = ObjectType.caps(size, TelegramLayout.HEADER_TRACKING).content(),
-                color = TelegramPalette.FORM,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                autoSize = objectAutoSize(size, TelegramLayout.HEADER_MIN_SCALE),
-            )
-            Rule(TelegramLayout.HEADER_RULE, u)
-        }
+        Text(
+            header,
+            modifier =
+                Modifier
+                    .placedAt(u, TelegramLayout.HEADER_TEXT_TOP)
+                    .padding(start = u * TelegramLayout.HEADER_SIDE, end = u * TelegramLayout.HEADER_SIDE)
+                    .testTag(PRINTED_TAG)
+                    .heldTo(u, TelegramLayout.HEADER_LINE),
+            style = ObjectType.caps(size, TelegramLayout.HEADER_TRACKING).content(),
+            color = TelegramPalette.FORM,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = objectAutoSize(size, TelegramLayout.HEADER_MIN_SCALE),
+        )
+        Rule(TelegramLayout.HEADER_RULE, u, TelegramLayout.HEADER_RULE_TOP)
     }
 
     @Composable
     private fun Rule(
         thickness: Float,
         u: Dp,
-    ) = Box(Modifier.fillMaxWidth().height(rule(thickness, u)).background(TelegramPalette.FORM))
+        top: Float,
+    ) = Box(
+        Modifier
+            .placedAt(u, top)
+            .fillMaxWidth()
+            .height(rule(thickness, u))
+            .testTag(PRINTED_TAG)
+            .background(TelegramPalette.FORM),
+    )
 
     /** The grid: the word count, the date filed and the time, three boxes with an upright rule between. */
     @Composable
@@ -371,20 +399,25 @@ internal object TelegramObject : MomentObject {
         filed: Pair<String, String>,
         u: Dp,
     ) {
-        Column {
-            Row(Modifier.height(IntrinsicSize.Min)) {
-                Cell(printed.words, words.toString(), u, Modifier.weight(1f))
-                Divider(u)
-                Cell(printed.filedOn, filed.first, u, Modifier.weight(1f))
-                Divider(u)
-                Cell(printed.at, filed.second, u, Modifier.weight(1f))
-            }
-            Rule(TelegramLayout.RULE, u)
+        Row(Modifier.placedAt(u, TelegramLayout.GRID_TOP).heldTo(u, TelegramLayout.GRID_HEIGHT).height(u * TelegramLayout.GRID_HEIGHT)) {
+            Cell(printed.words, words.toString(), u, Modifier.weight(1f))
+            Divider(u)
+            Cell(printed.filedOn, filed.first, u, Modifier.weight(1f))
+            Divider(u)
+            Cell(printed.at, filed.second, u, Modifier.weight(1f))
         }
+        Rule(TelegramLayout.RULE, u, TelegramLayout.GRID_RULE_TOP)
     }
 
     @Composable
-    private fun Divider(u: Dp) = Box(Modifier.fillMaxHeight().width(rule(TelegramLayout.RULE, u)).background(TelegramPalette.FORM))
+    private fun Divider(u: Dp) =
+        Box(
+            Modifier
+                .fillMaxHeight()
+                .width(rule(TelegramLayout.RULE, u))
+                .testTag(PRINTED_TAG)
+                .background(TelegramPalette.FORM),
+        )
 
     @Composable
     private fun Cell(
@@ -396,21 +429,25 @@ internal object TelegramObject : MomentObject {
         val density = LocalDensity.current
         val valueSize = with(density) { (u * TelegramLayout.VALUE).toSp() }
         val shown = remember { ShownLines() }
-        Column(
-            modifier.padding(
-                top = u * TelegramLayout.CELL_TOP,
-                bottom = u * TelegramLayout.CELL_BOTTOM,
-                start = u * TelegramLayout.CELL_SIDE,
-                end = u * TelegramLayout.CELL_SIDE,
-            ),
-            verticalArrangement = Arrangement.spacedBy(u * TelegramLayout.CELL_GAP),
-        ) {
-            BoxLabel(title, u)
+        Box(modifier.fillMaxHeight().padding(start = u * TelegramLayout.CELL_SIDE, end = u * TelegramLayout.CELL_SIDE)) {
+            BoxLabel(
+                title,
+                u,
+                Modifier
+                    .placedAt(u, TelegramLayout.LABEL_TOP, from = TelegramLayout.GRID_TOP)
+                    .testTag(PRINTED_TAG)
+                    .heldTo(u, TelegramLayout.LABEL_LINE),
+            )
             Text(
                 value,
-                // Held to the line it shows: a locale's own digits (Arabic, Burmese) fall to a taller face and must not grow the
-                // grid. The row of cells is sized by its intrinsic height, asked before any layout: one line at the value's size.
-                modifier = Modifier.boundedLines(shown, TelegramLayout.MONO_LINE_HEIGHT, ObjectType.MONO_ASCENT, oneLineAt = valueSize),
+                // Held to the line it shows: a locale's own digits (Arabic, Burmese) fall to a taller face, whose baseline
+                // must stay where the mono's is.
+                modifier =
+                    Modifier
+                        .placedAt(u, TelegramLayout.VALUE_TOP, from = TelegramLayout.GRID_TOP)
+                        .testTag(PRINTED_TAG)
+                        .heldTo(u, TelegramLayout.VALUE_LINE)
+                        .boundedLines(shown, TelegramLayout.MONO_LINE_HEIGHT, ObjectType.MONO_ASCENT),
                 style = mono(valueSize),
                 color = TelegramPalette.ENTRY,
                 maxLines = 1,
@@ -449,46 +486,58 @@ internal object TelegramObject : MomentObject {
         u: Dp,
     ) {
         val density = LocalDensity.current
-        Column {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .height(u * TelegramLayout.ADDRESSEE)
-                    .padding(horizontal = u * TelegramLayout.CELL_SIDE),
-                horizontalArrangement = Arrangement.spacedBy(u * TelegramLayout.ADDRESSEE_GAP),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // The label keeps its size (iOS `fixedSize`): at its natural width.
-                val labelSize = with(density) { (u * TelegramLayout.LABEL).toSp() }
-                Text(
-                    to,
-                    style = ObjectType.caps(labelSize, TelegramLayout.LABEL_TRACKING).content(),
-                    color = TelegramPalette.LABEL,
+        Row(
+            Modifier
+                .placedAt(u, TelegramLayout.ADDRESSEE_TOP)
+                .fillMaxWidth()
+                .height(u * TelegramLayout.ADDRESSEE)
+                .padding(horizontal = u * TelegramLayout.CELL_SIDE),
+            horizontalArrangement = Arrangement.spacedBy(u * TelegramLayout.ADDRESSEE_GAP),
+        ) {
+            // The label keeps its size (iOS `fixedSize`): at its natural width.
+            val labelSize = with(density) { (u * TelegramLayout.LABEL).toSp() }
+            Text(
+                to,
+                modifier =
+                    Modifier
+                        .placedAt(u, TelegramLayout.TO_TOP, from = TelegramLayout.ADDRESSEE_TOP)
+                        .testTag(PRINTED_TAG)
+                        .heldTo(u, TelegramLayout.LABEL_LINE),
+                style = ObjectType.caps(labelSize, TelegramLayout.LABEL_TRACKING).content(),
+                color = TelegramPalette.LABEL,
+                maxLines = 1,
+                softWrap = false,
+            )
+            if (hasPeople) {
+                ObjectPeopleLine(
+                    snapshot = snapshot,
+                    context = souls,
+                    namedInFull = NAMED_IN_FULL,
+                    markSide = u * TelegramLayout.MARK,
+                    nameStyle = ObjectType.caps(with(density) { (u * TelegramLayout.NAMES).toSp() }, TelegramLayout.NAMES_TRACKING),
+                    ink = TelegramPalette.ENTRY,
+                    modifier =
+                        Modifier
+                            .weight(1f, fill = false)
+                            .placedAt(u, TelegramLayout.NAMES_TOP, from = TelegramLayout.ADDRESSEE_TOP)
+                            .testTag(PRINTED_TAG)
+                            .heldTo(u, TelegramLayout.NAMES_LINE, centred = true),
+                    uppercase = true,
                     maxLines = 1,
-                    softWrap = false,
                 )
-                if (hasPeople) {
-                    ObjectPeopleLine(
-                        snapshot = snapshot,
-                        context = souls,
-                        namedInFull = NAMED_IN_FULL,
-                        markSide = u * TelegramLayout.MARK,
-                        nameStyle = ObjectType.caps(with(density) { (u * TelegramLayout.NAMES).toSp() }, TelegramLayout.NAMES_TRACKING),
-                        ink = TelegramPalette.ENTRY,
-                        modifier = Modifier.weight(1f, fill = false),
-                        uppercase = true,
-                        maxLines = 1,
-                    )
-                } else {
-                    Text(
-                        "—",
-                        style = mono(with(density) { (u * TelegramLayout.VALUE).toSp() }),
-                        color = TelegramPalette.ENTRY,
-                    )
-                }
+            } else {
+                Text(
+                    "—",
+                    modifier =
+                        Modifier
+                            .placedAt(u, TelegramLayout.DASH_TOP, from = TelegramLayout.ADDRESSEE_TOP)
+                            .heldTo(u, TelegramLayout.VALUE_LINE),
+                    style = mono(with(density) { (u * TelegramLayout.VALUE).toSp() }),
+                    color = TelegramPalette.ENTRY,
+                )
             }
-            Rule(TelegramLayout.RULE, u)
         }
+        Rule(TelegramLayout.RULE, u, TelegramLayout.ADDRESSEE_RULE_TOP)
     }
 
     // ---- The message ----
@@ -543,7 +592,7 @@ internal object TelegramObject : MomentObject {
                         .testTag(STRIP_TAG)
                         .graphicsLayer { rotationZ = tilt }
                         .tape(u, night)
-                        .stripHeight(u)
+                        .heldTo(u, TelegramLayout.STRIP_HEIGHT)
                         .padding(
                             start = u * TelegramStrips.TAPE_PADDING,
                             end = u * TelegramStrips.TAPE_PADDING,
@@ -560,13 +609,6 @@ internal object TelegramObject : MomentObject {
             )
         }
     }
-
-    /** The tape's own height, rounded once: the line inside is measured free of it, so no rounding of its own cuts it. */
-    private fun Modifier.stripHeight(u: Dp): Modifier =
-        layout { measurable, constraints ->
-            val line = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
-            layout(line.width, (u * TelegramLayout.STRIP_HEIGHT).roundToPx()) { line.place(0, 0) }
-        }
 
     /** A strip of tape: its gradient, its hairline inside, and one small soft shadow, built once per size. */
     private fun Modifier.tape(

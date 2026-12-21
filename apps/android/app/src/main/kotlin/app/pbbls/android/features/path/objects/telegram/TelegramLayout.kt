@@ -70,19 +70,34 @@ internal object TelegramLayout {
     const val RULE = 0.2f
     const val RULE_MIN_DP = 0.4f
 
-    /**
-     * The first strip's top, from the form's: what is printed above it, added up in units. The strips are placed from the
-     * form's top by this and [STRIP_PITCH], each rounded to a pixel once, never stacked: stacked, every rounded padding, rule
-     * and line above a strip moved it, by up to 8 px between the Path's width and the opened page's, and the two drawings
-     * cross-faded in flight doubled its words. In the order of the form: the top margin, the header and its rule, the grid and
-     * its rule, the addressee and its rule, the body's margin.
+    /*
+     * Where each thing on the form sits, from the form's top, added up in units in reading order. Each is placed there and
+     * rounded to a pixel once, never stacked: stacked, every rounded padding, rule and line moved what followed it, by up to
+     * 8 px between the Path's width and the opened page's, and the two drawings cross-faded in flight doubled the words.
      */
-    const val STRIPS_TOP =
-        TOP +
-            (HEADER_TOP + HEADER * CAPS_LINE_HEIGHT + HEADER_BOTTOM + HEADER_RULE) +
-            (CELL_TOP + LABEL * CAPS_LINE_HEIGHT + CELL_GAP + VALUE * MONO_LINE_HEIGHT + CELL_BOTTOM + RULE) +
-            (ADDRESSEE + RULE) +
-            BODY_TOP
+    const val HEADER_LINE = HEADER * CAPS_LINE_HEIGHT
+    const val HEADER_TEXT_TOP = TOP + HEADER_TOP
+    const val HEADER_RULE_TOP = HEADER_TEXT_TOP + HEADER_LINE + HEADER_BOTTOM
+    const val GRID_TOP = HEADER_RULE_TOP + HEADER_RULE
+
+    const val LABEL_LINE = LABEL * CAPS_LINE_HEIGHT
+    const val VALUE_LINE = VALUE * MONO_LINE_HEIGHT
+    const val LABEL_TOP = GRID_TOP + CELL_TOP
+    const val VALUE_TOP = LABEL_TOP + LABEL_LINE + CELL_GAP
+    const val GRID_HEIGHT = CELL_TOP + LABEL_LINE + CELL_GAP + VALUE_LINE + CELL_BOTTOM
+    const val GRID_RULE_TOP = GRID_TOP + GRID_HEIGHT
+
+    const val NAMES_LINE = NAMES * CAPS_LINE_HEIGHT
+    const val ADDRESSEE_TOP = GRID_RULE_TOP + RULE
+    const val ADDRESSEE_RULE_TOP = ADDRESSEE_TOP + ADDRESSEE
+
+    /** "To" and the names, each centred on the addressee's row by its own line. */
+    const val TO_TOP = ADDRESSEE_TOP + (ADDRESSEE - LABEL_LINE) / 2
+    const val NAMES_TOP = ADDRESSEE_TOP + (ADDRESSEE - NAMES_LINE) / 2
+    const val DASH_TOP = ADDRESSEE_TOP + (ADDRESSEE - VALUE_LINE) / 2
+
+    /** The first strip's top. */
+    const val STRIPS_TOP = ADDRESSEE_RULE_TOP + RULE + BODY_TOP
 
     /** The form's lit top edge, its cut edge and its lip. */
     const val EDGE_LIGHT = 0.3f
