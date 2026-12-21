@@ -248,8 +248,12 @@ internal class StonePressRequests {
     var pending by mutableStateOf<PressRequest?>(null)
         private set
 
+    /** The last ask made, claimed or not: what a test reads to know the week asked, when the row has already taken it. */
+    var lastAsked: PressRequest? = null
+        private set
+
     fun request(momentId: String) {
-        pending = PressRequest(momentId, ++seq)
+        pending = PressRequest(momentId, ++seq).also { lastAsked = it }
     }
 
     /**

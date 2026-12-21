@@ -1,12 +1,12 @@
 package app.pbbls.android.features.path.spine.logic
 
-import kotlin.math.max
 import kotlin.math.min
 
 /**
  * The open Path's measures, in dp (iOS `SpineLayout.Open`): the Path without its rail, every object centred in the
- * page. An object keeps its host's sizing (`ObjectSizes.pathWidth`, `CardSizes.size`) fed with [column], so it stays
- * under its intensity's height cap. [FEED_TOP] is the list's own top padding, once; every other pad sits under a row.
+ * page (by its row's layout: the page less [MARGIN] each side, the object in the middle). An object keeps its host's sizing
+ * (`ObjectSizes.pathWidth`, `CardSizes.size`) fed with [column], so it stays under its intensity's height cap. [FEED_TOP] is
+ * the pad above the week's first day line, once; every other pad sits under a row.
  */
 internal object OpenLayout {
     /** The page's side margin; an entry leads here. */
@@ -30,12 +30,6 @@ internal object OpenLayout {
 
     /** The width less both margins, at most [MAX_COLUMN]: 330 at 393. */
     fun column(width: Float): Float = min(width - 2 * MARGIN, MAX_COLUMN)
-
-    /** An object's leading x, centred in the page, never inside the margin. */
-    fun objectX(
-        width: Float,
-        objectWidth: Float,
-    ): Float = max((width - objectWidth) / 2, MARGIN)
 
     /** The pad under an object: [OBJECT_GAP] to the day's next one, else [DAY_TOP] to the next day's line, or [DAY_BOTTOM] under the week's last. */
     fun objectPadBottom(

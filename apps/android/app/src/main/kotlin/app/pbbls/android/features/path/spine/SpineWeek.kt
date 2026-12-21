@@ -120,9 +120,10 @@ import java.time.ZoneId
  * @param ratioOverride a primed photo ratio by snap prefix, for previews with no cache.
  * @param hapticsOn Pebbles' haptics switch (#1242 D23), handed to each stone.
  * @param layout the rail, or the open Path (Settings → Path); the rail by default, the screen passes the real one.
+ * @param pressRequests the week's asks to press a stone or nudge an object; a test passes its own to read what was asked.
  */
 @Composable
-fun SpineWeek(
+internal fun SpineWeek(
     entry: WeekRollEntry,
     today: LocalDate,
     soulsById: Map<String, SoulWithGlyph>,
@@ -140,6 +141,7 @@ fun SpineWeek(
     zone: ZoneId = ZoneId.systemDefault(),
     ratioOverride: ((String) -> Float?)? = null,
     layout: PathLayout = PathLayout.RAIL,
+    pressRequests: StonePressRequests = remember { StonePressRequests() },
 ) {
     val open = layout == PathLayout.OPEN
     val colors = PebblesTheme.spine.colors
@@ -177,7 +179,6 @@ fun SpineWeek(
     val heights = remember(items) { mutableStateMapOf<Int, Int>() }
 
     // The contents → press: scroll the stone to the middle, then ask it to press (never open).
-    val pressRequests = remember { StonePressRequests() }
     val goJob = remember { JobHolder() }
     DisposableEffect(items) {
         onDispose {
@@ -207,7 +208,9 @@ fun SpineWeek(
 
     // A change of layout draws the other at once and goes back to the top of the same week: the rows are not the same list,
     // so a position kept by key would land on another place of the page.
-    var drawnLayout by remember { mutableStateOf(layout) }
+    // Saved beside the list state it explains: the Path leaves composition for Settings (and a week for its neighbour), and what
+    // the list restores is the position in the layout it was drawn in, not the one the preference has become since.
+    var drawnLayout by rememberSaveable { mutableStateOf(layout) }
     LaunchedEffect(layout) {
         if (drawnLayout != layout) {
             drawnLayout = layout

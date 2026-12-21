@@ -11,6 +11,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -66,6 +67,7 @@ import java.time.OffsetDateTime
 
 private const val PAGE_DP = 393f
 private const val SUNDAY_NAME = "Grandma’s call went quiet"
+private const val MID_WEEK_NAME = "Couldn’t sleep"
 private const val FLAG_MARCH = "Flag march with Nadia"
 private const val SETTLE_TIMEOUT_MS = 5_000L
 
@@ -90,6 +92,7 @@ class OpenSpineWeekTest {
         entry: WeekRollEntry = SpineFixtureWeek.entry,
         today: java.time.LocalDate = SpineFixtureWeek.today,
         direction: LayoutDirection = LayoutDirection.Ltr,
+        requests: StonePressRequests = weekRequests,
     ) {
         compose.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides direction) {
@@ -114,6 +117,7 @@ class OpenSpineWeekTest {
                                 zone = SpineFixtureWeek.zone,
                                 ratioOverride = SpineFixtureWeek.ratios::get,
                                 layout = layout,
+                                pressRequests = requests,
                             )
                         }
                     }
@@ -121,6 +125,8 @@ class OpenSpineWeekTest {
             }
         }
     }
+
+    private val weekRequests = StonePressRequests()
 
     private fun scrollTo(matcher: SemanticsMatcher) {
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(matcher)
@@ -133,20 +139,32 @@ class OpenSpineWeekTest {
 
     @Test
     fun `the open week has no rail`() {
-        show()
+        // A later today: the week is over, so its mouth is composed with its words.
+        show(today = SpineFixtureWeek.today.plusWeeks(2))
         compose.onNodeWithTag(JourneyTags.PATH_WEEK_LIST).assertExists()
         scrollTo(slotOf(FLAG_MARCH))
         compose.onNode(slotOf(FLAG_MARCH)).assertExists()
         // The rail's stone is the rail's alone: its hit box is a child of every row, and the open row has none.
         compose.onAllNodes(hasTestTag(JourneyTags.PATH_PEBBLE_STONE)).assertCountEquals(0)
+        // Nor the ground and the line the rows draw on the rail: not on a line, an object, nor the mouth.
+        scrollTo(hasContentDescription("Friday, October 9"))
+        compose.onAllNodes(isGround, useUnmergedTree = true).assertCountEquals(0)
+        scrollTo(hasText("begins", substring = true))
+        compose.onAllNodes(isGround, useUnmergedTree = true).assertCountEquals(0)
     }
+
+    private val isGround = SemanticsMatcher.keyIsDefined(SpineGroundKey)
 
     @Test
     fun `the rail keeps its stones`() {
         layout = PathLayout.RAIL
-        show()
+        show(today = SpineFixtureWeek.today.plusWeeks(2))
         scrollTo(slotOf(FLAG_MARCH))
         assertTrue(compose.onAllNodes(hasTestTag(JourneyTags.PATH_PEBBLE_STONE)).fetchSemanticsNodes().isNotEmpty())
+        // The rail's rows carry the ground and the line: an object's row, and the mouth.
+        assertTrue(compose.onAllNodes(isGround, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        scrollTo(hasText("begins", substring = true))
+        assertTrue(compose.onAllNodes(isGround, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test
@@ -173,7 +191,8 @@ class OpenSpineWeekTest {
         val bounds = compose.onNode(slotOf(FLAG_MARCH)).getUnclippedBoundsInRoot()
         val width = bounds.width.value
         assertTrue("an object is narrower than the page ($width)", width < PAGE_DP - 2 * OpenLayout.MARGIN + 0.5f)
-        assertEquals(OpenLayout.objectX(PAGE_DP, width), bounds.left.value, 0.5f)
+        // Centred in the page: the margin is the page less the column, and an object never leaves it.
+        assertEquals((PAGE_DP - width) / 2, bounds.left.value, 0.5f)
     }
 
     @Test
@@ -185,24 +204,48 @@ class OpenSpineWeekTest {
         assertEquals(listOf<Pair<String?, CardFace>>(FLAG_MARCH to CardFace.RECTO), opened)
     }
 
-    @Test
-    fun `a contents press scrolls and nudges, never opens`() {
-        show()
-        context.contentResolver.let { Settings.Global.putFloat(it, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }
+    /** Presses [name] from the contents sheet and lets the scrolls and the wait run. */
+    private fun pressFromContents(name: String) {
         val tile = context.getString(R.string.path_wrap_tile_contents) + ":"
         compose.onNode(hasContentDescription(tile, substring = true) and hasClickAction()).performClick()
         compose.waitForIdle()
-        // The Sunday moment is below the viewport: only the sheet's row names it.
-        compose.onNode(hasContentDescription(SUNDAY_NAME, substring = true) and hasClickAction()).performClick()
+        // The moment is below the viewport: only the sheet's row names it.
+        compose.onNode(hasContentDescription(name, substring = true) and hasClickAction()).performClick()
         compose.mainClock.advanceTimeBy(3_000)
         settle()
-        val row = compose.onNode(slotOf(SUNDAY_NAME))
+    }
+
+    private fun assertCentredAndAsked(name: String) {
+        val row = compose.onNode(slotOf(name))
         row.assertIsDisplayed()
-        // Scrolled to the middle of the viewport, as far as the week's end allows.
+        // The object's own middle is the viewport's (half of the 800 dp host).
         val bounds = row.getUnclippedBoundsInRoot()
-        val centre = (bounds.top.value + bounds.bottom.value) / 2
-        assertTrue("the row is nearer the middle than the top ($centre)", centre > 200f)
+        assertEquals("the object's middle", 400f, (bounds.top.value + bounds.bottom.value) / 2, 2f)
+        // The week asked this row's moment, and the row took the ask: it never stays pending, and nothing opened.
+        assertEquals(
+            name,
+            SpineFixtureWeek.entry.moments
+                .first { it.id == weekRequests.lastAsked?.momentId }
+                .name,
+        )
+        assertNull(weekRequests.pending)
         assertTrue("nothing opened: $opened", opened.isEmpty())
+    }
+
+    @Test
+    fun `a contents press scrolls the moment to the middle, asks its row, and never opens`() {
+        Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        show()
+        pressFromContents(MID_WEEK_NAME)
+        assertCentredAndAsked(MID_WEEK_NAME)
+    }
+
+    @Test
+    fun `a contents press under reduced motion jumps to the middle and asks all the same`() {
+        Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        show()
+        pressFromContents(MID_WEEK_NAME)
+        assertCentredAndAsked(MID_WEEK_NAME)
     }
 
     @Test
@@ -256,6 +299,77 @@ class OpenSpineWeekTest {
         compose.onNodeWithTag(JourneyTags.PATH_WEEK_LIST).assertExists()
         scrollTo(slotOf(FLAG_MARCH))
         assertTrue(compose.onAllNodes(hasTestTag(JourneyTags.PATH_PEBBLE_STONE)).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    // ---- the list state the Path comes back to ----------------------------------------------------------------
+
+    /** The week as the Path leaves and re-enters composition (Settings is its own entry; a week leaves its pager page). */
+    private var shown by mutableStateOf(true)
+    private lateinit var restoredList: LazyListState
+
+    private fun showSaved() {
+        compose.setContent {
+            val holder = rememberSaveableStateHolder()
+            PebblesTheme {
+                Surface(color = PebblesTheme.spine.colors.ground) {
+                    Box(Modifier.size(PAGE_DP.dp, 800.dp)) {
+                        if (shown) {
+                            holder.SaveableStateProvider("week") {
+                                restoredList = rememberLazyListState()
+                                SpineWeek(
+                                    hapticsOn = { true },
+                                    entry = SpineFixtureWeek.entry,
+                                    today = SpineFixtureWeek.today,
+                                    soulsById = SpineFixtureWeek.soulsById,
+                                    paletteFor = SpineFixtureWeek.palettes,
+                                    aspect = null,
+                                    onOpen = { _, _ -> },
+                                    onRequestDelete = {},
+                                    wrap = SpineFixtureWeek.wrap(live = false),
+                                    lookups = SpineFixtureWeek.lookups,
+                                    nextWeek = null,
+                                    onCreatePebble = {},
+                                    listState = restoredList,
+                                    zone = SpineFixtureWeek.zone,
+                                    ratioOverride = SpineFixtureWeek.ratios::get,
+                                    layout = layout,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a week that left while the layout changed comes back at the top of its new layout`() {
+        showSaved()
+        scrollTo(slotOf(SUNDAY_NAME))
+        assertNotEquals(0, restoredList.firstVisibleItemIndex)
+        // Away to Settings, the preference changes there, back to the Path.
+        shown = false
+        compose.waitForIdle()
+        layout = PathLayout.RAIL
+        shown = true
+        compose.waitForIdle()
+        assertEquals(0, restoredList.firstVisibleItemIndex)
+        assertEquals(0, restoredList.firstVisibleItemScrollOffset)
+    }
+
+    @Test
+    fun `a week that left and came back with the same layout keeps its place`() {
+        showSaved()
+        scrollTo(slotOf(SUNDAY_NAME))
+        val index = restoredList.firstVisibleItemIndex
+        val offset = restoredList.firstVisibleItemScrollOffset
+        assertNotEquals(0, index)
+        shown = false
+        compose.waitForIdle()
+        shown = true
+        compose.waitForIdle()
+        assertEquals(index, restoredList.firstVisibleItemIndex)
+        assertEquals(offset, restoredList.firstVisibleItemScrollOffset)
     }
 
     // ---- the row's nudge ----------------------------------------------------------------------------------
@@ -327,6 +441,23 @@ class OpenSpineWeekTest {
         compose.mainClock.advanceTimeBy(160)
         assertEquals("no nudge under reduced motion", 0, changedPixels(rest, row.captureToImage()))
         assertFalse(rowOpened.isNotEmpty())
+    }
+
+    @Test
+    fun `a second ask restarts the nudge at once`() {
+        Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        showRow()
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { pressRequests.request("nudge-1") }
+        settle()
+        compose.mainClock.advanceTimeBy(16)
+        assertNull(pressRequests.pending)
+        // Mid-nudge, a second ask: the row takes it now, not when the first has run its 520 ms.
+        compose.mainClock.advanceTimeBy(200)
+        compose.runOnIdle { pressRequests.request("nudge-1") }
+        settle()
+        compose.mainClock.advanceTimeBy(16)
+        assertNull("the second ask was claimed while the first nudge ran", pressRequests.pending)
     }
 
     // ---- helpers ------------------------------------------------------------------------------------------

@@ -29,9 +29,12 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.LayoutAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.SemanticsModifierNode
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
@@ -137,6 +140,10 @@ private fun rakeTile(
     return bitmap
 }
 
+/** Set on a row that draws the rail's ground and line (the open Path has neither); read by tests, never spoken. */
+internal val SpineGroundKey = SemanticsPropertyKey<Boolean>("spineGround")
+private var SemanticsPropertyReceiver.spineGround by SpineGroundKey
+
 /** The line down the margin, the length of every day. */
 private val LINE_WIDTH = 1.dp
 
@@ -172,7 +179,8 @@ internal class SpineGroundNode(
     private var line: Color?,
 ) : Modifier.Node(),
     DrawModifierNode,
-    LayoutAwareModifierNode {
+    LayoutAwareModifierNode,
+    SemanticsModifierNode {
     private var brush: ShaderBrush? = null
     private var brushWidth = 0f
 
@@ -197,6 +205,11 @@ internal class SpineGroundNode(
         this.line = line
         if (replay) heights[ground] = lastHeight
         invalidateDraw()
+    }
+
+    /** Says so in the semantics tree, so a test can tell the rail's ground (and line) from the open layout's none. */
+    override fun SemanticsPropertyReceiver.applySemantics() {
+        spineGround = true
     }
 
     override fun onRemeasured(size: IntSize) {

@@ -27,6 +27,7 @@ import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.ui.render.stone.StoneMotion.Dip
 import app.pbbls.android.features.path.objects.logic.MomentObjects
 import app.pbbls.android.features.path.spine.logic.OpenLayout
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import java.time.ZoneId
 
@@ -74,17 +75,19 @@ internal fun SpineObjectRow(
     val nudge = remember { Animatable(1f) }
 
     // A claimed request, not a flow: a row the scroll has just composed reads the ask on its first frame. Claimed once, so a row
-    // scrolled away and back does not nudge again; a newer ask restarts the nudge from rest.
+    // scrolled away and back does not nudge again; a newer ask restarts the nudge from rest (`collectLatest`, as iOS's trigger does).
     LaunchedEffect(pressRequests, moment.id) {
         snapshotFlow { pressRequests.pending?.takeIf { it.momentId == moment.id } }
             .filterNotNull()
-            .collect { request ->
-                if (!pressRequests.claim(request) || reduceMotion) return@collect
+            .collectLatest { request ->
+                if (!pressRequests.claim(request) || reduceMotion) return@collectLatest
                 nudge.snapTo(1f)
                 nudge.animateTo(
                     1f,
                     keyframes {
                         durationMillis = Dip.DURATION
+                        // Cubic both ways, as iOS: the easing leaves each keyframe for the next.
+                        1f at 0 using FastOutSlowInEasing
                         NUDGE_SCALE at (Dip.DURATION * NUDGE_AT).toInt() using FastOutSlowInEasing
                     },
                 )

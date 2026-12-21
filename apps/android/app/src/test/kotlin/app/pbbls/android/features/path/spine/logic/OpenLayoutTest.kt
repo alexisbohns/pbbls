@@ -26,14 +26,6 @@ class OpenLayoutTest {
         assertEquals(34f, OpenLayout.DAY_BOTTOM, 0f)
     }
 
-    @Test
-    fun `the object frame is centred`() {
-        assertEquals(71.5f, OpenLayout.objectX(393f, 250f), 0f)
-        assertEquals(31.5f, OpenLayout.objectX(393f, 330f), 0f)
-        assertEquals(20f, OpenLayout.objectX(393f, 380f), 0f)
-        assertEquals(20f, OpenLayout.objectX(320f, 330f), 0f)
-    }
-
     /** Review Focus 2, iOS `tallPortraitCapped`: a 9:21 portrait stays under its intensity's cap (330, 370, 400) and inside the column. */
     @Test
     fun `a tall portrait is capped`() {
