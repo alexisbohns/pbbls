@@ -129,7 +129,7 @@ fun PathScreen(
             when (uiState) {
                 PathUiState.Loading ->
                     LoadingIndicator(
-                        modifier = Modifier.align(Alignment.Center),
+                        modifier = Modifier.align(Alignment.Center).testTag(JourneyTags.PATH_LOADING),
                     )
 
                 is PathUiState.Error ->

@@ -30,9 +30,10 @@ sealed interface PathChange {
 
 /**
  * The opened page's word to the Path (beside it in two panes, under it on a phone), which otherwise reloads only on
- * resume: after "Change card", "Delete the pebble only" or deleting the whole moment it would keep drawing the old object (or the deleted row), for good beside the
- * page and until its reload lands under it (the page flies back to the old object). A flow with no replay and no
- * memory: a Path that was not there loads fresh, and a change nobody heard is dropped.
+ * resume. After "Change card", "Delete the pebble only" or deleting the whole moment it would keep drawing the old object
+ * or the deleted row: beside the page until the Path's next resume, under it until its reload lands (the page would fly
+ * back to the old object). A flow with no replay and no memory: a Path that was not there loads fresh, and a change
+ * nobody heard is dropped.
  */
 @Singleton
 class PathChanges
