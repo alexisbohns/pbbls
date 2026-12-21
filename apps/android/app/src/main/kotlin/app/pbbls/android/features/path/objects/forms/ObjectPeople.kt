@@ -1,8 +1,10 @@
 package app.pbbls.android.features.path.objects.forms
 
 import android.util.Log
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Text
@@ -24,6 +26,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
 import app.pbbls.android.R
 import app.pbbls.android.core.ui.SoulMark
 import app.pbbls.android.features.path.objects.MomentObjectContext
@@ -86,6 +89,9 @@ private const val MARK_ALTERNATE = "\u200B"
 /** How far a mark hangs under its line's baseline, in sides: iOS sets each with `baselineOffset(-0.18 × side)`. */
 private const val MARK_DROP = 0.18f
 
+/** The gap between a mark and its name, in ems of the names' size (iOS's thin space measures 0 to 0.1 em). */
+private const val MARK_GAP = 0.03f
+
 private const val OTHERS_ALPHA = 0.75f
 private const val PLACEHOLDER_ALPHA = 0.5f
 
@@ -138,7 +144,6 @@ fun ObjectPeopleLine(
                     people.line.named.forEachIndexed { index, id ->
                         if (index > 0) append(EN_SPACE)
                         appendInlineContent(MARK_PREFIX + id, MARK_ALTERNATE)
-                        append(THIN_SPACE)
                         val name = people.names[id].orEmpty()
                         append(if (uppercase) name.uppercase(locale) else name)
                     }
@@ -149,19 +154,25 @@ fun ObjectPeopleLine(
                 }
             }
         val side = with(LocalDensity.current) { markSide.toSp() }
+        // iOS sets a thin space (U+2009) between a mark and its name that measures 0 to 0.1 em there; Inclusive Sans has no
+        // such glyph and the fallback font's is about 0.3 em wide. The gap is the placeholder's own: the mark's side plus
+        // [MARK_GAP] of the names' size, so it is the same in every font and no space character is set.
+        val slot = (side.value + nameStyle.fontSize.value * MARK_GAP).sp
         // iOS counts a mark's whole side in its line's ascent and then lowers the mark by [MARK_DROP] of its side: the
         // line is as tall above the baseline as the mark, and the mark's last [MARK_DROP] falls under the baseline.
         val inline =
-            remember(people.line.named, context.soulsById, side, markSide, ink) {
+            remember(people.line.named, context.soulsById, slot, side, markSide, ink) {
                 people.line.named.associate { id ->
                     MARK_PREFIX + id to
-                        InlineTextContent(Placeholder(side, side, PlaceholderVerticalAlign.AboveBaseline)) {
-                            SoulMark(
-                                context.soulsById[id]?.glyph,
-                                ink,
-                                Modifier.fillMaxSize().offset(y = markSide * MARK_DROP),
-                                placeholder = placeholderInk(ink),
-                            )
+                        InlineTextContent(Placeholder(slot, side, PlaceholderVerticalAlign.AboveBaseline)) {
+                            Box(Modifier.fillMaxSize()) {
+                                SoulMark(
+                                    context.soulsById[id]?.glyph,
+                                    ink,
+                                    Modifier.size(markSide).offset(y = markSide * MARK_DROP),
+                                    placeholder = placeholderInk(ink),
+                                )
+                            }
                         }
                 }
             }
@@ -180,4 +191,3 @@ fun ObjectPeopleLine(
 }
 
 private const val EN_SPACE = '\u2002'
-private const val THIN_SPACE = '\u2009'

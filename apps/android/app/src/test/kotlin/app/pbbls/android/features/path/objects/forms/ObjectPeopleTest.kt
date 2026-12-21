@@ -232,4 +232,53 @@ class ObjectPeopleTest {
         compose.waitForIdle()
         assertEquals(ResolvedTextDirection.Ltr, requireNotNull(layout).getParagraphDirection(0))
     }
+
+    /**
+     * The gap between a mark and its name, as iOS sets it: its thin space (U+2009) measures 0 to 0.1 em of the names' size
+     * there (mark + en space + thin space come to 1.85 em per soul), where Android's fallback font made it about 0.3 em
+     * (3.3 dp at 11 sp). The name starts the mark's side plus 0.03 em (0.33 dp, laid out on the pixel grid) from the mark's
+     * start, whatever the tracking; the en space between souls is the font's own. Read on the first soul: the cursor of a
+     * later mark carries half the tracking of the en space before it.
+     */
+    @Test
+    fun `a name starts a thin 0 point 03 em after its mark, as iOS sets it`() {
+        val em = 11f
+        val side = 14f
+        val trackings = listOf(0f, 0.12f, 0.3f)
+        val layouts = HashMap<Float, TextLayoutResult>()
+        var density = 1f
+        compose.setContent {
+            PebblesTestHarness {
+                PebblesTheme {
+                    density = LocalDensity.current.density
+                    ObjectFrame {
+                        Column(Modifier.width(300.dp)) {
+                            trackings.forEach { tracking ->
+                                ObjectPeopleLine(
+                                    snapshot = ObjectSpeechFixtures.snapshot(name = "Le toit", souls = 1),
+                                    context = MomentObjectContext(palette = null),
+                                    namedInFull = 8,
+                                    markSide = side.dp,
+                                    nameStyle = ObjectType.caps(em.sp, tracking),
+                                    ink = Color.Black,
+                                    uppercase = true,
+                                    onTextLayout = { layouts[tracking] = it },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        for (tracking in trackings) {
+            val text = requireNotNull(layouts[tracking])
+            val string = text.layoutInput.text.text
+            val mark = string.indexOf('\u200B')
+            val name = (mark + 1 until string.length).first { string[it].isLetter() }
+            val gap = (text.getHorizontalPosition(name, true) - text.getHorizontalPosition(mark, true)) / density - side
+            assertTrue("tracking $tracking: the gap after a mark is $gap dp: 0 to 0.1 em (${0.1f * em} dp)", gap in 0f..(0.1f * em))
+            assertEquals("tracking $tracking: about 0.03 em", 0.03f * em, gap, 0.02f * em)
+        }
+    }
 }
