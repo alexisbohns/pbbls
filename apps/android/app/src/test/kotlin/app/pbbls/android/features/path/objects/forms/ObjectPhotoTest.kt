@@ -183,17 +183,58 @@ class ObjectPhotoTest {
         assertEquals("the bed", bed.red, centre().red, 0.02f)
     }
 
-    @Test
-    fun `the silver tone is the sepia multiplied at thirteen percent over a greyscale with lifted contrast`() {
-        val matrix = silverMatrix().values
+    /** iOS's silver print of a grey [grey]: contrast 1.06 and brightness +0.02 about mid grey, clamped, then the sepia multiplied at 13 %. */
+    private fun silver(grey: Float): Triple<Float, Float, Float> {
+        val lifted = (1.06f * (grey - 0.5f) + 0.5f + 0.02f).coerceIn(0f, 1f)
         val sepia = ObjectMaterials.SEPIA
-        val warm = floatArrayOf(sepia.red, sepia.green, sepia.blue)
-        // Mid grey in: grey' = 1.06 * 0.5 - 0.01 = 0.52, then the tone scales each channel by (1 - .13) + .13 * sepia.
+        return Triple(
+            lifted * (0.87f + 0.13f * sepia.red),
+            lifted * (0.87f + 0.13f * sepia.green),
+            lifted * (0.87f + 0.13f * sepia.blue),
+        )
+    }
+
+    private fun assertSilver(grey: Float) {
+        draw(ObjectPhotoLook.SILVER, ObjectPhotoOverride { solid(Color(red = grey, green = grey, blue = grey)) })
+        val pixel = centre()
+        val (red, green, blue) = silver(grey)
+        // Within a level and a half of 255: the clamp comes between the two steps, as iOS's does.
+        assertEquals("red of $grey", red, pixel.red, 1.5f / 255f)
+        assertEquals("green of $grey", green, pixel.green, 1.5f / 255f)
+        assertEquals("blue of $grey", blue, pixel.blue, 1.5f / 255f)
+    }
+
+    // The tone is multiplied after the greyscale step has clamped: a white that contrast pushes past 1 is the tone, not
+    // lighter (one matrix clamped only at the end gave 248, 241, 236 against iOS's 236, 231, 224).
+    @Test
+    fun `a white photo prints as the sepia tone at thirteen percent and no lighter`() = assertSilver(1f)
+
+    @Test
+    fun `a near white photo that contrast pushes past white prints as white does`() = assertSilver(0.97f)
+
+    @Test
+    fun `a mid grey photo is lifted by contrast and brightness, then toned`() = assertSilver(0.5f)
+
+    @Test
+    fun `a dark photo keeps its lifted blacks, toned`() = assertSilver(0.1f)
+
+    @Test
+    fun `the silver bed is not toned, a photo still loading shows it as a colour print's`() {
+        draw(ObjectPhotoLook.SILVER, photos = null)
+        val pixel = centre()
+        assertEquals(bed.red, pixel.red, 0.01f)
+        assertEquals(bed.green, pixel.green, 0.01f)
+        assertEquals(bed.blue, pixel.blue, 0.01f)
+    }
+
+    @Test
+    fun `the silver matrix is the greyscale with contrast and brightness only - the tone is a later pass`() {
+        val matrix = silverMatrix().values
         for (channel in 0..2) {
             val row = channel * 5
+            // Mid grey in: 1.06 * 0.5 - 0.01 = 0.52, the same in every channel.
             val out = matrix[row] * 0.5f + matrix[row + 1] * 0.5f + matrix[row + 2] * 0.5f + matrix[row + 4] / 255f
-            val expected = 0.52f * (0.87f + 0.13f * warm[channel])
-            assertEquals("channel $channel", expected, out, 1e-3f)
+            assertEquals("channel $channel", 0.52f, out, 1e-3f)
         }
     }
 }
