@@ -28,6 +28,8 @@ import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.OBJECT_HOST_TAG
 import app.pbbls.android.features.path.objects.SCRIPT_CASES
 import app.pbbls.android.features.path.objects.assertObjectStable
+import app.pbbls.android.features.path.objects.awaitLitStone
+import app.pbbls.android.features.path.objects.clearLitStones
 import app.pbbls.android.features.path.objects.forms.ObjectSpeech
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.ObjectSoul
@@ -39,6 +41,7 @@ import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,6 +61,10 @@ import java.util.Locale
 class TagObjectUiTest {
     @get:Rule
     val compose = createComposeRule()
+
+    /** Every pixel test paints its stone afresh, then waits for it: see [awaitLitStone]. */
+    @Before
+    fun noStonesYet() = clearLitStones()
 
     private val resources = ApplicationProvider.getApplicationContext<Application>().resources
 
@@ -128,6 +135,7 @@ class TagObjectUiTest {
             }
         }
         compose.waitForIdle()
+        if (snapshot.hasPebble) compose.awaitLitStone()
     }
 
     private fun capture(): PixelMap = compose.onNodeWithTag(OBJECT_HOST_TAG).captureToImage().toPixelMap()
@@ -228,6 +236,7 @@ class TagObjectUiTest {
             }
         }
         compose.waitForIdle()
+        if (snapshot.hasPebble) compose.awaitLitStone()
         val with = capture()
         current = snapshot.copy(pebbleId = null)
         compose.waitForIdle()
