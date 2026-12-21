@@ -67,6 +67,25 @@ class CompleteSkinTest {
     }
 
     @Test
+    fun `a blank note is no words`() {
+        val blank = UiFixtures.momentDetail(pebble = null, description = "  ")
+        assertNull(MomentObjectSnapshot.from(blank, null).excerpt)
+        assertEquals("tag", CompleteSkin.proposal(blank, emptySet()))
+    }
+
+    @Test
+    fun `a photo's proposal is withheld while a picked domain is unknown`() {
+        val photo =
+            UiFixtures.momentDetail(pebble = null, snaps = listOf(MomentSnap(id = "s-1", storagePath = "user-1/s-1", sortOrder = 0)))
+        val domains = listOf(Domain("d-1", "family", "Family", "Family"))
+        assertEquals("old-print", CompleteSkin.proposalFor(photo, listOf("d-1"), domains))
+        assertNull(CompleteSkin.proposalFor(photo, listOf("d-1"), emptyList()))
+        assertNull(CompleteSkin.proposalFor(photo, listOf("d-1", "d-9"), domains))
+        val bare = UiFixtures.momentDetail(pebble = null)
+        assertEquals("tag", CompleteSkin.proposalFor(bare, listOf("d-9"), domains))
+    }
+
+    @Test
     fun `existing reads the stored skin, and a failed read is unknown`() {
         assertEquals(Existing.Unknown, CompleteSkin.existing(null))
         assertEquals(Existing.None, CompleteSkin.existing(UiFixtures.momentDetail(pebble = null)))

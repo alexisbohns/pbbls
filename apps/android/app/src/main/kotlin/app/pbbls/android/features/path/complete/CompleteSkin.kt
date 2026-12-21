@@ -8,8 +8,8 @@ import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 /**
  * Port of iOS `CompleteSkin`: the card model the first `complete_pebble` carries, and the one the
  * pebble holds after it. The flow opens on a bare moment, so the proposal is sent unless the
- * pre-write read shows a pebble that already chose a model (a stale read, a retry after a lost
- * answer): that choice is kept, and the key is omitted so the server keeps it.
+ * pre-write read (taken just before every write) shows a pebble that already chose a model (a
+ * retry after a lost answer): that choice is kept, and the key is omitted so the server keeps it.
  */
 object CompleteSkin {
     /** What the pre-write read found on the moment. */
@@ -60,4 +60,20 @@ object CompleteSkin {
         detail: MomentDetail,
         domainSlugs: Set<String>,
     ): String = MomentObjectProposal.slug(MomentObjectSnapshot.from(detail, null), domainSlugs)
+
+    /**
+     * [proposal] for the flow, or null when it cannot be told yet. A photo's proposal reads the pebble's
+     * domains: if a picked one is not in [domains] (reference data not loaded), the proposal would be
+     * stored for good without them, so none is made and the Path draws the content proposal instead.
+     */
+    fun proposalFor(
+        detail: MomentDetail,
+        domainIds: List<String>,
+        domains: List<Domain>,
+    ): String? {
+        val slugs = domainSlugs(domainIds, domains)
+        val snapshot = MomentObjectSnapshot.from(detail, null)
+        if (snapshot.hasPhoto && slugs.size < domainIds.toSet().size) return null
+        return MomentObjectProposal.slug(snapshot, slugs)
+    }
 }
