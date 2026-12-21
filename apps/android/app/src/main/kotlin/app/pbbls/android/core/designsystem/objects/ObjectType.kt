@@ -8,6 +8,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import app.pbbls.android.R
@@ -17,7 +18,9 @@ import app.pbbls.android.core.designsystem.ysabeauAt
 /**
  * The moment objects' type ranks (port of iOS `SpineType.objectHand`, `objectMono`, `objectCaps`, `objectPrint`): the
  * object is a picture, so its text never scales with the font. Sizes are sp read under `ObjectFrame` (font scale 1),
- * which is what pins them; no rank here carries a line height or a size of its own.
+ * which is what pins them; no rank here carries a line height or a size of its own. Every rank sets its glyphs between
+ * pixels (`TextMotion.Animated`), as iOS does: Compose's default snaps each advance to a whole pixel, which sets a line 2 to 3 %
+ * narrower.
  */
 object ObjectType {
     /** The heaviest cut of the system mono. */
@@ -44,6 +47,7 @@ object ObjectType {
             fontWeight = FontWeight(600),
             letterSpacing = 0f.em,
             platformStyle = noFontPadding,
+            textMotion = TextMotion.Animated,
         )
 
     /** An object's dates and figures: the system mono, weight clamped to 800, tabular figures. */
@@ -57,6 +61,7 @@ object ObjectType {
             fontWeight = FontWeight(weight.coerceIn(1, MONO_MAX_WEIGHT)),
             fontFeatureSettings = "tnum",
             platformStyle = noFontPadding,
+            textMotion = TextMotion.Animated,
         )
 
     /** Printed capitals on an object (a tag's names, a label): Inclusive Sans 600. The caller uppercases, with the locale. */
@@ -70,6 +75,7 @@ object ObjectType {
             fontWeight = FontWeight(600),
             letterSpacing = trackingEm.em,
             platformStyle = noFontPadding,
+            textMotion = TextMotion.Animated,
         )
 
     /** An object's printed line: Ysabeau 400, upright or italic. */
@@ -83,5 +89,6 @@ object ObjectType {
             fontWeight = FontWeight(400),
             fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
             platformStyle = noFontPadding,
+            textMotion = TextMotion.Animated,
         )
 }

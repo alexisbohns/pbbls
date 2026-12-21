@@ -6,6 +6,7 @@ import androidx.compose.ui.text.font.FontListFontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.ResourceFont
+import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.pbbls.android.R
@@ -66,5 +67,12 @@ class ObjectTypeTest {
         val ranks =
             listOf(ObjectType.hand(18.sp), ObjectType.mono(11.sp, 500), ObjectType.caps(10.sp, 0.12f), ObjectType.print(14.sp, false))
         assertTrue(ranks.all { it.fontSize.isSp })
+    }
+
+    @Test
+    fun `every rank sets its glyphs between pixels, as iOS does`() {
+        val ranks =
+            listOf(ObjectType.hand(18.sp), ObjectType.mono(11.sp, 500), ObjectType.caps(10.sp, 0.12f), ObjectType.print(14.sp, false))
+        assertTrue(ranks.all { it.textMotion == TextMotion.Animated })
     }
 }
