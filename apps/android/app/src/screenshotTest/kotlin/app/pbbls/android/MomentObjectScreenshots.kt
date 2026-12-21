@@ -91,6 +91,37 @@ fun InstantEdgeCases() {
     }
 }
 
+private val oldPrint: MomentObject = requireNotNull(MomentObjectDrawings.of(MomentObjects.OLD_PRINT))
+
+/** The old print at the three photo ratios: portrait, square, landscape. */
+@PreviewTest
+@Preview(name = "paper", showBackground = true)
+@Preview(name = "night", showBackground = true, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun OldPrintPhotos() {
+    PebblesTheme {
+        Column {
+            ObjectFixtures.Photo.entries.forEach { ObjectPreview(oldPrint, ObjectFixtures.photo(it)) }
+        }
+    }
+}
+
+/** The old print's edges: the longest title and eight people, a stone with no glyph, a print before it is a pebble, the narrowest print. */
+@PreviewTest
+@Preview(name = "paper", showBackground = true)
+@Preview(name = "night", showBackground = true, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun OldPrintEdgeCases() {
+    PebblesTheme {
+        Column {
+            ObjectPreview(oldPrint, ObjectFixtures.longest)
+            ObjectPreview(oldPrint, ObjectFixtures.noGlyph)
+            ObjectPreview(oldPrint, ObjectFixtures.photo(ObjectFixtures.Photo.SQUARE, pebble = false))
+            ObjectPreview(oldPrint, ObjectFixtures.photo(ObjectFixtures.Photo.PORTRAIT, intensity = 1))
+        }
+    }
+}
+
 /** The pebble's forms (the ink stamp, the postmark, the laid stone), on paper and on kraft, as the lab's Forms section draws them. */
 @PreviewTest
 @Preview(name = "paper", showBackground = true)
