@@ -4,7 +4,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
+import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.sin
 
 /** One turn round a side of the print, in the print's own units (its top-leading corner at the origin, before its tilt). */
@@ -45,6 +48,10 @@ class TagStringGeometry(
     val over: Path,
     val knot: Path,
     val core: Path,
+    /** The strand's twist instead of the strand: short slanted hatches along [over]. */
+    val overTwist: Path,
+    /** The same along [lead]; empty for the lone tag. */
+    val leadTwist: Path,
     /** The lead's on-curve points as drawn, object units: from the knot, through the eyelet, round its rim. */
     val leadPoints: List<Offset>,
     val loopStart: Offset,
@@ -53,6 +60,9 @@ class TagStringGeometry(
 )
 
 object TagString {
+    private const val QUAD_SAMPLES = 64
+    private const val CUBIC_SAMPLES = 96
+
     /**
      * The string for [layout]. A mirrored layout (right-to-left) is drawn with mirrored tilts, and the knot's shapes are
      * mirrored with it ([mirrored] must say so).
@@ -66,27 +76,53 @@ object TagString {
         val eyelet = TagAssembly.eyeletCentre(layout, tagTilt)
         // Board px to object units: the board's tag is 176 px wide.
         val px = layout.tag.width / 100f / 1.76f
+        val thickness = TagAssembly.STRING * layout.tag.width / 100f
         val print = layout.print
         return if (print != null) {
-            wrapped(print, eyelet, px, sign * TagAssembly.PRINT_TILT, sign)
+            wrapped(print, eyelet, px, sign * TagAssembly.PRINT_TILT, sign, thickness)
         } else {
-            loop(layout, eyelet, px, sign)
+            loop(layout, eyelet, px, sign, thickness)
         }
     }
 
-    /** A path that records the on-curve points it passes through. */
+    /** One element of a strand as it was laid, so the twist walks the same curves the path draws. */
+    private sealed interface Segment {
+        data class Move(
+            val to: Offset,
+        ) : Segment
+
+        data class Line(
+            val to: Offset,
+        ) : Segment
+
+        data class Quad(
+            val to: Offset,
+            val control: Offset,
+        ) : Segment
+
+        data class Cubic(
+            val to: Offset,
+            val control1: Offset,
+            val control2: Offset,
+        ) : Segment
+    }
+
+    /** A path that records the segments it is made of, and the on-curve points it passes through. */
     private class Pen(
         private val into: MutableList<Offset>? = null,
     ) {
         val path = Path()
+        val segments = mutableListOf<Segment>()
 
         fun move(to: Offset) {
             path.moveTo(to.x, to.y)
+            segments += Segment.Move(to)
             into?.add(to)
         }
 
         fun line(to: Offset) {
             path.lineTo(to.x, to.y)
+            segments += Segment.Line(to)
             into?.add(to)
         }
 
@@ -96,6 +132,7 @@ object TagString {
             control2: Offset,
         ) {
             path.cubicTo(control1.x, control1.y, control2.x, control2.y, to.x, to.y)
+            segments += Segment.Cubic(to, control1, control2)
             into?.add(to)
         }
 
@@ -104,9 +141,110 @@ object TagString {
             control: Offset,
         ) {
             path.quadraticTo(control.x, control.y, to.x, to.y)
+            segments += Segment.Quad(to, control)
             into?.add(to)
         }
     }
+
+    /**
+     * Slanted hatches across a strand of [thickness], one every `TWIST + TWIST_GAP` tag units along it: the cord's lay. The
+     * strand is walked as iOS walks it: no further than a twentieth of a spacing apart on lines, 64 samples per quadratic,
+     * 96 per cubic; a move starts a new run, which lays no hatch at its first point.
+     */
+    private fun twists(
+        along: List<Segment>,
+        thickness: Float,
+    ): Path {
+        val spacing = (TagAssembly.TWIST + TagAssembly.TWIST_GAP) / TagAssembly.STRING * thickness
+        val half = 0.42f * thickness
+        // The lay's angle to the strand: a cord's strands cross it at about 55 degrees.
+        val slant = Math.toRadians(55.0)
+        val hatches = Path()
+        var travelled = 0.5f * spacing
+        var last: Offset? = null
+
+        fun visit(
+            point: Offset,
+            starts: Boolean,
+        ) {
+            val from = last
+            last = point
+            if (starts || from == null) return
+            val dx = point.x - from.x
+            val dy = point.y - from.y
+            val step = hypot(dx, dy)
+            if (step <= 0f) return
+            travelled -= step
+            if (travelled > 0f) return
+            travelled += spacing
+            val angle = atan2(dy.toDouble(), dx.toDouble()) + slant
+            val ux = (cos(angle) * half).toFloat()
+            val uy = (sin(angle) * half).toFloat()
+            hatches.moveTo(point.x - ux, point.y - uy)
+            hatches.lineTo(point.x + ux, point.y + uy)
+        }
+
+        val line = 0.05f * spacing
+        var at: Offset? = null
+        for (segment in along) {
+            when (segment) {
+                is Segment.Move -> {
+                    at = segment.to
+                    visit(segment.to, starts = true)
+                }
+                is Segment.Line -> {
+                    val from = at ?: segment.to
+                    val count = max(1, (hypot(segment.to.x - from.x, segment.to.y - from.y) / line).toInt())
+                    for (index in 1..count) visit(lerp(from, segment.to, index.toFloat() / count), starts = false)
+                    at = segment.to
+                }
+                is Segment.Quad -> {
+                    val from = at ?: segment.to
+                    for (index in 1..QUAD_SAMPLES) {
+                        val f = index.toFloat() / QUAD_SAMPLES
+                        val g = 1f - f
+                        val a = g * g
+                        val b = 2f * g * f
+                        val c = f * f
+                        visit(
+                            Offset(
+                                a * from.x + b * segment.control.x + c * segment.to.x,
+                                a * from.y + b * segment.control.y + c * segment.to.y,
+                            ),
+                            starts = false,
+                        )
+                    }
+                    at = segment.to
+                }
+                is Segment.Cubic -> {
+                    val from = at ?: segment.to
+                    for (index in 1..CUBIC_SAMPLES) {
+                        val f = index.toFloat() / CUBIC_SAMPLES
+                        val g = 1f - f
+                        val a = g * g * g
+                        val b = 3f * g * g * f
+                        val c = 3f * g * f * f
+                        val d = f * f * f
+                        visit(
+                            Offset(
+                                a * from.x + b * segment.control1.x + c * segment.control2.x + d * segment.to.x,
+                                a * from.y + b * segment.control1.y + c * segment.control2.y + d * segment.to.y,
+                            ),
+                            starts = false,
+                        )
+                    }
+                    at = segment.to
+                }
+            }
+        }
+        return hatches
+    }
+
+    private fun lerp(
+        from: Offset,
+        to: Offset,
+        f: Float,
+    ) = Offset(from.x + (to.x - from.x) * f, from.y + (to.y - from.y) * f)
 
     private fun ellipse(
         centre: Offset,
@@ -114,7 +252,7 @@ object TagString {
     ): Path = Path().apply { addOval(Rect(centre.x - radius, centre.y - radius, centre.x + radius, centre.y + radius)) }
 
     /** The print's own units into the object's: moved to its corner, turned about its centre. */
-    private fun placement(
+    internal fun placement(
         rect: Rect,
         degrees: Float,
     ): (Offset) -> Offset {
@@ -136,6 +274,7 @@ object TagString {
         px: Float,
         printTilt: Float,
         flip: Float,
+        thickness: Float,
     ): TagStringGeometry {
         val width = print.width
         val height = print.height
@@ -175,16 +314,19 @@ object TagString {
         }
         val knotInObject = toObject(knot)
         val points = mutableListOf<Offset>()
+        val lead = lead(knotInObject, eyelet, px, flip, Pen(points))
         return TagStringGeometry(
             turns = listOf(leading, trailing),
             bands = bands,
             knotOnPrint = knot,
             leadEnd = eyelet,
-            lead = lead(knotInObject, eyelet, px, flip, Pen(points)),
+            lead = lead.path,
             under = under.path,
             over = over.path,
             knot = bow(knot, px, flip, toObject),
             core = ellipse(knotInObject, 3.2f * px),
+            overTwist = twists(over.segments, thickness),
+            leadTwist = twists(lead.segments, thickness),
             leadPoints = points,
             loopStart = Offset.Zero,
             loopEnd = Offset.Zero,
@@ -224,7 +366,7 @@ object TagString {
         px: Float,
         flip: Float,
         pen: Pen,
-    ): Path {
+    ): Pen {
         val dx = eyelet.x - knot.x
         val dy = eyelet.y - knot.y
 
@@ -240,7 +382,7 @@ object TagString {
         )
         pen.curve(rim(1f, -10f), rim(5f, -2f), rim(6f, -8f))
         pen.curve(rim(-5f, -2f), rim(-4f, -12f), rim(-8f, -6f))
-        return pen.path
+        return pen
     }
 
     /** The lone tag's loop, rising from the eyelet and back, knotted there. */
@@ -249,6 +391,7 @@ object TagString {
         eyelet: Offset,
         px: Float,
         flip: Float,
+        thickness: Float,
     ): TagStringGeometry {
         val t = layout.tag.width / 100f
 
@@ -290,6 +433,8 @@ object TagString {
             over = over.path,
             knot = knot.path,
             core = ellipse(eyelet, 3f * px),
+            overTwist = twists(over.segments, thickness),
+            leadTwist = Path(),
             leadPoints = emptyList(),
             loopStart = start,
             loopEnd = end,
