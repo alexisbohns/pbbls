@@ -362,6 +362,33 @@ class CardChoiceModelTest {
         }
 
     @Test
+    fun `a refusal after a lost answer does not make what is stored known again`() =
+        runTest {
+            var calls = 0
+            val model =
+                CardChoiceModel("m-1", bare, MomentObjects.TAG.slug) {
+                    recorder.payloads += it
+                    calls++
+                    if (calls == 1) {
+                        throw java.io.IOException("offline")
+                    } else if (calls == 2) {
+                        throw postgrestException("collection_not_owned", sqlState = "42501", status = HttpStatusCode.Forbidden)
+                    }
+                }
+            model.select(MomentObjects.CLASSIC.slug)
+            // The first answer is lost: the classic card may be stored. The second is a refusal: it says nothing about the first.
+            assertFalse(model.confirm())
+            assertFalse(model.confirm())
+            model.select(MomentObjects.TAG.slug)
+            assertTrue(model.state.value.needsSave)
+            assertTrue(model.confirm())
+            assertEquals(
+                listOf(MomentObjects.CLASSIC.slug, MomentObjects.CLASSIC.slug, MomentObjects.TAG.slug),
+                recorder.payloads.map { it.skin },
+            )
+        }
+
+    @Test
     fun `a saved choice is what is stored`() =
         runTest {
             val model = model(words, null)
