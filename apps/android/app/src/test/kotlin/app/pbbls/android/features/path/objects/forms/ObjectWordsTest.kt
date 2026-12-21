@@ -52,4 +52,26 @@ class ObjectWordsTest {
         assertFalse(ObjectWords.isTitled(ObjectSpeechFixtures.snapshot(null)))
         assertNull(ObjectWords.trimmedName(ObjectSpeechFixtures.snapshot("   ")))
     }
+
+    @Test
+    fun `the last two words of a title are bound when they are short together`() {
+        assertEquals("Forest walk, all of\u00A0us", ObjectWords.bindingTail("Forest walk, all of us"))
+        assertEquals("Said no to the extra\u00A0project", ObjectWords.bindingTail("Said no to the extra project"))
+    }
+
+    @Test
+    fun `long tails, short titles and bound titles are left alone`() {
+        // "extraordinary achievement": 25 characters together.
+        assertEquals("We reached the extraordinary achievement", ObjectWords.bindingTail("We reached the extraordinary achievement"))
+        assertEquals("Mara on", ObjectWords.bindingTail("Mara on"))
+        assertEquals("Joy", ObjectWords.bindingTail("Joy"))
+        assertEquals("", ObjectWords.bindingTail(""))
+        assertEquals("a b\u00A0c", ObjectWords.bindingTail("a b\u00A0c"))
+    }
+
+    @Test
+    fun `binding never changes the words, only a space`() {
+        val title = "Dinner at the old harbour with everyone"
+        assertEquals(title, ObjectWords.bindingTail(title).replace('\u00A0', ' '))
+    }
 }

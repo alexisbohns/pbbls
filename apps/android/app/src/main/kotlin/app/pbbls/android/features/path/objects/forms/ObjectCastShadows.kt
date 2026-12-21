@@ -130,11 +130,12 @@ private fun blurFor(sigma: Float): BlurMaskFilter {
 }
 
 /**
- * The soft shadow of one small part (a ring, an eyelet, a strand of string) in its own [color]: [path] moved by [dx], [dy],
- * blurred by [sigma] pixels, filled or, with [stroke], stroked as the part is (width, round caps and joins). SwiftUI's
- * `.shadow(color:radius:x:y:)` on that part. Draw it before the part, inside the object's one layer.
+ * The soft shadow of one small part (a ring, an eyelet, a strand of string) in its own colour, made once (in a
+ * `drawWithCache`) and drawn every frame with [drawSoftShadow]: [path] moved by [dx], [dy], blurred by [sigma] pixels, filled
+ * or, with [stroke], stroked as the part is (its width, round caps and joins). SwiftUI's `.shadow(color:radius:x:y:)` on that
+ * part. Holds a platform path and paint: build it where the size is known, never in a draw lambda.
  */
-fun DrawScope.drawSoftShadow(
+class SoftShadow(
     path: Path,
     color: Color,
     sigma: Float,
@@ -142,9 +143,8 @@ fun DrawScope.drawSoftShadow(
     dy: Float,
     stroke: Stroke? = null,
 ) {
-    val shadow = android.graphics.Path(path.asAndroidPath())
-    shadow.offset(dx, dy)
-    val paint =
+    private val shape = android.graphics.Path(path.asAndroidPath()).apply { offset(dx, dy) }
+    private val paint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = color.toArgb()
             maskFilter = blurFor(sigma)
@@ -155,5 +155,9 @@ fun DrawScope.drawSoftShadow(
                 strokeJoin = Paint.Join.ROUND
             }
         }
-    drawIntoCanvas { it.nativeCanvas.drawPath(shadow, paint) }
+
+    internal fun draw(scope: DrawScope) = scope.drawIntoCanvas { it.nativeCanvas.drawPath(shape, paint) }
 }
+
+/** Draws [shadow] (a [SoftShadow] made once): before the part it shades, inside the object's one layer. */
+fun DrawScope.drawSoftShadow(shadow: SoftShadow) = shadow.draw(this)

@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
@@ -185,16 +186,7 @@ class ObjectCastShadowsTest {
                             moveTo(20f, 30f)
                             lineTo(80f, 30f)
                         }
-                    drawSoftShadow(
-                        line,
-                        Color.Black,
-                        sigma = 2f,
-                        dx = 0f,
-                        dy = 10f,
-                        stroke =
-                            androidx.compose.ui.graphics.drawscope
-                                .Stroke(6f),
-                    )
+                    drawSoftShadow(SoftShadow(line, Color.Black, sigma = 2f, dx = 0f, dy = 10f, stroke = Stroke(6f)))
                 }
             }
         }
