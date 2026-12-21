@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -67,6 +66,7 @@ import app.pbbls.android.features.path.objects.forms.PebbleInkStamp
 import app.pbbls.android.features.path.objects.forms.PebbleMark
 import app.pbbls.android.features.path.objects.forms.PebbleMarkGeometry
 import app.pbbls.android.features.path.objects.forms.drawObjectCastShadows
+import app.pbbls.android.features.path.objects.forms.objectAutoSize
 import app.pbbls.android.features.path.objects.forms.objectImage
 import app.pbbls.android.features.path.objects.forms.objectRaster
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
@@ -496,7 +496,7 @@ internal object OldPrintObject : MomentObject {
             color = OldPrintPalette.TITLE,
             maxLines = lines,
             overflow = TextOverflow.Ellipsis,
-            autoSize = TextAutoSize.StepBased(minFontSize = size * TITLE_MIN_SCALE, maxFontSize = size),
+            autoSize = objectAutoSize(size, TITLE_MIN_SCALE),
         )
     }
 
