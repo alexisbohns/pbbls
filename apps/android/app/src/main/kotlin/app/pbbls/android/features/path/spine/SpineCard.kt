@@ -1,15 +1,10 @@
 package app.pbbls.android.features.path.spine
 
 import android.graphics.BlurMaskFilter
-import androidx.compose.animation.core.EaseOut
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -59,10 +54,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
 import app.pbbls.android.R
 import app.pbbls.android.core.designsystem.PebblesTheme
-import app.pbbls.android.core.designsystem.rememberReduceMotion
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.ValencePolarity
@@ -194,80 +187,8 @@ internal val NIGHT_PHOTO_FILTER: ColorFilter =
     }
 
 /**
- * The Deck card (rule set §Card sizing, §Card anatomy): the photo at its own ratio,
- * never cropped, in a tinted field; the index and rail in the gutters, the title and
- * the people under it. Chrome in card units `u = min(width / 70, 4.4 dp)`. Until the
- * ratio is known the field is square, then it eases to the photo's shape. No click
- * of its own: the pebble wraps it.
- *
- * @param ratio the photo's width / height; null until the probe lands.
- * @param photoUrl the signed original; null until signed (the field waits, tinted).
- * @param thumbUrl the signed thumb, Coil's placeholder key while the original loads.
- * @param weekday the locale's short weekday, lowercase, without the point.
- * @param emotionName already localised; empty for a moment that is not a pebble yet.
- * @param people the souls strip, handed the card unit `u` so its type and glyphs scale with the card.
- * @param width the held card's width; null sizes the card by intensity and ratio, as the Spine does.
- *   A [width] without a raised [uMax] keeps the Spine's 4.4 dp cap on the chrome.
- * @param uMax the card unit's cap; the held card raises it.
- * @param shell modifiers for the shell itself, outside its shadow and clip: the card's end of
- *   its flight to the held card (`sharedCardBounds`).
- */
-@Composable
-internal fun SpineCard(
-    moment: PathMoment,
-    palette: EmotionPalette?,
-    ratio: Float?,
-    photoUrl: String?,
-    thumbUrl: String?,
-    weekday: String,
-    time: String,
-    emotionName: String,
-    people: (@Composable (u: Dp) -> Unit)?,
-    modifier: Modifier = Modifier,
-    button: Modifier = Modifier,
-    width: Dp? = null,
-    uMax: Dp = U_MAX,
-    shell: Modifier = Modifier,
-) {
-    val valence = moment.valence
-    val intensity = valence.intensity
-    val reduceMotion = rememberReduceMotion()
-    val animatedRatio by animateFloatAsState(
-        targetValue = ratio ?: CardSizes.PENDING_RATIO,
-        animationSpec = if (reduceMotion) snap() else tween(ASPECT_MS, easing = EaseOut),
-        label = "spine-card-aspect",
-    )
-
-    BoxWithConstraints(modifier) {
-        val cardWidth = width ?: CardSizes.size(intensity, animatedRatio, maxWidth.value).width.dp
-        val u = min(cardWidth / U_DIVISOR, uMax)
-
-        SpineCardShell(
-            palette = palette,
-            polarity = valence.polarity,
-            intensity = intensity,
-            modifier = shell.width(cardWidth),
-            button = button,
-        ) {
-            SpineCardFace(
-                moment = moment,
-                palette = palette,
-                u = u,
-                ratio = animatedRatio,
-                photoUrl = photoUrl,
-                thumbUrl = thumbUrl,
-                weekday = weekday,
-                time = time,
-                emotionName = emotionName,
-                people = people,
-            )
-        }
-    }
-}
-
-/**
  * The card's body without its print: shadow, Night ring, painted edge, stock, clip.
- * [content] lays out inside the clip. The Spine wraps one [SpineCardFace]; the held
+ * [content] lays out inside the clip. `classic` wraps one [SpineCardFace] on the Path (through DrawnObject); the held
  * card wraps a turning face and its still footer (pebble card spec §The card).
  */
 @Composable

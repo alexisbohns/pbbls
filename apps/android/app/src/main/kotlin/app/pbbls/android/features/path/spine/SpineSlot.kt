@@ -1,9 +1,15 @@
 package app.pbbls.android.features.path.spine
 
 import android.icu.text.ListFormatter
-import android.util.Log
+import androidx.compose.animation.core.EaseOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.DropdownMenu
@@ -17,8 +23,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -28,16 +34,14 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.Dp
 import app.pbbls.android.R
-import app.pbbls.android.core.common.runCatchingCancellable
-import app.pbbls.android.core.data.LocalSnapURLCache
 import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.data.rememberTapHaptics
-import app.pbbls.android.core.designsystem.CalendarLabels
 import app.pbbls.android.core.designsystem.PbblsGlyph
 import app.pbbls.android.core.designsystem.PbblsGlyphImage
 import app.pbbls.android.core.designsystem.PbblsGlyphSize
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.core.designsystem.rememberReduceMotion
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SoulWithGlyph
@@ -47,31 +51,45 @@ import app.pbbls.android.core.ui.render.stone.StoneTones
 import app.pbbls.android.core.ui.render.stone.toStonePalette
 import app.pbbls.android.core.ui.sharedCardBounds
 import app.pbbls.android.features.path.card.logic.CardFlight
+import app.pbbls.android.features.path.objects.DrawnObject
+import app.pbbls.android.features.path.objects.MomentObjectContext
+import app.pbbls.android.features.path.objects.MomentObjectForm
+import app.pbbls.android.features.path.objects.forms.pathWidth
+import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
+import app.pbbls.android.features.path.objects.logic.MomentObjects
+import app.pbbls.android.features.path.objects.resolveDrawing
+import app.pbbls.android.features.path.spine.logic.CardSizes
 import app.pbbls.android.features.path.spine.logic.PeopleLines
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-private const val TAG = "spine-pebble"
-
 /** The card's people strip: glyphs of `4u`, type in card units. */
 internal const val CARD_GLYPH_UNITS = 4f
 
+/** The scale an object that wears no shell gives under a finger: its own press, with no rectangle of ripple. */
+private const val PRESSED_SCALE = 0.98f
+private const val PRESS_MS = 90
+
 /**
- * One moment's slot on the Path (iOS `SpineSlot`): the Deck card when it has a photo, or the
- * entry set as type when it has not, as one button read once. A tap plays the selection haptic,
- * lets the row press ([onPress]) and opens ([onOpen]); a long press offers to delete. The row
- * around it (the rail's [SpinePebble]) owns the stone and the leader.
+ * One moment's slot on the Path (iOS `SpineSlot`): its resolved object, or the text entry for a stored
+ * `classic` with no photo. The slot is one button read once: a tap plays the selection haptic, lets the row
+ * press ([onPress]) and opens ([onOpen]); a long press offers to delete. The object carries the shared
+ * bounds the held card's flight starts from. The row around it (the rail's [SpinePebble], the open layout's
+ * object row) owns the stone, the leader and the padding.
  *
- * @param palette the pebble's emotion palette; null for a blank stone.
+ * Every moment is drawn as its model through [DrawnObject]: `classic` inside the card's shell (ripple clipped
+ * at the corners), any other model bare, with a light scale under a finger instead (none under Reduce Motion).
+ * A moment with no pebble draws its proposal, unsealed. The photo is the model's to sign.
+ *
+ * @param palette the pebble's emotion palette, always handed to the model; null for a blank stone.
  * @param personsOrder soul ids in persons-of-the-week order, for the people line.
  * @param aspect the session's ratio cache; null in previews.
- * @param zone the zone the date and time print in: the week's.
+ * @param column the width the column gives the slot; an object is sized by it ([slotWidth]).
+ * @param zone the zone the date and time print in: the week's, read once by the row.
  * @param hapticsOn Pebbles' haptics switch (#1242 D23): asked at the tap and for the long press's own buzz.
  * @param onPress the row's own press, played before [onOpen] (the rail presses its stone).
  * @param ratioOverride a primed photo ratio, for previews with no cache.
- * @param photoOverride `(original, thumb)` URLs for previews; `null to null`
- *   shows the tinted field and never signs.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -81,6 +99,7 @@ internal fun SpineSlot(
     soulsById: Map<String, SoulWithGlyph>,
     personsOrder: List<String>,
     aspect: SnapAspectCache?,
+    column: Dp,
     zone: ZoneId,
     hapticsOn: () -> Boolean,
     onPress: () -> Unit,
@@ -88,49 +107,36 @@ internal fun SpineSlot(
     onRequestDelete: (PathMoment) -> Unit,
     modifier: Modifier = Modifier,
     ratioOverride: Float? = null,
-    photoOverride: Pair<String?, String?>? = null,
 ) {
-    val colors = PebblesTheme.spine.colors
-    val type = PebblesTheme.spine.type
-    val density = LocalDensity.current
-    val locale = LocalConfiguration.current.locales[0]
     val haptics = rememberTapHaptics(hapticsOn)
-
-    val pebble = moment.pebble
+    val reduceMotion = rememberReduceMotion()
+    val drawsObject = remember(moment) { MomentObjects.drawsObject(moment) }
     val prefix = moment.firstSnapPath
-    val hasCard = prefix != null
 
-    val zoned = remember(moment.happenedAt, zone) { moment.happenedAt.atZoneSameInstant(zone) }
-    val time = remember(zoned, locale) { zoned.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)) }
-    val weekday = remember(zoned, locale) { CalendarLabels.shortWeekday(zoned.dayOfWeek, locale) }
-
-    val emotionName = pebble?.emotion?.let { ReferenceStrings.referenceName(ReferenceType.EMOTION, it.slug, it.name) } ?: ""
-    val emotionInk = remember(palette, colors) { palette?.let { StoneTones.spot(it.toStonePalette(), colors.isNight) } ?: colors.ink2 }
-
-    val souls = pebble?.souls ?: emptyList()
-    val line = remember(souls, personsOrder, locale) { PeopleLines.of(souls.map { it.id }, personsOrder, locale) }
-    val namesById = remember(souls) { souls.associate { it.id to it.name } }
-
-    val deleteLabel = stringResource(R.string.pebble_delete)
-    val description = rememberSlotDescription(moment, zone)
-
-    // The photo: signed once per prefix through the ambient cache, unless a preview
-    // hands the URLs in. Keyed on the prefix, so a recycled row never shows the last
-    // moment's cover while this one signs.
-    val urls = LocalSnapURLCache.current
-    var photo by remember(prefix) { mutableStateOf(photoOverride) }
-    LaunchedEffect(prefix, urls) {
-        if (photo == null && urls != null && prefix != null) {
-            photo =
-                runCatchingCancellable { urls.signedUrls(prefix).let { it.original to it.thumb } }
-                    .onFailure { Log.e(TAG, "snap sign failed for $prefix", it) }
-                    .getOrNull()
-        }
-    }
+    // The photo's shape: probed once per prefix through the session's cache, then eased as the card eases it.
     var ratio by remember(prefix) { mutableStateOf(ratioOverride ?: prefix?.let { aspect?.cached(it) }) }
     LaunchedEffect(prefix, aspect) {
         if (ratio == null && aspect != null && prefix != null) ratio = aspect.ratio(prefix)
     }
+    val eased by animateFloatAsState(
+        targetValue = ratio ?: CardSizes.PENDING_RATIO,
+        animationSpec = if (reduceMotion) snap() else tween(ASPECT_MS, easing = EaseOut),
+        label = "spine-slot-aspect",
+    )
+    // The model is the settled ratio's, so it cannot change mid-ease; the drawing follows the eased one.
+    val spec = remember(moment, ratio) { MomentObjects.resolve(moment.pebble?.skin, { MomentObjectSnapshot.from(moment, ratio) }) }
+    val snapshot = remember(moment, eased) { MomentObjectSnapshot.from(moment, if (prefix == null) null else eased) }
+    val width = resolveDrawing(spec).pathWidth(snapshot, column.value)
+
+    val souls = remember(soulsById) { slotSouls(soulsById) }
+    val order = remember(personsOrder) { slotOrder(personsOrder) }
+    val objectContext =
+        remember(palette, souls, order) {
+            MomentObjectContext(palette = palette, soulsById = souls, soulOrder = order, form = MomentObjectForm.PATH)
+        }
+
+    val deleteLabel = stringResource(R.string.pebble_delete)
+    val description = rememberSlotDescription(moment, zone)
 
     val openNow = {
         haptics(TapHaptic.SELECTION)
@@ -139,21 +145,32 @@ internal fun SpineSlot(
     }
     var menu by remember { mutableStateOf(false) }
 
-    // The card or the entry: one button read once, with the delete as its long-press action.
-    // The entry's button spans the column, as the web's does over its block (a short
-    // name is not a small target); the card's button is the card, inside its shape, so
-    // the ripple keeps the corners and the blank beside a narrow card opens nothing.
+    // One button read once, with the delete as its long-press action. The entry's button spans the column, as the
+    // web's does over its block (a short name is not a small target); a card's is inside its shape, so the ripple
+    // keeps the corners; an object's is its own frame, with no ripple.
+    val interaction = remember { MutableInteractionSource() }
+    val shell = drawsObject && spec.wearsCardShell
+    val ripple = if (drawsObject && !shell) null else LocalIndication.current
     val button =
         Modifier.combinedClickable(
+            interactionSource = interaction,
+            indication = ripple,
             role = Role.Button,
             onLongClick = { menu = true },
             // The long press's buzz asks the switch too (iOS `pebblesContextMenu`).
             hapticFeedbackEnabled = hapticsOn(),
             onClick = openNow,
         )
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && drawsObject && !shell && !reduceMotion) PRESSED_SCALE else 1f,
+        animationSpec = tween(PRESS_MS, easing = EaseOut),
+        label = "spine-slot-press",
+    )
+
     Box(
         modifier
-            .then(if (hasCard) Modifier else Modifier.fillMaxWidth())
+            .then(if (drawsObject) Modifier else Modifier.fillMaxWidth())
             .clearAndSetSemantics {
                 contentDescription = description
                 role = Role.Button
@@ -165,65 +182,27 @@ internal fun SpineSlot(
                     menu = true
                     true
                 }
-            }.then(if (hasCard) Modifier else button),
+            }.then(if (drawsObject) Modifier else button),
     ) {
-        if (hasCard) {
-            SpineCard(
-                button = button,
-                // The card's end of its flight to the held card. Only the card's press
-                // flies: an entry has no card, so it opens with the page's fade-through. A
-                // bare moment's photo card has no held card to fly to: it opens as the
-                // bare page.
-                shell = sharedCardBounds(moment.id, enabled = CardFlight.spineCardFlies(hasCard, moment.pebble != null)),
-                moment = moment,
-                palette = palette,
-                ratio = ratio,
-                photoUrl = photo?.first,
-                thumbUrl = photo?.second,
-                weekday = weekday,
-                time = time,
-                emotionName = emotionName,
-                people =
-                    if (line.named.isEmpty()) {
-                        null
-                    } else {
-                        { u: Dp ->
-                            val uSp = with(density) { u.toSp().value }
-                            PeopleLine(
-                                line = line,
-                                namesById = namesById,
-                                soulsById = soulsById,
-                                style = type.cardMore(uSp),
-                                glyphSize = with(density) { (u * CARD_GLYPH_UNITS).toSp() },
-                                asStrip = true,
-                                nameStyle = type.cardSoul(uSp),
-                                moreStyle = type.cardMore(uSp),
-                                othersStyle = type.cardOthers(uSp),
-                                glyphInk = colors.ink,
-                            )
-                        }
+        if (drawsObject) {
+            DrawnObject(
+                spec = spec,
+                snapshot = snapshot,
+                width = width,
+                context = objectContext,
+                modifier =
+                    sharedCardBounds(
+                        moment.id,
+                        // A bare moment has no held card to fly to until its page holds the object (part 5).
+                        enabled = CardFlight.spineCardFlies(drawsObject) && moment.pebble != null,
+                    ).graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
                     },
+                button = button,
             )
         } else {
-            SpineEntry(
-                moment = moment,
-                emotionName = emotionName,
-                emotionInk = emotionInk,
-                people =
-                    if (line.named.isEmpty()) {
-                        null
-                    } else {
-                        {
-                            PeopleLine(
-                                line = line,
-                                namesById = namesById,
-                                soulsById = soulsById,
-                                style = type.people,
-                                glyphSize = ENTRY_GLYPH_SIZE,
-                            )
-                        }
-                    },
-            )
+            SpineSlotEntry(moment = moment, palette = palette, souls = souls, order = order)
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(
@@ -250,6 +229,67 @@ internal fun SpineSlot(
         }
     }
 }
+
+/** The stored `classic` with no photo, set as type (rule set §No-photo entry): the Path's text line. */
+@Composable
+private fun SpineSlotEntry(
+    moment: PathMoment,
+    palette: EmotionPalette?,
+    souls: Map<String, SoulWithGlyph>,
+    order: List<String>,
+) {
+    val colors = PebblesTheme.spine.colors
+    val type = PebblesTheme.spine.type
+    val locale = LocalConfiguration.current.locales[0]
+    val pebble = moment.pebble
+    val emotionName = pebble?.emotion?.let { ReferenceStrings.referenceName(ReferenceType.EMOTION, it.slug, it.name) } ?: ""
+    val emotionInk = remember(palette, colors) { palette?.let { StoneTones.spot(it.toStonePalette(), colors.isNight) } ?: colors.ink2 }
+    val pebbleSouls = pebble?.souls ?: emptyList()
+    val line = remember(pebbleSouls, order, locale) { PeopleLines.of(pebbleSouls.map { it.id.lowercase() }, order, locale) }
+    val namesById = remember(pebbleSouls) { pebbleSouls.associate { it.id.lowercase() to it.name } }
+    SpineEntry(
+        moment = moment,
+        emotionName = emotionName,
+        emotionInk = emotionInk,
+        people =
+            if (line.named.isEmpty()) {
+                null
+            } else {
+                {
+                    PeopleLine(
+                        line = line,
+                        namesById = namesById,
+                        soulsById = souls,
+                        style = type.people,
+                        glyphSize = ENTRY_GLYPH_SIZE,
+                    )
+                }
+            },
+    )
+}
+
+/**
+ * The width [moment] is drawn at in a column [column] dp wide, at photo ratio [ratio]: its model's own rule
+ * (`classic` by [CardSizes], any other by its aspect, under the intensity's height cap). The open layout centres by it.
+ * A stored `classic` with no photo is a text line and has no width of its own: callers check
+ * [MomentObjects.drawsObject] first.
+ */
+internal fun slotWidth(
+    moment: PathMoment,
+    ratio: Float?,
+    column: Float,
+): Float {
+    val snapshot = MomentObjectSnapshot.from(moment, ratio)
+    val spec = MomentObjects.resolve(moment.pebble?.skin, { snapshot })
+    return resolveDrawing(spec).pathWidth(snapshot, column).value
+}
+
+/** The souls the models draw glyphs from, by lowercased id: the snapshot's own ids are lowercased, whatever the server cased. */
+internal fun slotSouls(souls: Map<String, SoulWithGlyph>): Map<String, SoulWithGlyph> =
+    if (souls.keys.all { it == it.lowercase() }) souls else souls.mapKeys { it.key.lowercase() }
+
+/** The persons-of-the-week order in the same lowercased ids. */
+internal fun slotOrder(order: List<String>): List<String> = if (order.all { it == it.lowercase() }) order else order.map { it.lowercase() }
 
 /**
  * The moment's description (spec §Accessibility): the slot reads it as one button, and the rail's stone says it too.

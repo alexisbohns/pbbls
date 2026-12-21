@@ -30,12 +30,17 @@ import app.pbbls.android.core.model.wrap.MonthWrap
 import app.pbbls.android.core.model.wrap.Strip
 import app.pbbls.android.core.model.wrap.StripItem
 import app.pbbls.android.core.model.wrap.WeekWrap
+import app.pbbls.android.di.DefaultDispatcher
+import app.pbbls.android.features.path.objects.forms.ObjectGrainTiles
+import app.pbbls.android.features.path.objects.logic.MomentObjects
+import app.pbbls.android.features.path.objects.logic.ObjectGrain
 import app.pbbls.android.features.path.strip.PathPage
 import app.pbbls.android.features.path.strip.PathPages
 import app.pbbls.android.features.path.wrap.WrapState
 import app.pbbls.android.features.path.wrap.intro.IntroLedger
 import app.pbbls.android.features.path.wrap.shown
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -166,6 +171,8 @@ class PathViewModel
         private val pathPreferences: PathPreferences,
         /** What another tab asks the Path to show on arrival: Home's week tap (#1383 D10). */
         private val tabIntents: TabIntents,
+        /** The grain tiles the weeks' models draw are made here, off the main thread. */
+        @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
         /**
          * The photo-ratio probe the Spine's cards read (#1122). Process-wide and
          * injected here rather than through a `Local…`: the screen takes its
@@ -197,6 +204,16 @@ class PathViewModel
         val pathLayout: PathLayout get() = pathPreferences.layout
 
         private var entries: List<WeekRollEntry> = emptyList()
+
+        /**
+         * The materials the loaded weeks' models draw (`MomentObjects.grains`, proposals included): empty for a Path of stored
+         * `classic` cards. Made once the weeks load or change, never at a composition; the tiles for a kind it gains are made
+         * on [defaultDispatcher].
+         */
+        @Volatile
+        var objectGrains: Set<ObjectGrain> = emptySet()
+            private set
+        private var grainJob: Job? = null
         private var strip: Strip? = null
         private var soulsById: Map<String, SoulWithGlyph> = emptyMap()
         private var focus: PathPage? = null
@@ -323,6 +340,7 @@ class PathViewModel
             }.fold(
                 onSuccess = { (built, loadedSouls, loadedStrip) ->
                     entries = built
+                    refreshGrains()
                     soulsById = loadedSouls
                     // Offline, the device's last strip stands in for one that never loaded (spec §7.1).
                     if (loadedStrip != null) {
@@ -357,6 +375,22 @@ class PathViewModel
             )
             publish()
             loadWraps()
+        }
+
+        /**
+         * Reads the grains the loaded weeks draw, off the main thread, and makes the tiles of a kind this Path did not draw
+         * before. A newer read cancels an older one.
+         */
+        private fun refreshGrains() {
+            val moments = entries.flatMap { it.moments }
+            grainJob?.cancel()
+            grainJob =
+                viewModelScope.launch(defaultDispatcher) {
+                    val kinds = MomentObjects.grains(moments)
+                    val gained = !objectGrains.containsAll(kinds)
+                    objectGrains = kinds
+                    if (gained) ObjectGrainTiles.prewarm(kinds)
+                }
         }
 
         /**

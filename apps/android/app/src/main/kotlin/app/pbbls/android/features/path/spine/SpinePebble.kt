@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.common.JourneyTags
 import app.pbbls.android.core.common.UuidHash
@@ -43,6 +44,7 @@ import app.pbbls.android.core.ui.render.stone.StoneGeometry
 import app.pbbls.android.core.ui.render.stone.StoneMotion
 import app.pbbls.android.core.ui.render.stone.StoneRipple
 import app.pbbls.android.core.ui.render.stone.rememberStonePressState
+import app.pbbls.android.features.path.objects.logic.MomentObjects
 import app.pbbls.android.features.path.spine.SpineLayout.CARD_ANCHOR
 import app.pbbls.android.features.path.spine.SpineLayout.COL_X
 import app.pbbls.android.features.path.spine.SpineLayout.PAD_R
@@ -59,11 +61,11 @@ private val LEADER = 1.dp
 
 /**
  * One moment on the Spine (#1122, spec §The feed): its lit stone on the margin
- * line and, in the column, a Deck card when it has a photo or the entry set as
- * type when it has not. Pressing the stone dips it, ripples the ground and
+ * line and, in the column, its slot ([SpineSlot]): the moment's object, or the entry set
+ * as type for a stored `classic` with no photo. Pressing the stone dips it, ripples the ground and
  * glints, then opens the moment once the dip has landed (`OPEN_DELAY_MS`);
- * pressing the card or the entry opens at once and plays the stone's press all
- * the same. A long press on the card or entry offers to delete, as the row did.
+ * pressing the slot opens at once and plays the stone's press all the same. A long
+ * press on the slot offers to delete, as the row did.
  *
  * A moment that is not a pebble yet (`pebble == null`) is a blank stone at
  * medium size and is announced as "not a pebble yet". Every id here is the
@@ -72,12 +74,11 @@ private val LEADER = 1.dp
  * @param palette the pebble's emotion palette; null for a blank stone.
  * @param personsOrder soul ids in persons-of-the-week order, for the people line.
  * @param aspect the session's ratio cache; null in previews.
+ * @param column the width the column gives the slot: the row's, less the leader's [COL_X] and the right padding [PAD_R].
  * @param zone the zone the date and time print in: the week's.
  * @param pressRequests the week's asks to press a stone without opening it; this stone
  *   claims the one that names it.
  * @param ratioOverride a primed photo ratio, for previews with no cache.
- * @param photoOverride `(original, thumb)` URLs for previews; `null to null`
- *   shows the tinted field and never signs.
  * @param hapticsOn Pebbles' haptics switch (#1242 D23), from the Path's ViewModel:
  *   asked at each press tick and for the long press's own buzz.
  */
@@ -89,6 +90,7 @@ internal fun SpinePebble(
     soulsById: Map<String, SoulWithGlyph>,
     personsOrder: List<String>,
     aspect: SnapAspectCache?,
+    column: Dp,
     zone: ZoneId,
     pressRequests: StonePressRequests,
     onOpen: (PathMoment, CardFace) -> Unit,
@@ -96,7 +98,6 @@ internal fun SpinePebble(
     hapticsOn: () -> Boolean,
     modifier: Modifier = Modifier,
     ratioOverride: Float? = null,
-    photoOverride: Pair<String?, String?>? = null,
 ) {
     val colors = PebblesTheme.spine.colors
     val scope = rememberCoroutineScope()
@@ -107,7 +108,8 @@ internal fun SpinePebble(
     val pebble = moment.pebble
     val valence = moment.valence
     val blank = pebble == null
-    val hasCard = moment.firstSnapPath != null
+    // Every moment but a stored `classic` with no photo draws an object, and an object hangs off its stone by a leader.
+    val hasCard = remember(moment) { MomentObjects.drawsObject(moment) }
     val size = valence.sizeGroup
     val entryType = remember(valence) { EntryTypes.entry(valence.intensity, valence.polarity) }
     val anchor = if (hasCard) CARD_ANCHOR else entryType.anchorDp.dp
@@ -178,6 +180,7 @@ internal fun SpinePebble(
             soulsById = soulsById,
             personsOrder = personsOrder,
             aspect = aspect,
+            column = column,
             zone = zone,
             hapticsOn = hapticsOn,
             onPress = pressForSlot,
@@ -185,7 +188,6 @@ internal fun SpinePebble(
             onRequestDelete = onRequestDelete,
             modifier = Modifier.padding(start = COL_X, end = PAD_R),
             ratioOverride = ratioOverride,
-            photoOverride = photoOverride,
         )
 
         // The stone, centred on the line at the anchor: the ripple under it, overflowing

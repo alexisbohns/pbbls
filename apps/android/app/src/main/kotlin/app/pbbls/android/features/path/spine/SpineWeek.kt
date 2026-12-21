@@ -1,6 +1,8 @@
 package app.pbbls.android.features.path.spine
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -38,11 +40,14 @@ import app.pbbls.android.core.model.wrap.WeekTile
 import app.pbbls.android.core.model.wrap.WeekWrap
 import app.pbbls.android.core.ui.render.stone.StoneMotion
 import app.pbbls.android.features.path.WeekRollBuilder
+import app.pbbls.android.features.path.objects.logic.MomentObjects
 import app.pbbls.android.features.path.spine.SpineLayout.CARD_ANCHOR
+import app.pbbls.android.features.path.spine.SpineLayout.COL_X
 import app.pbbls.android.features.path.spine.SpineLayout.DAY_PAD_BOTTOM
 import app.pbbls.android.features.path.spine.SpineLayout.DAY_PAD_TOP
 import app.pbbls.android.features.path.spine.SpineLayout.FEED_BOTTOM
 import app.pbbls.android.features.path.spine.SpineLayout.FEED_TOP
+import app.pbbls.android.features.path.spine.SpineLayout.PAD_R
 import app.pbbls.android.features.path.spine.SpineLayout.PEBBLE_GAP
 import app.pbbls.android.features.path.spine.SpineLayout.SEAM_HEIGHT
 import app.pbbls.android.features.path.spine.SpineLayout.SEAM_LABEL_OVERHANG
@@ -184,70 +189,75 @@ fun SpineWeek(
     }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        LazyColumn(
-            state = listState,
-            modifier = modifier,
-            contentPadding = PaddingValues(bottom = FEED_BOTTOM),
-        ) {
-            items(items.rows, key = { it.key }, contentType = { it::class }) { row ->
-                when (row) {
-                    WeekRow.Line ->
-                        WeekLine(
-                            isoWeek = WeekRollBuilder.isoWeekNumber(entry.weekStart),
-                            summary = summary,
-                            onCollect = if (empty && current) onCreatePebble else null,
-                        )
-                    WeekRow.Tiles -> wrap?.let { WeekTiles(it, week.days, lookups, onOpen = { tile -> sheetTile = tile.name }) }
-                    is WeekRow.Seam -> {
-                        val seam =
-                            Modifier
-                                .then(SpineGroundElement(tile, if (row.first) FEED_TOP else 0.dp, row.ground, heights, colors.line))
-                                .padding(top = if (row.first) FEED_TOP - SEAM_LABEL_OVERHANG else 0.dp)
-                        if (row.day.still) {
-                            // The seam measures its own 48 and its label; the last day has no next
-                            // seam to hand the overhang to, so it keeps its full 48 to the mouth.
-                            DaySeam(
-                                day = row.day,
-                                modifier = if (row.last) seam.heightIn(min = STILL_MIN_HEIGHT + SEAM_LABEL_OVERHANG) else seam,
+        // One measure for the week: the column an object is sized by is the list's width less the leader and the margin.
+        BoxWithConstraints(modifier) {
+            val column = maxWidth - COL_X - PAD_R
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = FEED_BOTTOM),
+            ) {
+                items(items.rows, key = { it.key }, contentType = { it::class }) { row ->
+                    when (row) {
+                        WeekRow.Line ->
+                            WeekLine(
+                                isoWeek = WeekRollBuilder.isoWeekNumber(entry.weekStart),
+                                summary = summary,
+                                onCollect = if (empty && current) onCreatePebble else null,
                             )
-                        } else {
-                            DaySeam(day = row.day, modifier = seam.padding(bottom = DAY_PAD_TOP - SEAM_HEIGHT))
-                        }
-                    }
-                    is WeekRow.Pebble ->
-                        SpinePebble(
-                            moment = row.moment,
-                            palette = paletteFor(row.moment),
-                            soulsById = soulsById,
-                            personsOrder = personsOrder,
-                            aspect = aspect,
-                            zone = zone,
-                            pressRequests = pressRequests,
-                            onOpen = onOpen,
-                            onRequestDelete = onRequestDelete,
-                            modifier =
+                        WeekRow.Tiles -> wrap?.let { WeekTiles(it, week.days, lookups, onOpen = { tile -> sheetTile = tile.name }) }
+                        is WeekRow.Seam -> {
+                            val seam =
                                 Modifier
-                                    .then(SpineGroundElement(tile, 0.dp, row.ground, heights, colors.line))
-                                    .padding(
-                                        top = pebbleTopPadding(row.place),
-                                        bottom =
-                                            when {
-                                                !row.lastOfDay -> 0.dp
-                                                row.lastDay -> DAY_PAD_BOTTOM
-                                                else -> DAY_PAD_BOTTOM - SEAM_LABEL_OVERHANG
-                                            },
-                                    ),
-                            ratioOverride = row.moment.firstSnapPath?.let { prefix -> ratioOverride?.invoke(prefix) },
-                            hapticsOn = hapticsOn,
-                        )
-                    is WeekRow.Mouth ->
-                        WeekMouth(
-                            words = words,
-                            current = current,
-                            nextWeek = nextWeek,
-                            // The mouth draws its own last run of the line.
-                            modifier = Modifier.then(SpineGroundElement(tile, 0.dp, row.ground, heights, line = null)),
-                        )
+                                    .then(SpineGroundElement(tile, if (row.first) FEED_TOP else 0.dp, row.ground, heights, colors.line))
+                                    .padding(top = if (row.first) FEED_TOP - SEAM_LABEL_OVERHANG else 0.dp)
+                            if (row.day.still) {
+                                // The seam measures its own 48 and its label; the last day has no next
+                                // seam to hand the overhang to, so it keeps its full 48 to the mouth.
+                                DaySeam(
+                                    day = row.day,
+                                    modifier = if (row.last) seam.heightIn(min = STILL_MIN_HEIGHT + SEAM_LABEL_OVERHANG) else seam,
+                                )
+                            } else {
+                                DaySeam(day = row.day, modifier = seam.padding(bottom = DAY_PAD_TOP - SEAM_HEIGHT))
+                            }
+                        }
+                        is WeekRow.Pebble ->
+                            SpinePebble(
+                                moment = row.moment,
+                                palette = paletteFor(row.moment),
+                                soulsById = soulsById,
+                                personsOrder = personsOrder,
+                                aspect = aspect,
+                                column = column,
+                                zone = zone,
+                                pressRequests = pressRequests,
+                                onOpen = onOpen,
+                                onRequestDelete = onRequestDelete,
+                                modifier =
+                                    Modifier
+                                        .then(SpineGroundElement(tile, 0.dp, row.ground, heights, colors.line))
+                                        .padding(
+                                            top = pebbleTopPadding(row.place),
+                                            bottom =
+                                                when {
+                                                    !row.lastOfDay -> 0.dp
+                                                    row.lastDay -> DAY_PAD_BOTTOM
+                                                    else -> DAY_PAD_BOTTOM - SEAM_LABEL_OVERHANG
+                                                },
+                                        ),
+                                ratioOverride = row.moment.firstSnapPath?.let { prefix -> ratioOverride?.invoke(prefix) },
+                                hapticsOn = hapticsOn,
+                            )
+                        is WeekRow.Mouth ->
+                            WeekMouth(
+                                words = words,
+                                current = current,
+                                nextWeek = nextWeek,
+                                // The mouth draws its own last run of the line.
+                                modifier = Modifier.then(SpineGroundElement(tile, 0.dp, row.ground, heights, line = null)),
+                            )
+                    }
                 }
             }
         }
@@ -291,7 +301,7 @@ private fun stoneScrollOffset(
 ): Int {
     val viewport = listState.layoutInfo.viewportSize.height
     val anchor =
-        if (moment.firstSnapPath != null) {
+        if (MomentObjects.drawsObject(moment)) {
             CARD_ANCHOR
         } else {
             EntryTypes.entry(moment.valence.intensity, moment.valence.polarity).anchorDp.dp

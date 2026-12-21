@@ -72,7 +72,20 @@ class PathViewModelTest {
         haptics: HapticsPreference = HapticsPreference(inMemorySettings()),
         pathPreferences: PathPreferences = PathPreferences(inMemorySettings()),
         tabIntents: TabIntents = TabIntents(),
-    ) = PathViewModel(path, stats, writes, focusRequests, souls, wraps, display, haptics, pathPreferences, tabIntents, snapAspect())
+    ) = PathViewModel(
+        path,
+        stats,
+        writes,
+        focusRequests,
+        souls,
+        wraps,
+        display,
+        haptics,
+        pathPreferences,
+        tabIntents,
+        mainDispatcherRule.dispatcher,
+        snapAspect(),
+    )
 
     /** Never reached from a ViewModel test: the ratio probe belongs to the cards. */
     private fun snapAspect(): SnapAspectCache {
