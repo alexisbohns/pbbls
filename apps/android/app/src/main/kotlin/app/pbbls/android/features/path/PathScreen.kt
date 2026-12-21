@@ -33,6 +33,7 @@ import app.pbbls.android.core.common.JourneyTags
 import app.pbbls.android.core.data.DayView
 import app.pbbls.android.core.data.LocalEmotionPaletteService
 import app.pbbls.android.core.data.LocalReferenceDataService
+import app.pbbls.android.core.data.PathLayout
 import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.data.rememberTapHaptics
@@ -183,6 +184,8 @@ fun PathScreen(
                         },
                         onPebbleDelete = viewModel::requestDelete,
                         onCreatePebble = onCreatePebble,
+                        // Read at each draw, so a change in Settings applies at once, with no restart.
+                        layout = viewModel.pathLayout,
                         // The timeline alone is capped (#855): the FAB below
                         // stays anchored to the window's bottom-end corner.
                         modifier = Modifier.readableWidth(),
@@ -266,6 +269,7 @@ fun PathScreen(
  *   the view's own haptics behind [hapticsOn], unless a test records them.
  * @param ratioOverride preview-only: a primed ratio by storage prefix, so a
  *   render never waits on a probe. Production passes nothing.
+ * @param layout the rail, or the open Path: how each week is drawn (Settings → Path). [PathScreen] always passes the real one.
  */
 @Composable
 fun PathContent(
@@ -290,6 +294,7 @@ fun PathContent(
     onPebbleDelete: (PathMoment) -> Unit = {},
     onCreatePebble: () -> Unit = {},
     ratioOverride: ((String) -> Float?)? = null,
+    layout: PathLayout = PathLayout.RAIL,
 ) {
     val pages = remember(stripItems) { PathPages.pages(stripItems) }
     val weeks = remember(entries) { entries.associateBy { it.weekStart } }
@@ -391,6 +396,7 @@ fun PathContent(
                         modifier = Modifier.fillMaxSize(),
                         ratioOverride = ratioOverride,
                         hapticsOn = hapticsOn,
+                        layout = layout,
                     )
                 }
                 is PathPage.Month -> {

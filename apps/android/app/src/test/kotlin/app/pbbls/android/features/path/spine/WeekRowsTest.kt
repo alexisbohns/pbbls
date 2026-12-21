@@ -11,6 +11,7 @@ import app.pbbls.android.features.path.spine.logic.SpineWeekBuilder
 import app.pbbls.android.testing.UiFixtures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.OffsetDateTime
@@ -54,6 +55,24 @@ class WeekRowsTest {
     @Test
     fun `the rail's rows are unchanged`() {
         assertEquals(railKeys, WeekItems(week, hasTiles = true, empty = false).rows.map { it.key })
+    }
+
+    /** The rail's content types, captured before the open layout existed: every row but a moment is its class. */
+    @Test
+    fun `the rail's content types are unchanged and the open layout reuses them`() {
+        val rail = WeekItems(week, hasTiles = true, empty = false).rows
+        assertEquals(WeekRow.Line::class, rail.first().contentType)
+        assertEquals(WeekRow.Tiles::class, rail[1].contentType)
+        assertEquals(WeekRow.Seam::class, rail[2].contentType)
+        assertEquals(WeekRow.Mouth::class, rail.last().contentType)
+        // A moment's is the model it draws, or the text line.
+        assertEquals(
+            rail.filterIsInstance<WeekRow.Pebble>().map { it.kind },
+            rail.filterIsInstance<WeekRow.Pebble>().map { it.contentType },
+        )
+        val open = open().rows
+        assertEquals(WeekRow.Calendar::class, open[1].contentType)
+        assertEquals(rail.map { it.contentType }, open.filter { it !is WeekRow.Calendar }.map { it.contentType })
     }
 
     private fun open(
@@ -147,7 +166,21 @@ class WeekRowsTest {
         assertEquals(8, pebbles.map { it.key }.toSet().size)
         assertEquals(listOf(false, false, false, false, false, false, false, true), pebbles.map { it.lastOfDay })
         assertEquals(TEXT_LINE, pebbles.first().contentType)
+        // Row 7 is a stored classic with its photo: an object, not the text line; the day mixes at least three models.
+        assertNotEquals(TEXT_LINE, pebbles[7].contentType)
+        assertTrue("the kinds are ${pebbles.map { it.kind }}", pebbles.map { it.kind }.toSet().size >= 3)
         assertEquals(rows.size, rows.map { it.key }.toSet().size)
+    }
+
+    @Test
+    fun `an empty open week with tiles is its line and its tiles`() {
+        val empty =
+            SpineWeekBuilder.build(
+                WeekRollEntry(SpineFixtureWeek.weekStart, emptyList()),
+                SpineFixtureWeek.zone,
+                SpineFixtureWeek.today,
+            )
+        assertEquals(listOf<Any>("line", "tiles"), open(empty, hasTiles = true, empty = true).rows.map { it.key })
     }
 
     @Test

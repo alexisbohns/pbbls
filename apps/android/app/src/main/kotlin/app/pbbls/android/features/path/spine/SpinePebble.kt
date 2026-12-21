@@ -252,9 +252,14 @@ internal class StonePressRequests {
         pending = PressRequest(momentId, ++seq)
     }
 
-    /** Takes [request] if it is still the pending one. */
-    fun claim(request: PressRequest) {
-        if (pending == request) pending = null
+    /**
+     * Takes [request] if it is still the pending one, and says so (iOS `claim`): a row acts only on `true`, so a stale or
+     * repeated claim never acts twice.
+     */
+    fun claim(request: PressRequest): Boolean {
+        if (pending != request) return false
+        pending = null
+        return true
     }
 
     /** Drops a pending ask: the week it belonged to is gone. */

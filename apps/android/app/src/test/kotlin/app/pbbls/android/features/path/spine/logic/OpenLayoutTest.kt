@@ -34,14 +34,23 @@ class OpenLayoutTest {
         assertEquals(20f, OpenLayout.objectX(320f, 330f), 0f)
     }
 
-    /** Review Focus 2: a 9:21 portrait at intensity 3 on a 320 dp phone. */
+    /** Review Focus 2, iOS `tallPortraitCapped`: a 9:21 portrait stays under its intensity's cap (330, 370, 400) and inside the column. */
     @Test
     fun `a tall portrait is capped`() {
         val aspect = 9f / 21f
-        val column = OpenLayout.column(320f)
-        val width = ObjectSizes.pathWidth(aspect, 3, column)
-        assertTrue("$width is wider than the column", width <= 280f)
-        assertTrue("${width / aspect} is taller than 400", width / aspect <= 400.001f)
+        val column = OpenLayout.column(393f)
+        for ((intensity, cap) in listOf(1 to 330f, 2 to 370f, 3 to 400f)) {
+            // A model with its own ground.
+            val width = ObjectSizes.pathWidth(aspect, intensity, column)
+            assertTrue("object, intensity $intensity: $width is wider than the column", width <= column)
+            assertTrue("object, intensity $intensity: ${width / aspect} is taller than $cap", width / aspect <= cap + 0.001f)
+            // Today's card (`classic`), a photo of the same ratio.
+            val card = CardSizes.size(intensity, aspect, column)
+            assertTrue("card, intensity $intensity: ${card.width}", card.width <= column)
+            assertTrue("card, intensity $intensity: ${card.height}", card.height <= cap + 0.001f)
+        }
+        // And on a 320 dp phone the column is 280.
+        assertTrue(ObjectSizes.pathWidth(aspect, 3, OpenLayout.column(320f)) <= 280f)
     }
 
     /** iOS `openPads`: under an object 28, 40 after a day's last, 34 under the week's last; under a line 14, or 40 / 34 when the day is still. */
