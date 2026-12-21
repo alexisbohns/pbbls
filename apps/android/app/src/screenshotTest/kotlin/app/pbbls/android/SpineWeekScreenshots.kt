@@ -22,6 +22,7 @@ import app.pbbls.android.features.path.spine.SpineWeek
 import app.pbbls.android.features.path.spine.WeekNeighbour
 import app.pbbls.android.features.path.spine.logic.SpineWeekBuilder
 import com.android.tools.screenshot.PreviewTest
+import java.time.LocalDate
 
 /**
  * The fixture week as `SpineWeek` lays it out (#1122 Part 5), at phone width, in three
@@ -55,6 +56,7 @@ private fun WeekPage(
     firstRow: Int = 0,
     layout: PathLayout = PathLayout.RAIL,
     direction: LayoutDirection = LayoutDirection.Ltr,
+    today: LocalDate = SpineFixtureWeek.today,
 ) {
     CompositionLocalProvider(LocalLayoutDirection provides direction) {
         Surface(color = PebblesTheme.spine.colors.ground) {
@@ -62,7 +64,7 @@ private fun WeekPage(
                 SpineWeek(
                     hapticsOn = { true },
                     entry = entry,
-                    today = SpineFixtureWeek.today,
+                    today = today,
                     soulsById = SpineFixtureWeek.soulsById,
                     paletteFor = SpineFixtureWeek.palettes,
                     aspect = null,
@@ -180,4 +182,69 @@ fun SpineWeekOpenRtlVerso() {
 @Composable
 fun SpineWeekOpenDenseLight() {
     PebblesTheme { WeekPage(denseEntry, WINDOW_HEIGHT * 2, firstRow = OPEN_VERSO_ROWS, layout = PathLayout.OPEN) }
+}
+
+/*
+ * The week calendar (#1813, iOS `SpineCalendarReferences`): the band of seven under the week's line, from the top of the page
+ * (the line, the calendar, the tiles, the first day). Paper and Night, French, the largest font and RTL; then a week whose
+ * Thursday is not here yet (three future days, dashed at 40 %), and a crowded Thursday whose badge reads "9+".
+ */
+private val CALENDAR_HEIGHT = 760.dp
+
+@PreviewTest
+@PreviewLargeFont
+@PreviewFrench
+@Preview(showBackground = true)
+@Composable
+fun SpineWeekCalendarLight() {
+    PebblesTheme { WeekPage(SpineFixtureWeek.entry, CALENDAR_HEIGHT, layout = PathLayout.OPEN) }
+}
+
+@PreviewTest
+@Preview(showBackground = true, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun SpineWeekCalendarDark() {
+    PebblesTheme { WeekPage(SpineFixtureWeek.entry, CALENDAR_HEIGHT, layout = PathLayout.OPEN) }
+}
+
+@PreviewTest
+@Preview(showBackground = true)
+@Composable
+fun SpineWeekCalendarRtl() {
+    PebblesTheme { WeekPage(SpineFixtureWeek.entry, CALENDAR_HEIGHT, layout = PathLayout.OPEN, direction = LayoutDirection.Rtl) }
+}
+
+/** The current week on a Wednesday: Thursday to Sunday are after today, so the week draws no line for them and the band shows them dashed. */
+private val wednesday: LocalDate = SpineFixtureWeek.weekStart.plusDays(2)
+
+private val untilWednesday =
+    WeekRollEntry(
+        SpineFixtureWeek.weekStart,
+        SpineFixtureWeek.entry.moments.filter {
+            !it.happenedAt
+                .atZoneSameInstant(SpineFixtureWeek.zone)
+                .toLocalDate()
+                .isAfter(wednesday)
+        },
+    )
+
+@PreviewTest
+@Preview(showBackground = true)
+@Composable
+fun SpineWeekCalendarFutureDays() {
+    PebblesTheme { WeekPage(untilWednesday, CALENDAR_HEIGHT, layout = PathLayout.OPEN, today = wednesday) }
+}
+
+/** Eleven moments on Thursday: past the cap of nine, so the badge reads "9+". */
+private val crowdedThursday =
+    WeekRollEntry(
+        SpineFixtureWeek.weekStart,
+        denseEntry.moments + denseEntry.moments.take(3).mapIndexed { index, moment -> moment.copy(id = "${moment.id}-more-$index") },
+    )
+
+@PreviewTest
+@Preview(showBackground = true)
+@Composable
+fun SpineWeekCalendarNinePlus() {
+    PebblesTheme { WeekPage(crowdedThursday, CALENDAR_HEIGHT, layout = PathLayout.OPEN) }
 }

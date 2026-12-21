@@ -1056,6 +1056,8 @@
     </plurals>
     <string name="path_spine_still">calme</string>
     <string name="path_calendar_join">%1$s, %2$s</string>
+    <string name="path_calendar_a11y">Les jours de la semaine</string>
+    <string name="path_calendar_hint">Va à ce jour</string>
     <string name="path_spine_untitled">sans titre</string>
     <string name="path_spine_photo_unavailable">photo indisponible</string>
     <string name="path_spine_week_ends">la %1$s semaine s\'arrête ici</string>

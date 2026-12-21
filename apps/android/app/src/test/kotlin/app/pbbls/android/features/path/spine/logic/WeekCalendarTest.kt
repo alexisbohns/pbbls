@@ -121,6 +121,9 @@ class WeekCalendarTest {
         val one = cells(listOf(moment(3, 8, 2)))
         assertNull(one[3].badge)
         assertNull(eight[0].badge)
+        // Ten is already past the cap.
+        val ten = cells((0 until 10).map { moment(3, 8 + it, 2) })
+        assertEquals("9+", ten[3].badge)
     }
 
     @Test
@@ -141,6 +144,14 @@ class WeekCalendarTest {
         val moments = listOf(moment(2, 9, 2))
         assertEquals(listOf(0), cells(moments).filter { it.isReading }.map { it.index })
         assertEquals(listOf(2), cells(moments, readingDay = 2).filter { it.isReading }.map { it.index })
+    }
+
+    @Test
+    fun `with today before the week and one moment on day 2, that day is the default reading day`() {
+        // A future-dated moment is drawn though its day is after today; it is the only drawn day, so it reads.
+        val cells = cells(listOf(moment(2, 9, 2)), today = LocalDate.of(2026, 11, 1))
+        assertEquals(listOf(2), cells.filter { it.isReading }.map { it.index })
+        assertEquals(listOf(0, 1, 3, 4, 5, 6), cells.filter { it.state == CalendarState.Future }.map { it.index })
     }
 
     @Test
