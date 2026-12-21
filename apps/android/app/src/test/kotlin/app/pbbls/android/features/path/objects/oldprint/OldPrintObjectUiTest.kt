@@ -316,4 +316,24 @@ class OldPrintObjectUiTest {
         val middle = bridged[1]
         assertTrue("the runs do not touch", bridged[0].second < middle.first && middle.second < bridged[2].first)
     }
+
+    /** The emotion's runs, left to right, on the landscape print's people row: the stamp is on the left read right to left, so start after it. */
+    private fun emotionRuns(direction: LayoutDirection): List<Pair<Int, Int>> {
+        val map = render(ObjectFixtures.photo(Photo.LANDSCAPE), direction)
+        val unit = map.width / 100f
+        // The people row of the landscape print: 79u to 83u under its top.
+        val cols = columns(map, 79f..83f, 18f..96f) { c -> c.red < 0.6f && c.green < 0.6f && c.blue < 0.6f }
+        // A space in mono is 1.8u: runs are words, and the dot is a word of its own.
+        return runs(cols, gap = 2.2f * unit)
+    }
+
+    @Test
+    fun `read right to left, the emotion still reads with its dot first - the dot, then the word, as iOS sets it`() {
+        val unit = 300f * 2f / 100f
+        val all = emotionRuns(LayoutDirection.Rtl)
+        val emotion = all.take(2)
+        assertEquals("the emotion's dot and word are the first two runs from the left", 2, emotion.size)
+        assertTrue("the dot first, narrow (${emotion[0]})", (emotion[0].second - emotion[0].first) < 1.2f * unit)
+        assertTrue("then the word (${emotion[1]})", (emotion[1].second - emotion[1].first) > 2.5f * unit)
+    }
 }

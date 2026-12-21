@@ -39,7 +39,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -472,7 +474,8 @@ internal object OldPrintObject : MomentObject {
         Text(
             emotion,
             modifier = modifier,
-            style = ObjectType.mono(size, EMOTION_WEIGHT),
+            // "· joy" reads as it is written (the dot first) in a right-to-left layout, as iOS sets it.
+            style = ObjectType.mono(size, EMOTION_WEIGHT).merge(TextStyle(textDirection = TextDirection.Content)),
             color = OldPrintPalette.EMOTION,
             maxLines = 1,
         )
