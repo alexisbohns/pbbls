@@ -37,7 +37,7 @@ data class MomentObjectContext(
     val form: MomentObjectForm = MomentObjectForm.PATH,
     /** How far the pebble's mark has landed: 0 absent … 1 laid. Only the completion's print moves it. */
     val markLanding: Float = 1f,
-    /** The lab and previews only; a signed photo is never replaced by it. */
+    /** The lab and previews only: when it has the path, it is drawn instead of the signed photo. */
     val photos: ObjectPhotoOverride? = null,
 )
 

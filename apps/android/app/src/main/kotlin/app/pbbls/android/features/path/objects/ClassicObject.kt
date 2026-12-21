@@ -50,7 +50,7 @@ import app.pbbls.android.features.path.spine.U_DIVISOR as PATH_U_DIVISOR
  * node as the other models do.
  *
  * A photo-less moment on the Path is not drawn here: the Path gives it its text
- * line (stack 3).
+ * line.
  */
 internal object ClassicObject : MomentObject {
     override val spec: MomentObjectSpec = MomentObjects.CLASSIC
