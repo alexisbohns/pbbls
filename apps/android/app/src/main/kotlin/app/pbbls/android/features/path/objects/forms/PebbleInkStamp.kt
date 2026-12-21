@@ -37,6 +37,7 @@ import app.pbbls.android.core.designsystem.SpineTypography
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.PebbleGlyph
 import app.pbbls.android.core.model.Valence
+import app.pbbls.android.core.ui.render.stone.SealInkWeights
 import app.pbbls.android.core.ui.render.stone.SealPrint
 import app.pbbls.android.core.ui.render.stone.SealVariant
 import app.pbbls.android.core.ui.render.stone.drawSeal
@@ -56,18 +57,19 @@ import kotlin.math.sin
  * object's grain shows through the ink and a cut-out is white (what a multiply leaves). The wear is the postmark noise
  * laid over the ink in that white, as `DomainPostmark` lays paper-coloured speckles over its ink, never a `DstIn` cut
  * (HWUI refuses one inside an offscreen layer): the noise at the mark's size, a quarter of it at twice the size, turned
- * and mirrored by [PebbleMarkWear], and a gradient toward the side pressed less. [paper] is the material the stamp is
- * pressed on; the multiply takes it from the ground it lies on, so the layer itself holds none of it.
+ * and mirrored by [PebbleMarkWear], and a gradient toward the side pressed less. The paper it is pressed on is whatever
+ * lies under it: the multiply takes the ground from there, so the layer itself holds none of it.
+ *
+ * Its lines are proportional to its [width] as iOS's: the carve (the glyph's and the rim's stroke) is 4.5 % of it, never
+ * under a dp, and the hatch steps 5 % of it ([SealInkWeights]), so an opened object's stamp is as heavy as a Path one is.
  *
  * Hidden from TalkBack: the object reads the moment. Nothing animates; the print is drawn once into the object's layer.
  */
 @Composable
-@Suppress("UNUSED_PARAMETER")
 fun PebbleInkStamp(
     valence: Valence,
     glyph: PebbleGlyph?,
     palette: EmotionPalette?,
-    paper: Color,
     seed: Long,
     width: Dp,
     modifier: Modifier = Modifier,
@@ -82,11 +84,12 @@ fun PebbleInkStamp(
                 val h = size.height
                 val body = ink.body(w)
                 val fade = ink.fade(w, h)
+                val weights = SealInkWeights.forWidth(w, minCarve = 1.dp.toPx())
                 val layer = multiplyPaint()
                 val bounds = Rect(0f, 0f, w, h)
                 onDrawBehind {
                     multiplied(bounds, layer) {
-                        drawPebbleInk(ink, body, w)
+                        drawPebbleInk(ink, body, w, weights)
                         drawInkWear(ink, fade, w, h)
                     }
                 }
@@ -172,20 +175,18 @@ private const val BITE_WIDTH = 0.45f
 private const val BITE_ALPHA = 0.75f
 private const val BITE_PHASE = 2.1f
 
-/** The glyph's and the rim's stroke on iOS: 4.5 % of the mark's width, never under a point. */
-private const val CARVE_SHARE = 0.045f
-
 /**
- * Prints [ink] with its top-left at the origin, [width] px wide, then bites its rim: a rubber stamp's edge never prints
- * whole. Call it inside [multiplied].
+ * Prints [ink] with its top-left at the origin, [width] px wide, its lines [weights] (proportional to the width, as
+ * iOS's), then bites its rim: a rubber stamp's edge never prints whole. Call it inside [multiplied].
  */
 internal fun DrawScope.drawPebbleInk(
     ink: PebbleInk,
     body: Path,
     width: Float,
+    weights: SealInkWeights,
 ) {
-    drawSeal(ink.seal, width)
-    val unit = max(CARVE_SHARE * width, 1.dp.toPx())
+    drawSeal(ink.seal, width, weights)
+    val unit = weights.carve
     drawPath(
         path = body,
         color = Color.White.copy(alpha = BITE_ALPHA),

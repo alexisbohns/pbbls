@@ -47,6 +47,9 @@ object ObjectMaterials {
 
     // ---- Shared materials ----
 
+    /** The paper stock of a print or a sheet: the board's warm off-white, before the night's dim. */
+    val PAPER_STOCK: Color = hex(0xF4EFE6)
+
     /** The paper grain's ink: the board's `--grain` colour matrix (.1, .08, .05). */
     val GRAIN_INK: Color = hex(0x1A140D)
 

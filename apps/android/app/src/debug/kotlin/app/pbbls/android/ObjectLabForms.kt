@@ -28,6 +28,7 @@ import app.pbbls.android.features.path.objects.forms.objectRaster
 import app.pbbls.android.features.path.objects.logic.ObjectGrain
 
 private val STAMP_WIDTH = 60.dp
+private val OPENED_STAMP_WIDTH = 96.dp
 private val POSTMARK_DIAMETER = 80.dp
 private val STONE_WIDTH = 70.dp
 
@@ -44,7 +45,7 @@ internal fun ObjectLabForms(modifier: Modifier = Modifier) {
     val night = PebblesTheme.spine.colors.isNight
     val snapshot = remember { ObjectFixtures.photo(ObjectFixtures.Photo.SQUARE) }
     val palette = remember(snapshot) { ObjectFixtures.context(snapshot).palette }
-    val paper = remember(night) { ObjectMaterials.hex(0xF4EFE6).dimmed(night) }
+    val paper = remember(night) { ObjectMaterials.PAPER_STOCK.dimmed(night) }
     val kraft = remember(night) { lerp(ObjectMaterials.KRAFT_LIGHT, ObjectMaterials.KRAFT_INK, 0.3f).dimmed(night) }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
@@ -56,16 +57,19 @@ internal fun ObjectLabForms(modifier: Modifier = Modifier) {
         Swatch(paper, ObjectGrain.PAPER, night) {
             polarities.forEach { sizes ->
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    sizes.forEach { PebbleInkStamp(it, snapshot.glyph, palette, paper, snapshot.stoneSeed, STAMP_WIDTH) }
+                    sizes.forEach { PebbleInkStamp(it, snapshot.glyph, palette, snapshot.stoneSeed, STAMP_WIDTH) }
                 }
             }
+            // The opened size: the lines follow the width, as they do on iOS.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                polarities.forEach { sizes -> PebbleInkStamp(sizes[1], snapshot.glyph, palette, snapshot.stoneSeed, OPENED_STAMP_WIDTH) }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                PebbleInkStamp(Valence.NEUTRAL_MEDIUM, null, palette, paper, snapshot.stoneSeed, STAMP_WIDTH)
+                PebbleInkStamp(Valence.NEUTRAL_MEDIUM, null, palette, snapshot.stoneSeed, STAMP_WIDTH)
                 PebblePostmark(
                     Valence.NEUTRAL_MEDIUM,
                     null,
                     palette,
-                    paper,
                     snapshot.stoneSeed,
                     snapshot.emotion?.name.orEmpty(),
                     snapshot.happenedAt,
@@ -78,7 +82,6 @@ internal fun ObjectLabForms(modifier: Modifier = Modifier) {
                         sizes[1],
                         snapshot.glyph,
                         palette,
-                        paper,
                         snapshot.stoneSeed,
                         snapshot.emotion?.name.orEmpty(),
                         snapshot.happenedAt,

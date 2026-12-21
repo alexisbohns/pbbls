@@ -232,10 +232,46 @@ fun rememberInkSealPrint(
     }
 }
 
-/** Prints [print] at the origin, [width] px wide (the height follows its aspect ratio). Move it with `withTransform`. */
+/**
+ * Line weights proportional to the print's width, as iOS's ink stamp carves them (#1751): a stone printed on an object
+ * is a picture that scales, so its glyph, rim and hatch scale with it, where the seal's own weights are a constant
+ * number of dp (a small mark read at one size). [carve] is the glyph's and the rim's stroke in px, [hatchStep] the
+ * distance between two hatch lines along the edge in px; both are drawn as iOS does (the rim a [carve] inside the
+ * silhouette, the hatch [HATCH_LINE_SHARE] of its step thick). Pass it to [drawSeal]; without it a seal keeps its dp
+ * weights.
+ */
+class SealInkWeights(
+    val carve: Float,
+    val hatchStep: Float,
+) {
+    companion object {
+        /** The glyph's and the rim's share of the print's width. */
+        const val CARVE_SHARE = 0.045f
+
+        /** The hatch's step as a share of the print's width. */
+        const val HATCH_STEP_SHARE = 0.05f
+
+        /** A hatch line is this share of its step thick. */
+        const val HATCH_LINE_SHARE = 0.5f
+
+        /** The weights of a print [width] px wide, the carve never under [minCarve] px (iOS: one point). */
+        fun forWidth(
+            width: Float,
+            minCarve: Float,
+        ): SealInkWeights = SealInkWeights(carve = maxOf(minCarve, CARVE_SHARE * width), hatchStep = HATCH_STEP_SHARE * width)
+    }
+}
+
+/**
+ * Prints [print] at the origin, [width] px wide (the height follows its aspect ratio). Move it with `withTransform`.
+ * With [weights] its lines follow the print's width and the three recipes are iOS's (a relief is the solid spot with the
+ * glyph cut back, a line a pale tint under a rim and the glyph, an engraving a faint wash under a hatch with the glyph
+ * haloed, no rim); without, the seal's own dp weights, for every existing caller.
+ */
 fun DrawScope.drawSeal(
     print: SealPrint,
     width: Float,
+    weights: SealInkWeights? = null,
 ) {
     val pxPerUnit = width / print.boxWidth
     val body = print.outline
@@ -255,6 +291,10 @@ fun DrawScope.drawSeal(
                     null
                 }
             drawPath(body, inks.spot, style = Stroke(weight.rim.toPx() / pxPerUnit, pathEffect = dash))
+            return@withTransform
+        }
+        if (weights != null) {
+            drawWeighted(print, weights, pxPerUnit)
             return@withTransform
         }
         when (print.polarity) {
@@ -297,6 +337,50 @@ fun DrawScope.drawSeal(
         }
     }
 }
+
+/** The recipes at [weights], inside the outline-unit transform (a stroke is its px over [pxPerUnit]). */
+private fun DrawScope.drawWeighted(
+    print: SealPrint,
+    weights: SealInkWeights,
+    pxPerUnit: Float,
+) {
+    val body = print.outline
+    val inks = print.inks
+    val carve = weights.carve
+    when (print.polarity) {
+        ValencePolarity.HIGHLIGHT -> {
+            drawPath(body, inks.spot)
+            drawGlyphPx(print.glyphLines, print.knockout, carve, pxPerUnit)
+        }
+        ValencePolarity.NEUTRAL -> {
+            drawPath(body, inks.tint)
+            // Twice the carve, clipped: a rim of one carve inside the silhouette, which stays exact.
+            clipPath(body) { drawPath(body, inks.spot, style = Stroke(2 * carve / pxPerUnit)) }
+            drawGlyphPx(print.glyphLines, inks.spot, carve, pxPerUnit)
+        }
+        ValencePolarity.LOWLIGHT -> {
+            drawPath(body, inks.wash)
+            val affine = print.canvasAffine
+            val perUnit = pxPerUnit * affine.a
+            if (weights.hatchStep > 0f) {
+                clipPath(body) {
+                    withTransform({ transform(affine.toComposeMatrix()) }) {
+                        drawPath(
+                            hatchPath(print.size, weights.hatchStep / perUnit),
+                            inks.deep,
+                            style = Stroke(SealInkWeights.HATCH_LINE_SHARE * weights.hatchStep / perUnit),
+                        )
+                    }
+                }
+            }
+            // The ground's halo: the glyph's surround cut back to it, so it reads on the hatch.
+            drawGlyphPx(print.glyphLines, print.knockout, HALO_CARVES * carve, pxPerUnit)
+            drawGlyphPx(print.glyphLines, inks.deep, carve, pxPerUnit)
+        }
+    }
+}
+
+private const val HALO_CARVES = 2.4f
 
 /** Line weights: the glyph, the glyph's knock-out halo, the rim. */
 private class SealWeights(
@@ -390,9 +474,16 @@ private fun DrawScope.drawGlyph(
     color: Color,
     weight: Dp,
     pxPerUnit: Float,
+) = drawGlyphPx(lines, color, weight.toPx(), pxPerUnit)
+
+/** As [drawGlyph], the weight in px. */
+private fun DrawScope.drawGlyphPx(
+    lines: List<SealGlyphLine>,
+    color: Color,
+    weightPx: Float,
+    pxPerUnit: Float,
 ) {
     if (lines.isEmpty()) return
-    val weightPx = weight.toPx()
     lines.forEach { line ->
         drawPath(
             line.path,

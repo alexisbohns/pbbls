@@ -34,6 +34,7 @@ import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.PebbleGlyph
 import app.pbbls.android.core.model.Valence
 import app.pbbls.android.core.ui.render.PebbleOutlineGeometry
+import app.pbbls.android.core.ui.render.stone.SealInkWeights
 import app.pbbls.android.features.path.card.CardLayout
 import app.pbbls.android.features.path.card.logic.RingFit
 import app.pbbls.android.features.path.card.logic.RingFits
@@ -52,19 +53,17 @@ import kotlin.math.sqrt
  * the centre's (`PebbleInkStamp`); the ring and the band are in the palette's spot ink.
  *
  * Laid out at [CardLayout.POSTMARK_DIAMETER] (72 units) and scaled to [diameter], so the ring's fit is the domains' own;
- * the centre stamp keeps the seal's on-screen line weights. Multiplied into the paper like the ink stamp, with the same
- * wear over the whole disc; [paper] is the material it lies on (see [PebbleInkStamp]). The date and the time follow the
+ * the centre stamp's lines are proportional to its own width, as the ink stamp's. Multiplied into the paper like the
+ * ink stamp, with the same wear over the whole disc (see [PebbleInkStamp]). The date and the time follow the
  * objects' date source ([ObjectDates]): the app's locale (its order and hour cycle) in the device's zone, shrunk to fit
  * the band when long. Printed text is laid left to right whatever the layout direction. Nothing animates; the ring's fit
  * is made once per name and language ([PebblePostmarkText.ring]). Hidden from TalkBack: the object reads the moment.
  */
 @Composable
-@Suppress("UNUSED_PARAMETER")
 fun PebblePostmark(
     valence: Valence,
     glyph: PebbleGlyph?,
     palette: EmotionPalette?,
-    paper: Color,
     seed: Long,
     emotionName: String,
     at: Instant,
@@ -93,6 +92,7 @@ fun PebblePostmark(
                 val stampHeight = stampFrame.second * unit
                 val body = ink.body(stampWidth)
                 val fade = ink.fade(side, side)
+                val weights = SealInkWeights.forWidth(stampWidth, minCarve = unit)
                 val glyphs = ring.chars.map { type.layout(it.char, ring.fit.sizeSp) }
                 val disc = Path().apply { addOval(Rect(Offset(side / 2f, side / 2f), side / 2f)) }
                 val layer = multiplyPaint()
@@ -105,7 +105,7 @@ fun PebblePostmark(
                                 drawBand(band, ink.spot)
                             }
                             translate((side - stampWidth) / 2f, PostmarkLayout.STAMP_MIDDLE * side - stampHeight / 2f) {
-                                drawPebbleInk(ink, body, stampWidth)
+                                drawPebbleInk(ink, body, stampWidth, weights)
                             }
                             clipPath(disc) { drawInkWear(ink, fade, side, side) }
                         }
