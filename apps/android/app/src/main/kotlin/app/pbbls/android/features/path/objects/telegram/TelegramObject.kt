@@ -1,0 +1,588 @@
+package app.pbbls.android.features.path.objects.telegram
+
+import android.content.res.Resources
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import app.pbbls.android.R
+import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.core.designsystem.objects.ObjectMaterials.dimmed
+import app.pbbls.android.core.designsystem.objects.ObjectType
+import app.pbbls.android.core.designsystem.objects.TelegramPalette
+import app.pbbls.android.features.path.objects.MomentObject
+import app.pbbls.android.features.path.objects.MomentObjectContext
+import app.pbbls.android.features.path.objects.forms.ObjectDates
+import app.pbbls.android.features.path.objects.forms.ObjectFrame
+import app.pbbls.android.features.path.objects.forms.ObjectPeople
+import app.pbbls.android.features.path.objects.forms.ObjectPeopleLine
+import app.pbbls.android.features.path.objects.forms.ObjectShadowLayer
+import app.pbbls.android.features.path.objects.forms.ObjectSpeech
+import app.pbbls.android.features.path.objects.forms.ObjectWords
+import app.pbbls.android.features.path.objects.forms.PebbleMark
+import app.pbbls.android.features.path.objects.forms.PebblePostmark
+import app.pbbls.android.features.path.objects.forms.SoftShadow
+import app.pbbls.android.features.path.objects.forms.drawObjectCastShadows
+import app.pbbls.android.features.path.objects.forms.drawObjectGrain
+import app.pbbls.android.features.path.objects.forms.drawSoftShadow
+import app.pbbls.android.features.path.objects.forms.objectImage
+import app.pbbls.android.features.path.objects.forms.objectRaster
+import app.pbbls.android.features.path.objects.forms.rememberObjectGrain
+import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
+import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
+import app.pbbls.android.features.path.objects.logic.MomentObjects
+import app.pbbls.android.features.path.objects.logic.ObjectGrain
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Locale
+
+/** The form's printed words, in the app's language and its capitals. */
+@Immutable
+internal data class TelegramWords(
+    val header: String,
+    val words: String,
+    val filedOn: String,
+    val at: String,
+    val to: String,
+)
+
+/**
+ * `telegram`: the telegram form (port of iOS `TelegramObject`, boards h7 "sans photo" and k2), the model for a moment that
+ * is mostly words. A form on fibrous stock with its inner rule: the printed header, a grid of three boxes (the note's word
+ * count, the date filed, the time), the "To" row with the people, then the message pasted as strips of tape in capitals,
+ * "STOP" between sentences ([TelegramStrips]): the title, then the start of the note. The pebble is the office's date stamp
+ * ([PebblePostmark]) struck in the trailing corner, strips 3 and 4 shorter to leave it room; a moment that is not a pebble
+ * yet has no postmark and keeps its room. No photo, and words, or no telegram ([MomentObjectSpec.needs]).
+ *
+ * One composable at every size, in units of the form's width ([TelegramLayout]), at a fixed aspect: the form does not
+ * grow with the message.
+ *
+ * Cost at rest: one hardware layer ([objectRaster]) holding the form's gradient, the shared fibre grain tile (twice, the
+ * second turned over), the inner rule and the printed rules, the text, up to four strips (a gradient, a hairline and one
+ * small soft shadow each), the postmark's one ink layer (multiplied), the form's lip and its two cast shadows. The layer
+ * takes the room the shadows reach, so nothing is clipped; the layout does not. No timer, no animation. The strips are
+ * measured with the strip's own text style once per message and size ([TelegramLayout.strips], remembered), never per frame.
+ *
+ * The printed words and the form's layout follow the layout direction (leading edge, boxes, people, strips); the postmark
+ * sits in the trailing corner; the text takes its direction from its content.
+ */
+internal object TelegramObject : MomentObject {
+    override val spec: MomentObjectSpec = MomentObjects.TELEGRAM
+
+    const val FORM_ASPECT = TelegramLayout.FORM_ASPECT
+    const val NAMED_IN_FULL = TelegramLayout.NAMED_IN_FULL
+
+    override fun aspect(snapshot: MomentObjectSnapshot): Float = FORM_ASPECT
+
+    /** The five printed words in [locale]'s capitals. */
+    fun printedWords(
+        resources: Resources,
+        locale: Locale,
+    ): TelegramWords {
+        fun caps(id: Int) = resources.getString(id).uppercase(locale)
+        return TelegramWords(
+            header = caps(R.string.path_objects_telegram_header),
+            words = caps(R.string.path_objects_telegram_words),
+            filedOn = caps(R.string.path_objects_telegram_filed_on),
+            at = caps(R.string.path_objects_telegram_at),
+            to = caps(R.string.path_objects_telegram_to),
+        )
+    }
+
+    /** The grid's date filed (numerals, the locale's order) and time. */
+    fun filed(
+        at: Instant,
+        zone: ZoneId,
+        locale: Locale,
+    ): Pair<String, String> = ObjectDates.numericDate(at, zone, locale) to ObjectDates.time(at, zone, locale)
+
+    /** The strip's own text style at [unit] dp a unit: measured and drawn with it. */
+    fun stripStyle(size: TextUnit): TextStyle =
+        ObjectType.caps(size, TelegramLayout.STRIP_TRACKING).merge(TextStyle(textDirection = TextDirection.Content))
+
+    @Composable
+    override fun Draw(
+        snapshot: MomentObjectSnapshot,
+        width: Dp,
+        context: MomentObjectContext,
+        modifier: Modifier,
+    ) {
+        ObjectFrame {
+            val resources = LocalResources.current
+            val locale = LocalConfiguration.current.locales[0]
+            val zone = remember { ZoneId.systemDefault() }
+            val night = PebblesTheme.spine.colors.isNight
+            val u = width / 100
+            val density = LocalDensity.current
+            val printed = remember(resources, locale) { printedWords(resources, locale) }
+            val filed = remember(snapshot.happenedAt, zone, locale) { filed(snapshot.happenedAt, zone, locale) }
+            val words = remember(snapshot.excerpt) { TelegramStrips.wordCount(snapshot.excerpt) }
+            val message =
+                remember(snapshot.name, snapshot.excerpt, locale) { TelegramStrips.message(snapshot.name, snapshot.excerpt, locale) }
+            // The strips, measured once per message and size with the strip's own style, never per frame.
+            val measurer = rememberTextMeasurer()
+            val stripSize = with(density) { (u * TelegramLayout.STRIP).toSp() }
+            val unitPx = with(density) { u.toPx() }
+            val lines =
+                remember(message, unitPx, stripSize, measurer) {
+                    val style = stripStyle(stripSize)
+                    TelegramLayout.strips(message, unitPx) {
+                        measurer
+                            .measure(it, style, softWrap = false, maxLines = 1)
+                            .size.width
+                            .toFloat()
+                    }
+                }
+            val modelName = stringResource(spec.displayName)
+            // Everything the sentence reads, so the landing's recompositions (one a frame) do not make it again.
+            val label =
+                remember(snapshot, context.soulsById, context.soulOrder, locale, zone, modelName) {
+                    ObjectSpeech.label(
+                        modelName = modelName,
+                        snapshot = snapshot,
+                        soulNames = context.soulsById.mapValues { it.value.name },
+                        soulOrder = context.soulOrder,
+                        resources = resources,
+                        locale = locale,
+                        carries = true,
+                        namedInFull = NAMED_IN_FULL,
+                        dateLocale = locale,
+                        zone = zone,
+                    )
+                }
+            // The words read only the souls: the landing changes the context every frame, and must not reach them.
+            val souls = remember(context.soulsById, context.soulOrder) { MomentObjectContext(null, context.soulsById, context.soulOrder) }
+            val hasPeople =
+                remember(snapshot.souls, snapshot.soulIds, souls, locale) {
+                    ObjectPeople
+                        .line(
+                            snapshot,
+                            souls.soulsById.mapValues { it.value.name },
+                            souls.soulOrder,
+                            locale,
+                            NAMED_IN_FULL,
+                        ).line.named
+                        .isNotEmpty()
+                }
+            val emotionName =
+                remember(snapshot.emotion, resources) { snapshot.emotion?.let { ObjectWords.emotionName(it, resources) }.orEmpty() }
+            // The shadows fall past the form: the layer takes their room, the layout does not.
+            val room = remember(u) { ObjectShadowLayer.room(TelegramLayout.SHADOWS, u.value) }
+            Box(
+                modifier
+                    .size(width, width / FORM_ASPECT)
+                    .objectImage(label)
+                    .objectRaster(room),
+            ) {
+                Paper(u, night)
+                Column(
+                    Modifier.fillMaxSize().padding(
+                        top = u * TelegramLayout.TOP,
+                        start = u * TelegramLayout.SIDE,
+                        end =
+                            u * TelegramLayout.SIDE,
+                    ),
+                ) {
+                    Header(printed.header, u)
+                    Grid(printed, words, filed, u)
+                    Addressee(printed.to, snapshot, souls, hasPeople, u)
+                    Strips(lines, stripStyle(stripSize), u, night)
+                }
+                Postmark(snapshot, context, emotionName, u, Modifier.align(Alignment.BottomEnd))
+            }
+        }
+    }
+
+    // ---- The form ----
+
+    /** A rule of [thickness] units, at least [TelegramLayout.RULE_MIN_DP]. */
+    private fun rule(
+        thickness: Float,
+        u: Dp,
+    ): Dp = maxOf(u * thickness, TelegramLayout.RULE_MIN_DP.dp)
+
+    @Composable
+    private fun Paper(
+        u: Dp,
+        night: Boolean,
+    ) {
+        val fibre = rememberObjectGrain(ObjectGrain.FIBRE)
+        Box(
+            Modifier.fillMaxSize().drawWithCache {
+                val unit = u.toPx()
+                val w = size.width
+                val h = size.height
+                val corner = CornerRadius(TelegramLayout.CORNER * unit)
+                val shape = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, corner)) }
+                val lipX = TelegramLayout.LIP_X * unit
+                val lipY = TelegramLayout.LIP_Y * unit
+                val lip = Path().apply { addRoundRect(RoundRect(lipX, lipY, w + lipX, h + lipY, corner)) }
+                val paper =
+                    Brush.linearGradient(
+                        listOf(TelegramPalette.PAPER_TOP.dimmed(night), TelegramPalette.PAPER_BOTTOM.dimmed(night)),
+                        start = Offset(w * PAPER_FROM, 0f),
+                        end = Offset(w * PAPER_TO, h),
+                    )
+                val light = maxOf(TelegramLayout.EDGE_LIGHT * unit, TelegramLayout.EDGE_LIGHT_MIN_DP * density)
+                val edge = maxOf(TelegramLayout.EDGE * unit, TelegramLayout.EDGE_MIN_DP * density)
+                val inner = maxOf(TelegramLayout.INNER_RULE * unit, TelegramLayout.EDGE_MIN_DP * density)
+                val inset = TelegramLayout.INNER_INSET * unit
+                onDrawBehind {
+                    // The board's lip (the stock's edge, a material, not a shadow), then the cast shadows.
+                    drawPath(lip, TelegramPalette.PAPER_LIP.dimmed(night))
+                    drawObjectCastShadows(shape, TelegramLayout.SHADOWS, unit, night)
+                    drawPath(shape, paper)
+                    // Telegram stock: the shared fibre tile, and again turned over, so its strands show at the Path's size.
+                    if (fibre != null) {
+                        drawObjectGrain(ObjectGrain.FIBRE, fibre, shape, night)
+                        scale(-1f, -1f, pivot = Offset(w / 2f, h / 2f)) { drawObjectGrain(ObjectGrain.FIBRE, fibre, shape, night) }
+                    }
+                    drawTopLight(shape, light, TelegramPalette.EDGE_LIGHT.dimmed(night))
+                    // `strokeBorder`: both lines lie inside their rectangle.
+                    drawRoundRect(
+                        TelegramPalette.PAPER_EDGE,
+                        Offset(edge / 2f, edge / 2f),
+                        Size(w - edge, h - edge),
+                        CornerRadius(maxOf(TelegramLayout.CORNER * unit - edge / 2f, 0f)),
+                        Stroke(edge),
+                    )
+                    drawRect(
+                        TelegramPalette.FORM.copy(alpha = TelegramLayout.INNER_RULE_ALPHA),
+                        Offset(inset + inner / 2f, inset + inner / 2f),
+                        Size(w - 2 * inset - inner, h - 2 * inset - inner),
+                        style = Stroke(inner),
+                    )
+                }
+            },
+        )
+    }
+
+    /** The lit top edge, clipped to the form's corners. */
+    private fun DrawScope.drawTopLight(
+        shape: Path,
+        thickness: Float,
+        colour: Color,
+    ) {
+        clipPath(shape) {
+            drawRect(colour, Offset.Zero, Size(size.width, thickness))
+        }
+    }
+
+    /** The printed header: its leading edge, a rule under it. Shrinks to 0.6 before it truncates. */
+    @Composable
+    private fun Header(
+        header: String,
+        u: Dp,
+    ) {
+        val size = with(LocalDensity.current) { (u * TelegramLayout.HEADER).toSp() }
+        Column(Modifier.fillMaxWidth()) {
+            Text(
+                header,
+                modifier =
+                    Modifier.padding(
+                        top = u * TelegramLayout.HEADER_TOP,
+                        bottom = u * TelegramLayout.HEADER_BOTTOM,
+                        start = u * TelegramLayout.HEADER_SIDE,
+                        end = u * TelegramLayout.HEADER_SIDE,
+                    ),
+                style = ObjectType.caps(size, TelegramLayout.HEADER_TRACKING).content(),
+                color = TelegramPalette.FORM,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(minFontSize = size * TelegramLayout.HEADER_MIN_SCALE, maxFontSize = size),
+            )
+            Rule(TelegramLayout.HEADER_RULE, u)
+        }
+    }
+
+    @Composable
+    private fun Rule(
+        thickness: Float,
+        u: Dp,
+    ) = Box(Modifier.fillMaxWidth().height(rule(thickness, u)).background(TelegramPalette.FORM))
+
+    /** The grid: the word count, the date filed and the time, three boxes with an upright rule between. */
+    @Composable
+    private fun Grid(
+        printed: TelegramWords,
+        words: Int,
+        filed: Pair<String, String>,
+        u: Dp,
+    ) {
+        Column {
+            Row(Modifier.height(IntrinsicSize.Min)) {
+                Cell(printed.words, words.toString(), u, Modifier.weight(1f))
+                Divider(u)
+                Cell(printed.filedOn, filed.first, u, Modifier.weight(1f))
+                Divider(u)
+                Cell(printed.at, filed.second, u, Modifier.weight(1f))
+            }
+            Rule(TelegramLayout.RULE, u)
+        }
+    }
+
+    @Composable
+    private fun Divider(u: Dp) = Box(Modifier.fillMaxHeight().width(rule(TelegramLayout.RULE, u)).background(TelegramPalette.FORM))
+
+    @Composable
+    private fun Cell(
+        title: String,
+        value: String,
+        u: Dp,
+        modifier: Modifier,
+    ) {
+        val density = LocalDensity.current
+        val valueSize = with(density) { (u * TelegramLayout.VALUE).toSp() }
+        Column(
+            modifier.padding(
+                top = u * TelegramLayout.CELL_TOP,
+                bottom = u * TelegramLayout.CELL_BOTTOM,
+                start = u * TelegramLayout.CELL_SIDE,
+                end = u * TelegramLayout.CELL_SIDE,
+            ),
+            verticalArrangement = Arrangement.spacedBy(u * TelegramLayout.CELL_GAP),
+        ) {
+            BoxLabel(title, u)
+            Text(
+                value,
+                style = mono(valueSize),
+                color = TelegramPalette.ENTRY,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(minFontSize = valueSize * TelegramLayout.CELL_MIN_SCALE, maxFontSize = valueSize),
+            )
+        }
+    }
+
+    @Composable
+    private fun BoxLabel(
+        title: String,
+        u: Dp,
+        modifier: Modifier = Modifier,
+    ) {
+        val size = with(LocalDensity.current) { (u * TelegramLayout.LABEL).toSp() }
+        Text(
+            title,
+            modifier = modifier,
+            style = ObjectType.caps(size, TelegramLayout.LABEL_TRACKING).content(),
+            color = TelegramPalette.LABEL,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(minFontSize = size * TelegramLayout.CELL_MIN_SCALE, maxFontSize = size),
+        )
+    }
+
+    /** "To" and the people, or a dash for a solitary pebble. */
+    @Composable
+    private fun Addressee(
+        to: String,
+        snapshot: MomentObjectSnapshot,
+        souls: MomentObjectContext,
+        hasPeople: Boolean,
+        u: Dp,
+    ) {
+        val density = LocalDensity.current
+        Column {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(u * TelegramLayout.ADDRESSEE)
+                    .padding(horizontal = u * TelegramLayout.CELL_SIDE),
+                horizontalArrangement = Arrangement.spacedBy(u * TelegramLayout.ADDRESSEE_GAP),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // The label keeps its size (iOS `fixedSize`): at its natural width.
+                val labelSize = with(density) { (u * TelegramLayout.LABEL).toSp() }
+                Text(
+                    to,
+                    style = ObjectType.caps(labelSize, TelegramLayout.LABEL_TRACKING).content(),
+                    color = TelegramPalette.LABEL,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                if (hasPeople) {
+                    ObjectPeopleLine(
+                        snapshot = snapshot,
+                        context = souls,
+                        namedInFull = NAMED_IN_FULL,
+                        markSide = u * TelegramLayout.MARK,
+                        nameStyle = ObjectType.caps(with(density) { (u * TelegramLayout.NAMES).toSp() }, TelegramLayout.NAMES_TRACKING),
+                        ink = TelegramPalette.ENTRY,
+                        modifier = Modifier.weight(1f, fill = false),
+                        uppercase = true,
+                        maxLines = 1,
+                    )
+                } else {
+                    Text(
+                        "—",
+                        style = mono(with(density) { (u * TelegramLayout.VALUE).toSp() }),
+                        color = TelegramPalette.ENTRY,
+                    )
+                }
+            }
+            Rule(TelegramLayout.RULE, u)
+        }
+    }
+
+    // ---- The message ----
+
+    /** The strips, pasted by hand: a hair askew and not quite aligned. */
+    @Composable
+    private fun Strips(
+        lines: List<String>,
+        style: TextStyle,
+        u: Dp,
+        night: Boolean,
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = u * TelegramLayout.BODY_TOP, start = u * TelegramLayout.BODY_SIDE, end = u * TelegramLayout.BODY_SIDE),
+            verticalArrangement = Arrangement.spacedBy(u * TelegramLayout.STRIP_GAP),
+        ) {
+            lines.forEachIndexed { index, line ->
+                val tilt = TelegramLayout.TILTS[index % TelegramLayout.TILTS.size]
+                val shift = TelegramLayout.SHIFTS[index % TelegramLayout.SHIFTS.size]
+                Text(
+                    line,
+                    // The shift mirrors with the layout, as the strips' leading edge does on iOS.
+                    modifier =
+                        Modifier
+                            .offset(x = u * shift)
+                            .graphicsLayer { rotationZ = tilt }
+                            .tape(u, night)
+                            .padding(
+                                start = u * TelegramStrips.TAPE_PADDING,
+                                end = u * TelegramStrips.TAPE_PADDING,
+                                top = u * TelegramLayout.STRIP_TOP,
+                                bottom = u * TelegramLayout.STRIP_BOTTOM,
+                            ),
+                    style = style,
+                    color = TelegramPalette.TAPE_INK,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Clip,
+                )
+            }
+        }
+    }
+
+    /** A strip of tape: its gradient, its hairline inside, and one small soft shadow, built once per size. */
+    private fun Modifier.tape(
+        u: Dp,
+        night: Boolean,
+    ): Modifier =
+        drawWithCache {
+            val unit = u.toPx()
+            val w = size.width
+            val h = size.height
+            val fill = Brush.verticalGradient(listOf(TelegramPalette.TAPE_TOP.dimmed(night), TelegramPalette.TAPE_BOTTOM.dimmed(night)))
+            val line = maxOf(TelegramLayout.TAPE_EDGE * unit, TelegramLayout.TAPE_EDGE_MIN_DP * density)
+            val shadow =
+                SoftShadow(
+                    Path().apply { addRect(Rect(0f, 0f, w, h)) },
+                    TelegramPalette.TAPE_SHADOW,
+                    TelegramLayout.TAPE_SHADOW_SIGMA * unit,
+                    TelegramLayout.TAPE_SHADOW_X * unit,
+                    TelegramLayout.TAPE_SHADOW_Y * unit,
+                )
+            onDrawWithContent {
+                drawSoftShadow(shadow)
+                drawRect(fill)
+                drawRect(TelegramPalette.TAPE_EDGE, Offset(line / 2f, line / 2f), Size(w - line, h - line), style = Stroke(line))
+                drawContent()
+            }
+        }
+
+    // ---- The postmark ----
+
+    /** The pebble as the office's date stamp, in the trailing corner; a moment with no pebble keeps the room and draws none. */
+    @Composable
+    private fun Postmark(
+        snapshot: MomentObjectSnapshot,
+        context: MomentObjectContext,
+        emotionName: String,
+        u: Dp,
+        modifier: Modifier,
+    ) {
+        val diameter = u * TelegramLayout.POSTMARK
+        val inset = u * (TelegramLayout.POSTMARK_CENTRE - TelegramLayout.POSTMARK / 2f)
+        PebbleMark(
+            sealed = snapshot.hasPebble,
+            room = DpSize(diameter, diameter),
+            landing = context.markLanding,
+            modifier = modifier.padding(end = inset, bottom = inset),
+        ) {
+            PebblePostmark(
+                valence = snapshot.valence,
+                glyph = snapshot.glyph,
+                palette = context.palette,
+                seed = snapshot.stoneSeed,
+                emotionName = emotionName,
+                at = snapshot.happenedAt,
+                diameter = diameter,
+            )
+        }
+    }
+
+    /** The form's gradient runs at 170°: from 41 % across at the top to 59 % at the bottom. */
+    private const val PAPER_FROM = 0.41f
+    private const val PAPER_TO = 0.59f
+
+    /** The form's figures: the system mono, its line rounded up to 1.28 of its size as iOS sets it, nothing trimmed. */
+    private fun mono(size: TextUnit): TextStyle =
+        ObjectType.mono(size, TelegramLayout.VALUE_WEIGHT).content().merge(
+            TextStyle(
+                lineHeight = TelegramLayout.MONO_LINE_HEIGHT.em,
+                lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+            ),
+        )
+
+    /** Text on the form takes its direction from its content, as SwiftUI resolves it. */
+    private fun TextStyle.content(): TextStyle = merge(TextStyle(textDirection = TextDirection.Content))
+}

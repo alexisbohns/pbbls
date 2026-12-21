@@ -1,0 +1,101 @@
+package app.pbbls.android.features.path.objects.telegram
+
+import app.pbbls.android.features.path.objects.forms.ObjectShadowLayer
+import kotlin.math.ceil
+
+/**
+ * The telegram's measures (port of iOS `TelegramObject.Measure`, board h7: 336 px = 100u), in units of the form's width
+ * (`u = width / 100`). The form's height is `width / 1.36` whatever the message.
+ */
+internal object TelegramLayout {
+    /** The form's width over its height: constant, whatever the message. */
+    const val FORM_ASPECT = 1.36f
+
+    /** Every model names a fixed count, so the Path and the opened page agree. */
+    const val NAMED_IN_FULL = 3
+
+    const val CORNER = 0.6f
+    const val TOP = 3.6f
+    const val SIDE = 4.2f
+    const val INNER_INSET = 1.8f
+    const val INNER_RULE = 0.25f
+    const val INNER_RULE_ALPHA = 0.7f
+    const val HEADER = 5f
+    const val HEADER_TRACKING = 0.3f
+    const val HEADER_TOP = 0.9f
+    const val HEADER_BOTTOM = 1.8f
+    const val HEADER_SIDE = 0.6f
+    const val LABEL = 1.8f
+    const val LABEL_TRACKING = 0.2f
+    const val VALUE = 3f
+    const val VALUE_WEIGHT = 600
+    const val MONO_LINE_HEIGHT = 1.28f
+    const val CELL_GAP = 1.2f
+    const val CELL_TOP = 1.2f
+    const val CELL_BOTTOM = 1.5f
+    const val CELL_SIDE = 1.5f
+    const val ADDRESSEE = 6.4f
+    const val ADDRESSEE_GAP = 3f
+    const val MARK = 3f
+    const val NAMES = 3.1f
+    const val NAMES_TRACKING = 0.12f
+    const val BODY_TOP = 3.6f
+    const val BODY_SIDE = 1.2f
+    const val STRIP = 3f
+    const val STRIP_TRACKING = 0.08f
+    const val STRIP_GAP = 1.2f
+    const val STRIP_TOP = 0.9f
+    const val STRIP_BOTTOM = 0.6f
+    const val POSTMARK = 24f
+
+    /** The postmark's centre from the trailing and bottom edges. */
+    const val POSTMARK_CENTRE = 15f
+
+    /** The text's own minimum when a line is squeezed, as iOS's `minimumScaleFactor`. */
+    const val HEADER_MIN_SCALE = 0.6f
+    const val CELL_MIN_SCALE = 0.7f
+
+    /** The rules: the header's, then the grid's, the addressee's and the box dividers'. */
+    const val HEADER_RULE = 0.5f
+    const val RULE = 0.2f
+    const val RULE_MIN_DP = 0.4f
+
+    /** The form's lit top edge, its cut edge and its lip. */
+    const val EDGE_LIGHT = 0.3f
+    const val EDGE_LIGHT_MIN_DP = 0.5f
+    const val EDGE = 0.15f
+    const val EDGE_MIN_DP = 0.4f
+    const val LIP_X = 0.15f
+    const val LIP_Y = 0.3f
+
+    /** The tape's edge and its soft shadow. */
+    const val TAPE_EDGE = 0.12f
+    const val TAPE_EDGE_MIN_DP = 0.33f
+    const val TAPE_SHADOW_SIGMA = 0.2f
+    const val TAPE_SHADOW_X = 0.1f
+    const val TAPE_SHADOW_Y = 0.2f
+
+    /** Each strip's hand: degrees and a leading shift in units, after the board's. */
+    val TILTS: List<Float> = listOf(-0.4f, 0.3f, -0.2f, 0.25f)
+    val SHIFTS: List<Float> = listOf(0f, 0.6f, -0.3f, 0.3f)
+
+    /** The board's near and deep shadows, drawn nearly straight down as the siblings' fall. */
+    val SHADOWS =
+        listOf(
+            ObjectShadowLayer(opacity = 0.45f, radius = 0.75f, x = 0.3f, y = 1.2f),
+            ObjectShadowLayer(opacity = 0.93f, radius = 3.9f, x = 1.2f, y = 4.8f, inset = 2.4f),
+        )
+
+    /** The strip's room: the width a line may take, in units, inside its tape's padding. */
+    fun stripRoom(): List<Float> = TelegramStrips.stripWidths.map { it - 2 * TelegramStrips.TAPE_PADDING }
+
+    /**
+     * The message cut into strips at [unit] pixels a unit, each line measured by [measure] (the strip's own text style, in
+     * pixels, rounded up as iOS rounds) and kept within its strip.
+     */
+    fun strips(
+        message: String,
+        unit: Float,
+        measure: (String) -> Float,
+    ): List<String> = TelegramStrips.lines(message, stripRoom().map { it * unit }) { ceil(measure(it)) }
+}
