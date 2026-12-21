@@ -48,6 +48,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -516,6 +520,8 @@ internal fun PebbleDetailContent(
                     if (hasPebble) {
                         { cardModifier ->
                             PageColumn {
+                                // The loading page is announced as it always was (one progress bar); the object it draws is not read.
+                                if (loading) Box(Modifier.semantics { progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate })
                                 PebbleCard(
                                     detail = shown,
                                     palette = palette ?: seedPalette,
@@ -534,7 +540,7 @@ internal fun PebbleDetailContent(
                                     leaving = leaving,
                                     loading = loading,
                                     drawing = drawing,
-                                    modifier = cardModifier,
+                                    modifier = cardModifier.then(if (loading) Modifier.clearAndSetSemantics {} else Modifier),
                                 )
                                 shown.voice?.let { note ->
                                     if (voice != null) CardPageVoice(print) { key(note.id) { voice(note) } }

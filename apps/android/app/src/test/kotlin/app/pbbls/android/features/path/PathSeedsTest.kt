@@ -51,4 +51,33 @@ class PathSeedsTest {
 
         assertNull(seeds.take("m-1"))
     }
+
+    @Test
+    fun `pressing the moment already open leaves no seed behind`() {
+        seeds.opened("m-1")
+
+        seeds.put(UiFixtures.pathMoment(id = "m-1"))
+
+        assertNull(seeds.take("m-1"))
+    }
+
+    @Test
+    fun `a page that opens takes the seed of the press it answers, and no later one`() {
+        seeds.put(UiFixtures.pathMoment(id = "m-1"))
+        seeds.opened("m-1")
+
+        // Opened without taking: the press's seed is dropped with it.
+        assertNull(seeds.take("m-1"))
+    }
+
+    @Test
+    fun `a closed page leaves its moment free to be seeded again`() {
+        seeds.opened("m-1")
+        seeds.closed("m-1")
+        val moment = UiFixtures.pathMoment(id = "m-1")
+
+        seeds.put(moment)
+
+        assertEquals(moment, seeds.take("m-1"))
+    }
 }

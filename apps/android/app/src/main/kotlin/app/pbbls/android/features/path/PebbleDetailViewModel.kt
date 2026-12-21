@@ -156,6 +156,8 @@ class PebbleDetailViewModel
             if (seededId != id) {
                 seededId = id
                 seed = seeds.take(id)
+                // From now a press of this moment leaves no seed behind: its page is open.
+                seeds.opened(id)
             }
             return seed
         }
@@ -286,7 +288,10 @@ class PebbleDetailViewModel
                 }
         }
 
-        override fun onCleared() = player.release()
+        override fun onCleared() {
+            seededId?.let(seeds::closed)
+            player.release()
+        }
 
         // MARK: - Change card (moment objects Decisions 6 and 12)
 

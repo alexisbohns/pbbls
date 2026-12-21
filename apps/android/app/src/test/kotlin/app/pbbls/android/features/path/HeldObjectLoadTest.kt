@@ -26,19 +26,25 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.test.core.app.ApplicationProvider
+import app.pbbls.android.R
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.PathMoment
+import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.ui.LocalSharedTransitionScope
+import app.pbbls.android.features.path.card.TURN_MS
 import app.pbbls.android.features.path.objects.MomentObject
 import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
@@ -275,6 +281,20 @@ class HeldObjectLoadTest {
     fun `a wide tag has the same bounds loading and loaded in landscape`() = sameBounds(1.9f, landscape)
 
     @Test
+    fun `the loading page says nothing of the seeded object, and still announces the load`() {
+        setPage(counting())
+        compose.waitForIdle()
+
+        compose.onAllNodes(isHeading()).assertCountEquals(0)
+        // Only the top bar speaks and acts: back, the menu.
+        compose.onAllNodes(hasContentDescription(context.getString(R.string.profile_back_a11y))).assertCountEquals(1)
+        compose
+            .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+            .assertCountEquals(1)
+        compose.onAllNodes(hasText("Morning walk")).assertCountEquals(0)
+    }
+
+    @Test
     fun `the seeded card's ratio eases as the loaded card's does`() {
         var ratio by mutableFloatStateOf(1f)
         val withPhoto = UiFixtures.pathMoment(firstSnapPath = "user/snap")
@@ -297,6 +317,33 @@ class HeldObjectLoadTest {
 
         val h = { r: DpRect -> (r.bottom - r.top).value }
         assertTrue("eases: ${h(before)} > ${h(mid)} > ${h(after)}", h(before) > h(mid) && h(mid) > h(after))
+    }
+
+    @Test
+    fun `the collections band stays at the verso's foot through a held turn and after it lands`() {
+        val withBand =
+            loaded.copy(
+                pebble = loaded.pebble?.copy(collections = listOf(PebbleCollection("c1", "Birthdays"))),
+            )
+        val model = counting(aspect = 2.2f)
+        ui = PebbleDetailUiState.Content(withBand)
+        setPage(model, seeded = null)
+        compose.waitForIdle()
+
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithContentDescription(context.getString(R.string.card_turn_action_to_pebble)).performClick()
+        compose.mainClock.advanceTimeByFrame()
+        // Past the half: the verso is in front and the band speaks; the card has not landed.
+        compose.mainClock.advanceTimeBy(TURN_MS * 3L / 4)
+        val band = hasContentDescription("Birthdays", substring = true)
+        val during = compose.onNode(band).getUnclippedBoundsInRoot().top
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        val landed = compose.onNode(band).getUnclippedBoundsInRoot().top
+
+        // The card is in perspective part way through a turn (its scale is the turn's own), so a few dp of slack; the old
+        // answer was the foot of the short object, hundreds of dp above the verso's.
+        assertEquals("the band's y, during the turn and landed", landed.value, during.value, 12f)
     }
 
     @Test
@@ -332,6 +379,12 @@ class HeldObjectLoadTest {
         val x = (((frame.left + frame.right).value / 2) * density).toInt()
         assertEquals("a pixel inside the shadow is black", Color.Black, image[x, y])
     }
+
+    @Test
+    fun `a loading page with a real tag says nothing of it, and the loaded page says its one heading`() = silentWhileLoading("tag")
+
+    @Test
+    fun `a loading page with a real classic says nothing of it, and the loaded page says its one heading`() = silentWhileLoading("classic")
 
     private fun silentWhileLoading(skin: String) {
         run {

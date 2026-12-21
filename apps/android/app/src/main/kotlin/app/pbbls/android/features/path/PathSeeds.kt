@@ -17,23 +17,38 @@ import javax.inject.Singleton
  * page shows today's blank card.
  *
  * One slot, written by the press and read once by id ([take]): a page that finds another moment's seed leaves it for
- * its own.
+ * its own. A page open on a moment takes no seed for it ([opened]): in two panes, pressing the moment already open
+ * must not leave a seed behind for a later page.
  */
 @Singleton
 class PathSeeds
     @Inject
     constructor() {
         private var seed: PathMoment? = null
+        private val open = mutableSetOf<String>()
 
-        /** Keeps [moment] for the page about to open on it. Only a pebble's. */
+        /** Keeps [moment] for the page about to open on it. Only a pebble's, and not of a moment whose page is open. */
         @Synchronized
         fun put(moment: PathMoment) {
-            seed = moment.takeIf { it.pebble?.emotion != null }
+            seed = moment.takeIf { it.pebble?.emotion != null && !open.contains(it.id.lowercase()) }
         }
 
         /** The seed for [id], once; null when the last press was another moment's or nothing was pressed. */
         @Synchronized
         fun take(id: String): PathMoment? = seed?.takeIf { it.id.equals(id, ignoreCase = true) }?.also { seed = null }
+
+        /** The page for [id] is open (and its seed, if it had one, taken): presses of it leave no seed. */
+        @Synchronized
+        fun opened(id: String) {
+            open.add(id.lowercase())
+            seed = seed?.takeUnless { it.id.equals(id, ignoreCase = true) }
+        }
+
+        /** The page for [id] is gone. */
+        @Synchronized
+        fun closed(id: String) {
+            open.remove(id.lowercase())
+        }
     }
 
 /**

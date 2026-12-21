@@ -108,6 +108,7 @@ private val HELD =
         Held("cassette", fixture(10, "cassette"), voice = true),
         Held("old print", fixture(4, "old-print")),
         Held("instant", fixture(1, "instant")),
+        Held("tall instant", fixture(9, "instant")),
         Held("proposal", fixture(9, null)),
     )
 

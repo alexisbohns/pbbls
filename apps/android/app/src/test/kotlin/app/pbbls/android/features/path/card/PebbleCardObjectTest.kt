@@ -5,9 +5,12 @@ import android.provider.Settings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -19,12 +22,14 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -33,9 +38,12 @@ import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.PebbleSkinFixtures
+import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.features.path.objects.MomentObject
 import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.MomentObjectDrawings
+import app.pbbls.android.features.path.objects.MomentObjectForm
+import app.pbbls.android.features.path.objects.forms.ObjectSizes
 import app.pbbls.android.features.path.objects.forms.objectImage
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
@@ -133,15 +141,15 @@ class PebbleCardObjectTest {
         }
     }
 
-    private val dateline = hasTestTag(PEBBLE_CARD_TAG)
+    private val card = hasTestTag(PEBBLE_CARD_TAG)
 
     @Test
     fun `a classic pebble keeps its card, with the leaf inside the shell`() {
         setCard(detail("classic", photo = true))
 
-        compose.onNode(dateline).assertIsDisplayed()
+        compose.onNode(card).assertIsDisplayed()
         // The classic card's words and its own title heading, inside the shell as before.
-        compose.onNodeWithText("Coffee with Ana before the train.").assertIsDisplayed()
+        compose.onNodeWithText(WORDS).assertIsDisplayed()
         compose.onAllNodes(isHeading()).assertCountEquals(1)
     }
 
@@ -152,8 +160,8 @@ class PebbleCardObjectTest {
 
         compose.onNodeWithTag("drawn tag", useUnmergedTree = true).assertIsDisplayed()
         // The words are the leaf's, once, and the object's own node is the one picture.
-        compose.onAllNodes(hasText("Coffee with Ana before the train.")).assertCountEquals(1)
-        assertTrue(recording.forms.all { it == app.pbbls.android.features.path.objects.MomentObjectForm.OPENED })
+        compose.onAllNodes(hasText(WORDS)).assertCountEquals(1)
+        assertTrue(recording.forms.all { it == MomentObjectForm.OPENED })
     }
 
     @Test
@@ -164,8 +172,7 @@ class PebbleCardObjectTest {
 
         // 390 dp phone: the held card's own width rule.
         val expected =
-            app.pbbls.android.features.path.objects.forms.ObjectSizes
-                .openedWidth(390.dp)
+            ObjectSizes.openedWidth(390.dp)
         assertEquals(expected, recording.widths.last())
     }
 
@@ -182,7 +189,7 @@ class PebbleCardObjectTest {
     fun `a saved card changes the object drawn at once, from the patched detail`() {
         val tag = Recording(MomentObjects.TAG)
         val telegram = Recording(MomentObjects.TELEGRAM)
-        var current by androidx.compose.runtime.mutableStateOf(detail("tag"))
+        var current by mutableStateOf(detail("tag"))
         compose.setContent {
             PebblesTestHarness {
                 PebblesTheme {
@@ -219,12 +226,24 @@ class PebbleCardObjectTest {
             .onNode(hasContentDescription(context.getString(R.string.card_verso_heading), substring = true) and isHeading())
             .assertIsDisplayed()
         // The words under the object leave with it: a verso at rest has no leaf.
-        compose.onAllNodes(hasText("Coffee with Ana before the train.")).assertCountEquals(0)
+        compose.onAllNodes(hasText(WORDS)).assertCountEquals(0)
     }
 
-    @Test
-    fun `the page has one heading and reads its words once`() {
-        setCard(detail("telegram"))
+    private fun oneHeadingAndWordsOnce(
+        skin: String,
+        photo: Boolean = false,
+        voice: Boolean = false,
+    ) {
+        val withVoice =
+            if (voice) {
+                detail(
+                    skin,
+                    photo,
+                ).copy(voice = VoiceNote("voice-1", "user/voice-1.m4a", 42_000))
+            } else {
+                detail(skin, photo)
+            }
+        setCard(withVoice)
         compose.waitForIdle()
 
         val headings = compose.onAllNodes(isHeading())
@@ -239,8 +258,8 @@ class PebbleCardObjectTest {
                 text.contains("Coffee") && it.config.getOrNull(SemanticsProperties.Role) == Role.Image
             },
         )
-        // The words: the leaf's text node once; the object's label does not read them again.
-        compose.onAllNodes(hasText("Coffee with Ana before the train.")).assertCountEquals(1)
+        // The words: the leaf's text node once; no label reads them again.
+        compose.onAllNodes(hasText(WORDS)).assertCountEquals(1)
         compose
             .onAllNodes(
                 SemanticsMatcher("a label that reads the words") {
@@ -250,13 +269,28 @@ class PebbleCardObjectTest {
     }
 
     @Test
+    fun `an instant has one heading and its words once`() = oneHeadingAndWordsOnce("instant", photo = true)
+
+    @Test
+    fun `an old print has one heading and its words once`() = oneHeadingAndWordsOnce("old-print", photo = true)
+
+    @Test
+    fun `a tag has one heading and its words once`() = oneHeadingAndWordsOnce("tag")
+
+    @Test
+    fun `a telegram has one heading and its words once`() = oneHeadingAndWordsOnce("telegram")
+
+    @Test
+    fun `a cassette has one heading and its words once`() = oneHeadingAndWordsOnce("cassette", voice = true)
+
+    @Test
     fun `the words sit tight under a wide object, not under the verso's height`() {
         val wide = Recording(MomentObjects.TAG, aspect = 1.9f)
         setCard(detail("tag"), drawing = { if (it == MomentObjects.TAG) wide else null })
         compose.waitForIdle()
 
         val obj = compose.onNodeWithTag("drawn tag", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val words = compose.onNodeWithText("Coffee with Ana before the train.").getUnclippedBoundsInRoot()
+        val words = compose.onNodeWithText(WORDS).getUnclippedBoundsInRoot()
         assertTrue("words at ${words.top} under the object ending at ${obj.bottom}", words.top - obj.bottom < 120.dp)
     }
 
@@ -265,10 +299,9 @@ class PebbleCardObjectTest {
         // A landscape model with a pebble's words under it, at font scale 2: the card is as tall as its content.
         val recording = Recording(MomentObjects.TAG, aspect = 1.9f)
         compose.setContent {
-            androidx.compose.runtime.CompositionLocalProvider(
-                androidx.compose.ui.platform.LocalDensity provides
-                    androidx.compose.ui.unit
-                        .Density(androidx.compose.ui.platform.LocalDensity.current.density, fontScale = 2f),
+            CompositionLocalProvider(
+                LocalDensity provides
+                    Density(LocalDensity.current.density, fontScale = 2f),
             ) {
                 PebblesTestHarness {
                     PebblesTheme {
@@ -297,10 +330,12 @@ class PebbleCardObjectTest {
         assertEquals(objWidth.value / 1.9f, objHeight.value, 1f)
         assertTrue("the card holds the object and more", card.bottom - card.top > objHeight)
         assertTrue("nothing hangs past the card", obj.bottom <= card.bottom)
-        compose.onNodeWithText("Coffee with Ana before the train.").assertIsDisplayed()
+        compose.onNodeWithText(WORDS).assertIsDisplayed()
     }
 }
 
 private fun hasText(text: String) =
     androidx.compose.ui.test
         .hasText(text)
+
+private const val WORDS = "Coffee with Ana before the train."

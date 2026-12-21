@@ -527,7 +527,7 @@ private fun FaceArea(
         val room = bareRoom.roundToPx()
         val versoPlaceable =
             subcompose(FaceSlot.VERSO, versoSlots.face).first().measure(Constraints.fixed(width + 2 * room, versoHeight + 2 * room))
-        val bandTop = height - CardLayout.bandFoot(u).roundToPx() - bandHeight
+        val bandTop = versoHeight - CardLayout.bandFoot(u).roundToPx() - bandHeight
         layout(width, height) {
             // A bare recto is drawn in no layer of its own: the object has its raster, and an offscreen layer would clip its
             // shadow and its tilted corners at the frame.

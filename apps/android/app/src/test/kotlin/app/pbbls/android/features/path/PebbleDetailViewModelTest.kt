@@ -1037,6 +1037,19 @@ class PebbleDetailViewModelTest {
         }
 
     @Test
+    fun `a press of the moment already open leaves no seed for a later page`() =
+        runTest {
+            val seeds = PathSeeds()
+            val vm = detailViewModel(seeds)
+            vm.seedFor("moment-1")
+
+            // Two panes: the Path presses the moment the page is open on.
+            seeds.put(UiFixtures.pathMoment(id = "moment-1"))
+
+            assertNull(seeds.take("moment-1"))
+        }
+
+    @Test
     fun `a page opened without a press has no seed`() =
         runTest {
             assertNull(detailViewModel(PathSeeds()).seedFor("moment-1"))
