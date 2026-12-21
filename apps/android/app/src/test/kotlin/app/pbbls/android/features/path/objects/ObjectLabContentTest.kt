@@ -1,6 +1,7 @@
 package app.pbbls.android.features.path.objects
 
 import android.app.Application
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -8,6 +9,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import app.pbbls.android.ObjectFixtures
 import app.pbbls.android.ObjectLabContent
 import app.pbbls.android.PROPOSALS_HEADING
@@ -76,5 +79,23 @@ class ObjectLabContentTest {
         compose.onNode(hasScrollAction()).performScrollToNode(hasText(PROPOSALS_HEADING))
         compose.onNodeWithText(PROPOSALS_HEADING).assertExists()
         compose.onAllNodesWithText("Proposal: ", substring = true).onFirst().assertExists()
+    }
+
+    /** Where the lab's "Forms" heading, which sits at the start of its column, begins in the lab laid out [rtl] or not. */
+    private fun headingStart(rtl: Boolean): Dp {
+        compose.setContent {
+            PebblesTestHarness { ObjectLabContent(night = false, fontScale = 1f, form = MomentObjectForm.PATH, rtl = rtl) }
+        }
+        return compose.onNodeWithText("Forms").getUnclippedBoundsInRoot().left
+    }
+
+    @Test
+    fun `the lab lays out left to right by default`() {
+        assertTrue(headingStart(rtl = false) < 100.dp)
+    }
+
+    @Test
+    fun `the lab lays out right to left when asked, so a start-aligned line begins at the right`() {
+        assertTrue(headingStart(rtl = true) > 200.dp)
     }
 }

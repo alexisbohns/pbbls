@@ -38,7 +38,7 @@ import javax.inject.Inject
 
 /**
  * The object lab (#1744): a debug-only launcher entry showing every drawn moment object over the fixtures, on a
- * device, at both sizes, on paper and at night, at font scale 1 and 2. No Hilt, no services, no network: the photos are
+ * device, at both sizes, on paper and at night, at font scale 1 and 2, left to right and right to left. No Hilt, no services, no network: the photos are
  * drawn in code ([ObjectLabPhotos]) and the chrome follows the system, like the Spine lab. Hilt is here for the one
  * injected dispatcher the grain tiles are warmed on.
  */
@@ -73,17 +73,20 @@ private fun ObjectLab(defaultDispatcher: CoroutineDispatcher) {
     var night by rememberSaveable { mutableStateOf(false) }
     var large by rememberSaveable { mutableStateOf(false) }
     var opened by rememberSaveable { mutableStateOf(false) }
+    var rtl by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = night, onClick = { night = !night }, label = { Text(if (night) "Night" else "Paper") })
             FilterChip(selected = large, onClick = { large = !large }, label = { Text(if (large) "Font 2" else "Font 1") })
             FilterChip(selected = opened, onClick = { opened = !opened }, label = { Text(if (opened) "Opened" else "Path") })
+            FilterChip(selected = rtl, onClick = { rtl = !rtl }, label = { Text(if (rtl) "RTL" else "LTR") })
         }
         ObjectLabContent(
             night = night,
             fontScale = if (large) 2f else 1f,
             form = if (opened) MomentObjectForm.OPENED else MomentObjectForm.PATH,
             modifier = Modifier.weight(1f),
+            rtl = rtl,
         )
     }
 }
