@@ -1055,6 +1055,47 @@ class PebbleDetailViewModelTest {
             assertEquals(reads, rig.read.loadedMomentIds.size)
         }
 
+    // ---- A change that the page could not confirm by reading ----
+
+    @Test
+    fun `a card saved, then a reload that fails, stays the one the page draws`() =
+        runTest {
+            val rig = cardRig()
+            rig.viewModel.openCardChoice(null)
+            rig.viewModel.selectCard(MomentObjects.CLASSIC.slug)
+            rig.read.failNext = IOException("offline")
+            rig.viewModel.confirmCard()
+            advanceUntilIdle()
+            assertEquals(
+                MomentObjects.CLASSIC.slug,
+                (rig.viewModel.uiState.value as PebbleDetailUiState.Content).detail.pebble!!.skin,
+            )
+
+            rig.viewModel.openCardChoice(null)
+            assertEquals(MomentObjects.CLASSIC.slug, rig.choice!!.drawn)
+        }
+
+    @Test
+    fun `a lost answer, the sheet closed and the reload failed, reopens not knowing what is stored`() =
+        runTest {
+            val rig = cardRig(withSkin(MomentObjects.TAG.slug))
+            rig.viewModel.openCardChoice(null)
+            rig.viewModel.selectCard(MomentObjects.CLASSIC.slug)
+            rig.write.failOnComplete = IOException("offline")
+            rig.viewModel.confirmCard()
+            advanceUntilIdle()
+            rig.read.failNext = IOException("offline")
+            rig.viewModel.closeCardChoice()
+            advanceUntilIdle()
+
+            rig.viewModel.openCardChoice(null)
+            assertTrue(rig.choice!!.storedUnknown)
+            rig.viewModel.confirmCard()
+            advanceUntilIdle()
+
+            assertEquals(listOf(PebbleCompletePayload.skinOnly("moment-1", MomentObjects.TAG.slug)), rig.write.completed)
+        }
+
     // ---- An open picker follows a re-read ----
 
     /** The page came back to the foreground: a second resume reloads (the first is skipped). */

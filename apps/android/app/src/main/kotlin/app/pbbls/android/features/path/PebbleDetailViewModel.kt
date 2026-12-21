@@ -19,6 +19,7 @@ import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.features.path.objects.choosing.CardChoiceModel
 import app.pbbls.android.features.path.objects.choosing.CardChoicePhase
 import app.pbbls.android.features.path.objects.choosing.CardChoiceState
+import app.pbbls.android.features.path.objects.choosing.settleRatio
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -134,6 +135,9 @@ class PebbleDetailViewModel
         private var card: CardChoiceModel? = null
         private var cardCollector: Job? = null
 
+        /** A lost card save that no read has settled yet: a picker opened meanwhile does not know what is stored. */
+        private var skinUnknown = false
+
         private var momentId: String? = null
         private var detail: MomentDetail? = null
         private var hasDraft = false
@@ -150,6 +154,7 @@ class PebbleDetailViewModel
             if (momentId == id) return
             momentId = id
             completing = false
+            skinUnknown = false
             closeCard()
             player.clear()
             load()
@@ -227,6 +232,7 @@ class PebbleDetailViewModel
                         // Another voice, or none, is not the one that was playing: it starts clean.
                         if (detail?.voice?.id != it.voice?.id) player.clear()
                         detail = it
+                        skinUnknown = false
                         settleCard(it)
                         // A snapshot with nothing in it loads as null, by design: only answers worth keeping count.
                         hasDraft = it.pebble == null &&
@@ -281,12 +287,13 @@ class PebbleDetailViewModel
                     momentId = current.id,
                     snapshot = MomentObjectSnapshot.from(current, known),
                     stored = pebble.skin,
+                    storedUnknown = skinUnknown,
                     save = { writes.completePebble(it) },
                 )
             card = model
             _cardChoice.value = model.state.value
             cardCollector = viewModelScope.launch { model.state.collect { if (card === model) _cardChoice.value = it } }
-            if (prefix != null && known == null) settleRatio(model, prefix)
+            if (prefix != null && known == null) viewModelScope.launch { model.settleRatio(snapAspect) }
         }
 
         /**
@@ -302,22 +309,9 @@ class PebbleDetailViewModel
                 return
             }
             val prefix = current.sortedSnaps.firstOrNull()?.storagePath
-            val before = model.state.value.snapshot
-            val ratio = prefix?.let { snapAspect.cached(it) ?: before.photoRatio.takeIf { _ -> before.photoPath == it } }
+            val ratio = prefix?.let(snapAspect::cached)
             model.replaceSnapshot(MomentObjectSnapshot.from(current, ratio), pebble.skin)
-            if (prefix != null && ratio == null) settleRatio(model, prefix)
-        }
-
-        /** Applied only while this picker still draws that photo: the page may have moved on meanwhile. */
-        private fun settleRatio(
-            model: CardChoiceModel,
-            prefix: String,
-        ) {
-            viewModelScope.launch {
-                val ratio = snapAspect.ratio(prefix) ?: return@launch
-                val snapshot = model.state.value.snapshot
-                if (card === model && snapshot.photoPath == prefix) model.replaceSnapshot(snapshot.withRatio(ratio))
-            }
+            if (prefix != null && ratio == null) viewModelScope.launch { model.settleRatio(snapAspect) }
         }
 
         fun selectCard(slug: String) {
@@ -339,7 +333,16 @@ class PebbleDetailViewModel
                 withContext(NonCancellable) {
                     val wrote = model.state.value.needsSave
                     if (model.confirm()) {
-                        if (card === model) closeCard()
+                        if (card === model) {
+                            closeCard()
+                            if (wrote) {
+                                // The page holds what was saved until a read says otherwise: a reload that fails must not
+                                // bring the old card back on screen, or into the next picker.
+                                skinUnknown = false
+                                detail = detail?.let { it.copy(pebble = it.pebble?.copy(skin = model.state.value.stored)) }
+                                publish()
+                            }
+                        }
                         if (wrote) reload()
                     }
                 }
@@ -355,7 +358,11 @@ class PebbleDetailViewModel
             val state = model.state.value
             if (state.phase == CardChoicePhase.SAVING) return
             closeCard()
-            if (state.storedUnknown) reload()
+            if (state.storedUnknown) {
+                // The picker forgets what it knew when it closes; only a successful reload corrects the page.
+                skinUnknown = true
+                reload()
+            }
         }
 
         private fun closeCard() {
