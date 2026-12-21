@@ -10,12 +10,16 @@ data class CompleteResult(
     val glyph: PebbleGlyph?,
 )
 
+/** The success step's two pages: the end screen's rows, then "Sa carte" (no progress dot, no way back). */
+enum class SuccessPhase { RICHER, CARD }
+
 data class CompleteFlowState(
     val answers: PebbleAnswers = PebbleAnswers(),
     val step: CompleteStep = CompleteStep.VALENCE,
     val completed: CompleteResult? = null,
     val isCompleting: Boolean = false,
     @StringRes val errorRes: Int? = null,
+    val successPhase: SuccessPhase = SuccessPhase.RICHER,
 ) {
     /** Exhaustive with no `else`: a new step must say what "answered" means. */
     fun hasAnswer(forStep: CompleteStep): Boolean =

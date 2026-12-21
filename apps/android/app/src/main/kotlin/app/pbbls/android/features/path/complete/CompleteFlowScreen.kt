@@ -86,6 +86,8 @@ fun CompleteFlowScreen(
         when (effect) {
             is CompleteFlowEffect.Haptic -> haptic(effect.flavor)
             CompleteFlowEffect.Dismiss -> onDismiss()
+            // Landing per origin is the screen task's; until then the flow just closes.
+            CompleteFlowEffect.Finished -> onDismiss()
         }
     }
 

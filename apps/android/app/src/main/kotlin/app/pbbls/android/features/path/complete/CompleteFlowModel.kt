@@ -91,6 +91,17 @@ class CompleteFlowModel(
     /** A completion that never went out (the moment turned out to be finished already): the button is live again, silently. */
     fun cancelComplete() = _state.update { it.copy(isCompleting = false) }
 
+    /**
+     * The success step's main action opens "Sa carte": once, forward only, from the end screen of a finished
+     * pebble. Anything else is a no-op without a buzz.
+     */
+    fun showCard() {
+        val current = _state.value
+        if (current.step != CompleteStep.SUCCESS || current.completed == null || current.successPhase != SuccessPhase.RICHER) return
+        haptic(TapHaptic.ADVANCE)
+        _state.update { it.copy(successPhase = SuccessPhase.CARD) }
+    }
+
     /** [quiet] (a high-distress pebble) completes without the success buzz. */
     fun succeed(
         result: CompleteResult,

@@ -66,7 +66,7 @@ class FakeServices(
  * is `autoSetupPlatform`'s, documented there as "For testing."
  */
 @OptIn(SupabaseInternal::class)
-private fun fakeEmotionPaletteService(): EmotionPaletteService {
+internal fun fakeEmotionPaletteService(): EmotionPaletteService {
     val client =
         createSupabaseClient(
             supabaseUrl = "https://example.supabase.co",
