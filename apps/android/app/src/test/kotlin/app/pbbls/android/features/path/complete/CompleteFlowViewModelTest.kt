@@ -1758,6 +1758,26 @@ class CompleteFlowViewModelTest {
         }
 
     @Test
+    fun `a flow reopened after it left can leave again`() =
+        runTest {
+            val h = harness()
+            val effects = recordEffects(h.viewModel.effects)
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.viewModel.onResumed()
+            h.viewModel.onClose()
+            h.viewModel.onClose()
+            advanceUntilIdle()
+            assertEquals(1, effects.values.count { it == CompleteFlowEffect.Dismiss })
+            // The entry's key is the same, so reopening it while it slides away is this ViewModel resuming again.
+            h.viewModel.onResumed()
+            h.viewModel.onClose()
+            advanceUntilIdle()
+            effects.stop()
+            assertEquals(2, effects.values.count { it == CompleteFlowEffect.Dismiss })
+        }
+
+    @Test
     fun `a pebble found elsewhere dismisses once, whatever follows`() =
         runTest {
             val h = harness()

@@ -1,6 +1,7 @@
 package app.pbbls.android.features.path.complete
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
@@ -32,8 +33,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -60,6 +64,7 @@ import app.pbbls.android.features.path.flow.RecordStepScaffold
 import app.pbbls.android.features.path.flow.steps.RecordRicherStep
 import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.MomentObjectForm
+import app.pbbls.android.features.path.objects.choosing.CardChoicePhase
 import app.pbbls.android.features.path.objects.choosing.MomentCardPicker
 import app.pbbls.android.navigation.CompleteOrigin
 import java.time.ZoneId
@@ -71,7 +76,7 @@ private const val STEP_TRANSITION_MS = 280
  * The Complete flow (#1048): a moment becomes a pebble in three steps, then
  * an end screen, then "Sa carte" (#1744). A full-screen modal entry (A-14). ✕ never
  * asks (A-4); the answers stay in the per-moment autosave. [onDismiss] is every exit
- * that lands nowhere: ✕, back, and "Record another"'s close. [onFinished] is the flow
+ * that lands nowhere: ✕ and back ("Record another" is the host's own lambda). [onFinished] is the flow
  * landing, after "Looks good" kept or saved the card. [onAddWords] opens Edit moment and
  * [onRecordAnother] a fresh capture (null for a pebble made from the card).
  */
@@ -243,43 +248,47 @@ fun CompleteFlowContent(
                     modifier = Modifier.fillMaxSize(),
                 ) { phase ->
                     val card = uiState.card
-                    if (phase == SuccessPhase.CARD && card != null) {
-                        Column(Modifier.fillMaxSize().then(bottomInset)) {
-                            CardTopBar(onClose = onClose)
-                            MomentCardPicker(
-                                state = card,
-                                context = cardContext,
-                                onSelect = onSelectCard,
-                                onStep = onStepCard,
-                                onConfirm = onConfirmCard,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    } else {
-                        Box(Modifier.readableWidth().fillMaxSize().then(bottomInset)) {
-                            RecordRicherStep(
-                                pebbleId = completed.pebbleId,
-                                name = uiState.momentName,
-                                nameLoaded = uiState.isMomentLoaded,
-                                happenedAt = uiState.happenedAt?.atZoneSameInstant(ZoneId.systemDefault())?.toLocalDate(),
-                                glyph = completed.glyph,
-                                karmaDelta = completed.karmaDelta,
-                                valence = flow.answers.valence ?: Valence.NEUTRAL_MEDIUM,
-                                palette = palette,
-                                collections = collections,
-                                collectionId = flow.answers.collectionId,
-                                visibility = flow.answers.visibility,
-                                hasWords = uiState.hasWords,
-                                isEditing = uiState.isEditing,
-                                editError = editError,
-                                quiet = flow.answers.valence?.quietSuccess == true,
-                                onEditCollection = onEditCollection,
-                                onEditVisibility = onEditVisibility,
-                                onAddWords = onAddWords,
-                                onDone = onDone,
-                                onOpenSupport = onOpenSupport,
-                                onRecordAnother = onRecordAnother,
-                            )
+                    // The page the fade is taking away is still composed for its 280 ms: it takes no touch and is not read.
+                    val leaving = transition.targetState == EnterExitState.PostExit
+                    Box(Modifier.fillMaxSize().outOfReachWhile(leaving)) {
+                        if (phase == SuccessPhase.CARD && card != null) {
+                            Column(Modifier.fillMaxSize().then(bottomInset)) {
+                                CardTopBar(onClose = onClose, enabled = card.phase != CardChoicePhase.SAVING)
+                                MomentCardPicker(
+                                    state = card,
+                                    context = cardContext,
+                                    onSelect = onSelectCard,
+                                    onStep = onStepCard,
+                                    onConfirm = onConfirmCard,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        } else {
+                            Box(Modifier.readableWidth().fillMaxSize().then(bottomInset)) {
+                                RecordRicherStep(
+                                    pebbleId = completed.pebbleId,
+                                    name = uiState.momentName,
+                                    nameLoaded = uiState.isMomentLoaded,
+                                    happenedAt = uiState.happenedAt?.atZoneSameInstant(ZoneId.systemDefault())?.toLocalDate(),
+                                    glyph = completed.glyph,
+                                    karmaDelta = completed.karmaDelta,
+                                    valence = flow.answers.valence ?: Valence.NEUTRAL_MEDIUM,
+                                    palette = palette,
+                                    collections = collections,
+                                    collectionId = flow.answers.collectionId,
+                                    visibility = flow.answers.visibility,
+                                    hasWords = uiState.hasWords,
+                                    isEditing = uiState.isEditing,
+                                    editError = editError,
+                                    quiet = flow.answers.valence?.quietSuccess == true,
+                                    onEditCollection = onEditCollection,
+                                    onEditVisibility = onEditVisibility,
+                                    onAddWords = onAddWords,
+                                    onDone = onDone,
+                                    onOpenSupport = onOpenSupport,
+                                    onRecordAnother = onRecordAnother,
+                                )
+                            }
                         }
                     }
                 }
@@ -331,18 +340,36 @@ fun CompleteFlowContent(
     }
 }
 
+/** A page on its way out: no touch reaches it and no screen reader finds it. */
+private fun Modifier.outOfReachWhile(leaving: Boolean): Modifier =
+    if (!leaving) {
+        this
+    } else {
+        this
+            .clearAndSetSemantics {}
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                }
+            }
+    }
+
 /**
  * "Sa carte"'s top bar: ✕ alone, no title and no progress (the flow's chrome is for the questions, and has no way
- * back). The host applies the safe-drawing insets, so the bar's own resolve to zero.
+ * back). The host applies the safe-drawing insets, so the bar's own resolve to zero. ✕ is off while the card's save
+ * runs: the flow ignores leaving then, so a live button would only do nothing.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CardTopBar(onClose: () -> Unit) {
+private fun CardTopBar(
+    onClose: () -> Unit,
+    enabled: Boolean,
+) {
     CenterAlignedTopAppBar(
         title = {},
         modifier = Modifier.readableWidth(),
         actions = {
-            IconButton(onClick = onClose) {
+            IconButton(onClick = onClose, enabled = enabled) {
                 Icon(
                     painter = painterResource(R.drawable.ic_x_circle),
                     contentDescription = stringResource(R.string.action_close),

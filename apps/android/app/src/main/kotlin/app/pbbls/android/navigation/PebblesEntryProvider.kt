@@ -384,6 +384,8 @@ fun EntryProviderScope<NavKey>.pebblesEntries(
     entry<PebblesKey.CompletePebble>(metadata = NavTransitions.forKey(PebblesKey.CompletePebble(""))) { key ->
         // ✕ and back return to whatever opened it: the read page (which reloads on resume) or Path after a capture (A-14).
         // "Looks good" lands: back onto the page that opened the flow, or on the moment's page on the Path (#1744).
+        // The key is the same each time a moment's flow opens, so reopening it while it slides away reuses this
+        // entry's ViewModel: the ViewModel forgets that it was leaving when the screen resumes.
         CompleteFlowScreen(
             momentId = key.momentId,
             origin = key.origin,

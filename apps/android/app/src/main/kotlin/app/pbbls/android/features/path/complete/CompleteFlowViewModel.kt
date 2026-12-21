@@ -368,6 +368,9 @@ class CompleteFlowViewModel
          * moment, where words may have been added: re-read, so "Add a few words" goes once there are some.
          */
         fun onResumed() {
+            // The entry's key is the same each time, so a flow reopened while it slides away is this very ViewModel:
+            // it left once, and the person who came back must be able to leave again.
+            isLeaving = false
             if (!hasResumed) {
                 hasResumed = true
                 return
