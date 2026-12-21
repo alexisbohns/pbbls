@@ -1,5 +1,10 @@
 package app.pbbls.android.features.path.objects.choosing
 
+import app.pbbls.android.core.data.SignedUrlProviding
+import app.pbbls.android.core.data.SnapAspectCache
+import app.pbbls.android.core.data.SnapBoundsDecoder
+import app.pbbls.android.core.data.SnapURLCache
+import app.pbbls.android.core.data.SnapUrls
 import app.pbbls.android.core.model.PebbleCompletePayload
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjects
@@ -8,12 +13,15 @@ import app.pbbls.android.testing.MainDispatcherRule
 import app.pbbls.android.testing.postgrestException
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -398,5 +406,106 @@ class CardChoiceModelTest {
             // The classic card is met by every moment: it stays the drawn one.
             assertEquals(MomentObjects.CLASSIC.slug, model.state.value.drawn)
             assertEquals(MomentObjects.CLASSIC.slug, model.state.value.selection)
+        }
+
+    @Test
+    fun `a picker opened knowing a save was lost writes the drawn model`() =
+        runTest {
+            val model = CardChoiceModel("m-1", words, MomentObjects.TELEGRAM.slug, storedUnknown = true, save = recorder::save)
+            assertTrue(model.state.value.storedUnknown)
+            assertTrue(model.state.value.needsSave)
+            assertTrue(model.confirm())
+            assertEquals(listOf(PebbleCompletePayload.skinOnly("m-1", MomentObjects.TELEGRAM.slug)), recorder.payloads)
+            assertFalse(model.state.value.storedUnknown)
+        }
+
+    @Test
+    fun `a picker opened by default knows what is stored`() {
+        assertFalse(model(words, MomentObjects.TELEGRAM.slug).state.value.storedUnknown)
+    }
+
+    // ---- settleRatio ----
+
+    private class Probes {
+        val probed = mutableListOf<String>()
+        var gate: CompletableDeferred<Unit>? = null
+
+        fun cache(scope: CoroutineScope): SnapAspectCache {
+            val provider =
+                object : SignedUrlProviding {
+                    override suspend fun signedUrls(storagePrefix: String) =
+                        SnapUrls(original = "o/$storagePrefix", thumb = "t/$storagePrefix")
+                }
+            return SnapAspectCache(
+                urls = SnapURLCache(provider, scope, nowMillis = { 0L }),
+                scope = scope,
+                decoder =
+                    SnapBoundsDecoder { url ->
+                        probed += url
+                        gate?.await()
+                        300 to 200
+                    },
+            )
+        }
+    }
+
+    @Test
+    fun `a photo with no ratio settles to the probed one, and the selection stays`() =
+        runTest {
+            val probes = Probes()
+            val aspects = probes.cache(CoroutineScope(coroutineContext + SupervisorJob()))
+            val model = model(ObjectSnapshots.snapshot(photo = true, words = false, voice = false, ratio = null), null)
+            model.select(MomentObjects.CLASSIC.slug)
+
+            model.settleRatio(aspects)
+
+            assertEquals(1.5f, model.state.value.snapshot.photoRatio)
+            assertEquals(MomentObjects.CLASSIC.slug, model.state.value.selection)
+        }
+
+    @Test
+    fun `a known ratio probes nothing`() =
+        runTest {
+            val probes = Probes()
+            val aspects = probes.cache(CoroutineScope(coroutineContext + SupervisorJob()))
+            val model = model(photo, null)
+
+            model.settleRatio(aspects)
+
+            assertTrue(probes.probed.isEmpty())
+            assertEquals(1.5f, model.state.value.snapshot.photoRatio)
+        }
+
+    @Test
+    fun `a moment with no photo probes nothing`() =
+        runTest {
+            val probes = Probes()
+            val aspects = probes.cache(CoroutineScope(coroutineContext + SupervisorJob()))
+
+            model(bare, null).settleRatio(aspects)
+
+            assertTrue(probes.probed.isEmpty())
+        }
+
+    @Test
+    fun `the late ratio of a replaced photo is not applied`() =
+        runTest {
+            val probes = Probes()
+            val held = CompletableDeferred<Unit>()
+            probes.gate = held
+            val aspects = probes.cache(CoroutineScope(coroutineContext + SupervisorJob()))
+            val model = model(ObjectSnapshots.snapshot(photo = true, words = false, voice = false, ratio = null), null)
+
+            val settling = launch { model.settleRatio(aspects) }
+            runCurrent()
+            val replaced =
+                model.state.value.snapshot
+                    .copy(photoPath = "u/other")
+            model.replaceSnapshot(replaced)
+            held.complete(Unit)
+            settling.join()
+
+            assertEquals("u/other", model.state.value.snapshot.photoPath)
+            assertNull(model.state.value.snapshot.photoRatio)
         }
 }

@@ -94,7 +94,7 @@ private const val SCROLL_MILLIS = 250
 /**
  * "Its card": the moment drawn large in the selected model, the row of the models it meets to swipe or tap, and
  * one button. Port of iOS `MomentCardPicker`. Stateless over [CardChoiceState]: the host owns the
- * [CardChoiceModel], launches its confirm from [onConfirm] and leaves when the phase reaches DONE.
+ * [CardChoiceModel], launches its confirm from [onConfirm] in its own scope and leaves when that returns true (once).
  *
  * Weight: each option is drawn once at the Path's width and scaled into its slot, and a selection change redraws
  * the ring, not the objects (stable inputs, keyed items). Nothing animates at rest; Reduce Motion cuts the

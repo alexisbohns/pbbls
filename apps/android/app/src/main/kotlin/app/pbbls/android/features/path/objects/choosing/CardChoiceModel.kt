@@ -3,6 +3,7 @@ package app.pbbls.android.features.path.objects.choosing
 import android.util.Log
 import androidx.compose.runtime.Immutable
 import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.storedNothing
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.PebbleCompletePayload
@@ -54,14 +55,14 @@ data class CardChoiceState(
  * [refused] says whether a failed save was a refusal (nothing changed); after any other failure or a
  * cancellation what is stored is unknown, and the next confirm writes.
  *
- * Main-thread only. The host ViewModel owns it, launches [confirm] in its own scope
- * and leaves when [state] reaches [CardChoicePhase.DONE]; it reads the phase, not
- * [confirm]'s result.
+ * Main-thread only. The host ViewModel owns it and launches [confirm] in its own scope; it leaves when [confirm]
+ * returns true, which happens once. A host that opens the picker knowing a save was lost passes `storedUnknown`.
  */
 class CardChoiceModel(
     momentId: String,
     snapshot: MomentObjectSnapshot,
     stored: String?,
+    storedUnknown: Boolean = false,
     private val refused: (Throwable) -> Boolean = { it.toDataError().storedNothing() },
     private val save: suspend (PebbleCompletePayload) -> Unit,
 ) {
@@ -76,6 +77,7 @@ class CardChoiceModel(
                     drawn = drawn,
                     phase = CardChoicePhase.CHOOSING,
                     stored = stored,
+                    storedUnknown = storedUnknown,
                 )
             },
         )
@@ -172,4 +174,17 @@ class CardChoiceModel(
     private companion object {
         fun slugs(snapshot: MomentObjectSnapshot): List<String> = MomentObjects.allowed(snapshot).map { it.slug }
     }
+}
+
+/**
+ * A photo's shape settles after the card is up, without moving the selection: probes only a photo whose ratio is
+ * not known, and applies it only while the model still draws that photo (Edit moment may have replaced it meanwhile).
+ */
+internal suspend fun CardChoiceModel.settleRatio(aspects: SnapAspectCache) {
+    val snapshot = state.value.snapshot
+    val path = snapshot.photoPath ?: return
+    if (snapshot.photoRatio != null) return
+    val ratio = aspects.ratio(path) ?: return
+    val now = state.value.snapshot
+    if (now.photoPath == path) replaceSnapshot(now.withRatio(ratio))
 }
