@@ -89,6 +89,8 @@ class PathScreenTest : AppUiTest() {
         onText(R.string.path_load_error).assertIsDisplayed()
 
         backgroundAndReturn()
+        // The recovering load may wait for the grain tiles on a real background thread (capped at 300 ms) before it replaces the error.
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag(JourneyTags.PATH_PEBBLE_ROW)).fetchSemanticsNodes().isNotEmpty() }
 
         onText(R.string.path_load_error).assertDoesNotExist()
         onMoment("Coffee with Mo").assertIsDisplayed()
