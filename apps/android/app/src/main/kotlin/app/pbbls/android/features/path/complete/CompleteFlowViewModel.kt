@@ -9,7 +9,6 @@ import app.pbbls.android.core.common.UiEffects
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.AchievementsServicing
 import app.pbbls.android.core.data.CompleteSnapshotStoring
-import app.pbbls.android.core.data.DataError
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.KarmaNotificationService
 import app.pbbls.android.core.data.MomentReadServicing
@@ -18,6 +17,7 @@ import app.pbbls.android.core.data.RecordFlowMemorying
 import app.pbbls.android.core.data.ReferenceDataServicing
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.TapHaptic
+import app.pbbls.android.core.data.storedNothing
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.CompleteSnapshot
 import app.pbbls.android.core.model.KarmaReason
@@ -458,7 +458,3 @@ class CompleteFlowViewModel
             }
         }
     }
-
-/** Server answers that say the write was refused, so no pebble of this flow exists. Network and Unknown may be a lost answer. */
-private fun DataError.storedNothing(): Boolean =
-    this is DataError.Conflict || this is DataError.NotFound || this is DataError.Unauthorized || this is DataError.Quota

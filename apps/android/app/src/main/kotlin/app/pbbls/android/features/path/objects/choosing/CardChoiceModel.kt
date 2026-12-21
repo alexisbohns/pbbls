@@ -3,6 +3,8 @@ package app.pbbls.android.features.path.objects.choosing
 import android.util.Log
 import androidx.compose.runtime.Immutable
 import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.core.data.storedNothing
+import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.PebbleCompletePayload
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjects
@@ -17,8 +19,9 @@ private const val TAG = "card-choice"
 enum class CardChoicePhase { CHOOSING, SAVING, FAILED, DONE }
 
 /**
- * What the picker draws. [drawn] is what the moment draws as stored: the slug the
- * picker opened on, then the last saved one. Keeping it saves nothing.
+ * What the picker draws. [drawn] is what the moment draws for what is [stored]:
+ * `resolve(stored, snapshot)`, so it follows the content. Keeping it saves nothing,
+ * unless a save was lost and [storedUnknown] says the server may hold something else.
  */
 @Immutable
 data class CardChoiceState(
@@ -29,8 +32,14 @@ data class CardChoiceState(
     val selection: String,
     val drawn: String,
     val phase: CardChoicePhase,
+    /** The skin the pebble holds, as the host last read it or this picker last saved it; null when it holds none. */
+    val stored: String? = null,
+    /** The person has picked something: the selection no longer follows [drawn]. */
+    val touched: Boolean = false,
+    /** A save was lost or cancelled, so [stored] may be stale: the next confirm writes whatever is selected. */
+    val storedUnknown: Boolean = false,
 ) {
-    val needsSave: Boolean get() = selection != drawn
+    val needsSave: Boolean get() = selection != drawn || storedUnknown
 }
 
 /**
@@ -40,6 +49,11 @@ data class CardChoiceState(
  * a change is one `complete_pebble` call carrying only `moment_id` and `skin`.
  * The choice never enters the Complete autosave.
  *
+ * The model keeps what is *stored* (a slug or none), not only what is drawn: the content can change what a
+ * stored model draws (words arrive, a photo goes), and a selection the person has not touched follows it.
+ * [refused] says whether a failed save was a refusal (nothing changed); after any other failure or a
+ * cancellation what is stored is unknown, and the next confirm writes.
+ *
  * Main-thread only. The host ViewModel owns it, launches [confirm] in its own scope
  * and leaves when [state] reaches [CardChoicePhase.DONE]; it reads the phase, not
  * [confirm]'s result.
@@ -47,19 +61,23 @@ data class CardChoiceState(
 class CardChoiceModel(
     momentId: String,
     snapshot: MomentObjectSnapshot,
-    drawn: String,
+    stored: String?,
+    private val refused: (Throwable) -> Boolean = { it.toDataError().storedNothing() },
     private val save: suspend (PebbleCompletePayload) -> Unit,
 ) {
     private val mutable =
         MutableStateFlow(
-            CardChoiceState(
-                momentId = momentId,
-                snapshot = snapshot,
-                options = slugs(snapshot),
-                selection = drawn,
-                drawn = drawn,
-                phase = CardChoicePhase.CHOOSING,
-            ),
+            MomentObjects.resolve(stored, snapshot).slug.let { drawn ->
+                CardChoiceState(
+                    momentId = momentId,
+                    snapshot = snapshot,
+                    options = slugs(snapshot),
+                    selection = drawn,
+                    drawn = drawn,
+                    phase = CardChoicePhase.CHOOSING,
+                    stored = stored,
+                )
+            },
         )
     val state: StateFlow<CardChoiceState> = mutable.asStateFlow()
 
@@ -71,6 +89,7 @@ class CardChoiceModel(
             } else {
                 current.copy(
                     selection = slug,
+                    touched = current.touched || slug != current.selection,
                     phase = if (current.phase == CardChoicePhase.FAILED) CardChoicePhase.CHOOSING else current.phase,
                 )
             }
@@ -86,19 +105,30 @@ class CardChoiceModel(
     }
 
     /**
-     * New content (words saved from the ceremony, a photo's ratio): the row follows it, and the selection stays
-     * when the moment still meets it. Otherwise it returns to what the Path now draws for the stored model,
-     * `resolve(drawn)`; `drawn` follows, so keeping it saves nothing.
+     * New content (words saved from the ceremony, a photo's ratio) with what is stored unchanged: see the overload.
      */
-    fun replaceSnapshot(snapshot: MomentObjectSnapshot) {
+    fun replaceSnapshot(snapshot: MomentObjectSnapshot) = replace(snapshot) { it }
+
+    /**
+     * New content and what a re-read says is stored (`null`: the pebble holds no skin). The row follows the content;
+     * `drawn` is recomputed as `resolve(stored)`. A selection the person has not touched follows `drawn`; a touched
+     * one stays while the content still meets it, and otherwise returns to `drawn`.
+     */
+    fun replaceSnapshot(
+        snapshot: MomentObjectSnapshot,
+        stored: String?,
+    ) = replace(snapshot) { stored }
+
+    private fun replace(
+        snapshot: MomentObjectSnapshot,
+        stored: (String?) -> String?,
+    ) {
         mutable.update { current ->
+            val nextStored = stored(current.stored)
             val options = slugs(snapshot)
-            if (current.selection in options) {
-                current.copy(snapshot = snapshot, options = options)
-            } else {
-                val drawn = MomentObjects.resolve(current.drawn, snapshot).slug
-                current.copy(snapshot = snapshot, options = options, drawn = drawn, selection = drawn)
-            }
+            val drawn = MomentObjects.resolve(nextStored, snapshot).slug
+            val selection = if (current.touched && current.selection in options) current.selection else drawn
+            current.copy(snapshot = snapshot, options = options, stored = nextStored, drawn = drawn, selection = selection)
         }
     }
 
@@ -121,18 +151,19 @@ class CardChoiceModel(
             } catch (cancelled: CancellationException) {
                 // A host torn down mid-save must not leave the phase at SAVING for good: the host ignores leaving
                 // while SAVING. The write may or may not have landed, so the choice stays and can be confirmed again.
-                mutable.update { it.copy(phase = CardChoicePhase.FAILED) }
+                mutable.update { it.copy(phase = CardChoicePhase.FAILED, storedUnknown = true) }
                 throw cancelled
             }
         return saved
             .fold(
                 onSuccess = {
-                    mutable.update { it.copy(drawn = slug, phase = CardChoicePhase.DONE) }
+                    mutable.update { it.copy(stored = slug, drawn = slug, storedUnknown = false, phase = CardChoicePhase.DONE) }
                     true
                 },
                 onFailure = { error ->
                     Log.e(TAG, "card choice save failed", error)
-                    mutable.update { it.copy(phase = CardChoicePhase.FAILED) }
+                    // A refusal changed nothing; anything else may be a lost answer to a write that landed.
+                    mutable.update { it.copy(phase = CardChoicePhase.FAILED, storedUnknown = it.storedUnknown || !refused(error)) }
                     false
                 },
             )

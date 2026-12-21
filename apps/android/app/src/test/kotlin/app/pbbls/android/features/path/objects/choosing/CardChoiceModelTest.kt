@@ -5,6 +5,8 @@ import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjects
 import app.pbbls.android.features.path.objects.logic.ObjectSnapshots
 import app.pbbls.android.testing.MainDispatcherRule
+import app.pbbls.android.testing.postgrestException
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -44,8 +46,8 @@ class CardChoiceModelTest {
 
     private fun model(
         snapshot: MomentObjectSnapshot,
-        drawn: String,
-    ) = CardChoiceModel("m-1", snapshot, drawn, recorder::save)
+        stored: String?,
+    ) = CardChoiceModel("m-1", snapshot, stored, save = recorder::save)
 
     @Test
     fun `the picker opens on the drawn model`() {
@@ -262,5 +264,112 @@ class CardChoiceModelTest {
             model.confirm()
             model.select(MomentObjects.TAG.slug)
             assertEquals(MomentObjects.TELEGRAM.slug, model.state.value.selection)
+        }
+
+    @Test
+    fun `words added with nothing stored move an untouched selection to the telegram, and keeping it saves nothing`() =
+        runTest {
+            val model = model(bare, null)
+            assertEquals(MomentObjects.TAG.slug, model.state.value.selection)
+            model.replaceSnapshot(words)
+            assertEquals(MomentObjects.TELEGRAM.slug, model.state.value.selection)
+            assertEquals(MomentObjects.TELEGRAM.slug, model.state.value.drawn)
+            assertTrue(model.confirm())
+            assertTrue(recorder.payloads.isEmpty())
+        }
+
+    @Test
+    fun `words added to a moment that stored the tag leave the tag`() =
+        runTest {
+            val model = model(bare, MomentObjects.TAG.slug)
+            model.replaceSnapshot(words)
+            assertEquals(MomentObjects.TAG.slug, model.state.value.selection)
+            assertTrue(model.confirm())
+            assertTrue(recorder.payloads.isEmpty())
+        }
+
+    @Test
+    fun `a selection the person touched stays when the new content still meets it`() {
+        val model = model(bare, null)
+        model.select(MomentObjects.CLASSIC.slug)
+        model.replaceSnapshot(words)
+        assertEquals(MomentObjects.CLASSIC.slug, model.state.value.selection)
+    }
+
+    @Test
+    fun `a re-read that holds another stored card moves an untouched selection, not a touched one`() {
+        val untouched = model(words, MomentObjects.TAG.slug)
+        untouched.replaceSnapshot(words, MomentObjects.TELEGRAM.slug)
+        assertEquals(MomentObjects.TELEGRAM.slug, untouched.state.value.selection)
+        assertEquals(MomentObjects.TELEGRAM.slug, untouched.state.value.drawn)
+
+        val touched = model(words, MomentObjects.TAG.slug)
+        touched.select(MomentObjects.CLASSIC.slug)
+        touched.replaceSnapshot(words, MomentObjects.TELEGRAM.slug)
+        assertEquals(MomentObjects.CLASSIC.slug, touched.state.value.selection)
+        assertEquals(MomentObjects.TELEGRAM.slug, touched.state.value.drawn)
+    }
+
+    @Test
+    fun `after a lost answer what is stored is unknown, so going back to the drawn card still writes`() =
+        runTest {
+            val model = model(bare, MomentObjects.TAG.slug)
+            recorder.failNext = true
+            model.select(MomentObjects.CLASSIC.slug)
+            assertFalse(model.confirm())
+            model.select(MomentObjects.TAG.slug)
+            assertTrue(model.state.value.needsSave)
+            assertTrue(model.confirm())
+            assertEquals(
+                listOf(MomentObjects.CLASSIC.slug, MomentObjects.TAG.slug),
+                recorder.payloads.map { it.skin },
+            )
+            assertEquals(MomentObjects.TAG.slug, model.state.value.drawn)
+        }
+
+    @Test
+    fun `after a cancelled save what is stored is unknown too`() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            recorder.gate = gate
+            val model = model(bare, MomentObjects.TAG.slug)
+            model.select(MomentObjects.CLASSIC.slug)
+            val job = launch { model.confirm() }
+            runCurrent()
+            job.cancel()
+            runCurrent()
+            recorder.gate = null
+            model.select(MomentObjects.TAG.slug)
+            assertTrue(model.confirm())
+            assertEquals(2, recorder.payloads.size)
+            assertEquals(MomentObjects.TAG.slug, recorder.payloads.last().skin)
+        }
+
+    @Test
+    fun `after a refusal nothing changed, so going back to the drawn card writes nothing`() =
+        runTest {
+            val refusing =
+                CardChoiceModel("m-1", bare, MomentObjects.TAG.slug) {
+                    recorder.payloads += it
+                    throw postgrestException("collection_not_owned", sqlState = "42501", status = HttpStatusCode.Forbidden)
+                }
+            refusing.select(MomentObjects.CLASSIC.slug)
+            assertFalse(refusing.confirm())
+            refusing.select(MomentObjects.TAG.slug)
+            assertFalse(refusing.state.value.needsSave)
+            assertTrue(refusing.confirm())
+            assertEquals(1, recorder.payloads.size)
+        }
+
+    @Test
+    fun `a saved choice is what is stored`() =
+        runTest {
+            val model = model(words, null)
+            model.select(MomentObjects.CLASSIC.slug)
+            assertTrue(model.confirm())
+            model.replaceSnapshot(bare)
+            // The classic card is met by every moment: it stays the drawn one.
+            assertEquals(MomentObjects.CLASSIC.slug, model.state.value.drawn)
+            assertEquals(MomentObjects.CLASSIC.slug, model.state.value.selection)
         }
 }
