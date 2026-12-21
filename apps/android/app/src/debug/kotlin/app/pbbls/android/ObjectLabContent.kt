@@ -102,6 +102,7 @@ internal fun ObjectLabContent(
                         verticalArrangement = Arrangement.spacedBy(32.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
+                        item { ObjectLabForms() }
                         items(entries) { entry ->
                             ObjectLabRow(entry.model, entry.snapshot, form, available, proposal = entry.proposal)
                         }
