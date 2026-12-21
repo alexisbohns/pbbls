@@ -12,6 +12,7 @@ import app.pbbls.android.core.data.SnapUrls
 import coil3.compose.LocalPlatformContext
 import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
+import coil3.request.crossfade
 
 /**
  * The seam a model signs its photo through: [LocalSnapURLCache] in, a model Coil
@@ -61,7 +62,11 @@ internal object ObjectPhotoSource {
             .getOrNull()
     }
 
-    /** The request Coil loads: the original, with the thumb as the placeholder it already holds. */
+    /**
+     * The request Coil loads: the original, with the thumb as the placeholder it already holds. No crossfade, whatever
+     * the app's loader sets: iOS sets the photo with no animation, an object at rest animates nothing, and a fade would
+     * leave the bed showing through a half-transparent picture under the silver tone for its length.
+     */
     fun request(
         context: coil3.PlatformContext,
         urls: SnapUrls,
@@ -70,6 +75,7 @@ internal object ObjectPhotoSource {
             .Builder(context)
             .data(urls.original)
             .placeholderMemoryCacheKey(MemoryCache.Key(urls.thumb))
+            .crossfade(false)
             .build()
 }
 
