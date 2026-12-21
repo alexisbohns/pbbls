@@ -1,19 +1,24 @@
 package app.pbbls.android.features.path.objects.choosing
 
 import android.app.Application
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.features.path.objects.MomentObject
 import app.pbbls.android.features.path.objects.MomentObjectContext
+import app.pbbls.android.features.path.objects.forms.pathWidth
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
 import app.pbbls.android.features.path.objects.logic.MomentObjects
@@ -75,6 +80,39 @@ class DrawnObjectTest {
     fun `a spec this build draws nothing for is drawn as classic`() {
         draw { if (it == MomentObjects.CLASSIC) FakeObject(MomentObjects.CLASSIC) else null }
         compose.onNodeWithText("fake classic").assertIsDisplayed()
+    }
+
+    private var clicks = 0
+
+    private fun drawWithButton(spec: MomentObjectSpec) {
+        compose.setContent {
+            PebblesTestHarness {
+                PebblesTheme {
+                    DrawnObject(
+                        spec,
+                        snapshot,
+                        200.dp,
+                        MomentObjectContext(palette = null),
+                        button = Modifier.testTag("host-button").clickable { clicks++ },
+                        drawing = { FakeObject(it) },
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a click on the card reaches the host's button once`() {
+        drawWithButton(MomentObjects.CLASSIC)
+        compose.onNodeWithTag("host-button").performClick()
+        assertEquals(1, clicks)
+    }
+
+    @Test
+    fun `a click on any other model reaches the host's button once`() {
+        drawWithButton(MomentObjects.TELEGRAM)
+        compose.onNodeWithTag("host-button").performClick()
+        assertEquals(1, clicks)
     }
 
     @Test

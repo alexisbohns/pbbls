@@ -5,17 +5,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import app.pbbls.android.features.path.objects.ClassicObject
 import app.pbbls.android.features.path.objects.MomentObject
 import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.MomentObjectDrawings
-import app.pbbls.android.features.path.objects.forms.ObjectSizes
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
 import app.pbbls.android.features.path.objects.logic.MomentObjects
 import app.pbbls.android.features.path.spine.SpineCardShell
-import app.pbbls.android.features.path.spine.logic.CardSizes
 
 private const val TAG = "objects"
 
@@ -39,10 +36,16 @@ internal fun resolveDrawing(
 
 /**
  * One registered model drawn at [width] over [snapshot], the way a host draws a resolved model outside a card:
- * `classic` inside its [SpineCardShell] (the emotion's palette, the moment's polarity and intensity), any other
- * model bare. The picker's preview and options use it, and so do the Path and the opened page.
+ * `classic` inside a [SpineCardShell] (the emotion's palette, the moment's polarity and intensity), any other
+ * model bare. The picker and, in stack 3, the Path use it.
  *
- * [drawing] is the registry of pictures; tests pass a fake.
+ * - [button] is the host's click: for `classic` it goes inside the shell's clip, so the ripple ends at the corners;
+ *   for any other model it is applied to the drawn object.
+ * - The opened page's own shell (`PebbleCard`: a turning face and its footer) is not this one.
+ * - A photo-less `classic` moment on the Path is drawn by the host as its text line, so the Path checks that
+ *   before it calls here.
+ * - The classic card brings no merged TalkBack label (the other models do); its host gives one.
+ * - [drawing] is a seam for tests and the lab; hosts never pass it.
  */
 @Composable
 internal fun DrawnObject(
@@ -51,6 +54,7 @@ internal fun DrawnObject(
     width: Dp,
     context: MomentObjectContext,
     modifier: Modifier = Modifier,
+    button: Modifier = Modifier,
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
 ) {
     val model = resolveDrawing(spec, drawing)
@@ -60,24 +64,11 @@ internal fun DrawnObject(
             polarity = snapshot.valence.polarity,
             intensity = snapshot.valence.intensity,
             modifier = modifier.width(width),
+            button = button,
         ) {
             model.Draw(snapshot, width, context, Modifier)
         }
     } else {
-        model.Draw(snapshot, width, context, modifier)
+        model.Draw(snapshot, width, context, modifier.then(button))
     }
 }
-
-/**
- * The width the Path gives this model for [snapshot] in a column [column] dp wide: the card's own rule for `classic`
- * (the Spine sizes it with [CardSizes], not from an aspect), the intensity's share of the column for any other model.
- */
-internal fun MomentObject.pathWidth(
-    snapshot: MomentObjectSnapshot,
-    column: Float,
-): Dp =
-    if (spec.wearsCardShell) {
-        CardSizes.size(snapshot.valence.intensity, snapshot.photoRatio, column).width.dp
-    } else {
-        ObjectSizes.pathWidth(aspect(snapshot), snapshot.intensity, column, spec.slug).dp
-    }

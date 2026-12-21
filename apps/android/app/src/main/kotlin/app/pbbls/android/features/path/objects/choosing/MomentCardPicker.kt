@@ -32,12 +32,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -58,6 +62,9 @@ import app.pbbls.android.features.path.card.CardLayout
 import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.MomentObjectForm
 import app.pbbls.android.features.path.objects.forms.ObjectSizes
+import app.pbbls.android.features.path.objects.forms.ObjectSpeech
+import app.pbbls.android.features.path.objects.forms.objectImage
+import app.pbbls.android.features.path.objects.forms.pathWidth
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
 import app.pbbls.android.features.path.objects.logic.MomentObjects
@@ -79,7 +86,9 @@ object PickerTags {
 /** Every thumbnail's height: the objects keep their aspect under it. */
 private val THUMB_HEIGHT = 132.dp
 private val RING_WIDTH = 2.dp
-private val RING_GAP = 5.dp
+
+// The ring's outer edge is 5 dp from the object, as on iOS: the stroke, then this gap.
+private val RING_GAP = 3.dp
 private const val SWAP_MILLIS = 200
 private const val SCROLL_MILLIS = 250
 
@@ -160,9 +169,43 @@ private fun Preview(
         label = "card-preview",
     ) { slug ->
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            MomentObjects.registered(slug)?.let { DrawnObject(it, state.snapshot, width, context) }
+            MomentObjects.registered(slug)?.let { PreviewObject(it, state.snapshot, width, context) }
         }
     }
+}
+
+/**
+ * The large model. The other models read as one picture with their own label; the classic card brings none (its host
+ * gives it one), so the preview reads it as one node too: TalkBack must not walk the card's inside.
+ */
+@Composable
+private fun PreviewObject(
+    spec: MomentObjectSpec,
+    snapshot: MomentObjectSnapshot,
+    width: Dp,
+    context: MomentObjectContext,
+) {
+    var modifier: Modifier = Modifier
+    if (spec.wearsCardShell) {
+        val resources = LocalResources.current
+        val locale = LocalConfiguration.current.locales[0]
+        val modelName = stringResource(spec.displayName)
+        val label =
+            remember(snapshot, context.soulsById, context.soulOrder, context.namedInFull, locale, modelName) {
+                ObjectSpeech.label(
+                    modelName = modelName,
+                    snapshot = snapshot,
+                    soulNames = context.soulsById.mapValues { it.value.name },
+                    soulOrder = context.soulOrder,
+                    resources = resources,
+                    locale = locale,
+                    carries = false,
+                    namedInFull = context.namedInFull,
+                )
+            }
+        modifier = Modifier.objectImage(label)
+    }
+    DrawnObject(spec, snapshot, width, context, modifier)
 }
 
 /**
@@ -181,7 +224,8 @@ private fun OptionsRow(
     val index = state.options.indexOf(state.selection).coerceAtLeast(0)
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = index)
     // The chosen model opens centred (no animation), and follows every change.
-    LaunchedEffect(state.selection) { listState.centerItem(index, animate = !reduceMotion && listState.hasLaidOut()) }
+    // Keyed on the index too: new content can insert an option before the selected one.
+    LaunchedEffect(state.selection, index) { listState.centerItem(index, animate = !reduceMotion && listState.hasLaidOut()) }
     val rowLabel = stringResource(R.string.path_objects_card_row)
     val selectedName = stringResource(MomentObjectNames.nameRes(state.selection))
     val lastIndex = state.options.lastIndex
@@ -298,6 +342,8 @@ private fun Footer(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
                 textAlign = TextAlign.Center,
+                // A failed save is spoken, not only shown.
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
         PebblesPrimaryButton(

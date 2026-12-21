@@ -33,8 +33,8 @@ import app.pbbls.android.features.path.objects.MomentObject
 import app.pbbls.android.features.path.objects.MomentObjectDrawings
 import app.pbbls.android.features.path.objects.MomentObjectForm
 import app.pbbls.android.features.path.objects.choosing.DrawnObject
-import app.pbbls.android.features.path.objects.choosing.pathWidth
 import app.pbbls.android.features.path.objects.forms.ObjectSizes
+import app.pbbls.android.features.path.objects.forms.pathWidth
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjects
 
