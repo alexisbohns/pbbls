@@ -364,9 +364,9 @@ internal object OldPrintObject : MomentObject {
         val measurer = rememberTextMeasurer()
         val natural = with(density) { (u * OldPrintLayout.EDGE).toSp() }
         val runs = remember(edge) { listOf(edge.leading, edge.centre, edge.trailing) }
-        // The box is placed in the print's own direction (its offset is symmetric); only its content is pinned.
         // What the three runs share: the box's width less the inset on each side.
         val room = u * (100f - 2 * OldPrintLayout.BORDER - 2 * OldPrintLayout.EDGE_INSET)
+        // The box is placed in the print's own direction (its offset is symmetric); only its content is pinned.
         Box(
             Modifier
                 .offset(u * OldPrintLayout.BORDER, u * (OldPrintLayout.BORDER + OldPrintLayout.FRAME + OldPrintLayout.PHOTO / ratio))
