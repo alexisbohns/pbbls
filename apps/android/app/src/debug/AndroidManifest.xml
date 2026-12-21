@@ -43,6 +43,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Debug builds only (#1744): every drawn moment object over the fixtures, at both sizes, on paper and at night. -->
+        <activity
+            android:name=".ObjectLabActivity"
+            android:exported="true"
+            android:label="Object Lab"
+            android:taskAffinity="app.pbbls.android.objectlab"
+            android:theme="@style/Theme.Pebbles">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>

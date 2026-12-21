@@ -11,9 +11,10 @@ class MomentObjectContractTest {
         assertEquals(1f, MomentObjectContext(palette = null).markLanding, 0f)
     }
 
-    // Vacuous until Task 5 registers `classic`'s drawing and each model part its own (accepted, R-D).
+    // `classic` is the one drawn model so far (Task 5); each model part adds its own and this holds it to its slug.
     @Test
     fun `every drawn model is registered under its own slug`() {
+        assertTrue(MomentObjectDrawings.all.isNotEmpty())
         assertTrue(
             MomentObjectDrawings.all.all { (slug, model) ->
                 model.spec.slug == slug && MomentObjects.registered(slug) == model.spec
