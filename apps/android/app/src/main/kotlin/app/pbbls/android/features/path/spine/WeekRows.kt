@@ -1,5 +1,6 @@
 package app.pbbls.android.features.path.spine
 
+import app.pbbls.android.core.data.PathLayout
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjects
@@ -15,6 +16,11 @@ internal sealed interface WeekRow {
 
     data object Line : WeekRow {
         override val key = "line"
+    }
+
+    /** The week calendar, between the line and the tiles: the open layout only, and never in an empty week. */
+    data object Calendar : WeekRow {
+        override val key = "calendar"
     }
 
     data object Tiles : WeekRow {
@@ -70,6 +76,7 @@ internal class WeekItems(
     week: SpineWeek,
     hasTiles: Boolean,
     empty: Boolean,
+    layout: PathLayout = PathLayout.RAIL,
 ) {
     val rows: List<WeekRow>
 
@@ -80,6 +87,8 @@ internal class WeekItems(
         val rows = ArrayList<WeekRow>()
         val dayOfKey = HashMap<Any, Int>()
         rows += WeekRow.Line
+        // Without the rail the week calendar follows the line; an empty week has nothing to point at.
+        if (layout == PathLayout.OPEN && !empty) rows += WeekRow.Calendar
         if (hasTiles) rows += WeekRow.Tiles
         // An empty week is its line alone, with its way to a first pebble.
         if (!empty) {
@@ -109,4 +118,7 @@ internal class WeekItems(
 
     /** The moment's row index in the list, or −1. */
     fun indexOf(momentId: String): Int = rows.indexOfFirst { it is WeekRow.Pebble && it.moment.id == momentId }
+
+    /** The row index of a day's seam, or −1 when the week does not draw that day. */
+    fun indexOfDay(dayIndex: Int): Int = rows.indexOfFirst { it is WeekRow.Seam && it.day.index == dayIndex }
 }

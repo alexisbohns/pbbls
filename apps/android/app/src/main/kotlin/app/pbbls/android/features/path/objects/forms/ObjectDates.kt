@@ -29,7 +29,7 @@ object ObjectDates {
 
     private val slots = HashMap<String, Slot>()
 
-    private fun format(
+    internal fun format(
         skeleton: String,
         at: Instant,
         zone: ZoneId,

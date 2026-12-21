@@ -202,6 +202,8 @@ fun SpineWeek(
                                 summary = summary,
                                 onCollect = if (empty && current) onCreatePebble else null,
                             )
+                        // Only the open layout has a calendar, and nothing builds that layout's rows until it is drawn.
+                        WeekRow.Calendar -> Unit
                         WeekRow.Tiles -> wrap?.let { WeekTiles(it, week.days, lookups, onOpen = { tile -> sheetTile = tile.name }) }
                         is WeekRow.Seam -> {
                             val seam =
