@@ -252,4 +252,32 @@ class NavigatorTest {
             state.backStacks[PebblesKey.Path]!!.toList(),
         )
     }
+
+    @Test
+    fun `landing on a moment opens its page on the Path`() {
+        navigator.navigate(PebblesKey.CompletePebble("m"))
+
+        navigator.landOnMoment("m")
+
+        assertEquals(PebblesKey.Path, state.topLevelRoute)
+        assertEquals(
+            listOf<NavKey>(PebblesKey.Path, PebblesKey.PebbleDetail("m")),
+            state.backStacks[PebblesKey.Path]!!.toList(),
+        )
+        assertEquals(listOf<NavKey>(PebblesKey.Home), state.backStacks[PebblesKey.Home]!!.toList())
+    }
+
+    @Test
+    fun `landing from the Path replaces the flow with the moment's page`() {
+        navigator.navigate(PebblesKey.Path)
+        navigator.navigate(PebblesKey.CompletePebble("m"))
+
+        navigator.landOnMoment("m")
+
+        assertEquals(PebblesKey.Path, state.topLevelRoute)
+        assertEquals(
+            listOf<NavKey>(PebblesKey.Path, PebblesKey.PebbleDetail("m")),
+            state.backStacks[PebblesKey.Path]!!.toList(),
+        )
+    }
 }

@@ -4,8 +4,10 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import app.pbbls.android.R
 import app.pbbls.android.core.common.JourneyTags
@@ -20,6 +23,8 @@ import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.PebbleCompletePayload
 import app.pbbls.android.core.model.Visibility
+import app.pbbls.android.features.path.objects.choosing.PickerTags
+import app.pbbls.android.features.path.objects.logic.MomentObjects
 import app.pbbls.android.testing.AppUiTest
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
@@ -103,6 +108,23 @@ class CompleteFlowTest : AppUiTest() {
         onText(R.string.complete_cta).performClick()
     }
 
+    /** The end screen's Continue, then "Its card": the picker's parts sit below a tall card, so scroll to each. */
+    private fun continueToCard() {
+        onText(R.string.record_action_continue).performClick()
+        onText(R.string.path_objects_its_card).assertIsDisplayed()
+    }
+
+    private fun tapLooksGood() {
+        onText(R.string.path_objects_looks_good).performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    /** Continue past the end screen and keep the drawn card: the flow lands. */
+    private fun finishKeepingTheCard() {
+        continueToCard()
+        tapLooksGood()
+    }
+
     /** Valence, then the emotion, landing on Life. */
     private fun walkToLife() {
         compose
@@ -150,10 +172,14 @@ class CompleteFlowTest : AppUiTest() {
         assertEquals(emptyList<String>(), sent.collectionIds)
         compose.onNodeWithContentDescription(string(R.string.record_karma_a11y, 4)).assertIsDisplayed()
 
-        onText(R.string.richer_done).performClick()
+        continueToCard()
+        tapLooksGood()
 
-        onText(R.string.richer_done).assertDoesNotExist()
+        onText(R.string.path_objects_its_card).assertDoesNotExist()
         compose.onNodeWithContentDescription(string(R.string.more_actions_a11y)).assertIsDisplayed()
+        // The proposal went with the completion (the fixture moment has no photo, words or voice); keeping it wrote nothing.
+        assertEquals(1, writes.completed.size)
+        assertEquals(MomentObjects.TAG.slug, writes.completed.single().skin)
     }
 
     @Test
@@ -198,7 +224,7 @@ class CompleteFlowTest : AppUiTest() {
         compose.onNodeWithText("Otherland").performClick()
         onText(R.string.complete_cta).performClick()
         assertEquals(listOf("domain-2"), memory.recentDomainIds("user-1"))
-        onText(R.string.richer_done).performClick()
+        finishKeepingTheCard()
 
         // A second flow, from the read page the first one returned to (the fake still serves the moment bare):
         // Otherland now sits in RECENT and in ALL.
@@ -213,11 +239,11 @@ class CompleteFlowTest : AppUiTest() {
     private fun completeFromLife() {
         compose.onNodeWithText("Testworld").performClick()
         onText(R.string.complete_cta).performClick()
-        onText(R.string.richer_done).assertIsDisplayed()
+        onText(R.string.record_action_continue).assertIsDisplayed()
     }
 
     @Test
-    fun `the end screen shows its rows, a visibility change is one partial write, and Done lands on the read page`() {
+    fun `the end screen shows its rows, a visibility change is one partial write, and Continue then Looks good lands on the read page`() {
         memory.markValenceHelpSeen("user-1")
         refs.collections = listOf(PebbleCollection(id = "c-1", name = "Wins"))
         openCompleteFromPath()
@@ -242,9 +268,11 @@ class CompleteFlowTest : AppUiTest() {
         // The row now reads the new value, beside its title.
         compose.onNode(hasText(string(R.string.richer_who_can_see)) and hasText(string(R.string.visibility_public))).assertExists()
 
-        onText(R.string.richer_done).performClick()
-        onText(R.string.richer_done).assertDoesNotExist()
+        finishKeepingTheCard()
+        onText(R.string.path_objects_its_card).assertDoesNotExist()
         compose.onNodeWithContentDescription(string(R.string.more_actions_a11y)).assertIsDisplayed()
+        // Keeping the card wrote nothing: the completion and the visibility, no more.
+        assertEquals(2, writes.completed.size)
     }
 
     @Test
@@ -267,8 +295,67 @@ class CompleteFlowTest : AppUiTest() {
 
         pressBack()
 
-        onText(R.string.richer_done).assertDoesNotExist()
+        onText(R.string.record_action_continue).assertDoesNotExist()
+        onText(R.string.path_objects_its_card).assertDoesNotExist()
         compose.onNodeWithContentDescription(string(R.string.more_actions_a11y)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a changed card is saved and lands`() {
+        memory.markValenceHelpSeen("user-1")
+        openCompleteFromPath()
+        walkToLife()
+        completeFromLife()
+        continueToCard()
+
+        compose.onNodeWithTag(PickerTags.option(MomentObjects.CLASSIC.slug)).performScrollTo().performClick()
+        tapLooksGood()
+
+        assertEquals(PebbleCompletePayload.skinOnly("moment-1", MomentObjects.CLASSIC.slug), writes.completed.last())
+        assertEquals(2, writes.completed.size)
+        onText(R.string.path_objects_its_card).assertDoesNotExist()
+        compose.onNodeWithContentDescription(string(R.string.more_actions_a11y)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a failed card save keeps the card with Try again`() {
+        memory.markValenceHelpSeen("user-1")
+        openCompleteFromPath()
+        walkToLife()
+        completeFromLife()
+        continueToCard()
+        compose.onNodeWithTag(PickerTags.option(MomentObjects.CLASSIC.slug)).performScrollTo().performClick()
+        writes.failOnComplete = java.io.IOException("offline")
+
+        tapLooksGood()
+
+        onText(R.string.path_objects_card_save_error).assertIsDisplayed()
+        onText(R.string.action_retry).performScrollTo().assertIsDisplayed()
+        onText(R.string.path_objects_its_card).assertIsDisplayed()
+
+        onText(R.string.action_retry).performScrollTo().performClick()
+        compose.waitForIdle()
+
+        assertEquals(PebbleCompletePayload.skinOnly("moment-1", MomentObjects.CLASSIC.slug), writes.completed.last())
+        onText(R.string.path_objects_its_card).assertDoesNotExist()
+        compose.onNodeWithContentDescription(string(R.string.more_actions_a11y)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `close on the card leaves without landing`() {
+        memory.markValenceHelpSeen("user-1")
+        openCompleteFromPath()
+        walkToLife()
+        completeFromLife()
+        continueToCard()
+
+        compose.onNodeWithContentDescription(string(R.string.action_close)).performClick()
+        compose.waitForIdle()
+
+        onText(R.string.path_objects_its_card).assertDoesNotExist()
+        compose.onNodeWithContentDescription(string(R.string.more_actions_a11y)).assertIsDisplayed()
+        // Only the completion: the proposal it carried is the card the Path draws.
+        assertEquals(1, writes.completed.size)
     }
 
     @Test
@@ -292,11 +379,36 @@ class CompleteFlowTest : AppUiTest() {
         compose.waitForIdle()
 
         onText(R.string.record_photo_title).assertIsDisplayed()
-        onText(R.string.richer_done).assertDoesNotExist()
+        onText(R.string.record_action_continue).assertDoesNotExist()
+        onText(R.string.path_objects_its_card).assertDoesNotExist()
         onText(R.string.capture_just_write).performClick()
         // The first capture's name is gone: the save waits for one.
         onText(R.string.capture_just_save).assertIsNotEnabled()
         assertEquals(listOf("Walk"), writes.saved.map { it.name })
+    }
+
+    @Test
+    fun `a pebble made from a capture lands on its page on the Path`() {
+        memory.markValenceHelpSeen("user-1")
+        armFixtures()
+        writes.nextMomentId = "moment-9"
+        moments.moments = moments.moments + ("moment-9" to UiFixtures.momentDetail(id = "moment-9", name = "Walk", pebble = null))
+        skipOnboarding()
+        launch()
+        signIn()
+        openPath()
+        compose.onNodeWithTag(JourneyTags.NEW_PEBBLE).performClick()
+        onText(R.string.capture_just_write).performClick()
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput("Walk")
+        onText(R.string.capture_save_and_pebble).performClick()
+        walkToLife()
+        completeFromLife()
+
+        finishKeepingTheCard()
+
+        onText(R.string.path_objects_its_card).assertDoesNotExist()
+        compose.onNode(hasText(string(R.string.tab_path)) and isSelectable()).assertIsSelected()
+        compose.onNodeWithContentDescription(string(R.string.more_actions_a11y)).assertIsDisplayed()
     }
 
     @Test

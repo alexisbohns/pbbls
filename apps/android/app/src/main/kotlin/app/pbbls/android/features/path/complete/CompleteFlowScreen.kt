@@ -20,11 +20,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -50,6 +58,9 @@ import app.pbbls.android.features.path.flow.RecordFlowChrome
 import app.pbbls.android.features.path.flow.RecordStepAction
 import app.pbbls.android.features.path.flow.RecordStepScaffold
 import app.pbbls.android.features.path.flow.steps.RecordRicherStep
+import app.pbbls.android.features.path.objects.MomentObjectContext
+import app.pbbls.android.features.path.objects.MomentObjectForm
+import app.pbbls.android.features.path.objects.choosing.MomentCardPicker
 import app.pbbls.android.navigation.CompleteOrigin
 import java.time.ZoneId
 
@@ -58,9 +69,10 @@ private const val STEP_TRANSITION_MS = 280
 
 /**
  * The Complete flow (#1048): a moment becomes a pebble in three steps, then
- * an end screen. A full-screen modal entry (A-14). ✕ never asks (A-4); the
- * answers stay in the per-moment autosave. [onDismiss] is every exit: ✕, back
- * on the first step, and the end screen's Done. [onAddWords] opens Edit moment and
+ * an end screen, then "Sa carte" (#1744). A full-screen modal entry (A-14). ✕ never
+ * asks (A-4); the answers stay in the per-moment autosave. [onDismiss] is every exit
+ * that lands nowhere: ✕, back, and "Record another"'s close. [onFinished] is the flow
+ * landing, after "Looks good" kept or saved the card. [onAddWords] opens Edit moment and
  * [onRecordAnother] a fresh capture (null for a pebble made from the card).
  */
 @Composable
@@ -68,6 +80,7 @@ fun CompleteFlowScreen(
     momentId: String,
     origin: CompleteOrigin,
     onDismiss: () -> Unit,
+    onFinished: () -> Unit,
     onOpenSupport: () -> Unit,
     onAddWords: () -> Unit,
     modifier: Modifier = Modifier,
@@ -86,8 +99,7 @@ fun CompleteFlowScreen(
         when (effect) {
             is CompleteFlowEffect.Haptic -> haptic(effect.flavor)
             CompleteFlowEffect.Dismiss -> onDismiss()
-            // Landing per origin is the screen task's; until then the flow just closes.
-            CompleteFlowEffect.Finished -> onDismiss()
+            CompleteFlowEffect.Finished -> onFinished()
         }
     }
 
@@ -114,7 +126,10 @@ fun CompleteFlowScreen(
                 ?.let(palettes::palette),
         onClose = viewModel::onClose,
         onComplete = viewModel::complete,
-        onExit = viewModel::onExit,
+        onDone = viewModel::onDone,
+        onSelectCard = viewModel::selectCard,
+        onStepCard = viewModel::stepCard,
+        onConfirmCard = viewModel::confirmCard,
         onAchievementCheck = viewModel::onAchievementCheck,
         hapticsOn = viewModel.hapticsOn,
         onOpenSupport = onOpenSupport,
@@ -142,7 +157,7 @@ fun CompleteFlowContent(
     palette: EmotionPalette?,
     onClose: () -> Unit,
     onComplete: () -> Unit,
-    onExit: () -> Unit,
+    onDone: () -> Unit,
     hapticsOn: Boolean,
     modifier: Modifier = Modifier,
     onAchievementCheck: () -> Unit = {},
@@ -155,6 +170,9 @@ fun CompleteFlowContent(
     onEditVisibility: (Visibility) -> Unit = {},
     onAddWords: () -> Unit = {},
     onRecordAnother: (() -> Unit)? = null,
+    onSelectCard: (String) -> Unit = {},
+    onStepCard: (Int) -> Unit = {},
+    onConfirmCard: () -> Unit = {},
 ) {
     val flow = uiState.flow
     val labels =
@@ -202,30 +220,68 @@ fun CompleteFlowContent(
         ) { step ->
             val completed = flow.completed
             if (step == CompleteStep.SUCCESS && completed != null) {
-                Box(Modifier.readableWidth().fillMaxSize().then(bottomInset)) {
-                    RecordRicherStep(
-                        pebbleId = completed.pebbleId,
-                        name = uiState.momentName,
-                        nameLoaded = uiState.isMomentLoaded,
-                        happenedAt = uiState.happenedAt?.atZoneSameInstant(ZoneId.systemDefault())?.toLocalDate(),
-                        glyph = completed.glyph,
-                        karmaDelta = completed.karmaDelta,
-                        valence = flow.answers.valence ?: Valence.NEUTRAL_MEDIUM,
-                        palette = palette,
-                        collections = collections,
-                        collectionId = flow.answers.collectionId,
-                        visibility = flow.answers.visibility,
-                        hasWords = uiState.hasWords,
-                        isEditing = uiState.isEditing,
-                        editError = editError,
-                        quiet = flow.answers.valence?.quietSuccess == true,
-                        onEditCollection = onEditCollection,
-                        onEditVisibility = onEditVisibility,
-                        onAddWords = onAddWords,
-                        onDone = onExit,
-                        onOpenSupport = onOpenSupport,
-                        onRecordAnother = onRecordAnother,
-                    )
+                val cardContext =
+                    remember(palette, souls) {
+                        MomentObjectContext(
+                            palette = palette,
+                            soulsById = souls.associateBy { it.id },
+                            form = MomentObjectForm.OPENED,
+                        )
+                    }
+                // Two pages of one step, cross-faded in place: no movement, so Reduce Motion cuts the fade. Each page
+                // draws from this lambda's own phase, never the state's, or the leaving one would show the new content.
+                AnimatedContent(
+                    targetState = flow.successPhase,
+                    transitionSpec = {
+                        if (reduceMotion) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            fadeIn(tween(STEP_TRANSITION_MS)) togetherWith fadeOut(tween(STEP_TRANSITION_MS))
+                        }
+                    },
+                    label = "completeFlowSuccessPhase",
+                    modifier = Modifier.fillMaxSize(),
+                ) { phase ->
+                    val card = uiState.card
+                    if (phase == SuccessPhase.CARD && card != null) {
+                        Column(Modifier.fillMaxSize().then(bottomInset)) {
+                            CardTopBar(onClose = onClose)
+                            MomentCardPicker(
+                                state = card,
+                                context = cardContext,
+                                onSelect = onSelectCard,
+                                onStep = onStepCard,
+                                onConfirm = onConfirmCard,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    } else {
+                        Box(Modifier.readableWidth().fillMaxSize().then(bottomInset)) {
+                            RecordRicherStep(
+                                pebbleId = completed.pebbleId,
+                                name = uiState.momentName,
+                                nameLoaded = uiState.isMomentLoaded,
+                                happenedAt = uiState.happenedAt?.atZoneSameInstant(ZoneId.systemDefault())?.toLocalDate(),
+                                glyph = completed.glyph,
+                                karmaDelta = completed.karmaDelta,
+                                valence = flow.answers.valence ?: Valence.NEUTRAL_MEDIUM,
+                                palette = palette,
+                                collections = collections,
+                                collectionId = flow.answers.collectionId,
+                                visibility = flow.answers.visibility,
+                                hasWords = uiState.hasWords,
+                                isEditing = uiState.isEditing,
+                                editError = editError,
+                                quiet = flow.answers.valence?.quietSuccess == true,
+                                onEditCollection = onEditCollection,
+                                onEditVisibility = onEditVisibility,
+                                onAddWords = onAddWords,
+                                onDone = onDone,
+                                onOpenSupport = onOpenSupport,
+                                onRecordAnother = onRecordAnother,
+                            )
+                        }
+                    }
                 }
             } else {
                 val body: @Composable () -> Unit = {
@@ -259,7 +315,7 @@ fun CompleteFlowContent(
                             title = stringResource(step.titleRes),
                             // Only the valence step, and only when the moment was saved a moment ago (D1).
                             subtitle =
-                                if (step == CompleteStep.VALENCE && origin != CompleteOrigin.CARD) {
+                                if (step == CompleteStep.VALENCE && origin.followsASave) {
                                     stringResource(R.string.complete_after_save)
                                 } else {
                                     null
@@ -273,6 +329,28 @@ fun CompleteFlowContent(
             }
         }
     }
+}
+
+/**
+ * "Sa carte"'s top bar: ✕ alone, no title and no progress (the flow's chrome is for the questions, and has no way
+ * back). The host applies the safe-drawing insets, so the bar's own resolve to zero.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CardTopBar(onClose: () -> Unit) {
+    CenterAlignedTopAppBar(
+        title = {},
+        modifier = Modifier.readableWidth(),
+        actions = {
+            IconButton(onClick = onClose) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_x_circle),
+                    contentDescription = stringResource(R.string.action_close),
+                )
+            }
+        },
+        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = Color.Transparent),
+    )
 }
 
 /**
