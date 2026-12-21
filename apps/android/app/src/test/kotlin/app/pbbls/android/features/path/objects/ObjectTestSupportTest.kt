@@ -8,6 +8,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -18,6 +20,7 @@ import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
 import app.pbbls.android.features.path.objects.logic.MomentObjectStubs
 import app.pbbls.android.features.path.objects.logic.ObjectSnapshots
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -99,14 +102,38 @@ class ObjectTestSupportTest {
     }
 
     @Test
-    fun `an object with parts of its own under the image node fails`() {
+    fun `an object with a part of its own under the image node fails on that part`() {
+        // Exactly one node carries the label, so the label count passes: only the one-node check can fail.
         val parts =
             Fake { width, modifier ->
-                Column(Modifier.then(modifier).width(width).height(120.dp)) {
-                    Text("A card")
-                    Text("A card")
+                Column(
+                    Modifier
+                        .then(modifier)
+                        .width(width)
+                        .height(120.dp)
+                        .semantics { contentDescription = "A card" },
+                ) {
+                    Text("part")
                 }
             }
-        assertThrows(AssertionError::class.java) { compose.assertObjectStable(parts, snapshot, expectsLabel = "A card") }
+        val failure = assertThrows(AssertionError::class.java) { compose.assertObjectStable(parts, snapshot, expectsLabel = "A card") }
+        assertTrue(failure.message.orEmpty(), failure.message.orEmpty().contains("Did not expect any node but found '1' node"))
+    }
+
+    @Test
+    fun `the same object passes when the host owns the reading`() {
+        val parts =
+            Fake { width, modifier ->
+                Column(
+                    Modifier
+                        .then(modifier)
+                        .width(width)
+                        .height(120.dp)
+                        .semantics { contentDescription = "A card" },
+                ) {
+                    Text("part")
+                }
+            }
+        compose.assertObjectStable(parts, snapshot, expectsLabel = "A card", oneNode = false)
     }
 }

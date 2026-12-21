@@ -2,8 +2,6 @@ package app.pbbls.android.features.path.objects
 
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -12,8 +10,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.min
 import app.pbbls.android.R
-import app.pbbls.android.core.data.LocalSnapURLCache
-import app.pbbls.android.core.data.SnapUrls
 import app.pbbls.android.core.designsystem.CalendarLabels
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.PathMoment
@@ -25,14 +21,13 @@ import app.pbbls.android.core.ui.render.stone.StoneTones
 import app.pbbls.android.core.ui.render.stone.toStonePalette
 import app.pbbls.android.features.path.card.CardLayout
 import app.pbbls.android.features.path.card.CardSlip
-import app.pbbls.android.features.path.objects.forms.ObjectPhotoSource
+import app.pbbls.android.features.path.objects.forms.rememberSignedSnapUrls
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
 import app.pbbls.android.features.path.objects.logic.MomentObjects
 import app.pbbls.android.features.path.spine.CARD_GLYPH_UNITS
 import app.pbbls.android.features.path.spine.PeopleLine
 import app.pbbls.android.features.path.spine.SpineCardFace
-import app.pbbls.android.features.path.spine.U_DIVISOR
 import app.pbbls.android.features.path.spine.U_MAX
 import app.pbbls.android.features.path.spine.logic.CardSizes
 import app.pbbls.android.features.path.spine.logic.PeopleLines
@@ -41,6 +36,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import app.pbbls.android.features.path.spine.U_DIVISOR as PATH_U_DIVISOR
 
 /**
  * `classic`: today's card, the model every moment draws until it chose another.
@@ -78,7 +74,7 @@ internal object ClassicObject : MomentObject {
         form: MomentObjectForm,
     ): Dp =
         when (form) {
-            MomentObjectForm.PATH -> min(width / U_DIVISOR, U_MAX)
+            MomentObjectForm.PATH -> min(width / PATH_U_DIVISOR, U_MAX)
             MomentObjectForm.OPENED -> width / CardLayout.U_DIVISOR
         }
 
@@ -119,7 +115,7 @@ internal object ClassicObject : MomentObject {
         val untitled = stringResource(R.string.path_spine_untitled)
         val name = snapshot.name?.takeIf { it.isNotBlank() } ?: untitled
 
-        val photo = rememberSignedPhoto(snapshot.photoPath)
+        val photo = rememberSignedSnapUrls(snapshot.photoPath)
 
         SpineCardFace(
             moment = moment,
@@ -133,7 +129,7 @@ internal object ClassicObject : MomentObject {
             emotionName = emotionName,
             zone = zone,
             marksVoice = !opened,
-            modifier = modifier.then(Modifier.width(width)),
+            modifier = modifier.width(width),
             people =
                 if (line.named.isEmpty()) {
                     null
@@ -162,24 +158,6 @@ internal object ClassicObject : MomentObject {
                 },
         )
     }
-}
-
-/**
- * The photo's signed urls, once per path through the ambient cache; null while it
- * signs, with no cache (the lab, previews: the tinted field shows) and for good
- * when signing failed (logged by [ObjectPhotoSource]). Held with the path they
- * belong to, so a reused composition given another path never shows the previous
- * moment's photo while the new one signs.
- */
-@Composable
-private fun rememberSignedPhoto(path: String?): SnapUrls? {
-    val cache = LocalSnapURLCache.current
-    val signed by produceState<Pair<String, SnapUrls>?>(initialValue = null, path, cache) {
-        value = null
-        val wanted = path ?: return@produceState
-        value = ObjectPhotoSource.sign(cache, wanted)?.let { wanted to it }
-    }
-    return signed?.takeIf { it.first == path }?.second
 }
 
 /**
