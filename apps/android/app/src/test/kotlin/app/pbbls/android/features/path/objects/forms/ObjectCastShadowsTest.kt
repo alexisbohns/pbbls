@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
@@ -127,5 +128,50 @@ class ObjectCastShadowsTest {
         val day = pixels("day")[50, 72].red
         val night = pixels("night")[50, 72].red
         assertTrue("night $night is darker than day $day", night < day)
+    }
+
+    /** The normal CDF, by Abramowitz and Stegun 7.1.26 (|error| < 1.5e-7). */
+    private fun phi(x: Float): Double {
+        val z = Math.abs(x.toDouble()) / Math.sqrt(2.0)
+        val t = 1.0 / (1.0 + 0.3275911 * z)
+        val poly = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))))
+        val erf = 1.0 - poly * Math.exp(-z * z)
+        return if (x >= 0f) 0.5 * (1.0 + erf) else 0.5 * (1.0 - erf)
+    }
+
+    /** The red a day's cast (`0x463016` at 0.30) leaves on white where a unit shadow covers [coverage] of the pixel. */
+    private fun dayRed(coverage: Double): Float = (1.0 - 0.30 * coverage * (1.0 - 0x46 / 255.0)).toFloat()
+
+    // SwiftUI's `.shadow(radius:)` blurs with σ = radius (measured on iOS's renders): a layer's blur radius is its σ, in
+    // pixels at u = 1. Under the shape's lower edge (y = 70), a distance d below it holds 1 - Φ(d / σ) of the shadow.
+    @Test
+    fun `the shadow's darkness at a distance follows a gaussian whose sigma is the layer's radius`() {
+        val radii = listOf(3f, 6f)
+        compose.setContent {
+            Column {
+                radii.forEach { radius ->
+                    ground("ground$radius", listOf(ObjectShadowLayer(opacity = 1f, radius = radius, y = 0f)), night = false)()
+                }
+            }
+        }
+        for (radius in radii) {
+            val map = pixels("ground$radius")
+            for (d in listOf(0, 3, 6, 10)) {
+                // The pixel row y = 70 + d is centred d + 0.5 under the edge.
+                val expected = dayRed(1.0 - phi((d + 0.5f) / radius))
+                assertEquals("radius $radius, $d px under the edge", expected, map[50, 70 + d].red, 0.012f)
+            }
+        }
+    }
+
+    @Test
+    fun `a wider blur leaves more shadow at a distance`() {
+        compose.setContent {
+            Column {
+                ground("narrow", listOf(ObjectShadowLayer(opacity = 1f, radius = 2f, y = 0f)), night = false)()
+                ground("wide", listOf(ObjectShadowLayer(opacity = 1f, radius = 6f, y = 0f)), night = false)()
+            }
+        }
+        assertTrue("at 8 px the wide shadow is darker", pixels("wide")[50, 78].red < pixels("narrow")[50, 78].red)
     }
 }

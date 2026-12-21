@@ -21,7 +21,8 @@ private const val MIN_BLUR_RADIUS_PX = 0.01f
 
 /**
  * One of an object's cast shadows on the ground, in units of the object's width ([u]): its [opacity] on the scheme's
- * cast colour ([ObjectMaterials.cast]), its blur [radius] (a CSS blur: σ is half of it), its offset [x], [y], and how
+ * cast colour ([ObjectMaterials.cast]), its blur [radius] (SwiftUI's `.shadow(radius:)`: σ equals the radius, as measured on
+ * iOS's renders, not half of it as a CSS blur), its offset [x], [y], and how
  * far the shape casting it is [inset] (a deep shadow is cast by a smaller sheet, the boards' negative spread). Port of
  * iOS `ObjectShadowLayer`.
  */
@@ -43,8 +44,9 @@ data class ObjectShadowLayer(
         const val CONTACT_RADIUS = 0.15f
 
         /**
-         * How far a blur reaches past its shape, in radii: past two radii a soft shadow is at most one or two levels of
-         * 255 over the ground, so the raster cuts nothing that shows.
+         * How far a blur reaches past its shape, in radii (σ = radius, so two σ): past it a soft shadow holds 2 % of its
+         * darkness, at most a few levels of 255 over the ground by day and four at night, so the raster cuts nothing that
+         * shows. iOS's own room is the same two radii.
          */
         const val REACH = 2f
 
@@ -113,7 +115,7 @@ fun DrawScope.drawObjectCastShadows(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = cast.copy(alpha = cast.alpha * layer.opacity).toArgb()
                     if (!layer.isContact) {
-                        val sigma = layer.radius * u / 2f
+                        val sigma = layer.radius * u
                         val radius = ((sigma - SKIA_SIGMA_OFFSET) / SKIA_SIGMA_PER_RADIUS).coerceAtLeast(MIN_BLUR_RADIUS_PX)
                         maskFilter = BlurMaskFilter(radius, BlurMaskFilter.Blur.NORMAL)
                     }
