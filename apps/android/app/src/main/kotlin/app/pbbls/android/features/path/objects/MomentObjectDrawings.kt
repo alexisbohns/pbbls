@@ -1,5 +1,6 @@
 package app.pbbls.android.features.path.objects
 
+import app.pbbls.android.features.path.objects.instant.InstantObject
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
 
 /**
@@ -8,7 +9,7 @@ import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
  */
 object MomentObjectDrawings {
     /** Every drawn model, by slug. */
-    val all: Map<String, MomentObject> = listOf<MomentObject>(ClassicObject).associateBy { it.spec.slug }
+    val all: Map<String, MomentObject> = listOf<MomentObject>(ClassicObject, InstantObject).associateBy { it.spec.slug }
 
     /** The drawing of [spec], or null while this build draws none for it. */
     fun of(spec: MomentObjectSpec): MomentObject? = all[spec.slug]

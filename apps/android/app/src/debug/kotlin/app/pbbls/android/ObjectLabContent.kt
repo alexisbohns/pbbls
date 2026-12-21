@@ -103,14 +103,34 @@ internal fun ObjectLabContent(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         item { ObjectLabForms() }
-                        items(entries) { entry ->
-                            ObjectLabRow(entry.model, entry.snapshot, form, available, proposal = entry.proposal)
+                        val (proposals, stored) = entries.partition { it.proposal }
+                        items(stored) { entry ->
+                            ObjectLabRow(entry.model, entry.snapshot, form, available)
+                        }
+                        if (proposals.isNotEmpty()) {
+                            item { ObjectLabHeading(PROPOSALS_HEADING) }
+                            items(proposals) { entry ->
+                                ObjectLabRow(entry.model, entry.snapshot, form, available, proposal = true)
+                            }
                         }
                     }
                 }
             }
         }
     }
+}
+
+/** What a section of the lab is called: the first of these rows is what the app draws for a moment with no stored model. */
+internal const val PROPOSALS_HEADING = "Proposals"
+
+@Composable
+private fun ObjectLabHeading(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = LAB_MARGIN),
+    )
 }
 
 /** The model's name and the moment's, over [model] drawing [snapshot] at the width the host would give it in a column [available] wide. */
