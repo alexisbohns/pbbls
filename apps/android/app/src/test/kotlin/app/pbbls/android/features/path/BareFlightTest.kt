@@ -22,7 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
@@ -30,6 +30,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.ui.LocalSharedTransitionScope
+import app.pbbls.android.features.path.card.CardCompletionState
 import app.pbbls.android.features.path.objects.MomentObject
 import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
@@ -39,6 +40,7 @@ import app.pbbls.android.features.path.spine.SpineSlot
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import app.pbbls.android.testing.UiFixtures
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -85,8 +87,48 @@ class BareFlightTest {
 
     private var open by mutableStateOf(false)
 
-    /** The page's object top a few frames into the open, and at rest. */
-    private fun openFrom(moment: PathMoment): Pair<Dp, Dp> {
+    private val loading: @Composable (PathMoment) -> Unit = { Page(it, PebbleDetailUiState.Loading) }
+
+    @Composable
+    private fun Page(
+        moment: PathMoment,
+        state: PebbleDetailUiState,
+        leaving: Boolean = false,
+        completion: CardCompletionState? = null,
+    ) {
+        PebbleDetailContent(
+            uiState = state,
+            palette = null,
+            onEditMoment = {},
+            onEditPebble = {},
+            onDelete = {},
+            onShare = null,
+            onRetry = {},
+            photo = null,
+            ratio = null,
+            soulsById = emptyMap(),
+            domains = emptyList(),
+            showBack = true,
+            onBack = {},
+            flightMomentId = moment.id,
+            seed = moment,
+            leaving = leaving,
+            completion = completion,
+            drawing = { Plain(it) },
+        )
+    }
+
+    /** The tops of the objects the page draws (the bare one, and the printing card's over it), from the top down the tree. */
+    private fun tops(): List<Dp> {
+        val nodes = compose.onAllNodesWithTag(PAGE_OBJECT, useUnmergedTree = true)
+        return List(nodes.fetchSemanticsNodes().size) { nodes[it].getUnclippedBoundsInRoot().top }
+    }
+
+    /** The page's objects' tops a few frames into the open, and at rest. */
+    private fun openFrom(
+        moment: PathMoment,
+        opened: @Composable (PathMoment) -> Unit = loading,
+    ): Pair<List<Dp>, List<Dp>> {
         compose.setContent {
             PebblesTestHarness {
                 PebblesTheme {
@@ -101,24 +143,7 @@ class BareFlightTest {
                                 LocalNavAnimatedContentScope provides this,
                             ) {
                                 if (isOpen) {
-                                    PebbleDetailContent(
-                                        uiState = PebbleDetailUiState.Loading,
-                                        palette = null,
-                                        onEditMoment = {},
-                                        onEditPebble = {},
-                                        onDelete = {},
-                                        onShare = null,
-                                        onRetry = {},
-                                        photo = null,
-                                        ratio = null,
-                                        soulsById = emptyMap(),
-                                        domains = emptyList(),
-                                        showBack = true,
-                                        onBack = {},
-                                        flightMomentId = moment.id,
-                                        seed = moment,
-                                        drawing = { Plain(it) },
-                                    )
+                                    opened(moment)
                                 } else {
                                     Box(Modifier.fillMaxSize()) {
                                         SpineSlot(
@@ -150,10 +175,10 @@ class BareFlightTest {
             Snapshot.sendApplyNotifications()
         }
         repeat(3) { compose.mainClock.advanceTimeByFrame() }
-        val early = compose.onNodeWithTag(PAGE_OBJECT, useUnmergedTree = true).getUnclippedBoundsInRoot().top
+        val early = tops()
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
-        val rest = compose.onNodeWithTag(PAGE_OBJECT, useUnmergedTree = true).getUnclippedBoundsInRoot().top
+        val rest = tops()
         return early to rest
     }
 
@@ -162,7 +187,27 @@ class BareFlightTest {
         assertTrue(MomentObjects.drawsObject(bare))
         val (early, rest) = openFrom(bare)
 
-        assertTrue("it starts near the slot, $early to rest at $rest", early - rest > 200.dp)
+        assertTrue("it starts near the slot, $early to rest at $rest", early.single() - rest.single() > 200.dp)
+    }
+
+    @Test
+    fun `a bare moment's object does not fly once its moment is deleted`() {
+        val (early, rest) = openFrom(bare) { Page(it, PebbleDetailUiState.Loading, leaving = true) }
+
+        assertEquals(1, rest.size)
+        assertEquals(rest, early)
+    }
+
+    @Test
+    fun `a bare moment's object does not fly while its pebble prints over it`() {
+        val detail = UiFixtures.momentDetail()
+        val print = CardCompletionState(frozenAt = 0f)
+
+        val (early, rest) =
+            openFrom(bare) { Page(it, PebbleDetailUiState.Content(detail, completing = true), completion = print) }
+
+        assertTrue("the bare page and the card over it: $rest", rest.size == 2)
+        assertEquals("the bare object stays put", rest.first(), early.first())
     }
 
     private companion object {

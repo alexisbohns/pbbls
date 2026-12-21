@@ -221,7 +221,7 @@ fun PebbleDetail_BareMomentDark() {
     PebblesTheme { PagePreview(detail = PebbleCardFixtures.f4) }
 }
 
-/** A photo-only capture: "untitled", its photo matted (unsigned here). */
+/** A photo-only capture: its object an "untitled" print of the photo (unsigned here). */
 @PreviewTest
 @Preview(showBackground = true)
 @Composable

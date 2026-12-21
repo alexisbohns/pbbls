@@ -263,7 +263,6 @@ fun PebbleDetailScreen(
     // The cover photo: signed once per prefix, as the Spine's cards do, and its
     // ratio from the same process-wide probe. Keyed on the prefix, so an edit
     // that swaps the photo never shows the last one while the new one signs.
-    // The bare page mats the same photo.
     // While the moment loads, the Path's seed names it (the object it drew is on this page already).
     val seed = viewModel.seedFor(momentId)
     val prefix =
@@ -406,7 +405,7 @@ fun PebbleDetailScreen(
  *   ([CardPlaceholder]); null for any other way in.
  * @param seedPalette the seed's emotion palette.
  * @param leaving the moment has been deleted and the page is closing: the card does not fly.
- * @param voice draws the moment's voice machine: under the photo on a bare page, under the card on a pebble's
+ * @param voice draws the moment's voice machine: under the words on a bare page, under the card on a pebble's
  *   page. Null draws none (previews that are not about the voice).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -432,7 +431,7 @@ internal fun PebbleDetailContent(
     onChangeCard: () -> Unit = {},
     /** Opens the ⋮ menu on first composition; for previews of the open menu only. */
     initialMenuOpen: Boolean = false,
-    /** Where the card's (or the bare page's) day, time and dateline fall; previews pin it. */
+    /** Where the card's day, time and dateline fall; previews pin it. */
     zone: ZoneId = ZoneId.systemDefault(),
     requestedFace: CardFace = CardFace.RECTO,
     faceRequest: Int = 0,

@@ -3,20 +3,21 @@ package app.pbbls.android.features.path.card
 import android.app.Application
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.R
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.MomentDetail
-import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import org.junit.Assert.assertEquals
@@ -110,12 +111,44 @@ class BareMomentPageTest {
         compose.onNodeWithText("Elio wanted the yellow tomatoes.").assertExists()
     }
 
-    @Test
-    fun `no matted photo, no kicker line and no separate title`() {
-        page(detail = f4.copy(snaps = listOf(MomentSnap("s", "user/s", 0))))
+    /** Where the words' first line is inked, in the root: the node spans the measure whatever the alignment. */
+    private fun firstLine(words: String): Pair<Float, Float> {
+        val node = compose.onNodeWithText(words).fetchSemanticsNode()
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+        val left = node.positionInRoot.x
+        return left + layouts.single().getLineLeft(0) to left + layouts.single().getLineRight(0)
+    }
 
-        compose.onNodeWithContentDescription(context.getString(R.string.photo_label)).assertDoesNotExist()
-        compose.onNodeWithText("11 October", substring = true).assertDoesNotExist()
+    /** The page margin and the leaf's padding (iOS `MomentPageBlocks`), in px. */
+    private fun wordsInset() = with(compose.density) { (CardLayout.PAGE_MARGIN + CardLayout.FOOTER_PADDING_H).toPx() }
+
+    @Test
+    fun `the words read from the leading edge`() {
+        page()
+
+        assertEquals(wordsInset(), firstLine("Elio wanted the yellow tomatoes.").first, 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "he-rIL-ldrtl-w400dp-h1400dp-xhdpi")
+    fun `in a right-to-left page the words read from the right`() {
+        val words = "\u05D0\u05DC\u05D9\u05D5 \u05E8\u05E6\u05D4 \u05E2\u05D2\u05D1\u05E0\u05D9\u05D5\u05EA."
+        page(detail = f4.copy(description = words))
+
+        val width =
+            compose
+                .onRoot()
+                .fetchSemanticsNode()
+                .size.width
+        assertEquals(width - wordsInset(), firstLine(words).second, 1f)
+    }
+
+    @Test
+    fun `no kicker line and no separate title`() {
+        page()
+
+        compose.onNodeWithText("October 11", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Sunday market").assertDoesNotExist()
     }
 

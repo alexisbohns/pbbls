@@ -119,8 +119,11 @@ internal fun BareMomentBlocks(
                 text = description,
                 style = SpineTypography.cardLeafBody,
                 color = colors.ink,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
+                // From the leading edge, inset as the card's leaf is (iOS `MomentPageBlocks`).
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = CardLayout.FOOTER_PADDING_H, vertical = CardLayout.FOOTER_PADDING_V),
             )
         }
         if (voice != null) {

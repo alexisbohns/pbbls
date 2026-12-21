@@ -1,6 +1,5 @@
 package app.pbbls.android.ui
 
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -17,7 +16,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import app.pbbls.android.R
 import app.pbbls.android.core.common.JourneyTags
@@ -452,14 +450,19 @@ class CompleteFlowTest : AppUiTest() {
 
     // ---- Leaving and reopening (the exit slide, the card's close, the fade) ----
 
-    /** The old flow is still sliding away (an entry's exit takes 350 ms; 300 ms in it has left the button uncovered) when the page beneath is tapped again. */
-    private fun reopenWhileItSlidesAway(leave: () -> Unit) {
+    /**
+     * The old flow is still sliding away when the page beneath is tapped again. The page keeps its scroll, but the closing
+     * flow covers the call until late in the slide: 590 ms in, the button is uncovered and [old] is still composed.
+     */
+    private fun reopenWhileItSlidesAway(
+        old: Int,
+        leave: () -> Unit,
+    ) {
         compose.mainClock.autoAdvance = false
         leave()
-        compose.mainClock.advanceTimeBy(500)
-        // By its click action, not a touch: the call now sits under the bare page's object, past the fold, where a held clock
-        // cannot scroll it in. The page is the one still under the sliding flow either way.
-        onText(R.string.complete_cta).performSemanticsAction(SemanticsActions.OnClick)
+        compose.mainClock.advanceTimeBy(590)
+        onText(old).assertExists()
+        onText(R.string.complete_cta).performClick()
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
     }
@@ -470,7 +473,9 @@ class CompleteFlowTest : AppUiTest() {
         openCompleteFromPath()
         onText(R.string.record_valence_title).assertIsDisplayed()
 
-        reopenWhileItSlidesAway { compose.onNodeWithContentDescription(string(R.string.action_close)).performClick() }
+        reopenWhileItSlidesAway(R.string.record_valence_title) {
+            compose.onNodeWithContentDescription(string(R.string.action_close)).performClick()
+        }
 
         onText(R.string.record_valence_title).assertIsDisplayed()
         compose.onNodeWithContentDescription(string(R.string.action_close)).performClick()
@@ -488,7 +493,7 @@ class CompleteFlowTest : AppUiTest() {
         continueToCard()
 
         onText(R.string.path_objects_looks_good).performScrollTo()
-        reopenWhileItSlidesAway { onText(R.string.path_objects_looks_good).performClick() }
+        reopenWhileItSlidesAway(R.string.path_objects_its_card) { onText(R.string.path_objects_looks_good).performClick() }
 
         // The same flow, back on its card: ✕ still works.
         onText(R.string.path_objects_its_card).assertExists()
