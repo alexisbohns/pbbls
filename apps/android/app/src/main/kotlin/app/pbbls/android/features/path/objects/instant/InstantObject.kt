@@ -59,10 +59,12 @@ import app.pbbls.android.features.path.objects.forms.PebbleMark
 import app.pbbls.android.features.path.objects.forms.PebbleMarkGeometry
 import app.pbbls.android.features.path.objects.forms.ShownLines
 import app.pbbls.android.features.path.objects.forms.boundedLines
+import app.pbbls.android.features.path.objects.forms.boundedMonoLines
 import app.pbbls.android.features.path.objects.forms.drawObjectCastShadows
 import app.pbbls.android.features.path.objects.forms.objectAutoSize
 import app.pbbls.android.features.path.objects.forms.objectImage
 import app.pbbls.android.features.path.objects.forms.objectRaster
+import app.pbbls.android.features.path.objects.forms.rememberSoulsOnly
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
 import app.pbbls.android.features.path.objects.logic.MomentObjects
@@ -162,7 +164,8 @@ internal object InstantObject : MomentObject {
             ) {
                 Paper(u, night)
                 Photo(snapshot, context, u)
-                Margin(snapshot, context, u, title, date)
+                // The margin reads the souls only: the landing changes the context every frame and must not reach its text.
+                Margin(snapshot, rememberSoulsOnly(context), u, title, date)
                 Stamp(snapshot, context, u)
             }
         }
@@ -342,6 +345,7 @@ internal object InstantObject : MomentObject {
         val dateSize = with(density) { (u * InstantLayout.DATE).toSp() }
         val namesSize = with(density) { (u * InstantLayout.NAMES).toSp() }
         val shown = remember { ShownLines() }
+        val dateShown = remember { ShownLines() }
         Column(
             Modifier
                 .offset(y = photoBottom)
@@ -365,11 +369,14 @@ internal object InstantObject : MomentObject {
             )
             Text(
                 date,
-                style = ObjectType.mono(dateSize, DATE_WEIGHT),
+                // Held to the line it shows: a locale's own digits (Arabic, Burmese) fall to a taller face and must not push the people.
+                modifier = Modifier.boundedMonoLines(dateShown),
+                style = ObjectType.mono(dateSize, DATE_WEIGHT).merge(TextStyle(textDirection = TextDirection.Content)),
                 color = InstantPalette.DATE,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 autoSize = objectAutoSize(dateSize, DATE_MIN_SCALE),
+                onTextLayout = { dateShown.result = it },
             )
             ObjectPeopleLine(
                 snapshot = snapshot,

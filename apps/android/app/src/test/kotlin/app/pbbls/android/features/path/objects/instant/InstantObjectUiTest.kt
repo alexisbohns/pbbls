@@ -21,12 +21,14 @@ import app.pbbls.android.ObjectFixtures
 import app.pbbls.android.ObjectFixtures.Photo
 import app.pbbls.android.core.data.LocalSnapURLCache
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.features.path.objects.DATE_LOCALES
 import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.OBJECT_HOST_TAG
 import app.pbbls.android.features.path.objects.SCRIPT_CASES
 import app.pbbls.android.features.path.objects.assertObjectStable
 import app.pbbls.android.features.path.objects.forms.ObjectSpeech
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
+import app.pbbls.android.features.path.objects.renderLocales
 import app.pbbls.android.features.path.objects.renderScripts
 import app.pbbls.android.features.path.objects.textBands
 import app.pbbls.android.testing.PIXEL_TEST_SDK
@@ -311,6 +313,21 @@ class InstantObjectUiTest {
                 "${case.name}: the people are not cut by the margin (${bands[2]}, card $cardHeight)",
                 bands[2].endInclusive < cardHeight - 1f,
             )
+        }
+    }
+
+    @Test
+    fun `a date in Arabic or Burmese digits keeps the people where English puts them, uncut`() {
+        val base = ObjectFixtures.photo(Photo.LANDSCAPE)
+        val cardHeight = 100f / InstantObject.aspect(base)
+        val lines = compose.renderLocales(InstantObject, base).map { it.textBands(rows = 65f..cardHeight, across = 4f..80f) }
+        val control = lines.first()
+        assertEquals("the English control has a title, a date and a people line", 3, control.size)
+        for ((tag, bands) in DATE_LOCALES.zip(lines)) {
+            assertEquals("$tag: a title, a date and a people line", 3, bands.size)
+            assertEquals("$tag: the people start where English's do", control[2].start, bands[2].start, 0.6f)
+            assertEquals("$tag: and end where English's do, uncut", control[2].endInclusive, bands[2].endInclusive, 0.6f)
+            assertTrue("$tag: inside the print (${bands[2]}, card $cardHeight)", bands[2].endInclusive < cardHeight - 1f)
         }
     }
 }
