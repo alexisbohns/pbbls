@@ -9,6 +9,7 @@ import app.pbbls.android.features.path.objects.ClassicObject
 import app.pbbls.android.features.path.objects.MomentObject
 import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.MomentObjectDrawings
+import app.pbbls.android.features.path.objects.forms.objectImage
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
 import app.pbbls.android.features.path.objects.logic.MomentObjects
@@ -44,7 +45,9 @@ internal fun resolveDrawing(
  * - The opened page's own shell (`PebbleCard`: a turning face and its footer) is not this one.
  * - A photo-less `classic` moment on the Path is drawn by the host as its text line, so the Path checks that
  *   before it calls here.
- * - The classic card brings no merged TalkBack label (the other models do); its host gives one.
+ * - The classic card brings no merged TalkBack label (the other models do); its host gives one as [label]. Never put
+ *   `objectImage(label)` in [modifier]: it clears the semantics of everything after it, the host's click included.
+ *   [label] is applied after [button], so the card reads as one picture and keeps its click. Ignored by the other models.
  * - [drawing] is a seam for tests and the lab; hosts never pass it.
  */
 @Composable
@@ -55,6 +58,7 @@ internal fun DrawnObject(
     context: MomentObjectContext,
     modifier: Modifier = Modifier,
     button: Modifier = Modifier,
+    label: String? = null,
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
 ) {
     val model = resolveDrawing(spec, drawing)
@@ -64,7 +68,7 @@ internal fun DrawnObject(
             polarity = snapshot.valence.polarity,
             intensity = snapshot.valence.intensity,
             modifier = modifier.width(width),
-            button = button,
+            button = if (label != null) button.objectImage(label) else button,
         ) {
             model.Draw(snapshot, width, context, Modifier)
         }

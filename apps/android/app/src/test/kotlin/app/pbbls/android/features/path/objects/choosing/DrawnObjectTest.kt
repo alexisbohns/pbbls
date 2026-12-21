@@ -8,6 +8,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -106,6 +111,33 @@ class DrawnObjectTest {
         drawWithButton(MomentObjects.CLASSIC)
         compose.onNodeWithTag("host-button").performClick()
         assertEquals(1, clicks)
+    }
+
+    @Test
+    fun `the classic card with a label and a button is one node that reads and clicks`() {
+        compose.setContent {
+            PebblesTestHarness {
+                PebblesTheme {
+                    DrawnObject(
+                        MomentObjects.CLASSIC,
+                        snapshot,
+                        200.dp,
+                        MomentObjectContext(palette = null),
+                        button = Modifier.testTag("host-button").clickable { clicks++ },
+                        label = "A card about rain",
+                        drawing = { FakeObject(it) },
+                    )
+                }
+            }
+        }
+        compose
+            .onNodeWithTag("host-button")
+            .assert(
+                SemanticsMatcher("reads as the label") {
+                    it.config.getOrNull(SemanticsProperties.ContentDescription) ==
+                        listOf("A card about rain")
+                },
+            ).assert(SemanticsMatcher("has a click action") { it.config.getOrNull(SemanticsActions.OnClick) != null })
     }
 
     @Test

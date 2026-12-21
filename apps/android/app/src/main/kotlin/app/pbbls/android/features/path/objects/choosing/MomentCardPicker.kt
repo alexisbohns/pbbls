@@ -63,7 +63,6 @@ import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.MomentObjectForm
 import app.pbbls.android.features.path.objects.forms.ObjectSizes
 import app.pbbls.android.features.path.objects.forms.ObjectSpeech
-import app.pbbls.android.features.path.objects.forms.objectImage
 import app.pbbls.android.features.path.objects.forms.pathWidth
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
@@ -185,12 +184,12 @@ private fun PreviewObject(
     width: Dp,
     context: MomentObjectContext,
 ) {
-    var modifier: Modifier = Modifier
+    var label: String? = null
     if (spec.wearsCardShell) {
         val resources = LocalResources.current
         val locale = LocalConfiguration.current.locales[0]
         val modelName = stringResource(spec.displayName)
-        val label =
+        label =
             remember(snapshot, context.soulsById, context.soulOrder, context.namedInFull, locale, modelName) {
                 ObjectSpeech.label(
                     modelName = modelName,
@@ -203,9 +202,8 @@ private fun PreviewObject(
                     namedInFull = context.namedInFull,
                 )
             }
-        modifier = Modifier.objectImage(label)
     }
-    DrawnObject(spec, snapshot, width, context, modifier)
+    DrawnObject(spec, snapshot, width, context, label = label)
 }
 
 /**
