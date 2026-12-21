@@ -108,6 +108,8 @@ class PebbleDetailViewModel
         val snapAspect: SnapAspectCache,
         machines: VoiceMachineFactory,
         private val haptics: HapticsPreference,
+        /** What this page changed, for the Path beside it or under it to show at once. */
+        private val pathChanges: PathChanges,
     ) : ViewModel() {
         /** The page's one player: the voice is only ever listened to here. */
         val player: VoicePlayer = machines.player(viewModelScope)
@@ -343,7 +345,11 @@ class PebbleDetailViewModel
                                 publish()
                             }
                         }
-                        if (wrote) reload()
+                        if (wrote) {
+                            // The Path beside or under this page shows the saved model at once, not at its next resume.
+                            pathChanges.send(PathChange.Skin(model.state.value.momentId, model.state.value.stored))
+                            reload()
+                        }
                     }
                 }
             }
@@ -402,7 +408,10 @@ class PebbleDetailViewModel
                             onSuccess = {
                                 when (choice) {
                                     MomentDeleteChoice.MOMENT -> _effects.emit(PebbleDetailEffect.MomentDeleted)
-                                    MomentDeleteChoice.PEBBLE_ONLY -> reload()
+                                    MomentDeleteChoice.PEBBLE_ONLY -> {
+                                        pathChanges.send(PathChange.PebbleDeleted(target.id))
+                                        reload()
+                                    }
                                 }
                             },
                             onFailure = {

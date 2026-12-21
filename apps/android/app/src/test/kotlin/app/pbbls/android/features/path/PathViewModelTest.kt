@@ -72,6 +72,7 @@ class PathViewModelTest {
         haptics: HapticsPreference = HapticsPreference(inMemorySettings()),
         pathPreferences: PathPreferences = PathPreferences(inMemorySettings()),
         tabIntents: TabIntents = TabIntents(),
+        pathChanges: PathChanges = PathChanges(),
     ) = PathViewModel(
         path,
         stats,
@@ -83,6 +84,7 @@ class PathViewModelTest {
         haptics,
         pathPreferences,
         tabIntents,
+        pathChanges,
         mainDispatcherRule.dispatcher,
         snapAspect(),
     )

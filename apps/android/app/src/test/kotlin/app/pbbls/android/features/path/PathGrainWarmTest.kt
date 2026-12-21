@@ -62,6 +62,7 @@ class PathGrainWarmTest {
             HapticsPreference(inMemorySettings()),
             PathPreferences(inMemorySettings()),
             TabIntents(),
+            PathChanges(),
             mainDispatcherRule.dispatcher,
             snapAspect(),
         )

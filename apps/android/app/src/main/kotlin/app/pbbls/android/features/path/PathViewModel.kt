@@ -171,6 +171,8 @@ class PathViewModel
         private val pathPreferences: PathPreferences,
         /** What another tab asks the Path to show on arrival: Home's week tap (#1383 D10). */
         private val tabIntents: TabIntents,
+        /** What the opened page changed about a moment, applied to the loaded rows at once (see [PathChanges]). */
+        private val pathChanges: PathChanges,
         /** The grain tiles the weeks' models draw are made here, off the main thread. */
         @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
         /**
@@ -250,6 +252,7 @@ class PathViewModel
             viewModelScope.launch {
                 snapshotFlow { stats.karma to stats.ripple }.collect { publish() }
             }
+            viewModelScope.launch { pathChanges.changes.collect(::apply) }
         }
 
         /**
@@ -376,6 +379,43 @@ class PathViewModel
             publish()
             loadWraps()
         }
+
+        /**
+         * The page that is open on a moment changed it. The loaded rows show it at once (a skin replaced, a pebble taken off its
+         * row, ids compared whatever their case), then the Path reloads without its spinner. That reload cancels one already in
+         * flight, which started before the change and would put the old row back: the one that follows the change wins. An id the
+         * Path does not hold only reloads.
+         */
+        private fun apply(change: PathChange) {
+            val patched =
+                entries.map { entry ->
+                    if (entry.moments.none { it.id.equals(change.momentId, ignoreCase = true) }) {
+                        entry
+                    } else {
+                        entry.copy(
+                            moments =
+                                entry.moments.map { moment ->
+                                    if (moment.id.equals(change.momentId, ignoreCase = true)) changed(moment, change) else moment
+                                },
+                        )
+                    }
+                }
+            if (patched != entries) {
+                entries = patched
+                refreshGrains()
+                if (isLoaded) publish()
+            }
+            reload()
+        }
+
+        private fun changed(
+            moment: PathMoment,
+            change: PathChange,
+        ): PathMoment =
+            when (change) {
+                is PathChange.Skin -> moment.copy(pebble = moment.pebble?.copy(skin = change.skin))
+                is PathChange.PebbleDeleted -> moment.copy(pebble = null)
+            }
 
         /**
          * Reads the grains the loaded weeks draw, off the main thread, and makes the tiles of a kind this Path did not draw
