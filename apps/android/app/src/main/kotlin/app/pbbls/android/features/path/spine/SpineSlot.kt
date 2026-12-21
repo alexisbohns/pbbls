@@ -190,6 +190,7 @@ internal fun SpineSlot(
                 modifier =
                     sharedCardBounds(
                         moment.id,
+                        width,
                         // A bare moment has no held card to fly to until its page holds the object (part 5).
                         enabled = CardFlight.spineCardFlies(drawsObject) && moment.pebble != null,
                     ).graphicsLayer {

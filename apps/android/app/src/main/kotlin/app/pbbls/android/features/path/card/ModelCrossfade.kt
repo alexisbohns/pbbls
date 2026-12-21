@@ -1,0 +1,90 @@
+package app.pbbls.android.features.path.card
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.util.lerp
+
+/** How long one model takes to give way to another, in the held card and the card picker's preview alike. */
+internal const val MODEL_SWAP_MS = 250
+
+/**
+ * The held card changing model (a card changed on another device, or picked on this page): the old card fades out and the new one
+ * in over [MODEL_SWAP_MS], the container's height easing from one to the other over the same time, so what lies below never jumps.
+ * The two cards may be of any kind, one with the classic shell and one without. Never a blank frame: the old stays until the new
+ * has appeared; under Reduce Motion the swap is at once.
+ *
+ * The fade starts two frames after the new card is first composed, so a heavy first composition does not eat it.
+ *
+ * Each card is a key of its own, so one that stays keeps its state through the load (a node that is one from the first loading
+ * frame). The fades are `ModulateAlpha`: an offscreen layer would cut the shadow at the card's frame while it fades.
+ *
+ * @param content draws the card for a target; [incoming] is false for the one leaving (silent, and holding no shared bounds).
+ */
+@Composable
+internal fun <T> ModelCrossfade(
+    target: T,
+    reduceMotion: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable (target: T, incoming: Boolean) -> Unit,
+) {
+    var shown by remember { mutableStateOf(target) }
+    var leaving by remember { mutableStateOf<T?>(null) }
+    val progress = remember { Animatable(1f) }
+    LaunchedEffect(target) {
+        if (target != shown) {
+            leaving = shown
+            shown = target
+            progress.snapTo(0f)
+            // The new card is composed and drawn once, under the old one, before the fade runs: a model's first composition can take
+            // longer than the fade itself, which would then be over before it was seen.
+            if (!reduceMotion) repeat(2) { withFrameNanos { } }
+            progress.animateTo(1f, if (reduceMotion) snap() else tween(MODEL_SWAP_MS))
+            leaving = null
+        }
+    }
+    Layout(
+        content = {
+            // One keyed loop, the leaving card first: a card that goes from arriving to leaving is moved, not made again.
+            listOfNotNull(leaving, shown).forEach { card ->
+                key(card) {
+                    Box(Modifier.fade { if (card == shown) progress.value else 1f - progress.value }) { content(card, card == shown) }
+                }
+            }
+        },
+        modifier = modifier,
+    ) { measurables, constraints ->
+        val loose = Constraints(minWidth = constraints.minWidth, maxWidth = constraints.maxWidth)
+        val placeables = measurables.map { it.measure(loose) }
+        // Leaving first (when there is one), arriving last: the height runs from the first's to the last's with the fade.
+        val height =
+            if (placeables.size > 1) {
+                lerp(placeables.first().height.toFloat(), placeables.last().height.toFloat(), progress.value).toInt()
+            } else {
+                placeables.last().height
+            }
+        layout(placeables.maxOf { it.width }, height.coerceIn(constraints.minHeight, constraints.maxHeight)) {
+            placeables.forEach { it.place(0, 0) }
+        }
+    }
+}
+
+private fun Modifier.fade(alpha: () -> Float): Modifier =
+    graphicsLayer {
+        this.alpha = alpha()
+        compositingStrategy = CompositingStrategy.ModulateAlpha
+    }

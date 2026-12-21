@@ -53,7 +53,7 @@ class SharedCardShadowTest {
     fun `a card with shared bounds is its own size and the next one follows it`() {
         inFlightScope {
             Column {
-                Box(sharedCardBounds("m").size(200.dp, 100.dp).testTag("card"))
+                Box(sharedCardBounds("m", 200.dp).size(200.dp, 100.dp).testTag("card"))
                 Box(Modifier.size(50.dp).testTag("next"))
             }
         }
@@ -71,7 +71,7 @@ class SharedCardShadowTest {
     fun `tight constraints reach the card unchanged`() {
         inFlightScope {
             Box(Modifier.size(120.dp)) {
-                Box(sharedCardBounds("m").fillMaxSize().testTag("card"))
+                Box(sharedCardBounds("m", 120.dp).fillMaxSize().testTag("card"))
             }
         }
         compose.waitForIdle()

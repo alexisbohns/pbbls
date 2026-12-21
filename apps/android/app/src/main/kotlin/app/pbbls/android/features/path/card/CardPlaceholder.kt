@@ -61,7 +61,7 @@ internal fun CardPlaceholder(
         BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.TopCenter) {
             val width = CardLayout.cardWidth(maxWidth)
             Box(
-                sharedCardBounds(momentId)
+                sharedCardBounds(momentId, width)
                     .width(width)
                     .height(width * PLACEHOLDER_ASPECT)
                     // Read in the layer: the flight's first frame shows it, before the effect lands.

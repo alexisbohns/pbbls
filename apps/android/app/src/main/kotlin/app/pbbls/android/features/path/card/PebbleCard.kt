@@ -212,8 +212,6 @@ internal fun PebbleCard(
                 { if (seed != null) MomentObjectSnapshot.from(seed, ratio) else MomentObjectSnapshot.from(detail, ratio) },
             )
         }
-    val model = resolveDrawing(spec, drawing)
-    val shelled = model.spec.wearsCardShell
     val eased by animateFloatAsState(
         targetValue = ratio ?: CardSizes.PENDING_RATIO,
         animationSpec = if (reduceMotion) snap() else tween(ASPECT_MS, easing = EaseOut),
@@ -226,114 +224,122 @@ internal fun PebbleCard(
         }
     val objectContext = rememberOpenedContext(detail, palette, soulsById, markLanding)
 
-    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        val width = CardLayout.cardWidth(maxWidth)
-        val u = width / CardLayout.U_DIVISOR
-        // The committed face, which changes only when a turn lands, so the card does not
-        // recompose through a turn's frames for this.
-        val flies = CardFlight.heldCardFlies(turn.face, printing = completion != null, leaving = leaving)
-        val area: @Composable (shown: () -> CardFace, areaModifier: Modifier) -> Unit = { shown, areaModifier ->
-            FaceArea(
-                shown = shown,
-                u = u,
-                recto = {
-                    FaceContent(inFront = shown() == CardFace.RECTO) {
-                        if (shelled) {
-                            CardRecto(detail, palette, u, ratio, photoUrl, thumbUrl, soulsById, zone = zone)
-                        } else {
-                            HeldObject(
-                                spec = spec,
-                                snapshot = snapshot,
-                                width = width,
-                                context = objectContext,
-                                drawing = drawing,
-                                // The shared bounds sit on the object, never on the area it is placed in.
-                                modifier = sharedCardBounds(detail.id, enabled = flies),
+    // A card changed elsewhere (or picked on this page) brings another model: the whole card cross-fades to it, whether it wears
+    // the classic shell or not, its height easing with the fade so the words below never jump. One model, the usual case: one card.
+    ModelCrossfade(target = spec, reduceMotion = reduceMotion, modifier = modifier.fillMaxWidth()) { shownSpec, incoming ->
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().then(if (incoming) Modifier else Modifier.clearAndSetSemantics {}),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            val shelled = resolveDrawing(shownSpec, drawing).spec.wearsCardShell
+            val width = CardLayout.cardWidth(maxWidth)
+            val u = width / CardLayout.U_DIVISOR
+            // The committed face, which changes only when a turn lands, so the card does not
+            // recompose through a turn's frames for this.
+            val flies = incoming && CardFlight.heldCardFlies(turn.face, printing = completion != null, leaving = leaving)
+            val area: @Composable (shown: () -> CardFace, areaModifier: Modifier) -> Unit = { shown, areaModifier ->
+                FaceArea(
+                    shown = shown,
+                    u = u,
+                    recto = {
+                        FaceContent(inFront = shown() == CardFace.RECTO) {
+                            if (shelled) {
+                                CardRecto(detail, palette, u, ratio, photoUrl, thumbUrl, soulsById, zone = zone)
+                            } else {
+                                HeldObject(
+                                    spec = shownSpec,
+                                    snapshot = snapshot,
+                                    width = width,
+                                    context = objectContext,
+                                    drawing = drawing,
+                                    // The shared bounds sit on the object, never on the area it is placed in.
+                                    modifier = sharedCardBounds(detail.id, width, enabled = flies),
+                                )
+                            }
+                        }
+                    },
+                    verso = { bandHeight, measureOnly ->
+                        FaceContent(inFront = shown() == CardFace.VERSO) {
+                            val face: @Composable () -> Unit = {
+                                CardVerso(
+                                    pebble,
+                                    palette,
+                                    u,
+                                    domains,
+                                    bandHeight,
+                                    measureOnly = measureOnly,
+                                    completion = completion.takeUnless { measureOnly },
+                                    printed = printed,
+                                )
+                            }
+                            if (shelled) {
+                                face()
+                            } else {
+                                // A bare object has no shell round the card, so the verso brings its own, at the object's width.
+                                SpineCardShell(
+                                    palette,
+                                    pebble.valence.polarity,
+                                    pebble.valence.intensity,
+                                    if (measureOnly) Modifier.fillMaxSize() else Modifier.padding(BARE_ROOM).fillMaxSize(),
+                                ) { face() }
+                            }
+                        }
+                    },
+                    band = {
+                        FaceContent(inFront = shown() == CardFace.VERSO, modifier = Modifier.printing(completion, PrintPart.BAND)) {
+                            CollectionBand(
+                                names = pebble.collections.map { it.name },
+                                paper = StoneTones.mixOklab(spot, if (colors.isNight) BAND_PAPER_NIGHT else BAND_PAPER, colors.stock),
+                                ink = colors.ink,
+                                edge = spot,
                             )
                         }
+                    },
+                    // A bare object's card is as tall as the object until the card is turned to its verso.
+                    fitRecto = { !shelled && turn.face == CardFace.RECTO },
+                    bareRoom = if (shelled) 0.dp else BARE_ROOM,
+                    modifier = areaModifier,
+                )
+            }
+            val faces: @Composable () -> Unit = {
+                if (reduceMotion) {
+                    Crossfade(
+                        targetState = turn.face,
+                        modifier = Modifier.turnDrag(turn, reduceMotion = true, rtl = rtl),
+                        animationSpec = tween(TURN_FADE_MS),
+                        label = "card face",
+                    ) { face ->
+                        // The outgoing face fades out silent: only the incoming one speaks.
+                        area({ face }, if (face == turn.face) Modifier else Modifier.clearAndSetSemantics {})
                     }
-                },
-                verso = { bandHeight, measureOnly ->
-                    FaceContent(inFront = shown() == CardFace.VERSO) {
-                        val face: @Composable () -> Unit = {
-                            CardVerso(
-                                pebble,
-                                palette,
-                                u,
-                                domains,
-                                bandHeight,
-                                measureOnly = measureOnly,
-                                completion = completion.takeUnless { measureOnly },
-                                printed = printed,
-                            )
-                        }
-                        if (shelled) {
-                            face()
-                        } else {
-                            // A bare object has no shell round the card, so the verso brings its own, at the object's width.
-                            SpineCardShell(
-                                palette,
-                                pebble.valence.polarity,
-                                pebble.valence.intensity,
-                                if (measureOnly) Modifier.fillMaxSize() else Modifier.padding(BARE_ROOM).fillMaxSize(),
-                            ) { face() }
-                        }
+                } else {
+                    area({ turn.front }, Modifier.turnDrag(turn, reduceMotion = false, rtl = rtl).turnLayer(turn, rtl))
+                }
+            }
+            val footer: @Composable () -> Unit = {
+                TurnFooter(turn, pebble.visibility, spot, reduceMotion, Modifier.printing(completion, PrintPart.FOOTER))
+            }
+            if (shelled) {
+                SpineCardShell(
+                    palette = palette,
+                    polarity = pebble.valence.polarity,
+                    intensity = pebble.valence.intensity,
+                    modifier =
+                        sharedCardBounds(detail.id, width, enabled = flies)
+                            .width(width)
+                            .testTag(PEBBLE_CARD_TAG),
+                ) {
+                    Column {
+                        faces()
+                        footer()
                     }
-                },
-                band = {
-                    FaceContent(inFront = shown() == CardFace.VERSO, modifier = Modifier.printing(completion, PrintPart.BAND)) {
-                        CollectionBand(
-                            names = pebble.collections.map { it.name },
-                            paper = StoneTones.mixOklab(spot, if (colors.isNight) BAND_PAPER_NIGHT else BAND_PAPER, colors.stock),
-                            ink = colors.ink,
-                            edge = spot,
-                        )
-                    }
-                },
-                // A bare object's card is as tall as the object until the card is turned to its verso.
-                fitRecto = { !shelled && turn.face == CardFace.RECTO },
-                bareRoom = if (shelled) 0.dp else BARE_ROOM,
-                modifier = areaModifier,
-            )
-        }
-        val faces: @Composable () -> Unit = {
-            if (reduceMotion) {
-                Crossfade(
-                    targetState = turn.face,
-                    modifier = Modifier.turnDrag(turn, reduceMotion = true, rtl = rtl),
-                    animationSpec = tween(TURN_FADE_MS),
-                    label = "card face",
-                ) { face ->
-                    // The outgoing face fades out silent: only the incoming one speaks.
-                    area({ face }, if (face == turn.face) Modifier else Modifier.clearAndSetSemantics {})
                 }
             } else {
-                area({ turn.front }, Modifier.turnDrag(turn, reduceMotion = false, rtl = rtl).turnLayer(turn, rtl))
-            }
-        }
-        val footer: @Composable () -> Unit = {
-            TurnFooter(turn, pebble.visibility, spot, reduceMotion, Modifier.printing(completion, PrintPart.FOOTER))
-        }
-        if (shelled) {
-            SpineCardShell(
-                palette = palette,
-                polarity = pebble.valence.polarity,
-                intensity = pebble.valence.intensity,
-                modifier =
-                    sharedCardBounds(detail.id, enabled = flies)
-                        .width(width)
-                        .testTag(PEBBLE_CARD_TAG),
-            ) {
-                Column {
+                Column(Modifier.width(width).testTag(PEBBLE_CARD_TAG)) {
                     faces()
+                    HeldObjectLeaf(turn, detail, u, zone, showWords = seed == null)
                     footer()
                 }
-            }
-        } else {
-            Column(Modifier.width(width).testTag(PEBBLE_CARD_TAG)) {
-                faces()
-                HeldObjectLeaf(turn, detail, u, zone, showWords = seed == null)
-                footer()
             }
         }
     }
