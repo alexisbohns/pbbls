@@ -118,6 +118,8 @@ class WeekCalendarViewTest {
         hostHeightDp: Float = 800f,
         withTiles: Boolean = true,
         paletteFor: (PathMoment) -> EmotionPalette? = SpineFixtureWeek.palettes,
+        entryNow: () -> WeekRollEntry = { entry },
+        settledNow: () -> (() -> Boolean) = { { true } },
     ) {
         compose.setContent {
             val base = LocalDensity.current
@@ -133,7 +135,8 @@ class WeekCalendarViewTest {
                             focusManager = LocalFocusManager.current
                             SpineWeek(
                                 hapticsOn = { true },
-                                entry = entry,
+                                entry = entryNow(),
+                                settled = settledNow(),
                                 today = today,
                                 soulsById = SpineFixtureWeek.soulsById,
                                 paletteFor = paletteFor,
@@ -371,6 +374,46 @@ class WeekCalendarViewTest {
         assertEquals(0, listState.firstVisibleItemScrollOffset)
         // A day it does draw still goes.
         assertTrue(cell(1).fetchSemanticsNode().config.contains(SemanticsActions.OnClick))
+    }
+
+    // ---- the focus, while the week changes ----------------------------------------------------------------
+
+    @Test
+    fun `a focused day line keeps the focus when the week's rows change`() {
+        var entry by mutableStateOf(WeekRollEntry(SpineFixtureWeek.weekStart, (0..3).map(::entryOn)))
+        showWeek(withTiles = false, entryNow = { entry })
+        cell(3).performClick()
+        compose.waitForIdle()
+        heading("Thursday, October 8").assertIsFocused()
+        // A moment elsewhere in the week goes: the rows are rebuilt around the same Thursday line.
+        entry = WeekRollEntry(SpineFixtureWeek.weekStart, (1..3).map(::entryOn))
+        compose.waitForIdle()
+        heading("Thursday, October 8").assertIsFocused()
+    }
+
+    @Test
+    fun `the settled asked as the scroll ends is the newest one, not the one at the tap`() {
+        var oldAsked = 0
+        var newAsked = 0
+        var settled by mutableStateOf<() -> Boolean>({
+            oldAsked++
+            true
+        })
+        showWeek(settledNow = { settled })
+        compose.mainClock.autoAdvance = false
+        cell(3).tap()
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals("the focus is not due yet", 0, oldAsked)
+        // As when the strip gains an earlier page during the scroll: the host hands over a new question.
+        settled = {
+            newAsked++
+            false
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertEquals("the question of the tap was asked", 0, oldAsked)
+        assertEquals(1, newAsked)
+        assertTrue("the line took the focus", !focused("Thursday, October 8"))
     }
 
     // ---- the reading day, in the draw -------------------------------------------------------------------

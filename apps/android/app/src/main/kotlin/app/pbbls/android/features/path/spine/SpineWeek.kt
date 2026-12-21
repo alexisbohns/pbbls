@@ -195,8 +195,11 @@ internal fun SpineWeek(
                 }
             }
         }
-    // A day line's focus, which a calendar tap moves to once the line is on screen; one per day, for this list of rows.
-    val dayFocus = remember(items) { items.rows.filterIsInstance<WeekRow.Seam>().associate { it.day.index to DayFocus() } }
+    // A day line's focus, which a calendar tap moves to once the line is on screen; one per day of the week, kept while its
+    // rows change: a line handed a new holder would lose the focus it had.
+    val dayFocus = remember { (0..6).associateWith { DayFocus() } }
+    // Read at the end of the tap's scroll: the host's page index may have moved since the tap.
+    val pageAtRest by rememberUpdatedState(settled)
 
     // The ground's phase: each day row records its height, and the row after it starts
     // the rake where it left off. Draw-time reads, so a card settling to its photo's ratio
@@ -242,7 +245,7 @@ internal fun SpineWeek(
                 scope.launch {
                     val shown = scrollToDay(listState, density, index, row, reduceMotion)
                     // A week the pager is leaving keeps off the focus: taking it would pull the pager back.
-                    if (!shown || !settled()) return@launch
+                    if (!shown || !pageAtRest()) return@launch
                     dayFocus[dayIndex]?.let { focus ->
                         runCatchingCancellable { focus.request() }
                             .onFailure { Log.w(PATH_LOG_TAG, "the day line could not take the focus", it) }
