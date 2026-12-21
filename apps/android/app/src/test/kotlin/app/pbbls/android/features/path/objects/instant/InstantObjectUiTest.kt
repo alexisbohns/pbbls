@@ -219,4 +219,31 @@ class InstantObjectUiTest {
         // The left corner holds the stamp, and nothing of the text.
         assertTrue("the stamp is on the left", inkColumns(map, 105f, 119f, 0, (20 * unit).toInt()) != null)
     }
+
+    // The window is cut 6u from the left, the top and the right: a print read right to left has the same window and paper.
+    @Test
+    fun `the photo window and the paper above the margin are the same read either way`() {
+        val snapshot = ObjectFixtures.photo(Photo.SQUARE)
+        var direction by mutableStateOf(LayoutDirection.Ltr)
+        compose.setContent {
+            PebblesTestHarness {
+                CompositionLocalProvider(LocalSnapURLCache provides null, LocalLayoutDirection provides direction) {
+                    PebblesTheme {
+                        Box(Modifier.testTag(OBJECT_HOST_TAG)) {
+                            InstantObject.Draw(snapshot, 300.dp, ObjectFixtures.context(snapshot), Modifier)
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        val ltr = compose.onNodeWithTag(OBJECT_HOST_TAG).captureToImage().toPixelMap()
+        direction = LayoutDirection.Rtl
+        compose.waitForIdle()
+        val rtl = compose.onNodeWithTag(OBJECT_HOST_TAG).captureToImage().toPixelMap()
+        val rows = (94f * ltr.width / 100f).toInt()
+        var moved = 0
+        for (y in 0 until rows) for (x in 0 until ltr.width) if (ltr[x, y] != rtl[x, y]) moved++
+        assertEquals("pixels above the margin that move", 0, moved)
+    }
 }

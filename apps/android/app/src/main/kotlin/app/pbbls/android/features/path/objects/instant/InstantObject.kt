@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -225,7 +224,10 @@ internal object InstantObject : MomentObject {
 
     // ---- The photo ----
 
-    /** The window cut into the frame: 6u from the top and the sides, 88u wide and `88u / r` tall. */
+    /**
+     * The window cut into the frame: 6u from the top and the sides, 88u wide and `88u / r` tall. The box places it at the
+     * start edge and the offset follows the layout direction, so it lies 6u from each side either way.
+     */
     @Composable
     private fun Photo(
         snapshot: MomentObjectSnapshot,
@@ -235,7 +237,7 @@ internal object InstantObject : MomentObject {
         val ratio = ObjectSizes.clampedRatio(snapshot.photoRatio)
         Box(
             Modifier
-                .absoluteOffset(u * InstantLayout.BORDER, u * InstantLayout.BORDER)
+                .offset(u * InstantLayout.BORDER, u * InstantLayout.BORDER)
                 .size(u * InstantLayout.WINDOW, u * (InstantLayout.WINDOW / ratio))
                 .clipToBounds()
                 .background(InstantPalette.PHOTO_BED)
