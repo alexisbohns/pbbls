@@ -128,16 +128,23 @@ internal class PebbleInk(
     fun fade(
         width: Float,
         height: Float,
-    ): Brush {
-        val reach = max(width, height) / 2f
-        val toward = Offset(cos(wear.light) * reach, sin(wear.light) * reach)
-        val centre = Offset(width / 2f, height / 2f)
-        return Brush.linearGradient(
-            colors = listOf(Color.White.copy(alpha = 0f), Color.White.copy(alpha = PebbleMarkGeometry.PRESSURE_LOSS)),
-            start = centre - toward,
-            end = centre + toward,
-        )
-    }
+    ): Brush = inkFade(wear, width, height)
+}
+
+/** The gradient of ink the side [wear] pressed less loses, over a `width` × `height` mark. */
+internal fun inkFade(
+    wear: PebbleMarkWear,
+    width: Float,
+    height: Float,
+): Brush {
+    val reach = max(width, height) / 2f
+    val toward = Offset(cos(wear.light) * reach, sin(wear.light) * reach)
+    val centre = Offset(width / 2f, height / 2f)
+    return Brush.linearGradient(
+        colors = listOf(Color.White.copy(alpha = 0f), Color.White.copy(alpha = PebbleMarkGeometry.PRESSURE_LOSS)),
+        start = centre - toward,
+        end = centre + toward,
+    )
 }
 
 /** The print for a pebble: the seal's, in paper's inks, cut-outs white for the multiply the mark is laid with. */
@@ -227,24 +234,32 @@ internal fun DrawScope.drawInkWear(
     fade: Brush,
     width: Float,
     height: Float,
+) = drawInkWear(ink.wear, ink.noise, fade, width, height)
+
+/** [drawInkWear] for any ink: the [wear] and [noise] of a moment's mark, and the [fade] built for it by [inkFade]. */
+internal fun DrawScope.drawInkWear(
+    wear: PebbleMarkWear,
+    noise: ImageBitmap,
+    fade: Brush,
+    width: Float,
+    height: Float,
 ) {
     val reach = max(width, height) / 2f
     val centre = Offset(width / 2f, height / 2f)
     drawRect(brush = fade, topLeft = centre - Offset(reach, reach), size = Size(2 * reach, 2 * reach))
-    val wear = ink.wear
     withTransform({
         translate(centre.x, centre.y)
         rotate(QUARTER_TURN * wear.quarterTurns, Offset.Zero)
         if (wear.mirrored) scale(-1f, 1f, Offset.Zero)
     }) {
         val side = (2 * reach).toInt().coerceAtLeast(1)
-        drawImage(ink.noise, dstOffset = IntOffset(-side / 2, -side / 2), dstSize = IntSize(side, side))
+        drawImage(noise, dstOffset = IntOffset(-side / 2, -side / 2), dstSize = IntSize(side, side))
         val blotch = BLOTCH_SCALE * side
         val dx = if (wear.quadrant % 2 == 0) -blotch / 4 else blotch / 4
         val dy = if (wear.quadrant < 2) -blotch / 4 else blotch / 4
         // Half strength: the doubled pits would read as flecks of snow, not wear.
         drawImage(
-            ink.noise,
+            noise,
             dstOffset = IntOffset(dx - blotch / 2, dy - blotch / 2),
             dstSize = IntSize(blotch, blotch),
             alpha = BLOTCH_STRENGTH,

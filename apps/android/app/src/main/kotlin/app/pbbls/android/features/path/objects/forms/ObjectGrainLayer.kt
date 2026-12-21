@@ -60,13 +60,15 @@ fun rememberObjectGrain(kind: ObjectGrain): ObjectGrainSet? =
  * Draws [kind]'s grain over the scope's bounds (or inside [clip], in the scope's coordinates): [grain]'s tile repeated
  * at the dp size iOS draws it, tinted [grainInk] (dimmed at [night], as the material under it), at the kind's opacity
  * and blend (kraft multiplies); then kraft's lighter hairs, tinted [ObjectMaterials.KRAFT_LIGHT], over that. Nothing is
- * allocated here: draw it inside the object's one layer ([objectRaster]), over the material.
+ * allocated here: draw it inside the object's one layer ([objectRaster]), over the material. [strength] scales both
+ * opacities (a card lays its grain at 85 %, as iOS's `.opacity(0.85)` rides each layer, not their group).
  */
 fun DrawScope.drawObjectGrain(
     kind: ObjectGrain,
     grain: ObjectGrainSet,
     clip: Path?,
     night: Boolean,
+    strength: Float = 1f,
 ) {
     // One tile is TILE / SCALE dp on screen, as on iOS: the scale carries the tile's px to this density's.
     val scale = density / ObjectGrainTiles.SCALE
@@ -76,7 +78,7 @@ fun DrawScope.drawObjectGrain(
             drawRect(
                 brush = grain.darkBrush,
                 size = area / scale,
-                alpha = ObjectGrainTiles.opacity(kind),
+                alpha = ObjectGrainTiles.opacity(kind) * strength,
                 colorFilter = ColorFilter.tint(grainInk(kind).dimmed(night), BlendMode.SrcIn),
                 blendMode = if (ObjectGrainTiles.multiplies(kind)) BlendMode.Multiply else BlendMode.SrcOver,
             )
@@ -84,7 +86,7 @@ fun DrawScope.drawObjectGrain(
                 drawRect(
                     brush = light,
                     size = area / scale,
-                    alpha = ObjectGrainTiles.lightOpacity(kind),
+                    alpha = ObjectGrainTiles.lightOpacity(kind) * strength,
                     colorFilter = ColorFilter.tint(ObjectMaterials.KRAFT_LIGHT.dimmed(night), BlendMode.SrcIn),
                 )
             }
@@ -96,18 +98,19 @@ fun DrawScope.drawObjectGrain(
 /**
  * A material's grain laid over it: the kind's tile in its ink, tiled, at its opacity and blend, and kraft's lighter
  * hairs over that. Hidden from TalkBack; put it inside the material's shape, in the object's one layer. Draws nothing
- * when the tile could not be made.
+ * when the tile could not be made. [strength] scales its opacity ([drawObjectGrain]).
  */
 @Composable
 fun ObjectGrainLayer(
     kind: ObjectGrain,
     night: Boolean,
     modifier: Modifier = Modifier,
+    strength: Float = 1f,
 ) {
     val grain = rememberObjectGrain(kind)
     Box(
         modifier
             .clearAndSetSemantics { }
-            .drawBehind { if (grain != null) drawObjectGrain(kind, grain, clip = null, night = night) },
+            .drawBehind { if (grain != null) drawObjectGrain(kind, grain, clip = null, night = night, strength = strength) },
     )
 }

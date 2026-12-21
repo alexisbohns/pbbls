@@ -174,4 +174,33 @@ class ObjectCastShadowsTest {
         }
         assertTrue("at 8 px the wide shadow is darker", pixels("wide")[50, 78].red < pixels("narrow")[50, 78].red)
     }
+
+    @Test
+    fun `a soft shadow of a stroke follows the stroke, in its own colour, offset and blurred`() {
+        compose.setContent {
+            Box(Modifier.size(100.dp).background(Color.White).testTag("stroke")) {
+                Canvas(Modifier.size(100.dp)) {
+                    val line =
+                        Path().apply {
+                            moveTo(20f, 30f)
+                            lineTo(80f, 30f)
+                        }
+                    drawSoftShadow(
+                        line,
+                        Color.Black,
+                        sigma = 2f,
+                        dx = 0f,
+                        dy = 10f,
+                        stroke =
+                            androidx.compose.ui.graphics.drawscope
+                                .Stroke(6f),
+                    )
+                }
+            }
+        }
+        val map = pixels("stroke")
+        assertTrue("under the stroke, moved 10 down: ${map[50, 40].red}", map[50, 40].red < 0.2f)
+        assertEquals("where the stroke itself lies, nothing: only its shadow is drawn", 1f, map[50, 30].red, 0.05f)
+        assertEquals("beyond the line's end the shadow stops", 1f, map[10, 40].red, 0.05f)
+    }
 }

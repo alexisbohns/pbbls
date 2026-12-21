@@ -4,9 +4,11 @@ import android.graphics.BlurMaskFilter
 import android.graphics.Matrix
 import android.graphics.Paint
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -114,13 +116,44 @@ fun DrawScope.drawObjectCastShadows(
             val paint =
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = cast.copy(alpha = cast.alpha * layer.opacity).toArgb()
-                    if (!layer.isContact) {
-                        val sigma = layer.radius * u
-                        val radius = ((sigma - SKIA_SIGMA_OFFSET) / SKIA_SIGMA_PER_RADIUS).coerceAtLeast(MIN_BLUR_RADIUS_PX)
-                        maskFilter = BlurMaskFilter(radius, BlurMaskFilter.Blur.NORMAL)
-                    }
+                    if (!layer.isContact) maskFilter = blurFor(layer.radius * u)
                 }
             canvas.nativeCanvas.drawPath(path, paint)
         }
     }
+}
+
+/** The mask filter of a Gaussian blur of [sigma] pixels (SwiftUI's `.shadow(radius:)`). */
+private fun blurFor(sigma: Float): BlurMaskFilter {
+    val radius = ((sigma - SKIA_SIGMA_OFFSET) / SKIA_SIGMA_PER_RADIUS).coerceAtLeast(MIN_BLUR_RADIUS_PX)
+    return BlurMaskFilter(radius, BlurMaskFilter.Blur.NORMAL)
+}
+
+/**
+ * The soft shadow of one small part (a ring, an eyelet, a strand of string) in its own [color]: [path] moved by [dx], [dy],
+ * blurred by [sigma] pixels, filled or, with [stroke], stroked as the part is (width, round caps and joins). SwiftUI's
+ * `.shadow(color:radius:x:y:)` on that part. Draw it before the part, inside the object's one layer.
+ */
+fun DrawScope.drawSoftShadow(
+    path: Path,
+    color: Color,
+    sigma: Float,
+    dx: Float,
+    dy: Float,
+    stroke: Stroke? = null,
+) {
+    val shadow = android.graphics.Path(path.asAndroidPath())
+    shadow.offset(dx, dy)
+    val paint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color.toArgb()
+            maskFilter = blurFor(sigma)
+            if (stroke != null) {
+                style = Paint.Style.STROKE
+                strokeWidth = stroke.width
+                strokeCap = Paint.Cap.ROUND
+                strokeJoin = Paint.Join.ROUND
+            }
+        }
+    drawIntoCanvas { it.nativeCanvas.drawPath(shadow, paint) }
 }
