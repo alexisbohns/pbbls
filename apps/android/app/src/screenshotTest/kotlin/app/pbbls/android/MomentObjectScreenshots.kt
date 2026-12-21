@@ -203,6 +203,89 @@ fun TelegramEdgeCases() {
     }
 }
 
+private val cassette: MomentObject = requireNotNull(MomentObjectDrawings.of(MomentObjects.CASSETTE))
+
+/** The cassette's tapes: a voice alone, three people on a joyful pebble, eight on a peaceful one, and before it is a pebble. */
+@PreviewTest
+@Preview(name = "paper", showBackground = true)
+@Preview(name = "night", showBackground = true, uiMode = UI_MODE_NIGHT_YES)
+@PreviewFrench
+@Composable
+fun CassetteTapes() {
+    PebblesTheme {
+        Column {
+            ObjectPreview(cassette, ObjectFixtures.noPhotoVoice())
+            ObjectPreview(
+                cassette,
+                ObjectFixtures.voice(
+                    1,
+                    "Sunday rehearsal",
+                    souls = 3,
+                    positiveness = 1,
+                    emotion = "joyful",
+                    glyphFrom = "Forest walk, all of us",
+                ),
+            )
+            ObjectPreview(
+                cassette,
+                ObjectFixtures.voice(
+                    2,
+                    "The whole choir at once",
+                    souls = 8,
+                    positiveness = 0,
+                    emotion = "peaceful",
+                    glyphFrom = "Mara on the seawall",
+                ),
+            )
+            ObjectPreview(cassette, ObjectFixtures.noPhotoVoice(pebble = false))
+        }
+    }
+}
+
+/** The cassette's edges: no title, the longest title, an emoji title, no glyph, a Hebrew title, and the tape opened. */
+@PreviewTest
+@Preview(name = "paper", showBackground = true)
+@Preview(name = "night", showBackground = true, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun CassetteEdgeCases() {
+    PebblesTheme {
+        Column {
+            ObjectPreview(cassette, ObjectFixtures.voice(3, null, souls = 8))
+            ObjectPreview(
+                cassette,
+                ObjectFixtures.voice(
+                    8,
+                    ObjectFixtures.LONG_TITLE,
+                    souls = 8,
+                    positiveness = 1,
+                    emotion = "joyful",
+                    glyphFrom = "Forest walk, all of us",
+                ),
+            )
+            ObjectPreview(
+                cassette,
+                ObjectFixtures.voice(9, "🎉🎉🎉", souls = 2, positiveness = 1, emotion = "joyful", glyphFrom = "Forest walk, all of us"),
+            )
+            ObjectPreview(
+                cassette,
+                ObjectFixtures.voice(4, "Bruno snoring", souls = 1, positiveness = 0, emotion = "peaceful", glyphFrom = null),
+            )
+            ObjectPreview(
+                cassette,
+                ObjectFixtures.voice(
+                    5,
+                    "חזרה של יום ראשון",
+                    souls = 3,
+                    positiveness = 1,
+                    emotion = "joyful",
+                    glyphFrom = "Forest walk, all of us",
+                ),
+            )
+            ObjectPreview(cassette, ObjectFixtures.noPhotoVoice(), MomentObjectForm.OPENED)
+        }
+    }
+}
+
 /** The pebble's forms (the ink stamp, the postmark, the laid stone), on paper and on kraft, as the lab's Forms section draws them. */
 @PreviewTest
 @Preview(name = "paper", showBackground = true)

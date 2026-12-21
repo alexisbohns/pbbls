@@ -133,7 +133,10 @@ internal object ObjectFixtures {
         emotion: String = "peaceful",
     ): MomentObjectSnapshot = snapshot(20 + id, name, null, positiveness, 2, emotion, SAID_NO, souls, excerpt = MomentExcerpt.make(note))
 
-    /** A moment with a voice (the cassette's), and a photo when given (a cassette refuses it). Ids from 30. */
+    /**
+     * A moment with a voice (the cassette's), and a photo when given (a cassette refuses it). Ids from 30. [glyphFrom] is the
+     * title of the fixture week's moment whose glyph this one wears; null leaves the pebble without a glyph.
+     */
     fun voice(
         id: Int,
         name: String?,
@@ -141,7 +144,8 @@ internal object ObjectFixtures {
         photo: Photo? = null,
         positiveness: Int = -1,
         emotion: String = "sad",
-    ): MomentObjectSnapshot = snapshot(30 + id, name, photo, positiveness, 2, emotion, GRANDMA, souls, hasVoice = true)
+        glyphFrom: String? = GRANDMA,
+    ): MomentObjectSnapshot = snapshot(30 + id, name, photo, positiveness, 2, emotion, glyphFrom, souls, hasVoice = true)
 
     /** An emoji-only title. Id 13. */
     val emojiTitle: MomentObjectSnapshot = snapshot(13, "🎉🎉🎉", Photo.LANDSCAPE, 1, 2, "joyful", FOREST, 2)
