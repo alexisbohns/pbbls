@@ -344,6 +344,10 @@
     <string name="settings_home_layout_bento">Bento</string>
     <string name="settings_home_stones">Formes de galet</string>
     <string name="settings_home_footer">Les actions rapides en haut de l\'accueil, sur ce téléphone.</string>
+    <string name="settings_path_section">Chemin</string>
+    <string name="settings_path_layout">Disposition</string>
+    <string name="settings_path_layout_rail">Avec le rail</string>
+    <string name="settings_path_layout_open">Sans rail</string>
     <string name="settings_haptics_section">Retours haptiques</string>
     <string name="settings_haptics_vibrations">Vibrations</string>
     <string name="settings_haptics_footer">Toutes les vibrations de Pebbles, sur ce téléphone.</string>

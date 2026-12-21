@@ -68,6 +68,7 @@ fun SettingsScreen(
                 hapticsOn = viewModel.hapticsOn,
                 shortcutsLayout = viewModel.shortcutsLayout,
                 shortcutsStones = viewModel.shortcutsStones,
+                pathLayout = viewModel.pathLayout,
             ),
         actions =
             remember(viewModel, onSignOut, onOpenCrisisResources) {
@@ -78,6 +79,7 @@ fun SettingsScreen(
                     onUseWallpaperColorsChange = viewModel::onUseWallpaperColorsChange,
                     onShortcutsLayoutChange = viewModel::onShortcutsLayoutChange,
                     onShortcutsStonesChange = viewModel::onShortcutsStonesChange,
+                    onPathLayoutChange = viewModel::onPathLayoutChange,
                     onHapticsChange = viewModel::onHapticsChange,
                     onDisplayNameChange = viewModel::onDisplayNameChange,
                     onHandleChange = viewModel::onHandleChange,

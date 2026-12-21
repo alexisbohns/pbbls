@@ -12,6 +12,8 @@ import app.pbbls.android.core.data.DisplayPreferences
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
+import app.pbbls.android.core.data.PathLayout
+import app.pbbls.android.core.data.PathPreferences
 import app.pbbls.android.core.data.PathStatsServicing
 import app.pbbls.android.core.data.PathWrapServicing
 import app.pbbls.android.core.data.SnapAspectCache
@@ -161,6 +163,7 @@ class PathViewModel
         private val wraps: PathWrapServicing,
         private val display: DisplayPreferences,
         private val haptics: HapticsPreference,
+        private val pathPreferences: PathPreferences,
         /** What another tab asks the Path to show on arrival: Home's week tap (#1383 D10). */
         private val tabIntents: TabIntents,
         /**
@@ -186,6 +189,12 @@ class PathViewModel
          * the preference's Compose state, read at each vibration: a change in Settings applies at once.
          */
         val hapticsOn: Boolean get() = haptics.isOn
+
+        /**
+         * How the Path lays a week out (iOS `PathLayout`): a getter on the preference's Compose state,
+         * like [hapticsOn], so a change in Settings applies at once.
+         */
+        val pathLayout: PathLayout get() = pathPreferences.layout
 
         private var entries: List<WeekRollEntry> = emptyList()
         private var strip: Strip? = null
