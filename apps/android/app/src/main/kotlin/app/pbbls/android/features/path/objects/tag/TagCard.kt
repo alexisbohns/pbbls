@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -53,16 +52,20 @@ import app.pbbls.android.features.path.objects.forms.PebbleMark
 import app.pbbls.android.features.path.objects.forms.PebbleMarkGeometry
 import app.pbbls.android.features.path.objects.forms.PebbleMarkNoise
 import app.pbbls.android.features.path.objects.forms.PebbleMarkWear
+import app.pbbls.android.features.path.objects.forms.ShownLines
 import app.pbbls.android.features.path.objects.forms.SoftShadow
+import app.pbbls.android.features.path.objects.forms.boundedLines
 import app.pbbls.android.features.path.objects.forms.drawInkWear
 import app.pbbls.android.features.path.objects.forms.drawObjectCastShadows
 import app.pbbls.android.features.path.objects.forms.drawObjectGrain
 import app.pbbls.android.features.path.objects.forms.drawSoftShadow
 import app.pbbls.android.features.path.objects.forms.inkFade
 import app.pbbls.android.features.path.objects.forms.multiplied
+import app.pbbls.android.features.path.objects.forms.objectAutoSize
 import app.pbbls.android.features.path.objects.forms.rememberObjectGrain
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.ObjectGrain
+import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -416,6 +419,7 @@ internal object TagCard {
         direction: LayoutDirection,
     ) {
         val density = LocalDensity.current
+        val shown = remember { ShownLines() }
         val wear = remember(snapshot.stoneSeed) { PebbleMarkWear(snapshot.stoneSeed) }
         val noise = remember(snapshot.stoneSeed) { PebbleMarkNoise.image(snapshot.stoneSeed) }
         // The struck ink is one modifier, kept: the landing recomposes the card every frame and must not rebuild its cache.
@@ -441,7 +445,8 @@ internal object TagCard {
                     val titleSize = sp(TagAssembly.TITLE)
                     Text(
                         title,
-                        modifier = Modifier.layoutId(TITLE_ID),
+                        // Held to the lines it shows: another script's taller line must not push the people and the note down.
+                        modifier = Modifier.layoutId(TITLE_ID).boundedLines(shown, TITLE_LINE_HEIGHT, ObjectType.HAND_ASCENT),
                         style =
                             ObjectType.hand(titleSize).merge(
                                 TextStyle(
@@ -455,11 +460,15 @@ internal object TagCard {
                         color = TagPalette.TITLE,
                         maxLines = TITLE_LINES,
                         overflow = TextOverflow.Ellipsis,
+                        // As fine a grid as the hand asks (a step of 0.05sp), landing on the full size.
+                        onTextLayout = { shown.result = it },
                         autoSize =
-                            TextAutoSize.StepBased(
-                                minFontSize = titleSize * TITLE_MIN_SCALE,
-                                maxFontSize = titleSize,
-                                stepSize = TITLE_STEP,
+                            objectAutoSize(
+                                titleSize,
+                                TITLE_MIN_SCALE,
+                                ceil(
+                                    titleSize.value * (1f - TITLE_MIN_SCALE) / TITLE_STEP.value,
+                                ).toInt(),
                             ),
                     )
                     ObjectPeopleLine(

@@ -25,10 +25,14 @@ import app.pbbls.android.core.data.LocalSnapURLCache
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.OBJECT_HOST_TAG
+import app.pbbls.android.features.path.objects.SCRIPT_CASES
 import app.pbbls.android.features.path.objects.assertObjectStable
 import app.pbbls.android.features.path.objects.forms.ObjectSpeech
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.ObjectSoul
+import app.pbbls.android.features.path.objects.renderOne
+import app.pbbls.android.features.path.objects.renderScripts
+import app.pbbls.android.features.path.objects.textBands
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import org.junit.Assert.assertEquals
@@ -348,6 +352,32 @@ class TagObjectUiTest {
 
     @Test
     fun `two-line people, a long french title, a note, with a square photo`() = assertTextKeepsToItself(crowded(FRENCH, true, Photo.SQUARE))
+
+    @Test
+    fun `a title in another script keeps the note in place, or wraps and leaves the emotion alone`() {
+        val maps = compose.renderScripts(TagObject, lone)
+        val lines = maps.map { it.textBands(rows = 104f..176f, across = 3f..95f) }
+        val control = lines.first()
+        assertEquals("the control has a title, two lines of note and the emotion", 4, control.size)
+        for ((case, bands) in SCRIPT_CASES.zip(lines)) {
+            val emotion = bands.last()
+            val note = bands[bands.size - 2]
+            assertTrue("${case.name}: the note ends clear of the emotion ($note, $emotion)", note.endInclusive < emotion.start - 0.5f)
+            // A title that fits on one line leaves the note where a Latin one does; a longer one wraps (as any would).
+            if (bands.size == control.size) assertEquals("${case.name}: the note stays", control[1].start, bands[1].start, 0.8f)
+        }
+    }
+
+    @Test
+    fun `a long Latin title on a tag with people and no note leaves a gap before the people`() {
+        val base = ObjectFixtures.words(1, ObjectFixtures.LONG_TITLE, null, souls = 3)
+        val map = compose.renderOne(TagObject, base)
+        val bands = map.textBands(rows = 104f..176f, across = 3f..95f)
+        assertEquals("three title lines, the people and the emotion", 5, bands.size)
+        val people = bands[3]
+        val thirdLine = bands[2]
+        assertTrue("the people start below the title's third line ($thirdLine, $people)", people.start > thirdLine.endInclusive + 0.5f)
+    }
 
     private companion object {
         const val FRENCH = "Le dîner chez les voisins au bord du port avec tout le monde et les enfants"
