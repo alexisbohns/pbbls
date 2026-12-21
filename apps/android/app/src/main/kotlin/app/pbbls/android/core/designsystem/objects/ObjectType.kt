@@ -23,6 +23,12 @@ import app.pbbls.android.core.designsystem.ysabeauAt
  * narrower.
  */
 object ObjectType {
+    /** Caveat's ascent as a multiple of its size, read from the font file: where its first baseline lies in a line. */
+    const val HAND_ASCENT = 0.96f
+
+    /** Inclusive Sans's ascent as a multiple of its size, read from the font file. */
+    const val CAPS_ASCENT = 0.95f
+
     /** The heaviest cut of the system mono. */
     private const val MONO_MAX_WEIGHT = 800
 

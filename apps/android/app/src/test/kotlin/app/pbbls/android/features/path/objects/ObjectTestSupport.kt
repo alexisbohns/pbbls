@@ -7,10 +7,14 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -23,6 +27,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import app.pbbls.android.ObjectFixtures
 import app.pbbls.android.core.data.LocalSnapURLCache
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
@@ -103,4 +108,93 @@ internal fun ComposeContentTestRule.assertObjectStable(
         assertEquals("$name: same height", reference.bottom - reference.top, bounds.bottom - bounds.top)
         assertEquals("$name: same top", reference.top, bounds.top)
     }
+}
+
+/** A title and the names of three people, in a script the object's hand and caps have no glyphs for (Latin first, as the control). */
+internal class ScriptCase(
+    val name: String,
+    val title: String,
+    val people: List<String>,
+)
+
+internal val SCRIPT_CASES: List<ScriptCase> =
+    listOf(
+        ScriptCase("latin", "Sunday rehearsal", listOf("Mara", "Elio", "Nadia")),
+        ScriptCase("arabic", "جلسة يوم الأحد", listOf("مريم", "إلياس", "نادية")),
+        ScriptCase("hebrew", "חזרה של יום ראשון", listOf("מרים", "אליהו", "נעמי")),
+        ScriptCase("japanese", "日曜日のリハーサル", listOf("まり", "えりお", "なでぃあ")),
+        ScriptCase("thai", "ซ้อมวันอาทิตย์", listOf("มารีย์", "เอลีโอ", "นาเดีย")),
+    )
+
+/**
+ * [base] drawn by [model] with each of [SCRIPT_CASES]'s title and names in turn, in one composition (a rule takes one
+ * `setContent`), as the captured pixels. Souls come from the snapshot (the context has none of its own).
+ */
+internal fun ComposeContentTestRule.renderScripts(
+    model: MomentObject,
+    base: MomentObjectSnapshot,
+    width: Dp = 300.dp,
+): List<PixelMap> {
+    var current by mutableStateOf(base)
+    setContent {
+        PebblesTestHarness {
+            CompositionLocalProvider(LocalSnapURLCache provides null) {
+                PebblesTheme {
+                    Box(Modifier.testTag(OBJECT_HOST_TAG)) {
+                        model.Draw(current, width, ObjectFixtures.context(current).copy(soulsById = emptyMap()), Modifier)
+                    }
+                }
+            }
+        }
+    }
+    return SCRIPT_CASES.map { case ->
+        current =
+            base.copy(name = case.title, souls = base.souls.mapIndexed { i, soul -> soul.copy(name = case.people[i % case.people.size]) })
+        waitForIdle()
+        onNodeWithTag(OBJECT_HOST_TAG).captureToImage().toPixelMap()
+    }
+}
+
+/** The rows, in object units (a hundredth of the width), where [across] holds a pixel that [ink] calls text: one range per line. */
+internal fun PixelMap.textBands(
+    rows: ClosedFloatingPointRange<Float>,
+    across: ClosedFloatingPointRange<Float>,
+    ink: (Color) -> Boolean = { (it.red + it.green + it.blue) / 3f < 0.5f },
+): List<ClosedFloatingPointRange<Float>> {
+    val unit = width / 100f
+    val bands = ArrayList<ClosedFloatingPointRange<Float>>()
+    var start = -1
+    val to = minOf((rows.endInclusive * unit).toInt(), height)
+    for (y in (rows.start * unit).toInt()..to) {
+        val hit =
+            y < to &&
+                (((across.start * unit).toInt()) until ((across.endInclusive * unit).toInt().coerceAtMost(width))).any { ink(this[it, y]) }
+        if (hit && start < 0) start = y
+        if (!hit && start >= 0) {
+            bands += (start / unit)..(y / unit)
+            start = -1
+        }
+    }
+    return bands
+}
+
+/** [snapshot] drawn by [model] at [width] with the lab's context for it, as the captured pixels. */
+internal fun ComposeContentTestRule.renderOne(
+    model: MomentObject,
+    snapshot: MomentObjectSnapshot,
+    width: Dp = 300.dp,
+): PixelMap {
+    setContent {
+        PebblesTestHarness {
+            CompositionLocalProvider(LocalSnapURLCache provides null) {
+                PebblesTheme {
+                    Box(Modifier.testTag(OBJECT_HOST_TAG)) {
+                        model.Draw(snapshot, width, ObjectFixtures.context(snapshot), Modifier)
+                    }
+                }
+            }
+        }
+    }
+    waitForIdle()
+    return onNodeWithTag(OBJECT_HOST_TAG).captureToImage().toPixelMap()
 }
