@@ -3,6 +3,7 @@ package app.pbbls.android.ui
 import android.provider.Settings
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -110,6 +111,8 @@ class BackTest : AppUiTest() {
         moments.path = listOf(UiFixtures.pathMoment(happenedAt = UiFixtures.thisWeek()))
         moments.moments = mapOf("moment-1" to UiFixtures.momentDetail())
         onPath()
+        // The first load may wait for the grain tiles of the weeks (up to 300 ms, off the main thread): the rows come after it.
+        compose.waitUntil(ROWS_TIMEOUT_MS) { compose.onAllNodesWithTag(JourneyTags.PATH_PEBBLE_ROW).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag(JourneyTags.PATH_PEBBLE_ROW).performClick()
         compose.onNodeWithContentDescription(string(R.string.more_actions_a11y)).performClick()
         onText(R.string.edit_pebble_title).performClick()
@@ -176,5 +179,9 @@ class BackTest : AppUiTest() {
         pressBack()
 
         onYou().assertIsDisplayed()
+    }
+
+    private companion object {
+        const val ROWS_TIMEOUT_MS = 5_000L
     }
 }

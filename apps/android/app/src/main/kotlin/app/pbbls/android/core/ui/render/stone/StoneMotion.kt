@@ -94,7 +94,7 @@ internal object StoneMotion {
         const val DIP_SCALE = .9f
 
         /**
-         * What a moment's object gives under a finger instead: a tenth of the stone's dip, held while pressed (no
+         * What a moment's object gives under a finger instead: a fifth of the stone's dip, held while pressed (no
          * ripple, no rectangle). The stone's .9 would take 30 dp off a column-wide object, which reads as a jump, not a touch.
          */
         const val OBJECT_SCALE = .98f

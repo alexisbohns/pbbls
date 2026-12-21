@@ -305,7 +305,7 @@ private fun stoneScrollOffset(
     return -(viewport / 2 - centre)
 }
 
-/** One row of the week's list; [key] is the lazy key, and the class the content type. */
+/** One row of the week's list; [key] is the lazy key, and [contentType] what a recycled slot is reused by (the class; for a moment, its object). */
 internal sealed interface WeekRow {
     val key: Any
 

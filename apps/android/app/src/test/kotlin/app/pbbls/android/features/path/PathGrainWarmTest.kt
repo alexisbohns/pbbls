@@ -9,10 +9,12 @@ import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.SnapBoundsDecoder
 import app.pbbls.android.core.data.SnapURLCache
 import app.pbbls.android.core.data.SnapUrls
+import app.pbbls.android.core.data.TabIntent
 import app.pbbls.android.core.data.TabIntents
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.features.path.objects.forms.ObjectGrainTiles
 import app.pbbls.android.features.path.objects.logic.ObjectGrain
+import app.pbbls.android.features.path.strip.PathPage
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
 import app.pbbls.android.testing.FakePathStatsService
@@ -28,6 +30,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -57,6 +60,7 @@ class PathGrainWarmTest {
     private fun viewModel(
         path: List<PathMoment>,
         defaultDispatcher: CoroutineDispatcher = mainDispatcherRule.dispatcher,
+        tabIntents: TabIntents = TabIntents(),
     ) = PathViewModel(
         FakeMomentReadService(path = path),
         FakePathStatsService(),
@@ -67,7 +71,7 @@ class PathGrainWarmTest {
         DisplayPreferences(inMemorySettings()),
         HapticsPreference(inMemorySettings()),
         PathPreferences(inMemorySettings()),
-        TabIntents(),
+        tabIntents,
         PathChanges(),
         defaultDispatcher,
         snapAspect(),
@@ -154,5 +158,31 @@ class PathGrainWarmTest {
             advanceUntilIdle()
 
             assertTrue(viewModel.uiState.value is PathUiState.Content)
+        }
+
+    @Test
+    fun `a week asked from home while the first load waits for the tiles is not lost`() =
+        runTest {
+            val old = UiFixtures.pathMoment(id = "old", happenedAt = now.minusWeeks(3))
+            val current = UiFixtures.pathMoment(id = "new", happenedAt = now)
+            val stuck =
+                object : CoroutineDispatcher() {
+                    override fun dispatch(
+                        context: CoroutineContext,
+                        block: Runnable,
+                    ) = Unit
+                }
+            val tabIntents = TabIntents()
+            val viewModel = viewModel(listOf(current, old), defaultDispatcher = stuck, tabIntents = tabIntents)
+            // The load is in, parked on the warm-up that never ends: nothing is on screen yet.
+            runCurrent()
+            assertTrue(viewModel.uiState.value is PathUiState.Loading)
+
+            val oldWeek = WeekRollBuilder.weekStart(old.happenedAt.atZoneSameInstant(java.time.ZoneId.systemDefault()).toLocalDate())
+            tabIntents.post(TabIntent.FocusWeek(oldWeek))
+            viewModel.onResumed()
+            advanceUntilIdle()
+
+            assertEquals(PathPage.Week(oldWeek), (viewModel.uiState.value as PathUiState.Content).focus)
         }
 }

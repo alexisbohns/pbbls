@@ -351,6 +351,11 @@ class PathViewModel
                 onSuccess = { (built, loadedSouls, loadedStrip) ->
                     entries = built
                     refreshGrains()
+                    // First load only: with nothing on screen yet, the first rows find their tiles made. A warm-up that is
+                    // slow or never ends holds nothing up past the cap. This is the only suspension here and must stay
+                    // before everything below: a Home week asked during it (`onResumed` parks it in `pendingWeek`, as
+                    // `isLoaded` is still false) is read by the block below, so nothing after this line may pause.
+                    if (!isLoaded) withTimeoutOrNull(GRAIN_WAIT_MS) { grainJob?.join() }
                     soulsById = loadedSouls
                     // Offline, the device's last strip stands in for one that never loaded (spec §7.1).
                     if (loadedStrip != null) {
@@ -372,9 +377,6 @@ class PathViewModel
                     val posted = pendingWeek?.let { PathPage.Week(it) }?.takeIf { it in pages }
                     pendingWeek = null
                     focus = requested ?: posted ?: PathPages.refocused(pages, focus, today)
-                    // First load only: with nothing on screen yet, the first rows find their tiles made. A warm-up that is
-                    // slow or never ends holds nothing up past the cap.
-                    if (!isLoaded) withTimeoutOrNull(GRAIN_WAIT_MS) { grainJob?.join() }
                     hasFailed = false
                     isLoaded = true
                 },
