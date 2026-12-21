@@ -25,6 +25,7 @@ import app.pbbls.android.core.data.LocalSnapURLCache
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.objects.CassettePalette
 import app.pbbls.android.core.model.EmotionPalette
+import app.pbbls.android.core.ui.render.stone.BLANK_STONE_PALETTE
 import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.OBJECT_HOST_TAG
 import app.pbbls.android.features.path.objects.assertObjectStable
@@ -245,15 +246,108 @@ class CassetteObjectUiTest {
     fun `the title and the date follow the reader and the side letter does not`() {
         val (ltr, rtl) = bothWays(rehearsal)
         val unit = ltr.width / 100f
-        // The date row (labelled 14 to 18u): left to right it ends at the trailing edge of the writing, right to left it starts at the leading.
-        val dateLtr = columns(ltr, 14.8f..18.5f, 10f..94f, ::dark)
-        val dateRtl = columns(rtl, 14.8f..18.5f, 10f..94f, ::dark)
+        // The date row (its ink lies between 18 and 21u, under the title's): left to right it ends at the trailing edge of the writing, right to left it starts at the leading.
+        val dateLtr = columns(ltr, 16f..21f, 10f..94f, ::dark)
+        val dateRtl = columns(rtl, 16f..21f, 10f..94f, ::dark)
         assertTrue("left to right the date ends on the right (${dateLtr.last() / unit}u)", dateLtr.last() > 80f * unit)
         assertTrue("right to left the date starts on the left (${dateRtl.first() / unit}u)", dateRtl.first() < 25f * unit)
         // The "A" stays at the left in both.
         val sideLtr = columns(ltr, 6.5f..13f, 9f..16f, ::dark)
         val sideRtl = columns(rtl, 6.5f..13f, 9f..16f, ::dark)
         assertEquals("the side letter's ink is the same", sideLtr, sideRtl)
+    }
+
+    /** Dark pixels (the date's ink, the glass) inside [rows] × [across], in shell units. */
+    private fun inked(
+        map: PixelMap,
+        rows: ClosedFloatingPointRange<Float>,
+        across: ClosedFloatingPointRange<Float>,
+    ): Int {
+        val unit = map.width / 100f
+        var count = 0
+        for (y in (rows.start * unit).toInt() until (rows.endInclusive * unit).toInt()) {
+            for (x in (across.start * unit).toInt() until (across.endInclusive * unit).toInt()) if (dark(map[x, y])) count++
+        }
+        return count
+    }
+
+    /** The lowest row, in shell units, holding the date's ink right of the window. */
+    private fun lowest(map: PixelMap): Float {
+        val unit = map.width / 100f
+        var row = 0
+        for (y in (17f * unit).toInt() until (36f * unit).toInt()) {
+            for (x in (76f * unit).toInt() until (90f * unit).toInt()) if (dark(map[x, y])) row = y
+        }
+        return row / unit
+    }
+
+    /** The row, in shell units, of the title's printed rule (its grey, over the paper) right of any title. */
+    private fun ruleRow(map: PixelMap): Float {
+        val unit = map.width / 100f
+        var best = 0
+        var bestLum = 1f
+        for (y in (10f * unit).toInt() until (19f * unit).toInt()) {
+            val l = luminance(map[(86f * unit).toInt(), y])
+            if (l < bestLum) {
+                bestLum = l
+                best = y
+            }
+        }
+        return best / unit
+    }
+
+    @Test
+    fun `a title in another script leaves the date above the window`() {
+        val titles =
+            mapOf(
+                "arabic" to "جلسة يوم الأحد",
+                "hebrew" to "חזרה של יום ראשון",
+                "japanese" to "日曜日のリハーサル",
+                "thai" to "ซ้อมวันอาทิตย์",
+                "latin" to "Sunday rehearsal",
+            )
+        val snapshots = titles.values.map { ObjectFixtures.voice(5, it, souls = 3, positiveness = 1, emotion = "joyful") }
+        val maps = renderEach(snapshots)
+        val latinDate = lowest(maps.last())
+        val latinRule = ruleRow(maps.last())
+        for ((name, map) in titles.keys.zip(maps)) {
+            // The date sits right of the window's glass (28 to 72u), between the rule and the window's top (21.2u).
+            assertTrue(
+                "$name: the date is inked above the window (${inked(map, 17f..21.2f, 76f..90f)})",
+                inked(map, 17f..21.2f, 76f..90f) > 20,
+            )
+            assertEquals("$name: nothing of it falls beside the window", 0, inked(map, 21.2f..36f, 76f..90f))
+            assertEquals("$name: the date stays where the Latin title's puts it", latinDate, lowest(map), 0.1f)
+            assertEquals("$name: the rule stays near where the Latin title's puts it", latinRule, ruleRow(map), 0.6f)
+        }
+    }
+
+    @Test
+    fun `a long Latin title shrinks, and the rule and the date rise with it`() {
+        val short = ObjectFixtures.voice(5, "Sunday rehearsal", souls = 3, positiveness = 1, emotion = "joyful")
+        val long = short.copy(name = ObjectFixtures.LONG_TITLE)
+        val (a, b) = renderEach(listOf(short, long))
+        assertTrue("the rule rises (${ruleRow(b)} under ${ruleRow(a)})", ruleRow(b) < ruleRow(a) - 0.3f)
+        assertTrue("and the date with it (${lowest(b)} under ${lowest(a)})", lowest(b) < lowest(a) - 0.3f)
+    }
+
+    /** Dark pixels in [rows] × [across] (shell units): ink. */
+    private fun ink(
+        map: PixelMap,
+        rows: ClosedFloatingPointRange<Float>,
+        across: ClosedFloatingPointRange<Float>,
+    ): Int = inked(map, rows, across)
+
+    @Test
+    fun `a title in a script with hanging marks keeps them down to its rule`() {
+        val titles = listOf("ปู่ ผู้ใหญ่ ครู ฎ", "جلسة يوم الأحد")
+        val maps = renderEach(titles.map { ObjectFixtures.voice(5, it, souls = 3, positiveness = 1, emotion = "joyful") })
+        for ((title, map) in titles.zip(maps)) {
+            val rule = ruleRow(map)
+            // The last unit above the rule holds the tails, the dots and the lower vowels: none of it is cut off.
+            val hanging = ink(map, (rule - 1.2f)..(rule - 0.1f), 18f..70f)
+            assertTrue("$title: ink down to the rule ($hanging px at $rule)", hanging > 30)
+        }
     }
 
     // ---- The band ----
@@ -325,6 +419,33 @@ class CassetteObjectUiTest {
             } else {
                 assertTrue("$slug: light names on a dark band ($extreme)", extreme > luminance(sample) + 0.3f)
             }
+        }
+    }
+
+    @Test
+    fun `an unsealed moment's band is the blank stone's grey, and its ink is the one picked for it`() {
+        val bare = rehearsal.copy(pebbleId = null)
+        val context = ObjectFixtures.context(bare)
+        assertEquals("a moment with no pebble has no palette", null, context.palette)
+        val map = renderEach(listOf(bare)) { context }.single()
+        val unit = map.width / 100f
+        val shaded = BLANK_STONE_PALETTE.shaded
+        val expected = shaded.copy(alpha = 0.94f).compositeOver(CassettePalette.PAPER_FOOT)
+        val sample = map[(90f * unit).toInt(), (45f * unit).toInt()]
+        assertTrue("the band $sample is not near the blank stone's $expected", near(sample, expected, 0.12f))
+        assertTrue("it is grey ($sample)", kotlin.math.abs(sample.red - sample.blue) < 0.05f)
+        val wantsDark = CassetteLayout.bandTakesDarkInk(luminance(expected))
+        var extreme = luminance(sample)
+        for (y in (42.2f * unit).toInt() until (45f * unit).toInt()) {
+            for (x in (10f * unit).toInt() until (50f * unit).toInt()) {
+                val l = luminance(map[x, y])
+                extreme = if (wantsDark) minOf(extreme, l) else maxOf(extreme, l)
+            }
+        }
+        if (wantsDark) {
+            assertTrue("dark names on the grey band ($extreme)", extreme < luminance(sample) - 0.1f)
+        } else {
+            assertTrue("light names on the grey band ($extreme)", extreme > luminance(sample) + 0.3f)
         }
     }
 

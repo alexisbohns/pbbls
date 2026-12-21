@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.CacheDrawScope
+import androidx.compose.ui.draw.DrawResult
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -86,10 +87,10 @@ private const val DEGREES_PER_TOOTH = 60f
 private fun CacheDrawScope.window(
     night: Boolean,
     hub: Color,
-): androidx.compose.ui.draw.DrawResult {
+): DrawResult {
     val w = size.width
     val h = size.height
-    val u = CassetteLayout.WINDOW_WIDTH.let { w / it }
+    val u = w / CassetteLayout.WINDOW_WIDTH
     val dp = density
     val cutShape = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, CornerRadius(CassetteLayout.WINDOW_CORNER * u))) }
     val cutBed =
@@ -119,11 +120,14 @@ private fun CacheDrawScope.window(
     val lipLight = Path().apply { addRoundRect(RoundRect(glass.translate(0f, GLASS_LIFT * u), glassRadius)) }
     val lipShade = Path().apply { addRoundRect(RoundRect(glass.translate(0f, -GLASS_LIFT * u), glassRadius)) }
     val glassPaint = glassPainter(glass, night, hub)
+    val cutStyle = Stroke(cutLine)
+    val lipLightInk = CassettePalette.RECESS_LIGHT.dimmed(night)
+    val lipShadeInk = CassettePalette.RECESS_SHADE.dimmed(night)
     return onDrawBehind {
         drawPath(cutShape, cutBed)
-        drawPath(cutBorderPath, cutBorder, style = Stroke(cutLine))
-        drawPath(lipLight, CassettePalette.RECESS_LIGHT.dimmed(night))
-        drawPath(lipShade, CassettePalette.RECESS_SHADE.dimmed(night))
+        drawPath(cutBorderPath, cutBorder, style = cutStyle)
+        drawPath(lipLight, lipLightInk)
+        drawPath(lipShade, lipShadeInk)
         clipPath(glassShape) { translate(glass.left, glass.top) { glassPaint() } }
     }
 }
@@ -175,6 +179,8 @@ private fun CacheDrawScope.glassPainter(
             )
         }
     val reels = reelsPainter(gw, gh, night, hub)
+    val rimStyle = Stroke(line)
+    val rimInk = glare.copy(alpha = GLASS_LINE_ALPHA)
     // The ramp's own rectangle, grown so that after the squash it still covers the glass.
     val reach = Rect(0f, light.y - light.y / squash, gw, light.y + (gh - light.y) / squash)
     return {
@@ -184,7 +190,7 @@ private fun CacheDrawScope.glassPainter(
         drawRect(depth, Offset.Zero, Size(gw, gh))
         drawRect(foot, Offset.Zero, Size(gw, gh))
         drawRect(bands, Offset.Zero, Size(gw, gh))
-        drawPath(rim, glare.copy(alpha = GLASS_LINE_ALPHA), style = Stroke(line))
+        drawPath(rim, rimInk, style = rimStyle)
     }
 }
 
@@ -255,35 +261,32 @@ private fun reelPainter(
     val tapeEdge = CassettePalette.TAPE_EDGE.dimmed(night)
     val hubEdge = CassettePalette.HUB_RING.dimmed(night)
     val glint = CassettePalette.HUB_GLINT.dimmed(night)
+    val turnStyle = Stroke(turnLine)
+    val packStyle = Stroke(packLine)
+    val hubStyle = Stroke(hubRing)
+    val glintStyle = Stroke(glintLine, cap = StrokeCap.Round)
+    val toothRadius = CornerRadius(TOOTH_RADIUS * u)
+    val toothSize = Size(tooth, toothDepth)
+    val toothAt = Offset(c.x - tooth / 2f, c.y - drive * TOOTH_TOP)
+    val glintTop = Offset(c.x - glintRadius, c.y - glintRadius)
+    val glintSize = Size(glintRadius * 2f, glintRadius * 2f)
+    val hubShadeAt = Offset(c.x, c.y + HUB_LIFT * u)
     return {
         drawCircle(tape, pack, c)
-        for (radius in turns) drawCircle(ring, radius, c, style = Stroke(turnLine))
-        drawCircle(tapeEdge, pack, c, style = Stroke(packLine))
+        for (radius in turns) drawCircle(ring, radius, c, style = turnStyle)
+        drawCircle(tapeEdge, pack, c, style = packStyle)
         // The hub: cream, a shade under it, a ring.
-        drawCircle(shade, hubRadius, Offset(c.x, c.y + HUB_LIFT * u))
+        drawCircle(shade, hubRadius, hubShadeAt)
         drawCircle(body, hubRadius, c)
-        drawCircle(hubEdge, hubRadius, c, style = Stroke(hubRing))
+        drawCircle(hubEdge, hubRadius, c, style = hubStyle)
         // The drive, in the pebble's colour, and its six teeth.
         drawCircle(driveInk, drive, c)
-        drawCircle(shade, drive, c, style = Stroke(hubRing))
+        drawCircle(shade, drive, c, style = hubStyle)
         for (index in 0 until TEETH) {
             rotate(index * DEGREES_PER_TOOTH, pivot = c) {
-                drawRoundRect(
-                    teeth,
-                    Offset(c.x - tooth / 2f, c.y - drive * TOOTH_TOP),
-                    Size(tooth, toothDepth),
-                    CornerRadius(TOOTH_RADIUS * u),
-                )
+                drawRoundRect(teeth, toothAt, toothSize, toothRadius)
             }
         }
-        drawArc(
-            glint,
-            GLINT_START,
-            GLINT_SWEEP,
-            useCenter = false,
-            topLeft = Offset(c.x - glintRadius, c.y - glintRadius),
-            size = Size(glintRadius * 2f, glintRadius * 2f),
-            style = Stroke(glintLine, cap = StrokeCap.Round),
-        )
+        drawArc(glint, GLINT_START, GLINT_SWEEP, useCenter = false, topLeft = glintTop, size = glintSize, style = glintStyle)
     }
 }

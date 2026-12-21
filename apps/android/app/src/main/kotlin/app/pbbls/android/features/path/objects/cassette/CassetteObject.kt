@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -20,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.CacheDrawScope
 import androidx.compose.ui.draw.DrawResult
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -67,7 +65,10 @@ import app.pbbls.android.features.path.objects.forms.ObjectWords
 import app.pbbls.android.features.path.objects.forms.PebbleInkStamp
 import app.pbbls.android.features.path.objects.forms.PebbleMark
 import app.pbbls.android.features.path.objects.forms.PebbleMarkGeometry
+import app.pbbls.android.features.path.objects.forms.ShownLines
+import app.pbbls.android.features.path.objects.forms.boundedLines
 import app.pbbls.android.features.path.objects.forms.drawObjectGrain
+import app.pbbls.android.features.path.objects.forms.objectAutoSize
 import app.pbbls.android.features.path.objects.forms.objectImage
 import app.pbbls.android.features.path.objects.forms.objectRaster
 import app.pbbls.android.features.path.objects.forms.rememberObjectGrain
@@ -320,11 +321,11 @@ internal object CassetteObject : MomentObject {
                 .padding(
                     top = u * CassetteLayout.WRITING_TOP,
                     start = u * CassetteLayout.WRITING_LEADING,
-                    end =
-                        u * CassetteLayout.WRITING_TRAILING,
+                    end = u * CassetteLayout.WRITING_TRAILING,
                 ),
             verticalArrangement = Arrangement.spacedBy(u * WRITING_GAP),
         ) {
+            val shown = remember { ShownLines() }
             Row(horizontalArrangement = Arrangement.spacedBy(u * CassetteLayout.SIDE_GAP)) {
                 Text(
                     "A",
@@ -340,15 +341,19 @@ internal object CassetteObject : MomentObject {
                         Modifier
                             .weight(1f)
                             .alignByBaseline()
-                            .drawBehind {
-                                // A printed rule at the foot of the title's line, lifted a little.
-                                val thickness = max(CassetteLayout.RULE * u.toPx(), RULE_MIN_DP * density.density)
-                                drawRect(
-                                    CassettePalette.RULE,
-                                    Offset(0f, size.height - thickness - RULE_LIFT * u.toPx()),
-                                    Size(size.width, thickness),
-                                )
-                            },
+                            .drawWithCache {
+                                val unit = u.toPx()
+                                val thickness = max(CassetteLayout.RULE * unit, RULE_MIN_DP * this.density)
+                                val lift = RULE_LIFT * unit
+                                onDrawWithContent {
+                                    drawContent()
+                                    // A printed rule at the foot of the title's line, lifted a little, over the writing as iOS overlays it.
+                                    drawRect(CassettePalette.RULE, Offset(0f, size.height - thickness - lift), Size(size.width, thickness))
+                                }
+                            }
+                            // After the rule is laid out: the rule is drawn at the bound height, the box held to the lines it shows, so
+                            // another script's taller line moves neither the rule nor the date (iOS moves them by a tenth of a unit).
+                            .boundedLines(shown, TITLE_LINE_HEIGHT, ObjectType.HAND_ASCENT),
                     style =
                         ObjectType.hand(titleSize).merge(
                             TextStyle(
@@ -361,7 +366,8 @@ internal object CassetteObject : MomentObject {
                     color = CassettePalette.PEN,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    autoSize = TextAutoSize.StepBased(minFontSize = titleSize * TITLE_MIN_SCALE, maxFontSize = titleSize),
+                    autoSize = objectAutoSize(titleSize, TITLE_MIN_SCALE),
+                    onTextLayout = { shown.result = it },
                 )
             }
             Text(
@@ -379,7 +385,7 @@ internal object CassetteObject : MomentObject {
                 color = CassettePalette.DATE,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                autoSize = TextAutoSize.StepBased(minFontSize = dateSize * DATE_MIN_SCALE, maxFontSize = dateSize),
+                autoSize = objectAutoSize(dateSize, DATE_MIN_SCALE),
             )
         }
     }
@@ -419,7 +425,7 @@ internal object CassetteObject : MomentObject {
                     color = stone.shaded,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    autoSize = TextAutoSize.StepBased(minFontSize = emotionSize * EMOTION_MIN_SCALE, maxFontSize = emotionSize),
+                    autoSize = objectAutoSize(emotionSize, EMOTION_MIN_SCALE),
                 )
             }
         }

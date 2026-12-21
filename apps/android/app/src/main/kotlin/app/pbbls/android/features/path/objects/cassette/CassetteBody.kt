@@ -45,7 +45,7 @@ internal object CassetteBody {
     val SHADOWS = listOf(ObjectShadowLayer(opacity = 1f, radius = 3.5f, y = 4.7f, inset = 3f))
 
     /** The foot's holes come in pairs, either side of its centre line. */
-    private val SIDES = floatArrayOf(-1f, 1f)
+    private val SIDES = listOf(-1f, 1f)
 
     private const val LINE = 0.22f
     private const val LINE_MIN_DP = 0.4f
@@ -53,7 +53,6 @@ internal object CassetteBody {
     private const val STROKE_RIM_MIN_DP = 0.6f
     private const val RIM_LIFT = 0.12f
     private const val RIM_LIT_ALPHA = 0.8f
-    private const val SHADE_OFFSET = 0.6f
     private const val CONTACT_SIGMA = 0.45f
     private const val CONTACT_DROP = 1.4f
     private const val EDGE_FAR_DROP = 0.9f
@@ -155,6 +154,8 @@ internal object CassetteBody {
                 endY = h,
             )
         val rimStroke = CassetteShell.shellPath(rect, inset = rimLine / 2f)
+        val rimStyle = Stroke(rimLine)
+        val lineStyle = Stroke(line)
         // The moulded step round the shell: its upper lip in shade, its lower lip lit.
         val step = CassetteLayout.RIM_INSET * u
         val stepRadius = CornerRadius(max(CassetteLayout.RIM_CORNER * u - line / 2f, 0f))
@@ -181,9 +182,9 @@ internal object CassetteBody {
                 drawRect(rounding)
                 drawRect(sides)
             }
-            drawPath(rimStroke, rimBrush, style = Stroke(rimLine))
-            drawPath(stepShade, recessShade, style = Stroke(line))
-            drawPath(stepLight, recessLight, style = Stroke(line))
+            drawPath(rimStroke, rimBrush, style = rimStyle)
+            drawPath(stepShade, recessShade, style = lineStyle)
+            drawPath(stepLight, recessLight, style = lineStyle)
         }
     }
 
@@ -221,8 +222,14 @@ internal object CassetteBody {
         val holeRim = recessLight.scaled(HOLE_ALPHA)
         val hole = CassettePalette.HOLE.dimmed(night)
         val edge = CassettePalette.FOOT_EDGE.dimmed(night)
-        val slot = CassetteLayout.HEAD_SLOT_WIDTH * u to CassetteLayout.HEAD_SLOT_HEIGHT * u
+        val slotSize = Size(CassetteLayout.HEAD_SLOT_WIDTH * u, CassetteLayout.HEAD_SLOT_HEIGHT * u)
         val slotCentre = Offset(centre, h - CassetteLayout.HEAD_SLOT_UP * u)
+        val slotTop = Offset(slotCentre.x - slotSize.width / 2f, slotCentre.y - slotSize.height / 2f)
+        val slotRim = Offset(slotTop.x, slotTop.y + HOLE_LIFT * u)
+        val slotCorner = CornerRadius(SLOT_CORNER * u)
+        val lineStyle = Stroke(line)
+        val capstans = SIDES.map { Offset(centre + it * CassetteLayout.CAPSTAN_X * u, h - CassetteLayout.CAPSTAN_UP * u) }
+        val guides = SIDES.map { Offset(centre + it * CassetteLayout.GUIDE_X * u, h - CassetteLayout.GUIDE_UP * u) }
         val screw = screwPainter(Offset(centre, h - CassetteLayout.FOOT_SCREW_UP * u), night)
 
         fun DrawScope.drawHole(
@@ -236,22 +243,12 @@ internal object CassetteBody {
             translate(top = -FOOT_LIP * u) { drawPath(foot, recessShade) }
             drawPath(foot, face)
             if (plastic != null) clipPath(foot) { drawObjectGrain(ObjectGrain.PLASTIC, plastic, clip = null, night = night) }
-            drawPath(foot, edge, style = Stroke(line))
-            drawPath(topLight, recessLight, style = Stroke(line))
-            for (side in SIDES) {
-                drawHole(Offset(centre + side * CassetteLayout.CAPSTAN_X * u, h - CassetteLayout.CAPSTAN_UP * u), CassetteLayout.CAPSTAN)
-                drawHole(Offset(centre + side * CassetteLayout.GUIDE_X * u, h - CassetteLayout.GUIDE_UP * u), CassetteLayout.GUIDE_HOLE)
-            }
-            val corner = CornerRadius(SLOT_CORNER * u)
-            val slotRect =
-                Rect(
-                    slotCentre.x - slot.first / 2f,
-                    slotCentre.y - slot.second / 2f,
-                    slotCentre.x + slot.first / 2f,
-                    slotCentre.y + slot.second / 2f,
-                )
-            drawRoundRect(holeRim, slotRect.topLeft.plus(Offset(0f, HOLE_LIFT * u)), Size(slot.first, slot.second), corner)
-            drawRoundRect(hole, slotRect.topLeft, Size(slot.first, slot.second), corner)
+            drawPath(foot, edge, style = lineStyle)
+            drawPath(topLight, recessLight, style = lineStyle)
+            for (at in capstans) drawHole(at, CassetteLayout.CAPSTAN)
+            for (at in guides) drawHole(at, CassetteLayout.GUIDE_HOLE)
+            drawRoundRect(holeRim, slotRim, slotSize, slotCorner)
+            drawRoundRect(hole, slotTop, slotSize, slotCorner)
             screw()
         }
     }
@@ -289,11 +286,12 @@ internal object CassetteBody {
         val seatShade = CassettePalette.RECESS_SHADE.dimmed(night)
         val ringInk = CassettePalette.SCREW_RING.dimmed(night)
         val slotInk = CassettePalette.SCREW_SLOT.dimmed(night)
+        val ringStyle = Stroke(ring)
         return {
             drawCircle(seatLight, radius, Offset(centre.x, centre.y + SCREW_LIFT * u))
             drawCircle(seatShade, radius, Offset(centre.x, centre.y - SCREW_LIFT * u))
             drawCircle(head, radius, centre)
-            drawCircle(ringInk, radius - ring / 2f, centre, style = Stroke(ring))
+            drawCircle(ringInk, radius - ring / 2f, centre, style = ringStyle)
             drawRect(slotInk, Offset(centre.x - length / 2f, centre.y - slot / 2f), Size(length, slot))
             drawRect(slotInk, Offset(centre.x - slot / 2f, centre.y - length / 2f), Size(slot, length))
         }
