@@ -21,6 +21,11 @@ sealed interface PathChange {
     data class PebbleDeleted(
         override val momentId: String,
     ) : PathChange
+
+    /** "Delete the moment": the whole row goes, its pebble with it. */
+    data class MomentDeleted(
+        override val momentId: String,
+    ) : PathChange
 }
 
 /**

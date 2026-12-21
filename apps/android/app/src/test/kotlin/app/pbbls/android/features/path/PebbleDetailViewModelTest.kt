@@ -495,6 +495,20 @@ class PebbleDetailViewModelTest {
         }
 
     @Test
+    fun `deleting the whole moment tells the path`() =
+        runTest {
+            val changes = PathChanges()
+            val seen = heard(changes)
+            val vm = deleteRig(changes)
+
+            vm.requestDelete()
+            vm.confirmDelete(MomentDeleteChoice.MOMENT)
+            advanceUntilIdle()
+
+            assertEquals(listOf<PathChange>(PathChange.MomentDeleted("m-1")), seen)
+        }
+
+    @Test
     fun `a pebble delete that failed tells the path nothing`() =
         runTest {
             val changes = PathChanges()

@@ -407,7 +407,11 @@ class PebbleDetailViewModel
                         .fold(
                             onSuccess = {
                                 when (choice) {
-                                    MomentDeleteChoice.MOMENT -> _effects.emit(PebbleDetailEffect.MomentDeleted)
+                                    MomentDeleteChoice.MOMENT -> {
+                                        // The Path drops the row before the page closes onto it.
+                                        pathChanges.send(PathChange.MomentDeleted(target.id))
+                                        _effects.emit(PebbleDetailEffect.MomentDeleted)
+                                    }
                                     MomentDeleteChoice.PEBBLE_ONLY -> {
                                         pathChanges.send(PathChange.PebbleDeleted(target.id))
                                         reload()

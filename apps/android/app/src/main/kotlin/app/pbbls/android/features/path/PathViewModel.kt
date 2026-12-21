@@ -310,10 +310,12 @@ class PathViewModel
          * to a spinner after a delete reads as a glitch (iOS `PathView.load()`
          * after the initial fetch).
          */
-        fun reload() {
+        fun reload() = reload(refreshStats = true)
+
+        private fun reload(refreshStats: Boolean) {
             loadJob?.cancel()
             loadJob = viewModelScope.launch { fetch() }
-            viewModelScope.launch { stats.refresh() }
+            if (refreshStats) viewModelScope.launch { stats.refresh() }
         }
 
         private suspend fun fetch() {
@@ -392,9 +394,10 @@ class PathViewModel
                     if (entry.moments.none { it.id.equals(change.momentId, ignoreCase = true) }) {
                         entry
                     } else {
+                        // A deleted moment leaves its week's entry, empty: the reload that follows rebuilds the pages.
                         entry.copy(
                             moments =
-                                entry.moments.map { moment ->
+                                entry.moments.mapNotNull { moment ->
                                     if (moment.id.equals(change.momentId, ignoreCase = true)) changed(moment, change) else moment
                                 },
                         )
@@ -405,16 +408,18 @@ class PathViewModel
                 refreshGrains()
                 if (isLoaded) publish()
             }
-            reload()
+            // A card's model moves no stat; a deletion can move karma and the ripple.
+            reload(refreshStats = change !is PathChange.Skin)
         }
 
         private fun changed(
             moment: PathMoment,
             change: PathChange,
-        ): PathMoment =
+        ): PathMoment? =
             when (change) {
                 is PathChange.Skin -> moment.copy(pebble = moment.pebble?.copy(skin = change.skin))
                 is PathChange.PebbleDeleted -> moment.copy(pebble = null)
+                is PathChange.MomentDeleted -> null
             }
 
         /**

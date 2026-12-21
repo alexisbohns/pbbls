@@ -51,6 +51,7 @@ class PathChangesTest {
     private fun viewModel(
         read: MomentReadServicing,
         changes: PathChanges,
+        stats: FakePathStatsService = FakePathStatsService(),
     ): PathViewModel {
         val scope = CoroutineScope(SupervisorJob())
         val provider =
@@ -59,7 +60,7 @@ class PathChangesTest {
             }
         return PathViewModel(
             read,
-            FakePathStatsService(),
+            stats,
             FakeMomentWriteService(),
             PathFocusRequests(),
             FakeSoulsService(),
@@ -197,6 +198,77 @@ class PathChangesTest {
 
             assertEquals(3, read.calls)
             assertEquals("classic", viewModel.row("a").pebble?.skin)
+        }
+
+    @Test
+    fun `a moment deleted on the page leaves the path at once, its week kept`() =
+        runTest {
+            val read = FakeMomentReadService(path = listOf(moment("a", skin = "tag")))
+            val changes = PathChanges()
+            val viewModel = viewModel(read, changes)
+            advanceUntilIdle()
+            read.pathGate = CompletableDeferred()
+
+            changes.send(PathChange.MomentDeleted("a"))
+            runCurrent()
+
+            val content = viewModel.uiState.value as PathUiState.Content
+            assertTrue("no row is left", viewModel.rows().isEmpty())
+            assertTrue("the week's entry stays, empty", content.entries.isNotEmpty())
+            read.path = emptyList()
+            read.pathGate?.complete(Unit)
+            advanceUntilIdle()
+            assertTrue("an empty week for that instant is no error", viewModel.uiState.value is PathUiState.Content)
+        }
+
+    @Test
+    fun `a failed reload after a change keeps the patched row`() =
+        runTest {
+            val read = FakeMomentReadService(path = listOf(moment("a", skin = "tag")))
+            val changes = PathChanges()
+            val viewModel = viewModel(read, changes)
+            advanceUntilIdle()
+            read.failPath = java.io.IOException("offline")
+
+            changes.send(PathChange.Skin("a", "classic"))
+            advanceUntilIdle()
+
+            assertEquals("classic", viewModel.row("a").pebble?.skin)
+            assertTrue(viewModel.uiState.value is PathUiState.Content)
+        }
+
+    @Test
+    fun `two changes in a row end on the second`() =
+        runTest {
+            val read = FakeMomentReadService(path = listOf(moment("a", skin = "tag")))
+            val changes = PathChanges()
+            val viewModel = viewModel(read, changes)
+            advanceUntilIdle()
+            read.failPath = java.io.IOException("offline")
+
+            changes.send(PathChange.Skin("a", "classic"))
+            changes.send(PathChange.Skin("a", "telegram"))
+            advanceUntilIdle()
+
+            assertEquals("telegram", viewModel.row("a").pebble?.skin)
+        }
+
+    @Test
+    fun `a skin change reloads the rows without refreshing the stats`() =
+        runTest {
+            val read = FakeMomentReadService(path = listOf(moment("a", skin = "tag")))
+            val stats = FakePathStatsService()
+            val changes = PathChanges()
+            val viewModel = viewModel(read, changes, stats)
+            advanceUntilIdle()
+            val loads = read.loadPathCount
+            val refreshes = stats.refreshCount
+
+            changes.send(PathChange.Skin("a", "classic"))
+            advanceUntilIdle()
+
+            assertEquals(loads + 1, read.loadPathCount)
+            assertEquals(refreshes, stats.refreshCount)
         }
 
     @Test
