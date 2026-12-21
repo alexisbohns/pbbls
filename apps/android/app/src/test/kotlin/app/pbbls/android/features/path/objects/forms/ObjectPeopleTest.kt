@@ -122,9 +122,9 @@ class ObjectPeopleTest {
     fun `eight souls are the same size at font scale 2 as at 1`() = sameHeightAtBothScales(8)
 
     /**
-     * iOS sets each mark with `baselineOffset(-0.18 × side)`: the mark's bottom hangs 0.18 of its side under the baseline,
-     * so it stands 0.82 of its side above it, and the line takes the taller of that and the font's own ascent, and of
-     * 0.18 of the side and the font's descent. [ObjectPeopleLine] gives the same line box.
+     * iOS counts each mark whole in its line's ascent (measured on its renders: the names' baseline is one mark side under
+     * the line's top) and lowers it by `baselineOffset(-0.18 × side)`: the line takes the taller of the mark's side and the
+     * font's own ascent above the baseline, and the font's descent under it. [ObjectPeopleLine] gives the same line box.
      */
     private fun lineBoxAgainstIos(side: Dp) {
         val style = ObjectType.caps(11.sp, 0.12f)
@@ -160,12 +160,12 @@ class ObjectPeopleTest {
         val ascent = layout.getLineBaseline(0) / density
         val descent = layout.size.height / density - ascent
         val bounds = compose.onNodeWithTag("people").getBoundsInRoot()
-        val expected = max(ascent, side.value * 0.82f) + max(descent, side.value * 0.18f)
+        val expected = max(ascent, side.value) + descent
         assertEquals("a ${side.value} dp mark", expected, (bounds.bottom - bounds.top).value, 0.6f)
         // Where the names sit in that line: their baseline is as far from its top as the taller of the type's ascent
-        // and the part of the mark above it. Centring the mark on the type would drop the names by half the difference.
+        // and the mark. Centring the mark on the type would put the names higher.
         val baseline = requireNotNull(people).getLineBaseline(0) / density
-        assertEquals("a ${side.value} dp mark: the baseline", max(ascent, side.value * 0.82f), baseline, 0.6f)
+        assertEquals("a ${side.value} dp mark: the baseline", max(ascent, side.value), baseline, 0.6f)
     }
 
     @Test

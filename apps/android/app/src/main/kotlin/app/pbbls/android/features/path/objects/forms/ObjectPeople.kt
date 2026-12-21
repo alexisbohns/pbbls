@@ -1,14 +1,13 @@
 package app.pbbls.android.features.path.objects.forms
 
 import android.util.Log
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -100,9 +99,9 @@ internal fun placeholderInk(ink: Color): Color = ink.copy(alpha = ink.alpha * PL
  * Names are set in capitals when [uppercase] (the caps rank), in the app's language. The line has no vertical bound: a
  * model with a fixed-height area passes [maxLines]; a line cut by it ends in an ellipsis, as iOS truncates it.
  *
- * The marks sit as iOS sets them: each hangs 0.18 of its side under the baseline (`baselineOffset(-0.18 × side)`), so a
- * mark taller than the type grows the line above the baseline, and the line is as tall as iOS's (up to the part of the
- * mark's 0.18 that exceeds the font's own descent, under a tenth of a unit at the Path's mark-to-type ratios).
+ * The marks sit as iOS sets them: each is counted whole in the line's ascent and hangs 0.18 of its side under the
+ * baseline (`baselineOffset(-0.18 × side)`), so a mark taller than the type sets the line's height above the baseline:
+ * the names' baseline is one mark side under the line's top, as iOS's was measured. The line's descent stays the font's.
  *
  * A soul with no glyph in the context keeps its slot as [SoulMark]'s dashed placeholder, in the object's ink at half alpha.
  */
@@ -150,19 +149,17 @@ fun ObjectPeopleLine(
                 }
             }
         val side = with(LocalDensity.current) { markSide.toSp() }
-        // The mark's bottom hangs [MARK_DROP] of its side under the baseline, as iOS sets it. A placeholder reaches no lower than
-        // the baseline, so it holds the part above it (which is what grows the line, as iOS's does) and the mark is drawn
-        // from its top, its last [MARK_DROP] falling into the line's descent.
-        val above = side * (1f - MARK_DROP)
+        // iOS counts a mark's whole side in its line's ascent and then lowers the mark by [MARK_DROP] of its side: the
+        // line is as tall above the baseline as the mark, and the mark's last [MARK_DROP] falls under the baseline.
         val inline =
             remember(people.line.named, context.soulsById, side, markSide, ink) {
                 people.line.named.associate { id ->
                     MARK_PREFIX + id to
-                        InlineTextContent(Placeholder(side, above, PlaceholderVerticalAlign.AboveBaseline)) {
+                        InlineTextContent(Placeholder(side, side, PlaceholderVerticalAlign.AboveBaseline)) {
                             SoulMark(
                                 context.soulsById[id]?.glyph,
                                 ink,
-                                Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).size(markSide),
+                                Modifier.fillMaxSize().offset(y = markSide * MARK_DROP),
                                 placeholder = placeholderInk(ink),
                             )
                         }
