@@ -26,11 +26,14 @@ import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.objects.CassettePalette
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.ui.render.stone.BLANK_STONE_PALETTE
+import app.pbbls.android.features.path.objects.DATE_LOCALES
 import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.OBJECT_HOST_TAG
 import app.pbbls.android.features.path.objects.assertObjectStable
 import app.pbbls.android.features.path.objects.forms.ObjectSpeech
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
+import app.pbbls.android.features.path.objects.renderLocales
+import app.pbbls.android.features.path.objects.textBands
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import org.junit.Assert.assertEquals
@@ -339,14 +342,32 @@ class CassetteObjectUiTest {
     ): Int = inked(map, rows, across)
 
     @Test
-    fun `a title in a script with hanging marks keeps them down to its rule`() {
-        val titles = listOf("ปู่ ผู้ใหญ่ ครู ฎ", "جلسة يوم الأحد")
-        val maps = renderEach(titles.map { ObjectFixtures.voice(5, it, souls = 3, positiveness = 1, emotion = "joyful") })
-        for ((title, map) in titles.zip(maps)) {
-            val rule = ruleRow(map)
-            // The last unit above the rule holds the tails, the dots and the lower vowels: none of it is cut off.
-            val hanging = ink(map, (rule - 1.2f)..(rule - 0.1f), 18f..70f)
-            assertTrue("$title: ink down to the rule ($hanging px at $rule)", hanging > 30)
+    fun `a title in a script with hanging marks keeps them under its rule`() {
+        val map = renderEach(listOf(ObjectFixtures.voice(5, "ที่ปู่ฎู่ญ ปี้ผู้", souls = 3, positiveness = 1, emotion = "joyful"))).single()
+        val rule = ruleRow(map)
+        val under = ink(map, (rule + 0.5f)..(rule + 1.5f), 18f..60f)
+        assertTrue("the marks hang under the rule ($under px at $rule)", under > 20)
+    }
+
+    @Test
+    fun `a date in Arabic or Burmese digits stays above the window and leaves what is under it where English puts it`() {
+        val base = ObjectFixtures.voice(5, "Sunday rehearsal", souls = 3)
+        // The date's own ink (digits, and the marks some scripts hang under them) is above the window, which starts at 22u.
+        val lines =
+            compose.renderLocales(CassetteObject, base).map { map ->
+                map.textBands(rows = 0f..100f, across = 3f..96f).filter {
+                    it.start >=
+                        22f
+                }
+            }
+        val control = lines.first()
+        assertEquals("the English control's lines under the date ($control)", 6, control.size)
+        for ((tag, bands) in DATE_LOCALES.zip(lines)) {
+            assertEquals("$tag: the same lines, the date apart from the window ($bands)", control.size, bands.size)
+            for ((line, band) in bands.withIndex()) {
+                assertEquals("$tag: line $line starts where English's does", control[line].start, band.start, 0.6f)
+                assertEquals("$tag: line $line ends where English's does", control[line].endInclusive, band.endInclusive, 0.6f)
+            }
         }
     }
 

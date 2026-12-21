@@ -72,6 +72,7 @@ import app.pbbls.android.features.path.objects.forms.objectAutoSize
 import app.pbbls.android.features.path.objects.forms.objectImage
 import app.pbbls.android.features.path.objects.forms.objectRaster
 import app.pbbls.android.features.path.objects.forms.rememberObjectGrain
+import app.pbbls.android.features.path.objects.forms.rememberSoulsOnly
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
 import app.pbbls.android.features.path.objects.logic.MomentObjects
@@ -169,7 +170,7 @@ internal object CassetteObject : MomentObject {
                     )
                 }
             // The people read only the souls: the landing changes the context every frame, and must not reach them.
-            val souls = remember(context.soulsById, context.soulOrder) { MomentObjectContext(null, context.soulsById, context.soulOrder) }
+            val souls = rememberSoulsOnly(context)
             // The shadows fall past the shell: the layer takes their room, the layout does not.
             val room = remember(u) { ObjectShadowLayer.room(CassetteBody.SHADOWS, u.value) }
             Box(
@@ -326,6 +327,7 @@ internal object CassetteObject : MomentObject {
             verticalArrangement = Arrangement.spacedBy(u * WRITING_GAP),
         ) {
             val shown = remember { ShownLines() }
+            val dateShown = remember { ShownLines() }
             Row(horizontalArrangement = Arrangement.spacedBy(u * CassetteLayout.SIDE_GAP)) {
                 Text(
                     "A",
@@ -372,7 +374,9 @@ internal object CassetteObject : MomentObject {
             }
             Text(
                 date,
-                modifier = Modifier.fillMaxWidth(),
+                // Held to the line it shows: a locale's own digits (Arabic, Burmese) fall to a taller face and must not run
+                // down over the window.
+                modifier = Modifier.fillMaxWidth().boundedLines(dateShown, DATE_LINE_HEIGHT, ObjectType.MONO_ASCENT),
                 style =
                     ObjectType.mono(dateSize, DATE_WEIGHT).merge(
                         TextStyle(
@@ -386,6 +390,7 @@ internal object CassetteObject : MomentObject {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 autoSize = objectAutoSize(dateSize, DATE_MIN_SCALE),
+                onTextLayout = { dateShown.result = it },
             )
         }
     }
