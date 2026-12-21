@@ -20,7 +20,10 @@ object TelegramStrips {
     const val STOP = "STOP"
     const val ELLIPSIS = "…"
 
-    /** The words box and the strips' own tape, in object units before the tape's padding: lines 3 and 4 leave the postmark its corner. */
+    /**
+     * Each strip's width in object units (`u = form width / 100`), its tape's padding included: lines 3 and 4 are shorter,
+     * leaving the postmark its corner. A line of text takes a strip's width less [TAPE_PADDING] either side.
+     */
     val stripWidths: List<Float> = listOf(84f, 84f, 58f, 58f)
 
     /** The tape's padding either side of the words, in object units. */

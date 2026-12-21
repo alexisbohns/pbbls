@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -66,10 +65,13 @@ import app.pbbls.android.features.path.objects.forms.ObjectSpeech
 import app.pbbls.android.features.path.objects.forms.ObjectWords
 import app.pbbls.android.features.path.objects.forms.PebbleMark
 import app.pbbls.android.features.path.objects.forms.PebblePostmark
+import app.pbbls.android.features.path.objects.forms.ShownLines
 import app.pbbls.android.features.path.objects.forms.SoftShadow
+import app.pbbls.android.features.path.objects.forms.boundedLines
 import app.pbbls.android.features.path.objects.forms.drawObjectCastShadows
 import app.pbbls.android.features.path.objects.forms.drawObjectGrain
 import app.pbbls.android.features.path.objects.forms.drawSoftShadow
+import app.pbbls.android.features.path.objects.forms.objectAutoSize
 import app.pbbls.android.features.path.objects.forms.objectImage
 import app.pbbls.android.features.path.objects.forms.objectRaster
 import app.pbbls.android.features.path.objects.forms.rememberObjectGrain
@@ -141,7 +143,7 @@ internal object TelegramObject : MomentObject {
         locale: Locale,
     ): Pair<String, String> = ObjectDates.numericDate(at, zone, locale) to ObjectDates.time(at, zone, locale)
 
-    /** The strip's own text style at [unit] dp a unit: measured and drawn with it. */
+    /** The strip's own text style at font size [size] (`3u`): the strips are measured and drawn with this one style. */
     fun stripStyle(size: TextUnit): TextStyle =
         ObjectType.caps(size, TelegramLayout.STRIP_TRACKING).merge(TextStyle(textDirection = TextDirection.Content))
 
@@ -168,10 +170,13 @@ internal object TelegramObject : MomentObject {
             val measurer = rememberTextMeasurer()
             val stripSize = with(density) { (u * TelegramLayout.STRIP).toSp() }
             val unitPx = with(density) { u.toPx() }
+            // Bold text (a system setting) widens the caps the strips are cut by: it is part of what they read.
+            val bold = LocalConfiguration.current.fontWeightAdjustment
             val lines =
-                remember(message, unitPx, stripSize, measurer) {
+                remember(message, unitPx, stripSize, measurer, bold) {
                     val style = stripStyle(stripSize)
-                    TelegramLayout.strips(message, unitPx) {
+                    val reads = "${stripSize.value}|${density.density}|${density.fontScale}|${Locale.getDefault().toLanguageTag()}|$bold"
+                    TelegramLayout.strips(message, unitPx, reads) {
                         measurer
                             .measure(it, style, softWrap = false, maxLines = 1)
                             .size.width
@@ -272,6 +277,8 @@ internal object TelegramObject : MomentObject {
                 val edge = maxOf(TelegramLayout.EDGE * unit, TelegramLayout.EDGE_MIN_DP * density)
                 val inner = maxOf(TelegramLayout.INNER_RULE * unit, TelegramLayout.EDGE_MIN_DP * density)
                 val inset = TelegramLayout.INNER_INSET * unit
+                val edgeStroke = Stroke(edge)
+                val innerStroke = Stroke(inner)
                 onDrawBehind {
                     // The board's lip (the stock's edge, a material, not a shadow), then the cast shadows.
                     drawPath(lip, TelegramPalette.PAPER_LIP.dimmed(night))
@@ -289,13 +296,13 @@ internal object TelegramObject : MomentObject {
                         Offset(edge / 2f, edge / 2f),
                         Size(w - edge, h - edge),
                         CornerRadius(maxOf(TelegramLayout.CORNER * unit - edge / 2f, 0f)),
-                        Stroke(edge),
+                        edgeStroke,
                     )
                     drawRect(
                         TelegramPalette.FORM.copy(alpha = TelegramLayout.INNER_RULE_ALPHA),
                         Offset(inset + inner / 2f, inset + inner / 2f),
                         Size(w - 2 * inset - inner, h - 2 * inset - inner),
-                        style = Stroke(inner),
+                        style = innerStroke,
                     )
                 }
             },
@@ -334,7 +341,7 @@ internal object TelegramObject : MomentObject {
                 color = TelegramPalette.FORM,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                autoSize = TextAutoSize.StepBased(minFontSize = size * TelegramLayout.HEADER_MIN_SCALE, maxFontSize = size),
+                autoSize = objectAutoSize(size, TelegramLayout.HEADER_MIN_SCALE),
             )
             Rule(TelegramLayout.HEADER_RULE, u)
         }
@@ -394,7 +401,7 @@ internal object TelegramObject : MomentObject {
                 color = TelegramPalette.ENTRY,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                autoSize = TextAutoSize.StepBased(minFontSize = valueSize * TelegramLayout.CELL_MIN_SCALE, maxFontSize = valueSize),
+                autoSize = objectAutoSize(valueSize, TelegramLayout.CELL_MIN_SCALE),
             )
         }
     }
@@ -413,7 +420,7 @@ internal object TelegramObject : MomentObject {
             color = TelegramPalette.LABEL,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            autoSize = TextAutoSize.StepBased(minFontSize = size * TelegramLayout.CELL_MIN_SCALE, maxFontSize = size),
+            autoSize = objectAutoSize(size, TelegramLayout.CELL_MIN_SCALE),
         )
     }
 
@@ -488,6 +495,7 @@ internal object TelegramObject : MomentObject {
             lines.forEachIndexed { index, line ->
                 val tilt = TelegramLayout.TILTS[index % TelegramLayout.TILTS.size]
                 val shift = TelegramLayout.SHIFTS[index % TelegramLayout.SHIFTS.size]
+                val shown = remember { ShownLines() }
                 Text(
                     line,
                     // The shift mirrors with the layout, as the strips' leading edge does on iOS.
@@ -501,12 +509,15 @@ internal object TelegramObject : MomentObject {
                                 end = u * TelegramStrips.TAPE_PADDING,
                                 top = u * TelegramLayout.STRIP_TOP,
                                 bottom = u * TelegramLayout.STRIP_BOTTOM,
-                            ),
+                            )
+                            // Held to the lines it shows: another script's taller line must not fatten the tape and push the rest down.
+                            .boundedLines(shown, CAPS_LINE_HEIGHT, ObjectType.CAPS_ASCENT),
                     style = style,
                     color = TelegramPalette.TAPE_INK,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Clip,
+                    onTextLayout = { shown.result = it },
                 )
             }
         }
@@ -523,6 +534,7 @@ internal object TelegramObject : MomentObject {
             val h = size.height
             val fill = Brush.verticalGradient(listOf(TelegramPalette.TAPE_TOP.dimmed(night), TelegramPalette.TAPE_BOTTOM.dimmed(night)))
             val line = maxOf(TelegramLayout.TAPE_EDGE * unit, TelegramLayout.TAPE_EDGE_MIN_DP * density)
+            val edge = Stroke(line)
             val shadow =
                 SoftShadow(
                     Path().apply { addRect(Rect(0f, 0f, w, h)) },
@@ -534,7 +546,7 @@ internal object TelegramObject : MomentObject {
             onDrawWithContent {
                 drawSoftShadow(shadow)
                 drawRect(fill)
-                drawRect(TelegramPalette.TAPE_EDGE, Offset(line / 2f, line / 2f), Size(w - line, h - line), style = Stroke(line))
+                drawRect(TelegramPalette.TAPE_EDGE, Offset(line / 2f, line / 2f), Size(w - line, h - line), style = edge)
                 drawContent()
             }
         }
@@ -569,6 +581,9 @@ internal object TelegramObject : MomentObject {
             )
         }
     }
+
+    /** Inclusive Sans's own line, as a multiple of its size. */
+    private const val CAPS_LINE_HEIGHT = 1.2f
 
     /** The form's gradient runs at 170°: from 41 % across at the top to 59 % at the bottom. */
     private const val PAPER_FROM = 0.41f

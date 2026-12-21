@@ -74,7 +74,6 @@ class TelegramObjectTest {
         val at = OffsetDateTime.parse("2026-07-11T22:40:00+02:00").toInstant()
         val paris = ZoneId.of("Europe/Paris")
         assertEquals("11/07/2026" to "22:40", TelegramObject.filed(at, paris, Locale.FRANCE))
-        // iOS: "07/11/2026" and "10:40 PM", with an ordinary space; ICU 3.2.0 sets a narrow no-break space before PM.
         assertEquals("07/11/2026" to "10:40\u202FPM", TelegramObject.filed(at, paris, Locale.US))
         assertEquals("07/11/2026" to "10:40\u202FPM", TelegramObject.filed(at, paris, Locale.ENGLISH))
     }
@@ -97,6 +96,37 @@ class TelegramObjectTest {
     @Test
     fun `the strips are narrower on lines three and four, which leave the postmark its corner`() {
         assertEquals(listOf(80.4f, 80.4f, 54.4f, 54.4f), TelegramLayout.stripRoom().map { Math.round(it * 10f) / 10f })
+    }
+
+    @Test
+    fun `a message is cut once, and remembered by everything the measure reads`() {
+        TelegramLayout.forgetStrips()
+        var measured = 0
+        val measure: (String) -> Float = {
+            measured += 1
+            it.length * 2.2f
+        }
+        val message = "THREE TWELVE AND STILL AWAKE STOP I COUNTED MY BREATHS"
+        val first = TelegramLayout.strips(message, 3f, "a", measure)
+        val calls = measured
+        assertTrue("the first cut measures", calls > 0)
+        assertEquals(first, TelegramLayout.strips(message, 3f, "a", measure))
+        assertEquals("a second cut of the same message measures nothing", calls, measured)
+        // Another size, another reading, another message: each is its own entry.
+        TelegramLayout.strips(message, 4f, "a", measure)
+        TelegramLayout.strips(message, 3f, "b", measure)
+        TelegramLayout.strips("OTHER", 3f, "a", measure)
+        assertEquals(4, TelegramLayout.memoCount)
+        assertTrue(measured > calls)
+    }
+
+    @Test
+    fun `the memo is cleared whole at 64 entries`() {
+        TelegramLayout.forgetStrips()
+        repeat(64) { TelegramLayout.strips("MESSAGE $it", 3f) { 1f } }
+        assertEquals(64, TelegramLayout.memoCount)
+        TelegramLayout.strips("ONE MORE", 3f) { 1f }
+        assertEquals(1, TelegramLayout.memoCount)
     }
 
     @Test

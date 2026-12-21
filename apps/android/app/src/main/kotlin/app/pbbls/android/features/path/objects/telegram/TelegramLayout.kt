@@ -89,13 +89,42 @@ internal object TelegramLayout {
     /** The strip's room: the width a line may take, in units, inside its tape's padding. */
     fun stripRoom(): List<Float> = TelegramStrips.stripWidths.map { it - 2 * TelegramStrips.TAPE_PADDING }
 
+    /** Enough for every telegram on a screen at two widths; cleared, not evicted, past it (iOS's memo is the same size). */
+    private const val STRIP_LIMIT = 64
+
+    private val memo = LinkedHashMap<String, List<String>>()
+    private var cuts = 0
+
+    /** How many strips are remembered. */
+    val memoCount: Int get() = synchronized(memo) { memo.size }
+
+    /** How many messages have been cut (measured) since the process began: a message remembered is not cut again. */
+    val cutCount: Int get() = synchronized(memo) { cuts }
+
+    /** Forgets every remembered cut. For tests. */
+    fun forgetStrips() = synchronized(memo) { memo.clear() }
+
     /**
      * The message cut into strips at [unit] pixels a unit, each line measured by [measure] (the strip's own text style, in
-     * pixels, rounded up as iOS rounds) and kept within its strip.
+     * pixels, rounded up as iOS rounds) and kept within its strip. Measured once per message and what the measure reads,
+     * then remembered in a small memo (iOS's `TelegramStrips.layout`): a telegram coming back into view does not measure
+     * its text again. [reads] names everything the measure depends on besides the message and [unit]: the strip's size in
+     * pixels, its tracking, the density and font scale, the language the fallback fonts are chosen for.
      */
     fun strips(
         message: String,
         unit: Float,
+        reads: String = "",
         measure: (String) -> Float,
-    ): List<String> = TelegramStrips.lines(message, stripRoom().map { it * unit }) { ceil(measure(it)) }
+    ): List<String> {
+        val key = "$reads|$unit|$message"
+        synchronized(memo) { memo[key] }?.let { return it }
+        val lines = TelegramStrips.lines(message, stripRoom().map { it * unit }) { ceil(measure(it)) }
+        synchronized(memo) {
+            if (memo.size >= STRIP_LIMIT) memo.clear()
+            memo[key] = lines
+            cuts += 1
+        }
+        return lines
+    }
 }
