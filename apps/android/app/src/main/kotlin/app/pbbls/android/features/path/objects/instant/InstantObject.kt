@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -58,7 +57,10 @@ import app.pbbls.android.features.path.objects.forms.ObjectWords
 import app.pbbls.android.features.path.objects.forms.PebbleInkStamp
 import app.pbbls.android.features.path.objects.forms.PebbleMark
 import app.pbbls.android.features.path.objects.forms.PebbleMarkGeometry
+import app.pbbls.android.features.path.objects.forms.ShownLines
+import app.pbbls.android.features.path.objects.forms.boundedLines
 import app.pbbls.android.features.path.objects.forms.drawObjectCastShadows
+import app.pbbls.android.features.path.objects.forms.objectAutoSize
 import app.pbbls.android.features.path.objects.forms.objectImage
 import app.pbbls.android.features.path.objects.forms.objectRaster
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
@@ -98,6 +100,9 @@ internal object InstantObject : MomentObject {
     private const val TEXT_GAP = 0.4f
     private const val PEOPLE_TOP = 0.3f
     private const val TITLE_MIN_SCALE = 0.75f
+
+    /** Caveat's own line, as a multiple of its size. */
+    private const val TITLE_LINE_HEIGHT = 1.26f
     private const val DATE_MIN_SCALE = 0.8f
     private const val DATE_WEIGHT = 400
     private const val LIP = 0.8f
@@ -336,6 +341,7 @@ internal object InstantObject : MomentObject {
         val titleSize = with(density) { (u * InstantLayout.TITLE).toSp() }
         val dateSize = with(density) { (u * InstantLayout.DATE).toSp() }
         val namesSize = with(density) { (u * InstantLayout.NAMES).toSp() }
+        val shown = remember { ShownLines() }
         Column(
             Modifier
                 .offset(y = photoBottom)
@@ -347,12 +353,15 @@ internal object InstantObject : MomentObject {
         ) {
             Text(
                 title,
+                // Held to the lines it shows: another script's taller line must not push the date and the people out of the margin.
+                modifier = Modifier.boundedLines(shown, TITLE_LINE_HEIGHT, ObjectType.HAND_ASCENT),
                 // SwiftUI orders a title's bidi runs by its own first strong letter: a digit or a quote first does not make it right to left.
                 style = ObjectType.hand(titleSize).merge(TextStyle(textDirection = TextDirection.Content)),
                 color = InstantPalette.TITLE,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                autoSize = TextAutoSize.StepBased(minFontSize = titleSize * TITLE_MIN_SCALE, maxFontSize = titleSize),
+                autoSize = objectAutoSize(titleSize, TITLE_MIN_SCALE),
+                onTextLayout = { shown.result = it },
             )
             Text(
                 date,
@@ -360,7 +369,7 @@ internal object InstantObject : MomentObject {
                 color = InstantPalette.DATE,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                autoSize = TextAutoSize.StepBased(minFontSize = dateSize * DATE_MIN_SCALE, maxFontSize = dateSize),
+                autoSize = objectAutoSize(dateSize, DATE_MIN_SCALE),
             )
             ObjectPeopleLine(
                 snapshot = snapshot,

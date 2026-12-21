@@ -23,9 +23,12 @@ import app.pbbls.android.core.data.LocalSnapURLCache
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.OBJECT_HOST_TAG
+import app.pbbls.android.features.path.objects.SCRIPT_CASES
 import app.pbbls.android.features.path.objects.assertObjectStable
 import app.pbbls.android.features.path.objects.forms.ObjectSpeech
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
+import app.pbbls.android.features.path.objects.renderScripts
+import app.pbbls.android.features.path.objects.textBands
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import org.junit.Assert.assertEquals
@@ -289,5 +292,25 @@ class InstantObjectUiTest {
             words.first().let { it.second - it.first } < 6f * unit,
         )
         assertTrue("and the title ends at the right margin (${words.last()})", words.last().second > 91 * unit)
+    }
+
+    @Test
+    fun `a title and names in another script keep the date and the people in place, inside the margin`() {
+        val base = ObjectFixtures.photo(Photo.LANDSCAPE)
+        val maps = compose.renderScripts(InstantObject, base)
+        val cardHeight = 100f / InstantObject.aspect(base)
+        // The date and the people lines, left of the stamp, under the photo (the Latin control's are the 2nd and 3rd lines).
+        val lines = maps.map { it.textBands(rows = 65f..cardHeight, across = 4f..80f) }
+        val control = lines.first()
+        assertEquals("the control has a title, a date and a people line", 3, control.size)
+        for ((case, bands) in SCRIPT_CASES.zip(lines)) {
+            assertEquals("${case.name}: a title, a date and a people line", 3, bands.size)
+            assertEquals("${case.name}: the date stays", control[1].start, bands[1].start, 0.8f)
+            assertEquals("${case.name}: the people stay", control[2].start, bands[2].start, 0.8f)
+            assertTrue(
+                "${case.name}: the people are not cut by the margin (${bands[2]}, card $cardHeight)",
+                bands[2].endInclusive < cardHeight - 1f,
+            )
+        }
     }
 }
