@@ -186,6 +186,8 @@ class PathViewModel
          * dependencies through the ViewModel (decision log 2026-09-20).
          */
         val snapAspect: SnapAspectCache,
+        /** The moment a press hands to the page it opens, so the object that flies lands on an object ([PathSeeds]). */
+        private val seeds: PathSeeds,
     ) : ViewModel() {
         private val today = LocalDate.now()
 
@@ -557,6 +559,9 @@ class PathViewModel
         }
 
         // MARK: - Delete
+
+        /** A card or object pressed: the page it opens draws it at once, while its moment loads. */
+        fun seed(moment: PathMoment) = seeds.put(moment)
 
         fun requestDelete(moment: PathMoment) = _covers.update { it.copy(pendingDeletion = moment) }
 

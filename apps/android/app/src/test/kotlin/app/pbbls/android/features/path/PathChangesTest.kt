@@ -76,6 +76,7 @@ class PathChangesTest {
                 scope = scope,
                 decoder = SnapBoundsDecoder { null },
             ),
+            PathSeeds(),
         )
     }
 

@@ -59,6 +59,7 @@ import app.pbbls.android.core.designsystem.objects.ObjectType
 import app.pbbls.android.core.designsystem.objects.TelegramPalette
 import app.pbbls.android.features.path.objects.MomentObject
 import app.pbbls.android.features.path.objects.MomentObjectContext
+import app.pbbls.android.features.path.objects.MomentObjectForm
 import app.pbbls.android.features.path.objects.forms.ObjectDates
 import app.pbbls.android.features.path.objects.forms.ObjectFrame
 import app.pbbls.android.features.path.objects.forms.ObjectPeople
@@ -198,7 +199,7 @@ internal object TelegramObject : MomentObject {
             val modelName = stringResource(spec.displayName)
             // Everything the sentence reads, so the landing's recompositions (one a frame) do not make it again.
             val label =
-                remember(snapshot, context.soulsById, context.soulOrder, locale, zone, modelName) {
+                remember(snapshot, context.soulsById, context.soulOrder, context.form, locale, zone, modelName) {
                     ObjectSpeech.label(
                         modelName = modelName,
                         snapshot = snapshot,
@@ -206,7 +207,8 @@ internal object TelegramObject : MomentObject {
                         soulOrder = context.soulOrder,
                         resources = resources,
                         locale = locale,
-                        carries = true,
+                        // The opened page prints the words in full under the object, so the object does not read them again.
+                        carries = context.form != MomentObjectForm.OPENED,
                         namedInFull = NAMED_IN_FULL,
                         dateLocale = locale,
                         zone = zone,

@@ -16,6 +16,7 @@ import app.pbbls.android.core.data.voice.VoiceMachineFactory
 import app.pbbls.android.core.data.voice.VoicePlayer
 import app.pbbls.android.core.model.MomentDeleteChoice
 import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.features.path.objects.choosing.CardChoiceModel
 import app.pbbls.android.features.path.objects.choosing.CardChoicePhase
 import app.pbbls.android.features.path.objects.choosing.CardChoiceState
@@ -110,6 +111,8 @@ class PebbleDetailViewModel
         private val haptics: HapticsPreference,
         /** What this page changed, for the Path beside it or under it to show at once. */
         private val pathChanges: PathChanges,
+        /** The moment the Path pressed to open this page, drawn while the page loads ([PathSeeds]). */
+        private val seeds: PathSeeds,
     ) : ViewModel() {
         /** The page's one player: the voice is only ever listened to here. */
         val player: VoicePlayer = machines.player(viewModelScope)
@@ -141,6 +144,22 @@ class PebbleDetailViewModel
         private var skinUnknown = false
 
         private var momentId: String? = null
+
+        private var seed: PathMoment? = null
+        private var seedFor: String? = null
+
+        /**
+         * What the Path handed over for [id], taken from [PathSeeds] once and kept here, so the page's first frame (before
+         * [start] has run) and every recomposition and recreation after it find the same moment; null for any other way in.
+         */
+        fun seedFor(id: String): PathMoment? {
+            if (seedFor != id) {
+                seedFor = id
+                seed = seeds.take(id)
+            }
+            return seed
+        }
+
         private var detail: MomentDetail? = null
         private var hasDraft = false
         private var hasFailed = false

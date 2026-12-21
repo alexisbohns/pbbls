@@ -91,6 +91,7 @@ class PebbleDetailViewModelTest {
                     machines(),
                     HapticsPreference(inMemorySettings()),
                     PathChanges(),
+                    PathSeeds(),
                 )
 
             viewModel.start("moment-1")
@@ -116,6 +117,7 @@ class PebbleDetailViewModelTest {
                     machines(),
                     HapticsPreference(inMemorySettings()),
                     PathChanges(),
+                    PathSeeds(),
                 )
 
             viewModel.start("moment-1")
@@ -141,6 +143,7 @@ class PebbleDetailViewModelTest {
                     machines(),
                     HapticsPreference(inMemorySettings()),
                     PathChanges(),
+                    PathSeeds(),
                 )
 
             viewModel.start("moment-1")
@@ -168,6 +171,7 @@ class PebbleDetailViewModelTest {
                     machines(),
                     HapticsPreference(inMemorySettings()),
                     PathChanges(),
+                    PathSeeds(),
                 )
 
             viewModel.start("moment-1")
@@ -196,6 +200,7 @@ class PebbleDetailViewModelTest {
                     machines(),
                     HapticsPreference(inMemorySettings()),
                     PathChanges(),
+                    PathSeeds(),
                 )
             viewModel.start("moment-1")
             advanceUntilIdle()
@@ -237,6 +242,7 @@ class PebbleDetailViewModelTest {
                     machines(),
                     HapticsPreference(inMemorySettings()),
                     PathChanges(),
+                    PathSeeds(),
                 )
             viewModel.start("moment-1")
             advanceUntilIdle()
@@ -264,6 +270,7 @@ class PebbleDetailViewModelTest {
                 machines(),
                 HapticsPreference(inMemorySettings()),
                 PathChanges(),
+                PathSeeds(),
             )
         vm.start("m1")
         advanceUntilIdle()
@@ -349,6 +356,7 @@ class PebbleDetailViewModelTest {
                     machines(),
                     HapticsPreference(inMemorySettings()),
                     PathChanges(),
+                    PathSeeds(),
                 )
             val effects = recordEffects(vm.effects)
             vm.start("m1")
@@ -385,6 +393,7 @@ class PebbleDetailViewModelTest {
                     machines(),
                     HapticsPreference(inMemorySettings()),
                     PathChanges(),
+                    PathSeeds(),
                 )
             vm.start("m1")
             advanceUntilIdle()
@@ -411,6 +420,7 @@ class PebbleDetailViewModelTest {
                     machines(),
                     HapticsPreference(inMemorySettings()),
                     PathChanges(),
+                    PathSeeds(),
                 )
             val effects = recordEffects(vm.effects)
             vm.start("m-1")
@@ -442,6 +452,7 @@ class PebbleDetailViewModelTest {
                     machines(),
                     HapticsPreference(inMemorySettings()),
                     PathChanges(),
+                    PathSeeds(),
                 )
             val effects = recordEffects(vm.effects)
             vm.start("m-1")
@@ -471,6 +482,7 @@ class PebbleDetailViewModelTest {
                 machines(),
                 HapticsPreference(inMemorySettings()),
                 changes,
+                PathSeeds(),
             )
         vm.start("m-1")
         advanceUntilIdle()
@@ -539,6 +551,7 @@ class PebbleDetailViewModelTest {
                     machines(),
                     HapticsPreference(inMemorySettings()),
                     PathChanges(),
+                    PathSeeds(),
                 )
             val effects = recordEffects(vm.effects)
             vm.start("m-1")
@@ -573,6 +586,7 @@ class PebbleDetailViewModelTest {
                     machines(),
                     HapticsPreference(inMemorySettings()),
                     PathChanges(),
+                    PathSeeds(),
                 )
             vm.start("m-1")
             advanceUntilIdle()
@@ -606,6 +620,7 @@ class PebbleDetailViewModelTest {
         machines(),
         HapticsPreference(inMemorySettings()),
         PathChanges(),
+        PathSeeds(),
     )
 
     @Test
@@ -733,6 +748,7 @@ class PebbleDetailViewModelTest {
                 factory,
                 HapticsPreference(inMemorySettings()),
                 PathChanges(),
+                PathSeeds(),
             )
         viewModel.start("moment-1")
         advanceUntilIdle()
@@ -936,6 +952,7 @@ class PebbleDetailViewModelTest {
                 machines(),
                 HapticsPreference(inMemorySettings()),
                 changes,
+                PathSeeds(),
             )
         viewModel.start("moment-1")
         advanceUntilIdle()
@@ -1001,6 +1018,42 @@ class PebbleDetailViewModelTest {
             assertNull(rig.choice)
             assertEquals(reads, rig.read.loadedMomentIds.size)
         }
+
+    @Test
+    fun `the page keeps the seed the path handed it, for its own moment`() =
+        runTest {
+            val seeds = PathSeeds()
+            val pressed = UiFixtures.pathMoment(id = "moment-1")
+            seeds.put(pressed)
+            val vm = detailViewModel(seeds)
+
+            // Asked before start (the first frame), again after, and after a recreation: the same moment, taken once.
+            assertEquals(pressed, vm.seedFor("moment-1"))
+            vm.start("moment-1")
+            advanceUntilIdle()
+            assertEquals(pressed, vm.seedFor("moment-1"))
+            assertNull(seeds.take("moment-1"))
+            assertNull("another moment has none", vm.seedFor("moment-2"))
+        }
+
+    @Test
+    fun `a page opened without a press has no seed`() =
+        runTest {
+            assertNull(detailViewModel(PathSeeds()).seedFor("moment-1"))
+        }
+
+    private fun TestScope.detailViewModel(seeds: PathSeeds) =
+        PebbleDetailViewModel(
+            FakeMomentReadService(moments = mapOf("moment-1" to UiFixtures.momentDetail())),
+            FakeMomentWriteService(),
+            FakeCompleteSnapshotStore(),
+            FakeSupabaseService(session = testSession("user-1")),
+            snapAspect(),
+            machines(),
+            HapticsPreference(inMemorySettings()),
+            PathChanges(),
+            seeds,
+        )
 
     @Test
     fun `a change sends moment_id and skin, then reloads in place`() =

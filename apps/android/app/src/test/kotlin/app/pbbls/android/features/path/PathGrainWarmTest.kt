@@ -75,6 +75,7 @@ class PathGrainWarmTest {
         PathChanges(),
         defaultDispatcher,
         snapAspect(),
+        PathSeeds(),
     )
 
     private fun snapAspect(): SnapAspectCache {

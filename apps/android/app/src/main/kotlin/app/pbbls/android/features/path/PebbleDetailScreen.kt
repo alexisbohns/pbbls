@@ -63,6 +63,7 @@ import app.pbbls.android.core.designsystem.rememberReduceMotion
 import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.EmotionPalette
+import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SharedPebbleLink
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.Visibility
@@ -253,11 +254,16 @@ fun PebbleDetailScreen(
     // ratio from the same process-wide probe. Keyed on the prefix, so an edit
     // that swaps the photo never shows the last one while the new one signs.
     // The bare page mats the same photo.
+    // While the moment loads, the Path's seed names it (the object it drew is on this page already).
+    val seed = viewModel.seedFor(momentId)
     val prefix =
-        detail
-            ?.sortedSnaps
-            ?.firstOrNull()
-            ?.storagePath
+        if (detail == null) {
+            seed?.firstSnapPath
+        } else {
+            detail.sortedSnaps
+                .firstOrNull()
+                ?.storagePath
+        }
     val urls = LocalSnapURLCache.current
     var photo by remember(prefix) { mutableStateOf<Pair<String, String>?>(null) }
     LaunchedEffect(prefix, urls) {
@@ -318,6 +324,15 @@ fun PebbleDetailScreen(
         // A card pressed on the Spine flies in from the open's first frame, onto a blank
         // card while the moment loads; the stone's verso opens in place.
         flightMomentId = CardFlight.placeholderFor(momentId, face),
+        seed = seed,
+        seedPalette =
+            remember(seed, palettes) {
+                seed
+                    ?.pebble
+                    ?.emotion
+                    ?.id
+                    ?.let(palettes::palette)
+            },
         leaving = leaving,
         voice = { note ->
             MomentVoiceMachine(
@@ -377,6 +392,9 @@ fun PebbleDetailScreen(
  * @param flightMomentId the moment whose card may be flying in from the Spine: while it loads,
  *   the page holds a blank card for the flight to land on ([CardPlaceholder]). Null, the
  *   spinner alone. Once loaded, the card flies by the face it shows ([PebbleCard]).
+ * @param seed the moment the Path pressed to open this page, drawn as its object where the blank card would stand
+ *   ([CardPlaceholder]); null for any other way in.
+ * @param seedPalette the seed's emotion palette.
  * @param leaving the moment has been deleted and the page is closing: the card does not fly.
  * @param voice draws the moment's voice machine: under the photo on a bare page, under the card on a pebble's
  *   page. Null draws none (previews that are not about the voice).
@@ -411,6 +429,8 @@ internal fun PebbleDetailContent(
     completion: CardCompletionState? = null,
     printed: Boolean = false,
     flightMomentId: String? = null,
+    seed: PathMoment? = null,
+    seedPalette: EmotionPalette? = null,
     leaving: Boolean = false,
     voice: (@Composable (VoiceNote) -> Unit)? = null,
 ) {
@@ -437,7 +457,13 @@ internal fun PebbleDetailContent(
         when (val state = uiState) {
             PebbleDetailUiState.Loading ->
                 if (flightMomentId != null) {
-                    CardPlaceholder(flightMomentId)
+                    CardPlaceholder(
+                        flightMomentId,
+                        seed = seed,
+                        seedPalette = seedPalette,
+                        seedSouls = soulsById,
+                        seedRatio = ratio,
+                    )
                 } else {
                     Box(Modifier.fillMaxSize(), Alignment.Center) {
                         LoadingIndicator()

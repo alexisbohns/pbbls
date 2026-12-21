@@ -176,7 +176,11 @@ fun PathScreen(
                         introLedger = viewModel.introLedger,
                         // Read at each vibration, so a change in Settings applies at once (#1242 D23).
                         hapticsOn = { viewModel.hapticsOn },
-                        onPebbleTap = { moment, face -> onOpenDetail(moment.id, face) },
+                        onPebbleTap = { moment, face ->
+                            // The card's press flies; the stone's verso opens in place, with nothing to land.
+                            if (face == CardFace.RECTO) viewModel.seed(moment)
+                            onOpenDetail(moment.id, face)
+                        },
                         onPebbleDelete = viewModel::requestDelete,
                         onCreatePebble = onCreatePebble,
                         // The timeline alone is capped (#855): the FAB below
