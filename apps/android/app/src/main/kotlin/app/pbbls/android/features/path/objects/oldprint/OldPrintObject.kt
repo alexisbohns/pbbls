@@ -144,7 +144,8 @@ internal object OldPrintObject : MomentObject {
             val zone = remember { ZoneId.systemDefault() }
             val night = PebblesTheme.spine.colors.isNight
             val u = width / 100
-            val title = remember(snapshot, locale) { ObjectWords.title(snapshot, resources, locale) }
+            // A title that takes two lines never ends on a lone word, as Apple's line breaker has it.
+            val title = remember(snapshot, locale) { ObjectWords.bindingTail(ObjectWords.title(snapshot, resources, locale)) }
             // "· joyful" under a titled moment; none when the title is already the emotion's name.
             val emotion =
                 remember(snapshot, locale) {
