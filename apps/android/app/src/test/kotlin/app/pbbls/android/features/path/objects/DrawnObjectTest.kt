@@ -1,4 +1,4 @@
-package app.pbbls.android.features.path.objects.choosing
+package app.pbbls.android.features.path.objects
 
 import android.app.Application
 import androidx.compose.foundation.clickable
@@ -21,8 +21,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.designsystem.PebblesTheme
-import app.pbbls.android.features.path.objects.MomentObject
-import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.forms.pathWidth
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
