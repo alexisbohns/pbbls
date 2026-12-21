@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.data.DayView
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.WeekRollEntry
 import app.pbbls.android.features.path.spine.SpinePebble
@@ -44,6 +45,7 @@ import app.pbbls.android.features.path.wrap.month.MonthPage
 internal fun SpineLabWeek(
     modifier: Modifier = Modifier,
     entry: WeekRollEntry = SpineFixtureWeek.entry,
+    onOpen: (PathMoment, CardFace) -> Unit = { _, _ -> },
 ) {
     SpineWeek(
         entry = entry,
@@ -51,7 +53,7 @@ internal fun SpineLabWeek(
         soulsById = SpineFixtureWeek.soulsById,
         paletteFor = SpineFixtureWeek.palettes,
         aspect = null,
-        onOpen = { _, _ -> },
+        onOpen = onOpen,
         onRequestDelete = {},
         // The settled week's wrap, so the lab shows every tile (the fixture's Sunday would be live).
         wrap = SpineFixtureWeek.wrap(live = false),

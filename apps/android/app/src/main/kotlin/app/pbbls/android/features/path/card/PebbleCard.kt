@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +38,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.rememberReduceMotion
 import app.pbbls.android.core.model.CardFace
@@ -78,6 +80,9 @@ private const val HALF_TURN_DEG = 180f
 
 /** The card's shell, for tests: its own content has no text to find it by. */
 internal const val PEBBLE_CARD_TAG = "pebble_card"
+
+/** What a bare object's verso layer has past its shell: the shell's shadow reaches 18 dp below, its lip a little less. */
+private val BARE_ROOM = 32.dp
 
 private enum class FaceSlot { RECTO, VERSO, VERSO_PROBE, BAND }
 
@@ -138,6 +143,8 @@ private enum class FaceSlot { RECTO, VERSO, VERSO_PROBE, BAND }
  *
  * @param markLanding how far the pebble's mark has landed on the object, 0 (absent) to 1 (laid): the print's, handed to the
  *   models that carry a mark. `classic` carries none.
+ * @param loading the detail is the Path's seed, drawn while the moment loads: the object and its facts are the loaded card's,
+ *   the words are not here yet (a model that reads them keeps the Path's excerpt, which only the object prints).
  * @param drawing the models' pictures; a seam for tests and the lab, never passed by the page.
  *
  * The shell is the far end of the Spine card's shared bounds (`sharedCardBounds`, pebble card
@@ -165,6 +172,7 @@ internal fun PebbleCard(
     printed: Boolean = false,
     leaving: Boolean = false,
     markLanding: Float = 1f,
+    loading: Boolean = false,
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
 ) {
     val pebble = requireNotNull(detail.pebble) { "only a pebble has a card" }
@@ -251,7 +259,12 @@ internal fun PebbleCard(
                             face()
                         } else {
                             // A bare object has no shell round the card, so the verso brings its own, at the object's width.
-                            SpineCardShell(palette, pebble.valence.polarity, pebble.valence.intensity, Modifier.fillMaxSize()) { face() }
+                            SpineCardShell(
+                                palette,
+                                pebble.valence.polarity,
+                                pebble.valence.intensity,
+                                if (measureOnly) Modifier.fillMaxSize() else Modifier.padding(BARE_ROOM).fillMaxSize(),
+                            ) { face() }
                         }
                     }
                 },
@@ -267,6 +280,7 @@ internal fun PebbleCard(
                 },
                 // A bare object's card is as tall as the object until the card is turned to its verso.
                 fitRecto = { !shelled && turn.face == CardFace.RECTO },
+                bareRoom = if (shelled) 0.dp else BARE_ROOM,
                 modifier = areaModifier,
             )
         }
@@ -306,7 +320,7 @@ internal fun PebbleCard(
         } else {
             Column(Modifier.width(width).testTag(PEBBLE_CARD_TAG)) {
                 faces()
-                HeldObjectLeaf(turn, detail, u, zone)
+                HeldObjectLeaf(turn, detail, u, zone, showWords = !loading)
                 footer()
             }
         }
@@ -483,6 +497,7 @@ private fun FaceArea(
     band: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     fitRecto: () -> Boolean = { false },
+    bareRoom: Dp = 0.dp,
 ) {
     val slots = remember(verso) { VersoSlots(verso) }
     SubcomposeLayout(modifier) { constraints ->
@@ -504,12 +519,20 @@ private fun FaceArea(
                 .first()
                 .measure(Constraints(minWidth = width, maxWidth = width, minHeight = if (fit) 0 else versoNatural))
         val height = rectoPlaceable.height
+        // The verso is as tall as its own natural height or the recto's, whichever is more, wherever the area ends: the band
+        // lies at the verso's foot, not the area's.
+        val versoHeight = maxOf(height, versoNatural)
+        // A bare object's verso brings its own shell; its layer is wider than the shell by [bareRoom] all round, so the
+        // shell's shadow and lip are not cut at the layer's edge.
+        val room = bareRoom.roundToPx()
         val versoPlaceable =
-            subcompose(FaceSlot.VERSO, versoSlots.face).first().measure(Constraints.fixed(width, maxOf(height, versoNatural)))
+            subcompose(FaceSlot.VERSO, versoSlots.face).first().measure(Constraints.fixed(width + 2 * room, versoHeight + 2 * room))
         val bandTop = height - CardLayout.bandFoot(u).roundToPx() - bandHeight
         layout(width, height) {
-            rectoPlaceable.placeWithLayer(0, 0) { face(shown() == CardFace.RECTO) }
-            versoPlaceable.placeWithLayer(0, 0) { face(shown() == CardFace.VERSO) }
+            // A bare recto is drawn in no layer of its own: the object has its raster, and an offscreen layer would clip its
+            // shadow and its tilted corners at the frame.
+            rectoPlaceable.placeWithLayer(0, 0) { face(shown() == CardFace.RECTO, offscreen = bareRoom == 0.dp) }
+            versoPlaceable.placeWithLayer(-room, -room) { face(shown() == CardFace.VERSO) }
             bandPlaceable?.placeWithLayer(0, bandTop) { face(shown() == CardFace.VERSO) }
         }
     }
@@ -529,7 +552,10 @@ private fun FaceArea(
  * so the half only swaps two alphas. Unplaced, the face was placed, recorded and rasterised
  * in the half's own frame, which dropped it.
  */
-private fun GraphicsLayerScope.face(inFront: Boolean) {
+private fun GraphicsLayerScope.face(
+    inFront: Boolean,
+    offscreen: Boolean = true,
+) {
     alpha = if (inFront) 1f else 0f
-    compositingStrategy = CompositingStrategy.Offscreen
+    if (offscreen) compositingStrategy = CompositingStrategy.Offscreen
 }

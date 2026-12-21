@@ -28,8 +28,8 @@ import app.pbbls.android.core.designsystem.PebblesTheme
  * The Spine lab (#1122, plan Task 4.5): a debug-only launcher entry showing the
  * lit stones and the fixture week on a device before Part 6 wires the Spine into
  * the Path. No Hilt, no services, no network: the brand scheme following the
- * system's dark mode, five tabs, pressable stones. The Objects tab is the fixture week dressed for the moment objects; the Held tab is the
- * opened page for each model.
+ * system's dark mode, six tabs, pressable stones. The Objects tab is the fixture week dressed for the moment objects; the Held tab is the
+ * opened page for each model, the Fly tab opens them from the week with the load delayed.
  */
 class SpineLabActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,7 +45,7 @@ class SpineLabActivity : ComponentActivity() {
     }
 }
 
-private val TABS = listOf("Stones", "Week", "Objects", "Month", "Held")
+private val TABS = listOf("Stones", "Week", "Objects", "Month", "Held", "Fly")
 
 @Composable
 private fun SpineLab() {
@@ -65,7 +65,8 @@ private fun SpineLab() {
             1 -> SpineLabWeek(Modifier.fillMaxSize())
             2 -> SpineLabWeek(Modifier.fillMaxSize(), entry = SpineFixtureObjects.entry)
             3 -> SpineLabMonth(Modifier.fillMaxSize())
-            else -> HeldLab(Modifier.fillMaxSize())
+            4 -> HeldLab(Modifier.fillMaxSize())
+            else -> FlyLab(Modifier.fillMaxSize())
         }
     }
 }

@@ -146,15 +146,15 @@ class PebbleDetailViewModel
         private var momentId: String? = null
 
         private var seed: PathMoment? = null
-        private var seedFor: String? = null
+        private var seededId: String? = null
 
         /**
          * What the Path handed over for [id], taken from [PathSeeds] once and kept here, so the page's first frame (before
          * [start] has run) and every recomposition and recreation after it find the same moment; null for any other way in.
          */
         fun seedFor(id: String): PathMoment? {
-            if (seedFor != id) {
-                seedFor = id
+            if (seededId != id) {
+                seededId = id
                 seed = seeds.take(id)
             }
             return seed

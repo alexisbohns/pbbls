@@ -23,22 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.designsystem.PebblesTheme
-import app.pbbls.android.core.model.EmotionPalette
-import app.pbbls.android.core.model.PathMoment
-import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.ui.LocalSharedTransitionScope
 import app.pbbls.android.core.ui.sharedCardBounds
-import app.pbbls.android.features.path.objects.DrawnObject
-import app.pbbls.android.features.path.objects.MomentObject
-import app.pbbls.android.features.path.objects.MomentObjectContext
-import app.pbbls.android.features.path.objects.MomentObjectDrawings
-import app.pbbls.android.features.path.objects.MomentObjectForm
-import app.pbbls.android.features.path.objects.forms.ObjectSizes
-import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
-import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
-import app.pbbls.android.features.path.objects.logic.MomentObjects
-import app.pbbls.android.features.path.spine.logic.PeopleLines
-import app.pbbls.android.features.path.spine.slotSouls
 import kotlinx.coroutines.flow.first
 
 /** The blank card's height to its width: a held recto's usual shape, photo, legend and footer. */
@@ -54,23 +40,15 @@ private const val PLACEHOLDER_ASPECT = 1.3f
  * Seen only once a flight has begun: a moment opened from anywhere else (a soul, a
  * collection, two panes) has no card flying in, and shows the spinner alone, as before.
  *
- * With a [seed], the card the Path pressed (its object, drawn as it was) stands here instead of the blank one ([SeededCard]).
+ * A press on the Path hands the page the moment it pressed, and the page then draws that object in the card's own place
+ * ([app.pbbls.android.features.path.PathSeeds]); this blank card is for the openings that have no such seed.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun CardPlaceholder(
     momentId: String,
     modifier: Modifier = Modifier,
-    seed: PathMoment? = null,
-    seedPalette: EmotionPalette? = null,
-    seedSouls: Map<String, SoulWithGlyph> = emptyMap(),
-    seedRatio: Float? = null,
-    drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
 ) {
-    if (seed != null) {
-        SeededCard(momentId, seed, seedPalette, seedSouls, seedRatio, drawing, modifier)
-        return
-    }
     val scope = LocalSharedTransitionScope.current
     var flew by remember { mutableStateOf(false) }
     LaunchedEffect(scope) {
@@ -93,49 +71,5 @@ internal fun CardPlaceholder(
         }
         // Not while the card flies: the spinner would show through the flying card's fade.
         if (scope?.isTransitionActive != true) LoadingIndicator(Modifier.align(Alignment.Center))
-    }
-}
-
-/**
- * The card a press on the Path hands the page ([app.pbbls.android.features.path.PathSeeds]): the pressed moment's own object,
- * at the width the held card will have, with the flight's shared bounds on it and no label (the page's card speaks once it has
- * loaded). The object that left the Path lands on an object, never a blank card; no spinner sits on it, the real card replaces
- * it in place. Drawn as the Path drew it: the same model, from the same moment and photo shape.
- */
-@Composable
-private fun SeededCard(
-    momentId: String,
-    seed: PathMoment,
-    palette: EmotionPalette?,
-    souls: Map<String, SoulWithGlyph>,
-    ratio: Float?,
-    drawing: (MomentObjectSpec) -> MomentObject?,
-    modifier: Modifier,
-) {
-    val spec = remember(seed, ratio) { MomentObjects.resolve(seed.pebble?.skin, { MomentObjectSnapshot.from(seed, ratio) }) }
-    val snapshot = remember(seed, ratio) { MomentObjectSnapshot.from(seed, ratio) }
-    val context =
-        remember(palette, souls, seed) {
-            MomentObjectContext(
-                palette = palette,
-                soulsById = slotSouls(souls),
-                soulOrder =
-                    seed.pebble
-                        ?.souls
-                        .orEmpty()
-                        .map { it.id.lowercase() },
-                namedInFull = PeopleLines.NAMED_ON_CARD,
-                form = MomentObjectForm.OPENED,
-            )
-        }
-    BoxWithConstraints(modifier.fillMaxSize().padding(vertical = 8.dp), contentAlignment = Alignment.TopCenter) {
-        DrawnObject(
-            spec = spec,
-            snapshot = snapshot,
-            width = ObjectSizes.openedWidth(maxWidth),
-            context = context,
-            modifier = sharedCardBounds(momentId),
-            drawing = drawing,
-        )
     }
 }

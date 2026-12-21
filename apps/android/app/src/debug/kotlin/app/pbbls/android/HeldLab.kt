@@ -1,5 +1,7 @@
 package app.pbbls.android
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,12 +12,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentPebble
 import app.pbbls.android.core.model.MomentSnap
@@ -23,8 +30,10 @@ import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SoulRef
 import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.core.model.VoiceNote
+import app.pbbls.android.core.ui.LocalSharedTransitionScope
 import app.pbbls.android.features.path.PebbleDetailContent
 import app.pbbls.android.features.path.PebbleDetailUiState
+import kotlinx.coroutines.delay
 
 /**
  * The opened page ("the held card") for the fixture week's moments, one model at a time: the lab's Held tab. The page is the
@@ -73,13 +82,13 @@ internal fun HeldLab(modifier: Modifier = Modifier) {
 private class Held(
     val name: String,
     val moment: PathMoment,
-    words: String? = WORDS,
+    words: String? = HELD_WORDS,
     voice: Boolean = false,
 ) {
     val detail: MomentDetail = moment.toDetail(words, voice)
 }
 
-private const val WORDS = "Elio wobbled it all through dinner, then it came out in the apple. We kept the tooth in a matchbox."
+internal const val HELD_WORDS = "Elio wobbled it all through dinner, then it came out in the apple. We kept the tooth in a matchbox."
 
 private fun fixture(
     n: Int,
@@ -102,7 +111,7 @@ private val HELD =
         Held("proposal", fixture(9, null)),
     )
 
-private fun PathMoment.toDetail(
+internal fun PathMoment.toDetail(
     words: String?,
     voice: Boolean,
 ): MomentDetail =
@@ -128,3 +137,60 @@ private fun PathMoment.toDetail(
             },
         voice = if (voice) VoiceNote(id = "voice-lab", storagePath = "fixture/voice-lab.m4a", durationMs = 42_000) else null,
     )
+
+/** Opening moments from the objects week, the page loading after [delays]: for filming the flight and the load landing in it. */
+@Composable
+internal fun FlyLab(modifier: Modifier = Modifier) {
+    var open by rememberSaveable { mutableStateOf<String?>(null) }
+    var delayMs by rememberSaveable { mutableLongStateOf(0L) }
+    Column(modifier) {
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            listOf(0L, 250L, 500L, 800L, 1500L).forEach { ms ->
+                FilterChip(selected = delayMs == ms, onClick = { delayMs = ms }, label = { Text("load ${ms}ms") })
+            }
+        }
+        SharedTransitionLayout(Modifier.weight(1f)) {
+            AnimatedContent(targetState = open, label = "fly") { id ->
+                CompositionLocalProvider(
+                    LocalSharedTransitionScope provides this@SharedTransitionLayout,
+                    LocalNavAnimatedContentScope provides this,
+                ) {
+                    if (id == null) {
+                        SpineLabWeek(Modifier.fillMaxSize(), entry = SpineFixtureObjects.entry, onOpen = { moment, _ -> open = moment.id })
+                    } else {
+                        val moment = SpineFixtureObjects.entry.moments.first { it.id == id }
+                        val detail = remember(id) { moment.toDetail(HELD_WORDS, voice = moment.hasVoice) }
+                        var loaded by remember(id) { mutableStateOf(false) }
+                        LaunchedEffect(id, delayMs) {
+                            delay(delayMs)
+                            loaded = true
+                        }
+                        PebbleDetailContent(
+                            uiState = if (loaded) PebbleDetailUiState.Content(detail) else PebbleDetailUiState.Loading,
+                            palette = SpineFixtureWeek.palettes(moment).takeIf { loaded },
+                            onEditMoment = {},
+                            onEditPebble = {},
+                            onDelete = {},
+                            onShare = null,
+                            onRetry = {},
+                            photo = null,
+                            ratio = moment.firstSnapPath?.let(SpineFixtureWeek.ratios::get),
+                            soulsById = SpineFixtureWeek.soulsById,
+                            domains = emptyList(),
+                            showBack = true,
+                            onBack = { open = null },
+                            zone = SpineFixtureWeek.zone,
+                            flightMomentId = id,
+                            seed = moment,
+                            seedPalette = SpineFixtureWeek.palettes(moment),
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
