@@ -1254,6 +1254,12 @@
     <string name="path_objects_name_tag">Tag</string>
     <string name="path_objects_name_telegram">Telegram</string>
     <string name="path_objects_name_cassette">Cassette</string>
+    <string name="path_objects_pick_classic">Classic</string>
+    <string name="path_objects_pick_instant">Instant</string>
+    <string name="path_objects_pick_old_print">Old print</string>
+    <string name="path_objects_pick_tag">Tag</string>
+    <string name="path_objects_pick_telegram">Telegram</string>
+    <string name="path_objects_pick_cassette">Cassette</string>
     <string name="path_objects_telegram_header">Telegram</string>
     <string name="path_objects_telegram_words">Words</string>
     <string name="path_objects_telegram_filed_on">Filed on</string>
