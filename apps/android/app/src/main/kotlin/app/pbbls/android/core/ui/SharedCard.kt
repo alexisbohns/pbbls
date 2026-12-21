@@ -6,6 +6,10 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 
 /**
@@ -38,7 +42,8 @@ fun sharedCardKey(momentId: String): String = "card-$momentId"
  * them subcomposed twice) at a new width on every frame. Not clipped to the card's corners:
  * the held card's foot overhangs the flying bounds while it fades, but with an
  * `OverlayClip` the detail page drew nothing from the first frame of the close on a Pixel 8,
- * a black flash until the Path faded in; without one it fades out as it should.
+ * a black flash until the Path faded in; without one it fades out as it should. The bounds
+ * hold the card's shadow too: see [SHADOW_ROOM].
  *
  * Reads `LocalNavAnimatedContentScope`, so it must sit inside a `NavDisplay` entry whenever
  * the scope is provided, which the root guarantees.
@@ -52,11 +57,29 @@ fun sharedCardBounds(
     val scope = LocalSharedTransitionScope.current
     if (scope == null || !enabled) return Modifier
     val visibility = LocalNavAnimatedContentScope.current
-    return with(scope) {
-        Modifier.sharedBounds(
-            sharedContentState = rememberSharedContentState(sharedCardKey(momentId)),
-            animatedVisibilityScope = visibility,
-            resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillWidth, Alignment.TopCenter),
-        )
-    }
+    val room = with(LocalDensity.current) { SHADOW_ROOM.roundToPx() }
+    val shared =
+        with(scope) {
+            Modifier.sharedBounds(
+                sharedContentState = rememberSharedContentState(sharedCardKey(momentId)),
+                animatedVisibilityScope = visibility,
+                resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillWidth, Alignment.TopCenter),
+            )
+        }
+    // The shared bounds are a layer of their own size, and what a card paints past its frame (the cast shadow, an object's tilted
+    // corners) is cut at that size for the whole flight and pops in when it lands. So the bounds are made [SHADOW_ROOM] larger on
+    // every side than the card, as `objectRaster` grows its layer, and nothing else sees it: the first layout shrinks what it
+    // reports and places the bigger node over the room, the second gives the card the constraints it would have had, unchanged.
+    return Modifier
+        .layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints.offset(2 * room, 2 * room))
+            layout(placeable.width - 2 * room, placeable.height - 2 * room) { placeable.place(-room, -room) }
+        }.then(shared)
+        .layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints.offset(-2 * room, -2 * room))
+            layout(placeable.width + 2 * room, placeable.height + 2 * room) { placeable.place(room, room) }
+        }
 }
+
+/** What the flight's bounds hold past a card's frame on every side: the shadow's reach, and a tilted corner's. */
+private val SHADOW_ROOM = 40.dp

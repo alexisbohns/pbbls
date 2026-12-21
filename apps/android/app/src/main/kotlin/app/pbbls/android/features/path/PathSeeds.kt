@@ -5,7 +5,6 @@ import app.pbbls.android.core.model.MomentPebble
 import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SoulRef
-import app.pbbls.android.features.path.objects.logic.MomentObjects
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -37,7 +36,7 @@ class PathSeeds
         @Synchronized
         fun take(id: String): PathMoment? = seed?.takeIf { it.id.equals(id, ignoreCase = true) }?.also { seed = null }
 
-        /** The page for [id] is open (and its seed, if it had one, taken): presses of it leave no seed. */
+        /** A page for [id] is open (and its seed, if it had one, taken): presses of it leave no seed. */
         @Synchronized
         fun opened(id: String) {
             open.add(id.lowercase())
@@ -53,8 +52,9 @@ class PathSeeds
 
 /**
  * The detail as far as the Path knew it: the pebble with its souls and card model, the first photo, the moment's name and
- * day. No words, domains, collections or voice (they fill in when the load lands), except that a model that reads words
- * keeps the Path's excerpt, so the loaded page resolves the same model: [MomentObjects.CLASSIC] needs none. Null for a
+ * day. No words, domains, collections or voice (they fill in when the load lands, and no `VoiceNote` is made up: the page's
+ * player would show). It stands for the card's facts only: the object is resolved and drawn from the Path's own row (the
+ * `seed` of `PebbleCard`), which this detail cannot be, since a row flags a voice note and a detail holds one. Null for a
  * moment that is no pebble (a bare page holds no object yet).
  */
 internal fun PathMoment.toSeedDetail(): MomentDetail? {
@@ -63,7 +63,7 @@ internal fun PathMoment.toSeedDetail(): MomentDetail? {
     return MomentDetail(
         id = id,
         name = name,
-        description = excerpt.takeIf { pebble.skin != MomentObjects.CLASSIC.slug },
+        description = null,
         happenedAt = happenedAt,
         createdAt = createdAt,
         snaps = firstSnapPath?.let { listOf(MomentSnap("seed-$id", it, 0)) } ?: emptyList(),

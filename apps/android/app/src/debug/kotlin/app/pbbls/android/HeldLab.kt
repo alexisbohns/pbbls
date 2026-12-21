@@ -144,6 +144,8 @@ internal fun PathMoment.toDetail(
 internal fun FlyLab(modifier: Modifier = Modifier) {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     var delayMs by rememberSaveable { mutableLongStateOf(0L) }
+    // The card the load brings back: as stored, or changed on another device (a voice moment's cassette comes back a telegram).
+    var loadsAsTelegram by rememberSaveable { mutableStateOf(false) }
     Column(modifier) {
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
@@ -152,6 +154,7 @@ internal fun FlyLab(modifier: Modifier = Modifier) {
             listOf(0L, 250L, 500L, 800L, 1500L).forEach { ms ->
                 FilterChip(selected = delayMs == ms, onClick = { delayMs = ms }, label = { Text("load ${ms}ms") })
             }
+            FilterChip(selected = loadsAsTelegram, onClick = { loadsAsTelegram = !loadsAsTelegram }, label = { Text("loads as telegram") })
         }
         SharedTransitionLayout(Modifier.weight(1f)) {
             AnimatedContent(targetState = open, label = "fly") { id ->
@@ -163,7 +166,12 @@ internal fun FlyLab(modifier: Modifier = Modifier) {
                         SpineLabWeek(Modifier.fillMaxSize(), entry = SpineFixtureObjects.entry, onOpen = { moment, _ -> open = moment.id })
                     } else {
                         val moment = SpineFixtureObjects.entry.moments.first { it.id == id }
-                        val detail = remember(id) { moment.toDetail(HELD_WORDS, voice = moment.hasVoice) }
+                        val detail =
+                            remember(id, loadsAsTelegram) {
+                                moment.toDetail(HELD_WORDS, voice = moment.hasVoice).let { shown ->
+                                    if (loadsAsTelegram) shown.copy(pebble = shown.pebble?.copy(skin = "telegram")) else shown
+                                }
+                            }
                         var loaded by remember(id) { mutableStateOf(false) }
                         LaunchedEffect(id, delayMs) {
                             delay(delayMs)

@@ -45,6 +45,7 @@ import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.core.ui.render.stone.BLANK_STONE_PALETTE
@@ -143,8 +144,9 @@ private enum class FaceSlot { RECTO, VERSO, VERSO_PROBE, BAND }
  *
  * @param markLanding how far the pebble's mark has landed on the object, 0 (absent) to 1 (laid): the print's, handed to the
  *   models that carry a mark. `classic` carries none.
- * @param loading the detail is the Path's seed, drawn while the moment loads: the object and its facts are the loaded card's,
- *   the words are not here yet (a model that reads them keeps the Path's excerpt, which only the object prints).
+ * @param seed the Path's pressed moment while the moment loads, when [detail] is only what the Path knew of it. The object is
+ *   resolved and drawn from this row, as the Path did ([MomentObjectSnapshot.from]): a detail made up of less (it cannot
+ *   hold a voice note) would resolve another proposal, and the object that flew in would swap. The words are not here yet.
  * @param drawing the models' pictures; a seam for tests and the lab, never passed by the page.
  *
  * The shell is the far end of the Spine card's shared bounds (`sharedCardBounds`, pebble card
@@ -172,7 +174,7 @@ internal fun PebbleCard(
     printed: Boolean = false,
     leaving: Boolean = false,
     markLanding: Float = 1f,
-    loading: Boolean = false,
+    seed: PathMoment? = null,
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
 ) {
     val pebble = requireNotNull(detail.pebble) { "only a pebble has a card" }
@@ -203,7 +205,13 @@ internal fun PebbleCard(
 
     // The model is the settled ratio's, so it cannot change while the field eases; the drawing follows the eased one.
     val hasPhoto = detail.sortedSnaps.firstOrNull() != null
-    val spec = remember(detail, ratio) { MomentObjects.resolve(pebble.skin, { MomentObjectSnapshot.from(detail, ratio) }) }
+    val spec =
+        remember(detail, seed, ratio) {
+            MomentObjects.resolve(
+                pebble.skin,
+                { if (seed != null) MomentObjectSnapshot.from(seed, ratio) else MomentObjectSnapshot.from(detail, ratio) },
+            )
+        }
     val model = resolveDrawing(spec, drawing)
     val shelled = model.spec.wearsCardShell
     val eased by animateFloatAsState(
@@ -211,7 +219,11 @@ internal fun PebbleCard(
         animationSpec = if (reduceMotion) snap() else tween(ASPECT_MS, easing = EaseOut),
         label = "held-object-aspect",
     )
-    val snapshot = remember(detail, eased, hasPhoto) { MomentObjectSnapshot.from(detail, if (hasPhoto) eased else null) }
+    val snapshot =
+        remember(detail, seed, eased, hasPhoto) {
+            val shownRatio = if (hasPhoto) eased else null
+            if (seed != null) MomentObjectSnapshot.from(seed, shownRatio) else MomentObjectSnapshot.from(detail, shownRatio)
+        }
     val objectContext = rememberOpenedContext(detail, palette, soulsById, markLanding)
 
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -320,7 +332,7 @@ internal fun PebbleCard(
         } else {
             Column(Modifier.width(width).testTag(PEBBLE_CARD_TAG)) {
                 faces()
-                HeldObjectLeaf(turn, detail, u, zone, showWords = !loading)
+                HeldObjectLeaf(turn, detail, u, zone, showWords = seed == null)
                 footer()
             }
         }

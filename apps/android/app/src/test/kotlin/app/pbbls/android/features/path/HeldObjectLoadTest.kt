@@ -85,6 +85,7 @@ class HeldObjectLoadTest {
     /** A model that counts its comings and goings, and is as tall as its aspect says. */
     private class Counting(
         override val spec: MomentObjectSpec,
+        private val tag: String = "object",
         private val aspect: (MomentObjectSnapshot) -> Float,
     ) : MomentObject {
         var enters = 0
@@ -108,7 +109,7 @@ class HeldObjectLoadTest {
                 modifier
                     .size(width, width / aspect(snapshot))
                     .drawBehind { drawRect(Color.Black, Offset(0f, size.height), Size(size.width, SHADOW_DP.dp.toPx())) }
-                    .testTag("object"),
+                    .testTag(tag),
             )
         }
     }
@@ -152,7 +153,7 @@ class HeldObjectLoadTest {
         }
     }
 
-    private fun counting(aspect: Float = 1.5f) = Counting(MomentObjects.TAG) { aspect }
+    private fun counting(aspect: Float = 1.5f) = Counting(MomentObjects.TAG, aspect = { aspect })
 
     @Test
     fun `the object is one node from the loading frame to the loaded page`() {
@@ -298,7 +299,7 @@ class HeldObjectLoadTest {
     fun `the seeded card's ratio eases as the loaded card's does`() {
         var ratio by mutableFloatStateOf(1f)
         val withPhoto = UiFixtures.pathMoment(firstSnapPath = "user/snap")
-        val model = Counting(MomentObjects.TAG) { it.photoRatio ?: 1f }
+        val model = Counting(MomentObjects.TAG, aspect = { it.photoRatio ?: 1f })
         setPage(model, seeded = withPhoto, ratio = { ratio })
         compose.waitForIdle()
         val before = compose.onNodeWithTag("object", useUnmergedTree = true).getUnclippedBoundsInRoot()
@@ -424,6 +425,90 @@ class HeldObjectLoadTest {
             compose.onAllNodes(isHeading()).assertCountEquals(1)
             compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)).assertCountEquals(0)
         }
+    }
+
+    /** A tag seeded, a telegram loaded: the card was changed on another device. */
+    private fun changedElsewhere(): Triple<Counting, Counting, PathMoment> {
+        val tag = Counting(MomentObjects.TAG, "tag") { 1.5f }
+        val telegram = Counting(MomentObjects.TELEGRAM, "telegram") { 1.5f }
+        val pressed = seed.copy(pebble = seed.pebble?.copy(skin = "tag"))
+        compose.setContent {
+            PebblesTestHarness {
+                PebblesTheme {
+                    Box(Modifier.size(390.dp, 800.dp)) {
+                        PebbleDetailContent(
+                            uiState = ui,
+                            palette = null,
+                            onEditMoment = {},
+                            onEditPebble = {},
+                            onDelete = {},
+                            onShare = null,
+                            onRetry = {},
+                            photo = null,
+                            ratio = null,
+                            soulsById = emptyMap(),
+                            domains = emptyList(),
+                            showBack = true,
+                            onBack = {},
+                            flightMomentId = pressed.id,
+                            seed = pressed,
+                            drawing = { spec -> if (spec == MomentObjects.TELEGRAM) telegram else tag },
+                        )
+                    }
+                }
+            }
+        }
+        return Triple(tag, telegram, pressed)
+    }
+
+    private fun landsAsTelegram() {
+        compose.runOnUiThread {
+            ui =
+                PebbleDetailUiState.Content(
+                    loaded.copy(description = "Coffee with Ana before the train.", pebble = loaded.pebble?.copy(skin = "telegram")),
+                )
+            Snapshot.sendApplyNotifications()
+        }
+    }
+
+    @Test
+    fun `a load that brings another model cross-fades the object, never a blank frame`() {
+        val (tag, telegram, _) = changedElsewhere()
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+
+        landsAsTelegram()
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeBy(100)
+        // Part way: both are drawn, the old one has not left.
+        compose.onNodeWithTag("tag", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("telegram", useUnmergedTree = true).assertExists()
+        assertEquals(0, tag.leaves)
+
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        compose.onNodeWithTag("tag", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("telegram", useUnmergedTree = true).assertExists()
+        assertEquals(1, tag.leaves)
+        assertEquals(1, telegram.enters)
+    }
+
+    @Test
+    fun `under reduced motion another model replaces the object at once`() {
+        Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        val (tag, _, _) = changedElsewhere()
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+
+        landsAsTelegram()
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeByFrame()
+
+        compose.onNodeWithTag("tag", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("telegram", useUnmergedTree = true).assertExists()
+        assertEquals(1, tag.leaves)
+        compose.mainClock.autoAdvance = true
     }
 }
 

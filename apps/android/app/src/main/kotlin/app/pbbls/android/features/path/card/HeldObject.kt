@@ -1,5 +1,8 @@
 package app.pbbls.android.features.path.card
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -14,6 +17,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import app.pbbls.android.core.designsystem.rememberReduceMotion
 import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.MomentDetail
@@ -78,10 +82,24 @@ internal fun HeldObject(
                 role = Role.Image
             },
         ) {
-            DrawnObject(spec, snapshot, width, context, modifier = modifier, drawing = drawing)
+            // A card changed elsewhere brings another model with the load: the object cross-fades (a plain swap under Reduce Motion),
+            // the outgoing one silent. One model, the usual case: one child, the same node through the load.
+            Crossfade(
+                targetState = spec,
+                modifier = modifier,
+                animationSpec = if (rememberReduceMotion()) snap() else tween(SWAP_MS),
+                label = "held-object",
+            ) { shown ->
+                Box(if (shown == spec) Modifier else Modifier.clearAndSetSemantics {}) {
+                    DrawnObject(shown, snapshot, width, context, drawing = drawing)
+                }
+            }
         }
     }
 }
+
+/** The cross-fade between two models of one moment, as the picker's preview swaps its own. */
+private const val SWAP_MS = 250
 
 /**
  * The words under a drawn object (the dateline and the description), where the turn's footer follows. Shown while the recto is in

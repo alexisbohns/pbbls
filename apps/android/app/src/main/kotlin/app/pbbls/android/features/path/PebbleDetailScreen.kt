@@ -538,7 +538,7 @@ internal fun PebbleDetailContent(
                                     // Its flight follows the face it shows; a deleted
                                     // moment's card fades with the page.
                                     leaving = leaving,
-                                    loading = loading,
+                                    seed = seed.takeIf { loading },
                                     drawing = drawing,
                                     modifier = cardModifier.then(if (loading) Modifier.clearAndSetSemantics {} else Modifier),
                                 )
