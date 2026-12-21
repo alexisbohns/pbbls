@@ -7,13 +7,30 @@ import androidx.compose.ui.graphics.toArgb
 /**
  * The painted stones, one bitmap per key: a still week does no drawing after
  * its first frame (spec §Performance). Sized in bytes, shadow margin
- * included: a large stone at 3× density is ~240 KB (its 162 × 193 px box
- * grown to 235 × 255), a medium one ~145 KB, so the budget holds some forty
- * stones — a week and its neighbours.
+ * included. At a Pixel 8's density (2.625) the stone of a tag on the Path is
+ * 210 to 236 px wide, 320 to 460 KB with its margin; on the opened page
+ * (the held card's width, 379 dp) it is 362 to 436 px, 1.1 to 1.6 MB; the
+ * picker's tag is the Path's, the same picture. A week and its neighbours is
+ * some forty stones (about thirteen a week), ~18 MB at the Path's heaviest,
+ * and the page's stone is one more: the budget holds both. The 8 MB the
+ * cache was first given, for the rail's 34 to 54 dp stones, held nineteen.
+ * `TagStoneWeightTest` computes the figures.
+ *
+ * Besides the exact size, the cache can name the same stone painted at
+ * another size ([largest]): what a stone draws while its own size is still
+ * being painted, so a stone that grows (a tag opening from the Path to its
+ * page) never falls back to a flat shape.
  */
 internal object StoneBitmapCache {
-    private const val BUDGET_BYTES = 8 * 1024 * 1024
+    const val BUDGET_BYTES = 20 * 1024 * 1024
     private const val BYTES_PER_PIXEL = 4
+
+    /**
+     * The painted keys of each spec ([specKey]) with their weight, so [largest] needs no scan of the cache. Guarded
+     * by itself; every change to the cache is made under it, and [LruCache.entryRemoved] keeps it to what the cache
+     * holds, evictions included.
+     */
+    private val bySpec = HashMap<String, HashMap<String, Int>>()
 
     private val lru =
         object : LruCache<String, PaintedStone>(BUDGET_BYTES) {
@@ -21,18 +38,32 @@ internal object StoneBitmapCache {
                 key: String,
                 value: PaintedStone,
             ): Int = value.image.width * value.image.height * BYTES_PER_PIXEL
+
+            override fun entryRemoved(
+                evicted: Boolean,
+                key: String,
+                oldValue: PaintedStone,
+                newValue: PaintedStone?,
+            ) {
+                // A replacement is the same key painted twice at once: it stays indexed.
+                if (newValue != null) return
+                synchronized(bySpec) {
+                    val spec = specOf(key)
+                    bySpec[spec]?.let { keys ->
+                        keys.remove(key)
+                        if (keys.isEmpty()) bySpec.remove(spec)
+                    }
+                }
+            }
         }
 
     /**
-     * [density] is part of the key beside the pixel size: the painter reads it
-     * for the glyph's constant-px line, so the same `w × h` draws differently
-     * on a 2× and a 3× screen. The shadow's margin is no input of its own: it
-     * follows from the spec's size and polarity and from [w].
+     * Everything that makes a stone this stone, but its pixel size. [density] is part of it: the painter reads it
+     * for the glyph's constant-px line, so the same `w × h` draws differently on a 2× and a 3× screen. The shadow's
+     * margin is no input of its own: it follows from the spec's size and polarity and from the width.
      */
-    fun key(
+    fun specKey(
         spec: StoneSpec,
-        w: Int,
-        h: Int,
         density: Float,
     ): String {
         val palette = spec.palette?.let { p -> listOf(p.primary, p.secondary, p.light, p.shaded, p.dark).map { it.toArgb() } }
@@ -46,13 +77,42 @@ internal object StoneBitmapCache {
             spec.shadow.toArgb(),
             spec.shadowAlpha,
             spec.night,
-            "${w}x$h",
             density,
         ).joinToString("|")
     }
 
+    fun key(
+        spec: StoneSpec,
+        w: Int,
+        h: Int,
+        density: Float,
+    ): String = keyOf(specKey(spec, density), w, h)
+
+    private fun keyOf(
+        specKey: String,
+        w: Int,
+        h: Int,
+    ): String = "$specKey$SIZE_SEPARATOR${w}x$h"
+
+    private fun specOf(key: String): String = key.substring(0, key.lastIndexOf(SIZE_SEPARATOR))
+
     /** The stone for [key] if it is already painted; nothing is drawn. */
     fun peek(key: String): PaintedStone? = lru.get(key)
+
+    /**
+     * The same stone ([spec] at [density], whatever its size) at the largest size painted, or null if no size of it
+     * is: its [PaintedStone.margin] and bitmap say what box it was painted for, so it can be drawn scaled onto
+     * another. Nothing is drawn.
+     */
+    fun largest(
+        spec: StoneSpec,
+        density: Float,
+    ): PaintedStone? {
+        val key =
+            synchronized(bySpec) { bySpec[specKey(spec, density)]?.maxByOrNull { it.value }?.key }
+                ?: return null
+        return lru.get(key)
+    }
 
     fun get(
         spec: StoneSpec,
@@ -61,12 +121,21 @@ internal object StoneBitmapCache {
         density: Float,
         resources: Resources,
     ): PaintedStone {
-        val key = key(spec, w, h, density)
+        val specKey = specKey(spec, density)
+        val key = keyOf(specKey, w, h)
         lru.get(key)?.let { return it }
-        return StonePainter.render(spec, w, h, resources).also { lru.put(key, it) }
+        val painted = StonePainter.render(spec, w, h, resources)
+        synchronized(bySpec) {
+            // Indexed first: a put that evicts its own entry (or this one) takes it out again.
+            bySpec.getOrPut(specKey) { HashMap() }[key] = painted.image.width * painted.image.height
+            lru.put(key, painted)
+        }
+        return painted
     }
 
     fun clear() {
         lru.evictAll()
     }
+
+    private const val SIZE_SEPARATOR = "\u0001"
 }
