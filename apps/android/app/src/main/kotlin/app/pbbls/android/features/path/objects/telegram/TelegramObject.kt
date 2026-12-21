@@ -75,6 +75,7 @@ import app.pbbls.android.features.path.objects.forms.objectAutoSize
 import app.pbbls.android.features.path.objects.forms.objectImage
 import app.pbbls.android.features.path.objects.forms.objectRaster
 import app.pbbls.android.features.path.objects.forms.rememberObjectGrain
+import app.pbbls.android.features.path.objects.forms.rememberSoulsOnly
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
 import app.pbbls.android.features.path.objects.logic.MomentObjects
@@ -201,7 +202,7 @@ internal object TelegramObject : MomentObject {
                     )
                 }
             // The words read only the souls: the landing changes the context every frame, and must not reach them.
-            val souls = remember(context.soulsById, context.soulOrder) { MomentObjectContext(null, context.soulsById, context.soulOrder) }
+            val souls = rememberSoulsOnly(context)
             val hasPeople =
                 remember(snapshot.souls, snapshot.soulIds, souls, locale) {
                     ObjectPeople
@@ -385,6 +386,7 @@ internal object TelegramObject : MomentObject {
     ) {
         val density = LocalDensity.current
         val valueSize = with(density) { (u * TelegramLayout.VALUE).toSp() }
+        val shown = remember { ShownLines() }
         Column(
             modifier.padding(
                 top = u * TelegramLayout.CELL_TOP,
@@ -397,11 +399,15 @@ internal object TelegramObject : MomentObject {
             BoxLabel(title, u)
             Text(
                 value,
+                // Held to the line it shows: a locale's own digits (Arabic, Burmese) fall to a taller face and must not grow the
+                // grid. The row of cells is sized by its intrinsic height, asked before any layout: one line at the value's size.
+                modifier = Modifier.boundedLines(shown, TelegramLayout.MONO_LINE_HEIGHT, ObjectType.MONO_ASCENT, oneLineAt = valueSize),
                 style = mono(valueSize),
                 color = TelegramPalette.ENTRY,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 autoSize = objectAutoSize(valueSize, TelegramLayout.CELL_MIN_SCALE),
+                onTextLayout = { shown.result = it },
             )
         }
     }

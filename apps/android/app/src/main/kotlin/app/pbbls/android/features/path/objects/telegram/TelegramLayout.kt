@@ -1,5 +1,6 @@
 package app.pbbls.android.features.path.objects.telegram
 
+import androidx.annotation.VisibleForTesting
 import app.pbbls.android.features.path.objects.forms.ObjectShadowLayer
 import kotlin.math.ceil
 
@@ -99,9 +100,11 @@ internal object TelegramLayout {
     val memoCount: Int get() = synchronized(memo) { memo.size }
 
     /** How many messages have been cut (measured) since the process began: a message remembered is not cut again. */
+    @VisibleForTesting
     val cutCount: Int get() = synchronized(memo) { cuts }
 
     /** Forgets every remembered cut. For tests. */
+    @VisibleForTesting
     fun forgetStrips() = synchronized(memo) { memo.clear() }
 
     /**

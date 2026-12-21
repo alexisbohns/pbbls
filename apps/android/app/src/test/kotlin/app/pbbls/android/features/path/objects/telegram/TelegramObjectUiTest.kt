@@ -22,12 +22,14 @@ import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.ObjectFixtures
 import app.pbbls.android.core.data.LocalSnapURLCache
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.features.path.objects.DATE_LOCALES
 import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.OBJECT_HOST_TAG
 import app.pbbls.android.features.path.objects.SCRIPT_CASES
 import app.pbbls.android.features.path.objects.assertObjectStable
 import app.pbbls.android.features.path.objects.forms.ObjectSpeech
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
+import app.pbbls.android.features.path.objects.renderLocales
 import app.pbbls.android.features.path.objects.renderScripts
 import app.pbbls.android.features.path.objects.textBands
 import app.pbbls.android.testing.PIXEL_TEST_SDK
@@ -383,6 +385,22 @@ class TelegramObjectUiTest {
             assertEquals("${case.name}: two strips", 2, bands.size)
             assertEquals("${case.name}: the first strip", control[0].start, bands[0].start, 0.8f)
             assertEquals("${case.name}: the second strip", control[1].start, bands[1].start, 0.8f)
+        }
+    }
+
+    @Test
+    fun `a date in Arabic or Burmese digits keeps the grid's height and what is under it`() {
+        val base = ObjectFixtures.words(1, "Rendez-vous dimanche", ObjectFixtures.NOTE, souls = 3)
+        val lines = compose.renderLocales(TelegramObject, base).map { it.textBands(rows = 0f..100f, across = 3f..96f) }
+        val control = lines.first()
+        assertEquals("the English control's lines ($control)", 9, control.size)
+        for ((tag, bands) in DATE_LOCALES.zip(lines)) {
+            assertEquals("$tag: the same lines ($bands)", control.size, bands.size)
+            // The grid's boxes hold the digits (the first lines); the rule under them and everything after it sit where English's do.
+            for (line in 3 until bands.size) {
+                assertEquals("$tag: line $line starts where English's does", control[line].start, bands[line].start, 0.6f)
+                assertEquals("$tag: line $line ends where English's does", control[line].endInclusive, bands[line].endInclusive, 0.6f)
+            }
         }
     }
 }
