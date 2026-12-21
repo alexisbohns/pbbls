@@ -1,9 +1,6 @@
 package app.pbbls.android.features.path.card
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.EaseOut
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -56,13 +53,9 @@ import app.pbbls.android.features.path.card.logic.CardFlight
 import app.pbbls.android.features.path.card.logic.TurnSettle
 import app.pbbls.android.features.path.objects.MomentObject
 import app.pbbls.android.features.path.objects.MomentObjectDrawings
-import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
-import app.pbbls.android.features.path.objects.logic.MomentObjects
 import app.pbbls.android.features.path.objects.resolveDrawing
-import app.pbbls.android.features.path.spine.ASPECT_MS
 import app.pbbls.android.features.path.spine.SpineCardShell
-import app.pbbls.android.features.path.spine.logic.CardSizes
 import java.time.ZoneId
 import kotlin.math.PI
 import kotlin.math.sin
@@ -203,25 +196,7 @@ internal fun PebbleCard(
     val stone = remember(palette) { palette?.toStonePalette() ?: BLANK_STONE_PALETTE }
     val spot = StoneTones.spot(stone, colors.isNight)
 
-    // The model is the settled ratio's, so it cannot change while the field eases; the drawing follows the eased one.
-    val hasPhoto = detail.sortedSnaps.firstOrNull() != null
-    val spec =
-        remember(detail, seed, ratio) {
-            MomentObjects.resolve(
-                pebble.skin,
-                { if (seed != null) MomentObjectSnapshot.from(seed, ratio) else MomentObjectSnapshot.from(detail, ratio) },
-            )
-        }
-    val eased by animateFloatAsState(
-        targetValue = ratio ?: CardSizes.PENDING_RATIO,
-        animationSpec = if (reduceMotion) snap() else tween(ASPECT_MS, easing = EaseOut),
-        label = "held-object-aspect",
-    )
-    val snapshot =
-        remember(detail, seed, eased, hasPhoto) {
-            val shownRatio = if (hasPhoto) eased else null
-            if (seed != null) MomentObjectSnapshot.from(seed, shownRatio) else MomentObjectSnapshot.from(detail, shownRatio)
-        }
+    val (spec, snapshot) = rememberHeldLook(detail, seed, ratio, pebble.skin, reduceMotion)
     val objectContext = rememberOpenedContext(detail, palette, soulsById, markLanding)
 
     // A card changed elsewhere (or picked on this page) brings another model: the whole card cross-fades to it, whether it wears

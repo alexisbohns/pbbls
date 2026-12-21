@@ -87,6 +87,13 @@ class SeededPageInvariantTest {
         it.copy(pebble = it.pebble?.copy(skin = skin), excerpt = words, hasVoice = voice)
     }
 
+    private fun bare(
+        id: String,
+        photo: Boolean = false,
+        words: String? = null,
+        voice: Boolean = false,
+    ) = moment(id, photo = photo, words = words, voice = voice).copy(pebble = null)
+
     private val kinds =
         listOf(
             Kind("a voice note and no stored card", moment("k1", voice = true), null),
@@ -105,11 +112,15 @@ class SeededPageInvariantTest {
             Kind("a stored cassette", moment("k14", skin = "cassette", voice = true), null),
             Kind("an unknown stored slug", moment("k15", skin = "future-model", voice = true), null),
             Kind("a stored cassette whose voice is gone", moment("k16", skin = "cassette"), null),
+            Kind("a bare moment with words", bare("b1", words = "Coffee with Ana before the train."), null),
+            Kind("a bare moment with a voice note", bare("b2", voice = true), null),
+            Kind("a bare moment with a photo", bare("b3", photo = true), 1.5f),
+            Kind("a bare moment with nothing", bare("b4"), null),
         )
 
     /** The detail the load brings for [moment]: all it knew, and the voice note a Path row only flags. */
     private fun loaded(moment: PathMoment): MomentDetail {
-        val pebble = requireNotNull(moment.pebble)
+        val pebble = moment.pebble
         return MomentDetail(
             id = moment.id,
             name = moment.name,
@@ -118,16 +129,18 @@ class SeededPageInvariantTest {
             createdAt = moment.createdAt,
             snaps = moment.firstSnapPath?.let { listOf(MomentSnap("snap", it, 0)) } ?: emptyList(),
             pebble =
-                MomentPebble(
-                    id = pebble.id,
-                    intensity = pebble.intensity,
-                    positiveness = pebble.positiveness,
-                    visibility = pebble.visibility,
-                    emotion = requireNotNull(pebble.emotion),
-                    glyph = pebble.glyph,
-                    souls = pebble.souls.map { SoulRef(it.id, it.name) },
-                    skin = pebble.skin,
-                ),
+                pebble?.let {
+                    MomentPebble(
+                        id = pebble.id,
+                        intensity = pebble.intensity,
+                        positiveness = pebble.positiveness,
+                        visibility = pebble.visibility,
+                        emotion = requireNotNull(pebble.emotion),
+                        glyph = pebble.glyph,
+                        souls = pebble.souls.map { SoulRef(it.id, it.name) },
+                        skin = pebble.skin,
+                    )
+                },
             voice = if (moment.hasVoice) VoiceNote("voice", "user/voice.m4a", 42_000) else null,
         )
     }

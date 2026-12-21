@@ -171,7 +171,8 @@ class PebbleDetailVoiceTest {
 
     @Test
     fun `a voice-only moment's page reads untitled, offers its voice, and fetches nothing yet`() {
-        compose.onNodeWithText(untitled).assertExists()
+        // The bare page's object says it: the moment has no name.
+        compose.onNodeWithContentDescription(untitled, substring = true, ignoreCase = true).assertExists()
         key(R.string.voice_key_play).assertExists()
         compose.onNodeWithText(app.getString(R.string.complete_cta)).assertExists()
         assertTrue(machines.fetcher.urls.isEmpty())

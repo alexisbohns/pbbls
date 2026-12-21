@@ -1,5 +1,6 @@
 package app.pbbls.android.ui
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import app.pbbls.android.R
 import app.pbbls.android.core.common.JourneyTags
@@ -106,7 +108,7 @@ class CompleteFlowTest : AppUiTest() {
 
     private fun openFirstBareMoment() {
         compose.onAllNodesWithTag(JourneyTags.PATH_PEBBLE_ROW)[0].performClick()
-        onText(R.string.complete_cta).performClick()
+        onText(R.string.complete_cta).performScrollTo().performClick()
     }
 
     /** The end screen's Continue, then "Its card": the picker's parts sit below a tall card, so scroll to each. */
@@ -427,10 +429,10 @@ class CompleteFlowTest : AppUiTest() {
         pressBack()
         compose.onAllNodesWithTag(JourneyTags.PATH_PEBBLE_ROW)[0].performClick()
 
-        onText(R.string.bare_place_started).assertIsDisplayed()
+        onText(R.string.bare_place_started).performScrollTo().assertIsDisplayed()
         onText(R.string.complete_cta).assertDoesNotExist()
         // Continue resumes the kept answers: the valence is answered, so it lands on the emotion.
-        onText(R.string.record_action_continue).performClick()
+        onText(R.string.record_action_continue).performScrollTo().performClick()
         onText(R.string.record_emotion_title).assertIsDisplayed()
     }
 
@@ -443,7 +445,7 @@ class CompleteFlowTest : AppUiTest() {
         openPath()
         compose.onAllNodesWithTag(JourneyTags.PATH_PEBBLE_ROW)[0].performClick()
 
-        onText(R.string.richer_add_words).performClick()
+        onText(R.string.richer_add_words).performScrollTo().performClick()
 
         onText(R.string.edit_moment).assertIsDisplayed()
     }
@@ -455,7 +457,9 @@ class CompleteFlowTest : AppUiTest() {
         compose.mainClock.autoAdvance = false
         leave()
         compose.mainClock.advanceTimeBy(500)
-        onText(R.string.complete_cta).performClick()
+        // By its click action, not a touch: the call now sits under the bare page's object, past the fold, where a held clock
+        // cannot scroll it in. The page is the one still under the sliding flow either way.
+        onText(R.string.complete_cta).performSemanticsAction(SemanticsActions.OnClick)
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
     }

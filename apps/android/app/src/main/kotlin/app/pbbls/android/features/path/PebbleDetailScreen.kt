@@ -6,11 +6,13 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -72,9 +74,11 @@ import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.ui.MomentDeleteDialog
+import app.pbbls.android.core.ui.sharedCardBounds
 import app.pbbls.android.features.path.card.BareMomentPage
 import app.pbbls.android.features.path.card.CardCompletion
 import app.pbbls.android.features.path.card.CardCompletionState
+import app.pbbls.android.features.path.card.CardLayout
 import app.pbbls.android.features.path.card.CardPageVoice
 import app.pbbls.android.features.path.card.CardPlaceholder
 import app.pbbls.android.features.path.card.PebbleCard
@@ -110,8 +114,8 @@ import kotlin.math.min
  * last item, Delete, asks what to delete (R8): the moment closes the page
  * ([onMomentDeleted]), only the pebble leaves it open as a bare moment.
  *
- * A bare moment offers "Make it a pebble" in the place its card will print into
- * ([onCompleteRequested], A-8). The resume refresh brings the pebble back already
+ * A bare moment opens on its object, unsealed, flying from the Path as a pebble's does, and offers
+ * "Make it a pebble" under it ([onCompleteRequested], A-8). The resume refresh brings the pebble back already
  * [PebbleDetailUiState.Content.completing], and the card prints into that place
  * ([CardCompletion], pebble card spec §Completion): the page renders the print from the
  * very frame the pebble arrives in, plays it once, and reports it shown
@@ -492,24 +496,35 @@ internal fun PebbleDetailContent(
                 completion = print,
                 page =
                     if (!hasPebble || print != null) {
-                        { placeModifier, ghostModifier ->
+                        // The dashed stone the completion flew from went with the dashed place: there is none to hand it.
+                        { placeModifier, _ ->
                             PageColumn {
-                                BareMomentPage(
-                                    detail = shown,
-                                    photoUrl = photo?.first,
-                                    thumbUrl = photo?.second,
-                                    ratio = ratio,
-                                    // Mid-print the page is under the card: nothing on it acts.
-                                    onComplete = if (print != null) ({}) else onComplete,
-                                    zone = zone,
-                                    hasDraft = content?.hasDraft == true,
-                                    // Edit moment, where the words go; the page offers it only while there are none.
-                                    onAddWords = if (print != null) null else onEditMoment,
-                                    voice = shown.voice?.let { note -> voice?.let { draw -> { key(note.id) { draw(note) } } } },
-                                    modifier = Modifier.padding(bottom = 24.dp),
-                                    placeModifier = placeModifier,
-                                    ghostModifier = ghostModifier,
-                                )
+                                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                                    // The Path's object lands on this one; never while a card prints over it, nor once deleted.
+                                    val flight =
+                                        sharedCardBounds(
+                                            shown.id,
+                                            CardLayout.cardWidth(maxWidth),
+                                            enabled =
+                                                CardFlight.heldCardFlies(CardFace.RECTO, printing = print != null, leaving = leaving),
+                                        )
+                                    BareMomentPage(
+                                        detail = shown,
+                                        ratio = ratio,
+                                        soulsById = soulsById,
+                                        // Mid-print the page is under the card: nothing on it acts.
+                                        onComplete = if (print != null) ({}) else onComplete,
+                                        hasDraft = content?.hasDraft == true,
+                                        // Edit moment, where the words go; the page offers it only while there are none.
+                                        onAddWords = if (print != null) null else onEditMoment,
+                                        voice = shown.voice?.let { note -> voice?.let { draw -> { key(note.id) { draw(note) } } } },
+                                        modifier = Modifier.padding(bottom = 24.dp).loadingSemantics(loading),
+                                        // The card prints into the object's place ([CardCompletion]).
+                                        objectModifier = flight.then(placeModifier),
+                                        seed = seed.takeIf { loading },
+                                        drawing = drawing,
+                                    )
+                                }
                             }
                         }
                     } else {
@@ -537,16 +552,7 @@ internal fun PebbleDetailContent(
                                     leaving = leaving,
                                     seed = seed.takeIf { loading },
                                     drawing = drawing,
-                                    // The loading page is announced as it always was, by one progress bar: the card itself, which has a size (a node of
-                                    // no size is not returned to TalkBack); the object it draws is not read.
-                                    modifier =
-                                        cardModifier.then(
-                                            if (loading) {
-                                                Modifier.clearAndSetSemantics { progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate }
-                                            } else {
-                                                Modifier
-                                            },
-                                        ),
+                                    modifier = cardModifier.loadingSemantics(loading),
                                 )
                                 shown.voice?.let { note ->
                                     if (voice != null) CardPageVoice(print) { key(note.id) { voice(note) } }
@@ -561,6 +567,17 @@ internal fun PebbleDetailContent(
         }
     }
 }
+
+/**
+ * The loading page is announced as it always was, by one progress bar: the card (or the bare page) itself, which has a size
+ * (a node of no size is not returned to TalkBack); the object it draws is not read.
+ */
+private fun Modifier.loadingSemantics(loading: Boolean): Modifier =
+    if (loading) {
+        clearAndSetSemantics { progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate }
+    } else {
+        this
+    }
 
 /** One layer of the moment: the page's scroll, its foot clear of the navigation bar. */
 @Composable

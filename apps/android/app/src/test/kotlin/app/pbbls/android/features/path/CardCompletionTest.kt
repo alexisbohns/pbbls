@@ -15,6 +15,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.R
@@ -135,13 +136,13 @@ class CardCompletionTest {
     }
 
     /**
-     * A bare moment read from its top, its place far under the fold (the resume could also
-     * land there): the page scrolls the place into view and the card prints into it, a
+     * A bare moment read to its call, far under the fold, its object (the place the card prints into) scrolled off above
+     * (the resume could also land there): the page scrolls the place into view and the card prints into it, a
      * print still running where a quarter-second crossfade would long be over.
      */
     @Test
-    fun `a place under the fold is brought into view and printed into`() {
-        val vm = completedOnScreen(description = LONG_DESCRIPTION) { content -> compose.setContent(content) }
+    fun `a place scrolled off is brought into view and printed into`() {
+        val vm = completedOnScreen(description = LONG_DESCRIPTION, readToTheCall = true) { content -> compose.setContent(content) }
         compose.mainClock.advanceTimeBy(PAST_THE_PRESS_MS)
         assertPrinting(vm)
 
@@ -198,6 +199,7 @@ class CardCompletionTest {
     private fun completedOnScreen(
         description: String? = null,
         voice: VoiceNote? = null,
+        readToTheCall: Boolean = false,
         setContent: (@Composable () -> Unit) -> Unit,
     ): PebbleDetailViewModel {
         val bare = UiFixtures.momentDetail(id = "m1", description = description, pebble = null, voice = voice)
@@ -216,6 +218,7 @@ class CardCompletionTest {
             )
         setContent { PebblesTheme { PebblesTestHarness { PebbleDetailScreen(momentId = "m1", viewModel = vm) } } }
         compose.onNodeWithText(cta).assertExists()
+        if (readToTheCall) compose.onNodeWithText(cta).performScrollTo()
 
         compose.mainClock.autoAdvance = false
         service.moments = mapOf("m1" to UiFixtures.momentDetail(id = "m1", description = description, voice = voice))
@@ -274,7 +277,7 @@ class CardCompletionTest {
         const val FRAMES_MS = 100L
         const val PAST_THE_PRESS_MS = 1_000L
 
-        /** Enough words to push the place a few screens under the fold. */
+        /** Enough words to push the call a few screens under the fold, and the object off above it. */
         val LONG_DESCRIPTION = List(60) { "A line of the moment's words, number $it." }.joinToString("\n")
 
         /** The print ends at 1600 ms; the press's last wave about 3.3 s in. */
