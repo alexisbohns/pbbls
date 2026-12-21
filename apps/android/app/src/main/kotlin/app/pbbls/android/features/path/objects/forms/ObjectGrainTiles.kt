@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.createBitmap
@@ -127,8 +128,10 @@ object ObjectGrainTiles {
     )
 
     /**
-     * A failed tile is remembered as null, so the error logs once per tile, not per composition. Guarded by itself;
-     * a tile is made while holding it, so a second asker waits for the first's tile and never makes it twice.
+     * A failed tile is remembered as null, so the error logs once per tile, not per composition. Guarded by itself, and held
+     * only to look a tile up or to store it: a tile is made outside the lock, so a row drawn on the main thread never waits
+     * for the background warm-up to make another tile. Two threads asking for the same tile at once may both make it; the
+     * first one stored wins and both get that one.
      */
     private val memo = HashMap<Key, Tile?>()
 
@@ -145,16 +148,17 @@ object ObjectGrainTiles {
     ): ImageBitmap? {
         val key = Key(kind, pass)
         if (key !in tiles) return null
+        synchronized(memo) { if (memo.containsKey(key)) return memo[key]?.image }
+        val made = makeTile(key)?.asImageBitmap()
         return synchronized(memo) {
-            if (memo.containsKey(key)) {
-                memo[key]?.image
-            } else {
-                val image = make(key)?.asImageBitmap()
-                memo[key] = image?.let(::Tile)
-                image
-            }
+            if (!memo.containsKey(key)) memo[key] = made?.let(::Tile)
+            memo[key]?.image
         }
     }
+
+    /** What makes a tile: [make], unless a test puts a slower or counting one in its place. */
+    @VisibleForTesting
+    internal var makeTile: (Key) -> Bitmap? = { make(it) }
 
     /** The tiles of [kinds] not made yet: what [prewarm] would make. */
     fun missing(kinds: Set<ObjectGrain>): List<Key> = synchronized(memo) { tiles(kinds).filter { !memo.containsKey(it) } }

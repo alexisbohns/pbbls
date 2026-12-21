@@ -22,6 +22,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.nio.ByteBuffer
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * The materials' grain (iOS `ObjectGrainTests`): five small tiles at most, one per kind and pass, made once, 8-bit
@@ -187,5 +190,57 @@ class ObjectGrainTilesTest {
         val buffer = ByteBuffer.allocate(bitmap.byteCount)
         bitmap.copyPixelsToBuffer(buffer)
         return buffer.array()
+    }
+
+    @Test
+    fun `two concurrent asks for one tile get the same instance, the first stored winning`() {
+        // Native bitmaps are made on this thread: the pool's threads only wrap them (Robolectric's native graphics loads its JNI classes once).
+        val bitmap = checkNotNull(ObjectGrainTiles.make(Key(ObjectGrain.PAPER, Pass.DARK)))
+        val bothMaking = CountDownLatch(2)
+        ObjectGrainTiles.makeTile = {
+            bothMaking.countDown()
+            // Both askers are inside the maker before either stores: the tile was made outside the lock.
+            check(bothMaking.await(5, TimeUnit.SECONDS)) { "the second asker never reached the maker: the first held the lock" }
+            bitmap
+        }
+        try {
+            val pool = Executors.newFixedThreadPool(2)
+            val results = (1..2).map { pool.submit<Any?> { ObjectGrainTiles.tile(ObjectGrain.PAPER) } }.map { it.get(10, TimeUnit.SECONDS) }
+            pool.shutdown()
+            assertNotNull(results[0])
+            assertSame("both get the stored one", results[0], results[1])
+            assertSame("and it stays the one", results[0], ObjectGrainTiles.tile(ObjectGrain.PAPER))
+        } finally {
+            ObjectGrainTiles.makeTile = { ObjectGrainTiles.make(it) }
+        }
+    }
+
+    @Test
+    fun `an ask for a ready tile does not wait on another tile's making`() {
+        val ready = ObjectGrainTiles.tile(ObjectGrain.PAPER)
+        assertNotNull(ready)
+        val slowBitmap = checkNotNull(ObjectGrainTiles.make(Key(ObjectGrain.FIBRE, Pass.DARK)))
+        val making = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        ObjectGrainTiles.makeTile = {
+            making.countDown()
+            check(release.await(10, TimeUnit.SECONDS)) { "never released" }
+            slowBitmap
+        }
+        val pool = Executors.newFixedThreadPool(1)
+        try {
+            val slow = pool.submit<Any?> { ObjectGrainTiles.tile(ObjectGrain.FIBRE) }
+            assertTrue("the slow tile is being made", making.await(5, TimeUnit.SECONDS))
+            // The main thread asks for the ready one while the other is still being made: it must not wait for it.
+            val asked = Executors.newSingleThreadExecutor().submit<Any?> { ObjectGrainTiles.tile(ObjectGrain.PAPER) }
+            assertSame("a ready tile is answered at once", ready, asked.get(2, TimeUnit.SECONDS))
+            assertFalse("while the slow one is still making", slow.isDone)
+            release.countDown()
+            assertNotNull(slow.get(10, TimeUnit.SECONDS))
+        } finally {
+            release.countDown()
+            ObjectGrainTiles.makeTile = { ObjectGrainTiles.make(it) }
+            pool.shutdown()
+        }
     }
 }
