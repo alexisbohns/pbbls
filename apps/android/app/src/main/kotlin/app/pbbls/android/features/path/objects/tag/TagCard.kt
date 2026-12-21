@@ -63,6 +63,7 @@ import app.pbbls.android.features.path.objects.forms.inkFade
 import app.pbbls.android.features.path.objects.forms.multiplied
 import app.pbbls.android.features.path.objects.forms.objectAutoSize
 import app.pbbls.android.features.path.objects.forms.rememberObjectGrain
+import app.pbbls.android.features.path.objects.forms.rememberSoulsOnly
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.ObjectGrain
 import kotlin.math.ceil
@@ -205,8 +206,7 @@ internal object TagCard {
                 LaidStone(snapshot.valence, snapshot.glyph, context.palette, snapshot.stoneSeed, Dp(width))
             }
             // The words read only the souls: the landing changes the context every frame, and must not reach them.
-            val souls = remember(context.soulsById, context.soulOrder) { MomentObjectContext(null, context.soulsById, context.soulOrder) }
-            Words(snapshot, souls, title, emotion, stamp, t, direction)
+            Words(snapshot, rememberSoulsOnly(context), title, emotion, stamp, t, direction)
         }
     }
 
@@ -319,6 +319,7 @@ internal object TagCard {
                     ),
                 )
         val rule = t * STAMP_RULE
+        val shown = remember { listOf(ShownLines(), ShownLines()) }
         Row(
             modifier
                 .graphicsLayer { rotationZ = TagAssembly.STAMP_TILT }
@@ -352,11 +353,15 @@ internal object TagCard {
                                         drawRect(TagPalette.BERRY, Offset(x, 0f), Size(line, this.size.height))
                                     }
                                 }
-                            }.padding(vertical = t * STAMP_PAD_V, horizontal = t * STAMP_PAD_H),
+                            }.padding(vertical = t * STAMP_PAD_V, horizontal = t * STAMP_PAD_H)
+                            // Held to the line it shows, inside the padding and the rule: a locale's own digits (Arabic,
+                            // Burmese) fall to a taller face and must not grow the box or push the words under it.
+                            .boundedLines(shown[index], STAMP_LINE_HEIGHT, ObjectType.MONO_ASCENT),
                     style = style,
                     color = TagPalette.BERRY,
                     maxLines = 1,
                     softWrap = false,
+                    onTextLayout = { shown[index].result = it },
                 )
             }
         }
@@ -460,8 +465,8 @@ internal object TagCard {
                         color = TagPalette.TITLE,
                         maxLines = TITLE_LINES,
                         overflow = TextOverflow.Ellipsis,
-                        // As fine a grid as the hand asks (a step of 0.05sp), landing on the full size.
                         onTextLayout = { shown.result = it },
+                        // As fine a grid as the hand asks (a step of 0.05sp), landing on the full size.
                         autoSize =
                             objectAutoSize(
                                 titleSize,

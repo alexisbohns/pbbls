@@ -31,9 +31,8 @@ object TagAssembly {
     const val LOOP_RISE = 22f
 
     /** The photo's box inside the print, and the print's white border. */
-    const val PHOTO_BOX_WIDTH = 71f
-    const val PHOTO_BOX_HEIGHT = 66f
-    val PHOTO_BOX = Size(PHOTO_BOX_WIDTH, PHOTO_BOX_HEIGHT)
+    private const val PHOTO_BOX_WIDTH = 71f
+    private const val PHOTO_BOX_HEIGHT = 66f
     const val BORDER = 2.4f
     val PRINT_ORIGIN = Offset(6f, 6f)
 

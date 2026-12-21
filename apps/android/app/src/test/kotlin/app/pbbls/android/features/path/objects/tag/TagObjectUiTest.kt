@@ -23,6 +23,7 @@ import app.pbbls.android.ObjectFixtures
 import app.pbbls.android.ObjectFixtures.Photo
 import app.pbbls.android.core.data.LocalSnapURLCache
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.features.path.objects.DATE_LOCALES
 import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.OBJECT_HOST_TAG
 import app.pbbls.android.features.path.objects.SCRIPT_CASES
@@ -30,6 +31,7 @@ import app.pbbls.android.features.path.objects.assertObjectStable
 import app.pbbls.android.features.path.objects.forms.ObjectSpeech
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.ObjectSoul
+import app.pbbls.android.features.path.objects.renderLocales
 import app.pbbls.android.features.path.objects.renderOne
 import app.pbbls.android.features.path.objects.renderScripts
 import app.pbbls.android.features.path.objects.textBands
@@ -376,7 +378,23 @@ class TagObjectUiTest {
         assertEquals("three title lines, the people and the emotion", 5, bands.size)
         val people = bands[3]
         val thirdLine = bands[2]
-        assertTrue("the people start below the title's third line ($thirdLine, $people)", people.start > thirdLine.endInclusive + 0.5f)
+        assertTrue("the people start below the title's third line ($thirdLine, $people)", people.start > thirdLine.endInclusive + 3f)
+    }
+
+    @Test
+    fun `a date in Arabic or Burmese digits leaves the title, the people, the note and the emotion where English puts them`() {
+        val base = ObjectFixtures.words(1, "Sunday rehearsal", ObjectFixtures.NOTE, souls = 3)
+        // The first band is the date's own box, tilted and as wide as its digits: only what is under it is compared.
+        val lines = compose.renderLocales(TagObject, base).map { it.textBands(rows = 86f..176f, across = 3f..95f).drop(1) }
+        val control = lines.first()
+        assertEquals("the English control: the title, the people, two lines of note and the emotion", 5, control.size)
+        for ((tag, bands) in DATE_LOCALES.zip(lines)) {
+            assertEquals("$tag: the same lines ($bands)", control.size, bands.size)
+            for ((line, band) in bands.withIndex()) {
+                assertEquals("$tag: line $line starts where English's does", control[line].start, band.start, 0.6f)
+                assertEquals("$tag: line $line ends where English's does", control[line].endInclusive, band.endInclusive, 0.6f)
+            }
+        }
     }
 
     private companion object {
