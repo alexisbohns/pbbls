@@ -1269,6 +1269,7 @@
     <string name="path_objects_looks_good">C\'est bon</string>
     <string name="path_objects_card_save_error">La carte n\'a pas été enregistrée.</string>
     <string name="path_objects_card_row">Carte</string>
+    <string name="path_objects_change_card">Changer de carte</string>
     <string name="path_objects_telegram_header">Télégramme</string>
     <string name="path_objects_telegram_words">Mots</string>
     <string name="path_objects_telegram_filed_on">Déposé le</string>

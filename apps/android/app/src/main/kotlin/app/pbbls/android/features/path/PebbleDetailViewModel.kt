@@ -16,6 +16,10 @@ import app.pbbls.android.core.data.voice.VoiceMachineFactory
 import app.pbbls.android.core.data.voice.VoicePlayer
 import app.pbbls.android.core.model.MomentDeleteChoice
 import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.features.path.objects.choosing.CardChoiceModel
+import app.pbbls.android.features.path.objects.choosing.CardChoicePhase
+import app.pbbls.android.features.path.objects.choosing.CardChoiceState
+import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -122,6 +126,14 @@ class PebbleDetailViewModel
         private val _didDeleteFail = MutableStateFlow(false)
         val didDeleteFail: StateFlow<Boolean> = _didDeleteFail.asStateFlow()
 
+        private val _cardChoice = MutableStateFlow<CardChoiceState?>(null)
+
+        /** "Change card"'s picker while its sheet is up; null otherwise. */
+        val cardChoice: StateFlow<CardChoiceState?> = _cardChoice.asStateFlow()
+
+        private var card: CardChoiceModel? = null
+        private var cardCollector: Job? = null
+
         private var momentId: String? = null
         private var detail: MomentDetail? = null
         private var hasDraft = false
@@ -138,6 +150,7 @@ class PebbleDetailViewModel
             if (momentId == id) return
             momentId = id
             completing = false
+            closeCard()
             player.clear()
             load()
         }
@@ -246,6 +259,91 @@ class PebbleDetailViewModel
         }
 
         override fun onCleared() = player.release()
+
+        // MARK: - Change card (moment objects Decisions 6 and 12)
+
+        /**
+         * Opens the picker on the model the page draws now: a stored model the moment no longer meets, or none,
+         * opens on its proposal, and keeping it saves nothing. A bare moment has no pebble to store a skin on.
+         * [ratio] is the photo's ratio when the page already knows it; otherwise it settles after the sheet is up,
+         * without moving the selection.
+         */
+        fun openCardChoice(ratio: Float?) {
+            val current = detail ?: return
+            val pebble = current.pebble ?: return
+            if (card != null) return
+            player.stop()
+            val prefix = current.sortedSnaps.firstOrNull()?.storagePath
+            val known = ratio ?: prefix?.let(snapAspect::cached)
+            val model =
+                CardChoiceModel(
+                    momentId = current.id,
+                    snapshot = MomentObjectSnapshot.from(current, known),
+                    stored = pebble.skin,
+                    save = { writes.completePebble(it) },
+                )
+            card = model
+            _cardChoice.value = model.state.value
+            cardCollector = viewModelScope.launch { model.state.collect { if (card === model) _cardChoice.value = it } }
+            if (prefix != null && known == null) settleRatio(model, prefix)
+        }
+
+        /** Applied only while this picker still draws that photo: the page may have moved on meanwhile. */
+        private fun settleRatio(
+            model: CardChoiceModel,
+            prefix: String,
+        ) {
+            viewModelScope.launch {
+                val ratio = snapAspect.ratio(prefix) ?: return@launch
+                val snapshot = model.state.value.snapshot
+                if (card === model && snapshot.photoPath == prefix) model.replaceSnapshot(snapshot.withRatio(ratio))
+            }
+        }
+
+        fun selectCard(slug: String) {
+            card?.select(slug)
+        }
+
+        fun stepCard(offset: Int) {
+            card?.step(offset)
+        }
+
+        /**
+         * "Looks good": a changed choice is one `complete_pebble` call carrying only `moment_id` and `skin`, then the
+         * page reloads in place (no landing, no print). Uncancellable once sent. [CardChoiceModel.needsSave] is read
+         * before the call: it is also true after a lost save with the drawn model reselected, which writes too.
+         */
+        fun confirmCard() {
+            val model = card ?: return
+            viewModelScope.launch {
+                withContext(NonCancellable) {
+                    val wrote = model.state.value.needsSave
+                    if (model.confirm()) {
+                        if (card === model) closeCard()
+                        if (wrote) reload()
+                    }
+                }
+            }
+        }
+
+        /**
+         * The sheet was dismissed. Ignored while a save runs, so the reload always follows it. After a lost save
+         * (the answer may be a write that landed) the page reloads rather than keep the old skin.
+         */
+        fun closeCardChoice() {
+            val model = card ?: return
+            val state = model.state.value
+            if (state.phase == CardChoicePhase.SAVING) return
+            closeCard()
+            if (state.storedUnknown) reload()
+        }
+
+        private fun closeCard() {
+            cardCollector?.cancel()
+            cardCollector = null
+            card = null
+            _cardChoice.value = null
+        }
 
         // MARK: - Delete
 
