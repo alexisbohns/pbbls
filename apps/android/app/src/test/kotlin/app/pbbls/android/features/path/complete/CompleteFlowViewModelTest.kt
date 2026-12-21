@@ -1636,6 +1636,53 @@ class CompleteFlowViewModelTest {
             )
         }
 
+    @Test
+    fun `a card opened after a lost answer and a retry with no proposal does not know what is stored`() =
+        runTest {
+            val h = harness()
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            // The first write may have stored its proposal, its answer lost.
+            h.write.failOnComplete = java.io.IOException("offline")
+            h.viewModel.complete()
+            advanceUntilIdle()
+            // The retry reads nothing before its write (so proposes nothing), and the read after it finds no pebble.
+            h.read.failNext = java.io.IOException("offline")
+            h.viewModel.complete()
+            advanceUntilIdle()
+
+            val card = h.viewModel.uiState.value.card!!
+            assertTrue(card.storedUnknown)
+            assertTrue(card.needsSave)
+            h.viewModel.confirmCard()
+            advanceUntilIdle()
+            assertEquals(
+                PebbleCompletePayload.skinOnly("m-1", card.selection),
+                h.write.completed.last(),
+            )
+        }
+
+    @Test
+    fun `a card after a first attempt that stored nothing knows what is stored`() =
+        runTest {
+            val h = harness()
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            h.write.failOnComplete = postgrestException("collection_not_owned", sqlState = "42501", status = HttpStatusCode.Forbidden)
+            h.viewModel.complete()
+            advanceUntilIdle()
+            h.read.failNext = java.io.IOException("offline")
+            h.viewModel.complete()
+            advanceUntilIdle()
+
+            assertFalse(
+                h.viewModel.uiState.value.card!!
+                    .storedUnknown,
+            )
+        }
+
     private val wordsStoredAs: (String) -> MomentDetail = { skin ->
         UiFixtures.momentDetail(
             id = "m-1",

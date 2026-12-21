@@ -36,6 +36,7 @@ import app.pbbls.android.features.path.PathFocusRequests
 import app.pbbls.android.features.path.objects.choosing.CardChoiceModel
 import app.pbbls.android.features.path.objects.choosing.CardChoicePhase
 import app.pbbls.android.features.path.objects.choosing.CardChoiceState
+import app.pbbls.android.features.path.objects.choosing.settleRatio
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.ObjectSoul
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -368,13 +369,13 @@ class CompleteFlowViewModel
          * moment, where words may have been added: re-read, so "Add a few words" goes once there are some.
          */
         fun onResumed() {
-            // The entry's key is the same each time, so a flow reopened while it slides away is this very ViewModel:
-            // it left once, and the person who came back must be able to leave again.
-            isLeaving = false
             if (!hasResumed) {
                 hasResumed = true
                 return
             }
+            // The entry's key is the same each time, so a flow reopened while it slides away is this very ViewModel:
+            // it left once, and the person who came back must be able to leave again.
+            isLeaving = false
             val id = momentId ?: return
             viewModelScope.launch {
                 runCatchingCancellable { reads.loadMoment(id) }
@@ -477,7 +478,7 @@ class CompleteFlowViewModel
             )
         }
 
-        /** New content for an open card; the ratio is the cached one, else probed (see [probeRatio]). */
+        /** New content for an open card; the ratio is the cached one, else probed (see [settleRatio]). */
         private fun settleCard(detail: MomentDetail) {
             val card = choice ?: return
             val prefix = detail.sortedSnaps.firstOrNull()?.storagePath
@@ -485,22 +486,7 @@ class CompleteFlowViewModel
             val snapshot = cardSnapshot(detail, ratio, model.completed)
             // What the server holds moves a selection the person has not touched; a bare moment says nothing about it.
             if (detail.pebble != null) card.replaceSnapshot(snapshot, detail.pebble.skin) else card.replaceSnapshot(snapshot)
-            if (prefix != null && ratio == null) probeRatio(card, prefix)
-        }
-
-        /**
-         * A photo's shape settles after the card is up, without moving the selection. Applied only while the card
-         * still draws that photo: Edit moment may have replaced it meanwhile.
-         */
-        private fun probeRatio(
-            card: CardChoiceModel,
-            prefix: String,
-        ) {
-            viewModelScope.launch {
-                val ratio = snapAspect.ratio(prefix) ?: return@launch
-                val current = card.state.value.snapshot
-                if (current.photoPath == prefix) card.replaceSnapshot(current.withRatio(ratio))
-            }
+            if (prefix != null && ratio == null) viewModelScope.launch { card.settleRatio(snapAspect) }
         }
 
         /**
@@ -508,12 +494,14 @@ class CompleteFlowViewModel
          * no card and the end screen's main action lands the flow. `stored` is what the pebble holds: what the read
          * after the write says when it found the pebble (another device may have changed the card since the call),
          * else the skin the call sent or kept, else what the read before it says (nothing was stored when no card
-         * could be proposed).
+         * could be proposed). That last case is also where what the pebble holds is unknown: a write attempted before
+         * this one may have stored a card this attempt did not read, and the read after it brought no pebble to say.
          */
         private fun openCard(
             id: String,
             after: MomentDetail?,
             result: CompleteResult,
+            attemptedBefore: Boolean,
         ) {
             if (choice != null) return
             val source = after ?: lastPreWriteRead
@@ -537,12 +525,13 @@ class CompleteFlowViewModel
                     momentId = id,
                     snapshot = snapshot,
                     stored = stored,
+                    storedUnknown = attemptedBefore && sentProposal == null && after?.pebble == null,
                     save = { writes.completePebble(it) },
                 )
             choice = card
             _uiState.update { it.copy(card = card.state.value) }
             viewModelScope.launch { card.state.collect { state -> _uiState.update { it.copy(card = state) } } }
-            if (prefix != null && ratio == null) probeRatio(card, prefix)
+            if (prefix != null && ratio == null) viewModelScope.launch { card.settleRatio(snapAspect) }
         }
 
         fun complete() {
@@ -602,7 +591,7 @@ class CompleteFlowViewModel
                                         Triple(delta.await(), glyph.await(), after.await())
                                     }
                                 val result = CompleteResult(pebbleId, delta, glyph)
-                                openCard(id, after, result)
+                                openCard(id, after, result, attemptedBefore)
                                 // The success screen shows the amount, so no capsule (M58 D10).
                                 // A high-distress pebble gets no client celebration; the server still grants the karma.
                                 val quiet = answers.valence?.quietSuccess == true
