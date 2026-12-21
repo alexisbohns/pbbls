@@ -7,6 +7,7 @@ import app.pbbls.android.features.path.objects.logic.ObjectSnapshots
 import app.pbbls.android.testing.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -160,6 +161,38 @@ class CardChoiceModelTest {
             first.await()
             assertEquals(MomentObjects.TELEGRAM.slug, recorder.payloads.single().skin)
             assertEquals(MomentObjects.TELEGRAM.slug, model.state.value.drawn)
+        }
+
+    @Test
+    fun `a cancelled save lands in failed, keeps the choice, and a later confirm makes one call`() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            recorder.gate = gate
+            val model = model(words, MomentObjects.TELEGRAM.slug)
+            model.select(MomentObjects.TAG.slug)
+            val job = launch { model.confirm() }
+            runCurrent()
+            assertEquals(CardChoicePhase.SAVING, model.state.value.phase)
+            job.cancel()
+            runCurrent()
+            assertEquals(CardChoicePhase.FAILED, model.state.value.phase)
+            assertEquals(MomentObjects.TAG.slug, model.state.value.selection)
+            recorder.gate = null
+            assertTrue(model.confirm())
+            assertEquals(2, recorder.payloads.size)
+            assertEquals(CardChoicePhase.DONE, model.state.value.phase)
+        }
+
+    @Test
+    fun `new content while the save failed keeps the choice and the failure`() =
+        runTest {
+            val model = model(bare, MomentObjects.TAG.slug)
+            recorder.failNext = true
+            model.select(MomentObjects.CLASSIC.slug)
+            assertFalse(model.confirm())
+            model.replaceSnapshot(words)
+            assertEquals(MomentObjects.CLASSIC.slug, model.state.value.selection)
+            assertEquals(CardChoicePhase.FAILED, model.state.value.phase)
         }
 
     @Test

@@ -6,6 +6,7 @@ import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.model.PebbleCompletePayload
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjects
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -114,7 +115,16 @@ class CardChoiceModel(
         }
         val slug = before.selection
         mutable.update { it.copy(phase = CardChoicePhase.SAVING) }
-        return runCatchingCancellable { save(PebbleCompletePayload.skinOnly(before.momentId, slug)) }
+        val saved =
+            try {
+                runCatchingCancellable { save(PebbleCompletePayload.skinOnly(before.momentId, slug)) }
+            } catch (cancelled: CancellationException) {
+                // A host torn down mid-save must not leave the phase at SAVING for good: the host ignores leaving
+                // while SAVING. The write may or may not have landed, so the choice stays and can be confirmed again.
+                mutable.update { it.copy(phase = CardChoicePhase.FAILED) }
+                throw cancelled
+            }
+        return saved
             .fold(
                 onSuccess = {
                     mutable.update { it.copy(drawn = slug, phase = CardChoicePhase.DONE) }
