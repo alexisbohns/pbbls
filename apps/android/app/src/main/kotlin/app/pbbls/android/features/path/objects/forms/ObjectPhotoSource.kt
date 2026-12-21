@@ -16,11 +16,32 @@ import coil3.request.ImageRequest
 /**
  * The seam a model signs its photo through: [LocalSnapURLCache] in, a model Coil
  * can load out. Nothing here retries: a photo that cannot be signed (offline, no
- * cache in the composition, a signing error) logs once and the object draws its
- * bed.
+ * cache in the composition, a signing error) logs once per path and the object draws
+ * its bed.
  */
 internal object ObjectPhotoSource {
     private const val TAG = "objects"
+    private const val LOGGED_LIMIT = 256
+
+    private val logged = LinkedHashSet<String>()
+
+    /** True the first time [key] is seen: a failure logs once per path (or url), not once per composition. */
+    internal fun firstTime(key: String): Boolean =
+        synchronized(logged) {
+            if (logged.size >= LOGGED_LIMIT) logged.clear()
+            logged.add(key)
+        }
+
+    /** Forgets what was logged, so a test sees a path's failure again. */
+    internal fun forgetLogged() = synchronized(logged) { logged.clear() }
+
+    /** Logs a photo's failure to load (a decode or network error Coil reports) once per [url]. */
+    internal fun loadFailed(
+        url: Any?,
+        error: Throwable,
+    ) {
+        if (firstTime("load|$url")) Log.w(TAG, "object photo failed", error)
+    }
 
     /** The signed URLs for [storagePath], or null when there is no cache or signing failed (logged). */
     suspend fun sign(
@@ -28,11 +49,11 @@ internal object ObjectPhotoSource {
         storagePath: String,
     ): SnapUrls? {
         if (cache == null) {
-            Log.w(TAG, "photo not signed: no SnapURLCache in the composition")
+            if (firstTime("nocache|$storagePath")) Log.w(TAG, "photo not signed: no SnapURLCache in the composition")
             return null
         }
         return runCatchingCancellable { cache.signedUrls(storagePath) }
-            .onFailure { Log.e(TAG, "photo not signed", it) }
+            .onFailure { if (firstTime("failed|$storagePath")) Log.e(TAG, "photo not signed", it) }
             .getOrNull()
     }
 

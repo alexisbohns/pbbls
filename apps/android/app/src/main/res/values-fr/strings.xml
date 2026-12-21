@@ -1259,4 +1259,5 @@
     <string name="path_objects_name_tag">Étiquette</string>
     <string name="path_objects_name_telegram">Télégramme</string>
     <string name="path_objects_name_cassette">Cassette</string>
+    <string name="path_objects_speech_date_time">%1$s à %2$s</string>
 </resources>
