@@ -1,5 +1,6 @@
 package app.pbbls.android.features.path.complete
 
+import androidx.lifecycle.viewModelScope
 import app.pbbls.android.R
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.KarmaNotificationService
@@ -12,6 +13,7 @@ import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.model.CompleteSnapshot
 import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.KarmaReason
+import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.PebbleAnswers
 import app.pbbls.android.core.model.PebbleCompletePayload
@@ -21,6 +23,7 @@ import app.pbbls.android.features.path.PathFocusRequests
 import app.pbbls.android.features.path.objects.choosing.CardChoicePhase
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjects
+import app.pbbls.android.features.path.objects.logic.ObjectSoul
 import app.pbbls.android.testing.FakeAchievementsService
 import app.pbbls.android.testing.FakeCompleteSnapshotStore
 import app.pbbls.android.testing.FakeComposerMedia
@@ -40,9 +43,11 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -915,7 +920,6 @@ class CompleteFlowViewModelTest {
             advanceUntilIdle()
             assertTrue(h.write.completed.isEmpty())
             // The start read, then the one before the write that failed.
-            // The start read, then the one before the write that failed.
             assertEquals(listOf("m-1", "m-1"), h.read.loadedMomentIds)
 
             h.read.moments = mapOf("m-1" to storedWithSkin("instant"))
@@ -1270,7 +1274,9 @@ class CompleteFlowViewModelTest {
             h.write.gate?.complete(Unit)
             advanceTimeBy(2_900)
             assertTrue(h.viewModel.uiState.value.flow.step != CompleteStep.SUCCESS)
-            advanceUntilIdle()
+            // Just past the cap, the end screen is up: the cap is three seconds, not more.
+            advanceTimeBy(200)
+            runCurrent()
             assertEquals(CompleteStep.SUCCESS, h.viewModel.uiState.value.flow.step)
             assertTrue(
                 h.viewModel.uiState.value.card!!
@@ -1541,5 +1547,244 @@ class CompleteFlowViewModelTest {
                     .snapshot
             assertEquals("user-1/s-2", snapshot.photoPath)
             assertEquals(0.5f, snapshot.photoRatio)
+        }
+
+    // --- the card opens on what the server holds ----------------------------------------------------------
+
+    /** Completes the flow with the write parked, so a test can change what the server holds before the read after it. */
+    private fun TestScope.completeWithServerChange(
+        h: Harness,
+        serverHolds: MomentDetail,
+        valence: Valence = Valence.LOWLIGHT_MEDIUM,
+    ) {
+        h.viewModel.start("m-1")
+        advanceUntilIdle()
+        h.answerEverything(valence)
+        h.write.gate = CompletableDeferred()
+        h.viewModel.complete()
+        advanceUntilIdle()
+        h.read.moments = mapOf("m-1" to serverHolds)
+        h.write.gate?.complete(Unit)
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `a card changed elsewhere between the write and the read after it is the one the picker opens on`() =
+        runTest {
+            val h = harness()
+            completeWithServerChange(h, storedWithSkin("classic"))
+            val card = h.viewModel.uiState.value.card!!
+            assertEquals(
+                "tag",
+                h.write.completed
+                    .single()
+                    .skin,
+            )
+            assertEquals("classic", card.drawn)
+            assertEquals("classic", card.selection)
+        }
+
+    @Test
+    fun `a photo with a family domain opens on the old print the server holds`() =
+        runTest {
+            val h = harness()
+            h.read.moments = mapOf("m-1" to photoMoment)
+            h.refs.domains = listOf(Domain("d-1", "family", "Family", "Family"))
+            val held =
+                UiFixtures.momentDetail(
+                    id = "m-1",
+                    name = "Swim",
+                    snaps = photoMoment.snaps,
+                    pebble = UiFixtures.momentPebble().copy(skin = MomentObjects.OLD_PRINT.slug),
+                )
+            completeWithServerChange(h, held)
+            assertEquals(
+                MomentObjects.OLD_PRINT.slug,
+                h.write.completed
+                    .single()
+                    .skin,
+            )
+            assertEquals(
+                MomentObjects.OLD_PRINT.slug,
+                h.viewModel.uiState.value.card!!
+                    .drawn,
+            )
+        }
+
+    @Test
+    fun `a retry that finds its own pebble stored with another card opens on that card`() =
+        runTest {
+            val h = harness()
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            h.write.failOnComplete = java.io.IOException("offline")
+            h.viewModel.complete()
+            advanceUntilIdle()
+            h.read.moments = mapOf("m-1" to storedWithSkin("classic"))
+            h.viewModel.complete()
+            advanceUntilIdle()
+            assertEquals(
+                "classic",
+                h.viewModel.uiState.value.card!!
+                    .drawn,
+            )
+            assertEquals(
+                "classic",
+                h.viewModel.uiState.value.card!!
+                    .selection,
+            )
+        }
+
+    private val wordsStoredAs: (String) -> MomentDetail = { skin ->
+        UiFixtures.momentDetail(
+            id = "m-1",
+            name = "Swim",
+            description = "Rain on the window.",
+            pebble = UiFixtures.momentPebble().copy(skin = skin),
+        )
+    }
+
+    @Test
+    fun `a resume whose re-read holds another card moves an untouched selection`() =
+        runTest {
+            val h = harness()
+            finish(h)
+            assertEquals(
+                "tag",
+                h.viewModel.uiState.value.card!!
+                    .selection,
+            )
+            h.read.moments = mapOf("m-1" to wordsStoredAs("telegram"))
+            h.viewModel.onResumed()
+            h.viewModel.onResumed()
+            advanceUntilIdle()
+            val card = h.viewModel.uiState.value.card!!
+            assertEquals("telegram", card.drawn)
+            assertEquals("telegram", card.selection)
+        }
+
+    @Test
+    fun `a resume whose re-read holds another card leaves a selection the person touched`() =
+        runTest {
+            val h = harness()
+            finish(h)
+            h.viewModel.selectCard("classic")
+            h.read.moments = mapOf("m-1" to wordsStoredAs("telegram"))
+            h.viewModel.onResumed()
+            h.viewModel.onResumed()
+            advanceUntilIdle()
+            val card = h.viewModel.uiState.value.card!!
+            assertEquals("telegram", card.drawn)
+            assertEquals("classic", card.selection)
+        }
+
+    // --- sources and overlay ---------------------------------------------------------------------------------
+
+    @Test
+    fun `the card falls back to the read before the write, not the older start read`() =
+        runTest {
+            val h = harness()
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            h.read.moments = mapOf("m-1" to UiFixtures.momentDetail(id = "m-1", name = "Dive", pebble = null))
+            h.write.gate = CompletableDeferred()
+            h.viewModel.complete()
+            advanceUntilIdle()
+            h.read.moments = emptyMap()
+            h.write.gate?.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(
+                "Dive",
+                h.viewModel.uiState.value.card!!
+                    .snapshot.name,
+            )
+        }
+
+    @Test
+    fun `the sealed card carries the flow's own glyph and souls`() =
+        runTest {
+            val h = harness()
+            h.read.glyph = UiFixtures.pebbleGlyph()
+            h.refs.souls = listOf(UiFixtures.soul(id = "s-1", name = "Ana"), UiFixtures.soul(id = "s-2", name = "Bo"))
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            h.viewModel.machine().toggleSoul("s-2")
+            h.viewModel.machine().toggleSoul("s-1")
+            h.write.gate = CompletableDeferred()
+            h.viewModel.complete()
+            advanceUntilIdle()
+            h.read.moments = emptyMap()
+            h.write.gate?.complete(Unit)
+            advanceUntilIdle()
+            val snapshot =
+                h.viewModel.uiState.value.card!!
+                    .snapshot
+            assertEquals(UiFixtures.pebbleGlyph(), snapshot.glyph)
+            assertEquals(listOf(ObjectSoul("s-2", "Bo"), ObjectSoul("s-1", "Ana")), snapshot.souls)
+        }
+
+    // --- leaving -------------------------------------------------------------------------------------------------
+
+    @Test
+    fun `Done twice with no card lands once`() =
+        runTest {
+            val h = harness()
+            h.read.moments = emptyMap()
+            val effects = recordEffects(h.viewModel.effects)
+            finish(h)
+            h.viewModel.onDone()
+            h.viewModel.onDone()
+            advanceUntilIdle()
+            effects.stop()
+            assertEquals(1, effects.values.count { it == CompleteFlowEffect.Finished })
+        }
+
+    @Test
+    fun `close on a question step twice closes once`() =
+        runTest {
+            val h = harness()
+            val effects = recordEffects(h.viewModel.effects)
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.viewModel.onClose()
+            h.viewModel.onClose()
+            h.viewModel.onSystemBack()
+            advanceUntilIdle()
+            effects.stop()
+            assertEquals(1, effects.values.count { it == CompleteFlowEffect.Dismiss })
+        }
+
+    @Test
+    fun `a pebble found elsewhere dismisses once, whatever follows`() =
+        runTest {
+            val h = harness()
+            h.read.moments = mapOf("m-1" to storedWithSkin("instant"))
+            val effects = recordEffects(h.viewModel.effects)
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.viewModel.onClose()
+            advanceUntilIdle()
+            effects.stop()
+            assertEquals(1, effects.values.count { it == CompleteFlowEffect.Dismiss })
+        }
+
+    @Test
+    fun `a card save still lands when the view model is cleared mid-save`() =
+        runTest {
+            val h = harness()
+            finish(h)
+            h.viewModel.onDone()
+            h.write.gate = CompletableDeferred()
+            h.viewModel.selectCard("classic")
+            h.viewModel.confirmCard()
+            advanceUntilIdle()
+            // The entry is cleared while the call is in flight: the write is not cancelled with it.
+            h.viewModel.viewModelScope.cancel()
+            h.write.gate?.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(PebbleCompletePayload.skinOnly("m-1", "classic"), h.write.completed.last())
         }
 }

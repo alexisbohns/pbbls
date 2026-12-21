@@ -60,8 +60,8 @@ import javax.inject.Inject
 
 private const val TAG = "complete-flow"
 
-/** The read before a write waits this long: a slow network must not hold a pebble up. */
-private const val PRE_WRITE_READ_TIMEOUT_MS = 3_000L
+/** The reads before and after the write wait this long: a slow network must not hold a pebble or its end screen up. */
+private const val MOMENT_READ_TIMEOUT_MS = 3_000L
 
 /** Long enough that tapping through tiles does not thrash SharedPreferences. */
 internal const val AUTOSAVE_DEBOUNCE_MS = 800L
@@ -178,7 +178,7 @@ class CompleteFlowViewModel
         /** "Sa carte"'s state machine; null until the first completion has a moment to draw. */
         private var choice: CardChoiceModel? = null
 
-        /** The flow lands or closes once: set with the first [CompleteFlowEffect.Finished], or the first Dismiss from the end screen. */
+        /** The flow lands or closes once: set by whichever effect [leave] sends first, and every exit checks it. */
         private var isLeaving = false
 
         private val userId: String?
@@ -208,7 +208,7 @@ class CompleteFlowViewModel
                             // souls, collections and visibility with empties. Leave instead; the stack below is the origin.
                             if (detail.pebble != null && model.completed == null) {
                                 isFinishedElsewhere = true
-                                effectsOut.emit(CompleteFlowEffect.Dismiss)
+                                leave(CompleteFlowEffect.Dismiss)
                                 return@onSuccess
                             }
                             if (detail.pebble == null) before = detail
@@ -326,9 +326,10 @@ class CompleteFlowViewModel
         /** A card save is in flight: leaving now would let the page below reload before the chosen skin is stored. */
         private fun isSavingCard(): Boolean = choice?.state?.value?.phase == CardChoicePhase.SAVING
 
-        /** Emits the flow's last effect; from the end screen it is the only one, however many taps follow. */
+        /** Emits the flow's last effect: every exit goes through here, so it is the only one however many taps follow. */
         private fun leave(effect: CompleteFlowEffect) {
-            if (effect is CompleteFlowEffect.Finished || model.step == CompleteStep.SUCCESS) isLeaving = true
+            if (isLeaving) return
+            isLeaving = true
             effectsOut.emit(effect)
         }
 
@@ -442,7 +443,7 @@ class CompleteFlowViewModel
             id: String,
             what: String,
         ): MomentDetail? {
-            val attempt = withTimeoutOrNull(PRE_WRITE_READ_TIMEOUT_MS) { runCatchingCancellable { reads.loadMoment(id) } }
+            val attempt = withTimeoutOrNull(MOMENT_READ_TIMEOUT_MS) { runCatchingCancellable { reads.loadMoment(id) } }
             if (attempt == null) Log.w(TAG, "$what moment read timed out")
             attempt?.onFailure { Log.w(TAG, "$what moment read failed", it) }
             return attempt?.getOrNull()
@@ -478,7 +479,9 @@ class CompleteFlowViewModel
             val card = choice ?: return
             val prefix = detail.sortedSnaps.firstOrNull()?.storagePath
             val ratio = prefix?.let(snapAspect::cached)
-            card.replaceSnapshot(cardSnapshot(detail, ratio, model.completed))
+            val snapshot = cardSnapshot(detail, ratio, model.completed)
+            // What the server holds moves a selection the person has not touched; a bare moment says nothing about it.
+            if (detail.pebble != null) card.replaceSnapshot(snapshot, detail.pebble.skin) else card.replaceSnapshot(snapshot)
             if (prefix != null && ratio == null) probeRatio(card, prefix)
         }
 
@@ -499,8 +502,10 @@ class CompleteFlowViewModel
 
         /**
          * Builds "Sa carte" once, from the read after the write, else the one before it. With neither there is
-         * no card and the end screen's main action lands the flow. `stored` is what the pebble holds: the
-         * skin the call sent or kept, else what the read says (nothing was stored when no card could be proposed).
+         * no card and the end screen's main action lands the flow. `stored` is what the pebble holds: what the read
+         * after the write says when it found the pebble (another device may have changed the card since the call),
+         * else the skin the call sent or kept, else what the read before it says (nothing was stored when no card
+         * could be proposed).
          */
         private fun openCard(
             id: String,
@@ -516,7 +521,14 @@ class CompleteFlowViewModel
             val prefix = source.sortedSnaps.firstOrNull()?.storagePath
             val ratio = prefix?.let(snapAspect::cached)
             val snapshot = cardSnapshot(source, ratio, result)
-            val stored = sentProposal?.let { CompleteSkin.kept(it, sentExisting) } ?: source.pebble?.skin
+            val stored =
+                if (after?.pebble !=
+                    null
+                ) {
+                    after.pebble.skin
+                } else {
+                    sentProposal?.let { CompleteSkin.kept(it, sentExisting) } ?: source.pebble?.skin
+                }
             val card =
                 CardChoiceModel(
                     momentId = id,
@@ -555,7 +567,7 @@ class CompleteFlowViewModel
                     if (read?.pebble != null && !attemptedWrite) {
                         isFinishedElsewhere = true
                         model.cancelComplete()
-                        effectsOut.emit(CompleteFlowEffect.Dismiss)
+                        leave(CompleteFlowEffect.Dismiss)
                         return@withContext
                     }
                     lastPreWriteRead = read ?: lastPreWriteRead
