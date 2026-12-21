@@ -1265,6 +1265,11 @@
     <string name="path_objects_pick_tag">Étiquette</string>
     <string name="path_objects_pick_telegram">Télégramme</string>
     <string name="path_objects_pick_cassette">Cassette</string>
+    <string name="path_objects_its_card">Sa carte</string>
+    <string name="path_objects_pick_subtitle">Choisissez l\'allure de ce moment.</string>
+    <string name="path_objects_looks_good">C\'est bon</string>
+    <string name="path_objects_card_save_error">La carte n\'a pas été enregistrée.</string>
+    <string name="path_objects_card_row">Carte</string>
     <string name="path_objects_telegram_header">Télégramme</string>
     <string name="path_objects_telegram_words">Mots</string>
     <string name="path_objects_telegram_filed_on">Déposé le</string>
