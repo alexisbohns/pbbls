@@ -36,6 +36,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import app.pbbls.android.core.designsystem.PebblesTheme
@@ -182,7 +184,10 @@ internal object InstantObject : MomentObject {
                 Modifier
                     .fillMaxSize()
                     .clip(RoundedCornerShape(u))
-                    .drawBehind { drawPaper(night) },
+                    .drawWithCache {
+                        val paper = paperBrush(size, night)
+                        onDrawBehind { drawRect(paper) }
+                    },
             ) {
                 ObjectGrainLayer(ObjectGrain.PAPER, night, Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().drawBehind { drawEdges(u.toPx(), night) })
@@ -190,21 +195,21 @@ internal object InstantObject : MomentObject {
         }
     }
 
-    /** The paper at 172°: lighter at the top, a faint turn to the bottom. */
-    private fun DrawScope.drawPaper(night: Boolean) {
-        drawRect(
-            Brush.linearGradient(
-                colorStops =
-                    arrayOf(
-                        0f to InstantPalette.PAPER_TOP.dimmed(night),
-                        0.7f to InstantPalette.PAPER_MIDDLE.dimmed(night),
-                        1f to InstantPalette.PAPER_BOTTOM.dimmed(night),
-                    ),
-                start = Offset(size.width * 0.43f, 0f),
-                end = Offset(size.width * 0.57f, size.height),
-            ),
+    /** The paper at 172°: lighter at the top, a faint turn to the bottom. Built once per size, not per draw. */
+    private fun paperBrush(
+        size: Size,
+        night: Boolean,
+    ): Brush =
+        Brush.linearGradient(
+            colorStops =
+                arrayOf(
+                    0f to InstantPalette.PAPER_TOP.dimmed(night),
+                    0.7f to InstantPalette.PAPER_MIDDLE.dimmed(night),
+                    1f to InstantPalette.PAPER_BOTTOM.dimmed(night),
+                ),
+            start = Offset(size.width * 0.43f, 0f),
+            end = Offset(size.width * 0.57f, size.height),
         )
-    }
 
     /** The board's inset light: a lit top edge and left side, a shaded bottom and right side. Pinned left to right. */
     private fun DrawScope.drawEdges(
@@ -244,11 +249,14 @@ internal object InstantObject : MomentObject {
                 .drawWithCache {
                     val unit = u.toPx()
                     val line = max(HAIRLINE * unit, HAIRLINE_MIN_DP * density)
+                    val gloss = glossBrush(size)
+                    val vignette = vignetteBrush(size)
+                    val lip = lipBrush(LIP * unit)
                     onDrawWithContent {
                         drawContent()
-                        drawGloss()
-                        drawVignette()
-                        drawLip(LIP * unit)
+                        drawRect(gloss)
+                        drawVignette(vignette)
+                        drawLip(lip, LIP * unit)
                         drawRect(
                             InstantPalette.PHOTO_EDGE,
                             Offset(line / 2f, line / 2f),
@@ -263,51 +271,53 @@ internal object InstantObject : MomentObject {
     }
 
     /** The gloss across the picture: a sheen from the top left, a little back at the bottom right. */
-    private fun DrawScope.drawGloss() {
+    private fun glossBrush(size: Size): Brush {
         val clear = InstantPalette.SHEEN.copy(alpha = 0f)
-        drawRect(
-            Brush.linearGradient(
-                colorStops =
-                    arrayOf(
-                        0f to InstantPalette.SHEEN,
-                        0.34f to clear,
-                        0.72f to clear,
-                        1f to InstantPalette.SHEEN.fade(GLOSS_FAR),
-                    ),
-                start = Offset.Zero,
-                end = Offset(size.width, size.height),
-            ),
+        return Brush.linearGradient(
+            colorStops =
+                arrayOf(
+                    0f to InstantPalette.SHEEN,
+                    0.34f to clear,
+                    0.72f to clear,
+                    1f to InstantPalette.SHEEN.fade(GLOSS_FAR),
+                ),
+            start = Offset.Zero,
+            end = Offset(size.width, size.height),
         )
     }
 
+    /** The vignette's circle, to be drawn through a vertical squash into the picture's ellipse. */
+    private fun vignetteBrush(size: Size): Brush =
+        Brush.radialGradient(
+            colorStops = arrayOf(VIGNETTE_FROM to InstantPalette.VIGNETTE.copy(alpha = 0f), 1f to InstantPalette.VIGNETTE),
+            center = Offset(size.width * 0.5f, size.height * VIGNETTE_CENTRE),
+            radius = VIGNETTE_REACH * size.width,
+        )
+
     /** The vignette: an ellipse 0.72 of the picture's width and height across, centred a little above the middle. */
-    private fun DrawScope.drawVignette() {
+    private fun DrawScope.drawVignette(brush: Brush) {
         val centre = Offset(size.width * 0.5f, size.height * VIGNETTE_CENTRE)
         val squash = size.height / size.width
         // A circle drawn through a vertical squash is the ellipse; the rect is the picture's, un-squashed.
         scale(1f, squash, pivot = centre) {
-            drawRect(
-                Brush.radialGradient(
-                    colorStops = arrayOf(VIGNETTE_FROM to InstantPalette.VIGNETTE.copy(alpha = 0f), 1f to InstantPalette.VIGNETTE),
-                    center = centre,
-                    radius = VIGNETTE_REACH * size.width,
-                ),
-                topLeft = Offset(0f, centre.y - centre.y / squash),
-                size = Size(size.width, size.height / squash),
-            )
+            drawRect(brush, topLeft = Offset(0f, centre.y - centre.y / squash), size = Size(size.width, size.height / squash))
         }
     }
 
-    /** The window's upper lip shades the picture. */
-    private fun DrawScope.drawLip(height: Float) {
-        drawRect(
-            Brush.verticalGradient(
-                listOf(InstantPalette.PHOTO_SHADE, InstantPalette.PHOTO_SHADE.copy(alpha = 0f)),
-                startY = 0f,
-                endY = height,
-            ),
-            size = Size(size.width, height),
+    /** The window's upper lip's shade, from [InstantPalette.PHOTO_SHADE] to clear over [height]. */
+    private fun lipBrush(height: Float): Brush =
+        Brush.verticalGradient(
+            listOf(InstantPalette.PHOTO_SHADE, InstantPalette.PHOTO_SHADE.copy(alpha = 0f)),
+            startY = 0f,
+            endY = height,
         )
+
+    /** The window's upper lip shades the picture. */
+    private fun DrawScope.drawLip(
+        brush: Brush,
+        height: Float,
+    ) {
+        drawRect(brush, size = Size(size.width, height))
     }
 
     // ---- The margin ----
@@ -337,7 +347,8 @@ internal object InstantObject : MomentObject {
         ) {
             Text(
                 title,
-                style = ObjectType.hand(titleSize),
+                // SwiftUI orders a title's bidi runs by its own first strong letter: a digit or a quote first does not make it right to left.
+                style = ObjectType.hand(titleSize).merge(TextStyle(textDirection = TextDirection.Content)),
                 color = InstantPalette.TITLE,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

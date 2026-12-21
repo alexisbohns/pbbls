@@ -246,4 +246,48 @@ class InstantObjectUiTest {
         for (y in 0 until rows) for (x in 0 until ltr.width) if (ltr[x, y] != rtl[x, y]) moved++
         assertEquals("pixels above the margin that move", 0, moved)
     }
+
+    /** The title's words as runs left to right (px), for a square print named [title], read right to left. */
+    private fun titleRuns(title: String): List<Pair<Int, Int>> {
+        val snapshot = ObjectFixtures.photo(Photo.SQUARE).copy(name = title)
+        compose.setContent {
+            PebblesTestHarness {
+                CompositionLocalProvider(LocalSnapURLCache provides null, LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    PebblesTheme {
+                        Box(Modifier.testTag(OBJECT_HOST_TAG)) {
+                            InstantObject.Draw(snapshot, 300.dp, ObjectFixtures.context(snapshot), Modifier)
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        val map = compose.onNodeWithTag(OBJECT_HOST_TAG).captureToImage().toPixelMap()
+        val unit = map.width / 100f
+        val columns = ArrayList<Int>()
+        for (x in (20 * unit).toInt() until map.width) {
+            val y0 = (titleRows.first * unit).toInt()
+            val y1 = (titleRows.second * unit).toInt()
+            if ((y0 until y1).any { y -> map[x, y].let { it.red < 0.45f && it.green < 0.45f && it.blue < 0.45f } }) columns.add(x)
+        }
+        val out = ArrayList<Pair<Int, Int>>()
+        for (x in columns) {
+            val last = out.lastOrNull()
+            if (last != null && x - last.second <= 1.0f * unit) out[out.size - 1] = last.first to x else out.add(x to x)
+        }
+        return out
+    }
+
+    // SwiftUI reads a title's direction from its first strong letter: a title that starts with a digit is a left to right
+    // title, so its digit stays at its left in a right to left layout (flush right as a whole).
+    @Test
+    fun `read right to left, a title that starts with a digit keeps its digit first`() {
+        val unit = 300f * 2f / 100f
+        val words = titleRuns("3 days at sea")
+        assertTrue(
+            "the digit is the leftmost run, one glyph wide (${words.first()})",
+            words.first().let { it.second - it.first } < 6f * unit,
+        )
+        assertTrue("and the title ends at the right margin (${words.last()})", words.last().second > 91 * unit)
+    }
 }
