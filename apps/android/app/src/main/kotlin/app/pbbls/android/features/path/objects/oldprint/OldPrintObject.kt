@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -202,7 +203,7 @@ internal object OldPrintObject : MomentObject {
                 .fillMaxSize()
                 .drawWithCache {
                     val unit = u.toPx()
-                    val corner = CornerRadius(PAPER_CORNER * unit)
+                    val corner = CornerRadius(OldPrintLayout.PAPER_CORNER * unit)
                     val shape = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, corner)) }
                     onDrawBehind { drawObjectCastShadows(shape, SHADOWS, unit, night) }
                 },
@@ -210,8 +211,11 @@ internal object OldPrintObject : MomentObject {
             Box(
                 Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(u * PAPER_CORNER))
-                    .drawBehind { drawPaper(night) },
+                    .clip(RoundedCornerShape(u * OldPrintLayout.PAPER_CORNER))
+                    .drawWithCache {
+                        val paper = paperBrush(size, night)
+                        onDrawBehind { drawRect(paper) }
+                    },
             ) {
                 ObjectGrainLayer(ObjectGrain.PAPER, night, Modifier.fillMaxSize())
                 Box(
@@ -224,23 +228,21 @@ internal object OldPrintObject : MomentObject {
         }
     }
 
-    private const val PAPER_CORNER = OldPrintLayout.PAPER_CORNER
-
-    /** The paper at 160°: lighter at the top, a faint turn to the bottom. */
-    private fun DrawScope.drawPaper(night: Boolean) {
-        drawRect(
-            Brush.linearGradient(
-                colorStops =
-                    arrayOf(
-                        0f to OldPrintPalette.PAPER_TOP.dimmed(night),
-                        0.5f to OldPrintPalette.PAPER.dimmed(night),
-                        1f to OldPrintPalette.PAPER_BOTTOM.dimmed(night),
-                    ),
-                start = Offset(size.width * PAPER_FROM, 0f),
-                end = Offset(size.width * PAPER_TO, size.height),
-            ),
+    /** The paper at 160°: lighter at the top, a faint turn to the bottom. Built once per size, not per draw. */
+    private fun paperBrush(
+        size: Size,
+        night: Boolean,
+    ): Brush =
+        Brush.linearGradient(
+            colorStops =
+                arrayOf(
+                    0f to OldPrintPalette.PAPER_TOP.dimmed(night),
+                    0.5f to OldPrintPalette.PAPER.dimmed(night),
+                    1f to OldPrintPalette.PAPER_BOTTOM.dimmed(night),
+                ),
+            start = Offset(size.width * PAPER_FROM, 0f),
+            end = Offset(size.width * PAPER_TO, size.height),
         )
-    }
 
     // ---- The frame and its photo ----
 
@@ -295,10 +297,12 @@ internal object OldPrintObject : MomentObject {
                 .drawWithCache {
                     val line = max(FRAME_HAIRLINE * u.toPx(), FRAME_HAIRLINE_MIN_DP * density)
                     val radius = max(OldPrintLayout.PHOTO_CORNER * u.toPx() - line / 2f, 0f)
+                    val sheen = sheenBrush(size)
+                    val vignette = vignetteBrush(size)
                     onDrawWithContent {
                         drawContent()
-                        drawSheen()
-                        drawVignette()
+                        drawRect(sheen)
+                        drawVignette(vignette)
                         drawRoundRect(
                             OldPrintPalette.PHOTO_EDGE,
                             Offset(line / 2f, line / 2f),
@@ -317,35 +321,28 @@ internal object OldPrintObject : MomentObject {
     }
 
     /** The faint sheen across the picture: from the top left, gone by two fifths of the way. */
-    private fun DrawScope.drawSheen() {
-        drawRect(
-            Brush.linearGradient(
-                colorStops = arrayOf(0f to OldPrintPalette.SHEEN, SHEEN_END to OldPrintPalette.SHEEN.copy(alpha = 0f)),
-                start = Offset(size.width * SHEEN_FROM, 0f),
-                end = Offset(size.width * SHEEN_TO, size.height),
-            ),
+    private fun sheenBrush(size: Size): Brush =
+        Brush.linearGradient(
+            colorStops = arrayOf(0f to OldPrintPalette.SHEEN, SHEEN_END to OldPrintPalette.SHEEN.copy(alpha = 0f)),
+            start = Offset(size.width * SHEEN_FROM, 0f),
+            end = Offset(size.width * SHEEN_TO, size.height),
         )
-    }
+
+    /** The vignette's circle, to be drawn through a vertical squash into the picture's ellipse. */
+    private fun vignetteBrush(size: Size): Brush =
+        Brush.radialGradient(
+            colorStops = arrayOf(VIGNETTE_FROM to OldPrintPalette.VIGNETTE.copy(alpha = 0f), 1f to OldPrintPalette.VIGNETTE),
+            center = Offset(size.width / 2f, size.height / 2f),
+            radius = VIGNETTE_REACH * size.width,
+        )
 
     /** The vignette: an ellipse 0.72 of the picture's width and height across, centred. */
-    private fun DrawScope.drawVignette() {
+    private fun DrawScope.drawVignette(brush: Brush) {
         val centre = Offset(size.width / 2f, size.height / 2f)
         val squash = size.height / size.width
         // A circle drawn through a vertical squash is the ellipse; the rect is the picture's, un-squashed.
         scale(1f, squash, pivot = centre) {
-            drawRect(
-                Brush.radialGradient(
-                    colorStops =
-                        arrayOf(
-                            VIGNETTE_FROM to OldPrintPalette.VIGNETTE.copy(alpha = 0f),
-                            1f to OldPrintPalette.VIGNETTE,
-                        ),
-                    center = centre,
-                    radius = VIGNETTE_REACH * size.width,
-                ),
-                topLeft = Offset(0f, centre.y - centre.y / squash),
-                size = Size(size.width, size.height / squash),
-            )
+            drawRect(brush, topLeft = Offset(0f, centre.y - centre.y / squash), size = Size(size.width, size.height / squash))
         }
     }
 
@@ -489,9 +486,12 @@ internal object OldPrintObject : MomentObject {
         lines: Int,
     ) {
         val size = with(LocalDensity.current) { (u * OldPrintLayout.TITLE).toSp() }
+        // SwiftUI orders a title's bidi runs by its own first strong letter (a digit or a quote first does not make it
+        // right to left), and sets its lines on the layout's leading side whatever its language.
+        val leading = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left
         Text(
             title,
-            style = ObjectType.mono(size, TITLE_WEIGHT),
+            style = ObjectType.mono(size, TITLE_WEIGHT).merge(TextStyle(textDirection = TextDirection.Content, textAlign = leading)),
             color = OldPrintPalette.TITLE,
             maxLines = lines,
             overflow = TextOverflow.Ellipsis,

@@ -336,4 +336,41 @@ class OldPrintObjectUiTest {
         assertTrue("the dot first, narrow (${emotion[0]})", (emotion[0].second - emotion[0].first) < 1.2f * unit)
         assertTrue("then the word (${emotion[1]})", (emotion[1].second - emotion[1].first) > 2.5f * unit)
     }
+
+    /** The title's words as runs left to right (in px), read right to left, for a landscape print named [title]. */
+    private fun titleRuns(title: String): List<Pair<Int, Int>> {
+        val snapshot = ObjectFixtures.photo(Photo.LANDSCAPE).copy(name = title)
+        val map = render(snapshot, LayoutDirection.Rtl)
+        val unit = map.width / 100f
+        // The title's first line lies 73.5u to 77.5u under the landscape print's top, right of the stamp.
+        val cols = columns(map, 73.5f..77.5f, 18f..96f, ::dark)
+        // A glyph is 2.2u in mono at this size and letters are under 1u apart: words are the runs 1.4u apart.
+        return runs(cols, gap = 1.4f * unit)
+    }
+
+    // SwiftUI reads a title's direction from its first strong letter: a title that starts with a digit or a quote is a
+    // left to right title, so its digit or quote stays at its left in a right to left layout.
+    @Test
+    fun `read right to left, a title that starts with a digit keeps its digit first`() {
+        val unit = 300f * 2f / 100f
+        val words = titleRuns("3 days at sea")
+        assertTrue(
+            "the digit is the leftmost run, one glyph wide (${words.first()})",
+            words.first().let { it.second - it.first } < 2.8f * unit,
+        )
+        assertTrue("and the title ends at the right margin (${words.last()})", words.last().second > 90f * unit)
+    }
+
+    @Test
+    fun `read right to left, a title that starts with a quote keeps its quote on the left of its word`() {
+        val unit = 300f * 2f / 100f
+        val words = titleRuns("\u201Ca\u201D glass jar")
+        // “a” is three glyphs (about 6.5u), where the same word set right to left would leave a lone quote at the far right.
+        val first = words.first()
+        assertTrue(
+            "the quoted letter is the leftmost run ($first)",
+            (first.second - first.first) in (4f * unit).toInt()..(8f * unit).toInt(),
+        )
+        assertTrue("no lone quote at the right (${words.last()})", (words.last().second - words.last().first) > 3f * unit)
+    }
 }
