@@ -24,12 +24,12 @@ class PathSeeds
     @Inject
     constructor() {
         private var seed: PathMoment? = null
-        private val open = mutableSetOf<String>()
+        private val open = mutableMapOf<String, Int>()
 
         /** Keeps [moment] for the page about to open on it. Only a pebble's, and not of a moment whose page is open. */
         @Synchronized
         fun put(moment: PathMoment) {
-            seed = moment.takeIf { it.pebble?.emotion != null && !open.contains(it.id.lowercase()) }
+            seed = moment.takeIf { it.pebble?.emotion != null && open[it.id.lowercase()] == null }
         }
 
         /** The seed for [id], once; null when the last press was another moment's or nothing was pressed. */
@@ -39,14 +39,14 @@ class PathSeeds
         /** A page for [id] is open (and its seed, if it had one, taken): presses of it leave no seed. */
         @Synchronized
         fun opened(id: String) {
-            open.add(id.lowercase())
+            open.merge(id.lowercase(), 1, Int::plus)
             seed = seed?.takeUnless { it.id.equals(id, ignoreCase = true) }
         }
 
-        /** The page for [id] is gone. */
+        /** A page for [id] is gone; the moment is free again only when every page of it is. */
         @Synchronized
         fun closed(id: String) {
-            open.remove(id.lowercase())
+            open.computeIfPresent(id.lowercase()) { _, pages -> (pages - 1).takeIf { it > 0 } }
         }
     }
 

@@ -51,7 +51,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -520,8 +519,6 @@ internal fun PebbleDetailContent(
                     if (hasPebble) {
                         { cardModifier ->
                             PageColumn {
-                                // The loading page is announced as it always was (one progress bar); the object it draws is not read.
-                                if (loading) Box(Modifier.semantics { progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate })
                                 PebbleCard(
                                     detail = shown,
                                     palette = palette ?: seedPalette,
@@ -540,7 +537,16 @@ internal fun PebbleDetailContent(
                                     leaving = leaving,
                                     seed = seed.takeIf { loading },
                                     drawing = drawing,
-                                    modifier = cardModifier.then(if (loading) Modifier.clearAndSetSemantics {} else Modifier),
+                                    // The loading page is announced as it always was, by one progress bar: the card itself, which has a size (a node of
+                                    // no size is not returned to TalkBack); the object it draws is not read.
+                                    modifier =
+                                        cardModifier.then(
+                                            if (loading) {
+                                                Modifier.clearAndSetSemantics { progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate }
+                                            } else {
+                                                Modifier
+                                            },
+                                        ),
                                 )
                                 shown.voice?.let { note ->
                                     if (voice != null) CardPageVoice(print) { key(note.id) { voice(note) } }

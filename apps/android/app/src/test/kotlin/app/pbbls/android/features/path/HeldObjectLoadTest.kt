@@ -292,6 +292,15 @@ class HeldObjectLoadTest {
         compose
             .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
             .assertCountEquals(1)
+        // A node of no size is not returned to TalkBack: the progress bar is the card, which has one.
+        val progress =
+            compose
+                .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))[0]
+                .getUnclippedBoundsInRoot()
+        assertTrue(
+            "the progress node is ${progress.right - progress.left} x ${progress.bottom - progress.top}",
+            progress.right - progress.left > 10.dp && progress.bottom - progress.top > 10.dp,
+        )
         compose.onAllNodes(hasText("Morning walk")).assertCountEquals(0)
     }
 

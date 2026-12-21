@@ -80,4 +80,19 @@ class PathSeedsTest {
 
         assertEquals(moment, seeds.take("m-1"))
     }
+
+    @Test
+    fun `two pages of one moment keep it taken until both are gone`() {
+        seeds.opened("m-1")
+        seeds.opened("m-1")
+        seeds.closed("m-1")
+
+        seeds.put(UiFixtures.pathMoment(id = "m-1"))
+        assertNull("one page is still open", seeds.take("m-1"))
+
+        seeds.closed("m-1")
+        val moment = UiFixtures.pathMoment(id = "m-1")
+        seeds.put(moment)
+        assertEquals(moment, seeds.take("m-1"))
+    }
 }
