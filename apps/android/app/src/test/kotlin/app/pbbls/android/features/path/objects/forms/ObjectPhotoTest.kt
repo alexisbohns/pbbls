@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Canvas
@@ -22,11 +22,16 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.data.LocalSnapURLCache
+import app.pbbls.android.core.data.SignedUrlProviding
+import app.pbbls.android.core.data.SnapURLCache
+import app.pbbls.android.core.data.SnapUrls
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.objects.ObjectMaterials
 import app.pbbls.android.features.path.objects.ObjectPhotoOverride
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -37,6 +42,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLog
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w390dp-h800dp-mdpi", sdk = [PIXEL_TEST_SDK])
@@ -59,28 +65,54 @@ class ObjectPhotoTest {
     private fun draw(
         look: ObjectPhotoLook,
         photos: ObjectPhotoOverride?,
-        recompositions: Int = 0,
-        path: String = "owner/moment/photo",
     ) {
-        var bump by mutableIntStateOf(0)
         compose.setContent {
             PebblesTestHarness {
                 CompositionLocalProvider(LocalSnapURLCache provides null) {
                     PebblesTheme {
                         bed = MaterialTheme.colorScheme.surfaceContainerHighest
                         Box(Modifier.size(40.dp).testTag("photo")) {
-                            bump.let { ObjectPhoto(path, 1f, look, photos, Modifier.fillMaxWidth()) }
+                            ObjectPhoto("owner/moment/photo", 1f, look, photos, Modifier.fillMaxWidth())
                         }
                     }
                 }
             }
         }
-        repeat(recompositions) {
-            bump++
-            compose.waitForIdle()
-        }
         compose.waitForIdle()
     }
+
+    /** An object drawn under [cache], scrolled out of the Path and back [returns] times (a new composition each time). */
+    private fun scrolledBack(
+        path: String,
+        cache: SnapURLCache?,
+        returns: Int,
+        settle: () -> Unit = {},
+    ) {
+        var show by mutableStateOf(true)
+        compose.setContent {
+            PebblesTestHarness {
+                CompositionLocalProvider(LocalSnapURLCache provides cache) {
+                    PebblesTheme {
+                        bed = MaterialTheme.colorScheme.surfaceContainerHighest
+                        Box(Modifier.size(40.dp).testTag("photo")) {
+                            if (show) ObjectPhoto(path, 1f, ObjectPhotoLook.COLOUR, null, Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        settle()
+        repeat(returns) {
+            show = false
+            compose.waitForIdle()
+            show = true
+            compose.waitForIdle()
+            settle()
+        }
+    }
+
+    private fun objectsLogs(minPriority: Int) = ShadowLog.getLogs().filter { it.tag == "objects" && it.type >= minPriority }
 
     private fun centre() =
         compose
@@ -115,13 +147,39 @@ class ObjectPhotoTest {
         assertEquals(bed.blue, pixel.blue, 0.02f)
     }
 
-    // Review Focus 3
+    // Review Focus 3: the object scrolls out and back (a new composition, a new signing attempt), and logs once.
     @Test
     fun photoWithoutSigningDrawsTheBed() {
         ShadowLog.reset()
-        draw(ObjectPhotoLook.COLOUR, photos = null, recompositions = 3, path = "owner/moment/unsigned")
-        val warnings = ShadowLog.getLogs().filter { it.tag == "objects" && it.type >= Log.WARN }
-        assertEquals("one warning at most, however often it recomposes: $warnings", 1, warnings.size)
+        scrolledBack("owner/moment/unsigned", cache = null, returns = 3)
+        val warnings = objectsLogs(Log.WARN)
+        assertEquals("one warning, however often it scrolls back: $warnings", 1, warnings.size)
+        assertEquals("the bed", bed.red, centre().red, 0.02f)
+    }
+
+    @Test
+    fun `a signing error logs once per path across compositions, and draws the bed`() {
+        ShadowLog.reset()
+        val calls = AtomicInteger()
+        val failing =
+            object : SignedUrlProviding {
+                override suspend fun signedUrls(storagePrefix: String): SnapUrls {
+                    calls.incrementAndGet()
+                    throw IllegalStateException("offline")
+                }
+            }
+        val cache = SnapURLCache(failing, CoroutineScope(SupervisorJob()), nowMillis = { 0L })
+        var expected = 0
+        // The signing runs on the cache's own dispatcher: wait for each attempt, then for its log line to land.
+        scrolledBack("owner/moment/failing", cache, returns = 3) {
+            expected++
+            compose.waitUntil(5_000) { calls.get() >= expected }
+            Thread.sleep(200)
+            compose.waitForIdle()
+        }
+        assertEquals("every scroll back tried to sign", 4, calls.get())
+        val errors = objectsLogs(Log.ERROR)
+        assertEquals("one error for the path, not one per attempt: $errors", 1, errors.size)
         assertEquals("the bed", bed.red, centre().red, 0.02f)
     }
 

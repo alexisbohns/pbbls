@@ -103,7 +103,7 @@ fun ObjectPhoto(
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                     colorFilter = filter,
-                    onError = { ObjectPhotoSource.loadFailed(request.data, it.result.throwable) },
+                    onError = { ObjectPhotoSource.loadFailed(path, it.result.throwable) },
                 )
             }
         }

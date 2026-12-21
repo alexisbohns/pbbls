@@ -68,6 +68,11 @@ class ObjectPeopleTest {
         assertEquals("six", people.line.othersWords)
     }
 
+    @Test
+    fun `a soul with no glyph keeps its slot in the object's ink at half alpha`() {
+        assertEquals(Color(0.2f, 0.4f, 0.6f, 0.4f), placeholderInk(Color(0.2f, 0.4f, 0.6f, 0.8f)))
+    }
+
     private fun sameHeightAtBothScales(souls: Int) {
         var scale by mutableFloatStateOf(1f)
         compose.setContent {

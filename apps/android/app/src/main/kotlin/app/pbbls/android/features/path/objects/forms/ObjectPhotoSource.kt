@@ -35,12 +35,16 @@ internal object ObjectPhotoSource {
     /** Forgets what was logged, so a test sees a path's failure again. */
     internal fun forgetLogged() = synchronized(logged) { logged.clear() }
 
-    /** Logs a photo's failure to load (a decode or network error Coil reports) once per [url]. */
+    /**
+     * Logs a photo's failure to load (a decode or network error Coil reports) once per [storagePath]: the signed url
+     * changes with every signing, so it is no key. The message is the error's class only, never its text, which may
+     * carry the signed url and its token.
+     */
     internal fun loadFailed(
-        url: Any?,
+        storagePath: String,
         error: Throwable,
     ) {
-        if (firstTime("load|$url")) Log.w(TAG, "object photo failed", error)
+        if (firstTime("load|$storagePath")) Log.w(TAG, "object photo failed to load: ${error::class.java.simpleName}")
     }
 
     /** The signed URLs for [storagePath], or null when there is no cache or signing failed (logged). */

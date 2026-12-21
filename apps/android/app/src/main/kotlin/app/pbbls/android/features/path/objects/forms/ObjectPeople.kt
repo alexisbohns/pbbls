@@ -81,6 +81,10 @@ private const val MARK_PREFIX = "mark:"
 private const val MARK_ALTERNATE = "\u200B"
 
 private const val OTHERS_ALPHA = 0.75f
+private const val PLACEHOLDER_ALPHA = 0.5f
+
+/** The dashed square a soul with no glyph keeps its slot with: the object's ink at half alpha, as iOS draws it. */
+internal fun placeholderInk(ink: Color): Color = ink.copy(alpha = ink.alpha * PLACEHOLDER_ALPHA)
 
 /**
  * The people line an object prints: each named soul's glyph and name, then "& N others", as one wrapping text in the
@@ -89,7 +93,7 @@ private const val OTHERS_ALPHA = 0.75f
  * Names are set in capitals when [uppercase] (the caps rank), in the app's language. The line has no vertical bound: a
  * model with a fixed-height area passes [maxLines].
  *
- * A soul with no glyph in the context keeps its slot as [SoulMark]'s dashed placeholder.
+ * A soul with no glyph in the context keeps its slot as [SoulMark]'s dashed placeholder, in the object's ink at half alpha.
  */
 @Composable
 fun ObjectPeopleLine(
@@ -139,7 +143,7 @@ fun ObjectPeopleLine(
                 people.line.named.associate { id ->
                     MARK_PREFIX + id to
                         InlineTextContent(Placeholder(side, side, PlaceholderVerticalAlign.TextCenter)) {
-                            SoulMark(context.soulsById[id]?.glyph, ink, Modifier.fillMaxSize())
+                            SoulMark(context.soulsById[id]?.glyph, ink, Modifier.fillMaxSize(), placeholder = placeholderInk(ink))
                         }
                 }
             }

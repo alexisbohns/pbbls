@@ -24,6 +24,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [PIXEL_TEST_SDK])
@@ -111,5 +112,19 @@ class ObjectPhotoSourceTest {
         gate.complete(SnapUrls("https://x/b", "https://x/b-thumb"))
         compose.waitUntil(5_000) { request != null }
         assertEquals("https://x/b", request?.data)
+    }
+
+    @Test
+    fun `a load failure logs once per path, as its class only`() {
+        ObjectPhotoSource.forgetLogged()
+        ShadowLog.reset()
+        val secret = "https://x/original?token=SECRET"
+        repeat(3) { ObjectPhotoSource.loadFailed("owner/moment/load", java.io.IOException(secret)) }
+        // The signed url changes with every signing, so it is not the key: the same path under a new url is the same failure.
+        ObjectPhotoSource.loadFailed("owner/moment/load", java.io.IOException("https://x/original?token=OTHER"))
+        val logs = ShadowLog.getLogs().filter { it.tag == "objects" }
+        assertEquals(1, logs.size)
+        assertEquals("object photo failed to load: IOException", logs.single().msg)
+        assertNull(logs.single().throwable)
     }
 }
