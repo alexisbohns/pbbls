@@ -1,6 +1,7 @@
 package app.pbbls.android.features.path.objects.telegram
 
 import android.content.res.Resources
+import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,15 +36,19 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
@@ -119,6 +124,10 @@ internal object TelegramObject : MomentObject {
 
     const val FORM_ASPECT = TelegramLayout.FORM_ASPECT
     const val NAMED_IN_FULL = TelegramLayout.NAMED_IN_FULL
+
+    /** Each strip of tape, for the tests (the object reads as one picture: nothing else sees it). */
+    @VisibleForTesting
+    const val STRIP_TAG = "telegram-strip"
 
     override fun aspect(snapshot: MomentObjectSnapshot): Float = FORM_ASPECT
 
@@ -237,8 +246,8 @@ internal object TelegramObject : MomentObject {
                     Header(printed.header, u)
                     Grid(printed, words, filed, u)
                     Addressee(printed.to, snapshot, souls, hasPeople, u)
-                    Strips(lines, stripStyle(stripSize), u, night)
                 }
+                Strips(lines, stripStyle(stripSize), u, night)
                 Postmark(snapshot, context, emotionName, u, Modifier.align(Alignment.BottomEnd))
             }
         }
@@ -484,7 +493,10 @@ internal object TelegramObject : MomentObject {
 
     // ---- The message ----
 
-    /** The strips, pasted by hand: a hair askew and not quite aligned. */
+    /**
+     * The strips, pasted by hand: a hair askew and not quite aligned. Each is placed from the form's top, at its own share of
+     * the width ([TelegramLayout.STRIPS_TOP]), and is [TelegramLayout.STRIP_HEIGHT] tall whatever its line rounds to.
+     */
     @Composable
     private fun Strips(
         lines: List<String>,
@@ -492,42 +504,69 @@ internal object TelegramObject : MomentObject {
         u: Dp,
         night: Boolean,
     ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = u * TelegramLayout.BODY_TOP, start = u * TelegramLayout.BODY_SIDE, end = u * TelegramLayout.BODY_SIDE),
-            verticalArrangement = Arrangement.spacedBy(u * TelegramLayout.STRIP_GAP),
-        ) {
-            lines.forEachIndexed { index, line ->
-                val tilt = TelegramLayout.TILTS[index % TelegramLayout.TILTS.size]
-                val shift = TelegramLayout.SHIFTS[index % TelegramLayout.SHIFTS.size]
-                val shown = remember { ShownLines() }
-                Text(
-                    line,
-                    // The shift mirrors with the layout, as the strips' leading edge does on iOS.
-                    modifier =
-                        Modifier
-                            .offset(x = u * shift)
-                            .graphicsLayer { rotationZ = tilt }
-                            .tape(u, night)
-                            .padding(
-                                start = u * TelegramStrips.TAPE_PADDING,
-                                end = u * TelegramStrips.TAPE_PADDING,
-                                top = u * TelegramLayout.STRIP_TOP,
-                                bottom = u * TelegramLayout.STRIP_BOTTOM,
-                            )
-                            // Held to the lines it shows: another script's taller line must not fatten the tape and push the rest down.
-                            .boundedLines(shown, CAPS_LINE_HEIGHT, ObjectType.CAPS_ASCENT),
-                    style = style,
-                    color = TelegramPalette.TAPE_INK,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Clip,
-                    onTextLayout = { shown.result = it },
-                )
+        Layout(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(start = u * TelegramLayout.SIDE, end = u * TelegramLayout.SIDE)
+                    .padding(start = u * TelegramLayout.BODY_SIDE, end = u * TelegramLayout.BODY_SIDE),
+            content = { StripTexts(lines, style, u, night) },
+        ) { measurables, constraints ->
+            val strips = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                strips.forEachIndexed { index, strip ->
+                    val top = u * (TelegramLayout.STRIPS_TOP + TelegramLayout.STRIP_PITCH * index)
+                    strip.placeRelative(0, top.roundToPx())
+                }
             }
         }
     }
+
+    @Composable
+    private fun StripTexts(
+        lines: List<String>,
+        style: TextStyle,
+        u: Dp,
+        night: Boolean,
+    ) {
+        lines.forEachIndexed { index, line ->
+            val tilt = TelegramLayout.TILTS[index % TelegramLayout.TILTS.size]
+            val shift = TelegramLayout.SHIFTS[index % TelegramLayout.SHIFTS.size]
+            val shown = remember { ShownLines() }
+            Text(
+                line,
+                // The shift mirrors with the layout, as the strips' leading edge does on iOS.
+                modifier =
+                    Modifier
+                        .offset(x = u * shift)
+                        // Before the tilt: the strip's own box, which the tests read.
+                        .testTag(STRIP_TAG)
+                        .graphicsLayer { rotationZ = tilt }
+                        .tape(u, night)
+                        .stripHeight(u)
+                        .padding(
+                            start = u * TelegramStrips.TAPE_PADDING,
+                            end = u * TelegramStrips.TAPE_PADDING,
+                            top = u * TelegramLayout.STRIP_TOP,
+                        )
+                        // Held to the lines it shows: another script's taller line must not fatten the tape and push the rest down.
+                        .boundedLines(shown, TelegramLayout.CAPS_LINE_HEIGHT, ObjectType.CAPS_ASCENT),
+                style = style,
+                color = TelegramPalette.TAPE_INK,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
+                onTextLayout = { shown.result = it },
+            )
+        }
+    }
+
+    /** The tape's own height, rounded once: the line inside is measured free of it, so no rounding of its own cuts it. */
+    private fun Modifier.stripHeight(u: Dp): Modifier =
+        layout { measurable, constraints ->
+            val line = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+            layout(line.width, (u * TelegramLayout.STRIP_HEIGHT).roundToPx()) { line.place(0, 0) }
+        }
 
     /** A strip of tape: its gradient, its hairline inside, and one small soft shadow, built once per size. */
     private fun Modifier.tape(
@@ -587,9 +626,6 @@ internal object TelegramObject : MomentObject {
             )
         }
     }
-
-    /** Inclusive Sans's own line, as a multiple of its size. */
-    private const val CAPS_LINE_HEIGHT = 1.2f
 
     /** The form's gradient runs at 170°: from 41 % across at the top to 59 % at the bottom. */
     private const val PAPER_FROM = 0.41f

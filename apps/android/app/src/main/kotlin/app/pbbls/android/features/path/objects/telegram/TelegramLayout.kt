@@ -49,6 +49,15 @@ internal object TelegramLayout {
     const val STRIP_BOTTOM = 0.6f
     const val POSTMARK = 24f
 
+    /** Inclusive Sans's own line, as a multiple of its size. */
+    const val CAPS_LINE_HEIGHT = 1.2f
+
+    /** A strip's height: its padding around one line of tape. */
+    const val STRIP_HEIGHT = STRIP_TOP + STRIP * CAPS_LINE_HEIGHT + STRIP_BOTTOM
+
+    /** From a strip's top to the next one's. */
+    const val STRIP_PITCH = STRIP_HEIGHT + STRIP_GAP
+
     /** The postmark's centre from the trailing and bottom edges. */
     const val POSTMARK_CENTRE = 15f
 
@@ -60,6 +69,20 @@ internal object TelegramLayout {
     const val HEADER_RULE = 0.5f
     const val RULE = 0.2f
     const val RULE_MIN_DP = 0.4f
+
+    /**
+     * The first strip's top, from the form's: what is printed above it, added up in units. The strips are placed from the
+     * form's top by this and [STRIP_PITCH], each rounded to a pixel once, never stacked: stacked, every rounded padding, rule
+     * and line above a strip moved it, by up to 8 px between the Path's width and the opened page's, and the two drawings
+     * cross-faded in flight doubled its words. In the order of the form: the top margin, the header and its rule, the grid and
+     * its rule, the addressee and its rule, the body's margin.
+     */
+    const val STRIPS_TOP =
+        TOP +
+            (HEADER_TOP + HEADER * CAPS_LINE_HEIGHT + HEADER_BOTTOM + HEADER_RULE) +
+            (CELL_TOP + LABEL * CAPS_LINE_HEIGHT + CELL_GAP + VALUE * MONO_LINE_HEIGHT + CELL_BOTTOM + RULE) +
+            (ADDRESSEE + RULE) +
+            BODY_TOP
 
     /** The form's lit top edge, its cut edge and its lip. */
     const val EDGE_LIGHT = 0.3f
