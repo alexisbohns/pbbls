@@ -86,8 +86,8 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /** The card unit: a seventieth of the card's width, capped (rule set §Card sizing). */
-private const val U_DIVISOR = 70f
-private val U_MAX = 4.4.dp
+internal const val U_DIVISOR = 70f
+internal val U_MAX = 4.4.dp
 
 private val RULE = 1.dp
 
