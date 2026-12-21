@@ -1,6 +1,8 @@
 package app.pbbls.android.core.designsystem.objects
 
 import android.app.Application
+import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontListFontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -17,10 +19,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** The moment objects' ranks (iOS `ObjectTypeTests`): fixed-size, so a font scale never reflows an object. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [PIXEL_TEST_SDK])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ObjectTypeTest {
     private fun resources(family: FontFamily?): List<Int> = (family as FontListFontFamily).fonts.map { (it as ResourceFont).resId }
 
@@ -74,5 +78,31 @@ class ObjectTypeTest {
         val ranks =
             listOf(ObjectType.hand(18.sp), ObjectType.mono(11.sp, 500), ObjectType.caps(10.sp, 0.12f), ObjectType.print(14.sp, false))
         assertTrue(ranks.all { it.textMotion == TextMotion.Animated })
+    }
+
+    // The font file: DroidSansMono.ttf has an hhea ascender of 1900 over 2048 units per em; the paint reads it at run time.
+    @Test
+    fun `the mono ascent is the system monospace's`() {
+        val paint =
+            Paint().apply {
+                typeface = Typeface.MONOSPACE
+                textSize = 2048f
+            }
+        assertEquals(-paint.fontMetrics.ascent / 2048f, ObjectType.MONO_ASCENT, 0.003f)
+        assertEquals(1900f / 2048f, ObjectType.MONO_ASCENT, 0.0005f)
+    }
+
+    @Test
+    fun `a mono line is the paint's ascent and descent in whole pixels, and grows with the size`() {
+        val paint = Paint().apply { typeface = Typeface.MONOSPACE }
+        var last = 0
+        for (tenths in 60..400 step 7) {
+            val size = tenths / 10f
+            paint.textSize = size
+            val metrics = paint.fontMetricsInt
+            assertEquals("at $size px", metrics.descent - metrics.ascent, ObjectType.monoLine(size))
+            assertTrue("at $size px", ObjectType.monoLine(size) >= last)
+            last = ObjectType.monoLine(size)
+        }
     }
 }

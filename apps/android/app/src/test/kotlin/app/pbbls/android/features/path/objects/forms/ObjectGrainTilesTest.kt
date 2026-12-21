@@ -25,6 +25,7 @@ import java.nio.ByteBuffer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The materials' grain (iOS `ObjectGrainTests`): five small tiles at most, one per kind and pass, made once, 8-bit
@@ -228,11 +229,12 @@ class ObjectGrainTilesTest {
             slowBitmap
         }
         val pool = Executors.newFixedThreadPool(1)
+        val asker = Executors.newSingleThreadExecutor()
         try {
             val slow = pool.submit<Any?> { ObjectGrainTiles.tile(ObjectGrain.FIBRE) }
             assertTrue("the slow tile is being made", making.await(5, TimeUnit.SECONDS))
             // The main thread asks for the ready one while the other is still being made: it must not wait for it.
-            val asked = Executors.newSingleThreadExecutor().submit<Any?> { ObjectGrainTiles.tile(ObjectGrain.PAPER) }
+            val asked = asker.submit<Any?> { ObjectGrainTiles.tile(ObjectGrain.PAPER) }
             assertSame("a ready tile is answered at once", ready, asked.get(2, TimeUnit.SECONDS))
             assertFalse("while the slow one is still making", slow.isDone)
             release.countDown()
@@ -241,6 +243,44 @@ class ObjectGrainTilesTest {
             release.countDown()
             ObjectGrainTiles.makeTile = { ObjectGrainTiles.make(it) }
             pool.shutdown()
+            asker.shutdown()
+        }
+    }
+
+    @Test
+    fun `a tile that failed on one thread does not win over the same tile made on another`() {
+        val bitmap = checkNotNull(ObjectGrainTiles.make(Key(ObjectGrain.FIBRE, Pass.DARK)))
+        val firstMaking = CountDownLatch(1)
+        val secondMaking = CountDownLatch(1)
+        val firstStored = CountDownLatch(1)
+        val calls = AtomicInteger()
+        ObjectGrainTiles.makeTile = {
+            if (calls.getAndIncrement() == 0) {
+                firstMaking.countDown()
+                check(secondMaking.await(5, TimeUnit.SECONDS)) { "the second asker never reached the maker" }
+                null
+            } else {
+                secondMaking.countDown()
+                // The first asker's failure is stored before this tile is.
+                check(firstStored.await(5, TimeUnit.SECONDS)) { "the first asker never stored its failure" }
+                bitmap
+            }
+        }
+        val first = Executors.newSingleThreadExecutor()
+        val second = Executors.newSingleThreadExecutor()
+        try {
+            val failing = first.submit<Any?> { ObjectGrainTiles.tile(ObjectGrain.FIBRE) }
+            assertTrue("the first asker is making", firstMaking.await(5, TimeUnit.SECONDS))
+            val making = second.submit<Any?> { ObjectGrainTiles.tile(ObjectGrain.FIBRE) }
+            assertNull("the failing asker gets nothing", failing.get(10, TimeUnit.SECONDS))
+            firstStored.countDown()
+            assertNotNull("the one that made the tile gets it", making.get(10, TimeUnit.SECONDS))
+            assertNotNull("and it is the one kept", ObjectGrainTiles.tile(ObjectGrain.FIBRE))
+        } finally {
+            firstStored.countDown()
+            ObjectGrainTiles.makeTile = { ObjectGrainTiles.make(it) }
+            first.shutdown()
+            second.shutdown()
         }
     }
 }

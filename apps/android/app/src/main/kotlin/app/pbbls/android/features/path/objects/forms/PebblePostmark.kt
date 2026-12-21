@@ -1,5 +1,6 @@
 package app.pbbls.android.features.path.objects.forms
 
+import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -74,9 +75,11 @@ fun PebblePostmark(
     val measurer = rememberTextMeasurer()
     val ink = rememberPebbleInk(valence, glyph, palette, seed)
     val type = remember(measurer) { PostmarkType(measurer) }
+    // Bold text (a system setting) widens the letters the ring is fitted by: it is part of what the ring reads.
+    val bold = LocalConfiguration.current.fontWeightAdjustment
     val ring =
-        remember(emotionName, locale, type) {
-            PebblePostmarkText.ring(emotionName, PostmarkLayout.RING_CIRCUMFERENCE, locale, type::measure)
+        remember(emotionName, locale, type, bold) {
+            PebblePostmarkText.ring(emotionName, PostmarkLayout.RING_CIRCUMFERENCE, locale, bold, type::measure)
         }
     val stamp = remember(at, locale) { PebblePostmarkText.stamp(at, ZoneId.systemDefault(), locale) }
     val band = remember(stamp, type) { PostmarkBand(type.layoutText(stamp.first, DATE_STYLE), type.layoutText(stamp.second, TIME_STYLE)) }
@@ -322,16 +325,18 @@ internal object PebblePostmarkText {
     /**
      * The ring for [name] on a baseline of [circumferencePx]: [RingFits] fitted with [measure] (the advance of a text
      * at a size, in the unit the circumference is in), every character placed on its arc, the name centred on the top.
-     * Measured once per (name, language, circumference) and kept in a small memo, cleared whole when full (a Path
-     * shows a handful of emotions), so a row coming back into view does not measure it again.
+     * Measured once per (name, language, circumference, [weightAdjustment]: the system's bold-text setting widens the
+     * letters) and kept in a small memo, cleared whole when full (a Path shows a handful of emotions), so a row coming back
+     * into view does not measure it again.
      */
     fun ring(
         name: String,
         circumferencePx: Float,
         locale: Locale,
+        weightAdjustment: Int,
         measure: (text: String, sizeSp: Float) -> Float,
     ): PostmarkRing {
-        val key = "${locale.toLanguageTag()}|$circumferencePx|$name"
+        val key = "${locale.toLanguageTag()}|$weightAdjustment|$circumferencePx|$name"
         synchronized(rings) { rings[key] }?.let { return it }
         val ring = layout(name, circumferencePx, locale, measure)
         synchronized(rings) {
@@ -341,6 +346,7 @@ internal object PebblePostmarkText {
         return ring
     }
 
+    @VisibleForTesting
     val ringMemoCount: Int get() = synchronized(rings) { rings.size }
 
     /** Every character advances by its own measured width plus the fit's tracking, so the ring closes and its seam is an ordinary gap. */

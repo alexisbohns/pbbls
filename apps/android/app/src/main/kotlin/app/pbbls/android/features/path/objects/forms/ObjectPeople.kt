@@ -1,6 +1,7 @@
 package app.pbbls.android.features.path.objects.forms
 
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -82,6 +83,31 @@ object ObjectPeople {
     }
 }
 
+/**
+ * [context] as the people line reads it: the souls, their order, the count the line names in full and the form, and no
+ * palette, no landing, no photos. The landing changes the context every frame ([MomentObjectContext.markLanding]), and a
+ * line handed the whole context recomposes with it, once a frame; this one is the same instance until a soul, the order,
+ * the count or the form changes, so the line is skipped. A model passes it to everything that does not draw the stone.
+ */
+@Composable
+internal fun rememberSoulsOnly(context: MomentObjectContext): MomentObjectContext =
+    remember(context.soulsById, context.soulOrder, context.namedInFull, context.form) {
+        MomentObjectContext(
+            palette = null,
+            soulsById = context.soulsById,
+            soulOrder = context.soulOrder,
+            namedInFull = context.namedInFull,
+            form = context.form,
+        )
+    }
+
+/** How many times [ObjectPeopleLine] has composed, for a test to see that a landing's frames do not reach the line. */
+internal object ObjectPeopleCompositions {
+    @VisibleForTesting
+    @JvmField
+    var count: Int = 0
+}
+
 private const val MARK_PREFIX = "mark:"
 
 /** What stands in for a mark in the plain text. */
@@ -125,6 +151,7 @@ fun ObjectPeopleLine(
     maxLines: Int = Int.MAX_VALUE,
     onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
+    ObjectPeopleCompositions.count++
     ObjectFrame {
         val locale = LocalConfiguration.current.locales[0]
         val soulNames = remember(context.soulsById) { context.soulsById.mapValues { it.value.name } }

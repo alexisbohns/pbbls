@@ -1,6 +1,7 @@
 package app.pbbls.android.features.path.objects.forms
 
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -26,7 +27,7 @@ internal object ObjectPhotoSource {
 
     private val logged = LinkedHashSet<String>()
 
-    /** True the first time [key] is seen: a failure logs once per path (or url), not once per composition. */
+    /** True the first time [key] is seen: a failure logs once per path, not once per composition. */
     internal fun firstTime(key: String): Boolean =
         synchronized(logged) {
             if (logged.size >= LOGGED_LIMIT) logged.clear()
@@ -34,6 +35,7 @@ internal object ObjectPhotoSource {
         }
 
     /** Forgets what was logged, so a test sees a path's failure again. */
+    @VisibleForTesting
     internal fun forgetLogged() = synchronized(logged) { logged.clear() }
 
     /**

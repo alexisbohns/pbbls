@@ -1,15 +1,20 @@
 package app.pbbls.android.features.path.objects
 
+import android.content.res.Configuration
+import android.os.LocaleList
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -30,9 +35,11 @@ import androidx.compose.ui.unit.dp
 import app.pbbls.android.ObjectFixtures
 import app.pbbls.android.core.data.LocalSnapURLCache
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.features.path.objects.forms.ObjectPeopleCompositions
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.testing.PebblesTestHarness
 import org.junit.Assert.assertEquals
+import java.util.Locale
 
 /** The tag of the box an object is drawn in by [assertObjectStable]. */
 internal const val OBJECT_HOST_TAG = "object-host"
@@ -153,6 +160,75 @@ internal fun ComposeContentTestRule.renderScripts(
         waitForIdle()
         onNodeWithTag(OBJECT_HOST_TAG).captureToImage().toPixelMap()
     }
+}
+
+/** The locales the dates are drawn in beyond English: digits and month names in a script the system monospace has no glyphs for. */
+internal val DATE_LOCALES: List<String> = listOf("en-US", "ar-EG", "my-MM")
+
+/**
+ * [snapshot] drawn by [model] once per tag of [DATE_LOCALES], in one composition (a rule takes one `setContent`), as the
+ * captured pixels: the first is the English control. Only the configuration's locale changes, so the strings stay English
+ * and what moves is what the dates print: their digits, their month names and the face they fall to.
+ */
+internal fun ComposeContentTestRule.renderLocales(
+    model: MomentObject,
+    snapshot: MomentObjectSnapshot,
+    width: Dp = 300.dp,
+): List<PixelMap> {
+    var tag by mutableStateOf(DATE_LOCALES.first())
+    setContent {
+        val base = LocalConfiguration.current
+        val configuration =
+            remember(base, tag) { Configuration(base).apply { setLocales(LocaleList(Locale.forLanguageTag(tag))) } }
+        PebblesTestHarness {
+            CompositionLocalProvider(LocalSnapURLCache provides null, LocalConfiguration provides configuration) {
+                PebblesTheme {
+                    Box(Modifier.testTag(OBJECT_HOST_TAG)) {
+                        // A fresh composition for each locale: nothing the last one laid out (a text's layout, a remembered size) is reused.
+                        key(tag) { model.Draw(snapshot, width, ObjectFixtures.context(snapshot), Modifier) }
+                    }
+                }
+            }
+        }
+    }
+    return DATE_LOCALES.map {
+        tag = it
+        waitForIdle()
+        onNodeWithTag(OBJECT_HOST_TAG).captureToImage().toPixelMap()
+    }
+}
+
+/**
+ * How many times the people line composed, beyond its first, while [model] drew [snapshot] through a landing of [frames]
+ * frames (the mark's `markLanding` from 0 to 1, one recomposition each). The line reads the souls, never the landing: 0.
+ * It calls `setContent` itself: the rule must be fresh.
+ */
+internal fun ComposeContentTestRule.extraPeopleCompositions(
+    model: MomentObject,
+    snapshot: MomentObjectSnapshot,
+    width: Dp = 300.dp,
+    frames: Int = 20,
+): Int {
+    var landing by mutableFloatStateOf(0f)
+    setContent {
+        PebblesTestHarness {
+            CompositionLocalProvider(LocalSnapURLCache provides null) {
+                PebblesTheme {
+                    Box(Modifier.testTag(OBJECT_HOST_TAG)) {
+                        model.Draw(snapshot, width, ObjectFixtures.context(snapshot, markLanding = landing), Modifier)
+                    }
+                }
+            }
+        }
+    }
+    waitForIdle()
+    val first = ObjectPeopleCompositions.count
+    check(first > 0) { "the people line never composed: the snapshot has nobody to name" }
+    for (frame in 1..frames) {
+        landing = frame / frames.toFloat()
+        waitForIdle()
+    }
+    return ObjectPeopleCompositions.count - first
 }
 
 /** The rows, in object units (a hundredth of the width), where [across] holds a pixel that [ink] calls text: one range per line. */

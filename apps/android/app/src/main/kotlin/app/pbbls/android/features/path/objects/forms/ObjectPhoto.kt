@@ -84,7 +84,7 @@ internal fun DrawScope.drawSilverTone() {
  * A photo that cannot be signed (offline, no cache in the composition, a signing error) leaves the bed, logged once per
  * path, never retried here. Hidden from TalkBack: the object's one label speaks for it.
  *
- * The only state a model may hold is this photo (the plan's binding decisions).
+ * The only state a model may hold is this photo.
  */
 @Composable
 fun ObjectPhoto(

@@ -49,11 +49,11 @@ class PebblePostmarkTest {
     @Test
     fun `the ring is laid out once per name and language`() {
         val en = Locale.ENGLISH
-        val first = PebblePostmarkText.ring("Joyful", circumference, en, measure)
+        val first = PebblePostmarkText.ring("Joyful", circumference, en, 0, measure)
         val count = PebblePostmarkText.ringMemoCount
         var calls = 0
         val second =
-            PebblePostmarkText.ring("Joyful", circumference, en) { t, sz ->
+            PebblePostmarkText.ring("Joyful", circumference, en, 0) { t, sz ->
                 calls++
                 measure(t, sz)
             }
@@ -64,22 +64,30 @@ class PebblePostmarkTest {
     }
 
     @Test
+    fun `a heavier system weight lays the same name out again`() {
+        val regular = PebblePostmarkText.ring("Joyful", circumference, Locale.ENGLISH, 0, measure)
+        val bold = PebblePostmarkText.ring("Joyful", circumference, Locale.ENGLISH, 300, measure)
+        assertTrue(regular !== bold)
+        assertTrue(bold === PebblePostmarkText.ring("Joyful", circumference, Locale.ENGLISH, 300, measure))
+    }
+
+    @Test
     fun `another language lays the same name out again`() {
-        val french = PebblePostmarkText.ring("Sérénité", circumference, Locale.FRENCH, measure)
-        val english = PebblePostmarkText.ring("Sérénité", circumference, Locale.ENGLISH, measure)
+        val french = PebblePostmarkText.ring("Sérénité", circumference, Locale.FRENCH, 0, measure)
+        val english = PebblePostmarkText.ring("Sérénité", circumference, Locale.ENGLISH, 0, measure)
         assertTrue(french !== english)
         assertTrue(french.fit.text.startsWith("SÉRÉNITÉ"))
     }
 
     @Test
     fun `the memo never holds more than thirty-two rings`() {
-        repeat(80) { PebblePostmarkText.ring("Emotion $it", circumference, Locale.ENGLISH, measure) }
+        repeat(80) { PebblePostmarkText.ring("Emotion $it", circumference, Locale.ENGLISH, 0, measure) }
         assertTrue(PebblePostmarkText.ringMemoCount in 1..32)
     }
 
     @Test
     fun `an emotionless pebble is ringed with separators only`() {
-        val ring = PebblePostmarkText.ring("", circumference, Locale.ENGLISH, measure)
+        val ring = PebblePostmarkText.ring("", circumference, Locale.ENGLISH, 0, measure)
         assertTrue(ring.fit.text.none { it.isLetter() })
         assertTrue(ring.chars.none { it.char.isLetter() })
         assertTrue(ring.chars.isNotEmpty())
@@ -87,7 +95,7 @@ class PebblePostmarkTest {
 
     @Test
     fun `a name rings the whole circle and starts upright at the top`() {
-        val ring = PebblePostmarkText.ring("Joyful", circumference, Locale.ENGLISH, measure)
+        val ring = PebblePostmarkText.ring("Joyful", circumference, Locale.ENGLISH, 0, measure)
         assertTrue(ring.fit.repetitions >= 1)
         val letters = ring.chars.filter { it.char.isLetter() }
         assertEquals("JOYFUL".repeat(ring.fit.repetitions), letters.joinToString("") { it.char.toString() })

@@ -59,8 +59,9 @@ fun rememberObjectGrain(kind: ObjectGrain): ObjectGrainSet? =
 /**
  * Draws [kind]'s grain over the scope's bounds (or inside [clip], in the scope's coordinates): [grain]'s tile repeated
  * at the dp size iOS draws it, tinted [grainInk] (dimmed at [night], as the material under it), at the kind's opacity
- * and blend (kraft multiplies); then kraft's lighter hairs, tinted [ObjectMaterials.KRAFT_LIGHT], over that. Nothing is
- * allocated here: draw it inside the object's one layer ([objectRaster]), over the material. [strength] scales both
+ * and blend (kraft multiplies); then kraft's lighter hairs, tinted [ObjectMaterials.KRAFT_LIGHT], over that. No tile,
+ * shader or brush is made here; each tint is a `ColorFilter` made per draw (two for kraft), the only allocations. Draw it
+ * inside the object's one layer ([objectRaster]), over the material. [strength] scales both
  * opacities (a card lays its grain at 85 %, as iOS's `.opacity(0.85)` rides each layer, not their group).
  */
 fun DrawScope.drawObjectGrain(

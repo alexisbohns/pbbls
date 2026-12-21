@@ -128,10 +128,11 @@ object ObjectGrainTiles {
     )
 
     /**
-     * A failed tile is remembered as null, so the error logs once per tile, not per composition. Guarded by itself, and held
-     * only to look a tile up or to store it: a tile is made outside the lock, so a row drawn on the main thread never waits
-     * for the background warm-up to make another tile. Two threads asking for the same tile at once may both make it; the
-     * first one stored wins and both get that one.
+     * A failed tile is remembered as null, so a later ask does not make it, and log it, again (two asks at the same moment
+     * may each log it once). Guarded by itself, and held only to look a tile up or to store it: a tile is made outside the
+     * lock, so a row drawn on the main thread never waits for the background warm-up to make another tile. Two threads
+     * asking for the same tile at once may both make it; a made tile is stored over a failure and never over another tile,
+     * so the first one stored stays and both get that one.
      */
     private val memo = HashMap<Key, Tile?>()
 
@@ -151,7 +152,7 @@ object ObjectGrainTiles {
         synchronized(memo) { if (memo.containsKey(key)) return memo[key]?.image }
         val made = makeTile(key)?.asImageBitmap()
         return synchronized(memo) {
-            if (!memo.containsKey(key)) memo[key] = made?.let(::Tile)
+            if (memo[key] == null) memo[key] = made?.let(::Tile)
             memo[key]?.image
         }
     }
@@ -173,6 +174,7 @@ object ObjectGrainTiles {
     }
 
     /** Drops every tile, so a test can watch what a warm-up makes. */
+    @VisibleForTesting
     fun forgetTiles() {
         synchronized(memo) { memo.clear() }
     }

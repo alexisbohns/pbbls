@@ -1,5 +1,7 @@
 package app.pbbls.android.core.designsystem.objects
 
+import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -29,6 +31,14 @@ object ObjectType {
     /** Inclusive Sans's ascent as a multiple of its size, read from the font file. */
     const val CAPS_ASCENT = 0.95f
 
+    /**
+     * The system monospace's ascent as a multiple of its size. Android's `monospace` is `DroidSansMono.ttf`, whose `hhea`
+     * ascender is 1900 of its 2048 units per em (the figure Android's line metrics are built from); a test reads the same
+     * from `Typeface.MONOSPACE` at run time. A phone whose monospace is another face has another ascent: the figure then
+     * only places a taller fallback line's first baseline, off by that difference and no more.
+     */
+    const val MONO_ASCENT = 0.9277f
+
     /** The heaviest cut of the system mono. */
     private const val MONO_MAX_WEIGHT = 800
 
@@ -44,6 +54,19 @@ object ObjectType {
         )
 
     private val noFontPadding = PlatformTextStyle(includeFontPadding = false)
+
+    private val monoPaint = Paint().apply { typeface = Typeface.MONOSPACE }
+
+    /**
+     * The height in pixels of one line of the system mono at [sizePx], set on its own line (no line height): the whole
+     * pixels Android gives the face's ascent and descent, as it lays a Latin line. A date left on that line is bounded to it.
+     */
+    @Synchronized
+    fun monoLine(sizePx: Float): Int {
+        monoPaint.textSize = sizePx
+        val metrics = monoPaint.fontMetricsInt
+        return metrics.descent - metrics.ascent
+    }
 
     /** The app's own hand on an object: Caveat 600, sparingly. */
     fun hand(size: TextUnit): TextStyle =

@@ -8,6 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -25,9 +26,11 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import app.pbbls.android.ObjectFixtures
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.objects.ObjectType
 import app.pbbls.android.features.path.objects.MomentObjectContext
+import app.pbbls.android.features.path.objects.MomentObjectForm
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import org.junit.Assert.assertEquals
@@ -320,5 +323,52 @@ class ObjectPeopleTest {
         val text = requireNotNull(layout).layoutInput.text
         assertTrue(text.text, text.text.contains("& six\u00A0others"))
         assertTrue("the en space between souls is tighter", text.spanStyles.any { it.item.letterSpacing == (-0.02f).em })
+    }
+
+    @Test
+    fun `the souls-only context stays the same instance while the landing moves, and keeps the count named in full and the form`() {
+        val snapshot = ObjectFixtures.photo(ObjectFixtures.Photo.LANDSCAPE)
+        val whole = ObjectFixtures.context(snapshot, MomentObjectForm.OPENED).copy(namedInFull = 8)
+        var landing by mutableFloatStateOf(0f)
+        val seen = ArrayList<MomentObjectContext>()
+        compose.setContent { seen += rememberSoulsOnly(whole.copy(markLanding = landing)) }
+        compose.waitForIdle()
+        for (frame in 1..5) {
+            landing = frame / 5f
+            compose.waitForIdle()
+        }
+        assertTrue("it composed for each frame", seen.size > 1)
+        assertTrue("one instance across the landing", seen.all { it === seen.first() })
+        with(seen.first()) {
+            assertEquals(whole.soulsById, soulsById)
+            assertEquals(whole.soulOrder, soulOrder)
+            assertEquals("the people count survives", 8, namedInFull)
+            assertEquals(MomentObjectForm.OPENED, form)
+            assertEquals(null, palette)
+            assertEquals(1f, markLanding, 0f)
+        }
+    }
+
+    @Test
+    fun `the souls-only context follows the souls, the order, the count and the form`() {
+        val snapshot = ObjectFixtures.photo(ObjectFixtures.Photo.LANDSCAPE)
+        val whole = ObjectFixtures.context(snapshot)
+        var current by mutableStateOf(whole)
+        val seen = ArrayList<MomentObjectContext>()
+        compose.setContent { seen += rememberSoulsOnly(current) }
+        compose.waitForIdle()
+        for (
+        next in
+        listOf(
+            whole.copy(soulOrder = whole.soulsById.keys.reversed()),
+            whole.copy(soulOrder = whole.soulsById.keys.reversed(), namedInFull = 8),
+            whole.copy(soulOrder = whole.soulsById.keys.reversed(), namedInFull = 8, form = MomentObjectForm.OPENED),
+            whole.copy(soulsById = emptyMap()),
+        )
+        ) {
+            current = next
+            compose.waitForIdle()
+        }
+        assertEquals("one new context for each change", 5, seen.distinct().size)
     }
 }
