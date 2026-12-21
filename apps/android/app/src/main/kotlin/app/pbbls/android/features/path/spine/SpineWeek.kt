@@ -40,8 +40,8 @@ import app.pbbls.android.core.model.wrap.WeekTile
 import app.pbbls.android.core.model.wrap.WeekWrap
 import app.pbbls.android.core.ui.render.stone.StoneMotion
 import app.pbbls.android.features.path.WeekRollBuilder
+import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjects
-import app.pbbls.android.features.path.spine.SpineLayout.CARD_ANCHOR
 import app.pbbls.android.features.path.spine.SpineLayout.COL_X
 import app.pbbls.android.features.path.spine.SpineLayout.DAY_PAD_BOTTOM
 import app.pbbls.android.features.path.spine.SpineLayout.DAY_PAD_TOP
@@ -52,7 +52,6 @@ import app.pbbls.android.features.path.spine.SpineLayout.PEBBLE_GAP
 import app.pbbls.android.features.path.spine.SpineLayout.SEAM_HEIGHT
 import app.pbbls.android.features.path.spine.SpineLayout.SEAM_LABEL_OVERHANG
 import app.pbbls.android.features.path.spine.SpineLayout.STILL_MIN_HEIGHT
-import app.pbbls.android.features.path.spine.logic.EntryTypes
 import app.pbbls.android.features.path.spine.logic.SpineDay
 import app.pbbls.android.features.path.spine.logic.SpineWeek
 import app.pbbls.android.features.path.spine.logic.SpineWeekBuilder
@@ -135,7 +134,9 @@ fun SpineWeek(
 
     val week = remember(entry, today, zone) { SpineWeekBuilder.build(entry, zone, today) }
     // The people lines name souls in the server's persons order; before the wrap, in each pebble's own.
-    val personsOrder = remember(wrap) { wrap?.persons.orEmpty().map { it.soulId } }
+    val personsOrder = remember(wrap) { slotOrder(wrap?.persons.orEmpty().map { it.soulId }) }
+    // The ids the slots match on are lowercased once for the week, never per row.
+    val slotSoulsById = remember(soulsById) { slotSouls(soulsById) }
     val copy = rememberWrapCopy()
     val words = remember(entry.weekStart, locale) { WeekWordsBuilder.of(entry.weekStart, locale) }
     val current = remember(entry.weekStart, today) { WeekRollBuilder.weekStart(today) == entry.weekStart }
@@ -197,7 +198,7 @@ fun SpineWeek(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = FEED_BOTTOM),
             ) {
-                items(items.rows, key = { it.key }, contentType = { it::class }) { row ->
+                items(items.rows, key = { it.key }, contentType = { it.contentType }) { row ->
                     when (row) {
                         WeekRow.Line ->
                             WeekLine(
@@ -226,7 +227,7 @@ fun SpineWeek(
                             SpinePebble(
                                 moment = row.moment,
                                 palette = paletteFor(row.moment),
-                                soulsById = soulsById,
+                                soulsById = slotSoulsById,
                                 personsOrder = personsOrder,
                                 aspect = aspect,
                                 column = column,
@@ -300,19 +301,16 @@ private fun stoneScrollOffset(
     placeInDay: Int,
 ): Int {
     val viewport = listState.layoutInfo.viewportSize.height
-    val anchor =
-        if (MomentObjects.drawsObject(moment)) {
-            CARD_ANCHOR
-        } else {
-            EntryTypes.entry(moment.valence.intensity, moment.valence.polarity).anchorDp.dp
-        }
-    val centre = with(density) { (pebbleTopPadding(placeInDay) + anchor).roundToPx() }
+    val centre = with(density) { (pebbleTopPadding(placeInDay) + stoneAnchor(moment)).roundToPx() }
     return -(viewport / 2 - centre)
 }
 
 /** One row of the week's list; [key] is the lazy key, and the class the content type. */
-private sealed interface WeekRow {
+internal sealed interface WeekRow {
     val key: Any
+
+    /** What the lazy list reuses a slot by: the class, and for a moment the object it draws (see [WeekRow.Pebble.kind]). */
+    val contentType: Any get() = this::class
 
     data object Line : WeekRow {
         override val key = "line"
@@ -332,15 +330,20 @@ private sealed interface WeekRow {
         override val key = "day-${day.index}"
     }
 
-    /** A moment; [place] is 0 for its day's first. */
+    /**
+     * A moment; [place] is 0 for its day's first. [kind] is the model it draws (its slug), or [TEXT_LINE] for a stored `classic`
+     * with no photo: a recycled slot never carries a cassette's composition into a tag's row.
+     */
     data class Pebble(
         val moment: PathMoment,
         val place: Int,
         val lastOfDay: Boolean,
         val lastDay: Boolean,
         val ground: Int,
+        val kind: String,
     ) : WeekRow {
         override val key = moment.id
+        override val contentType: Any get() = kind
     }
 
     data class Mouth(
@@ -350,8 +353,19 @@ private sealed interface WeekRow {
     }
 }
 
+/** The content type of a moment drawn as its text line, in place of a model's slug. */
+internal const val TEXT_LINE = "text-line"
+
+/** The model a moment's row draws, by slug, or [TEXT_LINE]: resolved once per week with its rows. */
+private fun kindOf(moment: PathMoment): String =
+    if (MomentObjects.drawsObject(moment)) {
+        MomentObjects.resolve(moment.pebble?.skin, MomentObjectSnapshot.from(moment, null)).slug
+    } else {
+        TEXT_LINE
+    }
+
 /** The rows of the list in order, computed once per week: the one place the order lives. */
-private class WeekItems(
+internal class WeekItems(
     week: SpineWeek,
     hasTiles: Boolean,
     empty: Boolean,
@@ -381,6 +395,7 @@ private class WeekItems(
                             lastOfDay = place == day.moments.lastIndex,
                             lastDay = position == week.days.lastIndex,
                             ground = ground++,
+                            kind = kindOf(moment),
                         )
                     dayOfKey[moment.id] = day.index
                 }

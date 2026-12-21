@@ -86,7 +86,7 @@ class SpineSlotTest {
                             personsOrder = emptyList(),
                             aspect = null,
                             column = column,
-                            zone = ZoneId.of("UTC"),
+                            description = rememberSlotDescription(moment, ZoneId.of("UTC")),
                             hapticsOn = { false },
                             onPress = { events += "press" },
                             onOpen = {

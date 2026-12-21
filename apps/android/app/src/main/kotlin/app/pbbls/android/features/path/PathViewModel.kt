@@ -44,17 +44,22 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import javax.inject.Inject
 
 private const val TAG = "path"
+
+/** How long the first load waits for the grain tiles of the weeks it shows. */
+private const val GRAIN_WAIT_MS = 300L
 
 /**
  * The timeline's state (#849).
@@ -367,6 +372,9 @@ class PathViewModel
                     val posted = pendingWeek?.let { PathPage.Week(it) }?.takeIf { it in pages }
                     pendingWeek = null
                     focus = requested ?: posted ?: PathPages.refocused(pages, focus, today)
+                    // First load only: with nothing on screen yet, the first rows find their tiles made. A warm-up that is
+                    // slow or never ends holds nothing up past the cap.
+                    if (!isLoaded) withTimeoutOrNull(GRAIN_WAIT_MS) { grainJob?.join() }
                     hasFailed = false
                     isLoaded = true
                 },
@@ -423,8 +431,8 @@ class PathViewModel
             }
 
         /**
-         * Reads the grains the loaded weeks draw, off the main thread, and makes the tiles of a kind this Path did not draw
-         * before. A newer read cancels an older one.
+         * Reads the grains the loaded weeks draw, off the main thread, and makes the tiles still missing (idempotent). A newer
+         * read cancels an older one.
          */
         private fun refreshGrains() {
             val moments = entries.flatMap { it.moments }
@@ -432,9 +440,10 @@ class PathViewModel
             grainJob =
                 viewModelScope.launch(defaultDispatcher) {
                     val kinds = MomentObjects.grains(moments)
-                    val gained = !objectGrains.containsAll(kinds)
+                    // A newer read cancelled this one: it must not write over the newer set.
+                    ensureActive()
                     objectGrains = kinds
-                    if (gained) ObjectGrainTiles.prewarm(kinds)
+                    ObjectGrainTiles.prewarm(kinds)
                 }
         }
 

@@ -60,6 +60,15 @@ import java.time.ZoneId
 private val LEADER = 1.dp
 
 /**
+ * Where the stone's centre sits below the row's top: [CARD_ANCHOR] for a moment drawn as an object, 0.6 × the name's size
+ * for the text line. The row and the contents' scroll both place the stone by it.
+ */
+internal fun stoneAnchor(
+    moment: PathMoment,
+    drawsObject: Boolean = MomentObjects.drawsObject(moment),
+): Dp = if (drawsObject) CARD_ANCHOR else EntryTypes.entry(moment.valence.intensity, moment.valence.polarity).anchorDp.dp
+
+/**
  * One moment on the Spine (#1122, spec §The feed): its lit stone on the margin
  * line and, in the column, its slot ([SpineSlot]): the moment's object, or the entry set
  * as type for a stored `classic` with no photo. Pressing the stone dips it, ripples the ground and
@@ -72,7 +81,8 @@ private val LEADER = 1.dp
  * moment's; the stone's grain is seeded by the pebble's id when there is one.
  *
  * @param palette the pebble's emotion palette; null for a blank stone.
- * @param personsOrder soul ids in persons-of-the-week order, for the people line.
+ * @param soulsById the souls by lowercased id (see [slotSouls]; the week does it once).
+ * @param personsOrder soul ids in persons-of-the-week order, lowercased ([slotOrder]), for the people line.
  * @param aspect the session's ratio cache; null in previews.
  * @param column the width the column gives the slot: the row's, less the leader's [COL_X] and the right padding [PAD_R].
  * @param zone the zone the date and time print in: the week's.
@@ -111,8 +121,7 @@ internal fun SpinePebble(
     // Every moment but a stored `classic` with no photo draws an object, and an object hangs off its stone by a leader.
     val hasCard = remember(moment) { MomentObjects.drawsObject(moment) }
     val size = valence.sizeGroup
-    val entryType = remember(valence) { EntryTypes.entry(valence.intensity, valence.polarity) }
-    val anchor = if (hasCard) CARD_ANCHOR else entryType.anchorDp.dp
+    val anchor = remember(moment, hasCard) { stoneAnchor(moment, drawsObject = hasCard) }
     val stoneWidth = StoneGeometry.STONE_WIDTH_DP.getValue(size).dp
     val stoneHeight = StoneGeometry.outlineBox(size).let { stoneWidth * (it.height / it.width) }
     val seed = remember(pebble?.id, moment.id) { UuidHash.fnv1a(pebble?.id ?: moment.id) }
@@ -159,7 +168,6 @@ internal fun SpinePebble(
     // Where the stone and its hit box sit: the web's geometry, overhang and all (see
     // StoneRowGeometry for why nothing here may clip).
     val geometry = remember(anchor, stoneWidth, stoneHeight) { stoneRowGeometry(anchor, stoneWidth, stoneHeight) }
-    var menu by remember { mutableStateOf(false) }
 
     Box(
         modifier
@@ -181,7 +189,7 @@ internal fun SpinePebble(
             personsOrder = personsOrder,
             aspect = aspect,
             column = column,
-            zone = zone,
+            description = description,
             hapticsOn = hapticsOn,
             onPress = pressForSlot,
             onOpen = { onOpen(it, CardFace.RECTO) },

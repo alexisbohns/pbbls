@@ -22,8 +22,11 @@ import app.pbbls.android.testing.MainDispatcherRule
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.UiFixtures
 import app.pbbls.android.testing.inMemorySettings
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -36,6 +39,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.OffsetDateTime
+import kotlin.coroutines.CoroutineContext
 
 /** The Path makes, off the main thread, only the grain tiles the models on its weeks draw (Task 3). */
 @RunWith(RobolectricTestRunner::class)
@@ -50,22 +54,24 @@ class PathGrainWarmTest {
     @Before
     fun forget() = ObjectGrainTiles.forgetTiles()
 
-    private fun viewModel(path: List<PathMoment>) =
-        PathViewModel(
-            FakeMomentReadService(path = path),
-            FakePathStatsService(),
-            FakeMomentWriteService(),
-            PathFocusRequests(),
-            FakeSoulsService(),
-            FakePathWrapService(),
-            DisplayPreferences(inMemorySettings()),
-            HapticsPreference(inMemorySettings()),
-            PathPreferences(inMemorySettings()),
-            TabIntents(),
-            PathChanges(),
-            mainDispatcherRule.dispatcher,
-            snapAspect(),
-        )
+    private fun viewModel(
+        path: List<PathMoment>,
+        defaultDispatcher: CoroutineDispatcher = mainDispatcherRule.dispatcher,
+    ) = PathViewModel(
+        FakeMomentReadService(path = path),
+        FakePathStatsService(),
+        FakeMomentWriteService(),
+        PathFocusRequests(),
+        FakeSoulsService(),
+        FakePathWrapService(),
+        DisplayPreferences(inMemorySettings()),
+        HapticsPreference(inMemorySettings()),
+        PathPreferences(inMemorySettings()),
+        TabIntents(),
+        PathChanges(),
+        defaultDispatcher,
+        snapAspect(),
+    )
 
     private fun snapAspect(): SnapAspectCache {
         val scope = CoroutineScope(SupervisorJob())
@@ -109,5 +115,44 @@ class PathGrainWarmTest {
 
             assertEquals(emptySet<ObjectGrain>(), viewModel.objectGrains)
             assertEquals(0, ObjectGrainTiles.memoCount)
+        }
+
+    @Test
+    fun `the first publish finds the tiles made`() =
+        runTest {
+            val bare = UiFixtures.pathMoment(id = "bare", happenedAt = now, pebble = null)
+            val viewModel = viewModel(listOf(bare))
+            val missingAtFirstContent = mutableListOf<Int>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.uiState.collect { state ->
+                    if (state is PathUiState.Content && missingAtFirstContent.isEmpty()) {
+                        missingAtFirstContent +=
+                            ObjectGrainTiles.missing(setOf(ObjectGrain.KRAFT, ObjectGrain.FIBRE, ObjectGrain.PAPER)).size
+                    }
+                }
+            }
+
+            advanceUntilIdle()
+
+            assertEquals("the weeks' tiles were made before the rows were shown", listOf(0), missingAtFirstContent)
+        }
+
+    @Test
+    fun `a warm-up that never ends still publishes`() =
+        runTest {
+            val bare = UiFixtures.pathMoment(id = "bare", happenedAt = now, pebble = null)
+            // A dispatcher that never runs anything: the warm-up never starts, so it never ends.
+            val stuck =
+                object : CoroutineDispatcher() {
+                    override fun dispatch(
+                        context: CoroutineContext,
+                        block: Runnable,
+                    ) = Unit
+                }
+            val viewModel = viewModel(listOf(bare), defaultDispatcher = stuck)
+
+            advanceUntilIdle()
+
+            assertTrue(viewModel.uiState.value is PathUiState.Content)
         }
 }

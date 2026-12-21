@@ -47,6 +47,7 @@ import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.ui.ReferenceStrings
 import app.pbbls.android.core.ui.ReferenceType
+import app.pbbls.android.core.ui.render.stone.StoneMotion.Dip
 import app.pbbls.android.core.ui.render.stone.StoneTones
 import app.pbbls.android.core.ui.render.stone.toStonePalette
 import app.pbbls.android.core.ui.sharedCardBounds
@@ -67,10 +68,6 @@ import java.time.format.FormatStyle
 /** The card's people strip: glyphs of `4u`, type in card units. */
 internal const val CARD_GLYPH_UNITS = 4f
 
-/** The scale an object that wears no shell gives under a finger: its own press, with no rectangle of ripple. */
-private const val PRESSED_SCALE = 0.98f
-private const val PRESS_MS = 90
-
 /**
  * One moment's slot on the Path (iOS `SpineSlot`): its resolved object, or the text entry for a stored
  * `classic` with no photo. The slot is one button read once: a tap plays the selection haptic, lets the row
@@ -83,10 +80,12 @@ private const val PRESS_MS = 90
  * A moment with no pebble draws its proposal, unsealed. The photo is the model's to sign.
  *
  * @param palette the pebble's emotion palette, always handed to the model; null for a blank stone.
- * @param personsOrder soul ids in persons-of-the-week order, for the people line.
+ * @param soulsById the souls by lowercased id ([slotSouls], once per week): the snapshot's own ids are lowercased.
+ * @param personsOrder soul ids in persons-of-the-week order, lowercased ([slotOrder]), for the people line.
  * @param aspect the session's ratio cache; null in previews.
  * @param column the width the column gives the slot; an object is sized by it ([slotWidth]).
- * @param zone the zone the date and time print in: the week's, read once by the row.
+ * @param description what the slot says as one button ([rememberSlotDescription]): built once by the row, which hands it to its
+ *   stone too.
  * @param hapticsOn Pebbles' haptics switch (#1242 D23): asked at the tap and for the long press's own buzz.
  * @param onPress the row's own press, played before [onOpen] (the rail presses its stone).
  * @param ratioOverride a primed photo ratio, for previews with no cache.
@@ -100,7 +99,7 @@ internal fun SpineSlot(
     personsOrder: List<String>,
     aspect: SnapAspectCache?,
     column: Dp,
-    zone: ZoneId,
+    description: String,
     hapticsOn: () -> Boolean,
     onPress: () -> Unit,
     onOpen: (PathMoment) -> Unit,
@@ -128,15 +127,12 @@ internal fun SpineSlot(
     val snapshot = remember(moment, eased) { MomentObjectSnapshot.from(moment, if (prefix == null) null else eased) }
     val width = resolveDrawing(spec).pathWidth(snapshot, column.value)
 
-    val souls = remember(soulsById) { slotSouls(soulsById) }
-    val order = remember(personsOrder) { slotOrder(personsOrder) }
     val objectContext =
-        remember(palette, souls, order) {
-            MomentObjectContext(palette = palette, soulsById = souls, soulOrder = order, form = MomentObjectForm.PATH)
+        remember(palette, soulsById, personsOrder) {
+            MomentObjectContext(palette = palette, soulsById = soulsById, soulOrder = personsOrder, form = MomentObjectForm.PATH)
         }
 
     val deleteLabel = stringResource(R.string.pebble_delete)
-    val description = rememberSlotDescription(moment, zone)
 
     val openNow = {
         haptics(TapHaptic.SELECTION)
@@ -163,8 +159,9 @@ internal fun SpineSlot(
         )
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && drawsObject && !shell && !reduceMotion) PRESSED_SCALE else 1f,
-        animationSpec = tween(PRESS_MS, easing = EaseOut),
+        targetValue = if (pressed && drawsObject && !shell && !reduceMotion) Dip.OBJECT_SCALE else 1f,
+        // The stone's own dip reaches its low at DIP_AT of its length, on its easing.
+        animationSpec = tween((Dip.DURATION * Dip.DIP_AT).toInt(), easing = Dip.EASING),
         label = "spine-slot-press",
     )
 
@@ -202,7 +199,7 @@ internal fun SpineSlot(
                 button = button,
             )
         } else {
-            SpineSlotEntry(moment = moment, palette = palette, souls = souls, order = order)
+            SpineSlotEntry(moment = moment, palette = palette, souls = soulsById, order = personsOrder)
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(
