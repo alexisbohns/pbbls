@@ -1038,6 +1038,32 @@ class CompleteFlowViewModelTest {
         }
 
     @Test
+    fun `a refusal after a lost answer keeps the pebble of this flow its own`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            // The first write may have been stored, its answer lost.
+            h.write.failOnComplete = java.io.IOException("offline")
+            h.viewModel.complete()
+            advanceUntilIdle()
+            // The second is refused: it says nothing about the first.
+            h.write.failOnComplete = postgrestException("collection_not_owned", sqlState = "42501", status = HttpStatusCode.Forbidden)
+            h.viewModel.complete()
+            advanceUntilIdle()
+
+            val effects = recordEffects(h.viewModel.effects)
+            h.write.failOnComplete = null
+            h.read.moments = mapOf("m-1" to storedWithSkin(null))
+            h.viewModel.complete()
+            advanceUntilIdle()
+            effects.stop()
+            assertEquals(1, h.write.completed.size)
+            assertTrue(CompleteFlowEffect.Dismiss !in effects.values)
+        }
+
+    @Test
     fun `a photo whose domains are not in the loaded list sends no skin`() =
         runTest {
             val h = Harness(backgroundScope)

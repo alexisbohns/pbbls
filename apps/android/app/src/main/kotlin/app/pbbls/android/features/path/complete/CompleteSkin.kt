@@ -72,8 +72,7 @@ object CompleteSkin {
         domains: List<Domain>,
     ): String? {
         val slugs = domainSlugs(domainIds, domains)
-        val snapshot = MomentObjectSnapshot.from(detail, null)
-        if (snapshot.hasPhoto && slugs.size < domainIds.toSet().size) return null
-        return MomentObjectProposal.slug(snapshot, slugs)
+        if (MomentObjectSnapshot.from(detail, null).hasPhoto && slugs.size < domainIds.toSet().size) return null
+        return proposal(detail, slugs)
     }
 }

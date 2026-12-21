@@ -150,7 +150,8 @@ class CompleteFlowViewModel
         private var attemptedWrite = false
 
         /**
-         * The proposal computed for the last attempt; null when nothing was read. Use [CompleteSkin.kept]
+         * The proposal computed for the last attempt; null when nothing was read, and also when no card could
+         * be proposed (a photo and a picked domain missing from the loaded list). Use [CompleteSkin.kept]
          * with [sentExisting] for what the pebble holds.
          */
         private var sentProposal: String? = null
@@ -408,6 +409,7 @@ class CompleteFlowViewModel
                     val skin = proposal?.let { CompleteSkin.firstCall(it, existing) }
                     sentProposal = proposal
                     sentExisting = existing
+                    val attemptedBefore = attemptedWrite
                     attemptedWrite = true
                     runCatchingCancellable { writes.completePebble(PebbleCompletePayload.from(id, answers).copy(skin = skin)) }
                         .fold(
@@ -442,8 +444,9 @@ class CompleteFlowViewModel
                             },
                             onFailure = {
                                 Log.e(TAG, "complete_pebble failed", it)
-                                // A verdict that stored nothing: a pebble found next time is not ours. A lost answer is unknown.
-                                if (it.toDataError().storedNothing()) attemptedWrite = false
+                                // A verdict that stored nothing says nothing about an earlier write that lost its answer:
+                                // back to what was true before this attempt. A lost answer is unknown.
+                                if (it.toDataError().storedNothing()) attemptedWrite = attemptedBefore
                                 // The moment is already saved: a failure without copy of its own says only that (D6).
                                 model.fail(momentWriteKnownErrorRes(it.toDataError()) ?: R.string.complete_partial_failure)
                                 // The debounce skipped saves while completing; keep the last
