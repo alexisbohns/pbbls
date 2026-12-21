@@ -21,6 +21,7 @@ import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.CompleteSnapshot
 import app.pbbls.android.core.model.KarmaReason
 import app.pbbls.android.core.model.KnownDraftIds
+import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.PebbleAnswers
 import app.pbbls.android.core.model.PebbleCompletePayload
 import app.pbbls.android.core.model.Visibility
@@ -131,6 +132,20 @@ class CompleteFlowViewModel
         /** The load found a pebble on a moment this flow did not complete: nothing here may write. */
         private var isFinishedElsewhere = false
 
+        /**
+         * The moment as [start] read it, kept only while it is bare. The first completion proposes a card
+         * from it. A failed write drops it: the answer may have been lost after the server stored the
+         * pebble, so the retry must read again before it decides what to send.
+         */
+        private var before: MomentDetail? = null
+
+        /** This flow has sent a write of its own: a pebble found afterwards may be its own earlier attempt. */
+        private var attemptedWrite = false
+
+        /** What the first call carried, for the card step that follows (null: no skin was sent). */
+        private var sentProposal: String? = null
+        private var sentExisting: CompleteSkin.Existing = CompleteSkin.Existing.Unknown
+
         private val userId: String?
             get() = supabase.session?.user?.id
 
@@ -161,6 +176,7 @@ class CompleteFlowViewModel
                                 effectsOut.emit(CompleteFlowEffect.Dismiss)
                                 return@onSuccess
                             }
+                            if (detail.pebble == null) before = detail
                             _uiState.update {
                                 it.copy(
                                     momentName = detail.name,
@@ -354,7 +370,26 @@ class CompleteFlowViewModel
                         model.cancelComplete()
                         return@withContext
                     }
-                    runCatchingCancellable { writes.completePebble(PebbleCompletePayload.from(id, answers)) }
+                    // The start read, or one more try when it failed: a failed read must never block a pebble.
+                    val read =
+                        before ?: runCatchingCancellable { reads.loadMoment(id) }
+                            .onFailure { Log.w(TAG, "pre-write moment read failed; no card model is proposed", it) }
+                            .getOrNull()
+                    // A pebble this flow did not make is never overwritten, as `start` decides for its own read.
+                    if (read?.pebble != null && !attemptedWrite) {
+                        isFinishedElsewhere = true
+                        model.cancelComplete()
+                        effectsOut.emit(CompleteFlowEffect.Dismiss)
+                        return@withContext
+                    }
+                    val existing = CompleteSkin.existing(read)
+                    // Nothing read, nothing proposed: the key is left out and the server keeps what it holds.
+                    val proposal = read?.let { CompleteSkin.proposal(it, CompleteSkin.domainSlugs(answers.domainIds, refs.domains)) }
+                    val skin = proposal?.let { CompleteSkin.firstCall(it, existing) }
+                    sentProposal = proposal
+                    sentExisting = existing
+                    attemptedWrite = true
+                    runCatchingCancellable { writes.completePebble(PebbleCompletePayload.from(id, answers).copy(skin = skin)) }
                         .fold(
                             onSuccess = { pebbleId ->
                                 snapshots.clear(id)
@@ -387,6 +422,7 @@ class CompleteFlowViewModel
                             },
                             onFailure = {
                                 Log.e(TAG, "complete_pebble failed", it)
+                                before = null
                                 // The moment is already saved: a failure without copy of its own says only that (D6).
                                 model.fail(momentWriteKnownErrorRes(it.toDataError()) ?: R.string.complete_partial_failure)
                                 // The debounce skipped saves while completing; keep the last
