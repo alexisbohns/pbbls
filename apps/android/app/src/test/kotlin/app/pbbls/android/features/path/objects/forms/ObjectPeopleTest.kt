@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.objects.ObjectType
@@ -236,12 +237,12 @@ class ObjectPeopleTest {
     /**
      * The gap between a mark and its name, as iOS sets it: its thin space (U+2009) measures 0 to 0.1 em of the names' size
      * there (mark + en space + thin space come to 1.85 em per soul), where Android's fallback font made it about 0.3 em
-     * (3.3 dp at 11 sp). The name starts the mark's side plus 0.03 em (0.33 dp, laid out on the pixel grid) from the mark's
+     * (3.3 dp at 11 sp). The name starts the mark's side plus 0.07 em (measured on iOS's renders: JULES ends at 61.77u there) from the mark's
      * start, whatever the tracking; the en space between souls is the font's own. Read on the first soul: the cursor of a
      * later mark carries half the tracking of the en space before it.
      */
     @Test
-    fun `a name starts a thin 0 point 03 em after its mark, as iOS sets it`() {
+    fun `a name starts a thin 0 point 07 em after its mark, as iOS sets it`() {
         val em = 11f
         val side = 14f
         val trackings = listOf(0f, 0.12f, 0.3f)
@@ -278,7 +279,46 @@ class ObjectPeopleTest {
             val name = (mark + 1 until string.length).first { string[it].isLetter() }
             val gap = (text.getHorizontalPosition(name, true) - text.getHorizontalPosition(mark, true)) / density - side
             assertTrue("tracking $tracking: the gap after a mark is $gap dp: 0 to 0.1 em (${0.1f * em} dp)", gap in 0f..(0.1f * em))
-            assertEquals("tracking $tracking: about 0.03 em", 0.03f * em, gap, 0.02f * em)
+            // The placeholder lays out on the pixel grid (half a dp at xhdpi): 0.07 em (0.77 dp) reads 1.0 dp.
+            assertEquals("tracking $tracking: about 0.07 em", 0.07f * em, gap, 0.04f * em)
         }
+    }
+
+    @Test
+    fun `the others phrase is drawn with no-break spaces after the ampersand, the ampersand's own space kept`() {
+        assertEquals("& two\u00A0others", unbroken("& two others"))
+        assertEquals("& one\u00A0other", unbroken("& one other"))
+        // French: "& deux autres".
+        assertEquals("& deux\u00A0autres", unbroken("& deux autres"))
+        assertEquals("& trois\u00A0autres", unbroken("& trois autres"))
+        // A phrase that does not start with the ampersand has every space bound.
+        assertEquals("two\u00A0others", unbroken("two others"))
+    }
+
+    @Test
+    fun `the drawn line keeps two others whole and breaks after the ampersand, and the souls are set a touch tighter`() {
+        var layout: TextLayoutResult? = null
+        compose.setContent {
+            PebblesTestHarness {
+                PebblesTheme {
+                    Box(Modifier.width(300.dp)) {
+                        ObjectPeopleLine(
+                            snapshot = ObjectSpeechFixtures.snapshot(name = "Le toit", souls = 8),
+                            context = MomentObjectContext(palette = null),
+                            namedInFull = 3,
+                            markSide = 14.dp,
+                            nameStyle = ObjectType.caps(11.sp, 0.12f),
+                            ink = Color.Black,
+                            uppercase = true,
+                            onTextLayout = { layout = it },
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        val text = requireNotNull(layout).layoutInput.text
+        assertTrue(text.text, text.text.contains("& six\u00A0others"))
+        assertTrue("the en space between souls is tighter", text.spanStyles.any { it.item.letterSpacing == (-0.02f).em })
     }
 }

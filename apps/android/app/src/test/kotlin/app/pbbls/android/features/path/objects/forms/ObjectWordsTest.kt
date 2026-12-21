@@ -74,4 +74,10 @@ class ObjectWordsTest {
         val title = "Dinner at the old harbour with everyone"
         assertEquals(title, ObjectWords.bindingTail(title).replace('\u00A0', ' '))
     }
+
+    @Test
+    fun `a double space does not leave the last word alone and indented`() {
+        assertEquals("Forest walk, all of\u00A0us", ObjectWords.bindingTail("Forest walk, all of  us"))
+        assertEquals("Forest walk, all of\u00A0us", ObjectWords.bindingTail("Forest  walk,   all of us"))
+    }
 }

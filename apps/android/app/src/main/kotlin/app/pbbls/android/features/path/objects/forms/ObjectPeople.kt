@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.pbbls.android.R
 import app.pbbls.android.core.ui.SoulMark
@@ -90,7 +91,7 @@ private const val MARK_ALTERNATE = "\u200B"
 private const val MARK_DROP = 0.18f
 
 /** The gap between a mark and its name, in ems of the names' size (iOS's thin space measures 0 to 0.1 em). */
-private const val MARK_GAP = 0.03f
+private const val MARK_GAP = 0.07f
 
 private const val OTHERS_ALPHA = 0.75f
 private const val PLACEHOLDER_ALPHA = 0.5f
@@ -142,14 +143,15 @@ fun ObjectPeopleLine(
             remember(people, others, uppercase, locale, ink) {
                 buildAnnotatedString {
                     people.line.named.forEachIndexed { index, id ->
-                        if (index > 0) append(EN_SPACE)
+                        // iOS's en space sets a touch tighter than the font's own: two hundredths of an em.
+                        if (index > 0) withStyle(SpanStyle(letterSpacing = EN_SPACE_TRACKING.em)) { append(EN_SPACE) }
                         appendInlineContent(MARK_PREFIX + id, MARK_ALTERNATE)
                         val name = people.names[id].orEmpty()
                         append(if (uppercase) name.uppercase(locale) else name)
                     }
                     if (others.isNotEmpty()) {
                         append(' ')
-                        withStyle(SpanStyle(color = ink.copy(alpha = ink.alpha * OTHERS_ALPHA))) { append(others) }
+                        withStyle(SpanStyle(color = ink.copy(alpha = ink.alpha * OTHERS_ALPHA))) { append(unbroken(others)) }
                     }
                 }
             }
@@ -191,3 +193,16 @@ fun ObjectPeopleLine(
 }
 
 private const val EN_SPACE = '\u2002'
+private const val EN_SPACE_TRACKING = -0.02f
+
+private const val NO_BREAK_SPACE = '\u00A0'
+
+/**
+ * The "& N others" phrase as it is drawn: its words bound with no-break spaces, so the line breaks after the "&" and keeps
+ * "two others" whole, as iOS's does. The ordinary space after the "&" stays (a resource that starts with "& "); the spoken
+ * label reads the plain phrase.
+ */
+internal fun unbroken(others: String): String {
+    val head = if (others.startsWith("& ")) "& " else ""
+    return head + others.substring(head.length).replace(' ', NO_BREAK_SPACE)
+}
