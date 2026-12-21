@@ -1057,7 +1057,8 @@
     <string name="path_spine_still">still</string>
     <string name="path_calendar_join">%1$s, %2$s</string>
     <string name="path_calendar_a11y">The week\'s days</string>
-    <string name="path_calendar_hint">Goes to this day</string>
+    <!-- Read by TalkBack as "Double-tap to go to this day", so imperative like the other labels; iOS says "Goes to this day". -->
+    <string name="path_calendar_hint">go to this day</string>
     <string name="path_spine_untitled">untitled</string>
     <string name="path_spine_photo_unavailable">photo unavailable</string>
     <string name="path_spine_week_ends">the %1$s week ends here</string>

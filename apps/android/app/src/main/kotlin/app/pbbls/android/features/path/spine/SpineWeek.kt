@@ -27,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -129,6 +128,8 @@ import java.time.ZoneId
  * @param hapticsOn Pebbles' haptics switch (#1242 D23), handed to each stone.
  * @param layout the rail, or the open Path (Settings → Path); the rail by default, the screen passes the real one.
  * @param pressRequests the week's asks to press a stone or nudge an object; a test passes its own to read what was asked.
+ * @param settled whether this week is the page at rest, asked as a calendar tap's scroll ends: a week a swipe is
+ *   leaving does not take the focus. A host with no pager is always settled.
  */
 @Composable
 internal fun SpineWeek(
@@ -150,6 +151,7 @@ internal fun SpineWeek(
     ratioOverride: ((String) -> Float?)? = null,
     layout: PathLayout = PathLayout.RAIL,
     pressRequests: StonePressRequests = remember { StonePressRequests() },
+    settled: () -> Boolean = { true },
 ) {
     val open = layout == PathLayout.OPEN
     val colors = PebblesTheme.spine.colors
@@ -194,8 +196,7 @@ internal fun SpineWeek(
             }
         }
     // A day line's focus, which a calendar tap moves to once the line is on screen; one per day, for this list of rows.
-    val dayFocus =
-        remember(items) { items.rows.filterIsInstance<WeekRow.Seam>().associate { it.day.index to FocusRequester() } }
+    val dayFocus = remember(items) { items.rows.filterIsInstance<WeekRow.Seam>().associate { it.day.index to DayFocus() } }
 
     // The ground's phase: each day row records its height, and the row after it starts
     // the rake where it left off. Draw-time reads, so a card settling to its photo's ratio
@@ -239,9 +240,11 @@ internal fun SpineWeek(
             goJob.job?.cancel()
             goJob.job =
                 scope.launch {
-                    scrollToDay(listState, density, index, row, reduceMotion)
-                    dayFocus[dayIndex]?.let { requester ->
-                        runCatchingCancellable { requester.requestFocus() }
+                    val shown = scrollToDay(listState, density, index, row, reduceMotion)
+                    // A week the pager is leaving keeps off the focus: taking it would pull the pager back.
+                    if (!shown || !settled()) return@launch
+                    dayFocus[dayIndex]?.let { focus ->
+                        runCatchingCancellable { focus.request() }
                             .onFailure { Log.w(PATH_LOG_TAG, "the day line could not take the focus", it) }
                     }
                 }
@@ -296,7 +299,7 @@ internal fun SpineWeek(
                                     day = row.day,
                                     first = row.first,
                                     last = row.last,
-                                    focusRequester = dayFocus[row.day.index],
+                                    focus = dayFocus[row.day.index],
                                 )
                             } else {
                                 val seam =
@@ -454,6 +457,8 @@ private suspend fun centreRow(
  * day's line carries the feed's [OpenLayout.FEED_TOP] above its label, so it scrolls that much further: the label, not the
  * pad, is what meets the top, as for every other day. Then the row is waited for among the visible items and given one
  * frame, so the focus that follows finds its line composed; a week too short to bring it that far leaves it where it can reach.
+ *
+ * @return false when the row never showed, and there is no line to focus.
  */
 private suspend fun scrollToDay(
     listState: LazyListState,
@@ -461,13 +466,14 @@ private suspend fun scrollToDay(
     index: Int,
     row: WeekRow.Seam,
     reduceMotion: Boolean,
-) {
+): Boolean {
     val offset = if (row.first) with(density) { OpenLayout.FEED_TOP.dp.roundToPx() } else 0
     if (reduceMotion) listState.scrollToItem(index, offset) else listState.animateScrollToItem(index, offset)
     withTimeoutOrNull(VISIBLE_WAIT_MS) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.any { it.key == row.key } }.first { it }
-    } ?: return
+    } ?: return false
     withFrameNanos {}
+    return true
 }
 
 /** How long the contents press waits for a row to be composed after the scroll. */

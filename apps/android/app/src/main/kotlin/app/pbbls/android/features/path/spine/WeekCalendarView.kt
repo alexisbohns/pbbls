@@ -34,8 +34,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -141,15 +139,10 @@ private fun CalendarCell(
         if (target == null) {
             modifier.alpha(FUTURE_OPACITY).clearAndSetSemantics { contentDescription = words }
         } else {
+            // The click's own semantics come before the clearing one, so they stay; the texts below are cleared.
             modifier
-                .clearAndSetSemantics {
-                    contentDescription = words
-                    role = Role.Button
-                    onClick(label = hint) {
-                        onGo(target)
-                        true
-                    }
-                }.clickable(role = Role.Button) { onGo(target) }
+                .clickable(onClickLabel = hint, role = Role.Button) { onGo(target) }
+                .clearAndSetSemantics { contentDescription = words }
         }
     Column(face.heightIn(min = TOUCH_TARGET), horizontalAlignment = Alignment.CenterHorizontally) {
         StoneBox(cell, paletteFor, knockout = scheme.surfaceContainerLow, badgeInk = scheme.onSurface, badgeGround = scheme.surface)

@@ -17,8 +17,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -47,6 +50,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.SpineFixtureWeek
 import app.pbbls.android.core.common.JourneyTags
@@ -78,8 +82,9 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 
 private const val PAGE_DP = 393f
+private const val PX_PER_DP = 2f // xhdpi
 private const val BAND_A11Y = "The week's days"
-private const val CELL_HINT = "Goes to this day"
+private const val CELL_HINT = "go to this day"
 
 /**
  * The week calendar on the open Path (iOS `WeekCalendarView`, #1796 D5–D10): seven cells under the week's line, each a
@@ -95,6 +100,7 @@ class WeekCalendarViewTest {
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
     private lateinit var listState: LazyListState
     private lateinit var hostScope: CoroutineScope
+    private lateinit var focusManager: FocusManager
 
     @Before
     fun animationsOn() {
@@ -124,6 +130,7 @@ class WeekCalendarViewTest {
                         Box(Modifier.size(PAGE_DP.dp, hostHeightDp.dp)) {
                             listState = rememberLazyListState()
                             hostScope = rememberCoroutineScope()
+                            focusManager = LocalFocusManager.current
                             SpineWeek(
                                 hapticsOn = { true },
                                 entry = entry,
@@ -240,18 +247,21 @@ class WeekCalendarViewTest {
         assertEquals(listTop(), heading("Monday, October 5").getUnclippedBoundsInRoot().top.value, 1f)
     }
 
-    @Test
-    fun `under reduced motion a tap jumps to the day all the same`() {
-        Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
-        showWeek()
-        cell(5).performClick()
-        compose.waitForIdle()
-        heading("Saturday, October 10").assertIsFocused()
-        assertEquals(listTop(), heading("Saturday, October 10").getUnclippedBoundsInRoot().top.value, 1f)
-    }
-
     /** A tap that costs the clock nothing: `performClick` advances time itself, which would carry the scroll under way off. */
     private fun SemanticsNodeInteraction.tap() = performSemanticsAction(SemanticsActions.OnClick) { it() }
+
+    @Test
+    fun `under reduced motion a tap jumps to the day, there in one frame`() {
+        Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        showWeek()
+        compose.mainClock.autoAdvance = false
+        cell(5).tap()
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals(listTop(), heading("Saturday, October 10").getUnclippedBoundsInRoot().top.value, 1f)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        heading("Saturday, October 10").assertIsFocused()
+    }
 
     @Test
     fun `a second tap during the scroll wins, for the scroll and for the focus`() {
@@ -267,6 +277,77 @@ class WeekCalendarViewTest {
         heading("Tuesday, October 6").assertIsFocused()
         assertEquals(listTop(), heading("Tuesday, October 6").getUnclippedBoundsInRoot().top.value, 1f)
         heading("Saturday, October 10").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a tap after the first scroll has settled takes the focus before the first line ever has it`() {
+        // A short week on a page nearly as tall as it: the scroll stops at the list's end, so the band stays on screen.
+        showWeek(entry = WeekRollEntry(SpineFixtureWeek.weekStart, (0..2).map(::entryOn)), withTiles = false)
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        cell(5).tap()
+        var frames = 0
+        var moved = false
+        while (frames++ < 200) {
+            compose.mainClock.advanceTimeByFrame()
+            if (listState.isScrollInProgress) {
+                moved = true
+            } else if (moved) {
+                break
+            }
+        }
+        assertTrue("the first scroll settled", moved && !listState.isScrollInProgress)
+        assertTrue("its focus has not landed yet", !focused("Saturday, October 10"))
+        cell(1).tap()
+        repeat(100) {
+            compose.mainClock.advanceTimeByFrame()
+            assertTrue("the first line took the focus", !focused("Saturday, October 10"))
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        heading("Tuesday, October 6").assertIsFocused()
+    }
+
+    private fun focused(longDate: String): Boolean =
+        compose
+            .onAllNodes(hasContentDescription(longDate) and isHeading)
+            .fetchSemanticsNodes()
+            .any { it.config.getOrNull(SemanticsProperties.Focused) == true }
+
+    // ---- the keyboard's path ----------------------------------------------------------------------------
+
+    private fun focusedHeadings(): Int =
+        compose
+            .onAllNodes(isHeading and SemanticsMatcher.expectValue(SemanticsProperties.Focused, true))
+            .fetchSemanticsNodes()
+            .size
+
+    private fun move(direction: FocusDirection) {
+        compose.runOnIdle { focusManager.moveFocus(direction) }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `no day line is a stop for the keyboard`() {
+        showWeek()
+        repeat(40) {
+            move(FocusDirection.Next)
+            assertEquals("a day line took the focus at step $it", 0, focusedHeadings())
+        }
+    }
+
+    @Test
+    fun `a line a tap focused is no stop once the keyboard has left it`() {
+        showWeek()
+        cell(3).performClick()
+        compose.waitForIdle()
+        heading("Thursday, October 8").assertIsFocused()
+        move(FocusDirection.Next)
+        assertEquals("the keyboard moved on", 0, focusedHeadings())
+        repeat(5) {
+            move(FocusDirection.Previous)
+            assertEquals("back onto a day line at step $it", 0, focusedHeadings())
+        }
     }
 
     @Test
@@ -302,7 +383,7 @@ class WeekCalendarViewTest {
     }
 
     @Test
-    fun `scrolling the week past three days recomposes neither the band nor the list`() {
+    fun `scrolling the week past three days recomposes no on-screen row`() {
         val calls = mutableMapOf<String, Int>()
         showWeek(
             entry = WeekRollEntry(SpineFixtureWeek.weekStart, (0..5).map(::entryOn)),
@@ -389,14 +470,15 @@ class WeekCalendarViewTest {
     private fun showBand(
         cells: List<WeekCalendarCell>,
         widthDp: Float = PAGE_DP,
-        fontScale: Float? = null,
+        fontScale: (() -> Float)? = null,
         direction: LayoutDirection = LayoutDirection.Ltr,
         emotionName: (PathMoment) -> String? = { "Amused" },
     ) {
         compose.setContent {
             val base = LocalDensity.current
+            val scale = fontScale?.invoke() ?: base.fontScale
             CompositionLocalProvider(
-                LocalDensity provides Density(base.density, fontScale ?: base.fontScale),
+                LocalDensity provides Density(base.density, scale),
                 LocalLayoutDirection provides direction,
             ) {
                 PebblesTheme {
@@ -463,19 +545,30 @@ class WeekCalendarViewTest {
     }
 
     @Test
-    fun `a nine plus badge and a two digit number are not cut at 320 dp and the largest scale the band grows to`() {
-        val crowded = cells((0 until 12).map { moment(3, 8 + it) })
-        showBand(crowded, widthDp = 320f, fontScale = 2f)
-        val badge = textLayout("9+")
-        assertEquals("the badge stays on one line", 1, badge.lineCount)
-        // Measured whole, never squeezed into its cell's box, and on the screen.
-        val badgeBounds = compose.onNode(hasText("9+"), useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertTrue("the badge is cut by the screen: $badgeBounds", badgeBounds.left.value >= 0f && badgeBounds.right.value <= 320f)
-        val number = textLayout("5")
-        assertEquals(1, number.lineCount)
-        // Every cell is a touch target, 48 dp high at least.
-        val high = cellBounds(0).height.value
-        assertTrue("a cell is $high dp high", high >= 48f)
+    fun `a nine plus badge and two digit numbers are not cut at 320 dp and the largest scales`() {
+        // The week of 26 October: six two digit numbers, the badge on the 29th.
+        val monday = LocalDate.of(2026, 10, 26)
+        val crowded =
+            (0 until 12).map {
+                val at = OffsetDateTime.parse("2026-10-29T${(8 + it).toString().padStart(2, '0')}:00:00+01:00")
+                UiFixtures.pathMoment(id = "c-$it", name = "c", happenedAt = at)
+            }
+        val cells = WeekCalendar.cells(SpineWeekBuilder.build(WeekRollEntry(monday, crowded), zone, LocalDate.of(2026, 12, 31)), null)
+        showBand(cells, widthDp = 320f, fontScale = { fontScale })
+        for (scale in listOf(1.3f, 2f)) {
+            fontScale = scale
+            compose.waitForIdle()
+            for (day in 26..31) {
+                val needed = textLayout("$day").multiParagraph.intrinsics.maxIntrinsicWidth
+                val room = cellBounds(day - 26).width.value * PX_PER_DP
+                assertTrue("$day needs $needed px in a cell of $room px at $scale", needed <= room)
+            }
+            val badge = compose.onNode(hasText("9+"), useUnmergedTree = true).getUnclippedBoundsInRoot()
+            assertTrue("the badge leaves the screen at $scale: $badge", badge.left.value >= 0f && badge.right.value <= 320f)
+            // Every cell is a touch target, 48 dp high at least.
+            val high = cellBounds(0).height.value
+            assertTrue("a cell is $high dp high", high >= 48f)
+        }
     }
 
     private fun cellBounds(index: Int) =
@@ -509,7 +602,7 @@ class WeekCalendarViewTest {
         val bandBounds = compose.onNode(hasContentDescription(BAND_A11Y)).getUnclippedBoundsInRoot()
         val cell = cellBounds(index)
         val pixels = compose.onNode(hasContentDescription(BAND_A11Y)).captureToImage().toPixelMap()
-        val density = 2f // xhdpi
+        val density = PX_PER_DP
         val x = ((cell.left.value + cell.right.value) / 2 - bandBounds.left.value) * density
         val y = (cell.bottom.value - bandBounds.top.value - 2.5f) * density
         return pixels[x.toInt(), y.toInt()] != pixels[(x - 12 * density).toInt(), y.toInt()]

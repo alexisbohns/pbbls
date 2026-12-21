@@ -397,6 +397,7 @@ fun PathContent(
                         ratioOverride = ratioOverride,
                         hapticsOn = hapticsOn,
                         layout = layout,
+                        settled = { pagerState.settledPage == index && !pagerState.isScrollInProgress },
                     )
                 }
                 is PathPage.Month -> {
