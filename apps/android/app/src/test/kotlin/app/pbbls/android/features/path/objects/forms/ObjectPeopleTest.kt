@@ -12,13 +12,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pbbls.android.core.designsystem.PebblesTheme
@@ -199,5 +202,34 @@ class ObjectPeopleTest {
         }
         compose.waitForIdle()
         assertTrue("the line is cut", requireNotNull(layout).isLineEllipsized(0))
+    }
+
+    // iOS sets "mark NAME  mark NAME" in the order of the names' own language: Latin names read left to right, the marks
+    // before their names, in a right-to-left layout as in a left-to-right one.
+    @Test
+    fun `latin names keep their own order in a right-to-left layout`() {
+        var layout: TextLayoutResult? = null
+        compose.setContent {
+            PebblesTestHarness {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    PebblesTheme {
+                        Box(Modifier.width(240.dp)) {
+                            ObjectPeopleLine(
+                                snapshot = ObjectSpeechFixtures.snapshot(name = "Le toit", souls = 2),
+                                context = MomentObjectContext(palette = null),
+                                namedInFull = 8,
+                                markSide = 14.dp,
+                                nameStyle = ObjectType.caps(11.sp, 0.12f),
+                                ink = Color.Black,
+                                uppercase = true,
+                                onTextLayout = { layout = it },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        assertEquals(ResolvedTextDirection.Ltr, requireNotNull(layout).getParagraphDirection(0))
     }
 }

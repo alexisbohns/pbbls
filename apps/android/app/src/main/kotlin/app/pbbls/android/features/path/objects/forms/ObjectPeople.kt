@@ -21,6 +21,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -170,7 +171,8 @@ fun ObjectPeopleLine(
         Text(
             text = text,
             modifier = modifier.clearAndSetSemantics { },
-            style = nameStyle,
+            // The line reads in its names' own order (marks before names, as iOS sets it), not in the layout's.
+            style = nameStyle.merge(TextStyle(textDirection = TextDirection.Content)),
             color = ink,
             maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,
