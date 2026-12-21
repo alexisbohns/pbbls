@@ -3,7 +3,6 @@ package app.pbbls.android.features.path.objects.oldprint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -69,6 +68,7 @@ import app.pbbls.android.features.path.objects.forms.drawObjectCastShadows
 import app.pbbls.android.features.path.objects.forms.objectAutoSize
 import app.pbbls.android.features.path.objects.forms.objectImage
 import app.pbbls.android.features.path.objects.forms.objectRaster
+import app.pbbls.android.features.path.objects.forms.rememberSoulsOnly
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
 import app.pbbls.android.features.path.objects.logic.MomentObjects
@@ -84,7 +84,7 @@ import kotlin.math.max
  *
  * One composable at every size, in units of the print's width ([OldPrintLayout]). Cost at rest: one hardware layer
  * ([objectRaster]) holding the paper's gradient and its grain tile, a lit top edge, the frame and its hairline, the silver
- * photo (its grayscale, contrast and toning are one colour matrix) with the same grain tile, a sheen, a vignette and a
+ * photo (its grayscale and contrast are one colour matrix, its tone a multiply over it) with the same grain tile, a sheen, a vignette and a
  * hairline over it, the edge's three runs, the margin's text, the stamp's one ink layer (multiplied) and the paper's three
  * cast shadows, composited once. The layer takes the room the shadows reach, so nothing is clipped. No timer, no animation.
  *
@@ -365,12 +365,13 @@ internal object OldPrintObject : MomentObject {
         val natural = with(density) { (u * OldPrintLayout.EDGE).toSp() }
         val runs = remember(edge) { listOf(edge.leading, edge.centre, edge.trailing) }
         // The box is placed in the print's own direction (its offset is symmetric); only its content is pinned.
-        BoxWithConstraints(
+        // What the three runs share: the box's width less the inset on each side.
+        val room = u * (100f - 2 * OldPrintLayout.BORDER - 2 * OldPrintLayout.EDGE_INSET)
+        Box(
             Modifier
                 .offset(u * OldPrintLayout.BORDER, u * (OldPrintLayout.BORDER + OldPrintLayout.FRAME + OldPrintLayout.PHOTO / ratio))
                 .size(u * (100f - 2 * OldPrintLayout.BORDER), u * OldPrintLayout.FOOT),
         ) {
-            val room = maxWidth - u * (2 * OldPrintLayout.EDGE_INSET)
             val size =
                 remember(edge, natural, room, density) {
                     val style = ObjectType.mono(natural, EDGE_WEIGHT)
@@ -430,7 +431,8 @@ internal object OldPrintObject : MomentObject {
             horizontalArrangement = Arrangement.spacedBy(u * OldPrintLayout.STAMP_GAP),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Writing(snapshot, context, u, title, emotion, Modifier.weight(1f))
+            // The writing reads the souls only: the landing changes the context every frame and must not reach its text.
+            Writing(snapshot, rememberSoulsOnly(context), u, title, emotion, Modifier.weight(1f))
             PebbleMark(
                 sealed = snapshot.hasPebble,
                 room = PebbleMarkGeometry.frame(stampWidth, snapshot.valence),

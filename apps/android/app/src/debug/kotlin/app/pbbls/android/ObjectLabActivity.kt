@@ -38,9 +38,9 @@ import javax.inject.Inject
 
 /**
  * The object lab (#1744): a debug-only launcher entry showing every drawn moment object over the fixtures, on a
- * device, at both sizes, on paper and at night, at font scale 1 and 2, left to right and right to left. No Hilt, no services, no network: the photos are
- * drawn in code ([ObjectLabPhotos]) and the chrome follows the system, like the Spine lab. Hilt is here for the one
- * injected dispatcher the grain tiles are warmed on.
+ * device, at both sizes, on paper and at night, at font scale 1 and 2, left to right and right to left. No services and
+ * no network: the photos are drawn in code ([ObjectLabPhotos]) and the chrome follows the system, like the Spine lab.
+ * Hilt is here for the one injected dispatcher the grain tiles are warmed on.
  */
 @AndroidEntryPoint
 class ObjectLabActivity : ComponentActivity() {
