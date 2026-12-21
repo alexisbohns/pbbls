@@ -103,6 +103,17 @@ internal object InstantObject : MomentObject {
     private const val HAIRLINE = 0.2f
     private const val HAIRLINE_MIN_DP = 0.5f
 
+    /** The lit and shaded sides are a little fainter than the top and bottom lines. */
+    private const val SIDE_EDGE = 0.7f
+
+    /** The sheen at the picture's far corner, against the near one. */
+    private const val GLOSS_FAR = 0.35f
+
+    /** The vignette's centre (a little above the middle), where it starts to darken, and its reach, in the picture's width. */
+    private const val VIGNETTE_CENTRE = 0.45f
+    private const val VIGNETTE_FROM = 0.58f
+    private const val VIGNETTE_REACH = 0.72f
+
     @Composable
     override fun Draw(
         snapshot: MomentObjectSnapshot,
@@ -118,19 +129,23 @@ internal object InstantObject : MomentObject {
             val u = width / 100
             val title = remember(snapshot, locale) { ObjectWords.title(snapshot, resources, locale) }
             val date = remember(snapshot.happenedAt, zone, locale) { InstantLayout.dateLine(snapshot.happenedAt, zone, locale) }
+            val modelName = stringResource(spec.displayName)
+            // Everything the sentence reads, so the landing's recompositions (one a frame) do not make it again.
             val label =
-                ObjectSpeech.label(
-                    modelName = stringResource(spec.displayName),
-                    snapshot = snapshot,
-                    soulNames = context.soulsById.mapValues { it.value.name },
-                    soulOrder = context.soulOrder,
-                    resources = resources,
-                    locale = locale,
-                    carries = false,
-                    namedInFull = InstantLayout.NAMED_IN_FULL,
-                    dateLocale = locale,
-                    zone = zone,
-                )
+                remember(snapshot, context.soulsById, context.soulOrder, locale, zone, modelName) {
+                    ObjectSpeech.label(
+                        modelName = modelName,
+                        snapshot = snapshot,
+                        soulNames = context.soulsById.mapValues { it.value.name },
+                        soulOrder = context.soulOrder,
+                        resources = resources,
+                        locale = locale,
+                        carries = false,
+                        namedInFull = InstantLayout.NAMED_IN_FULL,
+                        dateLocale = locale,
+                        zone = zone,
+                    )
+                }
             // The shadows fall past the print: the layer takes their room, the layout does not.
             val room = remember(u) { ObjectShadowLayer.room(SHADOWS, u.value) }
             Box(
@@ -206,8 +221,6 @@ internal object InstantObject : MomentObject {
         drawRect(shade.fade(SIDE_EDGE), Offset(size.width - line, 0f), Size(line, size.height))
     }
 
-    private const val SIDE_EDGE = 0.7f
-
     private fun Color.fade(factor: Float): Color = copy(alpha = alpha * factor)
 
     // ---- The photo ----
@@ -265,8 +278,6 @@ internal object InstantObject : MomentObject {
         )
     }
 
-    private const val GLOSS_FAR = 0.35f
-
     /** The vignette: an ellipse 0.72 of the picture's width and height across, centred a little above the middle. */
     private fun DrawScope.drawVignette() {
         val centre = Offset(size.width * 0.5f, size.height * VIGNETTE_CENTRE)
@@ -284,10 +295,6 @@ internal object InstantObject : MomentObject {
             )
         }
     }
-
-    private const val VIGNETTE_CENTRE = 0.45f
-    private const val VIGNETTE_FROM = 0.58f
-    private const val VIGNETTE_REACH = 0.72f
 
     /** The window's upper lip shades the picture. */
     private fun DrawScope.drawLip(height: Float) {

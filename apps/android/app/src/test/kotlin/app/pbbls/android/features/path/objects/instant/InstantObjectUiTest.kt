@@ -73,9 +73,10 @@ class InstantObjectUiTest {
     fun sameBoundsAtFontScaleTwoAndRtl() = stable(ObjectFixtures.photo(Photo.SQUARE))
 
     @Test
-    fun `a portrait and a landscape print are stable too`() {
-        stable(ObjectFixtures.photo(Photo.PORTRAIT))
-    }
+    fun `a portrait print is stable`() = stable(ObjectFixtures.photo(Photo.PORTRAIT))
+
+    @Test
+    fun `a landscape print is stable`() = stable(ObjectFixtures.photo(Photo.LANDSCAPE))
 
     @Test
     fun `the longest title and eight people stay inside the print`() = stable(ObjectFixtures.longest)
@@ -148,5 +149,74 @@ class InstantObjectUiTest {
         val half = with.width / 2
         assertEquals("nothing changes on the right", 0, differing(with, without, half, with.width))
         assertTrue("the stamp is on the left", differing(with, without, 0, half) > 200)
+    }
+
+    private fun render(direction: LayoutDirection): PixelMap {
+        val snapshot = ObjectFixtures.photo(Photo.SQUARE)
+        compose.setContent {
+            PebblesTestHarness {
+                CompositionLocalProvider(LocalSnapURLCache provides null, LocalLayoutDirection provides direction) {
+                    PebblesTheme {
+                        Box(Modifier.testTag(OBJECT_HOST_TAG)) {
+                            InstantObject.Draw(snapshot, 300.dp, ObjectFixtures.context(snapshot), Modifier)
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        return compose.onNodeWithTag(OBJECT_HOST_TAG).captureToImage().toPixelMap()
+    }
+
+    /** The first and last columns of dark ink in rows [fromU]..[toU] (in print units) and columns [fromX] until [toX]; null when there is none. */
+    private fun inkColumns(
+        map: PixelMap,
+        fromU: Float,
+        toU: Float,
+        fromX: Int,
+        toX: Int,
+    ): Pair<Int, Int>? {
+        val unit = map.width / 100f
+        var first = -1
+        var last = -1
+        for (y in (fromU * unit).toInt() until (toU * unit).toInt()) {
+            for (x in fromX until toX) {
+                val c = map[x, y]
+                if (c.red < 0.45f && c.green < 0.45f && c.blue < 0.45f) {
+                    if (first < 0 || x < first) first = x
+                    if (x > last) last = x
+                }
+            }
+        }
+        return if (first < 0) null else first to last
+    }
+
+    // Rows of the square print (u of the width): its title, then its people, both clear of the stamp's rows or columns.
+    private val titleRows = 99.5f to 104f
+    private val peopleRows = 114.5f to 118f
+
+    @Test
+    fun `read left to right, the margin's text starts at the left and the stamp stays right`() {
+        val map = render(LayoutDirection.Ltr)
+        val unit = map.width / 100f
+        val title = requireNotNull(inkColumns(map, titleRows.first, titleRows.second, 0, map.width))
+        val people = requireNotNull(inkColumns(map, peopleRows.first, peopleRows.second, 0, (80 * unit).toInt()))
+        assertTrue("the title starts at the left margin (${title.first})", title.first < 9 * unit)
+        assertTrue("the title stays off the right half (${title.second})", title.second < 80 * unit)
+        assertTrue("the people start at the left margin (${people.first})", people.first < 9 * unit)
+    }
+
+    @Test
+    fun `read right to left, the margin's text is flush right and the stamp is on the left`() {
+        val map = render(LayoutDirection.Rtl)
+        val unit = map.width / 100f
+        val title = requireNotNull(inkColumns(map, titleRows.first, titleRows.second, 0, map.width))
+        // The people row shares its rows with the stamp on the left: look right of it.
+        val people = requireNotNull(inkColumns(map, peopleRows.first, peopleRows.second, (22 * unit).toInt(), map.width))
+        assertTrue("the title ends at the right margin (${title.second})", title.second > 91 * unit)
+        assertTrue("the title stays off the left margin (${title.first})", title.first > 20 * unit)
+        assertTrue("the people end at the right margin (${people.second})", people.second > 91 * unit)
+        // The left corner holds the stamp, and nothing of the text.
+        assertTrue("the stamp is on the left", inkColumns(map, 105f, 119f, 0, (20 * unit).toInt()) != null)
     }
 }
