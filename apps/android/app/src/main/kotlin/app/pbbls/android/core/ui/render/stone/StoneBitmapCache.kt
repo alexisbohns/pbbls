@@ -16,6 +16,12 @@ import androidx.compose.ui.graphics.toArgb
  * cache was first given, for the rail's 34 to 54 dp stones, held nineteen.
  * `TagStoneWeightTest` computes the figures.
  *
+ * Those are the figures at 2.625. A stone's weight grows with the density
+ * squared: at 3.0 (a 480 dpi phone) a Path tag's stone is ~1.3 times heavier
+ * (420-600 KB, a page's 1.5-2.0 MB), so the same 20 MB keeps about thirty
+ * Path stones, not forty: the far neighbours are evicted sooner, and the
+ * stand-in ([largest]) covers the repaint of a stone scrolled back into view.
+ *
  * Besides the exact size, the cache can name the same stone painted at
  * another size ([largest]): what a stone draws while its own size is still
  * being painted, so a stone that grows (a tag opening from the Path to its
@@ -108,10 +114,14 @@ internal object StoneBitmapCache {
         spec: StoneSpec,
         density: Float,
     ): PaintedStone? {
-        val key =
-            synchronized(bySpec) { bySpec[specKey(spec, density)]?.maxByOrNull { it.value }?.key }
-                ?: return null
-        return lru.get(key)
+        // Under the index's lock, so an eviction cannot slip between naming a key and reading it; if one is gone
+        // anyway the next largest answers.
+        return synchronized(bySpec) {
+            bySpec[specKey(spec, density)]
+                ?.entries
+                ?.sortedByDescending { it.value }
+                ?.firstNotNullOfOrNull { lru.get(it.key) }
+        }
     }
 
     fun get(
@@ -132,6 +142,11 @@ internal object StoneBitmapCache {
         }
         return painted
     }
+
+    /** The keys the index holds, and the keys the cache holds: they must be the same set. For tests. */
+    internal fun indexedKeys(): Set<String> = synchronized(bySpec) { bySpec.values.flatMapTo(HashSet()) { it.keys } }
+
+    internal fun cachedKeys(): Set<String> = lru.snapshot().keys
 
     fun clear() {
         lru.evictAll()

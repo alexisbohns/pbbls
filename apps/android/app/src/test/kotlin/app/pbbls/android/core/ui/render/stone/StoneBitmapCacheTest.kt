@@ -146,8 +146,12 @@ class StoneBitmapCacheTest {
         try {
             assertNull("the big one is gone from the cache", StoneBitmapCache.peek(StoneBitmapCache.key(spec(), 80, 100, DENSITY)))
             assertSame("the index follows the cache", small, StoneBitmapCache.largest(spec(), DENSITY))
+            assertIndexIsCache("after an eviction")
+            assertEquals(1, StoneBitmapCache.indexedKeys().size)
             lru.resize(1)
             assertNull("everything evicted, nothing found", StoneBitmapCache.largest(spec(), DENSITY))
+            assertIndexIsCache("after everything is evicted")
+            assertTrue(StoneBitmapCache.indexedKeys().isEmpty())
         } finally {
             lru.resize(budget)
         }
@@ -161,7 +165,57 @@ class StoneBitmapCacheTest {
         StoneBitmapCache.clear()
 
         assertNull(StoneBitmapCache.largest(spec(), DENSITY))
+        assertTrue(StoneBitmapCache.indexedKeys().isEmpty())
+        assertTrue(StoneBitmapCache.cachedKeys().isEmpty())
     }
+
+    @Test
+    fun `a replacement of the same key stays indexed`() {
+        paint(spec(), 40)
+        val key = StoneBitmapCache.key(spec(), 40, 50, DENSITY)
+        assertTrue(key in StoneBitmapCache.indexedKeys())
+
+        // The same key painted twice at once: the second put replaces the first and is not an eviction.
+        lru().put(key, StonePainter.render(spec(), 40, 50, resources))
+
+        assertTrue("the replaced key is still indexed", key in StoneBitmapCache.indexedKeys())
+        assertIndexIsCache("after a replacement")
+        assertNotNull(StoneBitmapCache.largest(spec(), DENSITY))
+    }
+
+    @Test
+    fun `painting in a tiny budget from several threads leaves the index equal to the cache once quiet`() {
+        val one = bytes(paint(spec(), 40))
+        StoneBitmapCache.clear()
+        val lru = lru()
+        val budget = lru.maxSize()
+        lru.resize(one * 3)
+        try {
+            val pool = Executors.newFixedThreadPool(6)
+            val done = CountDownLatch(6)
+            repeat(6) { thread ->
+                pool.execute {
+                    try {
+                        repeat(8) { round ->
+                            paint(spec(seed = (thread % 2).toLong()), 32 + 4 * ((thread + round) % 5))
+                        }
+                    } finally {
+                        done.countDown()
+                    }
+                }
+            }
+            assertTrue(done.await(120, TimeUnit.SECONDS))
+            pool.shutdown()
+
+            assertTrue("something is cached", StoneBitmapCache.cachedKeys().isNotEmpty())
+            assertIndexIsCache("once quiet")
+        } finally {
+            lru.resize(budget)
+        }
+    }
+
+    /** `largest` ends in a cache read, which would hide a stale index: compare the two key sets themselves. */
+    private fun assertIndexIsCache(message: String) = assertEquals(message, StoneBitmapCache.cachedKeys(), StoneBitmapCache.indexedKeys())
 
     @Test
     fun `paints from several threads leave an index that finds what the cache holds`() {

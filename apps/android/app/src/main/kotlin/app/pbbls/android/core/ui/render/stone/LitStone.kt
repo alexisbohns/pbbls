@@ -317,17 +317,34 @@ private fun PaintedStoneImage(
     modifier: Modifier,
 ) {
     Canvas(modifier) {
-        val margin = painted.margin
-        val boxWidth = painted.image.width - margin.left - margin.right
-        val boxHeight = painted.image.height - margin.top - margin.bottom
-        val sx = size.width / boxWidth
-        val sy = size.height / boxHeight
-        drawImage(
-            image = painted.image,
-            dstOffset = IntOffset((-margin.left * sx).roundToInt(), (-margin.top * sy).roundToInt()),
-            dstSize = IntSize((painted.image.width * sx).roundToInt(), (painted.image.height * sy).roundToInt()),
-        )
+        val destination = paintedDestination(painted, size.width, size.height)
+        drawImage(image = painted.image, dstOffset = destination.offset, dstSize = destination.size)
     }
+}
+
+/** Where a painted bitmap is drawn: its top-left, relative to the layout box's, and its size, both in px. */
+internal class PaintedDestination(
+    val offset: IntOffset,
+    val size: IntSize,
+)
+
+/**
+ * The rectangle that draws [painted] so the box it was painted for (the bitmap less its margin) lands exactly on a
+ * layout box of [boxWidth] x [boxHeight] px, its margin scaled by the same factors: the identity for the stone's
+ * own size, and for a stand-in painted at another size the stone grown or shrunk with its own shadow.
+ */
+internal fun paintedDestination(
+    painted: PaintedStone,
+    boxWidth: Float,
+    boxHeight: Float,
+): PaintedDestination {
+    val margin = painted.margin
+    val sx = boxWidth / (painted.image.width - margin.left - margin.right)
+    val sy = boxHeight / (painted.image.height - margin.top - margin.bottom)
+    return PaintedDestination(
+        offset = IntOffset((-margin.left * sx).roundToInt(), (-margin.top * sy).roundToInt()),
+        size = IntSize((painted.image.width * sx).roundToInt(), (painted.image.height * sy).roundToInt()),
+    )
 }
 
 /** The body filled flat in the ramp's middle tone, until the painted bitmap arrives. */
