@@ -2,7 +2,9 @@ package app.pbbls.android.features.path.objects.forms
 
 import android.app.Application
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -14,7 +16,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pbbls.android.core.designsystem.PebblesTheme
@@ -31,6 +35,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.util.Locale
+import kotlin.math.max
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w390dp-h1200dp-xhdpi", sdk = [PIXEL_TEST_SDK])
@@ -112,4 +117,87 @@ class ObjectPeopleTest {
 
     @Test
     fun `eight souls are the same size at font scale 2 as at 1`() = sameHeightAtBothScales(8)
+
+    /**
+     * iOS sets each mark with `baselineOffset(-0.18 × side)`: the mark's bottom hangs 0.18 of its side under the baseline,
+     * so it stands 0.82 of its side above it, and the line takes the taller of that and the font's own ascent, and of
+     * 0.18 of the side and the font's descent. [ObjectPeopleLine] gives the same line box.
+     */
+    private fun lineBoxAgainstIos(side: Dp) {
+        val style = ObjectType.caps(11.sp, 0.12f)
+        var plain: TextLayoutResult? = null
+        var people: TextLayoutResult? = null
+        var density = 1f
+        compose.setContent {
+            PebblesTestHarness {
+                PebblesTheme {
+                    density = LocalDensity.current.density
+                    ObjectFrame {
+                        Column(Modifier.width(240.dp)) {
+                            Text("ANA", style = style, onTextLayout = { plain = it })
+                            Box(Modifier.testTag("people")) {
+                                ObjectPeopleLine(
+                                    snapshot = ObjectSpeechFixtures.snapshot(name = "Le toit", souls = 1),
+                                    context = MomentObjectContext(palette = null),
+                                    namedInFull = 8,
+                                    markSide = side,
+                                    nameStyle = style,
+                                    ink = Color.Black,
+                                    uppercase = true,
+                                    onTextLayout = { people = it },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        val layout = requireNotNull(plain)
+        val ascent = layout.getLineBaseline(0) / density
+        val descent = layout.size.height / density - ascent
+        val bounds = compose.onNodeWithTag("people").getBoundsInRoot()
+        val expected = max(ascent, side.value * 0.82f) + max(descent, side.value * 0.18f)
+        assertEquals("a ${side.value} dp mark", expected, (bounds.bottom - bounds.top).value, 0.6f)
+        // Where the names sit in that line: their baseline is as far from its top as the taller of the type's ascent
+        // and the part of the mark above it. Centring the mark on the type would drop the names by half the difference.
+        val baseline = requireNotNull(people).getLineBaseline(0) / density
+        assertEquals("a ${side.value} dp mark: the baseline", max(ascent, side.value * 0.82f), baseline, 0.6f)
+    }
+
+    @Test
+    fun `a mark smaller than the type leaves the line as the type sets it`() = lineBoxAgainstIos(6.dp)
+
+    @Test
+    fun `a mark the size of the type's line grows the line as iOS's baseline offset does`() = lineBoxAgainstIos(13.dp)
+
+    // The Path's own ratio: a 5u mark against 3.1u type is about 1.6 times the type.
+    @Test
+    fun `a mark one and a half times the type, as the instant's, grows the line above the baseline`() = lineBoxAgainstIos(18.dp)
+
+    @Test
+    fun `a people line that does not fit ends in an ellipsis, as iOS truncates it`() {
+        var layout: TextLayoutResult? = null
+        compose.setContent {
+            PebblesTestHarness {
+                PebblesTheme {
+                    Box(Modifier.width(50.dp)) {
+                        ObjectPeopleLine(
+                            snapshot = ObjectSpeechFixtures.snapshot(name = "Le toit", souls = 2),
+                            context = MomentObjectContext(palette = null),
+                            namedInFull = 8,
+                            markSide = 14.dp,
+                            nameStyle = ObjectType.caps(11.sp, 0.12f),
+                            ink = Color.Black,
+                            uppercase = true,
+                            maxLines = 1,
+                            onTextLayout = { layout = it },
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        assertTrue("the line is cut", requireNotNull(layout).isLineEllipsized(0))
+    }
 }

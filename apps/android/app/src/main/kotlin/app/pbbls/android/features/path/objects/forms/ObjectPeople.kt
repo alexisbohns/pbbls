@@ -1,12 +1,14 @@
 package app.pbbls.android.features.path.objects.forms
 
 import android.util.Log
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -16,6 +18,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,6 +83,9 @@ private const val MARK_PREFIX = "mark:"
 /** What stands in for a mark in the plain text. */
 private const val MARK_ALTERNATE = "\u200B"
 
+/** How far a mark hangs under its line's baseline, in sides: iOS sets each with `baselineOffset(-0.18 × side)`. */
+private const val MARK_DROP = 0.18f
+
 private const val OTHERS_ALPHA = 0.75f
 private const val PLACEHOLDER_ALPHA = 0.5f
 
@@ -91,7 +97,11 @@ internal fun placeholderInk(ink: Color): Color = ink.copy(alpha = ink.alpha * PL
  * object's ink. Never scales with font scale (it pins it, as [ObjectFrame] does), separators and marks included, and is
  * hidden from TalkBack: the object reads as one picture, and its label reads everyone, from the same [ObjectPeople.line].
  * Names are set in capitals when [uppercase] (the caps rank), in the app's language. The line has no vertical bound: a
- * model with a fixed-height area passes [maxLines].
+ * model with a fixed-height area passes [maxLines]; a line cut by it ends in an ellipsis, as iOS truncates it.
+ *
+ * The marks sit as iOS sets them: each hangs 0.18 of its side under the baseline (`baselineOffset(-0.18 × side)`), so a
+ * mark taller than the type grows the line above the baseline, and the line is as tall as iOS's (up to the part of the
+ * mark's 0.18 that exceeds the font's own descent, under a tenth of a unit at the Path's mark-to-type ratios).
  *
  * A soul with no glyph in the context keeps its slot as [SoulMark]'s dashed placeholder, in the object's ink at half alpha.
  */
@@ -106,6 +116,7 @@ fun ObjectPeopleLine(
     modifier: Modifier = Modifier,
     uppercase: Boolean = false,
     maxLines: Int = Int.MAX_VALUE,
+    onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
     ObjectFrame {
         val locale = LocalConfiguration.current.locales[0]
@@ -138,12 +149,21 @@ fun ObjectPeopleLine(
                 }
             }
         val side = with(LocalDensity.current) { markSide.toSp() }
+        // The mark's bottom hangs [MARK_DROP] of its side under the baseline, as iOS sets it. A placeholder reaches no lower than
+        // the baseline, so it holds the part above it (which is what grows the line, as iOS's does) and the mark is drawn
+        // from its top, its last [MARK_DROP] falling into the line's descent.
+        val above = side * (1f - MARK_DROP)
         val inline =
-            remember(people.line.named, context.soulsById, side, ink) {
+            remember(people.line.named, context.soulsById, side, markSide, ink) {
                 people.line.named.associate { id ->
                     MARK_PREFIX + id to
-                        InlineTextContent(Placeholder(side, side, PlaceholderVerticalAlign.TextCenter)) {
-                            SoulMark(context.soulsById[id]?.glyph, ink, Modifier.fillMaxSize(), placeholder = placeholderInk(ink))
+                        InlineTextContent(Placeholder(side, above, PlaceholderVerticalAlign.AboveBaseline)) {
+                            SoulMark(
+                                context.soulsById[id]?.glyph,
+                                ink,
+                                Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).size(markSide),
+                                placeholder = placeholderInk(ink),
+                            )
                         }
                 }
             }
@@ -153,8 +173,9 @@ fun ObjectPeopleLine(
             style = nameStyle,
             color = ink,
             maxLines = maxLines,
-            overflow = TextOverflow.Clip,
+            overflow = TextOverflow.Ellipsis,
             inlineContent = inline,
+            onTextLayout = onTextLayout,
         )
     }
 }
