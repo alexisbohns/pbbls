@@ -27,8 +27,10 @@ import app.pbbls.android.testing.FakeVoiceMachineFactory
 import app.pbbls.android.testing.MainDispatcherRule
 import app.pbbls.android.testing.UiFixtures
 import app.pbbls.android.testing.inMemorySettings
+import app.pbbls.android.testing.postgrestException
 import app.pbbls.android.testing.recordEffects
 import app.pbbls.android.testing.testSession
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -1032,6 +1034,93 @@ class PebbleDetailViewModelTest {
             advanceUntilIdle()
 
             assertEquals(1, rig.write.completed.size)
+        }
+
+    @Test
+    fun `a refused change closes without a reload`() =
+        runTest {
+            val rig = cardRig()
+            rig.viewModel.openCardChoice(null)
+            val reads = rig.read.loadedMomentIds.size
+
+            rig.viewModel.selectCard(MomentObjects.CLASSIC.slug)
+            rig.write.failOnComplete = postgrestException("collection_not_owned", sqlState = "42501", status = HttpStatusCode.Forbidden)
+            rig.viewModel.confirmCard()
+            advanceUntilIdle()
+            assertEquals(CardChoicePhase.FAILED, rig.choice!!.phase)
+            rig.viewModel.closeCardChoice()
+            advanceUntilIdle()
+
+            assertNull(rig.choice)
+            assertEquals(reads, rig.read.loadedMomentIds.size)
+        }
+
+    // ---- An open picker follows a re-read ----
+
+    /** The page came back to the foreground: a second resume reloads (the first is skipped). */
+    private fun CardRig.reread(moment: MomentDetail?) {
+        moment?.let { read.moments = mapOf("moment-1" to it) }
+        viewModel.onResumed()
+        viewModel.onResumed()
+    }
+
+    @Test
+    fun `another device's skin moves a selection nobody touched`() =
+        runTest {
+            val rig = cardRig()
+            rig.viewModel.openCardChoice(null)
+            assertEquals(MomentObjects.TELEGRAM.slug, rig.choice!!.selection)
+
+            rig.reread(withSkin(MomentObjects.TAG.slug))
+            advanceUntilIdle()
+
+            assertEquals(MomentObjects.TAG.slug, rig.choice!!.drawn)
+            assertEquals(MomentObjects.TAG.slug, rig.choice!!.selection)
+        }
+
+    @Test
+    fun `another device's skin does not move a touched selection`() =
+        runTest {
+            val rig = cardRig()
+            rig.viewModel.openCardChoice(null)
+            rig.viewModel.selectCard(MomentObjects.CLASSIC.slug)
+
+            rig.reread(withSkin(MomentObjects.TAG.slug))
+            advanceUntilIdle()
+
+            assertEquals(MomentObjects.TAG.slug, rig.choice!!.drawn)
+            assertEquals(MomentObjects.CLASSIC.slug, rig.choice!!.selection)
+        }
+
+    @Test
+    fun `the pebble gone closes the picker`() =
+        runTest {
+            val rig = cardRig()
+            rig.viewModel.openCardChoice(null)
+
+            rig.reread(UiFixtures.momentDetail(pebble = null))
+            advanceUntilIdle()
+
+            assertNull(rig.choice)
+        }
+
+    @Test
+    fun `the pebble gone does not close a picker that is saving`() =
+        runTest {
+            val rig = cardRig()
+            rig.viewModel.openCardChoice(null)
+            val gate = CompletableDeferred<Unit>()
+            rig.write.gate = gate
+            rig.viewModel.selectCard(MomentObjects.CLASSIC.slug)
+            rig.viewModel.confirmCard()
+            runCurrent()
+
+            rig.reread(UiFixtures.momentDetail(pebble = null))
+            runCurrent()
+
+            assertEquals(CardChoicePhase.SAVING, rig.choice!!.phase)
+            gate.complete(Unit)
+            advanceUntilIdle()
         }
 
     // ---- The photo's shape settles after the sheet is up ----

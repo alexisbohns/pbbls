@@ -227,6 +227,7 @@ class PebbleDetailViewModel
                         // Another voice, or none, is not the one that was playing: it starts clean.
                         if (detail?.voice?.id != it.voice?.id) player.clear()
                         detail = it
+                        settleCard(it)
                         // A snapshot with nothing in it loads as null, by design: only answers worth keeping count.
                         hasDraft = it.pebble == null &&
                             supabase.session
@@ -286,6 +287,25 @@ class PebbleDetailViewModel
             _cardChoice.value = model.state.value
             cardCollector = viewModelScope.launch { model.state.collect { if (card === model) _cardChoice.value = it } }
             if (prefix != null && known == null) settleRatio(model, prefix)
+        }
+
+        /**
+         * An open picker follows a re-read, as the Complete flow's does: what the server holds moves a selection the
+         * person has not touched, and the photo's shape and the words follow the content. A pebble that is gone
+         * leaves nothing to choose for, so the picker closes, unless its save is in flight (that one finishes first).
+         */
+        private fun settleCard(current: MomentDetail) {
+            val model = card ?: return
+            val pebble = current.pebble
+            if (pebble == null) {
+                if (model.state.value.phase != CardChoicePhase.SAVING) closeCard()
+                return
+            }
+            val prefix = current.sortedSnaps.firstOrNull()?.storagePath
+            val before = model.state.value.snapshot
+            val ratio = prefix?.let { snapAspect.cached(it) ?: before.photoRatio.takeIf { _ -> before.photoPath == it } }
+            model.replaceSnapshot(MomentObjectSnapshot.from(current, ratio), pebble.skin)
+            if (prefix != null && ratio == null) settleRatio(model, prefix)
         }
 
         /** Applied only while this picker still draws that photo: the page may have moved on meanwhile. */

@@ -9,6 +9,8 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -39,18 +41,26 @@ fun CardChoiceSheet(
 ) {
     // The last picker drawn, kept through the slide away.
     var shown by remember { mutableStateOf(state) }
+    // A window that finished leaving while a new picker arrived is rebuilt for it, not dropped.
+    var generation by remember { mutableIntStateOf(0) }
+    val latest by rememberUpdatedState(state)
     LaunchedEffect(state) { if (state != null) shown = state }
     shown?.let { drawn ->
-        CardChoiceSheetWindow(
-            state = drawn,
-            context = context,
-            isLeaving = state == null,
-            onSelect = onSelect,
-            onStep = onStep,
-            onConfirm = onConfirm,
-            onClose = onClose,
-            onGone = { shown = null },
-        )
+        key(generation) {
+            CardChoiceSheetWindow(
+                state = drawn,
+                context = context,
+                isLeaving = state == null,
+                onSelect = onSelect,
+                onStep = onStep,
+                onConfirm = onConfirm,
+                onClose = onClose,
+                onGone = {
+                    shown = latest
+                    if (latest != null) generation++
+                },
+            )
+        }
     }
 }
 
