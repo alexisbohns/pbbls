@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.objects.ObjectMaterials
 import app.pbbls.android.core.designsystem.objects.ObjectMaterials.dimmed
+import app.pbbls.android.core.model.PebbleGlyph
 import app.pbbls.android.core.model.Valence
 import app.pbbls.android.features.path.objects.forms.LaidStone
 import app.pbbls.android.features.path.objects.forms.ObjectGrainLayer
@@ -45,6 +46,12 @@ internal fun ObjectLabForms(modifier: Modifier = Modifier) {
     val night = PebblesTheme.spine.colors.isNight
     val snapshot = remember { ObjectFixtures.photo(ObjectFixtures.Photo.SQUARE) }
     val palette = remember(snapshot) { ObjectFixtures.context(snapshot).palette }
+    val hobbies =
+        remember {
+            SpineFixtureWeek.glyphs
+                .getValue("glyph-hobbies")
+                .let { PebbleGlyph(id = it.id, name = it.name, strokes = it.strokes, viewBox = it.viewBox) }
+        }
     val paper = remember(night) { ObjectMaterials.PAPER_STOCK.dimmed(night) }
     val kraft = remember(night) { lerp(ObjectMaterials.KRAFT_LIGHT, ObjectMaterials.KRAFT_INK, 0.3f).dimmed(night) }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -63,6 +70,10 @@ internal fun ObjectLabForms(modifier: Modifier = Modifier) {
             // The opened size: the lines follow the width, as they do on iOS.
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 polarities.forEach { sizes -> PebbleInkStamp(sizes[1], snapshot.glyph, palette, snapshot.stoneSeed, OPENED_STAMP_WIDTH) }
+            }
+            // A glyph whose strokes are stored at width 4 (the hobbies'): it carves as heavy as a width-6 one, as on iOS.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                polarities.forEach { sizes -> PebbleInkStamp(sizes[1], hobbies, palette, snapshot.stoneSeed, OPENED_STAMP_WIDTH) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 PebbleInkStamp(Valence.NEUTRAL_MEDIUM, null, palette, snapshot.stoneSeed, STAMP_WIDTH)

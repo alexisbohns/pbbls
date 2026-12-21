@@ -37,6 +37,7 @@ import app.pbbls.android.core.designsystem.SpineTypography
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.PebbleGlyph
 import app.pbbls.android.core.model.Valence
+import app.pbbls.android.core.ui.render.stone.SealGlyphPlacement
 import app.pbbls.android.core.ui.render.stone.SealInkWeights
 import app.pbbls.android.core.ui.render.stone.SealPrint
 import app.pbbls.android.core.ui.render.stone.SealVariant
@@ -60,7 +61,8 @@ import kotlin.math.sin
  * and mirrored by [PebbleMarkWear], and a gradient toward the side pressed less. The paper it is pressed on is whatever
  * lies under it: the multiply takes the ground from there, so the layer itself holds none of it.
  *
- * Its lines are proportional to its [width] as iOS's: the carve (the glyph's and the rim's stroke) is 4.5 % of it, never
+ * Its glyph is iOS's too: flat, 56 % of the outline's shorter side, centred, stroked at the carve whatever the stored
+ * stroke width. Its lines are proportional to its [width] as iOS's: the carve (the glyph's and the rim's stroke) is 4.5 % of it, never
  * under a dp, and the hatch steps 5 % of it ([SealInkWeights]), so an opened object's stamp is as heavy as a Path one is.
  *
  * Hidden from TalkBack: the object reads the moment. Nothing animates; the print is drawn once into the object's layer.
@@ -148,7 +150,15 @@ internal fun rememberPebbleInk(
 ): PebbleInk {
     lateinit var seal: SealPrint
     CompositionLocalProvider(LocalSpineTokens provides PAPER_INK_TOKENS) {
-        seal = rememberSealPrint(valence, palette, glyph, knockout = Color.White, variant = SealVariant.PRINT)
+        seal =
+            rememberSealPrint(
+                valence,
+                palette,
+                glyph,
+                knockout = Color.White,
+                variant = SealVariant.PRINT,
+                glyphPlacement = SealGlyphPlacement.OUTLINE_BOX,
+            )
     }
     val wear = remember(seed) { PebbleMarkWear(seed) }
     val noise = remember(seed) { PebbleMarkNoise.image(seed) }

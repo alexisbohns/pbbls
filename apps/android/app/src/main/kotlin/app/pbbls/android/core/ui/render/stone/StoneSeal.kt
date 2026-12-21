@@ -1,5 +1,6 @@
 package app.pbbls.android.core.ui.render.stone
 
+import android.util.Log
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.width
@@ -18,6 +19,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.takeOrElse
@@ -124,6 +126,7 @@ fun rememberSealPrint(
     glyph: PebbleGlyph?,
     knockout: Color,
     variant: SealVariant = SealVariant.MINI,
+    glyphPlacement: SealGlyphPlacement = SealGlyphPlacement.STONE,
 ): SealPrint {
     val colors = PebblesTheme.spine.colors
     val blank = palette == null
@@ -146,8 +149,14 @@ fun rememberSealPrint(
             )
         }
     val glyphLines =
-        remember(carved, size, polarity) {
-            carved?.let { sealGlyphLines(it, size, polarity) }.orEmpty()
+        remember(carved, size, polarity, glyphPlacement) {
+            carved
+                ?.let {
+                    when (glyphPlacement) {
+                        SealGlyphPlacement.STONE -> sealGlyphLines(it, size, polarity)
+                        SealGlyphPlacement.OUTLINE_BOX -> sealBoxGlyphLines(it, size)
+                    }
+                }.orEmpty()
         }
     val hatch = remember(size, polarity) { if (polarity == ValencePolarity.LOWLIGHT) hatchPath(size, HATCH_STEP.toFloat()) else null }
     val canvasAffine = remember(size, polarity) { StoneGeometry.canvasTransform(size, polarity) }
@@ -156,6 +165,13 @@ fun rememberSealPrint(
         SealPrint(outline.path, polarity, inks, knockout, glyphLines, hatch, size, canvasAffine, variant, box.width, box.width / box.height)
     }
 }
+
+/**
+ * Where a seal's glyph sits. [STONE] is the lit stone's own slot (the carving's zone, at the seal's stroke weights);
+ * [OUTLINE_BOX] is iOS's ink stamp's: the strokes merged, 56 % of the outline box's shorter side, centred in it, stroked
+ * at exactly the carve of [SealInkWeights]. Use it with those weights.
+ */
+enum class SealGlyphPlacement { STONE, OUTLINE_BOX }
 
 /**
  * How an ink seal prints (#1307): the Spine's three prints, plus the board's blank rim (a moment,
@@ -430,7 +446,46 @@ private val DOT_OFF = 1.7.dp
 /** The engine draws strokes at this width; a thinner glyph stroke keeps its proportion. */
 private const val ENGINE_STROKE_WIDTH = 6.0
 
-private fun sealGlyphLines(
+/** The glyph's share of the outline box's shorter side in an ink stamp, as iOS's `PebbleMarkGeometry.glyphShare`. */
+private const val BOX_GLYPH_SHARE = 0.56f
+
+/**
+ * Glyph units → outline units for an ink stamp (iOS `PebbleMarkGeometry.glyph`): a square of 0.56 × the outline box's
+ * shorter side, centred in the box.
+ */
+internal fun sealBoxGlyphPlacement(
+    size: ValenceSizeGroup,
+    viewBoxSide: Float,
+): Affine {
+    val box = StoneGeometry.outlineBox(size)
+    val side = BOX_GLYPH_SHARE * minOf(box.width, box.height)
+    val scale = side / viewBoxSide
+    return Affine(scale, 0f, 0f, scale, (box.width - side) / 2f, (box.height - side) / 2f)
+}
+
+/**
+ * An ink stamp's glyph: each stroke as its own path as drawn, flat (iOS parses the strokes plain, with no hand-cut),
+ * placed by [sealBoxGlyphPlacement]. The stored stroke width is ignored: every stroke prints at the carve, so
+ * [SealGlyphLine.weightScale] is 1.
+ */
+internal fun sealBoxGlyphLines(
+    glyph: PebbleGlyph,
+    size: ValenceSizeGroup,
+): List<SealGlyphLine> {
+    val place = sealBoxGlyphPlacement(size, StoneGeometry.glyphSide(glyph.viewBox))
+    return glyph.strokes.mapNotNull { stroke ->
+        val parsed =
+            try {
+                PathParser().parsePathString(stroke.d).toPath()
+            } catch (e: IllegalArgumentException) {
+                Log.w("objects", "A glyph stroke would not parse; the ink stamp skips it", e)
+                return@mapNotNull null
+            }
+        SealGlyphLine(parsed.transformed(place), weightScale = 1f)
+    }
+}
+
+internal fun sealGlyphLines(
     glyph: PebbleGlyph,
     size: ValenceSizeGroup,
     polarity: ValencePolarity,
