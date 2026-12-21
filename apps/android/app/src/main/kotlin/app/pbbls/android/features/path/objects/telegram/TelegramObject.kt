@@ -399,7 +399,7 @@ internal object TelegramObject : MomentObject {
         filed: Pair<String, String>,
         u: Dp,
     ) {
-        Row(Modifier.placedAt(u, TelegramLayout.GRID_TOP).heldTo(u, TelegramLayout.GRID_HEIGHT).height(u * TelegramLayout.GRID_HEIGHT)) {
+        Row(Modifier.placedAt(u, TelegramLayout.GRID_TOP).height(u * TelegramLayout.GRID_HEIGHT)) {
             Cell(printed.words, words.toString(), u, Modifier.weight(1f))
             Divider(u)
             Cell(printed.filedOn, filed.first, u, Modifier.weight(1f))
@@ -531,6 +531,7 @@ internal object TelegramObject : MomentObject {
                     modifier =
                         Modifier
                             .placedAt(u, TelegramLayout.DASH_TOP, from = TelegramLayout.ADDRESSEE_TOP)
+                            .testTag(PRINTED_TAG)
                             .heldTo(u, TelegramLayout.VALUE_LINE),
                     style = mono(with(density) { (u * TelegramLayout.VALUE).toSp() }),
                     color = TelegramPalette.ENTRY,

@@ -20,6 +20,7 @@ import app.pbbls.android.ObjectFixtures
 import app.pbbls.android.core.data.LocalSnapURLCache
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.features.path.objects.OBJECT_HOST_TAG
+import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import org.junit.Assert.assertEquals
@@ -52,9 +53,15 @@ class TelegramStripPlacesTest {
     )
 
     @Test
-    fun `the printed form and every strip are at the same share of the width on the Path and on the opened page`() {
+    fun `the printed form and every strip are at the same share of the width on the Path and on the opened page`() =
         // Four strips of the longest message.
-        val snapshot = ObjectFixtures.longest(photo = null)
+        assertKeepsItsPlaces(ObjectFixtures.longest(photo = null))
+
+    @Test
+    fun `a telegram to nobody keeps its places too, its dash in the people's place`() =
+        assertKeepsItsPlaces(ObjectFixtures.longest(photo = null).copy(souls = emptyList()))
+
+    private fun assertKeepsItsPlaces(snapshot: MomentObjectSnapshot) {
         var width by mutableStateOf(PATH.first())
         var fontScale by mutableFloatStateOf(1f)
         compose.setContent {
@@ -91,6 +98,7 @@ class TelegramStripPlacesTest {
                 val small = boxes(path)
                 for ((page, large) in opened) {
                     // The header and its rule, two dividers, three labels and values, the grid's rule, "To", the people, their rule.
+                    // With nobody to name, a dash stands where the people do.
                     assertEquals("the printed form at $path", PRINTED, small.first.size)
                     assertEquals("the printed form at $page", PRINTED, large.first.size)
                     assertEquals("four strips at $path", 4, small.second.size)
