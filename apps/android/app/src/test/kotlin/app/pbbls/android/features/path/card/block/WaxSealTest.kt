@@ -9,7 +9,6 @@ import app.pbbls.android.features.path.card.block.logic.WaxSealGeometry
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -102,8 +101,12 @@ class WaxSealTest {
 
     @Test
     fun aStrokeThatWillNotParseLeavesTheRestOfTheSeal() {
-        val seal = WaxSealImages.image(WORK, listOf(GlyphStroke("M 40,160 L nonsense", 6.0)), VIEW_BOX, 99)
-        assertNotNull(seal)
+        val bad = GlyphStroke("M 40,160 L nonsense", 6.0)
+
+        val withBoth = WaxSealImages.image(WORK, triangle + bad, VIEW_BOX, 99)
+        val withGood = WaxSealImages.image(WORK, triangle, VIEW_BOX, 99)
+
+        assertEquals(pixels(withGood), pixels(withBoth))
     }
 
     @Test
