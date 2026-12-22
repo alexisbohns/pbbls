@@ -1,5 +1,6 @@
 package app.pbbls.android.features.path.card.block
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
@@ -10,14 +11,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import app.pbbls.android.core.common.UuidHash
+import app.pbbls.android.core.designsystem.SpineColors
 import app.pbbls.android.core.designsystem.SpineTypography
 import app.pbbls.android.core.designsystem.objects.PulpPalette
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.MomentPebble
 import app.pbbls.android.core.ui.render.stone.LitStone
+import app.pbbls.android.core.ui.render.stone.prepareLitStone
 import app.pbbls.android.core.ui.render.stone.rememberStonePressState
 import app.pbbls.android.features.path.card.block.logic.PebbleBlockContent
 import app.pbbls.android.features.path.card.block.logic.PebbleBlockLayout
@@ -49,7 +53,7 @@ internal fun StoneCell(
                         valence = valence,
                         palette = palette,
                         glyph = pebble.glyph,
-                        seed = UuidHash.fnv1a(pebble.id),
+                        seed = blockStoneSeed(pebble),
                         press = rememberStonePressState(),
                         width = PebbleBlockLayout.stoneSize(valence.sizeGroup, column).width,
                         rings = 0f,
@@ -65,4 +69,29 @@ internal fun StoneCell(
             }
         }
     }
+}
+
+private fun blockStoneSeed(pebble: MomentPebble): Long = UuidHash.fnv1a(pebble.id)
+
+/**
+ * Paints ahead the stone [pebble]'s block will rest in its hollow on a page [pageWidthPx] wide; nothing while the width
+ * is not known (0). CPU-bound: call it off the main thread.
+ */
+internal fun prepareBlockStone(
+    pebble: MomentPebble,
+    palette: EmotionPalette?,
+    colors: SpineColors,
+    pageWidthPx: Int,
+    density: Density,
+    resources: Resources,
+) {
+    if (pageWidthPx <= 0) return
+    val pageWidth = with(density) { pageWidthPx.toDp() }
+    val columnPx = density.blockColumnPx(PebbleBlockLayout.boxWidth(pageWidth))
+    val column = with(density) { columnPx.toDp() }
+    // The block draws nothing then.
+    if (column <= PebbleBlockLayout.CELL_PADDING * 2) return
+    val valence = pebble.valence
+    val width = PebbleBlockLayout.stoneSize(valence.sizeGroup, column).width
+    prepareLitStone(valence, palette, pebble.glyph, blockStoneSeed(pebble), colors, width, density, resources)
 }

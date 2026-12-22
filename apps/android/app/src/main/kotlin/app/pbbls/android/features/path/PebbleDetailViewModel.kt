@@ -197,6 +197,13 @@ class PebbleDetailViewModel
             sealSidePx = sidePx
         }
 
+        private var prepareStone: (MomentDetail) -> Unit = {}
+
+        /** How the screen paints the block's stone ahead: only it knows the page's width, theme and palettes. */
+        fun dressStone(prepare: (MomentDetail) -> Unit) {
+            prepareStone = prepare
+        }
+
         init {
             // Domains that arrive after the moment press its seals again (a seal is kept by its glyph too). The page does
             // not wait for this: it may draw, or wait on, the same seals on the main thread. Rare.
@@ -319,17 +326,19 @@ class PebbleDetailViewModel
 
         /**
          * Makes what [moment]'s page draws before it draws it: its object's grain tiles and, for a pebble, the block's
-         * pulp and wax seals. A page opened before the Path has loaded would otherwise make them on the main thread. A
-         * slow warm-up is not waited for past the cap.
+         * pulp, wax seals and stone. A page opened before the Path has loaded would otherwise make the tiles and seals on
+         * the main thread, and show the stone as a flat shape. A slow warm-up is not waited for past the cap.
          */
         private suspend fun warmPage(moment: MomentDetail) {
             val domains = reference.domains
             val sidePx = sealSidePx
+            val stone = prepareStone
             val warmUp =
                 viewModelScope.launch(defaultDispatcher) {
                     val model = MomentObjects.resolve(moment.pebble?.skin, { MomentObjectSnapshot.from(moment, null) })
                     ObjectGrainTiles.prewarm(if (moment.pebble == null) model.grains else model.grains + ObjectGrain.FIBRE)
                     pressSeals(moment, domains, sidePx)
+                    stone(moment)
                 }
             withTimeoutOrNull(PAGE_WARM_WAIT_MS) { warmUp.join() }
         }

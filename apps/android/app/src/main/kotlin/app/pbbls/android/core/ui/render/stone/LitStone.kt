@@ -1,5 +1,6 @@
 package app.pbbls.android.core.ui.render.stone
 
+import android.content.res.Resources
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.Easing
@@ -30,11 +31,13 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.core.designsystem.SpineColors
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.PebbleGlyph
 import app.pbbls.android.core.model.Valence
@@ -179,6 +182,51 @@ class StonePressState internal constructor(
 @Composable
 fun rememberStonePressState(): StonePressState = remember { StonePressState() }
 
+/** What [LitStone] asks the painter for. */
+private fun litStoneSpec(
+    valence: Valence,
+    palette: EmotionPalette?,
+    glyph: PebbleGlyph?,
+    seed: Long,
+    colors: SpineColors,
+) = StoneSpec(
+    size = valence.sizeGroup,
+    polarity = valence.polarity,
+    palette = palette?.toStonePalette(),
+    glyph = glyph,
+    seed = seed,
+    shadow = colors.shadow,
+    shadowAlpha = colors.shadowAlpha,
+    night = colors.isNight,
+)
+
+private fun litStoneHeightPx(
+    size: ValenceSizeGroup,
+    widthPx: Int,
+): Int {
+    val box = StoneGeometry.outlineBox(size)
+    return (widthPx * box.height / box.width).roundToInt()
+}
+
+/**
+ * Paints into [StoneBitmapCache] the stone a [LitStone] of these arguments will ask for, so that its first frame finds
+ * it. CPU-bound: call it off the main thread.
+ */
+internal fun prepareLitStone(
+    valence: Valence,
+    palette: EmotionPalette?,
+    glyph: PebbleGlyph?,
+    seed: Long,
+    colors: SpineColors,
+    width: Dp,
+    density: Density,
+    resources: Resources,
+) {
+    val widthPx = with(density) { width.roundToPx() }
+    val heightPx = litStoneHeightPx(valence.sizeGroup, widthPx)
+    StoneBitmapCache.get(litStoneSpec(valence, palette, glyph, seed, colors), widthPx, heightPx, density.density, resources)
+}
+
 /**
  * The pressable stone on the margin line (#1122, spec §The lit stone in
  * Compose): the rings and halo, the painted stone from [StoneBitmapCache],
@@ -216,22 +264,9 @@ fun LitStone(
 
     // The box is a fixed dp width, so its pixel size follows from the density
     // alone: the bitmap is ready on the first frame, with no layout round trip.
-    val box = StoneGeometry.outlineBox(size)
     val widthPx = with(density) { width.roundToPx() }
-    val heightPx = (widthPx * box.height / box.width).roundToInt()
-    val spec =
-        remember(size, valence.polarity, palette, glyph, seed, colors) {
-            StoneSpec(
-                size = size,
-                polarity = valence.polarity,
-                palette = palette?.toStonePalette(),
-                glyph = glyph,
-                seed = seed,
-                shadow = colors.shadow,
-                shadowAlpha = colors.shadowAlpha,
-                night = colors.isNight,
-            )
-        }
+    val heightPx = litStoneHeightPx(size, widthPx)
+    val spec = remember(size, valence.polarity, palette, glyph, seed, colors) { litStoneSpec(valence, palette, glyph, seed, colors) }
     val key = remember(spec, widthPx, heightPx, density.density) { StoneBitmapCache.key(spec, widthPx, heightPx, density.density) }
     // A preview has one frame: paint it there and then. On a device the first
     // paint leaves the main thread, and the frames until it lands draw the same

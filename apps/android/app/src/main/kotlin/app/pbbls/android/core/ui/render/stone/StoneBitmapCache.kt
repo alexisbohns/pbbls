@@ -10,15 +10,18 @@ import androidx.compose.ui.graphics.toArgb
  * included. At a Pixel 8's density (2.625) the stone of a tag on the Path is
  * 210 to 236 px wide, 320 to 460 KB with its margin; on the opened page
  * (the held card's width, 379 dp) it is 362 to 436 px, 1.1 to 1.6 MB; the
- * picker's tag is the Path's, the same picture. A week and its neighbours is
- * some forty stones (about thirteen a week), ~18 MB at the Path's heaviest,
- * and the page's stone is one more: the budget holds both. The 8 MB the
- * cache was first given, for the rail's 34 to 54 dp stones, held nineteen.
+ * picker's tag is the Path's, the same picture. The pebble block under a page
+ * rests one more, about 0.8 MB at its largest, so a tag's page holds two. A
+ * week and its neighbours is some forty stones (about thirteen a week), ~18 MB
+ * at the Path's heaviest: the budget holds a week and a tag's page a little
+ * over twice, and thirty-nine of the forty beside it (with all forty it is ~0.4 MB
+ * short, and the one longest unused is painted again). The 8 MB the cache was
+ * first given, for the rail's 34 to 54 dp stones, held nineteen.
  * `TagStoneWeightTest` computes the figures.
  *
  * Those are the figures at 2.625. A stone's weight grows with the density
  * squared: at 3.0 (a 480 dpi phone) a Path tag's stone is ~1.3 times heavier
- * (420-600 KB, a page's 1.5-2.0 MB), so the same 20 MB keeps about thirty
+ * (420-600 KB, a page's 1.5-2.0 MB, its block's ~1.1 MB), so the same 20 MB keeps about thirty
  * Path stones, not forty: the far neighbours are evicted sooner, and the
  * stand-in ([largest]) covers the repaint of a stone scrolled back into view.
  *

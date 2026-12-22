@@ -65,6 +65,9 @@ private enum class Part {
     INTENSITY_FIGURES,
 }
 
+/** A column of a box [width] wide, in whole pixels, so the two columns and their gaps never pass the box. */
+internal fun Density.blockColumnPx(width: Dp): Int = PebbleBlockLayout.column(width).toPx().toInt()
+
 private data class Shell(
     val cell: PebbleBlockCell,
 )
@@ -101,12 +104,11 @@ internal fun PebbleBlock(
     val density = LocalDensity.current
     val widthPx = with(density) { width.roundToPx() }
     val gapPx = with(density) { PebbleBlockLayout.GAP.roundToPx() }
-    // Whole pixels, so the two columns and their gaps never pass the box.
-    val columnPx = with(density) { PebbleBlockLayout.column(width).toPx().toInt() }
-    // A pane too narrow for a box draws none.
-    if (columnPx <= 0) return
+    val columnPx = density.blockColumnPx(width)
     val column = with(density) { columnPx.toDp() }
     val inside = column - PebbleBlockLayout.CELL_PADDING * 2
+    // A pane too narrow for a box, or for anything inside a cell's padding, draws none.
+    if (inside <= 0.dp) return
     val band = rememberBandForm(inside)
     // Held, so a recomposition (the reference domains landing) does not build the slab and its blur again.
     val slab = remember(pulp, grain, night) { Modifier.pulpSlab(pulp, grain, night) }

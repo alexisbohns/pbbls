@@ -409,6 +409,13 @@ class PebbleBlockUiTest {
         assertTrue(compose.onAllNodes(hasTestTag(PEBBLE_BLOCK_TAG)).fetchSemanticsNodes().isEmpty())
     }
 
+    @Test
+    fun `a box narrower than its cells' padding draws nothing`() {
+        set(Block(pebble(), width = 22.dp))
+
+        assertTrue(compose.onAllNodes(hasTestTag(PEBBLE_BLOCK_TAG)).fetchSemanticsNodes().isEmpty())
+    }
+
     private val unbreakable = "a".repeat(60)
 
     /** A word no cell can hold is set at the floor, then broken: never smaller, never out of its cell. */

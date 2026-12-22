@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -72,6 +73,7 @@ import app.pbbls.android.core.data.LocalSnapURLCache
 import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.data.rememberTapHaptics
 import app.pbbls.android.core.designsystem.DeleteErrorDialog
+import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.rememberReduceMotion
 import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.Domain
@@ -92,6 +94,7 @@ import app.pbbls.android.features.path.card.PebbleCard
 import app.pbbls.android.features.path.card.PebbleCardBlocks
 import app.pbbls.android.features.path.card.PebblePageBlocks
 import app.pbbls.android.features.path.card.block.logic.PebbleBlockLayout
+import app.pbbls.android.features.path.card.block.prepareBlockStone
 import app.pbbls.android.features.path.card.logic.CardFlight
 import app.pbbls.android.features.path.card.logic.MarkPrintMotion
 import app.pbbls.android.features.path.card.logic.PrintStart
@@ -179,6 +182,19 @@ fun PebbleDetailScreen(
     // Before the load, so the page's seals are pressed at the size the block asks them at.
     val sealSidePx = with(LocalDensity.current) { PebbleBlockLayout.SEAL.roundToPx() }
     LaunchedEffect(sealSidePx) { viewModel.sizeSeals(sealSidePx) }
+    // And how its stone is painted, at the block's size: the page's width is read when the moment lands.
+    var pageWidthPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val resources = LocalResources.current
+    val stoneColors = PebblesTheme.spine.colors
+    LaunchedEffect(density, resources, stoneColors, palettes) {
+        viewModel.dressStone { moment ->
+            moment.pebble?.let {
+                val palette = it.emotion?.id?.let(palettes::palette)
+                prepareBlockStone(it, palette, stoneColors, pageWidthPx, density, resources)
+            }
+        }
+    }
     LaunchedEffect(momentId) { viewModel.start(momentId) }
 
     // Every way out silences the voice: leaving the page for good (a rotation is not one), the app going, and the
@@ -362,7 +378,7 @@ fun PebbleDetailScreen(
         domains = reference.domains,
         showBack = showBack,
         onBack = back,
-        modifier = modifier,
+        modifier = modifier.onSizeChanged { pageWidthPx = it.width },
         onComplete = complete,
         requestedFace = face,
         faceRequest = faceRequest,
