@@ -31,6 +31,7 @@ and none crosses a data contract:
 | The voice machine is the iOS magnéto, hand-drawn rather than stock Material; play retries a voice that would not load, TalkBack hears no running time, the microphone is asked for when the sheet opens, ducking stops nothing | #1729 |
 | The moment objects (instant, old print, tag, telegram, cassette, and `classic` through the same contract) are iOS's models hand-drawn in Compose, one composable per model at both sizes; controls around them stay stock | #1744 |
 | The object lab is a debug-only launcher activity (`ObjectLabActivity`), not a Settings row | #1744 |
+| "Sa carte" follows the Complete flow's success step, not a stone ceremony (Android has none, #1692) | #1744 |
 
 Anything else that differs is drift, not design. Fix it rather than documenting
 it.

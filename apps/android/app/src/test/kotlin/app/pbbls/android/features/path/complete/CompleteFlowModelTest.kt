@@ -169,4 +169,44 @@ class CompleteFlowModelTest {
         assertEquals(CompleteStep.SUCCESS, model.step)
         assertEquals(listOf(TapHaptic.WARNING), haptics)
     }
+
+    private fun finished() {
+        model.succeed(CompleteResult("p-1", 3, null), quiet = true)
+        haptics.clear()
+    }
+
+    @Test
+    fun `succeed starts on the end screen`() {
+        finished()
+        assertEquals(SuccessPhase.RICHER, model.state.value.successPhase)
+    }
+
+    @Test
+    fun `showCard moves forward once`() {
+        finished()
+        model.showCard()
+        assertEquals(SuccessPhase.CARD, model.state.value.successPhase)
+        model.showCard()
+        assertEquals(SuccessPhase.CARD, model.state.value.successPhase)
+        assertEquals(listOf(TapHaptic.ADVANCE), haptics)
+    }
+
+    @Test
+    fun `showCard before a completion does nothing`() {
+        model.showCard()
+        assertEquals(SuccessPhase.RICHER, model.state.value.successPhase)
+        assertTrue(haptics.isEmpty())
+    }
+
+    @Test
+    fun `no way back from the card`() {
+        finished()
+        model.showCard()
+        haptics.clear()
+        model.back()
+        model.advance()
+        assertEquals(CompleteStep.SUCCESS, model.step)
+        assertEquals(SuccessPhase.CARD, model.state.value.successPhase)
+        assertTrue(haptics.isEmpty())
+    }
 }

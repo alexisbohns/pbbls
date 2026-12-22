@@ -133,6 +133,18 @@ class Navigator(
         state.topLevelRoute = tab
     }
 
+    /**
+     * Lands on [momentId]'s page on the Path: pops the entry it is called from (the quick save's sheet, the Complete
+     * flow), switches to the Path popped to its root, and opens the moment there (#1744). The page opens at rest, with
+     * the pebble already drawn; only a page that was already open on the bare moment prints it, on its resume reload.
+     * The Path's own focus is the moment's week.
+     */
+    fun landOnMoment(momentId: String) {
+        goBack()
+        openAtRoot(PebblesKey.Path)
+        navigateToDetail(PebblesKey.PebbleDetail(momentId))
+    }
+
     /** Reselecting a tab pops it to its root and signals anyone resetting scroll. */
     fun onReselect(key: PebblesKey) {
         val stack = state.backStacks[key] ?: return

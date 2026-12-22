@@ -259,7 +259,26 @@ enum class CompleteOrigin {
     CAPTURE,
     HOME_NEW_PEBBLE,
     QUICK_MOMENT,
+
+    /** Home's pebble task: a moment saved earlier. */
+    HOME_TASK,
     ;
+
+    /** The flow began with a save of its own (a capture, a quick moment): the moment exists because of it. */
+    val followsASave: Boolean
+        get() =
+            when (this) {
+                CAPTURE, HOME_NEW_PEBBLE, QUICK_MOMENT -> true
+                CARD, HOME_TASK -> false
+            }
+
+    /** Landing opens the moment's page through the Path; the held card's flow pops back to the page it came from. */
+    val landsOnPath: Boolean
+        get() =
+            when (this) {
+                CARD -> false
+                CAPTURE, HOME_NEW_PEBBLE, QUICK_MOMENT, HOME_TASK -> true
+            }
 
     /**
      * What "Record another" opens on the end screen: a fresh capture of the kind that started this one. A
@@ -271,6 +290,7 @@ enum class CompleteOrigin {
             CAPTURE -> PebblesKey.Capture()
             HOME_NEW_PEBBLE -> PebblesKey.Capture(chainsComplete = true)
             QUICK_MOMENT -> PebblesKey.QuickMoment()
+            HOME_TASK -> null
         }
 }
 

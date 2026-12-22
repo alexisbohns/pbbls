@@ -89,7 +89,7 @@ fun EntryProviderScope<NavKey>.pebblesEntries(
             onOpenPath = { navigator.navigate(PebblesKey.Path) },
             onPebble = { navigator.navigate(PebblesKey.Capture(chainsComplete = true)) },
             onQuickMoment = { reason -> navigator.navigate(PebblesKey.QuickMoment(promptReason = reason)) },
-            onOpenComplete = { navigator.navigate(PebblesKey.CompletePebble(it)) },
+            onOpenComplete = { navigator.navigate(PebblesKey.CompletePebble(it, CompleteOrigin.HOME_TASK)) },
             onNameMoment = { navigator.navigate(PebblesKey.EditMoment(it)) },
             // The first five's tab tasks (D11): their intent is taken by the tab's root, so it opens there.
             onOpenCollections = { navigator.openAtRoot(PebblesKey.Collections) },
@@ -377,20 +377,20 @@ fun EntryProviderScope<NavKey>.pebblesEntries(
         QuickMomentSheet(
             promptReason = key.promptReason,
             onDismiss = navigator::goBack,
-            onSaved = { momentId ->
-                navigator.goBack()
-                navigator.openAtRoot(PebblesKey.Path)
-                navigator.navigateToDetail(PebblesKey.PebbleDetail(momentId))
-            },
+            onSaved = navigator::landOnMoment,
         )
     }
 
     entry<PebblesKey.CompletePebble>(metadata = NavTransitions.forKey(PebblesKey.CompletePebble(""))) { key ->
-        // Exit returns to whatever opened it: the read page (which reloads on resume) or Path after a capture (A-14).
+        // ✕ and back return to whatever opened it: the read page (which reloads on resume) or Path after a capture (A-14).
+        // "Looks good" lands: back onto the page that opened the flow, or on the moment's page on the Path (#1744).
+        // The key is the same each time a moment's flow opens, so reopening it while it slides away reuses this
+        // entry's ViewModel: the ViewModel forgets that it was leaving when the screen resumes.
         CompleteFlowScreen(
             momentId = key.momentId,
             origin = key.origin,
             onDismiss = navigator::goBack,
+            onFinished = { if (key.origin.landsOnPath) navigator.landOnMoment(key.momentId) else navigator.goBack() },
             onOpenSupport = { navigator.navigate(PebblesKey.CrisisResources) },
             onAddWords = { navigator.navigate(PebblesKey.EditMoment(key.momentId)) },
             // Replaces this entry, so leaving the fresh capture lands where the first one was opened.

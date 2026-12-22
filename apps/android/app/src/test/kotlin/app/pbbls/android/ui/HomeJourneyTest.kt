@@ -14,15 +14,18 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.espresso.Espresso
 import app.pbbls.android.R
 import app.pbbls.android.core.common.JourneyTags
 import app.pbbls.android.core.data.AchievementRecord
+import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.home.GuideIllustration
 import app.pbbls.android.core.model.home.HomeWrapMonth
 import app.pbbls.android.core.model.wrap.DayWeight
@@ -39,6 +42,9 @@ import app.pbbls.android.testing.FakeHomeService
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
 import app.pbbls.android.testing.FakePathWrapService
+import app.pbbls.android.testing.FakeRecordFlowMemory
+import app.pbbls.android.testing.FakeReferenceDataService
+import app.pbbls.android.testing.FakeServicesModule
 import app.pbbls.android.testing.TestGuides
 import app.pbbls.android.testing.UiFixtures
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -65,6 +71,10 @@ class HomeJourneyTest : AppUiTest() {
     @Inject lateinit var achievements: FakeAchievementsService
 
     @Inject lateinit var home: FakeHomeService
+
+    @Inject lateinit var refs: FakeReferenceDataService
+
+    @Inject lateinit var memory: FakeRecordFlowMemory
 
     private fun onTab(id: Int): SemanticsNodeInteraction = compose.onNode(hasText(string(id)) and isSelectable())
 
@@ -173,6 +183,50 @@ class HomeJourneyTest : AppUiTest() {
         // Complete replaced Capture, so leaving it lands back on Home.
         pressBack()
         compose.onNodeWithTag(JourneyTags.HOME).assertIsDisplayed()
+    }
+
+    @Test
+    fun `Complete a pebble from Home's task lands on the moment's page on the Path`() {
+        FakeServicesModule.cannedResponses["/v_emotions_with_palette"] =
+            """
+            [{"id":"emotion-calm","slug":"test-calm","name":"Calmish","emoji":"🙂","category_id":"cat-1",
+              "category_slug":"test-cat","category_name":"Testing","primary_color":"#6B8F71FF",
+              "secondary_color":"#A3C4A8FF","light_color":"#E4F0E6FF","surface_color":"#F3F8F4FF",
+              "dark_color":"#2F4A34FF","shaded_color":"#4F6B54FF"}]
+            """.trimIndent()
+        refs.domains = listOf(Domain(id = "domain-1", slug = "test-domain", name = "Testworld", label = "Where tests live"))
+        refs.hasLoaded = true
+        memory.markValenceHelpSeen("user-1")
+        achievements.catalog =
+            (ChecklistTask.entries.map { it.slug } + HomeChecklist.BLUE_SLUG).mapIndexed { k, slug ->
+                AchievementRecord(id = "id-$slug", slug = slug, family = "first", sortOrder = k, karmaReward = 0, isActive = true)
+            }
+        path.path = listOf(UiFixtures.pathMoment(id = "moment-1", name = "Swim", pebble = null, happenedAt = UiFixtures.thisWeek()))
+        path.moments = mapOf("moment-1" to UiFixtures.momentDetail(id = "moment-1", name = "Swim", pebble = null))
+        skipOnboarding()
+        launch()
+        signIn()
+
+        scrollHomeTo(hasText(string(R.string.home_task_pebble_title)))
+        onText(R.string.home_task_pebble_title).performClick()
+        onText(R.string.home_task_pebble_cta).performClick()
+        compose.waitForIdle()
+        onText(R.string.record_valence_title).assertIsDisplayed()
+        compose
+            .onNodeWithContentDescription(
+                "${string(R.string.valence_group_medium_name)}, ${string(R.string.valence_highlight)}",
+            ).performClick()
+        onText(R.string.record_action_continue).performClick()
+        compose.onNodeWithText("Calmish").performClick()
+        compose.onNodeWithText("Testworld").performClick()
+        onText(R.string.complete_cta).performClick()
+        onText(R.string.record_action_continue).performClick()
+        onText(R.string.path_objects_looks_good).performScrollTo().performClick()
+        compose.waitForIdle()
+
+        // From the held card this would go back to Home: Home's task lands on the Path, on the moment's page.
+        onTab(R.string.tab_path).assertIsSelected()
+        compose.onNodeWithContentDescription(string(R.string.more_actions_a11y)).assertIsDisplayed()
     }
 
     @Test

@@ -218,7 +218,7 @@ private fun CompletePreview(
             palette = completePalette,
             onClose = {},
             onComplete = {},
-            onExit = {},
+            onDone = {},
             hapticsOn = false,
             collections = collections,
             onRecordAnother = onRecordAnother,

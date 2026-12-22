@@ -2194,3 +2194,14 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** A change to resolve, to the proposal or to the excerpt is owed on both phones and in SQL (`private.excerpt`). The objects widen the magnéto's hand-drawn exception to these objects only: controls around them, and new ones elsewhere, stay stock. Nothing visible changes on the Path or the opened page until a later stack wires the objects in; Android sends no `skin` in this stack.
 - **Supersedes / Superseded-by:** none; narrows the stock Material 3 controls divergence (#854) for these objects, as the 2026-12-17 magnéto entry does for the voice machine.
 - **Refs:** #1744, `docs/superpowers/specs/2026-12-20-android-moment-objects-design.md`, `apps/android/app/src/main/kotlin/app/pbbls/android/features/path/objects/`, `apps/android/app/src/debug/kotlin/app/pbbls/android/ObjectLabActivity.kt`.
+
+## 2026-12-20 — Android shows "Sa carte" after the success step (#1744)
+
+- **Status:** taken
+- **Scope:** android
+- **Context:** On iOS the card picker ("Its card" / « Sa carte ») opens after the stone ceremony. Android has no ceremony yet (#1692), only the end screen with its rows, so there is nothing to put the picker behind.
+- **Decision:** On Android "Sa carte" is a second page of the Complete flow's success step, after the end screen's main action. That button now reads Continue (« Continuer »), as on iOS, because a screen follows it. "Record another" skips the picker. ✕ and back leave the flow with the proposed model already saved, when one could be proposed: from here on a completion on Android sends `skin`, as iOS does. While a changed model is being saved the flow cannot be left, so the page below always reloads after the save and finds the right model. After "Looks good" the flow lands: back onto the moment's page when the flow was opened from it, otherwise on the moment's page on the Path, through the same navigation the quick save uses. Home's pebble task lands there too.
+- **Why:** The spec of 2026-12-20 and the maintainer chose it: the same picker as iOS, in the nearest place Android has.
+- **Consequences:** When #1692 lands, "Sa carte" moves behind the ceremony. Unlike iOS, the Android flow reads the moment's content itself instead of receiving it from the host, so the picker is built from that read.
+- **Supersedes / Superseded-by:** none.
+- **Refs:** #1744, `docs/superpowers/specs/2026-12-20-android-moment-objects-design.md`.
