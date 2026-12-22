@@ -61,11 +61,11 @@ class AchievementCopyNewFamiliesTest {
     fun `the six firsts and the completions take the catalog's seeded titles`() {
         compose.setContent {
             Column {
-                Text(achievementTitle(record("first-stone-lowlight", "first_stone", titleEn = "First lowlight")))
+                Text(achievementTitle(record("first-stone-lowlight", "first_stone", titleEn = "First negative pebble")))
                 Text(achievementTitle(record("complete-six-firsts", "set_complete", titleEn = "The six firsts")))
             }
         }
-        compose.onNodeWithText("First lowlight").assertExists()
+        compose.onNodeWithText("First negative pebble").assertExists()
         compose.onNodeWithText("The six firsts").assertExists()
     }
 }
