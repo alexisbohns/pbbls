@@ -34,6 +34,7 @@ import app.pbbls.android.di.DefaultDispatcher
 import app.pbbls.android.features.path.objects.forms.ObjectGrainTiles
 import app.pbbls.android.features.path.objects.logic.MomentObjects
 import app.pbbls.android.features.path.objects.logic.ObjectGrain
+import app.pbbls.android.features.path.spine.daytag.DayTagGrains
 import app.pbbls.android.features.path.strip.PathPage
 import app.pbbls.android.features.path.strip.PathPages
 import app.pbbls.android.features.path.wrap.WrapState
@@ -50,6 +51,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import java.time.YearMonth
@@ -216,7 +218,7 @@ class PathViewModel
 
         /**
          * The materials the loaded weeks' models draw (`MomentObjects.grains`, proposals included): empty for a Path of stored
-         * `classic` cards. Made once the weeks load or change, never at a composition; the tiles for a kind it gains are made
+         * `classic` cards. The day tags' are not among them ([dayTagGrains]), though their tile is made with these. Made once the weeks load or change, never at a composition; the tiles for a kind it gains are made
          * on [defaultDispatcher].
          */
         @Volatile
@@ -260,7 +262,17 @@ class PathViewModel
                 snapshotFlow { stats.karma to stats.ripple }.collect { publish() }
             }
             viewModelScope.launch { pathChanges.changes.collect(::apply) }
+            // A change in Settings reloads nothing, so the tag's tile follows the two preferences themselves.
+            viewModelScope.launch {
+                snapshotFlow { dayTagGrains() }.collect { kinds ->
+                    withContext(defaultDispatcher) { ObjectGrainTiles.prewarm(kinds) }
+                }
+            }
         }
+
+        /** The tiles the open Path's day tags draw ([DayTagGrains]); the rail wears no tag. */
+        private fun dayTagGrains(): Set<ObjectGrain> =
+            if (pathPreferences.layout == PathLayout.OPEN) DayTagGrains.of(pathPreferences.dayTagStyle) else emptySet()
 
         /**
          * The timeline came back to the foreground.
@@ -448,7 +460,8 @@ class PathViewModel
                     // A newer read cancelled this one: it must not write over the newer set.
                     ensureActive()
                     objectGrains = kinds
-                    ObjectGrainTiles.prewarm(kinds)
+                    // The day tags' too: the first rows of the open Path wear one.
+                    ObjectGrainTiles.prewarm(kinds + dayTagGrains())
                 }
         }
 

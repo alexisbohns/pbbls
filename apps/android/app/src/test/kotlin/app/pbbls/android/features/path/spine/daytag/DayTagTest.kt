@@ -1,0 +1,229 @@
+package app.pbbls.android.features.path.spine.daytag
+
+import android.app.Application
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
+import app.pbbls.android.core.data.DayTagStyle
+import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.features.path.objects.forms.ObjectInsets
+import app.pbbls.android.features.path.objects.logic.ObjectGrain
+import app.pbbls.android.features.path.spine.DayLine
+import app.pbbls.android.features.path.spine.logic.SpineDay
+import app.pbbls.android.testing.PIXEL_TEST_SDK
+import app.pbbls.android.testing.PebblesTestHarness
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.sin
+
+private const val HOST = "host"
+
+/** A Monday, and the longest French weekday with two digits. */
+private val MONDAY: LocalDate = LocalDate.of(2026, 12, 14)
+private val LONGEST: LocalDate = LocalDate.of(2026, 12, 30)
+
+/** The day tags as drawn on the day line (#1813, iOS `DayTag`). */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, qualifiers = "w393dp-h800dp-xhdpi", sdk = [PIXEL_TEST_SDK])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class DayTagTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private var style by mutableStateOf(DayTagStyle.EMBOSSED)
+    private var fontScale by mutableStateOf(1f)
+    private var direction by mutableStateOf(LayoutDirection.Ltr)
+    private var draws = 0
+
+    private fun showTag(date: LocalDate = MONDAY) {
+        compose.setContent {
+            val base = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(base.density, fontScale),
+                LocalLayoutDirection provides direction,
+            ) {
+                PebblesTheme {
+                    PebblesTestHarness {
+                        Box(
+                            Modifier.testTag(HOST).width(320.dp).background(Color.White),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            DayTag(date, style, onDraw = { draws++ })
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun bounds(): DpRect = compose.onNodeWithTag(DAY_TAG_TEST_TAG, useUnmergedTree = true).getUnclippedBoundsInRoot()
+
+    private fun image(): ImageBitmap {
+        compose.waitForIdle()
+        return compose.onNodeWithTag(HOST).captureToImage()
+    }
+
+    @Test
+    fun `grains by material`() {
+        assertEquals(setOf(ObjectGrain.PLASTIC), DayTagGrains.of(DayTagStyle.EMBOSSED))
+        assertEquals(setOf(ObjectGrain.PAPER), DayTagGrains.of(DayTagStyle.TYPED))
+        assertEquals(setOf(ObjectGrain.PAPER), DayTagGrains.of(DayTagStyle.CORNERS))
+        assertEquals(setOf(ObjectGrain.FIBRE), DayTagGrains.of(DayTagStyle.MASKING))
+    }
+
+    @Test
+    fun `the tag is silent, the line speaks`() {
+        compose.setContent {
+            PebblesTheme {
+                PebblesTestHarness {
+                    DayLine(SpineDay(MONDAY, 0, emptyList(), still = false, isToday = false), first = true, last = false, dayTag = style)
+                }
+            }
+        }
+        for (each in DayTagStyle.entries) {
+            style = each
+            compose.waitForIdle()
+            compose
+                .onNodeWithTag(DAY_TAG_TEST_TAG, useUnmergedTree = true)
+                .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+                .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Text))
+                .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Heading))
+            compose.onAllNodes(hasContentDescription("Monday, December 14"), useUnmergedTree = true).assertCountEquals(1)
+            val words = DayTagWords.words(each, MONDAY, Locale.US)
+            compose.onAllNodesWithText(words, useUnmergedTree = true).assertCountEquals(0)
+        }
+    }
+
+    @Test
+    fun `a tag stands askew by its day, and straight at a large font scale`() {
+        val marks = DayTagMarks.of(MONDAY)
+        assertEquals(marks.tilt(1.6).toFloat(), dayTagRotation(MONDAY, DayTagStyle.EMBOSSED, 1f))
+        assertEquals(marks.tilt(1.2).toFloat(), dayTagRotation(MONDAY, DayTagStyle.TYPED, 1f))
+        assertEquals(marks.tilt(2.0).toFloat(), dayTagRotation(MONDAY, DayTagStyle.MASKING, 1f))
+        assertEquals(0f, dayTagRotation(MONDAY, DayTagStyle.CORNERS, 1f))
+        for (each in DayTagStyle.entries) assertEquals(0f, dayTagRotation(MONDAY, each, 2f))
+    }
+
+    @Test
+    fun `room covers the turn`() {
+        val straight = DayTagRoom.room(100f, 20f, 0f, emptyList())
+        assertTrue(with(straight) { listOf(top, leading, bottom, trailing).all { it <= 1f } })
+        val turned: ObjectInsets = DayTagRoom.room(100f, 20f, -2f, emptyList())
+        val rise = (100 * sin(2 * PI / 180) / 2).toFloat()
+        assertTrue("${turned.top}", turned.top >= rise && turned.bottom >= rise)
+    }
+
+    @Test
+    fun `nothing runs at rest`() {
+        compose.mainClock.autoAdvance = false
+        showTag()
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithTag(HOST).captureToImage()
+        val drawn = draws
+        assertTrue("the tag was drawn", drawn > 0)
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithTag(HOST).captureToImage()
+        assertEquals(drawn, draws)
+    }
+
+    @Test
+    fun `a tag is sized in one place and grows to its ceiling`() {
+        showTag()
+        compose.waitForIdle()
+        val one = bounds()
+        // 16 sp Space Mono in its pads: about 34 dp high (iOS), not scaled twice.
+        assertEquals(34f, one.height.value, 3f)
+        fontScale = 2f
+        compose.waitForIdle()
+        val two = bounds()
+        fontScale = 3f
+        compose.waitForIdle()
+        assertTrue(two.width > one.width)
+        assertEquals(two.width.value, bounds().width.value, 0.5f)
+    }
+
+    @Test
+    fun `the longest day stays in a narrow column at a large font`() {
+        fontScale = 2f
+        showTag(LONGEST)
+        for (each in DayTagStyle.entries) {
+            style = each
+            compose.waitForIdle()
+            val width = bounds().width.value
+            // 320 dp less the page's margins.
+            assertTrue("$each is $width dp", width in 100f..280f)
+        }
+    }
+
+    @Test
+    fun `each material draws itself`() {
+        showTag()
+        val expected =
+            mapOf(
+                DayTagStyle.EMBOSSED to { c: Color -> c.luminance() < 0.05f },
+                DayTagStyle.TYPED to { c: Color -> c.luminance() > 0.7f && c != Color.White },
+                DayTagStyle.CORNERS to { c: Color -> c.luminance() > 0.7f && c != Color.White },
+                DayTagStyle.MASKING to { c: Color -> c.red > c.blue + 0.1f },
+            )
+        for ((each, isMaterial) in expected) {
+            style = each
+            val pixels = image().toPixelMap()
+            val tag = bounds()
+            // Inside the left pad, clear of the letters and of the corners.
+            val x = ((tag.left.value + 5f) * 2).toInt()
+            val y = ((tag.top.value + tag.height.value / 2) * 2).toInt()
+            assertTrue("$each drew ${pixels[x, y]}", isMaterial(pixels[x, y]))
+        }
+    }
+
+    @Test
+    fun `a tag is a printed thing, the same right to left`() {
+        showTag()
+        for (each in DayTagStyle.entries) {
+            style = each
+            direction = LayoutDirection.Ltr
+            val ltr = image().toPixelMap()
+            direction = LayoutDirection.Rtl
+            val rtl = image().toPixelMap()
+            assertTrue("$each", ltr.buffer.contentEquals(rtl.buffer))
+        }
+    }
+}
