@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import app.pbbls.android.R
 import app.pbbls.android.core.data.DeletionState
 import app.pbbls.android.core.data.HomeShortcutsLayout
+import app.pbbls.android.core.data.PathLayout
 import app.pbbls.android.core.designsystem.ListGroup
 import app.pbbls.android.core.designsystem.ListGroupItemScope
 import app.pbbls.android.core.designsystem.ListGroupPanel
@@ -72,6 +73,7 @@ data class SettingsDeviceChoices(
     val hapticsOn: Boolean = true,
     val shortcutsLayout: HomeShortcutsLayout = HomeShortcutsLayout.ROW,
     val shortcutsStones: Boolean = true,
+    val pathLayout: PathLayout = PathLayout.OPEN,
 )
 
 /** What the user can do on Settings; every default is a no-op, for previews. */
@@ -83,6 +85,7 @@ class SettingsActions(
     val onUseWallpaperColorsChange: (Boolean) -> Unit = {},
     val onShortcutsLayoutChange: (HomeShortcutsLayout) -> Unit = {},
     val onShortcutsStonesChange: (Boolean) -> Unit = {},
+    val onPathLayoutChange: (PathLayout) -> Unit = {},
     val onHapticsChange: (Boolean) -> Unit = {},
     val onDisplayNameChange: (String) -> Unit = {},
     val onHandleChange: (String) -> Unit = {},
@@ -204,7 +207,7 @@ fun SettingsContent(
  * the previews can render one run at a time: the whole page is taller than the renderer's frame.
  */
 
-/** Appearance, Home and Haptics: the device-local choices. */
+/** Appearance, Home, Path and Haptics: the device-local choices. */
 @Composable
 internal fun SettingsDeviceSections(
     device: SettingsDeviceChoices,
@@ -228,6 +231,11 @@ internal fun SettingsDeviceSections(
         stones = device.shortcutsStones,
         onLayoutChange = actions.onShortcutsLayoutChange,
         onStonesChange = actions.onShortcutsStonesChange,
+    )
+
+    SettingsPathSection(
+        layout = device.pathLayout,
+        onLayoutChange = actions.onPathLayoutChange,
     )
 
     // Pebbles' own haptics switch (#1242 D23; iOS `hapticsSection`): device-local like the
@@ -574,6 +582,55 @@ internal fun SettingsHomeSection(
             ),
     )
 }
+
+/**
+ * Settings → Path (iOS `pathSection`): how the Path lays a week out, with or without the rail.
+ * Device-local like the Home group, so the choice saves as it is made and never waits for Save. The
+ * day labels join this group when the open Path draws them.
+ */
+@Composable
+internal fun SettingsPathSection(
+    layout: PathLayout,
+    onLayoutChange: (PathLayout) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val layouts = PathLayout.entries
+    ListGroup(
+        header = stringResource(R.string.settings_path_section),
+        modifier = modifier,
+        items =
+            listOf {
+                SegmentedListItem(
+                    shapes = shapes,
+                    colors = colors,
+                    supportingContent = {
+                        SingleChoiceSegmentedButtonRow(
+                            modifier = Modifier.fillMaxWidth().padding(top = PebblesTheme.spacing.md),
+                        ) {
+                            layouts.forEachIndexed { index, option ->
+                                SegmentedButton(
+                                    selected = option == layout,
+                                    onClick = { onLayoutChange(option) },
+                                    shape = SegmentedButtonDefaults.itemShape(index, layouts.size),
+                                ) {
+                                    Text(stringResource(option.labelRes), softWrap = true)
+                                }
+                            }
+                        }
+                    },
+                ) {
+                    Text(stringResource(R.string.settings_path_layout))
+                }
+            },
+    )
+}
+
+private val PathLayout.labelRes: Int
+    get() =
+        when (this) {
+            PathLayout.RAIL -> R.string.settings_path_layout_rail
+            PathLayout.OPEN -> R.string.settings_path_layout_open
+        }
 
 private val HomeShortcutsLayout.labelRes: Int
     get() =

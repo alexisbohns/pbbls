@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.data.HomeShortcutsLayout
+import app.pbbls.android.core.data.PathLayout
 import app.pbbls.android.core.designsystem.ListGroup
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.HealthDataConsent
@@ -29,6 +30,7 @@ import app.pbbls.android.features.profile.SettingsForm
 import app.pbbls.android.features.profile.SettingsHomeSection
 import app.pbbls.android.features.profile.SettingsIdentitySections
 import app.pbbls.android.features.profile.SettingsInitial
+import app.pbbls.android.features.profile.SettingsPathSection
 import app.pbbls.android.features.profile.SettingsSignInSections
 import app.pbbls.android.features.profile.SettingsUiState
 import com.android.tools.screenshot.PreviewTest
@@ -151,6 +153,7 @@ fun SettingsDeviceSectionsLight() {
                         hapticsOn = true,
                         shortcutsLayout = HomeShortcutsLayout.BENTO,
                         shortcutsStones = false,
+                        pathLayout = PathLayout.RAIL,
                     ),
                 actions = SettingsActions(),
             )
@@ -260,6 +263,24 @@ fun SettingsConsentSectionLight() {
 @Composable
 fun SettingsConsentSectionDark() {
     PebblesTheme { SettingsConsentSection() }
+}
+
+/** The Path group (#1813): the layout, twice, open (the default) and with the rail. */
+@Composable
+private fun SettingsPathSections() {
+    SectionsFrame {
+        SettingsPathSection(layout = PathLayout.OPEN, onLayoutChange = {})
+        SettingsPathSection(layout = PathLayout.RAIL, onLayoutChange = {})
+    }
+}
+
+@PreviewTest
+@Preview(showBackground = true)
+@PreviewLargeFont
+@PreviewFrench
+@Composable
+fun SettingsPathSectionLight() {
+    PebblesTheme { SettingsPathSections() }
 }
 
 /**

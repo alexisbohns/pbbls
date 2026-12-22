@@ -339,6 +339,10 @@
     <string name="settings_home_layout_bento">Bento</string>
     <string name="settings_home_stones">Pebble shapes</string>
     <string name="settings_home_footer">The quick actions at the top of Home, on this phone.</string>
+    <string name="settings_path_section">Path</string>
+    <string name="settings_path_layout">Layout</string>
+    <string name="settings_path_layout_rail">With the rail</string>
+    <string name="settings_path_layout_open">Without the rail</string>
     <string name="settings_haptics_section">Haptics</string>
     <string name="settings_haptics_vibrations">Vibrations</string>
     <string name="settings_haptics_footer">Every vibration in Pebbles, on this phone.</string>
