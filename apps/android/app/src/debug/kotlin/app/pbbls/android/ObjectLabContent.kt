@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
@@ -33,11 +32,11 @@ import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.features.path.objects.MomentObject
 import app.pbbls.android.features.path.objects.MomentObjectDrawings
 import app.pbbls.android.features.path.objects.MomentObjectForm
+import app.pbbls.android.features.path.objects.choosing.DrawnObject
 import app.pbbls.android.features.path.objects.forms.ObjectSizes
+import app.pbbls.android.features.path.objects.forms.pathWidth
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjects
-import app.pbbls.android.features.path.spine.SpineCardShell
-import app.pbbls.android.features.path.spine.logic.CardSizes
 
 private val LAB_MARGIN = 16.dp
 
@@ -72,7 +71,7 @@ internal fun objectLabEntries(): List<ObjectLabEntry> {
  * Every drawn model over the fixtures, as the Path draws it (the model's width by its aspect and intensity in this
  * phone's column) or as the opened page does (the held card's width), in its shell when it wears one. [night] and
  * [fontScale] are laid over the theme: an object never reflows with either, and the lab is where that is looked at. [rtl]
- * lays the whole lab out right to left, to see what mirrors on an object and what is pinned.
+ * lays the whole lab out right to left, to see what mirrors on an object and what is pinned. [picker], when given, is shown in place of the rows: the card picker, under the same toggles.
  */
 @Composable
 internal fun ObjectLabContent(
@@ -81,6 +80,7 @@ internal fun ObjectLabContent(
     form: MomentObjectForm,
     modifier: Modifier = Modifier,
     rtl: Boolean = false,
+    picker: (@Composable () -> Unit)? = null,
 ) {
     val base = LocalConfiguration.current
     val density = LocalDensity.current
@@ -99,26 +99,32 @@ internal fun ObjectLabContent(
     ) {
         PebblesTheme {
             Surface(color = PebblesTheme.spine.colors.ground, modifier = modifier) {
-                val entries = remember { objectLabEntries() }
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val available = maxWidth
-                    LazyColumn(
-                        contentPadding = PaddingValues(vertical = 32.dp),
-                        verticalArrangement = Arrangement.spacedBy(32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        item { ObjectLabForms() }
-                        val (proposals, stored) = entries.partition { it.proposal }
-                        items(stored) { entry ->
-                            ObjectLabRow(entry.model, entry.snapshot, form, available)
-                        }
-                        if (proposals.isNotEmpty()) {
-                            item { ObjectLabHeading(PROPOSALS_HEADING) }
-                            items(proposals) { entry ->
-                                ObjectLabRow(entry.model, entry.snapshot, form, available, proposal = true)
-                            }
-                        }
-                    }
+                if (picker != null) picker() else ObjectLabRows(form)
+            }
+        }
+    }
+}
+
+/** Every drawn model over the fixtures, one row each, as the Path or the opened page draws it. */
+@Composable
+private fun ObjectLabRows(form: MomentObjectForm) {
+    val entries = remember { objectLabEntries() }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val available = maxWidth
+        LazyColumn(
+            contentPadding = PaddingValues(vertical = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            item { ObjectLabForms() }
+            val (proposals, stored) = entries.partition { it.proposal }
+            items(stored) { entry ->
+                ObjectLabRow(entry.model, entry.snapshot, form, available)
+            }
+            if (proposals.isNotEmpty()) {
+                item { ObjectLabHeading(PROPOSALS_HEADING) }
+                items(proposals) { entry ->
+                    ObjectLabRow(entry.model, entry.snapshot, form, available, proposal = true)
                 }
             }
         }
@@ -162,18 +168,7 @@ internal fun ObjectLabRow(
             modifier = Modifier.padding(horizontal = LAB_MARGIN),
         )
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            if (spec.wearsCardShell) {
-                SpineCardShell(
-                    palette = context.palette,
-                    polarity = snapshot.valence.polarity,
-                    intensity = snapshot.valence.intensity,
-                    modifier = Modifier.width(width),
-                ) {
-                    model.Draw(snapshot, width, context, Modifier)
-                }
-            } else {
-                model.Draw(snapshot, width, context, Modifier)
-            }
+            DrawnObject(spec, snapshot, width, context, drawing = { model })
         }
     }
 }
@@ -191,12 +186,5 @@ internal fun objectLabWidth(
 ): Dp =
     when (form) {
         MomentObjectForm.OPENED -> ObjectSizes.openedWidth(available)
-        MomentObjectForm.PATH -> {
-            val column = (available - LAB_MARGIN * 2).value
-            if (model.spec.wearsCardShell) {
-                CardSizes.size(snapshot.valence.intensity, snapshot.photoRatio, column).width.dp
-            } else {
-                ObjectSizes.pathWidth(model.aspect(snapshot), snapshot.intensity, column, model.spec.slug).dp
-            }
-        }
+        MomentObjectForm.PATH -> model.pathWidth(snapshot, (available - LAB_MARGIN * 2).value)
     }

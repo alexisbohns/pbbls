@@ -2,7 +2,10 @@ package app.pbbls.android.features.path.objects.forms
 
 import android.util.Log
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import app.pbbls.android.features.path.card.CardLayout
+import app.pbbls.android.features.path.objects.MomentObject
+import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.spine.logic.CardSizes
 import kotlin.math.max
 import kotlin.math.min
@@ -73,3 +76,18 @@ object ObjectSizes {
     /** The object's width on the opened page: the held card's. */
     fun openedWidth(available: Dp): Dp = CardLayout.cardWidth(available)
 }
+
+/**
+ * The width the Path gives this model for [snapshot] in a column [column] dp wide: the card's own rule for `classic`
+ * (the Spine sizes it with [CardSizes], not from an aspect), the intensity's share of the column for any other model.
+ * The picker's options and the Path both size a model with it.
+ */
+fun MomentObject.pathWidth(
+    snapshot: MomentObjectSnapshot,
+    column: Float,
+): Dp =
+    if (spec.wearsCardShell) {
+        CardSizes.size(snapshot.valence.intensity, snapshot.photoRatio, column).width.dp
+    } else {
+        ObjectSizes.pathWidth(aspect(snapshot), snapshot.intensity, column, spec.slug).dp
+    }
