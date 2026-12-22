@@ -509,7 +509,7 @@ class CompleteFlowTest : AppUiTest() {
         compose.onNodeWithContentDescription(string(R.string.action_close)).performClick()
         compose.waitForIdle()
         onText(R.string.record_valence_title).assertDoesNotExist()
-        onText(R.string.complete_cta).assertIsDisplayed()
+        onText(R.string.complete_cta).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -528,7 +528,7 @@ class CompleteFlowTest : AppUiTest() {
         compose.onNodeWithContentDescription(string(R.string.action_close)).performClick()
         compose.waitForIdle()
         onText(R.string.path_objects_its_card).assertDoesNotExist()
-        onText(R.string.complete_cta).assertIsDisplayed()
+        onText(R.string.complete_cta).performScrollTo().assertIsDisplayed()
     }
 
     @Test

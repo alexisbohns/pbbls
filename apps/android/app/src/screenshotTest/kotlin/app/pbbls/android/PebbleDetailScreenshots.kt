@@ -102,11 +102,12 @@ private fun PagePreview(
     initialMenuOpen: Boolean = false,
     printProgress: Float? = null,
     voiceUnavailable: Boolean = false,
+    hasDraft: Boolean = false,
 ) {
     val print = remember(printProgress) { printProgress?.let { MarkPrintState(frozenAt = it) } }
     CompositionLocalProvider(LocalReferenceDataService provides detailPreviewRefs) {
         PebbleDetailContent(
-            uiState = PebbleDetailUiState.Content(detail, completing = print != null),
+            uiState = PebbleDetailUiState.Content(detail, completing = print != null, hasDraft = hasDraft),
             palette =
                 detail.pebble
                     ?.emotion
@@ -388,4 +389,51 @@ fun PebbleDetailBlocksPrintIn() {
 @Composable
 fun PebbleDetailBlocksPrintClassic() {
     PebblesTheme { PagePreview(detail = pageWithBlocks("classic"), printProgress = 0.92f) }
+}
+
+// ---- A bare moment's page ends on the empty block (#1814) ----
+
+/** F4 with no words: the object, the five questions, "Make it a pebble" and "Add a few words". Tall, for the whole page. */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1400, locale = "fr")
+@Preview(showBackground = true, widthDp = 412, heightDp = 1400, locale = "fr", uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetailEmptyBlockNoWords() {
+    PebblesTheme { PagePreview(detail = PebbleCardFixtures.f4.copy(description = null)) }
+}
+
+/** Words and a voice over the empty block. */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1300, locale = "fr")
+@Preview(showBackground = true, widthDp = 412, heightDp = 1300, locale = "fr", uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetailEmptyBlockWordsAndVoice() {
+    PebblesTheme { PagePreview(detail = PebbleCardFixtures.f4.copy(voice = voiceNote)) }
+}
+
+/** A Complete draft waits: "You started this" over "Continue". */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1200, locale = "fr")
+@Preview(showBackground = true, widthDp = 412, heightDp = 1200, locale = "fr", uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetailEmptyBlockDraft() {
+    PebblesTheme { PagePreview(detail = PebbleCardFixtures.f4, hasDraft = true) }
+}
+
+/** The print in its middle: the empty box at its place, fading. */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1300, locale = "fr")
+@Preview(showBackground = true, widthDp = 412, heightDp = 1300, locale = "fr", uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetailEmptyBlockPrintMiddle() {
+    PebblesTheme { PagePreview(detail = f4Completed, printProgress = 0.6f) }
+}
+
+/** The print at its end: the box filled, the emotion inked. */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1300, locale = "fr")
+@Preview(showBackground = true, widthDp = 412, heightDp = 1300, locale = "fr", uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetailEmptyBlockPrintEnd() {
+    PebblesTheme { PagePreview(detail = f4Completed, printProgress = 1f) }
 }

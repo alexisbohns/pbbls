@@ -64,8 +64,6 @@ internal fun CardRecto(
     soulsById: Map<String, SoulWithGlyph>,
     modifier: Modifier = Modifier,
     zone: ZoneId = ZoneId.systemDefault(),
-    /** The card's title, whichever draws it (the slip, or the face's own), is a polite live region. */
-    announceTitle: Boolean = false,
 ) {
     val colors = PebblesTheme.spine.colors
     val type = PebblesTheme.spine.type
@@ -118,7 +116,6 @@ internal fun CardRecto(
         zone = zone,
         // The held card carries no mark: its page has the machine.
         marksVoice = false,
-        announceTitle = announceTitle,
         modifier = modifier.semantics { isTraversalGroup = true },
         people =
             if (line.named.isEmpty()) {
@@ -154,7 +151,7 @@ internal fun CardRecto(
                 null
             } else {
                 { cardU ->
-                    CardSlip(name = name, valence = moment.valence, spot = spot, u = cardU, announceTitle = announceTitle)
+                    CardSlip(name = name, valence = moment.valence, spot = spot, u = cardU)
                 }
             },
     )

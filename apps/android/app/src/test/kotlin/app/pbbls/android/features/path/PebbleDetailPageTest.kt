@@ -40,7 +40,9 @@ import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -162,7 +164,13 @@ class PebbleDetailPageTest {
 
     private fun cardBottom(): Dp = compose.onNodeWithTag(PEBBLE_CARD_TAG, useUnmergedTree = true).getUnclippedBoundsInRoot().bottom
 
-    private fun blockTop(): Dp = compose.onNodeWithTag(PEBBLE_BLOCK_TAG, useUnmergedTree = true).getUnclippedBoundsInRoot().top
+    /** The pebble's box: under a print the bare page's empty one is there too, first. */
+    private fun blockTop(): Dp =
+        compose
+            .onAllNodesWithTag(PEBBLE_BLOCK_TAG, useUnmergedTree = true)
+            .onLast()
+            .getUnclippedBoundsInRoot()
+            .top
 
     private fun topOf(matcher: SemanticsMatcher): Dp = compose.onAllNodes(matcher)[0].getUnclippedBoundsInRoot().top
 

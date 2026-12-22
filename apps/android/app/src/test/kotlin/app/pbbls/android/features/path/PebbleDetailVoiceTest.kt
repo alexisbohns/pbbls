@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.R
 import app.pbbls.android.core.data.HapticsPreference
@@ -288,7 +289,7 @@ class PebbleDetailVoiceTest {
     @Test
     fun `Make it a pebble stops it`() {
         play()
-        compose.onNodeWithText(app.getString(R.string.complete_cta)).performClick()
+        compose.onNodeWithText(app.getString(R.string.complete_cta)).performScrollTo().performClick()
         pass(1)
         assertEquals(VoicePlayerState.Ready, state)
     }

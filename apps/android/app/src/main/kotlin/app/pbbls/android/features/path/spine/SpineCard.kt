@@ -44,10 +44,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineBreak
@@ -259,8 +257,6 @@ internal fun SpineCardFace(
     slip: (@Composable (u: Dp) -> Unit)? = null,
     zone: ZoneId = ZoneId.systemDefault(),
     marksVoice: Boolean = true,
-    /** The title under the photo is a polite live region (a card just printed); with a slip, the slip takes its own. */
-    announceTitle: Boolean = false,
 ) {
     val colors = PebblesTheme.spine.colors
 
@@ -294,7 +290,6 @@ internal fun SpineCardFace(
                     slip = slip,
                     zone = zone,
                     marksVoice = marksVoice && moment.hasVoice,
-                    announceTitle = announceTitle,
                 )
             }
             if (leaf != null) {
@@ -322,7 +317,6 @@ private fun BoxScope.Print(
     slip: (@Composable (u: Dp) -> Unit)?,
     zone: ZoneId,
     marksVoice: Boolean,
-    announceTitle: Boolean,
 ) {
     val colors = PebblesTheme.spine.colors
     val type = PebblesTheme.spine.type
@@ -388,7 +382,6 @@ private fun BoxScope.Print(
                         modifier =
                             Modifier.fillMaxWidth().semantics {
                                 heading()
-                                if (announceTitle) liveRegion = LiveRegionMode.Polite
                             },
                     )
                 }

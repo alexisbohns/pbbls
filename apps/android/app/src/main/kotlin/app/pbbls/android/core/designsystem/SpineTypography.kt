@@ -152,7 +152,6 @@ object SpineTypography {
     val cardLockupSpan = ysabeau(10.sp, 650, 0.22f.em, features = SMALL_CAPS)
     val cardEmotion = ysabeau(20.sp, 400)
     val cardBandName = ysabeau(14.sp, 400, italic = true)
-    val placeBody = ysabeau(16.sp, 380, lineHeight = 24.sp)
 
     // The pebble block (iOS `SpineType`): a cell's label, its value, and a domain's name under its seal.
     val blockLabel = ysabeau(10.sp, 650, 0.18f.em, features = SMALL_CAPS)

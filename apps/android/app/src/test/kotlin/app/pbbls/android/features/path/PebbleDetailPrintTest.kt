@@ -2,6 +2,7 @@ package app.pbbls.android.features.path
 
 import android.app.Application
 import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -9,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -16,11 +18,13 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -78,6 +82,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -165,18 +170,76 @@ class PebbleDetailPrintTest {
         assertEquals(listOf(TapHaptic.SELECTION), haptics)
     }
 
-    /** The pebble's object says it arrived, once: a polite live region that goes after a second. */
+    /** With TalkBack on, focus moves to the block's stone, which says once that the pebble arrived. */
     @Test
-    fun `the landed object is a live region for a moment`() {
+    @Config(qualifiers = "fr-rFR-w390dp-h800dp-xhdpi")
+    fun `the landed block takes TalkBack to its stone and says so for a moment`() {
+        touchExploration()
         val vm = completedOnScreen()
+        compose.onNodeWithText("Émotion", substring = true, useUnmergedTree = true).assertExists()
         compose.mainClock.advanceTimeBy(PAST_THE_END_MS)
         assertLanded(vm)
-        compose.onNode(pageObject).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+
+        compose.onAllNodes(hasContentDescription("?", substring = true)).assertCountEquals(0)
+        val stone = compose.onNode(announced)
+        stone.assertIsFocused()
+        stone.assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        compose.onNode(pageObject).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
 
         compose.mainClock.advanceTimeBy(PAST_THE_HOLD_MS)
 
-        compose.onNode(pageObject).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
+        compose.onNode(announced).assertDoesNotExist()
+        compose.onAllNodes(liveRegion).assertCountEquals(0)
     }
+
+    /** Without TalkBack nothing is focused, so the page is not scrolled away from the object. */
+    @Test
+    fun `without TalkBack the landed block is said but takes no focus, and the page stays`() {
+        val vm = completedOnScreen()
+        compose.mainClock.advanceTimeBy(PAST_THE_END_MS)
+        assertLanded(vm)
+
+        compose.onNode(announced).assertExists()
+        compose.onAllNodes(isFocused()).assertCountEquals(0)
+        assertEquals(0f, scrolled(), 0f)
+    }
+
+    @Test
+    fun `a classic pebble's landing is said by the block, not by its title`() {
+        val vm = completedOnScreen(pebble = UiFixtures.momentPebble().copy(skin = "classic"))
+        compose.mainClock.advanceTimeBy(PAST_THE_END_MS)
+
+        assertFalse(vm.completing)
+        compose.onAllNodes(liveRegion).assertCountEquals(1)
+        compose.onNode(announced).assertExists()
+    }
+
+    @Test
+    fun `under reduced motion the landing is said the same way`() {
+        motion(0f)
+        val vm = completedOnScreen()
+        compose.mainClock.advanceTimeBy(FRAMES_MS)
+        assertLanded(vm)
+
+        compose.onNode(announced).assertExists()
+    }
+
+    private val liveRegion = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
+
+    /** The stone's cell while it says that the pebble arrived. */
+    private val announced
+        get() = hasContentDescription("${context.getString(R.string.pebble_block_announce)}. ", substring = true)
+
+    private fun touchExploration() {
+        shadowOf(context.getSystemService(AccessibilityManager::class.java)).setTouchExplorationEnabled(true)
+    }
+
+    private fun scrolled(): Float =
+        compose
+            .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.VerticalScrollAxisRange]
+            .value()
 
     /** A chosen `classic` carries no mark: nothing presses, and its words show once, on its card. */
     @Test
@@ -345,6 +408,7 @@ class PebbleDetailPrintTest {
 
         finish()
         assertLanded(vm)
+        compose.onNode(announced).assertExists()
         assertTrue(haptics.isEmpty())
     }
 

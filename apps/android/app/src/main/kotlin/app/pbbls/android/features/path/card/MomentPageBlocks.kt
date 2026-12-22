@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.designsystem.PebblesTheme
@@ -85,6 +86,8 @@ internal fun MomentPageBlocks(
  * the card's [width], centred. It carries the gap under the card and the page's foot itself, so the page at rest and the
  * print ([MarkPrint]) put them in the same place.
  *
+ * @param stoneFocus moves TalkBack to the block's stone when a completion lands; see [PebbleBlock].
+ * @param announce the stone cell says that the pebble arrived.
  * @param rows goes on the area above the box, which is empty with no rows: the page eases its growth there, so the box is
  *   pushed down rather than jumping.
  */
@@ -97,6 +100,8 @@ internal fun PebblePageBlocks(
     width: Dp,
     modifier: Modifier = Modifier,
     rows: Modifier = Modifier,
+    stoneFocus: FocusRequester? = null,
+    announce: Boolean = false,
 ) {
     Column(
         modifier
@@ -108,6 +113,14 @@ internal fun PebblePageBlocks(
         Box(rows.fillMaxWidth()) {
             MomentPageBlocks(detail, voice, isPebble = true, modifier = Modifier.padding(bottom = CardLayout.BLOCKS_GAP))
         }
-        PebbleBlock(PebbleBlockContent.of(detail.pebble), detail.pebble, palette, domains, width)
+        PebbleBlock(
+            content = PebbleBlockContent.of(detail.pebble),
+            pebble = detail.pebble,
+            palette = palette,
+            domains = domains,
+            width = width,
+            stoneFocus = stoneFocus,
+            announce = announce,
+        )
     }
 }
