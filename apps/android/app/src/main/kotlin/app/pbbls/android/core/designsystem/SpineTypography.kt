@@ -154,6 +154,11 @@ object SpineTypography {
     val cardBandName = ysabeau(14.sp, 400, italic = true)
     val placeBody = ysabeau(16.sp, 380, lineHeight = 24.sp)
 
+    // The pebble block (iOS `SpineType`): a cell's label, its value, and a domain's name under its seal.
+    val blockLabel = ysabeau(10.sp, 650, 0.18f.em, features = SMALL_CAPS)
+    val blockValue = ysabeau(13.sp, 400, italic = true)
+    val blockDomain = ysabeau(11.sp, 400, italic = true)
+
     /** The postmark ring: capitals (not small caps, too small at 4 px), sized by [RingFit]. */
     fun postmarkRing(sizeSp: Float) = ysabeau(sizeSp.sp, 650, features = LINING)
 }
