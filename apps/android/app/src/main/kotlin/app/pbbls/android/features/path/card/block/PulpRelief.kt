@@ -1,5 +1,7 @@
 package app.pbbls.android.features.path.card.block
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
@@ -106,6 +108,13 @@ internal fun Modifier.pulpHollow(
         val relief = Relief(shape, size, this, pulp.color(pulp.shade), pulp.color(pulp.lip), pulp.color(pulp.hollow))
         onDrawBehind { relief.draw(this) }
     }
+
+/** [pulpHollow], held across recompositions so its paths are built once per size. */
+@Composable
+internal fun Modifier.rememberPulpHollow(
+    shape: PulpShape,
+    pulp: PulpPalette,
+): Modifier = then(remember(shape, pulp) { Modifier.pulpHollow(shape, pulp) })
 
 /**
  * The block's raised slab behind its content: a soft static drop shadow, the pulp face with the lip on its top and left

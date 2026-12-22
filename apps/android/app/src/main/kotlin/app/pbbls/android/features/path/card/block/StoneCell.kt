@@ -38,7 +38,7 @@ internal fun StoneCell(
 ) {
     Box(modifier, contentAlignment = Alignment.Center) {
         Box(
-            Modifier.size(PebbleBlockLayout.oval(column)).pulpHollow(PulpShape.OVAL, pulp),
+            Modifier.size(PebbleBlockLayout.oval(column)).rememberPulpHollow(PulpShape.OVAL, pulp),
             contentAlignment = Alignment.Center,
         ) {
             val valence = content.valence

@@ -25,7 +25,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.designsystem.SpineTypography
@@ -43,15 +42,12 @@ import kotlin.math.roundToInt
 private val LABEL_TO_SEALS = 6.dp
 private val SEALS_TO_NAMES = 3.dp
 private val NAMES_GAP = 4.dp
-private val LIST_GAP = 8.dp
-private val LIST_HOLLOW_GAP = 6.dp
+private val LIST_GAP = 6.dp
+private val LIST_HOLLOW_GAP = 8.dp
 
 /** How far a word may shrink under its seal before the seals stand in a list, and beside one before it goes under. */
 private const val ROW_SHRINK = 0.8f
-private const val LIST_SHRINK = 0.6f
-
-/** Room kept when a name is scaled down: text does not scale to the exact pixel. */
-private const val FIT_MARGIN = 0.98f
+private const val LIST_SHRINK = SHRINK_FLOOR
 
 /** One domain's name measured: its words, their widths in px, and the space between two. */
 private class MeasuredName(
@@ -87,18 +83,13 @@ private fun measure(
     return MeasuredName(domain, words, words.map(::width), width("n n") - width("nn"))
 }
 
-/** The widest a name's room lets it be set: its own size, or smaller until its widest word fits [room]. */
-internal fun fit(
-    room: Float,
-    widest: Float,
-): Float = if (widest <= room || widest == 0f) 1f else room * FIT_MARGIN / widest
-
 /**
  * The block's domains cell: its label, then one round hollow per domain in a row of three thirds, a wax seal in each and
  * the domain's name centred under it. A name breaks only between its words; a word too wide for its room scales down to
  * 0.8, and the names share the cell's width ([SealNames]). From [PebbleBlockLayout.FIGURES_UNDER_AT_FONT_SCALE], or
  * when a word would not fit even so, the seals stand in a list, each name beside its seal (under it when it must), so
- * no word is ever cut or split.
+ * no word is ever cut. Where iOS keeps the row and ends such a word with an ellipsis, never truncating wins here. A word
+ * too wide even for the cell is set no smaller than [SHRINK_FLOOR], and breaks.
  *
  * The empty block shows three blind hollows under its question, and so does a pebble whose domains have not arrived.
  * The names' area is at least a question's line tall, so the empty box stands as tall as the filled one.
@@ -171,7 +162,7 @@ private fun SealHollow(
     Spacer(
         Modifier
             .size(PebbleBlockLayout.SEAL_HOLLOW)
-            .pulpHollow(PulpShape.ROUND, pulp)
+            .rememberPulpHollow(PulpShape.ROUND, pulp)
             .drawBehind {
                 seal?.let { drawImage(it, topLeft = Offset((size.width - it.width) / 2, (size.height - it.height) / 2)) }
             },
@@ -185,17 +176,16 @@ private fun DomainName(
     scale: Float,
     align: TextAlign,
     pulp: PulpPalette,
+    mayBreak: Boolean = false,
 ) {
-    val density = LocalDensity.current
-    val scaled = if (scale < 1f) Density(density.density * scale, density.fontScale) else density
-    CompositionLocalProvider(LocalDensity provides scaled) {
+    CompositionLocalProvider(LocalDensity provides LocalDensity.current.shrunk(scale)) {
         Text(
             text = text,
             style = SpineTypography.blockDomain,
             color = pulp.color(pulp.ink),
             textAlign = align,
-            // The breaks are the string's own, between words.
-            softWrap = false,
+            // The breaks are the string's own, between words, unless one word cannot fit at all.
+            softWrap = mayBreak,
             overflow = TextOverflow.Visible,
         )
     }
@@ -259,10 +249,11 @@ private fun SealList(
                         DomainName(name.broken(beside, scale), scale, TextAlign.Start, pulp)
                     }
                 } else {
-                    val under = fit(widthPx.toFloat(), name.widest)
+                    val needed = fit(widthPx.toFloat(), name.widest)
+                    val under = maxOf(needed, SHRINK_FLOOR)
                     Column {
                         SealHollow(name.domain, references, pulp)
-                        DomainName(name.broken(widthPx.toFloat(), under), under, TextAlign.Start, pulp)
+                        DomainName(name.broken(widthPx.toFloat(), under), under, TextAlign.Start, pulp, mayBreak = needed < under)
                     }
                 }
             }

@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -100,11 +101,15 @@ internal fun PebbleBlock(
     val density = LocalDensity.current
     val widthPx = with(density) { width.roundToPx() }
     val gapPx = with(density) { PebbleBlockLayout.GAP.roundToPx() }
-    // Two equal columns between three gaps.
-    val columnPx = ((widthPx - gapPx * 3) / 2).coerceAtLeast(0)
+    // Whole pixels, so the two columns and their gaps never pass the box.
+    val columnPx = with(density) { PebbleBlockLayout.column(width).toPx().toInt() }
+    // A pane too narrow for a box draws none.
+    if (columnPx <= 0) return
     val column = with(density) { columnPx.toDp() }
     val inside = column - PebbleBlockLayout.CELL_PADDING * 2
     val band = rememberBandForm(inside)
+    // Held, so a recomposition (the reference domains landing) does not build the slab and its blur again.
+    val slab = remember(pulp, grain, night) { Modifier.pulpSlab(pulp, grain, night) }
     val latestTap by rememberUpdatedState(onEmptyTap)
     val tapToFill =
         if (content.isEmpty && onEmptyTap != null) {
@@ -153,7 +158,7 @@ internal fun PebbleBlock(
                 .testTag(PEBBLE_BLOCK_TAG)
                 .semantics { isTraversalGroup = true }
                 .then(tapToFill)
-                .pulpSlab(pulp, grain, night),
+                .then(slab),
     ) { measurables, _ ->
         val parts = measurables.associateBy(Measurable::layoutId)
         val under = band.under
@@ -309,9 +314,9 @@ private fun CellShell(
                 contentDescription = said
                 traversalIndex = cell.ordinal.toFloat()
                 if (announce) liveRegion = LiveRegionMode.Polite
-            }.pulpHollow(PulpShape.CELL, pulp),
+            }.rememberPulpHollow(PulpShape.CELL, pulp),
     )
 }
 
 /** Contents resting in a cell: its shell reads for it. */
-private fun Modifier.silent(part: Part): Modifier = layoutId(part).clearAndSetSemantics { }
+private fun Modifier.silent(part: Part): Modifier = layoutId(part).clearAndSetSemantics { testTag = part.name }
