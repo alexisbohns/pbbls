@@ -609,9 +609,9 @@
     <!-- Optional section (collection). -->
     <string name="create_optional_header">Optional</string>
     <!-- Valence polarity + size-group labels (3×3 picker). -->
-    <string name="valence_highlight">Highlight</string>
+    <string name="valence_highlight">Positive</string>
     <string name="valence_neutral">Neutral</string>
-    <string name="valence_lowlight">Lowlight</string>
+    <string name="valence_lowlight">Negative</string>
     <string name="valence_group_small_name">Day event</string>
     <string name="valence_group_medium_name">Week event</string>
     <string name="valence_group_large_name">Month event</string>
@@ -620,7 +620,7 @@
     <string name="valence_group_large_desc">This moment impacted my whole month</string>
     <!-- The lockup under the valence fan: the polarity word in the hand font over the span it covers.
          Two separate strings rather than one sentence because each line is typeset differently, and
-         because a translator needs to move them independently. Lowlight and highlight reuse the
+         because a translator needs to move them independently. Negative and positive reuse the
          polarity labels above, and so does neutral since "moment" now names what a pebble is made from. -->
     <string name="valence_headline_neutral">Neutral</string>
     <string name="valence_span_day">OF MY DAY</string>
@@ -633,7 +633,7 @@
     <string name="valence_ghost_prompt">Swipe or tap to choose</string>
     <string name="valence_help_link">How to read this</string>
     <string name="valence_help_line_1">Two questions, one stone.</string>
-    <string name="valence_help_line_2">Left to right: lowlight, neutral, highlight.</string>
+    <string name="valence_help_line_2">Left to right: negative, neutral, positive.</string>
     <string name="valence_help_line_3">Bottom to top: did it fill your day, your week, your month? Bigger moment, bigger stone.</string>
     <string name="valence_help_line_4">No wrong stone. You can change it later.</string>
     <string name="valence_help_got_it">Got it</string>
@@ -646,7 +646,7 @@
     <string name="card_turn_action_to_pebble">Turn over to your pebble</string>
     <string name="card_turn_action_to_moment">Turn over to the moment</string>
     <string name="card_verso_heading">Your pebble</string>
-    <!-- The verso's lockup, read once: the heading, the valence word, its span ("Your pebble. Highlight of my month"). -->
+    <!-- The verso's lockup, read once: the heading, the valence word, its span ("Your pebble. Positive of my month"). -->
     <string name="card_verso_heading_a11y">%1$s. %2$s %3$s</string>
     <!-- The recto's dateline read with the emotion, so the emotion follows the date. -->
     <string name="card_dateline_emotion_a11y">%1$s. %2$s</string>
@@ -1137,7 +1137,7 @@
     <string name="achievements_ceremony_domains_title">Every domain</string>
     <string name="achievements_ceremony_domains_body">Every part of your life has a pebble in it.</string>
     <string name="achievements_ceremony_six_firsts_title">The six firsts</string>
-    <string name="achievements_ceremony_six_firsts_body">Small, medium and large; lowlight, neutral and highlight.</string>
+    <string name="achievements_ceremony_six_firsts_body">Small, medium and large; negative, neutral and positive.</string>
     <string name="achievements_ceremony_error">Couldn\'t open the ceremony. Please try again.</string>
     <string name="achievements_error_title">Couldn\'t load your achievements</string>
     <string name="achievements_error_body">Check your connection and try again.</string>
