@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pbbls.android.R
 import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.core.data.DayTagStyle
 import app.pbbls.android.core.data.DayView
 import app.pbbls.android.core.data.DisplayPreferences
 import app.pbbls.android.core.data.HapticsPreference
@@ -213,6 +214,9 @@ class PathViewModel
          * like [hapticsOn], so a change in Settings applies at once.
          */
         val pathLayout: PathLayout get() = pathPreferences.layout
+
+        /** The material of each day's tag on the open Path (Settings → Path), read like [pathLayout]. */
+        val dayTagStyle: DayTagStyle get() = pathPreferences.dayTagStyle
 
         private var entries: List<WeekRollEntry> = emptyList()
 

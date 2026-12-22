@@ -343,6 +343,12 @@
     <string name="settings_path_layout">Layout</string>
     <string name="settings_path_layout_rail">With the rail</string>
     <string name="settings_path_layout_open">Without the rail</string>
+    <string name="settings_path_day_labels">Day labels</string>
+    <string name="settings_path_day_embossed">Embossed tape</string>
+    <string name="settings_path_day_typed">Typed strip</string>
+    <string name="settings_path_day_corners">Photo corners</string>
+    <string name="settings_path_day_masking">Masking tape</string>
+    <string name="settings_path_footer">How each day is labelled on the Path, on this phone.</string>
     <string name="settings_haptics_section">Haptics</string>
     <string name="settings_haptics_vibrations">Vibrations</string>
     <string name="settings_haptics_footer">Every vibration in Pebbles, on this phone.</string>

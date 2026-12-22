@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pbbls.android.R
 import app.pbbls.android.core.common.JourneyTags
+import app.pbbls.android.core.data.DayTagStyle
 import app.pbbls.android.core.data.DayView
 import app.pbbls.android.core.data.LocalEmotionPaletteService
 import app.pbbls.android.core.data.LocalReferenceDataService
@@ -186,6 +187,7 @@ fun PathScreen(
                         onCreatePebble = onCreatePebble,
                         // Read at each draw, so a change in Settings applies at once, with no restart.
                         layout = viewModel.pathLayout,
+                        dayTag = viewModel.dayTagStyle,
                         // The timeline alone is capped (#855): the FAB below
                         // stays anchored to the window's bottom-end corner.
                         modifier = Modifier.readableWidth(),
@@ -270,6 +272,7 @@ fun PathScreen(
  * @param ratioOverride preview-only: a primed ratio by storage prefix, so a
  *   render never waits on a probe. Production passes nothing.
  * @param layout the rail, or the open Path: how each week is drawn (Settings → Path). [PathScreen] always passes the real one.
+ * @param dayTag the material of each day's tag on the open Path, passed the same way.
  */
 @Composable
 fun PathContent(
@@ -295,6 +298,7 @@ fun PathContent(
     onCreatePebble: () -> Unit = {},
     ratioOverride: ((String) -> Float?)? = null,
     layout: PathLayout = PathLayout.RAIL,
+    dayTag: DayTagStyle = DayTagStyle.EMBOSSED,
 ) {
     val pages = remember(stripItems) { PathPages.pages(stripItems) }
     val weeks = remember(entries) { entries.associateBy { it.weekStart } }
@@ -397,6 +401,7 @@ fun PathContent(
                         ratioOverride = ratioOverride,
                         hapticsOn = hapticsOn,
                         layout = layout,
+                        dayTag = dayTag,
                         settled = { pagerState.settledPage == index && !pagerState.isScrollInProgress },
                     )
                 }
