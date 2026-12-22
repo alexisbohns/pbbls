@@ -736,6 +736,51 @@ async function probeFunction(
 }
 
 // ---------------------------------------------------------------------------
+// moments: one writer
+// ---------------------------------------------------------------------------
+// probeTable forges rows as the owner's. This is the other half: rows honestly
+// signed by the stranger, on the owner's moment. Each refusal is paired with the
+// same write on the stranger's own moment, which must succeed.
+
+async function probeMomentOwnership(b: TestUser) {
+  const theirs = ctx.get("moment");
+  const emotion = ctx.get("emotion");
+  if (theirs === undefined || emotion === undefined) {
+    check("moments: the seed left a moment to probe", false, "no moment or emotion in the fixture context");
+    return;
+  }
+  const mine = await must("save_moment (stranger)", rpc(b.client, "save_moment", { payload: { name: `own ${runId}` } }));
+  if (typeof mine !== "string") throw new Error("save_moment (stranger) returned no id");
+  const rows: Array<[string, Record<string, unknown>]> = [
+    ["pebbles", { user_id: b.id, emotion_id: emotion, intensity: 1, positiveness: 0, visibility: "public" }],
+    ["snaps", { user_id: b.id, storage_path: `${b.id}/${crypto.randomUUID()}` }],
+  ];
+  for (const [table, row] of rows) {
+    const onTheirs = await b.client.from(table).insert({ ...row, moment_id: theirs });
+    check(`${table}: a stranger's own row on the owner's moment is denied`, denied(onTheirs.error), onTheirs.error?.message ?? "inserted");
+
+    const id = crypto.randomUUID();
+    const onMine = await b.client.from(table).insert({ ...row, id, moment_id: mine });
+    check(`${table}: the same row on their own moment is accepted`, onMine.error === null, onMine.error?.message);
+
+    const moved = await b.client.from(table).update({ moment_id: theirs }).eq("id", id);
+    check(`${table}: moving a row onto the owner's moment is denied`, denied(moved.error), moved.error?.message ?? "moved");
+  }
+
+  // The readers hold on their own: a mismatched row written past RLS opens nothing.
+  const stray = crypto.randomUUID();
+  await sql(
+    `insert into public.pebbles (id, user_id, moment_id, emotion_id, intensity, positiveness, visibility)
+     values (${literal(stray)}, ${literal(b.id)}, ${literal(theirs)}, ${literal(emotion)}, 1, 0, 'public')`,
+  );
+  const link = await rpc(anon, "get_shared_pebble", { p_pebble_id: stray });
+  check("get_shared_pebble: a pebble that is not the moment owner's answers null", link.error === null && link.data === null, link.error?.message);
+  const seen = await b.client.from("moments").select("id").eq("id", theirs);
+  check("moments: a pebble that is not the owner's opens nothing", seen.error === null && rowsOf(seen.data) === 0, seen.error?.message);
+  await sql(`delete from public.pebbles where id = ${literal(stray)}`);
+}
+
+// ---------------------------------------------------------------------------
 // storage: pebbles-voice
 // ---------------------------------------------------------------------------
 // The file is as private as the row: no one but its author reaches it, not a
@@ -943,6 +988,7 @@ try {
       const row = byKey.get(`function:${k}`);
       if (row) await probeFunction(k, row, e, b, tablesByName);
     }
+    await probeMomentOwnership(b);
     await probeVoiceStorage(a, [...actors, { label: "connection", client: c.client }], c);
     if (unwitnessed.length > 0) {
       console.log(`Unwitnessed (no seedable row; only the blanket read is probed): ${unwitnessed.join(", ")}`);
