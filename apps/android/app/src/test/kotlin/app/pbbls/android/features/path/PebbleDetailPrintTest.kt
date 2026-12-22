@@ -250,6 +250,19 @@ class PebbleDetailPrintTest {
         compose.onRoot().performTouchInput { up() }
     }
 
+    @Test
+    fun `the page scrolls again once the print has landed`() {
+        val vm = completedOnScreen(description = LONG_DESCRIPTION)
+        finish()
+        assertLanded(vm)
+        val before = objectTop()
+
+        compose.onRoot().performTouchInput { swipeUp() }
+        compose.waitForIdle()
+
+        assertTrue("the page stayed put after the print", objectTop() < before)
+    }
+
     /** Sharing sits with the menu, off while the mark prints (iOS: Share is in the disabled menu). */
     @Test
     fun `share is off while the mark prints`() {
