@@ -222,8 +222,9 @@ class PathViewModel
 
         /**
          * The materials the loaded weeks' models draw (`MomentObjects.grains`, proposals included): empty for a Path of stored
-         * `classic` cards. The day tags' are not among them ([dayTagGrains]), though their tile is made with these. Made once the weeks load or change, never at a composition; the tiles for a kind it gains are made
-         * on [defaultDispatcher].
+         * `classic` cards. The day tags' are not among them ([dayTagGrains]), though their tile is made with these. Made
+         * once the weeks load or change, never at a composition; the tiles for a kind it gains are made on
+         * [defaultDispatcher].
          */
         @Volatile
         var objectGrains: Set<ObjectGrain> = emptySet()

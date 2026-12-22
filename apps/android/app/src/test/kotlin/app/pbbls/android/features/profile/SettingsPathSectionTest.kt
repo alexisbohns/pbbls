@@ -24,6 +24,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -133,12 +134,22 @@ class SettingsPathSectionTest {
     }
 
     @Test
+    fun `the chosen label is still chosen after a trip to the rail`() {
+        host()
+        compose.onNodeWithText("Typed strip").performClick()
+        compose.onNodeWithText("With the rail").performClick()
+        compose.onNodeWithText("Typed strip").assertDoesNotExist()
+        compose.onNodeWithText("Without the rail").performClick()
+        compose.onNodeWithText("Typed strip").assertIsSelected()
+    }
+
+    @Test
     fun `each row is one radio for TalkBack`() {
         host()
         names.forEach { name ->
             compose.onNodeWithText(name).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
             compose
-                .onNode(hasAnyAncestor(hasText(name)) and hasClickAction(), useUnmergedTree = true)
+                .onNode(hasAnyAncestor(isSelectable() and hasAnyDescendant(hasText(name))) and hasClickAction(), useUnmergedTree = true)
                 .assertDoesNotExist()
         }
     }

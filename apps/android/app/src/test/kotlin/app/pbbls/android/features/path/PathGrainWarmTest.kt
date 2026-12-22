@@ -182,6 +182,32 @@ class PathGrainWarmTest {
             assertEquals("the weeks' tiles were made before the rows were shown", listOf(0), missingAtFirstContent)
         }
 
+    /** The first content waits for the day tag's tile too, not only the models': the preferences' own warm-up may lag. */
+    @Test
+    fun `the first publish finds the day tag's tile made`() =
+        runTest {
+            val held = mutableListOf<Runnable>()
+            val holding =
+                object : CoroutineDispatcher() {
+                    override fun dispatch(
+                        context: CoroutineContext,
+                        block: Runnable,
+                    ) {
+                        held += block
+                    }
+                }
+            val viewModel = viewModel(listOf(classicCard("a")), defaultDispatcher = holding)
+            runCurrent()
+            assertEquals("the preferences' warm-up, then the load's", 2, held.size)
+
+            // The load's alone: the preferences' warm-up stays held.
+            held.last().run()
+            runCurrent()
+
+            assertTrue(viewModel.uiState.value is PathUiState.Content)
+            assertEquals(emptyList<Any>(), ObjectGrainTiles.missing(setOf(ObjectGrain.PLASTIC)))
+        }
+
     @Test
     fun `a warm-up that never ends still publishes`() =
         runTest {
