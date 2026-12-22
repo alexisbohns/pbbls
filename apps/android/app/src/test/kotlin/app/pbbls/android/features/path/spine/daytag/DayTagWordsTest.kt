@@ -66,4 +66,19 @@ class DayTagWordsTest {
         assertEquals(listOf("👩‍👩‍👧"), DayTagWords.letters("👩‍👩‍👧"))
         assertEquals(emptyList<String>(), DayTagWords.letters(""))
     }
+
+    @Test
+    fun `an Arabic word is one run, its letters joined`() {
+        // "الاثنين ١٤": set letter by letter, it would come out unjoined and back to front.
+        val day = "\u0627\u0644\u0627\u062B\u0646\u064A\u0646 \u0661\u0664"
+        assertEquals(listOf(day), DayTagWords.letters(day))
+        assertEquals(day, DayTagWords.capitalizedFirst(day, Locale.forLanguageTag("ar")))
+    }
+
+    @Test
+    fun `a Hebrew word is one run`() {
+        // "יום שני, 14"
+        val day = "\u05D9\u05D5\u05DD \u05E9\u05E0\u05D9, 14"
+        assertEquals(listOf(day), DayTagWords.letters(day))
+    }
 }

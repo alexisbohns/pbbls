@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -31,15 +32,18 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import app.pbbls.android.core.data.DayTagStyle
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.core.designsystem.objects.DayTagType
 import app.pbbls.android.features.path.objects.forms.ObjectInsets
 import app.pbbls.android.features.path.objects.logic.ObjectGrain
 import app.pbbls.android.features.path.spine.DayLine
@@ -62,6 +66,9 @@ import kotlin.math.sin
 
 private const val HOST = "host"
 private const val COLUMN = "column"
+
+/** The side pads of the tags that set their letters apart, in ems of the face. */
+private val PADS = mapOf(DayTagStyle.EMBOSSED to 0.8f, DayTagStyle.TYPED to 0.95f)
 
 /** A Monday, and the longest French weekday with two digits. */
 private val MONDAY: LocalDate = LocalDate.of(2026, 12, 14)
@@ -295,6 +302,61 @@ class DayTagTest {
             if (whole.endInclusive - whole.start > 560) longer++
         }
         assertTrue("some tape is longer than a 280 dp column", longer > 0)
+    }
+
+    @Test
+    @Config(qualifiers = "ar-w393dp-h800dp-xhdpi")
+    fun `an Arabic day is drawn whole, as one run`() = assertDrawnAsOneRun()
+
+    @Test
+    @Config(qualifiers = "iw-w393dp-h800dp-xhdpi")
+    fun `a Hebrew day is drawn whole, as one run`() = assertDrawnAsOneRun()
+
+    /** The two tags that set letters apart: as wide as the whole word and their pads, with the ink inside them. */
+    private fun assertDrawnAsOneRun() {
+        val advances = mutableMapOf<DayTagStyle, Float>()
+        compose.setContent {
+            val measurer = rememberTextMeasurer()
+            val locale = LocalConfiguration.current.locales[0]
+            PebblesTheme {
+                PebblesTestHarness {
+                    for (each in PADS.keys) {
+                        val face = DayTagType.textStyle(each, 1f).copy(letterSpacing = 0.em)
+                        advances[each] = measurer.line(DayTagWords.words(each, MONDAY, locale), face).advance
+                    }
+                    Box(
+                        Modifier
+                            .testTag(HOST)
+                            .width(320.dp)
+                            .background(Color.White)
+                            .padding(vertical = 16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        key(style) { DayTag(MONDAY, style) }
+                    }
+                }
+            }
+        }
+        for ((each, pad) in PADS) {
+            style = each
+            val pixels = image().toPixelMap()
+            val tag = bounds()
+            val em = DayTagType.size(each, 1f).value
+            // One run: letters set apart would add the die's pitch between each two, and lose the joins.
+            assertEquals("$each is as wide as its word", advances.getValue(each) / 2 + 2 * pad * em, tag.width.value, 1.5f)
+            // Short of the ends, which are cut on a slant and show the white page.
+            val cut = (em / 4).dp
+            val inked =
+                (px(tag.left + cut, pixels.width) until px(tag.right - cut, pixels.width)).filter { x ->
+                    (px(tag.top + tag.height * 0.3f, pixels.height) until px(tag.top + tag.height * 0.7f, pixels.height)).any { y ->
+                        val light = pixels[x, y].luminance()
+                        if (each == DayTagStyle.EMBOSSED) light > 0.75f else light < 0.2f
+                    }
+                }
+            assertTrue("$each drew no letters", inked.isNotEmpty())
+            assertTrue("$each starts in its pad", inked.first() / 2f > tag.left.value + pad * em / 2)
+            assertTrue("$each ends in its pad", inked.last() / 2f < tag.right.value - pad * em / 2)
+        }
     }
 
     /** The luminance of every pixel between two places, in dp of the root, which the host starts at (xhdpi: two px each). */
