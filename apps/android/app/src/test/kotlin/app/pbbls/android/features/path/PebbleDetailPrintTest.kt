@@ -5,7 +5,6 @@ import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -50,7 +49,6 @@ import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.data.voice.VoiceFileStore
 import app.pbbls.android.core.data.voice.VoicePlayerState
 import app.pbbls.android.core.designsystem.PebblesTheme
-import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.GlyphStroke
 import app.pbbls.android.core.model.MomentPebble
@@ -92,12 +90,12 @@ import org.robolectric.annotation.Config
 /**
  * The completion on the read page (moment objects, iOS `MarkPrint`), on the test clock and on semantics alone: the refresh
  * that brings a bare moment's pebble keeps the object in place, silent and untouchable, while the mark prints onto it, and
- * the page lands on the pebble, recto up, and the ViewModel is told it was shown; with one tick at the press, none for
+ * the page lands on the pebble, face up, and the ViewModel is told it was shown; with one tick at the press, none for
  * `classic`, under reduced motion or in a crossfade; into an object first brought into view from under the fold; and after
  * leaving mid-print and coming back.
  *
  * Robolectric's legacy graphics on purpose, with no `@GraphicsMode(NATIVE)`: drawn natively, a print (frames still
- * rendering when a test ended) blanked a later pixel test in the same JVM (`DomainPostmarkPixelTest`), even with the last
+ * rendering when a test ended) blanked a later pixel test in the same JVM (a postmark pixel test, since removed), even with the last
  * frame flushed. Nothing here reads a pixel.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -141,14 +139,12 @@ class PebbleDetailPrintTest {
     }
 
     private val cta get() = context.getString(R.string.complete_cta)
-    private val versoHeading
-        get() = hasContentDescription(context.getString(R.string.card_verso_heading), substring = true) and isHeading()
     private val isImage = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Image)
     private val pageObject get() = isHeading() and isImage
 
     /** Reduced motion: straight to the end state, with nothing felt. */
     @Test
-    fun `under reduced motion the pebble is there at once, recto up, with no tick`() {
+    fun `under reduced motion the pebble is there at once, face up, with no tick`() {
         motion(0f)
         val vm = completedOnScreen()
         compose.mainClock.advanceTimeBy(FRAMES_MS)
@@ -159,7 +155,7 @@ class PebbleDetailPrintTest {
 
     /** Past the press (720 ms), short of the landing (1200 ms): a print, not a 250 ms crossfade, is still running. */
     @Test
-    fun `the mark prints through the press, ticks once and lands recto up`() {
+    fun `the mark prints through the press, ticks once and lands face up`() {
         val vm = completedOnScreen()
         compose.mainClock.advanceTimeBy(BEFORE_THE_PRESS_MS)
         assertPrinting(vm)
@@ -385,20 +381,6 @@ class PebbleDetailPrintTest {
         compose.onNode(share).assertIsEnabled()
     }
 
-    /** Opened on the verso by the stone, the print lands recto up all the same; the next press turns the card. */
-    @Test
-    fun `a page asked for the verso lands recto up, and a new press turns it`() {
-        var request by mutableIntStateOf(0)
-        val vm = completedOnScreen(face = { CardFace.VERSO }, faceRequest = { request })
-        finish()
-        assertLanded(vm)
-
-        compose.runOnIdle { request = 1 }
-        compose.waitForIdle()
-
-        compose.onNode(versoHeading).assertExists()
-    }
-
     /** The object's top: the unsealed one, first of the two, read in the unmerged tree as the print is silent. */
     private fun objectTop(): Float =
         compose
@@ -520,8 +502,6 @@ class PebbleDetailPrintTest {
         voice: VoiceNote? = null,
         pebble: MomentPebble = UiFixtures.momentPebble(),
         readToTheCall: Boolean = false,
-        face: () -> CardFace = { CardFace.RECTO },
-        faceRequest: () -> Int = { 0 },
         onComplete: () -> Unit = {},
         host: @Composable (@Composable () -> Unit) -> Unit = { it() },
         /** Run on the page at rest, just before the pebble arrives. */
@@ -550,8 +530,6 @@ class PebbleDetailPrintTest {
                         PebbleDetailScreen(
                             momentId = "m1",
                             viewModel = vm,
-                            requestedFace = face(),
-                            faceRequest = faceRequest(),
                             onCompleteRequested = onComplete,
                             haptics = { haptics += it },
                         )
@@ -609,12 +587,11 @@ class PebbleDetailPrintTest {
         compose.onNode(pageObject).assertDoesNotExist()
     }
 
-    /** The pebble at rest, recto up: its object is read, its verso is not, and the bare page's call is gone. */
+    /** The pebble at rest: its object is read, and the bare place is gone. */
     private fun assertLanded(vm: PebbleDetailViewModel) {
         assertFalse(vm.completing)
         compose.onNodeWithTag(MARK_PRINT_TAG).assertDoesNotExist()
         compose.onNodeWithText(cta).assertDoesNotExist()
-        compose.onNode(versoHeading).assertDoesNotExist()
         compose.onNode(pageObject).assertExists()
     }
 

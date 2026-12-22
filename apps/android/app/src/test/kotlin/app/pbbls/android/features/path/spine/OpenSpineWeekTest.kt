@@ -45,7 +45,6 @@ import app.pbbls.android.SpineFixtureWeek
 import app.pbbls.android.core.common.JourneyTags
 import app.pbbls.android.core.data.PathLayout
 import app.pbbls.android.core.designsystem.PebblesTheme
-import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.WeekRollEntry
 import app.pbbls.android.features.path.spine.logic.OpenLayout
@@ -84,7 +83,7 @@ class OpenSpineWeekTest {
     val compose = createComposeRule()
 
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
-    private val opened = mutableListOf<Pair<String?, CardFace>>()
+    private val opened = mutableListOf<String?>()
     private var layout by mutableStateOf(PathLayout.OPEN)
     private lateinit var listState: LazyListState
 
@@ -107,7 +106,7 @@ class OpenSpineWeekTest {
                                 soulsById = SpineFixtureWeek.soulsById,
                                 paletteFor = SpineFixtureWeek.palettes,
                                 aspect = null,
-                                onOpen = { moment, face -> opened += moment.name to face },
+                                onOpen = { moment -> opened += moment.name },
                                 onRequestDelete = {},
                                 wrap = SpineFixtureWeek.wrap(live = false),
                                 lookups = SpineFixtureWeek.lookups,
@@ -196,12 +195,12 @@ class OpenSpineWeekTest {
     }
 
     @Test
-    fun `a tap on a slot opens its recto with the moment, which is what the Path seeds the page from`() {
+    fun `a tap on a slot opens with the moment, which is what the Path seeds the page from`() {
         show()
         scrollTo(slotOf(FLAG_MARCH))
         compose.onNode(slotOf(FLAG_MARCH)).performClick()
         compose.waitForIdle()
-        assertEquals(listOf<Pair<String?, CardFace>>(FLAG_MARCH to CardFace.RECTO), opened)
+        assertEquals(listOf<String?>(FLAG_MARCH), opened)
     }
 
     /** Presses [name] from the contents sheet and lets the scrolls and the wait run. */
@@ -323,7 +322,7 @@ class OpenSpineWeekTest {
                                     soulsById = SpineFixtureWeek.soulsById,
                                     paletteFor = SpineFixtureWeek.palettes,
                                     aspect = null,
-                                    onOpen = { _, _ -> },
+                                    onOpen = {},
                                     onRequestDelete = {},
                                     wrap = SpineFixtureWeek.wrap(live = false),
                                     lookups = SpineFixtureWeek.lookups,

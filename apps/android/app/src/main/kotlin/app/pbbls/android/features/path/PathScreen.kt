@@ -41,7 +41,6 @@ import app.pbbls.android.core.data.rememberTapHaptics
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.readableWidth
 import app.pbbls.android.core.designsystem.rememberReduceMotion
-import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.EmotionFamilies
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.MomentDeleteChoice
@@ -95,7 +94,7 @@ import java.time.YearMonth
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PathScreen(
-    onOpenDetail: (String, CardFace) -> Unit,
+    onOpenDetail: (String) -> Unit,
     onCreatePebble: () -> Unit,
     modifier: Modifier = Modifier,
     onDeleteConfirmed: (momentId: String) -> Unit = {},
@@ -178,10 +177,10 @@ fun PathScreen(
                         introLedger = viewModel.introLedger,
                         // Read at each vibration, so a change in Settings applies at once (#1242 D23).
                         hapticsOn = { viewModel.hapticsOn },
-                        onPebbleTap = { moment, face ->
-                            // The card's press flies; the stone's verso opens in place, with nothing to land.
-                            if (face == CardFace.RECTO) viewModel.seed(moment)
-                            onOpenDetail(moment.id, face)
+                        onPebbleTap = { moment ->
+                            // Seeded first, so the page draws the object that flies to it from its first frame.
+                            viewModel.seed(moment)
+                            onOpenDetail(moment.id)
                         },
                         onPebbleDelete = viewModel::requestDelete,
                         onCreatePebble = onCreatePebble,
@@ -293,7 +292,7 @@ fun PathContent(
     aspect: SnapAspectCache? = null,
     introLedger: IntroLedger? = null,
     tapHaptics: (TapHaptic) -> Unit = rememberTapHaptics(hapticsOn),
-    onPebbleTap: (PathMoment, CardFace) -> Unit = { _, _ -> },
+    onPebbleTap: (PathMoment) -> Unit = {},
     onPebbleDelete: (PathMoment) -> Unit = {},
     onCreatePebble: () -> Unit = {},
     ratioOverride: ((String) -> Float?)? = null,
@@ -416,7 +415,7 @@ fun PathContent(
                             dayView = dayView,
                             onDayView = onDayView,
                             onWeek = { onFocusChange(PathPage.Week(it)) },
-                            onOpen = { moment -> onPebbleTap(moment, CardFace.RECTO) },
+                            onOpen = onPebbleTap,
                             modifier = Modifier.fillMaxSize(),
                             intro = intro,
                             focused = pagerState.settledPage == index,

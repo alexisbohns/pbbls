@@ -49,11 +49,11 @@ import kotlin.math.sqrt
 
 /**
  * The pebble as a post office's date stamp: an outer and an inner ring, the emotion's name ringing between them
- * ([RingFits], as the domains' postmarks), the pebble's ink stamp at the centre, and the date across the lower third
+ * ([RingFits]), the pebble's ink stamp at the centre, and the date across the lower third
  * between two hairlines with the time below, struck slightly askew (port of iOS `PebblePostmark`). The four signs are
  * the centre's (`PebbleInkStamp`); the ring and the band are in the palette's spot ink.
  *
- * Laid out at [CardLayout.POSTMARK_DIAMETER] (72 units) and scaled to [diameter], so the ring's fit is the domains' own;
+ * Laid out at [CardLayout.POSTMARK_DIAMETER] (72 units) and scaled to [diameter], so the ring's fit is that of a stamp this size;
  * the centre stamp's lines are proportional to its own width, as the ink stamp's. Multiplied into the paper like the
  * ink stamp, with the same wear over the whole disc (see [PebbleInkStamp]). The date and the time follow the
  * objects' date source ([ObjectDates]): the app's locale (its order and hour cycle) in the device's zone, shrunk to fit
@@ -123,7 +123,7 @@ private val UNIT_DENSITY = Density(1f, 1f)
 private val DATE_STYLE = ObjectType.mono(PostmarkLayout.DATE_SIZE.sp, 700)
 private val TIME_STYLE = ObjectType.mono((0.6f * PostmarkLayout.DATE_SIZE).sp, 600)
 
-/** The postmark's measures, in layout units: the domains' stamp at 72. */
+/** The postmark's measures, in layout units: a stamp 72 across. */
 internal object PostmarkLayout {
     val UNIT: Float = CardLayout.POSTMARK_DIAMETER.value
 
@@ -144,7 +144,7 @@ internal object PostmarkLayout {
     /** A text shrinks to what is available when longer, down to this share. */
     const val MIN_TEXT_SCALE = 0.6f
 
-    /** The ring's text baseline: in from the edge by the domains' inset. */
+    /** The ring's text baseline: in from the edge by the stamp's inset. */
     val RING_BASELINE: Float = UNIT / 2f - CardLayout.POSTMARK_TEXT_INSET.value
 
     /** The circle the ring's baseline runs on. */

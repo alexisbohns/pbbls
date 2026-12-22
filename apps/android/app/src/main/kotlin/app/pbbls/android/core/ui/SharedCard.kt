@@ -37,13 +37,13 @@ fun sharedCardKey(momentId: String): String = "card-$momentId"
 /**
  * The card shell's end of the flight, for the moment [momentId]: the Spine's card and the
  * held card each put it on their shell, outside its shadow and clip, so the whole card
- * flies. A no-op without a [LocalSharedTransitionScope], or when not [enabled] (a stone's
- * press opens the verso with no flight; a card printing into its place stays put).
+ * flies. A no-op without a [LocalSharedTransitionScope], or when not [enabled] (a deleted
+ * moment's card fades instead; a card printing into its place stays put).
  *
  * Scaled, not remeasured: each card keeps the layout it has at rest and is scaled to the
  * flying bounds' width, top aligned, so the photo grows in place while the rest of the held
- * card is revealed under it. Remeasuring would lay out the held card's two faces (one of
- * them subcomposed twice) at a new width on every frame. Not clipped to the card's corners:
+ * card is revealed under it. Remeasuring would lay out the held card at a new width on every
+ * frame. Not clipped to the card's corners:
  * the held card's foot overhangs the flying bounds while it fades, but with an
  * `OverlayClip` the detail page drew nothing from the first frame of the close on a Pixel 8,
  * a black flash until the Path faded in; without one it fades out as it should. The bounds

@@ -72,10 +72,10 @@ internal object PebbleBlockLayout {
         return DpSize(width, width * OVAL_ASPECT)
     }
 
-    /** A stone's shape at the held card's size: a large one [CardLayout.VERSO_STONE_WIDTH] wide, the others in the Spine's proportions. */
-    fun versoStoneSize(size: ValenceSizeGroup): DpSize {
+    /** A stone's shape at the held card's size: a large one [CardLayout.HELD_STONE_WIDTH] wide, the others in the Spine's proportions. */
+    fun heldStoneSize(size: ValenceSizeGroup): DpSize {
         val widths = StoneGeometry.STONE_WIDTH_DP
-        val width = CardLayout.VERSO_STONE_WIDTH * (widths.getValue(size) / widths.getValue(ValenceSizeGroup.LARGE))
+        val width = CardLayout.HELD_STONE_WIDTH * (widths.getValue(size) / widths.getValue(ValenceSizeGroup.LARGE))
         return DpSize(width, width / PebbleOutlineGeometry.aspectRatio(size))
     }
 
@@ -87,7 +87,7 @@ internal object PebbleBlockLayout {
         size: ValenceSizeGroup,
         column: Dp,
     ): DpSize {
-        val shape = versoStoneSize(size)
+        val shape = heldStoneSize(size)
         val widthFit = column * LARGE_STONE_SHARE / shape.width
         val heightFit = oval(column).height * STONE_IN_OVAL / shape.height
         val fit = minOf(widthFit, heightFit) * sizeShare(size)

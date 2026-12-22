@@ -11,15 +11,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.PathMoment
@@ -65,8 +62,8 @@ internal fun rememberOpenedContext(
 }
 
 /**
- * The held card's recto, or a bare page's object, for a model that brings its own ground: the object at the page's width, in its opened form, at its own
- * size and at the top (a landscape cassette is never stretched to the verso's height), carrying the flight's shared bounds.
+ * The held card's object, or a bare page's, for a model that brings its own ground: the object at the page's width, in its opened form, at its own
+ * size and at the top (a landscape cassette is never stretched), carrying the flight's shared bounds.
  *
  * One node for TalkBack: the model's own picture label (title, day, people, emotion) wears the page's one heading, on a wrapper
  * outside the model so its label is kept. `classic` never comes here: it keeps its card and its own title heading.
@@ -131,33 +128,23 @@ internal fun rememberHeldLook(
 }
 
 /**
- * The words under a drawn object (the dateline and the description), where the turn's footer follows. Shown while the recto is in
- * front and gone from the layout while the verso is, so a card at rest on its verso has no gap; seen and heard by neither while
- * it turns. Read from [turn] here, so the half recomposes this and the footer alone. The dateline is shown and not read: the
- * object's label already says the day and the time. No dashed score under a bare object: only the space it takes.
+ * The dateline under a drawn object. Shown and not read: the object's label already says the day and the time. No dashed
+ * score under a bare object: only the space it takes.
  */
 @Composable
 internal fun HeldObjectLeaf(
-    turn: CardTurnState,
     detail: MomentDetail,
     u: Dp,
     zone: ZoneId,
     modifier: Modifier = Modifier,
 ) {
-    if (turn.face == CardFace.VERSO) return
     val locale = LocalConfiguration.current.locales[0]
     val dateline = remember(detail.happenedAt, locale, zone) { cardDateline(detail.happenedAt, locale, zone) }
-    val onRecto = turn.front == CardFace.RECTO
-    Box(
-        modifier
-            .graphicsLayer { alpha = if (onRecto) 1f else 0f }
-            .then(if (onRecto) Modifier else Modifier.clearAndSetSemantics {}),
-    ) {
-        CardLeaf(
-            dateline = dateline,
-            u = u,
-            datelineSilent = true,
-            score = false,
-        )
-    }
+    CardLeaf(
+        dateline = dateline,
+        u = u,
+        modifier = modifier,
+        datelineSilent = true,
+        score = false,
+    )
 }

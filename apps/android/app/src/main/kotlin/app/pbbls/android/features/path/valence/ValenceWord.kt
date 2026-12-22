@@ -5,7 +5,6 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
@@ -36,7 +35,7 @@ internal fun valenceWordScale(size: ValenceSizeGroup): Float =
         ValenceSizeGroup.LARGE -> 1f
     }
 
-/** Small (day) events drop the word to lowercase: the one rule, for the record flow and the card's verso. */
+/** Small (day) events drop the word to lowercase. */
 internal fun valenceWordLowercase(size: ValenceSizeGroup): Boolean = size == ValenceSizeGroup.SMALL
 
 /**
@@ -49,17 +48,12 @@ internal fun valenceWordLowercase(size: ValenceSizeGroup): Boolean = size == Val
  *
  * [scale] is applied about the row's **bottom** edge, so the word grows upward
  * into space the row already occupies rather than pushing what is under it.
- *
- * [brush] and [lowercase] default to the record flow's own choice (the polarity's
- * ink, lowercase for small events); the card's verso passes its own (spec §Verso 1).
  */
 @Composable
 internal fun ValenceWord(
     valence: Valence,
     scale: Float,
     modifier: Modifier = Modifier,
-    brush: Brush? = null,
-    lowercase: Boolean = valenceWordLowercase(valence.sizeGroup),
 ) {
     val scheme = MaterialTheme.colorScheme
     val token = PebblesTheme.hand.valenceWord
@@ -69,7 +63,7 @@ internal fun ValenceWord(
     // live in — see `PebblesHandTypography.needsInkPadding`. A space is what
     // survives: it is part of the line the glyphs are clipped to, where a
     // layout box's padding is not.
-    val cased = if (lowercase) raw.lowercase(Locale.getDefault()) else raw
+    val cased = if (valenceWordLowercase(valence.sizeGroup)) raw.lowercase(Locale.getDefault()) else raw
     val word = if (PebblesHandTypography.needsInkPadding(token)) " $cased " else cased
 
     // `BasicText` rather than Material's `Text`: the positive word is painted
@@ -80,7 +74,7 @@ internal fun ValenceWord(
         text = word,
         style =
             token.copy(
-                brush = brush ?: ValenceStoneStyles.headlineInk(valence.polarity, scheme),
+                brush = ValenceStoneStyles.headlineInk(valence.polarity, scheme),
                 textAlign = TextAlign.Center,
             ),
         modifier =

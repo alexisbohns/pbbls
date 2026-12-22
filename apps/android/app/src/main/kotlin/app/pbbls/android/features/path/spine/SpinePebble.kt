@@ -35,13 +35,11 @@ import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.data.rememberTapHaptics
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.rememberReduceMotion
-import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.ui.render.stone.LitStone
 import app.pbbls.android.core.ui.render.stone.StoneGeometry
-import app.pbbls.android.core.ui.render.stone.StoneMotion
 import app.pbbls.android.core.ui.render.stone.StoneRipple
 import app.pbbls.android.core.ui.render.stone.rememberStonePressState
 import app.pbbls.android.features.path.objects.logic.MomentObjects
@@ -50,8 +48,6 @@ import app.pbbls.android.features.path.spine.SpineLayout.COL_X
 import app.pbbls.android.features.path.spine.SpineLayout.PAD_R
 import app.pbbls.android.features.path.spine.SpineLayout.SPINE_X
 import app.pbbls.android.features.path.spine.logic.EntryTypes
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import java.time.ZoneId
@@ -72,8 +68,7 @@ internal fun stoneAnchor(
  * One moment on the Spine (#1122, spec §The feed): its lit stone on the margin
  * line and, in the column, its slot ([SpineSlot]): the moment's object, or the entry set
  * as type for a stored `classic` with no photo. Pressing the stone dips it, ripples the ground and
- * glints, then opens the moment once the dip has landed (`OPEN_DELAY_MS`);
- * pressing the slot opens at once and plays the stone's press all the same. A long
+ * glints and opens the moment at once; pressing the slot does the same. A long
  * press on the slot offers to delete, as the row did.
  *
  * A moment that is not a pebble yet (`pebble == null`) is a blank stone at
@@ -103,7 +98,7 @@ internal fun SpinePebble(
     column: Dp,
     zone: ZoneId,
     pressRequests: StonePressRequests,
-    onOpen: (PathMoment, CardFace) -> Unit,
+    onOpen: (PathMoment) -> Unit,
     onRequestDelete: (PathMoment) -> Unit,
     hapticsOn: () -> Boolean,
     modifier: Modifier = Modifier,
@@ -129,29 +124,17 @@ internal fun SpinePebble(
     // The stone says what its slot says.
     val description = rememberSlotDescription(moment, zone)
 
-    // The press choreography (spec §Press, ripple, glint): the stone opens once the dip
-    // has landed; the card or entry opens at once and plays the press all the same.
-    // One open at a time: a second tap on the stone replaces the pending open.
-    var openJob by remember { mutableStateOf<Job?>(null) }
-    val pressStone = {
-        haptics(TapHaptic.SELECTION)
-        scope.launch { press.press(reduceMotion) }
-        openJob?.cancel()
-        openJob =
-            scope.launch {
-                delay(if (reduceMotion) 0L else StoneMotion.OPEN_DELAY_MS)
-                // A bare moment has no verso, so its stone opens the recto too.
-                onOpen(moment, if (moment.pebble != null) CardFace.VERSO else CardFace.RECTO)
-            }
-    }
-    // The slot's tap (card or entry) opens at once and plays the stone's press all the same.
-    val pressForSlot = {
-        // A stone tap followed by a card tap within the delay opens once.
-        openJob?.cancel()
-        openJob = null
+    // The press choreography (spec §Press, ripple, glint). The stone and the slot both open at once and play it.
+    val playPress = {
         scope.launch { press.press(reduceMotion) }
         Unit
     }
+    val pressStone = {
+        haptics(TapHaptic.SELECTION)
+        playPress()
+        onOpen(moment)
+    }
+
     // The ask is state, not a flow: a stone the scroll has just composed reads it on its
     // first frame, where a flow emitted before its collector started would be lost. Claimed
     // once, so a stone scrolled away and back does not press again on the same ask.
@@ -191,8 +174,8 @@ internal fun SpinePebble(
             column = column,
             description = description,
             hapticsOn = hapticsOn,
-            onPress = pressForSlot,
-            onOpen = { onOpen(it, CardFace.RECTO) },
+            onPress = playPress,
+            onOpen = onOpen,
             onRequestDelete = onRequestDelete,
             modifier = Modifier.padding(start = COL_X, end = PAD_R),
             ratioOverride = ratioOverride,

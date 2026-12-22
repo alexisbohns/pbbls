@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.data.DayView
 import app.pbbls.android.core.data.PathLayout
 import app.pbbls.android.core.designsystem.PebblesTheme
-import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.WeekRollEntry
 import app.pbbls.android.features.path.spine.SpinePebble
@@ -46,7 +45,7 @@ import app.pbbls.android.features.path.wrap.month.MonthPage
 internal fun SpineLabWeek(
     modifier: Modifier = Modifier,
     entry: WeekRollEntry = SpineFixtureWeek.entry,
-    onOpen: (PathMoment, CardFace) -> Unit = { _, _ -> },
+    onOpen: (PathMoment) -> Unit = {},
     layout: PathLayout = PathLayout.RAIL,
 ) {
     SpineWeek(
@@ -150,7 +149,7 @@ internal fun FixturePebble(
         column = FIXTURE_COLUMN,
         zone = SpineFixtureWeek.zone,
         pressRequests = requests,
-        onOpen = { _, _ -> },
+        onOpen = {},
         onRequestDelete = {},
         modifier = modifier,
         ratioOverride = moment.firstSnapPath?.let { SpineFixtureWeek.ratios[it] },

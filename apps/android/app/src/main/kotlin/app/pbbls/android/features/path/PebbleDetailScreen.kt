@@ -77,7 +77,6 @@ import app.pbbls.android.core.designsystem.DeleteErrorDialog
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.rememberReduceMotion
 import app.pbbls.android.core.designsystem.rememberTouchExploration
-import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.MomentDetail
@@ -142,19 +141,13 @@ import kotlin.math.min
  * [PebbleDetailUiState.Content.completing], and the mark prints onto the object where it stands
  * ([MarkPrint], iOS `MarkPrint`): the page renders the print from the very frame the pebble arrives
  * in, plays it once, with one tick as the mark presses, and reports it shown
- * ([PebbleDetailViewModel.onCompletionShown]). It lands on the pebble's recto, and stays recto up
- * until the key asks for another face. Interrupted:
+ * ([PebbleDetailViewModel.onCompletionShown]). It lands on the pebble's card. Interrupted:
  * - back leaves with the entry, and the print with it;
  * - a configuration change mid-print lands at rest (the print that was cut short is
  *   saved, so the new composition does not replay it);
  * - the object not whole on screen: the page scrolls it into view, then the mark prints;
  *   an object taller than the screen: a crossfade instead; reduced motion: at rest at once.
  *
- * @param requestedFace The face the held card opens on: the stone pressed on the Path opens
- *   the verso, the card the recto. Beside Path the entry stays while the face changes
- *   (one content key per moment), and the card turns to the new one.
- * @param faceRequest Which press asked for [requestedFace]; a new one with the same face is
- *   a new request, which turns back a card turned by hand since.
  * @param showBack False beside Path on a large screen (#940): the list is the
  *   way back, and system back still pops.
  * @param haptics plays the print's tick; a seam for tests.
@@ -163,8 +156,6 @@ import kotlin.math.min
 fun PebbleDetailScreen(
     momentId: String,
     modifier: Modifier = Modifier,
-    requestedFace: CardFace = CardFace.RECTO,
-    faceRequest: Int = 0,
     onEditMoment: () -> Unit = {},
     onEditPebble: () -> Unit = {},
     onMomentDeleted: () -> Unit = {},
@@ -273,19 +264,14 @@ fun PebbleDetailScreen(
     LaunchedEffect(prefix) {
         if (ratio == null && prefix != null) ratio = viewModel.snapAspect.ratio(prefix)
     }
-    // The print (iOS `MarkPrint`). The face asked for when a print began: the card stays recto up until the key asks
-    // again (another face, or the same one pressed anew). Saved, as is the print under way, so a recreation mid-print
-    // lands at rest rather than printing twice.
+    // The print (iOS `MarkPrint`). The print under way is saved, so a recreation mid-print lands at rest rather than
+    // printing twice.
     val completing = (uiState as? PebbleDetailUiState.Content)?.completing == true
     val reduceMotion = rememberReduceMotion()
-    var printedOver by rememberSaveable { mutableStateOf<CardFace?>(null) }
-    var printedRequest by rememberSaveable { mutableIntStateOf(0) }
     var printingFor by rememberSaveable { mutableStateOf<String?>(null) }
     var cutShort by remember { mutableStateOf(printingFor) }
     // The arrival, from the print's start until just after it lands: the block's stone says it once ([ANNOUNCE_HOLD_MS]).
     var announcing by remember { mutableStateOf(false) }
-    val currentFace by rememberUpdatedState(requestedFace)
-    val currentRequest by rememberUpdatedState(faceRequest)
     val printing =
         completing &&
             detail != null &&
@@ -295,8 +281,6 @@ fun PebbleDetailScreen(
     LaunchedEffect(print, completing) {
         when {
             print != null -> {
-                printedOver = currentFace
-                printedRequest = currentRequest
                 printingFor = detail?.id
                 announcing = true
                 print.play(reduceMotion)
@@ -339,12 +323,6 @@ fun PebbleDetailScreen(
         snapshotFlow { print.progress >= MarkPrintMotion.PRESS_AT }.first { it }
         if (!print.crossfade && !reduceMotion && currentlyMarked) currentHaptics(TapHaptic.SELECTION)
     }
-    val askedSincePrint = printedOver != requestedFace || printedRequest != faceRequest
-    LaunchedEffect(requestedFace, faceRequest) {
-        if (printedOver != null && askedSincePrint) printedOver = null
-    }
-    val face = if (completing || (printedOver != null && !askedSincePrint)) CardFace.RECTO else requestedFace
-
     val reference = LocalReferenceDataService.current
     val souls = reference.souls
     val soulsById = remember(souls) { souls.associateBy { it.id } }
@@ -384,13 +362,11 @@ fun PebbleDetailScreen(
         onBack = back,
         modifier = modifier.onSizeChanged { pageWidthPx = it.width },
         onComplete = complete,
-        requestedFace = face,
-        faceRequest = faceRequest,
         print = print,
         printed = announcing,
-        // A card pressed on the Spine flies in from the open's first frame, onto a blank
-        // card while the moment loads; the stone's verso opens in place.
-        flightMomentId = CardFlight.placeholderFor(momentId, face),
+        // A moment pressed on the Spine flies in from the open's first frame, onto a blank
+        // card while it loads with nothing seeded to draw.
+        flightMomentId = momentId,
         seed = seed,
         seedPalette =
             remember(seed, palettes) {
@@ -448,10 +424,8 @@ fun PebbleDetailScreen(
  * @param photo the cover's signed original and thumb; null until signed, or with no photo.
  * @param ratio the cover's width / height; null until probed.
  * @param soulsById the souls cache, for the recto's marks.
- * @param domains the reference domains, for the verso's postmarks.
+ * @param domains the reference domains, for the block's seals.
  * @param showBack False beside Path on a large screen (#940).
- * @param requestedFace the face the held card opens on, and turns to when it changes.
- * @param faceRequest which press asked for [requestedFace]; a new one is a new request.
  * @param print the print under way while the state is
  *   [PebbleDetailUiState.Content.completing]: the bare page's object and blocks give way to the pebble's ([MarkPrint]).
  *   Null, or done, a completing state shows the pebble at rest.
@@ -459,7 +433,7 @@ fun PebbleDetailScreen(
  *   and under TalkBack takes its focus.
  * @param flightMomentId the moment whose card may be flying in from the Spine: while it loads,
  *   the page holds a blank card for the flight to land on ([CardPlaceholder]). Null, the
- *   spinner alone. Once loaded, the card flies by the face it shows ([PebbleCard]).
+ *   spinner alone.
  * @param seed the moment the Path pressed to open this page, drawn as its object where the blank card would stand
  *   ([CardPlaceholder]); null for any other way in.
  * @param seedPalette the seed's emotion palette.
@@ -492,8 +466,6 @@ internal fun PebbleDetailContent(
     initialMenuOpen: Boolean = false,
     /** Where the card's day, time and dateline fall; previews pin it. */
     zone: ZoneId = ZoneId.systemDefault(),
-    requestedFace: CardFace = CardFace.RECTO,
-    faceRequest: Int = 0,
     print: MarkPrintState? = null,
     printed: Boolean = false,
     flightMomentId: String? = null,
@@ -576,7 +548,7 @@ internal fun PebbleDetailContent(
                 }
             val showsBare = !hasPebble || running != null
             val shownPalette = palette ?: seedPalette
-            // `classic` is a card under a shell of its own; every other model is a bare object, its dateline and footer under it.
+            // `classic` is a card under a shell of its own; every other model is a bare object, its dateline under it.
             val classic =
                 remember(shown, ratio) {
                     shown.pebble?.let { MomentObjects.resolve(it.skin, { MomentObjectSnapshot.from(shown, ratio) }) }
@@ -588,7 +560,8 @@ internal fun PebbleDetailContent(
                 if (!loading && !settled) {
                     // The growth ends itself (below). Rows the load left at their height start none: two frames tell.
                     repeat(2) { withFrameNanos {} }
-                    if (rowsHeight.now == rowsHeight.loading) settled = true
+                    // A loading page with no rows (a bare seed) laid none out: there is no height to grow from.
+                    if (rowsHeight.loading == null || rowsHeight.now == rowsHeight.loading) settled = true
                 }
             }
             // Attached only until then: at rest it would clip the shadows under the rows.
@@ -618,7 +591,7 @@ internal fun PebbleDetailContent(
                                     shown.id,
                                     CardLayout.cardWidth(maxWidth),
                                     enabled =
-                                        CardFlight.heldCardFlies(CardFace.RECTO, printing = running != null, leaving = leaving),
+                                        CardFlight.heldCardFlies(printing = running != null, leaving = leaving),
                                 )
                             } else {
                                 Modifier
@@ -651,13 +624,9 @@ internal fun PebbleDetailContent(
                                             photoUrl = photo?.first,
                                             thumbUrl = photo?.second,
                                             soulsById = soulsById,
-                                            domains = domains,
-                                            requestedFace = if (running != null) CardFace.RECTO else requestedFace,
-                                            faceRequest = faceRequest,
                                             zone = zone,
                                             printing = running != null,
-                                            // Its flight follows the face it shows; a deleted
-                                            // moment's card fades with the page.
+                                            // A deleted moment's card fades with the page.
                                             leaving = leaving,
                                             markLanding = markLanding,
                                             underChrome = chrome,
@@ -673,7 +642,7 @@ internal fun PebbleDetailContent(
                                 if (hasPebble) {
                                     {
                                         Column {
-                                            if (running != null && !classic) PebbleCardBlocks(shown, shownPalette, zone = zone)
+                                            if (running != null && !classic) PebbleCardBlocks(shown, zone = zone)
                                             PebblePageBlocks(
                                                 detail = shown,
                                                 palette = shownPalette,
@@ -720,7 +689,8 @@ private data class BarePage(
 
 /** The height of the rows above the pebble block, while the moment loaded and now; read after the frames, never drawn. */
 private class RowsHeight {
-    var loading = 0
+    /** Null until a loading page lays rows out. */
+    var loading: Int? = null
     var now = 0
 }
 
@@ -813,8 +783,8 @@ private const val NOT_PINNED = -1
  * Path on a large screen the list is the way back, #940), an optional share
  * button (public pebbles only, M51), and a trailing ⋮ menu (both enabled only
  * after load, off under a print) with Edit moment, with a pebble Edit pebble and Change card, a divider, and Delete (R7)
- * — no standalone trash button. The title slot is empty: privacy lives in the
- * card's footer (#1135).
+ * — no standalone trash button. The title slot is empty: privacy lives on the
+ * page, in its sharing row.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

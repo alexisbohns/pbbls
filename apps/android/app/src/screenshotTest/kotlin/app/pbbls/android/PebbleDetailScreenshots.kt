@@ -169,7 +169,7 @@ fun PebbleDetail_MarkPrintLanded() {
     PebblesTheme { PagePreview(detail = f4Completed, printProgress = 1f) }
 }
 
-/** A pebble opens as the card, on its recto (#1135). */
+/** A pebble opens as the card (#1135). */
 @PreviewTest
 @Preview(showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
@@ -184,7 +184,7 @@ fun PebbleDetailCardDark() {
     PebblesTheme { PagePreview() }
 }
 
-/** F1 held as a tag: the object itself is the recto, bare, with the words under it. */
+/** F1 held as a tag: the object itself, bare, with its dateline under it. */
 private val f1Tag: MomentDetail = PebbleCardFixtures.f1.copy(pebble = PebbleCardFixtures.f1.pebble?.copy(skin = "tag"))
 
 @PreviewTest

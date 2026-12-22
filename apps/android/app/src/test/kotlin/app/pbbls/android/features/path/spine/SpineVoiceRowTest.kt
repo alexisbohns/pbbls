@@ -54,7 +54,7 @@ class SpineVoiceRowTest {
                         column = 290.dp,
                         zone = ZoneId.of("UTC"),
                         pressRequests = StonePressRequests(),
-                        onOpen = { _, _ -> },
+                        onOpen = {},
                         onRequestDelete = {},
                         hapticsOn = { false },
                     )

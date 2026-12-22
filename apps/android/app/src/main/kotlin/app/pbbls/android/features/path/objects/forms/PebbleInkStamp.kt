@@ -56,7 +56,7 @@ import kotlin.math.sin
  *
  * It is `StoneSeal`'s print ([rememberSealPrint]) in a layer that is multiplied into what lies under it, so the
  * object's grain shows through the ink and a cut-out is white (what a multiply leaves). The wear is the postmark noise
- * laid over the ink in that white, as `DomainPostmark` lays paper-coloured speckles over its ink, never a `DstIn` cut
+ * laid over the ink in that white, never a `DstIn` cut
  * (HWUI refuses one inside an offscreen layer): the noise at the mark's size, a quarter of it at twice the size, turned
  * and mirrored by [PebbleMarkWear], and a gradient toward the side pressed less. The paper it is pressed on is whatever
  * lies under it: the multiply takes the ground from there, so the layer itself holds none of it.

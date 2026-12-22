@@ -145,12 +145,8 @@ object SpineTypography {
 
     // The held card (pebble card spec): fixed sizes, not card units.
     val cardFooterGrade = ysabeau(10.5.sp, 650, 0.16f.em, features = SMALL_CAPS)
-    val cardFooterNote = ysabeau(12.5.sp, 380, italic = true)
-    val cardTurnTarget = ysabeau(13.sp, 380, italic = true)
     val cardLeafDateline = ysabeau(10.5.sp, 600, 0.18f.em, features = SMALL_CAPS + ", " + LINING)
     val cardLeafBody = ysabeau(17.sp, 380, lineHeight = 27.sp)
-    val cardLockupSpan = ysabeau(10.sp, 650, 0.22f.em, features = SMALL_CAPS)
-    val cardEmotion = ysabeau(20.sp, 400)
     val cardBandName = ysabeau(14.sp, 400, italic = true)
 
     // The pebble block (iOS `SpineType`): a cell's label, its value, and a domain's name under its seal.

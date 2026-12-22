@@ -54,7 +54,7 @@ internal fun CollectionsLine(
                 horizontalArrangement = Arrangement.spacedBy(MARK_GAP),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // A mark at the band's size, under the 16 floor, as `CollectionBand` draws it.
+                // A mark under the 16 floor, sized to the name beside it.
                 PbblsGlyphImage(glyph = PbblsGlyph.COLLECTION, contentDescription = null, size = MARK, tint = ink)
                 Text(text = collection.name, style = SpineTypography.cardBandName, color = ink)
             }

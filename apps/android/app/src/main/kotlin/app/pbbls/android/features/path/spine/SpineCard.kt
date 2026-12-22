@@ -189,7 +189,7 @@ internal val NIGHT_PHOTO_FILTER: ColorFilter =
 /**
  * The card's body without its print: shadow, Night ring, painted edge, stock, clip.
  * [content] lays out inside the clip. `classic` wraps one [SpineCardFace] on the Path (through DrawnObject); the held
- * card wraps a turning face and its still footer (pebble card spec §The card).
+ * card wraps its recto and leaf (pebble card spec §The card).
  */
 @Composable
 internal fun SpineCardShell(
@@ -616,8 +616,8 @@ private fun blurRadius(cssBlurPx: Float): Float {
     return ((sigma - SKIA_SIGMA_OFFSET) / SKIA_SIGMA_PER_RADIUS).coerceAtLeast(MIN_BLUR_RADIUS_PX)
 }
 
-/** The field's pattern by valence, clipped by the caller to the field; the held card's verso prints its mat with it. */
-internal fun DrawScope.drawFieldPattern(
+/** The field's pattern by valence, clipped by the caller to the field. */
+private fun DrawScope.drawFieldPattern(
     polarity: ValencePolarity,
     color: Color,
 ) {

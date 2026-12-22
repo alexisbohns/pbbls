@@ -48,20 +48,14 @@ class Navigator(
      * its list, so only the push branch is reachable there. A tab root is
      * never replaced, whatever its type.
      *
-     * The open moment pressed again is a new [PebblesKey.PebbleDetail.request]
-     * (#1135): the key would otherwise equal the one on top, and the card,
-     * turned by hand since, would not turn back to the face pressed.
+     * The open moment pressed again is the key already on top, so its entry is
+     * left as it is.
      */
     fun navigateToDetail(key: PebblesKey) {
         val stack = state.currentStack
         val last = stack.last()
         if (stack.size > 1 && last::class == key::class) {
-            stack[stack.lastIndex] =
-                if (key is PebblesKey.PebbleDetail && last is PebblesKey.PebbleDetail && last.momentId == key.momentId) {
-                    key.copy(request = last.request + 1)
-                } else {
-                    key
-                }
+            stack[stack.lastIndex] = key
         } else {
             navigate(key)
         }
@@ -103,10 +97,7 @@ class Navigator(
         }
     }
 
-    /**
-     * Closes the open detail of [momentId] whatever face it opened on and however
-     * often it was pressed; [closeDetail] compares the whole key, face and request included.
-     */
+    /** Closes the open detail of [momentId], if it is the one on top. */
     fun closeMomentDetail(momentId: String) {
         val stack = state.currentStack
         if (stack.size <= 1) return

@@ -236,7 +236,7 @@ internal fun prepareLitStone(
  *
  * A null [palette] is a moment with no emotion yet: a blank river pebble in
  * grey, uncarved, whatever its polarity. [seed] is `UuidHash.fnv1a(pebble.id)`.
- * [width] defaults to the phone width for the stone's size; the card's verso paints
+ * [width] defaults to the phone width for the stone's size; the pebble block paints
  * it larger. The rings and halo scale with the box, their strokes stay hairlines;
  * the carved glyph line scales with [width], so a larger stone carves heavier.
  * A stone at another [width] mounts its `StoneRipple` at the same width. [rings] scales the halo's and the
