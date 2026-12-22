@@ -59,3 +59,16 @@ private fun ClassicRows() {
 fun ClassicObjects() {
     ClassicRows()
 }
+
+/** The pebble's forms (the ink stamp, the postmark, the laid stone), on paper and on kraft, as the lab's Forms section draws them. */
+@PreviewTest
+@Preview(name = "paper", showBackground = true)
+@Preview(name = "night", showBackground = true, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun ObjectForms() {
+    PebblesTheme {
+        Surface(color = PebblesTheme.spine.colors.ground) {
+            Box(Modifier.width(PHONE_WIDTH.dp).padding(vertical = 24.dp)) { ObjectLabForms() }
+        }
+    }
+}

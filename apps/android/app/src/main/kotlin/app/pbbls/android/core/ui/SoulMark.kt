@@ -20,22 +20,26 @@ private val PLACEHOLDER_RADIUS = 3.dp
 private val PLACEHOLDER_DASH = 3.dp
 private val PLACEHOLDER_GAP = 2.dp
 
-/** A soul's glyph as a thin line, or, without one, the dashed placeholder square (web `SoulMark`). */
+/**
+ * A soul's glyph as a thin line, or, without one, the dashed placeholder square (web `SoulMark`). The placeholder is the
+ * spine's `ink3` unless [placeholder] names another (a moment object's, which draws it in its own ink).
+ */
 @Composable
 internal fun SoulMark(
     glyph: Glyph?,
     ink: Color,
     modifier: Modifier,
+    placeholder: Color? = null,
 ) {
     if (glyph != null) {
         GlyphImage(strokes = glyph.strokes, viewBox = glyph.viewBox, strokeColor = ink, modifier = modifier)
     } else {
-        val placeholder = PebblesTheme.spine.colors.ink3
+        val placeholderInk = placeholder ?: PebblesTheme.spine.colors.ink3
         Canvas(modifier) {
             val stroke = PLACEHOLDER_STROKE.toPx()
             val inset = stroke / 2
             drawRoundRect(
-                color = placeholder,
+                color = placeholderInk,
                 topLeft = Offset(inset, inset),
                 size = Size(size.width - stroke, size.height - stroke),
                 cornerRadius = CornerRadius(PLACEHOLDER_RADIUS.toPx()),

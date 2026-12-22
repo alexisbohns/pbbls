@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -25,27 +26,50 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.di.DefaultDispatcher
+import app.pbbls.android.features.path.objects.MomentObjectDrawings
 import app.pbbls.android.features.path.objects.MomentObjectForm
+import app.pbbls.android.features.path.objects.forms.ObjectGrainTiles
+import app.pbbls.android.features.path.objects.logic.MomentObjects
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
 
 /**
  * The object lab (#1744): a debug-only launcher entry showing every drawn moment object over the fixtures, on a
  * device, at both sizes, on paper and at night, at font scale 1 and 2. No Hilt, no services, no network: the photos are
- * drawn in code ([ObjectLabPhotos]) and the chrome follows the system, like the Spine lab.
+ * drawn in code ([ObjectLabPhotos]) and the chrome follows the system, like the Spine lab. Hilt is here for the one
+ * injected dispatcher the grain tiles are warmed on.
  */
+@AndroidEntryPoint
 class ObjectLabActivity : ComponentActivity() {
+    @Inject
+    @DefaultDispatcher
+    lateinit var defaultDispatcher: CoroutineDispatcher
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             PebblesTheme {
-                Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) { ObjectLab() }
+                Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) { ObjectLab(defaultDispatcher) }
             }
         }
     }
 }
 
 @Composable
-private fun ObjectLab() {
+private fun ObjectLab(defaultDispatcher: CoroutineDispatcher) {
+    // The tiles the drawn models ask for, made off the main thread; a model that draws first makes its own, once.
+    LaunchedEffect(Unit) {
+        val kinds =
+            MomentObjects.all
+                .filter { MomentObjectDrawings.of(it) != null }
+                .flatMap { it.grains }
+                .toSet()
+        withContext(defaultDispatcher) { ObjectGrainTiles.prewarm(kinds) }
+    }
     var night by rememberSaveable { mutableStateOf(false) }
     var large by rememberSaveable { mutableStateOf(false) }
     var opened by rememberSaveable { mutableStateOf(false) }
