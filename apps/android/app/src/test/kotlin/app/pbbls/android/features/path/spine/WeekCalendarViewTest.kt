@@ -141,7 +141,7 @@ class WeekCalendarViewTest {
                                 soulsById = SpineFixtureWeek.soulsById,
                                 paletteFor = paletteFor,
                                 aspect = null,
-                                onOpen = { _, _ -> },
+                                onOpen = {},
                                 onRequestDelete = {},
                                 wrap = if (withTiles) SpineFixtureWeek.wrap(live = false) else null,
                                 lookups = SpineFixtureWeek.lookups,

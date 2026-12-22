@@ -43,7 +43,6 @@ import app.pbbls.android.core.data.PathLayout
 import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.rememberReduceMotion
-import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SoulWithGlyph
@@ -140,7 +139,7 @@ internal fun SpineWeek(
     soulsById: Map<String, SoulWithGlyph>,
     paletteFor: (PathMoment) -> EmotionPalette?,
     aspect: SnapAspectCache?,
-    onOpen: (PathMoment, CardFace) -> Unit,
+    onOpen: (PathMoment) -> Unit,
     onRequestDelete: (PathMoment) -> Unit,
     wrap: WeekWrap?,
     lookups: WrapLookups,
@@ -338,7 +337,7 @@ internal fun SpineWeek(
                                     zone = zone,
                                     pressRequests = pressRequests,
                                     hapticsOn = hapticsOn,
-                                    onOpen = { onOpen(it, CardFace.RECTO) },
+                                    onOpen = onOpen,
                                     onRequestDelete = onRequestDelete,
                                     ratioOverride = row.moment.firstSnapPath?.let { prefix -> ratioOverride?.invoke(prefix) },
                                 )

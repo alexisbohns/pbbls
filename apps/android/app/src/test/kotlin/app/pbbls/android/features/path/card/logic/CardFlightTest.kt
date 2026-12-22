@@ -1,9 +1,7 @@
 package app.pbbls.android.features.path.card.logic
 
-import app.pbbls.android.core.model.CardFace
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -17,28 +15,16 @@ class CardFlightTest {
     }
 
     @Test
-    fun `the held card flies while its recto shows`() {
-        assertTrue(CardFlight.heldCardFlies(CardFace.RECTO, printing = false, leaving = false))
+    fun `the held card flies unless printing or leaving`() {
+        assertTrue(CardFlight.heldCardFlies(printing = false, leaving = false))
+        // The bare object under the print holds the other end of its key.
+        assertFalse(CardFlight.heldCardFlies(printing = true, leaving = false))
+        // A deleted moment's slot has gone from the Path.
+        assertFalse(CardFlight.heldCardFlies(printing = false, leaving = true))
     }
 
     @Test
-    fun `the held card fades while its verso shows`() {
-        assertFalse(CardFlight.heldCardFlies(CardFace.VERSO, printing = false, leaving = false))
-    }
-
-    @Test
-    fun `a printing card stays put`() {
-        assertFalse(CardFlight.heldCardFlies(CardFace.RECTO, printing = true, leaving = false))
-    }
-
-    @Test
-    fun `a deleted moment's card does not fly back to its slot`() {
-        assertFalse(CardFlight.heldCardFlies(CardFace.RECTO, printing = false, leaving = true))
-    }
-
-    @Test
-    fun `the blank card waits only for a recto open`() {
-        assertEquals("m1", CardFlight.placeholderFor("m1", CardFace.RECTO))
-        assertNull(CardFlight.placeholderFor("m1", CardFace.VERSO))
+    fun `the loading page holds a blank card for every open`() {
+        assertEquals("m1", CardFlight.placeholderFor("m1"))
     }
 }

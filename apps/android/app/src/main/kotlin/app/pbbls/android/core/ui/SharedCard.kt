@@ -37,8 +37,8 @@ fun sharedCardKey(momentId: String): String = "card-$momentId"
 /**
  * The card shell's end of the flight, for the moment [momentId]: the Spine's card and the
  * held card each put it on their shell, outside its shadow and clip, so the whole card
- * flies. A no-op without a [LocalSharedTransitionScope], or when not [enabled] (a stone's
- * press opens the verso with no flight; a card printing into its place stays put).
+ * flies. A no-op without a [LocalSharedTransitionScope], or when not [enabled] (a card
+ * turned to its verso fades instead; a card printing into its place stays put).
  *
  * Scaled, not remeasured: each card keeps the layout it has at rest and is scaled to the
  * flying bounds' width, top aligned, so the photo grows in place while the rest of the held

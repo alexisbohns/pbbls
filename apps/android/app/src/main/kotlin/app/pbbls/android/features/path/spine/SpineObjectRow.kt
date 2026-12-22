@@ -41,7 +41,7 @@ private const val NUDGE_AT = 0.3f
  * unchanged, and mirrors in RTL. The row is the list's unit, so it carries the row tag and the pad under it
  * ([OpenLayout.objectPadBottom]); the slot carries the button.
  *
- * - A tap on the slot opens at once ([onOpen]; the Path asks for the recto), as the rail's slot does.
+ * - A tap on the slot opens at once ([onOpen]), as the rail's slot does.
  * - A press request for this moment (a contents tap) is claimed when the row appears, and plays a nudge on the object (1 →
  *   0.97 → 1 over the stone press's length; none under Reduce Motion). It never opens. The nudge is a layer effect: it moves
  *   no layout and no reported frame, and the animation is idle at rest.

@@ -4,15 +4,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
-import app.pbbls.android.core.model.CardFace
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 /**
- * One moment is one detail entry whatever face was asked for (pebble card spec
- * §Behaviour): beside Path, a stone pressed after its card swaps the key's face, and the
- * entry, its ViewModel and its saved state must stay, so the card turns in place.
+ * One moment is one detail entry, keyed by its id alone: the saved state and the ViewModel of the
+ * page follow this string, so it must not move with the key's shape.
  */
 class PebbleDetailContentKeyTest {
     private val provider =
@@ -30,11 +28,8 @@ class PebbleDetailContentKeyTest {
         }
 
     @Test
-    fun `the face does not change the detail's content key`() {
-        assertEquals(
-            provider(PebblesKey.PebbleDetail("m1", CardFace.RECTO)).contentKey,
-            provider(PebblesKey.PebbleDetail("m1", CardFace.VERSO)).contentKey,
-        )
+    fun `the content key is the moment's id`() {
+        assertEquals("PebbleDetail:m1", provider(PebblesKey.PebbleDetail("m1")).contentKey)
     }
 
     @Test

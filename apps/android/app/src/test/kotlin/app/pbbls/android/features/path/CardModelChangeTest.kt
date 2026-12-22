@@ -21,20 +21,23 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.test.core.app.ApplicationProvider
+import app.pbbls.android.R
 import app.pbbls.android.core.designsystem.PebblesTheme
-import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.ui.LocalSharedTransitionScope
 import app.pbbls.android.core.ui.sharedCardBounds
@@ -107,10 +110,7 @@ class CardModelChangeTest {
     private var skin by mutableStateOf("tag")
 
     @Composable
-    private fun Page(
-        face: CardFace,
-        drawing: (MomentObjectSpec) -> MomentObject?,
-    ) {
+    private fun Page(drawing: (MomentObjectSpec) -> MomentObject?) {
         Box(Modifier.size(390.dp, 900.dp)) {
             PebbleDetailContent(
                 uiState = PebbleDetailUiState.Content(loaded.copy(pebble = loaded.pebble?.copy(skin = skin))),
@@ -126,18 +126,14 @@ class CardModelChangeTest {
                 domains = emptyList(),
                 showBack = true,
                 onBack = {},
-                requestedFace = face,
                 voice = { Box(Modifier.size(50.dp).testTag("below")) },
                 drawing = drawing,
             )
         }
     }
 
-    private fun page(
-        face: CardFace = CardFace.RECTO,
-        drawing: (MomentObjectSpec) -> MomentObject?,
-    ) {
-        compose.setContent { PebblesTestHarness { PebblesTheme { Page(face, drawing) } } }
+    private fun page(drawing: (MomentObjectSpec) -> MomentObject?) {
+        compose.setContent { PebblesTestHarness { PebblesTheme { Page(drawing) } } }
         compose.waitForIdle()
     }
 
@@ -255,7 +251,11 @@ class CardModelChangeTest {
         to: String,
     ) {
         skin = from
-        page(CardFace.VERSO) { spec -> if (spec == MomentObjects.CLASSIC) MomentObjectDrawings.of(spec) else tall }
+        page { spec -> if (spec == MomentObjects.CLASSIC) MomentObjectDrawings.of(spec) else tall }
+        // Turned to the verso, where both cards are a white shell; by the button's action, so no press ripple is sampled.
+        val turnToPebble = ApplicationProvider.getApplicationContext<Application>().getString(R.string.card_turn_action_to_pebble)
+        compose.onNodeWithContentDescription(turnToPebble).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
         val card = compose.onNodeWithTag(PEBBLE_CARD_TAG, useUnmergedTree = true).getUnclippedBoundsInRoot()
 
         fun whites(): List<Float> {
@@ -310,7 +310,7 @@ class CardModelChangeTest {
                                 LocalNavAnimatedContentScope provides this,
                             ) {
                                 if (isOpen) {
-                                    Page(CardFace.RECTO, drawing)
+                                    Page(drawing)
                                 } else {
                                     Box(Modifier.size(390.dp, 900.dp)) {
                                         Box(

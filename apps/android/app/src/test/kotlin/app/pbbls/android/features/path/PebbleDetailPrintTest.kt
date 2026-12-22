@@ -5,7 +5,6 @@ import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -50,7 +49,6 @@ import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.data.voice.VoiceFileStore
 import app.pbbls.android.core.data.voice.VoicePlayerState
 import app.pbbls.android.core.designsystem.PebblesTheme
-import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.GlyphStroke
 import app.pbbls.android.core.model.MomentPebble
@@ -385,20 +383,6 @@ class PebbleDetailPrintTest {
         compose.onNode(share).assertIsEnabled()
     }
 
-    /** Opened on the verso by the stone, the print lands recto up all the same; the next press turns the card. */
-    @Test
-    fun `a page asked for the verso lands recto up, and a new press turns it`() {
-        var request by mutableIntStateOf(0)
-        val vm = completedOnScreen(face = { CardFace.VERSO }, faceRequest = { request })
-        finish()
-        assertLanded(vm)
-
-        compose.runOnIdle { request = 1 }
-        compose.waitForIdle()
-
-        compose.onNode(versoHeading).assertExists()
-    }
-
     /** The object's top: the unsealed one, first of the two, read in the unmerged tree as the print is silent. */
     private fun objectTop(): Float =
         compose
@@ -520,8 +504,6 @@ class PebbleDetailPrintTest {
         voice: VoiceNote? = null,
         pebble: MomentPebble = UiFixtures.momentPebble(),
         readToTheCall: Boolean = false,
-        face: () -> CardFace = { CardFace.RECTO },
-        faceRequest: () -> Int = { 0 },
         onComplete: () -> Unit = {},
         host: @Composable (@Composable () -> Unit) -> Unit = { it() },
         /** Run on the page at rest, just before the pebble arrives. */
@@ -550,8 +532,6 @@ class PebbleDetailPrintTest {
                         PebbleDetailScreen(
                             momentId = "m1",
                             viewModel = vm,
-                            requestedFace = face(),
-                            faceRequest = faceRequest(),
                             onCompleteRequested = onComplete,
                             haptics = { haptics += it },
                         )

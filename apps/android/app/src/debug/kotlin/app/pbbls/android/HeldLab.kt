@@ -25,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import app.pbbls.android.core.designsystem.rememberReduceMotion
-import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentPebble
 import app.pbbls.android.core.model.MomentSnap
@@ -186,7 +185,7 @@ internal fun FlyLab(modifier: Modifier = Modifier) {
                 ) {
                     if (id == null) {
                         saved.SaveableStateProvider("week") {
-                            val openMoment = { moment: PathMoment, _: CardFace -> open = moment.id }
+                            val openMoment = { moment: PathMoment -> open = moment.id }
                             SpineLabWeek(Modifier.fillMaxSize(), entry = SpineFixtureObjects.entry, onOpen = openMoment)
                         }
                     } else {

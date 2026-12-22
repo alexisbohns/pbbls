@@ -12,13 +12,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.features.path.card.logic.TurnSettle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** The button's turn, end to end (pebble card spec §Behaviour). */
@@ -44,8 +42,7 @@ internal fun CardFace.toTarget(): CardFaceTarget = if (this == CardFace.RECTO) C
  * same face at 0°).
  *
  * One turn at a time: the button is ignored while a turn or a drag runs ([turn] says so),
- * and a drag that starts during a turn is not taken. A requested face waits its turn
- * ([awaitFree]) rather than being dropped.
+ * and a drag that starts during a turn is not taken.
  *
  * [landing] is what is saved: a configuration change mid-turn comes back on the face the
  * turn was heading to, and a drag held past the half on the face in front.
@@ -70,7 +67,6 @@ internal class CardTurnState(
 
     private var running: Job? = null
 
-    /** State, so [awaitFree] can wait for the finger to lift. */
     private var dragging by mutableStateOf(false)
 
     /** The face a running settle lands on; null while none runs. */
@@ -101,28 +97,6 @@ internal class CardTurnState(
             running = scope.launch(start = CoroutineStart.UNDISPATCHED) { settle(1f, tween(TURN_MS, easing = FastOutSlowInEasing)) }
         }
         return true
-    }
-
-    /** Turns to [target] unless the card already rests or lands there; false if a turn or a drag is in the way. */
-    fun turnTo(
-        target: CardFace,
-        reduceMotion: Boolean,
-    ): Boolean = target == landing || turn(reduceMotion)
-
-    /**
-     * Returns once no drag holds the card and no turn runs: a drag's release may start a
-     * settle, so it loops. One dispatch separates a settle completing from this resuming; a
-     * tap landing in it starts a turn, which this then waits out and the pending request follows.
-     */
-    suspend fun awaitFree() {
-        while (true) {
-            val job = running
-            when {
-                job != null && job.isActive -> job.join()
-                dragging || settlingTo != null -> snapshotFlow { dragging || settlingTo != null }.first { !it }
-                else -> return
-            }
-        }
     }
 
     /** A drag begins; false while a turn runs, and then the drag is not the card's. */

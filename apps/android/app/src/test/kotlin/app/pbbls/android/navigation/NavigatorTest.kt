@@ -3,7 +3,6 @@ package app.pbbls.android.navigation
 import androidx.compose.runtime.mutableStateOf
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
-import app.pbbls.android.core.model.CardFace
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -227,23 +226,22 @@ class NavigatorTest {
     }
 
     @Test
-    fun `pressing the open moment again is a new request`() {
+    fun `the open moment pressed again keeps its entry`() {
         navigator.navigate(PebblesKey.Path)
         navigator.navigateToDetail(PebblesKey.PebbleDetail("m1"))
+
         navigator.navigateToDetail(PebblesKey.PebbleDetail("m1"))
-        navigator.navigateToDetail(PebblesKey.PebbleDetail("m1", CardFace.VERSO))
 
         assertEquals(
-            listOf<NavKey>(PebblesKey.Path, PebblesKey.PebbleDetail("m1", CardFace.VERSO, request = 2)),
+            listOf<NavKey>(PebblesKey.Path, PebblesKey.PebbleDetail("m1")),
             state.backStacks[PebblesKey.Path]!!.toList(),
         )
     }
 
     @Test
-    fun `pressing another moment replaces the detail as its first request`() {
+    fun `pressing another moment replaces the detail`() {
         navigator.navigate(PebblesKey.Path)
         navigator.navigateToDetail(PebblesKey.PebbleDetail("m1"))
-        navigator.navigateToDetail(PebblesKey.PebbleDetail("m1", CardFace.VERSO))
 
         navigator.navigateToDetail(PebblesKey.PebbleDetail("m2"))
 

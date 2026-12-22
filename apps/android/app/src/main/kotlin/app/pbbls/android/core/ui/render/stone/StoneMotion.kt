@@ -136,9 +136,6 @@ internal object StoneMotion {
     /** With reduced motion: the rings darken and a still sheen holds this long. */
     const val STILL_TOUCH_MS = 900L
 
-    /** A pressed stone opens its pebble once the dip has landed (spec D8). */
-    const val OPEN_DELAY_MS = 360L
-
     /** The contents row scrolls to its stone, then presses it after this without opening. */
     const val GO_PRESS_DELAY_MS = 620L
 }

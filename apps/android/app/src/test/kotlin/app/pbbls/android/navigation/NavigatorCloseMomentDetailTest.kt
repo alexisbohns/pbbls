@@ -3,14 +3,10 @@ package app.pbbls.android.navigation
 import androidx.compose.runtime.mutableStateOf
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
-import app.pbbls.android.core.model.CardFace
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * A detail key carries the face it opened on and its request, so [Navigator.closeDetail],
- * which compares whole keys, would miss a verso or a moment pressed again. [Navigator.closeMomentDetail] closes by moment id.
- */
+/** [Navigator.closeMomentDetail] closes the open detail of a moment by its id. */
 class NavigatorCloseMomentDetailTest {
     private fun navigatorOn(vararg path: PebblesKey): Pair<Navigator, NavigationState> {
         val backStacks =
@@ -27,8 +23,8 @@ class NavigatorCloseMomentDetailTest {
     }
 
     @Test
-    fun `closes the open detail of that moment whatever its face`() {
-        val (navigator, state) = navigatorOn(PebblesKey.Path, PebblesKey.PebbleDetail("m1", CardFace.VERSO))
+    fun `closes the open detail of that moment`() {
+        val (navigator, state) = navigatorOn(PebblesKey.Path, PebblesKey.PebbleDetail("m1"))
 
         navigator.closeMomentDetail("m1")
 

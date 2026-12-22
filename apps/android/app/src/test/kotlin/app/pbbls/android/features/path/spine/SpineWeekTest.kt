@@ -30,7 +30,6 @@ import app.pbbls.android.SpineFixtureObjects
 import app.pbbls.android.SpineFixtureWeek
 import app.pbbls.android.core.common.JourneyTags
 import app.pbbls.android.core.designsystem.PebblesTheme
-import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.ui.render.stone.StoneMotion
 import app.pbbls.android.features.path.spine.SpineLayout.CARD_ANCHOR
@@ -95,7 +94,7 @@ class SpineWeekTest {
                             soulsById = SpineFixtureWeek.soulsById,
                             paletteFor = SpineFixtureWeek.palettes,
                             aspect = null,
-                            onOpen = { _, _ -> },
+                            onOpen = {},
                             onRequestDelete = {},
                             wrap = SpineFixtureWeek.wrap(live = false),
                             lookups = SpineFixtureWeek.lookups,
@@ -134,35 +133,31 @@ class SpineWeekTest {
     }
 
     @Test
-    fun `a pebble's stone opens the verso`() {
-        val opened = openedBy(FLAG_MARCH, stone = true)
-        assertEquals(FLAG_MARCH to CardFace.VERSO, opened)
+    fun `a pebble's stone opens it at once, as its card does`() {
+        assertEquals(FLAG_MARCH, openedBy(FLAG_MARCH, stone = true))
     }
 
     @Test
-    fun `a pebble's card opens the recto`() {
-        val opened = openedBy(FLAG_MARCH, stone = false)
-        assertEquals(FLAG_MARCH to CardFace.RECTO, opened)
+    fun `a pebble's card opens it`() {
+        assertEquals(FLAG_MARCH, openedBy(FLAG_MARCH, stone = false))
     }
 
     @Test
-    fun `a bare moment's stone opens the recto, as it has no verso`() {
-        val opened = openedBy(BAKERY, stone = true)
-        assertEquals(BAKERY to CardFace.RECTO, opened)
+    fun `a bare moment's stone opens it at once`() {
+        assertEquals(BAKERY, openedBy(BAKERY, stone = true))
     }
 
     /**
-     * Presses [name]'s stone, or its card or entry, at full motion, and returns what the
-     * week opened, as (name, face). The stone opens once its dip has landed, on the
-     * composition's clock.
+     * Presses [name]'s stone, or its card or entry, at full motion, and returns the name of what the
+     * week opened. The composition's clock is held: nothing may wait on it.
      */
     private fun openedBy(
         name: String,
         stone: Boolean,
-    ): Pair<String?, CardFace>? {
+    ): String? {
         val context = ApplicationProvider.getApplicationContext<Application>()
         Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
-        var opened: Pair<String?, CardFace>? = null
+        var opened: String? = null
         compose.setContent {
             PebblesTheme {
                 Surface(color = PebblesTheme.spine.colors.ground) {
@@ -174,7 +169,7 @@ class SpineWeekTest {
                             soulsById = SpineFixtureWeek.soulsById,
                             paletteFor = SpineFixtureWeek.palettes,
                             aspect = null,
-                            onOpen = { moment, face -> opened = moment.name to face },
+                            onOpen = { moment -> opened = moment.name },
                             onRequestDelete = {},
                             wrap = SpineFixtureWeek.wrap(live = false),
                             lookups = SpineFixtureWeek.lookups,
@@ -195,9 +190,9 @@ class SpineWeekTest {
                 named and hasClickAction() and !hasTestTag(JourneyTags.PATH_PEBBLE_STONE)
             }
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(target)
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
         compose.onNode(target).performClick()
-        compose.mainClock.advanceTimeBy(StoneMotion.OPEN_DELAY_MS + 100)
-        settle()
         return opened
     }
 
@@ -297,7 +292,7 @@ class SpineWeekTest {
                             column = 290.dp,
                             zone = ZoneId.of("UTC"),
                             pressRequests = StonePressRequests(),
-                            onOpen = { _, _ -> },
+                            onOpen = {},
                             onRequestDelete = {},
                             hapticsOn = { false },
                         )
@@ -327,7 +322,7 @@ class SpineWeekTest {
                         column = 290.dp,
                         zone = ZoneId.of("UTC"),
                         pressRequests = StonePressRequests(),
-                        onOpen = { _, _ -> },
+                        onOpen = {},
                         onRequestDelete = {},
                         hapticsOn = { false },
                     )

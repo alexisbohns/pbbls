@@ -128,7 +128,7 @@ fun EntryProviderScope<NavKey>.pebblesEntries(
         metadata = NavTransitions.forKey(PebblesKey.Path) + PanePairs.metadataFor(PebblesKey.Path),
     ) {
         PathScreen(
-            onOpenDetail = { momentId, face -> navigator.navigateToDetail(PebblesKey.PebbleDetail(momentId, face)) },
+            onOpenDetail = { navigator.navigateToDetail(PebblesKey.PebbleDetail(it)) },
             onCreatePebble = { navigator.navigate(PebblesKey.Capture()) },
             onDeleteConfirmed = { navigator.closeMomentDetail(it) },
         )
@@ -309,11 +309,8 @@ fun EntryProviderScope<NavKey>.pebblesEntries(
     // ---- The write path promoted to entries (#852) ----
 
     entry<PebblesKey.PebbleDetail>(
-        // One moment is one entry whatever face was asked for, and however often: beside
-        // Path, pressing the open moment's stone after its card replaces the key with the
-        // verso (pressing either again, with a new request), and the default content key
-        // (the whole key) would reload the page, a new ViewModel and a fade-through, where
-        // the card should turn in place (pebble card spec §Behaviour).
+        // Keyed by the moment's id alone, so the page's ViewModel and saved state hold
+        // whatever the key may come to carry besides.
         clazzContentKey = { key -> "PebbleDetail:${key.momentId}" },
         // Fade-through, not the push BarKeys get: beside Path this is a scene
         // change, not a lateral move (#940). It also carries the phone page
@@ -323,8 +320,6 @@ fun EntryProviderScope<NavKey>.pebblesEntries(
     ) { key ->
         PebbleDetailScreen(
             momentId = key.momentId,
-            requestedFace = key.face,
-            faceRequest = key.request,
             onEditMoment = { navigator.navigate(PebblesKey.EditMoment(key.momentId)) },
             onEditPebble = { navigator.navigate(PebblesKey.EditPebble(key.momentId)) },
             onMomentDeleted = { navigator.closeMomentDetail(key.momentId) },

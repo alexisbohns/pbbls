@@ -74,7 +74,7 @@ private fun WeekPage(
                     soulsById = SpineFixtureWeek.soulsById,
                     paletteFor = SpineFixtureWeek.palettes,
                     aspect = null,
-                    onOpen = { _, _ -> },
+                    onOpen = {},
                     onRequestDelete = {},
                     // Settled, so every tile shows; an empty week has no wrap tiles to show.
                     wrap = if (entry.moments.isEmpty()) null else SpineFixtureWeek.wrap(live = false),

@@ -1,7 +1,5 @@
 package app.pbbls.android.features.path.card.logic
 
-import app.pbbls.android.core.model.CardFace
-
 /**
  * When a card flies between its slot on the Spine and the held card (#1135, pebble card
  * spec §Behaviour): the predicates both ends of `sharedCardBounds` enable it on, so the
@@ -16,25 +14,17 @@ internal object CardFlight {
     fun spineCardFlies(drawsObject: Boolean): Boolean = drawsObject
 
     /**
-     * The held card flies, on the open and on the close, only while its recto is the face
-     * in front ([showing], the committed face): a card turned to its verso fades, one turned
-     * to its recto flies home. Never while it prints (the bare object under the print holds
-     * the other end of its key), nor once its moment is deleted ([leaving]), whose slot has
-     * gone from the Path.
+     * The held card flies, on the open and on the close. Never while it prints (the bare object under the print holds
+     * the other end of its key), nor once its moment is deleted ([leaving]), whose slot has gone from the Path.
      */
     fun heldCardFlies(
-        showing: CardFace,
         printing: Boolean,
         leaving: Boolean,
-    ): Boolean = showing == CardFace.RECTO && !printing && !leaving
+    ): Boolean = !printing && !leaving
 
     /**
-     * The moment the loading page holds a blank card for: only an open asking for the recto
-     * flies in, the card's press on the Spine. The stone's (verso) opens in place, on the
-     * spinner alone.
+     * The moment the loading page holds a blank card for, for a flight to land on when there is no seed to draw: every
+     * open, as every press on the Spine, the stone's too, opens the page the same way.
      */
-    fun placeholderFor(
-        momentId: String,
-        requested: CardFace,
-    ): String? = momentId.takeIf { requested == CardFace.RECTO }
+    fun placeholderFor(momentId: String): String = momentId
 }
