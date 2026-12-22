@@ -31,10 +31,7 @@ import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -139,6 +136,7 @@ private enum class FaceSlot { RECTO, VERSO, VERSO_PROBE, BAND }
  *
  * @param markLanding how far the pebble's mark has landed on the object, 0 (absent) to 1 (laid): the print's, handed to the
  *   models that carry a mark. `classic` carries none.
+ * @param leafAlpha `classic`'s leaf, held back while a print still shows the bare page's words.
  * @param seed the Path's pressed moment while the moment loads, when [detail] is only what the Path knew of it. The object is
  *   resolved and drawn from this row, as the Path did ([MomentObjectSnapshot.from]): a detail made up of less (it cannot
  *   hold a voice note) would resolve another proposal, and the object that flew in would swap. The words are not here yet.
@@ -168,6 +166,7 @@ internal fun PebbleCard(
     printed: Boolean = false,
     leaving: Boolean = false,
     markLanding: Float = 1f,
+    leafAlpha: () -> Float = { 1f },
     seed: PathMoment? = null,
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
 ) {
@@ -230,7 +229,8 @@ internal fun PebbleCard(
                                     thumbUrl,
                                     soulsById,
                                     zone = zone,
-                                    titleModifier = if (printed) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
+                                    announceTitle = printed,
+                                    leafAlpha = leafAlpha,
                                 )
                             } else {
                                 HeldObject(

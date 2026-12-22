@@ -159,7 +159,7 @@ fun PebbleDetail_MarkPrintPress() {
     PebblesTheme { PagePreview(detail = f4Completed, printProgress = 0.6f) }
 }
 
-/** The last frame: the pebble's object and blocks, where the page at rest has them; at night. */
+/** A print at its end, which draws as the pebble's page at rest; at night. */
 @PreviewTest
 @Preview(showBackground = true, widthDp = 412, heightDp = 915, uiMode = UI_MODE_NIGHT_YES)
 @Composable

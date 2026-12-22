@@ -197,7 +197,7 @@ class PebbleDetailViewModel
 
         fun retry() = load()
 
-        /** The card has printed into its place (or landed there): the page is at rest. */
+        /** The mark has printed onto its object (or the page landed there): the page is at rest. */
         fun onCompletionShown() {
             if (!completing) return
             completing = false

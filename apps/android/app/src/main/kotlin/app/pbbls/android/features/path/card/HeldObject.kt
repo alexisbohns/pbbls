@@ -52,10 +52,12 @@ internal fun rememberOpenedContext(
     markLanding: Float,
 ): MomentObjectContext {
     val souls = detail.pebble?.souls
-    return remember(palette, soulsById, souls, markLanding) {
+    // Apart from the landing, which changes every frame of a print.
+    val glyphs = remember(soulsById) { slotSouls(soulsById) }
+    return remember(palette, glyphs, souls, markLanding) {
         MomentObjectContext(
             palette = palette,
-            soulsById = slotSouls(soulsById),
+            soulsById = glyphs,
             soulOrder = souls.orEmpty().map { it.id.lowercase() },
             namedInFull = PeopleLines.NAMED_ON_CARD,
             form = MomentObjectForm.OPENED,

@@ -85,6 +85,7 @@ import app.pbbls.android.features.path.card.CardPlaceholder
 import app.pbbls.android.features.path.card.MarkPrintState
 import app.pbbls.android.features.path.card.PebbleCard
 import app.pbbls.android.features.path.card.PebbleCardBlocks
+import app.pbbls.android.features.path.card.PrintRamps
 import app.pbbls.android.features.path.card.logic.CardFlight
 import app.pbbls.android.features.path.card.logic.MarkPrintMotion
 import app.pbbls.android.features.path.card.logic.PrintStart
@@ -537,7 +538,9 @@ internal fun PebbleDetailContent(
                 moment.voice?.let { note -> voice?.let { draw -> key(note.id) { draw(note) } } }
             }
             Box(Modifier.fillMaxSize()) {
-                PageColumn {
+                // Off under a print: a finger already dragging is past the print's own hold on touches. The print's
+                // bring-into-view scrolls all the same.
+                PageColumn(scrollEnabled = running == null) {
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
                         // The Path's object lands on this one; never while the mark prints, nor once deleted.
                         val flight =
@@ -588,6 +591,10 @@ internal fun PebbleDetailContent(
                                             // moment's card fades with the page.
                                             leaving = leaving,
                                             markLanding = markLanding,
+                                            leafAlpha =
+                                                running?.takeIf { classic }?.let { under ->
+                                                    { PrintRamps.at(under.progress, under.crossfade, wordsOnCard = true).leafAlpha }
+                                                } ?: { 1f },
                                             seed = seed.takeIf { loading },
                                             drawing = drawing,
                                             modifier = Modifier.loadingSemantics(loading),
@@ -647,11 +654,14 @@ private fun Modifier.loadingSemantics(loading: Boolean): Modifier =
 
 /** One layer of the moment: the page's scroll, its foot clear of the navigation bar. */
 @Composable
-private fun PageColumn(content: @Composable ColumnScope.() -> Unit) {
+private fun PageColumn(
+    scrollEnabled: Boolean,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberHeldScrollState())
+            .verticalScroll(rememberHeldScrollState(), enabled = scrollEnabled)
             .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
             .padding(vertical = 8.dp),
         content = content,
@@ -713,8 +723,8 @@ private const val NOT_PINNED = -1
 /**
  * Detail top bar: a back arrow when it is a page of its own ([showBack]; beside
  * Path on a large screen the list is the way back, #940), an optional share
- * button (public pebbles only, M51), and a trailing ⋮ menu (enabled only after
- * load) with Edit moment, with a pebble Edit pebble and Change card, a divider, and Delete (R7)
+ * button (public pebbles only, M51), and a trailing ⋮ menu (both enabled only
+ * after load, off under a print) with Edit moment, with a pebble Edit pebble and Change card, a divider, and Delete (R7)
  * — no standalone trash button. The title slot is empty: privacy lives in the
  * card's footer (#1135).
  */
@@ -748,7 +758,7 @@ private fun DetailTopBar(
         },
         actions = {
             if (onShare != null) {
-                IconButton(onClick = onShare) {
+                IconButton(onClick = onShare, enabled = menuEnabled) {
                     Icon(
                         painter = painterResource(R.drawable.ic_share),
                         contentDescription = stringResource(R.string.pebble_share_a11y),
@@ -829,5 +839,5 @@ private fun DetailLoadError(onRetry: () -> Unit) {
 
 private const val TAG = "pebble-detail"
 
-/** How long the verso heading stays a live region after a print lands: long enough for its one announcement. */
+/** How long the landed object stays a live region after a print: long enough for its one announcement. */
 private const val ANNOUNCE_HOLD_MS = 1_000L

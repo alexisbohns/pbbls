@@ -133,15 +133,31 @@ class MarkPrintTest {
         assertEquals(.5f, PrintRamps.at(.75f, crossfade = true, wordsOnCard = false).pebbleAlpha, TOLERANCE)
     }
 
-    /** A classic card carries the words inside its shell: the bare ones leave as it comes, so they never show twice. */
+    /**
+     * A classic card carries the words inside its shell, over where the bare ones stand: the bare blocks are gone by the
+     * swap's half, and the card's leaf waits for that, so the words are never legible twice.
+     */
     @Test
-    fun `where the card carries the words, the bare ones leave as it arrives`() {
-        assertEquals(.5f, PrintRamps.at(.15f, crossfade = false, wordsOnCard = true).bareAlpha, TOLERANCE)
-        assertEquals(.75f, PrintRamps.at(.25f, crossfade = true, wordsOnCard = true).bareAlpha, TOLERANCE)
+    fun `where the card carries the words, the two copies are never both legible`() {
+        for (crossfade in listOf(false, true)) {
+            for (step in 0..1000) {
+                val t = step / 1000f
+                val at = PrintRamps.at(t, crossfade, wordsOnCard = true)
+                val bare = at.bareAlpha
+                val onCard = at.objects * at.leafAlpha
+                assertFalse("at $t (crossfade $crossfade): bare $bare, card $onCard", bare > LEGIBLE && onCard > LEGIBLE)
+            }
+            val end = PrintRamps.at(1f, crossfade, wordsOnCard = true)
+            assertEquals(1f, end.leafAlpha, TOLERANCE)
+            assertEquals(0f, end.bareAlpha, TOLERANCE)
+        }
+        assertEquals("the bare words leave in the swap's first half", 0f, PrintRamps.at(.15f, false, true).bareAlpha, TOLERANCE)
+        assertEquals("elsewhere the leaf is not held back", 1f, PrintRamps.at(.15f, false, false).leafAlpha, TOLERANCE)
     }
 
     private companion object {
         const val SLOT = "slot"
         const val TOLERANCE = .0001f
+        const val LEGIBLE = .3f
     }
 }

@@ -18,8 +18,9 @@ internal object CardFlight {
     /**
      * The held card flies, on the open and on the close, only while its recto is the face
      * in front ([showing], the committed face): a card turned to its verso fades, one turned
-     * to its recto flies home. Never while it prints (it draws itself at an offset inside the
-     * page), nor once its moment is deleted ([leaving]), whose slot has gone from the Path.
+     * to its recto flies home. Never while it prints (the bare object under the print holds
+     * the other end of its key), nor once its moment is deleted ([leaving]), whose slot has
+     * gone from the Path.
      */
     fun heldCardFlies(
         showing: CardFace,

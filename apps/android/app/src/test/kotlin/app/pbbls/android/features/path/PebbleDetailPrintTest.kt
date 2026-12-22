@@ -4,15 +4,18 @@ import android.app.Application
 import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -39,7 +42,9 @@ import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.data.voice.VoiceFileStore
 import app.pbbls.android.core.data.voice.VoicePlayerState
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.MomentPebble
+import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.features.path.card.MARK_PRINT_TAG
 import app.pbbls.android.testing.FakeCompleteSnapshotStore
@@ -224,9 +229,59 @@ class PebbleDetailPrintTest {
         compose.onNodeWithContentDescription(context.getString(R.string.more_actions_a11y)).assertIsNotEnabled()
     }
 
+    /** A drag that began before the pebble arrived has no hit on the print's own consumption: the scroll itself is off. */
+    @Test
+    fun `a finger already dragging when the print starts stops scrolling`() {
+        val vm =
+            completedOnScreen(description = LONG_DESCRIPTION) {
+                compose.onRoot().performTouchInput {
+                    down(center)
+                    moveBy(Offset(0f, -FIRST_DRAG_PX))
+                }
+            }
+        compose.mainClock.advanceTimeBy(PART_WAY_MS)
+        assertPrinting(vm)
+        val before = objectTop()
+
+        repeat(5) { compose.onRoot().performTouchInput { moveBy(Offset(0f, -MORE_DRAG_PX)) } }
+        compose.mainClock.advanceTimeBy(FRAMES_MS)
+
+        assertEquals("the page scrolled mid-print", before, objectTop(), .5f)
+        compose.onRoot().performTouchInput { up() }
+    }
+
+    /** Sharing sits with the menu, off while the mark prints (iOS: Share is in the disabled menu). */
+    @Test
+    fun `share is off while the mark prints`() {
+        val share = hasContentDescription(context.getString(R.string.pebble_share_a11y))
+        val vm = completedOnScreen(pebble = UiFixtures.momentPebble().copy(visibility = Visibility.PUBLIC))
+        compose.mainClock.advanceTimeBy(PART_WAY_MS)
+        assertPrinting(vm)
+        compose.onNode(share).assertIsNotEnabled()
+
+        finish()
+
+        compose.onNode(share).assertIsEnabled()
+    }
+
+    /** Opened on the verso by the stone, the print lands recto up all the same; the next press turns the card. */
+    @Test
+    fun `a page asked for the verso lands recto up, and a new press turns it`() {
+        var request by mutableIntStateOf(0)
+        val vm = completedOnScreen(face = { CardFace.VERSO }, faceRequest = { request })
+        finish()
+        assertLanded(vm)
+
+        compose.runOnIdle { request = 1 }
+        compose.waitForIdle()
+
+        compose.onNode(versoHeading).assertExists()
+    }
+
+    /** The object's top: the unsealed one, first of the two, read in the unmerged tree as the print is silent. */
     private fun objectTop(): Float =
         compose
-            .onAllNodes(isImage, useUnmergedTree = true)[0]
+            .onAllNodes(pageObject, useUnmergedTree = true)[0]
             .getUnclippedBoundsInRoot()
             .top.value
 
@@ -243,10 +298,12 @@ class PebbleDetailPrintTest {
     fun `a recreation mid-print lands at rest`() {
         var shown by mutableStateOf(true)
         val vm =
-            completedOnScreen { content ->
-                val holder = rememberSaveableStateHolder()
-                if (shown) holder.SaveableStateProvider("detail") { content() }
-            }
+            completedOnScreen(
+                host = { content ->
+                    val holder = rememberSaveableStateHolder()
+                    if (shown) holder.SaveableStateProvider("detail") { content() }
+                },
+            )
         compose.mainClock.advanceTimeBy(PART_WAY_MS)
         assertPrinting(vm)
 
@@ -275,10 +332,12 @@ class PebbleDetailPrintTest {
     fun `a finished print is not replayed on return`() {
         var shown by mutableStateOf(true)
         val vm =
-            completedOnScreen { content ->
-                val holder = rememberSaveableStateHolder()
-                if (shown) holder.SaveableStateProvider("detail") { content() }
-            }
+            completedOnScreen(
+                host = { content ->
+                    val holder = rememberSaveableStateHolder()
+                    if (shown) holder.SaveableStateProvider("detail") { content() }
+                },
+            )
         compose.mainClock.advanceTimeBy(PAST_THE_END_MS)
         assertLanded(vm)
 
@@ -297,7 +356,11 @@ class PebbleDetailPrintTest {
         voice: VoiceNote? = null,
         pebble: MomentPebble = UiFixtures.momentPebble(),
         readToTheCall: Boolean = false,
+        face: () -> CardFace = { CardFace.RECTO },
+        faceRequest: () -> Int = { 0 },
         host: @Composable (@Composable () -> Unit) -> Unit = { it() },
+        /** Run on the page at rest, just before the pebble arrives. */
+        beforeCompletion: () -> Unit = {},
     ): PebbleDetailViewModel {
         val bare = UiFixtures.momentDetail(id = "m1", description = description, pebble = null, voice = voice)
         val service = FakeMomentReadService(moments = mapOf("m1" to bare))
@@ -317,7 +380,13 @@ class PebbleDetailPrintTest {
             host {
                 PebblesTheme {
                     PebblesTestHarness {
-                        PebbleDetailScreen(momentId = "m1", viewModel = vm, haptics = { haptics += it })
+                        PebbleDetailScreen(
+                            momentId = "m1",
+                            viewModel = vm,
+                            requestedFace = face(),
+                            faceRequest = faceRequest(),
+                            haptics = { haptics += it },
+                        )
                     }
                 }
             }
@@ -325,6 +394,7 @@ class PebbleDetailPrintTest {
         compose.onNodeWithText(cta).assertExists()
         if (readToTheCall) compose.onNodeWithText(cta).performScrollTo()
 
+        beforeCompletion()
         compose.mainClock.autoAdvance = false
         service.moments = mapOf("m1" to UiFixtures.momentDetail(id = "m1", description = description, voice = voice, pebble = pebble))
         // The resume after Complete: the composition's own was the first.
@@ -384,6 +454,8 @@ class PebbleDetailPrintTest {
         get() = (uiState.value as PebbleDetailUiState.Content).completing
 
     private companion object {
+        const val FIRST_DRAG_PX = 120f
+        const val MORE_DRAG_PX = 60f
         const val PART_WAY_MS = 300L
         const val BEFORE_THE_PRESS_MS = 500L
         const val PAST_THE_PRESS_MS = 900L

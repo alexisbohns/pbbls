@@ -48,8 +48,9 @@ internal fun MarkPrint(
     wordsOnCard: Boolean = false,
 ) {
     val ramps = { state?.let { PrintRamps.at(it.progress, it.crossfade, wordsOnCard) } }
-    val landing by remember(state) {
-        derivedStateOf { if (state == null || state.crossfade) 1f else MarkPrintMotion.mark(state.progress) }
+    // `classic` carries no mark: held at 1, so its card is not recomposed by every frame.
+    val landing by remember(state, wordsOnCard) {
+        derivedStateOf { if (state == null || state.crossfade || wordsOnCard) 1f else MarkPrintMotion.mark(state.progress) }
     }
     Column(modifier.fillMaxWidth().then(if (state == null) Modifier else Modifier.printing(state))) {
         PrintSlot({ ramps()?.objects ?: 1f }) {
@@ -89,13 +90,16 @@ private fun Modifier.printing(state: MarkPrintState): Modifier =
  * The unsealed object is drawn at `1 - objects`, the sealed one at `objects`.
  *
  * A crossfade runs the objects and both slots on the whole timeline, only the blocks by halves, so an object is always
- * shown. Where the card carries the words, the bare ones leave with the unsealed object so they never show twice.
+ * shown. Where the card carries the words ([at]'s `wordsOnCard`), they never show twice: the bare blocks leave whole in
+ * the swap's first half, and the card's leaf ([leafAlpha]) comes only once they are gone, the card itself crossfading in
+ * all along.
  */
 internal data class PrintRamps(
     val objects: Float,
     val blocks: Float,
     val bareAlpha: Float,
     val pebbleAlpha: Float,
+    val leafAlpha: Float,
 ) {
     companion object {
         fun at(
@@ -108,8 +112,9 @@ internal data class PrintRamps(
             return PrintRamps(
                 objects = objects,
                 blocks = if (crossfade) t else MarkPrintMotion.blocks(t),
-                bareAlpha = 1f - if (wordsOnCard) objects else bareOut,
+                bareAlpha = 1f - if (wordsOnCard) MarkPrintMotion.firstHalf(objects) else bareOut,
                 pebbleAlpha = if (crossfade) MarkPrintMotion.secondHalf(t) else MarkPrintMotion.pebbleBlocksIn(t),
+                leafAlpha = if (wordsOnCard) MarkPrintMotion.secondHalf(objects) else 1f,
             )
         }
     }
