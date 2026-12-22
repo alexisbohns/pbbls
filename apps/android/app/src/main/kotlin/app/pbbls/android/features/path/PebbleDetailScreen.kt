@@ -87,10 +87,10 @@ import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.ui.MomentDeleteDialog
 import app.pbbls.android.core.ui.sharedCardBounds
-import app.pbbls.android.features.path.card.BareMomentPage
 import app.pbbls.android.features.path.card.CardLayout
 import app.pbbls.android.features.path.card.CardPlaceholder
 import app.pbbls.android.features.path.card.MarkPrintState
+import app.pbbls.android.features.path.card.OpenedPage
 import app.pbbls.android.features.path.card.PebbleCard
 import app.pbbls.android.features.path.card.PebbleCardBlocks
 import app.pbbls.android.features.path.card.PebblePageBlocks
@@ -122,7 +122,7 @@ import kotlin.math.min
  * phones (#1135) and a pane beside Path on large screens (#940). The scene
  * decides which. Loads a `MomentDetail` through [PebbleDetailViewModel], owns
  * its loading/error/retry state, hosts the top bar, and shows a pebble as the
- * held [PebbleCard]; a bare moment as the [BareMomentPage].
+ * held [PebbleCard]; a bare moment as the [OpenedPage].
  * System back is `NavDisplay`'s own — its one write, the delete, runs
  * uncancellable in the ViewModel, so it needs no back handler.
  *
@@ -417,7 +417,7 @@ fun PebbleDetailScreen(
  *
  * It is a page on `surface`, as on a phone it is no longer a sheet (#1135). A
  * pebble shows as the held [PebbleCard] and a bare moment as the
- * [BareMomentPage]; both cap their own width, so the page column is not
+ * [OpenedPage]; both cap their own width, so the page column is not
  * `readableWidth`.
  * [palette] is the emotion's, null while loading or on a palette-cache miss.
  *
@@ -596,7 +596,7 @@ internal fun PebbleDetailContent(
                             } else {
                                 Modifier
                             }
-                        BareMomentPage(
+                        OpenedPage(
                             detail = bare.detail,
                             ratio = bare.ratio,
                             soulsById = soulsById,

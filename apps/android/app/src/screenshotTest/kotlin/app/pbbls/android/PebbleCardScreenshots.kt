@@ -10,7 +10,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.MomentDetail
-import app.pbbls.android.features.path.card.BareMomentPage
+import app.pbbls.android.features.path.card.OpenedPage
 import app.pbbls.android.features.path.card.PebbleCard
 import com.android.tools.screenshot.PreviewTest
 
@@ -155,7 +155,7 @@ private fun BareOnGround(
 ) {
     val colors = PebblesTheme.spine.colors
     Box(Modifier.background(colors.ground).padding(vertical = 16.dp)) {
-        BareMomentPage(
+        OpenedPage(
             detail = detail,
             ratio = ratio,
             soulsById = PebbleCardFixtures.soulsById,

@@ -76,7 +76,7 @@ class BareMomentPageTest {
         compose.setContent {
             PebblesTestHarness {
                 PebblesTheme {
-                    BareMomentPage(
+                    OpenedPage(
                         detail = detail,
                         ratio = null,
                         soulsById = emptyMap(),

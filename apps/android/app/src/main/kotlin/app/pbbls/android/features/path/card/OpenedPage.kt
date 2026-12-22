@@ -159,7 +159,7 @@ internal fun BareMomentBlocks(
  * @param pebbleBlocks what the pebble's page prints under its object.
  */
 @Composable
-internal fun BareMomentPage(
+internal fun OpenedPage(
     detail: MomentDetail,
     ratio: Float?,
     soulsById: Map<String, SoulWithGlyph>,
