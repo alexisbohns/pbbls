@@ -73,10 +73,7 @@ private fun CardOnGround(
                     ?.id
                     ?.let(PebbleCardFixtures.palettes::get),
             ratio = ratio,
-            photoUrl = null,
-            thumbUrl = null,
             soulsById = PebbleCardFixtures.soulsById,
-            zone = PebbleCardFixtures.zone,
         )
     }
 }

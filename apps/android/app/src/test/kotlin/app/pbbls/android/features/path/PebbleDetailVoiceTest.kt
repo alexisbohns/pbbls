@@ -1,6 +1,7 @@
 package app.pbbls.android.features.path
 
 import android.app.Application
+import android.content.Intent
 import android.os.Looper
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -22,6 +23,8 @@ import app.pbbls.android.core.data.voice.VoiceFileStore
 import app.pbbls.android.core.data.voice.VoicePlayerState
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.core.model.SharedPebbleLink
+import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.testing.FakeCompleteSnapshotStore
 import app.pbbls.android.testing.FakeMomentReadService
@@ -284,6 +287,25 @@ class PebbleDetailVoiceTest {
         pass(1)
         assertEquals(1, edits)
         assertEquals(VoicePlayerState.Ready, state)
+    }
+
+    @Test
+    fun `sharing from the menu stops it and offers the pebble's link`() {
+        val pebble = UiFixtures.momentPebble(visibility = Visibility.PUBLIC)
+        service.moments = mapOf("m1" to voiceOnly().copy(pebble = pebble))
+        viewModel.retry()
+        pass(1)
+        play()
+
+        compose.onNodeWithContentDescription(app.getString(R.string.more_actions_a11y)).performClick()
+        compose.onNodeWithText(app.getString(R.string.pebble_share)).performClick()
+        pass(1)
+
+        assertEquals(VoicePlayerState.Ready, state)
+        val chooser = requireNotNull(shadowOf(app).nextStartedActivity) { "no chooser" }
+        assertEquals(Intent.ACTION_CHOOSER, chooser.action)
+        val send = requireNotNull(chooser.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java))
+        assertEquals(SharedPebbleLink.url(pebble.id), send.getStringExtra(Intent.EXTRA_TEXT))
     }
 
     @Test

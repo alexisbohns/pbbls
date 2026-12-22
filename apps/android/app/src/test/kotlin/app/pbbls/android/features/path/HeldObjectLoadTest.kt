@@ -27,6 +27,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -130,9 +131,7 @@ class HeldObjectLoadTest {
                             onEditMoment = {},
                             onEditPebble = {},
                             onDelete = {},
-                            onShare = null,
                             onRetry = {},
-                            photo = null,
                             ratio = ratio(),
                             soulsById = emptyMap(),
                             domains = emptyList(),
@@ -199,9 +198,7 @@ class HeldObjectLoadTest {
                                         onEditMoment = {},
                                         onEditPebble = {},
                                         onDelete = {},
-                                        onShare = null,
                                         onRetry = {},
-                                        photo = null,
                                         ratio = null,
                                         soulsById = emptyMap(),
                                         domains = emptyList(),
@@ -393,9 +390,7 @@ class HeldObjectLoadTest {
                             onEditMoment = {},
                             onEditPebble = {},
                             onDelete = {},
-                            onShare = null,
                             onRetry = {},
-                            photo = null,
                             ratio = null,
                             soulsById = emptyMap(),
                             domains = emptyList(),
@@ -414,7 +409,8 @@ class HeldObjectLoadTest {
 
             ui = PebbleDetailUiState.Content(page)
             compose.waitForIdle()
-            compose.onAllNodes(isHeading()).assertCountEquals(1)
+            // The object's own; the header's date is the page's other heading.
+            compose.onAllNodes(isHeading() and !hasTestTag(DETAIL_DATE_TAG)).assertCountEquals(1)
             compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)).assertCountEquals(0)
         }
     }
@@ -434,9 +430,7 @@ class HeldObjectLoadTest {
                             onEditMoment = {},
                             onEditPebble = {},
                             onDelete = {},
-                            onShare = null,
                             onRetry = {},
-                            photo = null,
                             ratio = null,
                             soulsById = emptyMap(),
                             domains = emptyList(),

@@ -84,13 +84,10 @@ internal val U_MAX = 4.4.dp
 
 private val RULE = 1.dp
 
-/** The field's ease to the photo's ratio once probed; the held card's recto eases the same. */
+/** The field's ease to the photo's ratio once probed; the held card's object eases the same. */
 internal const val ASPECT_MS = 240
 private const val RING_ALPHA = 0.30f
 private const val RAIL_RULE_ALPHA = 0.5f
-
-/** The legend's foot over a leaf: the score's head room (the mock's `.cf` bottom). */
-private const val LEGEND_TO_LEAF_UNITS = 4.4f
 
 /** The mat round a slip, wider than round a photo (the mock's `.field.plate`). */
 private const val SLIP_MAT_UNITS = 2.6f
@@ -189,7 +186,7 @@ internal val NIGHT_PHOTO_FILTER: ColorFilter =
 /**
  * The card's body without its print: shadow, Night ring, painted edge, stock, clip.
  * [content] lays out inside the clip. `classic` wraps one [SpineCardFace] on the Path (through DrawnObject); the held
- * card wraps its recto and leaf (pebble card spec §The card).
+ * card wraps the same face at its own width (pebble card spec §The card).
  */
 @Composable
 internal fun SpineCardShell(
@@ -234,9 +231,8 @@ internal fun SpineCardShell(
 
 /**
  * The card's print: the inset border, the field, the legend, the index and the rail,
- * in card units [u]. [leaf] lays out under the legend, across the border's width
- * rather than the legend's column (the held card's words). [slip] stands in the
- * field's mat in place of the photo (the held card's photo-less recto), and then
+ * in card units [u]. [slip] stands in the
+ * field's mat in place of the photo (the held card's photo-less face), and then
  * carries the name, so the legend does not repeat it. [zone] is where the index's day
  * falls; the held card passes its own.
  */
@@ -253,7 +249,6 @@ internal fun SpineCardFace(
     emotionName: String,
     people: (@Composable (u: Dp) -> Unit)?,
     modifier: Modifier = Modifier,
-    leaf: (@Composable (u: Dp) -> Unit)? = null,
     slip: (@Composable (u: Dp) -> Unit)? = null,
     zone: ZoneId = ZoneId.systemDefault(),
     marksVoice: Boolean = true,
@@ -285,16 +280,10 @@ internal fun SpineCardFace(
                     time = time,
                     emotionName = emotionName,
                     people = people,
-                    // Over a leaf, the legend's foot is the score's head room (the mock's `.cf` 4.4u).
-                    bottom = if (leaf != null) u * LEGEND_TO_LEAF_UNITS else u * 6.2f,
                     slip = slip,
                     zone = zone,
                     marksVoice = marksVoice && moment.hasVoice,
                 )
-            }
-            if (leaf != null) {
-                // Inside the printed border, 1.6u in, so the score runs from rule to rule.
-                Box(Modifier.fillMaxWidth().padding(horizontal = u * 1.6f)) { leaf(u) }
             }
         }
     }
@@ -313,7 +302,6 @@ private fun BoxScope.Print(
     time: String,
     emotionName: String,
     people: (@Composable (u: Dp) -> Unit)?,
-    bottom: Dp,
     slip: (@Composable (u: Dp) -> Unit)?,
     zone: ZoneId,
     marksVoice: Boolean,
@@ -340,7 +328,7 @@ private fun BoxScope.Print(
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(top = u * 4.6f, start = u * 9f, end = u * 9f, bottom = bottom),
+            .padding(top = u * 4.6f, start = u * 9f, end = u * 9f, bottom = u * 6.2f),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Field(

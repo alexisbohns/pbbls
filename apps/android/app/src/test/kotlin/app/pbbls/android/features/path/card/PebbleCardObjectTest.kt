@@ -25,6 +25,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -33,6 +34,7 @@ import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.PebbleSkinFixtures
+import app.pbbls.android.core.model.SoulRef
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.features.path.objects.MomentObject
 import app.pbbls.android.features.path.objects.MomentObjectContext
@@ -58,8 +60,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The held card draws the moment's object (stack 3): a model that brings its own ground is the recto itself, bare, with the
- * dateline under it; `classic` keeps its card; the mark's landing reaches the model; and the page reads
+ * The held card draws the moment's object (stack 3): a model that brings its own ground is the card itself, bare, with
+ * nothing under it; `classic` keeps its shell; the mark's landing reaches the model; and the page reads
  * one heading and its words once.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -124,8 +126,6 @@ class PebbleCardObjectTest {
                         detail = detail,
                         palette = null,
                         ratio = null,
-                        photoUrl = null,
-                        thumbUrl = null,
                         soulsById = emptyMap(),
                         markLanding = markLanding,
                         drawing = drawing,
@@ -191,8 +191,6 @@ class PebbleCardObjectTest {
                         detail = current,
                         palette = null,
                         ratio = null,
-                        photoUrl = null,
-                        thumbUrl = null,
                         soulsById = emptyMap(),
                         drawing = { if (it == MomentObjects.TAG) tag else telegram },
                     )
@@ -262,20 +260,49 @@ class PebbleCardObjectTest {
     @Test
     fun `a cassette has one heading and its card no words`() = oneHeadingAndNoWords("cassette", voice = true)
 
+    private fun fivePeople(
+        skin: String,
+        photo: Boolean = false,
+    ): MomentDetail {
+        val row = detail(skin, photo)
+        return row.copy(pebble = row.pebble!!.copy(souls = FIVE.mapIndexed { i, name -> SoulRef("soul-$i", name) }))
+    }
+
     @Test
-    fun `the card ends at its dateline, tight under a wide object`() {
+    fun `a classic card names all five people, read as one stop`() {
+        setCard(fivePeople("classic", photo = true))
+
+        FIVE.forEach { compose.onNodeWithText(it, useUnmergedTree = true).assertExists() }
+        compose.onAllNodes(readsAll).assertCountEquals(1)
+        compose.onAllNodes(isHeading()).assertCountEquals(1)
+        compose.onNode(isHeading()).assert(hasText("Coffee"))
+    }
+
+    /** One node whose label or text says every one of the five. */
+    private val readsAll =
+        SemanticsMatcher("reads all five") { node ->
+            val said =
+                node.config
+                    .getOrNull(SemanticsProperties.ContentDescription)
+                    ?.joinToString(" ")
+                    .orEmpty()
+            FIVE.all { it in said }
+        }
+
+    @Test
+    fun `a bare model's card is its object and nothing under it`() {
         val wide = Recording(MomentObjects.TAG, aspect = 1.9f)
         setCard(detail("tag"), drawing = { if (it == MomentObjects.TAG) wide else null })
         compose.waitForIdle()
 
         val obj = compose.onNodeWithTag("drawn tag", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val bottom = compose.onNode(card).getUnclippedBoundsInRoot().bottom
-        assertTrue("card ending at $bottom under the object ending at ${obj.bottom}", bottom - obj.bottom in 1.dp..<80.dp)
+        assertEquals(obj.bottom.value, bottom.value, 1f)
     }
 
     @Test
     fun `a wide object fits its card and nothing is cut at the largest font`() {
-        // A landscape model with a pebble's dateline under it, at font scale 2: the card is as tall as its content.
+        // A landscape model at font scale 2: the card is as tall as its content.
         val recording = Recording(MomentObjects.TAG, aspect = 1.9f)
         compose.setContent {
             CompositionLocalProvider(
@@ -288,8 +315,6 @@ class PebbleCardObjectTest {
                             detail = detail("tag"),
                             palette = null,
                             ratio = null,
-                            photoUrl = null,
-                            thumbUrl = null,
                             soulsById = emptyMap(),
                             drawing = { if (it == MomentObjects.TAG) recording else null },
                         )
@@ -303,11 +328,10 @@ class PebbleCardObjectTest {
         val obj = compose.onNodeWithTag("drawn tag", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val objWidth = obj.right - obj.left
         val objHeight = obj.bottom - obj.top
-        // The object is its own size at the top of the card; the dateline is under it, inside the card.
+        // The object is its own size, and the card is as tall as it is.
         assertEquals(recording.widths.last().value, objWidth.value, 1f)
         assertEquals(objWidth.value / 1.9f, objHeight.value, 1f)
-        assertTrue("the card holds the object and more", card.bottom - card.top > objHeight)
-        assertTrue("nothing hangs past the card", obj.bottom <= card.bottom)
+        assertEquals(objHeight.value, (card.bottom - card.top).value, 1f)
     }
 }
 
@@ -316,3 +340,5 @@ private fun hasText(text: String) =
         .hasText(text)
 
 private const val WORDS = "Coffee with Ana before the train."
+
+private val FIVE = listOf("Ana", "Bruno", "Chloe", "Diego", "Emma")

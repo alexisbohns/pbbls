@@ -1,7 +1,7 @@
 package app.pbbls.android.features.path.card
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -16,39 +16,33 @@ import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.ui.sharedCardBounds
 import app.pbbls.android.features.path.card.logic.CardFlight
+import app.pbbls.android.features.path.objects.DrawnObject
 import app.pbbls.android.features.path.objects.MomentObject
 import app.pbbls.android.features.path.objects.MomentObjectDrawings
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
 import app.pbbls.android.features.path.objects.resolveDrawing
 import app.pbbls.android.features.path.spine.SpineCardShell
-import java.time.ZoneId
 
 /** The card's shell, for tests: its own content has no text to find it by. */
 internal const val PEBBLE_CARD_TAG = "pebble_card"
 
 /**
- * The held card (iOS `HeldCardPage`): the moment's object at the page's width, unturnable. What the pebble carries besides
- * is the page's, under it ([PebblePageBlocks]).
+ * The held card (iOS `HeldCardPage`): the moment's object at the page's width, unturnable, with nothing printed under it.
+ * The date is in the page's header, and what the pebble carries besides is the page's too ([PebblePageBlocks]).
  *
- * `classic` wears the Spine card's shell round its print and its leaf. Every other model brings its own ground
+ * `classic` wears the Spine card's shell round its print. Every other model brings its own ground
  * ([MomentObjectSpec.wearsCardShell] false): the object itself, bare at the card's width and at its own size (the same
- * drawing the Path made, so the flight runs object to object), with its dateline under it.
+ * drawing the Path made, so the flight runs object to object).
  *
  * @param detail a moment with a pebble: only a pebble has a card.
  * @param ratio the photo's width / height; null until probed.
- * @param photoUrl the signed original; null until signed.
- * @param thumbUrl the signed thumb, the photo's placeholder.
  * @param soulsById the souls cache, for the card's marks.
- * @param zone where the card's day, time and dateline fall, as `SpineWeek` takes its own.
  * @param printing the mark is printing onto this object ([MarkPrint]): it holds no shared bounds (the bare object under
- *   the print is the other one of its key), a model change is at once, and a bare model is the object alone, its dateline
- *   being the print's block ([PebbleCardBlocks]). `classic` keeps it, inside its shell.
+ *   the print is the other one of its key) and a model change is at once.
  * @param leaving the moment has been deleted and its page is closing: the card fades rather
  *   than fly back into the slot of a row that is gone.
  * @param markLanding how far the pebble's mark has landed on the object, 0 (absent) to 1 (laid): the print's, handed to the
  *   models that carry a mark. `classic` carries none.
- * @param underChrome the alpha of what a bare model prints under its object (its leaf), which does not fly with it
- *   ([rememberPageChrome]). `classic`'s flies inside its shell.
  * @param seed the Path's pressed moment while the moment loads, when [detail] is only what the Path knew of it. The object is
  *   resolved and drawn from this row, as the Path did ([MomentObjectSnapshot.from]): a detail made up of less (it cannot
  *   hold a voice note) would resolve another proposal, and the object that flew in would swap.
@@ -63,15 +57,11 @@ internal fun PebbleCard(
     detail: MomentDetail,
     palette: EmotionPalette?,
     ratio: Float?,
-    photoUrl: String?,
-    thumbUrl: String?,
     soulsById: Map<String, SoulWithGlyph>,
     modifier: Modifier = Modifier,
-    zone: ZoneId = ZoneId.systemDefault(),
     printing: Boolean = false,
     leaving: Boolean = false,
     markLanding: Float = 1f,
-    underChrome: () -> Float = { 1f },
     seed: PathMoment? = null,
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
 ) {
@@ -89,7 +79,6 @@ internal fun PebbleCard(
             contentAlignment = Alignment.TopCenter,
         ) {
             val width = CardLayout.cardWidth(maxWidth)
-            val u = width / CardLayout.U_DIVISOR
             val flies = incoming && CardFlight.heldCardFlies(printing = printing, leaving = leaving)
             if (resolveDrawing(shownSpec, drawing).spec.wearsCardShell) {
                 SpineCardShell(
@@ -101,10 +90,10 @@ internal fun PebbleCard(
                             .width(width)
                             .testTag(PEBBLE_CARD_TAG),
                 ) {
-                    CardRecto(detail, palette, u, ratio, photoUrl, thumbUrl, soulsById, zone = zone)
+                    DrawnObject(shownSpec, snapshot, width, objectContext, drawing = drawing)
                 }
             } else {
-                Column(Modifier.width(width).testTag(PEBBLE_CARD_TAG)) {
+                Box(Modifier.width(width).testTag(PEBBLE_CARD_TAG)) {
                     HeldObject(
                         spec = shownSpec,
                         snapshot = snapshot,
@@ -114,27 +103,8 @@ internal fun PebbleCard(
                         // The shared bounds sit on the object, never on the area it is placed in.
                         modifier = sharedCardBounds(detail.id, width, enabled = flies),
                     )
-                    if (!printing) {
-                        HeldObjectLeaf(detail, u, zone, Modifier.pageChrome(underChrome))
-                    }
                 }
             }
         }
-    }
-}
-
-/**
- * A bare model's dateline apart from its object, for the print's blocks ([MarkPrint]): what [PebbleCard] shows under the
- * object at rest, at the same width. Seen only under a print, so neither pressed nor read.
- */
-@Composable
-internal fun PebbleCardBlocks(
-    detail: MomentDetail,
-    modifier: Modifier = Modifier,
-    zone: ZoneId = ZoneId.systemDefault(),
-) {
-    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        val width = CardLayout.cardWidth(maxWidth)
-        HeldObjectLeaf(detail, width / CardLayout.U_DIVISOR, zone, Modifier.width(width))
     }
 }

@@ -116,7 +116,7 @@ class PebbleDetailViewModel
         private val snapshots: CompleteSnapshotStoring,
         private val supabase: SupabaseServicing,
         /**
-         * The photo-ratio probe the card's recto reads (#1135), the same
+         * The photo-ratio probe the held card reads (#1135), the same
          * process-wide cache the Spine fills, so a card opened from the Spine
          * finds its ratio already known.
          */

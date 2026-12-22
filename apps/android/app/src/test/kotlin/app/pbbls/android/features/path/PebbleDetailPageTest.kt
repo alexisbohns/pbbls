@@ -75,6 +75,7 @@ import app.pbbls.android.core.ui.LocalSharedTransitionScope
 import app.pbbls.android.features.path.card.MarkPrintState
 import app.pbbls.android.features.path.card.PEBBLE_CARD_TAG
 import app.pbbls.android.features.path.card.block.PEBBLE_BLOCK_TAG
+import app.pbbls.android.features.path.card.logic.CardHeaderDate
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import app.pbbls.android.testing.UiFixtures
@@ -87,6 +88,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.ZoneId
+import java.util.Locale
 
 /**
  * The pebble's page under its object (iOS `HeldCardPageBlocks`): the words, the voice and the collections, then the
@@ -145,9 +148,7 @@ class PebbleDetailPageTest {
             onEditMoment = {},
             onEditPebble = {},
             onDelete = {},
-            onShare = null,
             onRetry = {},
-            photo = null,
             ratio = null,
             soulsById = emptyMap(),
             domains = emptyList(),
@@ -199,6 +200,47 @@ class PebbleDetailPageTest {
         show(detail())
 
         assertOrder()
+    }
+
+    @Test
+    fun `the page reads in order, from the header to the block`() {
+        val detail =
+            detail().copy(voice = VoiceNote("voice-1", "user/voice-1.m4a", 42_000))
+        show(detail)
+        val date = CardHeaderDate.header(detail.happenedAt, ZoneId.systemDefault(), Locale.getDefault())
+
+        val tops =
+            listOf(
+                hasText(date),
+                hasTestTag(PEBBLE_CARD_TAG),
+                sharing,
+                hasText(WORDS) and !hasAnyAncestor(hasTestTag(PEBBLE_CARD_TAG)),
+                hasText("machine"),
+                hasContentDescription("Collections :", substring = true),
+                hasTestTag(PEBBLE_BLOCK_TAG),
+            ).map { topOf(it) }
+        assertEquals(tops.sorted(), tops)
+        assertEquals(tops.size, tops.toSet().size)
+        assertEquals(5, cellCount())
+    }
+
+    @Test
+    fun `the header holds the date, and the card has no dateline`() = headerHoldsTheDate("tag")
+
+    @Test
+    fun `nor has the classic card`() = headerHoldsTheDate("classic")
+
+    private fun headerHoldsTheDate(skin: String) {
+        val detail = detail(skin = skin)
+        show(detail)
+        val date = CardHeaderDate.header(detail.happenedAt, ZoneId.systemDefault(), Locale.getDefault())
+
+        compose.onAllNodes(hasText(date), useUnmergedTree = true).assertCountEquals(1)
+        // The leaf's dateline: the full date, then " · " and the time.
+        compose.onAllNodes(hasText("octobre 2026 ·", substring = true), useUnmergedTree = true).assertCountEquals(0)
+        compose
+            .onAllNodes(hasContentDescription("octobre 2026 ·", substring = true), useUnmergedTree = true)
+            .assertCountEquals(0)
     }
 
     @Test

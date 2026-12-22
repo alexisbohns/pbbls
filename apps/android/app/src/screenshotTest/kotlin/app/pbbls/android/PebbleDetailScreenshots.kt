@@ -116,9 +116,7 @@ private fun PagePreview(
             onEditMoment = {},
             onEditPebble = {},
             onDelete = {},
-            onShare = null,
             onRetry = {},
-            photo = null,
             ratio = if (detail.snaps.isEmpty()) null else PebbleCardFixtures.ROOFTOP_RATIO,
             soulsById = PebbleCardFixtures.soulsById,
             domains = PebbleCardFixtures.domains,
@@ -445,4 +443,43 @@ fun PebbleDetailEmptyBlockPrintIn() {
 @Composable
 fun PebbleDetailEmptyBlockPrintEnd() {
     PebblesTheme { PagePreview(detail = f4Completed, printProgress = 1f) }
+}
+
+// ---- The header's date (#1814) ----
+
+/** A Wednesday in September, the longest of the French header dates. */
+private val wednesday: MomentDetail =
+    pageWithBlocks("classic").copy(happenedAt = OffsetDateTime.parse("2026-09-30T18:30:00+00:00"))
+
+/** At the largest font the date takes two centred lines between back and the menu, and the bar grows with it. */
+@PreviewTest
+@Preview(name = "w412", showBackground = true, widthDp = 412, heightDp = 915, locale = "fr", fontScale = 2f)
+@Preview(name = "w320", showBackground = true, widthDp = 320, heightDp = 700, locale = "fr", fontScale = 2f)
+@Composable
+fun PebbleDetailHeaderLargeFont() {
+    PebblesTheme { PagePreview(detail = wednesday) }
+}
+
+/** Right to left: back trails and the menu leads. */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 915, locale = "ar")
+@Composable
+fun PebbleDetailHeaderRightToLeft() {
+    PebblesTheme { PagePreview(detail = pageWithBlocks("tag")) }
+}
+
+/** The classic card with no photo: the slip stands in the field. */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1500)
+@Composable
+fun PebbleDetailBlocksClassicNoPhoto() {
+    PebblesTheme { PagePreview(detail = pageWithBlocks("classic").copy(snaps = emptyList())) }
+}
+
+/** A bare page at the largest font. */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 320, heightDp = 1800, locale = "fr", fontScale = 2f)
+@Composable
+fun PebbleDetailBareLargeFont() {
+    PebblesTheme { PagePreview(detail = PebbleCardFixtures.f4) }
 }

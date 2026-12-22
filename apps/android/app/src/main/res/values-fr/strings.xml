@@ -565,7 +565,7 @@
     <string name="pebble_detail_edit">Modifier</string>
     <string name="pebble_detail_load_error">Impossible de charger ce pebble.</string>
     <string name="pebble_detail_retry">Réessayer</string>
-    <string name="pebble_share_a11y">Partager ce galet</string>
+    <string name="pebble_share">Partager</string>
     <!-- Per-grade privacy labels + icon a11y (M51) -->
     <string name="visibility_secret">Secret</string>
     <string name="visibility_private">Connexions</string>
@@ -636,7 +636,6 @@
     <string name="complete_after_save">Moment enregistré · 3 questions pour en faire un galet</string>
     <!-- The held card (#1135) -->
     <!-- The recto's dateline read with the emotion, so the emotion follows the date. -->
-    <string name="card_dateline_emotion_a11y">%1$s. %2$s</string>
     <string name="card_collections_a11y">Collections : %1$s</string>
     <string name="bare_place_started">Tu avais commencé</string>
     <!-- Karma-earned flash (D9). -->

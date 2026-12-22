@@ -52,7 +52,6 @@ import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.GlyphStroke
 import app.pbbls.android.core.model.MomentPebble
-import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.features.path.card.MARK_PRINT_TAG
 import app.pbbls.android.features.path.card.block.PEBBLE_BLOCK_TAG
@@ -367,18 +366,18 @@ class PebbleDetailPrintTest {
         assertTrue("the page stayed put after the print", objectTop() < before)
     }
 
-    /** Sharing sits with the menu, off while the mark prints (iOS: Share is in the disabled menu). */
+    /** Sharing sits in the menu, which rests while the mark prints (iOS: Share is in the disabled menu). */
     @Test
-    fun `share is off while the mark prints`() {
-        val share = hasContentDescription(context.getString(R.string.pebble_share_a11y))
-        val vm = completedOnScreen(pebble = UiFixtures.momentPebble().copy(visibility = Visibility.PUBLIC))
+    fun `the menu is off while the mark prints`() {
+        val menu = hasContentDescription(context.getString(R.string.more_actions_a11y))
+        val vm = completedOnScreen()
         compose.mainClock.advanceTimeBy(PART_WAY_MS)
         assertPrinting(vm)
-        compose.onNode(share).assertIsNotEnabled()
+        compose.onNode(menu).assertIsNotEnabled()
 
         finish()
 
-        compose.onNode(share).assertIsEnabled()
+        compose.onNode(menu).assertIsEnabled()
     }
 
     /** The object's top: the unsealed one, first of the two, read in the unmerged tree as the print is silent. */

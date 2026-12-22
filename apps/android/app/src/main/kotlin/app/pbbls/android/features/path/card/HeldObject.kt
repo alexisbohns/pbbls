@@ -11,7 +11,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
@@ -32,7 +31,6 @@ import app.pbbls.android.features.path.spine.ASPECT_MS
 import app.pbbls.android.features.path.spine.logic.CardSizes
 import app.pbbls.android.features.path.spine.logic.PeopleLines
 import app.pbbls.android.features.path.spine.slotSouls
-import java.time.ZoneId
 
 /**
  * What the opened page hands a model besides its snapshot: the pebble's palette (always, so the mark is never blank), the souls'
@@ -125,26 +123,4 @@ internal fun rememberHeldLook(
             if (seed != null) MomentObjectSnapshot.from(seed, shownRatio) else MomentObjectSnapshot.from(detail, shownRatio)
         }
     return spec to snapshot
-}
-
-/**
- * The dateline under a drawn object. Shown and not read: the object's label already says the day and the time. No dashed
- * score under a bare object: only the space it takes.
- */
-@Composable
-internal fun HeldObjectLeaf(
-    detail: MomentDetail,
-    u: Dp,
-    zone: ZoneId,
-    modifier: Modifier = Modifier,
-) {
-    val locale = LocalConfiguration.current.locales[0]
-    val dateline = remember(detail.happenedAt, locale, zone) { cardDateline(detail.happenedAt, locale, zone) }
-    CardLeaf(
-        dateline = dateline,
-        u = u,
-        modifier = modifier,
-        datelineSilent = true,
-        score = false,
-    )
 }

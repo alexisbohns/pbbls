@@ -27,7 +27,7 @@ import app.pbbls.android.core.ui.LocalSharedTransitionScope
 import app.pbbls.android.core.ui.sharedCardBounds
 import kotlinx.coroutines.flow.first
 
-/** The blank card's height to its width: a held recto's usual shape, photo, legend and leaf. */
+/** The blank card's height to its width: a held card's usual shape, photo and legend. */
 private const val PLACEHOLDER_ASPECT = 1.3f
 
 /**

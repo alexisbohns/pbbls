@@ -8,10 +8,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import app.pbbls.android.testing.UiFixtures
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -20,8 +22,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The opened page's ⋮ menu (iOS `HeldCardMenuTests`): Edit moment, Edit pebble, Change card (a pebble only), then
- * Delete. Change card opens the card picker in a sheet.
+ * The opened page's ⋮ menu (iOS `HeldCardMenuTests`): Share (a public pebble only), Edit moment, Edit pebble, Change
+ * card (a pebble only), then Delete. Change card opens the card picker in a sheet.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [PIXEL_TEST_SDK], qualifiers = "en-rUS-w412dp-h915dp-xhdpi")
@@ -42,9 +44,7 @@ class PebbleDetailMenuTest {
                         onEditMoment = {},
                         onEditPebble = {},
                         onDelete = {},
-                        onShare = null,
                         onRetry = {},
-                        photo = null,
                         ratio = null,
                         soulsById = emptyMap(),
                         domains = emptyList(),
@@ -74,6 +74,21 @@ class PebbleDetailMenuTest {
 
         compose.onNodeWithText("Change card").performClick()
         assertEquals(1, changes)
+    }
+
+    @Test
+    fun `a public pebble's menu - share above edit moment`() {
+        show(UiFixtures.momentDetail(pebble = UiFixtures.momentPebble(visibility = Visibility.PUBLIC)))
+        val share = compose.onNodeWithText("Share").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val edit = compose.onNodeWithText("Edit moment").getUnclippedBoundsInRoot()
+        assertTrue("share is not above edit moment", share.top < edit.top)
+    }
+
+    @Test
+    fun `a private pebble's menu has no share`() {
+        show(UiFixtures.momentDetail(pebble = UiFixtures.momentPebble(visibility = Visibility.PRIVATE)))
+        compose.onNodeWithText("Edit moment").assertIsDisplayed()
+        compose.onNodeWithText("Share").assertDoesNotExist()
     }
 
     @Test
