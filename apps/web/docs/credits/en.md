@@ -14,7 +14,7 @@ Pebbles is built on the shoulders of projects, researchers, and creators whose w
 
 ## Typography
 
-Pebbles ships six typefaces. Four are in the web app and in the iOS and Android apps. Two, Space Mono and Courier Prime, are in the iOS and Android apps only. All six are distributed under the SIL Open Font License, Version 1.1, reproduced in full at the end of this page. Space Mono and Courier Prime are cut down to the Latin letters. The other four are not modified. No font is sold on its own.
+Pebbles ships six typefaces. Four are in the web app and in the iOS and Android apps. Two, Space Mono and Courier Prime, are in the iOS and Android apps only. All six are distributed under the SIL Open Font License, Version 1.1, reproduced in full at the end of this page. In the iOS and Android apps, Space Mono and Courier Prime are cut down to the Latin letters, and the other four are not modified. The web app uses web versions of its four typefaces, some of them split or cut down by alphabet. No font is sold on its own.
 
 **Ysabeau** by Christian Thalmann (Catharsis Fonts) — the elegant, humanist family that gives Pebbles its visual voice, in titles and headings.
 Copyright 2023 The Ysabeau Project Authors ([github.com/CatharsisFonts/Ysabeau](https://github.com/CatharsisFonts/Ysabeau)).
@@ -28,7 +28,7 @@ Copyright 2014 The Caveat Project Authors ([github.com/googlefonts/caveat](https
 **Reenie Beanie** by James Grieshaber (Typeco) — a second, scribblier handwriting face.
 Copyright (c) 2010 Typeco (james@typeco.com). All rights reserved.
 
-**Space Mono** by Colophon Foundry — a typewriter-like face for the embossed day labels, in the iOS and Android apps.
+**Space Mono** by Colophon Foundry — a monospaced face for the embossed day labels, in the iOS and Android apps.
 Copyright 2016 The Space Mono Project Authors ([github.com/googlefonts/spacemono](https://github.com/googlefonts/spacemono)).
 
 **Courier Prime** by Alan Dague-Greene — a typewriter face for the typed day labels, in the iOS and Android apps.
