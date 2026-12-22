@@ -187,14 +187,15 @@ internal fun MacrobenchmarkScope.browsePath() {
 }
 
 /**
- * The Path tab with its week on screen. Unlike [browsePath], it fails when the week's list is not
- * there: a scroll measure with nothing to scroll must not pass.
+ * The Path tab with its week on screen. Unlike [browsePath], it fails when the week's list or a moment
+ * on it is not there (an empty week): a scroll measure with nothing to scroll must not pass.
  */
 internal fun MacrobenchmarkScope.openPath() {
     check(clickFresh(TAB_PATH)) { "No Path tab to open" }
     checkNotNull(device.wait(Until.findObject(By.res(PATH_WEEK_LIST)), UI_TIMEOUT_MS)) {
         "The Path never showed its week list"
     }
+    check(device.wait(Until.hasObject(By.res(PATH_PEBBLE_ROW)), UI_TIMEOUT_MS)) { "The week shows no moment to scroll" }
 }
 
 /**

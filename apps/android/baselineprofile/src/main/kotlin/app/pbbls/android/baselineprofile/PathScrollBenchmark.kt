@@ -20,6 +20,7 @@ import org.junit.runners.JUnit4
  * Run by hand: `./gradlew :baselineprofile:connectedBenchmarkReleaseAndroidTest
  * -Pandroid.testInstrumentationRunnerArguments.class=app.pbbls.android.baselineprofile.PathScrollBenchmark`.
  * It uninstalls the app when it ends, so never run it on a phone whose app holds anything to keep.
+ * It compiles but has not run yet: it needs that account.
  */
 @RunWith(JUnit4::class)
 class PathScrollBenchmark {
