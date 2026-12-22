@@ -208,12 +208,39 @@ class PebbleBlockUiTest {
         assertEquals(with, without)
     }
 
-    @Test
-    fun `empty, without domains and filled are the same height`() {
-        set(Block(pebble = null), Block(pebble(emptyList())), Block(pebble()))
+    private fun sameHeightAt(
+        width: Dp,
+        fontScale: Float,
+    ) {
+        val kinds = listOf(1, 2, 3).map { Block(pebble().copy(intensity = it), width = width) }
+        set(
+            Block(pebble = null, width = width),
+            Block(pebble(emptyList()), width = width),
+            *kinds.toTypedArray(),
+            fontScale = fontScale,
+        )
 
-        assertEquals(1, heights().toSet().size)
+        val heights = heights()
+        assertEquals(heights.toString(), 1, heights.toSet().size)
     }
+
+    @Test
+    fun `one height whatever it says at 328 dp`() = sameHeightAt(328.dp, 1f)
+
+    @Test
+    fun `one height whatever it says at 328 dp and scale 1,15`() = sameHeightAt(328.dp, 1.15f)
+
+    @Test
+    fun `one height whatever it says at 328 dp and scale 1,3`() = sameHeightAt(328.dp, 1.3f)
+
+    @Test
+    fun `one height whatever it says at 361 dp`() = sameHeightAt(361.dp, 1f)
+
+    @Test
+    fun `one height whatever it says at 361 dp and scale 1,15`() = sameHeightAt(361.dp, 1.15f)
+
+    @Test
+    fun `one height whatever it says at 361 dp and scale 1,3`() = sameHeightAt(361.dp, 1.3f)
 
     private fun assertNamesWholeAndApart() {
         val printed = printed()

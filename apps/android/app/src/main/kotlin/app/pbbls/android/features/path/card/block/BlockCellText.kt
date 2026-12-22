@@ -2,6 +2,7 @@ package app.pbbls.android.features.path.card.block
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -12,6 +13,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.designsystem.SpineTypography
 import app.pbbls.android.core.designsystem.objects.PulpPalette
@@ -74,6 +76,7 @@ internal fun BlockCellText(
     pulp: PulpPalette,
     modifier: Modifier = Modifier,
     valueDensity: Density = LocalDensity.current,
+    valueMinHeight: Dp = 0.dp,
 ) {
     val words = rememberCellWords(cell, content)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(VALUE_GAP)) {
@@ -88,6 +91,7 @@ internal fun BlockCellText(
                     text = value,
                     style = SpineTypography.blockValue,
                     color = if (content.isEmpty) pulp.color(pulp.muted) else valueInk,
+                    modifier = Modifier.heightIn(min = valueMinHeight),
                 )
             }
         }

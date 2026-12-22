@@ -39,6 +39,7 @@ import app.pbbls.android.core.designsystem.objects.PulpPalette
 import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.MomentPebble
+import app.pbbls.android.core.model.Valence
 import app.pbbls.android.features.path.card.block.logic.BlockInk
 import app.pbbls.android.features.path.card.block.logic.PebbleBlockCell
 import app.pbbls.android.features.path.card.block.logic.PebbleBlockContent
@@ -103,7 +104,7 @@ internal fun PebbleBlock(
     val columnPx = ((widthPx - gapPx * 3) / 2).coerceAtLeast(0)
     val column = with(density) { columnPx.toDp() }
     val inside = column - PebbleBlockLayout.CELL_PADDING * 2
-    val under = figuresStandUnder(content, inside)
+    val band = rememberBandForm(inside)
     val latestTap by rememberUpdatedState(onEmptyTap)
     val tapToFill =
         if (content.isEmpty && onEmptyTap != null) {
@@ -128,9 +129,23 @@ internal fun PebbleBlock(
             StoneCell(content, pebble, palette, pulp, column, Modifier.silent(Part.STONE))
             EmotionCell(content, ink, pulp, inside, Modifier.silent(Part.EMOTION))
             DomainsCell(content, pulp, domains, inside, Modifier.silent(Part.DOMAINS))
-            BlockCellText(PebbleBlockCell.POLARITY, content, pulp.color(pulp.ink), pulp, Modifier.silent(Part.POLARITY))
+            BlockCellText(
+                PebbleBlockCell.POLARITY,
+                content,
+                pulp.color(pulp.ink),
+                pulp,
+                Modifier.silent(Part.POLARITY),
+                valueMinHeight = band.valueHeight,
+            )
             PolarityCurves(content.polarity, ink, pulp, Modifier.silent(Part.POLARITY_FIGURES))
-            BlockCellText(PebbleBlockCell.INTENSITY, content, pulp.color(pulp.ink), pulp, Modifier.silent(Part.INTENSITY))
+            BlockCellText(
+                PebbleBlockCell.INTENSITY,
+                content,
+                pulp.color(pulp.ink),
+                pulp,
+                Modifier.silent(Part.INTENSITY),
+                valueMinHeight = band.valueHeight,
+            )
             IntensityFigures(content.intensity, ink, pulp, Modifier.silent(Part.INTENSITY_FIGURES))
         },
         modifier =
@@ -141,6 +156,7 @@ internal fun PebbleBlock(
                 .pulpSlab(pulp, grain, night),
     ) { measurables, _ ->
         val parts = measurables.associateBy(Measurable::layoutId)
+        val under = band.under
         val pad = PebbleBlockLayout.CELL_PADDING.roundToPx()
         val clearance = FIGURE_CLEARANCE.roundToPx()
         val insidePx = (columnPx - pad * 2).coerceAtLeast(0)
@@ -173,7 +189,7 @@ internal fun PebbleBlock(
         val polarityContent = if (under) polarity.height + clearance + curves.height else polarity.height
         val intensityContent =
             if (under) intensity.height + clearance + figures.height else maxOf(intensity.height, figures.height)
-        val band = maxOf(PebbleBlockLayout.BAND_HEIGHT.roundToPx(), polarityContent + pad * 2, intensityContent + pad * 2)
+        val bandHeight = maxOf(PebbleBlockLayout.BAND_HEIGHT.roundToPx(), polarityContent + pad * 2, intensityContent + pad * 2)
         val stone = part(Part.STONE, Constraints.fixed(columnPx, top))
 
         fun shell(
@@ -184,15 +200,15 @@ internal fun PebbleBlock(
         val stoneShell = shell(PebbleBlockCell.STONE, top)
         val emotionShell = shell(PebbleBlockCell.EMOTION, emotionHeight)
         val domainsShell = shell(PebbleBlockCell.DOMAINS, domainsHeight)
-        val polarityShell = shell(PebbleBlockCell.POLARITY, band)
-        val intensityShell = shell(PebbleBlockCell.INTENSITY, band)
+        val polarityShell = shell(PebbleBlockCell.POLARITY, bandHeight)
+        val intensityShell = shell(PebbleBlockCell.INTENSITY, bandHeight)
 
         val first = gapPx
         val second = gapPx * 2 + columnPx
         val bandTop = gapPx * 2 + top
         val domainsTop = gapPx * 2 + emotionHeight
 
-        layout(widthPx, bandTop + band + gapPx) {
+        layout(widthPx, bandTop + bandHeight + gapPx) {
             stoneShell.placeRelative(first, gapPx)
             emotionShell.placeRelative(second, gapPx)
             domainsShell.placeRelative(second, domainsTop)
@@ -208,42 +224,69 @@ internal fun PebbleBlock(
                 curves.placeRelative(first + pad, bandTop + pad + polarity.height + clearance)
                 figures.placeRelative(second + pad, bandTop + pad + intensity.height + clearance)
             } else {
-                curves.placeRelative(first + columnPx - pad - curves.width, bandTop + (band - curves.height) / 2)
-                figures.placeRelative(second + columnPx - pad - figures.width, bandTop + band - pad - figures.height)
+                curves.placeRelative(first + columnPx - pad - curves.width, bandTop + (bandHeight - curves.height) / 2)
+                figures.placeRelative(second + columnPx - pad - figures.width, bandTop + bandHeight - pad - figures.height)
             }
         }
     }
 }
 
+/** How the bottom band is set: whether its figures stand [under] the words, and the line its values are held to. */
+private class BandForm(
+    val under: Boolean,
+    val valueHeight: Dp,
+)
+
 /**
- * Whether the curves and figures stand under their words: from [PebbleBlockLayout.FIGURES_UNDER_AT_FONT_SCALE], or as
- * soon as a label or a value would not fit on one line beside them. One answer for the band, so both cells agree.
+ * The band's form for cells [inside] wide, chosen from everything the two cells can say in this language, never from
+ * what they say now: the empty box and every filled one stand the same height. The figures go under the words from
+ * [PebbleBlockLayout.FIGURES_UNDER_AT_FONT_SCALE], or as soon as a label, a value or a question would not fit on one
+ * line beside them; under them, every value is held as tall as the tallest.
  */
 @Composable
-private fun figuresStandUnder(
-    content: PebbleBlockContent,
-    inside: Dp,
-): Boolean {
+private fun rememberBandForm(inside: Dp): BandForm {
     val density = LocalDensity.current
     val labelDensity = rememberLabelDensity()
+    val resources = LocalResources.current
+    val locale = LocalConfiguration.current.locales[0]
     val measurer = rememberTextMeasurer()
-    val polarity = rememberCellWords(PebbleBlockCell.POLARITY, content)
-    val intensity = rememberCellWords(PebbleBlockCell.INTENSITY, content)
-    if (density.fontScale >= PebbleBlockLayout.FIGURES_UNDER_AT_FONT_SCALE) return true
-    return remember(polarity, intensity, inside, density) {
-        val band = listOf(polarity to POLARITY_CURVES_SIZE.width, intensity to INTENSITY_FIGURES_SIZE.width)
-        band.any { (words, figure) ->
-            val room = with(density) { (inside - figure - FIGURE_CLEARANCE).toPx() }
+    return remember(inside, density, resources, locale) {
+        val contents =
+            Valence.entries.map { PebbleBlockContent(valence = it, emotion = null, domains = emptyList()) } +
+                PebbleBlockContent.EMPTY
+        val band =
+            listOf(
+                PebbleBlockCell.POLARITY to POLARITY_CURVES_SIZE.width,
+                PebbleBlockCell.INTENSITY to INTENSITY_FIGURES_SIZE.width,
+            ).map { (cell, figure) ->
+                val label = PebbleBlockWords.labelRes(cell)?.let(resources::getString).orEmpty()
+                val values =
+                    contents
+                        .mapNotNull { PebbleBlockWords.value(cell, it, resources, locale) }
+                        .distinct()
+                        .map(::glueQuestion)
+                Triple(label, values, figure)
+            }
 
-            fun overruns(
-                text: String?,
-                style: TextStyle,
-                at: Density,
-            ) = text != null && measurer.measure(text, style, softWrap = false, maxLines = 1, density = at).size.width > room
+        fun width(
+            text: String,
+            style: TextStyle,
+            at: Density,
+        ) = measurer.measure(text, style, softWrap = false, maxLines = 1, density = at).size.width
 
-            overruns(words.label, SpineTypography.blockLabel, labelDensity) ||
-                overruns(words.value, SpineTypography.blockValue, density)
-        }
+        val under =
+            density.fontScale >= PebbleBlockLayout.FIGURES_UNDER_AT_FONT_SCALE ||
+                band.any { (label, values, figure) ->
+                    val room = with(density) { (inside - figure - FIGURE_CLEARANCE).toPx() }
+                    width(label, SpineTypography.blockLabel, labelDensity) > room ||
+                        values.any { width(it, SpineTypography.blockValue, density) > room }
+                }
+        val maxWidth = with(density) { inside.roundToPx() }.coerceAtLeast(0)
+        val tallest =
+            band.flatMap { it.second }.maxOf {
+                measurer.measure(it, SpineTypography.blockValue, constraints = Constraints(maxWidth = maxWidth)).size.height
+            }
+        BandForm(under, with(density) { tallest.toDp() })
     }
 }
 
