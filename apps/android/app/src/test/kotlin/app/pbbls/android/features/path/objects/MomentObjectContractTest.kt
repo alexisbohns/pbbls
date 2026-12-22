@@ -11,7 +11,7 @@ class MomentObjectContractTest {
         assertEquals(1f, MomentObjectContext(palette = null).markLanding, 0f)
     }
 
-    // `classic` is the one drawn model so far (Task 5); each model part adds its own and this holds it to its slug.
+    // Every drawn model is held to its slug, and the registry's spec for it must be the one it carries.
     @Test
     fun `every drawn model is registered under its own slug`() {
         assertTrue(MomentObjectDrawings.all.isNotEmpty())

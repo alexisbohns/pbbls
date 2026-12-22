@@ -60,6 +60,37 @@ fun ClassicObjects() {
     ClassicRows()
 }
 
+private val instant: MomentObject = requireNotNull(MomentObjectDrawings.of(MomentObjects.INSTANT))
+
+/** The instant print at the three photo ratios: portrait, square, landscape. */
+@PreviewTest
+@Preview(name = "paper", showBackground = true)
+@Preview(name = "night", showBackground = true, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun InstantPhotos() {
+    PebblesTheme {
+        Column {
+            ObjectFixtures.Photo.entries.forEach { ObjectPreview(instant, ObjectFixtures.photo(it)) }
+        }
+    }
+}
+
+/** The instant print's edges: the longest title and eight people, an emoji title, a stone with no glyph, a print before it is a pebble. */
+@PreviewTest
+@Preview(name = "paper", showBackground = true)
+@Preview(name = "night", showBackground = true, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun InstantEdgeCases() {
+    PebblesTheme {
+        Column {
+            ObjectPreview(instant, ObjectFixtures.longest)
+            ObjectPreview(instant, ObjectFixtures.emojiTitle)
+            ObjectPreview(instant, ObjectFixtures.noGlyph)
+            ObjectPreview(instant, ObjectFixtures.photo(ObjectFixtures.Photo.SQUARE, pebble = false))
+        }
+    }
+}
+
 /** The pebble's forms (the ink stamp, the postmark, the laid stone), on paper and on kraft, as the lab's Forms section draws them. */
 @PreviewTest
 @Preview(name = "paper", showBackground = true)
