@@ -145,7 +145,6 @@ object SpineTypography {
 
     // The held card (pebble card spec): fixed sizes, not card units.
     val cardFooterGrade = ysabeau(10.5.sp, 650, 0.16f.em, features = SMALL_CAPS)
-    val cardLeafDateline = ysabeau(10.5.sp, 600, 0.18f.em, features = SMALL_CAPS + ", " + LINING)
     val cardLeafBody = ysabeau(17.sp, 380, lineHeight = 27.sp)
     val cardBandName = ysabeau(14.sp, 400, italic = true)
 

@@ -1,7 +1,6 @@
 package app.pbbls.android.features.path
 
 import android.content.Intent
-import android.util.Log
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.tween
@@ -22,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,10 +30,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,28 +53,41 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pbbls.android.R
 import app.pbbls.android.core.common.ObserveUiEffects
-import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.LocalEmotionPaletteService
 import app.pbbls.android.core.data.LocalReferenceDataService
-import app.pbbls.android.core.data.LocalSnapURLCache
 import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.data.rememberTapHaptics
 import app.pbbls.android.core.designsystem.DeleteErrorDialog
+import app.pbbls.android.core.designsystem.PbblsGlyph
+import app.pbbls.android.core.designsystem.PbblsGlyphImage
+import app.pbbls.android.core.designsystem.PbblsGlyphSize
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.core.designsystem.SpineTypography
 import app.pbbls.android.core.designsystem.rememberReduceMotion
 import app.pbbls.android.core.designsystem.rememberTouchExploration
 import app.pbbls.android.core.model.Domain
@@ -87,16 +100,16 @@ import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.ui.MomentDeleteDialog
 import app.pbbls.android.core.ui.sharedCardBounds
-import app.pbbls.android.features.path.card.BareMomentPage
 import app.pbbls.android.features.path.card.CardLayout
 import app.pbbls.android.features.path.card.CardPlaceholder
 import app.pbbls.android.features.path.card.MarkPrintState
+import app.pbbls.android.features.path.card.OpenedPage
 import app.pbbls.android.features.path.card.PebbleCard
-import app.pbbls.android.features.path.card.PebbleCardBlocks
 import app.pbbls.android.features.path.card.PebblePageBlocks
 import app.pbbls.android.features.path.card.block.logic.PebbleBlockLayout
 import app.pbbls.android.features.path.card.block.prepareBlockStone
 import app.pbbls.android.features.path.card.logic.CardFlight
+import app.pbbls.android.features.path.card.logic.CardHeaderDate
 import app.pbbls.android.features.path.card.logic.MarkPrintMotion
 import app.pbbls.android.features.path.card.logic.PrintStart
 import app.pbbls.android.features.path.card.markPrintViewport
@@ -122,15 +135,15 @@ import kotlin.math.min
  * phones (#1135) and a pane beside Path on large screens (#940). The scene
  * decides which. Loads a `MomentDetail` through [PebbleDetailViewModel], owns
  * its loading/error/retry state, hosts the top bar, and shows a pebble as the
- * held [PebbleCard]; a bare moment as the [BareMomentPage].
+ * held [PebbleCard], a bare moment as its object, both on the [OpenedPage].
  * System back is `NavDisplay`'s own — its one write, the delete, runs
  * uncancellable in the ViewModel, so it needs no back handler.
  *
- * The card's photo is signed through the ambient `LocalSnapURLCache` and its
- * ratio read from the Spine's own probe ([PebbleDetailViewModel.snapAspect]),
+ * The object signs its photo through the ambient `LocalSnapURLCache`, and the ratio
+ * comes from the Spine's own probe ([PebbleDetailViewModel.snapAspect]),
  * so a card opened from the Spine finds both already known.
  *
- * The ⋮ menu (R7) opens Edit moment ([onEditMoment]) and, when the moment
+ * The top bar carries the moment's date. Its ⋮ menu (R7, [DetailMenu]) shares a public pebble, opens Edit moment ([onEditMoment]) and, when the moment
  * carries your pebble, Edit pebble ([onEditPebble]); returning from either is
  * picked up by [PebbleDetailViewModel.onResumed] rather than a callback. Its
  * last item, Delete, asks what to delete (R8): the moment closes the page
@@ -168,6 +181,7 @@ fun PebbleDetailScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val pendingDelete by viewModel.pendingDelete.collectAsStateWithLifecycle()
     val cardChoice by viewModel.cardChoice.collectAsStateWithLifecycle()
+    val isDeleting by viewModel.isDeleting.collectAsStateWithLifecycle()
     val didDeleteFail by viewModel.didDeleteFail.collectAsStateWithLifecycle()
     val palettes = LocalEmotionPaletteService.current
     val context = LocalContext.current
@@ -237,10 +251,9 @@ fun PebbleDetailScreen(
     val pebble = detail?.pebble
     val palette = pebble?.emotion?.id?.let(palettes::palette)
 
-    // The cover photo: signed once per prefix, as the Spine's cards do, and its
-    // ratio from the same process-wide probe. Keyed on the prefix, so an edit
-    // that swaps the photo never shows the last one while the new one signs.
-    // While the moment loads, the Path's seed names it (the object it drew is on this page already).
+    // The cover photo's ratio, from the same process-wide probe as the Path's; the object signs the photo itself.
+    // Keyed on the prefix, so an edit that swaps the photo never keeps the last one's. While the moment loads, the
+    // Path's seed names it (the object it drew is on this page already).
     val seed = viewModel.seedFor(momentId)
     val prefix =
         if (detail == null) {
@@ -250,16 +263,6 @@ fun PebbleDetailScreen(
                 .firstOrNull()
                 ?.storagePath
         }
-    val urls = LocalSnapURLCache.current
-    var photo by remember(prefix) { mutableStateOf<Pair<String, String>?>(null) }
-    LaunchedEffect(prefix, urls) {
-        if (photo == null && urls != null && prefix != null) {
-            photo =
-                runCatchingCancellable { urls.signedUrls(prefix).let { it.original to it.thumb } }
-                    .onFailure { Log.e(TAG, "snap sign failed for $prefix", it) }
-                    .getOrNull()
-        }
-    }
     var ratio by remember(prefix) { mutableStateOf(prefix?.let(viewModel.snapAspect::cached)) }
     LaunchedEffect(prefix) {
         if (ratio == null && prefix != null) ratio = viewModel.snapAspect.ratio(prefix)
@@ -327,23 +330,20 @@ fun PebbleDetailScreen(
     val souls = reference.souls
     val soulsById = remember(souls) { souls.associateBy { it.id } }
 
-    // Share is only offered for public pebbles (M51) — anyone with the /p
-    // link can open a public pebble, so sharing a secret/connections one
-    // would leak it past its intended audience. The link carries the PEBBLE
-    // id: since the split a moment id is not its pebble's id (A-9).
-    val onShare: (() -> Unit)? =
-        if (pebble?.visibility == Visibility.PUBLIC) {
-            {
-                val send =
-                    Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, SharedPebbleLink.url(pebble.id))
-                    }
-                context.startActivity(Intent.createChooser(send, null))
-            }
-        } else {
-            null
+    // Share is in the menu for a public pebble only (M51, [DetailMenu]): anyone with the /p link can open a public
+    // pebble, so sharing a secret or connections one would leak it past its intended audience. The link carries the
+    // PEBBLE id: since the split a moment id is not its pebble's id (A-9).
+    val menuItem: (DetailMenuItem) -> Unit = { item ->
+        if (item == DetailMenuItem.SHARE && pebble != null) {
+            viewModel.stopVoice()
+            val send =
+                Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, SharedPebbleLink.url(pebble.id))
+                }
+            context.startActivity(Intent.createChooser(send, null))
         }
+    }
 
     PebbleDetailContent(
         uiState = uiState,
@@ -352,9 +352,8 @@ fun PebbleDetailScreen(
         onEditPebble = editPebble,
         onChangeCard = { viewModel.openCardChoice(ratio) },
         onDelete = viewModel::requestDelete,
-        onShare = onShare,
+        onMenuItem = menuItem,
         onRetry = viewModel::retry,
-        photo = photo,
         ratio = ratio,
         soulsById = soulsById,
         domains = reference.domains,
@@ -377,6 +376,7 @@ fun PebbleDetailScreen(
                     ?.let(palettes::palette)
             },
         leaving = leaving,
+        deleting = isDeleting,
         voice = { note ->
             MomentVoiceMachine(
                 voice = note,
@@ -417,13 +417,12 @@ fun PebbleDetailScreen(
  *
  * It is a page on `surface`, as on a phone it is no longer a sheet (#1135). A
  * pebble shows as the held [PebbleCard] and a bare moment as the
- * [BareMomentPage]; both cap their own width, so the page column is not
+ * [OpenedPage]; both cap their own width, so the page column is not
  * `readableWidth`.
  * [palette] is the emotion's, null while loading or on a palette-cache miss.
  *
- * @param photo the cover's signed original and thumb; null until signed, or with no photo.
- * @param ratio the cover's width / height; null until probed.
- * @param soulsById the souls cache, for the recto's marks.
+ * @param ratio the cover's width / height; null until probed. The object signs the photo itself.
+ * @param soulsById the souls cache, for the object's marks.
  * @param domains the reference domains, for the block's seals.
  * @param showBack False beside Path on a large screen (#940).
  * @param print the print under way while the state is
@@ -449,9 +448,7 @@ internal fun PebbleDetailContent(
     onEditMoment: () -> Unit,
     onEditPebble: () -> Unit,
     onDelete: () -> Unit,
-    onShare: (() -> Unit)?,
     onRetry: () -> Unit,
-    photo: Pair<String, String>?,
     ratio: Float?,
     soulsById: Map<String, SoulWithGlyph>,
     domains: List<Domain>,
@@ -462,9 +459,11 @@ internal fun PebbleDetailContent(
     onComplete: () -> Unit = {},
     /** "Change card" in the ⋮ menu, a pebble only: opens the card picker. */
     onChangeCard: () -> Unit = {},
+    /** An entry of the ⋮ menu with no callback of its own here: Share. */
+    onMenuItem: (DetailMenuItem) -> Unit = {},
     /** Opens the ⋮ menu on first composition; for previews of the open menu only. */
     initialMenuOpen: Boolean = false,
-    /** Where the card's day, time and dateline fall; previews pin it. */
+    /** Where the header's date and time fall; previews pin it. */
     zone: ZoneId = ZoneId.systemDefault(),
     print: MarkPrintState? = null,
     printed: Boolean = false,
@@ -472,6 +471,8 @@ internal fun PebbleDetailContent(
     seed: PathMoment? = null,
     seedPalette: EmotionPalette? = null,
     leaving: Boolean = false,
+    /** A delete is on its way: the menu rests. */
+    deleting: Boolean = false,
     voice: (@Composable (VoiceNote) -> Unit)? = null,
     /** The models' pictures; a seam for tests and the lab, never passed by the page. */
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
@@ -501,21 +502,36 @@ internal fun PebbleDetailContent(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface),
     ) {
-        DetailTopBar(
-            showBack = showBack,
-            onBack = onBack,
-            menuEnabled = detail != null && running == null,
-            hasPebble = detail?.pebble != null,
-            onEditMoment = onEditMoment,
-            onEditPebble = onEditPebble,
-            onChangeCard = onChangeCard,
-            onDelete = onDelete,
-            onShare = onShare,
-            initialMenuOpen = initialMenuOpen,
-        )
+        val locale = LocalConfiguration.current.locales[0]
         // The Path's pressed moment, as a detail with what the Path knew: drawn while the moment loads, in the very place
         // the loaded card takes, so the object that flew in is one node from the first frame to the loaded page.
         val seeded = remember(seed) { seed?.toSeedDetail() }
+        // The header's date is there from that first frame too (iOS `shownDetail`); none with no seed, or on error.
+        val dated = detail ?: seeded.takeIf { uiState is PebbleDetailUiState.Loading }
+        DetailTopBar(
+            date = dated?.let { CardHeaderDate.header(it.happenedAt, zone, locale) },
+            spokenDate = dated?.let { CardHeaderDate.spoken(it.happenedAt, zone, locale) },
+            showBack = showBack,
+            onBack = onBack,
+            // Off while the moment loads (no detail), prints, deletes or leaves: nothing in it may pull the page from
+            // under itself.
+            menuEnabled = detail != null && running == null && !deleting && !leaving,
+            items =
+                DetailMenu.items(
+                    hasPebble = detail?.pebble != null,
+                    canShare = detail?.pebble?.visibility == Visibility.PUBLIC,
+                ),
+            onItem = { item ->
+                when (item) {
+                    DetailMenuItem.SHARE -> onMenuItem(item)
+                    DetailMenuItem.EDIT_MOMENT -> onEditMoment()
+                    DetailMenuItem.EDIT_PEBBLE -> onEditPebble()
+                    DetailMenuItem.CHANGE_CARD -> onChangeCard()
+                    DetailMenuItem.DELETE -> onDelete()
+                }
+            },
+            initialMenuOpen = initialMenuOpen,
+        )
         // One branch for the seeded loading and the loaded page: a second composable under the same shared key would fade
         // the first out and the second in, and the object would blink as the load landed during the flight. Not a `when`
         // over the sealed state, which would also give each case its own place in the composition: a new case still
@@ -548,7 +564,7 @@ internal fun PebbleDetailContent(
                 }
             val showsBare = !hasPebble || running != null
             val shownPalette = palette ?: seedPalette
-            // `classic` is a card under a shell of its own; every other model is a bare object, its dateline under it.
+            // `classic` is a card under a shell of its own and takes no mark; every other model is a bare object.
             val classic =
                 remember(shown, ratio) {
                     shown.pebble?.let { MomentObjects.resolve(it.skin, { MomentObjectSnapshot.from(shown, ratio) }) }
@@ -596,7 +612,7 @@ internal fun PebbleDetailContent(
                             } else {
                                 Modifier
                             }
-                        BareMomentPage(
+                        OpenedPage(
                             detail = bare.detail,
                             ratio = bare.ratio,
                             soulsById = soulsById,
@@ -621,15 +637,11 @@ internal fun PebbleDetailContent(
                                             detail = shown,
                                             palette = shownPalette,
                                             ratio = ratio,
-                                            photoUrl = photo?.first,
-                                            thumbUrl = photo?.second,
                                             soulsById = soulsById,
-                                            zone = zone,
                                             printing = running != null,
                                             // A deleted moment's card fades with the page.
                                             leaving = leaving,
                                             markLanding = markLanding,
-                                            underChrome = chrome,
                                             seed = seed.takeIf { loading },
                                             drawing = drawing,
                                             modifier = Modifier.loadingSemantics(loading),
@@ -641,24 +653,21 @@ internal fun PebbleDetailContent(
                             pebbleBlocks =
                                 if (hasPebble) {
                                     {
-                                        Column {
-                                            if (running != null && !classic) PebbleCardBlocks(shown, zone = zone)
-                                            PebblePageBlocks(
-                                                detail = shown,
-                                                palette = shownPalette,
-                                                domains = domains,
-                                                voice = voice,
-                                                width = PebbleBlockLayout.boxWidth(this@BoxWithConstraints.maxWidth),
-                                                rows = growth,
-                                                stoneFocus = stoneFocus,
-                                                announce = announce,
-                                                modifier =
-                                                    Modifier
-                                                        .pageChrome(chrome)
-                                                        // Drawn from the seed while the moment loads, and not read.
-                                                        .then(if (loading) Modifier.clearAndSetSemantics {} else Modifier),
-                                            )
-                                        }
+                                        PebblePageBlocks(
+                                            detail = shown,
+                                            palette = shownPalette,
+                                            domains = domains,
+                                            voice = voice,
+                                            width = PebbleBlockLayout.boxWidth(this@BoxWithConstraints.maxWidth),
+                                            rows = growth,
+                                            stoneFocus = stoneFocus,
+                                            announce = announce,
+                                            modifier =
+                                                Modifier
+                                                    .pageChrome(chrome)
+                                                    // Drawn from the seed while the moment loads, and not read.
+                                                    .then(if (loading) Modifier.clearAndSetSemantics {} else Modifier),
+                                        )
                                     }
                                 } else {
                                     null
@@ -779,34 +788,55 @@ internal fun rememberHeldScrollState(): ScrollState {
 private const val NOT_PINNED = -1
 
 /**
- * Detail top bar: a back arrow when it is a page of its own ([showBack]; beside
- * Path on a large screen the list is the way back, #940), an optional share
- * button (public pebbles only, M51), and a trailing ⋮ menu (both enabled only
- * after load, off under a print) with Edit moment, with a pebble Edit pebble and Change card, a divider, and Delete (R7)
- * — no standalone trash button. The title slot is empty: privacy lives on the
- * page, in its sharing row.
+ * The page's top bar (iOS `CardTopBar`), a stock Material 3 one on a clear container, so it sits on whatever hosts the
+ * page with no seam: back when it is a page of its own ([showBack]; beside Path on a large screen the list is the way
+ * back, #940), the moment's date as the title, and the ⋮ menu ([DetailMenu]). The bar grows with the font so two lines
+ * of date are never cut. TalkBack reads back, the date, then the menu.
+ *
+ * @param date the date as printed; null while a moment with no seed loads, or after a failed load: the title slot is
+ *   empty.
+ * @param spokenDate the date as TalkBack reads it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DetailTopBar(
+    date: String?,
+    spokenDate: String?,
     showBack: Boolean,
     onBack: () -> Unit,
     menuEnabled: Boolean,
-    hasPebble: Boolean,
-    onEditMoment: () -> Unit,
-    onEditPebble: () -> Unit,
-    onChangeCard: () -> Unit,
-    onDelete: () -> Unit,
-    onShare: (() -> Unit)?,
+    items: List<DetailMenuItem>,
+    onItem: (DetailMenuItem) -> Unit,
     initialMenuOpen: Boolean,
 ) {
-    // A stock top app bar (#854) on a clear container, so it sits on whatever
-    // hosts the page (the page's or the pane's surface) with no seam.
-    TopAppBar(
-        title = {},
+    val twoLines =
+        rememberTextMeasurer()
+            .measure("0\n0", SpineTypography.entryTime)
+            .size.height
+    val height = max(TopAppBarDefaults.TopAppBarExpandedHeight, with(LocalDensity.current) { twoLines.toDp() } + DATE_ROOM)
+    CenterAlignedTopAppBar(
+        title = {
+            if (date != null) {
+                Text(
+                    text = date,
+                    style = SpineTypography.entryTime,
+                    color = PebblesTheme.spine.colors.ink,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier =
+                        Modifier.testTag(DETAIL_DATE_TAG).semantics {
+                            contentDescription = spokenDate ?: date
+                            heading()
+                            traversalIndex = DATE_ORDER
+                        },
+                )
+            }
+        },
+        modifier = Modifier.testTag(DETAIL_BAR_TAG).semantics { isTraversalGroup = true },
         navigationIcon = {
             if (showBack) {
-                IconButton(onClick = onBack) {
+                IconButton(onClick = onBack, modifier = Modifier.semantics { traversalIndex = BACK_ORDER }) {
                     Icon(
                         painter = painterResource(R.drawable.ic_arrow_back),
                         contentDescription = stringResource(R.string.profile_back_a11y),
@@ -815,59 +845,61 @@ private fun DetailTopBar(
             }
         },
         actions = {
-            if (onShare != null) {
-                IconButton(onClick = onShare, enabled = menuEnabled) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_share),
-                        contentDescription = stringResource(R.string.pebble_share_a11y),
-                    )
-                }
-            }
             // Keyed on menuEnabled: a retry flipping to Loading closes the menu, and it stays closed after.
             var menuOpen by remember(menuEnabled) { mutableStateOf(initialMenuOpen) }
             Box {
-                IconButton(onClick = { menuOpen = true }, enabled = menuEnabled) {
+                IconButton(
+                    onClick = { menuOpen = true },
+                    enabled = menuEnabled,
+                    modifier = Modifier.semantics { traversalIndex = MENU_ORDER },
+                ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_more_vert),
                         contentDescription = stringResource(R.string.more_actions_a11y),
                     )
                 }
                 DropdownMenu(expanded = menuOpen && menuEnabled, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.edit_moment)) },
-                        onClick = {
+                    items.forEach { item ->
+                        if (item == DetailMenuItem.DELETE) HorizontalDivider()
+                        DetailMenuEntry(item) {
                             menuOpen = false
-                            onEditMoment()
-                        },
-                    )
-                    if (hasPebble) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.edit_pebble_title)) },
-                            onClick = {
-                                menuOpen = false
-                                onEditPebble()
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.path_objects_change_card)) },
-                            onClick = {
-                                menuOpen = false
-                                onChangeCard()
-                            },
-                        )
+                            onItem(item)
+                        }
                     }
-                    HorizontalDivider()
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) },
-                        onClick = {
-                            menuOpen = false
-                            onDelete()
-                        },
-                    )
                 }
             }
         },
+        expandedHeight = height,
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+    )
+}
+
+/** One line of the ⋮ menu, with its glyph (iOS `HeldCardMenu`); Delete in the error colour. */
+@Composable
+private fun DetailMenuEntry(
+    item: DetailMenuItem,
+    onClick: () -> Unit,
+) {
+    val (label, glyph) =
+        when (item) {
+            DetailMenuItem.SHARE -> R.string.pebble_share to PbblsGlyph.UPLOAD_BOX
+            DetailMenuItem.EDIT_MOMENT -> R.string.edit_moment to PbblsGlyph.DRAW_DOTTED
+            DetailMenuItem.EDIT_PEBBLE -> R.string.edit_pebble_title to PbblsGlyph.PEBBLE_ROUND
+            DetailMenuItem.CHANGE_CARD -> R.string.path_objects_change_card to PbblsGlyph.POSTCARD
+            DetailMenuItem.DELETE -> R.string.action_delete to PbblsGlyph.TRASH
+        }
+    val error = MaterialTheme.colorScheme.error.takeIf { item == DetailMenuItem.DELETE }
+    DropdownMenuItem(
+        text = { Text(stringResource(label), color = error ?: Color.Unspecified) },
+        onClick = onClick,
+        leadingIcon = {
+            PbblsGlyphImage(
+                glyph = glyph,
+                size = PbblsGlyphSize.ROW,
+                contentDescription = null,
+                tint = error ?: LocalContentColor.current,
+            )
+        },
     )
 }
 
@@ -895,7 +927,17 @@ private fun DetailLoadError(onRetry: () -> Unit) {
     }
 }
 
-private const val TAG = "pebble-detail"
+/** The top bar and its date, for tests. */
+internal const val DETAIL_BAR_TAG = "detail_bar"
+internal const val DETAIL_DATE_TAG = "detail_date"
+
+/** TalkBack's order in the top bar, whatever the date's height puts first on screen. */
+private const val BACK_ORDER = 0f
+private const val DATE_ORDER = 1f
+private const val MENU_ORDER = 2f
+
+/** The room above and below two lines of date in the bar. */
+private val DATE_ROOM = 16.dp
 
 /** How long the pebble's page takes to grow as the moment lands (iOS 0.25 s). */
 private const val GROW_MS = 250

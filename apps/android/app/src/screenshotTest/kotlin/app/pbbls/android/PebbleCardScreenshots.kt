@@ -10,7 +10,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.MomentDetail
-import app.pbbls.android.features.path.card.BareMomentPage
+import app.pbbls.android.features.path.card.OpenedPage
 import app.pbbls.android.features.path.card.PebbleCard
 import com.android.tools.screenshot.PreviewTest
 
@@ -19,7 +19,7 @@ import com.android.tools.screenshot.PreviewTest
  * it (`PebbleDetailScreenshots`). Then the bare moment.
  */
 
-/** F1: the photo field, five souls named, the leaf. */
+/** F1: the photo field, five souls named. */
 @PreviewTest
 @Preview(showBackground = true, widthDp = 412)
 @Composable
@@ -34,7 +34,7 @@ fun PebbleCardF1RectoNight() {
     PebblesTheme { CardOnGround(PebbleCardFixtures.f1, PebbleCardFixtures.ROOFTOP_RATIO) }
 }
 
-/** F1 in French: the locale's full dateline, "jeudi 8 octobre 2026 · 21:00". */
+/** F1 in French. */
 @PreviewTest
 @Preview(showBackground = true, widthDp = 412, locale = "fr")
 @Composable
@@ -73,10 +73,7 @@ private fun CardOnGround(
                     ?.id
                     ?.let(PebbleCardFixtures.palettes::get),
             ratio = ratio,
-            photoUrl = null,
-            thumbUrl = null,
             soulsById = PebbleCardFixtures.soulsById,
-            zone = PebbleCardFixtures.zone,
         )
     }
 }
@@ -155,7 +152,7 @@ private fun BareOnGround(
 ) {
     val colors = PebblesTheme.spine.colors
     Box(Modifier.background(colors.ground).padding(vertical = 16.dp)) {
-        BareMomentPage(
+        OpenedPage(
             detail = detail,
             ratio = ratio,
             soulsById = PebbleCardFixtures.soulsById,

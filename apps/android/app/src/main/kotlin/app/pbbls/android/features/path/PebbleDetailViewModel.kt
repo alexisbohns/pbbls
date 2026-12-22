@@ -116,7 +116,7 @@ class PebbleDetailViewModel
         private val snapshots: CompleteSnapshotStoring,
         private val supabase: SupabaseServicing,
         /**
-         * The photo-ratio probe the card's recto reads (#1135), the same
+         * The photo-ratio probe the held card reads (#1135), the same
          * process-wide cache the Spine fills, so a card opened from the Spine
          * finds its ratio already known.
          */
@@ -149,6 +149,11 @@ class PebbleDetailViewModel
 
         private val _didDeleteFail = MutableStateFlow(false)
         val didDeleteFail: StateFlow<Boolean> = _didDeleteFail.asStateFlow()
+
+        private val _isDeleting = MutableStateFlow(false)
+
+        /** A delete is on its way to the server: the page's menu rests. */
+        val isDeleting: StateFlow<Boolean> = _isDeleting.asStateFlow()
 
         private val _cardChoice = MutableStateFlow<CardChoiceState?>(null)
 
@@ -287,6 +292,14 @@ class PebbleDetailViewModel
             val id = momentId ?: return
             loadJob?.cancel()
             loadJob = viewModelScope.launch { fetch(id) }
+        }
+
+        /** Until the load under way has answered, or the one that replaced it (a resume during the wait). */
+        private suspend fun awaitLoad() {
+            do {
+                val job = loadJob
+                job?.join()
+            } while (job !== loadJob)
         }
 
         private suspend fun fetch(id: String) {
@@ -504,6 +517,7 @@ class PebbleDetailViewModel
         fun confirmDelete(choice: MomentDeleteChoice) {
             val target = detail ?: return
             _pendingDelete.value = false
+            _isDeleting.value = true
             viewModelScope.launch {
                 withContext(NonCancellable) {
                     runCatchingCancellable { writes.delete(target.id, target.pebble?.id, choice) }
@@ -518,11 +532,15 @@ class PebbleDetailViewModel
                                     MomentDeleteChoice.PEBBLE_ONLY -> {
                                         pathChanges.send(PathChange.PebbleDeleted(target.id))
                                         reload()
+                                        // Until it lands, the page still shows the pebble that is gone.
+                                        awaitLoad()
+                                        _isDeleting.value = false
                                     }
                                 }
                             },
                             onFailure = {
                                 Log.e(TAG, "delete ($choice) failed", it)
+                                _isDeleting.value = false
                                 _didDeleteFail.value = true
                             },
                         )

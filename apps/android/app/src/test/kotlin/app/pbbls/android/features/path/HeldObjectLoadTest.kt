@@ -27,6 +27,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -130,9 +131,7 @@ class HeldObjectLoadTest {
                             onEditMoment = {},
                             onEditPebble = {},
                             onDelete = {},
-                            onShare = null,
                             onRetry = {},
-                            photo = null,
                             ratio = ratio(),
                             soulsById = emptyMap(),
                             domains = emptyList(),
@@ -199,9 +198,7 @@ class HeldObjectLoadTest {
                                         onEditMoment = {},
                                         onEditPebble = {},
                                         onDelete = {},
-                                        onShare = null,
                                         onRetry = {},
-                                        photo = null,
                                         ratio = null,
                                         soulsById = emptyMap(),
                                         domains = emptyList(),
@@ -296,7 +293,8 @@ class HeldObjectLoadTest {
         setPage(counting())
         compose.waitForIdle()
 
-        compose.onAllNodes(isHeading()).assertCountEquals(0)
+        // The header's date is up from the seed, and is the one heading.
+        compose.onAllNodes(isHeading() and !hasTestTag(DETAIL_DATE_TAG)).assertCountEquals(0)
         // Only the top bar speaks and acts: back, the menu.
         compose.onAllNodes(hasContentDescription(context.getString(R.string.profile_back_a11y))).assertCountEquals(1)
         compose
@@ -393,9 +391,7 @@ class HeldObjectLoadTest {
                             onEditMoment = {},
                             onEditPebble = {},
                             onDelete = {},
-                            onShare = null,
                             onRetry = {},
-                            photo = null,
                             ratio = null,
                             soulsById = emptyMap(),
                             domains = emptyList(),
@@ -408,13 +404,14 @@ class HeldObjectLoadTest {
                 }
             }
             compose.waitForIdle()
-            compose.onAllNodes(isHeading()).assertCountEquals(0)
+            compose.onAllNodes(isHeading() and !hasTestTag(DETAIL_DATE_TAG)).assertCountEquals(0)
             compose.onAllNodes(hasText("Morning walk")).assertCountEquals(0)
             compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)).assertCountEquals(1)
 
             ui = PebbleDetailUiState.Content(page)
             compose.waitForIdle()
-            compose.onAllNodes(isHeading()).assertCountEquals(1)
+            // The object's own; the header's date is the page's other heading.
+            compose.onAllNodes(isHeading() and !hasTestTag(DETAIL_DATE_TAG)).assertCountEquals(1)
             compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)).assertCountEquals(0)
         }
     }
@@ -434,9 +431,7 @@ class HeldObjectLoadTest {
                             onEditMoment = {},
                             onEditPebble = {},
                             onDelete = {},
-                            onShare = null,
                             onRetry = {},
-                            photo = null,
                             ratio = null,
                             soulsById = emptyMap(),
                             domains = emptyList(),

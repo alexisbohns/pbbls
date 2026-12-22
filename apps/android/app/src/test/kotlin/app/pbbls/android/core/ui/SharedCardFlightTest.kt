@@ -190,6 +190,6 @@ class SharedCardFlightTest {
 
     @Test
     fun `a classic card keeps its left, top and width through the open and the close`() =
-        // The held card is taller than the Path's (its leaf under the legend): its frame is not the card's shape.
+        // The held card is taller than the Path's: its frame is not the card's shape.
         flight(Card(70.dp, 150.dp, 240.dp, 260.dp), Card(20.dp, 200.dp, 360.dp, 420.dp), sameShape = false)
 }

@@ -1,5 +1,6 @@
 package app.pbbls.android.features.path.objects
 
+import android.icu.text.ListFormatter
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -7,6 +8,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.min
 import app.pbbls.android.R
@@ -40,7 +46,7 @@ import app.pbbls.android.features.path.spine.U_DIVISOR as PATH_U_DIVISOR
 
 /**
  * `classic`: today's card, the model every moment draws until it chose another.
- * It draws [SpineCardFace] as the Spine and the held card's recto do today: the
+ * It draws [SpineCardFace] on the Path and on the opened page: the
  * Path form at `u = min(width / 70, 4.4)` with the voice mark in the rail, the
  * opened form at the held card's `u`, with [CardSlip] in place of a missing
  * photo and no voice mark (the page shows the player). The hosts keep the shell
@@ -117,6 +123,23 @@ internal object ClassicObject : MomentObject {
 
         val photo = rememberSignedSnapUrls(snapshot.photoPath)
 
+        // Everyone, once, as the locale lists them: opened, the strip is read as one stop, not name by name.
+        val everyone =
+            if (opened) {
+                remember(snapshot.souls, namesById, locale) {
+                    ListFormatter.getInstance(locale).format(snapshot.souls.map { namesById[it.id.lowercase()] ?: it.name })
+                }
+            } else {
+                null
+            }
+        // Opened, the face is one traversal group, so the strip can come after the title. The Path clears it all into
+        // its button.
+        val grouped = if (opened) Modifier.semantics { isTraversalGroup = true } else Modifier
+
+        // Opened, the photo is a stop of its own, and a card with no title says it is untitled (iOS `SpineCardFace`):
+        // with no name and nobody, the card would else be silent.
+        val photoLabel = if (opened) stringResource(R.string.photo_label) else null
+
         SpineCardFace(
             moment = moment,
             palette = context.palette,
@@ -129,7 +152,9 @@ internal object ClassicObject : MomentObject {
             emotionName = emotionName,
             zone = zone,
             marksVoice = !opened,
-            modifier = modifier.width(width),
+            photoLabel = photoLabel,
+            untitledLabel = untitled.takeIf { opened && snapshot.hasPhoto && snapshot.name.isNullOrBlank() },
+            modifier = modifier.width(width).then(grouped),
             people =
                 if (line.named.isEmpty()) {
                     null
@@ -147,6 +172,16 @@ internal object ClassicObject : MomentObject {
                             moreStyle = type.cardMore(uSp),
                             othersStyle = type.cardOthers(uSp),
                             glyphInk = colors.ink,
+                            // One merged stop: a traversal index on the strip's plain FlowRow would be ignored.
+                            modifier =
+                                if (everyone != null) {
+                                    Modifier.clearAndSetSemantics {
+                                        contentDescription = everyone
+                                        traversalIndex = PEOPLE_LAST
+                                    }
+                                } else {
+                                    Modifier
+                                },
                         )
                     }
                 },
@@ -159,6 +194,9 @@ internal object ClassicObject : MomentObject {
         )
     }
 }
+
+/** The opened card's late stop: the people come after the title. */
+private const val PEOPLE_LAST = 1f
 
 /**
  * The snapshot as the Spine's card takes a moment: ids, name, the instant at UTC,

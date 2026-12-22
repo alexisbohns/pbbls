@@ -162,9 +162,7 @@ class SeededPageInvariantTest {
                                 onEditMoment = {},
                                 onEditPebble = {},
                                 onDelete = {},
-                                onShare = null,
                                 onRetry = {},
-                                photo = null,
                                 ratio = current.ratio,
                                 soulsById = emptyMap(),
                                 domains = emptyList(),
@@ -193,10 +191,7 @@ class SeededPageInvariantTest {
             val pathSnapshot = MomentObjectSnapshot.from(kind.moment, kind.ratio)
             val pathSpec = MomentObjects.resolve(kind.moment.pebble?.skin, pathSnapshot)
 
-            if (pathSpec == MomentObjects.CLASSIC) {
-                // The held card's own classic recto, not a model's Draw.
-                if (seeded != null) failures += "${kind.name}: classic is drawn by the card, not as a model"
-            } else if (seeded == null) {
+            if (seeded == null) {
                 failures += "${kind.name}: the seeded page drew nothing"
                 continue
             } else {
@@ -211,7 +206,7 @@ class SeededPageInvariantTest {
             ui = PebbleDetailUiState.Content(loaded(kind.moment))
             compose.waitForIdle()
             val shown = drawn()
-            if (pathSpec != MomentObjects.CLASSIC && shown?.first != pathSpec.slug) {
+            if (shown?.first != pathSpec.slug) {
                 failures += "${kind.name}: the loaded page drew ${shown?.first}, the Path ${pathSpec.slug}"
             }
         }

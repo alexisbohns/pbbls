@@ -494,7 +494,8 @@ class PebbleDetailViewModelTest {
         }
 
     private fun TestScope.deleteRig(changes: PathChanges): PebbleDetailViewModel {
-        val read = FakeMomentReadService(moments = mapOf("m-1" to UiFixtures.momentDetail(id = "m-1")))
+        val read = readForDelete
+        read.moments = mapOf("m-1" to UiFixtures.momentDetail(id = "m-1"))
         val vm =
             PebbleDetailViewModel(
                 read,
@@ -516,6 +517,43 @@ class PebbleDetailViewModelTest {
     }
 
     private val writeForDelete = FakeMomentWriteService()
+    private val readForDelete = FakeMomentReadService()
+
+    /** The pebble is gone on the server, but the page shows it until the reload: nothing of it may be opened. */
+    @Test
+    fun `a pebble delete stays in flight until the reload lands`() = inFlightUntilTheReload()
+
+    @Test
+    fun `a pebble delete stays in flight until the reload fails`() =
+        inFlightUntilTheReload { readForDelete.failNext = IOException("offline") }
+
+    /** A resume during the wait starts the reload over: the delete waits for the one that answers. */
+    @Test
+    fun `a reload started over keeps the delete in flight`() =
+        inFlightUntilTheReload { vm ->
+            vm.onResumed()
+            vm.onResumed()
+            runCurrent()
+            assertTrue(vm.isDeleting.value)
+        }
+
+    private fun inFlightUntilTheReload(whileParked: TestScope.(PebbleDetailViewModel) -> Unit = {}) =
+        runTest {
+            val vm = deleteRig(PathChanges())
+            val gate = CompletableDeferred<Unit>()
+            readForDelete.momentGate = gate
+
+            vm.requestDelete()
+            vm.confirmDelete(MomentDeleteChoice.PEBBLE_ONLY)
+            advanceUntilIdle()
+            assertTrue("live over a pebble that is gone", vm.isDeleting.value)
+            whileParked(vm)
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertFalse(vm.isDeleting.value)
+        }
 
     @Test
     fun `deleting only the pebble tells the path`() =
@@ -558,6 +596,20 @@ class PebbleDetailViewModelTest {
             advanceUntilIdle()
 
             assertTrue(seen.isEmpty())
+        }
+
+    @Test
+    fun `a delete is in flight from the choice until the server answers`() =
+        runTest {
+            val vm = deleteRig(PathChanges())
+            writeForDelete.failNext = IOException("offline")
+            vm.requestDelete()
+            vm.confirmDelete(MomentDeleteChoice.MOMENT)
+            assertTrue(vm.isDeleting.value)
+
+            advanceUntilIdle()
+
+            assertFalse(vm.isDeleting.value)
         }
 
     /** R15: a failed delete keeps the page and says "Couldn't delete". */
