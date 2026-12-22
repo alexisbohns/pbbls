@@ -75,6 +75,8 @@ import app.pbbls.android.features.path.card.CardPageVoice
 import app.pbbls.android.features.path.card.CardPlaceholder
 import app.pbbls.android.features.path.card.PebbleCard
 import app.pbbls.android.features.path.card.logic.CardFlight
+import app.pbbls.android.features.path.objects.MomentObjectContext
+import app.pbbls.android.features.path.objects.MomentObjectForm
 import app.pbbls.android.features.path.voice.MomentVoiceMachine
 import app.pbbls.android.features.path.voice.OnAppStopped
 import app.pbbls.android.features.path.voice.OnLeft
@@ -138,6 +140,7 @@ fun PebbleDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val pendingDelete by viewModel.pendingDelete.collectAsStateWithLifecycle()
+    val cardChoice by viewModel.cardChoice.collectAsStateWithLifecycle()
     val didDeleteFail by viewModel.didDeleteFail.collectAsStateWithLifecycle()
     val palettes = LocalEmotionPaletteService.current
     val context = LocalContext.current
@@ -296,6 +299,7 @@ fun PebbleDetailScreen(
         palette = palette,
         onEditMoment = editMoment,
         onEditPebble = editPebble,
+        onChangeCard = { viewModel.openCardChoice(ratio) },
         onDelete = viewModel::requestDelete,
         onShare = onShare,
         onRetry = viewModel::retry,
@@ -323,6 +327,18 @@ fun PebbleDetailScreen(
                 hapticsOn = { viewModel.hapticsOn },
             )
         },
+    )
+
+    // The picker draws with the card's own palette and souls, at the opened form.
+    val cardContext =
+        remember(palette, soulsById) { MomentObjectContext(palette = palette, soulsById = soulsById, form = MomentObjectForm.OPENED) }
+    CardChoiceSheet(
+        state = cardChoice,
+        context = cardContext,
+        onSelect = viewModel::selectCard,
+        onStep = viewModel::stepCard,
+        onConfirm = viewModel::confirmCard,
+        onClose = viewModel::closeCardChoice,
     )
 
     if (pendingDelete && detail != null) {
@@ -384,6 +400,8 @@ internal fun PebbleDetailContent(
     modifier: Modifier = Modifier,
     /** "Make it a pebble", a bare moment's one call to action. */
     onComplete: () -> Unit = {},
+    /** "Change card" in the ⋮ menu, a pebble only: opens the card picker. */
+    onChangeCard: () -> Unit = {},
     /** Opens the ⋮ menu on first composition; for previews of the open menu only. */
     initialMenuOpen: Boolean = false,
     /** Where the card's (or the bare page's) day, time and dateline fall; previews pin it. */
@@ -410,6 +428,7 @@ internal fun PebbleDetailContent(
             hasPebble = detail?.pebble != null,
             onEditMoment = onEditMoment,
             onEditPebble = onEditPebble,
+            onChangeCard = onChangeCard,
             onDelete = onDelete,
             onShare = onShare,
             initialMenuOpen = initialMenuOpen,
@@ -565,7 +584,7 @@ private const val NOT_PINNED = -1
  * Detail top bar: a back arrow when it is a page of its own ([showBack]; beside
  * Path on a large screen the list is the way back, #940), an optional share
  * button (public pebbles only, M51), and a trailing ⋮ menu (enabled only after
- * load) with Edit moment, with a pebble Edit pebble, a divider, and Delete (R7)
+ * load) with Edit moment, with a pebble Edit pebble and Change card, a divider, and Delete (R7)
  * — no standalone trash button. The title slot is empty: privacy lives in the
  * card's footer (#1135).
  */
@@ -578,6 +597,7 @@ private fun DetailTopBar(
     hasPebble: Boolean,
     onEditMoment: () -> Unit,
     onEditPebble: () -> Unit,
+    onChangeCard: () -> Unit,
     onDelete: () -> Unit,
     onShare: (() -> Unit)?,
     initialMenuOpen: Boolean,
@@ -628,6 +648,13 @@ private fun DetailTopBar(
                             onClick = {
                                 menuOpen = false
                                 onEditPebble()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.path_objects_change_card)) },
+                            onClick = {
+                                menuOpen = false
+                                onChangeCard()
                             },
                         )
                     }

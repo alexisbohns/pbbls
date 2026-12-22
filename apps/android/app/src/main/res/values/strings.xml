@@ -1264,6 +1264,7 @@
     <string name="path_objects_looks_good">Looks good</string>
     <string name="path_objects_card_save_error">Couldn\'t save the card.</string>
     <string name="path_objects_card_row">Card</string>
+    <string name="path_objects_change_card">Change card</string>
     <string name="path_objects_telegram_header">Telegram</string>
     <string name="path_objects_telegram_words">Words</string>
     <string name="path_objects_telegram_filed_on">Filed on</string>
