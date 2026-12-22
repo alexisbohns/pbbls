@@ -1,12 +1,17 @@
 package app.pbbls.android.features.path.card
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.EaseOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,12 +38,14 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.rememberReduceMotion
 import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.core.ui.render.stone.BLANK_STONE_PALETTE
@@ -47,7 +54,15 @@ import app.pbbls.android.core.ui.render.stone.toStonePalette
 import app.pbbls.android.core.ui.sharedCardBounds
 import app.pbbls.android.features.path.card.logic.CardFlight
 import app.pbbls.android.features.path.card.logic.TurnSettle
+import app.pbbls.android.features.path.objects.MomentObject
+import app.pbbls.android.features.path.objects.MomentObjectDrawings
+import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
+import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
+import app.pbbls.android.features.path.objects.logic.MomentObjects
+import app.pbbls.android.features.path.objects.resolveDrawing
+import app.pbbls.android.features.path.spine.ASPECT_MS
 import app.pbbls.android.features.path.spine.SpineCardShell
+import app.pbbls.android.features.path.spine.logic.CardSizes
 import java.time.ZoneId
 import kotlin.math.PI
 import kotlin.math.sin
@@ -66,6 +81,9 @@ private const val HALF_TURN_DEG = 180f
 
 /** The card's shell, for tests: its own content has no text to find it by. */
 internal const val PEBBLE_CARD_TAG = "pebble_card"
+
+/** What a bare object's verso layer has past its shell: the shell's shadow reaches 18 dp below, its lip a little less. */
+private val BARE_ROOM = 32.dp
 
 private enum class FaceSlot { RECTO, VERSO, VERSO_PROBE, BAND }
 
@@ -117,6 +135,20 @@ private enum class FaceSlot { RECTO, VERSO, VERSO_PROBE, BAND }
  * @param leaving the moment has been deleted and its page is closing: the card fades rather
  *   than fly back into the slot of a row that is gone.
  *
+ * Every model but `classic` brings its own ground ([MomentObjectSpec.wearsCardShell] false), so the recto is the object
+ * itself, bare at the card's width and at its own size (the same drawing the Path made, so the flight runs object to object),
+ * with the words under it and no shell around the card; the verso, when the card turns, is its own shell at the object's width.
+ * A card whose object is shorter than its verso takes the verso's room only once it has turned (the verso overflows the area
+ * while it turns, and the area grows when the turn lands), so a short object sits tight to its words. `classic` is the card
+ * it always was: the shell around the faces and the footer, the leaf inside its recto. The turn works the same for every model.
+ *
+ * @param markLanding how far the pebble's mark has landed on the object, 0 (absent) to 1 (laid): the print's, handed to the
+ *   models that carry a mark. `classic` carries none.
+ * @param seed the Path's pressed moment while the moment loads, when [detail] is only what the Path knew of it. The object is
+ *   resolved and drawn from this row, as the Path did ([MomentObjectSnapshot.from]): a detail made up of less (it cannot
+ *   hold a voice note) would resolve another proposal, and the object that flew in would swap. The words are not here yet.
+ * @param drawing the models' pictures; a seam for tests and the lab, never passed by the page.
+ *
  * The shell is the far end of the Spine card's shared bounds (`sharedCardBounds`, pebble card
  * spec §Behaviour) while the recto is the face in front ([CardFlight.heldCardFlies]): opened
  * on the recto, it flies in from its slot, and it flies home on back unless it was turned to
@@ -141,6 +173,9 @@ internal fun PebbleCard(
     completion: CardCompletionState? = null,
     printed: Boolean = false,
     leaving: Boolean = false,
+    markLanding: Float = 1f,
+    seed: PathMoment? = null,
+    drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
 ) {
     val pebble = requireNotNull(detail.pebble) { "only a pebble has a card" }
     val scope = rememberCoroutineScope()
@@ -168,58 +203,105 @@ internal fun PebbleCard(
     val stone = remember(palette) { palette?.toStonePalette() ?: BLANK_STONE_PALETTE }
     val spot = StoneTones.spot(stone, colors.isNight)
 
-    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        val width = CardLayout.cardWidth(maxWidth)
-        val u = width / CardLayout.U_DIVISOR
-        val area: @Composable (shown: () -> CardFace, areaModifier: Modifier) -> Unit = { shown, areaModifier ->
-            FaceArea(
-                shown = shown,
-                u = u,
-                recto = {
-                    FaceContent(inFront = shown() == CardFace.RECTO) {
-                        CardRecto(detail, palette, u, ratio, photoUrl, thumbUrl, soulsById, zone = zone)
-                    }
-                },
-                verso = { bandHeight, measureOnly ->
-                    FaceContent(inFront = shown() == CardFace.VERSO) {
-                        CardVerso(
-                            pebble,
-                            palette,
-                            u,
-                            domains,
-                            bandHeight,
-                            measureOnly = measureOnly,
-                            completion = completion.takeUnless { measureOnly },
-                            printed = printed,
-                        )
-                    }
-                },
-                band = {
-                    FaceContent(inFront = shown() == CardFace.VERSO, modifier = Modifier.printing(completion, PrintPart.BAND)) {
-                        CollectionBand(
-                            names = pebble.collections.map { it.name },
-                            paper = StoneTones.mixOklab(spot, if (colors.isNight) BAND_PAPER_NIGHT else BAND_PAPER, colors.stock),
-                            ink = colors.ink,
-                            edge = spot,
-                        )
-                    }
-                },
-                modifier = areaModifier,
+    // The model is the settled ratio's, so it cannot change while the field eases; the drawing follows the eased one.
+    val hasPhoto = detail.sortedSnaps.firstOrNull() != null
+    val spec =
+        remember(detail, seed, ratio) {
+            MomentObjects.resolve(
+                pebble.skin,
+                { if (seed != null) MomentObjectSnapshot.from(seed, ratio) else MomentObjectSnapshot.from(detail, ratio) },
             )
         }
-        // The committed face, which changes only when a turn lands, so the card does not
-        // recompose through a turn's frames for this.
-        val flies = CardFlight.heldCardFlies(turn.face, printing = completion != null, leaving = leaving)
-        SpineCardShell(
-            palette = palette,
-            polarity = pebble.valence.polarity,
-            intensity = pebble.valence.intensity,
-            modifier =
-                sharedCardBounds(detail.id, enabled = flies)
-                    .width(width)
-                    .testTag(PEBBLE_CARD_TAG),
+    val eased by animateFloatAsState(
+        targetValue = ratio ?: CardSizes.PENDING_RATIO,
+        animationSpec = if (reduceMotion) snap() else tween(ASPECT_MS, easing = EaseOut),
+        label = "held-object-aspect",
+    )
+    val snapshot =
+        remember(detail, seed, eased, hasPhoto) {
+            val shownRatio = if (hasPhoto) eased else null
+            if (seed != null) MomentObjectSnapshot.from(seed, shownRatio) else MomentObjectSnapshot.from(detail, shownRatio)
+        }
+    val objectContext = rememberOpenedContext(detail, palette, soulsById, markLanding)
+
+    // A card changed elsewhere (or picked on this page) brings another model: the whole card cross-fades to it, whether it wears
+    // the classic shell or not, its height easing with the fade so the words below never jump. One model, the usual case: one card.
+    ModelCrossfade(target = spec, reduceMotion = reduceMotion, modifier = modifier.fillMaxWidth()) { shownSpec, incoming ->
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().then(if (incoming) Modifier else Modifier.clearAndSetSemantics {}),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            Column {
+            val shelled = resolveDrawing(shownSpec, drawing).spec.wearsCardShell
+            val width = CardLayout.cardWidth(maxWidth)
+            val u = width / CardLayout.U_DIVISOR
+            // The committed face, which changes only when a turn lands, so the card does not
+            // recompose through a turn's frames for this.
+            val flies = incoming && CardFlight.heldCardFlies(turn.face, printing = completion != null, leaving = leaving)
+            val area: @Composable (shown: () -> CardFace, areaModifier: Modifier) -> Unit = { shown, areaModifier ->
+                FaceArea(
+                    shown = shown,
+                    u = u,
+                    recto = {
+                        FaceContent(inFront = shown() == CardFace.RECTO) {
+                            if (shelled) {
+                                CardRecto(detail, palette, u, ratio, photoUrl, thumbUrl, soulsById, zone = zone)
+                            } else {
+                                HeldObject(
+                                    spec = shownSpec,
+                                    snapshot = snapshot,
+                                    width = width,
+                                    context = objectContext,
+                                    drawing = drawing,
+                                    // The shared bounds sit on the object, never on the area it is placed in.
+                                    modifier = sharedCardBounds(detail.id, width, enabled = flies),
+                                )
+                            }
+                        }
+                    },
+                    verso = { bandHeight, measureOnly ->
+                        FaceContent(inFront = shown() == CardFace.VERSO) {
+                            val face: @Composable () -> Unit = {
+                                CardVerso(
+                                    pebble,
+                                    palette,
+                                    u,
+                                    domains,
+                                    bandHeight,
+                                    measureOnly = measureOnly,
+                                    completion = completion.takeUnless { measureOnly },
+                                    printed = printed,
+                                )
+                            }
+                            if (shelled) {
+                                face()
+                            } else {
+                                // A bare object has no shell round the card, so the verso brings its own, at the object's width.
+                                SpineCardShell(
+                                    palette,
+                                    pebble.valence.polarity,
+                                    pebble.valence.intensity,
+                                    if (measureOnly) Modifier.fillMaxSize() else Modifier.padding(BARE_ROOM).fillMaxSize(),
+                                ) { face() }
+                            }
+                        }
+                    },
+                    band = {
+                        FaceContent(inFront = shown() == CardFace.VERSO, modifier = Modifier.printing(completion, PrintPart.BAND)) {
+                            CollectionBand(
+                                names = pebble.collections.map { it.name },
+                                paper = StoneTones.mixOklab(spot, if (colors.isNight) BAND_PAPER_NIGHT else BAND_PAPER, colors.stock),
+                                ink = colors.ink,
+                                edge = spot,
+                            )
+                        }
+                    },
+                    // A bare object's card is as tall as the object until the card is turned to its verso.
+                    fitRecto = { !shelled && turn.face == CardFace.RECTO },
+                    bareRoom = if (shelled) 0.dp else BARE_ROOM,
+                    modifier = areaModifier,
+                )
+            }
+            val faces: @Composable () -> Unit = {
                 if (reduceMotion) {
                     Crossfade(
                         targetState = turn.face,
@@ -233,7 +315,31 @@ internal fun PebbleCard(
                 } else {
                     area({ turn.front }, Modifier.turnDrag(turn, reduceMotion = false, rtl = rtl).turnLayer(turn, rtl))
                 }
+            }
+            val footer: @Composable () -> Unit = {
                 TurnFooter(turn, pebble.visibility, spot, reduceMotion, Modifier.printing(completion, PrintPart.FOOTER))
+            }
+            if (shelled) {
+                SpineCardShell(
+                    palette = palette,
+                    polarity = pebble.valence.polarity,
+                    intensity = pebble.valence.intensity,
+                    modifier =
+                        sharedCardBounds(detail.id, width, enabled = flies)
+                            .width(width)
+                            .testTag(PEBBLE_CARD_TAG),
+                ) {
+                    Column {
+                        faces()
+                        footer()
+                    }
+                }
+            } else {
+                Column(Modifier.width(width).testTag(PEBBLE_CARD_TAG)) {
+                    faces()
+                    HeldObjectLeaf(turn, detail, u, zone, showWords = seed == null)
+                    footer()
+                }
             }
         }
     }
@@ -394,7 +500,8 @@ private class VersoSlots(
  * taller of the two, and the verso is measured once at it. Each real face is composed
  * once, so the photo is fetched and the stone painted once.
  *
- * Neither the measure block nor the placement reads the turn. Which face is in front
+ * Neither the measure block nor the placement reads the turn's progress (only [fitRecto], the committed face, which a
+ * landed turn changes once). Which face is in front
  * ([shown], derived from the turn's progress) is read only in the faces' layers, so the
  * half changes two layers' alpha and neither re-measures nor re-places the area; the
  * rotation itself is in the caller's layer.
@@ -407,6 +514,8 @@ private fun FaceArea(
     verso: @Composable (bandHeight: Dp, measureOnly: Boolean) -> Unit,
     band: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    fitRecto: () -> Boolean = { false },
+    bareRoom: Dp = 0.dp,
 ) {
     val slots = remember(verso) { VersoSlots(verso) }
     SubcomposeLayout(modifier) { constraints ->
@@ -421,16 +530,27 @@ private fun FaceArea(
                 .first()
                 .measure(Constraints(minWidth = width, maxWidth = width))
                 .height
+        // A bare object's card fits its recto ([fitRecto]); the verso is then as tall as it is, and runs past the area.
+        val fit = fitRecto()
         val rectoPlaceable =
             subcompose(FaceSlot.RECTO, recto)
                 .first()
-                .measure(Constraints(minWidth = width, maxWidth = width, minHeight = versoNatural))
+                .measure(Constraints(minWidth = width, maxWidth = width, minHeight = if (fit) 0 else versoNatural))
         val height = rectoPlaceable.height
-        val versoPlaceable = subcompose(FaceSlot.VERSO, versoSlots.face).first().measure(Constraints.fixed(width, height))
-        val bandTop = height - CardLayout.bandFoot(u).roundToPx() - bandHeight
+        // The verso is as tall as its own natural height or the recto's, whichever is more, wherever the area ends: the band
+        // lies at the verso's foot, not the area's.
+        val versoHeight = maxOf(height, versoNatural)
+        // A bare object's verso brings its own shell; its layer is wider than the shell by [bareRoom] all round, so the
+        // shell's shadow and lip are not cut at the layer's edge.
+        val room = bareRoom.roundToPx()
+        val versoPlaceable =
+            subcompose(FaceSlot.VERSO, versoSlots.face).first().measure(Constraints.fixed(width + 2 * room, versoHeight + 2 * room))
+        val bandTop = versoHeight - CardLayout.bandFoot(u).roundToPx() - bandHeight
         layout(width, height) {
-            rectoPlaceable.placeWithLayer(0, 0) { face(shown() == CardFace.RECTO) }
-            versoPlaceable.placeWithLayer(0, 0) { face(shown() == CardFace.VERSO) }
+            // A bare recto is drawn in no layer of its own: the object has its raster, and an offscreen layer would clip its
+            // shadow and its tilted corners at the frame.
+            rectoPlaceable.placeWithLayer(0, 0) { face(shown() == CardFace.RECTO, offscreen = bareRoom == 0.dp) }
+            versoPlaceable.placeWithLayer(-room, -room) { face(shown() == CardFace.VERSO) }
             bandPlaceable?.placeWithLayer(0, bandTop) { face(shown() == CardFace.VERSO) }
         }
     }
@@ -450,7 +570,10 @@ private fun FaceArea(
  * so the half only swaps two alphas. Unplaced, the face was placed, recorded and rasterised
  * in the half's own frame, which dropped it.
  */
-private fun GraphicsLayerScope.face(inFront: Boolean) {
+private fun GraphicsLayerScope.face(
+    inFront: Boolean,
+    offscreen: Boolean = true,
+) {
     alpha = if (inFront) 1f else 0f
-    compositingStrategy = CompositingStrategy.Offscreen
+    if (offscreen) compositingStrategy = CompositingStrategy.Offscreen
 }

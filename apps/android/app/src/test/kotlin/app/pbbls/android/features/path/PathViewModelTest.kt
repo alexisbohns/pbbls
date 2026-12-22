@@ -72,7 +72,24 @@ class PathViewModelTest {
         haptics: HapticsPreference = HapticsPreference(inMemorySettings()),
         pathPreferences: PathPreferences = PathPreferences(inMemorySettings()),
         tabIntents: TabIntents = TabIntents(),
-    ) = PathViewModel(path, stats, writes, focusRequests, souls, wraps, display, haptics, pathPreferences, tabIntents, snapAspect())
+        pathChanges: PathChanges = PathChanges(),
+        seeds: PathSeeds = PathSeeds(),
+    ) = PathViewModel(
+        path,
+        stats,
+        writes,
+        focusRequests,
+        souls,
+        wraps,
+        display,
+        haptics,
+        pathPreferences,
+        tabIntents,
+        pathChanges,
+        mainDispatcherRule.dispatcher,
+        snapAspect(),
+        seeds,
+    )
 
     /** Never reached from a ViewModel test: the ratio probe belongs to the cards. */
     private fun snapAspect(): SnapAspectCache {
@@ -745,5 +762,15 @@ class PathViewModelTest {
         // Switched off in Settings while the Path lives: its next vibration asks and hears off.
         haptics.setOn(false)
         assertFalse(viewModel.hapticsOn)
+    }
+
+    @Test
+    fun `a pressed moment is handed to the page it opens`() {
+        val seeds = PathSeeds()
+        val pressed = moment("m-1")
+
+        viewModel(seeds = seeds).seed(pressed)
+
+        assertEquals(pressed, seeds.take("m-1"))
     }
 }

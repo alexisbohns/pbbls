@@ -21,7 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.data.DayView
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.PathMoment
+import app.pbbls.android.core.model.WeekRollEntry
 import app.pbbls.android.features.path.spine.SpinePebble
 import app.pbbls.android.features.path.spine.SpineWeek
 import app.pbbls.android.features.path.spine.StonePressRequests
@@ -40,14 +42,18 @@ import app.pbbls.android.features.path.wrap.month.MonthPage
 
 /** The whole fixture week as `SpineWeek` lays it out: the lab's Week tab. */
 @Composable
-internal fun SpineLabWeek(modifier: Modifier = Modifier) {
+internal fun SpineLabWeek(
+    modifier: Modifier = Modifier,
+    entry: WeekRollEntry = SpineFixtureWeek.entry,
+    onOpen: (PathMoment, CardFace) -> Unit = { _, _ -> },
+) {
     SpineWeek(
-        entry = SpineFixtureWeek.entry,
+        entry = entry,
         today = SpineFixtureWeek.today,
         soulsById = SpineFixtureWeek.soulsById,
         paletteFor = SpineFixtureWeek.palettes,
         aspect = null,
-        onOpen = { _, _ -> },
+        onOpen = onOpen,
         onRequestDelete = {},
         // The settled week's wrap, so the lab shows every tile (the fixture's Sunday would be live).
         wrap = SpineFixtureWeek.wrap(live = false),
@@ -122,6 +128,9 @@ internal fun SpineLabMonth(modifier: Modifier = Modifier) {
     }
 }
 
+/** The column a lone fixture pebble is laid in: a phone's, 390 dp less the leader and the margin. */
+private val FIXTURE_COLUMN = 290.dp
+
 /** One fixture pebble on its own: no cache, no photo, the ratio primed. */
 @Composable
 internal fun FixturePebble(
@@ -135,13 +144,13 @@ internal fun FixturePebble(
         soulsById = SpineFixtureWeek.soulsById,
         personsOrder = SpineFixtureWeek.personsOrder,
         aspect = null,
+        column = FIXTURE_COLUMN,
         zone = SpineFixtureWeek.zone,
         pressRequests = requests,
         onOpen = { _, _ -> },
         onRequestDelete = {},
         modifier = modifier,
         ratioOverride = moment.firstSnapPath?.let { SpineFixtureWeek.ratios[it] },
-        photoOverride = null to null,
         hapticsOn = { true },
     )
 }

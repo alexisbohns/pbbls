@@ -9,14 +9,11 @@ import app.pbbls.android.core.model.CardFace
  */
 internal object CardFlight {
     /**
-     * The Spine's card takes part only when the detail will hold a card: a bare moment
-     * with a photo has a card on the Spine but opens as the bare page, with nothing to
-     * land on.
+     * A slot that draws an object flies to its page (every moment but a stored `classic` with no photo); the text entry
+     * has no object to land and opens with the page's fade-through. The Path adds its own condition while a bare
+     * moment's page holds no object to land on.
      */
-    fun spineCardFlies(
-        hasPhotoCard: Boolean,
-        hasPebble: Boolean,
-    ): Boolean = hasPhotoCard && hasPebble
+    fun spineCardFlies(drawsObject: Boolean): Boolean = drawsObject
 
     /**
      * The held card flies, on the open and on the close, only while its recto is the face

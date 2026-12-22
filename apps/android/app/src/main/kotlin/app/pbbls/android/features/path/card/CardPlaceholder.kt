@@ -39,6 +39,9 @@ private const val PLACEHOLDER_ASPECT = 1.3f
  *
  * Seen only once a flight has begun: a moment opened from anywhere else (a soul, a
  * collection, two panes) has no card flying in, and shows the spinner alone, as before.
+ *
+ * A press on the Path hands the page the moment it pressed, and the page then draws that object in the card's own place
+ * ([app.pbbls.android.features.path.PathSeeds]); this blank card is for the openings that have no such seed.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -58,7 +61,7 @@ internal fun CardPlaceholder(
         BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.TopCenter) {
             val width = CardLayout.cardWidth(maxWidth)
             Box(
-                sharedCardBounds(momentId)
+                sharedCardBounds(momentId, width)
                     .width(width)
                     .height(width * PLACEHOLDER_ASPECT)
                     // Read in the layer: the flight's first frame shows it, before the effect lands.

@@ -110,6 +110,8 @@ class PebbleDetailVoiceTest {
                 ),
                 machines,
                 HapticsPreference(inMemorySettings()),
+                PathChanges(),
+                PathSeeds(),
             )
         activity = Robolectric.buildActivity(ComponentActivity::class.java)
         show()

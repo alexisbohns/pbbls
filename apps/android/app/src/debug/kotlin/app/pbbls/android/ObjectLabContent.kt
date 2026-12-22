@@ -29,10 +29,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.features.path.objects.DrawnObject
 import app.pbbls.android.features.path.objects.MomentObject
 import app.pbbls.android.features.path.objects.MomentObjectDrawings
 import app.pbbls.android.features.path.objects.MomentObjectForm
-import app.pbbls.android.features.path.objects.choosing.DrawnObject
 import app.pbbls.android.features.path.objects.forms.ObjectSizes
 import app.pbbls.android.features.path.objects.forms.pathWidth
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot

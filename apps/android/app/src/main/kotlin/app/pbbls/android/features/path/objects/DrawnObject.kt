@@ -1,14 +1,10 @@
-package app.pbbls.android.features.path.objects.choosing
+package app.pbbls.android.features.path.objects
 
 import android.util.Log
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
-import app.pbbls.android.features.path.objects.ClassicObject
-import app.pbbls.android.features.path.objects.MomentObject
-import app.pbbls.android.features.path.objects.MomentObjectContext
-import app.pbbls.android.features.path.objects.MomentObjectDrawings
 import app.pbbls.android.features.path.objects.forms.objectImage
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec

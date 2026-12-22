@@ -16,6 +16,7 @@ import app.pbbls.android.core.data.voice.VoiceMachineFactory
 import app.pbbls.android.core.data.voice.VoicePlayer
 import app.pbbls.android.core.model.MomentDeleteChoice
 import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.features.path.objects.choosing.CardChoiceModel
 import app.pbbls.android.features.path.objects.choosing.CardChoicePhase
 import app.pbbls.android.features.path.objects.choosing.CardChoiceState
@@ -108,6 +109,10 @@ class PebbleDetailViewModel
         val snapAspect: SnapAspectCache,
         machines: VoiceMachineFactory,
         private val haptics: HapticsPreference,
+        /** What this page changed, for the Path beside it or under it to show at once. */
+        private val pathChanges: PathChanges,
+        /** The moment the Path pressed to open this page, drawn while the page loads ([PathSeeds]). */
+        private val seeds: PathSeeds,
     ) : ViewModel() {
         /** The page's one player: the voice is only ever listened to here. */
         val player: VoicePlayer = machines.player(viewModelScope)
@@ -139,6 +144,24 @@ class PebbleDetailViewModel
         private var skinUnknown = false
 
         private var momentId: String? = null
+
+        private var seed: PathMoment? = null
+        private var seededId: String? = null
+
+        /**
+         * What the Path handed over for [id], taken from [PathSeeds] once and kept here, so the page's first frame (before
+         * [start] has run) and every recomposition and recreation after it find the same moment; null for any other way in.
+         */
+        fun seedFor(id: String): PathMoment? {
+            if (seededId != id) {
+                seededId = id
+                seed = seeds.take(id)
+                // From now a press of this moment leaves no seed behind: its page is open.
+                seeds.opened(id)
+            }
+            return seed
+        }
+
         private var detail: MomentDetail? = null
         private var hasDraft = false
         private var hasFailed = false
@@ -265,7 +288,10 @@ class PebbleDetailViewModel
                 }
         }
 
-        override fun onCleared() = player.release()
+        override fun onCleared() {
+            seededId?.let(seeds::closed)
+            player.release()
+        }
 
         // MARK: - Change card (moment objects Decisions 6 and 12)
 
@@ -343,7 +369,11 @@ class PebbleDetailViewModel
                                 publish()
                             }
                         }
-                        if (wrote) reload()
+                        if (wrote) {
+                            // The Path beside or under this page shows the saved model at once, not at its next resume.
+                            pathChanges.send(PathChange.Skin(model.state.value.momentId, model.state.value.stored))
+                            reload()
+                        }
                     }
                 }
             }
@@ -401,8 +431,15 @@ class PebbleDetailViewModel
                         .fold(
                             onSuccess = {
                                 when (choice) {
-                                    MomentDeleteChoice.MOMENT -> _effects.emit(PebbleDetailEffect.MomentDeleted)
-                                    MomentDeleteChoice.PEBBLE_ONLY -> reload()
+                                    MomentDeleteChoice.MOMENT -> {
+                                        // The Path drops the row before the page closes onto it.
+                                        pathChanges.send(PathChange.MomentDeleted(target.id))
+                                        _effects.emit(PebbleDetailEffect.MomentDeleted)
+                                    }
+                                    MomentDeleteChoice.PEBBLE_ONLY -> {
+                                        pathChanges.send(PathChange.PebbleDeleted(target.id))
+                                        reload()
+                                    }
                                 }
                             },
                             onFailure = {

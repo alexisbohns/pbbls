@@ -211,6 +211,8 @@ class CardCompletionTest {
                 snapAspect(),
                 machines,
                 HapticsPreference(inMemorySettings()),
+                PathChanges(),
+                PathSeeds(),
             )
         setContent { PebblesTheme { PebblesTestHarness { PebbleDetailScreen(momentId = "m1", viewModel = vm) } } }
         compose.onNodeWithText(cta).assertExists()

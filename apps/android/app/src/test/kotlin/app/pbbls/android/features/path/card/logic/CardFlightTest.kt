@@ -10,11 +10,10 @@ import org.junit.Test
 /** When a card flies between the Spine and the held card (#1135). */
 class CardFlightTest {
     @Test
-    fun `a spine card flies only when its moment has a pebble`() {
-        assertTrue(CardFlight.spineCardFlies(hasPhotoCard = true, hasPebble = true))
-        // A bare moment with a photo: a card on the Spine, the bare page on the detail.
-        assertFalse(CardFlight.spineCardFlies(hasPhotoCard = true, hasPebble = false))
-        assertFalse(CardFlight.spineCardFlies(hasPhotoCard = false, hasPebble = true))
+    fun `a slot that draws an object flies to its page and the text entry does not`() {
+        assertTrue(CardFlight.spineCardFlies(drawsObject = true))
+        // The entry has no object to land: it opens with the page's fade-through.
+        assertFalse(CardFlight.spineCardFlies(drawsObject = false))
     }
 
     @Test

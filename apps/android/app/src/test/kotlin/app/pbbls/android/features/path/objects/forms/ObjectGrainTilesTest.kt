@@ -283,4 +283,29 @@ class ObjectGrainTilesTest {
             second.shutdown()
         }
     }
+
+    @Test
+    fun `two different tiles are made at the same time`() {
+        val paper = checkNotNull(ObjectGrainTiles.make(Key(ObjectGrain.PAPER, Pass.DARK)))
+        val fibre = checkNotNull(ObjectGrainTiles.make(Key(ObjectGrain.FIBRE, Pass.DARK)))
+        val bothMaking = CountDownLatch(2)
+        ObjectGrainTiles.makeTile = { key ->
+            bothMaking.countDown()
+            // A make that waits for the other key's make: it hangs if either holds the lock while it makes.
+            check(bothMaking.await(5, TimeUnit.SECONDS)) { "the other key's make never started: a make held the lock" }
+            if (key.kind == ObjectGrain.PAPER) paper else fibre
+        }
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val asks = listOf(ObjectGrain.PAPER, ObjectGrain.FIBRE).map { kind -> pool.submit<Any?> { ObjectGrainTiles.tile(kind) } }
+            val results = asks.map { it.get(10, TimeUnit.SECONDS) }
+            assertNotNull(results[0])
+            assertNotNull(results[1])
+            assertSame(results[0], ObjectGrainTiles.tile(ObjectGrain.PAPER))
+            assertSame(results[1], ObjectGrainTiles.tile(ObjectGrain.FIBRE))
+        } finally {
+            ObjectGrainTiles.makeTile = { ObjectGrainTiles.make(it) }
+            pool.shutdown()
+        }
+    }
 }

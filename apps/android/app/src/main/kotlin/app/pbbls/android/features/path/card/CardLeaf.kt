@@ -41,6 +41,9 @@ private const val LEAF_FOOT_UNITS = 6.2f
  *
  * @param datelineDescription what TalkBack reads for the dateline; the recto adds the
  *   emotion, so it is read straight after the date (spec §TalkBack reading order).
+ * @param datelineSilent the dateline is shown and not read: under a drawn object, whose own label already says the day and
+ *   the time.
+ * @param score the dashed score on top: the card with a shell, where it was folded; a bare object has only its room.
  * @param u the card unit; the score runs the leaf's full width, rule to rule.
  */
 @Composable
@@ -50,10 +53,13 @@ internal fun CardLeaf(
     u: Dp,
     modifier: Modifier = Modifier,
     datelineDescription: String = dateline,
+    datelineSilent: Boolean = false,
+    score: Boolean = true,
 ) {
     val colors = PebblesTheme.spine.colors
     Column(modifier.fillMaxWidth()) {
         Canvas(Modifier.fillMaxWidth().height(SCORE)) {
+            if (!score) return@Canvas
             val dash = SCORE_DASH.toPx()
             drawLine(
                 color = colors.cardRule,
@@ -73,7 +79,10 @@ internal fun CardLeaf(
                 style = SpineTypography.cardLeafDateline,
                 color = colors.ink2,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = datelineDescription },
+                modifier =
+                    Modifier.fillMaxWidth().clearAndSetSemantics {
+                        if (!datelineSilent) contentDescription = datelineDescription
+                    },
             )
             if (!description.isNullOrBlank()) {
                 Text(

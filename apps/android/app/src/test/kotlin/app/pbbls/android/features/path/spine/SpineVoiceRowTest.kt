@@ -10,6 +10,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
 import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.R
@@ -50,6 +51,7 @@ class SpineVoiceRowTest {
                         soulsById = emptyMap(),
                         personsOrder = emptyList(),
                         aspect = null,
+                        column = 290.dp,
                         zone = ZoneId.of("UTC"),
                         pressRequests = StonePressRequests(),
                         onOpen = { _, _ -> },

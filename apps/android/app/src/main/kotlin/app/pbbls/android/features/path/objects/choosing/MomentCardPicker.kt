@@ -59,6 +59,7 @@ import app.pbbls.android.core.designsystem.Spacing
 import app.pbbls.android.core.designsystem.readableWidth
 import app.pbbls.android.core.designsystem.rememberReduceMotion
 import app.pbbls.android.features.path.card.CardLayout
+import app.pbbls.android.features.path.objects.DrawnObject
 import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.MomentObjectForm
 import app.pbbls.android.features.path.objects.forms.ObjectSizes
@@ -67,6 +68,7 @@ import app.pbbls.android.features.path.objects.forms.pathWidth
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
 import app.pbbls.android.features.path.objects.logic.MomentObjects
+import app.pbbls.android.features.path.objects.resolveDrawing
 import app.pbbls.android.features.path.spine.logic.PeopleLines
 import kotlinx.coroutines.flow.first
 import kotlin.math.ceil

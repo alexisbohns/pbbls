@@ -48,6 +48,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -63,6 +66,7 @@ import app.pbbls.android.core.designsystem.rememberReduceMotion
 import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.EmotionPalette
+import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SharedPebbleLink
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.Visibility
@@ -75,8 +79,11 @@ import app.pbbls.android.features.path.card.CardPageVoice
 import app.pbbls.android.features.path.card.CardPlaceholder
 import app.pbbls.android.features.path.card.PebbleCard
 import app.pbbls.android.features.path.card.logic.CardFlight
+import app.pbbls.android.features.path.objects.MomentObject
 import app.pbbls.android.features.path.objects.MomentObjectContext
+import app.pbbls.android.features.path.objects.MomentObjectDrawings
 import app.pbbls.android.features.path.objects.MomentObjectForm
+import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
 import app.pbbls.android.features.path.voice.MomentVoiceMachine
 import app.pbbls.android.features.path.voice.OnAppStopped
 import app.pbbls.android.features.path.voice.OnLeft
@@ -253,11 +260,16 @@ fun PebbleDetailScreen(
     // ratio from the same process-wide probe. Keyed on the prefix, so an edit
     // that swaps the photo never shows the last one while the new one signs.
     // The bare page mats the same photo.
+    // While the moment loads, the Path's seed names it (the object it drew is on this page already).
+    val seed = viewModel.seedFor(momentId)
     val prefix =
-        detail
-            ?.sortedSnaps
-            ?.firstOrNull()
-            ?.storagePath
+        if (detail == null) {
+            seed?.firstSnapPath
+        } else {
+            detail.sortedSnaps
+                .firstOrNull()
+                ?.storagePath
+        }
     val urls = LocalSnapURLCache.current
     var photo by remember(prefix) { mutableStateOf<Pair<String, String>?>(null) }
     LaunchedEffect(prefix, urls) {
@@ -318,6 +330,15 @@ fun PebbleDetailScreen(
         // A card pressed on the Spine flies in from the open's first frame, onto a blank
         // card while the moment loads; the stone's verso opens in place.
         flightMomentId = CardFlight.placeholderFor(momentId, face),
+        seed = seed,
+        seedPalette =
+            remember(seed, palettes) {
+                seed
+                    ?.pebble
+                    ?.emotion
+                    ?.id
+                    ?.let(palettes::palette)
+            },
         leaving = leaving,
         voice = { note ->
             MomentVoiceMachine(
@@ -377,6 +398,9 @@ fun PebbleDetailScreen(
  * @param flightMomentId the moment whose card may be flying in from the Spine: while it loads,
  *   the page holds a blank card for the flight to land on ([CardPlaceholder]). Null, the
  *   spinner alone. Once loaded, the card flies by the face it shows ([PebbleCard]).
+ * @param seed the moment the Path pressed to open this page, drawn as its object where the blank card would stand
+ *   ([CardPlaceholder]); null for any other way in.
+ * @param seedPalette the seed's emotion palette.
  * @param leaving the moment has been deleted and the page is closing: the card does not fly.
  * @param voice draws the moment's voice machine: under the photo on a bare page, under the card on a pebble's
  *   page. Null draws none (previews that are not about the voice).
@@ -411,8 +435,12 @@ internal fun PebbleDetailContent(
     completion: CardCompletionState? = null,
     printed: Boolean = false,
     flightMomentId: String? = null,
+    seed: PathMoment? = null,
+    seedPalette: EmotionPalette? = null,
     leaving: Boolean = false,
     voice: (@Composable (VoiceNote) -> Unit)? = null,
+    /** The models' pictures; a seam for tests and the lab, never passed by the page. */
+    drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
 ) {
     val detail = (uiState as? PebbleDetailUiState.Content)?.detail
 
@@ -433,84 +461,103 @@ internal fun PebbleDetailContent(
             onShare = onShare,
             initialMenuOpen = initialMenuOpen,
         )
-        // Exhaustive with no `else`: a new PebbleDetailUiState case must render.
-        when (val state = uiState) {
-            PebbleDetailUiState.Loading ->
-                if (flightMomentId != null) {
-                    CardPlaceholder(flightMomentId)
-                } else {
-                    Box(Modifier.fillMaxSize(), Alignment.Center) {
-                        LoadingIndicator()
-                    }
+        // The Path's pressed moment, as a detail with what the Path knew: drawn while the moment loads, in the very place
+        // the loaded card takes, so the object that flew in is one node from the first frame to the loaded page.
+        val seeded = remember(seed) { seed?.toSeedDetail() }
+        // One branch for the seeded loading and the loaded page: a second composable under the same shared key would fade
+        // the first out and the second in, and the object would blink as the load landed during the flight. Not a `when`
+        // over the sealed state, which would also give each case its own place in the composition: a new case still
+        // needs its branch here.
+        if (uiState is PebbleDetailUiState.Error) {
+            DetailLoadError(onRetry = onRetry)
+        } else if (uiState is PebbleDetailUiState.Loading && seeded == null) {
+            if (flightMomentId != null) {
+                CardPlaceholder(flightMomentId)
+            } else {
+                Box(Modifier.fillMaxSize(), Alignment.Center) {
+                    LoadingIndicator()
                 }
-            PebbleDetailUiState.Error ->
-                DetailLoadError(onRetry = onRetry)
-            is PebbleDetailUiState.Content -> {
-                val hasPebble = state.detail.pebble != null
-                val print = completion?.takeIf { state.completing && hasPebble }
-                // Two layers in one host, so neither remounts when a print starts or ends: the
-                // bare page while there is no pebble or one is printing into it, the card once
-                // there is a pebble. Each scrolls on its own: the card's opens at its top.
-                CardCompletion(
-                    completion = print,
-                    page =
-                        if (!hasPebble || print != null) {
-                            { placeModifier, ghostModifier ->
-                                PageColumn {
-                                    BareMomentPage(
-                                        detail = state.detail,
-                                        photoUrl = photo?.first,
-                                        thumbUrl = photo?.second,
-                                        ratio = ratio,
-                                        // Mid-print the page is under the card: nothing on it acts.
-                                        onComplete = if (print != null) ({}) else onComplete,
-                                        zone = zone,
-                                        hasDraft = state.hasDraft,
-                                        // Edit moment, where the words go; the page offers it only while there are none.
-                                        onAddWords = if (print != null) null else onEditMoment,
-                                        voice = state.detail.voice?.let { note -> voice?.let { draw -> { key(note.id) { draw(note) } } } },
-                                        modifier = Modifier.padding(bottom = 24.dp),
-                                        placeModifier = placeModifier,
-                                        ghostModifier = ghostModifier,
-                                    )
-                                }
-                            }
-                        } else {
-                            null
-                        },
-                    card =
-                        if (hasPebble) {
-                            { cardModifier ->
-                                PageColumn {
-                                    PebbleCard(
-                                        detail = state.detail,
-                                        palette = palette,
-                                        ratio = ratio,
-                                        photoUrl = photo?.first,
-                                        thumbUrl = photo?.second,
-                                        soulsById = soulsById,
-                                        domains = domains,
-                                        requestedFace = if (print != null) CardFace.VERSO else requestedFace,
-                                        faceRequest = faceRequest,
-                                        zone = zone,
-                                        completion = print,
-                                        printed = printed,
-                                        // Its flight follows the face it shows; a deleted
-                                        // moment's card fades with the page.
-                                        leaving = leaving,
-                                        modifier = cardModifier,
-                                    )
-                                    state.detail.voice?.let { note ->
-                                        if (voice != null) CardPageVoice(print) { key(note.id) { voice(note) } }
-                                    }
-                                }
-                            }
-                        } else {
-                            null
-                        },
-                    modifier = Modifier.fillMaxSize(),
-                )
             }
+        } else {
+            val content = uiState as? PebbleDetailUiState.Content
+            // Content, or the seed while it loads.
+            val shown = content?.detail ?: requireNotNull(seeded) { "a loading page here has a seed" }
+            val loading = content == null
+            val hasPebble = shown.pebble != null
+            val print = completion?.takeIf { content?.completing == true && hasPebble }
+            // Two layers in one host, so neither remounts when a print starts or ends: the
+            // bare page while there is no pebble or one is printing into it, the card once
+            // there is a pebble. Each scrolls on its own: the card's opens at its top.
+            CardCompletion(
+                completion = print,
+                page =
+                    if (!hasPebble || print != null) {
+                        { placeModifier, ghostModifier ->
+                            PageColumn {
+                                BareMomentPage(
+                                    detail = shown,
+                                    photoUrl = photo?.first,
+                                    thumbUrl = photo?.second,
+                                    ratio = ratio,
+                                    // Mid-print the page is under the card: nothing on it acts.
+                                    onComplete = if (print != null) ({}) else onComplete,
+                                    zone = zone,
+                                    hasDraft = content?.hasDraft == true,
+                                    // Edit moment, where the words go; the page offers it only while there are none.
+                                    onAddWords = if (print != null) null else onEditMoment,
+                                    voice = shown.voice?.let { note -> voice?.let { draw -> { key(note.id) { draw(note) } } } },
+                                    modifier = Modifier.padding(bottom = 24.dp),
+                                    placeModifier = placeModifier,
+                                    ghostModifier = ghostModifier,
+                                )
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                card =
+                    if (hasPebble) {
+                        { cardModifier ->
+                            PageColumn {
+                                PebbleCard(
+                                    detail = shown,
+                                    palette = palette ?: seedPalette,
+                                    ratio = ratio,
+                                    photoUrl = photo?.first,
+                                    thumbUrl = photo?.second,
+                                    soulsById = soulsById,
+                                    domains = domains,
+                                    requestedFace = if (print != null) CardFace.VERSO else requestedFace,
+                                    faceRequest = faceRequest,
+                                    zone = zone,
+                                    completion = print,
+                                    printed = printed,
+                                    // Its flight follows the face it shows; a deleted
+                                    // moment's card fades with the page.
+                                    leaving = leaving,
+                                    seed = seed.takeIf { loading },
+                                    drawing = drawing,
+                                    // The loading page is announced as it always was, by one progress bar: the card itself, which has a size (a node of
+                                    // no size is not returned to TalkBack); the object it draws is not read.
+                                    modifier =
+                                        cardModifier.then(
+                                            if (loading) {
+                                                Modifier.clearAndSetSemantics { progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate }
+                                            } else {
+                                                Modifier
+                                            },
+                                        ),
+                                )
+                                shown.voice?.let { note ->
+                                    if (voice != null) CardPageVoice(print) { key(note.id) { voice(note) } }
+                                }
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 }

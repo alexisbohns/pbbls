@@ -188,6 +188,23 @@ fun PebbleDetailCardDark() {
     PebblesTheme { PagePreview() }
 }
 
+/** F1 held as a tag: the object itself is the recto, bare, with the words under it. */
+private val f1Tag: MomentDetail = PebbleCardFixtures.f1.copy(pebble = PebbleCardFixtures.f1.pebble?.copy(skin = "tag"))
+
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+fun PebbleDetailTagLight() {
+    PebblesTheme { PagePreview(detail = f1Tag) }
+}
+
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 915, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetailTagDark() {
+    PebblesTheme { PagePreview(detail = f1Tag) }
+}
+
 /** F4, a bare moment, as the page shows it: no card, the place its card will print into, and "Make it a pebble" (A-8). */
 @PreviewTest
 @Preview(showBackground = true)

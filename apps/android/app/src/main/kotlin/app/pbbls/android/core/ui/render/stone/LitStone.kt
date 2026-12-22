@@ -235,22 +235,29 @@ fun LitStone(
         }
     val key = remember(spec, widthPx, heightPx, density.density) { StoneBitmapCache.key(spec, widthPx, heightPx, density.density) }
     // A preview has one frame: paint it there and then. On a device the first
-    // paint leaves the main thread and the placeholder holds the frame. The
-    // state is keyed, so a new key starts from its cache hit or the placeholder,
-    // never from the previous stone.
+    // paint leaves the main thread, and the frames until it lands draw the same
+    // stone painted at another size if there is one (the Path's, when its page
+    // opens), scaled, and the flat placeholder only when there is none. The
+    // state is keyed, so a new key starts from its own cache hit or that
+    // stand-in, never from the previous stone.
     val inspection = LocalInspectionMode.current
-    val bitmap =
+    val shown =
         remember(key) {
             mutableStateOf(
-                StoneBitmapCache.peek(key)
-                    ?: if (inspection) StoneBitmapCache.get(spec, widthPx, heightPx, density.density, resources) else null,
+                StoneBitmapCache.peek(key)?.let { StoneFrame(it, exact = true) }
+                    ?: if (inspection) {
+                        StoneFrame(StoneBitmapCache.get(spec, widthPx, heightPx, density.density, resources), exact = true)
+                    } else {
+                        StoneBitmapCache.largest(spec, density.density)?.let { StoneFrame(it, exact = false) }
+                    },
             )
         }
     LaunchedEffect(key) {
-        if (bitmap.value == null) {
+        if (shown.value?.exact != true) {
             // CPU-bound rasterisation with nothing injectable in a composable: one of the
             // two call-site dispatchers DispatchersModule's KDoc allows.
-            bitmap.value = withContext(Dispatchers.Default) { StoneBitmapCache.get(spec, widthPx, heightPx, density.density, resources) }
+            val exact = withContext(Dispatchers.Default) { StoneBitmapCache.get(spec, widthPx, heightPx, density.density, resources) }
+            shown.value = StoneFrame(exact, exact = true)
         }
     }
     val placeholder =
@@ -274,9 +281,9 @@ fun LitStone(
                 scaleX = press.dipScale
                 scaleY = press.dipScale
             }
-        val painted = bitmap.value
-        if (painted != null) {
-            PaintedStoneImage(painted, widthPx, heightPx, stoneLayer)
+        val frame = shown.value
+        if (frame != null) {
+            PaintedStoneImage(frame.painted, stoneLayer)
         } else {
             StonePlaceholder(outline = outline, size = size, color = placeholder, modifier = stoneLayer)
         }
@@ -290,29 +297,54 @@ fun LitStone(
     }
 }
 
+/** What a stone draws: its painted bitmap, and whether it was painted at this stone's own size or is another size's. */
+private class StoneFrame(
+    val painted: PaintedStone,
+    val exact: Boolean,
+)
+
 /**
  * The painted bitmap drawn with its box on this one, so its margin (the
  * shadow) paints past the box on every side. Not an `Image`: that clips to its
- * bounds, the hard edge the margin exists to remove. The layout box is the
- * stone's [widthPx] × [heightPx]; any other size scales the whole bitmap.
+ * bounds, the hard edge the margin exists to remove. The bitmap knows the box
+ * it was painted for (itself less its margin), and the whole bitmap is scaled
+ * from that box to the layout box: nothing for the stone's own size, the
+ * stone with its own margin for a stand-in painted at another.
  */
 @Composable
 private fun PaintedStoneImage(
     painted: PaintedStone,
-    widthPx: Int,
-    heightPx: Int,
     modifier: Modifier,
 ) {
     Canvas(modifier) {
-        val sx = size.width / widthPx
-        val sy = size.height / heightPx
-        val margin = painted.margin
-        drawImage(
-            image = painted.image,
-            dstOffset = IntOffset((-margin.left * sx).roundToInt(), (-margin.top * sy).roundToInt()),
-            dstSize = IntSize((painted.image.width * sx).roundToInt(), (painted.image.height * sy).roundToInt()),
-        )
+        val destination = paintedDestination(painted, size.width, size.height)
+        drawImage(image = painted.image, dstOffset = destination.offset, dstSize = destination.size)
     }
+}
+
+/** Where a painted bitmap is drawn: its top-left, relative to the layout box's, and its size, both in px. */
+internal class PaintedDestination(
+    val offset: IntOffset,
+    val size: IntSize,
+)
+
+/**
+ * The rectangle that draws [painted] so the box it was painted for (the bitmap less its margin) lands exactly on a
+ * layout box of [boxWidth] x [boxHeight] px, its margin scaled by the same factors: the identity for the stone's
+ * own size, and for a stand-in painted at another size the stone grown or shrunk with its own shadow.
+ */
+internal fun paintedDestination(
+    painted: PaintedStone,
+    boxWidth: Float,
+    boxHeight: Float,
+): PaintedDestination {
+    val margin = painted.margin
+    val sx = boxWidth / (painted.image.width - margin.left - margin.right)
+    val sy = boxHeight / (painted.image.height - margin.top - margin.bottom)
+    return PaintedDestination(
+        offset = IntOffset((-margin.left * sx).roundToInt(), (-margin.top * sy).roundToInt()),
+        size = IntSize((painted.image.width * sx).roundToInt(), (painted.image.height * sy).roundToInt()),
+    )
 }
 
 /** The body filled flat in the ramp's middle tone, until the painted bitmap arrives. */

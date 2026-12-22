@@ -12,12 +12,14 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.MainActivity
 import app.pbbls.android.R
+import app.pbbls.android.core.common.JourneyTags
 import app.pbbls.android.core.data.OnboardingPreferences
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltTestApplication
@@ -182,6 +184,10 @@ abstract class AppUiTest {
     protected fun openPath() {
         compose.onNode(hasText(string(R.string.tab_path)) and isSelectable()).performClick()
         compose.waitForIdle()
+        // The first load can wait for the grain tiles on a real background thread (up to 300 ms) before it shows the weeks:
+        // a test that acts on a row must not race it. It waits for the spinner to go, not for a row (an empty or failed Path has none).
+        compose.waitUntil(PATH_LOAD_TIMEOUT_MS) { compose.onAllNodesWithTag(JourneyTags.PATH_LOADING).fetchSemanticsNodes().isEmpty() }
+        compose.waitForIdle()
     }
 
     /** Onboarding is first-run only; a test that is not about it marks it seen before [launch]. */
@@ -259,3 +265,6 @@ abstract class AppUiTest {
         vararg args: Any,
     ): SemanticsNodeInteraction = compose.onNodeWithText(string(id, *args))
 }
+
+/** The longest a test waits for the Path to leave its loading state. */
+private const val PATH_LOAD_TIMEOUT_MS = 5_000L

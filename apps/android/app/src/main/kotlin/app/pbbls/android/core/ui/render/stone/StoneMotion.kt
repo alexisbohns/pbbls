@@ -92,6 +92,12 @@ internal object StoneMotion {
         val EASING = CubicBezierEasing(.3f, .7f, .2f, 1f)
         const val DIP_AT = .26f
         const val DIP_SCALE = .9f
+
+        /**
+         * What a moment's object gives under a finger instead: a fifth of the stone's dip, held while pressed (no
+         * ripple, no rectangle). The stone's .9 would take 30 dp off a column-wide object, which reads as a jump, not a touch.
+         */
+        const val OBJECT_SCALE = .98f
         const val OVERSHOOT_AT = .6f
         const val OVERSHOOT_SCALE = 1.03f
         val SCALE_FRAMES: Frames = listOf(0f to 1f, DIP_AT to DIP_SCALE, OVERSHOOT_AT to OVERSHOOT_SCALE, 1f to 1f)

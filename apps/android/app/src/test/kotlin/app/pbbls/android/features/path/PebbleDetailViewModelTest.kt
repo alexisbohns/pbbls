@@ -90,6 +90,8 @@ class PebbleDetailViewModelTest {
                     snapAspect(),
                     machines(),
                     HapticsPreference(inMemorySettings()),
+                    PathChanges(),
+                    PathSeeds(),
                 )
 
             viewModel.start("moment-1")
@@ -114,6 +116,8 @@ class PebbleDetailViewModelTest {
                     snapAspect(),
                     machines(),
                     HapticsPreference(inMemorySettings()),
+                    PathChanges(),
+                    PathSeeds(),
                 )
 
             viewModel.start("moment-1")
@@ -138,6 +142,8 @@ class PebbleDetailViewModelTest {
                     snapAspect(),
                     machines(),
                     HapticsPreference(inMemorySettings()),
+                    PathChanges(),
+                    PathSeeds(),
                 )
 
             viewModel.start("moment-1")
@@ -164,6 +170,8 @@ class PebbleDetailViewModelTest {
                     snapAspect(),
                     machines(),
                     HapticsPreference(inMemorySettings()),
+                    PathChanges(),
+                    PathSeeds(),
                 )
 
             viewModel.start("moment-1")
@@ -191,6 +199,8 @@ class PebbleDetailViewModelTest {
                     snapAspect(),
                     machines(),
                     HapticsPreference(inMemorySettings()),
+                    PathChanges(),
+                    PathSeeds(),
                 )
             viewModel.start("moment-1")
             advanceUntilIdle()
@@ -231,6 +241,8 @@ class PebbleDetailViewModelTest {
                     snapAspect(),
                     machines(),
                     HapticsPreference(inMemorySettings()),
+                    PathChanges(),
+                    PathSeeds(),
                 )
             viewModel.start("moment-1")
             advanceUntilIdle()
@@ -257,6 +269,8 @@ class PebbleDetailViewModelTest {
                 snapAspect(),
                 machines(),
                 HapticsPreference(inMemorySettings()),
+                PathChanges(),
+                PathSeeds(),
             )
         vm.start("m1")
         advanceUntilIdle()
@@ -341,6 +355,8 @@ class PebbleDetailViewModelTest {
                     snapAspect(),
                     machines(),
                     HapticsPreference(inMemorySettings()),
+                    PathChanges(),
+                    PathSeeds(),
                 )
             val effects = recordEffects(vm.effects)
             vm.start("m1")
@@ -376,6 +392,8 @@ class PebbleDetailViewModelTest {
                     snapAspect(),
                     machines(),
                     HapticsPreference(inMemorySettings()),
+                    PathChanges(),
+                    PathSeeds(),
                 )
             vm.start("m1")
             advanceUntilIdle()
@@ -401,6 +419,8 @@ class PebbleDetailViewModelTest {
                     snapAspect(),
                     machines(),
                     HapticsPreference(inMemorySettings()),
+                    PathChanges(),
+                    PathSeeds(),
                 )
             val effects = recordEffects(vm.effects)
             vm.start("m-1")
@@ -431,6 +451,8 @@ class PebbleDetailViewModelTest {
                     snapAspect(),
                     machines(),
                     HapticsPreference(inMemorySettings()),
+                    PathChanges(),
+                    PathSeeds(),
                 )
             val effects = recordEffects(vm.effects)
             vm.start("m-1")
@@ -448,6 +470,71 @@ class PebbleDetailViewModelTest {
             effects.stop()
         }
 
+    private fun TestScope.deleteRig(changes: PathChanges): PebbleDetailViewModel {
+        val read = FakeMomentReadService(moments = mapOf("m-1" to UiFixtures.momentDetail(id = "m-1")))
+        val vm =
+            PebbleDetailViewModel(
+                read,
+                writeForDelete,
+                FakeCompleteSnapshotStore(),
+                FakeSupabaseService(session = testSession("user-1")),
+                snapAspect(),
+                machines(),
+                HapticsPreference(inMemorySettings()),
+                changes,
+                PathSeeds(),
+            )
+        vm.start("m-1")
+        advanceUntilIdle()
+        read.moments = mapOf("m-1" to UiFixtures.momentDetail(id = "m-1", pebble = null))
+        return vm
+    }
+
+    private val writeForDelete = FakeMomentWriteService()
+
+    @Test
+    fun `deleting only the pebble tells the path`() =
+        runTest {
+            val changes = PathChanges()
+            val seen = heard(changes)
+            val vm = deleteRig(changes)
+
+            vm.requestDelete()
+            vm.confirmDelete(MomentDeleteChoice.PEBBLE_ONLY)
+            advanceUntilIdle()
+
+            assertEquals(listOf<PathChange>(PathChange.PebbleDeleted("m-1")), seen)
+        }
+
+    @Test
+    fun `deleting the whole moment tells the path`() =
+        runTest {
+            val changes = PathChanges()
+            val seen = heard(changes)
+            val vm = deleteRig(changes)
+
+            vm.requestDelete()
+            vm.confirmDelete(MomentDeleteChoice.MOMENT)
+            advanceUntilIdle()
+
+            assertEquals(listOf<PathChange>(PathChange.MomentDeleted("m-1")), seen)
+        }
+
+    @Test
+    fun `a pebble delete that failed tells the path nothing`() =
+        runTest {
+            val changes = PathChanges()
+            val seen = heard(changes)
+            val vm = deleteRig(changes)
+            writeForDelete.failNext = IOException("offline")
+
+            vm.requestDelete()
+            vm.confirmDelete(MomentDeleteChoice.PEBBLE_ONLY)
+            advanceUntilIdle()
+
+            assertTrue(seen.isEmpty())
+        }
+
     /** R15: a failed delete keeps the page and says "Couldn't delete". */
     @Test
     fun `a failed delete keeps the page and reports`() =
@@ -463,6 +550,8 @@ class PebbleDetailViewModelTest {
                     snapAspect(),
                     machines(),
                     HapticsPreference(inMemorySettings()),
+                    PathChanges(),
+                    PathSeeds(),
                 )
             val effects = recordEffects(vm.effects)
             vm.start("m-1")
@@ -496,6 +585,8 @@ class PebbleDetailViewModelTest {
                     snapAspect(),
                     machines(),
                     HapticsPreference(inMemorySettings()),
+                    PathChanges(),
+                    PathSeeds(),
                 )
             vm.start("m-1")
             advanceUntilIdle()
@@ -528,6 +619,8 @@ class PebbleDetailViewModelTest {
         snapAspect(),
         machines(),
         HapticsPreference(inMemorySettings()),
+        PathChanges(),
+        PathSeeds(),
     )
 
     @Test
@@ -654,6 +747,8 @@ class PebbleDetailViewModelTest {
                 snapAspect(),
                 factory,
                 HapticsPreference(inMemorySettings()),
+                PathChanges(),
+                PathSeeds(),
             )
         viewModel.start("moment-1")
         advanceUntilIdle()
@@ -830,6 +925,7 @@ class PebbleDetailViewModelTest {
         val viewModel: PebbleDetailViewModel,
         val read: FakeMomentReadService,
         val write: FakeMomentWriteService,
+        val changes: PathChanges,
     ) {
         /** The picker as the sheet sees it: the ViewModel's collector has run what is ready. */
         val choice: CardChoiceState?
@@ -842,6 +938,7 @@ class PebbleDetailViewModelTest {
     private fun TestScope.cardRig(
         moment: MomentDetail = UiFixtures.momentDetail(description = "Rain."),
         snapAspect: SnapAspectCache = snapAspect(),
+        changes: PathChanges = PathChanges(),
     ): CardRig {
         val read = FakeMomentReadService(moments = mapOf("moment-1" to moment))
         val write = FakeMomentWriteService()
@@ -854,10 +951,12 @@ class PebbleDetailViewModelTest {
                 snapAspect,
                 machines(),
                 HapticsPreference(inMemorySettings()),
+                changes,
+                PathSeeds(),
             )
         viewModel.start("moment-1")
         advanceUntilIdle()
-        return CardRig(this, viewModel, read, write)
+        return CardRig(this, viewModel, read, write, changes)
     }
 
     private fun withSkin(skin: String?) =
@@ -921,6 +1020,55 @@ class PebbleDetailViewModelTest {
         }
 
     @Test
+    fun `the page keeps the seed the path handed it, for its own moment`() =
+        runTest {
+            val seeds = PathSeeds()
+            val pressed = UiFixtures.pathMoment(id = "moment-1")
+            seeds.put(pressed)
+            val vm = detailViewModel(seeds)
+
+            // Asked before start (the first frame), again after, and after a recreation: the same moment, taken once.
+            assertEquals(pressed, vm.seedFor("moment-1"))
+            vm.start("moment-1")
+            advanceUntilIdle()
+            assertEquals(pressed, vm.seedFor("moment-1"))
+            assertNull(seeds.take("moment-1"))
+            assertNull("another moment has none", vm.seedFor("moment-2"))
+        }
+
+    @Test
+    fun `a press of the moment already open leaves no seed for a later page`() =
+        runTest {
+            val seeds = PathSeeds()
+            val vm = detailViewModel(seeds)
+            vm.seedFor("moment-1")
+
+            // Two panes: the Path presses the moment the page is open on.
+            seeds.put(UiFixtures.pathMoment(id = "moment-1"))
+
+            assertNull(seeds.take("moment-1"))
+        }
+
+    @Test
+    fun `a page opened without a press has no seed`() =
+        runTest {
+            assertNull(detailViewModel(PathSeeds()).seedFor("moment-1"))
+        }
+
+    private fun TestScope.detailViewModel(seeds: PathSeeds) =
+        PebbleDetailViewModel(
+            FakeMomentReadService(moments = mapOf("moment-1" to UiFixtures.momentDetail())),
+            FakeMomentWriteService(),
+            FakeCompleteSnapshotStore(),
+            FakeSupabaseService(session = testSession("user-1")),
+            snapAspect(),
+            machines(),
+            HapticsPreference(inMemorySettings()),
+            PathChanges(),
+            seeds,
+        )
+
+    @Test
     fun `a change sends moment_id and skin, then reloads in place`() =
         runTest {
             val rig = cardRig()
@@ -938,6 +1086,55 @@ class PebbleDetailViewModelTest {
             assertEquals(reads + 1, rig.read.loadedMomentIds.size)
             assertTrue("the page never went back to Loading", seen.drop(1).none { it is PebbleDetailUiState.Loading })
             assertTrue(rig.viewModel.uiState.value is PebbleDetailUiState.Content)
+        }
+
+    /** What the Path hears, collected from the shared instance as a live Path does. */
+    private fun TestScope.heard(changes: PathChanges): List<PathChange> {
+        val seen = mutableListOf<PathChange>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { changes.changes.toList(seen) }
+        return seen
+    }
+
+    @Test
+    fun `a saved card is told to the path with the stored slug`() =
+        runTest {
+            val rig = cardRig()
+            val seen = heard(rig.changes)
+            rig.viewModel.openCardChoice(null)
+
+            rig.viewModel.selectCard(MomentObjects.CLASSIC.slug)
+            rig.viewModel.confirmCard()
+            advanceUntilIdle()
+
+            assertEquals(listOf<PathChange>(PathChange.Skin("moment-1", MomentObjects.CLASSIC.slug)), seen)
+        }
+
+    @Test
+    fun `keeping the drawn card tells the path nothing`() =
+        runTest {
+            val rig = cardRig()
+            val seen = heard(rig.changes)
+            rig.viewModel.openCardChoice(null)
+
+            rig.viewModel.confirmCard()
+            advanceUntilIdle()
+
+            assertTrue(seen.isEmpty())
+        }
+
+    @Test
+    fun `a card save that failed tells the path nothing`() =
+        runTest {
+            val rig = cardRig()
+            val seen = heard(rig.changes)
+            rig.viewModel.openCardChoice(null)
+            rig.write.failNext = IOException("offline")
+
+            rig.viewModel.selectCard(MomentObjects.CLASSIC.slug)
+            rig.viewModel.confirmCard()
+            advanceUntilIdle()
+
+            assertTrue(seen.isEmpty())
         }
 
     @Test

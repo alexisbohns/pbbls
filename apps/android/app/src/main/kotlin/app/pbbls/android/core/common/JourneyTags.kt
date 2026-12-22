@@ -30,6 +30,9 @@ object JourneyTags {
     const val PATH_WEEK_PAGER = "path_week_pager"
     const val PATH_WEEK_LIST = "path_week_list"
     const val PATH_PEBBLE_ROW = "path_pebble_row"
+
+    /** The Path's spinner while its first load is in; gone once the Path shows its weeks, or its error. */
+    const val PATH_LOADING = "path_loading"
     const val PATH_PEBBLE_STONE = "path_pebble_stone"
     const val NEW_PEBBLE = "new_pebble"
 }
