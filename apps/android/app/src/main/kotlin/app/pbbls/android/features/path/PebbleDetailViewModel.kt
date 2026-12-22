@@ -294,6 +294,14 @@ class PebbleDetailViewModel
             loadJob = viewModelScope.launch { fetch(id) }
         }
 
+        /** Until the load under way has answered, or the one that replaced it (a resume during the wait). */
+        private suspend fun awaitLoad() {
+            do {
+                val job = loadJob
+                job?.join()
+            } while (job !== loadJob)
+        }
+
         private suspend fun fetch(id: String) {
             runCatchingCancellable { moments.loadMoment(id) }
                 .fold(
@@ -524,6 +532,8 @@ class PebbleDetailViewModel
                                     MomentDeleteChoice.PEBBLE_ONLY -> {
                                         pathChanges.send(PathChange.PebbleDeleted(target.id))
                                         reload()
+                                        // Until it lands, the page still shows the pebble that is gone.
+                                        awaitLoad()
                                         _isDeleting.value = false
                                     }
                                 }
