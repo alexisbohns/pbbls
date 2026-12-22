@@ -34,15 +34,26 @@ object ObjectDates {
         at: Instant,
         zone: ZoneId,
         locale: Locale,
+    ): String =
+        formatted(skeleton, at, zone, locale) { calendar, ulocale ->
+            DateFormat.getInstanceForSkeleton(calendar, skeleton, ulocale)
+        }
+
+    /** Formats with the formatter cached under [kind] (a skeleton, or a name no skeleton can take), made by [make]. */
+    private fun formatted(
+        kind: String,
+        at: Instant,
+        zone: ZoneId,
+        locale: Locale,
+        make: (GregorianCalendar, ULocale) -> DateFormat,
     ): String {
-        val key = "$skeleton|${locale.toLanguageTag()}|${zone.id}"
+        val key = "$kind|${locale.toLanguageTag()}|${zone.id}"
         val slot =
             synchronized(slots) {
                 slots.getOrPut(key) {
                     val ulocale = ULocale.forLocale(locale)
                     val icuZone = TimeZone.getTimeZone(zone.id)
-                    val calendar = GregorianCalendar(icuZone, ulocale)
-                    Slot(DateFormat.getInstanceForSkeleton(calendar, skeleton, ulocale))
+                    Slot(make(GregorianCalendar(icuZone, ulocale), ulocale))
                 }
             }
         return synchronized(slot) { slot.format.format(Date.from(at)) }
@@ -96,4 +107,21 @@ object ObjectDates {
         zone: ZoneId,
         locale: Locale,
     ): String = format("jmm", at, zone, locale)
+
+    /** "10:15 AM", "04:30": [time] with the hour always on two digits where the locale's clock allows, for the header. */
+    fun twoDigitTime(
+        at: Instant,
+        zone: ZoneId,
+        locale: Locale,
+    ): String = format("jjmm", at, zone, locale)
+
+    /** "Saturday, 12 December 2026 at 20:30": the full date and short time, joined as the locale joins them. */
+    fun fullDateTime(
+        at: Instant,
+        zone: ZoneId,
+        locale: Locale,
+    ): String =
+        formatted("full date, short time", at, zone, locale) { calendar, ulocale ->
+            DateFormat.getDateTimeInstance(calendar, DateFormat.FULL, DateFormat.SHORT, ulocale)
+        }
 }
