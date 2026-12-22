@@ -2183,3 +2183,14 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** A new face bundled for a small use is subset the same way (`pyftsubset`, Latin-1 plus Œ œ Ÿ, dashes, quotes, ellipsis); a character outside the subset falls back to the system font. The rail's `DaySeam` is unchanged. Android and web keep their day line until they draw objects.
 - **Supersedes / Superseded-by:** the day line half of #1796 D3 (« weekday then numeral at the leading margin ») for iOS.
 - **Refs:** `apps/ios/Pebbles/Features/Path/Spine/DayTag/`, `apps/ios/Pebbles/Features/Path/Spine/Feed/DayLine.swift`.
+
+## 2026-12-20 — Android draws the moment objects as iOS does, hand-drawn in Compose; its lab is a debug launcher (#1744)
+
+- **Status:** taken
+- **Scope:** android
+- **Context:** iOS ships six card models (`classic`, `instant`, `old-print`, `tag`, `telegram`, `cassette`), chosen per pebble in `pebbles.skin` and drawn from the moment's content (decision log 2026-12-16 and 2026-12-17). Android reads neither the column nor the excerpt, so one moment would show two looks on the two phones.
+- **Decision:** Android decodes `skin` and `path_moments.excerpt` tolerantly and resolves a moment's model with iOS's registry rules, proposal and excerpt cut, tested on iOS's own tables. The models are drawn in Compose `DrawScope` value for value, one composable per model at both the Path size and the opened size, one hardware layer per object, grain as generated alpha tiles. The object lab is a debug-only launcher activity (`ObjectLabActivity`), like the Spine and Voice labs, not a Settings row; dates in the objects use the system monospace.
+- **Why:** The anti-goal is two looks for one moment. The magnéto (2026-12-17) already settled that an object, unlike a control, is drawn once per phone rather than approximated by Material. Android's labs are debug launcher entries; iOS's is a Settings row, and a release build ships neither.
+- **Consequences:** A change to resolve, to the proposal or to the excerpt is owed on both phones and in SQL (`private.excerpt`). The objects widen the magnéto's hand-drawn exception to these objects only: controls around them, and new ones elsewhere, stay stock. Nothing visible changes on the Path or the opened page until a later stack wires the objects in; Android sends no `skin` in this stack.
+- **Supersedes / Superseded-by:** none; narrows the stock Material 3 controls divergence (#854) for these objects, as the 2026-12-17 magnéto entry does for the voice machine.
+- **Refs:** #1744, `docs/superpowers/specs/2026-12-20-android-moment-objects-design.md`, `apps/android/app/src/main/kotlin/app/pbbls/android/features/path/objects/`, `apps/android/app/src/debug/kotlin/app/pbbls/android/ObjectLabActivity.kt`.

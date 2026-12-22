@@ -1,0 +1,76 @@
+package app.pbbls.android.features.path.objects.forms
+
+import android.util.Log
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.core.data.LocalSnapURLCache
+import app.pbbls.android.core.data.SnapURLCache
+import app.pbbls.android.core.data.SnapUrls
+import coil3.compose.LocalPlatformContext
+import coil3.memory.MemoryCache
+import coil3.request.ImageRequest
+
+/**
+ * The seam a model signs its photo through: [LocalSnapURLCache] in, a model Coil
+ * can load out. Nothing here retries: a photo that cannot be signed (offline, no
+ * cache in the composition, a signing error) logs once and the object draws its
+ * bed.
+ */
+internal object ObjectPhotoSource {
+    private const val TAG = "objects"
+
+    /** The signed URLs for [storagePath], or null when there is no cache or signing failed (logged). */
+    suspend fun sign(
+        cache: SnapURLCache?,
+        storagePath: String,
+    ): SnapUrls? {
+        if (cache == null) {
+            Log.w(TAG, "photo not signed: no SnapURLCache in the composition")
+            return null
+        }
+        return runCatchingCancellable { cache.signedUrls(storagePath) }
+            .onFailure { Log.e(TAG, "photo not signed", it) }
+            .getOrNull()
+    }
+
+    /** The request Coil loads: the original, with the thumb as the placeholder it already holds. */
+    fun request(
+        context: coil3.PlatformContext,
+        urls: SnapUrls,
+    ): ImageRequest =
+        ImageRequest
+            .Builder(context)
+            .data(urls.original)
+            .placeholderMemoryCacheKey(MemoryCache.Key(urls.thumb))
+            .build()
+}
+
+/**
+ * The signed urls for a photo's storage path; null while it signs, when
+ * [storagePath] is null, and for good when signing failed. The signing runs once
+ * per path and is keyed on it, so a recomposition never signs again. The signed
+ * urls are held with the path they belong to, so a reused composition given
+ * another path shows no photo (never the previous moment's) while the new one
+ * signs.
+ */
+@Composable
+internal fun rememberSignedSnapUrls(storagePath: String?): SnapUrls? {
+    val cache = LocalSnapURLCache.current
+    val signed by produceState<Pair<String, SnapUrls>?>(initialValue = null, storagePath, cache) {
+        value = null
+        val path = storagePath ?: return@produceState
+        value = ObjectPhotoSource.sign(cache, path)?.let { path to it }
+    }
+    return signed?.takeIf { it.first == storagePath }?.second
+}
+
+/** The Coil request for a photo's storage path, once signed (see [rememberSignedSnapUrls]); null until then. */
+@Composable
+fun rememberObjectPhotoRequest(storagePath: String?): ImageRequest? {
+    val context = LocalPlatformContext.current
+    val urls = rememberSignedSnapUrls(storagePath)
+    return remember(urls, context) { urls?.let { ObjectPhotoSource.request(context, it) } }
+}

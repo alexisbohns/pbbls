@@ -1,0 +1,65 @@
+package app.pbbls.android
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.features.path.objects.MomentObjectForm
+
+/**
+ * The object lab (#1744): a debug-only launcher entry showing every drawn moment object over the fixtures, on a
+ * device, at both sizes, on paper and at night, at font scale 1 and 2. No Hilt, no services, no network: the photos are
+ * drawn in code ([ObjectLabPhotos]) and the chrome follows the system, like the Spine lab.
+ */
+class ObjectLabActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            PebblesTheme {
+                Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) { ObjectLab() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ObjectLab() {
+    var night by rememberSaveable { mutableStateOf(false) }
+    var large by rememberSaveable { mutableStateOf(false) }
+    var opened by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = night, onClick = { night = !night }, label = { Text(if (night) "Night" else "Paper") })
+            FilterChip(selected = large, onClick = { large = !large }, label = { Text(if (large) "Font 2" else "Font 1") })
+            FilterChip(selected = opened, onClick = { opened = !opened }, label = { Text(if (opened) "Opened" else "Path") })
+        }
+        ObjectLabContent(
+            night = night,
+            fontScale = if (large) 2f else 1f,
+            form = if (opened) MomentObjectForm.OPENED else MomentObjectForm.PATH,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}

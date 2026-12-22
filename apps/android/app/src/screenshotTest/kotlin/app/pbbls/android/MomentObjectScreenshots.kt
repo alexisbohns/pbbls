@@ -1,0 +1,61 @@
+package app.pbbls.android
+
+import android.content.res.Configuration.UI_MODE_NIGHT_YES
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.features.path.objects.MomentObject
+import app.pbbls.android.features.path.objects.MomentObjectDrawings
+import app.pbbls.android.features.path.objects.MomentObjectForm
+import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
+import app.pbbls.android.features.path.objects.logic.MomentObjects
+import com.android.tools.screenshot.PreviewTest
+
+/**
+ * The moment objects over the lab's fixtures (#1744), on demand: the lab's own row, so a preview shows what the lab
+ * shows. Each model part adds its `@PreviewTest` here, through [ObjectPreview].
+ */
+private const val PHONE_WIDTH = 390
+
+/** [model] drawing [snapshot] in [form], on the Path's ground, as the lab's row does. */
+@Composable
+private fun ObjectPreview(
+    model: MomentObject,
+    snapshot: MomentObjectSnapshot,
+    form: MomentObjectForm = MomentObjectForm.PATH,
+) {
+    Surface(color = PebblesTheme.spine.colors.ground) {
+        Box(Modifier.width(PHONE_WIDTH.dp).padding(vertical = 24.dp)) {
+            ObjectLabRow(model, snapshot, form, available = PHONE_WIDTH.dp)
+        }
+    }
+}
+
+private val classic: MomentObject = requireNotNull(MomentObjectDrawings.of(MomentObjects.CLASSIC))
+
+@Composable
+private fun ClassicRows() {
+    PebblesTheme {
+        Column {
+            ObjectFixtures.Photo.entries.forEach { ObjectPreview(classic, ObjectFixtures.photo(it)) }
+            ObjectPreview(classic, ObjectFixtures.noPhotoWords())
+        }
+    }
+}
+
+@PreviewTest
+@Preview(name = "paper", showBackground = true)
+@Preview(name = "night", showBackground = true, uiMode = UI_MODE_NIGHT_YES)
+@PreviewFrench
+@PreviewLargeFont
+@Composable
+fun ClassicObjects() {
+    ClassicRows()
+}

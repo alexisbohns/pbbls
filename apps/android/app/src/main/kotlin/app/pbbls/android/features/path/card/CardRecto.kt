@@ -5,36 +5,22 @@ import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
-import androidx.compose.ui.text.style.LineBreak
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import app.pbbls.android.R
 import app.pbbls.android.core.designsystem.CalendarLabels
 import app.pbbls.android.core.designsystem.PebblesTheme
-import app.pbbls.android.core.designsystem.SpineTypography
 import app.pbbls.android.core.designsystem.rememberReduceMotion
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.MomentDetail
@@ -49,20 +35,10 @@ import app.pbbls.android.features.path.spine.CARD_GLYPH_UNITS
 import app.pbbls.android.features.path.spine.PeopleLine
 import app.pbbls.android.features.path.spine.SpineCardFace
 import app.pbbls.android.features.path.spine.logic.CardSizes
-import app.pbbls.android.features.path.spine.logic.EntryTypes
 import app.pbbls.android.features.path.spine.logic.PeopleLines
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-
-/** The slip's least height and padding, in card units (the synthesis's `.plate .slip`). */
-private const val SLIP_MIN_UNITS = 26f
-private const val SLIP_PAD_V_UNITS = 5f
-private const val SLIP_PAD_H_UNITS = 4f
-
-/** The slip's foot line: the mock's `0 1px 0` spot at 22 %. */
-private const val SLIP_FOOT_ALPHA = 0.22f
-private val SLIP_FOOT = 1.dp
 
 /**
  * The recto (pebble card spec §Recto): the Spine card at the held card's width, every
@@ -126,7 +102,6 @@ internal fun CardRecto(
         animationSpec = if (reduceMotion) snap() else tween(ASPECT_MS, easing = EaseOut),
         label = "card-recto-aspect",
     )
-    val nameType = remember(moment.valence) { EntryTypes.entry(moment.valence.intensity, moment.valence.polarity).name }
 
     SpineCardFace(
         moment = moment,
@@ -180,30 +155,7 @@ internal fun CardRecto(
             if (hasPhoto) {
                 null
             } else {
-                { cardU ->
-                    val uSp = with(density) { cardU.toSp().value }
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = cardU * SLIP_MIN_UNITS)
-                            .drawBehind {
-                                val foot = SLIP_FOOT.toPx()
-                                drawRect(spot.copy(alpha = SLIP_FOOT_ALPHA), Offset(0f, size.height), size.copy(height = foot))
-                            }.background(colors.stock)
-                            .padding(vertical = cardU * SLIP_PAD_V_UNITS, horizontal = cardU * SLIP_PAD_H_UNITS),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = name,
-                            style =
-                                SpineTypography
-                                    .cardSlipName(uSp, nameType.fontWeight, nameType.italic)
-                                    .copy(lineBreak = LineBreak.Heading, textAlign = TextAlign.Center),
-                            color = colors.ink,
-                            modifier = Modifier.fillMaxWidth().semantics { heading() },
-                        )
-                    }
-                }
+                { cardU -> CardSlip(name = name, valence = moment.valence, spot = spot, u = cardU) }
             },
     )
 }
