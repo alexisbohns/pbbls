@@ -1207,6 +1207,13 @@
       },
       "note": "RLS helper; not exposed."
     },
+    "private.owns_moment": {
+      "kind": "internal",
+      "args": {
+        "p_moment_id": "$moment"
+      },
+      "note": "RLS helper (pebbles/snaps insert and update); answers about the caller only; not exposed."
+    },
     "private.resolve_pebble_glyph": {
       "kind": "internal",
       "args": {
