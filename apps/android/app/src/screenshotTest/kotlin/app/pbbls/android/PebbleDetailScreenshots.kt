@@ -7,17 +7,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.tooling.preview.Preview
 import app.pbbls.android.core.data.LocalReferenceDataService
 import app.pbbls.android.core.designsystem.PebblesTheme
-import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.Glyph
 import app.pbbls.android.core.model.GlyphStroke
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSnap
+import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.ui.MomentDeleteDialog
 import app.pbbls.android.features.path.PebbleDetailContent
 import app.pbbls.android.features.path.PebbleDetailUiState
-import app.pbbls.android.features.path.card.CardCompletionState
+import app.pbbls.android.features.path.card.MarkPrintState
 import app.pbbls.android.features.path.voice.MomentVoiceContent
 import app.pbbls.android.features.path.voice.machine.VoiceMachine
 import app.pbbls.android.features.path.voice.machine.VoiceMachinePhase
@@ -94,7 +94,7 @@ private val untitledBareMoment: MomentDetail =
  * The detail page as a phone shows it (#1135): a page of its own, no longer a
  * sheet, with its back arrow, over the real [PebbleDetailContent]. A pebble is
  * the held card (F1 from [PebbleCardFixtures], its photo unsigned so the field
- * shows its tint); a bare moment is its plain page and the place for its card.
+ * shows its tint); a bare moment is its object over the empty pebble block and the call.
  */
 @Composable
 private fun PagePreview(
@@ -102,11 +102,12 @@ private fun PagePreview(
     initialMenuOpen: Boolean = false,
     printProgress: Float? = null,
     voiceUnavailable: Boolean = false,
+    hasDraft: Boolean = false,
 ) {
-    val completion = remember(printProgress) { printProgress?.let { CardCompletionState(frozenAt = it) } }
+    val print = remember(printProgress) { printProgress?.let { MarkPrintState(frozenAt = it) } }
     CompositionLocalProvider(LocalReferenceDataService provides detailPreviewRefs) {
         PebbleDetailContent(
-            uiState = PebbleDetailUiState.Content(detail, completing = completion != null),
+            uiState = PebbleDetailUiState.Content(detail, completing = print != null, hasDraft = hasDraft),
             palette =
                 detail.pebble
                     ?.emotion
@@ -115,9 +116,7 @@ private fun PagePreview(
             onEditMoment = {},
             onEditPebble = {},
             onDelete = {},
-            onShare = null,
             onRetry = {},
-            photo = null,
             ratio = if (detail.snaps.isEmpty()) null else PebbleCardFixtures.ROOFTOP_RATIO,
             soulsById = PebbleCardFixtures.soulsById,
             domains = PebbleCardFixtures.domains,
@@ -125,9 +124,7 @@ private fun PagePreview(
             onBack = {},
             initialMenuOpen = initialMenuOpen,
             zone = PebbleCardFixtures.zone,
-            requestedFace = if (completion != null) CardFace.VERSO else CardFace.RECTO,
-            completion = completion,
-            printed = completion != null,
+            print = print,
             // The page's machine as a listening-only one reads: stopped at its start, over a stored voice.
             voice = {
                 val phase = if (voiceUnavailable) VoiceMachinePhase.UNAVAILABLE else VoiceMachinePhase.RECORDED
@@ -146,34 +143,31 @@ private val voiceNote = VoiceNote(id = "voice-1", storagePath = "fixture/voice-1
 /** F4 come back from Complete with F1's pebble: the moment of the print frames below. */
 private val f4Completed = PebbleCardFixtures.f4.copy(pebble = PebbleCardFixtures.f1.pebble)
 
-/**
- * The print (pebble card spec §Completion), a fifth of the way: the card feeds out of the
- * place verso up, the lockup printed and the postmarks coming, the clearing still empty.
- */
+/** The print (iOS `MarkPrint`), half way through the swap: the bare object giving way to the pebble's, its mark absent. */
 @PreviewTest
 @Preview(showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
-fun PebbleDetail_CompletionPrinting() {
-    PebblesTheme { PagePreview(detail = f4Completed, printProgress = 0.2f) }
+fun PebbleDetail_MarkPrintSwap() {
+    PebblesTheme { PagePreview(detail = f4Completed, printProgress = 0.15f) }
 }
 
-/** At the press: the dashed stone has landed in the clearing and the lit stone is in; band and footer printed. */
+/** At the press: the mark pressed into the object, the bare blocks just starting to leave. */
 @PreviewTest
 @Preview(showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
-fun PebbleDetail_CompletionPress() {
-    PebblesTheme { PagePreview(detail = f4Completed, printProgress = 0.45f) }
+fun PebbleDetail_MarkPrintPress() {
+    PebblesTheme { PagePreview(detail = f4Completed, printProgress = 0.6f) }
 }
 
-/** Rising: the page steps back and fades while the card climbs to its rest. */
+/** A print at its end, which draws as the pebble's page at rest; at night. */
 @PreviewTest
 @Preview(showBackground = true, widthDp = 412, heightDp = 915, uiMode = UI_MODE_NIGHT_YES)
 @Composable
-fun PebbleDetail_CompletionRising() {
-    PebblesTheme { PagePreview(detail = f4Completed, printProgress = 0.8f) }
+fun PebbleDetail_MarkPrintLanded() {
+    PebblesTheme { PagePreview(detail = f4Completed, printProgress = 1f) }
 }
 
-/** A pebble opens as the card, on its recto (#1135). */
+/** A pebble opens as the card (#1135). */
 @PreviewTest
 @Preview(showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
@@ -186,6 +180,23 @@ fun PebbleDetailCardLight() {
 @Composable
 fun PebbleDetailCardDark() {
     PebblesTheme { PagePreview() }
+}
+
+/** F1 held as a tag: the object itself, bare. */
+private val f1Tag: MomentDetail = PebbleCardFixtures.f1.copy(pebble = PebbleCardFixtures.f1.pebble?.copy(skin = "tag"))
+
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+fun PebbleDetailTagLight() {
+    PebblesTheme { PagePreview(detail = f1Tag) }
+}
+
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 915, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetailTagDark() {
+    PebblesTheme { PagePreview(detail = f1Tag) }
 }
 
 /** F4, a bare moment, as the page shows it: no card, the place its card will print into, and "Make it a pebble" (A-8). */
@@ -204,7 +215,7 @@ fun PebbleDetail_BareMomentDark() {
     PebblesTheme { PagePreview(detail = PebbleCardFixtures.f4) }
 }
 
-/** A photo-only capture: "untitled", its photo matted (unsigned here). */
+/** A photo-only capture: its object an "untitled" print of the photo (unsigned here). */
 @PreviewTest
 @Preview(showBackground = true)
 @Composable
@@ -295,4 +306,180 @@ fun PebbleDetail_BarePhotoAndVoice() {
 @Composable
 fun PebbleDetail_CardWithVoice() {
     PebblesTheme { PagePreview(detail = PebbleCardFixtures.f1.copy(voice = voiceNote)) }
+}
+
+/** F1 with a voice and two collections: under the object the words, the machine, the collections, then the block. */
+private fun pageWithBlocks(skin: String): MomentDetail =
+    PebbleCardFixtures.f1.copy(
+        description = "Nadia turned forty on the roof of her building. We lit matches and sang too fast.",
+        voice = voiceNote,
+        pebble =
+            PebbleCardFixtures.f1.pebble?.copy(
+                skin = skin,
+                collections =
+                    listOf(
+                        PebbleCollection(id = "collection-birthdays", name = "Birthdays"),
+                        PebbleCollection(id = "collection-rooftops", name = "Rooftop evenings"),
+                    ),
+            ),
+    )
+
+/** Tall, so the block under the rows is drawn too. */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1500)
+@Composable
+fun PebbleDetailBlocksTagLight() {
+    PebblesTheme { PagePreview(detail = pageWithBlocks("tag")) }
+}
+
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1500, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetailBlocksTagDark() {
+    PebblesTheme { PagePreview(detail = pageWithBlocks("tag")) }
+}
+
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1500)
+@Composable
+fun PebbleDetailBlocksClassicLight() {
+    PebblesTheme { PagePreview(detail = pageWithBlocks("classic")) }
+}
+
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1500, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetailBlocksClassicDark() {
+    PebblesTheme { PagePreview(detail = pageWithBlocks("classic")) }
+}
+
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1500)
+@Composable
+fun PebbleDetailBlocksTelegramLight() {
+    PebblesTheme { PagePreview(detail = pageWithBlocks("telegram")) }
+}
+
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1500, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetailBlocksTelegramDark() {
+    PebblesTheme { PagePreview(detail = pageWithBlocks("telegram")) }
+}
+
+/** The print in its middle, the blocks' swap: the bare ones leaving, the pebble's not yet in, then coming in. */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1500)
+@Composable
+fun PebbleDetailBlocksPrintOut() {
+    PebblesTheme { PagePreview(detail = pageWithBlocks("tag"), printProgress = 0.7f) }
+}
+
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1500)
+@Composable
+fun PebbleDetailBlocksPrintIn() {
+    PebblesTheme { PagePreview(detail = pageWithBlocks("tag"), printProgress = 0.92f) }
+}
+
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1500)
+@Composable
+fun PebbleDetailBlocksPrintClassic() {
+    PebblesTheme { PagePreview(detail = pageWithBlocks("classic"), printProgress = 0.92f) }
+}
+
+// ---- A bare moment's page ends on the empty block (#1814) ----
+
+/** F4 with no words: the object, the five questions, "Make it a pebble" and "Add a few words". Tall, for the whole page. */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1400, locale = "fr")
+@Preview(showBackground = true, widthDp = 412, heightDp = 1400, locale = "fr", uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetailEmptyBlockNoWords() {
+    PebblesTheme { PagePreview(detail = PebbleCardFixtures.f4.copy(description = null)) }
+}
+
+/** Words and a voice over the empty block. */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1300, locale = "fr")
+@Preview(showBackground = true, widthDp = 412, heightDp = 1300, locale = "fr", uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetailEmptyBlockWordsAndVoice() {
+    PebblesTheme { PagePreview(detail = PebbleCardFixtures.f4.copy(voice = voiceNote)) }
+}
+
+/** A Complete draft waits: "You started this" over "Continue". */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1200, locale = "fr")
+@Preview(showBackground = true, widthDp = 412, heightDp = 1200, locale = "fr", uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetailEmptyBlockDraft() {
+    PebblesTheme { PagePreview(detail = PebbleCardFixtures.f4, hasDraft = true) }
+}
+
+/** The print in the blocks' swap, first half: the empty box fading where it stood. */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1300, locale = "fr")
+@Preview(showBackground = true, widthDp = 412, heightDp = 1300, locale = "fr", uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetailEmptyBlockPrintMiddle() {
+    PebblesTheme { PagePreview(detail = f4Completed, printProgress = 0.7f) }
+}
+
+/** Its second half: the empty box gone, the filled one coming in. */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1300, locale = "fr")
+@Preview(showBackground = true, widthDp = 412, heightDp = 1300, locale = "fr", uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetailEmptyBlockPrintIn() {
+    PebblesTheme { PagePreview(detail = f4Completed, printProgress = 0.9f) }
+}
+
+/** The print at its end: the box filled, the emotion inked. */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1300, locale = "fr")
+@Preview(showBackground = true, widthDp = 412, heightDp = 1300, locale = "fr", uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetailEmptyBlockPrintEnd() {
+    PebblesTheme { PagePreview(detail = f4Completed, printProgress = 1f) }
+}
+
+// ---- The header's date (#1814) ----
+
+/** A Wednesday in September, the longest of the French header dates. */
+private val wednesday: MomentDetail =
+    pageWithBlocks("classic").copy(happenedAt = OffsetDateTime.parse("2026-09-30T18:30:00+00:00"))
+
+/** At the largest font the date takes two centred lines between back and the menu, and the bar grows with it. */
+@PreviewTest
+@Preview(name = "w412", showBackground = true, widthDp = 412, heightDp = 915, locale = "fr", fontScale = 2f)
+@Preview(name = "w320", showBackground = true, widthDp = 320, heightDp = 700, locale = "fr", fontScale = 2f)
+@Composable
+fun PebbleDetailHeaderLargeFont() {
+    PebblesTheme { PagePreview(detail = wednesday) }
+}
+
+/** Right to left: back trails and the menu leads. */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 915, locale = "ar")
+@Composable
+fun PebbleDetailHeaderRightToLeft() {
+    PebblesTheme { PagePreview(detail = pageWithBlocks("tag")) }
+}
+
+/** The classic card with no photo: the slip stands in the field. */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1500)
+@Composable
+fun PebbleDetailBlocksClassicNoPhoto() {
+    PebblesTheme { PagePreview(detail = pageWithBlocks("classic").copy(snaps = emptyList())) }
+}
+
+/** A bare page at the largest font. */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 320, heightDp = 1800, locale = "fr", fontScale = 2f)
+@Composable
+fun PebbleDetailBareLargeFont() {
+    PebblesTheme { PagePreview(detail = PebbleCardFixtures.f4) }
 }

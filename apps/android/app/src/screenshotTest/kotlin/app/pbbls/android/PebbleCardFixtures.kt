@@ -893,7 +893,7 @@ internal object PebbleCardFixtures {
         )
     }
 
-    /** The Spine fixture's souls (Mara, Elio, Nadia, Jules, Bruno, …), for the recto's marks. */
+    /** The Spine fixture's souls (Mara, Elio, Nadia, Jules, Bruno, …), for the card's marks. */
     val soulsById: Map<String, SoulWithGlyph> get() = SpineFixtureWeek.soulsById
 
     private val JOY = EmotionRef(id = "3ffd6ca6-e033-6926-fa1f-ddf8f90bfd8c", slug = "joyful", name = "Joy")
@@ -907,7 +907,6 @@ internal object PebbleCardFixtures {
 
     /** The photo ratios the previews prime: the rooftop is 16 : 9, the seawall 2 : 3. */
     const val ROOFTOP_RATIO = 1200f / 675f
-    const val SEAWALL_RATIO = 1200f / 1800f
 
     private fun ref(domain: Domain) = DomainRef(id = domain.id, slug = domain.slug, name = domain.name)
 
@@ -965,27 +964,6 @@ internal object PebbleCardFixtures {
                 ),
         )
 
-    /** F2: a medium highlight, a portrait photo, one soul, one domain, public, no collection. */
-    val f2: MomentDetail =
-        detail(
-            id = "card-f2",
-            name = "Mara on the seawall",
-            happenedAt = "2026-10-10T17:45",
-            description = "The wind took her scarf and she didn’t run after it.",
-            photo = true,
-            pebble =
-                MomentPebble(
-                    id = "card-f2",
-                    intensity = 2,
-                    positiveness = 1,
-                    visibility = Visibility.PUBLIC,
-                    emotion = JOY,
-                    glyph = glyph("partner"),
-                    souls = listOf(soul("mara")),
-                    domains = listOf(ref(partner)),
-                ),
-        )
-
     /** F3: a small lowlight with no photo (the slip), alone, secret. */
     val f3: MomentDetail =
         detail(
@@ -1017,7 +995,7 @@ internal object PebbleCardFixtures {
             pebble = null,
         )
 
-    /** F4 with a photo, matted on the page. */
+    /** F4 with a photo, the print its page opens on. */
     val f4Photo: MomentDetail =
         detail(
             id = "card-f4-photo",
@@ -1026,30 +1004,5 @@ internal object PebbleCardFixtures {
             description = "Elio wanted the yellow tomatoes.",
             photo = true,
             pebble = null,
-        )
-
-    /** The stress verso: four domains and two long French collections that wrap the band. */
-    val stress: MomentDetail =
-        detail(
-            id = "card-stress",
-            name = "Rooftop birthday",
-            happenedAt = "2026-10-08T21:00",
-            description = null,
-            photo = true,
-            pebble =
-                MomentPebble(
-                    id = "card-stress",
-                    intensity = 2,
-                    positiveness = 1,
-                    visibility = Visibility.PRIVATE,
-                    emotion = JOY,
-                    glyph = glyph("hobbies"),
-                    domains = listOf(ref(spirituality), ref(currentEvents), ref(community), ref(selfCare)),
-                    collections =
-                        listOf(
-                            PebbleCollection(id = "collection-mamie", name = "Les étés chez Mamie"),
-                            PebbleCollection(id = "collection-elio", name = "Ce qu’Elio a dit"),
-                        ),
-                ),
         )
 }

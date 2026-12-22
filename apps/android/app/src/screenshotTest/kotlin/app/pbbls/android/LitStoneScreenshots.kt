@@ -2,7 +2,6 @@ package app.pbbls.android
 
 import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -54,20 +53,6 @@ fun LitStoneSeedsDark() {
 @PreviewTest
 @Preview(showBackground = true)
 @Composable
-fun LitStoneVersoLight() {
-    PebblesTheme { LitStoneVerso() }
-}
-
-@PreviewTest
-@Preview(showBackground = true, uiMode = UI_MODE_NIGHT_YES)
-@Composable
-fun LitStoneVersoNight() {
-    PebblesTheme { LitStoneVerso() }
-}
-
-@PreviewTest
-@Preview(showBackground = true)
-@Composable
 fun LitStoneQuietRingsLight() {
     PebblesTheme { LitStoneQuietRings() }
 }
@@ -79,8 +64,8 @@ fun LitStoneQuietRingsNight() {
     PebblesTheme { LitStoneQuietRings() }
 }
 
-/** The real joy and fear category palettes, as `SpineFixtureWeek` carries them. */
-private val versoJoyPalette: EmotionPalette =
+/** The real joy category palette, as `SpineFixtureWeek` carries it. */
+private val joyPalette: EmotionPalette =
     requireNotNull(
         EmotionPalette.fromHex(
             primaryHex = "#A15C08FF",
@@ -92,53 +77,6 @@ private val versoJoyPalette: EmotionPalette =
         ),
     )
 
-private val versoFearPalette: EmotionPalette =
-    requireNotNull(
-        EmotionPalette.fromHex(
-            primaryHex = "#7B5E99FF",
-            secondaryHex = "#AE91CCFF",
-            lightHex = "#F2EFF5FF",
-            surfaceHex = "#7B5E991A",
-            darkHex = "#19131FFF",
-            shadedHex = "#56426BFF",
-        ),
-    )
-
-/**
- * The lit stone at the card verso's width (pebble card spec §Verso 3): the largest
- * highlight in joy and the smallest lowlight in fear, both painted 150 dp wide.
- */
-@Composable
-private fun LitStoneVerso() {
-    // Stacked: side by side, the two 150 dp stones and their halos overflow the preview's width.
-    Column(
-        modifier =
-            Modifier
-                .background(PebblesTheme.spine.colors.ground)
-                // The halo reaches about a third of the stone's width past the box: room for it.
-                .padding(56.dp),
-        verticalArrangement = Arrangement.spacedBy(96.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        LitStone(
-            valence = Valence.HIGHLIGHT_LARGE,
-            palette = versoJoyPalette,
-            glyph = MomentPreviewFixtures.pebbleGlyph(),
-            seed = UuidHash.fnv1a("0e9d8c7b-6a5f-4e3d-8c2b-1a0f9e8d7c6b"),
-            press = rememberStonePressState(),
-            width = 150.dp,
-        )
-        LitStone(
-            valence = Valence.LOWLIGHT_SMALL,
-            palette = versoFearPalette,
-            glyph = MomentPreviewFixtures.pebbleGlyph(),
-            seed = UuidHash.fnv1a("5b1f3a2c-9d8e-4f7a-b6c5-d4e3f2a1b0c9"),
-            press = rememberStonePressState(),
-            width = 150.dp,
-        )
-    }
-}
-
 /** A month milestone's stone: rings at 0.45, drawn past the stone's box rather than clipped to it. */
 @Composable
 private fun LitStoneQuietRings() {
@@ -148,7 +86,7 @@ private fun LitStoneQuietRings() {
     ) {
         LitStone(
             valence = Valence.HIGHLIGHT_LARGE,
-            palette = versoJoyPalette,
+            palette = joyPalette,
             glyph = MomentPreviewFixtures.pebbleGlyph(),
             seed = UuidHash.fnv1a("0e9d8c7b-6a5f-4e3d-8c2b-1a0f9e8d7c6b"),
             press = rememberStonePressState(),

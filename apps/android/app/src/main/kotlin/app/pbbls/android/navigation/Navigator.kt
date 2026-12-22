@@ -33,6 +33,14 @@ class Navigator(
     }
 
     /**
+     * [navigate], unless [key] is already the entry on top: for a call that stays pressable while its screen is still
+     * sliding in, where a second press would open it twice.
+     */
+    fun navigateOnce(key: PebblesKey) {
+        if (state.currentStack.lastOrNull() != key) navigate(key)
+    }
+
+    /**
      * Opens a detail, replacing the one on top if it is the same kind (#940).
      *
      * Beside a list pane the list stays tappable, and pushing each pick would
@@ -40,20 +48,14 @@ class Navigator(
      * its list, so only the push branch is reachable there. A tab root is
      * never replaced, whatever its type.
      *
-     * The open moment pressed again is a new [PebblesKey.PebbleDetail.request]
-     * (#1135): the key would otherwise equal the one on top, and the card,
-     * turned by hand since, would not turn back to the face pressed.
+     * The open moment pressed again is the key already on top, so its entry is
+     * left as it is.
      */
     fun navigateToDetail(key: PebblesKey) {
         val stack = state.currentStack
         val last = stack.last()
         if (stack.size > 1 && last::class == key::class) {
-            stack[stack.lastIndex] =
-                if (key is PebblesKey.PebbleDetail && last is PebblesKey.PebbleDetail && last.momentId == key.momentId) {
-                    key.copy(request = last.request + 1)
-                } else {
-                    key
-                }
+            stack[stack.lastIndex] = key
         } else {
             navigate(key)
         }
@@ -95,10 +97,7 @@ class Navigator(
         }
     }
 
-    /**
-     * Closes the open detail of [momentId] whatever face it opened on and however
-     * often it was pressed; [closeDetail] compares the whole key, face and request included.
-     */
+    /** Closes the open detail of [momentId], if it is the one on top. */
     fun closeMomentDetail(momentId: String) {
         val stack = state.currentStack
         if (stack.size <= 1) return
@@ -131,6 +130,18 @@ class Navigator(
         val stack = state.backStacks[tab] ?: return
         while (stack.size > 1) stack.removeAt(stack.lastIndex)
         state.topLevelRoute = tab
+    }
+
+    /**
+     * Lands on [momentId]'s page on the Path: pops the entry it is called from (the quick save's sheet, the Complete
+     * flow), switches to the Path popped to its root, and opens the moment there (#1744). The page opens at rest, with
+     * the pebble already drawn; only a page that was already open on the bare moment prints it, on its resume reload.
+     * The Path's own focus is the moment's week.
+     */
+    fun landOnMoment(momentId: String) {
+        goBack()
+        openAtRoot(PebblesKey.Path)
+        navigateToDetail(PebblesKey.PebbleDetail(momentId))
     }
 
     /** Reselecting a tab pops it to its root and signals anyone resetting scroll. */

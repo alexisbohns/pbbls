@@ -12,10 +12,13 @@ import app.pbbls.android.core.data.AccountDeletionFlow
 import app.pbbls.android.core.data.AccountDeletionUi
 import app.pbbls.android.core.data.AppearancePreferences
 import app.pbbls.android.core.data.ConsentServicing
+import app.pbbls.android.core.data.DayTagStyle
 import app.pbbls.android.core.data.DeletionState
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.HomeShortcutsLayout
 import app.pbbls.android.core.data.HomeShortcutsPreference
+import app.pbbls.android.core.data.PathLayout
+import app.pbbls.android.core.data.PathPreferences
 import app.pbbls.android.core.data.ProfileRow
 import app.pbbls.android.core.data.ProfileServicing
 import app.pbbls.android.core.data.ReauthPurpose
@@ -202,6 +205,7 @@ class SettingsViewModel
         private val consents: ConsentServicing,
         private val haptics: HapticsPreference,
         private val homeShortcuts: HomeShortcutsPreference,
+        private val path: PathPreferences,
         private val links: SettingsLinksServicing,
     ) : ViewModel() {
         private val effectsOut = UiEffects<SettingsEffect>(viewModelScope)
@@ -250,6 +254,25 @@ class SettingsViewModel
 
         fun onShortcutsStonesChange(value: Boolean) {
             homeShortcuts.setStones(value)
+        }
+
+        /**
+         * How the Path lays a week out on this phone (iOS `pathSection`): with or without the rail.
+         * Device-local and saved as it is switched, so it bypasses the form and the dirty/save cycle.
+         */
+        val pathLayout: PathLayout
+            get() = path.layout
+
+        fun onPathLayoutChange(value: PathLayout) {
+            path.setLayout(value)
+        }
+
+        /** The material of the open Path's day labels (iOS `DayTagStyle`), saved like the layout. */
+        val dayTagStyle: DayTagStyle
+            get() = path.dayTagStyle
+
+        fun onDayTagStyleChange(value: DayTagStyle) {
+            path.setDayTagStyle(value)
         }
 
         init {

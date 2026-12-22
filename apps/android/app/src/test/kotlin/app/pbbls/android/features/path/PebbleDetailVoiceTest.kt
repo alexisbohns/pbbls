@@ -1,6 +1,7 @@
 package app.pbbls.android.features.path
 
 import android.app.Application
+import android.content.Intent
 import android.os.Looper
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.R
 import app.pbbls.android.core.data.HapticsPreference
@@ -21,10 +23,13 @@ import app.pbbls.android.core.data.voice.VoiceFileStore
 import app.pbbls.android.core.data.voice.VoicePlayerState
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.core.model.SharedPebbleLink
+import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.testing.FakeCompleteSnapshotStore
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
+import app.pbbls.android.testing.FakeReferenceDataService
 import app.pbbls.android.testing.FakeSupabaseService
 import app.pbbls.android.testing.FakeVoiceMachineFactory
 import app.pbbls.android.testing.FakeVoiceRepository
@@ -110,6 +115,10 @@ class PebbleDetailVoiceTest {
                 ),
                 machines,
                 HapticsPreference(inMemorySettings()),
+                PathChanges(),
+                PathSeeds(),
+                FakeReferenceDataService(),
+                main,
             )
         activity = Robolectric.buildActivity(ComponentActivity::class.java)
         show()
@@ -169,7 +178,8 @@ class PebbleDetailVoiceTest {
 
     @Test
     fun `a voice-only moment's page reads untitled, offers its voice, and fetches nothing yet`() {
-        compose.onNodeWithText(untitled).assertExists()
+        // The bare page's object says it: the moment has no name.
+        compose.onNodeWithContentDescription(untitled, substring = true, ignoreCase = true).assertExists()
         key(R.string.voice_key_play).assertExists()
         compose.onNodeWithText(app.getString(R.string.complete_cta)).assertExists()
         assertTrue(machines.fetcher.urls.isEmpty())
@@ -280,9 +290,28 @@ class PebbleDetailVoiceTest {
     }
 
     @Test
+    fun `sharing from the menu stops it and offers the pebble's link`() {
+        val pebble = UiFixtures.momentPebble(visibility = Visibility.PUBLIC)
+        service.moments = mapOf("m1" to voiceOnly().copy(pebble = pebble))
+        viewModel.retry()
+        pass(1)
+        play()
+
+        compose.onNodeWithContentDescription(app.getString(R.string.more_actions_a11y)).performClick()
+        compose.onNodeWithText(app.getString(R.string.pebble_share)).performClick()
+        pass(1)
+
+        assertEquals(VoicePlayerState.Ready, state)
+        val chooser = requireNotNull(shadowOf(app).nextStartedActivity) { "no chooser" }
+        assertEquals(Intent.ACTION_CHOOSER, chooser.action)
+        val send = requireNotNull(chooser.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java))
+        assertEquals(SharedPebbleLink.url(pebble.id), send.getStringExtra(Intent.EXTRA_TEXT))
+    }
+
+    @Test
     fun `Make it a pebble stops it`() {
         play()
-        compose.onNodeWithText(app.getString(R.string.complete_cta)).performClick()
+        compose.onNodeWithText(app.getString(R.string.complete_cta)).performScrollTo().performClick()
         pass(1)
         assertEquals(VoicePlayerState.Ready, state)
     }

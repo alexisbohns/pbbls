@@ -2,6 +2,7 @@ package app.pbbls.android.core.model
 
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.OffsetDateTime
@@ -153,6 +154,22 @@ class MomentPayloadEncodingTest {
             Json.parseToJsonElement(expected),
             MomentWireJson.encodeToJsonElement(PebbleCompletePayload.serializer(), PebbleCompletePayload.from("m-1", answers)),
         )
+    }
+
+    @Test
+    fun `from and edit never send a skin`() {
+        val answers =
+            PebbleAnswers(
+                valence = Valence.LOWLIGHT_LARGE,
+                emotionId = "e-1",
+                domainIds = listOf("d-1"),
+                soulIds = emptyList(),
+                collectionId = null,
+                visibility = Visibility.PRIVATE,
+            )
+        val create = MomentWireJson.encodeToString(PebbleCompletePayload.serializer(), PebbleCompletePayload.from("m-1", answers))
+        val edit = MomentWireJson.encodeToString(PebbleCompletePayload.serializer(), PebbleCompletePayload.edit("m-1", draft))
+        for (body in listOf(create, edit)) assertFalse(body, body.contains("\"skin\""))
     }
 
     private val draft =

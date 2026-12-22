@@ -1,21 +1,17 @@
 package app.pbbls.android.features.path.spine
 
 import android.graphics.BlurMaskFilter
-import androidx.compose.animation.core.EaseOut
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -49,9 +45,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
@@ -59,10 +60,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
 import app.pbbls.android.R
 import app.pbbls.android.core.designsystem.PebblesTheme
-import app.pbbls.android.core.designsystem.rememberReduceMotion
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.ValencePolarity
@@ -85,19 +84,22 @@ import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.sin
 
+/** The held card's last stop: after the title and the people (iOS's sort priorities). */
+private const val PHOTO_LAST = 2f
+
 /** The card unit: a seventieth of the card's width, capped (rule set §Card sizing). */
-private const val U_DIVISOR = 70f
-private val U_MAX = 4.4.dp
+internal const val U_DIVISOR = 70f
+internal val U_MAX = 4.4.dp
 
 private val RULE = 1.dp
 
-/** The field's ease to the photo's ratio once probed; the held card's recto eases the same. */
+/** Marks the shell's node, for tests: a card wears one. TalkBack reads nothing of it. */
+internal val SpineShellKey = SemanticsPropertyKey<Unit>("SpineShell")
+
+/** The field's ease to the photo's ratio once probed; the held card's object eases the same. */
 internal const val ASPECT_MS = 240
 private const val RING_ALPHA = 0.30f
 private const val RAIL_RULE_ALPHA = 0.5f
-
-/** The legend's foot over a leaf: the score's head room (the mock's `.cf` bottom). */
-private const val LEGEND_TO_LEAF_UNITS = 4.4f
 
 /** The mat round a slip, wider than round a photo (the mock's `.field.plate`). */
 private const val SLIP_MAT_UNITS = 2.6f
@@ -194,81 +196,9 @@ internal val NIGHT_PHOTO_FILTER: ColorFilter =
     }
 
 /**
- * The Deck card (rule set §Card sizing, §Card anatomy): the photo at its own ratio,
- * never cropped, in a tinted field; the index and rail in the gutters, the title and
- * the people under it. Chrome in card units `u = min(width / 70, 4.4 dp)`. Until the
- * ratio is known the field is square, then it eases to the photo's shape. No click
- * of its own: the pebble wraps it.
- *
- * @param ratio the photo's width / height; null until the probe lands.
- * @param photoUrl the signed original; null until signed (the field waits, tinted).
- * @param thumbUrl the signed thumb, Coil's placeholder key while the original loads.
- * @param weekday the locale's short weekday, lowercase, without the point.
- * @param emotionName already localised; empty for a moment that is not a pebble yet.
- * @param people the souls strip, handed the card unit `u` so its type and glyphs scale with the card.
- * @param width the held card's width; null sizes the card by intensity and ratio, as the Spine does.
- *   A [width] without a raised [uMax] keeps the Spine's 4.4 dp cap on the chrome.
- * @param uMax the card unit's cap; the held card raises it.
- * @param shell modifiers for the shell itself, outside its shadow and clip: the card's end of
- *   its flight to the held card (`sharedCardBounds`).
- */
-@Composable
-internal fun SpineCard(
-    moment: PathMoment,
-    palette: EmotionPalette?,
-    ratio: Float?,
-    photoUrl: String?,
-    thumbUrl: String?,
-    weekday: String,
-    time: String,
-    emotionName: String,
-    people: (@Composable (u: Dp) -> Unit)?,
-    modifier: Modifier = Modifier,
-    button: Modifier = Modifier,
-    width: Dp? = null,
-    uMax: Dp = U_MAX,
-    shell: Modifier = Modifier,
-) {
-    val valence = moment.valence
-    val intensity = valence.intensity
-    val reduceMotion = rememberReduceMotion()
-    val animatedRatio by animateFloatAsState(
-        targetValue = ratio ?: CardSizes.PENDING_RATIO,
-        animationSpec = if (reduceMotion) snap() else tween(ASPECT_MS, easing = EaseOut),
-        label = "spine-card-aspect",
-    )
-
-    BoxWithConstraints(modifier) {
-        val cardWidth = width ?: CardSizes.size(intensity, animatedRatio, maxWidth.value).width.dp
-        val u = min(cardWidth / U_DIVISOR, uMax)
-
-        SpineCardShell(
-            palette = palette,
-            polarity = valence.polarity,
-            intensity = intensity,
-            modifier = shell.width(cardWidth),
-            button = button,
-        ) {
-            SpineCardFace(
-                moment = moment,
-                palette = palette,
-                u = u,
-                ratio = animatedRatio,
-                photoUrl = photoUrl,
-                thumbUrl = thumbUrl,
-                weekday = weekday,
-                time = time,
-                emotionName = emotionName,
-                people = people,
-            )
-        }
-    }
-}
-
-/**
  * The card's body without its print: shadow, Night ring, painted edge, stock, clip.
- * [content] lays out inside the clip. The Spine wraps one [SpineCardFace]; the held
- * card wraps a turning face and its still footer (pebble card spec §The card).
+ * [content] lays out inside the clip. `classic` wraps one [SpineCardFace] on the Path (through DrawnObject); the held
+ * card wraps the same face at its own width (pebble card spec §The card).
  */
 @Composable
 internal fun SpineCardShell(
@@ -303,6 +233,7 @@ internal fun SpineCardShell(
                 }
             }.background(colors.stock, shape)
             .clip(shape)
+            .semantics { this[SpineShellKey] = Unit }
             // The click sits inside the clip so its ripple ends at the corners; the shadow
             // above is drawn outside it, as the card's own frame.
             .then(button),
@@ -313,11 +244,11 @@ internal fun SpineCardShell(
 
 /**
  * The card's print: the inset border, the field, the legend, the index and the rail,
- * in card units [u]. [leaf] lays out under the legend, across the border's width
- * rather than the legend's column (the held card's words). [slip] stands in the
- * field's mat in place of the photo (the held card's photo-less recto), and then
+ * in card units [u]. [slip] stands in the
+ * field's mat in place of the photo (the held card's photo-less face), and then
  * carries the name, so the legend does not repeat it. [zone] is where the index's day
- * falls; the held card passes its own.
+ * falls; the held card passes its own. [photoLabel] and [untitledLabel] are the held card's TalkBack stops for the
+ * photo and for a missing title; the Spine passes neither.
  */
 @Composable
 internal fun SpineCardFace(
@@ -332,10 +263,11 @@ internal fun SpineCardFace(
     emotionName: String,
     people: (@Composable (u: Dp) -> Unit)?,
     modifier: Modifier = Modifier,
-    leaf: (@Composable (u: Dp) -> Unit)? = null,
     slip: (@Composable (u: Dp) -> Unit)? = null,
     zone: ZoneId = ZoneId.systemDefault(),
     marksVoice: Boolean = true,
+    photoLabel: String? = null,
+    untitledLabel: String? = null,
 ) {
     val colors = PebblesTheme.spine.colors
 
@@ -351,31 +283,23 @@ internal fun SpineCardFace(
             )
         },
     ) {
-        Column(Modifier.fillMaxWidth()) {
-            Box {
-                Print(
-                    moment = moment,
-                    palette = palette,
-                    u = u,
-                    ratio = ratio,
-                    photoUrl = photoUrl,
-                    thumbUrl = thumbUrl,
-                    weekday = weekday,
-                    time = time,
-                    emotionName = emotionName,
-                    people = people,
-                    // Over a leaf, the legend's foot is the score's head room (the mock's `.cf` 4.4u).
-                    bottom = if (leaf != null) u * LEGEND_TO_LEAF_UNITS else u * 6.2f,
-                    slip = slip,
-                    zone = zone,
-                    marksVoice = marksVoice && moment.hasVoice,
-                )
-            }
-            if (leaf != null) {
-                // Inside the printed border, 1.6u in, so the score runs from rule to rule.
-                Box(Modifier.fillMaxWidth().padding(horizontal = u * 1.6f)) { leaf(u) }
-            }
-        }
+        Print(
+            moment = moment,
+            palette = palette,
+            u = u,
+            ratio = ratio,
+            photoUrl = photoUrl,
+            thumbUrl = thumbUrl,
+            weekday = weekday,
+            time = time,
+            emotionName = emotionName,
+            people = people,
+            slip = slip,
+            zone = zone,
+            marksVoice = marksVoice && moment.hasVoice,
+            photoLabel = photoLabel,
+            untitledLabel = untitledLabel,
+        )
     }
 }
 
@@ -392,10 +316,11 @@ private fun BoxScope.Print(
     time: String,
     emotionName: String,
     people: (@Composable (u: Dp) -> Unit)?,
-    bottom: Dp,
     slip: (@Composable (u: Dp) -> Unit)?,
     zone: ZoneId,
     marksVoice: Boolean,
+    photoLabel: String?,
+    untitledLabel: String?,
 ) {
     val colors = PebblesTheme.spine.colors
     val type = PebblesTheme.spine.type
@@ -419,7 +344,7 @@ private fun BoxScope.Print(
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(top = u * 4.6f, start = u * 9f, end = u * 9f, bottom = bottom),
+            .padding(top = u * 4.6f, start = u * 9f, end = u * 9f, bottom = u * 6.2f),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Field(
@@ -435,15 +360,29 @@ private fun BoxScope.Print(
             night = night,
             unavailableStyle = type.cardSoul(uSp),
             slip = slip?.let { { it(u) } },
+            photoLabel = photoLabel,
         )
         // Under a slip the legend has no title (the mock's `.lg.no-title`, 2.2u in, the souls
         // flush), and with no souls either it is not there at all (`.lg.empty`). The Spine never
         // passes a slip, so its legend is as it was.
         if (slip == null || people != null) {
-            Column(
-                Modifier.fillMaxWidth().padding(top = if (slip != null) u * SLIP_LEGEND_UNITS else u * 3.3f),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                // The legend's head room. With a title missing on the held card, it is what says so: a stop needs a size.
+                Spacer(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(if (slip != null) u * SLIP_LEGEND_UNITS else u * 3.3f)
+                        .then(
+                            if (untitledLabel == null) {
+                                Modifier
+                            } else {
+                                Modifier.semantics {
+                                    contentDescription = untitledLabel
+                                    heading()
+                                }
+                            },
+                        ),
+                )
                 // A photo-only moment shows no title: the photo is the moment (spec D3). A slip
                 // already carries the name.
                 moment.name?.takeIf { slip == null }?.let { name ->
@@ -458,7 +397,10 @@ private fun BoxScope.Print(
                                 ).copy(lineBreak = LineBreak.Heading, textAlign = TextAlign.Center),
                         color = colors.ink,
                         // The held card's first stop for TalkBack; the Spine clears it into its button.
-                        modifier = Modifier.fillMaxWidth().semantics { heading() },
+                        modifier =
+                            Modifier.fillMaxWidth().semantics {
+                                heading()
+                            },
                     )
                 }
                 if (people != null) {
@@ -522,6 +464,7 @@ private fun Field(
     night: Boolean,
     unavailableStyle: TextStyle,
     slip: (@Composable () -> Unit)? = null,
+    photoLabel: String? = null,
 ) {
     val colors = PebblesTheme.spine.colors
     val context = LocalPlatformContext.current
@@ -556,7 +499,18 @@ private fun Field(
                 Modifier
                     .fillMaxWidth()
                     .aspectRatio(ratio)
-                    .background(bed),
+                    .background(bed)
+                    .then(
+                        if (photoLabel == null) {
+                            Modifier
+                        } else {
+                            Modifier.semantics {
+                                contentDescription = photoLabel
+                                role = Role.Image
+                                traversalIndex = PHOTO_LAST
+                            }
+                        },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 if (failed) {
@@ -692,8 +646,8 @@ private fun blurRadius(cssBlurPx: Float): Float {
     return ((sigma - SKIA_SIGMA_OFFSET) / SKIA_SIGMA_PER_RADIUS).coerceAtLeast(MIN_BLUR_RADIUS_PX)
 }
 
-/** The field's pattern by valence, clipped by the caller to the field; the held card's verso prints its mat with it. */
-internal fun DrawScope.drawFieldPattern(
+/** The field's pattern by valence, clipped by the caller to the field. */
+private fun DrawScope.drawFieldPattern(
     polarity: ValencePolarity,
     color: Color,
 ) {

@@ -47,9 +47,11 @@ data class MomentDetail(
                         visibility = it.visibility,
                         emotion = it.emotion,
                         glyph = it.glyph,
+                        skin = it.skin,
                     )
                 },
             hasVoice = voice != null,
+            excerpt = MomentExcerpt.make(description),
         )
 }
 
@@ -73,6 +75,8 @@ data class MomentPebble(
     val souls: List<SoulRef> = emptyList(),
     val domains: List<DomainRef> = emptyList(),
     val collections: List<PebbleCollection> = emptyList(),
+    /** The stored card model slug (`pebbles.skin`), raw like [PathPebble.skin]. */
+    val skin: String? = null,
 ) {
     val valence: Valence get() = Valence.fromOrDefault(positiveness, intensity)
 }

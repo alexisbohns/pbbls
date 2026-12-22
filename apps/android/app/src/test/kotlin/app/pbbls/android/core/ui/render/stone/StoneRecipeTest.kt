@@ -167,11 +167,10 @@ class StoneRecipeTest {
     }
 
     @Test
-    fun `motion tables carry the web's reach and open delay`() {
+    fun `motion tables carry the web's reach`() {
         assertEquals(7.2f, StoneMotion.RIPPLE_REACH.getValue(ValenceSizeGroup.SMALL), 0f)
         assertEquals(5.6f, StoneMotion.RIPPLE_REACH.getValue(ValenceSizeGroup.MEDIUM), 0f)
         assertEquals(4.4f, StoneMotion.RIPPLE_REACH.getValue(ValenceSizeGroup.LARGE), 0f)
-        assertEquals(360L, StoneMotion.OPEN_DELAY_MS)
         assertEquals(520, StoneMotion.Dip.DURATION)
         assertEquals(1650 + 2 * 170, StoneMotion.Wave.duration(2))
         assertEquals(120 + 2 * 230, StoneMotion.Wave.delay(2))

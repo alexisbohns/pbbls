@@ -6,10 +6,13 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import app.pbbls.android.R
 import app.pbbls.android.core.data.AppearancePreferences
+import app.pbbls.android.core.data.DayTagStyle
 import app.pbbls.android.core.data.DeletionState
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.HomeShortcutsLayout
 import app.pbbls.android.core.data.HomeShortcutsPreference
+import app.pbbls.android.core.data.PathLayout
+import app.pbbls.android.core.data.PathPreferences
 import app.pbbls.android.core.data.ProfileRow
 import app.pbbls.android.core.data.ReauthAccountMismatchException
 import app.pbbls.android.core.data.ReauthMethod
@@ -117,8 +120,9 @@ class SettingsViewModelTest {
         consents: FakeConsentService = FakeConsentService(),
         haptics: HapticsPreference = HapticsPreference(inMemorySettings()),
         homeShortcuts: HomeShortcutsPreference = HomeShortcutsPreference(inMemorySettings()),
+        path: PathPreferences = PathPreferences(inMemorySettings()),
         links: FakeSettingsLinksService = FakeSettingsLinksService(),
-    ) = SettingsViewModel(savedState, profile, supabase, appearance, consents, haptics, homeShortcuts, links)
+    ) = SettingsViewModel(savedState, profile, supabase, appearance, consents, haptics, homeShortcuts, path, links)
 
     // MARK: - Links (#1489)
 
@@ -220,6 +224,42 @@ class SettingsViewModelTest {
             val reread = HomeShortcutsPreference(inMemorySettings(store))
             assertEquals(HomeShortcutsLayout.BENTO, reread.layout)
             assertFalse(reread.stones)
+        }
+
+    // MARK: - Path (#1813)
+
+    @Test
+    fun `the path section opens on the open layout`() {
+        assertEquals(PathLayout.OPEN, viewModel().pathLayout)
+    }
+
+    @Test
+    fun `the path layout saves as it is chosen, outside the form's save`() =
+        runTest {
+            val store = InMemoryPreferencesStore()
+            val vm = viewModel(path = PathPreferences(inMemorySettings(store)))
+            advanceUntilIdle()
+
+            vm.onPathLayoutChange(PathLayout.RAIL)
+
+            assertEquals(PathLayout.RAIL, vm.pathLayout)
+            assertFalse(vm.uiState.value.isDirty)
+            assertEquals(PathLayout.RAIL, PathPreferences(inMemorySettings(store)).layout)
+        }
+
+    @Test
+    fun `the day labels save as they are chosen, outside the form's save`() =
+        runTest {
+            val store = InMemoryPreferencesStore()
+            val vm = viewModel(path = PathPreferences(inMemorySettings(store)))
+            advanceUntilIdle()
+            assertEquals(DayTagStyle.EMBOSSED, vm.dayTagStyle)
+
+            vm.onDayTagStyleChange(DayTagStyle.CORNERS)
+
+            assertEquals(DayTagStyle.CORNERS, vm.dayTagStyle)
+            assertFalse(vm.uiState.value.isDirty)
+            assertEquals(DayTagStyle.CORNERS, PathPreferences(inMemorySettings(store)).dayTagStyle)
         }
 
     // MARK: - Loading its own profile (#852)

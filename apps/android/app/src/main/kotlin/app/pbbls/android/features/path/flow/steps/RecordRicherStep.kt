@@ -61,11 +61,12 @@ private val ChevronSize = 16.dp
 /**
  * Make it richer (record-flow D12, Riverbed treatment), ports iOS `CompleteRicherStep`: the lit stone
  * with its derived glyph, the name, "+N karma", the week with a larger dot on the day, then rows that each
- * edit the finished pebble. Android draws them as M3 grouped list items, not iOS's rows. Done returns to
- * the origin; [onRecordAnother] is null when the host cannot start another capture (the held card).
+ * edit the finished pebble. Android draws them as M3 grouped list items, not iOS's rows. Continue
+ * ([onDone]) opens "Sa carte", or lands the flow when there is none; [onRecordAnother] is null when the host cannot
+ * start another capture (the held card).
  *
  * A high-distress pebble ([quiet]) stays quiet: the calm sentence replaces the karma line and "Get
- * support" sits above Done. The rows still show.
+ * support" sits above Continue. The rows still show.
  *
  * Stateless: the palette, the collections and every value arrive as parameters, and each row reports its
  * tap up ([onEditCollection] with null removes), so previews drive it without a client. [nameLoaded] is false
@@ -173,7 +174,7 @@ fun RecordRicherStep(
                 TextButton(onClick = onOpenSupport) { Text(stringResource(R.string.record_success_get_support)) }
             }
             PebblesPrimaryButton(
-                text = stringResource(R.string.richer_done),
+                text = stringResource(R.string.record_action_continue),
                 onClick = onDone,
                 modifier = Modifier.fillMaxWidth(),
             )

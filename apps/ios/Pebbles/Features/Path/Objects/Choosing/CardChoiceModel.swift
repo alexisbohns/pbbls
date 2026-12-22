@@ -24,6 +24,9 @@ final class CardChoiceModel {
     private(set) var phase: Phase = .choosing
     /// What the moment draws as stored: the opening slug, then the last saved one.
     private(set) var drawn: String
+    /// True after a failed save: it may have landed with its reply lost, so
+    /// what is stored is unknown and the next confirm sends whatever is selected.
+    private var storedUnknown = false
 
     @ObservationIgnored private let save: (CompletePebblePayload) async throws -> Void
     @ObservationIgnored private let logger = Logger(subsystem: "app.pbbls.ios", category: "card-choice")
@@ -38,7 +41,7 @@ final class CardChoiceModel {
         self.save = save
     }
 
-    var needsSave: Bool { selection != drawn }
+    var needsSave: Bool { storedUnknown || selection != drawn }
 
     /// Ignored for a model the moment does not meet, while a save runs, and
     /// once the choice is done (the host is leaving).
@@ -69,7 +72,7 @@ final class CardChoiceModel {
         selection = drawn
     }
 
-    /// Saves a changed choice; true when the caller may leave.
+    /// Saves a changed choice, or any choice after a failed save; true when the caller may leave.
     ///
     /// False is not an error signal: it is also what a confirm returns while a
     /// save is in flight (no second call, `phase` stays `.saving`). Hosts read
@@ -89,10 +92,12 @@ final class CardChoiceModel {
         do {
             try await save(payload)
             drawn = slug
+            storedUnknown = false
             phase = .done
             return true
         } catch {
             logger.error("card choice save failed: \(error.localizedDescription, privacy: .private)")
+            storedUnknown = true
             phase = .failed
             return false
         }

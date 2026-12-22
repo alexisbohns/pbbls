@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
  * it. Under reduced motion the press sets no token, so this never mounts.
  * [blank] is the stone's own rule (no palette): the waves take the river
  * pebble's silhouette, as the stone did. [width] is the stone's, when it is drawn at
- * another than its size's (the card's verso): the waves travel in stone widths.
+ * another than its size's: the waves travel in stone widths.
  */
 @Composable
 fun StoneRipple(

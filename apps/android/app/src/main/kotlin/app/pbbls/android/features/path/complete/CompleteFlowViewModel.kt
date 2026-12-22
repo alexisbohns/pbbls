@@ -9,18 +9,23 @@ import app.pbbls.android.core.common.UiEffects
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.AchievementsServicing
 import app.pbbls.android.core.data.CompleteSnapshotStoring
+import app.pbbls.android.core.data.EmotionPaletteService
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.KarmaNotificationService
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
 import app.pbbls.android.core.data.RecordFlowMemorying
 import app.pbbls.android.core.data.ReferenceDataServicing
+import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.TapHaptic
+import app.pbbls.android.core.data.storedNothing
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.CompleteSnapshot
+import app.pbbls.android.core.model.EmotionRef
 import app.pbbls.android.core.model.KarmaReason
 import app.pbbls.android.core.model.KnownDraftIds
+import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.PebbleAnswers
 import app.pbbls.android.core.model.PebbleCompletePayload
 import app.pbbls.android.core.model.Visibility
@@ -28,6 +33,12 @@ import app.pbbls.android.core.ui.momentWriteErrorRes
 import app.pbbls.android.core.ui.momentWriteKnownErrorRes
 import app.pbbls.android.features.path.ComposerMedia
 import app.pbbls.android.features.path.PathFocusRequests
+import app.pbbls.android.features.path.objects.choosing.CardChoiceModel
+import app.pbbls.android.features.path.objects.choosing.CardChoicePhase
+import app.pbbls.android.features.path.objects.choosing.CardChoiceState
+import app.pbbls.android.features.path.objects.choosing.settleRatio
+import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
+import app.pbbls.android.features.path.objects.logic.ObjectSoul
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -44,10 +55,14 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.OffsetDateTime
 import javax.inject.Inject
 
 private const val TAG = "complete-flow"
+
+/** The reads before and after the write wait this long: a slow network must not hold a pebble or its end screen up. */
+private const val MOMENT_READ_TIMEOUT_MS = 3_000L
 
 /** Long enough that tapping through tiles does not thrash SharedPreferences. */
 internal const val AUTOSAVE_DEBOUNCE_MS = 800L
@@ -58,6 +73,9 @@ sealed interface CompleteFlowEffect {
     ) : CompleteFlowEffect
 
     data object Dismiss : CompleteFlowEffect
+
+    /** The flow is over and lands: the proposal or the chosen card is saved. The screen maps it per origin. */
+    data object Finished : CompleteFlowEffect
 }
 
 data class CompleteFlowUiState(
@@ -87,6 +105,8 @@ data class CompleteFlowUiState(
     val valenceHelpOpen: Boolean = false,
     /** The Life screen's RECENT row (D10): the ids this account last picked there, newest first. Read once at start. */
     val recentDomainIds: List<String> = emptyList(),
+    /** "Sa carte": built once the pebble exists, null when no read of the moment succeeded. */
+    val card: CardChoiceState? = null,
 )
 
 /**
@@ -111,6 +131,8 @@ class CompleteFlowViewModel
         private val focusRequests: PathFocusRequests,
         private val haptics: HapticsPreference,
         private val memory: RecordFlowMemorying,
+        private val snapAspect: SnapAspectCache,
+        private val palettes: EmotionPaletteService,
     ) : ViewModel() {
         private val effectsOut = UiEffects<CompleteFlowEffect>(viewModelScope)
         val effects: Flow<CompleteFlowEffect> = effectsOut.flow
@@ -130,6 +152,35 @@ class CompleteFlowViewModel
 
         /** The load found a pebble on a moment this flow did not complete: nothing here may write. */
         private var isFinishedElsewhere = false
+
+        /**
+         * The moment as [start] read it, kept only while it is bare. It is the fallback when the read before
+         * the write fails or hangs and this flow has not sent a write yet (iOS proposes then too).
+         */
+        private var before: MomentDetail? = null
+
+        /**
+         * A write of this flow may have reached the server: a pebble found afterwards may be its own earlier
+         * attempt, so it is not "someone else's". Reset by a server verdict that stored nothing.
+         */
+        private var attemptedWrite = false
+
+        /**
+         * The proposal computed for the last attempt; null when nothing was read, and also when no card could
+         * be proposed (a photo and a picked domain missing from the loaded list). Use [CompleteSkin.kept]
+         * with [sentExisting] for what the pebble holds.
+         */
+        private var sentProposal: String? = null
+        private var sentExisting: CompleteSkin.Existing = CompleteSkin.Existing.Unknown
+
+        /** The newest moment read taken before a write (the start read when that failed): the card's fallback source. */
+        private var lastPreWriteRead: MomentDetail? = null
+
+        /** "Sa carte"'s state machine; null until the first completion has a moment to draw. */
+        private var choice: CardChoiceModel? = null
+
+        /** The flow lands or closes once: set by whichever effect [leave] sends first, and every exit checks it. */
+        private var isLeaving = false
 
         private val userId: String?
             get() = supabase.session?.user?.id
@@ -158,9 +209,10 @@ class CompleteFlowViewModel
                             // souls, collections and visibility with empties. Leave instead; the stack below is the origin.
                             if (detail.pebble != null && model.completed == null) {
                                 isFinishedElsewhere = true
-                                effectsOut.emit(CompleteFlowEffect.Dismiss)
+                                leave(CompleteFlowEffect.Dismiss)
                                 return@onSuccess
                             }
+                            if (detail.pebble == null) before = detail
                             _uiState.update {
                                 it.copy(
                                     momentName = detail.name,
@@ -262,12 +314,53 @@ class CompleteFlowViewModel
 
         /** ✕ never asks (A-4): the answers stay on the device and resume next time. */
         fun onClose() {
-            if (model.isCompleting) return
+            if (model.isCompleting || isLeaving || isSavingCard()) return
             flushNow()
-            effectsOut.emit(CompleteFlowEffect.Dismiss)
+            leave(CompleteFlowEffect.Dismiss)
         }
 
-        fun onExit() = effectsOut.emit(CompleteFlowEffect.Dismiss)
+        fun onExit() {
+            if (isLeaving || isSavingCard()) return
+            leave(CompleteFlowEffect.Dismiss)
+        }
+
+        /** A card save is in flight: leaving now would let the page below reload before the chosen skin is stored. */
+        private fun isSavingCard(): Boolean = choice?.state?.value?.phase == CardChoicePhase.SAVING
+
+        /** Emits the flow's last effect: every exit goes through here, so it is the only one however many taps follow. */
+        private fun leave(effect: CompleteFlowEffect) {
+            if (isLeaving) return
+            isLeaving = true
+            effectsOut.emit(effect)
+        }
+
+        /** The end screen's main action: "Sa carte" when there is one to draw, else the flow lands. */
+        fun onDone() {
+            if (isLeaving) return
+            if (choice != null) model.showCard() else leave(CompleteFlowEffect.Finished)
+        }
+
+        fun selectCard(slug: String) {
+            choice?.select(slug)
+        }
+
+        fun stepCard(offset: Int) {
+            choice?.step(offset)
+        }
+
+        /**
+         * "Looks good": keeping the drawn card saves nothing; another one is a single `complete_pebble` call with
+         * `moment_id` and `skin`. Sent once, whatever happens to the screen: the flow lands only when it succeeded.
+         */
+        fun confirmCard() {
+            val card = choice ?: return
+            if (isLeaving) return
+            viewModelScope.launch {
+                withContext(NonCancellable) {
+                    if (card.confirm()) leave(CompleteFlowEffect.Finished)
+                }
+            }
+        }
 
         private var hasResumed = false
 
@@ -280,11 +373,17 @@ class CompleteFlowViewModel
                 hasResumed = true
                 return
             }
+            // The entry's key is the same each time, so a flow reopened while it slides away is this very ViewModel:
+            // it left once, and the person who came back must be able to leave again.
+            isLeaving = false
             val id = momentId ?: return
             viewModelScope.launch {
                 runCatchingCancellable { reads.loadMoment(id) }
-                    .onSuccess { detail -> _uiState.update { it.copy(hasWords = detail.hasWords) } }
-                    .onFailure { Log.w(TAG, "moment re-read after Edit moment failed; the words row keeps its state", it) }
+                    .onSuccess { detail ->
+                        _uiState.update { it.copy(hasWords = detail.hasWords) }
+                        // Words added in Edit moment (or a photo changed) reach the card; its selection stays when still met.
+                        settleCard(detail)
+                    }.onFailure { Log.w(TAG, "moment re-read after Edit moment failed; the words row keeps its state", it) }
             }
         }
 
@@ -329,11 +428,110 @@ class CompleteFlowViewModel
 
         fun onSystemBack() {
             when {
-                model.isCompleting -> Unit
+                model.isCompleting || isLeaving || isSavingCard() -> Unit
                 model.step == CompleteStep.SUCCESS -> onExit()
                 model.step.previous != null -> model.back()
                 else -> onClose()
             }
+        }
+
+        /**
+         * The moment as the server holds it now. A failed or slow (3 s) read falls back to the start read,
+         * but only before this flow's first write: after one, a pebble of ours may exist, so the start read is
+         * stale and nothing is proposed. The timeout wraps the catch: it must not be swallowed as a cancellation.
+         */
+        private suspend fun readBeforeWrite(id: String): MomentDetail? = readWithin(id, "pre-write") ?: before.takeUnless { attemptedWrite }
+
+        /** One read of the moment, null when it failed or took more than 3 s: a slow network must hold nothing up. */
+        private suspend fun readWithin(
+            id: String,
+            what: String,
+        ): MomentDetail? {
+            val attempt = withTimeoutOrNull(MOMENT_READ_TIMEOUT_MS) { runCatchingCancellable { reads.loadMoment(id) } }
+            if (attempt == null) Log.w(TAG, "$what moment read timed out")
+            attempt?.onFailure { Log.w(TAG, "$what moment read failed", it) }
+            return attempt?.getOrNull()
+        }
+
+        /**
+         * What "Sa carte" draws for [detail]. A moment read from before the write has no pebble: the flow's own
+         * answers stand in for it, so the card is always sealed (as iOS builds it from the draft and the result).
+         */
+        private fun cardSnapshot(
+            detail: MomentDetail,
+            ratio: Float?,
+            result: CompleteResult?,
+        ): MomentObjectSnapshot {
+            val base = MomentObjectSnapshot.from(detail, ratio)
+            if (detail.pebble != null || result == null) return base
+            val answers = model.answers
+            val valence = answers.valence
+            val soulsById = refs.souls.associateBy { it.id }
+            val emotion = answers.emotionId?.let { palettes.byEmotionId[it] }
+            return base.copy(
+                pebbleId = result.pebbleId,
+                intensity = valence?.intensity ?: base.intensity,
+                positiveness = valence?.positiveness ?: base.positiveness,
+                emotion = emotion?.let { EmotionRef(it.id, it.slug, it.name) },
+                glyph = result.glyph,
+                souls = answers.soulIds.mapNotNull { id -> soulsById[id]?.let { ObjectSoul(it.id, it.name) } },
+            )
+        }
+
+        /** New content for an open card; the ratio is the cached one, else probed (see [settleRatio]). */
+        private fun settleCard(detail: MomentDetail) {
+            val card = choice ?: return
+            val prefix = detail.sortedSnaps.firstOrNull()?.storagePath
+            val ratio = prefix?.let(snapAspect::cached)
+            val snapshot = cardSnapshot(detail, ratio, model.completed)
+            // What the server holds moves a selection the person has not touched; a bare moment says nothing about it.
+            if (detail.pebble != null) card.replaceSnapshot(snapshot, detail.pebble.skin) else card.replaceSnapshot(snapshot)
+            if (prefix != null && ratio == null) viewModelScope.launch { card.settleRatio(snapAspect) }
+        }
+
+        /**
+         * Builds "Sa carte" once, from the read after the write, else the one before it. With neither there is
+         * no card and the end screen's main action lands the flow. `stored` is what the pebble holds: what the read
+         * after the write says when it found the pebble (another device may have changed the card since the call),
+         * else the skin the call sent or kept, else what the read before it says (nothing was stored when no card
+         * could be proposed). That last case is also where what the pebble holds is unknown: a write attempted before
+         * this one may have stored a card this attempt did not read, and the read after it brought no pebble to say.
+         */
+        private fun openCard(
+            id: String,
+            after: MomentDetail?,
+            result: CompleteResult,
+            attemptedBefore: Boolean,
+        ) {
+            if (choice != null) return
+            val source = after ?: lastPreWriteRead
+            if (source == null) {
+                Log.w(TAG, "no moment read succeeded; there is no card to choose")
+                return
+            }
+            val prefix = source.sortedSnaps.firstOrNull()?.storagePath
+            val ratio = prefix?.let(snapAspect::cached)
+            val snapshot = cardSnapshot(source, ratio, result)
+            val stored =
+                if (after?.pebble !=
+                    null
+                ) {
+                    after.pebble.skin
+                } else {
+                    sentProposal?.let { CompleteSkin.kept(it, sentExisting) } ?: source.pebble?.skin
+                }
+            val card =
+                CardChoiceModel(
+                    momentId = id,
+                    snapshot = snapshot,
+                    stored = stored,
+                    storedUnknown = attemptedBefore && sentProposal == null && after?.pebble == null,
+                    save = { writes.completePebble(it) },
+                )
+            choice = card
+            _uiState.update { it.copy(card = card.state.value) }
+            viewModelScope.launch { card.state.collect { state -> _uiState.update { it.copy(card = state) } } }
+            if (prefix != null && ratio == null) viewModelScope.launch { card.settleRatio(snapAspect) }
         }
 
         fun complete() {
@@ -354,13 +552,32 @@ class CompleteFlowViewModel
                         model.cancelComplete()
                         return@withContext
                     }
-                    runCatchingCancellable { writes.completePebble(PebbleCompletePayload.from(id, answers)) }
+                    // Read before every write, as iOS: a pebble made elsewhere since `start` (with a card of its
+                    // own) must never be overwritten by this flow's answers and proposal.
+                    val read = readBeforeWrite(id)
+                    // A pebble this flow did not make is never overwritten, as `start` decides for its own read.
+                    if (read?.pebble != null && !attemptedWrite) {
+                        isFinishedElsewhere = true
+                        model.cancelComplete()
+                        leave(CompleteFlowEffect.Dismiss)
+                        return@withContext
+                    }
+                    lastPreWriteRead = read ?: lastPreWriteRead
+                    val existing = CompleteSkin.existing(read)
+                    // Nothing read, nothing proposed: the key is left out and the server keeps what it holds.
+                    val proposal = read?.let { CompleteSkin.proposalFor(it, answers.domainIds, refs.domains) }
+                    val skin = proposal?.let { CompleteSkin.firstCall(it, existing) }
+                    sentProposal = proposal
+                    sentExisting = existing
+                    val attemptedBefore = attemptedWrite
+                    attemptedWrite = true
+                    runCatchingCancellable { writes.completePebble(PebbleCompletePayload.from(id, answers).copy(skin = skin)) }
                         .fold(
                             onSuccess = { pebbleId ->
                                 snapshots.clear(id)
                                 // Path shows the moment's week when it is next on screen (R14).
                                 focusRequests.request(id)
-                                val (delta, glyph) =
+                                val (delta, glyph, after) =
                                     coroutineScope {
                                         val delta = async { writes.karmaDelta(pebbleId, KarmaReason.PEBBLE_CREATED) }
                                         val glyph =
@@ -369,8 +586,12 @@ class CompleteFlowViewModel
                                                     .onFailure { Log.w(TAG, "glyph resolve failed", it) }
                                                     .getOrNull()
                                             }
-                                        delta.await() to glyph.await()
+                                        // The card draws what the server now holds; a slow or failed read falls back below.
+                                        val after = async { readWithin(id, "post-write") }
+                                        Triple(delta.await(), glyph.await(), after.await())
                                     }
+                                val result = CompleteResult(pebbleId, delta, glyph)
+                                openCard(id, after, result, attemptedBefore)
                                 // The success screen shows the amount, so no capsule (M58 D10).
                                 // A high-distress pebble gets no client celebration; the server still grants the karma.
                                 val quiet = answers.valence?.quietSuccess == true
@@ -383,10 +604,13 @@ class CompleteFlowViewModel
                                     runCatchingCancellable { memory.recordDomains(answers.domainIds, owner) }
                                         .onFailure { Log.w(TAG, "recording recent domains failed", it) }
                                 }
-                                model.succeed(CompleteResult(pebbleId, delta, glyph), quiet)
+                                model.succeed(result, quiet)
                             },
                             onFailure = {
                                 Log.e(TAG, "complete_pebble failed", it)
+                                // A verdict that stored nothing says nothing about an earlier write that lost its answer:
+                                // back to what was true before this attempt. A lost answer is unknown.
+                                if (it.toDataError().storedNothing()) attemptedWrite = attemptedBefore
                                 // The moment is already saved: a failure without copy of its own says only that (D6).
                                 model.fail(momentWriteKnownErrorRes(it.toDataError()) ?: R.string.complete_partial_failure)
                                 // The debounce skipped saves while completing; keep the last

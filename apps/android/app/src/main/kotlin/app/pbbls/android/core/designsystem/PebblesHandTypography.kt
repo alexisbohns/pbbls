@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.pbbls.android.R
 
-private val ReenieBeanieFamily =
+internal val ReenieBeanieFamily =
     FontFamily(Font(R.font.reenie_beanie, weight = FontWeight.Normal))
 
 // Caveat is a variable font (wght axis), the same file iOS bundles — declared
@@ -96,8 +96,8 @@ object PebblesHandTypography {
      * the text's layout width.
      *
      * Caveat Bold's terminal `t` flicks to the right past the glyph's advance,
-     * and text is clipped to the advance — so "Moment" and "Lowlight" lose the
-     * end of their last letter to a hard vertical cut. Measured on iOS with
+     * and text is clipped to the advance — so "Moment" loses the
+     * end of its last letter to a hard vertical cut. Measured on iOS with
      * CoreText across all three sizes: the ink runs 3–8pt past the advance on
      * the right, and never past the ascent, so the cut is only ever horizontal.
      *

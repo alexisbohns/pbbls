@@ -60,6 +60,15 @@ class MomentProductionPayloadTest {
     }
 
     @Test
+    fun `today's production shape carries no excerpt and no skin`() {
+        val path = json.decodeFromString<List<PathMoment>>(PATH_MOMENTS)
+        assertTrue(path.all { it.excerpt == null })
+        assertTrue(path.all { it.pebble?.skin == null })
+        val detail = json.decodeFromString<List<MomentDetail>>(V_MOMENTS_FULL_COMPLETED)
+        assertTrue(detail.all { it.pebble?.skin == null })
+    }
+
+    @Test
     fun `path_moments photo-only row has a null name and a snap prefix`() {
         val row = json.decodeFromString<List<PathMoment>>(PATH_MOMENTS)[1]
         assertNull(row.name)
@@ -144,7 +153,8 @@ class MomentProductionPayloadTest {
     fun `v_moments_full and path_moments agree on the same moment`() {
         val fromView = json.decodeFromString<List<MomentDetail>>(V_MOMENTS_FULL_COMPLETED).single().toPathMoment()
         val fromPath = json.decodeFromString<List<PathMoment>>(PATH_MOMENTS)[0]
-        assertEquals(fromPath, fromView)
+        // The captured path row predates `excerpt`; the detail's description now cuts to one (iOS `snapshotFromSummaryAndDetail`).
+        assertEquals(fromPath.copy(excerpt = "Long loop by the river."), fromView)
     }
 
     @Test

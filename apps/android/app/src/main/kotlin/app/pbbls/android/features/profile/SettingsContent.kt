@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -22,6 +23,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SegmentedListItem
@@ -37,14 +39,19 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.R
+import app.pbbls.android.core.data.DayTagStyle
 import app.pbbls.android.core.data.DeletionState
 import app.pbbls.android.core.data.HomeShortcutsLayout
+import app.pbbls.android.core.data.PathLayout
 import app.pbbls.android.core.designsystem.ListGroup
 import app.pbbls.android.core.designsystem.ListGroupItemScope
 import app.pbbls.android.core.designsystem.ListGroupPanel
@@ -72,6 +79,8 @@ data class SettingsDeviceChoices(
     val hapticsOn: Boolean = true,
     val shortcutsLayout: HomeShortcutsLayout = HomeShortcutsLayout.ROW,
     val shortcutsStones: Boolean = true,
+    val pathLayout: PathLayout = PathLayout.OPEN,
+    val dayTagStyle: DayTagStyle = DayTagStyle.EMBOSSED,
 )
 
 /** What the user can do on Settings; every default is a no-op, for previews. */
@@ -83,6 +92,8 @@ class SettingsActions(
     val onUseWallpaperColorsChange: (Boolean) -> Unit = {},
     val onShortcutsLayoutChange: (HomeShortcutsLayout) -> Unit = {},
     val onShortcutsStonesChange: (Boolean) -> Unit = {},
+    val onPathLayoutChange: (PathLayout) -> Unit = {},
+    val onDayTagStyleChange: (DayTagStyle) -> Unit = {},
     val onHapticsChange: (Boolean) -> Unit = {},
     val onDisplayNameChange: (String) -> Unit = {},
     val onHandleChange: (String) -> Unit = {},
@@ -204,7 +215,7 @@ fun SettingsContent(
  * the previews can render one run at a time: the whole page is taller than the renderer's frame.
  */
 
-/** Appearance, Home and Haptics: the device-local choices. */
+/** Appearance, Home, Path and Haptics: the device-local choices. */
 @Composable
 internal fun SettingsDeviceSections(
     device: SettingsDeviceChoices,
@@ -228,6 +239,13 @@ internal fun SettingsDeviceSections(
         stones = device.shortcutsStones,
         onLayoutChange = actions.onShortcutsLayoutChange,
         onStonesChange = actions.onShortcutsStonesChange,
+    )
+
+    SettingsPathSection(
+        layout = device.pathLayout,
+        dayTag = device.dayTagStyle,
+        onLayoutChange = actions.onPathLayoutChange,
+        onDayTagChange = actions.onDayTagStyleChange,
     )
 
     // Pebbles' own haptics switch (#1242 D23; iOS `hapticsSection`): device-local like the
@@ -574,6 +592,115 @@ internal fun SettingsHomeSection(
             ),
     )
 }
+
+/**
+ * Settings → Path (iOS `pathSection`): how the Path lays a week out, with or without the rail, and,
+ * without it, the material each day is labelled with. Device-local like the Home group, so each
+ * choice saves as it is made and never waits for Save.
+ *
+ * The labels are rows of radio buttons rather than segments: four names do not fit across a phone.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun SettingsPathSection(
+    layout: PathLayout,
+    dayTag: DayTagStyle,
+    onLayoutChange: (PathLayout) -> Unit,
+    onDayTagChange: (DayTagStyle) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(PebblesTheme.spacing.lg)) {
+        val layouts = PathLayout.entries
+        ListGroup(
+            header = stringResource(R.string.settings_path_section),
+            items =
+                listOf {
+                    SegmentedListItem(
+                        shapes = shapes,
+                        colors = colors,
+                        supportingContent = {
+                            SingleChoiceSegmentedButtonRow(
+                                modifier = Modifier.fillMaxWidth().padding(top = PebblesTheme.spacing.md),
+                            ) {
+                                layouts.forEachIndexed { index, option ->
+                                    SegmentedButton(
+                                        selected = option == layout,
+                                        onClick = { onLayoutChange(option) },
+                                        shape = SegmentedButtonDefaults.itemShape(index, layouts.size),
+                                    ) {
+                                        Text(stringResource(option.labelRes), softWrap = true)
+                                    }
+                                }
+                            }
+                        },
+                    ) {
+                        Text(stringResource(R.string.settings_path_layout))
+                    }
+                },
+        )
+        if (layout == PathLayout.OPEN) {
+            SettingsDayLabels(selected = dayTag, onChange = onDayTagChange)
+        }
+    }
+}
+
+/** The day labels' four materials, one radio group, and what they are for underneath. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SettingsDayLabels(
+    selected: DayTagStyle,
+    onChange: (DayTagStyle) -> Unit,
+) {
+    Column {
+        ListGroup(
+            header = stringResource(R.string.settings_path_day_labels),
+            modifier = Modifier.selectableGroup(),
+            items =
+                DayTagStyle.entries.map { style ->
+                    {
+                        SegmentedListItem(
+                            selected = style == selected,
+                            onClick = { onChange(style) },
+                            shapes = shapes,
+                            // The RadioButton alone shows the choice, as iOS shows only a check.
+                            colors =
+                                colors.copy(
+                                    selectedContainerColor = colors.containerColor,
+                                    selectedContentColor = colors.contentColor,
+                                ),
+                            // The row is the one control TalkBack reads; the RadioButton takes no click.
+                            modifier = Modifier.semantics { role = Role.RadioButton },
+                            trailingContent = { RadioButton(selected = style == selected, onClick = null) },
+                        ) {
+                            Text(stringResource(style.labelRes))
+                        }
+                    }
+                },
+        )
+        Text(
+            text = stringResource(R.string.settings_path_footer),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = PebblesTheme.spacing.lg).padding(top = PebblesTheme.spacing.sm),
+        )
+    }
+}
+
+private val PathLayout.labelRes: Int
+    get() =
+        when (this) {
+            PathLayout.RAIL -> R.string.settings_path_layout_rail
+            PathLayout.OPEN -> R.string.settings_path_layout_open
+        }
+
+private val DayTagStyle.labelRes: Int
+    get() =
+        when (this) {
+            DayTagStyle.EMBOSSED -> R.string.settings_path_day_embossed
+            DayTagStyle.TYPED -> R.string.settings_path_day_typed
+            DayTagStyle.CORNERS -> R.string.settings_path_day_corners
+            DayTagStyle.MASKING -> R.string.settings_path_day_masking
+        }
 
 private val HomeShortcutsLayout.labelRes: Int
     get() =

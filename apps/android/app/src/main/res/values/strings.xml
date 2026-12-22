@@ -339,6 +339,16 @@
     <string name="settings_home_layout_bento">Bento</string>
     <string name="settings_home_stones">Pebble shapes</string>
     <string name="settings_home_footer">The quick actions at the top of Home, on this phone.</string>
+    <string name="settings_path_section">Path</string>
+    <string name="settings_path_layout">Layout</string>
+    <string name="settings_path_layout_rail">With the rail</string>
+    <string name="settings_path_layout_open">Without the rail</string>
+    <string name="settings_path_day_labels">Day labels</string>
+    <string name="settings_path_day_embossed">Embossed tape</string>
+    <string name="settings_path_day_typed">Typed strip</string>
+    <string name="settings_path_day_corners">Photo corners</string>
+    <string name="settings_path_day_masking">Masking tape</string>
+    <string name="settings_path_footer">How each day is labelled on the Path, on this phone.</string>
     <string name="settings_haptics_section">Haptics</string>
     <string name="settings_haptics_vibrations">Vibrations</string>
     <string name="settings_haptics_footer">Every vibration in Pebbles, on this phone.</string>
@@ -555,7 +565,7 @@
     <string name="pebble_detail_edit">Edit</string>
     <string name="pebble_detail_load_error">Couldn\'t load this pebble.</string>
     <string name="pebble_detail_retry">Retry</string>
-    <string name="pebble_share_a11y">Share this pebble</string>
+    <string name="pebble_share">Share</string>
     <!-- Per-grade privacy labels + icon a11y (M51) -->
     <string name="visibility_secret">Secret</string>
     <string name="visibility_private">Connections</string>
@@ -599,9 +609,9 @@
     <!-- Optional section (collection). -->
     <string name="create_optional_header">Optional</string>
     <!-- Valence polarity + size-group labels (3×3 picker). -->
-    <string name="valence_highlight">Highlight</string>
+    <string name="valence_highlight">Positive</string>
     <string name="valence_neutral">Neutral</string>
-    <string name="valence_lowlight">Lowlight</string>
+    <string name="valence_lowlight">Negative</string>
     <string name="valence_group_small_name">Day event</string>
     <string name="valence_group_medium_name">Week event</string>
     <string name="valence_group_large_name">Month event</string>
@@ -610,7 +620,7 @@
     <string name="valence_group_large_desc">This moment impacted my whole month</string>
     <!-- The lockup under the valence fan: the polarity word in the hand font over the span it covers.
          Two separate strings rather than one sentence because each line is typeset differently, and
-         because a translator needs to move them independently. Lowlight and highlight reuse the
+         because a translator needs to move them independently. Negative and positive reuse the
          polarity labels above, and so does neutral since "moment" now names what a pebble is made from. -->
     <string name="valence_headline_neutral">Neutral</string>
     <string name="valence_span_day">OF MY DAY</string>
@@ -623,28 +633,15 @@
     <string name="valence_ghost_prompt">Swipe or tap to choose</string>
     <string name="valence_help_link">How to read this</string>
     <string name="valence_help_line_1">Two questions, one stone.</string>
-    <string name="valence_help_line_2">Left to right: lowlight, neutral, highlight.</string>
+    <string name="valence_help_line_2">Left to right: negative, neutral, positive.</string>
     <string name="valence_help_line_3">Bottom to top: did it fill your day, your week, your month? Bigger moment, bigger stone.</string>
     <string name="valence_help_line_4">No wrong stone. You can change it later.</string>
     <string name="valence_help_got_it">Got it</string>
     <string name="emotion_load_error">Couldn\'t load feelings</string>
     <string name="complete_after_save">Moment saved · 3 questions to make it a pebble</string>
     <!-- The held card (#1135) -->
-    <string name="card_turn">Turn</string>
-    <string name="card_turn_to_pebble">Pebble</string>
-    <string name="card_turn_to_moment">Moment</string>
-    <string name="card_turn_action_to_pebble">Turn over to your pebble</string>
-    <string name="card_turn_action_to_moment">Turn over to the moment</string>
-    <string name="card_verso_heading">Your pebble</string>
-    <!-- The verso's lockup, read once: the heading, the valence word, its span ("Your pebble. Highlight of my month"). -->
-    <string name="card_verso_heading_a11y">%1$s. %2$s %3$s</string>
-    <!-- The recto's dateline read with the emotion, so the emotion follows the date. -->
-    <string name="card_dateline_emotion_a11y">%1$s. %2$s</string>
-    <string name="card_domains_a11y">Life domains: %1$s</string>
     <string name="card_collections_a11y">Collections: %1$s</string>
-    <string name="bare_place_kicker">Not a pebble yet</string>
     <string name="bare_place_started">You started this</string>
-    <string name="bare_place_body">Its card prints here once you say what it meant: a feeling and its weight, the parts of your life it touched, who was there.</string>
     <!-- Karma-earned flash (D9). -->
     <string name="karma_flash_amount">+%1$d karma</string>
     <string name="karma_flash_a11y">Earned %1$d karma, %2$s</string>
@@ -922,7 +919,6 @@
     <string name="richer_who_can_see">Who can see it</string>
     <string name="richer_add_words">Add a few words</string>
     <string name="richer_words_karma">+1 karma</string>
-    <string name="richer_done">Done</string>
     <string name="richer_record_another">Record another</string>
     <string name="crisis_intro">If you are in danger or thinking about hurting yourself, call now. These lines are free and confidential.</string>
     <string name="crisis_country">Country</string>
@@ -1052,6 +1048,10 @@
         <item quantity="other">&amp; %1$s others</item>
     </plurals>
     <string name="path_spine_still">still</string>
+    <string name="path_calendar_join">%1$s, %2$s</string>
+    <string name="path_calendar_a11y">The week\'s days</string>
+    <!-- Read by TalkBack as "Double-tap to go to this day", so imperative like the other labels; iOS says "Goes to this day". -->
+    <string name="path_calendar_hint">go to this day</string>
     <string name="path_spine_untitled">untitled</string>
     <string name="path_spine_photo_unavailable">photo unavailable</string>
     <string name="path_spine_week_ends">the %1$s week ends here</string>
@@ -1124,7 +1124,7 @@
     <string name="achievements_ceremony_domains_title">Every domain</string>
     <string name="achievements_ceremony_domains_body">Every part of your life has a pebble in it.</string>
     <string name="achievements_ceremony_six_firsts_title">The six firsts</string>
-    <string name="achievements_ceremony_six_firsts_body">Small, medium and large; lowlight, neutral and highlight.</string>
+    <string name="achievements_ceremony_six_firsts_body">Small, medium and large; negative, neutral and positive.</string>
     <string name="achievements_ceremony_error">Couldn\'t open the ceremony. Please try again.</string>
     <string name="achievements_error_title">Couldn\'t load your achievements</string>
     <string name="achievements_error_body">Check your connection and try again.</string>
@@ -1248,4 +1248,44 @@
     <string name="voice_remove_confirm">Remove</string>
     <string name="voice_save_error_uploading">Voice is still uploading.</string>
     <string name="voice_save_error_failed">Voice upload failed. Retry or remove it.</string>
+    <string name="path_objects_name_classic">Card</string>
+    <string name="path_objects_name_instant">Instant print</string>
+    <string name="path_objects_name_old_print">Old print</string>
+    <string name="path_objects_name_tag">Tag</string>
+    <string name="path_objects_name_telegram">Telegram</string>
+    <string name="path_objects_name_cassette">Cassette</string>
+    <string name="path_objects_pick_classic">Classic</string>
+    <string name="path_objects_pick_instant">Instant</string>
+    <string name="path_objects_pick_old_print">Old print</string>
+    <string name="path_objects_pick_tag">Tag</string>
+    <string name="path_objects_pick_telegram">Telegram</string>
+    <string name="path_objects_pick_cassette">Cassette</string>
+    <string name="path_objects_its_card">Its card</string>
+    <string name="path_objects_pick_subtitle">Pick how this moment looks.</string>
+    <string name="path_objects_looks_good">Looks good</string>
+    <string name="path_objects_card_save_error">Couldn\'t save the card.</string>
+    <string name="path_objects_card_row">Card</string>
+    <string name="path_objects_change_card">Change card</string>
+    <string name="path_objects_telegram_header">Telegram</string>
+    <string name="path_objects_telegram_words">Words</string>
+    <string name="path_objects_telegram_filed_on">Filed on</string>
+    <string name="path_objects_telegram_at">At</string>
+    <string name="path_objects_telegram_to">To</string>
+    <string name="path_objects_speech_date_time">%1$s, %2$s</string>
+    <string name="pebble_block_label_emotion">Emotion</string>
+    <string name="pebble_block_label_domains">Domains</string>
+    <string name="pebble_block_label_polarity">Polarity</string>
+    <string name="pebble_block_label_intensity">Intensity</string>
+    <string name="pebble_block_polarity_highlight">positive</string>
+    <string name="pebble_block_polarity_neutral">neutral</string>
+    <string name="pebble_block_polarity_lowlight">negative</string>
+    <string name="pebble_block_intensity_small">of the day</string>
+    <string name="pebble_block_intensity_medium">of the week</string>
+    <string name="pebble_block_intensity_large">of the month</string>
+    <string name="pebble_block_ask_emotion">which one?</string>
+    <string name="pebble_block_ask_domains">which ones?</string>
+    <string name="pebble_block_ask_polarity">which way?</string>
+    <string name="pebble_block_ask_intensity">from when?</string>
+    <string name="pebble_block_ask_stone">A stone</string>
+    <string name="pebble_block_announce">Your pebble</string>
 </resources>

@@ -1,5 +1,6 @@
 package app.pbbls.android.core.ui.render.stone
 
+import android.util.Log
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.width
@@ -18,6 +19,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.takeOrElse
@@ -124,6 +126,7 @@ fun rememberSealPrint(
     glyph: PebbleGlyph?,
     knockout: Color,
     variant: SealVariant = SealVariant.MINI,
+    glyphPlacement: SealGlyphPlacement = SealGlyphPlacement.STONE,
 ): SealPrint {
     val colors = PebblesTheme.spine.colors
     val blank = palette == null
@@ -146,8 +149,14 @@ fun rememberSealPrint(
             )
         }
     val glyphLines =
-        remember(carved, size, polarity) {
-            carved?.let { sealGlyphLines(it, size, polarity) }.orEmpty()
+        remember(carved, size, polarity, glyphPlacement) {
+            carved
+                ?.let {
+                    when (glyphPlacement) {
+                        SealGlyphPlacement.STONE -> sealGlyphLines(it, size, polarity)
+                        SealGlyphPlacement.OUTLINE_BOX -> sealBoxGlyphLines(it, size)
+                    }
+                }.orEmpty()
         }
     val hatch = remember(size, polarity) { if (polarity == ValencePolarity.LOWLIGHT) hatchPath(size, HATCH_STEP.toFloat()) else null }
     val canvasAffine = remember(size, polarity) { StoneGeometry.canvasTransform(size, polarity) }
@@ -156,6 +165,13 @@ fun rememberSealPrint(
         SealPrint(outline.path, polarity, inks, knockout, glyphLines, hatch, size, canvasAffine, variant, box.width, box.width / box.height)
     }
 }
+
+/**
+ * Where a seal's glyph sits. [STONE] is the lit stone's own slot (the carving's zone, at the seal's stroke weights);
+ * [OUTLINE_BOX] is iOS's ink stamp's: the strokes merged, 56 % of the outline box's shorter side, centred in it, stroked
+ * at exactly the carve of [SealInkWeights]. Use it with those weights.
+ */
+enum class SealGlyphPlacement { STONE, OUTLINE_BOX }
 
 /**
  * How an ink seal prints (#1307): the Spine's three prints, plus the board's blank rim (a moment,
@@ -232,10 +248,46 @@ fun rememberInkSealPrint(
     }
 }
 
-/** Prints [print] at the origin, [width] px wide (the height follows its aspect ratio). Move it with `withTransform`. */
+/**
+ * Line weights proportional to the print's width, as iOS's ink stamp carves them (#1751): a stone printed on an object
+ * is a picture that scales, so its glyph, rim and hatch scale with it, where the seal's own weights are a constant
+ * number of dp (a small mark read at one size). [carve] is the glyph's and the rim's stroke in px, [hatchStep] the
+ * distance between two hatch lines along the edge in px; both are drawn as iOS does (the rim a [carve] inside the
+ * silhouette, the hatch [HATCH_LINE_SHARE] of its step thick). Pass it to [drawSeal]; without it a seal keeps its dp
+ * weights.
+ */
+class SealInkWeights(
+    val carve: Float,
+    val hatchStep: Float,
+) {
+    companion object {
+        /** The glyph's and the rim's share of the print's width. */
+        const val CARVE_SHARE = 0.045f
+
+        /** The hatch's step as a share of the print's width. */
+        const val HATCH_STEP_SHARE = 0.05f
+
+        /** A hatch line is this share of its step thick. */
+        const val HATCH_LINE_SHARE = 0.5f
+
+        /** The weights of a print [width] px wide, the carve never under [minCarve] px (iOS: one point). */
+        fun forWidth(
+            width: Float,
+            minCarve: Float,
+        ): SealInkWeights = SealInkWeights(carve = maxOf(minCarve, CARVE_SHARE * width), hatchStep = HATCH_STEP_SHARE * width)
+    }
+}
+
+/**
+ * Prints [print] at the origin, [width] px wide (the height follows its aspect ratio). Move it with `withTransform`.
+ * With [weights] its lines follow the print's width and the three recipes are iOS's (a relief is the solid spot with the
+ * glyph cut back, a line a pale tint under a rim and the glyph, an engraving a faint wash under a hatch with the glyph
+ * haloed, no rim); without, the seal's own dp weights, for every existing caller.
+ */
 fun DrawScope.drawSeal(
     print: SealPrint,
     width: Float,
+    weights: SealInkWeights? = null,
 ) {
     val pxPerUnit = width / print.boxWidth
     val body = print.outline
@@ -255,6 +307,10 @@ fun DrawScope.drawSeal(
                     null
                 }
             drawPath(body, inks.spot, style = Stroke(weight.rim.toPx() / pxPerUnit, pathEffect = dash))
+            return@withTransform
+        }
+        if (weights != null) {
+            drawWeighted(print, weights, pxPerUnit)
             return@withTransform
         }
         when (print.polarity) {
@@ -297,6 +353,50 @@ fun DrawScope.drawSeal(
         }
     }
 }
+
+/** The recipes at [weights], inside the outline-unit transform (a stroke is its px over [pxPerUnit]). */
+private fun DrawScope.drawWeighted(
+    print: SealPrint,
+    weights: SealInkWeights,
+    pxPerUnit: Float,
+) {
+    val body = print.outline
+    val inks = print.inks
+    val carve = weights.carve
+    when (print.polarity) {
+        ValencePolarity.HIGHLIGHT -> {
+            drawPath(body, inks.spot)
+            drawGlyphPx(print.glyphLines, print.knockout, carve, pxPerUnit)
+        }
+        ValencePolarity.NEUTRAL -> {
+            drawPath(body, inks.tint)
+            // Twice the carve, clipped: a rim of one carve inside the silhouette, which stays exact.
+            clipPath(body) { drawPath(body, inks.spot, style = Stroke(2 * carve / pxPerUnit)) }
+            drawGlyphPx(print.glyphLines, inks.spot, carve, pxPerUnit)
+        }
+        ValencePolarity.LOWLIGHT -> {
+            drawPath(body, inks.wash)
+            val affine = print.canvasAffine
+            val perUnit = pxPerUnit * affine.a
+            if (weights.hatchStep > 0f) {
+                clipPath(body) {
+                    withTransform({ transform(affine.toComposeMatrix()) }) {
+                        drawPath(
+                            hatchPath(print.size, weights.hatchStep / perUnit),
+                            inks.deep,
+                            style = Stroke(SealInkWeights.HATCH_LINE_SHARE * weights.hatchStep / perUnit),
+                        )
+                    }
+                }
+            }
+            // The ground's halo: the glyph's surround cut back to it, so it reads on the hatch.
+            drawGlyphPx(print.glyphLines, print.knockout, HALO_CARVES * carve, pxPerUnit)
+            drawGlyphPx(print.glyphLines, inks.deep, carve, pxPerUnit)
+        }
+    }
+}
+
+private const val HALO_CARVES = 2.4f
 
 /** Line weights: the glyph, the glyph's knock-out halo, the rim. */
 private class SealWeights(
@@ -346,7 +446,46 @@ private val DOT_OFF = 1.7.dp
 /** The engine draws strokes at this width; a thinner glyph stroke keeps its proportion. */
 private const val ENGINE_STROKE_WIDTH = 6.0
 
-private fun sealGlyphLines(
+/** The glyph's share of the outline box's shorter side in an ink stamp, as iOS's `PebbleMarkGeometry.glyphShare`. */
+private const val BOX_GLYPH_SHARE = 0.56f
+
+/**
+ * Glyph units → outline units for an ink stamp (iOS `PebbleMarkGeometry.glyph`): a square of 0.56 × the outline box's
+ * shorter side, centred in the box.
+ */
+internal fun sealBoxGlyphPlacement(
+    size: ValenceSizeGroup,
+    viewBoxSide: Float,
+): Affine {
+    val box = StoneGeometry.outlineBox(size)
+    val side = BOX_GLYPH_SHARE * minOf(box.width, box.height)
+    val scale = side / viewBoxSide
+    return Affine(scale, 0f, 0f, scale, (box.width - side) / 2f, (box.height - side) / 2f)
+}
+
+/**
+ * An ink stamp's glyph: each stroke as its own path as drawn, flat (iOS parses the strokes plain, with no hand-cut),
+ * placed by [sealBoxGlyphPlacement]. The stored stroke width is ignored: every stroke prints at the carve, so
+ * [SealGlyphLine.weightScale] is 1.
+ */
+internal fun sealBoxGlyphLines(
+    glyph: PebbleGlyph,
+    size: ValenceSizeGroup,
+): List<SealGlyphLine> {
+    val place = sealBoxGlyphPlacement(size, StoneGeometry.glyphSide(glyph.viewBox))
+    return glyph.strokes.mapNotNull { stroke ->
+        val parsed =
+            try {
+                PathParser().parsePathString(stroke.d).toPath()
+            } catch (e: IllegalArgumentException) {
+                Log.w("objects", "A glyph stroke would not parse; the ink stamp skips it", e)
+                return@mapNotNull null
+            }
+        SealGlyphLine(parsed.transformed(place), weightScale = 1f)
+    }
+}
+
+internal fun sealGlyphLines(
     glyph: PebbleGlyph,
     size: ValenceSizeGroup,
     polarity: ValencePolarity,
@@ -390,9 +529,16 @@ private fun DrawScope.drawGlyph(
     color: Color,
     weight: Dp,
     pxPerUnit: Float,
+) = drawGlyphPx(lines, color, weight.toPx(), pxPerUnit)
+
+/** As [drawGlyph], the weight in px. */
+private fun DrawScope.drawGlyphPx(
+    lines: List<SealGlyphLine>,
+    color: Color,
+    weightPx: Float,
+    pxPerUnit: Float,
 ) {
     if (lines.isEmpty()) return
-    val weightPx = weight.toPx()
     lines.forEach { line ->
         drawPath(
             line.path,

@@ -7,11 +7,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pbbls.android.R
 import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.core.data.DayTagStyle
 import app.pbbls.android.core.data.DayView
 import app.pbbls.android.core.data.DisplayPreferences
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
+import app.pbbls.android.core.data.PathLayout
+import app.pbbls.android.core.data.PathPreferences
 import app.pbbls.android.core.data.PathStatsServicing
 import app.pbbls.android.core.data.PathWrapServicing
 import app.pbbls.android.core.data.SnapAspectCache
@@ -28,26 +31,38 @@ import app.pbbls.android.core.model.wrap.MonthWrap
 import app.pbbls.android.core.model.wrap.Strip
 import app.pbbls.android.core.model.wrap.StripItem
 import app.pbbls.android.core.model.wrap.WeekWrap
+import app.pbbls.android.di.DefaultDispatcher
+import app.pbbls.android.features.path.objects.forms.ObjectGrainTiles
+import app.pbbls.android.features.path.objects.logic.MomentObjects
+import app.pbbls.android.features.path.objects.logic.ObjectGrain
+import app.pbbls.android.features.path.spine.daytag.DayTagGrains
 import app.pbbls.android.features.path.strip.PathPage
 import app.pbbls.android.features.path.strip.PathPages
 import app.pbbls.android.features.path.wrap.WrapState
 import app.pbbls.android.features.path.wrap.intro.IntroLedger
 import app.pbbls.android.features.path.wrap.shown
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import javax.inject.Inject
 
 private const val TAG = "path"
+
+/** How long the first load waits for the grain tiles of the weeks it shows. */
+private const val GRAIN_WAIT_MS = 300L
 
 /**
  * The timeline's state (#849).
@@ -161,14 +176,21 @@ class PathViewModel
         private val wraps: PathWrapServicing,
         private val display: DisplayPreferences,
         private val haptics: HapticsPreference,
+        private val pathPreferences: PathPreferences,
         /** What another tab asks the Path to show on arrival: Home's week tap (#1383 D10). */
         private val tabIntents: TabIntents,
+        /** What the opened page changed about a moment, applied to the loaded rows at once (see [PathChanges]). */
+        private val pathChanges: PathChanges,
+        /** The grain tiles the weeks' models draw are made here, off the main thread. */
+        @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
         /**
          * The photo-ratio probe the Spine's cards read (#1122). Process-wide and
          * injected here rather than through a `Local…`: the screen takes its
          * dependencies through the ViewModel (decision log 2026-09-20).
          */
         val snapAspect: SnapAspectCache,
+        /** The moment a press hands to the page it opens, so the object that flies lands on an object ([PathSeeds]). */
+        private val seeds: PathSeeds,
     ) : ViewModel() {
         private val today = LocalDate.now()
 
@@ -187,7 +209,27 @@ class PathViewModel
          */
         val hapticsOn: Boolean get() = haptics.isOn
 
+        /**
+         * How the Path lays a week out (iOS `PathLayout`): a getter on the preference's Compose state,
+         * like [hapticsOn], so a change in Settings applies at once.
+         */
+        val pathLayout: PathLayout get() = pathPreferences.layout
+
+        /** The material of each day's tag on the open Path (Settings → Path), read like [pathLayout]. */
+        val dayTagStyle: DayTagStyle get() = pathPreferences.dayTagStyle
+
         private var entries: List<WeekRollEntry> = emptyList()
+
+        /**
+         * The materials the loaded weeks' models draw (`MomentObjects.grains`, proposals included): empty for a Path of stored
+         * `classic` cards. The day tags' are not among them ([dayTagGrains]), though their tile is made with these. Made
+         * once the weeks load or change, never at a composition; the tiles for a kind it gains are made on
+         * [defaultDispatcher].
+         */
+        @Volatile
+        var objectGrains: Set<ObjectGrain> = emptySet()
+            private set
+        private var grainJob: Job? = null
         private var strip: Strip? = null
         private var soulsById: Map<String, SoulWithGlyph> = emptyMap()
         private var focus: PathPage? = null
@@ -224,7 +266,18 @@ class PathViewModel
             viewModelScope.launch {
                 snapshotFlow { stats.karma to stats.ripple }.collect { publish() }
             }
+            viewModelScope.launch { pathChanges.changes.collect(::apply) }
+            // A change in Settings reloads nothing, so the tag's tile follows the two preferences themselves.
+            viewModelScope.launch {
+                snapshotFlow { dayTagGrains() }.collect { kinds ->
+                    withContext(defaultDispatcher) { ObjectGrainTiles.prewarm(kinds) }
+                }
+            }
         }
+
+        /** The tiles the open Path's day tags draw ([DayTagGrains]); the rail wears no tag. */
+        private fun dayTagGrains(): Set<ObjectGrain> =
+            if (pathPreferences.layout == PathLayout.OPEN) DayTagGrains.of(pathPreferences.dayTagStyle) else emptySet()
 
         /**
          * The timeline came back to the foreground.
@@ -281,10 +334,12 @@ class PathViewModel
          * to a spinner after a delete reads as a glitch (iOS `PathView.load()`
          * after the initial fetch).
          */
-        fun reload() {
+        fun reload() = reload(refreshStats = true)
+
+        private fun reload(refreshStats: Boolean) {
             loadJob?.cancel()
             loadJob = viewModelScope.launch { fetch() }
-            viewModelScope.launch { stats.refresh() }
+            if (refreshStats) viewModelScope.launch { stats.refresh() }
         }
 
         private suspend fun fetch() {
@@ -314,6 +369,13 @@ class PathViewModel
             }.fold(
                 onSuccess = { (built, loadedSouls, loadedStrip) ->
                     entries = built
+                    refreshGrains()
+                    // First load only: with nothing on screen yet, the first rows find their tiles made. A warm-up that is
+                    // slow or never ends holds nothing up past the cap. It must stay here, before `focusRequests` and
+                    // `pendingWeek` are read: a Home week asked during it (`onResumed` parks it in `pendingWeek`, as `isLoaded`
+                    // is still false) must be seen by that read. Nothing may suspend between reading them and `isLoaded = true`
+                    // (`wraps.cachedStrip` below also suspends, and sits above them for that reason).
+                    if (!isLoaded) withTimeoutOrNull(GRAIN_WAIT_MS) { grainJob?.join() }
                     soulsById = loadedSouls
                     // Offline, the device's last strip stands in for one that never loaded (spec §7.1).
                     if (loadedStrip != null) {
@@ -348,6 +410,66 @@ class PathViewModel
             )
             publish()
             loadWraps()
+        }
+
+        /**
+         * The page that is open on a moment changed it. The loaded rows show it at once (a skin replaced, a pebble taken off its
+         * row, ids compared whatever their case), then the Path reloads without its spinner. That reload cancels one already in
+         * flight, which started before the change and would put the old row back: the one that follows the change wins. An id the
+         * Path does not hold only reloads.
+         */
+        private fun apply(change: PathChange) {
+            val patched =
+                entries.map { entry ->
+                    if (entry.moments.none { it.id.equals(change.momentId, ignoreCase = true) }) {
+                        entry
+                    } else {
+                        // A deleted moment leaves its week's entry, empty: the reload that follows rebuilds the pages.
+                        entry.copy(
+                            moments =
+                                entry.moments.mapNotNull { moment ->
+                                    if (moment.id.equals(change.momentId, ignoreCase = true)) changed(moment, change) else moment
+                                },
+                        )
+                    }
+                }
+            if (patched != entries) {
+                entries = patched
+                refreshGrains()
+                if (isLoaded) publish()
+            }
+            // A card's model moves no stat; a deletion can move karma and the ripple.
+            reload(refreshStats = change !is PathChange.Skin)
+        }
+
+        private fun changed(
+            moment: PathMoment,
+            change: PathChange,
+        ): PathMoment? =
+            when (change) {
+                is PathChange.Skin -> moment.copy(pebble = moment.pebble?.copy(skin = change.skin))
+                is PathChange.PebbleDeleted -> moment.copy(pebble = null)
+                is PathChange.MomentDeleted -> null
+            }
+
+        /**
+         * Reads the grains the loaded weeks draw, off the main thread, and makes the tiles still missing (idempotent). A newer
+         * read cancels an older one.
+         */
+        private fun refreshGrains() {
+            val moments = entries.flatMap { it.moments }
+            grainJob?.cancel()
+            grainJob =
+                viewModelScope.launch(defaultDispatcher) {
+                    val kinds = MomentObjects.grains(moments)
+                    // A newer read cancelled this one: it must not write over the newer set.
+                    ensureActive()
+                    objectGrains = kinds
+                    // The day tags' too: the first rows of the open Path wear one. And the fibre of a pebble's block, which
+                    // its page draws on the first frame of the flight there, whatever its object is made of.
+                    val block = if (moments.any { it.pebble != null }) setOf(ObjectGrain.FIBRE) else emptySet()
+                    ObjectGrainTiles.prewarm(kinds + dayTagGrains() + block)
+                }
         }
 
         /**
@@ -458,6 +580,9 @@ class PathViewModel
         }
 
         // MARK: - Delete
+
+        /** A card or object pressed: the page it opens draws it at once, while its moment loads. */
+        fun seed(moment: PathMoment) = seeds.put(moment)
 
         fun requestDelete(moment: PathMoment) = _covers.update { it.copy(pendingDeletion = moment) }
 

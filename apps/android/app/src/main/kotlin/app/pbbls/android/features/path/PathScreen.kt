@@ -30,16 +30,17 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pbbls.android.R
 import app.pbbls.android.core.common.JourneyTags
+import app.pbbls.android.core.data.DayTagStyle
 import app.pbbls.android.core.data.DayView
 import app.pbbls.android.core.data.LocalEmotionPaletteService
 import app.pbbls.android.core.data.LocalReferenceDataService
+import app.pbbls.android.core.data.PathLayout
 import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.data.rememberTapHaptics
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.readableWidth
 import app.pbbls.android.core.designsystem.rememberReduceMotion
-import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.EmotionFamilies
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.MomentDeleteChoice
@@ -93,7 +94,7 @@ import java.time.YearMonth
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PathScreen(
-    onOpenDetail: (String, CardFace) -> Unit,
+    onOpenDetail: (String) -> Unit,
     onCreatePebble: () -> Unit,
     modifier: Modifier = Modifier,
     onDeleteConfirmed: (momentId: String) -> Unit = {},
@@ -129,7 +130,7 @@ fun PathScreen(
             when (uiState) {
                 PathUiState.Loading ->
                     LoadingIndicator(
-                        modifier = Modifier.align(Alignment.Center),
+                        modifier = Modifier.align(Alignment.Center).testTag(JourneyTags.PATH_LOADING),
                     )
 
                 is PathUiState.Error ->
@@ -176,9 +177,16 @@ fun PathScreen(
                         introLedger = viewModel.introLedger,
                         // Read at each vibration, so a change in Settings applies at once (#1242 D23).
                         hapticsOn = { viewModel.hapticsOn },
-                        onPebbleTap = { moment, face -> onOpenDetail(moment.id, face) },
+                        onPebbleTap = { moment ->
+                            // Seeded first, so the page draws the object that flies to it from its first frame.
+                            viewModel.seed(moment)
+                            onOpenDetail(moment.id)
+                        },
                         onPebbleDelete = viewModel::requestDelete,
                         onCreatePebble = onCreatePebble,
+                        // Read at each draw, so a change in Settings applies at once, with no restart.
+                        layout = viewModel.pathLayout,
+                        dayTag = viewModel.dayTagStyle,
                         // The timeline alone is capped (#855): the FAB below
                         // stays anchored to the window's bottom-end corner.
                         modifier = Modifier.readableWidth(),
@@ -262,6 +270,8 @@ fun PathScreen(
  *   the view's own haptics behind [hapticsOn], unless a test records them.
  * @param ratioOverride preview-only: a primed ratio by storage prefix, so a
  *   render never waits on a probe. Production passes nothing.
+ * @param layout the rail, or the open Path: how each week is drawn (Settings → Path). [PathScreen] always passes the real one.
+ * @param dayTag the material of each day's tag on the open Path, passed the same way.
  */
 @Composable
 fun PathContent(
@@ -282,10 +292,12 @@ fun PathContent(
     aspect: SnapAspectCache? = null,
     introLedger: IntroLedger? = null,
     tapHaptics: (TapHaptic) -> Unit = rememberTapHaptics(hapticsOn),
-    onPebbleTap: (PathMoment, CardFace) -> Unit = { _, _ -> },
+    onPebbleTap: (PathMoment) -> Unit = {},
     onPebbleDelete: (PathMoment) -> Unit = {},
     onCreatePebble: () -> Unit = {},
     ratioOverride: ((String) -> Float?)? = null,
+    layout: PathLayout = PathLayout.RAIL,
+    dayTag: DayTagStyle = DayTagStyle.EMBOSSED,
 ) {
     val pages = remember(stripItems) { PathPages.pages(stripItems) }
     val weeks = remember(entries) { entries.associateBy { it.weekStart } }
@@ -387,6 +399,9 @@ fun PathContent(
                         modifier = Modifier.fillMaxSize(),
                         ratioOverride = ratioOverride,
                         hapticsOn = hapticsOn,
+                        layout = layout,
+                        dayTag = dayTag,
+                        settled = { pagerState.settledPage == index && !pagerState.isScrollInProgress },
                     )
                 }
                 is PathPage.Month -> {
@@ -400,7 +415,7 @@ fun PathContent(
                             dayView = dayView,
                             onDayView = onDayView,
                             onWeek = { onFocusChange(PathPage.Week(it)) },
-                            onOpen = { moment -> onPebbleTap(moment, CardFace.RECTO) },
+                            onOpen = onPebbleTap,
                             modifier = Modifier.fillMaxSize(),
                             intro = intro,
                             focused = pagerState.settledPage == index,

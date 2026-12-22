@@ -2183,3 +2183,73 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** A new face bundled for a small use is subset the same way (`pyftsubset`, Latin-1 plus Œ œ Ÿ, dashes, quotes, ellipsis); a character outside the subset falls back to the system font. The rail's `DaySeam` is unchanged. Android and web keep their day line until they draw objects.
 - **Supersedes / Superseded-by:** the day line half of #1796 D3 (« weekday then numeral at the leading margin ») for iOS.
 - **Refs:** `apps/ios/Pebbles/Features/Path/Spine/DayTag/`, `apps/ios/Pebbles/Features/Path/Spine/Feed/DayLine.swift`.
+
+## 2026-12-20 — Android draws the moment objects as iOS does, hand-drawn in Compose; its lab is a debug launcher (#1744)
+
+- **Status:** taken
+- **Scope:** android
+- **Context:** iOS ships six card models (`classic`, `instant`, `old-print`, `tag`, `telegram`, `cassette`), chosen per pebble in `pebbles.skin` and drawn from the moment's content (decision log 2026-12-16 and 2026-12-17). Android reads neither the column nor the excerpt, so one moment would show two looks on the two phones.
+- **Decision:** Android decodes `skin` and `path_moments.excerpt` tolerantly and resolves a moment's model with iOS's registry rules, proposal and excerpt cut, tested on iOS's own tables. The models are drawn in Compose `DrawScope` value for value, one composable per model at both the Path size and the opened size, one hardware layer per object, grain as generated alpha tiles. The object lab is a debug-only launcher activity (`ObjectLabActivity`), like the Spine and Voice labs, not a Settings row; dates in the objects use the system monospace.
+- **Why:** The anti-goal is two looks for one moment. The magnéto (2026-12-17) already settled that an object, unlike a control, is drawn once per phone rather than approximated by Material. Android's labs are debug launcher entries; iOS's is a Settings row, and a release build ships neither.
+- **Consequences:** A change to resolve, to the proposal or to the excerpt is owed on both phones and in SQL (`private.excerpt`). The objects widen the magnéto's hand-drawn exception to these objects only: controls around them, and new ones elsewhere, stay stock. Nothing visible changes on the Path or the opened page until a later stack wires the objects in; Android sends no `skin` in this stack.
+- **Supersedes / Superseded-by:** none; narrows the stock Material 3 controls divergence (#854) for these objects, as the 2026-12-17 magnéto entry does for the voice machine.
+- **Refs:** #1744, `docs/superpowers/specs/2026-12-20-android-moment-objects-design.md`, `apps/android/app/src/main/kotlin/app/pbbls/android/features/path/objects/`, `apps/android/app/src/debug/kotlin/app/pbbls/android/ObjectLabActivity.kt`.
+
+## 2026-12-20 — Android shows "Sa carte" after the success step (#1744)
+
+- **Status:** taken
+- **Scope:** android
+- **Context:** On iOS the card picker ("Its card" / « Sa carte ») opens after the stone ceremony. Android has no ceremony yet (#1692), only the end screen with its rows, so there is nothing to put the picker behind.
+- **Decision:** On Android "Sa carte" is a second page of the Complete flow's success step, after the end screen's main action. That button now reads Continue (« Continuer »), as on iOS, because a screen follows it. "Record another" skips the picker. ✕ and back leave the flow with the proposed model already saved, when one could be proposed: from here on a completion on Android sends `skin`, as iOS does. While a changed model is being saved the flow cannot be left, so the page below always reloads after the save and finds the right model. After "Looks good" the flow lands: back onto the moment's page when the flow was opened from it, otherwise on the moment's page on the Path, through the same navigation the quick save uses. Home's pebble task lands there too.
+- **Why:** The spec of 2026-12-20 and the maintainer chose it: the same picker as iOS, in the nearest place Android has.
+- **Consequences:** When #1692 lands, "Sa carte" moves behind the ceremony. Unlike iOS, the Android flow reads the moment's content itself instead of receiving it from the host, so the picker is built from that read.
+- **Supersedes / Superseded-by:** none.
+- **Refs:** #1744, `docs/superpowers/specs/2026-12-20-android-moment-objects-design.md`.
+
+## 2026-12-22 — Android draws the Path as objects, open by default, with day tags (#1813)
+
+- **Status:** taken
+- **Scope:** android
+- **Context:** iOS draws every moment on the Path as its card model, and by default with no rail: objects in the middle, a week calendar, and a tag for each day. Android had the objects but did not show them on the Path.
+- **Decision:**
+  - Settings › Path keeps the layout (`path.layout`) and the tag (`path.dayTag.style`). The defaults are `open` and `embossed`, as iOS.
+  - The open layout uses iOS's measures: side margin 20 dp, column at most 330 dp, 12 dp above the first day, 40 dp above each next day, 14 dp under a day's line, 28 dp between objects, 34 dp under the last day. The calendar sits between the week line and the tiles. An empty week has no calendar.
+  - The rail stays left to right in every language. The open layout follows the layout direction.
+  - The held card draws the moment's object now, before the page itself changes. The leaf and the turn button stay, and the verso keeps its own shell.
+  - The mark print (the pebble's mark lands on the object, front side up) replaces Android's old card print. iOS's old print was a port of that one.
+  - The two new faces, Space Mono and Courier Prime, are credited on the web credits page, which Settings › About › Credits opens. The page says these two are cut down to the Latin letters in the apps, that the other four faces are not modified there, and that the web uses web versions, some split or cut down by alphabet.
+  - A font scale of 1.5 or more stands in for iOS's accessibility text sizes: the tags stop tilting.
+  - The order of a tag's words is left to Android's date data. In English it reads "5 Monday" where iOS reads "Monday 5". We do not pin a pattern to copy Apple.
+  - A tag's picture is not cached from one row to the next: a week has at most seven.
+- **Why:** The two phones should show one moment the same way. Where only the platform's date data differs, we keep the platform's.
+- **Consequences:**
+  - The lit stone cache may now hold 20 MB (it was 8 MB), because a stone on an object is a large picture.
+  - Measured on an emulator (`Medium_Phone_API_37.0`, debug build, the Spine Lab's Dense week, three runs of each layout in turn): frame time p90 was 28 ms for both (median of three, each from 22 to 29 ms). Janky frames were 6.5 % on the rail and 7.1 % on the open layout. I can tell no difference between the layouts: the runs of one layout differ more than the two layouts do. The open layout drew 0 frames in 10 s at rest.
+  - On a Pixel 8 (debug build, one real week, one run each, not the same build): p90 14 ms on the rail, 12 ms open without tags, 13 ms open with tags.
+  - The plan's pass line was that the open Path's p90 is no more than 10 % slower than the rail's. The emulator cannot judge it: the runs of one layout already differ by more than that. The phone figures are one run each on different builds, so they do not prove it either.
+  - The release bundle grew from 14,378,079 to 14,526,337 bytes (+148,258) over the tip of the choosing stack. 78,214 bytes of that is the code shrinker's name map, which is not part of the app.
+  - `PathScrollBenchmark` is written and compiles but has not run: it needs the throwaway account. The baseline profile is made again after the page changes.
+- **Supersedes / Superseded-by:** for Android, ends "Android and web keep their day line until they draw objects" (2026-12-20, day tags) and "Nothing visible changes on the Path" (2026-12-20, moment objects). It replaces the card print of the held card (2026-10-20).
+- **Refs:** #1813, #1744, `docs/superpowers/specs/2026-12-20-android-moment-objects-design.md`, `apps/android/app/src/main/kotlin/app/pbbls/android/features/path/spine/`, `apps/web/docs/credits/`.
+
+## 2026-12-22 — Polarity is named positive, neutral, negative on Android
+
+- **Status:** taken
+- **Scope:** android
+- **Context:** iOS renamed the three polarities on 2026-12-19. The pebble block's polarity cell, which Android builds next, has to name them for a reader who has never seen the picker.
+- **Decision:** On Android the polarity reads **Positive / Neutral / Negative** (« Positif / Neutre / Négatif »), in the picker, the fan's word and TalkBack, the help line and the "six firsts". The resource names, the stored values, and the `ValencePolarity` and `Valence` names do not change.
+- **Why:** The same reason as iOS: plain words every reader gets, and no contract change.
+- **Consequences:** Web still says the old words until its own issue. The stones' material names (gem, river pebble, lava stone; `path_spine_stone_*`) are not polarity words and stay.
+- **Supersedes / Superseded-by:** none.
+- **Refs:** #1814, `docs/superpowers/specs/2026-12-20-android-moment-objects-design.md`.
+
+## 2026-12-22 — Android's opened page carries its date in a Material 3 top app bar (#1814)
+
+- **Status:** taken
+- **Scope:** android
+- **Context:** iOS moved the moment's date between two Liquid Glass buttons, back and ⋯ (#1810), and took the dateline off the card. Android's page had a top bar with an empty title and a share button of its own.
+- **Decision:** A stock `CenterAlignedTopAppBar`, the date as its title, back and ⋯ as icon buttons, and Share inside ⋯ as on iOS. The page under it is iOS's order and block: sharing, note, voice, collections, pebble block. The card prints no dateline.
+- **Why:** Platform-native chrome. Liquid Glass has no Android equivalent.
+- **Consequences:** The header looks different on the two phones by design; the order, the words and the block do not. The bar grows with the font so two lines of date are never cut.
+- **Supersedes / Superseded-by:** none.
+- **Refs:** #1814, `docs/superpowers/specs/2026-12-20-android-moment-objects-design.md`.

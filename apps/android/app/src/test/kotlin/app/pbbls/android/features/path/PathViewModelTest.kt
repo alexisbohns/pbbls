@@ -5,6 +5,8 @@ import app.pbbls.android.R
 import app.pbbls.android.core.data.DayView
 import app.pbbls.android.core.data.DisplayPreferences
 import app.pbbls.android.core.data.HapticsPreference
+import app.pbbls.android.core.data.PathLayout
+import app.pbbls.android.core.data.PathPreferences
 import app.pbbls.android.core.data.SignedUrlProviding
 import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.SnapBoundsDecoder
@@ -68,8 +70,26 @@ class PathViewModelTest {
         wraps: FakePathWrapService = FakePathWrapService(),
         display: DisplayPreferences = DisplayPreferences(inMemorySettings()),
         haptics: HapticsPreference = HapticsPreference(inMemorySettings()),
+        pathPreferences: PathPreferences = PathPreferences(inMemorySettings()),
         tabIntents: TabIntents = TabIntents(),
-    ) = PathViewModel(path, stats, writes, focusRequests, souls, wraps, display, haptics, tabIntents, snapAspect())
+        pathChanges: PathChanges = PathChanges(),
+        seeds: PathSeeds = PathSeeds(),
+    ) = PathViewModel(
+        path,
+        stats,
+        writes,
+        focusRequests,
+        souls,
+        wraps,
+        display,
+        haptics,
+        pathPreferences,
+        tabIntents,
+        pathChanges,
+        mainDispatcherRule.dispatcher,
+        snapAspect(),
+        seeds,
+    )
 
     /** Never reached from a ViewModel test: the ratio probe belongs to the cards. */
     private fun snapAspect(): SnapAspectCache {
@@ -84,6 +104,21 @@ class PathViewModelTest {
             decoder = SnapBoundsDecoder { null },
         )
     }
+
+    // MARK: - Layout (#1813)
+
+    @Test
+    fun `the path reads the layout Settings chose`() =
+        runTest {
+            val preferences = PathPreferences(inMemorySettings())
+            val viewModel = viewModel(pathPreferences = preferences)
+            advanceUntilIdle()
+            assertEquals(PathLayout.OPEN, viewModel.pathLayout)
+
+            preferences.setLayout(PathLayout.RAIL)
+
+            assertEquals(PathLayout.RAIL, viewModel.pathLayout)
+        }
 
     // MARK: - Focus requests (R14)
 
@@ -727,5 +762,15 @@ class PathViewModelTest {
         // Switched off in Settings while the Path lives: its next vibration asks and hears off.
         haptics.setOn(false)
         assertFalse(viewModel.hapticsOn)
+    }
+
+    @Test
+    fun `a pressed moment is handed to the page it opens`() {
+        val seeds = PathSeeds()
+        val pressed = moment("m-1")
+
+        viewModel(seeds = seeds).seed(pressed)
+
+        assertEquals(pressed, seeds.take("m-1"))
     }
 }

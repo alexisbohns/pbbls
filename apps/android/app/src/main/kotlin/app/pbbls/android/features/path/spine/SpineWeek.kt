@@ -1,6 +1,11 @@
 package app.pbbls.android.features.path.spine
 
+import android.util.Log
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -10,6 +15,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -18,39 +24,48 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import app.pbbls.android.core.common.JourneyTags
+import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.core.data.DayTagStyle
+import app.pbbls.android.core.data.PathLayout
 import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.rememberReduceMotion
-import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.WeekRollEntry
 import app.pbbls.android.core.model.wrap.WeekTile
 import app.pbbls.android.core.model.wrap.WeekWrap
+import app.pbbls.android.core.ui.ReferenceStrings
+import app.pbbls.android.core.ui.ReferenceType
 import app.pbbls.android.core.ui.render.stone.StoneMotion
 import app.pbbls.android.features.path.WeekRollBuilder
-import app.pbbls.android.features.path.spine.SpineLayout.CARD_ANCHOR
+import app.pbbls.android.features.path.spine.SpineLayout.COL_X
 import app.pbbls.android.features.path.spine.SpineLayout.DAY_PAD_BOTTOM
 import app.pbbls.android.features.path.spine.SpineLayout.DAY_PAD_TOP
 import app.pbbls.android.features.path.spine.SpineLayout.FEED_BOTTOM
 import app.pbbls.android.features.path.spine.SpineLayout.FEED_TOP
+import app.pbbls.android.features.path.spine.SpineLayout.PAD_R
 import app.pbbls.android.features.path.spine.SpineLayout.PEBBLE_GAP
 import app.pbbls.android.features.path.spine.SpineLayout.SEAM_HEIGHT
 import app.pbbls.android.features.path.spine.SpineLayout.SEAM_LABEL_OVERHANG
 import app.pbbls.android.features.path.spine.SpineLayout.STILL_MIN_HEIGHT
-import app.pbbls.android.features.path.spine.logic.EntryTypes
-import app.pbbls.android.features.path.spine.logic.SpineDay
-import app.pbbls.android.features.path.spine.logic.SpineWeek
+import app.pbbls.android.features.path.spine.logic.OpenLayout
 import app.pbbls.android.features.path.spine.logic.SpineWeekBuilder
+import app.pbbls.android.features.path.spine.logic.WeekCalendar
 import app.pbbls.android.features.path.spine.logic.WeekWordsBuilder
 import app.pbbls.android.features.path.wrap.WrapLookups
 import app.pbbls.android.features.path.wrap.week.WeekLine
@@ -59,7 +74,10 @@ import app.pbbls.android.features.path.wrap.week.WeekTiles
 import app.pbbls.android.features.path.wrap.week.rememberWrapCopy
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -88,8 +106,14 @@ import java.time.ZoneId
  * day measures its label instead and grows with it, so nothing is ever cut at a large font
  * (52 rather than the web's 48 at the default one).
  *
- * The Spine is left-to-right whatever the locale: the line, the leaders and the cairn sit
+ * The rail is left-to-right whatever the locale: the line, the leaders and the cairn sit
  * at an absolute [SPINE_X], no RTL locale ships, and mirroring the page is a later task.
+ *
+ * Without the rail ([PathLayout.OPEN], iOS `SpineOpenFeed`) the same week is drawn from the same rows with no ground, no line and
+ * no stones: each day is a [DayLine] (its label centred, one heading), each moment a [SpineObjectRow] (its object centred in the
+ * page, an entry at the margin), the mouth leads from the margin. It follows the layout direction, so it mirrors in RTL. A
+ * contents press scrolls the moment's row to the middle of the viewport and nudges its object ([StonePressRequests]); it never
+ * opens. A change of layout draws the other at once and goes back to the top of the same week.
  *
  * @param today the local date, for which days exist and whether this is the current week.
  * @param paletteFor the pebble's emotion palette; null for a blank stone.
@@ -102,15 +126,20 @@ import java.time.ZoneId
  * @param zone the zone the days are cut in and the times print in; the device's by default.
  * @param ratioOverride a primed photo ratio by snap prefix, for previews with no cache.
  * @param hapticsOn Pebbles' haptics switch (#1242 D23), handed to each stone.
+ * @param layout the rail, or the open Path (Settings → Path); the rail by default, the screen passes the real one.
+ * @param dayTag the material of each day's tag on the open Path (Settings → Path).
+ * @param pressRequests the week's asks to press a stone or nudge an object; a test passes its own to read what was asked.
+ * @param settled whether this week is the page at rest, asked as a calendar tap's scroll ends: a week a swipe is
+ *   leaving does not take the focus. A host with no pager is always settled.
  */
 @Composable
-fun SpineWeek(
+internal fun SpineWeek(
     entry: WeekRollEntry,
     today: LocalDate,
     soulsById: Map<String, SoulWithGlyph>,
     paletteFor: (PathMoment) -> EmotionPalette?,
     aspect: SnapAspectCache?,
-    onOpen: (PathMoment, CardFace) -> Unit,
+    onOpen: (PathMoment) -> Unit,
     onRequestDelete: (PathMoment) -> Unit,
     wrap: WeekWrap?,
     lookups: WrapLookups,
@@ -121,7 +150,12 @@ fun SpineWeek(
     listState: LazyListState = rememberLazyListState(),
     zone: ZoneId = ZoneId.systemDefault(),
     ratioOverride: ((String) -> Float?)? = null,
+    layout: PathLayout = PathLayout.RAIL,
+    dayTag: DayTagStyle = DayTagStyle.EMBOSSED,
+    pressRequests: StonePressRequests = remember { StonePressRequests() },
+    settled: () -> Boolean = { true },
 ) {
+    val open = layout == PathLayout.OPEN
     val colors = PebblesTheme.spine.colors
     val density = LocalDensity.current
     val locale = LocalConfiguration.current.locales[0]
@@ -130,13 +164,15 @@ fun SpineWeek(
 
     val week = remember(entry, today, zone) { SpineWeekBuilder.build(entry, zone, today) }
     // The people lines name souls in the server's persons order; before the wrap, in each pebble's own.
-    val personsOrder = remember(wrap) { wrap?.persons.orEmpty().map { it.soulId } }
+    val personsOrder = remember(wrap) { slotOrder(wrap?.persons.orEmpty().map { it.soulId }) }
+    // The ids the slots match on are lowercased once for the week, never per row.
+    val slotSoulsById = remember(soulsById) { slotSouls(soulsById) }
     val copy = rememberWrapCopy()
     val words = remember(entry.weekStart, locale) { WeekWordsBuilder.of(entry.weekStart, locale) }
     val current = remember(entry.weekStart, today) { WeekRollBuilder.weekStart(today) == entry.weekStart }
     val empty = entry.moments.isEmpty()
     val hasTiles = wrap?.tiles?.isNotEmpty() == true
-    val items = remember(week, hasTiles, empty) { WeekItems(week, hasTiles = hasTiles, empty = empty) }
+    val items = remember(week, hasTiles, empty, layout) { WeekItems(week, hasTiles = hasTiles, empty = empty, layout = layout) }
     val summary =
         wrap?.let { copy.line(it.pebbles, it.people, it.live, hasMoments = !empty) }
             ?: if (empty) copy.line(0, 0, live = false, hasMoments = false) else null
@@ -148,6 +184,25 @@ fun SpineWeek(
     val firstDay = week.days.firstOrNull()?.index
     val dayRead = remember(readingDay, firstDay) { { readingDay.value ?: firstDay } }
 
+    // The calendar's seven cells, built once per week with no reading day: the band's dots read `dayRead` in their draw, so
+    // the day crossing the line redraws them and recomposes neither the band nor the list.
+    val calendarCells = remember(week) { WeekCalendar.cells(week, readingDay = null) }
+    val resources = LocalResources.current
+    // The cell's words name the top stone's emotion in the app's language, as the stone's own description does.
+    val emotionName: (PathMoment) -> String? =
+        remember(resources) {
+            { moment ->
+                moment.pebble?.emotion?.let { emotion ->
+                    ReferenceStrings.resourceId(ReferenceType.EMOTION, emotion.slug)?.let(resources::getString) ?: emotion.name
+                }
+            }
+        }
+    // A day line's focus, which a calendar tap moves to once the line is on screen; one per day of the week, kept while its
+    // rows change: a line handed a new holder would lose the focus it had.
+    val dayFocus = remember { (0..6).associateWith { DayFocus() } }
+    // Read at the end of the tap's scroll: the host's page index may have moved since the tap.
+    val pageAtRest by rememberUpdatedState(settled)
+
     // The ground's phase: each day row records its height, and the row after it starts
     // the rake where it left off. Draw-time reads, so a card settling to its photo's ratio
     // redraws the rows under it and recomposes nothing.
@@ -155,7 +210,6 @@ fun SpineWeek(
     val heights = remember(items) { mutableStateMapOf<Int, Int>() }
 
     // The contents → press: scroll the stone to the middle, then ask it to press (never open).
-    val pressRequests = remember { StonePressRequests() }
     val goJob = remember { JobHolder() }
     DisposableEffect(items) {
         onDispose {
@@ -170,84 +224,168 @@ fun SpineWeek(
             goJob.job?.cancel()
             goJob.job =
                 scope.launch {
-                    val offset = stoneScrollOffset(listState, density, moment, row.place)
-                    if (reduceMotion) {
-                        listState.scrollToItem(index, offset)
+                    if (open) {
+                        centreRow(listState, density, index, row, reduceMotion)
                     } else {
-                        listState.animateScrollToItem(index, offset)
-                        delay(StoneMotion.GO_PRESS_DELAY_MS)
+                        val offset = stoneScrollOffset(listState, density, moment, row.place)
+                        if (reduceMotion) listState.scrollToItem(index, offset) else listState.animateScrollToItem(index, offset)
                     }
+                    if (!reduceMotion) delay(StoneMotion.GO_PRESS_DELAY_MS)
                     // A fling during the delay may have carried the stone off; ask only what is there.
                     if (listState.layoutInfo.visibleItemsInfo.any { it.key == moment.id }) pressRequests.request(moment.id)
                 }
         }
     }
 
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        LazyColumn(
-            state = listState,
-            modifier = modifier,
-            contentPadding = PaddingValues(bottom = FEED_BOTTOM),
-        ) {
-            items(items.rows, key = { it.key }, contentType = { it::class }) { row ->
-                when (row) {
-                    WeekRow.Line ->
-                        WeekLine(
-                            isoWeek = WeekRollBuilder.isoWeekNumber(entry.weekStart),
-                            summary = summary,
-                            onCollect = if (empty && current) onCreatePebble else null,
-                        )
-                    WeekRow.Tiles -> wrap?.let { WeekTiles(it, week.days, lookups, onOpen = { tile -> sheetTile = tile.name }) }
-                    is WeekRow.Seam -> {
-                        val seam =
-                            Modifier
-                                .then(SpineGroundElement(tile, if (row.first) FEED_TOP else 0.dp, row.ground, heights, colors.line))
-                                .padding(top = if (row.first) FEED_TOP - SEAM_LABEL_OVERHANG else 0.dp)
-                        if (row.day.still) {
-                            // The seam measures its own 48 and its label; the last day has no next
-                            // seam to hand the overhang to, so it keeps its full 48 to the mouth.
-                            DaySeam(
-                                day = row.day,
-                                modifier = if (row.last) seam.heightIn(min = STILL_MIN_HEIGHT + SEAM_LABEL_OVERHANG) else seam,
-                            )
-                        } else {
-                            DaySeam(day = row.day, modifier = seam.padding(bottom = DAY_PAD_TOP - SEAM_HEIGHT))
-                        }
+    // A calendar tap: scroll the day's line to the top, then hand it the focus. A second tap during the scroll cancels the first.
+    val goDay: (Int) -> Unit = { dayIndex ->
+        val index = items.indexOfDay(dayIndex)
+        val row = items.rows.getOrNull(index) as? WeekRow.Seam
+        if (row != null) {
+            goJob.job?.cancel()
+            goJob.job =
+                scope.launch {
+                    val shown = scrollToDay(listState, density, index, row, reduceMotion)
+                    // A week the pager is leaving keeps off the focus: taking it would pull the pager back.
+                    if (!shown || !pageAtRest()) return@launch
+                    dayFocus[dayIndex]?.let { focus ->
+                        runCatchingCancellable { focus.request() }
+                            .onFailure { Log.w(PATH_LOG_TAG, "the day line could not take the focus", it) }
                     }
-                    is WeekRow.Pebble ->
-                        SpinePebble(
-                            moment = row.moment,
-                            palette = paletteFor(row.moment),
-                            soulsById = soulsById,
-                            personsOrder = personsOrder,
-                            aspect = aspect,
-                            zone = zone,
-                            pressRequests = pressRequests,
-                            onOpen = onOpen,
-                            onRequestDelete = onRequestDelete,
-                            modifier =
-                                Modifier
-                                    .then(SpineGroundElement(tile, 0.dp, row.ground, heights, colors.line))
-                                    .padding(
-                                        top = pebbleTopPadding(row.place),
-                                        bottom =
-                                            when {
-                                                !row.lastOfDay -> 0.dp
-                                                row.lastDay -> DAY_PAD_BOTTOM
-                                                else -> DAY_PAD_BOTTOM - SEAM_LABEL_OVERHANG
-                                            },
-                                    ),
-                            ratioOverride = row.moment.firstSnapPath?.let { prefix -> ratioOverride?.invoke(prefix) },
-                            hapticsOn = hapticsOn,
-                        )
-                    is WeekRow.Mouth ->
-                        WeekMouth(
-                            words = words,
-                            current = current,
-                            nextWeek = nextWeek,
-                            // The mouth draws its own last run of the line.
-                            modifier = Modifier.then(SpineGroundElement(tile, 0.dp, row.ground, heights, line = null)),
-                        )
+                }
+        }
+    }
+
+    // A change of layout draws the other at once and goes back to the top of the same week: the rows are not the same list,
+    // so a position kept by key would land on another place of the page.
+    // Saved beside the list state it explains: the Path leaves composition for Settings (and a week for its neighbour), and what
+    // the list restores is the position in the layout it was drawn in, not the one the preference has become since.
+    var drawnLayout by rememberSaveable { mutableStateOf(layout) }
+    LaunchedEffect(layout) {
+        if (drawnLayout != layout) {
+            drawnLayout = layout
+            listState.scrollToItem(0)
+        }
+    }
+
+    // The rail is left-to-right whatever the locale; the open Path follows the layout direction.
+    val direction = if (open) LocalLayoutDirection.current else LayoutDirection.Ltr
+    CompositionLocalProvider(LocalLayoutDirection provides direction) {
+        // One measure for the week: the rail's object column is the list's width less the leader and the margin; the open
+        // rows take the width itself and cut their own column from it.
+        BoxWithConstraints(modifier) {
+            val width = maxWidth
+            val column = width - COL_X - PAD_R
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize().testTag(JourneyTags.PATH_WEEK_LIST),
+                contentPadding = PaddingValues(bottom = FEED_BOTTOM),
+            ) {
+                items(items.rows, key = { it.key }, contentType = { it.contentType }) { row ->
+                    when (row) {
+                        WeekRow.Line ->
+                            WeekLine(
+                                isoWeek = WeekRollBuilder.isoWeekNumber(entry.weekStart),
+                                summary = summary,
+                                onCollect = if (empty && current) onCreatePebble else null,
+                            )
+                        WeekRow.Calendar ->
+                            WeekCalendarView(
+                                cells = calendarCells,
+                                paletteFor = paletteFor,
+                                emotionName = emotionName,
+                                readingDay = dayRead,
+                                onGo = goDay,
+                            )
+                        WeekRow.Tiles -> wrap?.let { WeekTiles(it, week.days, lookups, onOpen = { tile -> sheetTile = tile.name }) }
+                        is WeekRow.Seam ->
+                            if (open) {
+                                DayLine(
+                                    day = row.day,
+                                    first = row.first,
+                                    last = row.last,
+                                    focus = dayFocus[row.day.index],
+                                    dayTag = dayTag,
+                                )
+                            } else {
+                                val seam =
+                                    Modifier
+                                        .then(SpineGroundElement(tile, if (row.first) FEED_TOP else 0.dp, row.ground, heights, colors.line))
+                                        .padding(top = if (row.first) FEED_TOP - SEAM_LABEL_OVERHANG else 0.dp)
+                                if (row.day.still) {
+                                    // The seam measures its own 48 and its label; the last day has no next
+                                    // seam to hand the overhang to, so it keeps its full 48 to the mouth.
+                                    DaySeam(
+                                        day = row.day,
+                                        modifier = if (row.last) seam.heightIn(min = STILL_MIN_HEIGHT + SEAM_LABEL_OVERHANG) else seam,
+                                    )
+                                } else {
+                                    DaySeam(day = row.day, modifier = seam.padding(bottom = DAY_PAD_TOP - SEAM_HEIGHT))
+                                }
+                            }
+                        is WeekRow.Pebble ->
+                            if (open) {
+                                SpineObjectRow(
+                                    moment = row.moment,
+                                    lastOfDay = row.lastOfDay,
+                                    lastDay = row.lastDay,
+                                    palette = paletteFor(row.moment),
+                                    soulsById = slotSoulsById,
+                                    personsOrder = personsOrder,
+                                    aspect = aspect,
+                                    width = width,
+                                    zone = zone,
+                                    pressRequests = pressRequests,
+                                    hapticsOn = hapticsOn,
+                                    onOpen = onOpen,
+                                    onRequestDelete = onRequestDelete,
+                                    ratioOverride = row.moment.firstSnapPath?.let { prefix -> ratioOverride?.invoke(prefix) },
+                                )
+                            } else {
+                                SpinePebble(
+                                    moment = row.moment,
+                                    palette = paletteFor(row.moment),
+                                    soulsById = slotSoulsById,
+                                    personsOrder = personsOrder,
+                                    aspect = aspect,
+                                    column = column,
+                                    zone = zone,
+                                    pressRequests = pressRequests,
+                                    onOpen = onOpen,
+                                    onRequestDelete = onRequestDelete,
+                                    modifier =
+                                        Modifier
+                                            .then(SpineGroundElement(tile, 0.dp, row.ground, heights, colors.line))
+                                            .padding(
+                                                top = pebbleTopPadding(row.place),
+                                                bottom =
+                                                    when {
+                                                        !row.lastOfDay -> 0.dp
+                                                        row.lastDay -> DAY_PAD_BOTTOM
+                                                        else -> DAY_PAD_BOTTOM - SEAM_LABEL_OVERHANG
+                                                    },
+                                            ),
+                                    ratioOverride = row.moment.firstSnapPath?.let { prefix -> ratioOverride?.invoke(prefix) },
+                                    hapticsOn = hapticsOn,
+                                )
+                            }
+                        is WeekRow.Mouth ->
+                            WeekMouth(
+                                words = words,
+                                current = current,
+                                nextWeek = nextWeek,
+                                // The rail's mouth draws its own last run of the line; the open one has no line, no ground.
+                                modifier =
+                                    if (open) {
+                                        Modifier
+                                    } else {
+                                        Modifier.then(
+                                            SpineGroundElement(tile, 0.dp, row.ground, heights, line = null),
+                                        )
+                                    },
+                                layout = layout,
+                            )
+                    }
                 }
             }
         }
@@ -290,97 +428,61 @@ private fun stoneScrollOffset(
     placeInDay: Int,
 ): Int {
     val viewport = listState.layoutInfo.viewportSize.height
-    val anchor =
-        if (moment.firstSnapPath != null) {
-            CARD_ANCHOR
-        } else {
-            EntryTypes.entry(moment.valence.intensity, moment.valence.polarity).anchorDp.dp
-        }
-    val centre = with(density) { (pebbleTopPadding(placeInDay) + anchor).roundToPx() }
+    val centre = with(density) { (pebbleTopPadding(placeInDay) + stoneAnchor(moment)).roundToPx() }
     return -(viewport / 2 - centre)
 }
 
-/** One row of the week's list; [key] is the lazy key, and the class the content type. */
-private sealed interface WeekRow {
-    val key: Any
-
-    data object Line : WeekRow {
-        override val key = "line"
-    }
-
-    data object Tiles : WeekRow {
-        override val key = "tiles"
-    }
-
-    /** A day's seam; [ground] is its place among the rows on the ground. */
-    data class Seam(
-        val day: SpineDay,
-        val first: Boolean,
-        val last: Boolean,
-        val ground: Int,
-    ) : WeekRow {
-        override val key = "day-${day.index}"
-    }
-
-    /** A moment; [place] is 0 for its day's first. */
-    data class Pebble(
-        val moment: PathMoment,
-        val place: Int,
-        val lastOfDay: Boolean,
-        val lastDay: Boolean,
-        val ground: Int,
-    ) : WeekRow {
-        override val key = moment.id
-    }
-
-    data class Mouth(
-        val ground: Int,
-    ) : WeekRow {
-        override val key = "mouth"
-    }
-}
-
-/** The rows of the list in order, computed once per week: the one place the order lives. */
-private class WeekItems(
-    week: SpineWeek,
-    hasTiles: Boolean,
-    empty: Boolean,
+/**
+ * Brings [index]'s row to the middle of the viewport, once (the open Path's contents press): the row is scrolled to where its top
+ * sits at the middle (a long jump is one motion), then nudged by half of its object so the object itself is centred. Both
+ * jump under reduced motion. The row is waited for in the visible items before it is measured, and a week too short to bring it
+ * that far leaves it where it can reach.
+ */
+private suspend fun centreRow(
+    listState: LazyListState,
+    density: Density,
+    index: Int,
+    row: WeekRow.Pebble,
+    reduceMotion: Boolean,
 ) {
-    val rows: List<WeekRow>
-
-    /** The day a row belongs to — a seam and its moments — for the reading day. */
-    val dayOfKey: Map<Any, Int>
-
-    init {
-        val rows = ArrayList<WeekRow>()
-        val dayOfKey = HashMap<Any, Int>()
-        rows += WeekRow.Line
-        if (hasTiles) rows += WeekRow.Tiles
-        // An empty week is its line alone, with its way to a first pebble.
-        if (!empty) {
-            var ground = 0
-            week.days.forEachIndexed { position, day ->
-                val seam = WeekRow.Seam(day, first = position == 0, last = position == week.days.lastIndex, ground = ground++)
-                rows += seam
-                dayOfKey[seam.key] = day.index
-                day.moments.forEachIndexed { place, moment ->
-                    rows +=
-                        WeekRow.Pebble(
-                            moment = moment,
-                            place = place,
-                            lastOfDay = place == day.moments.lastIndex,
-                            lastDay = position == week.days.lastIndex,
-                            ground = ground++,
-                        )
-                    dayOfKey[moment.id] = day.index
-                }
-            }
-            rows += WeekRow.Mouth(ground)
-        }
-        this.rows = rows
-        this.dayOfKey = dayOfKey
-    }
-
-    /** The moment's row index in the list, or −1. */
-    fun indexOf(momentId: String): Int = rows.indexOfFirst { it is WeekRow.Pebble && it.moment.id == momentId }
+    val viewport = listState.layoutInfo.viewportSize.height
+    if (reduceMotion) listState.scrollToItem(index, -viewport / 2) else listState.animateScrollToItem(index, -viewport / 2)
+    val info =
+        withTimeoutOrNull(VISIBLE_WAIT_MS) {
+            snapshotFlow { listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == row.key } }.filterNotNull().first()
+        } ?: return
+    // The row's size holds the pad under its object; the object's own middle is what lands in the page's.
+    val pad = with(density) { OpenLayout.objectPadBottom(row.lastOfDay, row.lastDay).dp.roundToPx() }
+    val middle = info.offset + (info.size - pad) / 2f
+    val delta = middle - viewport / 2f
+    if (reduceMotion) listState.scrollBy(delta) else listState.animateScrollBy(delta)
 }
+
+/**
+ * Brings the [row] of the day at [index] to the top of the list (a calendar tap), so its label lands there. The week's first
+ * day's line carries the feed's [OpenLayout.FEED_TOP] above its label, so it scrolls that much further: the label, not the
+ * pad, is what meets the top, as for every other day. Then the row is waited for among the visible items and given one
+ * frame, so the focus that follows finds its line composed; a week too short to bring it that far leaves it where it can reach.
+ *
+ * @return false when the row never showed, and there is no line to focus.
+ */
+private suspend fun scrollToDay(
+    listState: LazyListState,
+    density: Density,
+    index: Int,
+    row: WeekRow.Seam,
+    reduceMotion: Boolean,
+): Boolean {
+    val offset = if (row.first) with(density) { OpenLayout.FEED_TOP.dp.roundToPx() } else 0
+    if (reduceMotion) listState.scrollToItem(index, offset) else listState.animateScrollToItem(index, offset)
+    withTimeoutOrNull(VISIBLE_WAIT_MS) {
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.any { it.key == row.key } }.first { it }
+    } ?: return false
+    withFrameNanos {}
+    return true
+}
+
+/** How long the contents press waits for a row to be composed after the scroll. */
+private const val VISIBLE_WAIT_MS = 500L
+
+private const val PATH_LOG_TAG = "path"

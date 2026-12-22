@@ -29,6 +29,9 @@ and none crosses a data contract:
 | No Rive runtime; the Welcome logo is a static vector | #856 |
 | The system Photo Picker stays modal (Play policy): a photo moment is 4 taps, not iOS's 3 | #1515 |
 | The voice machine is the iOS magnéto, hand-drawn rather than stock Material; play retries a voice that would not load, TalkBack hears no running time, the microphone is asked for when the sheet opens, ducking stops nothing | #1729 |
+| The moment objects (instant, old print, tag, telegram, cassette, and `classic` through the same contract) are iOS's models hand-drawn in Compose, one composable per model at both sizes; controls around them stay stock | #1744 |
+| The object lab is a debug-only launcher activity (`ObjectLabActivity`), not a Settings row | #1744 |
+| "Sa carte" follows the Complete flow's success step, not a stone ceremony (Android has none, #1692) | #1744 |
 
 Anything else that differs is drift, not design. Fix it rather than documenting
 it.
@@ -440,6 +443,15 @@ Do not bring it back for a single asset.
   token → M3 role mapping and the decisions D1–D8. Pure logic
   (`features/path/spine/logic/`) is tested against the web's own Vitest
   vectors; a same-surface round-trip is not a port test.
+- **It has two layouts**, chosen in Settings (`PathPreferences`, `core/data`):
+  `open` (the default: objects centred under a week calendar, no rail, follows
+  the layout direction) and `rail` (always left-to-right).
+- **`SpineSlot` draws a moment** in both: its object, or `SpineEntry` for a stored
+  classic with no photo. `SpinePebble` puts it beside the stone,
+  `SpineObjectRow` centres it.
+- **An open day starts with `DayLine`**, the heading TalkBack reads. Its tag
+  (`DayTag`, `spine/daytag/`; materials and type in
+  `core/designsystem/objects/DayTag*`) is silent.
 - **The lit stone is composed on device** (`core/ui/render/stone/`): the iOS
   outline silhouette (`res/raw/outline_{size}_{polarity}.svg`, byte-identical
   copies of `apps/ios/Pebbles/Resources/Outlines/`) is the body, the engine
@@ -508,16 +520,20 @@ Do not bring it back for a single asset.
   display list. The half swaps two alphas and the turn rotates a texture
   (`CardTurnState`). Postmarks fit their ring type with `RingFits`; the ink's
   noise is laid over the ink as paper-coloured speckles, never `DstIn` (see
-  above). The print into a completed moment (`CardCompletion`) is UI state, not
-  an effect. The open is shared bounds (`core/ui/SharedCard.kt`):
+  above). A completion prints the pebble's mark onto the bare object in place
+  (`MarkPrint`, recto up): UI state, not an effect. `MarkPrint` also holds the
+  page at rest, so neither side is remade when a print starts or ends. The open is shared bounds (`core/ui/SharedCard.kt`):
   `LocalSharedTransitionScope` is UI plumbing, null on two panes, and the scope
   is deliberately not passed to `NavDisplay`, which would morph every entry
   across scenes. Decision log 2026-10-20.
 - **A debug-only Spine Lab** (`src/debug/…/SpineLabActivity`, a second
   launcher icon) renders the stone gallery and the fixture week; use it to
-  check a change on a device before touching the real Path. The **Voice Lab**
+  check a change on a device before touching the real Path. Its **Dense** tab is
+  a crowded week in either layout. The **Voice Lab**
   (`VoiceLabActivity`, its own icon) does the same for voices: every phase of
-  the machine, and a form that records for real and uploads nowhere.
+  the machine, and a form that records for real and uploads nowhere. The **Object Lab**
+  (`ObjectLabActivity`) draws every moment object over the reference
+  fixtures, at both sizes, on paper and at night, at font scale 1 and 2.
 
 ## Behavior that mirrors iOS on purpose
 
@@ -628,6 +644,8 @@ Regenerate by hand when startup or Path changes shape. The commands, the
 `ANDROID_SERIAL` and `BENCHMARK_*` requirements and how to measure are in the
 `android-baseline-profile` skill.
 
+- **The Path's scroll is timed by `PathScrollBenchmark`** (`:baselineprofile`,
+  needs the `BENCHMARK_*` account).
 - **Anything added to `PebblesApp.onCreate` runs before the first frame of
   every launch.** It is empty on purpose.
 - Renaming a `JourneyTags` tag fails nothing and silently shortens the

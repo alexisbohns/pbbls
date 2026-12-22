@@ -344,6 +344,16 @@
     <string name="settings_home_layout_bento">Bento</string>
     <string name="settings_home_stones">Formes de galet</string>
     <string name="settings_home_footer">Les actions rapides en haut de l\'accueil, sur ce téléphone.</string>
+    <string name="settings_path_section">Chemin</string>
+    <string name="settings_path_layout">Disposition</string>
+    <string name="settings_path_layout_rail">Avec le rail</string>
+    <string name="settings_path_layout_open">Sans rail</string>
+    <string name="settings_path_day_labels">Étiquettes des jours</string>
+    <string name="settings_path_day_embossed">Ruban gaufré</string>
+    <string name="settings_path_day_typed">Bande tapée</string>
+    <string name="settings_path_day_corners">Coins photo</string>
+    <string name="settings_path_day_masking">Ruban de masquage</string>
+    <string name="settings_path_footer">Comment chaque jour s\'annonce sur le Chemin, sur ce téléphone.</string>
     <string name="settings_haptics_section">Retours haptiques</string>
     <string name="settings_haptics_vibrations">Vibrations</string>
     <string name="settings_haptics_footer">Toutes les vibrations de Pebbles, sur ce téléphone.</string>
@@ -555,7 +565,7 @@
     <string name="pebble_detail_edit">Modifier</string>
     <string name="pebble_detail_load_error">Impossible de charger ce pebble.</string>
     <string name="pebble_detail_retry">Réessayer</string>
-    <string name="pebble_share_a11y">Partager ce galet</string>
+    <string name="pebble_share">Partager</string>
     <!-- Per-grade privacy labels + icon a11y (M51) -->
     <string name="visibility_secret">Secret</string>
     <string name="visibility_private">Connexions</string>
@@ -599,9 +609,9 @@
     <!-- Optional section (collection). -->
     <string name="create_optional_header">Facultatif</string>
     <!-- Valence polarity + size-group labels (3×3 picker). -->
-    <string name="valence_highlight">Temps fort</string>
+    <string name="valence_highlight">Positif</string>
     <string name="valence_neutral">Neutre</string>
-    <string name="valence_lowlight">Creux</string>
+    <string name="valence_lowlight">Négatif</string>
     <string name="valence_group_small_name">Évènement du jour</string>
     <string name="valence_group_medium_name">Évènement de la semaine</string>
     <string name="valence_group_large_name">Évènement du mois</string>
@@ -618,28 +628,15 @@
     <string name="valence_ghost_prompt">Glisse ou touche pour choisir</string>
     <string name="valence_help_link">Comment lire ceci</string>
     <string name="valence_help_line_1">Deux questions, un galet.</string>
-    <string name="valence_help_line_2">De gauche à droite : creux, neutre, temps fort.</string>
+    <string name="valence_help_line_2">De gauche à droite : négatif, neutre, positif.</string>
     <string name="valence_help_line_3">De bas en haut : a-t-il rempli ta journée, ta semaine, ton mois ? Plus grand le moment, plus gros le galet.</string>
     <string name="valence_help_line_4">Pas de mauvais galet. Tu pourras le changer.</string>
     <string name="valence_help_got_it">Compris</string>
     <string name="emotion_load_error">Impossible de charger les émotions</string>
     <string name="complete_after_save">Moment enregistré · 3 questions pour en faire un galet</string>
     <!-- The held card (#1135) -->
-    <string name="card_turn">Retourner</string>
-    <string name="card_turn_to_pebble">Galet</string>
-    <string name="card_turn_to_moment">Moment</string>
-    <string name="card_turn_action_to_pebble">Retourner vers ton galet</string>
-    <string name="card_turn_action_to_moment">Retourner vers le moment</string>
-    <string name="card_verso_heading">Ton galet</string>
-    <!-- The verso's lockup, read once: the heading, the valence word, its span ("Your pebble. Highlight of my month"). -->
-    <string name="card_verso_heading_a11y">%1$s. %2$s %3$s</string>
-    <!-- The recto's dateline read with the emotion, so the emotion follows the date. -->
-    <string name="card_dateline_emotion_a11y">%1$s. %2$s</string>
-    <string name="card_domains_a11y">Domaines de vie : %1$s</string>
     <string name="card_collections_a11y">Collections : %1$s</string>
-    <string name="bare_place_kicker">Pas encore un galet</string>
     <string name="bare_place_started">Tu avais commencé</string>
-    <string name="bare_place_body">Sa carte s\'imprimera ici quand tu diras ce qu\'il a compté : un sentiment et son poids, les parts de ta vie qu\'il a touchées, qui était là.</string>
     <!-- Karma-earned flash (D9). -->
     <string name="karma_flash_amount">+%1$d karma</string>
     <string name="karma_flash_a11y">%1$d karma gagné, %2$s</string>
@@ -918,7 +915,6 @@
     <string name="richer_who_can_see">Qui peut le voir</string>
     <string name="richer_add_words">Ajouter quelques mots</string>
     <string name="richer_words_karma">+1 karma</string>
-    <string name="richer_done">Terminé</string>
     <string name="richer_record_another">En enregistrer un autre</string>
     <string name="crisis_intro">Si tu es en danger ou que tu penses à te faire du mal, appelle maintenant. Ces lignes sont gratuites et confidentielles.</string>
     <string name="crisis_country">Pays</string>
@@ -1052,6 +1048,10 @@
         <item quantity="many">&amp; %1$s autres</item>
     </plurals>
     <string name="path_spine_still">calme</string>
+    <string name="path_calendar_join">%1$s, %2$s</string>
+    <string name="path_calendar_a11y">Les jours de la semaine</string>
+    <!-- Lu par TalkBack « Appuyez deux fois pour aller à ce jour » ; iOS dit « Va à ce jour ». -->
+    <string name="path_calendar_hint">aller à ce jour</string>
     <string name="path_spine_untitled">sans titre</string>
     <string name="path_spine_photo_unavailable">photo indisponible</string>
     <string name="path_spine_week_ends">la %1$s semaine s\'arrête ici</string>
@@ -1126,7 +1126,7 @@
     <string name="achievements_ceremony_domains_title">Tous les domaines</string>
     <string name="achievements_ceremony_domains_body">Chaque part de ta vie a son galet.</string>
     <string name="achievements_ceremony_six_firsts_title">Les six premières fois</string>
-    <string name="achievements_ceremony_six_firsts_body">Petit, moyen et grand ; creux, neutre et temps fort.</string>
+    <string name="achievements_ceremony_six_firsts_body">Petit, moyen et grand ; négatif, neutre et positif.</string>
     <string name="achievements_ceremony_error">Impossible d\'ouvrir la cérémonie. Réessaie.</string>
     <string name="achievements_error_title">Impossible de charger tes succès</string>
     <string name="achievements_error_body">Vérifie ta connexion et réessaie.</string>
@@ -1253,4 +1253,44 @@
     <string name="voice_remove_confirm">Retirer</string>
     <string name="voice_save_error_uploading">La voix est encore en cours d\'envoi.</string>
     <string name="voice_save_error_failed">L\'envoi de la voix a échoué. Réessaie ou retire-la.</string>
+    <string name="path_objects_name_classic">Carte</string>
+    <string name="path_objects_name_instant">Instantané</string>
+    <string name="path_objects_name_old_print">Vieux tirage</string>
+    <string name="path_objects_name_tag">Étiquette</string>
+    <string name="path_objects_name_telegram">Télégramme</string>
+    <string name="path_objects_name_cassette">Cassette</string>
+    <string name="path_objects_pick_classic">Classique</string>
+    <string name="path_objects_pick_instant">Instantané</string>
+    <string name="path_objects_pick_old_print">Vieux tirage</string>
+    <string name="path_objects_pick_tag">Étiquette</string>
+    <string name="path_objects_pick_telegram">Télégramme</string>
+    <string name="path_objects_pick_cassette">Cassette</string>
+    <string name="path_objects_its_card">Sa carte</string>
+    <string name="path_objects_pick_subtitle">Choisissez l\'allure de ce moment.</string>
+    <string name="path_objects_looks_good">C\'est bon</string>
+    <string name="path_objects_card_save_error">La carte n\'a pas été enregistrée.</string>
+    <string name="path_objects_card_row">Carte</string>
+    <string name="path_objects_change_card">Changer de carte</string>
+    <string name="path_objects_telegram_header">Télégramme</string>
+    <string name="path_objects_telegram_words">Mots</string>
+    <string name="path_objects_telegram_filed_on">Déposé le</string>
+    <string name="path_objects_telegram_at">À</string>
+    <string name="path_objects_telegram_to">Destinataire</string>
+    <string name="path_objects_speech_date_time">%1$s à %2$s</string>
+    <string name="pebble_block_label_emotion">Émotion</string>
+    <string name="pebble_block_label_domains">Domaines</string>
+    <string name="pebble_block_label_polarity">Polarité</string>
+    <string name="pebble_block_label_intensity">Intensité</string>
+    <string name="pebble_block_polarity_highlight">positif</string>
+    <string name="pebble_block_polarity_neutral">neutre</string>
+    <string name="pebble_block_polarity_lowlight">négatif</string>
+    <string name="pebble_block_intensity_small">du jour</string>
+    <string name="pebble_block_intensity_medium">de la semaine</string>
+    <string name="pebble_block_intensity_large">du mois</string>
+    <string name="pebble_block_ask_emotion">laquelle ?</string>
+    <string name="pebble_block_ask_domains">lesquels ?</string>
+    <string name="pebble_block_ask_polarity">quel sens ?</string>
+    <string name="pebble_block_ask_intensity">de quand ?</string>
+    <string name="pebble_block_ask_stone">Une pierre</string>
+    <string name="pebble_block_announce">Ton galet</string>
 </resources>

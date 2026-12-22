@@ -59,6 +59,13 @@ sealed interface DataError {
     ) : DataError
 }
 
+/**
+ * The server answered, and refused the write: nothing it names was stored. [Network] and [Unknown] may be a
+ * lost answer to a write that landed.
+ */
+fun DataError.storedNothing(): Boolean =
+    this is DataError.Conflict || this is DataError.NotFound || this is DataError.Unauthorized || this is DataError.Quota
+
 /** The one named condition that is a product limit rather than a conflict. */
 private const val MEDIA_QUOTA_EXCEEDED = "media_quota_exceeded"
 

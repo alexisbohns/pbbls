@@ -11,24 +11,31 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.R
+import app.pbbls.android.SpineFixtureObjects
 import app.pbbls.android.SpineFixtureWeek
 import app.pbbls.android.core.common.JourneyTags
 import app.pbbls.android.core.designsystem.PebblesTheme
-import app.pbbls.android.core.model.CardFace
+import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.ui.render.stone.StoneMotion
+import app.pbbls.android.features.path.spine.SpineLayout.CARD_ANCHOR
+import app.pbbls.android.features.path.spine.logic.SpineWeekBuilder
 import app.pbbls.android.testing.PIXEL_TEST_SDK
+import app.pbbls.android.testing.UiFixtures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -38,6 +45,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.ZoneId
 
 /** A Sunday moment of the fixture: its stone is a screen and a half below the week's line. */
 private const val SUNDAY_NAME = "Grandma’s call went quiet"
@@ -60,8 +68,7 @@ private const val SETTLE_POLL_MS = 50L
  * and the sheen holds for `STILL_TOUCH_MS`, then release. The stone rasterises for real
  * (Robolectric's native graphics) and the test reads it twice: touched, then released.
  *
- * And the face a press opens (pebble card spec §Behaviour): a pebble's stone opens the
- * verso, its card the recto, and a bare moment's stone the recto, as it has no verso.
+ * And what a press opens: a moment's stone opens it at once, as its card does, pebble or bare.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w390dp-h800dp-xhdpi", sdk = [PIXEL_TEST_SDK])
@@ -86,7 +93,7 @@ class SpineWeekTest {
                             soulsById = SpineFixtureWeek.soulsById,
                             paletteFor = SpineFixtureWeek.palettes,
                             aspect = null,
-                            onOpen = { _, _ -> },
+                            onOpen = {},
                             onRequestDelete = {},
                             wrap = SpineFixtureWeek.wrap(live = false),
                             lookups = SpineFixtureWeek.lookups,
@@ -125,35 +132,31 @@ class SpineWeekTest {
     }
 
     @Test
-    fun `a pebble's stone opens the verso`() {
-        val opened = openedBy(FLAG_MARCH, stone = true)
-        assertEquals(FLAG_MARCH to CardFace.VERSO, opened)
+    fun `a pebble's stone opens it at once, as its card does`() {
+        assertEquals(FLAG_MARCH, openedBy(FLAG_MARCH, stone = true))
     }
 
     @Test
-    fun `a pebble's card opens the recto`() {
-        val opened = openedBy(FLAG_MARCH, stone = false)
-        assertEquals(FLAG_MARCH to CardFace.RECTO, opened)
+    fun `a pebble's card opens it`() {
+        assertEquals(FLAG_MARCH, openedBy(FLAG_MARCH, stone = false))
     }
 
     @Test
-    fun `a bare moment's stone opens the recto, as it has no verso`() {
-        val opened = openedBy(BAKERY, stone = true)
-        assertEquals(BAKERY to CardFace.RECTO, opened)
+    fun `a bare moment's stone opens it at once`() {
+        assertEquals(BAKERY, openedBy(BAKERY, stone = true))
     }
 
     /**
-     * Presses [name]'s stone, or its card or entry, at full motion, and returns what the
-     * week opened, as (name, face). The stone opens once its dip has landed, on the
-     * composition's clock.
+     * Presses [name]'s stone, or its card or entry, at full motion, and returns the name of what the
+     * week opened. The composition's clock is held: nothing may wait on it.
      */
     private fun openedBy(
         name: String,
         stone: Boolean,
-    ): Pair<String?, CardFace>? {
+    ): String? {
         val context = ApplicationProvider.getApplicationContext<Application>()
         Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
-        var opened: Pair<String?, CardFace>? = null
+        var opened: String? = null
         compose.setContent {
             PebblesTheme {
                 Surface(color = PebblesTheme.spine.colors.ground) {
@@ -165,7 +168,7 @@ class SpineWeekTest {
                             soulsById = SpineFixtureWeek.soulsById,
                             paletteFor = SpineFixtureWeek.palettes,
                             aspect = null,
-                            onOpen = { moment, face -> opened = moment.name to face },
+                            onOpen = { moment -> opened = moment.name },
                             onRequestDelete = {},
                             wrap = SpineFixtureWeek.wrap(live = false),
                             lookups = SpineFixtureWeek.lookups,
@@ -186,9 +189,9 @@ class SpineWeekTest {
                 named and hasClickAction() and !hasTestTag(JourneyTags.PATH_PEBBLE_STONE)
             }
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(target)
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
         compose.onNode(target).performClick()
-        compose.mainClock.advanceTimeBy(StoneMotion.OPEN_DELAY_MS + 100)
-        settle()
         return opened
     }
 
@@ -231,5 +234,102 @@ class SpineWeekTest {
             }
         }
         return changed
+    }
+
+    private val objectsWeek = SpineFixtureObjects.entry
+
+    private fun items(): WeekItems {
+        val week = SpineWeekBuilder.build(objectsWeek, SpineFixtureWeek.zone, SpineFixtureWeek.today)
+        return WeekItems(week, hasTiles = false, empty = false)
+    }
+
+    private fun WeekItems.row(n: Int): WeekRow.Pebble =
+        rows.filterIsInstance<WeekRow.Pebble>().first {
+            it.moment.id ==
+                "spine-fixture-%02d".format(n)
+        }
+
+    @Test
+    fun `a moment's row is reused by the object it draws`() {
+        val items = items()
+        // 5 and 10 draw a cassette (a voice), 6 a stored tag, 3 a stored classic with no photo: the text line.
+        assertEquals("cassette", items.row(5).contentType)
+        assertEquals(items.row(5).contentType, items.row(10).contentType)
+        assertTrue(items.row(5).contentType != items.row(6).contentType)
+        assertEquals("tag", items.row(6).contentType)
+        assertEquals(TEXT_LINE, items.row(3).contentType)
+        assertTrue(items.row(3).contentType != items.row(5).contentType)
+        // Every other row is its class.
+        assertEquals(
+            WeekRow.Mouth::class,
+            items.rows
+                .filterIsInstance<WeekRow.Mouth>()
+                .first()
+                .contentType,
+        )
+    }
+
+    /** C18: an object with no photo has its stone placed as an object, not as a text line. */
+    @Test
+    fun `a bare moment's stone sits at the card anchor, a text line's at its own`() {
+        val bare = UiFixtures.pathMoment(id = "bare", name = "Bread", pebble = null)
+        val base = UiFixtures.pathMoment(id = "classic", name = "Rent")
+        val text = base.copy(pebble = base.pebble?.copy(skin = "classic"))
+        assertEquals(CARD_ANCHOR, stoneAnchor(bare))
+        assertTrue("the text line anchors at 0.6 of its name", stoneAnchor(text) != CARD_ANCHOR)
+
+        fun stoneCentre(moment: PathMoment): Dp {
+            compose.setContent {
+                PebblesTheme {
+                    Box(Modifier.size(390.dp, 400.dp)) {
+                        SpinePebble(
+                            moment = moment,
+                            palette = null,
+                            soulsById = emptyMap(),
+                            personsOrder = emptyList(),
+                            aspect = null,
+                            column = 290.dp,
+                            zone = ZoneId.of("UTC"),
+                            pressRequests = StonePressRequests(),
+                            onOpen = {},
+                            onRequestDelete = {},
+                            hapticsOn = { false },
+                        )
+                    }
+                }
+            }
+            val row = compose.onNodeWithTag(JourneyTags.PATH_PEBBLE_ROW).getUnclippedBoundsInRoot()
+            val stone = compose.onNodeWithTag(JourneyTags.PATH_PEBBLE_STONE).getUnclippedBoundsInRoot()
+            return (stone.top + stone.bottom) / 2 - row.top
+        }
+        assertEquals(CARD_ANCHOR.value, stoneCentre(bare).value, 0.5f)
+    }
+
+    @Test
+    fun `a text line's stone sits at its own anchor`() {
+        val base = UiFixtures.pathMoment(id = "classic", name = "Rent")
+        val text = base.copy(pebble = base.pebble?.copy(skin = "classic"))
+        compose.setContent {
+            PebblesTheme {
+                Box(Modifier.size(390.dp, 400.dp)) {
+                    SpinePebble(
+                        moment = text,
+                        palette = null,
+                        soulsById = emptyMap(),
+                        personsOrder = emptyList(),
+                        aspect = null,
+                        column = 290.dp,
+                        zone = ZoneId.of("UTC"),
+                        pressRequests = StonePressRequests(),
+                        onOpen = {},
+                        onRequestDelete = {},
+                        hapticsOn = { false },
+                    )
+                }
+            }
+        }
+        val row = compose.onNodeWithTag(JourneyTags.PATH_PEBBLE_ROW).getUnclippedBoundsInRoot()
+        val stone = compose.onNodeWithTag(JourneyTags.PATH_PEBBLE_STONE).getUnclippedBoundsInRoot()
+        assertEquals(stoneAnchor(text).value, ((stone.top + stone.bottom) / 2 - row.top).value, 0.5f)
     }
 }

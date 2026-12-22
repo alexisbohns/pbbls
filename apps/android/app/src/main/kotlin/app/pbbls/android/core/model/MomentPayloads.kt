@@ -101,7 +101,8 @@ data class VoiceSavePayload(
  * [momentId]. A key left null is omitted from the JSON, and the server keeps
  * what it is not sent; an empty list clears. [from] sends every key so a first
  * completion ends up exactly as answered; [edit] omits a set the user left as
- * prefilled. `new_souls`, `new_collections` and `cards` are never sent (A-6).
+ * prefilled. `new_souls`, `new_collections` and `cards` are never sent (A-6). [skin] rides the first completion
+ * (the proposal) and the picker's second call ([skinOnly]); neither [from] nor [edit] sets it.
  */
 @Serializable
 data class PebbleCompletePayload(
@@ -118,8 +119,16 @@ data class PebbleCompletePayload(
     val soulIds: List<String>? = null,
     @SerialName("collection_ids")
     val collectionIds: List<String>? = null,
+    /** A card model's slug from `MomentObjects`; absent means keep (iOS `CompletePebblePayload.skin`). */
+    val skin: String? = null,
 ) {
     companion object {
+        /** The picker's second call: `moment_id` and `skin` alone, so nothing else of the pebble is touched. */
+        fun skinOnly(
+            momentId: String,
+            skin: String,
+        ): PebbleCompletePayload = PebbleCompletePayload(momentId, skin = skin)
+
         /** A first completion: every key, so the join tables end up exactly as answered. */
         fun from(
             momentId: String,
