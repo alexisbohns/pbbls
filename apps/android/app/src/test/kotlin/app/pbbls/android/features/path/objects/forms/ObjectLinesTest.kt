@@ -3,8 +3,6 @@ package app.pbbls.android.features.path.objects.forms
 import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -259,72 +257,6 @@ class ObjectLinesTest {
             }
         }
         assertTrue("the fallback face is taller than the mono's line, or this proves nothing", taller > 0)
-    }
-
-    private var rowAsk by mutableStateOf(Triple("11/07/2026", 9f, true))
-
-    private fun showRow() {
-        compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1f)) {
-                val (text, size, bounded) = rowAsk
-                val shown = remember { ShownLines() }
-                // As the telegram's grid: a row sized by what its cells' intrinsic height says, before any layout.
-                Row(Modifier.testTag("row").width(300.dp).height(IntrinsicSize.Min)) {
-                    Text(
-                        text,
-                        modifier =
-                            Modifier.let {
-                                if (bounded) it.boundedLines(shown, 1.28f, ObjectType.MONO_ASCENT, oneLineAt = size.sp) else it
-                            },
-                        style =
-                            ObjectType.mono(size.sp, 400).merge(
-                                TextStyle(
-                                    lineHeight = 1.28f.em,
-                                    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
-                                ),
-                            ),
-                        maxLines = 1,
-                        color = Color.Black,
-                        onTextLayout = { shown.result = it },
-                    )
-                }
-            }
-        }
-    }
-
-    private fun rowHeight(
-        text: String,
-        size: Float,
-        bounded: Boolean,
-    ): Int {
-        rowAsk = Triple(text, size, bounded)
-        compose.waitForIdle()
-        val box = compose.onNodeWithTag("row").getBoundsInRoot()
-        return Math.round((box.bottom.value - box.top.value) * compose.density.density)
-    }
-
-    @Test
-    fun `a bounded one-line text under an intrinsic row keeps the row's height in Latin, whatever it was laid out at before`() {
-        showRow()
-        val sizes = listOf(14.2f, 5.3f, 12.2f, 6.7f, 15.9f, 8.4f, 9.4f, 7.9f, 13.7f)
-        val free = sizes.associateWith { rowHeight("11/07/2026", it, bounded = false) }
-        // Each bounded size follows a layout at another one: the row is asked its height before the text is laid out again.
-        for (size in sizes) assertEquals("$size sp", free.getValue(size), rowHeight("11/07/2026", size, bounded = true))
-    }
-
-    @Test
-    fun `a bounded one-line text in a taller face keeps the row to its line, in the first layout and the next`() {
-        showRow()
-        var taller = 0
-        for (text in listOf("၁၁/၀၇/၂၀၂၆", "١١‏/٧‏/٢٠٢٦", "11/07/2026", "２０２６年７月１１日")) {
-            for (size in listOf(9.4f, 6.7f, 12.2f)) {
-                val free = rowHeight(text, size, bounded = false)
-                val line = Math.ceil(1.28 * size * compose.density.density).toInt()
-                assertEquals("$text at $size sp", minOf(free, line), rowHeight(text, size, bounded = true))
-                if (free > line) taller++
-            }
-        }
-        assertTrue("a fallback face is taller than the line, or this proves nothing", taller > 0)
     }
 
     private companion object {

@@ -14,8 +14,6 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.isSpecified
 import app.pbbls.android.core.designsystem.objects.ObjectType
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -43,24 +41,19 @@ class ShownLines {
  *
  * [lineHeight] and [ascent] are the object's own font's, as multiples of its size ([ObjectType.HAND_ASCENT] and
  * [ObjectType.CAPS_ASCENT] for the ascents).
- *
- * A text of one line that sits under an intrinsic size (a row of cells sized by `IntrinsicSize.Min`) passes [oneLineAt],
- * the size it is asked at: the parent's question comes before any layout, so its answer is held to one line of that size.
  */
 fun Modifier.boundedLines(
     shown: ShownLines,
     lineHeight: Float,
     ascent: Float,
-    oneLineAt: TextUnit = TextUnit.Unspecified,
-): Modifier = this then BoundedLinesElement(shown, lineHeight, ascent, oneLineAt)
+): Modifier = this then BoundedLinesElement(shown, lineHeight, ascent)
 
 /**
  * [boundedLines] for a date left on the system monospace's own line (no line height set): each line is
  * [ObjectType.monoLine] tall, [ObjectType.MONO_ASCENT] is where its first baseline lies. The dates follow the phone's
  * locale, and Arabic, Persian, Japanese or Burmese digits fall to a taller face.
  */
-fun Modifier.boundedMonoLines(shown: ShownLines): Modifier =
-    this then BoundedLinesElement(shown, NATURAL, ObjectType.MONO_ASCENT, TextUnit.Unspecified)
+fun Modifier.boundedMonoLines(shown: ShownLines): Modifier = this then BoundedLinesElement(shown, NATURAL, ObjectType.MONO_ASCENT)
 
 /** A line height of 0 stands for the system mono's own line, which [ObjectType.monoLine] measures. */
 private const val NATURAL = 0f
@@ -69,15 +62,13 @@ private data class BoundedLinesElement(
     val shown: ShownLines,
     val lineHeight: Float,
     val ascent: Float,
-    val oneLineAt: TextUnit,
 ) : ModifierNodeElement<BoundedLinesNode>() {
-    override fun create() = BoundedLinesNode(shown, lineHeight, ascent, oneLineAt)
+    override fun create() = BoundedLinesNode(shown, lineHeight, ascent)
 
     override fun update(node: BoundedLinesNode) {
         node.shown = shown
         node.lineHeight = lineHeight
         node.ascent = ascent
-        node.oneLineAt = oneLineAt
     }
 
     override fun InspectorInfo.inspectableProperties() {
@@ -89,7 +80,6 @@ private class BoundedLinesNode(
     var shown: ShownLines,
     var lineHeight: Float,
     var ascent: Float,
-    var oneLineAt: TextUnit,
 ) : Modifier.Node(),
     LayoutModifierNode {
     private fun lineOf(size: Float): Int = if (lineHeight == NATURAL) ObjectType.monoLine(size) else ceil(lineHeight * size).toInt()
@@ -125,23 +115,19 @@ private class BoundedLinesNode(
         return layout(placeable.width, height, baselines) { placeable.place(0, -lift) }
     }
 
-    /**
-     * What a parent asks before the text is laid out (a row sized by `IntrinsicSize.Min`) is answered without
-     * [ShownLines], whose result is the last layout's, at some other width or size: the text's own height, held to
-     * one line at [oneLineAt] when the caller says the text is one.
+    /*
+     * The intrinsic heights are the text's own. They are still overridden: Compose's default would answer them by running
+     * [measure], which reads [ShownLines]'s result from the last layout, at some other width or size.
      */
-    private fun IntrinsicMeasureScope.capped(height: Int): Int =
-        if (oneLineAt.isSpecified) minOf(height, lineOf(oneLineAt.toPx())) else height
-
     override fun IntrinsicMeasureScope.minIntrinsicHeight(
         measurable: IntrinsicMeasurable,
         width: Int,
-    ): Int = capped(measurable.minIntrinsicHeight(width))
+    ): Int = measurable.minIntrinsicHeight(width)
 
     override fun IntrinsicMeasureScope.maxIntrinsicHeight(
         measurable: IntrinsicMeasurable,
         width: Int,
-    ): Int = capped(measurable.maxIntrinsicHeight(width))
+    ): Int = measurable.maxIntrinsicHeight(width)
 
     override fun IntrinsicMeasureScope.minIntrinsicWidth(
         measurable: IntrinsicMeasurable,

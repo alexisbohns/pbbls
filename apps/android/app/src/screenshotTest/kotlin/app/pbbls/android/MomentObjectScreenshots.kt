@@ -167,6 +167,42 @@ fun TagEdgeCases() {
     }
 }
 
+private val telegram: MomentObject = requireNotNull(MomentObjectDrawings.of(MomentObjects.TELEGRAM))
+
+/** The telegram's forms: a moment of words, the longest message, a title and a short note with three people, before it is a pebble. */
+@PreviewTest
+@Preview(name = "paper", showBackground = true)
+@Preview(name = "night", showBackground = true, uiMode = UI_MODE_NIGHT_YES)
+@PreviewFrench
+@Composable
+fun TelegramForms() {
+    PebblesTheme {
+        Column {
+            ObjectPreview(telegram, ObjectFixtures.noPhotoWords())
+            ObjectPreview(telegram, ObjectFixtures.longest(null))
+            ObjectPreview(telegram, ObjectFixtures.words(1, "Il a dit oui", "Rendez-vous dimanche. Ça stop!", souls = 3))
+            ObjectPreview(telegram, ObjectFixtures.noPhotoWords(pebble = false))
+        }
+    }
+}
+
+/** The telegram's edges: a one-letter title, a title and no note, a title of Hebrew, one very long word, and the form opened. */
+@PreviewTest
+@Preview(name = "paper", showBackground = true)
+@Preview(name = "night", showBackground = true, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun TelegramEdgeCases() {
+    PebblesTheme {
+        Column {
+            ObjectPreview(telegram, ObjectFixtures.words(2, "A", "Rendez-vous dimanche.", souls = 1))
+            ObjectPreview(telegram, ObjectFixtures.words(3, "Une nuit sans sommeil", null, souls = 2))
+            ObjectPreview(telegram, ObjectFixtures.words(5, "לילה בלי שינה", "עדיין ער. ספרתי נשימות", souls = 2))
+            ObjectPreview(telegram, ObjectFixtures.words(4, "W".repeat(60), "Z".repeat(160), souls = 0))
+            ObjectPreview(telegram, ObjectFixtures.noPhotoWords(), MomentObjectForm.OPENED)
+        }
+    }
+}
+
 /** The pebble's forms (the ink stamp, the postmark, the laid stone), on paper and on kraft, as the lab's Forms section draws them. */
 @PreviewTest
 @Preview(name = "paper", showBackground = true)

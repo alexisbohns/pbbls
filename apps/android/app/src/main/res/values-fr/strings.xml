@@ -1259,5 +1259,10 @@
     <string name="path_objects_name_tag">Étiquette</string>
     <string name="path_objects_name_telegram">Télégramme</string>
     <string name="path_objects_name_cassette">Cassette</string>
+    <string name="path_objects_telegram_header">Télégramme</string>
+    <string name="path_objects_telegram_words">Mots</string>
+    <string name="path_objects_telegram_filed_on">Déposé le</string>
+    <string name="path_objects_telegram_at">À</string>
+    <string name="path_objects_telegram_to">Destinataire</string>
     <string name="path_objects_speech_date_time">%1$s à %2$s</string>
 </resources>
