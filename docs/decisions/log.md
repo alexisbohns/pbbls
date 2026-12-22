@@ -2242,3 +2242,14 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** Web still says the old words until its own issue. The stones' material names (gem, river pebble, lava stone; `path_spine_stone_*`) are not polarity words and stay.
 - **Supersedes / Superseded-by:** none.
 - **Refs:** #1814, `docs/superpowers/specs/2026-12-20-android-moment-objects-design.md`.
+
+## 2026-12-22 — Android's opened page carries its date in a Material 3 top app bar (#1814)
+
+- **Status:** taken
+- **Scope:** android
+- **Context:** iOS moved the moment's date between two Liquid Glass buttons, back and ⋯ (#1810), and took the dateline off the card. Android's page had a top bar with an empty title and a share button of its own.
+- **Decision:** A stock `CenterAlignedTopAppBar`, the date as its title, back and ⋯ as icon buttons, and Share inside ⋯ as on iOS. The page under it is iOS's order and block: sharing, note, voice, collections, pebble block. The card prints no dateline.
+- **Why:** Platform-native chrome. Liquid Glass has no Android equivalent.
+- **Consequences:** The header looks different on the two phones by design; the order, the words and the block do not. The bar grows with the font so two lines of date are never cut.
+- **Supersedes / Superseded-by:** none.
+- **Refs:** #1814, `docs/superpowers/specs/2026-12-20-android-moment-objects-design.md`.
