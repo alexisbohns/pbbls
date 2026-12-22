@@ -34,11 +34,6 @@ import app.pbbls.android.features.path.objects.MomentObject
 import app.pbbls.android.features.path.objects.MomentObjectDrawings
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
 
-/** Between the object and the blocks under it (iOS `CardLayout.blocksGap`). */
-private val BLOCKS_GAP = 20.dp
-
-/** Under the bare page's last block. */
-private val PAGE_FOOT = 24.dp
 private val VOICE_GAP = 16.dp
 private val PLACE_GAP = 28.dp
 private val PLACE_PAD_H = 20.dp
@@ -161,7 +156,8 @@ internal fun BareMomentBlocks(
  * @param objectModifier goes on the object: the flight's shared bounds.
  * @param bare whether the bare object and blocks are on the page.
  * @param print the print under way; null at rest.
- * @param wordsOnCard the pebble's side carries the words on its card (`classic`).
+ * @param blocksModifier goes on the bare blocks: the page's chrome.
+ * @param marked the pebble's object takes a mark (`classic` does not).
  * @param sealed the pebble's object (`classic`: its card), its mark landed as far as it is told.
  * @param pebbleBlocks what the pebble's page prints under its object.
  */
@@ -180,7 +176,8 @@ internal fun BareMomentPage(
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
     bare: Boolean = true,
     print: MarkPrintState? = null,
-    wordsOnCard: Boolean = false,
+    blocksModifier: Modifier = Modifier,
+    marked: Boolean = true,
     sealed: (@Composable (markLanding: Float) -> Unit)? = null,
     pebbleBlocks: (@Composable () -> Unit)? = null,
 ) {
@@ -212,7 +209,7 @@ internal fun BareMomentPage(
                         hasDraft = hasDraft,
                         onAddWords = onAddWords,
                         voice = voice,
-                        modifier = Modifier.padding(top = BLOCKS_GAP, bottom = PAGE_FOOT),
+                        modifier = blocksModifier.padding(top = CardLayout.BLOCKS_GAP, bottom = CardLayout.PAGE_FOOT),
                     )
                 }
             } else {
@@ -220,7 +217,7 @@ internal fun BareMomentPage(
             },
         pebbleBlocks = pebbleBlocks,
         modifier = modifier,
-        wordsOnCard = wordsOnCard,
+        marked = marked,
     )
 }
 

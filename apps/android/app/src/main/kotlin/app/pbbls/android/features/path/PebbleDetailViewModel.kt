@@ -17,12 +17,17 @@ import app.pbbls.android.core.data.voice.VoicePlayer
 import app.pbbls.android.core.model.MomentDeleteChoice
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.PathMoment
+import app.pbbls.android.di.DefaultDispatcher
 import app.pbbls.android.features.path.objects.choosing.CardChoiceModel
 import app.pbbls.android.features.path.objects.choosing.CardChoicePhase
 import app.pbbls.android.features.path.objects.choosing.CardChoiceState
 import app.pbbls.android.features.path.objects.choosing.settleRatio
+import app.pbbls.android.features.path.objects.forms.ObjectGrainTiles
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
+import app.pbbls.android.features.path.objects.logic.MomentObjects
+import app.pbbls.android.features.path.objects.logic.ObjectGrain
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -31,9 +36,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 private const val TAG = "pebble-detail"
+
+/** How long a page waits for its grain tiles, as the Path does for its first weeks. */
+private const val GRAIN_WAIT_MS = 300L
 
 sealed interface PebbleDetailUiState {
     data object Loading : PebbleDetailUiState
@@ -113,6 +122,8 @@ class PebbleDetailViewModel
         private val pathChanges: PathChanges,
         /** The moment the Path pressed to open this page, drawn while the page loads ([PathSeeds]). */
         private val seeds: PathSeeds,
+        /** The grain tiles the page draws are made here, off the main thread. */
+        @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
     ) : ViewModel() {
         /** The page's one player: the voice is only ever listened to here. */
         val player: VoicePlayer = machines.player(viewModelScope)
@@ -275,7 +286,22 @@ class PebbleDetailViewModel
                         if (!isLoaded) hasFailed = true
                     },
                 )
+            detail?.let { warmGrains(it) }
             publish()
+        }
+
+        /**
+         * Makes the tiles [moment]'s page draws before it draws them: its object's and, for a pebble, the block's. A page
+         * opened before the Path has loaded would otherwise make them on the main thread. A slow warm-up is not waited
+         * for past the cap.
+         */
+        private suspend fun warmGrains(moment: MomentDetail) {
+            val warmUp =
+                viewModelScope.launch(defaultDispatcher) {
+                    val model = MomentObjects.resolve(moment.pebble?.skin, { MomentObjectSnapshot.from(moment, null) })
+                    ObjectGrainTiles.prewarm(if (moment.pebble == null) model.grains else model.grains + ObjectGrain.FIBRE)
+                }
+            withTimeoutOrNull(GRAIN_WAIT_MS) { warmUp.join() }
         }
 
         private fun publish() {

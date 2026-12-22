@@ -26,7 +26,9 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -44,6 +46,7 @@ import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.ui.LocalSharedTransitionScope
+import app.pbbls.android.features.path.card.PEBBLE_CARD_TAG
 import app.pbbls.android.features.path.card.TURN_MS
 import app.pbbls.android.features.path.objects.MomentObject
 import app.pbbls.android.features.path.objects.MomentObjectContext
@@ -360,7 +363,8 @@ class HeldObjectLoadTest {
         compose.mainClock.advanceTimeByFrame()
         // Past the half: the verso is in front and the band speaks; the card has not landed.
         compose.mainClock.advanceTimeBy(TURN_MS * 3L / 4)
-        val band = hasContentDescription("Birthdays", substring = true)
+        // The card's own: the page lists the collections under it too, until the turn goes.
+        val band = hasContentDescription("Birthdays", substring = true) and hasAnyAncestor(hasTestTag(PEBBLE_CARD_TAG))
         val during = compose.onNode(band).getUnclippedBoundsInRoot().top
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()

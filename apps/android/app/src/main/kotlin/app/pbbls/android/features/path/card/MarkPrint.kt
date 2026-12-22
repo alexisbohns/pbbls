@@ -35,7 +35,7 @@ internal const val MARK_PRINT_TAG = "mark_print"
  * read in a layer or a measure, so a frame recomposes nothing but what draws the landing mark.
  *
  * @param state the print under way; null at rest.
- * @param wordsOnCard the pebble's side carries the words on its card (`classic`): the bare ones leave as it arrives.
+ * @param marked the pebble's object takes a mark: one that takes none (`classic`) is not recomposed by every frame.
  */
 @Composable
 internal fun MarkPrint(
@@ -45,12 +45,11 @@ internal fun MarkPrint(
     bareBlocks: (@Composable () -> Unit)?,
     pebbleBlocks: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
-    wordsOnCard: Boolean = false,
+    marked: Boolean = true,
 ) {
-    val ramps = { state?.let { PrintRamps.at(it.progress, it.crossfade, wordsOnCard) } }
-    // `classic` carries no mark: held at 1, so its card is not recomposed by every frame.
-    val landing by remember(state, wordsOnCard) {
-        derivedStateOf { if (state == null || state.crossfade || wordsOnCard) 1f else MarkPrintMotion.mark(state.progress) }
+    val ramps = { state?.let { PrintRamps.at(it.progress, it.crossfade) } }
+    val landing by remember(state, marked) {
+        derivedStateOf { if (state == null || state.crossfade || !marked) 1f else MarkPrintMotion.mark(state.progress) }
     }
     Column(modifier.fillMaxWidth().then(if (state == null) Modifier else Modifier.printing(state))) {
         PrintSlot({ ramps()?.objects ?: 1f }) {
@@ -90,33 +89,25 @@ private fun Modifier.printing(state: MarkPrintState): Modifier =
  * The unsealed object is drawn at `1 - objects`, the sealed one at `objects`.
  *
  * A crossfade runs the objects and both slots on the whole timeline, only the blocks by halves, so an object is always
- * shown. Where the card carries the words ([at]'s `wordsOnCard`), they never show twice: the bare blocks leave whole in
- * the swap's first half, and the card's leaf ([leafAlpha]) comes only once they are gone, the card itself crossfading in
- * all along.
+ * shown. The words are in the blocks on both sides and on no card, and the blocks go by halves: they never show twice.
  */
 internal data class PrintRamps(
     val objects: Float,
     val blocks: Float,
     val bareAlpha: Float,
     val pebbleAlpha: Float,
-    val leafAlpha: Float,
 ) {
     companion object {
         fun at(
             t: Float,
             crossfade: Boolean,
-            wordsOnCard: Boolean,
-        ): PrintRamps {
-            val objects = if (crossfade) t else MarkPrintMotion.swap(t)
-            val bareOut = if (crossfade) MarkPrintMotion.firstHalf(t) else MarkPrintMotion.bareBlocksOut(t)
-            return PrintRamps(
-                objects = objects,
+        ): PrintRamps =
+            PrintRamps(
+                objects = if (crossfade) t else MarkPrintMotion.swap(t),
                 blocks = if (crossfade) t else MarkPrintMotion.blocks(t),
-                bareAlpha = 1f - if (wordsOnCard) MarkPrintMotion.firstHalf(objects) else bareOut,
+                bareAlpha = 1f - if (crossfade) MarkPrintMotion.firstHalf(t) else MarkPrintMotion.bareBlocksOut(t),
                 pebbleAlpha = if (crossfade) MarkPrintMotion.secondHalf(t) else MarkPrintMotion.pebbleBlocksIn(t),
-                leafAlpha = if (wordsOnCard) MarkPrintMotion.secondHalf(objects) else 1f,
             )
-        }
     }
 }
 

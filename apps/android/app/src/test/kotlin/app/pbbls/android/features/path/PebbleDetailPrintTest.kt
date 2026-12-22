@@ -388,6 +388,7 @@ class PebbleDetailPrintTest {
                 HapticsPreference(inMemorySettings()),
                 PathChanges(),
                 PathSeeds(),
+                Dispatchers.Main.immediate,
             )
         compose.setContent {
             host {

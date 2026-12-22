@@ -149,7 +149,6 @@ internal fun HeldObjectLeaf(
     u: Dp,
     zone: ZoneId,
     modifier: Modifier = Modifier,
-    showWords: Boolean = true,
 ) {
     if (turn.face == CardFace.VERSO) return
     val locale = LocalConfiguration.current.locales[0]
@@ -162,7 +161,6 @@ internal fun HeldObjectLeaf(
     ) {
         CardLeaf(
             dateline = dateline,
-            description = detail.description.takeIf { showWords },
             u = u,
             datelineSilent = true,
             score = false,

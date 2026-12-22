@@ -120,7 +120,7 @@ private enum class FaceSlot { RECTO, VERSO, VERSO_PROBE, BAND }
  * @param turnProgressOverride a turn frozen part way, for previews; it shows the rotation
  *   even where previews report reduced motion.
  * @param printing the mark is printing onto this object ([MarkPrint]): it holds no shared bounds (the bare object under
- *   the print is the other one of its key), a model change is at once, and a bare model is the object alone, its words
+ *   the print is the other one of its key), a model change is at once, and a bare model is the object alone, its dateline
  *   and footer being the print's blocks ([PebbleCardBlocks]). `classic` keeps them, inside its shell.
  * @param printed this card has just been printed: its object (classic: its title) is a polite live region, so TalkBack
  *   says once that the pebble arrived.
@@ -129,17 +129,18 @@ private enum class FaceSlot { RECTO, VERSO, VERSO_PROBE, BAND }
  *
  * Every model but `classic` brings its own ground ([MomentObjectSpec.wearsCardShell] false), so the recto is the object
  * itself, bare at the card's width and at its own size (the same drawing the Path made, so the flight runs object to object),
- * with the words under it and no shell around the card; the verso, when the card turns, is its own shell at the object's width.
+ * with its dateline and footer under it and no shell around the card; the verso, when the card turns, is its own shell at the object's width.
  * A card whose object is shorter than its verso takes the verso's room only once it has turned (the verso overflows the area
  * while it turns, and the area grows when the turn lands), so a short object sits tight to its words. `classic` is the card
  * it always was: the shell around the faces and the footer, the leaf inside its recto. The turn works the same for every model.
  *
  * @param markLanding how far the pebble's mark has landed on the object, 0 (absent) to 1 (laid): the print's, handed to the
  *   models that carry a mark. `classic` carries none.
- * @param leafAlpha `classic`'s leaf, held back while a print still shows the bare page's words.
+ * @param underChrome the alpha of what a bare model prints under its object (its leaf and footer), which does not fly with
+ *   it ([rememberPageChrome]). `classic`'s flies inside its shell.
  * @param seed the Path's pressed moment while the moment loads, when [detail] is only what the Path knew of it. The object is
  *   resolved and drawn from this row, as the Path did ([MomentObjectSnapshot.from]): a detail made up of less (it cannot
- *   hold a voice note) would resolve another proposal, and the object that flew in would swap. The words are not here yet.
+ *   hold a voice note) would resolve another proposal, and the object that flew in would swap.
  * @param drawing the models' pictures; a seam for tests and the lab, never passed by the page.
  *
  * The shell is the far end of the Spine card's shared bounds (`sharedCardBounds`, pebble card
@@ -166,7 +167,7 @@ internal fun PebbleCard(
     printed: Boolean = false,
     leaving: Boolean = false,
     markLanding: Float = 1f,
-    leafAlpha: () -> Float = { 1f },
+    underChrome: () -> Float = { 1f },
     seed: PathMoment? = null,
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
 ) {
@@ -230,7 +231,6 @@ internal fun PebbleCard(
                                     soulsById,
                                     zone = zone,
                                     announceTitle = printed,
-                                    leafAlpha = leafAlpha,
                                 )
                             } else {
                                 HeldObject(
@@ -324,8 +324,10 @@ internal fun PebbleCard(
                 Column(Modifier.width(width).testTag(PEBBLE_CARD_TAG)) {
                     faces()
                     if (!printing) {
-                        HeldObjectLeaf(turn, detail, u, zone, showWords = seed == null)
-                        footer()
+                        Column(Modifier.pageChrome(underChrome)) {
+                            HeldObjectLeaf(turn, detail, u, zone)
+                            footer()
+                        }
                     }
                 }
             }
@@ -334,7 +336,7 @@ internal fun PebbleCard(
 }
 
 /**
- * A bare model's words and footer apart from its object, for the print's blocks ([MarkPrint]): what [PebbleCard] shows
+ * A bare model's dateline and footer apart from its object, for the print's blocks ([MarkPrint]): what [PebbleCard] shows
  * under the object at rest, on the recto, at the same width. Seen only under a print, so neither pressed nor read.
  */
 @Composable

@@ -92,6 +92,7 @@ class PebbleDetailViewModelTest {
                     HapticsPreference(inMemorySettings()),
                     PathChanges(),
                     PathSeeds(),
+                    mainDispatcherRule.dispatcher,
                 )
 
             viewModel.start("moment-1")
@@ -118,6 +119,7 @@ class PebbleDetailViewModelTest {
                     HapticsPreference(inMemorySettings()),
                     PathChanges(),
                     PathSeeds(),
+                    mainDispatcherRule.dispatcher,
                 )
 
             viewModel.start("moment-1")
@@ -144,6 +146,7 @@ class PebbleDetailViewModelTest {
                     HapticsPreference(inMemorySettings()),
                     PathChanges(),
                     PathSeeds(),
+                    mainDispatcherRule.dispatcher,
                 )
 
             viewModel.start("moment-1")
@@ -172,6 +175,7 @@ class PebbleDetailViewModelTest {
                     HapticsPreference(inMemorySettings()),
                     PathChanges(),
                     PathSeeds(),
+                    mainDispatcherRule.dispatcher,
                 )
 
             viewModel.start("moment-1")
@@ -201,6 +205,7 @@ class PebbleDetailViewModelTest {
                     HapticsPreference(inMemorySettings()),
                     PathChanges(),
                     PathSeeds(),
+                    mainDispatcherRule.dispatcher,
                 )
             viewModel.start("moment-1")
             advanceUntilIdle()
@@ -243,6 +248,7 @@ class PebbleDetailViewModelTest {
                     HapticsPreference(inMemorySettings()),
                     PathChanges(),
                     PathSeeds(),
+                    mainDispatcherRule.dispatcher,
                 )
             viewModel.start("moment-1")
             advanceUntilIdle()
@@ -271,6 +277,7 @@ class PebbleDetailViewModelTest {
                 HapticsPreference(inMemorySettings()),
                 PathChanges(),
                 PathSeeds(),
+                mainDispatcherRule.dispatcher,
             )
         vm.start("m1")
         advanceUntilIdle()
@@ -357,6 +364,7 @@ class PebbleDetailViewModelTest {
                     HapticsPreference(inMemorySettings()),
                     PathChanges(),
                     PathSeeds(),
+                    mainDispatcherRule.dispatcher,
                 )
             val effects = recordEffects(vm.effects)
             vm.start("m1")
@@ -394,6 +402,7 @@ class PebbleDetailViewModelTest {
                     HapticsPreference(inMemorySettings()),
                     PathChanges(),
                     PathSeeds(),
+                    mainDispatcherRule.dispatcher,
                 )
             vm.start("m1")
             advanceUntilIdle()
@@ -421,6 +430,7 @@ class PebbleDetailViewModelTest {
                     HapticsPreference(inMemorySettings()),
                     PathChanges(),
                     PathSeeds(),
+                    mainDispatcherRule.dispatcher,
                 )
             val effects = recordEffects(vm.effects)
             vm.start("m-1")
@@ -453,6 +463,7 @@ class PebbleDetailViewModelTest {
                     HapticsPreference(inMemorySettings()),
                     PathChanges(),
                     PathSeeds(),
+                    mainDispatcherRule.dispatcher,
                 )
             val effects = recordEffects(vm.effects)
             vm.start("m-1")
@@ -483,6 +494,7 @@ class PebbleDetailViewModelTest {
                 HapticsPreference(inMemorySettings()),
                 changes,
                 PathSeeds(),
+                mainDispatcherRule.dispatcher,
             )
         vm.start("m-1")
         advanceUntilIdle()
@@ -552,6 +564,7 @@ class PebbleDetailViewModelTest {
                     HapticsPreference(inMemorySettings()),
                     PathChanges(),
                     PathSeeds(),
+                    mainDispatcherRule.dispatcher,
                 )
             val effects = recordEffects(vm.effects)
             vm.start("m-1")
@@ -587,6 +600,7 @@ class PebbleDetailViewModelTest {
                     HapticsPreference(inMemorySettings()),
                     PathChanges(),
                     PathSeeds(),
+                    mainDispatcherRule.dispatcher,
                 )
             vm.start("m-1")
             advanceUntilIdle()
@@ -621,6 +635,7 @@ class PebbleDetailViewModelTest {
         HapticsPreference(inMemorySettings()),
         PathChanges(),
         PathSeeds(),
+        mainDispatcherRule.dispatcher,
     )
 
     @Test
@@ -749,6 +764,7 @@ class PebbleDetailViewModelTest {
                 HapticsPreference(inMemorySettings()),
                 PathChanges(),
                 PathSeeds(),
+                mainDispatcherRule.dispatcher,
             )
         viewModel.start("moment-1")
         advanceUntilIdle()
@@ -953,6 +969,7 @@ class PebbleDetailViewModelTest {
                 HapticsPreference(inMemorySettings()),
                 changes,
                 PathSeeds(),
+                mainDispatcherRule.dispatcher,
             )
         viewModel.start("moment-1")
         advanceUntilIdle()
@@ -1066,6 +1083,7 @@ class PebbleDetailViewModelTest {
             HapticsPreference(inMemorySettings()),
             PathChanges(),
             seeds,
+            mainDispatcherRule.dispatcher,
         )
 
     @Test

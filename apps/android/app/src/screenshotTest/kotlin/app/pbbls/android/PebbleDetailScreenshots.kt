@@ -11,6 +11,7 @@ import app.pbbls.android.core.model.Glyph
 import app.pbbls.android.core.model.GlyphStroke
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSnap
+import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.ui.MomentDeleteDialog
@@ -306,4 +307,85 @@ fun PebbleDetail_BarePhotoAndVoice() {
 @Composable
 fun PebbleDetail_CardWithVoice() {
     PebblesTheme { PagePreview(detail = PebbleCardFixtures.f1.copy(voice = voiceNote)) }
+}
+
+/** F1 with a voice and two collections: under the object the words, the machine, the collections, then the block. */
+private fun pageWithBlocks(skin: String): MomentDetail =
+    PebbleCardFixtures.f1.copy(
+        description = "Nadia turned forty on the roof of her building. We lit matches and sang too fast.",
+        voice = voiceNote,
+        pebble =
+            PebbleCardFixtures.f1.pebble?.copy(
+                skin = skin,
+                collections =
+                    listOf(
+                        PebbleCollection(id = "collection-birthdays", name = "Birthdays"),
+                        PebbleCollection(id = "collection-rooftops", name = "Rooftop evenings"),
+                    ),
+            ),
+    )
+
+/** Tall, so the block under the rows is drawn too. */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1500)
+@Composable
+fun PebbleDetailBlocksTagLight() {
+    PebblesTheme { PagePreview(detail = pageWithBlocks("tag")) }
+}
+
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1500, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetailBlocksTagDark() {
+    PebblesTheme { PagePreview(detail = pageWithBlocks("tag")) }
+}
+
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1500)
+@Composable
+fun PebbleDetailBlocksClassicLight() {
+    PebblesTheme { PagePreview(detail = pageWithBlocks("classic")) }
+}
+
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1500, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetailBlocksClassicDark() {
+    PebblesTheme { PagePreview(detail = pageWithBlocks("classic")) }
+}
+
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1500)
+@Composable
+fun PebbleDetailBlocksTelegramLight() {
+    PebblesTheme { PagePreview(detail = pageWithBlocks("telegram")) }
+}
+
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1500, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetailBlocksTelegramDark() {
+    PebblesTheme { PagePreview(detail = pageWithBlocks("telegram")) }
+}
+
+/** The print in its middle, the blocks' swap: the bare ones leaving, the pebble's not yet in, then coming in. */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1500)
+@Composable
+fun PebbleDetailBlocksPrintOut() {
+    PebblesTheme { PagePreview(detail = pageWithBlocks("tag"), printProgress = 0.7f) }
+}
+
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1500)
+@Composable
+fun PebbleDetailBlocksPrintIn() {
+    PebblesTheme { PagePreview(detail = pageWithBlocks("tag"), printProgress = 0.92f) }
+}
+
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1500)
+@Composable
+fun PebbleDetailBlocksPrintClassic() {
+    PebblesTheme { PagePreview(detail = pageWithBlocks("classic"), printProgress = 0.92f) }
 }

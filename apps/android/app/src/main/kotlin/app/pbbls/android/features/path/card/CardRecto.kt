@@ -9,7 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -43,12 +42,12 @@ import java.time.format.FormatStyle
 
 /**
  * The recto (pebble card spec §Recto): the Spine card at the held card's width, every
- * soul named up to eight, and the leaf with the full dateline and the words. A pebble
+ * soul named up to eight, and the leaf with the full dateline. A pebble
  * with no photo shows a slip on the emotion's mat carrying the name, set as the entry
  * sets it, in place of the photo (F3).
  *
- * TalkBack reads the title (a heading), the date with the emotion, the souls, then the
- * words: the face is one traversal group, and the souls and words are its late stops.
+ * TalkBack reads the title (a heading), the date with the emotion, then the souls: the face is one traversal group,
+ * and the souls are its late stop.
  *
  * @param u the card unit, `width / 70`.
  * @param ratio the photo's width / height; null until probed (the field is square).
@@ -67,8 +66,6 @@ internal fun CardRecto(
     zone: ZoneId = ZoneId.systemDefault(),
     /** The card's title, whichever draws it (the slip, or the face's own), is a polite live region. */
     announceTitle: Boolean = false,
-    /** The leaf's opacity, read in its layer: a print holds the words back until the bare page's are gone. */
-    leafAlpha: () -> Float = { 1f },
 ) {
     val colors = PebblesTheme.spine.colors
     val type = PebblesTheme.spine.type
@@ -150,13 +147,7 @@ internal fun CardRecto(
                 }
             },
         leaf = { cardU ->
-            CardLeaf(
-                dateline = dateline,
-                description = detail.description,
-                u = cardU,
-                datelineDescription = datelineDescription,
-                modifier = Modifier.graphicsLayer { alpha = leafAlpha() },
-            )
+            CardLeaf(dateline = dateline, u = cardU, datelineDescription = datelineDescription)
         },
         slip =
             if (hasPhoto) {

@@ -18,6 +18,12 @@ internal object CardLayout {
     /** Card units on the held card are not capped (the Spine caps them at 4.4 dp). */
     const val U_DIVISOR = 70f
 
+    /** Between the object, the page's rows and the box under them (iOS `CardLayout.blocksGap`). */
+    val BLOCKS_GAP = 20.dp
+
+    /** Under the page's last block: the voice machine's shadow falls about 40 dp below it, and the scroll keeps that room. */
+    val PAGE_FOOT = 40.dp
+
     val FOOTER_PADDING_H = 16.dp
     val FOOTER_PADDING_V = 12.dp
     val FOOTER_GAP = 12.dp
