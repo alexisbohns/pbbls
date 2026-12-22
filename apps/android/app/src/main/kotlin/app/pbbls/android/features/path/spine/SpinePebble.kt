@@ -248,13 +248,22 @@ internal class StonePressRequests {
     var pending by mutableStateOf<PressRequest?>(null)
         private set
 
+    /** The last ask made, claimed or not: what a test reads to know the week asked, when the row has already taken it. */
+    var lastAsked: PressRequest? = null
+        private set
+
     fun request(momentId: String) {
-        pending = PressRequest(momentId, ++seq)
+        pending = PressRequest(momentId, ++seq).also { lastAsked = it }
     }
 
-    /** Takes [request] if it is still the pending one. */
-    fun claim(request: PressRequest) {
-        if (pending == request) pending = null
+    /**
+     * Takes [request] if it is still the pending one, and says so (iOS `claim`): a row acts only on `true`, so a stale or
+     * repeated claim never acts twice.
+     */
+    fun claim(request: PressRequest): Boolean {
+        if (pending != request) return false
+        pending = null
+        return true
     }
 
     /** Drops a pending ask: the week it belonged to is gone. */

@@ -2,6 +2,7 @@ package app.pbbls.android
 
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.WeekRollEntry
+import java.time.OffsetDateTime
 
 /**
  * The fixture week with its moments dressed for the objects (#1813): every card model on the Path, a bare moment of each
@@ -38,6 +39,27 @@ internal object SpineFixtureObjects {
                             14 -> moment.copy(excerpt = WORDS)
                             else -> moment
                         }
+                    },
+            )
+        }
+}
+
+/**
+ * A dense week for the open Path (#1813): eight moments on one Thursday, models mixed, so a day runs long and the lab, the
+ * renders and the scroll measures have a crowd to move through (iOS `crowdedDay`). Every model on the Path appears: an instant,
+ * a telegram, a stored classic with no photo (the text line), an old print, a cassette, a tag, a stored classic with its photo
+ * and a tall portrait at intensity 3. Derived from [SpineFixtureObjects], moved onto 8 October at one moment an hour.
+ */
+internal object SpineFixtureDense {
+    private val picks = listOf(1, 2, 3, 4, 5, 6, 7, 9)
+
+    val entry: WeekRollEntry =
+        SpineFixtureObjects.entry.let { week ->
+            week.copy(
+                moments =
+                    picks.mapIndexed { place, number ->
+                        val moment = week.moments.first { it.id == "spine-fixture-%02d".format(number) }
+                        moment.copy(happenedAt = OffsetDateTime.parse("2026-10-08T%02d:30:00+02:00".format(8 + place)))
                     },
             )
         }

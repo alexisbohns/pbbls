@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.data.DayView
+import app.pbbls.android.core.data.PathLayout
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.PathMoment
@@ -40,12 +41,13 @@ import app.pbbls.android.features.path.wrap.month.MonthPage
  * cards show their fields. The mouth's week link is live so it renders; it goes nowhere.
  */
 
-/** The whole fixture week as `SpineWeek` lays it out: the lab's Week tab. */
+/** The whole fixture week as `SpineWeek` lays it out: the lab's Week tab, on the rail or the open Path ([layout]). */
 @Composable
 internal fun SpineLabWeek(
     modifier: Modifier = Modifier,
     entry: WeekRollEntry = SpineFixtureWeek.entry,
     onOpen: (PathMoment, CardFace) -> Unit = { _, _ -> },
+    layout: PathLayout = PathLayout.RAIL,
 ) {
     SpineWeek(
         entry = entry,
@@ -65,6 +67,7 @@ internal fun SpineLabWeek(
         ratioOverride = SpineFixtureWeek.ratios::get,
         // The debug Lab plays regardless of Pebbles' switch.
         hapticsOn = { true },
+        layout = layout,
     )
 }
 

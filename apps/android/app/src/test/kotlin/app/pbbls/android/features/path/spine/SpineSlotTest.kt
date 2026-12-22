@@ -29,6 +29,7 @@ import app.pbbls.android.core.model.Glyph
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.features.path.objects.forms.ObjectSizes
+import app.pbbls.android.features.path.objects.forms.pathWidth
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjects
 import app.pbbls.android.features.path.objects.resolveDrawing
@@ -64,6 +65,16 @@ class SpineSlotTest {
     private fun classic(photo: String?): PathMoment {
         val base = UiFixtures.pathMoment(id = "classic-${photo != null}", name = "Walk", firstSnapPath = photo)
         return base.copy(pebble = base.pebble?.copy(skin = "classic"))
+    }
+
+    /** The width a moment is drawn at in a column: its model's own rule (what the slot sizes the object by). */
+    private fun widthOf(
+        moment: PathMoment,
+        ratio: Float?,
+        column: Float,
+    ): Float {
+        val snapshot = MomentObjectSnapshot.from(moment, ratio)
+        return resolveDrawing(MomentObjects.resolve(moment.pebble?.skin, { snapshot })).pathWidth(snapshot, column).value
     }
 
     private val opened = mutableListOf<String>()
@@ -107,7 +118,7 @@ class SpineSlotTest {
     fun `a bare moment with words draws its proposal, not the entry`() {
         show(bare)
 
-        val width = slotWidth(bare, null, 300f)
+        val width = widthOf(bare, null, 300f)
         assertTrue("the telegram is narrower than the column an entry fills", width < 300f)
         compose.onNodeWithTag(SLOT).getUnclippedBoundsInRoot().let { assertEquals(width.dp, it.width) }
         // The one node reads the moment; the object adds no text node of its own to the tree.
@@ -174,27 +185,27 @@ class SpineSlotTest {
     @Test
     fun `slot width follows the model`() {
         val photo = classic(photo = "u/s")
-        assertEquals(CardSizes.size(2, 1f, 300f).width, slotWidth(photo, 1f, 300f), 0.001f)
+        assertEquals(CardSizes.size(2, 1f, 300f).width, widthOf(photo, 1f, 300f), 0.001f)
 
         // A bare moment draws at intensity 2 (iOS `?? 2`), not 1.
         val spec = MomentObjects.resolve(null, MomentObjectSnapshot.from(bare, null))
         val aspect = resolveDrawing(spec).aspect(MomentObjectSnapshot.from(bare, null))
-        assertEquals(ObjectSizes.pathWidth(aspect, 2, 300f, spec.slug), slotWidth(bare, null, 300f), 0.001f)
+        assertEquals(ObjectSizes.pathWidth(aspect, 2, 300f, spec.slug), widthOf(bare, null, 300f), 0.001f)
     }
 
     @Test
     fun `a photo's shape changes a card's width, and a bare moment's is the column's share at any ratio`() {
-        val wide = slotWidth(classic(photo = "u/s"), 2f, 300f)
-        val tall = slotWidth(classic(photo = "u/s"), 0.5f, 300f)
+        val wide = widthOf(classic(photo = "u/s"), 2f, 300f)
+        val tall = widthOf(classic(photo = "u/s"), 0.5f, 300f)
         assertTrue("a tall card is no wider than a wide one", tall <= wide)
-        assertEquals(slotWidth(bare, null, 300f), slotWidth(bare, 1.5f, 300f), 0.001f)
+        assertEquals(widthOf(bare, null, 300f), widthOf(bare, 1.5f, 300f), 0.001f)
     }
 
     @Test
     fun `a tall portrait at intensity 3 is capped in a narrow column`() {
         val base = UiFixtures.pathMoment(id = "tall", firstSnapPath = "u/s")
         val moment = base.copy(pebble = base.pebble?.copy(intensity = 3, skin = "instant"))
-        val width = slotWidth(moment, 0.5f, 280f)
+        val width = widthOf(moment, 0.5f, 280f)
         assertTrue("never wider than the column", width <= 280f)
         val spec = MomentObjects.resolve("instant", MomentObjectSnapshot.from(moment, 0.5f))
         val snapshot = MomentObjectSnapshot.from(moment, 0.5f)

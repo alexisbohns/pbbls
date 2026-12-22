@@ -7,11 +7,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import app.pbbls.android.core.data.PathLayout
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.WeekRollEntry
 import app.pbbls.android.features.path.spine.SpineWeek
@@ -49,27 +53,32 @@ private fun WeekPage(
     entry: WeekRollEntry,
     height: Dp,
     firstRow: Int = 0,
+    layout: PathLayout = PathLayout.RAIL,
+    direction: LayoutDirection = LayoutDirection.Ltr,
 ) {
-    Surface(color = PebblesTheme.spine.colors.ground) {
-        Box(Modifier.width(PHONE_WIDTH).height(height)) {
-            SpineWeek(
-                hapticsOn = { true },
-                entry = entry,
-                today = SpineFixtureWeek.today,
-                soulsById = SpineFixtureWeek.soulsById,
-                paletteFor = SpineFixtureWeek.palettes,
-                aspect = null,
-                onOpen = { _, _ -> },
-                onRequestDelete = {},
-                // Settled, so every tile shows; an empty week has no wrap tiles to show.
-                wrap = if (entry.moments.isEmpty()) null else SpineFixtureWeek.wrap(live = false),
-                lookups = SpineFixtureWeek.lookups,
-                nextWeek = WeekNeighbour(SpineFixtureWeek.nextNumber) {},
-                onCreatePebble = {},
-                listState = remember(firstRow) { LazyListState(firstVisibleItemIndex = firstRow) },
-                zone = SpineFixtureWeek.zone,
-                ratioOverride = SpineFixtureWeek.ratios::get,
-            )
+    CompositionLocalProvider(LocalLayoutDirection provides direction) {
+        Surface(color = PebblesTheme.spine.colors.ground) {
+            Box(Modifier.width(PHONE_WIDTH).height(height)) {
+                SpineWeek(
+                    hapticsOn = { true },
+                    entry = entry,
+                    today = SpineFixtureWeek.today,
+                    soulsById = SpineFixtureWeek.soulsById,
+                    paletteFor = SpineFixtureWeek.palettes,
+                    aspect = null,
+                    onOpen = { _, _ -> },
+                    onRequestDelete = {},
+                    // Settled, so every tile shows; an empty week has no wrap tiles to show.
+                    wrap = if (entry.moments.isEmpty()) null else SpineFixtureWeek.wrap(live = false),
+                    lookups = SpineFixtureWeek.lookups,
+                    nextWeek = WeekNeighbour(SpineFixtureWeek.nextNumber) {},
+                    onCreatePebble = {},
+                    listState = remember(firstRow) { LazyListState(firstVisibleItemIndex = firstRow) },
+                    zone = SpineFixtureWeek.zone,
+                    ratioOverride = SpineFixtureWeek.ratios::get,
+                    layout = layout,
+                )
+            }
         }
     }
 }
@@ -116,4 +125,59 @@ fun SpineWeekEmptyLight() {
 @Composable
 fun SpineWeekEmptyDark() {
     PebblesTheme { WeekPage(emptyWeek, EMPTY_HEIGHT) }
+}
+
+/*
+ * The open Path (#1813, iOS `SpineOpenFeedReferences`): no rail, each day a centred line, each moment's object centred in the page.
+ * From the first day's line, in Paper and Night, French, the largest font and RTL, then a day of eight moments with every model
+ * on it. The verso rows before the days are the line, the calendar's row and the tiles.
+ */
+private const val OPEN_VERSO_ROWS = 3
+
+private val denseEntry get() = SpineFixtureDense.entry
+
+@PreviewTest
+@PreviewLargeFont
+@PreviewFrench
+@Preview(showBackground = true)
+@Composable
+fun SpineWeekOpenLight() {
+    PebblesTheme { WeekPage(SpineFixtureWeek.entry, WINDOW_HEIGHT, firstRow = OPEN_VERSO_ROWS, layout = PathLayout.OPEN) }
+}
+
+@PreviewTest
+@Preview(showBackground = true, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun SpineWeekOpenDark() {
+    PebblesTheme { WeekPage(SpineFixtureWeek.entry, WINDOW_HEIGHT, firstRow = OPEN_VERSO_ROWS, layout = PathLayout.OPEN) }
+}
+
+@PreviewTest
+@Preview(showBackground = true)
+@Composable
+fun SpineWeekOpenRtl() {
+    PebblesTheme {
+        WeekPage(
+            SpineFixtureWeek.entry,
+            WINDOW_HEIGHT,
+            firstRow = OPEN_VERSO_ROWS,
+            layout = PathLayout.OPEN,
+            direction = LayoutDirection.Rtl,
+        )
+    }
+}
+
+/** The week's own verso and its mouth in RTL: the line, the tiles and the mouth all follow the direction without the rail. */
+@PreviewTest
+@Preview(showBackground = true)
+@Composable
+fun SpineWeekOpenRtlVerso() {
+    PebblesTheme { WeekPage(SpineFixtureWeek.entry, WINDOW_HEIGHT, layout = PathLayout.OPEN, direction = LayoutDirection.Rtl) }
+}
+
+@PreviewTest
+@Preview(showBackground = true)
+@Composable
+fun SpineWeekOpenDenseLight() {
+    PebblesTheme { WeekPage(denseEntry, WINDOW_HEIGHT * 2, firstRow = OPEN_VERSO_ROWS, layout = PathLayout.OPEN) }
 }

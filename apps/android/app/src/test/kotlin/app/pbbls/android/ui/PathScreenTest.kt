@@ -7,16 +7,19 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import app.pbbls.android.R
 import app.pbbls.android.core.common.JourneyTags
 import app.pbbls.android.features.path.PathFocusRequests
 import app.pbbls.android.features.path.WeekRollBuilder
+import app.pbbls.android.features.path.card.PEBBLE_CARD_TAG
 import app.pbbls.android.testing.AppUiTest
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.UiFixtures
 import dagger.hilt.android.testing.HiltAndroidTest
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.IOException
@@ -59,6 +62,25 @@ class PathScreenTest : AppUiTest() {
 
         onMoment("Coffee with Mo").assertIsDisplayed()
         onText(R.string.path_load_error).assertDoesNotExist()
+    }
+
+    /**
+     * The open Path hands the pressed moment to the page (`PathSeeds`, written by the press for the recto), so the page draws
+     * its object where the blank card would stand while the moment loads: the object that left the Path is on the page.
+     */
+    @Test
+    fun `an open row opens a page that already shows its object while the moment loads`() {
+        path.path = listOf(UiFixtures.pathMoment(id = "moment-1", name = "Coffee with Mo", happenedAt = UiFixtures.thisWeek()))
+        path.moments = mapOf("moment-1" to UiFixtures.momentDetail(id = "moment-1"))
+        path.momentGate = CompletableDeferred()
+        signedIn()
+
+        onMoment("Coffee with Mo").performClick()
+        compose.waitForIdle()
+
+        assertEquals("the page is waiting for its moment", listOf("moment-1"), path.loadedMomentIds)
+        compose.onNodeWithTag(PEBBLE_CARD_TAG, useUnmergedTree = true).assertExists()
+        path.momentGate?.complete(Unit)
     }
 
     /** A photo-only capture has no name and no pebble yet; it is still on the timeline (R3). */

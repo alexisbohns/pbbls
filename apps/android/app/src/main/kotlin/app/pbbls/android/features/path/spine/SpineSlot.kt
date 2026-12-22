@@ -96,7 +96,7 @@ private val FOCUS_OUTLINE_GAP = 3.dp
  * @param soulsById the souls by lowercased id ([slotSouls], once per week): the snapshot's own ids are lowercased.
  * @param personsOrder soul ids in persons-of-the-week order, lowercased ([slotOrder]), for the people line.
  * @param aspect the session's ratio cache; null in previews.
- * @param column the width the column gives the slot; an object is sized by it ([slotWidth]).
+ * @param column the width the column gives the slot; an object is sized by it (its model's own rule, `pathWidth`; `classic` by [CardSizes]).
  * @param description what the slot says as one button ([rememberSlotDescription]): built once by the row, which hands it to its
  *   stone too.
  * @param hapticsOn Pebbles' haptics switch (#1242 D23): asked at the tap and for the long press's own buzz.
@@ -300,22 +300,6 @@ private fun SpineSlotEntry(
                 }
             },
     )
-}
-
-/**
- * The width [moment] is drawn at in a column [column] dp wide, at photo ratio [ratio]: its model's own rule
- * (`classic` by [CardSizes], any other by its aspect, under the intensity's height cap). The open layout centres by it.
- * A stored `classic` with no photo is a text line and has no width of its own: callers check
- * [MomentObjects.drawsObject] first.
- */
-internal fun slotWidth(
-    moment: PathMoment,
-    ratio: Float?,
-    column: Float,
-): Float {
-    val snapshot = MomentObjectSnapshot.from(moment, ratio)
-    val spec = MomentObjects.resolve(moment.pebble?.skin, { snapshot })
-    return resolveDrawing(spec).pathWidth(snapshot, column).value
 }
 
 /** The souls the models draw glyphs from, by lowercased id: the snapshot's own ids are lowercased, whatever the server cased. */
