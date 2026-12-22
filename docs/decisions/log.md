@@ -2205,3 +2205,28 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** When #1692 lands, "Sa carte" moves behind the ceremony. Unlike iOS, the Android flow reads the moment's content itself instead of receiving it from the host, so the picker is built from that read.
 - **Supersedes / Superseded-by:** none.
 - **Refs:** #1744, `docs/superpowers/specs/2026-12-20-android-moment-objects-design.md`.
+
+## 2026-12-22 — Android draws the Path as objects, open by default, with day tags (#1813)
+
+- **Status:** taken
+- **Scope:** android
+- **Context:** iOS draws every moment on the Path as its card model, and by default with no rail: objects in the middle, a week calendar, and a tag for each day. Android had the objects but did not show them on the Path.
+- **Decision:**
+  - Settings › Path keeps the layout (`path.layout`) and the tag (`path.dayTag.style`). The defaults are `open` and `embossed`, as iOS.
+  - The open layout uses iOS's measures: side margin 20 dp, column at most 330 dp, 12 dp above the first day, 40 dp above each next day, 14 dp under a day's line, 28 dp between objects, 34 dp under the last day. The calendar sits between the week line and the tiles. An empty week has no calendar.
+  - The rail stays left to right in every language. The open layout follows the layout direction.
+  - The held card draws the moment's object now, before the page itself changes. The leaf and the turn button stay, and the verso keeps its own shell.
+  - The mark print (the pebble's mark lands on the object, front side up) replaces Android's old card print. iOS's old print was a port of that one.
+  - The two new faces, Space Mono and Courier Prime, are credited on the web credits page, which Settings › About › Credits opens. The page says these two are cut down to the Latin letters in the apps, that the other four faces are not modified there, and that the web uses web versions, some split or cut down by alphabet.
+  - A font scale of 1.5 or more stands in for iOS's accessibility text sizes: the tags stop tilting.
+  - The order of a tag's words is left to Android's date data. In English it reads "5 Monday" where iOS reads "Monday 5". We do not pin a pattern to copy Apple.
+  - A tag's picture is not cached from one row to the next: a week has at most seven.
+- **Why:** The two phones should show one moment the same way. Where only the platform's date data differs, we keep the platform's.
+- **Consequences:**
+  - The lit stone cache may now hold 20 MB (it was 8 MB), because a stone on an object is a large picture.
+  - Measured on an emulator (`Medium_Phone_API_37.0`, debug build, the Spine Lab's Dense week, three runs of each layout in turn): frame time p90 was 28 ms for both (median of three, each from 22 to 29 ms). Janky frames were 6.5 % on the rail and 7.1 % on the open layout. I can tell no difference between the layouts: the runs of one layout differ more than the two layouts do. The open layout drew 0 frames in 10 s at rest.
+  - On a Pixel 8 (debug build, one real week, one run each, not the same build): p90 14 ms on the rail, 12 ms open without tags, 13 ms open with tags.
+  - The release bundle grew from 14,378,079 to 14,526,337 bytes (+148,258) over the tip of the choosing stack. 78,214 bytes of that is the code shrinker's name map, which is not part of the app.
+  - `PathScrollBenchmark` is written and compiles but has not run: it needs the throwaway account. The baseline profile is made again after the page changes.
+- **Supersedes / Superseded-by:** for Android, ends "Android and web keep their day line until they draw objects" (2026-12-20, day tags) and "Nothing visible changes on the Path" (2026-12-20, moment objects). It replaces the card print of the held card (2026-10-20).
+- **Refs:** #1813, #1744, `docs/superpowers/specs/2026-12-20-android-moment-objects-design.md`, `apps/android/app/src/main/kotlin/app/pbbls/android/features/path/spine/`, `apps/web/docs/credits/`.
