@@ -122,6 +122,51 @@ fun OldPrintEdgeCases() {
     }
 }
 
+private val tag: MomentObject = requireNotNull(MomentObjectDrawings.of(MomentObjects.TAG))
+
+/** The tag alone, under its loop: a moment of words, a moment of voice. */
+@PreviewTest
+@Preview(name = "paper", showBackground = true)
+@Preview(name = "night", showBackground = true, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun TagAlone() {
+    PebblesTheme {
+        Column {
+            ObjectPreview(tag, ObjectFixtures.noPhotoWords())
+            ObjectPreview(tag, ObjectFixtures.noPhotoVoice())
+        }
+    }
+}
+
+/** The tag tied to its print at the three photo ratios: portrait, square, landscape. */
+@PreviewTest
+@Preview(name = "paper", showBackground = true)
+@Preview(name = "night", showBackground = true, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun TagWithPhotos() {
+    PebblesTheme {
+        Column {
+            ObjectFixtures.Photo.entries.forEach { ObjectPreview(tag, ObjectFixtures.photo(it)) }
+        }
+    }
+}
+
+/** The tag's edges: the longest title, eight people and a full note, the same with a photo, an emoji title, a tag before it is a pebble. */
+@PreviewTest
+@Preview(name = "paper", showBackground = true)
+@Preview(name = "night", showBackground = true, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun TagEdgeCases() {
+    PebblesTheme {
+        Column {
+            ObjectPreview(tag, ObjectFixtures.longest(null))
+            ObjectPreview(tag, ObjectFixtures.longest(ObjectFixtures.Photo.LANDSCAPE))
+            ObjectPreview(tag, ObjectFixtures.emojiTitle)
+            ObjectPreview(tag, ObjectFixtures.noPhotoWords(pebble = false))
+        }
+    }
+}
+
 /** The pebble's forms (the ink stamp, the postmark, the laid stone), on paper and on kraft, as the lab's Forms section draws them. */
 @PreviewTest
 @Preview(name = "paper", showBackground = true)

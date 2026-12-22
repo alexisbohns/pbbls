@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import app.pbbls.android.ObjectFixtures
 import app.pbbls.android.core.data.LocalSnapURLCache
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.core.ui.render.stone.StoneBitmapCache
 import app.pbbls.android.features.path.objects.forms.ObjectPeopleCompositions
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.testing.PebblesTestHarness
@@ -273,4 +274,24 @@ internal fun ComposeContentTestRule.renderOne(
     }
     waitForIdle()
     return onNodeWithTag(OBJECT_HOST_TAG).captureToImage().toPixelMap()
+}
+
+/**
+ * The lit stone is painted off the main thread (`LitStone` rasterises on `Dispatchers.Default` and swaps the picture
+ * in), and a compose test's idle does not wait for it: a capture can show the flat placeholder on one side and the
+ * lit stone on the other. Clear the cache before the object is drawn, then [awaitLitStone] before any capture that
+ * compares stone pixels.
+ */
+internal fun clearLitStones() = StoneBitmapCache.clear()
+
+/** Waits, on the real condition (a painted stone is in the cache), then lets the frame that swaps it in settle. */
+internal fun ComposeContentTestRule.awaitLitStone(timeoutMillis: Long = 10_000L) {
+    waitUntil(timeoutMillis) { paintedStones() > 0 }
+    waitForIdle()
+}
+
+/** How many stones are painted: the cache has no accessor, and the tests are its only readers. */
+private fun paintedStones(): Int {
+    val field = StoneBitmapCache::class.java.getDeclaredField("lru").apply { isAccessible = true }
+    return (field.get(null) as android.util.LruCache<*, *>).size()
 }
