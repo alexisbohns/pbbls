@@ -111,6 +111,20 @@ struct CardChoiceModelTests {
         #expect(recorder.payloads.count == 2)
     }
 
+    @Test("a save whose reply is lost may have landed, so going back to the first card sends it")
+    func lostReplyThenBackToDrawn() async {
+        let recorder = SaveRecorder()
+        recorder.failNext = true
+        let model = model(recorder, words: true, drawn: "telegram")
+        model.select("tag")
+        #expect(await model.confirm() == false)
+        model.select("telegram")
+        #expect(await model.confirm())
+        #expect(recorder.payloads.map(\.skin) == ["tag", "telegram"])
+        #expect(model.phase == .done)
+        #expect(model.needsSave == false)
+    }
+
     @Test("a confirm while one is in flight makes no second call")
     func confirmIsSingleFlight() async {
         let recorder = SaveRecorder()
