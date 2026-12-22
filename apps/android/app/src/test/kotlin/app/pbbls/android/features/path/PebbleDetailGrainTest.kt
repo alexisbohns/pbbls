@@ -1,19 +1,28 @@
 package app.pbbls.android.features.path
 
 import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import app.pbbls.android.core.data.HapticsPreference
+import app.pbbls.android.core.data.ReferenceDataServicing
 import app.pbbls.android.core.data.SignedUrlProviding
 import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.SnapBoundsDecoder
 import app.pbbls.android.core.data.SnapURLCache
 import app.pbbls.android.core.data.SnapUrls
+import app.pbbls.android.core.model.Domain
+import app.pbbls.android.core.model.GlyphStroke
 import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.features.path.card.block.WaxSealImages
 import app.pbbls.android.features.path.objects.forms.ObjectGrainTiles
 import app.pbbls.android.features.path.objects.logic.MomentObjects
 import app.pbbls.android.features.path.objects.logic.ObjectGrain
 import app.pbbls.android.testing.FakeCompleteSnapshotStore
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
+import app.pbbls.android.testing.FakeReferenceDataService
 import app.pbbls.android.testing.FakeSupabaseService
 import app.pbbls.android.testing.FakeVoiceMachineFactory
 import app.pbbls.android.testing.MainDispatcherRule
@@ -45,7 +54,7 @@ import kotlin.coroutines.CoroutineContext
 
 /**
  * A page opened before the Path has made any tile (a link, a restored app) makes every grain it draws off the main
- * thread, before its content is published.
+ * thread, before its content is published; and the block's wax seals with them.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -82,6 +91,7 @@ class PebbleDetailGrainTest {
 
     @Before
     fun forget() {
+        WaxSealImages.forget()
         ObjectGrainTiles.forgetTiles()
         ObjectGrainTiles.makeTile = { key ->
             if (!background) madeOnMain++
@@ -98,6 +108,7 @@ class PebbleDetailGrainTest {
     private fun viewModel(
         detail: MomentDetail,
         defaultDispatcher: CoroutineDispatcher,
+        reference: ReferenceDataServicing = FakeReferenceDataService(),
     ): PebbleDetailViewModel {
         val scope = CoroutineScope(SupervisorJob())
         val urls =
@@ -114,6 +125,7 @@ class PebbleDetailGrainTest {
             HapticsPreference(inMemorySettings()),
             PathChanges(),
             PathSeeds(),
+            reference,
             defaultDispatcher,
         )
     }
@@ -147,6 +159,47 @@ class PebbleDetailGrainTest {
             assertEquals(0, madeOnMain)
         }
 
+    private val health = Domain("domain-1", "health", "Health", "Health", listOf(GlyphStroke("M 40,160 L 160,40", 6.0)), "0 0 200 200")
+
+    /** The block's own ask, which renders only if the page had not. */
+    private fun rendersOnAsking(side: Int): Int {
+        val before = WaxSealImages.renders
+        WaxSealImages.image(health.id, health.strokes, health.viewBox, side)
+        return WaxSealImages.renders - before
+    }
+
+    @Test
+    fun `a pebble's seals are made before it shows, at the block's size`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val vm = viewModel(tag(), marked(), FakeReferenceDataService(domains = listOf(health)))
+            vm.sizeSeals(SIDE)
+
+            vm.start("moment-1")
+            advanceUntilIdle()
+
+            assertEquals(0, rendersOnAsking(SIDE))
+        }
+
+    @Test
+    fun `seals are made again when the domains arrive after the moment`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            var domains by mutableStateOf(emptyList<Domain>())
+            val late =
+                object : ReferenceDataServicing by FakeReferenceDataService() {
+                    override val domains: List<Domain> get() = domains
+                }
+            val vm = viewModel(tag(), marked(), late)
+            vm.sizeSeals(SIDE)
+            vm.start("moment-1")
+            advanceUntilIdle()
+
+            domains = listOf(health)
+            Snapshot.sendApplyNotifications()
+            advanceUntilIdle()
+
+            assertEquals(0, rendersOnAsking(SIDE))
+        }
+
     @Test
     fun `a warm-up that does not end holds the page up no longer than its cap`() =
         runTest(mainDispatcherRule.dispatcher) {
@@ -167,3 +220,5 @@ class PebbleDetailGrainTest {
             assertTrue(vm.uiState.value is PebbleDetailUiState.Content)
         }
 }
+
+private const val SIDE = 99

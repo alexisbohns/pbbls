@@ -1,6 +1,7 @@
 package app.pbbls.android.features.path
 
 import android.util.Log
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pbbls.android.core.common.UiEffects
@@ -9,15 +10,19 @@ import app.pbbls.android.core.data.CompleteSnapshotStoring
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
+import app.pbbls.android.core.data.ReferenceDataServicing
 import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.delete
 import app.pbbls.android.core.data.voice.VoiceMachineFactory
 import app.pbbls.android.core.data.voice.VoicePlayer
+import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.MomentDeleteChoice
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.di.DefaultDispatcher
+import app.pbbls.android.features.path.card.block.WaxSealImages
+import app.pbbls.android.features.path.card.block.logic.PebbleBlockContent
 import app.pbbls.android.features.path.objects.choosing.CardChoiceModel
 import app.pbbls.android.features.path.objects.choosing.CardChoicePhase
 import app.pbbls.android.features.path.objects.choosing.CardChoiceState
@@ -41,8 +46,8 @@ import javax.inject.Inject
 
 private const val TAG = "pebble-detail"
 
-/** How long a page waits for its grain tiles, as the Path does for its first weeks. */
-private const val GRAIN_WAIT_MS = 300L
+/** How long a page waits for its grain tiles and seals, as the Path does for its first weeks' tiles. */
+private const val PAGE_WARM_WAIT_MS = 300L
 
 sealed interface PebbleDetailUiState {
     data object Loading : PebbleDetailUiState
@@ -122,7 +127,9 @@ class PebbleDetailViewModel
         private val pathChanges: PathChanges,
         /** The moment the Path pressed to open this page, drawn while the page loads ([PathSeeds]). */
         private val seeds: PathSeeds,
-        /** The grain tiles the page draws are made here, off the main thread. */
+        /** The domains the block's seals are pressed with. */
+        private val reference: ReferenceDataServicing,
+        /** The grain tiles and wax seals the page draws are made here, off the main thread. */
         @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
     ) : ViewModel() {
         /** The page's one player: the voice is only ever listened to here. */
@@ -182,6 +189,23 @@ class PebbleDetailViewModel
 
         /** A completion the screen has not shown yet; cleared by [onCompletionShown]. */
         private var completing = false
+
+        /** The side the block asks its seals at, in px; 0 until the screen says, and no seal is made before. */
+        private var sealSidePx = 0
+
+        fun sizeSeals(sidePx: Int) {
+            sealSidePx = sidePx
+        }
+
+        init {
+            // Domains that arrive after the moment press its seals again: a seal is kept by its glyph too.
+            viewModelScope.launch {
+                snapshotFlow { reference.domains }.collect { domains ->
+                    val moment = detail ?: return@collect
+                    withContext(defaultDispatcher) { pressSeals(moment, domains, sealSidePx) }
+                }
+            }
+        }
 
         /** Load [id], unless it is the one already loaded. */
         fun start(id: String) {
@@ -286,22 +310,39 @@ class PebbleDetailViewModel
                         if (!isLoaded) hasFailed = true
                     },
                 )
-            detail?.let { warmGrains(it) }
+            detail?.let { warmPage(it) }
             publish()
         }
 
         /**
-         * Makes the tiles [moment]'s page draws before it draws them: its object's and, for a pebble, the block's. A page
-         * opened before the Path has loaded would otherwise make them on the main thread. A slow warm-up is not waited
-         * for past the cap.
+         * Makes what [moment]'s page draws before it draws it: its object's grain tiles and, for a pebble, the block's
+         * pulp and wax seals. A page opened before the Path has loaded would otherwise make them on the main thread. A
+         * slow warm-up is not waited for past the cap.
          */
-        private suspend fun warmGrains(moment: MomentDetail) {
+        private suspend fun warmPage(moment: MomentDetail) {
+            val domains = reference.domains
+            val sidePx = sealSidePx
             val warmUp =
                 viewModelScope.launch(defaultDispatcher) {
                     val model = MomentObjects.resolve(moment.pebble?.skin, { MomentObjectSnapshot.from(moment, null) })
                     ObjectGrainTiles.prewarm(if (moment.pebble == null) model.grains else model.grains + ObjectGrain.FIBRE)
+                    pressSeals(moment, domains, sidePx)
                 }
-            withTimeoutOrNull(GRAIN_WAIT_MS) { warmUp.join() }
+            withTimeoutOrNull(PAGE_WARM_WAIT_MS) { warmUp.join() }
+        }
+
+        /** The block's own asks ([WaxSealImages] keeps them), so that it finds them made. */
+        private fun pressSeals(
+            moment: MomentDetail,
+            domains: List<Domain>,
+            sidePx: Int,
+        ) {
+            val pebble = moment.pebble ?: return
+            if (sidePx <= 0) return
+            pebble.domains.take(PebbleBlockContent.MAX_DOMAINS).forEach { domain ->
+                val pressed = domains.firstOrNull { it.id == domain.id }
+                WaxSealImages.image(domain.id, pressed?.strokes, pressed?.viewBox, sidePx)
+            }
         }
 
         private fun publish() {

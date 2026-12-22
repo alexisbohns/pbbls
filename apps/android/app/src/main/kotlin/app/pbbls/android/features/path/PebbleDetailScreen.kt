@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -173,6 +174,9 @@ fun PebbleDetailScreen(
     val palettes = LocalEmotionPaletteService.current
     val context = LocalContext.current
 
+    // Before the load, so the page's seals are pressed at the size the block asks them at.
+    val sealSidePx = with(LocalDensity.current) { PebbleBlockLayout.SEAL.roundToPx() }
+    LaunchedEffect(sealSidePx) { viewModel.sizeSeals(sealSidePx) }
     LaunchedEffect(momentId) { viewModel.start(momentId) }
 
     // Every way out silences the voice: leaving the page for good (a rotation is not one), the app going, and the

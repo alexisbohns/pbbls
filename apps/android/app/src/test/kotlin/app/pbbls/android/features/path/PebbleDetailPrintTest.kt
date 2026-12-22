@@ -50,6 +50,7 @@ import app.pbbls.android.features.path.card.MARK_PRINT_TAG
 import app.pbbls.android.testing.FakeCompleteSnapshotStore
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
+import app.pbbls.android.testing.FakeReferenceDataService
 import app.pbbls.android.testing.FakeSupabaseService
 import app.pbbls.android.testing.FakeVoiceMachineFactory
 import app.pbbls.android.testing.FakeVoiceRepository
@@ -388,6 +389,7 @@ class PebbleDetailPrintTest {
                 HapticsPreference(inMemorySettings()),
                 PathChanges(),
                 PathSeeds(),
+                FakeReferenceDataService(),
                 Dispatchers.Main.immediate,
             )
         compose.setContent {
