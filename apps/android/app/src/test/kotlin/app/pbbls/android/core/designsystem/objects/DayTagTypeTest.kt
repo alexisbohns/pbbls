@@ -24,6 +24,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.security.MessageDigest
 
 /** The day tags' faces, sizes and licences (iOS `DayTagTests`, "Faces"). */
 @RunWith(RobolectricTestRunner::class)
@@ -69,6 +70,23 @@ class DayTagTypeTest {
         val paint = Paint().apply { typeface = ResourcesCompat.getFont(context, id) }
         val glyphs = TextRunShaper.shapeTextRun(c.toString(), 0, 1, 0, 1, 0f, 0f, false, paint)
         return glyphs.getFont(0).buffer.capacity()
+    }
+
+    /** The other tests would still pass with two files under each other's name. */
+    @Test
+    fun `each day tag face is its own file`() {
+        val expected =
+            mapOf(
+                R.font.space_mono_bold to "4411ff4998b2885485549b8e137ba63dac5a0e664d0cdc9b9ead791dec93b37f",
+                R.font.courier_prime to "1fc9bb2ea0f89a2522d3c20255237cbf5acdc076922651d865a296a59c35d6e1",
+                R.font.caveat to "2849e2b28ab6c60e7fe090c759285a5a823acda2abee69c762b419117568752a",
+                R.font.reenie_beanie to "f3b0fc248a510101281bfc2f81815b9758ff9bcc7400c42827791a8d36d14698",
+            )
+        for ((id, sha) in expected) {
+            val bytes = context.resources.openRawResource(id).use { it.readBytes() }
+            val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+            assertEquals(context.resources.getResourceEntryName(id), sha, digest.joinToString("") { "%02x".format(it) })
+        }
     }
 
     @Test
