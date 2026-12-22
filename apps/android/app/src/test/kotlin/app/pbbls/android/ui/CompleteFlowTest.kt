@@ -1,10 +1,12 @@
 package app.pbbls.android.ui
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import app.pbbls.android.R
 import app.pbbls.android.core.common.JourneyTags
 import app.pbbls.android.core.model.Domain
@@ -36,6 +39,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import javax.inject.Inject
 
@@ -106,7 +110,7 @@ class CompleteFlowTest : AppUiTest() {
 
     private fun openFirstBareMoment() {
         compose.onAllNodesWithTag(JourneyTags.PATH_PEBBLE_ROW)[0].performClick()
-        onText(R.string.complete_cta).performClick()
+        onText(R.string.complete_cta).performScrollTo().performClick()
     }
 
     /** The end screen's Continue, then "Its card": the picker's parts sit below a tall card, so scroll to each. */
@@ -427,10 +431,10 @@ class CompleteFlowTest : AppUiTest() {
         pressBack()
         compose.onAllNodesWithTag(JourneyTags.PATH_PEBBLE_ROW)[0].performClick()
 
-        onText(R.string.bare_place_started).assertIsDisplayed()
+        onText(R.string.bare_place_started).performScrollTo().assertIsDisplayed()
         onText(R.string.complete_cta).assertDoesNotExist()
         // Continue resumes the kept answers: the valence is answered, so it lands on the emotion.
-        onText(R.string.record_action_continue).performClick()
+        onText(R.string.record_action_continue).performScrollTo().performClick()
         onText(R.string.record_emotion_title).assertIsDisplayed()
     }
 
@@ -443,22 +447,53 @@ class CompleteFlowTest : AppUiTest() {
         openPath()
         compose.onAllNodesWithTag(JourneyTags.PATH_PEBBLE_ROW)[0].performClick()
 
-        onText(R.string.richer_add_words).performClick()
+        onText(R.string.richer_add_words).performScrollTo().performClick()
 
         onText(R.string.edit_moment).assertIsDisplayed()
     }
 
     // ---- Leaving and reopening (the exit slide, the card's close, the fade) ----
 
-    /** The old flow is still sliding away (an entry's exit takes 350 ms; 300 ms in it has left the button uncovered) when the page beneath is tapped again. */
-    private fun reopenWhileItSlidesAway(leave: () -> Unit) {
+    /**
+     * The old flow is still sliding away when the page beneath is tapped again. The page keeps its scroll, but the closing
+     * flow covers the call until late in the slide, so this advances a frame at a time until the flow's top edge is below
+     * the call's, and presses there, with [old] still composed. It must not run on to 594 to 608 ms: a press then
+     * crashes NavDisplay (navigation3 1.2.2, a known bug with its own follow-up).
+     */
+    private fun reopenWhileItSlidesAway(
+        old: Int,
+        leave: () -> Unit,
+    ) {
+        val resting = closeTop()
         compose.mainClock.autoAdvance = false
+        val started = compose.mainClock.currentTime
         leave()
-        compose.mainClock.advanceTimeBy(500)
-        onText(R.string.complete_cta).performClick()
+        do {
+            compose.mainClock.advanceTimeByFrame()
+            assertTrue("the flow still covered the call", compose.mainClock.currentTime - started < LAST_GOOD_FRAME_MS)
+        } while (flowCoversTheCall(resting))
+        onText(old).assertExists()
+        onText(R.string.complete_cta).performTouchInput { click(Offset(centerX, PRESS_IN_PX)) }
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
     }
+
+    /**
+     * The page under the flow is composed again only as the flow leaves; until the call is there it counts as covered. The
+     * flow's top is its close button's place less where that rests; the position, as bounds are clipped to the screen.
+     */
+    private fun flowCoversTheCall(resting: Float): Boolean {
+        val calls = compose.onAllNodes(hasText(string(R.string.complete_cta))).fetchSemanticsNodes()
+        if (calls.isEmpty()) return true
+        return closeTop() - resting <= calls.single().boundsInRoot.top + PRESS_IN_PX
+    }
+
+    private fun closeTop(): Float =
+        compose
+            .onNodeWithContentDescription(string(R.string.action_close))
+            .fetchSemanticsNode()
+            .positionInRoot
+            .y
 
     @Test
     fun `a flow closed and reopened while it slides away can be closed again`() {
@@ -466,7 +501,9 @@ class CompleteFlowTest : AppUiTest() {
         openCompleteFromPath()
         onText(R.string.record_valence_title).assertIsDisplayed()
 
-        reopenWhileItSlidesAway { compose.onNodeWithContentDescription(string(R.string.action_close)).performClick() }
+        reopenWhileItSlidesAway(R.string.record_valence_title) {
+            compose.onNodeWithContentDescription(string(R.string.action_close)).performClick()
+        }
 
         onText(R.string.record_valence_title).assertIsDisplayed()
         compose.onNodeWithContentDescription(string(R.string.action_close)).performClick()
@@ -484,7 +521,7 @@ class CompleteFlowTest : AppUiTest() {
         continueToCard()
 
         onText(R.string.path_objects_looks_good).performScrollTo()
-        reopenWhileItSlidesAway { onText(R.string.path_objects_looks_good).performClick() }
+        reopenWhileItSlidesAway(R.string.path_objects_its_card) { onText(R.string.path_objects_looks_good).performClick() }
 
         // The same flow, back on its card: ✕ still works.
         onText(R.string.path_objects_its_card).assertExists()
@@ -568,5 +605,13 @@ class CompleteFlowTest : AppUiTest() {
         compose.onNode(hasText(string(R.string.tab_path)) and isSelectable()).assertIsSelected()
         compose.onAllNodesWithTag(JourneyTags.PATH_PEBBLE_ROW)[0].assertIsDisplayed()
         compose.onNodeWithContentDescription(string(R.string.more_actions_a11y)).assertDoesNotExist()
+    }
+
+    private companion object {
+        /** The last frame before the press that crashes NavDisplay. */
+        const val LAST_GOOD_FRAME_MS = 594L
+
+        /** How far inside the call's top edge the press lands, in pixels. */
+        const val PRESS_IN_PX = 6f
     }
 }

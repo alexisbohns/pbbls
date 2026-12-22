@@ -1,29 +1,39 @@
 package app.pbbls.android.features.path.card
 
 import android.app.Application
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assert
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.R
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.testing.PIXEL_TEST_SDK
+import app.pbbls.android.testing.PebblesTestHarness
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.time.OffsetDateTime
-import java.time.ZoneId
-import java.util.Locale
 
-/** The bare moment's page (pebble card spec §Bare moment): its one call to action, and its heading. */
+/** The bare moment's page (iOS `BareMomentPage`): its object, then the words, the voice and the one call to action. */
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class)
+@Config(application = Application::class, sdk = [PIXEL_TEST_SDK], qualifiers = "en-rUS-w400dp-h1400dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class BareMomentPageTest {
     @get:Rule
     val compose = createComposeRule()
@@ -41,99 +51,163 @@ class BareMomentPageTest {
             pebble = null,
         )
 
-    @Test
-    fun `make it a pebble calls onComplete`() {
-        var completes = 0
+    private val wordless = f4.copy(description = null)
+
+    private var completes = 0
+    private var adds = 0
+
+    private fun page(
+        detail: MomentDetail = f4,
+        hasDraft: Boolean = false,
+        onAddWords: (() -> Unit)? = null,
+        voice: (@Composable () -> Unit)? = null,
+    ) {
         compose.setContent {
-            PebblesTheme {
-                BareMomentPage(detail = f4, photoUrl = null, ratio = null, onComplete = { completes++ })
+            PebblesTestHarness {
+                PebblesTheme {
+                    BareMomentPage(
+                        detail = detail,
+                        ratio = null,
+                        soulsById = emptyMap(),
+                        onComplete = { completes++ },
+                        hasDraft = hasDraft,
+                        onAddWords = onAddWords,
+                        voice = voice,
+                    )
+                }
             }
         }
-        compose.onNodeWithText(context.getString(R.string.bare_place_body)).assertExists()
-        compose.onNodeWithText(context.getString(R.string.complete_cta)).performClick()
+    }
+
+    private fun top(node: SemanticsNodeInteraction) = node.getUnclippedBoundsInRoot().top
+
+    private fun text(id: Int) = compose.onNodeWithText(context.getString(id))
+
+    /** The object: the one picture, a heading that says the moment's name. */
+    private val objectNode get() = compose.onNode(isHeading() and hasContentDescription("Sunday market", substring = true))
+
+    @Test
+    fun `the bare page opens on its object, then the words, the voice, the place and the call`() {
+        page(voice = { Text("the voice") })
+
+        compose.onAllNodes(isHeading() and hasContentDescription("Sunday market", substring = true)).assertCountEquals(1)
+        val tops =
+            listOf(
+                top(objectNode),
+                top(compose.onNodeWithText("Elio wanted the yellow tomatoes.")),
+                top(compose.onNodeWithText("the voice")),
+                top(text(R.string.bare_place_kicker)),
+                top(text(R.string.complete_cta)),
+            )
+        assertEquals("top to bottom: $tops", tops.sorted(), tops)
+        assertTrue("the object leads", tops[0] < tops[1])
+    }
+
+    @Test
+    fun `the words are read once, under the object`() {
+        page()
+
+        compose.onAllNodes(hasContentDescription("yellow tomatoes", substring = true)).assertCountEquals(0)
+        compose.onNodeWithText("Elio wanted the yellow tomatoes.").assertExists()
+    }
+
+    /** Where the words' first line is inked, in the root: the node spans the measure whatever the alignment. */
+    private fun firstLine(words: String): Pair<Float, Float> {
+        val node = compose.onNodeWithText(words).fetchSemanticsNode()
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+        val left = node.positionInRoot.x
+        return left + layouts.single().getLineLeft(0) to left + layouts.single().getLineRight(0)
+    }
+
+    /** The page margin and the leaf's padding (iOS `MomentPageBlocks`), in px. */
+    private fun wordsInset() = with(compose.density) { (CardLayout.PAGE_MARGIN + CardLayout.FOOTER_PADDING_H).toPx() }
+
+    @Test
+    fun `the words read from the leading edge`() {
+        page()
+
+        assertEquals(wordsInset(), firstLine("Elio wanted the yellow tomatoes.").first, 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "he-rIL-ldrtl-w400dp-h1400dp-xhdpi")
+    fun `in a right-to-left page the words read from the right`() {
+        val words = "\u05D0\u05DC\u05D9\u05D5 \u05E8\u05E6\u05D4 \u05E2\u05D2\u05D1\u05E0\u05D9\u05D5\u05EA."
+        page(detail = f4.copy(description = words))
+
+        val width =
+            compose
+                .onRoot()
+                .fetchSemanticsNode()
+                .size.width
+        assertEquals(width - wordsInset(), firstLine(words).second, 1f)
+    }
+
+    @Test
+    fun `no kicker line and no separate title`() {
+        page()
+
+        compose.onNodeWithText("October 11", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Sunday market").assertDoesNotExist()
+    }
+
+    @Test
+    fun `make it a pebble calls onComplete`() {
+        page()
+
+        text(R.string.complete_cta).performClick()
+
         assertEquals(1, completes)
     }
 
-    private val wordless = f4.copy(description = null)
-
     @Test
-    fun `a draft reads You started this and Continue, and Continue still calls onComplete`() {
-        var completes = 0
-        compose.setContent {
-            PebblesTheme {
-                BareMomentPage(detail = f4, photoUrl = null, ratio = null, onComplete = { completes++ }, hasDraft = true)
-            }
-        }
-        compose.onNodeWithText(context.getString(R.string.bare_place_started)).assertExists()
-        compose.onNodeWithText(context.getString(R.string.bare_place_kicker)).assertDoesNotExist()
-        compose.onNodeWithText(context.getString(R.string.complete_cta)).assertDoesNotExist()
-        compose.onNodeWithText(context.getString(R.string.record_action_continue)).performClick()
+    fun `continue when a draft waits, and Continue still calls onComplete`() {
+        page(hasDraft = true)
+
+        text(R.string.bare_place_started).assertExists()
+        text(R.string.bare_place_kicker).assertDoesNotExist()
+        text(R.string.complete_cta).assertDoesNotExist()
+        text(R.string.record_action_continue).performClick()
         assertEquals(1, completes)
     }
 
     @Test
     fun `without a draft the page keeps its kicker and Make it a pebble`() {
-        compose.setContent {
-            PebblesTheme { BareMomentPage(detail = f4, photoUrl = null, ratio = null, onComplete = {}) }
-        }
-        compose.onNodeWithText(context.getString(R.string.bare_place_kicker)).assertExists()
-        compose.onNodeWithText(context.getString(R.string.bare_place_started)).assertDoesNotExist()
-        compose.onNodeWithText(context.getString(R.string.record_action_continue)).assertDoesNotExist()
+        page()
+
+        text(R.string.bare_place_kicker).assertExists()
+        text(R.string.bare_place_started).assertDoesNotExist()
+        text(R.string.record_action_continue).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the sentence speaks of a pebble`() {
+        page()
+
+        compose.onNodeWithText("It becomes a pebble", substring = true).assertExists()
     }
 
     @Test
     fun `Add a few words shows while the moment has none, and opens the edit`() {
-        var adds = 0
-        compose.setContent {
-            PebblesTheme {
-                BareMomentPage(detail = wordless, photoUrl = null, ratio = null, onComplete = {}, onAddWords = { adds++ })
-            }
-        }
-        compose.onNodeWithText(context.getString(R.string.richer_add_words)).performClick()
+        page(detail = wordless, onAddWords = { adds++ })
+
+        text(R.string.richer_add_words).performClick()
+
         assertEquals(1, adds)
     }
 
     @Test
-    fun `Add a few words is absent once the moment has words, and when the host offers none`() {
-        compose.setContent {
-            PebblesTheme {
-                BareMomentPage(detail = f4, photoUrl = null, ratio = null, onComplete = {}, onAddWords = {})
-            }
-        }
-        compose.onNodeWithText(context.getString(R.string.richer_add_words)).assertDoesNotExist()
+    fun `Add a few words is absent once the moment has words`() {
+        page(onAddWords = {})
+
+        text(R.string.richer_add_words).assertDoesNotExist()
     }
 
     @Test
     fun `no onAddWords, no row`() {
-        compose.setContent {
-            PebblesTheme { BareMomentPage(detail = wordless, photoUrl = null, ratio = null, onComplete = {}) }
-        }
-        compose.onNodeWithText(context.getString(R.string.richer_add_words)).assertDoesNotExist()
-    }
+        page(detail = wordless)
 
-    @Test
-    fun `the title is a heading`() {
-        compose.setContent {
-            PebblesTheme {
-                BareMomentPage(detail = f4, photoUrl = null, ratio = null, onComplete = {})
-            }
-        }
-        compose
-            .onNodeWithText("Sunday market", substring = true)
-            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-    }
-
-    @Test
-    fun `the kicker is the full day and the time, in the moment's zone`() {
-        val (day, time) = bareKicker(f4.happenedAt, Locale.UK, ZoneId.of("Europe/Paris"))
-        assertEquals("Sunday 11 October", day)
-        assertEquals("09:40", time)
-
-        val (jour, heure) = bareKicker(f4.happenedAt, Locale.FRANCE, ZoneId.of("Europe/Paris"))
-        assertEquals("dimanche 11 octobre", jour)
-        assertEquals("09:40", heure)
-
-        // The same instant, read in New York, is three in the morning.
-        assertEquals("03:40", bareKicker(f4.happenedAt, Locale.UK, ZoneId.of("America/New_York")).second)
+        text(R.string.richer_add_words).assertDoesNotExist()
     }
 }

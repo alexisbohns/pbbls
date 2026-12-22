@@ -1,9 +1,6 @@
 package app.pbbls.android.features.path.card
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.EaseOut
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -56,13 +53,9 @@ import app.pbbls.android.features.path.card.logic.CardFlight
 import app.pbbls.android.features.path.card.logic.TurnSettle
 import app.pbbls.android.features.path.objects.MomentObject
 import app.pbbls.android.features.path.objects.MomentObjectDrawings
-import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
-import app.pbbls.android.features.path.objects.logic.MomentObjects
 import app.pbbls.android.features.path.objects.resolveDrawing
-import app.pbbls.android.features.path.spine.ASPECT_MS
 import app.pbbls.android.features.path.spine.SpineCardShell
-import app.pbbls.android.features.path.spine.logic.CardSizes
 import java.time.ZoneId
 import kotlin.math.PI
 import kotlin.math.sin
@@ -126,12 +119,11 @@ private enum class FaceSlot { RECTO, VERSO, VERSO_PROBE, BAND }
  * @param zone where the recto's day, time and dateline fall, as `SpineWeek` takes its own.
  * @param turnProgressOverride a turn frozen part way, for previews; it shows the rotation
  *   even where previews report reduced motion.
- * @param completion the print running into a completed moment's place (spec §Completion,
- *   [CardCompletion]): the lockup, postmarks, band and footer print in turn and the verso
- *   stone presses in, all read from its progress in layer blocks, so the card does not
- *   recompose per frame. Null at rest.
- * @param printed this card printed on this page: its verso heading is a polite live region,
- *   so TalkBack says once, when the print lands, that the pebble arrived.
+ * @param printing the mark is printing onto this object ([MarkPrint]): it holds no shared bounds (the bare object under
+ *   the print is the other one of its key), a model change is at once, and a bare model is the object alone, its words
+ *   and footer being the print's blocks ([PebbleCardBlocks]). `classic` keeps them, inside its shell.
+ * @param printed this card has just been printed: its object (classic: its title) is a polite live region, so TalkBack
+ *   says once that the pebble arrived.
  * @param leaving the moment has been deleted and its page is closing: the card fades rather
  *   than fly back into the slot of a row that is gone.
  *
@@ -144,6 +136,7 @@ private enum class FaceSlot { RECTO, VERSO, VERSO_PROBE, BAND }
  *
  * @param markLanding how far the pebble's mark has landed on the object, 0 (absent) to 1 (laid): the print's, handed to the
  *   models that carry a mark. `classic` carries none.
+ * @param leafAlpha `classic`'s leaf, held back while a print still shows the bare page's words.
  * @param seed the Path's pressed moment while the moment loads, when [detail] is only what the Path knew of it. The object is
  *   resolved and drawn from this row, as the Path did ([MomentObjectSnapshot.from]): a detail made up of less (it cannot
  *   hold a voice note) would resolve another proposal, and the object that flew in would swap. The words are not here yet.
@@ -153,8 +146,7 @@ private enum class FaceSlot { RECTO, VERSO, VERSO_PROBE, BAND }
  * spec §Behaviour) while the recto is the face in front ([CardFlight.heldCardFlies]): opened
  * on the recto, it flies in from its slot, and it flies home on back unless it was turned to
  * its verso since, when it fades; opened on the verso by the stone and turned to the recto,
- * it flies home. Never while it prints ([completion]), which draws the card at an offset of
- * its own inside the page.
+ * it flies home. Never while it prints ([printing]).
  */
 @Composable
 internal fun PebbleCard(
@@ -170,10 +162,11 @@ internal fun PebbleCard(
     faceRequest: Int = 0,
     zone: ZoneId = ZoneId.systemDefault(),
     turnProgressOverride: Float? = null,
-    completion: CardCompletionState? = null,
+    printing: Boolean = false,
     printed: Boolean = false,
     leaving: Boolean = false,
     markLanding: Float = 1f,
+    leafAlpha: () -> Float = { 1f },
     seed: PathMoment? = null,
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
 ) {
@@ -203,30 +196,13 @@ internal fun PebbleCard(
     val stone = remember(palette) { palette?.toStonePalette() ?: BLANK_STONE_PALETTE }
     val spot = StoneTones.spot(stone, colors.isNight)
 
-    // The model is the settled ratio's, so it cannot change while the field eases; the drawing follows the eased one.
-    val hasPhoto = detail.sortedSnaps.firstOrNull() != null
-    val spec =
-        remember(detail, seed, ratio) {
-            MomentObjects.resolve(
-                pebble.skin,
-                { if (seed != null) MomentObjectSnapshot.from(seed, ratio) else MomentObjectSnapshot.from(detail, ratio) },
-            )
-        }
-    val eased by animateFloatAsState(
-        targetValue = ratio ?: CardSizes.PENDING_RATIO,
-        animationSpec = if (reduceMotion) snap() else tween(ASPECT_MS, easing = EaseOut),
-        label = "held-object-aspect",
-    )
-    val snapshot =
-        remember(detail, seed, eased, hasPhoto) {
-            val shownRatio = if (hasPhoto) eased else null
-            if (seed != null) MomentObjectSnapshot.from(seed, shownRatio) else MomentObjectSnapshot.from(detail, shownRatio)
-        }
+    val (spec, snapshot) = rememberHeldLook(detail, seed, ratio, pebble.skin, reduceMotion)
     val objectContext = rememberOpenedContext(detail, palette, soulsById, markLanding)
 
     // A card changed elsewhere (or picked on this page) brings another model: the whole card cross-fades to it, whether it wears
     // the classic shell or not, its height easing with the fade so the words below never jump. One model, the usual case: one card.
-    ModelCrossfade(target = spec, reduceMotion = reduceMotion, modifier = modifier.fillMaxWidth()) { shownSpec, incoming ->
+    // Under a print the page is already changing: a second fade on top of it would show a third object.
+    ModelCrossfade(target = spec, reduceMotion = reduceMotion || printing, modifier = modifier.fillMaxWidth()) { shownSpec, incoming ->
         BoxWithConstraints(
             Modifier.fillMaxWidth().then(if (incoming) Modifier else Modifier.clearAndSetSemantics {}),
             contentAlignment = Alignment.TopCenter,
@@ -236,7 +212,7 @@ internal fun PebbleCard(
             val u = width / CardLayout.U_DIVISOR
             // The committed face, which changes only when a turn lands, so the card does not
             // recompose through a turn's frames for this.
-            val flies = incoming && CardFlight.heldCardFlies(turn.face, printing = completion != null, leaving = leaving)
+            val flies = incoming && CardFlight.heldCardFlies(turn.face, printing = printing, leaving = leaving)
             val area: @Composable (shown: () -> CardFace, areaModifier: Modifier) -> Unit = { shown, areaModifier ->
                 FaceArea(
                     shown = shown,
@@ -244,7 +220,18 @@ internal fun PebbleCard(
                     recto = {
                         FaceContent(inFront = shown() == CardFace.RECTO) {
                             if (shelled) {
-                                CardRecto(detail, palette, u, ratio, photoUrl, thumbUrl, soulsById, zone = zone)
+                                CardRecto(
+                                    detail,
+                                    palette,
+                                    u,
+                                    ratio,
+                                    photoUrl,
+                                    thumbUrl,
+                                    soulsById,
+                                    zone = zone,
+                                    announceTitle = printed,
+                                    leafAlpha = leafAlpha,
+                                )
                             } else {
                                 HeldObject(
                                     spec = shownSpec,
@@ -254,6 +241,7 @@ internal fun PebbleCard(
                                     drawing = drawing,
                                     // The shared bounds sit on the object, never on the area it is placed in.
                                     modifier = sharedCardBounds(detail.id, width, enabled = flies),
+                                    announce = printed,
                                 )
                             }
                         }
@@ -268,8 +256,6 @@ internal fun PebbleCard(
                                     domains,
                                     bandHeight,
                                     measureOnly = measureOnly,
-                                    completion = completion.takeUnless { measureOnly },
-                                    printed = printed,
                                 )
                             }
                             if (shelled) {
@@ -286,7 +272,7 @@ internal fun PebbleCard(
                         }
                     },
                     band = {
-                        FaceContent(inFront = shown() == CardFace.VERSO, modifier = Modifier.printing(completion, PrintPart.BAND)) {
+                        FaceContent(inFront = shown() == CardFace.VERSO) {
                             CollectionBand(
                                 names = pebble.collections.map { it.name },
                                 paper = StoneTones.mixOklab(spot, if (colors.isNight) BAND_PAPER_NIGHT else BAND_PAPER, colors.stock),
@@ -317,7 +303,7 @@ internal fun PebbleCard(
                 }
             }
             val footer: @Composable () -> Unit = {
-                TurnFooter(turn, pebble.visibility, spot, reduceMotion, Modifier.printing(completion, PrintPart.FOOTER))
+                TurnFooter(turn, pebble.visibility, spot, reduceMotion)
             }
             if (shelled) {
                 SpineCardShell(
@@ -337,10 +323,37 @@ internal fun PebbleCard(
             } else {
                 Column(Modifier.width(width).testTag(PEBBLE_CARD_TAG)) {
                     faces()
-                    HeldObjectLeaf(turn, detail, u, zone, showWords = seed == null)
-                    footer()
+                    if (!printing) {
+                        HeldObjectLeaf(turn, detail, u, zone, showWords = seed == null)
+                        footer()
+                    }
                 }
             }
+        }
+    }
+}
+
+/**
+ * A bare model's words and footer apart from its object, for the print's blocks ([MarkPrint]): what [PebbleCard] shows
+ * under the object at rest, on the recto, at the same width. Seen only under a print, so neither pressed nor read.
+ */
+@Composable
+internal fun PebbleCardBlocks(
+    detail: MomentDetail,
+    palette: EmotionPalette?,
+    modifier: Modifier = Modifier,
+    zone: ZoneId = ZoneId.systemDefault(),
+) {
+    val pebble = requireNotNull(detail.pebble) { "only a pebble has a card" }
+    val scope = rememberCoroutineScope()
+    val turn = remember { CardTurnState(CardFace.RECTO, scope) }
+    val colors = PebblesTheme.spine.colors
+    val stone = remember(palette) { palette?.toStonePalette() ?: BLANK_STONE_PALETTE }
+    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        val width = CardLayout.cardWidth(maxWidth)
+        Column(Modifier.width(width)) {
+            HeldObjectLeaf(turn, detail, width / CardLayout.U_DIVISOR, zone)
+            TurnFooter(turn, pebble.visibility, StoneTones.spot(stone, colors.isNight), reduceMotion = false)
         }
     }
 }
@@ -445,12 +458,6 @@ private fun TurnFooter(
         modifier = modifier,
     )
 }
-
-/** [part]'s alpha while [completion] prints it in; nothing at rest. Read in the layer, so a print never recomposes. */
-internal fun Modifier.printing(
-    completion: CardCompletionState?,
-    part: PrintPart,
-): Modifier = if (completion == null) this else graphicsLayer { alpha = part.alpha(CompletionMotion.print(completion.t)) }
 
 /**
  * One face's content, silent to TalkBack while it is not in front: both faces stay

@@ -399,7 +399,7 @@ private fun CardOnGround(
     }
 }
 
-/** F4, a bare moment (spec §Bare moment): the plain opening, then the place its card will print into. */
+/** F4, a bare moment with words and no photo: its object, unsealed, then the words and the place. */
 @PreviewTest
 @Preview(showBackground = true, widthDp = 412)
 @Composable
@@ -414,7 +414,7 @@ fun BareMomentNight() {
     PebblesTheme { BareOnGround(PebbleCardFixtures.f4) }
 }
 
-/** "DIMANCHE 11 OCTOBRE · 09:40", "Pas encore un galet", "En faire un galet". */
+/** "Pas encore un galet", "En faire un galet". */
 @PreviewTest
 @Preview(showBackground = true, widthDp = 412, locale = "fr")
 @Composable
@@ -422,7 +422,7 @@ fun BareMomentFrench() {
     PebblesTheme { BareOnGround(PebbleCardFixtures.f4) }
 }
 
-/** With a photo, on its white mat at its ratio; unsigned here, so the mat holds its bed. */
+/** With a photo, on the proposed object; unsigned here, so it holds its bed. */
 @PreviewTest
 @Preview(showBackground = true, widthDp = 412)
 @Composable
@@ -437,7 +437,7 @@ fun BareMomentPhotoNight() {
     PebblesTheme { BareOnGround(PebbleCardFixtures.f4Photo, PebbleCardFixtures.ROOFTOP_RATIO) }
 }
 
-/** French at 2x on a 360 dp phone: the place grows past its 1 : 1.12 rather than clipping its sentence. */
+/** French at 2x on a 360 dp phone: the object keeps its frame and the place wraps its sentence. */
 @PreviewTest
 @Preview(showBackground = true, widthDp = 360, locale = "fr", fontScale = 2f)
 @Composable
@@ -475,12 +475,12 @@ private fun BareOnGround(
     Box(Modifier.background(colors.ground).padding(vertical = 16.dp)) {
         BareMomentPage(
             detail = detail,
-            photoUrl = null,
             ratio = ratio,
+            soulsById = PebbleCardFixtures.soulsById,
             onComplete = {},
-            zone = PebbleCardFixtures.zone,
             hasDraft = hasDraft,
             onAddWords = onAddWords,
+            voice = null,
         )
     }
 }

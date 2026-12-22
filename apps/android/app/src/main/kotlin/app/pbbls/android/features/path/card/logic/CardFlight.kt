@@ -10,16 +10,17 @@ import app.pbbls.android.core.model.CardFace
 internal object CardFlight {
     /**
      * A slot that draws an object flies to its page (every moment but a stored `classic` with no photo); the text entry
-     * has no object to land and opens with the page's fade-through. The Path adds its own condition while a bare
-     * moment's page holds no object to land on.
+     * has no object to land and opens with the page's fade-through. A bare moment's object flies too: its page draws the
+     * same object at its top.
      */
     fun spineCardFlies(drawsObject: Boolean): Boolean = drawsObject
 
     /**
      * The held card flies, on the open and on the close, only while its recto is the face
      * in front ([showing], the committed face): a card turned to its verso fades, one turned
-     * to its recto flies home. Never while it prints (it draws itself at an offset inside the
-     * page), nor once its moment is deleted ([leaving]), whose slot has gone from the Path.
+     * to its recto flies home. Never while it prints (the bare object under the print holds
+     * the other end of its key), nor once its moment is deleted ([leaving]), whose slot has
+     * gone from the Path.
      */
     fun heldCardFlies(
         showing: CardFace,

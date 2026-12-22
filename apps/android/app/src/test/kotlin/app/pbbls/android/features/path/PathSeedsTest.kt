@@ -38,18 +38,20 @@ class PathSeedsTest {
     }
 
     @Test
-    fun `a moment with no pebble is no seed`() {
-        seeds.put(UiFixtures.pathMoment(id = "m-1", pebble = null))
+    fun `a moment with no pebble is a seed too, its page draws its object`() {
+        val bare = UiFixtures.pathMoment(id = "m-1", pebble = null)
+        seeds.put(bare)
 
-        assertNull(seeds.take("m-1"))
+        assertEquals(bare, seeds.take("m-1"))
     }
 
     @Test
-    fun `a bare press forgets the one before`() {
+    fun `a pebble with no emotion is no seed, and forgets the one before`() {
         seeds.put(UiFixtures.pathMoment(id = "m-1"))
-        seeds.put(UiFixtures.pathMoment(id = "m-2", pebble = null))
+        seeds.put(UiFixtures.pathMoment(id = "m-2", pebble = UiFixtures.pathPebble().copy(emotion = null)))
 
         assertNull(seeds.take("m-1"))
+        assertNull(seeds.take("m-2"))
     }
 
     @Test

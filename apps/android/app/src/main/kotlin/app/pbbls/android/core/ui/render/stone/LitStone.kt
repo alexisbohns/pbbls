@@ -191,8 +191,7 @@ fun rememberStonePressState(): StonePressState = remember { StonePressState() }
  * [width] defaults to the phone width for the stone's size; the card's verso paints
  * it larger. The rings and halo scale with the box, their strokes stay hairlines;
  * the carved glyph line scales with [width], so a larger stone carves heavier.
- * A stone at another [width] mounts its `StoneRipple` at the same width: the verso's
- * ripples once, when its card prints into a completed moment. [rings] scales the halo's and the
+ * A stone at another [width] mounts its `StoneRipple` at the same width. [rings] scales the halo's and the
  * rings' strength as one group (1 draws them in full); a caller that mounts a `StoneRipple` beside
  * a quieter stone dims it by the same strength.
  */

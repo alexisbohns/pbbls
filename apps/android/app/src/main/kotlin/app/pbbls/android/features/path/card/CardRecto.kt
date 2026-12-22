@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -64,6 +65,10 @@ internal fun CardRecto(
     soulsById: Map<String, SoulWithGlyph>,
     modifier: Modifier = Modifier,
     zone: ZoneId = ZoneId.systemDefault(),
+    /** The card's title, whichever draws it (the slip, or the face's own), is a polite live region. */
+    announceTitle: Boolean = false,
+    /** The leaf's opacity, read in its layer: a print holds the words back until the bare page's are gone. */
+    leafAlpha: () -> Float = { 1f },
 ) {
     val colors = PebblesTheme.spine.colors
     val type = PebblesTheme.spine.type
@@ -116,6 +121,7 @@ internal fun CardRecto(
         zone = zone,
         // The held card carries no mark: its page has the machine.
         marksVoice = false,
+        announceTitle = announceTitle,
         modifier = modifier.semantics { isTraversalGroup = true },
         people =
             if (line.named.isEmpty()) {
@@ -149,13 +155,16 @@ internal fun CardRecto(
                 description = detail.description,
                 u = cardU,
                 datelineDescription = datelineDescription,
+                modifier = Modifier.graphicsLayer { alpha = leafAlpha() },
             )
         },
         slip =
             if (hasPhoto) {
                 null
             } else {
-                { cardU -> CardSlip(name = name, valence = moment.valence, spot = spot, u = cardU) }
+                { cardU ->
+                    CardSlip(name = name, valence = moment.valence, spot = spot, u = cardU, announceTitle = announceTitle)
+                }
             },
     )
 }

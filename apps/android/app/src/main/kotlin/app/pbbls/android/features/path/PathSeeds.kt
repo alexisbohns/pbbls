@@ -26,10 +26,11 @@ class PathSeeds
         private var seed: PathMoment? = null
         private val open = mutableMapOf<String, Int>()
 
-        /** Keeps [moment] for the page about to open on it. Only a pebble's, and not of a moment whose page is open. */
+        /** Keeps [moment] for the page about to open on it. Not a pebble with no emotion (no object), nor a moment whose page is open. */
         @Synchronized
         fun put(moment: PathMoment) {
-            seed = moment.takeIf { it.pebble?.emotion != null && open[it.id.lowercase()] == null }
+            val drawable = moment.pebble == null || moment.pebble.emotion != null
+            seed = moment.takeIf { drawable && open[it.id.lowercase()] == null }
         }
 
         /** The seed for [id], once; null when the last press was another moment's or nothing was pressed. */
@@ -51,15 +52,26 @@ class PathSeeds
     }
 
 /**
- * The detail as far as the Path knew it: the pebble with its souls and card model, the first photo, the moment's name and
- * day. No words, domains, collections or voice (they fill in when the load lands, and no `VoiceNote` is made up: the page's
- * player would show). It stands for the card's facts only: the object is resolved and drawn from the Path's own row (the
- * `seed` of `PebbleCard`), which this detail cannot be, since a row flags a voice note and a detail holds one. Null for a
- * moment that is no pebble (a bare page holds no object yet).
+ * The detail as far as the Path knew it: the pebble with its souls and card model (none for a bare moment), the first photo,
+ * the moment's name and day. No words, domains, collections or voice (they fill in when the load lands, and no `VoiceNote`
+ * is made up: the page's player would show). It stands for the page's facts only: the object is resolved and drawn from the
+ * Path's own row (the `seed` of `PebbleCard` and `BareObject`), which this detail cannot be, since a row flags a voice note
+ * and a detail holds one. Null for a pebble with no emotion.
  */
 internal fun PathMoment.toSeedDetail(): MomentDetail? {
-    val pebble = pebble ?: return null
-    val emotion = pebble.emotion ?: return null
+    val seedPebble =
+        pebble?.let { pebble ->
+            MomentPebble(
+                id = pebble.id,
+                intensity = pebble.intensity,
+                positiveness = pebble.positiveness,
+                visibility = pebble.visibility,
+                emotion = pebble.emotion ?: return null,
+                glyph = pebble.glyph,
+                souls = pebble.souls.map { SoulRef(it.id, it.name) },
+                skin = pebble.skin,
+            )
+        }
     return MomentDetail(
         id = id,
         name = name,
@@ -67,17 +79,7 @@ internal fun PathMoment.toSeedDetail(): MomentDetail? {
         happenedAt = happenedAt,
         createdAt = createdAt,
         snaps = firstSnapPath?.let { listOf(MomentSnap("seed-$id", it, 0)) } ?: emptyList(),
-        pebble =
-            MomentPebble(
-                id = pebble.id,
-                intensity = pebble.intensity,
-                positiveness = pebble.positiveness,
-                visibility = pebble.visibility,
-                emotion = emotion,
-                glyph = pebble.glyph,
-                souls = pebble.souls.map { SoulRef(it.id, it.name) },
-                skin = pebble.skin,
-            ),
+        pebble = seedPebble,
         voice = null,
     )
 }

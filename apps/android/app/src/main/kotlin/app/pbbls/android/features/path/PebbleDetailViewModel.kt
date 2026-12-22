@@ -42,7 +42,7 @@ sealed interface PebbleDetailUiState {
 
     /**
      * @property completing a refresh found a pebble on this moment while it was bare: the
-     *   card prints into the bare page's place (pebble card spec §Completion) until the
+     *   mark prints onto the bare object in place (`MarkPrint`) until the
      *   screen reports it shown ([PebbleDetailViewModel.onCompletionShown]). State, not an
      *   effect, so the frame that brings the pebble is the frame that starts the print: no
      *   frame of the resting card comes before it, whatever order the collectors run in.
@@ -197,7 +197,7 @@ class PebbleDetailViewModel
 
         fun retry() = load()
 
-        /** The card has printed into its place (or landed there): the page is at rest. */
+        /** The mark has printed onto its object (or the page landed there): the page is at rest. */
         fun onCompletionShown() {
             if (!completing) return
             completing = false

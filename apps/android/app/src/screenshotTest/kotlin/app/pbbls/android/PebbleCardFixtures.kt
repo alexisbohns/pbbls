@@ -1017,7 +1017,7 @@ internal object PebbleCardFixtures {
             pebble = null,
         )
 
-    /** F4 with a photo, matted on the page. */
+    /** F4 with a photo, the print its page opens on. */
     val f4Photo: MomentDetail =
         detail(
             id = "card-f4-photo",

@@ -170,6 +170,21 @@ class HeldObjectLoadTest {
     }
 
     @Test
+    fun `a bare moment's object is one node from the loading frame to the loaded page`() {
+        val model = counting()
+        val bare = seed.copy(pebble = null)
+        setPage(model, seeded = bare)
+        compose.waitForIdle()
+        assertEquals("drawn on the first loading frame", 1, model.enters)
+
+        ui = PebbleDetailUiState.Content(loaded.copy(pebble = null))
+        compose.waitForIdle()
+
+        assertEquals("one node lives through the load", 1, model.enters)
+        assertEquals("and is never taken down", 0, model.leaves)
+    }
+
+    @Test
     fun `a load that lands in the middle of the flight leaves the same node in place`() {
         val model = counting()
         var open by mutableStateOf(false)

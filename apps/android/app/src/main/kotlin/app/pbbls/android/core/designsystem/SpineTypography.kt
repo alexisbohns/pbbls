@@ -152,7 +152,6 @@ object SpineTypography {
     val cardLockupSpan = ysabeau(10.sp, 650, 0.22f.em, features = SMALL_CAPS)
     val cardEmotion = ysabeau(20.sp, 400)
     val cardBandName = ysabeau(14.sp, 400, italic = true)
-    val bareTitle = ysabeau(34.sp, 300, (-0.02f).em, lineHeight = 38.sp)
     val placeBody = ysabeau(16.sp, 380, lineHeight = 24.sp)
 
     /** The postmark ring: capitals (not small caps, too small at 4 px), sized by [RingFit]. */
