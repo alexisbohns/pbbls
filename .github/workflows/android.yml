@@ -76,6 +76,20 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: ./gradlew testDebugUnitTest koverXmlReportDebug koverHtmlReportDebug assembleDebug compileDebugScreenshotTestKotlin
 
+      # The console log names a failing test but not its stack trace. Keep the
+      # HTML report and the JUnit XML when this job fails, so a test that is only
+      # red once in a while can still be diagnosed after the run.
+      - name: Upload test report on failure
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-test-report
+          path: |
+            apps/android/app/build/reports/tests/testDebugUnitTest/
+            apps/android/app/build/test-results/testDebugUnitTest/**/*.xml
+          if-no-files-found: ignore
+          retention-days: 14
+
       # Coverage is reported, not gated (#857): the totals and a per-package
       # table go to this run's summary, the HTML report to an artifact. Runs even
       # when a test failed, so a red run still says what it covered.
