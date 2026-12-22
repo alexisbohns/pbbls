@@ -90,7 +90,7 @@ import org.robolectric.annotation.Config
 /**
  * The completion on the read page (moment objects, iOS `MarkPrint`), on the test clock and on semantics alone: the refresh
  * that brings a bare moment's pebble keeps the object in place, silent and untouchable, while the mark prints onto it, and
- * the page lands on the pebble, recto up, and the ViewModel is told it was shown; with one tick at the press, none for
+ * the page lands on the pebble, face up, and the ViewModel is told it was shown; with one tick at the press, none for
  * `classic`, under reduced motion or in a crossfade; into an object first brought into view from under the fold; and after
  * leaving mid-print and coming back.
  *
@@ -144,7 +144,7 @@ class PebbleDetailPrintTest {
 
     /** Reduced motion: straight to the end state, with nothing felt. */
     @Test
-    fun `under reduced motion the pebble is there at once, recto up, with no tick`() {
+    fun `under reduced motion the pebble is there at once, face up, with no tick`() {
         motion(0f)
         val vm = completedOnScreen()
         compose.mainClock.advanceTimeBy(FRAMES_MS)
@@ -155,7 +155,7 @@ class PebbleDetailPrintTest {
 
     /** Past the press (720 ms), short of the landing (1200 ms): a print, not a 250 ms crossfade, is still running. */
     @Test
-    fun `the mark prints through the press, ticks once and lands recto up`() {
+    fun `the mark prints through the press, ticks once and lands face up`() {
         val vm = completedOnScreen()
         compose.mainClock.advanceTimeBy(BEFORE_THE_PRESS_MS)
         assertPrinting(vm)

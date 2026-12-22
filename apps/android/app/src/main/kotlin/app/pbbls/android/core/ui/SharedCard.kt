@@ -42,8 +42,8 @@ fun sharedCardKey(momentId: String): String = "card-$momentId"
  *
  * Scaled, not remeasured: each card keeps the layout it has at rest and is scaled to the
  * flying bounds' width, top aligned, so the photo grows in place while the rest of the held
- * card is revealed under it. Remeasuring would lay out the held card's two faces (one of
- * them subcomposed twice) at a new width on every frame. Not clipped to the card's corners:
+ * card is revealed under it. Remeasuring would lay out the held card at a new width on every
+ * frame. Not clipped to the card's corners:
  * the held card's foot overhangs the flying bounds while it fades, but with an
  * `OverlayClip` the detail page drew nothing from the first frame of the close on a Pixel 8,
  * a black flash until the Path faded in; without one it fades out as it should. The bounds

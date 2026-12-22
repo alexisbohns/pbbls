@@ -4,7 +4,7 @@ import java.util.Locale
 import kotlin.math.floor
 
 /**
- * How a domain's name rings a postmark (spec §Verso 4): [text] is the name in
+ * How a name rings a postmark: [text] is the name in
  * capitals, repeated with " · " after each, set at [sizeSp] with [trackingPx]
  * added after every character so the ring closes exactly and the seam is an
  * ordinary gap.

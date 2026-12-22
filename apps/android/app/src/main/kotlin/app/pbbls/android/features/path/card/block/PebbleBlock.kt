@@ -3,6 +3,8 @@ package app.pbbls.android.features.path.card.block
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,11 +53,15 @@ import app.pbbls.android.features.path.card.block.logic.PebbleBlockLayout
 import app.pbbls.android.features.path.card.block.logic.PebbleBlockWords
 import app.pbbls.android.features.path.objects.forms.rememberObjectGrain
 import app.pbbls.android.features.path.objects.logic.ObjectGrain
+import app.pbbls.android.features.path.spine.focusOutline
 
 internal const val PEBBLE_BLOCK_TAG = "pebble_block"
 
 /** The room the words keep from the curves and figures, and the gap above them when they stand under. */
 private val FIGURE_CLEARANCE = 8.dp
+
+/** The focus outline follows a cell's hollow. */
+private val FOCUS_SHAPE = RoundedCornerShape(PebbleBlockLayout.HOLLOW_RADIUS)
 
 /** What a child of the block's layout is: a cell's pressed shell, or something that rests in one. */
 private enum class Part {
@@ -123,8 +129,9 @@ internal fun PebbleBlock(
             Modifier
         }
 
-    // The stone stays focusable while it holds focus: a focused node that stops being so sends the focus to the top.
+    // The stone cell takes a keyboard's focus: it is what brings the block into view. Outlined while it holds it.
     var stoneFocused by remember { mutableStateOf(false) }
+    val focusColor = MaterialTheme.colorScheme.primary
 
     Layout(
         content = {
@@ -134,7 +141,8 @@ internal fun PebbleBlock(
                         Modifier
                             .then(if (stoneFocus != null) Modifier.focusRequester(stoneFocus) else Modifier)
                             .onFocusChanged { stoneFocused = it.isFocused }
-                            .then(if (announce || stoneFocused) Modifier.focusable() else Modifier)
+                            .focusable()
+                            .then(if (stoneFocused) Modifier.focusOutline(focusColor, FOCUS_SHAPE) else Modifier)
                     } else {
                         Modifier
                     }

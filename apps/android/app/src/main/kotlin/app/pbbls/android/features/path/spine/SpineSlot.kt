@@ -244,7 +244,7 @@ internal fun SpineSlot(
  * A thin line drawn round the node, outside its bounds: it moves nothing, and it is no part of the object's raster or of
  * the bounds its flight starts from.
  */
-private fun Modifier.focusOutline(
+internal fun Modifier.focusOutline(
     color: Color,
     shape: Shape,
 ): Modifier =

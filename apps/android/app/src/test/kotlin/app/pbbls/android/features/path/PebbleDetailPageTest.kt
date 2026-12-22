@@ -29,10 +29,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
@@ -42,6 +48,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -50,9 +57,13 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.core.designsystem.PebblesTheme
@@ -121,8 +132,11 @@ class PebbleDetailPageTest {
             pebble = UiFixtures.momentPebble(collections = collections).copy(skin = skin),
         )
 
+    private lateinit var inputMode: InputModeManager
+
     @Composable
     private fun Page(seed: PathMoment? = null) {
+        inputMode = LocalInputModeManager.current
         // The screen's part: a print not pinned for the test is played.
         LaunchedEffect(print) { print?.play(reduceMotion = false) }
         PebbleDetailContent(
@@ -387,6 +401,65 @@ class PebbleDetailPageTest {
         compose.waitForIdle()
 
         assertEquals(seeded.value, cardBottom().value, 0.5f)
+    }
+
+    /** A pebble with no voice has nothing else to stop on inside the page: the block's stone is how a keyboard reads it. */
+    @Test
+    @Config(qualifiers = "fr-rFR-w390dp-h700dp-xhdpi")
+    fun `Tab enters the page and brings the block into view`() {
+        show(detail())
+        useKeys()
+        val screen = compose.onRoot().getUnclippedBoundsInRoot().bottom
+        assertTrue("the block starts under the screen", blockTop() > screen)
+
+        tabIntoTheBlock()
+
+        val stone = compose.onNode(focusedInBlock)
+        stone.assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
+        assertTrue("the focused cell is in view", stone.getUnclippedBoundsInRoot().bottom <= screen)
+        // One stop per cell, as before.
+        assertEquals(5, cellCount())
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rFR-w390dp-h700dp-xhdpi")
+    fun `the focused stone is outlined, and only while it is focused`() {
+        show(detail())
+        useKeys()
+        tabIntoTheBlock()
+        val id = compose.onNode(focusedInBlock).fetchSemanticsNode().id
+        val stone = compose.onNode(SemanticsMatcher("the stone's cell") { it.id == id })
+
+        // Just outside the cell's left side, where the outline runs: read where the cell stands, as the page may scroll.
+        fun ring(): List<Color> {
+            val bounds = stone.fetchSemanticsNode().boundsInRoot
+            val map = compose.onRoot().captureToImage().toPixelMap()
+            val reach = with(compose.density) { 6.dp.toPx() }
+            return ((bounds.left - reach).toInt() until bounds.left.toInt()).map { x -> map[x, bounds.center.y.toInt()] }
+        }
+
+        val focused = ring()
+        compose.onRoot().performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Tab) } }
+        compose.waitForIdle()
+        compose.onNode(focusedInBlock).assertDoesNotExist()
+
+        assertTrue("no focus look: $focused", focused != ring())
+    }
+
+    private val focusedInBlock get() = isFocused() and hasAnyAncestor(hasTestTag(PEBBLE_BLOCK_TAG))
+
+    private fun useKeys() {
+        compose.runOnIdle { inputMode.requestInputMode(InputMode.Keyboard) }
+        compose.waitForIdle()
+    }
+
+    private fun tabIntoTheBlock() {
+        repeat(6) {
+            if (compose.onAllNodes(focusedInBlock).fetchSemanticsNodes().isNotEmpty()) return
+            compose.onRoot().performKeyInput { pressKey(Key.Tab) }
+            compose.waitForIdle()
+        }
+        compose.onNode(focusedInBlock).assertExists()
     }
 
     /** A bare row in the Path, a pebble in the load: no rows stood under the seed, so no growth is left attached to them. */

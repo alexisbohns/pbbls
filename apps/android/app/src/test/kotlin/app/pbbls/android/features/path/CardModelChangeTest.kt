@@ -251,6 +251,74 @@ class CardModelChangeTest {
         }
     }
 
+    /** White paper over a dark shadow that reaches under it: what a card faded drawing by drawing lets through. */
+    private class Paper(
+        override val spec: MomentObjectSpec,
+    ) : MomentObject {
+        override fun aspect(snapshot: MomentObjectSnapshot): Float = 1f
+
+        @Composable
+        override fun Draw(
+            snapshot: MomentObjectSnapshot,
+            width: Dp,
+            context: MomentObjectContext,
+            modifier: Modifier,
+        ) {
+            Box(
+                modifier
+                    .size(width)
+                    .drawBehind {
+                        drawRect(Color.Black, Offset(0f, 12.dp.toPx()), size)
+                        drawRect(Color.White)
+                    },
+            )
+        }
+    }
+
+    @Test
+    fun `the paper stays white while the classic card fades into a bare one`() = paperStaysWhite("classic", "tag")
+
+    @Test
+    fun `the paper stays white while a bare card fades into the classic one`() = paperStaysWhite("tag", "classic")
+
+    /**
+     * A card fades as one picture: every sampled pixel that is paper at rest on both sides of the change is paper part way
+     * too, so nothing of a dark shadow shows through half-faded paper.
+     */
+    private fun paperStaysWhite(
+        from: String,
+        to: String,
+    ) {
+        skin = from
+        page { spec -> if (spec == MomentObjects.CLASSIC) MomentObjectDrawings.of(spec) else Paper(MomentObjects.TAG) }
+        val card = compose.onNodeWithTag(PEBBLE_CARD_TAG, useUnmergedTree = true).getUnclippedBoundsInRoot()
+
+        fun whites(): List<Float> {
+            val image = compose.onRoot().captureToImage().toPixelMap()
+            val density = compose.density.density
+            val rows = (card.top.value * density).toInt() until (card.bottom.value * density).toInt() step 8
+            val columns = (card.left.value * density).toInt() until (card.right.value * density).toInt() step 8
+            return rows.flatMap { y -> columns.map { x -> image[x, y].run { minOf(red, green, blue) } } }
+        }
+        val before = whites()
+        compose.mainClock.autoAdvance = false
+        changeTo(to)
+        compose.mainClock.advanceTimeByFrame()
+        val fading =
+            List(MODEL_SWAP_MS / 16 + 4) {
+                compose.mainClock.advanceTimeBy(16)
+                whites()
+            }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        val after = whites()
+
+        val paper = before.indices.filter { before[it] > PAPER_WHITE && after[it] > PAPER_WHITE }
+        assertTrue("there is paper to look at: ${paper.size} of ${before.size}", paper.size > before.size / 4)
+        val darkest = fading.map { frame -> paper.minOf { frame[it] } }
+        assertTrue("the paper keeps its white in every frame of the fade: $darkest", darkest.all { it > PAPER_WHITE - 0.02f })
+    }
+
     private fun pixelAt(
         x: Dp,
         y: Dp,
@@ -421,5 +489,6 @@ class CardModelChangeTest {
 
     private companion object {
         /** The least channel of a pixel of the card's paper, in light. */
+        const val PAPER_WHITE = 0.94f
     }
 }
