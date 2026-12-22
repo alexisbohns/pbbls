@@ -195,7 +195,7 @@ class OpenSpineWeekTest {
     }
 
     @Test
-    fun `a tap on a slot opens its recto with the moment, which is what the Path seeds the page from`() {
+    fun `a tap on a slot opens with the moment, which is what the Path seeds the page from`() {
         show()
         scrollTo(slotOf(FLAG_MARCH))
         compose.onNode(slotOf(FLAG_MARCH)).performClick()

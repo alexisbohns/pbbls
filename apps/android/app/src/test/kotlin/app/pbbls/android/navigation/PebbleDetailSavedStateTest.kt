@@ -25,7 +25,8 @@ class PebbleDetailSavedStateTest {
         val value = saved.getBundle("value")
         assertNotNull(value)
         assertEquals("m1", value!!.getString("pebbleId"))
-        value.putString("face", "VERSO")
+        // As phones hold it: the face was written as its Int ordinal, and 1 was the verso.
+        value.putInt("face", 1)
         value.putInt("request", 3)
 
         assertEquals(PebblesKey.PebbleDetail("m1"), decodeFromSavedState(NavKeySerializer<PebblesKey>(), saved))

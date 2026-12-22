@@ -68,8 +68,7 @@ private const val SETTLE_POLL_MS = 50L
  * and the sheen holds for `STILL_TOUCH_MS`, then release. The stone rasterises for real
  * (Robolectric's native graphics) and the test reads it twice: touched, then released.
  *
- * And the face a press opens (pebble card spec §Behaviour): a pebble's stone opens the
- * verso, its card the recto, and a bare moment's stone the recto, as it has no verso.
+ * And what a press opens: a moment's stone opens it at once, as its card does, pebble or bare.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w390dp-h800dp-xhdpi", sdk = [PIXEL_TEST_SDK])
