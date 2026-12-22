@@ -16,7 +16,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -49,6 +49,8 @@ import org.robolectric.annotation.GraphicsMode
 @Config(application = Application::class, sdk = [PIXEL_TEST_SDK], qualifiers = "en-rUS-w600dp-h1600dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class MomentCardPickerTest {
+    // The v2 rule: the first one resumes an effect on the thread its background work ended on (the stone is drawn on
+    // one), so the row could scroll to its card in the middle of a layout pass and throw.
     @get:Rule
     val compose = createComposeRule()
 
