@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import app.pbbls.android.core.data.DayTagStyle
 import app.pbbls.android.core.data.HomeShortcutsLayout
 import app.pbbls.android.core.data.PathLayout
 import app.pbbls.android.core.designsystem.ListGroup
@@ -265,12 +266,12 @@ fun SettingsConsentSectionDark() {
     PebblesTheme { SettingsConsentSection() }
 }
 
-/** The Path group (#1813): the layout, twice, open (the default) and with the rail. */
+/** The Path group (#1813): open (the default), with its day labels, and with the rail. */
 @Composable
 private fun SettingsPathSections() {
     SectionsFrame {
-        SettingsPathSection(layout = PathLayout.OPEN, onLayoutChange = {})
-        SettingsPathSection(layout = PathLayout.RAIL, onLayoutChange = {})
+        SettingsPathSection(layout = PathLayout.OPEN, dayTag = DayTagStyle.EMBOSSED, onLayoutChange = {}, onDayTagChange = {})
+        SettingsPathSection(layout = PathLayout.RAIL, dayTag = DayTagStyle.EMBOSSED, onLayoutChange = {}, onDayTagChange = {})
     }
 }
 

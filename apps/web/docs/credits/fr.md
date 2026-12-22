@@ -2,8 +2,8 @@
 title: Crédits
 locale: fr
 slug: credits
-version: 1.2.0
-last_updated: 2026-11-01
+version: 1.3.0
+last_updated: 2026-12-22
 ---
 
 # Crédits
@@ -14,7 +14,7 @@ Pebbles est construit sur les épaules de projets, de chercheurs et de créateur
 
 ## Typographie
 
-Pebbles embarque quatre familles de caractères dans l'application web et dans les applications iOS et Android. Toutes les quatre sont distribuées sous la SIL Open Font License, version 1.1, reproduite en entier à la fin de cette page. Aucune police n'a été modifiée, et aucune n'est vendue seule.
+Pebbles embarque six familles de caractères. Quatre sont dans l'application web et dans les applications iOS et Android. Deux, Space Mono et Courier Prime, sont dans les applications iOS et Android seulement. Toutes les six sont distribuées sous la SIL Open Font License, version 1.1, reproduite en entier à la fin de cette page. Dans les applications iOS et Android, Space Mono et Courier Prime sont réduites aux lettres latines, et les quatre autres ne sont pas modifiées. L'application web utilise des versions web de ses quatre polices, dont certaines sont découpées ou réduites par alphabet. Aucune police n'est vendue seule.
 
 **Ysabeau** par Christian Thalmann (Catharsis Fonts) — la famille élégante et humaniste qui donne à Pebbles sa voix visuelle, dans les titres.
 Copyright 2023 The Ysabeau Project Authors ([github.com/CatharsisFonts/Ysabeau](https://github.com/CatharsisFonts/Ysabeau)).
@@ -27,6 +27,12 @@ Copyright 2014 The Caveat Project Authors ([github.com/googlefonts/caveat](https
 
 **Reenie Beanie** par James Grieshaber (Typeco) — une seconde écriture manuscrite, plus griffonnée.
 Copyright (c) 2010 Typeco (james@typeco.com). All rights reserved.
+
+**Space Mono** par Colophon Foundry — une police à chasse fixe, pour les étiquettes de jour embossées, dans les applications iOS et Android.
+Copyright 2016 The Space Mono Project Authors ([github.com/googlefonts/spacemono](https://github.com/googlefonts/spacemono)).
+
+**Courier Prime** par Alan Dague-Greene — une police de machine à écrire, pour les étiquettes de jour dactylographiées, dans les applications iOS et Android.
+Copyright 2015 The Courier Prime Project Authors ([github.com/quoteunquoteapps/CourierPrime](https://github.com/quoteunquoteapps/CourierPrime)).
 
 ---
 
@@ -125,7 +131,7 @@ Enfin, merci à vous. Si vous utilisez Pebbles, si vous contribuez au code, si v
 
 ## Licence des polices
 
-La licence suivante s'applique à Ysabeau, Inclusive Sans, Caveat et Reenie Beanie, avec les mentions de copyright listées plus haut dans Typographie. Elle n'existe officiellement qu'en anglais et est reproduite telle quelle ; elle est aussi disponible avec une FAQ sur [openfontlicense.org](https://openfontlicense.org).
+La licence suivante s'applique à Ysabeau, Inclusive Sans, Caveat, Reenie Beanie, Space Mono et Courier Prime, avec les mentions de copyright listées plus haut dans Typographie. Elle n'existe officiellement qu'en anglais et est reproduite telle quelle ; elle est aussi disponible avec une FAQ sur [openfontlicense.org](https://openfontlicense.org).
 
 **SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007**
 

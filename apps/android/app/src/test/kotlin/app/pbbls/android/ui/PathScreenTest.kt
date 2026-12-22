@@ -5,6 +5,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -12,15 +14,19 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import app.pbbls.android.R
 import app.pbbls.android.core.common.JourneyTags
+import app.pbbls.android.core.data.DayTagStyle
+import app.pbbls.android.core.data.PathPreferences
 import app.pbbls.android.features.path.PathFocusRequests
 import app.pbbls.android.features.path.WeekRollBuilder
 import app.pbbls.android.features.path.card.PEBBLE_CARD_TAG
+import app.pbbls.android.features.path.spine.daytag.DAY_TAG_TEST_TAG
 import app.pbbls.android.testing.AppUiTest
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.UiFixtures
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import java.io.IOException
 import java.time.OffsetDateTime
@@ -39,6 +45,8 @@ class PathScreenTest : AppUiTest() {
     @Inject lateinit var path: FakeMomentReadService
 
     @Inject lateinit var focusRequests: PathFocusRequests
+
+    @Inject lateinit var pathPreferences: PathPreferences
 
     /**
      * A moment's row on the Spine. The entry reads as one button whose description opens
@@ -63,6 +71,25 @@ class PathScreenTest : AppUiTest() {
         onMoment("Coffee with Mo").assertIsDisplayed()
         onText(R.string.path_load_error).assertDoesNotExist()
     }
+
+    @Test
+    fun `the day tags follow the Day labels setting with no restart`() {
+        path.path = listOf(UiFixtures.pathMoment(name = "Coffee with Mo", happenedAt = UiFixtures.thisWeek()))
+        signedIn()
+        val embossed = dayTagSize()
+
+        compose.runOnUiThread { pathPreferences.setDayTagStyle(DayTagStyle.MASKING) }
+        compose.waitForIdle()
+
+        assertNotEquals("the tag is the same size as the embossed tape", embossed, dayTagSize())
+    }
+
+    private fun dayTagSize() =
+        compose
+            .onAllNodesWithTag(DAY_TAG_TEST_TAG, useUnmergedTree = true)
+            .onFirst()
+            .fetchSemanticsNode()
+            .size
 
     /**
      * The open Path hands the pressed moment to the page (`PathSeeds`, written by the press for the recto), so the page draws

@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.common.JourneyTags
 import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.core.data.DayTagStyle
 import app.pbbls.android.core.data.PathLayout
 import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.designsystem.PebblesTheme
@@ -127,6 +128,7 @@ import java.time.ZoneId
  * @param ratioOverride a primed photo ratio by snap prefix, for previews with no cache.
  * @param hapticsOn Pebbles' haptics switch (#1242 D23), handed to each stone.
  * @param layout the rail, or the open Path (Settings → Path); the rail by default, the screen passes the real one.
+ * @param dayTag the material of each day's tag on the open Path (Settings → Path).
  * @param pressRequests the week's asks to press a stone or nudge an object; a test passes its own to read what was asked.
  * @param settled whether this week is the page at rest, asked as a calendar tap's scroll ends: a week a swipe is
  *   leaving does not take the focus. A host with no pager is always settled.
@@ -150,6 +152,7 @@ internal fun SpineWeek(
     zone: ZoneId = ZoneId.systemDefault(),
     ratioOverride: ((String) -> Float?)? = null,
     layout: PathLayout = PathLayout.RAIL,
+    dayTag: DayTagStyle = DayTagStyle.EMBOSSED,
     pressRequests: StonePressRequests = remember { StonePressRequests() },
     settled: () -> Boolean = { true },
 ) {
@@ -303,6 +306,7 @@ internal fun SpineWeek(
                                     first = row.first,
                                     last = row.last,
                                     focus = dayFocus[row.day.index],
+                                    dayTag = dayTag,
                                 )
                             } else {
                                 val seam =

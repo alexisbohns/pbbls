@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.pbbls.android.R
 
-private val ReenieBeanieFamily =
+internal val ReenieBeanieFamily =
     FontFamily(Font(R.font.reenie_beanie, weight = FontWeight.Normal))
 
 // Caveat is a variable font (wght axis), the same file iOS bundles — declared

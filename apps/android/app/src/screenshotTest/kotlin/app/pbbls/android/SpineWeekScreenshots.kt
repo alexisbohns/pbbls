@@ -1,25 +1,31 @@
 package app.pbbls.android
 
 import android.content.res.Configuration.UI_MODE_NIGHT_YES
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import app.pbbls.android.core.data.DayTagStyle
 import app.pbbls.android.core.data.PathLayout
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.WeekRollEntry
 import app.pbbls.android.features.path.spine.SpineWeek
 import app.pbbls.android.features.path.spine.WeekNeighbour
+import app.pbbls.android.features.path.spine.daytag.DayTag
 import app.pbbls.android.features.path.spine.logic.SpineWeekBuilder
 import com.android.tools.screenshot.PreviewTest
 import java.time.LocalDate
@@ -248,3 +254,53 @@ private val crowdedThursday =
 fun SpineWeekCalendarNinePlus() {
     PebblesTheme { WeekPage(crowdedThursday, CALENDAR_HEIGHT, layout = PathLayout.OPEN) }
 }
+
+/*
+ * The four day tags (#1813, iOS `DayTagReferences`): Monday 14 December 2026, Wednesday 16 and the longest weekday with two
+ * digits, Wednesday 30, in each material, by day and by night, in English and French, and at the largest font, where a tag
+ * stands straight.
+ */
+@Preview(name = "en", showBackground = true)
+@Preview(name = "fr", showBackground = true, locale = "fr")
+@Preview(name = "en fs2", showBackground = true, fontScale = 2f)
+@Preview(name = "fr fs2", showBackground = true, locale = "fr", fontScale = 2f)
+@Preview(name = "en night", showBackground = true, uiMode = UI_MODE_NIGHT_YES)
+@Preview(name = "fr night", showBackground = true, locale = "fr", uiMode = UI_MODE_NIGHT_YES)
+@Preview(name = "en night fs2", showBackground = true, uiMode = UI_MODE_NIGHT_YES, fontScale = 2f)
+@Preview(name = "fr night fs2", showBackground = true, locale = "fr", uiMode = UI_MODE_NIGHT_YES, fontScale = 2f)
+private annotation class DayTagPreviews
+
+@Composable
+private fun DayTagColumn(style: DayTagStyle) {
+    PebblesTheme {
+        Surface {
+            Column(
+                Modifier.width(PHONE_WIDTH).padding(horizontal = 20.dp, vertical = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(36.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                for (day in listOf(14, 16, 30)) DayTag(LocalDate.of(2026, 12, day), style)
+            }
+        }
+    }
+}
+
+@PreviewTest
+@DayTagPreviews
+@Composable
+fun DayTagEmbossed() = DayTagColumn(DayTagStyle.EMBOSSED)
+
+@PreviewTest
+@DayTagPreviews
+@Composable
+fun DayTagTyped() = DayTagColumn(DayTagStyle.TYPED)
+
+@PreviewTest
+@DayTagPreviews
+@Composable
+fun DayTagCorners() = DayTagColumn(DayTagStyle.CORNERS)
+
+@PreviewTest
+@DayTagPreviews
+@Composable
+fun DayTagMasking() = DayTagColumn(DayTagStyle.MASKING)

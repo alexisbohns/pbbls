@@ -1,8 +1,11 @@
 package app.pbbls.android.features.path
 
 import android.app.Application
+import androidx.compose.runtime.snapshots.Snapshot
+import app.pbbls.android.core.data.DayTagStyle
 import app.pbbls.android.core.data.DisplayPreferences
 import app.pbbls.android.core.data.HapticsPreference
+import app.pbbls.android.core.data.PathLayout
 import app.pbbls.android.core.data.PathPreferences
 import app.pbbls.android.core.data.SignedUrlProviding
 import app.pbbls.android.core.data.SnapAspectCache
@@ -61,6 +64,7 @@ class PathGrainWarmTest {
         path: List<PathMoment>,
         defaultDispatcher: CoroutineDispatcher = mainDispatcherRule.dispatcher,
         tabIntents: TabIntents = TabIntents(),
+        preferences: PathPreferences = PathPreferences(inMemorySettings()),
     ) = PathViewModel(
         FakeMomentReadService(path = path),
         FakePathStatsService(),
@@ -70,7 +74,7 @@ class PathGrainWarmTest {
         FakePathWrapService(),
         DisplayPreferences(inMemorySettings()),
         HapticsPreference(inMemorySettings()),
-        PathPreferences(inMemorySettings()),
+        preferences,
         tabIntents,
         PathChanges(),
         defaultDispatcher,
@@ -112,14 +116,50 @@ class PathGrainWarmTest {
         }
 
     @Test
-    fun `a week of classic photo cards makes no tile`() =
+    fun `a week of classic photo cards makes no tile on the rail`() =
         runTest {
-            val viewModel = viewModel(listOf(classicCard("a"), classicCard("b")))
+            val preferences = PathPreferences(inMemorySettings()).apply { setLayout(PathLayout.RAIL) }
+            val viewModel = viewModel(listOf(classicCard("a"), classicCard("b")), preferences = preferences)
 
             advanceUntilIdle()
 
             assertEquals(emptySet<ObjectGrain>(), viewModel.objectGrains)
             assertEquals(0, ObjectGrainTiles.memoCount)
+        }
+
+    @Test
+    fun `the open Path also makes its day tag's tile, and a new style's as it is chosen`() =
+        runTest {
+            val preferences = PathPreferences(inMemorySettings())
+            val viewModel = viewModel(listOf(classicCard("a")), preferences = preferences)
+
+            advanceUntilIdle()
+
+            // The open Path wears the embossed tape, and no moment here draws a grain of its own.
+            assertEquals(emptySet<ObjectGrain>(), viewModel.objectGrains)
+            assertEquals(emptyList<Any>(), ObjectGrainTiles.missing(setOf(ObjectGrain.PLASTIC)))
+            assertEquals(1, ObjectGrainTiles.memoCount)
+
+            preferences.setDayTagStyle(DayTagStyle.MASKING)
+            Snapshot.sendApplyNotifications()
+            advanceUntilIdle()
+
+            assertEquals(emptyList<Any>(), ObjectGrainTiles.missing(setOf(ObjectGrain.FIBRE)))
+        }
+
+    @Test
+    fun `the rail makes a tag's tile only once the Path opens`() =
+        runTest {
+            val preferences = PathPreferences(inMemorySettings()).apply { setLayout(PathLayout.RAIL) }
+            viewModel(listOf(classicCard("a")), preferences = preferences)
+            advanceUntilIdle()
+            assertEquals(0, ObjectGrainTiles.memoCount)
+
+            preferences.setLayout(PathLayout.OPEN)
+            Snapshot.sendApplyNotifications()
+            advanceUntilIdle()
+
+            assertEquals(emptyList<Any>(), ObjectGrainTiles.missing(setOf(ObjectGrain.PLASTIC)))
         }
 
     @Test
@@ -140,6 +180,32 @@ class PathGrainWarmTest {
             advanceUntilIdle()
 
             assertEquals("the weeks' tiles were made before the rows were shown", listOf(0), missingAtFirstContent)
+        }
+
+    /** The first content waits for the day tag's tile too, not only the models': the preferences' own warm-up may lag. */
+    @Test
+    fun `the first publish finds the day tag's tile made`() =
+        runTest {
+            val held = mutableListOf<Runnable>()
+            val holding =
+                object : CoroutineDispatcher() {
+                    override fun dispatch(
+                        context: CoroutineContext,
+                        block: Runnable,
+                    ) {
+                        held += block
+                    }
+                }
+            val viewModel = viewModel(listOf(classicCard("a")), defaultDispatcher = holding)
+            runCurrent()
+            assertEquals("the preferences' warm-up, then the load's", 2, held.size)
+
+            // The load's alone: the preferences' warm-up stays held.
+            held.last().run()
+            runCurrent()
+
+            assertTrue(viewModel.uiState.value is PathUiState.Content)
+            assertEquals(emptyList<Any>(), ObjectGrainTiles.missing(setOf(ObjectGrain.PLASTIC)))
         }
 
     @Test

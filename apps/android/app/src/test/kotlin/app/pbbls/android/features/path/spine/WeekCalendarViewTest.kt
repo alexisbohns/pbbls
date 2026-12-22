@@ -285,7 +285,7 @@ class WeekCalendarViewTest {
     @Test
     fun `a tap after the first scroll has settled takes the focus before the first line ever has it`() {
         // A short week on a page nearly as tall as it: the scroll stops at the list's end, so the band stays on screen.
-        showWeek(entry = WeekRollEntry(SpineFixtureWeek.weekStart, (0..2).map(::entryOn)), withTiles = false)
+        showWeek(entry = WeekRollEntry(SpineFixtureWeek.weekStart, listOf(entryOn(0))), withTiles = false)
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
         cell(5).tap()

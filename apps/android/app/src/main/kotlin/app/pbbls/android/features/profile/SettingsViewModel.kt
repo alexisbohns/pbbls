@@ -12,6 +12,7 @@ import app.pbbls.android.core.data.AccountDeletionFlow
 import app.pbbls.android.core.data.AccountDeletionUi
 import app.pbbls.android.core.data.AppearancePreferences
 import app.pbbls.android.core.data.ConsentServicing
+import app.pbbls.android.core.data.DayTagStyle
 import app.pbbls.android.core.data.DeletionState
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.HomeShortcutsLayout
@@ -264,6 +265,14 @@ class SettingsViewModel
 
         fun onPathLayoutChange(value: PathLayout) {
             path.setLayout(value)
+        }
+
+        /** The material of the open Path's day labels (iOS `DayTagStyle`), saved like the layout. */
+        val dayTagStyle: DayTagStyle
+            get() = path.dayTagStyle
+
+        fun onDayTagStyleChange(value: DayTagStyle) {
+            path.setDayTagStyle(value)
         }
 
         init {

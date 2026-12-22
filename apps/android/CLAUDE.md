@@ -443,6 +443,15 @@ Do not bring it back for a single asset.
   token → M3 role mapping and the decisions D1–D8. Pure logic
   (`features/path/spine/logic/`) is tested against the web's own Vitest
   vectors; a same-surface round-trip is not a port test.
+- **It has two layouts**, chosen in Settings (`PathPreferences`, `core/data`):
+  `open` (the default: objects centred under a week calendar, no rail, follows
+  the layout direction) and `rail` (always left-to-right).
+- **`SpineSlot` draws a moment** in both: its object, or `SpineEntry` for a stored
+  classic with no photo. `SpinePebble` puts it beside the stone,
+  `SpineObjectRow` centres it.
+- **An open day starts with `DayLine`**, the heading TalkBack reads. Its tag
+  (`DayTag`, `spine/daytag/`; materials and type in
+  `core/designsystem/objects/DayTag*`) is silent.
 - **The lit stone is composed on device** (`core/ui/render/stone/`): the iOS
   outline silhouette (`res/raw/outline_{size}_{polarity}.svg`, byte-identical
   copies of `apps/ios/Pebbles/Resources/Outlines/`) is the body, the engine
@@ -519,7 +528,8 @@ Do not bring it back for a single asset.
   across scenes. Decision log 2026-10-20.
 - **A debug-only Spine Lab** (`src/debug/…/SpineLabActivity`, a second
   launcher icon) renders the stone gallery and the fixture week; use it to
-  check a change on a device before touching the real Path. The **Voice Lab**
+  check a change on a device before touching the real Path. Its **Dense** tab is
+  a crowded week in either layout. The **Voice Lab**
   (`VoiceLabActivity`, its own icon) does the same for voices: every phase of
   the machine, and a form that records for real and uploads nowhere. The **Object Lab**
   (`ObjectLabActivity`) draws every moment object over the reference
@@ -634,6 +644,8 @@ Regenerate by hand when startup or Path changes shape. The commands, the
 `ANDROID_SERIAL` and `BENCHMARK_*` requirements and how to measure are in the
 `android-baseline-profile` skill.
 
+- **The Path's scroll is timed by `PathScrollBenchmark`** (`:baselineprofile`,
+  needs the `BENCHMARK_*` account).
 - **Anything added to `PebblesApp.onCreate` runs before the first frame of
   every launch.** It is empty on purpose.
 - Renaming a `JourneyTags` tag fails nothing and silently shortens the

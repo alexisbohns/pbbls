@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import app.pbbls.android.R
 import app.pbbls.android.core.data.AppearancePreferences
+import app.pbbls.android.core.data.DayTagStyle
 import app.pbbls.android.core.data.DeletionState
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.HomeShortcutsLayout
@@ -244,6 +245,21 @@ class SettingsViewModelTest {
             assertEquals(PathLayout.RAIL, vm.pathLayout)
             assertFalse(vm.uiState.value.isDirty)
             assertEquals(PathLayout.RAIL, PathPreferences(inMemorySettings(store)).layout)
+        }
+
+    @Test
+    fun `the day labels save as they are chosen, outside the form's save`() =
+        runTest {
+            val store = InMemoryPreferencesStore()
+            val vm = viewModel(path = PathPreferences(inMemorySettings(store)))
+            advanceUntilIdle()
+            assertEquals(DayTagStyle.EMBOSSED, vm.dayTagStyle)
+
+            vm.onDayTagStyleChange(DayTagStyle.CORNERS)
+
+            assertEquals(DayTagStyle.CORNERS, vm.dayTagStyle)
+            assertFalse(vm.uiState.value.isDirty)
+            assertEquals(DayTagStyle.CORNERS, PathPreferences(inMemorySettings(store)).dayTagStyle)
         }
 
     // MARK: - Loading its own profile (#852)

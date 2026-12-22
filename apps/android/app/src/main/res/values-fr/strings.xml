@@ -348,6 +348,12 @@
     <string name="settings_path_layout">Disposition</string>
     <string name="settings_path_layout_rail">Avec le rail</string>
     <string name="settings_path_layout_open">Sans rail</string>
+    <string name="settings_path_day_labels">Étiquettes des jours</string>
+    <string name="settings_path_day_embossed">Ruban gaufré</string>
+    <string name="settings_path_day_typed">Bande tapée</string>
+    <string name="settings_path_day_corners">Coins photo</string>
+    <string name="settings_path_day_masking">Ruban de masquage</string>
+    <string name="settings_path_footer">Comment chaque jour s\'annonce sur le Chemin, sur ce téléphone.</string>
     <string name="settings_haptics_section">Retours haptiques</string>
     <string name="settings_haptics_vibrations">Vibrations</string>
     <string name="settings_haptics_footer">Toutes les vibrations de Pebbles, sur ce téléphone.</string>

@@ -21,6 +21,8 @@ import app.pbbls.android.MainActivity
 import app.pbbls.android.R
 import app.pbbls.android.core.common.JourneyTags
 import app.pbbls.android.core.data.OnboardingPreferences
+import app.pbbls.android.features.path.objects.forms.ObjectGrainTiles
+import app.pbbls.android.features.path.objects.logic.ObjectGrain
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltTestApplication
 import org.junit.After
@@ -85,6 +87,9 @@ abstract class AppUiTest {
     @Before
     fun injectFakes() {
         hilt.inject()
+        // The Path warms its grain tiles on the real `Dispatchers.Default`. Robolectric's native runtime aborts the whole test
+        // process when its first `java.nio` lookup comes from such a thread, so the tiles are made here, on the test's.
+        ObjectGrainTiles.prewarm(ObjectGrain.entries.toSet())
     }
 
     @After
