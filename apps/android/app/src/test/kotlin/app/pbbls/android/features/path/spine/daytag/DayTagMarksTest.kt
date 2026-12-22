@@ -40,6 +40,14 @@ class DayTagMarksTest {
     }
 
     @Test
+    fun `a one-digit month or day is not padded`() {
+        // From a run of the Swift.
+        assertEquals(0x0C3BFD14B3A47AB6uL, DayTagMarks.of(LocalDate.of(2027, 1, 1)).seed)
+        assertEquals(0x9F94B7EC92931756uL, DayTagMarks.of(LocalDate.of(2027, 3, 7)).seed)
+        assertEquals(0x64828F80A9FCD158uL, DayTagMarks.of(LocalDate.of(2028, 2, 29)).seed)
+    }
+
+    @Test
     fun `a day draws iOS's marks`() {
         val marks = DayTagMarks.of(monday)
         assertEquals(-0.7465210644282441, marks.tilt(1.6), 1e-12)

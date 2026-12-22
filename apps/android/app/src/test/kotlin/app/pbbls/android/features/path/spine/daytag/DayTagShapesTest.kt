@@ -90,10 +90,20 @@ class DayTagShapesTest {
 
     @Test
     fun `a corner's right angle sits on its corner`() {
-        assertPoints(path(PhotoCornerShape(Corner.TOP_START)), 0f to 0f, 100f to 0f, 0f to 20f)
-        assertPoints(path(PhotoCornerShape(Corner.TOP_END)), 100f to 0f, 100f to 20f, 0f to 0f)
-        assertPoints(path(PhotoCornerShape(Corner.BOTTOM_END)), 100f to 20f, 0f to 20f, 100f to 0f)
-        assertPoints(path(PhotoCornerShape(Corner.BOTTOM_START)), 0f to 20f, 0f to 0f, 100f to 20f)
+        // Each triangle: the right angle, the two ends of its fold, and the box's corner across the fold, left bare.
+        val corners =
+            mapOf(
+                Corner.TOP_START to listOf(0f to 0f, 100f to 0f, 0f to 20f, 100f to 20f),
+                Corner.TOP_END to listOf(100f to 0f, 100f to 20f, 0f to 0f, 0f to 20f),
+                Corner.BOTTOM_END to listOf(100f to 20f, 0f to 20f, 100f to 0f, 0f to 0f),
+                Corner.BOTTOM_START to listOf(0f to 20f, 0f to 0f, 100f to 20f, 100f to 0f),
+            )
+        for ((corner, points) in corners) {
+            val path = path(PhotoCornerShape(corner))
+            assertPoints(path, *points.take(3).toTypedArray())
+            val (x, y) = points.last()
+            assertTrue("$corner leaves ($x, $y) bare", !passesThrough(path, x, y))
+        }
     }
 
     @Test

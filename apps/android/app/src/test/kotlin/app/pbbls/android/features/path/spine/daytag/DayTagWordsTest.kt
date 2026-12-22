@@ -56,7 +56,8 @@ class DayTagWordsTest {
 
     @Test
     fun `a first letter written in two code points is raised whole`() {
-        assertEquals("E\u0301lan", DayTagWords.capitalizedFirst("e\u0301lan", fr))
+        // Deseret "long i", a surrogate pair: neither half has a capital of its own.
+        assertEquals("\uD801\uDC00x", DayTagWords.capitalizedFirst("\uD801\uDC28x", fr))
     }
 
     @Test
