@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -44,9 +45,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
@@ -78,11 +84,17 @@ import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.sin
 
+/** The held card's last stop: after the title and the people (iOS's sort priorities). */
+private const val PHOTO_LAST = 2f
+
 /** The card unit: a seventieth of the card's width, capped (rule set §Card sizing). */
 internal const val U_DIVISOR = 70f
 internal val U_MAX = 4.4.dp
 
 private val RULE = 1.dp
+
+/** Marks the shell's node, for tests: a card wears one. TalkBack reads nothing of it. */
+internal val SpineShellKey = SemanticsPropertyKey<Unit>("SpineShell")
 
 /** The field's ease to the photo's ratio once probed; the held card's object eases the same. */
 internal const val ASPECT_MS = 240
@@ -221,6 +233,7 @@ internal fun SpineCardShell(
                 }
             }.background(colors.stock, shape)
             .clip(shape)
+            .semantics { this[SpineShellKey] = Unit }
             // The click sits inside the clip so its ripple ends at the corners; the shadow
             // above is drawn outside it, as the card's own frame.
             .then(button),
@@ -234,7 +247,8 @@ internal fun SpineCardShell(
  * in card units [u]. [slip] stands in the
  * field's mat in place of the photo (the held card's photo-less face), and then
  * carries the name, so the legend does not repeat it. [zone] is where the index's day
- * falls; the held card passes its own.
+ * falls; the held card passes its own. [photoLabel] and [untitledLabel] are the held card's TalkBack stops for the
+ * photo and for a missing title; the Spine passes neither.
  */
 @Composable
 internal fun SpineCardFace(
@@ -252,6 +266,8 @@ internal fun SpineCardFace(
     slip: (@Composable (u: Dp) -> Unit)? = null,
     zone: ZoneId = ZoneId.systemDefault(),
     marksVoice: Boolean = true,
+    photoLabel: String? = null,
+    untitledLabel: String? = null,
 ) {
     val colors = PebblesTheme.spine.colors
 
@@ -267,25 +283,23 @@ internal fun SpineCardFace(
             )
         },
     ) {
-        Column(Modifier.fillMaxWidth()) {
-            Box {
-                Print(
-                    moment = moment,
-                    palette = palette,
-                    u = u,
-                    ratio = ratio,
-                    photoUrl = photoUrl,
-                    thumbUrl = thumbUrl,
-                    weekday = weekday,
-                    time = time,
-                    emotionName = emotionName,
-                    people = people,
-                    slip = slip,
-                    zone = zone,
-                    marksVoice = marksVoice && moment.hasVoice,
-                )
-            }
-        }
+        Print(
+            moment = moment,
+            palette = palette,
+            u = u,
+            ratio = ratio,
+            photoUrl = photoUrl,
+            thumbUrl = thumbUrl,
+            weekday = weekday,
+            time = time,
+            emotionName = emotionName,
+            people = people,
+            slip = slip,
+            zone = zone,
+            marksVoice = marksVoice && moment.hasVoice,
+            photoLabel = photoLabel,
+            untitledLabel = untitledLabel,
+        )
     }
 }
 
@@ -305,6 +319,8 @@ private fun BoxScope.Print(
     slip: (@Composable (u: Dp) -> Unit)?,
     zone: ZoneId,
     marksVoice: Boolean,
+    photoLabel: String?,
+    untitledLabel: String?,
 ) {
     val colors = PebblesTheme.spine.colors
     val type = PebblesTheme.spine.type
@@ -344,15 +360,29 @@ private fun BoxScope.Print(
             night = night,
             unavailableStyle = type.cardSoul(uSp),
             slip = slip?.let { { it(u) } },
+            photoLabel = photoLabel,
         )
         // Under a slip the legend has no title (the mock's `.lg.no-title`, 2.2u in, the souls
         // flush), and with no souls either it is not there at all (`.lg.empty`). The Spine never
         // passes a slip, so its legend is as it was.
         if (slip == null || people != null) {
-            Column(
-                Modifier.fillMaxWidth().padding(top = if (slip != null) u * SLIP_LEGEND_UNITS else u * 3.3f),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                // The legend's head room. With a title missing on the held card, it is what says so: a stop needs a size.
+                Spacer(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(if (slip != null) u * SLIP_LEGEND_UNITS else u * 3.3f)
+                        .then(
+                            if (untitledLabel == null) {
+                                Modifier
+                            } else {
+                                Modifier.semantics {
+                                    contentDescription = untitledLabel
+                                    heading()
+                                }
+                            },
+                        ),
+                )
                 // A photo-only moment shows no title: the photo is the moment (spec D3). A slip
                 // already carries the name.
                 moment.name?.takeIf { slip == null }?.let { name ->
@@ -434,6 +464,7 @@ private fun Field(
     night: Boolean,
     unavailableStyle: TextStyle,
     slip: (@Composable () -> Unit)? = null,
+    photoLabel: String? = null,
 ) {
     val colors = PebblesTheme.spine.colors
     val context = LocalPlatformContext.current
@@ -468,7 +499,18 @@ private fun Field(
                 Modifier
                     .fillMaxWidth()
                     .aspectRatio(ratio)
-                    .background(bed),
+                    .background(bed)
+                    .then(
+                        if (photoLabel == null) {
+                            Modifier
+                        } else {
+                            Modifier.semantics {
+                                contentDescription = photoLabel
+                                role = Role.Image
+                                traversalIndex = PHOTO_LAST
+                            }
+                        },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 if (failed) {

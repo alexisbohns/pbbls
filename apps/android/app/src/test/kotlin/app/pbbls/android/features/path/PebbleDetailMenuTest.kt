@@ -84,6 +84,31 @@ class PebbleDetailMenuTest {
         assertTrue("share is not above edit moment", share.top < edit.top)
     }
 
+    /** Each entry has its icon (iOS `HeldCardMenu`), so no label is indented past another. */
+    @Test
+    fun `every entry has its icon, the labels in one column`() {
+        show(UiFixtures.momentDetail(pebble = UiFixtures.momentPebble(visibility = Visibility.PUBLIC)))
+
+        val lefts =
+            listOf("Share", "Edit moment", "Edit pebble", "Change card", "Delete").map {
+                compose.onNodeWithText(it, useUnmergedTree = true).getUnclippedBoundsInRoot().left
+            }
+
+        assertEquals(1, lefts.toSet().size)
+    }
+
+    @Test
+    fun `a divider sets Delete apart`() {
+        show(UiFixtures.momentDetail())
+
+        val (edit, change, delete) =
+            listOf("Edit pebble", "Change card", "Delete").map {
+                compose.onNodeWithText(it).getUnclippedBoundsInRoot().top
+            }
+
+        assertTrue("nothing between $change and $delete", delete - change > change - edit)
+    }
+
     @Test
     fun `a private pebble's menu has no share`() {
         show(UiFixtures.momentDetail(pebble = UiFixtures.momentPebble(visibility = Visibility.PRIVATE)))

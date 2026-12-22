@@ -112,7 +112,8 @@ object ObjectDates {
 
     /**
      * "08:30 PM", "04:30": [time] with a two-digit hour, for the header. ICU keeps the locale's own hour width for a
-     * skeleton (`jjmm` alone reads as [time]), so the pattern is asked for at the skeleton's width.
+     * skeleton (`jjmm` alone reads as [time]), so the pattern is asked for at the skeleton's width, and laid on the
+     * skeleton's own formatter (Lint refuses a `SimpleDateFormat` built by hand).
      */
     fun twoDigitTime(
         at: Instant,
@@ -124,7 +125,7 @@ object ObjectDates {
                 DateTimePatternGenerator
                     .getInstance(ulocale)
                     .getBestPattern("jjmm", DateTimePatternGenerator.MATCH_HOUR_FIELD_LENGTH)
-            SimpleDateFormat(pattern, ulocale).apply { this.calendar = calendar }
+            (DateFormat.getInstanceForSkeleton(calendar, "jjmm", ulocale) as SimpleDateFormat).apply { applyPattern(pattern) }
         }
 
     /** "Saturday, 12 December 2026 at 20:30": the full date and short time, joined as the locale joins them. */

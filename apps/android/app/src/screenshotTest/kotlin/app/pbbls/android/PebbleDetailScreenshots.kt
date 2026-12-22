@@ -182,7 +182,7 @@ fun PebbleDetailCardDark() {
     PebblesTheme { PagePreview() }
 }
 
-/** F1 held as a tag: the object itself, bare, with its dateline under it. */
+/** F1 held as a tag: the object itself, bare. */
 private val f1Tag: MomentDetail = PebbleCardFixtures.f1.copy(pebble = PebbleCardFixtures.f1.pebble?.copy(skin = "tag"))
 
 @PreviewTest

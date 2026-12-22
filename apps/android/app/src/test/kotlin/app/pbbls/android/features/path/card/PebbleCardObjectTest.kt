@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -20,6 +21,8 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -45,6 +48,7 @@ import app.pbbls.android.features.path.objects.forms.objectImage
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
 import app.pbbls.android.features.path.objects.logic.MomentObjects
+import app.pbbls.android.features.path.spine.SpineShellKey
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import kotlinx.serialization.decodeFromString
@@ -137,6 +141,9 @@ class PebbleCardObjectTest {
 
     private val card = hasTestTag(PEBBLE_CARD_TAG)
 
+    /** Well inside the 240 ms ease. */
+    private val easingMs = 96L
+
     @Test
     fun `a classic pebble keeps its card, with no words on it`() {
         setCard(detail("classic", photo = true))
@@ -146,6 +153,70 @@ class PebbleCardObjectTest {
         compose.onAllNodes(hasText(WORDS)).assertCountEquals(0)
         compose.onAllNodes(isHeading()).assertCountEquals(1)
     }
+
+    @Test
+    fun `a classic card wears one shell`() {
+        setCard(detail("classic", photo = true))
+
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SpineShellKey), useUnmergedTree = true).assertCountEquals(1)
+    }
+
+    /** A photo, no title, nobody: iOS reads the photo and an "Untitled" heading (`SpineCardFace.swift`). */
+    @Test
+    fun `a classic card with only a photo is not silent`() {
+        setCard(detail("classic", photo = true).withoutWords())
+
+        compose.onNode(isHeading() and hasContentDescription("untitled")).assertExists()
+        compose.onNode(hasContentDescription("Photo")).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Image))
+    }
+
+    @Test
+    fun `a classic card is one traversal group - the title, the people, then the photo`() {
+        val row = detail("classic", photo = true)
+        setCard(row.copy(pebble = row.pebble?.copy(souls = listOf(SoulRef("a", "Ana")))))
+
+        val group = SemanticsMatcher.expectValue(SemanticsProperties.IsTraversalGroup, true)
+        val stops =
+            listOf(hasText("Coffee"), hasContentDescription("Ana"), hasContentDescription("Photo")).map {
+                compose.onNode(it and hasAnyAncestor(group)).fetchSemanticsNode()
+            }
+        val order = stops.map { it.config.getOrNull(SemanticsProperties.TraversalIndex) ?: 0f }
+        assertEquals(order.sorted(), order)
+        assertEquals("$order", 3, order.toSet().size)
+    }
+
+    @Test
+    fun `a classic card eases to its photo's ratio once probed`() {
+        var ratio by mutableStateOf<Float?>(null)
+        compose.setContent {
+            PebblesTestHarness {
+                PebblesTheme {
+                    PebbleCard(
+                        detail = detail("classic", photo = true),
+                        palette = null,
+                        ratio = ratio,
+                        soulsById = emptyMap(),
+                    )
+                }
+            }
+        }
+
+        fun height(): Dp = compose.onNode(card).getUnclippedBoundsInRoot().let { it.bottom - it.top }
+        val square = height()
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread {
+            ratio = 2f
+            Snapshot.sendApplyNotifications()
+        }
+        compose.mainClock.advanceTimeBy(easingMs)
+        val between = height()
+        compose.mainClock.advanceTimeBy(1_000)
+        val wide = height()
+
+        assertTrue("no ease: $square, $between, $wide", square > between && between > wide)
+    }
+
+    private fun MomentDetail.withoutWords(): MomentDetail = copy(name = "", pebble = pebble?.copy(souls = emptyList()))
 
     @Test
     fun `a tag pebble draws its object, and its card prints no words`() {

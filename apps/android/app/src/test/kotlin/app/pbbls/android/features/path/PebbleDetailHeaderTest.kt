@@ -2,6 +2,9 @@ package app.pbbls.android.features.path
 
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -24,6 +27,7 @@ import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.features.path.card.MarkPrintState
 import app.pbbls.android.testing.PIXEL_TEST_SDK
@@ -61,13 +65,16 @@ class PebbleDetailHeaderTest {
         fontScale: Float = 1f,
         print: MarkPrintState? = null,
         leaving: Boolean = false,
+        deleting: Boolean = false,
+        seed: PathMoment? = null,
+        current: () -> PebbleDetailUiState = { state },
     ) {
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                 PebblesTestHarness {
                     PebblesTheme {
                         PebbleDetailContent(
-                            uiState = state,
+                            uiState = current(),
                             palette = null,
                             onEditMoment = {},
                             onEditPebble = {},
@@ -81,6 +88,8 @@ class PebbleDetailHeaderTest {
                             zone = ZoneId.of("Europe/Paris"),
                             print = print,
                             leaving = leaving,
+                            deleting = deleting,
+                            seed = seed,
                         )
                     }
                 }
@@ -134,16 +143,6 @@ class PebbleDetailHeaderTest {
     }
 
     @Test
-    fun `a private pebble's menu has no share`() {
-        show(content(detail(visibility = Visibility.PRIVATE)))
-
-        menu.performClick()
-
-        compose.onNodeWithText("Modifier le moment").assertIsDisplayed()
-        compose.onNodeWithText("Partager").assertDoesNotExist()
-    }
-
-    @Test
     fun `a loading page has no title, and its menu is off`() {
         show(PebbleDetailUiState.Loading)
 
@@ -164,6 +163,34 @@ class PebbleDetailHeaderTest {
         show(content(), leaving = true)
 
         menu.assertIsNotEnabled()
+    }
+
+    @Test
+    fun `the menu rests while a delete is on its way`() {
+        show(content(), deleting = true)
+
+        menu.assertIsNotEnabled()
+    }
+
+    @Test
+    fun `a page opened from the Path has its date before the load, and it does not move`() {
+        val at = "2026-12-12T19:30:00Z"
+        var state by mutableStateOf<PebbleDetailUiState>(PebbleDetailUiState.Loading)
+        show(state, seed = UiFixtures.pathMoment().copy(happenedAt = OffsetDateTime.parse(at)), current = { state })
+        compose.onNodeWithText("Sam. 12 déc. 2026 · 20:30").assertIsDisplayed()
+        menu.assertIsNotEnabled()
+
+        state = content(detail(at))
+
+        compose.onNodeWithText("Sam. 12 déc. 2026 · 20:30").assertIsDisplayed()
+        menu.assertIsEnabled()
+    }
+
+    @Test
+    fun `a page that failed to load has no date, seeded or not`() {
+        show(PebbleDetailUiState.Error, seed = UiFixtures.pathMoment())
+
+        title.assertDoesNotExist()
     }
 
     @Test

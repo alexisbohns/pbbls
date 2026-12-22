@@ -150,6 +150,11 @@ class PebbleDetailViewModel
         private val _didDeleteFail = MutableStateFlow(false)
         val didDeleteFail: StateFlow<Boolean> = _didDeleteFail.asStateFlow()
 
+        private val _isDeleting = MutableStateFlow(false)
+
+        /** A delete is on its way to the server: the page's menu rests. */
+        val isDeleting: StateFlow<Boolean> = _isDeleting.asStateFlow()
+
         private val _cardChoice = MutableStateFlow<CardChoiceState?>(null)
 
         /** "Change card"'s picker while its sheet is up; null otherwise. */
@@ -504,6 +509,7 @@ class PebbleDetailViewModel
         fun confirmDelete(choice: MomentDeleteChoice) {
             val target = detail ?: return
             _pendingDelete.value = false
+            _isDeleting.value = true
             viewModelScope.launch {
                 withContext(NonCancellable) {
                     runCatchingCancellable { writes.delete(target.id, target.pebble?.id, choice) }
@@ -518,11 +524,13 @@ class PebbleDetailViewModel
                                     MomentDeleteChoice.PEBBLE_ONLY -> {
                                         pathChanges.send(PathChange.PebbleDeleted(target.id))
                                         reload()
+                                        _isDeleting.value = false
                                     }
                                 }
                             },
                             onFailure = {
                                 Log.e(TAG, "delete ($choice) failed", it)
+                                _isDeleting.value = false
                                 _didDeleteFail.value = true
                             },
                         )

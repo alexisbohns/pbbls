@@ -16,7 +16,6 @@ import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.ui.sharedCardBounds
 import app.pbbls.android.features.path.card.logic.CardFlight
-import app.pbbls.android.features.path.objects.DrawnObject
 import app.pbbls.android.features.path.objects.MomentObject
 import app.pbbls.android.features.path.objects.MomentObjectDrawings
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
@@ -90,7 +89,8 @@ internal fun PebbleCard(
                             .width(width)
                             .testTag(PEBBLE_CARD_TAG),
                 ) {
-                    DrawnObject(shownSpec, snapshot, width, objectContext, drawing = drawing)
+                    // The form alone: [DrawnObject] would wrap it in a shell of its own.
+                    resolveDrawing(shownSpec, drawing).Draw(snapshot, width, objectContext, Modifier)
                 }
             } else {
                 Box(Modifier.width(width).testTag(PEBBLE_CARD_TAG)) {

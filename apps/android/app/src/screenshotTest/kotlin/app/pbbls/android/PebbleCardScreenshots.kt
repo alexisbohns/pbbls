@@ -19,7 +19,7 @@ import com.android.tools.screenshot.PreviewTest
  * it (`PebbleDetailScreenshots`). Then the bare moment.
  */
 
-/** F1: the photo field, five souls named, the leaf. */
+/** F1: the photo field, five souls named. */
 @PreviewTest
 @Preview(showBackground = true, widthDp = 412)
 @Composable
@@ -34,7 +34,7 @@ fun PebbleCardF1RectoNight() {
     PebblesTheme { CardOnGround(PebbleCardFixtures.f1, PebbleCardFixtures.ROOFTOP_RATIO) }
 }
 
-/** F1 in French: the locale's full dateline, "jeudi 8 octobre 2026 · 21:00". */
+/** F1 in French. */
 @PreviewTest
 @Preview(showBackground = true, widthDp = 412, locale = "fr")
 @Composable

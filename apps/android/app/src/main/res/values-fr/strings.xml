@@ -635,7 +635,6 @@
     <string name="emotion_load_error">Impossible de charger les émotions</string>
     <string name="complete_after_save">Moment enregistré · 3 questions pour en faire un galet</string>
     <!-- The held card (#1135) -->
-    <!-- The recto's dateline read with the emotion, so the emotion follows the date. -->
     <string name="card_collections_a11y">Collections : %1$s</string>
     <string name="bare_place_started">Tu avais commencé</string>
     <!-- Karma-earned flash (D9). -->

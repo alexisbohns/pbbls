@@ -125,12 +125,20 @@ internal object ClassicObject : MomentObject {
 
         // Everyone, once, as the locale lists them: opened, the strip is read as one stop, not name by name.
         val everyone =
-            remember(snapshot.souls, namesById, locale) {
-                ListFormatter.getInstance(locale).format(snapshot.souls.map { namesById[it.id.lowercase()] ?: it.name })
+            if (opened) {
+                remember(snapshot.souls, namesById, locale) {
+                    ListFormatter.getInstance(locale).format(snapshot.souls.map { namesById[it.id.lowercase()] ?: it.name })
+                }
+            } else {
+                null
             }
         // Opened, the face is one traversal group, so the strip can come after the title. The Path clears it all into
         // its button.
         val grouped = if (opened) Modifier.semantics { isTraversalGroup = true } else Modifier
+
+        // Opened, the photo is a stop of its own, and a card with no title says it is untitled (iOS `SpineCardFace`):
+        // with no name and nobody, the card would else be silent.
+        val photoLabel = if (opened) stringResource(R.string.photo_label) else null
 
         SpineCardFace(
             moment = moment,
@@ -144,6 +152,8 @@ internal object ClassicObject : MomentObject {
             emotionName = emotionName,
             zone = zone,
             marksVoice = !opened,
+            photoLabel = photoLabel,
+            untitledLabel = untitled.takeIf { opened && snapshot.hasPhoto && snapshot.name.isNullOrBlank() },
             modifier = modifier.width(width).then(grouped),
             people =
                 if (line.named.isEmpty()) {
@@ -164,7 +174,7 @@ internal object ClassicObject : MomentObject {
                             glyphInk = colors.ink,
                             // One merged stop: a traversal index on the strip's plain FlowRow would be ignored.
                             modifier =
-                                if (opened) {
+                                if (everyone != null) {
                                     Modifier.clearAndSetSemantics {
                                         contentDescription = everyone
                                         traversalIndex = PEOPLE_LAST

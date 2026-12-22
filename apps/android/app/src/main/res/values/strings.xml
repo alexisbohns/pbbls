@@ -640,7 +640,6 @@
     <string name="emotion_load_error">Couldn\'t load feelings</string>
     <string name="complete_after_save">Moment saved · 3 questions to make it a pebble</string>
     <!-- The held card (#1135) -->
-    <!-- The recto's dateline read with the emotion, so the emotion follows the date. -->
     <string name="card_collections_a11y">Collections: %1$s</string>
     <string name="bare_place_started">You started this</string>
     <!-- Karma-earned flash (D9). -->

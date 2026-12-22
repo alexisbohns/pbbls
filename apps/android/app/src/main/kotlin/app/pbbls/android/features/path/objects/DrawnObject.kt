@@ -38,7 +38,7 @@ internal fun resolveDrawing(
  *
  * - [button] is the host's click: for `classic` it goes inside the shell's clip, so the ripple ends at the corners;
  *   for any other model it is applied to the drawn object.
- * - The opened page's own shell (`PebbleCard`) is not this one.
+ * - The opened page does not come through here for `classic`: `PebbleCard` draws the form inside a shell of its own.
  * - A photo-less `classic` moment on the Path is drawn by the host as its text line, so the Path checks that
  *   before it calls here.
  * - The classic card brings no merged TalkBack label (the other models do); its host gives one as [label]. Never put

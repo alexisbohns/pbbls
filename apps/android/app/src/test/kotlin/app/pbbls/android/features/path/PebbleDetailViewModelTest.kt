@@ -560,6 +560,20 @@ class PebbleDetailViewModelTest {
             assertTrue(seen.isEmpty())
         }
 
+    @Test
+    fun `a delete is in flight from the choice until the server answers`() =
+        runTest {
+            val vm = deleteRig(PathChanges())
+            writeForDelete.failNext = IOException("offline")
+            vm.requestDelete()
+            vm.confirmDelete(MomentDeleteChoice.MOMENT)
+            assertTrue(vm.isDeleting.value)
+
+            advanceUntilIdle()
+
+            assertFalse(vm.isDeleting.value)
+        }
+
     /** R15: a failed delete keeps the page and says "Couldn't delete". */
     @Test
     fun `a failed delete keeps the page and reports`() =

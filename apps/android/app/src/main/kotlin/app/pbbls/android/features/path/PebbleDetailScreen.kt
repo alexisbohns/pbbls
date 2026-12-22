@@ -30,6 +30,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -82,6 +83,9 @@ import app.pbbls.android.core.data.LocalReferenceDataService
 import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.data.rememberTapHaptics
 import app.pbbls.android.core.designsystem.DeleteErrorDialog
+import app.pbbls.android.core.designsystem.PbblsGlyph
+import app.pbbls.android.core.designsystem.PbblsGlyphImage
+import app.pbbls.android.core.designsystem.PbblsGlyphSize
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.SpineTypography
 import app.pbbls.android.core.designsystem.rememberReduceMotion
@@ -177,6 +181,7 @@ fun PebbleDetailScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val pendingDelete by viewModel.pendingDelete.collectAsStateWithLifecycle()
     val cardChoice by viewModel.cardChoice.collectAsStateWithLifecycle()
+    val isDeleting by viewModel.isDeleting.collectAsStateWithLifecycle()
     val didDeleteFail by viewModel.didDeleteFail.collectAsStateWithLifecycle()
     val palettes = LocalEmotionPaletteService.current
     val context = LocalContext.current
@@ -371,6 +376,7 @@ fun PebbleDetailScreen(
                     ?.let(palettes::palette)
             },
         leaving = leaving,
+        deleting = isDeleting,
         voice = { note ->
             MomentVoiceMachine(
                 voice = note,
@@ -465,6 +471,8 @@ internal fun PebbleDetailContent(
     seed: PathMoment? = null,
     seedPalette: EmotionPalette? = null,
     leaving: Boolean = false,
+    /** A delete is on its way: the menu rests. */
+    deleting: Boolean = false,
     voice: (@Composable (VoiceNote) -> Unit)? = null,
     /** The models' pictures; a seam for tests and the lab, never passed by the page. */
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
@@ -495,13 +503,19 @@ internal fun PebbleDetailContent(
             .background(MaterialTheme.colorScheme.surface),
     ) {
         val locale = LocalConfiguration.current.locales[0]
+        // The Path's pressed moment, as a detail with what the Path knew: drawn while the moment loads, in the very place
+        // the loaded card takes, so the object that flew in is one node from the first frame to the loaded page.
+        val seeded = remember(seed) { seed?.toSeedDetail() }
+        // The header's date is there from that first frame too (iOS `shownDetail`); none with no seed, or on error.
+        val dated = detail ?: seeded.takeIf { uiState is PebbleDetailUiState.Loading }
         DetailTopBar(
-            date = detail?.let { CardHeaderDate.header(it.happenedAt, zone, locale) },
-            spokenDate = detail?.let { CardHeaderDate.spoken(it.happenedAt, zone, locale) },
+            date = dated?.let { CardHeaderDate.header(it.happenedAt, zone, locale) },
+            spokenDate = dated?.let { CardHeaderDate.spoken(it.happenedAt, zone, locale) },
             showBack = showBack,
             onBack = onBack,
-            // Off while the moment loads (no detail), prints or leaves: nothing in it may pull the page from under itself.
-            menuEnabled = detail != null && running == null && !leaving,
+            // Off while the moment loads (no detail), prints, deletes or leaves: nothing in it may pull the page from
+            // under itself.
+            menuEnabled = detail != null && running == null && !deleting && !leaving,
             items =
                 DetailMenu.items(
                     hasPebble = detail?.pebble != null,
@@ -518,9 +532,6 @@ internal fun PebbleDetailContent(
             },
             initialMenuOpen = initialMenuOpen,
         )
-        // The Path's pressed moment, as a detail with what the Path knew: drawn while the moment loads, in the very place
-        // the loaded card takes, so the object that flew in is one node from the first frame to the loaded page.
-        val seeded = remember(seed) { seed?.toSeedDetail() }
         // One branch for the seeded loading and the loaded page: a second composable under the same shared key would fade
         // the first out and the second in, and the object would blink as the load landed during the flight. Not a `when`
         // over the sealed state, which would also give each case its own place in the composition: a new case still
@@ -782,7 +793,8 @@ private const val NOT_PINNED = -1
  * back, #940), the moment's date as the title, and the ⋮ menu ([DetailMenu]). The bar grows with the font so two lines
  * of date are never cut. TalkBack reads back, the date, then the menu.
  *
- * @param date the date as printed; null while the moment loads or failed to, and the title slot is empty.
+ * @param date the date as printed; null while a moment with no seed loads, or after a failed load: the title slot is
+ *   empty.
  * @param spokenDate the date as TalkBack reads it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -862,30 +874,32 @@ private fun DetailTopBar(
     )
 }
 
-/** One line of the ⋮ menu: Share wears its glyph, Delete the error colour. */
+/** One line of the ⋮ menu, with its glyph (iOS `HeldCardMenu`); Delete in the error colour. */
 @Composable
 private fun DetailMenuEntry(
     item: DetailMenuItem,
     onClick: () -> Unit,
 ) {
-    val label =
+    val (label, glyph) =
         when (item) {
-            DetailMenuItem.SHARE -> R.string.pebble_share
-            DetailMenuItem.EDIT_MOMENT -> R.string.edit_moment
-            DetailMenuItem.EDIT_PEBBLE -> R.string.edit_pebble_title
-            DetailMenuItem.CHANGE_CARD -> R.string.path_objects_change_card
-            DetailMenuItem.DELETE -> R.string.action_delete
+            DetailMenuItem.SHARE -> R.string.pebble_share to PbblsGlyph.UPLOAD_BOX
+            DetailMenuItem.EDIT_MOMENT -> R.string.edit_moment to PbblsGlyph.DRAW_DOTTED
+            DetailMenuItem.EDIT_PEBBLE -> R.string.edit_pebble_title to PbblsGlyph.PEBBLE_ROUND
+            DetailMenuItem.CHANGE_CARD -> R.string.path_objects_change_card to PbblsGlyph.POSTCARD
+            DetailMenuItem.DELETE -> R.string.action_delete to PbblsGlyph.TRASH
         }
-    val color = if (item == DetailMenuItem.DELETE) MaterialTheme.colorScheme.error else Color.Unspecified
+    val error = MaterialTheme.colorScheme.error.takeIf { item == DetailMenuItem.DELETE }
     DropdownMenuItem(
-        text = { Text(stringResource(label), color = color) },
+        text = { Text(stringResource(label), color = error ?: Color.Unspecified) },
         onClick = onClick,
-        leadingIcon =
-            if (item == DetailMenuItem.SHARE) {
-                { Icon(painterResource(R.drawable.ic_share), contentDescription = null) }
-            } else {
-                null
-            },
+        leadingIcon = {
+            PbblsGlyphImage(
+                glyph = glyph,
+                size = PbblsGlyphSize.ROW,
+                contentDescription = null,
+                tint = error ?: LocalContentColor.current,
+            )
+        },
     )
 }
 
