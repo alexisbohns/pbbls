@@ -75,6 +75,7 @@ internal fun TypedTag(
         val shape = CutTapeShape(marks.cuts(SLANT * em)).path(size, this)
         val drifts = marks.drifts(keys.size, DRIFT * em, salt = 2uL)
         val inks = marks.inks(keys.size, INK_LOW)
+        val bleeds = inks.map { bleed(DayTagPalette.RIBBON_BLACK.copy(alpha = 0.4f * it.toFloat()), 0.025f * em) }
         val strip = Brush.verticalGradient(listOf(DayTagPalette.STRIP_TOP.dimmed(night), DayTagPalette.STRIP_BOTTOM.dimmed(night)))
         val lit = Size(size.width, 0.5f * density.density)
         val edge = Stroke(0.5f * density.density)
@@ -91,12 +92,11 @@ internal fun TypedTag(
             drawIntoCanvas { it.saveLayer(size.toRect(), ribbon) }
             var x = PAD_SIDE * em
             for ((index, key) in keys.withIndex()) {
-                val ink = inks[index].toFloat()
                 drawText(
                     key,
-                    color = DayTagPalette.RIBBON_BLACK.copy(alpha = ink),
+                    color = DayTagPalette.RIBBON_BLACK.copy(alpha = inks[index].toFloat()),
                     topLeft = Offset(x, PAD_TOP * em + drifts[index]),
-                    shadow = bleed(DayTagPalette.RIBBON_BLACK.copy(alpha = 0.4f * ink), 0.025f * em),
+                    shadow = bleeds[index],
                 )
                 x += key.advance + pitch
             }

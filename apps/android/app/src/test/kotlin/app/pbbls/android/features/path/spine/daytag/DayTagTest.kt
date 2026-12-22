@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -60,6 +61,7 @@ import kotlin.math.abs
 import kotlin.math.sin
 
 private const val HOST = "host"
+private const val COLUMN = "column"
 
 /** A Monday, and the longest French weekday with two digits. */
 private val MONDAY: LocalDate = LocalDate.of(2026, 12, 14)
@@ -255,6 +257,46 @@ class DayTagTest {
         }
     }
 
+    @Test
+    @Config(qualifiers = "de-w393dp-h800dp-xhdpi")
+    fun `a long day name keeps its whole tag`() {
+        var column by mutableStateOf(360.dp)
+        fontScale = 2f
+        compose.setContent {
+            val base = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale)) {
+                PebblesTheme {
+                    PebblesTestHarness {
+                        Box(Modifier.testTag(HOST).width(380.dp).background(Color.White), contentAlignment = Alignment.Center) {
+                            // As wide as what it is told it holds, up to the column.
+                            Box(Modifier.testTag(COLUMN).widthIn(max = column), contentAlignment = Alignment.Center) {
+                                // Thursday the 10th: "Donnerstag, 10.".
+                                key(column) { DayTag(LocalDate.of(2026, 12, 10), style) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        var longer = 0
+        for (each in DayTagStyle.entries) {
+            style = each
+            column = 360.dp
+            val whole = image().toPixelMap().inkAcross()
+            // A column narrower than this tape: the tape does not change, and stays centred on the column.
+            val narrow = (whole.endInclusive - whole.start) / 2 - 24
+            column = narrow.dp
+            val squeezed = image().toPixelMap().inkAcross()
+            assertEquals("$each starts", whole.start.toFloat(), squeezed.start.toFloat(), 2f)
+            assertEquals("$each ends", whole.endInclusive.toFloat(), squeezed.endInclusive.toFloat(), 2f)
+            // The day line is told the column's width, not the tape's: nothing round the tag is pushed.
+            val told = compose.onNodeWithTag(COLUMN).getUnclippedBoundsInRoot().width
+            assertEquals("$each in its column", narrow.toFloat(), told.value, 1f)
+            if (whole.endInclusive - whole.start > 560) longer++
+        }
+        assertTrue("some tape is longer than a 280 dp column", longer > 0)
+    }
+
     /** The luminance of every pixel between two places, in dp of the root, which the host starts at (xhdpi: two px each). */
     private fun PixelMap.luminances(
         across: Pair<Dp, Dp>,
@@ -268,6 +310,12 @@ class DayTagTest {
         at: Dp,
         end: Int,
     ): Int = (at.value * 2).toInt().coerceIn(0, end)
+
+    /** From the first to the last column of pixels the tag darkens. */
+    private fun PixelMap.inkAcross(): IntRange {
+        val inked = (0 until width).filter { x -> (0 until height).any { y -> this[x, y].luminance() < 0.85f } }
+        return inked.first()..inked.last()
+    }
 
     @Test
     fun `a tag is a printed thing, the same right to left`() {

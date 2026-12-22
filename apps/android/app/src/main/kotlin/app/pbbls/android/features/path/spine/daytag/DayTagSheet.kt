@@ -1,7 +1,7 @@
 package app.pbbls.android.features.path.spine.daytag
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.CacheDrawScope
@@ -64,6 +64,9 @@ internal object DayTagRoom {
 /**
  * A tag's picture: a box of [width] × [height] px turned by [degrees], drawn by [build] into the tag's one raster
  * ([objectRaster], grown by [room]). Nothing here runs again until the tag's words, face or material change.
+ *
+ * The box keeps its size in a column narrower than it, as iOS's `fixedSize` does: a long day name at a large font stays
+ * whole and centred, and the day line is only told the column's width.
  */
 @Composable
 internal fun TagSheet(
@@ -78,8 +81,9 @@ internal fun TagSheet(
     val density = LocalDensity.current
     Box(
         modifier
+            // Before the raster, which is grown from this size: inside it, the layer would cut what the column has no room for.
+            .requiredSize(with(density) { ceil(width).toDp() }, with(density) { ceil(height).toDp() })
             .objectRaster(room)
-            .size(with(density) { ceil(width).toDp() }, with(density) { ceil(height).toDp() })
             .graphicsLayer { rotationZ = degrees }
             .drawWithCache {
                 val picture = build()
@@ -97,7 +101,10 @@ internal fun TextMeasurer.line(
     style: TextStyle,
 ): TextLayoutResult = measure(text, style, softWrap = false, maxLines = 1)
 
-/** The line's own advance, unrounded: the letters of a tag are set side by side without gathering a pixel each. */
+/**
+ * The line's advance as its paragraph reports it: not the exact one, since Android rounds it up to a whole pixel and may add
+ * half of one. A word set letter by letter so runs a little wider than iOS's.
+ */
 internal val TextLayoutResult.advance: Float get() = multiParagraph.maxIntrinsicWidth
 
 /** This shape's outline over [size], as a path: the cut and torn tapes are all [Outline.Generic]. */
