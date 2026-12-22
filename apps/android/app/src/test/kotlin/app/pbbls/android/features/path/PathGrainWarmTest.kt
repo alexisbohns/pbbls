@@ -116,15 +116,17 @@ class PathGrainWarmTest {
         }
 
     @Test
-    fun `a week of classic photo cards makes no tile on the rail`() =
+    fun `a week of classic photo cards makes on the rail only the fibre of their block`() =
         runTest {
             val preferences = PathPreferences(inMemorySettings()).apply { setLayout(PathLayout.RAIL) }
             val viewModel = viewModel(listOf(classicCard("a"), classicCard("b")), preferences = preferences)
 
             advanceUntilIdle()
 
+            // No object draws a grain, but each of these pebbles' pages opens onto its block.
             assertEquals(emptySet<ObjectGrain>(), viewModel.objectGrains)
-            assertEquals(0, ObjectGrainTiles.memoCount)
+            assertEquals(emptyList<Any>(), ObjectGrainTiles.missing(setOf(ObjectGrain.FIBRE)))
+            assertEquals(1, ObjectGrainTiles.memoCount)
         }
 
     @Test
@@ -138,7 +140,8 @@ class PathGrainWarmTest {
             // The open Path wears the embossed tape, and no moment here draws a grain of its own.
             assertEquals(emptySet<ObjectGrain>(), viewModel.objectGrains)
             assertEquals(emptyList<Any>(), ObjectGrainTiles.missing(setOf(ObjectGrain.PLASTIC)))
-            assertEquals(1, ObjectGrainTiles.memoCount)
+            assertEquals("and the block's fibre", 2, ObjectGrainTiles.memoCount)
+            ObjectGrainTiles.forgetTiles()
 
             preferences.setDayTagStyle(DayTagStyle.MASKING)
             Snapshot.sendApplyNotifications()
@@ -153,7 +156,7 @@ class PathGrainWarmTest {
             val preferences = PathPreferences(inMemorySettings()).apply { setLayout(PathLayout.RAIL) }
             viewModel(listOf(classicCard("a")), preferences = preferences)
             advanceUntilIdle()
-            assertEquals(0, ObjectGrainTiles.memoCount)
+            assertTrue(ObjectGrainTiles.missing(setOf(ObjectGrain.PLASTIC)).isNotEmpty())
 
             preferences.setLayout(PathLayout.OPEN)
             Snapshot.sendApplyNotifications()

@@ -198,7 +198,8 @@ class PebbleDetailViewModel
         }
 
         init {
-            // Domains that arrive after the moment press its seals again: a seal is kept by its glyph too.
+            // Domains that arrive after the moment press its seals again (a seal is kept by its glyph too). The page does
+            // not wait for this: it may draw, or wait on, the same seals on the main thread. Rare.
             viewModelScope.launch {
                 snapshotFlow { reference.domains }.collect { domains ->
                     val moment = detail ?: return@collect
@@ -215,6 +216,8 @@ class PebbleDetailViewModel
             skinUnknown = false
             closeCard()
             player.clear()
+            // A pebble's block draws fibre whatever the moment says, so its tile does not wait for the load.
+            viewModelScope.launch(defaultDispatcher) { ObjectGrainTiles.prewarm(setOf(ObjectGrain.FIBRE)) }
             load()
         }
 
@@ -302,6 +305,7 @@ class PebbleDetailViewModel
                         isLoaded = true
                         if (wasBare && it.pebble != null) completing = true
                         if (it.pebble == null) completing = false
+                        warmPage(it)
                     },
                     onFailure = {
                         Log.e(TAG, "moment load failed", it)
@@ -310,7 +314,6 @@ class PebbleDetailViewModel
                         if (!isLoaded) hasFailed = true
                     },
                 )
-            detail?.let { warmPage(it) }
             publish()
         }
 

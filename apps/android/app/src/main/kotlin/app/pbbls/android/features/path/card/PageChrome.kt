@@ -4,6 +4,7 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.focusGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -13,8 +14,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import app.pbbls.android.core.designsystem.rememberReduceMotion
@@ -48,8 +52,9 @@ internal fun rememberPageChrome(flies: Boolean): () -> Float {
 }
 
 /**
- * Fades what it is put on by [chrome], not read by TalkBack while it cannot be seen. The alpha modulates each draw
- * rather than a layer of the node's size, so no shadow is cut at its edge.
+ * Fades what it is put on by [chrome]; while it cannot be seen it is neither pressed, focused nor read (iOS
+ * `allowsHitTesting`). The alpha modulates each draw rather than a layer of the node's size, so no shadow is cut at
+ * its edge.
  */
 @Composable
 internal fun Modifier.pageChrome(chrome: () -> Float): Modifier {
@@ -57,5 +62,17 @@ internal fun Modifier.pageChrome(chrome: () -> Float): Modifier {
     return graphicsLayer {
         alpha = chrome()
         compositingStrategy = CompositingStrategy.ModulateAlpha
-    }.then(if (hidden) Modifier.clearAndSetSemantics {} else Modifier)
+    }.then(if (hidden) Untouchable else Modifier)
 }
+
+/** Takes every touch before anything under it sees it, refuses focus and says nothing. */
+private val Untouchable =
+    Modifier
+        .clearAndSetSemantics {}
+        .focusProperties { onEnter = { cancelFocusChange() } }
+        .focusGroup()
+        .pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+            }
+        }

@@ -140,7 +140,6 @@ internal fun rememberHeldLook(
  * front and gone from the layout while the verso is, so a card at rest on its verso has no gap; seen and heard by neither while
  * it turns. Read from [turn] here, so the half recomposes this and the footer alone. The dateline is shown and not read: the
  * object's label already says the day and the time. No dashed score under a bare object: only the space it takes.
- * The words wait for the load ([showWords]).
  */
 @Composable
 internal fun HeldObjectLeaf(

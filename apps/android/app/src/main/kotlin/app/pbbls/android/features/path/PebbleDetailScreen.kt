@@ -47,9 +47,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -541,25 +543,32 @@ internal fun PebbleDetailContent(
                 }
             val showsBare = !hasPebble || running != null
             val shownPalette = palette ?: seedPalette
-            // `classic` keeps its words on its card, under a shell of its own; every other model prints them as blocks.
+            // `classic` is a card under a shell of its own; every other model is a bare object, its dateline and footer under it.
             val classic =
                 remember(shown, ratio) {
                     shown.pebble?.let { MomentObjects.resolve(it.skin, { MomentObjectSnapshot.from(shown, ratio) }) }
                 } == MomentObjects.CLASSIC
             // The page grows as the load lands (iOS `HeldCardPageBlocks`), and at no other time.
             var settled by remember { mutableStateOf(!loading) }
+            val rowsHeight = remember { RowsHeight() }
             LaunchedEffect(loading) {
                 if (!loading && !settled) {
-                    delay(GROW_MS.toLong())
-                    settled = true
+                    // The growth ends itself (below). Rows the load left at their height start none: two frames tell.
+                    repeat(2) { withFrameNanos {} }
+                    if (rowsHeight.now == rowsHeight.loading) settled = true
                 }
             }
-            // Attached only then: at rest it would clip the shadows under the rows.
+            // Attached only until then: at rest it would clip the shadows under the rows.
             val growth =
                 if (settled || rememberReduceMotion()) {
                     Modifier
                 } else {
-                    Modifier.animateContentSize(tween(GROW_MS, easing = EaseOut))
+                    Modifier
+                        .animateContentSize(tween(GROW_MS, easing = EaseOut)) { _, _ -> settled = true }
+                        .onSizeChanged {
+                            rowsHeight.now = it.height
+                            if (loading) rowsHeight.loading = it.height
+                        }
                 }
             val pageVoice: (@Composable (MomentDetail) -> Unit) = { moment ->
                 moment.voice?.let { note -> voice?.let { draw -> key(note.id) { draw(note) } } }
@@ -674,6 +683,12 @@ private data class BarePage(
     val ratio: Float?,
     val hasDraft: Boolean,
 )
+
+/** The height of the rows above the pebble block, while the moment loaded and now; read after the frames, never drawn. */
+private class RowsHeight {
+    var loading = 0
+    var now = 0
+}
 
 /** The last bare page one moment showed; not state, as it is written while the page composes and read only after. */
 private class KeptBare {

@@ -129,7 +129,8 @@ private enum class FaceSlot { RECTO, VERSO, VERSO_PROBE, BAND }
  *
  * Every model but `classic` brings its own ground ([MomentObjectSpec.wearsCardShell] false), so the recto is the object
  * itself, bare at the card's width and at its own size (the same drawing the Path made, so the flight runs object to object),
- * with its dateline and footer under it and no shell around the card; the verso, when the card turns, is its own shell at the object's width.
+ * with its dateline and footer under it and no shell around the card; the verso, when the card turns, is its own shell at
+ * the object's width.
  * A card whose object is shorter than its verso takes the verso's room only once it has turned (the verso overflows the area
  * while it turns, and the area grows when the turn lands), so a short object sits tight to its words. `classic` is the card
  * it always was: the shell around the faces and the footer, the leaf inside its recto. The turn works the same for every model.

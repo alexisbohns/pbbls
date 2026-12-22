@@ -10,17 +10,29 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Composer
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.CompositionTracer
+import androidx.compose.runtime.InternalComposeTracingApi
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -29,14 +41,19 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.test.core.app.ApplicationProvider
+import app.pbbls.android.R
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.PebbleCollection
+import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.ui.LocalSharedTransitionScope
 import app.pbbls.android.features.path.card.MarkPrintState
 import app.pbbls.android.features.path.card.PEBBLE_CARD_TAG
@@ -61,6 +78,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [PIXEL_TEST_SDK], qualifiers = "fr-rFR-w412dp-h2000dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@OptIn(InternalComposeTracingApi::class)
 class PebbleDetailPageTest {
     @get:Rule
     val compose = createComposeRule()
@@ -68,6 +86,14 @@ class PebbleDetailPageTest {
     private var state by mutableStateOf<PebbleDetailUiState>(PebbleDetailUiState.Loading)
     private var print by mutableStateOf<MarkPrintState?>(null)
     private var open by mutableStateOf(false)
+    private var seedless = false
+    private var flightMs = 350
+
+    /** The back stack entry the page is held under: a new one is a fresh open, the same one a return. */
+    private var entry by mutableStateOf("first")
+
+    /** Every machine composed, by the recording it was composed with first. */
+    private val machines = mutableListOf<String>()
 
     @Before
     fun fullMotion() = motion(1f)
@@ -89,6 +115,8 @@ class PebbleDetailPageTest {
 
     @Composable
     private fun Page(seed: PathMoment? = null) {
+        // The screen's part: a print not pinned for the test is played.
+        LaunchedEffect(print) { print?.play(reduceMotion = false) }
         PebbleDetailContent(
             uiState = state,
             palette = null,
@@ -106,6 +134,10 @@ class PebbleDetailPageTest {
             print = print,
             flightMomentId = seed?.id,
             seed = seed,
+            voice = { note ->
+                remember { machines.add(note.id) }
+                Text("machine")
+            },
         )
     }
 
@@ -250,21 +282,206 @@ class PebbleDetailPageTest {
         compose.onAllNodes(row).assertCountEquals(1)
     }
 
+    @Test
+    fun `while the blocks are unseen a touch does nothing`() {
+        val turn = ApplicationProvider.getApplicationContext<Application>().getString(R.string.card_turn_action_to_pebble)
+        state = PebbleDetailUiState.Content(detail())
+        compose.setContent { Flight(UiFixtures.pathMoment()) }
+        change { open = true }
+        compose.waitForIdle()
+        val key =
+            compose
+                .onNodeWithContentDescription(turn)
+                .fetchSemanticsNode()
+                .boundsInRoot.center
+        change { open = false }
+        compose.waitForIdle()
+        change { entry = "second" }
+
+        compose.mainClock.autoAdvance = false
+        change { open = true }
+        compose.mainClock.advanceTimeBy(100)
+        compose.onRoot().performTouchInput { click(key) }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.onNodeWithContentDescription(turn).assertExists()
+
+        // And the same touch turns the card once they are there.
+        compose.onRoot().performTouchInput { click(key) }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.onNodeWithContentDescription(turn).assertDoesNotExist()
+    }
+
+    @Test
+    fun `under reduced motion a flight hides nothing`() {
+        motion(0f)
+
+        assertThereAtOnce()
+    }
+
+    @Test
+    fun `an open with no seed hides nothing`() {
+        seedless = true
+
+        assertThereAtOnce()
+    }
+
+    private fun assertThereAtOnce() {
+        state = PebbleDetailUiState.Content(detail())
+        compose.setContent { Flight(UiFixtures.pathMoment().takeUnless { seedless }) }
+        compose.mainClock.autoAdvance = false
+
+        change { open = true }
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+
+        assertEquals(5, cellCount())
+    }
+
+    @Test
+    fun `a page come back to has its blocks on the first frame`() {
+        state = PebbleDetailUiState.Content(detail())
+        compose.setContent { Flight(UiFixtures.pathMoment()) }
+        change { open = true }
+        compose.waitForIdle()
+        change { open = false }
+        compose.waitForIdle()
+
+        compose.mainClock.autoAdvance = false
+        change { open = true }
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+
+        assertEquals(5, cellCount())
+    }
+
+    @Test
+    fun `the blocks fade in, part way there before they are whole`() {
+        // A short flight, so only the blocks' own fade is left to see.
+        flightMs = 50
+        state = PebbleDetailUiState.Content(detail())
+        compose.setContent { Flight(UiFixtures.pathMoment()) }
+        compose.mainClock.autoAdvance = false
+        change { open = true }
+
+        compose.mainClock.advanceTimeBy(150)
+        val block = compose.onNodeWithTag(PEBBLE_BLOCK_TAG, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val unseen = pixels(block)
+        compose.mainClock.advanceTimeBy(130)
+        val between = pixels(block)
+        compose.mainClock.advanceTimeBy(1_000)
+        val whole = pixels(block)
+
+        assertTrue("nothing fades", between != whole)
+        assertTrue("nothing shows yet", between != unseen)
+    }
+
+    private fun pixels(area: Rect): List<Color> {
+        val map = compose.onRoot().captureToImage().toPixelMap()
+        return (area.left.toInt() until area.right.toInt() step 8).flatMap { x ->
+            (area.top.toInt() until minOf(area.bottom.toInt(), map.height) step 8).map { y -> map[x, y] }
+        }
+    }
+
+    @Test
+    fun `after the load an edit moves the block at once`() {
+        growth()
+
+        assertMovesAtOnce()
+    }
+
+    @Test
+    fun `a load that leaves the rows as they were ends the growth too`() {
+        val seed = UiFixtures.pathMoment()
+        compose.setContent { PebblesTestHarness { PebblesTheme { Page(seed) } } }
+        change { state = PebbleDetailUiState.Content(detail(words = null, collections = emptyList())) }
+        compose.waitForIdle()
+
+        compose.mainClock.autoAdvance = false
+        assertMovesAtOnce()
+    }
+
+    private fun assertMovesAtOnce() {
+        val before = blockTop()
+        change { state = PebbleDetailUiState.Content(detail(words = List(12) { WORDS }.joinToString(" "))) }
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        val soon = blockTop()
+        compose.mainClock.advanceTimeBy(1_000)
+
+        assertTrue("the edit moved nothing", soon != before)
+        assertEquals(blockTop().value, soon.value, 0.5f)
+    }
+
+    @Test
+    fun `a note arriving keeps the voice's machine, and a new recording gets its own`() {
+        val heard = detail(words = null).copy(voice = VoiceNote("v1", "u/v1.m4a", 1_000))
+        show(heard)
+        compose.waitForIdle()
+
+        change { state = PebbleDetailUiState.Content(heard.copy(description = WORDS)) }
+        compose.waitForIdle()
+        assertEquals(listOf("v1"), machines)
+
+        change { state = PebbleDetailUiState.Content(heard.copy(voice = VoiceNote("v2", "u/v2.m4a", 1_000))) }
+        compose.waitForIdle()
+        assertEquals(listOf("v1", "v2"), machines)
+    }
+
+    @Test
+    fun `a print does not recompose a classic card each frame`() {
+        val classic = detail(skin = "classic")
+        show(classic)
+        compose.mainClock.autoAdvance = false
+        val running = MarkPrintState()
+        change {
+            print = running
+            state = PebbleDetailUiState.Content(classic, completing = true)
+        }
+        // Into the mark's landing (0.3 to 0.8 of the print), where a marked object is redrawn each frame.
+        compose.mainClock.advanceTimeBy(500)
+        val composed = mutableListOf<String>()
+        Composer.setTracer(
+            object : CompositionTracer {
+                override fun traceEventStart(
+                    key: Int,
+                    dirty1: Int,
+                    dirty2: Int,
+                    info: String,
+                ) {
+                    composed += info
+                }
+
+                override fun traceEventEnd() = Unit
+
+                override fun isTraceInProgress(): Boolean = true
+            },
+        )
+        try {
+            // The print's progress is all that changes between these frames.
+            val from = running.progress
+            repeat(2) { compose.mainClock.advanceTimeByFrame() }
+            assertTrue("the print is not running", running.progress > from && !running.done)
+        } finally {
+            Composer.setTracer(null)
+        }
+
+        assertEquals(emptyList<String>(), composed.filter { ".PebbleCard (" in it })
+    }
+
     @Composable
-    private fun Flight(seed: PathMoment) {
+    private fun Flight(seed: PathMoment?) {
         PebblesTestHarness {
             PebblesTheme {
+                val entries = rememberSaveableStateHolder()
                 SharedTransitionLayout {
                     AnimatedContent(
                         targetState = open,
-                        transitionSpec = { fadeIn(tween(350)) togetherWith fadeOut(tween(200)) },
+                        transitionSpec = { fadeIn(tween(flightMs)) togetherWith fadeOut(tween(flightMs)) },
                         label = "flight",
                     ) { isOpen ->
                         CompositionLocalProvider(
                             LocalSharedTransitionScope provides this@SharedTransitionLayout,
                             LocalNavAnimatedContentScope provides this,
                         ) {
-                            if (isOpen) Page(seed) else Box(Modifier.fillMaxSize())
+                            // Held as Nav3 holds an entry, so the page can be come back to.
+                            if (isOpen) entries.SaveableStateProvider(entry) { Page(seed) } else Box(Modifier.fillMaxSize())
                         }
                     }
                 }

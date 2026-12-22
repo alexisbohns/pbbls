@@ -30,6 +30,7 @@ import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.UiFixtures
 import app.pbbls.android.testing.inMemorySettings
 import app.pbbls.android.testing.testSession
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -109,6 +110,7 @@ class PebbleDetailGrainTest {
         detail: MomentDetail,
         defaultDispatcher: CoroutineDispatcher,
         reference: ReferenceDataServicing = FakeReferenceDataService(),
+        moments: FakeMomentReadService = FakeMomentReadService(moments = mapOf(detail.id to detail)),
     ): PebbleDetailViewModel {
         val scope = CoroutineScope(SupervisorJob())
         val urls =
@@ -116,7 +118,7 @@ class PebbleDetailGrainTest {
                 override suspend fun signedUrls(storagePrefix: String) = SnapUrls(original = "", thumb = "")
             }
         return PebbleDetailViewModel(
-            FakeMomentReadService(moments = mapOf(detail.id to detail)),
+            moments,
             FakeMomentWriteService(),
             FakeCompleteSnapshotStore(),
             FakeSupabaseService(session = testSession("user-1")),
@@ -131,6 +133,8 @@ class PebbleDetailGrainTest {
     }
 
     private fun tag(): MomentDetail = UiFixtures.momentDetail(pebble = UiFixtures.momentPebble().copy(skin = "tag"))
+
+    private fun serving(detail: MomentDetail) = FakeMomentReadService(moments = mapOf(detail.id to detail))
 
     @Test
     fun `a pebble's page makes its object's grains and the block's before it shows`() =
@@ -198,6 +202,36 @@ class PebbleDetailGrainTest {
             advanceUntilIdle()
 
             assertEquals(0, rendersOnAsking(SIDE))
+        }
+
+    @Test
+    fun `the block's fibre is made beside the load, not after it`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val moments = serving(tag()).apply { momentGate = CompletableDeferred() }
+            val vm = viewModel(tag(), marked(), moments = moments)
+
+            vm.start("moment-1")
+            advanceUntilIdle()
+
+            assertEquals(emptyList<Any>(), ObjectGrainTiles.missing(setOf(ObjectGrain.FIBRE)))
+            assertEquals(PebbleDetailUiState.Loading, vm.uiState.value)
+        }
+
+    @Test
+    fun `a load that fails warms nothing`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val moments = serving(tag())
+            val vm = viewModel(tag(), marked(), moments = moments)
+            vm.start("moment-1")
+            advanceUntilIdle()
+            ObjectGrainTiles.forgetTiles()
+
+            moments.failNext = IllegalStateException("offline")
+            vm.onResumed()
+            vm.onResumed()
+            advanceUntilIdle()
+
+            assertEquals(0, ObjectGrainTiles.memoCount)
         }
 
     @Test
