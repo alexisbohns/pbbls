@@ -157,7 +157,7 @@ class MomentPayloadEncodingTest {
     }
 
     @Test
-    fun `complete_pebble never sends a skin`() {
+    fun `from and edit never send a skin`() {
         val answers =
             PebbleAnswers(
                 valence = Valence.LOWLIGHT_LARGE,

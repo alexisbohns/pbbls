@@ -9,6 +9,7 @@ import app.pbbls.android.core.common.UiEffects
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.AchievementsServicing
 import app.pbbls.android.core.data.CompleteSnapshotStoring
+import app.pbbls.android.core.data.DataError
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.KarmaNotificationService
 import app.pbbls.android.core.data.MomentReadServicing
@@ -21,6 +22,7 @@ import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.CompleteSnapshot
 import app.pbbls.android.core.model.KarmaReason
 import app.pbbls.android.core.model.KnownDraftIds
+import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.PebbleAnswers
 import app.pbbls.android.core.model.PebbleCompletePayload
 import app.pbbls.android.core.model.Visibility
@@ -44,10 +46,14 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.OffsetDateTime
 import javax.inject.Inject
 
 private const val TAG = "complete-flow"
+
+/** The read before a write waits this long: a slow network must not hold a pebble up. */
+private const val PRE_WRITE_READ_TIMEOUT_MS = 3_000L
 
 /** Long enough that tapping through tiles does not thrash SharedPreferences. */
 internal const val AUTOSAVE_DEBOUNCE_MS = 800L
@@ -131,6 +137,26 @@ class CompleteFlowViewModel
         /** The load found a pebble on a moment this flow did not complete: nothing here may write. */
         private var isFinishedElsewhere = false
 
+        /**
+         * The moment as [start] read it, kept only while it is bare. It is the fallback when the read before
+         * the write fails or hangs and this flow has not sent a write yet (iOS proposes then too).
+         */
+        private var before: MomentDetail? = null
+
+        /**
+         * A write of this flow may have reached the server: a pebble found afterwards may be its own earlier
+         * attempt, so it is not "someone else's". Reset by a server verdict that stored nothing.
+         */
+        private var attemptedWrite = false
+
+        /**
+         * The proposal computed for the last attempt; null when nothing was read, and also when no card could
+         * be proposed (a photo and a picked domain missing from the loaded list). Use [CompleteSkin.kept]
+         * with [sentExisting] for what the pebble holds.
+         */
+        private var sentProposal: String? = null
+        private var sentExisting: CompleteSkin.Existing = CompleteSkin.Existing.Unknown
+
         private val userId: String?
             get() = supabase.session?.user?.id
 
@@ -161,6 +187,7 @@ class CompleteFlowViewModel
                                 effectsOut.emit(CompleteFlowEffect.Dismiss)
                                 return@onSuccess
                             }
+                            if (detail.pebble == null) before = detail
                             _uiState.update {
                                 it.copy(
                                     momentName = detail.name,
@@ -336,6 +363,18 @@ class CompleteFlowViewModel
             }
         }
 
+        /**
+         * The moment as the server holds it now. A failed or slow (3 s) read falls back to the start read,
+         * but only before this flow's first write: after one, a pebble of ours may exist, so the start read is
+         * stale and nothing is proposed. The timeout wraps the catch: it must not be swallowed as a cancellation.
+         */
+        private suspend fun readBeforeWrite(id: String): MomentDetail? {
+            val attempt = withTimeoutOrNull(PRE_WRITE_READ_TIMEOUT_MS) { runCatchingCancellable { reads.loadMoment(id) } }
+            if (attempt == null) Log.w(TAG, "pre-write moment read timed out")
+            attempt?.onFailure { Log.w(TAG, "pre-write moment read failed", it) }
+            return attempt?.getOrNull() ?: before.takeUnless { attemptedWrite }
+        }
+
         fun complete() {
             val id = momentId ?: return
             if (userId == null) {
@@ -354,7 +393,25 @@ class CompleteFlowViewModel
                         model.cancelComplete()
                         return@withContext
                     }
-                    runCatchingCancellable { writes.completePebble(PebbleCompletePayload.from(id, answers)) }
+                    // Read before every write, as iOS: a pebble made elsewhere since `start` (with a card of its
+                    // own) must never be overwritten by this flow's answers and proposal.
+                    val read = readBeforeWrite(id)
+                    // A pebble this flow did not make is never overwritten, as `start` decides for its own read.
+                    if (read?.pebble != null && !attemptedWrite) {
+                        isFinishedElsewhere = true
+                        model.cancelComplete()
+                        effectsOut.emit(CompleteFlowEffect.Dismiss)
+                        return@withContext
+                    }
+                    val existing = CompleteSkin.existing(read)
+                    // Nothing read, nothing proposed: the key is left out and the server keeps what it holds.
+                    val proposal = read?.let { CompleteSkin.proposalFor(it, answers.domainIds, refs.domains) }
+                    val skin = proposal?.let { CompleteSkin.firstCall(it, existing) }
+                    sentProposal = proposal
+                    sentExisting = existing
+                    val attemptedBefore = attemptedWrite
+                    attemptedWrite = true
+                    runCatchingCancellable { writes.completePebble(PebbleCompletePayload.from(id, answers).copy(skin = skin)) }
                         .fold(
                             onSuccess = { pebbleId ->
                                 snapshots.clear(id)
@@ -387,6 +444,9 @@ class CompleteFlowViewModel
                             },
                             onFailure = {
                                 Log.e(TAG, "complete_pebble failed", it)
+                                // A verdict that stored nothing says nothing about an earlier write that lost its answer:
+                                // back to what was true before this attempt. A lost answer is unknown.
+                                if (it.toDataError().storedNothing()) attemptedWrite = attemptedBefore
                                 // The moment is already saved: a failure without copy of its own says only that (D6).
                                 model.fail(momentWriteKnownErrorRes(it.toDataError()) ?: R.string.complete_partial_failure)
                                 // The debounce skipped saves while completing; keep the last
@@ -398,3 +458,7 @@ class CompleteFlowViewModel
             }
         }
     }
+
+/** Server answers that say the write was refused, so no pebble of this flow exists. Network and Unknown may be a lost answer. */
+private fun DataError.storedNothing(): Boolean =
+    this is DataError.Conflict || this is DataError.NotFound || this is DataError.Unauthorized || this is DataError.Quota

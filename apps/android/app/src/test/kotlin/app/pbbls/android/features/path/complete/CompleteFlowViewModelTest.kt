@@ -5,7 +5,9 @@ import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.KarmaNotificationService
 import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.model.CompleteSnapshot
+import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.KarmaReason
+import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.PebbleAnswers
 import app.pbbls.android.core.model.PebbleCompletePayload
 import app.pbbls.android.core.model.Valence
@@ -71,6 +73,9 @@ class CompleteFlowViewModelTest {
 
         val viewModel = newViewModel()
 
+        /** The card model the one completion carried; null when none was sent. */
+        val sentSkin: String? get() = write.completed.single().skin
+
         fun answerEverything(valence: Valence = Valence.LOWLIGHT_MEDIUM) {
             val m = viewModel.machine()
             m.selectValence(valence)
@@ -93,7 +98,7 @@ class CompleteFlowViewModelTest {
             advanceUntilIdle()
 
             assertEquals(
-                PebbleCompletePayload("m-1", "e-1", 2, -1, Visibility.SECRET, listOf("d-1"), emptyList(), emptyList()),
+                PebbleCompletePayload("m-1", "e-1", 2, -1, Visibility.SECRET, listOf("d-1"), emptyList(), emptyList(), skin = "tag"),
                 h.write.completed.single(),
             )
             assertTrue(h.snapshots.stored.isEmpty())
@@ -798,6 +803,293 @@ class CompleteFlowViewModelTest {
             gate.complete(Unit)
             advanceUntilIdle()
             assertEquals(1, h.write.completed.size)
+        }
+
+    // ---- The first completion carries the proposed card model ----
+
+    private val photoMoment =
+        UiFixtures.momentDetail(
+            id = "m-1",
+            name = "Swim",
+            pebble = null,
+            snaps = listOf(MomentSnap(id = "s-1", storagePath = "user-1/s-1", sortOrder = 0)),
+        )
+
+    /** The moment as the server holds it once a pebble with this card exists. */
+    private fun storedWithSkin(skin: String?) = UiFixtures.momentDetail(id = "m-1", pebble = UiFixtures.momentPebble().copy(skin = skin))
+
+    @Test
+    fun `a completion sends the proposal with the pebble's domains`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            h.read.moments = mapOf("m-1" to photoMoment)
+            h.refs.domains = listOf(Domain("d-1", "family", "Family", "Family"))
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            h.viewModel.complete()
+            advanceUntilIdle()
+            assertEquals("old-print", h.sentSkin)
+        }
+
+    @Test
+    fun `a failed moment read sends no skin, and the flow still succeeds`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            h.read.moments = emptyMap()
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            h.viewModel.complete()
+            advanceUntilIdle()
+            assertNull(h.sentSkin)
+            assertEquals(CompleteStep.SUCCESS, h.viewModel.uiState.value.flow.step)
+        }
+
+    @Test
+    fun `a retried read after a failed start still proposes`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            h.read.failNext = java.io.IOException("offline")
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            h.viewModel.complete()
+            advanceUntilIdle()
+            assertEquals("tag", h.sentSkin)
+            assertEquals(listOf("m-1", "m-1"), h.read.loadedMomentIds)
+        }
+
+    @Test
+    fun `a retry after a failed write reads again and never overwrites a stored card`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            // The answer to the first write is lost; the server did store the pebble, with a card of its own.
+            h.write.failOnComplete = java.io.IOException("offline")
+            h.viewModel.complete()
+            advanceUntilIdle()
+            assertTrue(h.write.completed.isEmpty())
+            // The start read, then the one before the write that failed.
+            assertEquals(listOf("m-1", "m-1"), h.read.loadedMomentIds)
+
+            h.read.moments = mapOf("m-1" to storedWithSkin("instant"))
+            h.viewModel.complete()
+            advanceUntilIdle()
+
+            assertEquals(listOf("m-1", "m-1", "m-1"), h.read.loadedMomentIds)
+            assertNull(h.sentSkin)
+            assertEquals(CompleteStep.SUCCESS, h.viewModel.uiState.value.flow.step)
+        }
+
+    @Test
+    fun `a retry that finds its own pebble without a card still proposes one`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            h.write.failOnComplete = java.io.IOException("offline")
+            h.viewModel.complete()
+            advanceUntilIdle()
+
+            h.read.moments = mapOf("m-1" to storedWithSkin(null))
+            h.viewModel.complete()
+            advanceUntilIdle()
+            assertEquals("tag", h.sentSkin)
+        }
+
+    @Test
+    fun `a retry whose read fails sends no skin`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            h.write.failOnComplete = java.io.IOException("offline")
+            h.viewModel.complete()
+            advanceUntilIdle()
+
+            h.read.moments = emptyMap()
+            h.viewModel.complete()
+            advanceUntilIdle()
+            assertNull(h.sentSkin)
+        }
+
+    @Test
+    fun `a pebble found by the pre-write read, before any write of ours, is never overwritten`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            // The start read fails, so only the pre-write read sees the pebble someone else made.
+            h.read.failNext = java.io.IOException("offline")
+            val effects = recordEffects(h.viewModel.effects)
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.read.moments = mapOf("m-1" to finishedMoment)
+            h.answerEverything()
+            h.viewModel.complete()
+            advanceUntilIdle()
+            effects.stop()
+
+            assertTrue(h.write.completed.isEmpty())
+            assertTrue(CompleteFlowEffect.Dismiss in effects.values)
+            assertFalse(h.viewModel.uiState.value.flow.isCompleting)
+            assertEquals(CompleteStep.LIFE, h.viewModel.uiState.value.flow.step)
+        }
+
+    @Test
+    fun `a pebble made elsewhere after the start read is never overwritten`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            val effects = recordEffects(h.viewModel.effects)
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            // Another device completes the moment, with a card of its own, after this flow opened.
+            h.read.moments = mapOf("m-1" to storedWithSkin("instant"))
+            h.answerEverything()
+            h.viewModel.complete()
+            advanceUntilIdle()
+            effects.stop()
+
+            assertTrue(h.write.completed.isEmpty())
+            assertTrue(CompleteFlowEffect.Dismiss in effects.values)
+            assertFalse(h.viewModel.uiState.value.flow.isCompleting)
+        }
+
+    @Test
+    fun `a normal completion reads before the write, not only at the start`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            h.viewModel.complete()
+            advanceUntilIdle()
+            assertEquals(listOf("m-1", "m-1"), h.read.loadedMomentIds)
+            assertEquals("tag", h.sentSkin)
+        }
+
+    @Test
+    fun `a pre-write read that fails falls back to the start read`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            h.read.failNext = java.io.IOException("offline")
+            h.viewModel.complete()
+            advanceUntilIdle()
+            assertEquals("tag", h.sentSkin)
+        }
+
+    @Test
+    fun `a pre-write read that hangs gives up after three seconds and falls back to the start read`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            h.read.momentGate = CompletableDeferred()
+            h.viewModel.complete()
+            advanceTimeBy(2_900)
+            assertTrue(h.write.completed.isEmpty())
+            advanceUntilIdle()
+            assertEquals("tag", h.sentSkin)
+            assertEquals(CompleteStep.SUCCESS, h.viewModel.uiState.value.flow.step)
+        }
+
+    @Test
+    fun `after a refusal that stored nothing, a pebble found by the next read is someone else's`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            h.write.failOnComplete = postgrestException("collection_not_owned", sqlState = "42501", status = HttpStatusCode.Forbidden)
+            h.viewModel.complete()
+            advanceUntilIdle()
+
+            val effects = recordEffects(h.viewModel.effects)
+            h.read.moments = mapOf("m-1" to storedWithSkin("instant"))
+            h.viewModel.complete()
+            advanceUntilIdle()
+            effects.stop()
+            assertTrue(h.write.completed.isEmpty())
+            assertTrue(CompleteFlowEffect.Dismiss in effects.values)
+        }
+
+    @Test
+    fun `after a lost answer, a pebble found by the next read is this flow's own`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            h.write.failOnComplete = java.io.IOException("offline")
+            h.viewModel.complete()
+            advanceUntilIdle()
+
+            h.read.moments = mapOf("m-1" to storedWithSkin(null))
+            h.viewModel.complete()
+            advanceUntilIdle()
+            assertEquals(1, h.write.completed.size)
+        }
+
+    @Test
+    fun `a refusal after a lost answer keeps the pebble of this flow its own`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            // The first write may have been stored, its answer lost.
+            h.write.failOnComplete = java.io.IOException("offline")
+            h.viewModel.complete()
+            advanceUntilIdle()
+            // The second is refused: it says nothing about the first.
+            h.write.failOnComplete = postgrestException("collection_not_owned", sqlState = "42501", status = HttpStatusCode.Forbidden)
+            h.viewModel.complete()
+            advanceUntilIdle()
+
+            val effects = recordEffects(h.viewModel.effects)
+            h.write.failOnComplete = null
+            h.read.moments = mapOf("m-1" to storedWithSkin(null))
+            h.viewModel.complete()
+            advanceUntilIdle()
+            effects.stop()
+            assertEquals(1, h.write.completed.size)
+            assertTrue(CompleteFlowEffect.Dismiss !in effects.values)
+        }
+
+    @Test
+    fun `a photo whose domains are not in the loaded list sends no skin`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            h.read.moments = mapOf("m-1" to photoMoment)
+            // Reference data never loaded: d-1 is picked but unknown, so "family" cannot be told.
+            h.refs.domains = emptyList()
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            h.viewModel.complete()
+            advanceUntilIdle()
+            assertNull(h.sentSkin)
+            assertEquals(CompleteStep.SUCCESS, h.viewModel.uiState.value.flow.step)
+        }
+
+    @Test
+    fun `a moment without a photo still proposes when its domains are unknown`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            h.refs.domains = emptyList()
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            h.viewModel.complete()
+            advanceUntilIdle()
+            assertEquals("tag", h.sentSkin)
         }
 
     @Test
