@@ -2,8 +2,8 @@
 title: Credits
 locale: en
 slug: credits
-version: 1.2.0
-last_updated: 2026-11-01
+version: 1.3.0
+last_updated: 2026-12-22
 ---
 
 # Credits
@@ -14,7 +14,7 @@ Pebbles is built on the shoulders of projects, researchers, and creators whose w
 
 ## Typography
 
-Pebbles ships four typefaces inside the web app and the iOS and Android apps. All four are distributed under the SIL Open Font License, Version 1.1, reproduced in full at the end of this page. No font has been modified, and none is sold on its own.
+Pebbles ships six typefaces. Four are in the web app and in the iOS and Android apps. Two, Space Mono and Courier Prime, are in the iOS and Android apps only. All six are distributed under the SIL Open Font License, Version 1.1, reproduced in full at the end of this page. Space Mono and Courier Prime are cut down to the Latin letters. The other four are not modified. No font is sold on its own.
 
 **Ysabeau** by Christian Thalmann (Catharsis Fonts) — the elegant, humanist family that gives Pebbles its visual voice, in titles and headings.
 Copyright 2023 The Ysabeau Project Authors ([github.com/CatharsisFonts/Ysabeau](https://github.com/CatharsisFonts/Ysabeau)).
@@ -27,6 +27,12 @@ Copyright 2014 The Caveat Project Authors ([github.com/googlefonts/caveat](https
 
 **Reenie Beanie** by James Grieshaber (Typeco) — a second, scribblier handwriting face.
 Copyright (c) 2010 Typeco (james@typeco.com). All rights reserved.
+
+**Space Mono** by Colophon Foundry — a typewriter-like face for the embossed day labels, in the iOS and Android apps.
+Copyright 2016 The Space Mono Project Authors ([github.com/googlefonts/spacemono](https://github.com/googlefonts/spacemono)).
+
+**Courier Prime** by Alan Dague-Greene — a typewriter face for the typed day labels, in the iOS and Android apps.
+Copyright 2015 The Courier Prime Project Authors ([github.com/quoteunquoteapps/CourierPrime](https://github.com/quoteunquoteapps/CourierPrime)).
 
 ---
 
@@ -125,7 +131,7 @@ Finally, thank you. If you use Pebbles, if you contribute to the code, if you re
 
 ## Font licence
 
-The following licence applies to Ysabeau, Inclusive Sans, Caveat and Reenie Beanie, together with the copyright notices listed under Typography above. It is also available with a FAQ at [openfontlicense.org](https://openfontlicense.org).
+The following licence applies to Ysabeau, Inclusive Sans, Caveat, Reenie Beanie, Space Mono and Courier Prime, together with the copyright notices listed under Typography above. It is also available with a FAQ at [openfontlicense.org](https://openfontlicense.org).
 
 **SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007**
 
