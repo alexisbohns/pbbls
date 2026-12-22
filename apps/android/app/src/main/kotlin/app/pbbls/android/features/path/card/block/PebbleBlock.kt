@@ -15,12 +15,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -129,8 +131,11 @@ internal fun PebbleBlock(
             Modifier
         }
 
-    // The stone cell takes a keyboard's focus: it is what brings the block into view. Outlined while it holds it.
+    // The stone cell takes focus: it is what brings the block into view. Outlined while a keyboard holds it there, and
+    // never in touch mode, where TalkBack draws its own frame.
     var stoneFocused by remember { mutableStateOf(false) }
+    val inputMode = LocalInputModeManager.current
+    val outlined = stoneFocused && inputMode.inputMode == InputMode.Keyboard
     val focusColor = MaterialTheme.colorScheme.primary
 
     Layout(
@@ -142,7 +147,7 @@ internal fun PebbleBlock(
                             .then(if (stoneFocus != null) Modifier.focusRequester(stoneFocus) else Modifier)
                             .onFocusChanged { stoneFocused = it.isFocused }
                             .focusable()
-                            .then(if (stoneFocused) Modifier.focusOutline(focusColor, FOCUS_SHAPE) else Modifier)
+                            .then(if (outlined) Modifier.focusOutline(focusColor, FOCUS_SHAPE) else Modifier)
                     } else {
                         Modifier
                     }

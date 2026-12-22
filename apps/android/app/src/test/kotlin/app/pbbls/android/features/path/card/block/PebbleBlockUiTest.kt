@@ -11,8 +11,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
@@ -51,6 +55,7 @@ import app.pbbls.android.features.path.card.block.logic.PebbleBlockCell
 import app.pbbls.android.features.path.card.block.logic.PebbleBlockContent
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -414,6 +419,49 @@ class PebbleBlockUiTest {
         set(Block(pebble(), width = 22.dp))
 
         assertTrue(compose.onAllNodes(hasTestTag(PEBBLE_BLOCK_TAG)).fetchSemanticsNodes().isEmpty())
+    }
+
+    /** The stone's cell as drawn, before and after it takes focus in [mode]. */
+    private fun stoneCellAroundFocus(mode: InputMode): Pair<IntArray, IntArray> {
+        val focus = FocusRequester()
+        val inputMode =
+            object : InputModeManager {
+                override val inputMode = mode
+
+                override fun requestInputMode(inputMode: InputMode) = false
+            }
+        compose.setContent {
+            CompositionLocalProvider(LocalInputModeManager provides inputMode) {
+                PebblesTestHarness {
+                    PebblesTheme {
+                        PebbleBlock(PebbleBlockContent.of(null), null, null, references, 361.dp, stoneFocus = focus)
+                    }
+                }
+            }
+        }
+
+        fun drawn(): IntArray {
+            val map = compose.onNodeWithTag(PEBBLE_BLOCK_TAG).captureToImage().toPixelMap()
+            return IntArray(map.width * map.height) { map[it % map.width, it / map.width].toArgb() }
+        }
+        val before = drawn()
+        compose.runOnIdle { focus.requestFocus() }
+        assertTrue(cells().first().config[SemanticsProperties.Focused])
+        return before to drawn()
+    }
+
+    @Test
+    fun `the stone's focus is outlined for a keyboard`() {
+        val (before, focused) = stoneCellAroundFocus(InputMode.Keyboard)
+
+        assertFalse(before.contentEquals(focused))
+    }
+
+    @Test
+    fun `the stone's focus is not outlined in touch mode`() {
+        val (before, focused) = stoneCellAroundFocus(InputMode.Touch)
+
+        assertArrayEquals(before, focused)
     }
 
     private val unbreakable = "a".repeat(60)

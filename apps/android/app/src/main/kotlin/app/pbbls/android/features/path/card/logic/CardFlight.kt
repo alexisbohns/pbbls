@@ -21,10 +21,4 @@ internal object CardFlight {
         printing: Boolean,
         leaving: Boolean,
     ): Boolean = !printing && !leaving
-
-    /**
-     * The moment the loading page holds a blank card for, for a flight to land on when there is no seed to draw: every
-     * open, as every press on the Spine, the stone's too, opens the page the same way.
-     */
-    fun placeholderFor(momentId: String): String = momentId
 }

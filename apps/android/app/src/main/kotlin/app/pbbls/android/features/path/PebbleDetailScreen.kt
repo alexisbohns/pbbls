@@ -366,7 +366,7 @@ fun PebbleDetailScreen(
         printed = announcing,
         // A moment pressed on the Spine flies in from the open's first frame, onto a blank
         // card while it loads with nothing seeded to draw.
-        flightMomentId = CardFlight.placeholderFor(momentId),
+        flightMomentId = momentId,
         seed = seed,
         seedPalette =
             remember(seed, palettes) {

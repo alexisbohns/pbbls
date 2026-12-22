@@ -1,6 +1,5 @@
 package app.pbbls.android.features.path.card.logic
 
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,10 +20,5 @@ class CardFlightTest {
         assertFalse(CardFlight.heldCardFlies(printing = true, leaving = false))
         // A deleted moment's slot has gone from the Path.
         assertFalse(CardFlight.heldCardFlies(printing = false, leaving = true))
-    }
-
-    @Test
-    fun `the loading page holds a blank card for every open`() {
-        assertEquals("m1", CardFlight.placeholderFor("m1"))
     }
 }

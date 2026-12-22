@@ -4,9 +4,9 @@ import kotlin.math.floor
 import kotlin.random.Random
 
 /**
- * The postmark ink's texture as an alpha mask of paper laid over the ink
- * (spec §Verso 4): a smooth drift that thins the ink to at most
- * 1 − [MIN_DENSITY], plus rare pits where the paper shows through
+ * The postmark ink's texture as an alpha mask of paper laid over the ink:
+ * a smooth drift that thins the ink to at most 1 − [MIN_DENSITY], plus
+ * rare pits where the paper shows through
  * ([PIT_ALPHA]). Deterministic per seed, so each stamp keeps its own pattern
  * across frames and devices.
  */

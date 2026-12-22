@@ -27,7 +27,7 @@ internal object CardLayout {
     val FOOTER_PADDING_H = 16.dp
     val FOOTER_PADDING_V = 12.dp
 
-    val VERSO_STONE_WIDTH = 150.dp
+    val HELD_STONE_WIDTH = 150.dp
     val POSTMARK_DIAMETER = 72.dp
     val POSTMARK_OUTER_RING = 1.6.dp
     val POSTMARK_INNER_RING = 0.8.dp
