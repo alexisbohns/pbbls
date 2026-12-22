@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -25,6 +26,24 @@ import app.pbbls.android.features.path.spine.logic.DayDates
 import app.pbbls.android.features.path.spine.logic.OpenLayout
 import app.pbbls.android.features.path.spine.logic.SpineDay
 
+/** One day line's focus, closed to everything but [request]. */
+internal class DayFocus {
+    val requester = FocusRequester()
+
+    /** True only inside [request]. Plain state: the line's `canFocus` is read as the request runs, and never observed. */
+    var asked = false
+        private set
+
+    fun request() {
+        asked = true
+        try {
+            requester.requestFocus()
+        } finally {
+            asked = false
+        }
+    }
+}
+
 /**
  * A day's opening on the open Path (iOS `DayLine`): its label centred in the column, and nothing more, a still day included
  * (no *still* is written). No hairline: the objects under it carry the day. TalkBack hears one heading, the long date
@@ -35,7 +54,8 @@ import app.pbbls.android.features.path.spine.logic.SpineDay
  * [OpenLayout.linePadBottom] under it: the label gap to its first object, or, for a still day, the gap to the next line
  * (or the week's end when it is the [last]).
  *
- * @param focusRequester when given, the line is focusable and takes it: the week calendar moves TalkBack here.
+ * @param focus when given, the line can take the focus, but only while [DayFocus.request] asks: the week calendar moves
+ *   TalkBack here, and a keyboard or D-pad never stops on a day line.
  */
 @Composable
 internal fun DayLine(
@@ -43,7 +63,7 @@ internal fun DayLine(
     first: Boolean,
     last: Boolean,
     modifier: Modifier = Modifier,
-    focusRequester: FocusRequester? = null,
+    focus: DayFocus? = null,
 ) {
     val colors = PebblesTheme.spine.colors
     val type = PebblesTheme.spine.type
@@ -51,7 +71,15 @@ internal fun DayLine(
     val label = remember(day.date, locale) { DayDates.weekdayDay(day.date, locale) }
     val longDay = remember(day.date, locale) { DayDates.longDay(day.date, locale) }
     val still = if (day.still) stringResource(R.string.path_spine_still) else null
-    val focus = if (focusRequester != null) Modifier.focusRequester(focusRequester).focusable() else Modifier
+    val target =
+        if (focus != null) {
+            Modifier
+                .focusRequester(focus.requester)
+                .focusProperties { canFocus = focus.asked }
+                .focusable()
+        } else {
+            Modifier
+        }
 
     Box(
         modifier
@@ -61,7 +89,7 @@ internal fun DayLine(
                 end = OpenLayout.MARGIN.dp,
                 top = if (first) OpenLayout.FEED_TOP.dp else 0.dp,
                 bottom = OpenLayout.linePadBottom(hasMoments = !day.still, lastDay = last).dp,
-            ).then(focus)
+            ).then(target)
             .semantics {
                 heading()
                 contentDescription = longDay
