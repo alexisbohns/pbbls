@@ -36,6 +36,27 @@ class CardHeaderDateTest {
         assertEquals("Thu, 12 Nov 2026 · 04:30", CardHeaderDate.header(dawn, paris, Locale.UK))
     }
 
+    // A 12-hour clock's own pattern prints "8:30"; iOS pads it. U+202F stands before AM and PM.
+    @Test
+    fun headerTwoDigitHourOnATwelveHourClock() {
+        assertEquals("Sat, Dec 12, 2026 · 08:30\u202FPM", CardHeaderDate.header(saturday, paris, Locale.US))
+        assertEquals("Thu, Nov 12, 2026 · 04:30\u202FAM", CardHeaderDate.header(dawn, paris, Locale.US))
+    }
+
+    @Test
+    fun headerMidnightAndNoonOnATwelveHourClock() {
+        val midnight = OffsetDateTime.parse("2026-12-11T23:00:00Z")
+        val noon = OffsetDateTime.parse("2026-12-12T11:00:00Z")
+        assertEquals("Sat, Dec 12, 2026 · 12:00\u202FAM", CardHeaderDate.header(midnight, paris, Locale.US))
+        assertEquals("Sat, Dec 12, 2026 · 12:00\u202FPM", CardHeaderDate.header(noon, paris, Locale.US))
+    }
+
+    // Japanese prints `H:mm` by default.
+    @Test
+    fun headerTwoDigitHourInJapanese() {
+        assertEquals("2026年11月12日(木) · 04:30", CardHeaderDate.header(dawn, paris, Locale.JAPAN))
+    }
+
     @Test
     fun headerZone() {
         val newYork = ZoneId.of("America/New_York")

@@ -96,6 +96,6 @@ class ObjectDatesTest {
     @Test
     fun `a Buddhist calendar locale still prints the Gregorian year, as iOS pins it`() {
         val at = at("2026-07-12T22:40:00+02:00")
-        assertTrue(ObjectDates.numericDate(at, paris, Locale.forLanguageTag("th-TH")).contains("2026"))
+        assertTrue(ObjectDates.numericDate(at, paris, Locale.forLanguageTag("th-TH-u-ca-buddhist")).contains("2026"))
     }
 }

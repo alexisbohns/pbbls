@@ -1,6 +1,8 @@
 package app.pbbls.android.features.path.objects.forms
 
 import android.icu.text.DateFormat
+import android.icu.text.DateTimePatternGenerator
+import android.icu.text.SimpleDateFormat
 import android.icu.util.GregorianCalendar
 import android.icu.util.TimeZone
 import android.icu.util.ULocale
@@ -108,12 +110,22 @@ object ObjectDates {
         locale: Locale,
     ): String = format("jmm", at, zone, locale)
 
-    /** "10:15 AM", "04:30": [time] with the hour always on two digits where the locale's clock allows, for the header. */
+    /**
+     * "08:30 PM", "04:30": [time] with a two-digit hour, for the header. ICU keeps the locale's own hour width for a
+     * skeleton (`jjmm` alone reads as [time]), so the pattern is asked for at the skeleton's width.
+     */
     fun twoDigitTime(
         at: Instant,
         zone: ZoneId,
         locale: Locale,
-    ): String = format("jjmm", at, zone, locale)
+    ): String =
+        formatted("two-digit time", at, zone, locale) { calendar, ulocale ->
+            val pattern =
+                DateTimePatternGenerator
+                    .getInstance(ulocale)
+                    .getBestPattern("jjmm", DateTimePatternGenerator.MATCH_HOUR_FIELD_LENGTH)
+            SimpleDateFormat(pattern, ulocale).apply { this.calendar = calendar }
+        }
 
     /** "Saturday, 12 December 2026 at 20:30": the full date and short time, joined as the locale joins them. */
     fun fullDateTime(
