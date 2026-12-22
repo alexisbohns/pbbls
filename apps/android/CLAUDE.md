@@ -511,8 +511,9 @@ Do not bring it back for a single asset.
   display list. The half swaps two alphas and the turn rotates a texture
   (`CardTurnState`). Postmarks fit their ring type with `RingFits`; the ink's
   noise is laid over the ink as paper-coloured speckles, never `DstIn` (see
-  above). The print into a completed moment (`CardCompletion`) is UI state, not
-  an effect. The open is shared bounds (`core/ui/SharedCard.kt`):
+  above). A completion prints the pebble's mark onto the bare object in place
+  (`MarkPrint`, recto up): UI state, not an effect. `MarkPrint` also holds the
+  page at rest, so neither side is remade when a print starts or ends. The open is shared bounds (`core/ui/SharedCard.kt`):
   `LocalSharedTransitionScope` is UI plumbing, null on two panes, and the scope
   is deliberately not passed to `NavDisplay`, which would morph every entry
   across scenes. Decision log 2026-10-20.

@@ -36,6 +36,9 @@ import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
 
 /** Between the object and the blocks under it (iOS `CardLayout.blocksGap`). */
 private val BLOCKS_GAP = 20.dp
+
+/** Under the bare page's last block. */
+private val PAGE_FOOT = 24.dp
 private val VOICE_GAP = 16.dp
 private val PLACE_GAP = 28.dp
 private val PLACE_PAD_H = 20.dp
@@ -48,9 +51,10 @@ private val BODY_TO_CTA = 22.dp
  * the flight runs object to object. One TalkBack picture, and the page's one heading. A change of what it draws (an edit, a
  * load that brings words the Path's row did not have) cross-fades, as the held card's does ([ModelCrossfade]).
  *
- * It is unsealed whatever [detail] holds: while a completion prints over the page, the pebble has arrived in the detail and
- * the object under the print stays the one the page showed.
+ * It is unsealed whatever [detail] holds: while a completion prints, the pebble has arrived in the detail and the object
+ * the mark prints over stays unsealed.
  *
+ * @param printing the mark is printing ([MarkPrint]): a model change is at once, under no second fade.
  * @param modifier goes on the object itself, never on the area it sits in: the page puts the flight's shared bounds here.
  * @param seed the Path's pressed moment while the moment loads, when [detail] is only what the Path knew of it.
  * @param drawing the models' pictures; a seam for tests and the lab, never passed by the page.
@@ -62,13 +66,14 @@ internal fun BareObject(
     soulsById: Map<String, SoulWithGlyph>,
     modifier: Modifier = Modifier,
     seed: PathMoment? = null,
+    printing: Boolean = false,
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
 ) {
     val bare = remember(detail) { if (detail.pebble == null) detail else detail.copy(pebble = null) }
     val reduceMotion = rememberReduceMotion()
     val (spec, snapshot) = rememberHeldLook(bare, seed, ratio, skin = null, reduceMotion = reduceMotion)
     val context = rememberOpenedContext(bare, palette = null, soulsById = soulsById, markLanding = 1f)
-    ModelCrossfade(target = spec, reduceMotion = reduceMotion, modifier = Modifier.fillMaxWidth()) { shown, incoming ->
+    ModelCrossfade(target = spec, reduceMotion = reduceMotion || printing, modifier = Modifier.fillMaxWidth()) { shown, incoming ->
         BoxWithConstraints(
             Modifier.fillMaxWidth().then(if (incoming) Modifier else Modifier.clearAndSetSemantics {}),
             contentAlignment = Alignment.TopCenter,
@@ -148,7 +153,17 @@ internal fun BareMomentBlocks(
  * While the moment loads ([seed] set) the page is the object alone: what the Path did not know waits, and nothing on the
  * page acts. The object is the same node when the load lands.
  *
+ * It is also the page a completion turns into the pebble's ([MarkPrint]), so that neither side is made again: under a
+ * print [sealed] and [pebbleBlocks] join the bare object and blocks, and at rest on a pebble ([bare] false) they are all
+ * there is.
+ *
+ * @param detail the bare side: the moment as it was, under a print.
  * @param objectModifier goes on the object: the flight's shared bounds.
+ * @param bare whether the bare object and blocks are on the page.
+ * @param print the print under way; null at rest.
+ * @param wordsOnCard the pebble's side carries the words on its card (`classic`).
+ * @param sealed the pebble's object (`classic`: its card), its mark landed as far as it is told.
+ * @param pebbleBlocks what the pebble's page prints under its object.
  */
 @Composable
 internal fun BareMomentPage(
@@ -163,20 +178,50 @@ internal fun BareMomentPage(
     objectModifier: Modifier = Modifier,
     seed: PathMoment? = null,
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
+    bare: Boolean = true,
+    print: MarkPrintState? = null,
+    wordsOnCard: Boolean = false,
+    sealed: (@Composable (markLanding: Float) -> Unit)? = null,
+    pebbleBlocks: (@Composable () -> Unit)? = null,
 ) {
-    Column(modifier.fillMaxWidth()) {
-        BareObject(detail, ratio, soulsById, objectModifier, seed = seed, drawing = drawing)
-        if (seed == null) {
-            BareMomentBlocks(
-                detail = detail,
-                onComplete = onComplete,
-                hasDraft = hasDraft,
-                onAddWords = onAddWords,
-                voice = voice,
-                modifier = Modifier.padding(top = BLOCKS_GAP),
-            )
-        }
-    }
+    MarkPrint(
+        state = print,
+        unsealed =
+            if (bare) {
+                {
+                    BareObject(
+                        detail,
+                        ratio,
+                        soulsById,
+                        objectModifier,
+                        seed = seed,
+                        printing = print != null,
+                        drawing = drawing,
+                    )
+                }
+            } else {
+                null
+            },
+        sealed = sealed,
+        bareBlocks =
+            if (bare && seed == null) {
+                {
+                    BareMomentBlocks(
+                        detail = detail,
+                        onComplete = onComplete,
+                        hasDraft = hasDraft,
+                        onAddWords = onAddWords,
+                        voice = voice,
+                        modifier = Modifier.padding(top = BLOCKS_GAP, bottom = PAGE_FOOT),
+                    )
+                }
+            } else {
+                null
+            },
+        pebbleBlocks = pebbleBlocks,
+        modifier = modifier,
+        wordsOnCard = wordsOnCard,
+    )
 }
 
 /** "Not a pebble yet": the place kept for the card, and the one call to action. */

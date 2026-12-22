@@ -7,7 +7,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.tooling.preview.Preview
 import app.pbbls.android.core.data.LocalReferenceDataService
 import app.pbbls.android.core.designsystem.PebblesTheme
-import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.Glyph
 import app.pbbls.android.core.model.GlyphStroke
 import app.pbbls.android.core.model.MomentDetail
@@ -17,7 +16,7 @@ import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.ui.MomentDeleteDialog
 import app.pbbls.android.features.path.PebbleDetailContent
 import app.pbbls.android.features.path.PebbleDetailUiState
-import app.pbbls.android.features.path.card.CardCompletionState
+import app.pbbls.android.features.path.card.MarkPrintState
 import app.pbbls.android.features.path.voice.MomentVoiceContent
 import app.pbbls.android.features.path.voice.machine.VoiceMachine
 import app.pbbls.android.features.path.voice.machine.VoiceMachinePhase
@@ -103,10 +102,10 @@ private fun PagePreview(
     printProgress: Float? = null,
     voiceUnavailable: Boolean = false,
 ) {
-    val completion = remember(printProgress) { printProgress?.let { CardCompletionState(frozenAt = it) } }
+    val print = remember(printProgress) { printProgress?.let { MarkPrintState(frozenAt = it) } }
     CompositionLocalProvider(LocalReferenceDataService provides detailPreviewRefs) {
         PebbleDetailContent(
-            uiState = PebbleDetailUiState.Content(detail, completing = completion != null),
+            uiState = PebbleDetailUiState.Content(detail, completing = print != null),
             palette =
                 detail.pebble
                     ?.emotion
@@ -125,9 +124,7 @@ private fun PagePreview(
             onBack = {},
             initialMenuOpen = initialMenuOpen,
             zone = PebbleCardFixtures.zone,
-            requestedFace = if (completion != null) CardFace.VERSO else CardFace.RECTO,
-            completion = completion,
-            printed = completion != null,
+            print = print,
             // The page's machine as a listening-only one reads: stopped at its start, over a stored voice.
             voice = {
                 val phase = if (voiceUnavailable) VoiceMachinePhase.UNAVAILABLE else VoiceMachinePhase.RECORDED
@@ -146,31 +143,28 @@ private val voiceNote = VoiceNote(id = "voice-1", storagePath = "fixture/voice-1
 /** F4 come back from Complete with F1's pebble: the moment of the print frames below. */
 private val f4Completed = PebbleCardFixtures.f4.copy(pebble = PebbleCardFixtures.f1.pebble)
 
-/**
- * The print (pebble card spec §Completion), a fifth of the way: the card feeds out of the
- * place verso up, the lockup printed and the postmarks coming, the clearing still empty.
- */
+/** The print (iOS `MarkPrint`), half way through the swap: the bare object giving way to the pebble's, its mark absent. */
 @PreviewTest
 @Preview(showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
-fun PebbleDetail_CompletionPrinting() {
-    PebblesTheme { PagePreview(detail = f4Completed, printProgress = 0.2f) }
+fun PebbleDetail_MarkPrintSwap() {
+    PebblesTheme { PagePreview(detail = f4Completed, printProgress = 0.15f) }
 }
 
-/** At the press: the dashed stone has landed in the clearing and the lit stone is in; band and footer printed. */
+/** At the press: the mark pressed into the object, the bare blocks just starting to leave. */
 @PreviewTest
 @Preview(showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
-fun PebbleDetail_CompletionPress() {
-    PebblesTheme { PagePreview(detail = f4Completed, printProgress = 0.45f) }
+fun PebbleDetail_MarkPrintPress() {
+    PebblesTheme { PagePreview(detail = f4Completed, printProgress = 0.6f) }
 }
 
-/** Rising: the page steps back and fades while the card climbs to its rest. */
+/** The last frame: the pebble's object and blocks, where the page at rest has them; at night. */
 @PreviewTest
 @Preview(showBackground = true, widthDp = 412, heightDp = 915, uiMode = UI_MODE_NIGHT_YES)
 @Composable
-fun PebbleDetail_CompletionRising() {
-    PebblesTheme { PagePreview(detail = f4Completed, printProgress = 0.8f) }
+fun PebbleDetail_MarkPrintLanded() {
+    PebblesTheme { PagePreview(detail = f4Completed, printProgress = 1f) }
 }
 
 /** A pebble opens as the card, on its recto (#1135). */

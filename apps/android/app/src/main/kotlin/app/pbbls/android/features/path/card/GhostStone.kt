@@ -48,9 +48,9 @@ internal val GHOST_POLARITY = ValencePolarity.NEUTRAL
 
 /**
  * The ghost's dashes in outline units, [GHOST_DASH] long on the page's [GHOST_WIDTH] ghost:
- * made once per density, and growing with the outline when the completion flies it.
+ * made once per density.
  */
-internal fun ghostDashes(density: Density): PathEffect {
+private fun ghostDashes(density: Density): PathEffect {
     val unit = with(density) { GHOST_WIDTH.toPx() } / StoneGeometry.outlineBox(GHOST_SIZE).width
     val dash = with(density) { GHOST_DASH.toPx() } / unit
     return PathEffect.dashPathEffect(floatArrayOf(dash, dash))
@@ -58,20 +58,18 @@ internal fun ghostDashes(density: Density): PathEffect {
 
 /**
  * The ghost stone's dashed [outline] (the [GHOST_SIZE] outline, in outline units) at
- * [width] px from the origin, with [dashes] from [ghostDashes]: the bare page draws it in
- * its place, the completion in flight to the card's clearing. Drawn under a scale, the
- * stroke divided back to [GHOST_STROKE], so a frame of the flight allocates no path.
+ * [width] px from the origin, with [dashes] from [ghostDashes]. Drawn under a scale, the
+ * stroke divided back to [GHOST_STROKE], so no frame allocates a path.
  */
-internal fun DrawScope.drawGhostStone(
+private fun DrawScope.drawGhostStone(
     outline: Path,
     width: Float,
     ink: Color,
     dashes: PathEffect,
-    alpha: Float = 1f,
 ) {
     val scale = width / StoneGeometry.outlineBox(GHOST_SIZE).width
     val stroke = GHOST_STROKE.toPx() / scale
     withTransform({ scale(scale, scale, Offset.Zero) }) {
-        drawPath(outline, ink, alpha = alpha, style = Stroke(width = stroke, pathEffect = dashes))
+        drawPath(outline, ink, style = Stroke(width = stroke, pathEffect = dashes))
     }
 }

@@ -55,12 +55,12 @@ internal class MarkPrintState(
     internal var viewport: LayoutCoordinates? = null
 
     /**
-     * Plays the print once: under [reduceMotion] it cuts to the end. Otherwise it starts
+     * Plays the print once; after the end it does nothing. Under [reduceMotion] it cuts to the end. Otherwise it starts
      * from the first frame laid out, so the object has bounds; an object not whole on screen
      * is brought into view first, and one that cannot be shown whole crossfades.
      */
     suspend fun play(reduceMotion: Boolean) {
-        if (frozen) return
+        if (frozen || done) return
         if (reduceMotion) {
             crossfade = true
             timeline.snapTo(1f)

@@ -46,6 +46,7 @@ internal fun CardSlip(
     spot: Color,
     u: Dp,
     modifier: Modifier = Modifier,
+    titleModifier: Modifier = Modifier,
 ) {
     val colors = PebblesTheme.spine.colors
     val uSp = with(LocalDensity.current) { u.toSp().value }
@@ -68,7 +69,7 @@ internal fun CardSlip(
                     .cardSlipName(uSp, nameType.fontWeight, nameType.italic)
                     .copy(lineBreak = LineBreak.Heading, textAlign = TextAlign.Center),
             color = colors.ink,
-            modifier = Modifier.fillMaxWidth().semantics { heading() },
+            modifier = titleModifier.fillMaxWidth().semantics { heading() },
         )
     }
 }

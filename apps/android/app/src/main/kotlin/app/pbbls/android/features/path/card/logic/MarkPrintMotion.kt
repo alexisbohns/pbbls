@@ -40,12 +40,6 @@ internal object MarkPrintMotion {
 
     fun secondHalf(t: Float): Float = ramp(t, 0.5f, 1f)
 
-    /** The timeline for [elapsedMs] of a print (or a crossfade) [durationMs] long. */
-    fun timeline(
-        elapsedMs: Long,
-        durationMs: Int,
-    ): Float = (elapsedMs.toFloat() / durationMs).coerceIn(0f, 1f)
-
     private fun ramp(
         x: Float,
         start: Float,

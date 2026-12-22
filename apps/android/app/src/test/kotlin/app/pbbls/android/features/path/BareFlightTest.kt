@@ -30,7 +30,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.ui.LocalSharedTransitionScope
-import app.pbbls.android.features.path.card.CardCompletionState
+import app.pbbls.android.features.path.card.MarkPrintState
 import app.pbbls.android.features.path.objects.MomentObject
 import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
@@ -94,7 +94,7 @@ class BareFlightTest {
         moment: PathMoment,
         state: PebbleDetailUiState,
         leaving: Boolean = false,
-        completion: CardCompletionState? = null,
+        print: MarkPrintState? = null,
     ) {
         PebbleDetailContent(
             uiState = state,
@@ -113,12 +113,12 @@ class BareFlightTest {
             flightMomentId = moment.id,
             seed = moment,
             leaving = leaving,
-            completion = completion,
+            print = print,
             drawing = { Plain(it) },
         )
     }
 
-    /** The tops of the objects the page draws (the bare one, and the printing card's over it), from the top down the tree. */
+    /** The tops of the objects the page draws (the bare one, and the pebble's over it), from the top down the tree. */
     private fun tops(): List<Dp> {
         val nodes = compose.onAllNodesWithTag(PAGE_OBJECT, useUnmergedTree = true)
         return List(nodes.fetchSemanticsNodes().size) { nodes[it].getUnclippedBoundsInRoot().top }
@@ -201,12 +201,12 @@ class BareFlightTest {
     @Test
     fun `a bare moment's object does not fly while its pebble prints over it`() {
         val detail = UiFixtures.momentDetail()
-        val print = CardCompletionState(frozenAt = 0f)
+        val print = MarkPrintState(frozenAt = 0f)
 
         val (early, rest) =
-            openFrom(bare) { Page(it, PebbleDetailUiState.Content(detail, completing = true), completion = print) }
+            openFrom(bare) { Page(it, PebbleDetailUiState.Content(detail, completing = true), print = print) }
 
-        assertTrue("the bare page and the card over it: $rest", rest.size == 2)
+        assertTrue("the bare object and the pebble's over it: $rest", rest.size == 2)
         assertEquals("the bare object stays put", rest.first(), early.first())
     }
 

@@ -257,6 +257,8 @@ internal fun SpineCardFace(
     slip: (@Composable (u: Dp) -> Unit)? = null,
     zone: ZoneId = ZoneId.systemDefault(),
     marksVoice: Boolean = true,
+    /** Goes on the title under the photo; with a slip, the slip takes its own. */
+    titleModifier: Modifier = Modifier,
 ) {
     val colors = PebblesTheme.spine.colors
 
@@ -290,6 +292,7 @@ internal fun SpineCardFace(
                     slip = slip,
                     zone = zone,
                     marksVoice = marksVoice && moment.hasVoice,
+                    modifier = titleModifier,
                 )
             }
             if (leaf != null) {
@@ -317,6 +320,8 @@ private fun BoxScope.Print(
     slip: (@Composable (u: Dp) -> Unit)?,
     zone: ZoneId,
     marksVoice: Boolean,
+    /** For the title only (lint fixes the name). */
+    modifier: Modifier,
 ) {
     val colors = PebblesTheme.spine.colors
     val type = PebblesTheme.spine.type
@@ -379,7 +384,7 @@ private fun BoxScope.Print(
                                 ).copy(lineBreak = LineBreak.Heading, textAlign = TextAlign.Center),
                         color = colors.ink,
                         // The held card's first stop for TalkBack; the Spine clears it into its button.
-                        modifier = Modifier.fillMaxWidth().semantics { heading() },
+                        modifier = modifier.fillMaxWidth().semantics { heading() },
                     )
                 }
                 if (people != null) {

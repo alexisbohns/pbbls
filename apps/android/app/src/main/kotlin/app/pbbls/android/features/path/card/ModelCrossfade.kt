@@ -1,7 +1,6 @@
 package app.pbbls.android.features.path.card
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -29,13 +28,13 @@ import kotlinx.coroutines.flow.first
 internal const val MODEL_SWAP_MS = 250
 
 /** What a fading card's layer holds past it, for its shadow and an object's tilted corners: the flight's own share, at the widest card. */
-private val FADE_ROOM = CardLayout.MAX_WIDTH * SHADOW_ROOM_SHARE
+internal val FADE_ROOM = CardLayout.MAX_WIDTH * SHADOW_ROOM_SHARE
 
 /**
  * The held card changing model (a card changed on another device, or picked on this page): the old card fades out and the new one
  * in over [MODEL_SWAP_MS], the container's height easing from one to the other over the same time, so what lies below never jumps.
  * The two cards may be of any kind, one with the classic shell and one without. Never a blank frame: the old stays until the new
- * has appeared; under Reduce Motion the swap is at once.
+ * has appeared; under Reduce Motion (and under a print, which passes it) the swap is at once.
  *
  * A change that lands while the card flies in from the Path (or home) waits for the flight to end: the bounds in flight are the old
  * card's, and a card that left them part way would jump to its place on the page and show beside the new one. The fade then starts
@@ -61,13 +60,20 @@ internal fun <T> ModelCrossfade(
     LaunchedEffect(target) {
         if (target != shown) {
             snapshotFlow { flight?.isTransitionActive == true }.first { !it }
+            if (reduceMotion) {
+                // At once, with no frame holding both cards.
+                leaving = null
+                shown = target
+                progress.snapTo(1f)
+                return@LaunchedEffect
+            }
             leaving = shown
             shown = target
             progress.snapTo(0f)
             // The new card is composed and drawn once, under the old one, before the fade runs: a model's first composition can take
             // longer than the fade itself, which would then be over before it was seen.
-            if (!reduceMotion) repeat(2) { withFrameNanos { } }
-            progress.animateTo(1f, if (reduceMotion) snap() else tween(MODEL_SWAP_MS))
+            repeat(2) { withFrameNanos { } }
+            progress.animateTo(1f, tween(MODEL_SWAP_MS))
             leaving = null
         }
     }

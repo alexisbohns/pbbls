@@ -63,11 +63,14 @@ import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.LocalEmotionPaletteService
 import app.pbbls.android.core.data.LocalReferenceDataService
 import app.pbbls.android.core.data.LocalSnapURLCache
+import app.pbbls.android.core.data.TapHaptic
+import app.pbbls.android.core.data.rememberTapHaptics
 import app.pbbls.android.core.designsystem.DeleteErrorDialog
 import app.pbbls.android.core.designsystem.rememberReduceMotion
 import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.EmotionPalette
+import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SharedPebbleLink
 import app.pbbls.android.core.model.SoulWithGlyph
@@ -76,22 +79,28 @@ import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.ui.MomentDeleteDialog
 import app.pbbls.android.core.ui.sharedCardBounds
 import app.pbbls.android.features.path.card.BareMomentPage
-import app.pbbls.android.features.path.card.CardCompletion
-import app.pbbls.android.features.path.card.CardCompletionState
 import app.pbbls.android.features.path.card.CardLayout
 import app.pbbls.android.features.path.card.CardPageVoice
 import app.pbbls.android.features.path.card.CardPlaceholder
+import app.pbbls.android.features.path.card.MarkPrintState
 import app.pbbls.android.features.path.card.PebbleCard
+import app.pbbls.android.features.path.card.PebbleCardBlocks
 import app.pbbls.android.features.path.card.logic.CardFlight
+import app.pbbls.android.features.path.card.logic.MarkPrintMotion
+import app.pbbls.android.features.path.card.logic.PrintStart
+import app.pbbls.android.features.path.card.markPrintViewport
 import app.pbbls.android.features.path.objects.MomentObject
 import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.MomentObjectDrawings
 import app.pbbls.android.features.path.objects.MomentObjectForm
+import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
+import app.pbbls.android.features.path.objects.logic.MomentObjects
 import app.pbbls.android.features.path.voice.MomentVoiceMachine
 import app.pbbls.android.features.path.voice.OnAppStopped
 import app.pbbls.android.features.path.voice.OnLeft
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import java.time.ZoneId
 import kotlin.math.min
 
@@ -116,16 +125,16 @@ import kotlin.math.min
  *
  * A bare moment opens on its object, unsealed, flying from the Path as a pebble's does, and offers
  * "Make it a pebble" under it ([onCompleteRequested], A-8). The resume refresh brings the pebble back already
- * [PebbleDetailUiState.Content.completing], and the card prints into that place
- * ([CardCompletion], pebble card spec §Completion): the page renders the print from the
- * very frame the pebble arrives in, plays it once, and reports it shown
- * ([PebbleDetailViewModel.onCompletionShown]). The card lands verso up, scrolled to its
- * top, and stays verso up until the key asks for another face. Interrupted:
+ * [PebbleDetailUiState.Content.completing], and the mark prints onto the object where it stands
+ * ([MarkPrint], iOS `MarkPrint`): the page renders the print from the very frame the pebble arrives
+ * in, plays it once, with one tick as the mark presses, and reports it shown
+ * ([PebbleDetailViewModel.onCompletionShown]). It lands on the pebble's recto, and stays recto up
+ * until the key asks for another face. Interrupted:
  * - back leaves with the entry, and the print with it;
  * - a configuration change mid-print lands at rest (the print that was cut short is
- *   saved, so the new composition does not replay it), verso up;
- * - the place not whole on screen: the page scrolls it into view, then the card prints;
- *   a place taller than the screen, or reduced motion: a crossfade instead.
+ *   saved, so the new composition does not replay it);
+ * - the object not whole on screen: the page scrolls it into view, then the mark prints;
+ *   an object taller than the screen: a crossfade instead; reduced motion: at rest at once.
  *
  * @param requestedFace The face the held card opens on: the stone pressed on the Path opens
  *   the verso, the card the recto. Beside Path the entry stays while the face changes
@@ -134,6 +143,7 @@ import kotlin.math.min
  *   a new request, which turns back a card turned by hand since.
  * @param showBack False beside Path on a large screen (#940): the list is the
  *   way back, and system back still pops.
+ * @param haptics plays the print's tick; a seam for tests.
  */
 @Composable
 fun PebbleDetailScreen(
@@ -148,6 +158,7 @@ fun PebbleDetailScreen(
     showBack: Boolean = true,
     onBack: () -> Unit = {},
     viewModel: PebbleDetailViewModel = hiltViewModel(),
+    haptics: (TapHaptic) -> Unit = rememberTapHaptics { viewModel.hapticsOn },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val pendingDelete by viewModel.pendingDelete.collectAsStateWithLifecycle()
@@ -205,61 +216,6 @@ fun PebbleDetailScreen(
     val pebble = detail?.pebble
     val palette = pebble?.emotion?.id?.let(palettes::palette)
 
-    // The print (spec §Completion). The face asked for when a print began: the card stays
-    // verso up until the key asks again (another face, or the same one pressed anew). Saved,
-    // as is the print under way, so a recreation mid-print lands at rest rather than
-    // printing twice.
-    val completing = (uiState as? PebbleDetailUiState.Content)?.completing == true
-    val reduceMotion = rememberReduceMotion()
-    var printedOver by rememberSaveable { mutableStateOf<CardFace?>(null) }
-    var printedRequest by rememberSaveable { mutableIntStateOf(0) }
-    var printingFor by rememberSaveable { mutableStateOf<String?>(null) }
-    var cutShort by remember { mutableStateOf(printingFor) }
-    // The verso heading's live region, from the print's start until just after it lands:
-    // the arrival is said once, and later changes to the heading (an edit) are not.
-    var announcing by remember { mutableStateOf(false) }
-    val currentFace by rememberUpdatedState(requestedFace)
-    val currentRequest by rememberUpdatedState(faceRequest)
-    val printing = completing && detail != null && cutShort != detail.id
-    val completion = remember(detail?.id, printing) { if (printing) CardCompletionState() else null }
-    LaunchedEffect(completion, completing) {
-        when {
-            completion != null -> {
-                printedOver = currentFace
-                printedRequest = currentRequest
-                printingFor = detail?.id
-                announcing = true
-                completion.play(reduceMotion)
-                // Cleared only where the print ends in this composition: here, or below when
-                // the state stops completing (a pebble deleted mid-print, another moment
-                // opened). Never on cancellation: a disposed screen has already saved this
-                // very state object (a recreation, Nav3's saveable holder), and a write from a
-                // cancelled coroutine would reach the saved copy and replay the print.
-                printingFor = null
-                viewModel.onCompletionShown()
-            }
-            completing -> {
-                printingFor = null
-                viewModel.onCompletionShown()
-            }
-            else -> {
-                cutShort = null
-                printingFor = null
-            }
-        }
-    }
-    LaunchedEffect(announcing, completing) {
-        if (announcing && !completing) {
-            delay(ANNOUNCE_HOLD_MS)
-            announcing = false
-        }
-    }
-    val askedSincePrint = printedOver != requestedFace || printedRequest != faceRequest
-    LaunchedEffect(requestedFace, faceRequest) {
-        if (printedOver != null && askedSincePrint) printedOver = null
-    }
-    val face = if (completing || (printedOver != null && !askedSincePrint)) CardFace.VERSO else requestedFace
-
     // The cover photo: signed once per prefix, as the Spine's cards do, and its
     // ratio from the same process-wide probe. Keyed on the prefix, so an edit
     // that swaps the photo never shows the last one while the new one signs.
@@ -287,6 +243,76 @@ fun PebbleDetailScreen(
     LaunchedEffect(prefix) {
         if (ratio == null && prefix != null) ratio = viewModel.snapAspect.ratio(prefix)
     }
+    // The print (iOS `MarkPrint`). The face asked for when a print began: the card stays recto up until the key asks
+    // again (another face, or the same one pressed anew). Saved, as is the print under way, so a recreation mid-print
+    // lands at rest rather than printing twice.
+    val completing = (uiState as? PebbleDetailUiState.Content)?.completing == true
+    val reduceMotion = rememberReduceMotion()
+    var printedOver by rememberSaveable { mutableStateOf<CardFace?>(null) }
+    var printedRequest by rememberSaveable { mutableIntStateOf(0) }
+    var printingFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var cutShort by remember { mutableStateOf(printingFor) }
+    // The landed object's live region, from the print's start until just after it lands: the arrival is said once.
+    var announcing by remember { mutableStateOf(false) }
+    val currentFace by rememberUpdatedState(requestedFace)
+    val currentRequest by rememberUpdatedState(faceRequest)
+    val printing =
+        completing &&
+            detail != null &&
+            pebble != null &&
+            !PrintStart.cutsShort(cutShort, detail.id, hasPebble = true)
+    val print = remember(detail?.id, printing) { if (printing) MarkPrintState() else null }
+    LaunchedEffect(print, completing) {
+        when {
+            print != null -> {
+                printedOver = currentFace
+                printedRequest = currentRequest
+                printingFor = detail?.id
+                announcing = true
+                print.play(reduceMotion)
+                // Cleared only where the print ends in this composition: here, or below when
+                // the state stops completing (a pebble deleted mid-print, another moment
+                // opened). Never on cancellation: a disposed screen has already saved this
+                // very state object (a recreation, Nav3's saveable holder), and a write from a
+                // cancelled coroutine would reach the saved copy and replay the print.
+                printingFor = null
+                viewModel.onCompletionShown()
+            }
+            completing -> {
+                printingFor = null
+                viewModel.onCompletionShown()
+            }
+            else -> {
+                cutShort = null
+                printingFor = null
+            }
+        }
+    }
+    LaunchedEffect(announcing, completing) {
+        if (announcing && !completing) {
+            delay(ANNOUNCE_HOLD_MS)
+            announcing = false
+        }
+    }
+    // One tick as the mark presses in (iOS `HeldCardPage`): never in a crossfade or under reduced motion, and never for
+    // `classic`, which carries no mark.
+    val marked =
+        remember(detail, ratio) {
+            detail?.pebble?.let { MomentObjects.resolve(it.skin, { MomentObjectSnapshot.from(detail, ratio) }) }
+        } != MomentObjects.CLASSIC
+    val currentlyMarked by rememberUpdatedState(marked)
+    val currentHaptics by rememberUpdatedState(haptics)
+    LaunchedEffect(print) {
+        if (print == null) return@LaunchedEffect
+        snapshotFlow { print.progress >= MarkPrintMotion.PRESS_AT }.first { it }
+        if (!print.crossfade && !reduceMotion && currentlyMarked) currentHaptics(TapHaptic.SELECTION)
+    }
+    val askedSincePrint = printedOver != requestedFace || printedRequest != faceRequest
+    LaunchedEffect(requestedFace, faceRequest) {
+        if (printedOver != null && askedSincePrint) printedOver = null
+    }
+    val face = if (completing || (printedOver != null && !askedSincePrint)) CardFace.RECTO else requestedFace
+
     val reference = LocalReferenceDataService.current
     val souls = reference.souls
     val soulsById = remember(souls) { souls.associateBy { it.id } }
@@ -328,7 +354,7 @@ fun PebbleDetailScreen(
         onComplete = complete,
         requestedFace = face,
         faceRequest = faceRequest,
-        completion = completion,
+        print = print,
         printed = announcing,
         // A card pressed on the Spine flies in from the open's first frame, onto a blank
         // card while the moment loads; the stone's verso opens in place.
@@ -394,10 +420,10 @@ fun PebbleDetailScreen(
  * @param showBack False beside Path on a large screen (#940).
  * @param requestedFace the face the held card opens on, and turns to when it changes.
  * @param faceRequest which press asked for [requestedFace]; a new one is a new request.
- * @param completion the print under way while the state is
- *   [PebbleDetailUiState.Content.completing]: the bare page stays up under the card printing
- *   into its place ([CardCompletion]). Null, a completing state shows the card at rest.
- * @param printed the card has just printed on this page: its arrival is announced, once.
+ * @param print the print under way while the state is
+ *   [PebbleDetailUiState.Content.completing]: the bare page's object and blocks give way to the pebble's ([MarkPrint]).
+ *   Null, or done, a completing state shows the pebble at rest.
+ * @param printed the mark has just printed on this page: the pebble's arrival is announced, once.
  * @param flightMomentId the moment whose card may be flying in from the Spine: while it loads,
  *   the page holds a blank card for the flight to land on ([CardPlaceholder]). Null, the
  *   spinner alone. Once loaded, the card flies by the face it shows ([PebbleCard]).
@@ -435,7 +461,7 @@ internal fun PebbleDetailContent(
     zone: ZoneId = ZoneId.systemDefault(),
     requestedFace: CardFace = CardFace.RECTO,
     faceRequest: Int = 0,
-    completion: CardCompletionState? = null,
+    print: MarkPrintState? = null,
     printed: Boolean = false,
     flightMomentId: String? = null,
     seed: PathMoment? = null,
@@ -446,6 +472,9 @@ internal fun PebbleDetailContent(
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
 ) {
     val detail = (uiState as? PebbleDetailUiState.Content)?.detail
+    // The print under way: it ends with its own last frame, a moment before the state stops completing.
+    val running =
+        print?.takeIf { (uiState as? PebbleDetailUiState.Content)?.completing == true && detail?.pebble != null && !it.done }
 
     Column(
         modifier
@@ -455,7 +484,7 @@ internal fun PebbleDetailContent(
         DetailTopBar(
             showBack = showBack,
             onBack = onBack,
-            menuEnabled = detail != null,
+            menuEnabled = detail != null && running == null,
             hasPebble = detail?.pebble != null,
             onEditMoment = onEditMoment,
             onEditPebble = onEditPebble,
@@ -487,84 +516,122 @@ internal fun PebbleDetailContent(
             val shown = content?.detail ?: requireNotNull(seeded) { "a loading page here has a seed" }
             val loading = content == null
             val hasPebble = shown.pebble != null
-            val print = completion?.takeIf { content?.completing == true && hasPebble }
-            // Two layers in one host, so neither remounts when a print starts or ends: the
-            // bare page while there is no pebble or one is printing into it, the card once
-            // there is a pebble. Each scrolls on its own: the card's opens at its top.
-            CardCompletion(
-                completion = print,
-                page =
-                    if (!hasPebble || print != null) {
-                        // The dashed stone the completion flew from went with the dashed place: there is none to hand it.
-                        { placeModifier, _ ->
-                            PageColumn {
-                                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                                    // The Path's object lands on this one; never while a card prints over it, nor once deleted.
-                                    val flight =
-                                        sharedCardBounds(
-                                            shown.id,
-                                            CardLayout.cardWidth(maxWidth),
-                                            enabled =
-                                                CardFlight.heldCardFlies(CardFace.RECTO, printing = print != null, leaving = leaving),
-                                        )
-                                    BareMomentPage(
-                                        detail = shown,
-                                        ratio = ratio,
-                                        soulsById = soulsById,
-                                        // Mid-print the page is under the card: nothing on it acts.
-                                        onComplete = if (print != null) ({}) else onComplete,
-                                        hasDraft = content?.hasDraft == true,
-                                        // Edit moment, where the words go; the page offers it only while there are none.
-                                        onAddWords = if (print != null) null else onEditMoment,
-                                        voice = shown.voice?.let { note -> voice?.let { draw -> { key(note.id) { draw(note) } } } },
-                                        modifier = Modifier.padding(bottom = 24.dp).loadingSemantics(loading),
-                                        // The card prints into the object's place ([CardCompletion]).
-                                        objectModifier = flight.then(placeModifier),
-                                        seed = seed.takeIf { loading },
-                                        drawing = drawing,
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        null
-                    },
-                card =
-                    if (hasPebble) {
-                        { cardModifier ->
-                            PageColumn {
-                                PebbleCard(
-                                    detail = shown,
-                                    palette = palette ?: seedPalette,
-                                    ratio = ratio,
-                                    photoUrl = photo?.first,
-                                    thumbUrl = photo?.second,
-                                    soulsById = soulsById,
-                                    domains = domains,
-                                    requestedFace = if (print != null) CardFace.VERSO else requestedFace,
-                                    faceRequest = faceRequest,
-                                    zone = zone,
-                                    completion = print,
-                                    printed = printed,
-                                    // Its flight follows the face it shows; a deleted
-                                    // moment's card fades with the page.
-                                    leaving = leaving,
-                                    seed = seed.takeIf { loading },
-                                    drawing = drawing,
-                                    modifier = cardModifier.loadingSemantics(loading),
+            // The bare side of a print is the page as it stood, not the completed moment with its pebble taken off: what
+            // the flow changed (its draft cleared, words added) must not change under the mark.
+            val kept = remember(shown.id) { KeptBare() }
+            if (!hasPebble && !loading) kept.page = BarePage(shown, ratio, content?.hasDraft == true)
+            val bare =
+                if (hasPebble) {
+                    kept.page ?: BarePage(shown.copy(pebble = null), ratio, hasDraft = false)
+                } else {
+                    BarePage(shown, ratio, content?.hasDraft == true)
+                }
+            val showsBare = !hasPebble || running != null
+            val shownPalette = palette ?: seedPalette
+            // `classic` keeps its words on its card, under a shell of its own; every other model prints them as blocks.
+            val classic =
+                remember(shown, ratio) {
+                    shown.pebble?.let { MomentObjects.resolve(it.skin, { MomentObjectSnapshot.from(shown, ratio) }) }
+                } == MomentObjects.CLASSIC
+            val pageVoice: (@Composable (MomentDetail) -> Unit) = { moment ->
+                moment.voice?.let { note -> voice?.let { draw -> key(note.id) { draw(note) } } }
+            }
+            Box(Modifier.fillMaxSize()) {
+                PageColumn {
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        // The Path's object lands on this one; never while the mark prints, nor once deleted.
+                        val flight =
+                            if (showsBare) {
+                                sharedCardBounds(
+                                    shown.id,
+                                    CardLayout.cardWidth(maxWidth),
+                                    enabled =
+                                        CardFlight.heldCardFlies(CardFace.RECTO, printing = running != null, leaving = leaving),
                                 )
-                                shown.voice?.let { note ->
-                                    if (voice != null) CardPageVoice(print) { key(note.id) { voice(note) } }
-                                }
+                            } else {
+                                Modifier
                             }
-                        }
-                    } else {
-                        null
-                    },
-                modifier = Modifier.fillMaxSize(),
-            )
+                        BareMomentPage(
+                            detail = bare.detail,
+                            ratio = bare.ratio,
+                            soulsById = soulsById,
+                            // Mid-print the page is silent and untouchable: nothing on it acts.
+                            onComplete = if (running != null) ({}) else onComplete,
+                            hasDraft = bare.hasDraft,
+                            // Edit moment, where the words go; the page offers it only while there are none.
+                            onAddWords = onEditMoment,
+                            voice = bare.detail.voice?.let { { pageVoice(bare.detail) } },
+                            modifier = if (hasPebble) Modifier else Modifier.loadingSemantics(loading),
+                            objectModifier = flight,
+                            seed = seed.takeIf { loading && !hasPebble },
+                            drawing = drawing,
+                            bare = showsBare,
+                            print = running,
+                            wordsOnCard = classic,
+                            sealed =
+                                if (hasPebble) {
+                                    { markLanding ->
+                                        PebbleCard(
+                                            detail = shown,
+                                            palette = shownPalette,
+                                            ratio = ratio,
+                                            photoUrl = photo?.first,
+                                            thumbUrl = photo?.second,
+                                            soulsById = soulsById,
+                                            domains = domains,
+                                            requestedFace = if (running != null) CardFace.RECTO else requestedFace,
+                                            faceRequest = faceRequest,
+                                            zone = zone,
+                                            printing = running != null,
+                                            printed = printed && running == null,
+                                            // Its flight follows the face it shows; a deleted
+                                            // moment's card fades with the page.
+                                            leaving = leaving,
+                                            markLanding = markLanding,
+                                            seed = seed.takeIf { loading },
+                                            drawing = drawing,
+                                            modifier = Modifier.loadingSemantics(loading),
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
+                            pebbleBlocks =
+                                if (hasPebble) {
+                                    {
+                                        if (running != null && !classic) PebbleCardBlocks(shown, shownPalette, zone = zone)
+                                        if (shown.voice != null && voice != null) CardPageVoice { pageVoice(shown) }
+                                    }
+                                } else {
+                                    null
+                                },
+                        )
+                    }
+                }
+                // What the reader sees of the page: outside its scroll, clear of the navigation bar.
+                if (running != null) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+                            .markPrintViewport(running),
+                    )
+                }
+            }
         }
     }
+}
+
+/** The bare page as it stood: what a print's unsealed side shows. */
+private data class BarePage(
+    val detail: MomentDetail,
+    val ratio: Float?,
+    val hasDraft: Boolean,
+)
+
+/** The last bare page one moment showed; not state, as it is written while the page composes and read only after. */
+private class KeptBare {
+    var page: BarePage? = null
 }
 
 /**
@@ -599,7 +666,7 @@ private fun PageColumn(content: @Composable ColumnScope.() -> Unit) {
  * the bar, a page read to its foot is pulled up by as much, and that is what is saved.
  * Back on the page the bar returns and the page sits a bar's height higher than it was
  * left: at its top when it was scarcely taller than the screen, and with a bare moment's
- * place half under the bar when the card prints into it.
+ * place half under the bar when the print starts.
  *
  * So the reader's position is held apart from the value, and is what is saved. A clamp
  * that comes with a grown viewport (the bar going, or the first layout of a restored page,

@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
+import app.pbbls.android.core.designsystem.rememberReduceMotion
 import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentPebble
@@ -35,31 +36,48 @@ import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.ui.LocalSharedTransitionScope
 import app.pbbls.android.features.path.PebbleDetailContent
 import app.pbbls.android.features.path.PebbleDetailUiState
+import app.pbbls.android.features.path.card.MarkPrintState
 import kotlinx.coroutines.delay
 
 /**
  * The opened page ("the held card") for the fixture week's moments, one model at a time: the lab's Held tab. The page is the
  * real [PebbleDetailContent], with no service behind it: the photos are beds (no snap cache), the ratios primed. The seeded
- * placeholder is the second row: the page while its moment loads, with the Path's pressed moment drawn.
+ * placeholder is the second row: the page while its moment loads, with the Path's pressed moment drawn. "complete" shows
+ * the chosen moment bare: "Make it a pebble" then prints its mark onto it, as the page does after the flow.
  */
 @Composable
 internal fun HeldLab(modifier: Modifier = Modifier) {
     var pick by rememberSaveable { mutableStateOf(HELD.first().name) }
     var loading by rememberSaveable { mutableStateOf(false) }
+    var completes by rememberSaveable { mutableStateOf(false) }
+    var completed by remember(pick, completes) { mutableStateOf(false) }
+    var print by remember(pick, completes) { mutableStateOf<MarkPrintState?>(null) }
+    val reduceMotion = rememberReduceMotion()
+    LaunchedEffect(print) {
+        print?.play(reduceMotion)
+        print = null
+    }
     val chosen = HELD.first { it.name == pick }
     Column(modifier) {
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            FilterChip(selected = completes, onClick = { completes = !completes }, label = { Text("complete") })
             HELD.forEach { held ->
                 FilterChip(selected = held.name == pick, onClick = { pick = held.name }, label = { Text(held.name) })
             }
             FilterChip(selected = loading, onClick = { loading = !loading }, label = { Text("loading") })
         }
         val moment = chosen.moment
+        val detail = if (completes && !completed) chosen.detail.copy(pebble = null) else chosen.detail
         PebbleDetailContent(
-            uiState = if (loading) PebbleDetailUiState.Loading else PebbleDetailUiState.Content(chosen.detail),
+            uiState = if (loading) PebbleDetailUiState.Loading else PebbleDetailUiState.Content(detail, completing = print != null),
+            print = print,
+            onComplete = {
+                completed = true
+                print = MarkPrintState()
+            },
             palette = SpineFixtureWeek.palettes(moment),
             onEditMoment = {},
             onEditPebble = {},

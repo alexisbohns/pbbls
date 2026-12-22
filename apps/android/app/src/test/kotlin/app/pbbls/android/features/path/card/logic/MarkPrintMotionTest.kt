@@ -45,12 +45,9 @@ class MarkPrintMotionTest {
     }
 
     @Test
-    fun `the timeline clamps to 0 and 1`() {
+    fun `a print is 1200 ms and a crossfade 250`() {
         assertEquals(1200, MarkPrintMotion.DURATION_MS)
         assertEquals(250, MarkPrintMotion.CROSSFADE_MS)
-        assertEquals(0f, MarkPrintMotion.timeline(-1, MarkPrintMotion.DURATION_MS), 0f)
-        assertEquals(.5f, MarkPrintMotion.timeline(600, MarkPrintMotion.DURATION_MS), EPS)
-        assertEquals(1f, MarkPrintMotion.timeline(3000, MarkPrintMotion.DURATION_MS), 0f)
     }
 
     private companion object {
