@@ -68,7 +68,7 @@ class DayTagShapesTest {
 
     @Test
     fun `straight tape fills its box`() {
-        assertEquals(Rect(0f, 0f, 100f, 20f), path(CutTapeShape(TapeCuts.STRAIGHT)).getBounds())
+        assertEquals(Rect(0f, 0f, 100f, 20f), path(CutTapeShape(TapeCuts(0f, 0f, 0f, 0f))).getBounds())
     }
 
     @Test

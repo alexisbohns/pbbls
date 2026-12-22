@@ -89,8 +89,4 @@ internal data class TapeCuts(
     val leadingBottom: Float,
     val trailingTop: Float,
     val trailingBottom: Float,
-) {
-    companion object {
-        val STRAIGHT = TapeCuts(0f, 0f, 0f, 0f)
-    }
-}
+)

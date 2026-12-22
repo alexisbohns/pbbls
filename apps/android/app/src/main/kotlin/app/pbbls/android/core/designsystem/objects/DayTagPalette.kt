@@ -19,9 +19,6 @@ object DayTagPalette {
             1f to ObjectMaterials.hex(0x1D1D21),
         )
 
-    /** The tape's own black, under its cast shadows. */
-    val TAPE_BODY: Color = ObjectMaterials.hex(0x121215)
-
     /** The gloss band's light, the lit top edge and the night rim. */
     val TAPE_GLOSS: Color = ObjectMaterials.hex(0xFFFFFF, 0.10f)
     val TAPE_EDGE_LIGHT: Color = ObjectMaterials.hex(0xFFFFFF, 0.24f)

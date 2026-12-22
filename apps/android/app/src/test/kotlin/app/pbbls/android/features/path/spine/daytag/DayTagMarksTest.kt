@@ -114,9 +114,4 @@ class DayTagMarksTest {
         assertTrue(marks.inks(-1, 0.5).isEmpty())
         assertEquals(2, marks.tear(0, 2f, 0uL).size)
     }
-
-    @Test
-    fun `straight tape has no cut`() {
-        assertEquals(TapeCuts(0f, 0f, 0f, 0f), TapeCuts.STRAIGHT)
-    }
 }
