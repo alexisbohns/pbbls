@@ -1305,4 +1305,5 @@
     <string name="pebble_block_ask_polarity">quel sens ?</string>
     <string name="pebble_block_ask_intensity">de quand ?</string>
     <string name="pebble_block_ask_stone">Une pierre</string>
+    <string name="pebble_block_announce">Ton galet</string>
 </resources>

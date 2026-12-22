@@ -1300,4 +1300,5 @@
     <string name="pebble_block_ask_polarity">which way?</string>
     <string name="pebble_block_ask_intensity">from when?</string>
     <string name="pebble_block_ask_stone">A stone</string>
+    <string name="pebble_block_announce">Your pebble</string>
 </resources>

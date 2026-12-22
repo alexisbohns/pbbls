@@ -1,0 +1,274 @@
+package app.pbbls.android.features.path.card.block
+
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import app.pbbls.android.R
+import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.core.designsystem.SpineTypography
+import app.pbbls.android.core.designsystem.objects.PulpPalette
+import app.pbbls.android.core.model.Domain
+import app.pbbls.android.core.model.EmotionPalette
+import app.pbbls.android.core.model.MomentPebble
+import app.pbbls.android.features.path.card.block.logic.BlockInk
+import app.pbbls.android.features.path.card.block.logic.PebbleBlockCell
+import app.pbbls.android.features.path.card.block.logic.PebbleBlockContent
+import app.pbbls.android.features.path.card.block.logic.PebbleBlockLayout
+import app.pbbls.android.features.path.card.block.logic.PebbleBlockWords
+import app.pbbls.android.features.path.objects.forms.rememberObjectGrain
+import app.pbbls.android.features.path.objects.logic.ObjectGrain
+
+internal const val PEBBLE_BLOCK_TAG = "pebble_block"
+
+/** The room the words keep from the curves and figures, and the gap above them when they stand under. */
+private val FIGURE_CLEARANCE = 8.dp
+
+/** What a child of the block's layout is: a cell's pressed shell, or something that rests in one. */
+private enum class Part {
+    STONE,
+    EMOTION,
+    DOMAINS,
+    POLARITY,
+    POLARITY_FIGURES,
+    INTENSITY,
+    INTENSITY_FIGURES,
+}
+
+private data class Shell(
+    val cell: PebbleBlockCell,
+)
+
+/**
+ * The pebble block (spec §The pebble block): a moulded-pulp box under the opened page, its cells hollowed into it. The
+ * stone spans the first column's two top rows; the emotion and the domains sit beside it; the polarity and the intensity
+ * make the bottom band. One colour, the emotion's ink ([BlockInk]), on the chosen name, curve and figure; every other
+ * value in the pulp's plain ink. Nothing animates at rest.
+ *
+ * TalkBack reads one node per cell, in [PebbleBlockCell] order. Each cell is two children of one layout: a shell (the
+ * hollow, and the cell's reading) sized after its contents, and the contents, silent. That gives equal heights without
+ * measuring anything twice or asking intrinsics of the stone.
+ *
+ * [stoneFocus] and [announce] are the stone cell's, for a completion that lands; [onEmptyTap] answers a tap on an empty
+ * block only, and is no action for TalkBack, whose route is the button under the box.
+ */
+@Composable
+internal fun PebbleBlock(
+    content: PebbleBlockContent,
+    pebble: MomentPebble?,
+    palette: EmotionPalette?,
+    domains: List<Domain>,
+    width: Dp,
+    modifier: Modifier = Modifier,
+    stoneFocus: FocusRequester? = null,
+    announce: Boolean = false,
+    onEmptyTap: (() -> Unit)? = null,
+) {
+    val night = PebblesTheme.spine.colors.isNight
+    val pulp = PulpPalette.of(night)
+    val ink = remember(palette, night) { BlockInk.emotion(palette, night).color }
+    val grain = rememberObjectGrain(ObjectGrain.FIBRE)
+    val density = LocalDensity.current
+    val widthPx = with(density) { width.roundToPx() }
+    val gapPx = with(density) { PebbleBlockLayout.GAP.roundToPx() }
+    // Two equal columns between three gaps.
+    val columnPx = ((widthPx - gapPx * 3) / 2).coerceAtLeast(0)
+    val column = with(density) { columnPx.toDp() }
+    val inside = column - PebbleBlockLayout.CELL_PADDING * 2
+    val under = figuresStandUnder(content, inside)
+    val latestTap by rememberUpdatedState(onEmptyTap)
+    val tapToFill =
+        if (content.isEmpty && onEmptyTap != null) {
+            Modifier.pointerInput(Unit) { detectTapGestures { latestTap?.invoke() } }
+        } else {
+            Modifier
+        }
+
+    Layout(
+        content = {
+            PebbleBlockCell.entries.forEach { cell ->
+                val focus =
+                    if (cell == PebbleBlockCell.STONE) {
+                        Modifier
+                            .then(if (stoneFocus != null) Modifier.focusRequester(stoneFocus) else Modifier)
+                            .then(if (announce) Modifier.focusable() else Modifier)
+                    } else {
+                        Modifier
+                    }
+                CellShell(cell, content, pulp, announce && cell == PebbleBlockCell.STONE, Modifier.layoutId(Shell(cell)).then(focus))
+            }
+            StoneCell(content, pebble, palette, pulp, column, Modifier.silent(Part.STONE))
+            EmotionCell(content, ink, pulp, inside, Modifier.silent(Part.EMOTION))
+            DomainsCell(content, pulp, domains, inside, Modifier.silent(Part.DOMAINS))
+            BlockCellText(PebbleBlockCell.POLARITY, content, pulp.color(pulp.ink), pulp, Modifier.silent(Part.POLARITY))
+            PolarityCurves(content.polarity, ink, pulp, Modifier.silent(Part.POLARITY_FIGURES))
+            BlockCellText(PebbleBlockCell.INTENSITY, content, pulp.color(pulp.ink), pulp, Modifier.silent(Part.INTENSITY))
+            IntensityFigures(content.intensity, ink, pulp, Modifier.silent(Part.INTENSITY_FIGURES))
+        },
+        modifier =
+            modifier
+                .testTag(PEBBLE_BLOCK_TAG)
+                .semantics { isTraversalGroup = true }
+                .then(tapToFill)
+                .pulpSlab(pulp, grain, night),
+    ) { measurables, _ ->
+        val parts = measurables.associateBy(Measurable::layoutId)
+        val pad = PebbleBlockLayout.CELL_PADDING.roundToPx()
+        val clearance = FIGURE_CLEARANCE.roundToPx()
+        val insidePx = (columnPx - pad * 2).coerceAtLeast(0)
+
+        fun part(
+            part: Part,
+            constraints: Constraints,
+        ) = parts.getValue(part).measure(constraints)
+
+        fun loose(maxWidth: Int) = Constraints(maxWidth = maxWidth.coerceAtLeast(0))
+
+        val emotion = part(Part.EMOTION, loose(insidePx))
+        val domainsCell = part(Part.DOMAINS, Constraints.fixedWidth(insidePx))
+        val curves = part(Part.POLARITY_FIGURES, Constraints())
+        val figures = part(Part.INTENSITY_FIGURES, Constraints())
+        val polarity = part(Part.POLARITY, loose(if (under) insidePx else insidePx - curves.width - clearance))
+        val intensity = part(Part.INTENSITY, loose(if (under) insidePx else insidePx - figures.width - clearance))
+
+        val row = PebbleBlockLayout.ROW_HEIGHT.roundToPx()
+        val domainsHeight = maxOf(row, domainsCell.height + pad * 2)
+        val top =
+            maxOf(
+                PebbleBlockLayout.STONE_CELL_HEIGHT.roundToPx(),
+                maxOf(row, emotion.height + pad * 2) + gapPx + domainsHeight,
+                PebbleBlockLayout.oval(column).height.roundToPx() + pad * 2,
+            )
+        // The domains' names keep their lines; the emotion takes what they leave.
+        val emotionHeight = top - gapPx - domainsHeight
+        // The curves stand beside the words but out of the height; under them they count.
+        val polarityContent = if (under) polarity.height + clearance + curves.height else polarity.height
+        val intensityContent =
+            if (under) intensity.height + clearance + figures.height else maxOf(intensity.height, figures.height)
+        val band = maxOf(PebbleBlockLayout.BAND_HEIGHT.roundToPx(), polarityContent + pad * 2, intensityContent + pad * 2)
+        val stone = part(Part.STONE, Constraints.fixed(columnPx, top))
+
+        fun shell(
+            cell: PebbleBlockCell,
+            height: Int,
+        ) = parts.getValue(Shell(cell)).measure(Constraints.fixed(columnPx, height))
+
+        val stoneShell = shell(PebbleBlockCell.STONE, top)
+        val emotionShell = shell(PebbleBlockCell.EMOTION, emotionHeight)
+        val domainsShell = shell(PebbleBlockCell.DOMAINS, domainsHeight)
+        val polarityShell = shell(PebbleBlockCell.POLARITY, band)
+        val intensityShell = shell(PebbleBlockCell.INTENSITY, band)
+
+        val first = gapPx
+        val second = gapPx * 2 + columnPx
+        val bandTop = gapPx * 2 + top
+        val domainsTop = gapPx * 2 + emotionHeight
+
+        layout(widthPx, bandTop + band + gapPx) {
+            stoneShell.placeRelative(first, gapPx)
+            emotionShell.placeRelative(second, gapPx)
+            domainsShell.placeRelative(second, domainsTop)
+            polarityShell.placeRelative(first, bandTop)
+            intensityShell.placeRelative(second, bandTop)
+
+            stone.placeRelative(first, gapPx)
+            emotion.placeRelative(second + pad, gapPx + pad)
+            domainsCell.placeRelative(second + pad, domainsTop + pad)
+            polarity.placeRelative(first + pad, bandTop + pad)
+            intensity.placeRelative(second + pad, bandTop + pad)
+            if (under) {
+                curves.placeRelative(first + pad, bandTop + pad + polarity.height + clearance)
+                figures.placeRelative(second + pad, bandTop + pad + intensity.height + clearance)
+            } else {
+                curves.placeRelative(first + columnPx - pad - curves.width, bandTop + (band - curves.height) / 2)
+                figures.placeRelative(second + columnPx - pad - figures.width, bandTop + band - pad - figures.height)
+            }
+        }
+    }
+}
+
+/**
+ * Whether the curves and figures stand under their words: from [PebbleBlockLayout.FIGURES_UNDER_AT_FONT_SCALE], or as
+ * soon as a label or a value would not fit on one line beside them. One answer for the band, so both cells agree.
+ */
+@Composable
+private fun figuresStandUnder(
+    content: PebbleBlockContent,
+    inside: Dp,
+): Boolean {
+    val density = LocalDensity.current
+    val labelDensity = rememberLabelDensity()
+    val measurer = rememberTextMeasurer()
+    val polarity = rememberCellWords(PebbleBlockCell.POLARITY, content)
+    val intensity = rememberCellWords(PebbleBlockCell.INTENSITY, content)
+    if (density.fontScale >= PebbleBlockLayout.FIGURES_UNDER_AT_FONT_SCALE) return true
+    return remember(polarity, intensity, inside, density) {
+        val band = listOf(polarity to POLARITY_CURVES_SIZE.width, intensity to INTENSITY_FIGURES_SIZE.width)
+        band.any { (words, figure) ->
+            val room = with(density) { (inside - figure - FIGURE_CLEARANCE).toPx() }
+
+            fun overruns(
+                text: String?,
+                style: TextStyle,
+                at: Density,
+            ) = text != null && measurer.measure(text, style, softWrap = false, maxLines = 1, density = at).size.width > room
+
+            overruns(words.label, SpineTypography.blockLabel, labelDensity) ||
+                overruns(words.value, SpineTypography.blockValue, density)
+        }
+    }
+}
+
+/** A cell's hollow, and the one thing TalkBack reads for it. */
+@Composable
+private fun CellShell(
+    cell: PebbleBlockCell,
+    content: PebbleBlockContent,
+    pulp: PulpPalette,
+    announce: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val resources = LocalResources.current
+    val locale = LocalConfiguration.current.locales[0]
+    val label = remember(cell, content, resources, locale) { PebbleBlockWords.accessibilityLabel(cell, content, resources, locale) }
+    val said = if (announce) "${stringResource(R.string.pebble_block_announce)}. $label" else label
+    Box(
+        modifier
+            .clearAndSetSemantics {
+                contentDescription = said
+                traversalIndex = cell.ordinal.toFloat()
+                if (announce) liveRegion = LiveRegionMode.Polite
+            }.pulpHollow(PulpShape.CELL, pulp),
+    )
+}
+
+/** Contents resting in a cell: its shell reads for it. */
+private fun Modifier.silent(part: Part): Modifier = layoutId(part).clearAndSetSemantics { }
