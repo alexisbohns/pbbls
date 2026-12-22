@@ -6,7 +6,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
@@ -36,6 +36,8 @@ import org.robolectric.annotation.GraphicsMode
 @Config(application = Application::class, sdk = [PIXEL_TEST_SDK], qualifiers = "en-rUS-w412dp-h915dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PebbleDetailCardSheetTest {
+    // The v2 rule: the first one resumes an effect on the thread its background work ended on (the stone is drawn on
+    // one), so the row could scroll to its card in the middle of a layout pass and throw.
     @get:Rule
     val compose = createComposeRule()
 
