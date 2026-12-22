@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
@@ -24,11 +25,13 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
@@ -39,18 +42,19 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Dp
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.test.core.app.ApplicationProvider
-import app.pbbls.android.R
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.PathMoment
@@ -90,6 +94,8 @@ class PebbleDetailPageTest {
     private var open by mutableStateOf(false)
     private var seedless = false
     private var flightMs = 350
+
+    private var taps = 0
 
     /** The back stack entry the page is held under: a new one is a fresh open, the same one a return. */
     private var entry by mutableStateOf("first")
@@ -138,7 +144,7 @@ class PebbleDetailPageTest {
             seed = seed,
             voice = { note ->
                 remember { machines.add(note.id) }
-                Text("machine")
+                Text("machine", Modifier.clickable { taps++ })
             },
         )
     }
@@ -205,11 +211,14 @@ class PebbleDetailPageTest {
     }
 
     @Test
-    fun `with no words and no collections the block is 20 dp under the card, at rest and as a print lands`() {
+    fun `with no words and no collections the rows are 20 dp under the card, and the block stays as a print lands`() {
         val bare = detail(words = null, collections = emptyList())
         show(bare)
         val atRest = blockTop()
-        assertEquals(20f, (atRest - cardBottom()).value, 0.5f)
+        // The sharing row is the one row left.
+        val row = compose.onNode(sharing).getUnclippedBoundsInRoot()
+        assertEquals(20f, (row.top - cardBottom()).value, 0.5f)
+        assertEquals(20f, (atRest - row.bottom).value, 0.5f)
 
         change {
             print = MarkPrintState(frozenAt = 0.9999f)
@@ -292,14 +301,13 @@ class PebbleDetailPageTest {
 
     @Test
     fun `while the blocks are unseen a touch does nothing`() {
-        val turn = ApplicationProvider.getApplicationContext<Application>().getString(R.string.card_turn_action_to_pebble)
-        state = PebbleDetailUiState.Content(detail())
+        state = PebbleDetailUiState.Content(detail().copy(voice = VoiceNote("voice-1", "user/voice-1.m4a", 42_000)))
         compose.setContent { Flight(UiFixtures.pathMoment()) }
         change { open = true }
         compose.waitForIdle()
         val key =
             compose
-                .onNodeWithContentDescription(turn)
+                .onNodeWithText("machine")
                 .fetchSemanticsNode()
                 .boundsInRoot.center
         change { open = false }
@@ -311,12 +319,86 @@ class PebbleDetailPageTest {
         compose.mainClock.advanceTimeBy(100)
         compose.onRoot().performTouchInput { click(key) }
         compose.mainClock.advanceTimeBy(2_000)
-        compose.onNodeWithContentDescription(turn).assertExists()
+        assertEquals(0, taps)
 
-        // And the same touch turns the card once they are there.
+        // And the same touch reaches the machine once the blocks are there.
         compose.onRoot().performTouchInput { click(key) }
-        compose.mainClock.advanceTimeBy(2_000)
-        compose.onNodeWithContentDescription(turn).assertDoesNotExist()
+        compose.mainClock.advanceTimeBy(100)
+        assertEquals(1, taps)
+    }
+
+    @Test
+    fun `the page at rest offers no turn and names no other face`() {
+        show(detail())
+
+        listOf("Retourner", "Ton galet").forEach { word ->
+            compose.onAllNodesWithText(word, substring = true, ignoreCase = true, useUnmergedTree = true).assertCountEquals(0)
+            compose
+                .onAllNodes(hasContentDescription(word, substring = true, ignoreCase = true), useUnmergedTree = true)
+                .assertCountEquals(0)
+        }
+    }
+
+    @Test
+    fun `a horizontal swipe on a drawn object turns nothing`() = swipeTurnsNothing("tag")
+
+    @Test
+    fun `a horizontal swipe on the classic card turns nothing`() = swipeTurnsNothing("classic")
+
+    private fun swipeTurnsNothing(skin: String) {
+        show(detail(skin = skin))
+        compose.waitForIdle()
+        val heading = isHeading() and hasContentDescription("Morning walk", substring = true)
+        val node = if (skin == "classic") hasTestTag(PEBBLE_CARD_TAG) else heading
+        val before = compose.onNode(node).getUnclippedBoundsInRoot()
+        val block = blockTop()
+        val cells = cellCount()
+        val said = headings()
+
+        compose.onNode(node).performTouchInput {
+            swipe(Offset(width * 0.9f, center.y), Offset(width * 0.1f, center.y), durationMillis = 600)
+        }
+        compose.waitForIdle()
+
+        assertEquals(before, compose.onNode(node).getUnclippedBoundsInRoot())
+        assertEquals(block, blockTop())
+        assertEquals(cells, cellCount())
+        assertEquals(said, headings())
+    }
+
+    /** What the page's headings say: another face would say something else. */
+    private fun headings(): List<String> =
+        compose.onAllNodes(isHeading()).fetchSemanticsNodes().map { node ->
+            node.config.getOrNull(SemanticsProperties.ContentDescription).toString() +
+                node.config.getOrNull(SemanticsProperties.Text).toString()
+        }
+
+    private val sharing get() = hasContentDescription("Confidentialité :", substring = true)
+
+    /** The card is as tall as what it shows, so a seeded one is already the loaded one: collections and domains are the page's. */
+    @Test
+    fun `the classic card keeps its height as the load lands`() {
+        val seed = UiFixtures.pathMoment(pebble = UiFixtures.pathPebble().copy(skin = "classic"))
+        compose.setContent { PebblesTestHarness { PebblesTheme { Page(seed) } } }
+        compose.waitForIdle()
+        val seeded = cardBottom()
+
+        change { state = PebbleDetailUiState.Content(detail(skin = "classic")) }
+        compose.waitForIdle()
+
+        assertEquals(seeded.value, cardBottom().value, 0.5f)
+    }
+
+    /** A bare row in the Path, a pebble in the load: no rows stood under the seed, so no growth is left attached to them. */
+    @Test
+    fun `a bare seed that loads as a pebble ends the growth too`() {
+        val seed = UiFixtures.pathMoment(pebble = null)
+        compose.setContent { PebblesTestHarness { PebblesTheme { Page(seed) } } }
+        change { state = PebbleDetailUiState.Content(detail()) }
+        compose.waitForIdle()
+
+        compose.mainClock.autoAdvance = false
+        assertMovesAtOnce()
     }
 
     @Test

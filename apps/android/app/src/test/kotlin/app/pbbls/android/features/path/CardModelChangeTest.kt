@@ -5,6 +5,7 @@ import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
@@ -23,11 +24,11 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
@@ -36,7 +37,6 @@ import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.test.core.app.ApplicationProvider
-import app.pbbls.android.R
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.ui.LocalSharedTransitionScope
@@ -126,7 +126,7 @@ class CardModelChangeTest {
                 domains = emptyList(),
                 showBack = true,
                 onBack = {},
-                voice = { Box(Modifier.size(50.dp).testTag("below")) },
+                voice = { Box(Modifier.size(50.dp).testTag("below").focusable()) },
                 drawing = drawing,
             )
         }
@@ -237,51 +237,18 @@ class CardModelChangeTest {
     }
 
     @Test
-    fun `the paper stays white while the classic card fades into a bare one`() = paperStaysWhite("classic", "tag")
-
-    @Test
-    fun `the paper stays white while a bare card fades into the classic one`() = paperStaysWhite("tag", "classic")
-
-    /**
-     * Verso up, both cards are a white shell: every sampled pixel of the page that is white at rest on both sides of the change is
-     * white part way too, so nothing of a shell's dark shadow shows through its half-faded paper.
-     */
-    private fun paperStaysWhite(
-        from: String,
-        to: String,
-    ) {
-        skin = from
+    fun `a model change leaves keyboard focus where it was on the page`() {
         page { spec -> if (spec == MomentObjects.CLASSIC) MomentObjectDrawings.of(spec) else tall }
-        // Turned to the verso, where both cards are a white shell; by the button's action, so no press ripple is sampled.
-        val turnToPebble = ApplicationProvider.getApplicationContext<Application>().getString(R.string.card_turn_action_to_pebble)
-        compose.onNodeWithContentDescription(turnToPebble).performSemanticsAction(SemanticsActions.OnClick)
+        val below = compose.onNodeWithTag("below", useUnmergedTree = true)
+        below.performSemanticsAction(SemanticsActions.RequestFocus)
         compose.waitForIdle()
-        val card = compose.onNodeWithTag(PEBBLE_CARD_TAG, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        below.assertIsFocused()
 
-        fun whites(): List<Float> {
-            val image = compose.onRoot().captureToImage().toPixelMap()
-            val density = compose.density.density
-            val rows = (card.top.value * density).toInt() until (card.bottom.value * density).toInt() step 8
-            val columns = (card.left.value * density).toInt() until (card.right.value * density).toInt() step 8
-            return rows.flatMap { y -> columns.map { x -> image[x, y].run { minOf(red, green, blue) } } }
+        listOf("classic", "telegram", "tag").forEach { slug ->
+            changeTo(slug)
+            compose.waitForIdle()
+            below.assertIsFocused()
         }
-        val before = whites()
-        compose.mainClock.autoAdvance = false
-        changeTo(to)
-        compose.mainClock.advanceTimeByFrame()
-        val fading =
-            List(MODEL_SWAP_MS / 16 + 4) {
-                compose.mainClock.advanceTimeBy(16)
-                whites()
-            }
-        compose.mainClock.autoAdvance = true
-        compose.waitForIdle()
-        val after = whites()
-
-        val paper = before.indices.filter { before[it] > PAPER_WHITE && after[it] > PAPER_WHITE }
-        assertTrue("there is paper to look at: ${paper.size} of ${before.size}", paper.size > before.size / 4)
-        val darkest = fading.map { frame -> paper.minOf { frame[it] } }
-        assertTrue("the paper keeps its white in every frame of the fade: $darkest", darkest.all { it > PAPER_WHITE - 0.02f })
     }
 
     private fun pixelAt(
@@ -454,6 +421,5 @@ class CardModelChangeTest {
 
     private companion object {
         /** The least channel of a pixel of the card's paper, in light. */
-        const val PAPER_WHITE = 0.94f
     }
 }

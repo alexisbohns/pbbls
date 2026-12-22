@@ -45,7 +45,7 @@ data class MomentObjectContext(
  * A moment's card model, like a voice machine skin: it draws a snapshot at a
  * width and nothing else. No state, no service, no coroutine (the one thing a
  * model may hold is the photo it fetches itself). The hosts own the flight, the
- * ratio's probe and ease, and the turn. The same composable draws the Path size
+ * ratio's probe and ease. The same composable draws the Path size
  * and the opened size, by width.
  */
 interface MomentObject {

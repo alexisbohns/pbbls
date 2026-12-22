@@ -26,16 +26,12 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
@@ -44,10 +40,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.R
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.PathMoment
-import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.ui.LocalSharedTransitionScope
-import app.pbbls.android.features.path.card.PEBBLE_CARD_TAG
-import app.pbbls.android.features.path.card.TURN_MS
 import app.pbbls.android.features.path.objects.MomentObject
 import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
@@ -68,8 +61,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The opened page from its first loading frame to its loaded one: the object the Path pressed is one node that lives
- * through the load (it never blinks out, never changes size, keeps its shadow), the loading page says nothing of it, and a
- * card that turns keeps its band where the verso is.
+ * through the load (it never blinks out, never changes size, keeps its shadow), and the loading page says nothing of it.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [PIXEL_TEST_SDK], qualifiers = "en-rUS-w900dp-h1000dp-xhdpi")
@@ -345,34 +337,6 @@ class HeldObjectLoadTest {
 
         val h = { r: DpRect -> (r.bottom - r.top).value }
         assertTrue("eases: ${h(before)} > ${h(mid)} > ${h(after)}", h(before) > h(mid) && h(mid) > h(after))
-    }
-
-    @Test
-    fun `the collections band stays at the verso's foot through a held turn and after it lands`() {
-        val withBand =
-            loaded.copy(
-                pebble = loaded.pebble?.copy(collections = listOf(PebbleCollection("c1", "Birthdays"))),
-            )
-        val model = counting(aspect = 2.2f)
-        ui = PebbleDetailUiState.Content(withBand)
-        setPage(model, seeded = null)
-        compose.waitForIdle()
-
-        compose.mainClock.autoAdvance = false
-        compose.onNodeWithContentDescription(context.getString(R.string.card_turn_action_to_pebble)).performClick()
-        compose.mainClock.advanceTimeByFrame()
-        // Past the half: the verso is in front and the band speaks; the card has not landed.
-        compose.mainClock.advanceTimeBy(TURN_MS * 3L / 4)
-        // The card's own: the page lists the collections under it too, until the turn goes.
-        val band = hasContentDescription("Birthdays", substring = true) and hasAnyAncestor(hasTestTag(PEBBLE_CARD_TAG))
-        val during = compose.onNode(band).getUnclippedBoundsInRoot().top
-        compose.mainClock.autoAdvance = true
-        compose.waitForIdle()
-        val landed = compose.onNode(band).getUnclippedBoundsInRoot().top
-
-        // The card is in perspective part way through a turn (its scale is the turn's own), so a few dp of slack; the old
-        // answer was the foot of the short object, hundreds of dp above the verso's.
-        assertEquals("the band's y, during the turn and landed", landed.value, during.value, 12f)
     }
 
     @Test

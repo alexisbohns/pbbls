@@ -424,7 +424,7 @@ fun PebbleDetailScreen(
  * @param photo the cover's signed original and thumb; null until signed, or with no photo.
  * @param ratio the cover's width / height; null until probed.
  * @param soulsById the souls cache, for the recto's marks.
- * @param domains the reference domains, for the verso's postmarks.
+ * @param domains the reference domains, for the block's seals.
  * @param showBack False beside Path on a large screen (#940).
  * @param print the print under way while the state is
  *   [PebbleDetailUiState.Content.completing]: the bare page's object and blocks give way to the pebble's ([MarkPrint]).
@@ -548,7 +548,7 @@ internal fun PebbleDetailContent(
                 }
             val showsBare = !hasPebble || running != null
             val shownPalette = palette ?: seedPalette
-            // `classic` is a card under a shell of its own; every other model is a bare object, its dateline and footer under it.
+            // `classic` is a card under a shell of its own; every other model is a bare object, its dateline under it.
             val classic =
                 remember(shown, ratio) {
                     shown.pebble?.let { MomentObjects.resolve(it.skin, { MomentObjectSnapshot.from(shown, ratio) }) }
@@ -560,7 +560,8 @@ internal fun PebbleDetailContent(
                 if (!loading && !settled) {
                     // The growth ends itself (below). Rows the load left at their height start none: two frames tell.
                     repeat(2) { withFrameNanos {} }
-                    if (rowsHeight.now == rowsHeight.loading) settled = true
+                    // A loading page with no rows (a bare seed) laid none out: there is no height to grow from.
+                    if (rowsHeight.loading == null || rowsHeight.now == rowsHeight.loading) settled = true
                 }
             }
             // Attached only until then: at rest it would clip the shadows under the rows.
@@ -623,7 +624,6 @@ internal fun PebbleDetailContent(
                                             photoUrl = photo?.first,
                                             thumbUrl = photo?.second,
                                             soulsById = soulsById,
-                                            domains = domains,
                                             zone = zone,
                                             printing = running != null,
                                             // A deleted moment's card fades with the page.
@@ -642,7 +642,7 @@ internal fun PebbleDetailContent(
                                 if (hasPebble) {
                                     {
                                         Column {
-                                            if (running != null && !classic) PebbleCardBlocks(shown, shownPalette, zone = zone)
+                                            if (running != null && !classic) PebbleCardBlocks(shown, zone = zone)
                                             PebblePageBlocks(
                                                 detail = shown,
                                                 palette = shownPalette,
@@ -689,7 +689,8 @@ private data class BarePage(
 
 /** The height of the rows above the pebble block, while the moment loaded and now; read after the frames, never drawn. */
 private class RowsHeight {
-    var loading = 0
+    /** Null until a loading page lays rows out. */
+    var loading: Int? = null
     var now = 0
 }
 
@@ -782,8 +783,8 @@ private const val NOT_PINNED = -1
  * Path on a large screen the list is the way back, #940), an optional share
  * button (public pebbles only, M51), and a trailing ⋮ menu (both enabled only
  * after load, off under a print) with Edit moment, with a pebble Edit pebble and Change card, a divider, and Delete (R7)
- * — no standalone trash button. The title slot is empty: privacy lives in the
- * card's footer (#1135).
+ * — no standalone trash button. The title slot is empty: privacy lives on the
+ * page, in its sharing row.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

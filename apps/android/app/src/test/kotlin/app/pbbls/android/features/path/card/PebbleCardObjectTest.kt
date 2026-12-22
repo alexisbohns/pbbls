@@ -20,19 +20,15 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
-import app.pbbls.android.R
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSnap
@@ -63,7 +59,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The held card draws the moment's object (stack 3): a model that brings its own ground is the recto itself, bare, with the
- * words under it; `classic` keeps its card; the mark's landing reaches the model; the card still turns; and the page reads
+ * dateline under it; `classic` keeps its card; the mark's landing reaches the model; and the page reads
  * one heading and its words once.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -131,7 +127,6 @@ class PebbleCardObjectTest {
                         photoUrl = null,
                         thumbUrl = null,
                         soulsById = emptyMap(),
-                        domains = emptyList(),
                         markLanding = markLanding,
                         drawing = drawing,
                     )
@@ -199,7 +194,6 @@ class PebbleCardObjectTest {
                         photoUrl = null,
                         thumbUrl = null,
                         soulsById = emptyMap(),
-                        domains = emptyList(),
                         drawing = { if (it == MomentObjects.TAG) tag else telegram },
                     )
                 }
@@ -212,20 +206,6 @@ class PebbleCardObjectTest {
 
         compose.onNodeWithTag("drawn telegram", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("drawn tag", useUnmergedTree = true).assertDoesNotExist()
-    }
-
-    @Test
-    fun `a tag pebble turns to its verso`() {
-        setCard(detail("tag"))
-
-        compose.onNodeWithContentDescription(context.getString(R.string.card_turn_action_to_pebble)).performClick()
-        compose.waitForIdle()
-
-        compose
-            .onNode(hasContentDescription(context.getString(R.string.card_verso_heading), substring = true) and isHeading())
-            .assertIsDisplayed()
-        // The words under the object leave with it: a verso at rest has no leaf.
-        compose.onAllNodes(hasText(WORDS)).assertCountEquals(0)
     }
 
     private fun oneHeadingAndNoWords(
@@ -283,19 +263,19 @@ class PebbleCardObjectTest {
     fun `a cassette has one heading and its card no words`() = oneHeadingAndNoWords("cassette", voice = true)
 
     @Test
-    fun `the footer sits tight under a wide object, not under the verso's height`() {
+    fun `the card ends at its dateline, tight under a wide object`() {
         val wide = Recording(MomentObjects.TAG, aspect = 1.9f)
         setCard(detail("tag"), drawing = { if (it == MomentObjects.TAG) wide else null })
         compose.waitForIdle()
 
         val obj = compose.onNodeWithTag("drawn tag", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val footer = compose.onNode(turnButton()).getUnclippedBoundsInRoot()
-        assertTrue("footer at ${footer.top} under the object ending at ${obj.bottom}", footer.top - obj.bottom < 120.dp)
+        val bottom = compose.onNode(card).getUnclippedBoundsInRoot().bottom
+        assertTrue("card ending at $bottom under the object ending at ${obj.bottom}", bottom - obj.bottom in 1.dp..<80.dp)
     }
 
     @Test
     fun `a wide object fits its card and nothing is cut at the largest font`() {
-        // A landscape model with a pebble's dateline and footer under it, at font scale 2: the card is as tall as its content.
+        // A landscape model with a pebble's dateline under it, at font scale 2: the card is as tall as its content.
         val recording = Recording(MomentObjects.TAG, aspect = 1.9f)
         compose.setContent {
             CompositionLocalProvider(
@@ -311,7 +291,6 @@ class PebbleCardObjectTest {
                             photoUrl = null,
                             thumbUrl = null,
                             soulsById = emptyMap(),
-                            domains = emptyList(),
                             drawing = { if (it == MomentObjects.TAG) recording else null },
                         )
                     }
@@ -324,18 +303,12 @@ class PebbleCardObjectTest {
         val obj = compose.onNodeWithTag("drawn tag", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val objWidth = obj.right - obj.left
         val objHeight = obj.bottom - obj.top
-        // The object is its own size at the top of the card; the dateline and the footer are under it, inside the card.
+        // The object is its own size at the top of the card; the dateline is under it, inside the card.
         assertEquals(recording.widths.last().value, objWidth.value, 1f)
         assertEquals(objWidth.value / 1.9f, objHeight.value, 1f)
         assertTrue("the card holds the object and more", card.bottom - card.top > objHeight)
         assertTrue("nothing hangs past the card", obj.bottom <= card.bottom)
-        compose.onNode(turnButton()).assertIsDisplayed()
     }
-
-    private fun turnButton() =
-        androidx.compose.ui.test.hasContentDescription(
-            ApplicationProvider.getApplicationContext<Application>().getString(R.string.card_turn_action_to_pebble),
-        )
 }
 
 private fun hasText(text: String) =

@@ -95,7 +95,7 @@ import org.robolectric.annotation.Config
  * leaving mid-print and coming back.
  *
  * Robolectric's legacy graphics on purpose, with no `@GraphicsMode(NATIVE)`: drawn natively, a print (frames still
- * rendering when a test ended) blanked a later pixel test in the same JVM (`DomainPostmarkPixelTest`), even with the last
+ * rendering when a test ended) blanked a later pixel test in the same JVM (a postmark pixel test, since removed), even with the last
  * frame flushed. Nothing here reads a pixel.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -139,8 +139,6 @@ class PebbleDetailPrintTest {
     }
 
     private val cta get() = context.getString(R.string.complete_cta)
-    private val versoHeading
-        get() = hasContentDescription(context.getString(R.string.card_verso_heading), substring = true) and isHeading()
     private val isImage = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Image)
     private val pageObject get() = isHeading() and isImage
 
@@ -589,12 +587,11 @@ class PebbleDetailPrintTest {
         compose.onNode(pageObject).assertDoesNotExist()
     }
 
-    /** The pebble at rest, recto up: its object is read, its verso is not, and the bare page's call is gone. */
+    /** The pebble at rest: its object is read, and the bare place is gone. */
     private fun assertLanded(vm: PebbleDetailViewModel) {
         assertFalse(vm.completing)
         compose.onNodeWithTag(MARK_PRINT_TAG).assertDoesNotExist()
         compose.onNodeWithText(cta).assertDoesNotExist()
-        compose.onNode(versoHeading).assertDoesNotExist()
         compose.onNode(pageObject).assertExists()
     }
 
