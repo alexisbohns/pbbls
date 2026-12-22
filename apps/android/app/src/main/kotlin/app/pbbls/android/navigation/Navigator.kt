@@ -33,6 +33,14 @@ class Navigator(
     }
 
     /**
+     * [navigate], unless [key] is already the entry on top: for a call that stays pressable while its screen is still
+     * sliding in, where a second press would open it twice.
+     */
+    fun navigateOnce(key: PebblesKey) {
+        if (state.currentStack.lastOrNull() != key) navigate(key)
+    }
+
+    /**
      * Opens a detail, replacing the one on top if it is the same kind (#940).
      *
      * Beside a list pane the list stays tappable, and pushing each pick would

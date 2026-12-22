@@ -94,7 +94,7 @@ private val untitledBareMoment: MomentDetail =
  * The detail page as a phone shows it (#1135): a page of its own, no longer a
  * sheet, with its back arrow, over the real [PebbleDetailContent]. A pebble is
  * the held card (F1 from [PebbleCardFixtures], its photo unsigned so the field
- * shows its tint); a bare moment is its plain page and the place for its card.
+ * shows its tint); a bare moment is its object over the empty pebble block and the call.
  */
 @Composable
 private fun PagePreview(
@@ -420,13 +420,22 @@ fun PebbleDetailEmptyBlockDraft() {
     PebblesTheme { PagePreview(detail = PebbleCardFixtures.f4, hasDraft = true) }
 }
 
-/** The print in its middle: the empty box at its place, fading. */
+/** The print in the blocks' swap, first half: the empty box fading where it stood. */
 @PreviewTest
 @Preview(showBackground = true, widthDp = 412, heightDp = 1300, locale = "fr")
 @Preview(showBackground = true, widthDp = 412, heightDp = 1300, locale = "fr", uiMode = UI_MODE_NIGHT_YES)
 @Composable
 fun PebbleDetailEmptyBlockPrintMiddle() {
-    PebblesTheme { PagePreview(detail = f4Completed, printProgress = 0.6f) }
+    PebblesTheme { PagePreview(detail = f4Completed, printProgress = 0.7f) }
+}
+
+/** Its second half: the empty box gone, the filled one coming in. */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1300, locale = "fr")
+@Preview(showBackground = true, widthDp = 412, heightDp = 1300, locale = "fr", uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetailEmptyBlockPrintIn() {
+    PebblesTheme { PagePreview(detail = f4Completed, printProgress = 0.9f) }
 }
 
 /** The print at its end: the box filled, the emotion inked. */

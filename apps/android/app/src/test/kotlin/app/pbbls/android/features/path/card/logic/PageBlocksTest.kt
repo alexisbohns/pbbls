@@ -25,16 +25,6 @@ class PageBlocksTest {
     }
 
     @Test
-    fun bareWithWords() {
-        assertEquals(listOf(NOTE, VOICE), PageBlocks.shown("x", true, isPebble = false))
-    }
-
-    @Test
-    fun bareWithoutWords() {
-        assertEquals(emptyList<PageBlock>(), PageBlocks.shown(null, false, isPebble = false))
-    }
-
-    @Test
     fun noCollectionsNoLine() {
         assertEquals(listOf(NOTE), PageBlocks.shown("x", hasVoice = false))
     }

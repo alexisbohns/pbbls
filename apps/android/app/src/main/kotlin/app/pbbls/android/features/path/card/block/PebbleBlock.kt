@@ -5,11 +5,14 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
@@ -120,6 +123,9 @@ internal fun PebbleBlock(
             Modifier
         }
 
+    // The stone stays focusable while it holds focus: a focused node that stops being so sends the focus to the top.
+    var stoneFocused by remember { mutableStateOf(false) }
+
     Layout(
         content = {
             PebbleBlockCell.entries.forEach { cell ->
@@ -127,7 +133,8 @@ internal fun PebbleBlock(
                     if (cell == PebbleBlockCell.STONE) {
                         Modifier
                             .then(if (stoneFocus != null) Modifier.focusRequester(stoneFocus) else Modifier)
-                            .then(if (announce) Modifier.focusable() else Modifier)
+                            .onFocusChanged { stoneFocused = it.isFocused }
+                            .then(if (announce || stoneFocused) Modifier.focusable() else Modifier)
                     } else {
                         Modifier
                     }

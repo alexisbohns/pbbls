@@ -20,9 +20,12 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isHeading
@@ -35,6 +38,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import app.pbbls.android.R
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.SignedUrlProviding
@@ -190,6 +194,39 @@ class PebbleDetailPrintTest {
 
         compose.onNode(announced).assertDoesNotExist()
         compose.onAllNodes(liveRegion).assertCountEquals(0)
+    }
+
+    /** The stone keeps the focus it was given: a node that stops being focusable sends it to the top (Back). */
+    @Test
+    fun `after the hold the stone keeps TalkBack's focus, outside touch mode too`() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        touchExploration()
+        completedOnScreen()
+        compose.mainClock.advanceTimeBy(PAST_THE_END_MS)
+        compose.onNode(announced).assertIsFocused()
+
+        compose.mainClock.advanceTimeBy(PAST_THE_HOLD_MS)
+
+        compose.onNode(announced).assertDoesNotExist()
+        compose.onAllNodes(liveRegion).assertCountEquals(0)
+        compose.onNodeWithContentDescription(context.getString(R.string.profile_back_a11y)).assertIsNotFocused()
+        compose.onNode(isFocused()).assert(hasAnyAncestor(hasTestTag(PEBBLE_BLOCK_TAG)))
+    }
+
+    /** The empty box is under the print as it was at rest, and takes no tap there. */
+    @Test
+    fun `a tap on the empty block mid-print opens nothing`() {
+        var opened = 0
+        val vm = completedOnScreen(onComplete = { opened++ })
+        compose.mainClock.advanceTimeBy(PART_WAY_MS)
+        assertPrinting(vm)
+
+        // Both boxes are silent: found in the unmerged tree, the bare one first, and pressed where it is drawn.
+        val empty = compose.onAllNodes(hasTestTag(PEBBLE_BLOCK_TAG), useUnmergedTree = true).fetchSemanticsNodes().first()
+        compose.onRoot().performTouchInput { click(empty.boundsInRoot.center) }
+        compose.mainClock.advanceTimeBy(FRAMES_MS)
+
+        assertEquals(0, opened)
     }
 
     /** Without TalkBack nothing is focused, so the page is not scrolled away from the object. */
@@ -485,6 +522,7 @@ class PebbleDetailPrintTest {
         readToTheCall: Boolean = false,
         face: () -> CardFace = { CardFace.RECTO },
         faceRequest: () -> Int = { 0 },
+        onComplete: () -> Unit = {},
         host: @Composable (@Composable () -> Unit) -> Unit = { it() },
         /** Run on the page at rest, just before the pebble arrives. */
         beforeCompletion: () -> Unit = {},
@@ -514,6 +552,7 @@ class PebbleDetailPrintTest {
                             viewModel = vm,
                             requestedFace = face(),
                             faceRequest = faceRequest(),
+                            onCompleteRequested = onComplete,
                             haptics = { haptics += it },
                         )
                     }
@@ -570,7 +609,7 @@ class PebbleDetailPrintTest {
         compose.onNode(pageObject).assertDoesNotExist()
     }
 
-    /** The pebble at rest, recto up: its object is read, its verso is not, and the bare place is gone. */
+    /** The pebble at rest, recto up: its object is read, its verso is not, and the bare page's call is gone. */
     private fun assertLanded(vm: PebbleDetailViewModel) {
         assertFalse(vm.completing)
         compose.onNodeWithTag(MARK_PRINT_TAG).assertDoesNotExist()

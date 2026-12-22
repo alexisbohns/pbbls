@@ -930,5 +930,5 @@ private const val TAG = "pebble-detail"
 /** How long the pebble's page takes to grow as the moment lands (iOS 0.25 s). */
 private const val GROW_MS = 250
 
-/** How long the landed object stays a live region after a print: long enough for its one announcement. */
+/** How long the block's stone says the pebble arrived, after a print: long enough for its one announcement. */
 private const val ANNOUNCE_HOLD_MS = 1_000L

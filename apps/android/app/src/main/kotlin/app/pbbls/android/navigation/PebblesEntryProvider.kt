@@ -328,7 +328,7 @@ fun EntryProviderScope<NavKey>.pebblesEntries(
             onEditMoment = { navigator.navigate(PebblesKey.EditMoment(key.momentId)) },
             onEditPebble = { navigator.navigate(PebblesKey.EditPebble(key.momentId)) },
             onMomentDeleted = { navigator.closeMomentDetail(key.momentId) },
-            onCompleteRequested = { navigator.navigate(PebblesKey.CompletePebble(key.momentId)) },
+            onCompleteRequested = { navigator.navigateOnce(PebblesKey.CompletePebble(key.momentId)) },
             showBack = !isInListDetailPane(),
             onBack = navigator::goBack,
         )
