@@ -1,6 +1,7 @@
 package app.pbbls.android.features.path
 
 import android.util.Log
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pbbls.android.core.common.UiEffects
@@ -9,20 +10,29 @@ import app.pbbls.android.core.data.CompleteSnapshotStoring
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
+import app.pbbls.android.core.data.ReferenceDataServicing
 import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.delete
 import app.pbbls.android.core.data.voice.VoiceMachineFactory
 import app.pbbls.android.core.data.voice.VoicePlayer
+import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.MomentDeleteChoice
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.PathMoment
+import app.pbbls.android.di.DefaultDispatcher
+import app.pbbls.android.features.path.card.block.WaxSealImages
+import app.pbbls.android.features.path.card.block.logic.PebbleBlockContent
 import app.pbbls.android.features.path.objects.choosing.CardChoiceModel
 import app.pbbls.android.features.path.objects.choosing.CardChoicePhase
 import app.pbbls.android.features.path.objects.choosing.CardChoiceState
 import app.pbbls.android.features.path.objects.choosing.settleRatio
+import app.pbbls.android.features.path.objects.forms.ObjectGrainTiles
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
+import app.pbbls.android.features.path.objects.logic.MomentObjects
+import app.pbbls.android.features.path.objects.logic.ObjectGrain
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -31,9 +41,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 private const val TAG = "pebble-detail"
+
+/** How long a page waits for its grain tiles and seals, as the Path does for its first weeks' tiles. */
+private const val PAGE_WARM_WAIT_MS = 300L
 
 sealed interface PebbleDetailUiState {
     data object Loading : PebbleDetailUiState
@@ -113,6 +127,10 @@ class PebbleDetailViewModel
         private val pathChanges: PathChanges,
         /** The moment the Path pressed to open this page, drawn while the page loads ([PathSeeds]). */
         private val seeds: PathSeeds,
+        /** The domains the block's seals are pressed with. */
+        private val reference: ReferenceDataServicing,
+        /** The grain tiles and wax seals the page draws are made here, off the main thread. */
+        @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
     ) : ViewModel() {
         /** The page's one player: the voice is only ever listened to here. */
         val player: VoicePlayer = machines.player(viewModelScope)
@@ -172,6 +190,31 @@ class PebbleDetailViewModel
         /** A completion the screen has not shown yet; cleared by [onCompletionShown]. */
         private var completing = false
 
+        /** The side the block asks its seals at, in px; 0 until the screen says, and no seal is made before. */
+        private var sealSidePx = 0
+
+        fun sizeSeals(sidePx: Int) {
+            sealSidePx = sidePx
+        }
+
+        private var prepareStone: (MomentDetail) -> Unit = {}
+
+        /** How the screen paints the block's stone ahead: only it knows the page's width, theme and palettes. */
+        fun dressStone(prepare: (MomentDetail) -> Unit) {
+            prepareStone = prepare
+        }
+
+        init {
+            // Domains that arrive after the moment press its seals again (a seal is kept by its glyph too). The page does
+            // not wait for this: it may draw, or wait on, the same seals on the main thread. Rare.
+            viewModelScope.launch {
+                snapshotFlow { reference.domains }.collect { domains ->
+                    val moment = detail ?: return@collect
+                    withContext(defaultDispatcher) { pressSeals(moment, domains, sealSidePx) }
+                }
+            }
+        }
+
         /** Load [id], unless it is the one already loaded. */
         fun start(id: String) {
             if (momentId == id) return
@@ -180,6 +223,8 @@ class PebbleDetailViewModel
             skinUnknown = false
             closeCard()
             player.clear()
+            // A pebble's block draws fibre whatever the moment says, so its tile does not wait for the load.
+            viewModelScope.launch(defaultDispatcher) { ObjectGrainTiles.prewarm(setOf(ObjectGrain.FIBRE)) }
             load()
         }
 
@@ -267,6 +312,7 @@ class PebbleDetailViewModel
                         isLoaded = true
                         if (wasBare && it.pebble != null) completing = true
                         if (it.pebble == null) completing = false
+                        warmPage(it)
                     },
                     onFailure = {
                         Log.e(TAG, "moment load failed", it)
@@ -276,6 +322,39 @@ class PebbleDetailViewModel
                     },
                 )
             publish()
+        }
+
+        /**
+         * Makes what [moment]'s page draws before it draws it: its object's grain tiles and, for a pebble, the block's
+         * pulp, wax seals and stone. A page opened before the Path has loaded would otherwise make the tiles and seals on
+         * the main thread, and show the stone as a flat shape. A slow warm-up is not waited for past the cap.
+         */
+        private suspend fun warmPage(moment: MomentDetail) {
+            val domains = reference.domains
+            val sidePx = sealSidePx
+            val stone = prepareStone
+            val warmUp =
+                viewModelScope.launch(defaultDispatcher) {
+                    val model = MomentObjects.resolve(moment.pebble?.skin, { MomentObjectSnapshot.from(moment, null) })
+                    ObjectGrainTiles.prewarm(if (moment.pebble == null) model.grains else model.grains + ObjectGrain.FIBRE)
+                    pressSeals(moment, domains, sidePx)
+                    stone(moment)
+                }
+            withTimeoutOrNull(PAGE_WARM_WAIT_MS) { warmUp.join() }
+        }
+
+        /** The block's own asks ([WaxSealImages] keeps them), so that it finds them made. */
+        private fun pressSeals(
+            moment: MomentDetail,
+            domains: List<Domain>,
+            sidePx: Int,
+        ) {
+            val pebble = moment.pebble ?: return
+            if (sidePx <= 0) return
+            pebble.domains.take(PebbleBlockContent.MAX_DOMAINS).forEach { domain ->
+                val pressed = domains.firstOrNull { it.id == domain.id }
+                WaxSealImages.image(domain.id, pressed?.strokes, pressed?.viewBox, sidePx)
+            }
         }
 
         private fun publish() {

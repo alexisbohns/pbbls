@@ -124,7 +124,7 @@ fun DrawScope.drawObjectCastShadows(
 }
 
 /** The mask filter of a Gaussian blur of [sigma] pixels (SwiftUI's `.shadow(radius:)`). */
-private fun blurFor(sigma: Float): BlurMaskFilter {
+internal fun blurFor(sigma: Float): BlurMaskFilter {
     val radius = ((sigma - SKIA_SIGMA_OFFSET) / SKIA_SIGMA_PER_RADIUS).coerceAtLeast(MIN_BLUR_RADIUS_PX)
     return BlurMaskFilter(radius, BlurMaskFilter.Blur.NORMAL)
 }

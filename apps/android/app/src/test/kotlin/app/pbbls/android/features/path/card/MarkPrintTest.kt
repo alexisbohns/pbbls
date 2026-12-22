@@ -107,14 +107,14 @@ class MarkPrintTest {
 
     @Test
     fun `the print runs the objects over swap and the blocks by their own windows`() {
-        val at = PrintRamps.at(.15f, crossfade = false, wordsOnCard = false)
+        val at = PrintRamps.at(.15f, crossfade = false)
 
         assertEquals(.5f, at.objects, TOLERANCE)
         assertEquals(0f, at.blocks, TOLERANCE)
         assertEquals(1f, at.bareAlpha, TOLERANCE)
         assertEquals(0f, at.pebbleAlpha, TOLERANCE)
 
-        val late = PrintRamps.at(.7f, crossfade = false, wordsOnCard = false)
+        val late = PrintRamps.at(.7f, crossfade = false)
         assertEquals(1f, late.objects, TOLERANCE)
         assertEquals(.25f, late.blocks, TOLERANCE)
         assertEquals(.5f, late.bareAlpha, TOLERANCE)
@@ -124,40 +124,28 @@ class MarkPrintTest {
     /** iOS: the objects and both slots run on t alone, only the blocks by halves, so an object is always shown. */
     @Test
     fun `a crossfade runs the objects on the whole timeline and the blocks by halves`() {
-        val at = PrintRamps.at(.25f, crossfade = true, wordsOnCard = false)
+        val at = PrintRamps.at(.25f, crossfade = true)
 
         assertEquals(.25f, at.objects, TOLERANCE)
         assertEquals(.25f, at.blocks, TOLERANCE)
         assertEquals(.5f, at.bareAlpha, TOLERANCE)
         assertEquals(0f, at.pebbleAlpha, TOLERANCE)
-        assertEquals(.5f, PrintRamps.at(.75f, crossfade = true, wordsOnCard = false).pebbleAlpha, TOLERANCE)
+        assertEquals(.5f, PrintRamps.at(.75f, crossfade = true).pebbleAlpha, TOLERANCE)
     }
 
-    /**
-     * A classic card carries the words inside its shell, over where the bare ones stand: the bare blocks are gone by the
-     * swap's half, and the card's leaf waits for that, so the words are never legible twice.
-     */
+    /** The words are in the blocks on both sides, so one side's are gone before the other's come. */
     @Test
-    fun `where the card carries the words, the two copies are never both legible`() {
+    fun `the bare page's words and the pebble's are never both drawn`() {
         for (crossfade in listOf(false, true)) {
             for (step in 0..1000) {
-                val t = step / 1000f
-                val at = PrintRamps.at(t, crossfade, wordsOnCard = true)
-                val bare = at.bareAlpha
-                val onCard = at.objects * at.leafAlpha
-                assertFalse("at $t (crossfade $crossfade): bare $bare, card $onCard", bare > LEGIBLE && onCard > LEGIBLE)
+                val at = PrintRamps.at(step / 1000f, crossfade)
+                assertEquals("at $step (crossfade $crossfade)", 0f, at.bareAlpha * at.pebbleAlpha, TOLERANCE)
             }
-            val end = PrintRamps.at(1f, crossfade, wordsOnCard = true)
-            assertEquals(1f, end.leafAlpha, TOLERANCE)
-            assertEquals(0f, end.bareAlpha, TOLERANCE)
         }
-        assertEquals("the bare words leave in the swap's first half", 0f, PrintRamps.at(.15f, false, true).bareAlpha, TOLERANCE)
-        assertEquals("elsewhere the leaf is not held back", 1f, PrintRamps.at(.15f, false, false).leafAlpha, TOLERANCE)
     }
 
     private companion object {
         const val SLOT = "slot"
         const val TOLERANCE = .0001f
-        const val LEGIBLE = .3f
     }
 }

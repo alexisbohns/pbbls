@@ -1290,4 +1290,20 @@
     <string name="path_objects_telegram_at">À</string>
     <string name="path_objects_telegram_to">Destinataire</string>
     <string name="path_objects_speech_date_time">%1$s à %2$s</string>
+    <string name="pebble_block_label_emotion">Émotion</string>
+    <string name="pebble_block_label_domains">Domaines</string>
+    <string name="pebble_block_label_polarity">Polarité</string>
+    <string name="pebble_block_label_intensity">Intensité</string>
+    <string name="pebble_block_polarity_highlight">positif</string>
+    <string name="pebble_block_polarity_neutral">neutre</string>
+    <string name="pebble_block_polarity_lowlight">négatif</string>
+    <string name="pebble_block_intensity_small">du jour</string>
+    <string name="pebble_block_intensity_medium">de la semaine</string>
+    <string name="pebble_block_intensity_large">du mois</string>
+    <string name="pebble_block_ask_emotion">laquelle ?</string>
+    <string name="pebble_block_ask_domains">lesquels ?</string>
+    <string name="pebble_block_ask_polarity">quel sens ?</string>
+    <string name="pebble_block_ask_intensity">de quand ?</string>
+    <string name="pebble_block_ask_stone">Une pierre</string>
+    <string name="pebble_block_announce">Ton galet</string>
 </resources>

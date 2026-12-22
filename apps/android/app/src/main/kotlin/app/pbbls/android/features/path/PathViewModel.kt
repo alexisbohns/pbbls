@@ -465,8 +465,10 @@ class PathViewModel
                     // A newer read cancelled this one: it must not write over the newer set.
                     ensureActive()
                     objectGrains = kinds
-                    // The day tags' too: the first rows of the open Path wear one.
-                    ObjectGrainTiles.prewarm(kinds + dayTagGrains())
+                    // The day tags' too: the first rows of the open Path wear one. And the fibre of a pebble's block, which
+                    // its page draws on the first frame of the flight there, whatever its object is made of.
+                    val block = if (moments.any { it.pebble != null }) setOf(ObjectGrain.FIBRE) else emptySet()
+                    ObjectGrainTiles.prewarm(kinds + dayTagGrains() + block)
                 }
         }
 

@@ -2,6 +2,9 @@ package app.pbbls.android.features.path
 
 import android.content.Intent
 import android.util.Log
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.EaseOut
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -44,10 +47,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -66,6 +73,7 @@ import app.pbbls.android.core.data.LocalSnapURLCache
 import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.data.rememberTapHaptics
 import app.pbbls.android.core.designsystem.DeleteErrorDialog
+import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.rememberReduceMotion
 import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.Domain
@@ -80,16 +88,19 @@ import app.pbbls.android.core.ui.MomentDeleteDialog
 import app.pbbls.android.core.ui.sharedCardBounds
 import app.pbbls.android.features.path.card.BareMomentPage
 import app.pbbls.android.features.path.card.CardLayout
-import app.pbbls.android.features.path.card.CardPageVoice
 import app.pbbls.android.features.path.card.CardPlaceholder
 import app.pbbls.android.features.path.card.MarkPrintState
 import app.pbbls.android.features.path.card.PebbleCard
 import app.pbbls.android.features.path.card.PebbleCardBlocks
-import app.pbbls.android.features.path.card.PrintRamps
+import app.pbbls.android.features.path.card.PebblePageBlocks
+import app.pbbls.android.features.path.card.block.logic.PebbleBlockLayout
+import app.pbbls.android.features.path.card.block.prepareBlockStone
 import app.pbbls.android.features.path.card.logic.CardFlight
 import app.pbbls.android.features.path.card.logic.MarkPrintMotion
 import app.pbbls.android.features.path.card.logic.PrintStart
 import app.pbbls.android.features.path.card.markPrintViewport
+import app.pbbls.android.features.path.card.pageChrome
+import app.pbbls.android.features.path.card.rememberPageChrome
 import app.pbbls.android.features.path.objects.MomentObject
 import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.MomentObjectDrawings
@@ -168,6 +179,22 @@ fun PebbleDetailScreen(
     val palettes = LocalEmotionPaletteService.current
     val context = LocalContext.current
 
+    // Before the load, so the page's seals are pressed at the size the block asks them at.
+    val sealSidePx = with(LocalDensity.current) { PebbleBlockLayout.SEAL.roundToPx() }
+    LaunchedEffect(sealSidePx) { viewModel.sizeSeals(sealSidePx) }
+    // And how its stone is painted, at the block's size: the page's width is read when the moment lands.
+    var pageWidthPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val resources = LocalResources.current
+    val stoneColors = PebblesTheme.spine.colors
+    LaunchedEffect(density, resources, stoneColors, palettes) {
+        viewModel.dressStone { moment ->
+            moment.pebble?.let {
+                val palette = it.emotion?.id?.let(palettes::palette)
+                prepareBlockStone(it, palette, stoneColors, pageWidthPx, density, resources)
+            }
+        }
+    }
     LaunchedEffect(momentId) { viewModel.start(momentId) }
 
     // Every way out silences the voice: leaving the page for good (a rotation is not one), the app going, and the
@@ -351,7 +378,7 @@ fun PebbleDetailScreen(
         domains = reference.domains,
         showBack = showBack,
         onBack = back,
-        modifier = modifier,
+        modifier = modifier.onSizeChanged { pageWidthPx = it.width },
         onComplete = complete,
         requestedFace = face,
         faceRequest = faceRequest,
@@ -432,8 +459,8 @@ fun PebbleDetailScreen(
  *   ([CardPlaceholder]); null for any other way in.
  * @param seedPalette the seed's emotion palette.
  * @param leaving the moment has been deleted and the page is closing: the card does not fly.
- * @param voice draws the moment's voice machine: under the words on a bare page, under the card on a pebble's
- *   page. Null draws none (previews that are not about the voice).
+ * @param voice draws the moment's voice machine, under the words on either page. Null draws none (previews that are not
+ *   about the voice).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -476,6 +503,9 @@ internal fun PebbleDetailContent(
     // The print under way: it ends with its own last frame, a moment before the state stops completing.
     val running =
         print?.takeIf { (uiState as? PebbleDetailUiState.Content)?.completing == true && detail?.pebble != null && !it.done }
+
+    // The page's own blocks, held back while the Path's object is still flying to the one they stand under.
+    val chrome = rememberPageChrome(remember { seed != null && CardFlight.spineCardFlies(MomentObjects.drawsObject(seed)) })
 
     Column(
         modifier
@@ -529,11 +559,33 @@ internal fun PebbleDetailContent(
                 }
             val showsBare = !hasPebble || running != null
             val shownPalette = palette ?: seedPalette
-            // `classic` keeps its words on its card, under a shell of its own; every other model prints them as blocks.
+            // `classic` is a card under a shell of its own; every other model is a bare object, its dateline and footer under it.
             val classic =
                 remember(shown, ratio) {
                     shown.pebble?.let { MomentObjects.resolve(it.skin, { MomentObjectSnapshot.from(shown, ratio) }) }
                 } == MomentObjects.CLASSIC
+            // The page grows as the load lands (iOS `HeldCardPageBlocks`), and at no other time.
+            var settled by remember { mutableStateOf(!loading) }
+            val rowsHeight = remember { RowsHeight() }
+            LaunchedEffect(loading) {
+                if (!loading && !settled) {
+                    // The growth ends itself (below). Rows the load left at their height start none: two frames tell.
+                    repeat(2) { withFrameNanos {} }
+                    if (rowsHeight.now == rowsHeight.loading) settled = true
+                }
+            }
+            // Attached only until then: at rest it would clip the shadows under the rows.
+            val growth =
+                if (settled || rememberReduceMotion()) {
+                    Modifier
+                } else {
+                    Modifier
+                        .animateContentSize(tween(GROW_MS, easing = EaseOut)) { _, _ -> settled = true }
+                        .onSizeChanged {
+                            rowsHeight.now = it.height
+                            if (loading) rowsHeight.loading = it.height
+                        }
+                }
             val pageVoice: (@Composable (MomentDetail) -> Unit) = { moment ->
                 moment.voice?.let { note -> voice?.let { draw -> key(note.id) { draw(note) } } }
             }
@@ -570,7 +622,8 @@ internal fun PebbleDetailContent(
                             drawing = drawing,
                             bare = showsBare,
                             print = running,
-                            wordsOnCard = classic,
+                            blocksModifier = Modifier.pageChrome(chrome),
+                            marked = !classic,
                             sealed =
                                 if (hasPebble) {
                                     { markLanding ->
@@ -591,10 +644,7 @@ internal fun PebbleDetailContent(
                                             // moment's card fades with the page.
                                             leaving = leaving,
                                             markLanding = markLanding,
-                                            leafAlpha =
-                                                running?.takeIf { classic }?.let { under ->
-                                                    { PrintRamps.at(under.progress, under.crossfade, wordsOnCard = true).leafAlpha }
-                                                } ?: { 1f },
+                                            underChrome = chrome,
                                             seed = seed.takeIf { loading },
                                             drawing = drawing,
                                             modifier = Modifier.loadingSemantics(loading),
@@ -606,8 +656,22 @@ internal fun PebbleDetailContent(
                             pebbleBlocks =
                                 if (hasPebble) {
                                     {
-                                        if (running != null && !classic) PebbleCardBlocks(shown, shownPalette, zone = zone)
-                                        if (shown.voice != null && voice != null) CardPageVoice { pageVoice(shown) }
+                                        Column {
+                                            if (running != null && !classic) PebbleCardBlocks(shown, shownPalette, zone = zone)
+                                            PebblePageBlocks(
+                                                detail = shown,
+                                                palette = shownPalette,
+                                                domains = domains,
+                                                voice = voice,
+                                                width = PebbleBlockLayout.boxWidth(this@BoxWithConstraints.maxWidth),
+                                                rows = growth,
+                                                modifier =
+                                                    Modifier
+                                                        .pageChrome(chrome)
+                                                        // Drawn from the seed while the moment loads, and not read.
+                                                        .then(if (loading) Modifier.clearAndSetSemantics {} else Modifier),
+                                            )
+                                        }
                                     }
                                 } else {
                                     null
@@ -635,6 +699,12 @@ private data class BarePage(
     val ratio: Float?,
     val hasDraft: Boolean,
 )
+
+/** The height of the rows above the pebble block, while the moment loaded and now; read after the frames, never drawn. */
+private class RowsHeight {
+    var loading = 0
+    var now = 0
+}
 
 /** The last bare page one moment showed; not state, as it is written while the page composes and read only after. */
 private class KeptBare {
@@ -838,6 +908,9 @@ private fun DetailLoadError(onRetry: () -> Unit) {
 }
 
 private const val TAG = "pebble-detail"
+
+/** How long the pebble's page takes to grow as the moment lands (iOS 0.25 s). */
+private const val GROW_MS = 250
 
 /** How long the landed object stays a live region after a print: long enough for its one announcement. */
 private const val ANNOUNCE_HOLD_MS = 1_000L

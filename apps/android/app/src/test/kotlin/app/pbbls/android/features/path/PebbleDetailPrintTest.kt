@@ -43,13 +43,19 @@ import app.pbbls.android.core.data.voice.VoiceFileStore
 import app.pbbls.android.core.data.voice.VoicePlayerState
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.CardFace
+import app.pbbls.android.core.model.Domain
+import app.pbbls.android.core.model.GlyphStroke
 import app.pbbls.android.core.model.MomentPebble
 import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.features.path.card.MARK_PRINT_TAG
+import app.pbbls.android.features.path.card.block.PEBBLE_BLOCK_TAG
+import app.pbbls.android.features.path.card.block.WaxSealImages
 import app.pbbls.android.testing.FakeCompleteSnapshotStore
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
+import app.pbbls.android.testing.FakeReferenceDataService
+import app.pbbls.android.testing.FakeServices
 import app.pbbls.android.testing.FakeSupabaseService
 import app.pbbls.android.testing.FakeVoiceMachineFactory
 import app.pbbls.android.testing.FakeVoiceRepository
@@ -61,6 +67,8 @@ import app.pbbls.android.testing.testSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -363,6 +371,48 @@ class PebbleDetailPrintTest {
         assertEquals(listOf(TapHaptic.SELECTION), haptics)
     }
 
+    /** The screen tells the ViewModel the block's seal size, so the seals are made before the page shows. */
+    @Test
+    fun `the page's seals cost no render when the block asks`() {
+        WaxSealImages.forget()
+        val domain = Domain("domain-1", "health", "Health", "Health", listOf(GlyphStroke("M 40,160 L 160,40", 6.0)), "0 0 200 200")
+        val reference = FakeReferenceDataService(domains = listOf(domain))
+        val moment = UiFixtures.momentDetail(id = "m1", pebble = UiFixtures.momentPebble())
+        val vm =
+            PebbleDetailViewModel(
+                FakeMomentReadService(moments = mapOf("m1" to moment)),
+                FakeMomentWriteService(),
+                FakeCompleteSnapshotStore(),
+                FakeSupabaseService(session = testSession("user-1")),
+                snapAspect(),
+                machines,
+                HapticsPreference(inMemorySettings()),
+                PathChanges(),
+                PathSeeds(),
+                reference,
+                Dispatchers.Main.immediate,
+            )
+        val before = WaxSealImages.renders
+        var atPublish: Int? = null
+        CoroutineScope(Dispatchers.Unconfined).launch {
+            vm.uiState.first { it is PebbleDetailUiState.Content }
+            atPublish = WaxSealImages.renders - before
+        }
+
+        compose.setContent {
+            PebblesTheme {
+                PebblesTestHarness(FakeServices(referenceData = reference)) {
+                    PebbleDetailScreen(momentId = "m1", viewModel = vm)
+                }
+            }
+        }
+        compose.onNodeWithTag(PEBBLE_BLOCK_TAG, useUnmergedTree = true).assertExists()
+        compose.waitForIdle()
+
+        assertEquals("made before the page showed", 1, atPublish)
+        assertEquals("the block made another", 1, WaxSealImages.renders - before)
+    }
+
     /** A bare moment on screen inside [host], then the resume after Complete finds its pebble; the clock is held. */
     private fun completedOnScreen(
         description: String? = null,
@@ -388,6 +438,8 @@ class PebbleDetailPrintTest {
                 HapticsPreference(inMemorySettings()),
                 PathChanges(),
                 PathSeeds(),
+                FakeReferenceDataService(),
+                Dispatchers.Main.immediate,
             )
         compose.setContent {
             host {

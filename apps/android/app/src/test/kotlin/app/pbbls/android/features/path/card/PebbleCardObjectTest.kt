@@ -27,7 +27,6 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -144,23 +143,23 @@ class PebbleCardObjectTest {
     private val card = hasTestTag(PEBBLE_CARD_TAG)
 
     @Test
-    fun `a classic pebble keeps its card, with the leaf inside the shell`() {
+    fun `a classic pebble keeps its card, with no words on it`() {
         setCard(detail("classic", photo = true))
 
         compose.onNode(card).assertIsDisplayed()
-        // The classic card's words and its own title heading, inside the shell as before.
-        compose.onNodeWithText(WORDS).assertIsDisplayed()
+        // The words are the page's, under the card; the card keeps its own title heading.
+        compose.onAllNodes(hasText(WORDS)).assertCountEquals(0)
         compose.onAllNodes(isHeading()).assertCountEquals(1)
     }
 
     @Test
-    fun `a tag pebble draws its object with the words under it`() {
+    fun `a tag pebble draws its object, and its card prints no words`() {
         val recording = Recording(MomentObjects.TAG)
         setCard(detail("tag"), drawing = { if (it == MomentObjects.TAG) recording else null })
 
         compose.onNodeWithTag("drawn tag", useUnmergedTree = true).assertIsDisplayed()
-        // The words are the leaf's, once, and the object's own node is the one picture.
-        compose.onAllNodes(hasText(WORDS)).assertCountEquals(1)
+        // The words are the page's, under the card, and the object's own node is the one picture.
+        compose.onAllNodes(hasText(WORDS)).assertCountEquals(0)
         assertTrue(recording.forms.all { it == MomentObjectForm.OPENED })
     }
 
@@ -229,7 +228,7 @@ class PebbleCardObjectTest {
         compose.onAllNodes(hasText(WORDS)).assertCountEquals(0)
     }
 
-    private fun oneHeadingAndWordsOnce(
+    private fun oneHeadingAndNoWords(
         skin: String,
         photo: Boolean = false,
         voice: Boolean = false,
@@ -258,8 +257,8 @@ class PebbleCardObjectTest {
                 text.contains("Coffee") && it.config.getOrNull(SemanticsProperties.Role) == Role.Image
             },
         )
-        // The words: the leaf's text node once; no label reads them again.
-        compose.onAllNodes(hasText(WORDS)).assertCountEquals(1)
+        // The words are not the card's: no text node and no label reads them.
+        compose.onAllNodes(hasText(WORDS)).assertCountEquals(0)
         compose
             .onAllNodes(
                 SemanticsMatcher("a label that reads the words") {
@@ -269,34 +268,34 @@ class PebbleCardObjectTest {
     }
 
     @Test
-    fun `an instant has one heading and its words once`() = oneHeadingAndWordsOnce("instant", photo = true)
+    fun `an instant has one heading and its card no words`() = oneHeadingAndNoWords("instant", photo = true)
 
     @Test
-    fun `an old print has one heading and its words once`() = oneHeadingAndWordsOnce("old-print", photo = true)
+    fun `an old print has one heading and its card no words`() = oneHeadingAndNoWords("old-print", photo = true)
 
     @Test
-    fun `a tag has one heading and its words once`() = oneHeadingAndWordsOnce("tag")
+    fun `a tag has one heading and its card no words`() = oneHeadingAndNoWords("tag")
 
     @Test
-    fun `a telegram has one heading and its words once`() = oneHeadingAndWordsOnce("telegram")
+    fun `a telegram has one heading and its card no words`() = oneHeadingAndNoWords("telegram")
 
     @Test
-    fun `a cassette has one heading and its words once`() = oneHeadingAndWordsOnce("cassette", voice = true)
+    fun `a cassette has one heading and its card no words`() = oneHeadingAndNoWords("cassette", voice = true)
 
     @Test
-    fun `the words sit tight under a wide object, not under the verso's height`() {
+    fun `the footer sits tight under a wide object, not under the verso's height`() {
         val wide = Recording(MomentObjects.TAG, aspect = 1.9f)
         setCard(detail("tag"), drawing = { if (it == MomentObjects.TAG) wide else null })
         compose.waitForIdle()
 
         val obj = compose.onNodeWithTag("drawn tag", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val words = compose.onNodeWithText(WORDS).getUnclippedBoundsInRoot()
-        assertTrue("words at ${words.top} under the object ending at ${obj.bottom}", words.top - obj.bottom < 120.dp)
+        val footer = compose.onNode(turnButton()).getUnclippedBoundsInRoot()
+        assertTrue("footer at ${footer.top} under the object ending at ${obj.bottom}", footer.top - obj.bottom < 120.dp)
     }
 
     @Test
     fun `a wide object fits its card and nothing is cut at the largest font`() {
-        // A landscape model with a pebble's words under it, at font scale 2: the card is as tall as its content.
+        // A landscape model with a pebble's dateline and footer under it, at font scale 2: the card is as tall as its content.
         val recording = Recording(MomentObjects.TAG, aspect = 1.9f)
         compose.setContent {
             CompositionLocalProvider(
@@ -325,13 +324,18 @@ class PebbleCardObjectTest {
         val obj = compose.onNodeWithTag("drawn tag", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val objWidth = obj.right - obj.left
         val objHeight = obj.bottom - obj.top
-        // The object is its own size at the top of the card; the words and the footer are under it, inside the card.
+        // The object is its own size at the top of the card; the dateline and the footer are under it, inside the card.
         assertEquals(recording.widths.last().value, objWidth.value, 1f)
         assertEquals(objWidth.value / 1.9f, objHeight.value, 1f)
         assertTrue("the card holds the object and more", card.bottom - card.top > objHeight)
         assertTrue("nothing hangs past the card", obj.bottom <= card.bottom)
-        compose.onNodeWithText(WORDS).assertIsDisplayed()
+        compose.onNode(turnButton()).assertIsDisplayed()
     }
+
+    private fun turnButton() =
+        androidx.compose.ui.test.hasContentDescription(
+            ApplicationProvider.getApplicationContext<Application>().getString(R.string.card_turn_action_to_pebble),
+        )
 }
 
 private fun hasText(text: String) =
