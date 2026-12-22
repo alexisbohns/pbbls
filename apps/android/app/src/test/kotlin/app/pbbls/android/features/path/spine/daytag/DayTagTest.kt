@@ -3,15 +3,18 @@ package app.pbbls.android.features.path.spine.daytag
 import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
@@ -28,6 +31,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -52,6 +56,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.sin
 
 private const val HOST = "host"
@@ -83,10 +88,15 @@ class DayTagTest {
                 PebblesTheme {
                     PebblesTestHarness {
                         Box(
-                            Modifier.testTag(HOST).width(320.dp).background(Color.White),
+                            Modifier
+                                .testTag(HOST)
+                                .width(320.dp)
+                                .background(Color.White)
+                                .padding(vertical = 16.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            DayTag(date, style, onDraw = { draws++ })
+                            // A tag remembers its measured letters: one per direction, so right to left is measured anew.
+                            key(direction) { DayTag(date, style, onDraw = { draws++ }) }
                         }
                     }
                 }
@@ -211,8 +221,53 @@ class DayTagTest {
             val x = ((tag.left.value + 5f) * 2).toInt()
             val y = ((tag.top.value + tag.height.value / 2) * 2).toInt()
             assertTrue("$each drew ${pixels[x, y]}", isMaterial(pixels[x, y]))
+            // And its words, in the middle of it: the tape's whitened faces, or dark ink on the light materials.
+            val letters =
+                pixels.luminances(
+                    across = tag.left + tag.width * 0.3f to tag.left + tag.width * 0.7f,
+                    down = tag.top + tag.height * 0.3f to tag.top + tag.height * 0.7f,
+                )
+            if (each == DayTagStyle.EMBOSSED) {
+                assertTrue("$each's whitest letter is ${letters.max()}", letters.max() > 0.75f)
+            } else {
+                assertTrue("$each's darkest ink is ${letters.min()}", letters.min() < 0.2f)
+            }
         }
     }
+
+    @Test
+    fun `the tag's room keeps what stands outside its box`() {
+        // A day whose tilt is near the end of each range, so a turned tape's end rises well out of its frame.
+        val askew = (1..31).map { LocalDate.of(2026, 12, it) }.maxBy { abs(DayTagMarks.of(it).tilt(1.0)) }
+        showTag(askew)
+        for (each in DayTagStyle.entries) {
+            style = each
+            val pixels = image().toPixelMap()
+            val tag = bounds()
+            // The corners' card lies square and its corners stick out at the sides; the tapes rise above their frame.
+            val outside =
+                if (each == DayTagStyle.CORNERS) {
+                    pixels.luminances(across = tag.left - 3.dp to tag.left - 1.dp, down = tag.top to tag.bottom)
+                } else {
+                    pixels.luminances(across = tag.left to tag.right, down = tag.top - 4.dp to tag.top - 0.5.dp)
+                }
+            assertTrue("$each drew nothing outside its box", outside.min() < 0.9f)
+        }
+    }
+
+    /** The luminance of every pixel between two places, in dp of the root, which the host starts at (xhdpi: two px each). */
+    private fun PixelMap.luminances(
+        across: Pair<Dp, Dp>,
+        down: Pair<Dp, Dp>,
+    ): List<Float> =
+        (px(down.first, height) until px(down.second, height)).flatMap { y ->
+            (px(across.first, width) until px(across.second, width)).map { x -> this[x, y].luminance() }
+        }
+
+    private fun px(
+        at: Dp,
+        end: Int,
+    ): Int = (at.value * 2).toInt().coerceIn(0, end)
 
     @Test
     fun `a tag is a printed thing, the same right to left`() {
