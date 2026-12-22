@@ -45,7 +45,7 @@ import java.time.OffsetDateTime
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [PIXEL_TEST_SDK], qualifiers = "en-rUS-w400dp-h1400dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class BareMomentPageTest {
+class OpenedPageTest {
     @get:Rule
     val compose = createComposeRule()
 
