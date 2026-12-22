@@ -7,21 +7,22 @@
 
 ## Summary
 
-A person chooses who sees the **moment**: only them, a few named people, all their connections, or anyone with the link. What the moment meant to them (the **bento**) and what they attach to it (the **notes**: voice, cards) stay private in this version, with no control to change that. The people it is shared with see it on the connection's page, on all three clients.
+A person chooses who sees the **moment**: only them, a few named people, all their connections, or anyone with the link. Its **photo** either follows the moment or stays private; the person picks, and their usual answer is preselected. What the moment meant to them (the **bento**) and what they attach to it (the **notes**: voice, cards) stay private in this version, with no control to change that. The people it is shared with see it on the connection's page, on all three clients.
 
 The audience becomes a property of the moment. Today it is `pebbles.visibility`, a property of the pebble.
 
-## The three layers
+## The four layers
 
 | Layer | Holds | Stored in | This version |
 |---|---|---|---|
-| **Moment** | name, date, description, photo | `moments`, `snaps` | the person chooses |
+| **Moment** | name, date, description | `moments` | the person chooses who |
+| **Photo** | the moment's photos | `snaps`, joined by `moment_id` | same as the moment, or private |
 | **Bento** | emotion, valence, intensity, domains, and everything drawn from them (stone, glyph, palette) | `pebbles`, `pebble_domains` | private |
 | **Notes** | voice note, reflective cards | `voice_notes`, `pebble_cards` | private |
 
 Souls and collections belong to no layer. They are the owner's own filing and are never returned to anyone else.
 
-The description is part of the moment and follows it: a `moments` row is shared whole, never column by column (maintainer, 2026-12-22).
+The description is part of the moment and follows it: a `moments` row is shared whole, never column by column. The photo is not on that row, it is a join, so it has its own answer (maintainer, 2026-12-22).
 
 **Standing rule:** a layer is never more open than the moment. To see any layer, a person must first be able to see the moment.
 
@@ -31,13 +32,13 @@ Today a shared pebble gives away more than the new rule allows:
 
 | Reader | Sees today | Will see |
 |---|---|---|
-| Connection, `private` or `public` pebble | name, date, description, emotion, valence, glyph; no photo | name, date, description, photo |
+| Connection, `private` or `public` pebble | name, date, description, emotion, valence, glyph; no photo | name, date, description; the photo if the owner said so |
 | Any signed-in user, `public` pebble | the same, and can list every public pebble through the table | nothing, unless they hold the link |
 | Anyone with a `/p/<id>` link | name, date, description, emotion, valence, glyph; no photo | **Q1** |
 
 Consequences to accept:
 
-- **The web connection page loses its stones.** `ConnectionPebbleTile` draws the pebble from valence, glyph and palette. All three are bento. The tile becomes the photo, or a neutral stone when there is none.
+- **The web connection page loses its stones.** `ConnectionPebbleTile` draws the pebble from valence, glyph and palette. All three are bento. The tile becomes the photo, or a neutral stone when none is shared.
 - **Photos leave the account for the first time.** `snaps` and the storage bucket are owner-only, and the privacy policy says "only you can see them".
 
 ## Decisions
@@ -54,11 +55,13 @@ Consequences to accept:
 
 **A6. One predicate decides.** `private.can_read_moment` is the single definition, used by the list, the photo policy and reporting. Today the same condition is copied in several places.
 
-**A7. Earlier shares do not gain a photo by themselves.** Someone who shared a pebble in September was not showing its photo. Those moments keep their level and are marked `photos_withheld` until the owner sets the audience again.
+**A7. The photo follows the moment, or stays private.** `moments.photos_shared`, one answer for all of a moment's photos, false by default. It is a yes or no, not a second audience: the photo is never shown to anyone the moment is not shared with. Moments shared before this version keep it at false, since their photos were not visible.
 
-**A8. A default level, set once.** `profiles.default_moment_audience`: `secret` or `connections`, initially `secret`. It preselects the answer for new moments. The database default stays `secret`, so a client that sends nothing shares nothing. `people` and `public` are always a deliberate choice.
+**A8. The usual photo answer is remembered, and confirmed each time.** `profiles.default_share_photos` is null until the first time the person shares a moment with a photo. That first time the switch has no preselected answer and they must pick; the pick becomes their default. After that the switch is preselected and stays visible, so sharing confirms it in the same tap. Changing it on one moment does not change the default; Settings does.
 
-**A9. Room for later, not built.** Circles and per-layer sharing are additive (see Later).
+**A9. A default level, set once.** `profiles.default_moment_audience`: `secret` or `connections`, initially `secret`. It preselects the answer for new moments. The database default stays `secret`, so a client that sends nothing shares nothing. `people` and `public` are always a deliberate choice.
+
+**A10. Room for later, not built.** Circles and per-layer sharing are additive (see Later).
 
 ## Contract
 
@@ -68,7 +71,12 @@ Consequences to accept:
 alter table public.moments
   add column audience text not null default 'secret'
     check (audience in ('secret', 'people', 'connections', 'public')),
-  add column photos_withheld boolean not null default false;
+  add column photos_shared boolean not null default false;
+
+alter table public.profiles
+  add column default_moment_audience text not null default 'secret'
+    check (default_moment_audience in ('secret', 'connections')),
+  add column default_share_photos boolean; -- null: never asked
 
 create table public.moment_audience (
   id            uuid primary key default gen_random_uuid(),
@@ -83,11 +91,11 @@ create index moment_audience_connection_idx on public.moment_audience (connectio
 
 RLS on `moment_audience`: the moment's owner can select. Nobody inserts, updates or deletes directly.
 
-**Backfill**, from the owner's own pebble, without touching `updated_at`: `private` → `connections`, `public` → `public`, anything else → `secret`. `photos_withheld` is true where the result is not `secret` and the moment has a photo.
+**Backfill**, from the owner's own pebble, without touching `updated_at`: `private` → `connections`, `public` → `public`, anything else → `secret`. `photos_shared` stays false everywhere.
 
 `moments_update` lets an owner write `audience` directly. That is harmless for the owner's own row, but clients use the RPC: it is the only path that keeps the level and the rows in step.
 
-### `set_moment_audience(p_moment_id uuid, p_audience text, p_connection_ids uuid[] default null)`
+### `set_moment_audience(p_moment_id uuid, p_audience text, p_connection_ids uuid[] default null, p_share_photos boolean default false)`
 
 Security definer, `authenticated` only. The only writer of the audience.
 
@@ -96,7 +104,8 @@ Security definer, `authenticated` only. The only writer of the audience.
 3. `people` with no id → `audience_needs_people`. Ids with any other level → `invalid_payload`.
 4. An id that is not one of the caller's connections → `connection_not_found`, and nothing is written.
 5. Replaces the whole set of rows. Leaving `people` deletes them, so returning to `people` later starts from an empty selection.
-6. Clears `photos_withheld`.
+6. Sets `photos_shared` from `p_share_photos`. `secret` always sets it to false. `public` with true → `photos_not_public` until part 8.
+7. Never touches the profile defaults. The client writes the first photo answer to the profile itself.
 
 Capture calls it after `save_moment`. If it fails, the moment stays `secret` and the client says so with a retry. The failure is always on the private side, which is why the audience is not folded into `save_moment`.
 
@@ -127,19 +136,19 @@ Security definer, `authenticated` only. Other people's moments the caller can re
 ```
 
 - `name`, `description` and `photo` can be null. A moment made of a voice note alone shows its date and nothing else. The recipient is not told that a voice note exists.
-- `photo` is null when `photos_withheld` is set.
+- `photo` is null unless `photos_shared` is true. The recipient is not told that a photo was kept back.
 - `storage_path` contains the owner's id. This is a bounded exception to "never return `user_id`": both sides of a connection already read both ids on the `connections` row. It must not be copied into anything `anon` can call.
 - The path is built from the snap's `user_id` and `id`, never from the stored `storage_path`, which the client supplies and `save_moment` does not check.
 
 ### Photo access
 
-A new select policy on `storage.objects` for `pebbles-media`, next to the owner's: the object's first two path segments must match a `snaps` row's `user_id` and `id`, that snap's moment must not have `photos_withheld`, and `can_read_moment` must hold.
+A new select policy on `storage.objects` for `pebbles-media`, next to the owner's: the object's first two path segments must match a `snaps` row's `user_id` and `id`, that snap's moment must have `photos_shared`, and `can_read_moment` must hold.
 
 Clients sign URLs for one hour today. A signed URL keeps working after a share is withdrawn, so photos of other people are signed for **five minutes** and never go in the one-hour cache.
 
 ### Readers and reporting
 
-- `v_moments_full` gains `audience` and `audience_connection_ids` as last columns, for the owner's screens.
+- `v_moments_full` gains `audience`, `audience_connection_ids` and `photos_shared` as last columns, for the owner's screens.
 - `report_content` is re-emitted with `moment_audience_includes` in both of its moment branches. Without it, a moment shared with one named person could not be reported.
 - `get_shared_pebble` is not changed until Q1 is settled.
 
@@ -166,7 +175,8 @@ Clients sign URLs for one hour today. A signed URL keeps working after a share i
 | Account deleted, recipient | Their connections are deleted, the rows cascade |
 | Moment hidden by moderation | Dark for everyone but its owner |
 | Description edited on a shared moment | The same people see the new text at once |
-| Photo added to a shared moment | Visible at once to the same people. The photo step shows the current audience |
+| Photo added to a shared moment | Follows the moment's current photo answer. The photo step shows the switch, so it is never a surprise; from an older build it stays as it was, false by default |
+| Moment that is only a photo, photo kept private | The recipient would see a date alone. The client says so before sharing |
 | Photo removed | The `snaps` row goes, so the policy refuses the file even before it is deleted |
 | Recipient already saw or captured it | Cannot be undone. The withdraw confirmation does not promise otherwise |
 
@@ -183,15 +193,18 @@ The same behaviour on web, iOS and Android. iOS is the reference, Android mirror
 3. My connections
 4. Anyone with the link
 
-The default (A8) is preselected, so the common case stays one tap. Under the list, one fixed line: "Your emotions, voice notes and cards stay private."
+When the moment has a photo and the answer is 2 or 3, a switch sits under the list: "Share the photo too". It is preselected from A8, except the first time. At "Anyone with the link" it is replaced by "The photo stays private" until part 8.
 
-**Seeing and changing, on the opened page.** The sharing row already exists, above the description. The description is shared with the rest of the moment, so the row moves below it: what is above the line is shared, what is below is not. It names the audience ("Léa and Tom", "My connections") and opens the sharing sheet. Bare moments get the row too.
+The default level (A9) is preselected, so the common case stays one tap. Under it, one fixed line: "Your emotions, voice notes and cards stay private."
+
+**Seeing and changing, on the opened page.** The sharing row already exists, above the description. The description is shared with the rest of the moment, so the row moves below it. A photo that is not shared carries a small lock, since it sits above the row with content that is. It names the audience ("Léa and Tom", "My connections") and opens the sharing sheet. Bare moments get the row too.
 
 **The sharing sheet**, also reached from the ⋯ menu:
 
 | | Who sees it |
 |---|---|
-| Moment: name, date, description, photo | Léa and Tom › |
+| Moment: name, date, description | Léa and Tom › |
+| Photo | Same as the moment (switch) |
 | Emotions | Only you |
 | Voice and cards | Only you |
 
@@ -199,7 +212,7 @@ The last two rows carry a lock and do nothing in this version. This is the table
 
 **Receiving.** The connection's page lists what they share: photo or neutral stone, name, date, description, and "Shared with you" where it applies. It exists on web and is new on iOS and Android. Each item has Report. There is no notification.
 
-**Settings.** One row: "New moments are shared with", Only me or My connections.
+**Settings.** Two rows: "New moments are shared with", Only me or My connections; "Share photos with the moment", on or off. They apply to new choices only, never to moments already shared.
 
 **Wording.** `private` never appears in the interface. FR uses "tu": Moi seulement, Quelques personnes, Mes connexions, Toute personne ayant le lien.
 
@@ -209,7 +222,7 @@ The last two rows carry a lock and do nothing in this version. This is the table
 
 - no response to a non-owner contains emotion, valence, intensity, domain, glyph, voice, soul, collection or card, checked on the keys of the raw payload
 - a non-owner reads zero rows from `pebbles`, `moments`, `snaps` and `moment_audience` directly
-- a photo can be signed by a named person, and not by another connection, a stranger, or anyone once `photos_withheld` is set
+- a photo can be signed by a named person, and not by another connection, a stranger, or anyone while `photos_shared` is false
 - a snap row whose `storage_path` names someone else's file opens nothing
 - an older build's unchanged `private` leaves a `people` moment on `people`
 - withdrawing, removing and blocking each close the list and the photo
@@ -219,7 +232,7 @@ The last two rows carry a lock and do nothing in this version. This is the table
 
 ## Privacy declarations
 
-**Data safety: changed.** Photos become visible to people the user picks. In the same change as the photo policy:
+**Data safety: changed.** Photos become visible to people the user picks, when the user says so. In the same change as the photo policy:
 
 - privacy policy: rewrite the Photos line and bump the version (1.6.0 today)
 - `/docs/data-safety`, EN and FR: say who can see a photo
@@ -235,7 +248,7 @@ The last two rows carry a lock and do nothing in this version. This is the table
 5. **iOS:** connection page with Report, then privacy step, sharing row and sheet, setting.
 6. **Android:** mirror of 5.
 7. **web:** the same controls, and Report (#840).
-8. **Public link.** After Q1.
+8. **Public link.** After Q1. It includes the photo on `/p/<id>`: the file path carries the owner's id, so the photo is served through a route that hides it. `photos_not_public` goes away then.
 
 Between parts 1 and 3, `visibility` is still the value being written, so part 3 runs the backfill again before closing the policies.
 
@@ -244,7 +257,7 @@ A useful first release is parts 1 to 3 plus the connection page on iOS and Andro
 ## Later
 
 - **Circles.** Lists the owner names and fills, like close friends. A `circles` table, a nullable `circle_id` on `moment_audience`, and a check that exactly one of the two targets is set. Members are never told the circle's name or who else is in it.
-- **Opening the bento or the notes.** A level for each, new values in `layer`, and more keys in the projection. Adding someone to a layer adds them to the moment.
+- **Opening the bento or the notes.** A level for each, new values in `layer`, and more keys in the projection. The photo can gain its own audience the same way if a yes or no proves too coarse. Adding someone to a layer adds them to the moment.
 - **Collections.** A collection has no audience of its own: it is as open as its most open moment, and each reader sees only the moments they can read. Someone who can read none must not learn it exists, and counts cover only what they can read. One consequence to weigh then: adding a single public moment makes the collection's *name* public.
 - **Changing many moments at once**, on the same four levels.
 - **Soul linked to a connection.** `souls.connection_id`, private to the owner. When a tagged soul is linked, the picker suggests that person. It never adds them by itself (A2).
@@ -258,4 +271,4 @@ A useful first release is parts 1 to 3 plus the connection page on iOS and Andro
 - **(a) Apply the rule everywhere.** One rule for every level, and no exception to explain in the sharing sheet. *Recommended.*
 - (b) Keep the emotion and the stone on public links. The sharing sheet then shows Emotions as open for that level only.
 
-**Q2. What happens to pebbles already shared with connections?** The spec keeps them shared, with less in them (no emotion) and no photo until the owner confirms. The alternative is to return them all to Secret, as in August 2026 when the grades changed meaning. *Recommended: keep them. Nobody sees anything new.*
+**Q2. What happens to pebbles already shared with connections?** The spec keeps them shared, with less in them (no emotion) and no photo until the owner turns it on. The alternative is to return them all to Secret, as in August 2026 when the grades changed meaning. *Recommended: keep them. Nobody sees anything new.*
