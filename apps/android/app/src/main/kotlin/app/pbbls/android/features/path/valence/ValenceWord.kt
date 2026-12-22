@@ -43,7 +43,7 @@ internal fun valenceWordLowercase(size: ValenceSizeGroup): Boolean = size == Val
  * The top line of the lockup under the fan: the polarity word in the hand font,
  * coloured by polarity — ports the word half of iOS `ValenceHeadlineView`.
  *
- * "Highlight" wears its stone's gradient, "Lowlight" reads as ink (darker than
+ * "Positive" wears its stone's gradient, "Negative" reads as ink (darker than
  * its stone's: at headline size a grey word looks disabled rather than quiet),
  * and small events drop to lowercase.
  *
@@ -72,7 +72,7 @@ internal fun ValenceWord(
     val cased = if (lowercase) raw.lowercase(Locale.getDefault()) else raw
     val word = if (PebblesHandTypography.needsInkPadding(token)) " $cased " else cased
 
-    // `BasicText` rather than Material's `Text`: the highlight word is painted
+    // `BasicText` rather than Material's `Text`: the positive word is painted
     // with the stone's baked mesh, which only rides on `TextStyle.brush`, and
     // `Text` resolves a foreground *colour* into the style it merges — the one
     // thing that can quietly win over a brush.

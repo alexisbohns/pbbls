@@ -2231,3 +2231,14 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
   - `PathScrollBenchmark` is written and compiles but has not run: it needs the throwaway account. The baseline profile is made again after the page changes.
 - **Supersedes / Superseded-by:** for Android, ends "Android and web keep their day line until they draw objects" (2026-12-20, day tags) and "Nothing visible changes on the Path" (2026-12-20, moment objects). It replaces the card print of the held card (2026-10-20).
 - **Refs:** #1813, #1744, `docs/superpowers/specs/2026-12-20-android-moment-objects-design.md`, `apps/android/app/src/main/kotlin/app/pbbls/android/features/path/spine/`, `apps/web/docs/credits/`.
+
+## 2026-12-22 — Polarity is named positive, neutral, negative on Android
+
+- **Status:** taken
+- **Scope:** android
+- **Context:** iOS renamed the three polarities on 2026-12-19. The pebble block's polarity cell, which Android builds next, has to name them for a reader who has never seen the picker.
+- **Decision:** On Android the polarity reads **Positive / Neutral / Negative** (« Positif / Neutre / Négatif »), in the picker, the fan's word and TalkBack, the help line and the "six firsts". The resource names, the stored values, and the `ValencePolarity` and `Valence` names do not change.
+- **Why:** The same reason as iOS: plain words every reader gets, and no contract change.
+- **Consequences:** Web still says the old words until its own issue. The stones' material names (gem, river pebble, lava stone; `path_spine_stone_*`) are not polarity words and stay.
+- **Supersedes / Superseded-by:** none.
+- **Refs:** #1814, `docs/superpowers/specs/2026-12-20-android-moment-objects-design.md`.

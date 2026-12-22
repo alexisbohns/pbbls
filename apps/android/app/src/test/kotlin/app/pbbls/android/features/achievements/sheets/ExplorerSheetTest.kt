@@ -73,7 +73,7 @@ class ExplorerSheetTest {
     @Test
     fun `a six-firsts row opens its pebble`() {
         show()
-        compose.onNodeWithContentDescription("Lowlight, Gym, finally", substring = true).performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Negative, Gym, finally", substring = true).performScrollTo().performClick()
         assertEquals(
             listOf(
                 AchievementsFixture.page.explorer!!

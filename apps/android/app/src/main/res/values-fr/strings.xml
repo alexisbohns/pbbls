@@ -609,9 +609,9 @@
     <!-- Optional section (collection). -->
     <string name="create_optional_header">Facultatif</string>
     <!-- Valence polarity + size-group labels (3×3 picker). -->
-    <string name="valence_highlight">Temps fort</string>
+    <string name="valence_highlight">Positif</string>
     <string name="valence_neutral">Neutre</string>
-    <string name="valence_lowlight">Creux</string>
+    <string name="valence_lowlight">Négatif</string>
     <string name="valence_group_small_name">Évènement du jour</string>
     <string name="valence_group_medium_name">Évènement de la semaine</string>
     <string name="valence_group_large_name">Évènement du mois</string>
@@ -628,7 +628,7 @@
     <string name="valence_ghost_prompt">Glisse ou touche pour choisir</string>
     <string name="valence_help_link">Comment lire ceci</string>
     <string name="valence_help_line_1">Deux questions, un galet.</string>
-    <string name="valence_help_line_2">De gauche à droite : creux, neutre, temps fort.</string>
+    <string name="valence_help_line_2">De gauche à droite : négatif, neutre, positif.</string>
     <string name="valence_help_line_3">De bas en haut : a-t-il rempli ta journée, ta semaine, ton mois ? Plus grand le moment, plus gros le galet.</string>
     <string name="valence_help_line_4">Pas de mauvais galet. Tu pourras le changer.</string>
     <string name="valence_help_got_it">Compris</string>
@@ -641,7 +641,7 @@
     <string name="card_turn_action_to_pebble">Retourner vers ton galet</string>
     <string name="card_turn_action_to_moment">Retourner vers le moment</string>
     <string name="card_verso_heading">Ton galet</string>
-    <!-- The verso's lockup, read once: the heading, the valence word, its span ("Your pebble. Highlight of my month"). -->
+    <!-- The verso's lockup, read once: the heading, the valence word, its span ("Your pebble. Positive of my month"). -->
     <string name="card_verso_heading_a11y">%1$s. %2$s %3$s</string>
     <!-- The recto's dateline read with the emotion, so the emotion follows the date. -->
     <string name="card_dateline_emotion_a11y">%1$s. %2$s</string>
@@ -1139,7 +1139,7 @@
     <string name="achievements_ceremony_domains_title">Tous les domaines</string>
     <string name="achievements_ceremony_domains_body">Chaque part de ta vie a son galet.</string>
     <string name="achievements_ceremony_six_firsts_title">Les six premières fois</string>
-    <string name="achievements_ceremony_six_firsts_body">Petit, moyen et grand ; creux, neutre et temps fort.</string>
+    <string name="achievements_ceremony_six_firsts_body">Petit, moyen et grand ; négatif, neutre et positif.</string>
     <string name="achievements_ceremony_error">Impossible d\'ouvrir la cérémonie. Réessaie.</string>
     <string name="achievements_error_title">Impossible de charger tes succès</string>
     <string name="achievements_error_body">Vérifie ta connexion et réessaie.</string>

@@ -89,9 +89,9 @@ private const val TAG = "ValenceFan"
  * commits on Done, and Complete's valence step, which commits in place
  * and advances on Continue. Same fan, different commit semantics.
  *
- * Month, Week and Day up the margin and Lowlight, Neutral and Highlight under the fan are decorative
+ * Month, Week and Day up the margin and Negative, Neutral and Positive under the fan are decorative
  * (D7): `valence_group_*_name` still forms each stone's TalkBack label, so a screen reader hears
- * "Day event, Highlight". With nothing chosen all nine stones draw at full strength and a ghost stone
+ * "Day event, Positive". With nothing chosen all nine stones draw at full strength and a ghost stone
  * holds the lockup's slot.
  */
 @Composable
@@ -212,7 +212,7 @@ private fun RowLabels(scale: Float) {
     }
 }
 
-/** Lowlight, Neutral and Highlight under the fan, spread across its width. Decorative, like [RowLabels]. */
+/** Negative, Neutral and Positive under the fan, spread across its width. Decorative, like [RowLabels]. */
 @Composable
 private fun ColumnLabels(scale: Float) {
     Row(

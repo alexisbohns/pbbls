@@ -40,15 +40,15 @@ class ValenceCopyTest {
 
     @Test
     fun `the lockup words and spans match iOS, in English`() {
-        assertEquals("Lowlight", en["valence_lowlight"])
-        assertEquals("Highlight", en["valence_highlight"])
+        assertEquals("Negative", en["valence_lowlight"])
+        assertEquals("Positive", en["valence_highlight"])
         assertEquals(listOf("OF MY DAY", "OF MY WEEK", "OF MY MONTH"), listOf("day", "week", "month").map { en["valence_span_$it"] })
     }
 
     @Test
     fun `the lockup words and spans match iOS, in French`() {
-        assertEquals("Creux", fr["valence_lowlight"])
-        assertEquals("Temps fort", fr["valence_highlight"])
+        assertEquals("Négatif", fr["valence_lowlight"])
+        assertEquals("Positif", fr["valence_highlight"])
         assertEquals(listOf("DE MA JOURNÉE", "DE MA SEMAINE", "DE MON MOIS"), listOf("day", "week", "month").map { fr["valence_span_$it"] })
     }
 
