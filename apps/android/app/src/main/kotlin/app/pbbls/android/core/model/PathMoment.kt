@@ -26,6 +26,11 @@ data class PathMoment(
     /** The moment has a voice (M71): a mark on the Path row, nothing more. Absent in pre-voice payloads. */
     @SerialName("has_voice")
     val hasVoice: Boolean = false,
+    /**
+     * The moment's words cut for the Path (`path_moments.excerpt`, [MomentExcerpt]); null when it has none.
+     * Absent in pre-excerpt payloads.
+     */
+    val excerpt: String? = null,
 ) {
     val isCompleted: Boolean get() = pebble != null
 
@@ -46,6 +51,11 @@ data class PathPebble(
     val emotion: EmotionRef? = null,
     val glyph: PebbleGlyph? = null,
     val souls: List<PathSoul> = emptyList(),
+    /**
+     * The stored card model slug (`pebbles.skin`), raw: any string decodes, an unknown one is the resolver's
+     * to ignore. Null when never stored or absent in pre-skin payloads.
+     */
+    val skin: String? = null,
 ) {
     val valence: Valence get() = Valence.fromOrDefault(positiveness, intensity)
 }
