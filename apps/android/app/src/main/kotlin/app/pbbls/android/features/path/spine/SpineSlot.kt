@@ -9,6 +9,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +24,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -33,6 +41,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import app.pbbls.android.R
 import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.TapHaptic
@@ -67,6 +76,10 @@ import java.time.format.FormatStyle
 
 /** The card's people strip: glyphs of `4u`, type in card units. */
 internal const val CARD_GLYPH_UNITS = 4f
+
+/** The line round an object a keyboard holds, and its distance from the object's frame: the card picker's ring. */
+private val FOCUS_OUTLINE_WIDTH = 2.dp
+private val FOCUS_OUTLINE_GAP = 3.dp
 
 /**
  * One moment's slot on the Path (iOS `SpineSlot`): its resolved object, or the text entry for a stored
@@ -158,6 +171,9 @@ internal fun SpineSlot(
             onClick = openNow,
         )
     val pressed by interaction.collectIsPressedAsState()
+    val focused by interaction.collectIsFocusedAsState()
+    // A bare object has no ripple to show a keyboard's focus, so it is outlined; the others show it in theirs.
+    val outlined = focused && drawsObject && !shell
     val scale by animateFloatAsState(
         targetValue = if (pressed && drawsObject && !shell && !reduceMotion) Dip.OBJECT_SCALE else 1f,
         // The stone's own dip reaches its low at DIP_AT of its length, on its easing.
@@ -179,7 +195,8 @@ internal fun SpineSlot(
                     menu = true
                     true
                 }
-            }.then(if (drawsObject) Modifier else button),
+            }.then(if (drawsObject) Modifier else button)
+            .then(if (outlined) Modifier.focusOutline(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small) else Modifier),
     ) {
         if (drawsObject) {
             DrawnObject(
@@ -227,6 +244,25 @@ internal fun SpineSlot(
         }
     }
 }
+
+/**
+ * A thin line drawn round the node, outside its bounds: it moves nothing, and it is no part of the object's raster or of
+ * the bounds its flight starts from.
+ */
+private fun Modifier.focusOutline(
+    color: Color,
+    shape: Shape,
+): Modifier =
+    drawWithCache {
+        val stroke = FOCUS_OUTLINE_WIDTH.toPx()
+        // To the middle of the line.
+        val out = FOCUS_OUTLINE_GAP.toPx() + stroke / 2
+        val outline = shape.createOutline(Size(size.width + 2 * out, size.height + 2 * out), layoutDirection, this)
+        onDrawWithContent {
+            drawContent()
+            translate(-out, -out) { drawOutline(outline, color, style = Stroke(stroke)) }
+        }
+    }
 
 /** The stored `classic` with no photo, set as type (rule set §No-photo entry): the Path's text line. */
 @Composable
