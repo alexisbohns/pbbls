@@ -1,7 +1,7 @@
 # Moment audiences — design
 
 **Date:** 2026-12-22
-**Status:** draft, for the maintainer's review. Nothing is built. Two decisions are open (Q1, Q2, at the end).
+**Status:** decisions settled with the maintainer on 2026-12-22. Nothing is built.
 **Issues:** none yet. One back-end issue plus one per client (web, iOS, Android).
 **Builds on:** M49 connections, M51 privacy grades, the moments and pebbles split (#1046).
 
@@ -34,7 +34,7 @@ Today a shared pebble gives away more than the new rule allows:
 |---|---|---|
 | Connection, `private` or `public` pebble | name, date, description, emotion, valence, glyph; no photo | name, date, description; the photo if the owner said so |
 | Any signed-in user, `public` pebble | the same, and can list every public pebble through the table | nothing, unless they hold the link |
-| Anyone with a `/p/<id>` link | name, date, description, emotion, valence, glyph; no photo | **Q1** |
+| Anyone with a `/p/<id>` link | name, date, description, emotion, valence, glyph; no photo | name, date, description |
 
 Consequences to accept:
 
@@ -150,7 +150,8 @@ Clients sign URLs for one hour today. A signed URL keeps working after a share i
 
 - `v_moments_full` gains `audience`, `audience_connection_ids` and `photos_shared` as last columns, for the owner's screens.
 - `report_content` is re-emitted with `moment_audience_includes` in both of its moment branches. Without it, a moment shared with one named person could not be reported.
-- `get_shared_pebble` is not changed until Q1 is settled.
+- `get_shared_moment(p_id uuid)` replaces `get_shared_pebble` for `/p/<id>`. Security definer, granted to `anon`. Returns `{id, name, description, happened_at}` for a `public` moment not hidden by moderation, and null for everything else alike. It accepts a pebble id, so links already sent keep working, or a moment id, so a bare moment can have a link. Never `user_id`, never a storage path.
+- `get_shared_pebble` is dropped once the web page has moved: while it exists, it still gives the emotion away.
 
 ### Older app builds
 
@@ -241,16 +242,16 @@ The last two rows carry a lock and do nothing in this version. This is the table
 
 ## Parts
 
-1. **db: read path.** Columns, table, backfill, predicate, `list_shared_moments`. Additive; nothing visible changes.
-2. **web: read through the RPC.** The connection page moves to `list_shared_moments`. Must be deployed before part 3.
-3. **db: close and open.** Owner-only `pebbles_select` and `moments_select`, `set_moment_audience`, the older-build trigger, `report_content`, the harness.
+1. **db: read path.** Columns, table, backfill, the older-build trigger, predicate, `list_shared_moments`, `get_shared_moment`. Additive; nothing visible changes.
+2. **web: read through the RPC.** The connection page moves to `list_shared_moments`, and `/p/<id>` to `get_shared_moment`. Must be deployed before part 3.
+3. **db: close and open.** Owner-only `pebbles_select` and `moments_select`, `set_moment_audience`, `report_content`, `get_shared_pebble` dropped, the harness.
 4. **db and docs: photos.** Storage policy, privacy policy, data safety.
 5. **iOS:** connection page with Report, then privacy step, sharing row and sheet, setting.
 6. **Android:** mirror of 5.
 7. **web:** the same controls, and Report (#840).
-8. **Public link.** After Q1. It includes the photo on `/p/<id>`: the file path carries the owner's id, so the photo is served through a route that hides it. `photos_not_public` goes away then.
+8. **The photo on public links.** The file path carries the owner's id, so the photo is served through a route that hides it. `photos_not_public` goes away then.
 
-Between parts 1 and 3, `visibility` is still the value being written, so part 3 runs the backfill again before closing the policies.
+Between parts 1 and 3, clients still write `visibility`. The trigger ships in part 1 so that every change reaches the audience at once: without it, someone who took a share back would still be read through the new RPCs.
 
 A useful first release is parts 1 to 3 plus the connection page on iOS and Android: today, people on those apps can share with their connections, who then have nowhere to see it.
 
@@ -264,11 +265,7 @@ A useful first release is parts 1 to 3 plus the connection page on iOS and Andro
 - **What I share with this person**, the same table seen from the connection's page.
 - **A common feed** over `list_shared_moments()` with no id.
 
-## Open questions
+## Settled with the maintainer (2026-12-22)
 
-**Q1. What does a public link show?** Applying the rule leaves `/p/<id>` with a name, a date and the description. The emotion and the stone go, on the build journal's public pebbles too; their text stays. Options:
-
-- **(a) Apply the rule everywhere.** One rule for every level, and no exception to explain in the sharing sheet. *Recommended.*
-- (b) Keep the emotion and the stone on public links. The sharing sheet then shows Emotions as open for that level only.
-
-**Q2. What happens to pebbles already shared with connections?** The spec keeps them shared, with less in them (no emotion) and no photo until the owner turns it on. The alternative is to return them all to Secret, as in August 2026 when the grades changed meaning. *Recommended: keep them. Nobody sees anything new.*
+- **A public link follows the same rule as every other level.** `/p/<id>` shows the name, the date and the description. The emotion and the stone go, on the build journal's public pebbles too.
+- **Pebbles already shared stay shared**, without the emotion, and without the photo until the owner turns it on. They are not returned to Secret.
