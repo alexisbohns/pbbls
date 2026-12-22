@@ -10,13 +10,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -25,8 +29,11 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.objects.PulpPalette
@@ -40,6 +47,7 @@ import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.features.path.card.CollectionsLine
 import app.pbbls.android.features.path.card.block.logic.BlockInk
+import app.pbbls.android.features.path.card.block.logic.PebbleBlockCell
 import app.pbbls.android.features.path.card.block.logic.PebbleBlockContent
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
@@ -55,7 +63,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /** The pebble block's cells: what TalkBack reads, what is printed, that nothing is cut, and the collections line. */
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [PIXEL_TEST_SDK], qualifiers = "fr-rFR-w412dp-h1400dp-xhdpi")
+@Config(application = Application::class, sdk = [PIXEL_TEST_SDK], qualifiers = "fr-rFR-w480dp-h1400dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PebbleBlockUiTest {
     @get:Rule
@@ -108,9 +116,13 @@ class PebbleBlockUiTest {
     private fun set(
         vararg blocks: Block,
         fontScale: Float = 1f,
+        direction: LayoutDirection = LayoutDirection.Ltr,
     ) {
         compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+            CompositionLocalProvider(
+                LocalDensity provides Density(LocalDensity.current.density, fontScale),
+                LocalLayoutDirection provides direction,
+            ) {
                 PebblesTestHarness {
                     PebblesTheme {
                         Column {
@@ -158,14 +170,25 @@ class PebbleBlockUiTest {
             .map { node ->
                 val results = mutableListOf<TextLayoutResult>()
                 node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
-                Printed(node.config[SemanticsProperties.Text].joinToString { it.text }, results.single(), node.boundsInRoot)
+                Printed(node.config[SemanticsProperties.Text].joinToString { it.text }, results.single(), node.whole())
             }
 
     /**
-     * Whether glyphs run past the text's box. `hasVisualOverflow` will not do: the layout the semantics hand out is as
-     * wide as the widest it was allowed, so it reports an overflow for every text narrower than its column.
+     * The text laid out again as it was drawn: its own string, style and density, wrapping at the node's width or not at
+     * all. The layout the semantics hand out will not do: it is as wide as the widest the text was allowed.
      */
-    private fun TextLayoutResult.cut() = didOverflowHeight || (0 until lineCount).any { getLineRight(it) > size.width + 1 }
+    private fun Printed.asDrawn(): TextLayoutResult {
+        val input = layout.layoutInput
+        return TextMeasurer(input.fontFamilyResolver, input.density, input.layoutDirection).measure(
+            text = input.text,
+            style = input.style,
+            softWrap = input.softWrap,
+            constraints = if (input.softWrap) Constraints(maxWidth = bounds.width.toInt()) else Constraints(),
+        )
+    }
+
+    /** Whether the node is smaller than what was to be drawn in it. */
+    private fun Printed.cut() = asDrawn().size.let { it.width > bounds.width + 1 || it.height > bounds.height + 1 }
 
     private fun heights() = compose.onAllNodes(hasTestTag(PEBBLE_BLOCK_TAG)).fetchSemanticsNodes().map { it.size.height }
 
@@ -242,13 +265,15 @@ class PebbleBlockUiTest {
     @Test
     fun `one height whatever it says at 361 dp and scale 1,3`() = sameHeightAt(361.dp, 1.3f)
 
+    /** Every printed text is drawn whole, breaks only between words, and no two long names touch. */
     private fun assertNamesWholeAndApart() {
         val printed = printed()
-        assertTrue(printed.none { it.layout.cut() })
         printed.forEach { one ->
+            assertFalse("\"${one.text}\" is cut", one.cut())
+            val drawn = one.asDrawn()
             val text = one.layout.layoutInput.text.text
-            for (line in 0 until one.layout.lineCount - 1) {
-                val end = one.layout.getLineEnd(line)
+            for (line in 0 until drawn.lineCount - 1) {
+                val end = drawn.getLineEnd(line)
                 val before = text[end - 1]
                 assertTrue("\"$text\" is split at $end", before.isWhitespace() || before == '-')
             }
@@ -258,6 +283,162 @@ class PebbleBlockUiTest {
         names.forEachIndexed { index, name ->
             names.drop(index + 1).forEach { other -> assertFalse(name.bounds.overlaps(other.bounds)) }
         }
+    }
+
+    private fun cell(cell: PebbleBlockCell): Rect = cells()[cell.ordinal].whole()
+
+    private fun SemanticsNode.whole() = Rect(positionInRoot, Size(size.width.toFloat(), size.height.toFloat()))
+
+    private fun Rect.holds(other: Rect) =
+        other.left >= left - 1 && other.top >= top - 1 && other.right <= right + 1 && other.bottom <= bottom + 1
+
+    private fun namesFitAt(
+        width: Dp,
+        fontScale: Float,
+        row: Boolean,
+    ) {
+        set(Block(pebble(longNames), width = width), fontScale = fontScale)
+
+        val domains = cell(PebbleBlockCell.DOMAINS)
+        val names = printed().filter { one -> longNames.any { it.name == one.text.replace('\n', ' ') } }
+        assertEquals(3, names.size)
+        // The row's names start on one line, the list's one under the other.
+        assertEquals(if (row) 1 else 3, names.map { it.bounds.top }.toSet().size)
+        names.forEachIndexed { index, name ->
+            assertTrue("${name.text} ${name.bounds} leaves $domains", domains.holds(name.bounds))
+            names.drop(index + 1).forEach { other -> assertFalse(name.bounds.overlaps(other.bounds)) }
+        }
+    }
+
+    @Test
+    fun `the row's names stay in their cell and apart at 361 dp`() = namesFitAt(361.dp, 1f, row = true)
+
+    /** At this width and scale « développement » no longer fits under its seal even at 0.8: the list. */
+    @Test
+    fun `the names stay in their cell and apart at 361 dp and scale 1,3`() = namesFitAt(361.dp, 1.3f, row = false)
+
+    @Test
+    fun `the row's names stay in their cell and apart at 440 dp and scale 1,3`() = namesFitAt(440.dp, 1.3f, row = true)
+
+    /** Which part of the block each silent child is, and the cell that must hold it. */
+    private val parts =
+        mapOf(
+            "STONE" to PebbleBlockCell.STONE,
+            "EMOTION" to PebbleBlockCell.EMOTION,
+            "DOMAINS" to PebbleBlockCell.DOMAINS,
+            "POLARITY" to PebbleBlockCell.POLARITY,
+            "POLARITY_FIGURES" to PebbleBlockCell.POLARITY,
+            "INTENSITY" to PebbleBlockCell.INTENSITY,
+            "INTENSITY_FIGURES" to PebbleBlockCell.INTENSITY,
+        )
+
+    private fun assertCellsHoldTheirContents() {
+        parts.forEach { (part, cell) ->
+            val bounds = compose.onNode(hasTestTag(part), useUnmergedTree = true).fetchSemanticsNode().whole()
+            assertTrue("$part $bounds leaves ${cell(cell)}", cell(cell).holds(bounds))
+        }
+        val printed = printed()
+        printed.forEach { one ->
+            assertTrue("\"${one.text}\" ${one.bounds} is in no cell", PebbleBlockCell.entries.any { cell(it).holds(one.bounds) })
+        }
+    }
+
+    private fun contentsHeldAt(
+        width: Dp,
+        fontScale: Float,
+    ) {
+        set(Block(pebble(longNames), width = width), fontScale = fontScale)
+
+        assertCellsHoldTheirContents()
+    }
+
+    @Test
+    fun `cells hold their contents at 328 dp`() = contentsHeldAt(328.dp, 1f)
+
+    @Test
+    fun `cells hold their contents at 361 dp`() = contentsHeldAt(361.dp, 1f)
+
+    @Test
+    fun `cells hold their contents at 328 dp and scale 2`() = contentsHeldAt(328.dp, 2f)
+
+    @Test
+    fun `cells hold their contents at 361 dp and scale 2`() = contentsHeldAt(361.dp, 2f)
+
+    @Test
+    fun `right to left mirrors the places`() {
+        set(Block(pebble()), direction = LayoutDirection.Rtl)
+
+        assertTrue(cell(PebbleBlockCell.STONE).left > cell(PebbleBlockCell.EMOTION).left)
+        assertTrue(cell(PebbleBlockCell.POLARITY).left > cell(PebbleBlockCell.INTENSITY).left)
+        val names = printed().associate { it.text to it.bounds }
+        assertTrue(names.getValue("amis").left > names.getValue("travail").left)
+        assertCellsHoldTheirContents()
+    }
+
+    @Test
+    fun `the box is one traversal group`() {
+        set(Block(pebble()))
+
+        assertTrue(compose.onNodeWithTag(PEBBLE_BLOCK_TAG).fetchSemanticsNode().config[SemanticsProperties.IsTraversalGroup])
+    }
+
+    /** Pixels of the sealing wax: a red brown no pulp, ink or label comes near. */
+    @Test
+    fun `the seals are drawn`() {
+        set(Block(pebble()))
+
+        val image = compose.onNodeWithTag(PEBBLE_BLOCK_TAG).captureToImage()
+        val domains = cell(PebbleBlockCell.DOMAINS)
+        val origin = compose.onNodeWithTag(PEBBLE_BLOCK_TAG).fetchSemanticsNode().positionInRoot
+        val pixels = image.toPixelMap()
+        var wax = 0
+        for (x in (domains.left - origin.x).toInt() until (domains.right - origin.x).toInt()) {
+            for (y in (domains.top - origin.y).toInt() until (domains.bottom - origin.y).toInt()) {
+                val pixel = pixels[x, y]
+                if (pixel.red - pixel.blue > 0.3f && pixel.red < 0.85f) wax++
+            }
+        }
+        // Two seals 33 dp round at 2x hold some 3,400 pixels each.
+        assertTrue("$wax wax pixels", wax > 3000)
+    }
+
+    @Test
+    fun `a box with no width draws nothing`() {
+        set(Block(pebble(), width = 0.dp))
+
+        assertTrue(compose.onAllNodes(hasTestTag(PEBBLE_BLOCK_TAG)).fetchSemanticsNodes().isEmpty())
+    }
+
+    private val unbreakable = "a".repeat(60)
+
+    /** A word no cell can hold is set at the floor, then broken: never smaller, never out of its cell. */
+    private fun assertBrokenAtTheFloor(
+        text: String,
+        fullLine: Float,
+    ) {
+        val word = printed().single { it.text == text }
+        val drawn = word.asDrawn()
+        assertTrue("${drawn.lineCount} lines", drawn.lineCount > 1)
+        assertFalse(word.cut())
+        assertTrue("${drawn.getLineBottom(0)} of $fullLine", drawn.getLineBottom(0) >= fullLine * 0.55f)
+    }
+
+    @Test
+    fun `an endless domain name breaks at the floor`() {
+        set(Block(pebble(listOf(domain("d-long", "custom-4", unbreakable), friends)), width = 328.dp))
+        val full = printed().single { it.text == "amis" }.asDrawn().getLineBottom(0)
+
+        assertBrokenAtTheFloor(unbreakable, full)
+    }
+
+    @Test
+    fun `an endless emotion name breaks at the floor`() {
+        val long = pebble().copy(emotion = EmotionRef("e-long", "custom", unbreakable))
+        set(Block(long, width = 328.dp))
+        // « positif » is set in the same style, at its full size.
+        val full = printed().single { it.text == "positif" }.asDrawn().getLineBottom(0)
+
+        assertBrokenAtTheFloor(unbreakable, full)
     }
 
     @Test
@@ -306,7 +487,7 @@ class PebbleBlockUiTest {
 
         val after = compose.onNodeWithTag(PEBBLE_BLOCK_TAG).getUnclippedBoundsInRoot()
         assertTrue(after.bottom - after.top > before.bottom - before.top)
-        assertTrue(printed().none { it.layout.cut() })
+        assertTrue(printed().none { it.cut() })
     }
 
     private fun bandTextStaysOnOneLine(
@@ -317,8 +498,8 @@ class PebbleBlockUiTest {
 
         val band = printed().filter { it.text in listOf("de la semaine", "Intensité", "positif", "Polarité") }
         assertEquals(4, band.size)
-        band.forEach { assertEquals(it.text, 1, it.layout.lineCount) }
-        assertTrue(band.none { it.layout.cut() })
+        band.forEach { assertEquals(it.text, 1, it.asDrawn().lineCount) }
+        assertTrue(band.none { it.cut() })
     }
 
     @Test
@@ -361,8 +542,8 @@ class PebbleBlockUiTest {
         set(Block(amazed, width = 280.dp), fontScale = 2f)
 
         val name = printed().single { it.text == "émerveillement" }
-        assertEquals(1, name.layout.lineCount)
-        assertFalse(name.layout.cut())
+        assertEquals(1, name.asDrawn().lineCount)
+        assertFalse(name.cut())
     }
 
     @Test
