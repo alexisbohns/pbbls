@@ -122,8 +122,6 @@ private enum class FaceSlot { RECTO, VERSO, VERSO_PROBE, BAND }
  * @param printing the mark is printing onto this object ([MarkPrint]): it holds no shared bounds (the bare object under
  *   the print is the other one of its key), a model change is at once, and a bare model is the object alone, its dateline
  *   and footer being the print's blocks ([PebbleCardBlocks]). `classic` keeps them, inside its shell.
- * @param printed this card has just been printed: its object (classic: its title) is a polite live region, so TalkBack
- *   says once that the pebble arrived.
  * @param leaving the moment has been deleted and its page is closing: the card fades rather
  *   than fly back into the slot of a row that is gone.
  *
@@ -165,7 +163,6 @@ internal fun PebbleCard(
     zone: ZoneId = ZoneId.systemDefault(),
     turnProgressOverride: Float? = null,
     printing: Boolean = false,
-    printed: Boolean = false,
     leaving: Boolean = false,
     markLanding: Float = 1f,
     underChrome: () -> Float = { 1f },
@@ -231,7 +228,6 @@ internal fun PebbleCard(
                                     thumbUrl,
                                     soulsById,
                                     zone = zone,
-                                    announceTitle = printed,
                                 )
                             } else {
                                 HeldObject(
@@ -242,7 +238,6 @@ internal fun PebbleCard(
                                     drawing = drawing,
                                     // The shared bounds sit on the object, never on the area it is placed in.
                                     modifier = sharedCardBounds(detail.id, width, enabled = flies),
-                                    announce = printed,
                                 )
                             }
                         }

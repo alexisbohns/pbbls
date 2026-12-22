@@ -1,6 +1,7 @@
 package app.pbbls.android.ui
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -26,6 +27,7 @@ import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.PebbleCompletePayload
 import app.pbbls.android.core.model.Visibility
+import app.pbbls.android.features.path.card.block.PEBBLE_BLOCK_TAG
 import app.pbbls.android.features.path.objects.choosing.PickerTags
 import app.pbbls.android.features.path.objects.logic.MomentObjects
 import app.pbbls.android.testing.AppUiTest
@@ -111,6 +113,41 @@ class CompleteFlowTest : AppUiTest() {
     private fun openFirstBareMoment() {
         compose.onAllNodesWithTag(JourneyTags.PATH_PEBBLE_ROW)[0].performClick()
         onText(R.string.complete_cta).performScrollTo().performClick()
+    }
+
+    @Test
+    fun `two taps on the empty block open one flow, and the page opens it again`() =
+        twoTapsOpenOneFlow { compose.onNodeWithTag(PEBBLE_BLOCK_TAG) }
+
+    @Test
+    fun `two taps on Make it a pebble open one flow, and the page opens it again`() = twoTapsOpenOneFlow { onText(R.string.complete_cta) }
+
+    /** A second tap lands while the flow is still sliding in over [call], which is still there to be hit. */
+    private fun twoTapsOpenOneFlow(call: () -> SemanticsNodeInteraction) {
+        memory.markValenceHelpSeen("user-1")
+        armFixtures()
+        skipOnboarding()
+        launch()
+        signIn()
+        openPath()
+        compose.onAllNodesWithTag(JourneyTags.PATH_PEBBLE_ROW)[0].performClick()
+        call().performScrollTo()
+        compose.waitForIdle()
+
+        compose.mainClock.autoAdvance = false
+        call().performTouchInput { click(center) }
+        compose.mainClock.advanceTimeBy(BETWEEN_TAPS_MS)
+        call().performTouchInput { click(center) }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        compose.onNodeWithContentDescription(string(R.string.action_close)).performClick()
+        compose.waitForIdle()
+        onText(R.string.record_valence_title).assertDoesNotExist()
+
+        call().performScrollTo().performTouchInput { click(center) }
+        compose.waitForIdle()
+        onText(R.string.record_valence_title).assertIsDisplayed()
     }
 
     /** The end screen's Continue, then "Its card": the picker's parts sit below a tall card, so scroll to each. */
@@ -509,7 +546,7 @@ class CompleteFlowTest : AppUiTest() {
         compose.onNodeWithContentDescription(string(R.string.action_close)).performClick()
         compose.waitForIdle()
         onText(R.string.record_valence_title).assertDoesNotExist()
-        onText(R.string.complete_cta).assertIsDisplayed()
+        onText(R.string.complete_cta).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -528,7 +565,7 @@ class CompleteFlowTest : AppUiTest() {
         compose.onNodeWithContentDescription(string(R.string.action_close)).performClick()
         compose.waitForIdle()
         onText(R.string.path_objects_its_card).assertDoesNotExist()
-        onText(R.string.complete_cta).assertIsDisplayed()
+        onText(R.string.complete_cta).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -608,6 +645,8 @@ class CompleteFlowTest : AppUiTest() {
     }
 
     private companion object {
+        const val BETWEEN_TAPS_MS = 60L
+
         /** The last frame before the press that crashes NavDisplay. */
         const val LAST_GOOD_FRAME_MS = 594L
 

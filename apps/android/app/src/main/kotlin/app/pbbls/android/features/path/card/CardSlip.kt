@@ -14,9 +14,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
@@ -48,8 +46,6 @@ internal fun CardSlip(
     spot: Color,
     u: Dp,
     modifier: Modifier = Modifier,
-    /** The name is a polite live region (a card just printed). */
-    announceTitle: Boolean = false,
 ) {
     val colors = PebblesTheme.spine.colors
     val uSp = with(LocalDensity.current) { u.toSp().value }
@@ -75,7 +71,6 @@ internal fun CardSlip(
             modifier =
                 Modifier.fillMaxWidth().semantics {
                     heading()
-                    if (announceTitle) liveRegion = LiveRegionMode.Polite
                 },
         )
     }

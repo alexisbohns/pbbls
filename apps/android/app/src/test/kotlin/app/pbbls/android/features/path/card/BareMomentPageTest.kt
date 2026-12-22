@@ -4,20 +4,31 @@ import android.app.Application
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.R
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.core.model.VoiceNote
+import app.pbbls.android.features.path.card.block.PEBBLE_BLOCK_TAG
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import org.junit.Assert.assertEquals
@@ -30,7 +41,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.OffsetDateTime
 
-/** The bare moment's page (iOS `BareMomentPage`): its object, then the words, the voice and the one call to action. */
+/** The bare moment's page (iOS `BareMomentPage`): its object, then the words, the voice, the empty block and the call. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [PIXEL_TEST_SDK], qualifiers = "en-rUS-w400dp-h1400dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -86,9 +97,17 @@ class BareMomentPageTest {
     /** The object: the one picture, a heading that says the moment's name. */
     private val objectNode get() = compose.onNode(isHeading() and hasContentDescription("Sunday market", substring = true))
 
+    private val cells =
+        hasAnyAncestor(hasTestTag(PEBBLE_BLOCK_TAG)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription)
+
+    private val block get() = compose.onNodeWithTag(PEBBLE_BLOCK_TAG)
+
+    private fun readings() =
+        compose.onAllNodes(cells).fetchSemanticsNodes().map { it.config[SemanticsProperties.ContentDescription].single() }
+
     @Test
-    fun `the bare page opens on its object, then the words, the voice, the place and the call`() {
-        page(voice = { Text("the voice") })
+    fun `the bare page opens on its object, then the words, the voice, the empty block and the call`() {
+        page(detail = f4.copy(voice = VoiceNote("voice-1", "u/voice-1/voice.m4a", 12_000)), voice = { Text("the voice") })
 
         compose.onAllNodes(isHeading() and hasContentDescription("Sunday market", substring = true)).assertCountEquals(1)
         val tops =
@@ -96,11 +115,58 @@ class BareMomentPageTest {
                 top(objectNode),
                 top(compose.onNodeWithText("Elio wanted the yellow tomatoes.")),
                 top(compose.onNodeWithText("the voice")),
-                top(text(R.string.bare_place_kicker)),
+                top(block),
                 top(text(R.string.complete_cta)),
             )
         assertEquals("top to bottom: $tops", tops.sorted(), tops)
         assertTrue("the object leads", tops[0] < tops[1])
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rFR-w400dp-h1400dp-xhdpi")
+    fun `a bare moment with no words asks in its empty block and calls`() {
+        page(detail = wordless, onAddWords = {})
+
+        compose.onNodeWithText("Pas encore un galet").assertDoesNotExist()
+        assertEquals(
+            listOf("Une pierre", "Émotion, laquelle ?", "Domaines, lesquels ?", "Polarité, quel sens ?", "Intensité, de quand ?"),
+            readings(),
+        )
+        val call = compose.onNodeWithText("En faire un galet")
+        assertTrue(top(text(R.string.richer_add_words)) > top(call))
+        compose.onNodeWithText("Tu avais commencé").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rFR-w400dp-h1400dp-xhdpi")
+    fun `with a draft, You started this stands over Continue`() {
+        page(hasDraft = true)
+
+        val kicker = compose.onNode(hasText("Tu avais commencé") and isHeading())
+        kicker.assertExists()
+        assertTrue(top(kicker) < top(compose.onNodeWithText("Continuer")))
+        compose.onNodeWithText("En faire un galet").assertDoesNotExist()
+        compose.onNodeWithText("Continuer").performClick()
+        assertEquals(1, completes)
+    }
+
+    /** No action of its own for TalkBack, whose route is the button: a finger's tap alone. */
+    @Test
+    fun `a tap on the empty block asks to make the pebble`() {
+        page()
+
+        block.performTouchInput { click(center) }
+
+        assertEquals(1, completes)
+        compose.onAllNodes(cells).assertCountEquals(5)
+        compose.onAllNodes(cells and hasClickAction()).assertCountEquals(0)
+    }
+
+    @Test
+    fun `with no words the block is one gap under the object`() {
+        page(detail = wordless)
+
+        assertEquals(CardLayout.BLOCKS_GAP.value, (top(block) - objectNode.getUnclippedBoundsInRoot().bottom).value, 0.5f)
     }
 
     @Test
@@ -162,30 +228,11 @@ class BareMomentPageTest {
     }
 
     @Test
-    fun `continue when a draft waits, and Continue still calls onComplete`() {
-        page(hasDraft = true)
-
-        text(R.string.bare_place_started).assertExists()
-        text(R.string.bare_place_kicker).assertDoesNotExist()
-        text(R.string.complete_cta).assertDoesNotExist()
-        text(R.string.record_action_continue).performClick()
-        assertEquals(1, completes)
-    }
-
-    @Test
-    fun `without a draft the page keeps its kicker and Make it a pebble`() {
+    fun `without a draft nothing was started`() {
         page()
 
-        text(R.string.bare_place_kicker).assertExists()
         text(R.string.bare_place_started).assertDoesNotExist()
         text(R.string.record_action_continue).assertDoesNotExist()
-    }
-
-    @Test
-    fun `the sentence speaks of a pebble`() {
-        page()
-
-        compose.onNodeWithText("It becomes a pebble", substring = true).assertExists()
     }
 
     @Test

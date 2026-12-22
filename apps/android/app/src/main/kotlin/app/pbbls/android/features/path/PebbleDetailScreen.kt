@@ -50,6 +50,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -75,6 +76,7 @@ import app.pbbls.android.core.data.rememberTapHaptics
 import app.pbbls.android.core.designsystem.DeleteErrorDialog
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.rememberReduceMotion
+import app.pbbls.android.core.designsystem.rememberTouchExploration
 import app.pbbls.android.core.model.CardFace
 import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.EmotionPalette
@@ -280,7 +282,7 @@ fun PebbleDetailScreen(
     var printedRequest by rememberSaveable { mutableIntStateOf(0) }
     var printingFor by rememberSaveable { mutableStateOf<String?>(null) }
     var cutShort by remember { mutableStateOf(printingFor) }
-    // The landed object's live region, from the print's start until just after it lands: the arrival is said once.
+    // The arrival, from the print's start until just after it lands: the block's stone says it once ([ANNOUNCE_HOLD_MS]).
     var announcing by remember { mutableStateOf(false) }
     val currentFace by rememberUpdatedState(requestedFace)
     val currentRequest by rememberUpdatedState(faceRequest)
@@ -307,6 +309,8 @@ fun PebbleDetailScreen(
                 viewModel.onCompletionShown()
             }
             completing -> {
+                // A print cut short lands on the same page, and says so the same way.
+                announcing = pebble != null
                 printingFor = null
                 viewModel.onCompletionShown()
             }
@@ -451,7 +455,8 @@ fun PebbleDetailScreen(
  * @param print the print under way while the state is
  *   [PebbleDetailUiState.Content.completing]: the bare page's object and blocks give way to the pebble's ([MarkPrint]).
  *   Null, or done, a completing state shows the pebble at rest.
- * @param printed the mark has just printed on this page: the pebble's arrival is announced, once.
+ * @param printed the mark has just printed on this page: once it has landed, the block's stone says the pebble arrived,
+ *   and under TalkBack takes its focus.
  * @param flightMomentId the moment whose card may be flying in from the Spine: while it loads,
  *   the page holds a blank card for the flight to land on ([CardPlaceholder]). Null, the
  *   spinner alone. Once loaded, the card flies by the face it shows ([PebbleCard]).
@@ -503,6 +508,18 @@ internal fun PebbleDetailContent(
     // The print under way: it ends with its own last frame, a moment before the state stops completing.
     val running =
         print?.takeIf { (uiState as? PebbleDetailUiState.Content)?.completing == true && detail?.pebble != null && !it.done }
+
+    // The arrival (iOS `HeldCardPage`, `.task(id: announcing)`): the print was silent, so the stone speaks at rest.
+    val announce = printed && running == null && detail?.pebble != null
+    val stoneFocus = remember { FocusRequester() }
+    val touchExploration by rememberUpdatedState(rememberTouchExploration())
+    LaunchedEffect(announce) {
+        // TalkBack's focus alone: asking for it brings the block into view, which a sighted reader must not see.
+        if (announce && touchExploration) {
+            withFrameNanos {}
+            stoneFocus.requestFocus()
+        }
+    }
 
     // The page's own blocks, held back while the Path's object is still flying to the one they stand under.
     val chrome = rememberPageChrome(remember { seed != null && CardFlight.spineCardFlies(MomentObjects.drawsObject(seed)) })
@@ -639,7 +656,6 @@ internal fun PebbleDetailContent(
                                             faceRequest = faceRequest,
                                             zone = zone,
                                             printing = running != null,
-                                            printed = printed && running == null,
                                             // Its flight follows the face it shows; a deleted
                                             // moment's card fades with the page.
                                             leaving = leaving,
@@ -665,6 +681,8 @@ internal fun PebbleDetailContent(
                                                 voice = voice,
                                                 width = PebbleBlockLayout.boxWidth(this@BoxWithConstraints.maxWidth),
                                                 rows = growth,
+                                                stoneFocus = stoneFocus,
+                                                announce = announce,
                                                 modifier =
                                                     Modifier
                                                         .pageChrome(chrome)
@@ -912,5 +930,5 @@ private const val TAG = "pebble-detail"
 /** How long the pebble's page takes to grow as the moment lands (iOS 0.25 s). */
 private const val GROW_MS = 250
 
-/** How long the landed object stays a live region after a print: long enough for its one announcement. */
+/** How long the block's stone says the pebble arrived, after a print: long enough for its one announcement. */
 private const val ANNOUNCE_HOLD_MS = 1_000L

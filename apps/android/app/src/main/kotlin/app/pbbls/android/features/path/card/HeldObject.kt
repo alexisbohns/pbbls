@@ -13,11 +13,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -74,7 +72,6 @@ internal fun rememberOpenedContext(
  * outside the model so its label is kept. `classic` never comes here: it keeps its card and its own title heading.
  *
  * @param modifier goes on the object itself, never on the area it sits in: the page puts the flight's shared bounds here.
- * @param announce the object has just been printed: it is a polite live region, so its arrival is said once.
  */
 @Composable
 internal fun HeldObject(
@@ -84,14 +81,12 @@ internal fun HeldObject(
     context: MomentObjectContext,
     drawing: (MomentObjectSpec) -> MomentObject?,
     modifier: Modifier = Modifier,
-    announce: Boolean = false,
 ) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         Box(
             Modifier.semantics(mergeDescendants = true) {
                 heading()
                 role = Role.Image
-                if (announce) liveRegion = LiveRegionMode.Polite
             },
         ) {
             DrawnObject(spec, snapshot, width, context, modifier = modifier, drawing = drawing)

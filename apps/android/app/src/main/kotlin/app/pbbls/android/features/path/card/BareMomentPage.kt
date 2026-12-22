@@ -1,11 +1,10 @@
 package app.pbbls.android.features.path.card
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -20,6 +19,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.R
 import app.pbbls.android.core.designsystem.PbblsGlyph
@@ -30,16 +30,16 @@ import app.pbbls.android.core.designsystem.rememberReduceMotion
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SoulWithGlyph
+import app.pbbls.android.features.path.card.block.PebbleBlock
+import app.pbbls.android.features.path.card.block.logic.PebbleBlockContent
+import app.pbbls.android.features.path.card.block.logic.PebbleBlockLayout
 import app.pbbls.android.features.path.objects.MomentObject
 import app.pbbls.android.features.path.objects.MomentObjectDrawings
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
 
-private val VOICE_GAP = 16.dp
-private val PLACE_GAP = 28.dp
-private val PLACE_PAD_H = 20.dp
-private val KICKER_TO_BODY = 8.dp
-private val BODY_PAD_H = 24.dp
-private val BODY_TO_CTA = 22.dp
+private val CALL_PAD_V = 8.dp
+private val KICKER_TO_CTA = 14.dp
+private val CTA_TO_WORDS = 4.dp
 
 /**
  * A bare moment's proposal, unsealed, at the page's width (iOS `BareMomentPage`'s object): the very object the Path drew, so
@@ -86,14 +86,14 @@ internal fun BareObject(
 }
 
 /**
- * Everything under the bare object: the words, the voice's machine, then the place kept for the pebble: its kicker, one
- * sentence, **Make it a pebble** ([onComplete]) and "Add a few words".
+ * The bare page's blocks under its object (iOS `BareMomentBlocks`): the words and the voice ([MomentPageBlocks]), the
+ * empty [PebbleBlock], each cell asking its question, then the call ([BareCall]), in the same column and one
+ * [CardLayout.BLOCKS_GAP] apart as the pebble's blocks ([PebblePageBlocks]), so the two boxes change places in a print.
  *
- * @param hasDraft Complete answers are kept on this device (record-flow D14): the kicker reads "You started this" and the
- *   button "Continue".
- * @param onAddWords opens Edit moment; "Add a few words" sits under the button while the moment has no words, and is absent
- *   once it has some or when null.
+ * @param hasDraft Complete answers are kept on this device (record-flow D14).
+ * @param onAddWords opens Edit moment; offered while the moment has no words, and absent once it has some or when null.
  * @param voice the moment's voice machine, under the words; null draws none.
+ * @param blockWidth the column's width, [PebbleBlockLayout.boxWidth].
  */
 @Composable
 internal fun BareMomentBlocks(
@@ -102,38 +102,35 @@ internal fun BareMomentBlocks(
     hasDraft: Boolean,
     onAddWords: (() -> Unit)?,
     voice: (@Composable () -> Unit)?,
+    blockWidth: Dp,
     modifier: Modifier = Modifier,
 ) {
-    val colors = PebblesTheme.spine.colors
-    val description = detail.description?.takeIf { it.isNotBlank() }
     Column(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = CardLayout.PAGE_MARGIN)
             .wrapContentWidth()
-            .widthIn(max = CardLayout.MAX_WIDTH),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .width(blockWidth),
     ) {
-        if (description != null) {
-            Text(
-                text = description,
-                style = SpineTypography.cardLeafBody,
-                color = colors.ink,
-                // From the leading edge, inset as the card's leaf is (iOS `MomentPageBlocks`).
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = CardLayout.FOOTER_PADDING_H, vertical = CardLayout.FOOTER_PADDING_V),
-            )
-        }
-        if (voice != null) {
-            Box(Modifier.fillMaxWidth().padding(top = if (description != null) VOICE_GAP else 0.dp)) { voice() }
-        }
-        BarePlace(
+        MomentPageBlocks(
+            detail = detail,
+            voice = voice?.let { draw -> { draw() } },
+            isPebble = false,
+            modifier = Modifier.padding(bottom = CardLayout.BLOCKS_GAP),
+        )
+        // A tap anywhere on the empty box asks to fill it; the button under it is TalkBack's route.
+        PebbleBlock(
+            content = PebbleBlockContent.EMPTY,
+            pebble = null,
+            palette = null,
+            domains = emptyList(),
+            width = blockWidth,
+            onEmptyTap = onComplete,
+        )
+        BareCall(
             onComplete = onComplete,
             hasDraft = hasDraft,
-            onAddWords = onAddWords.takeIf { description == null },
-            modifier = Modifier.padding(top = if (description != null || voice != null) PLACE_GAP else 0.dp),
+            onAddWords = onAddWords.takeIf { detail.description.isNullOrBlank() },
+            modifier = Modifier.padding(top = CardLayout.BLOCKS_GAP),
         )
     }
 }
@@ -142,8 +139,8 @@ internal fun BareMomentBlocks(
  * A moment with no pebble has no card (pebble card spec §Bare moment): its object at the top ([BareObject]), then
  * [BareMomentBlocks]. The ⋮ menu (Edit moment, Delete) stays the top bar's.
  *
- * TalkBack reads the object (the page's heading), the words, the voice's machine, the place's kicker (a heading) and
- * sentence, and the button.
+ * TalkBack reads the object (the page's heading), the words, the voice's machine, the empty block's five cells, then the
+ * call: a draft's kicker (a heading) and the buttons.
  *
  * While the moment loads ([seed] set) the page is the object alone: what the Path did not know waits, and nothing on the
  * page acts. The object is the same node when the load lands.
@@ -203,14 +200,17 @@ internal fun BareMomentPage(
         bareBlocks =
             if (bare && seed == null) {
                 {
-                    BareMomentBlocks(
-                        detail = detail,
-                        onComplete = onComplete,
-                        hasDraft = hasDraft,
-                        onAddWords = onAddWords,
-                        voice = voice,
-                        modifier = blocksModifier.padding(top = CardLayout.BLOCKS_GAP, bottom = CardLayout.PAGE_FOOT),
-                    )
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        BareMomentBlocks(
+                            detail = detail,
+                            onComplete = onComplete,
+                            hasDraft = hasDraft,
+                            onAddWords = onAddWords,
+                            voice = voice,
+                            blockWidth = PebbleBlockLayout.boxWidth(maxWidth),
+                            modifier = blocksModifier.padding(top = CardLayout.BLOCKS_GAP, bottom = CardLayout.PAGE_FOOT),
+                        )
+                    }
                 }
             } else {
                 null
@@ -221,39 +221,35 @@ internal fun BareMomentPage(
     )
 }
 
-/** "Not a pebble yet": the place kept for the card, and the one call to action. */
+/**
+ * The call under the empty block (iOS `BareCall`): **Make it a pebble**, the page's one call to action, and "Add a few
+ * words" under it. With a draft waiting, "You started this" stands over the button, which reads "Continue".
+ */
 @Composable
-private fun BarePlace(
+private fun BareCall(
     onComplete: () -> Unit,
     hasDraft: Boolean,
     onAddWords: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val colors = PebblesTheme.spine.colors
     Column(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = PLACE_PAD_H),
+            .padding(horizontal = CardLayout.FOOTER_PADDING_H, vertical = CALL_PAD_V),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            text = stringResource(if (hasDraft) R.string.bare_place_started else R.string.bare_place_kicker),
-            style = SpineTypography.sectionLabel,
-            color = colors.ink2,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            text = stringResource(R.string.bare_place_body),
-            style = SpineTypography.placeBody,
-            color = colors.ink,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = KICKER_TO_BODY).padding(horizontal = BODY_PAD_H),
-        )
+        if (hasDraft) {
+            Text(
+                text = stringResource(R.string.bare_place_started),
+                style = SpineTypography.sectionLabel,
+                color = PebblesTheme.spine.colors.ink2,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(bottom = KICKER_TO_CTA).semantics { heading() },
+            )
+        }
         Button(
             onClick = onComplete,
             contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-            modifier = Modifier.padding(top = BODY_TO_CTA),
         ) {
             PbblsGlyphImage(
                 glyph = PbblsGlyph.PLUS_CIRCLE,
@@ -266,7 +262,7 @@ private fun BarePlace(
             )
         }
         onAddWords?.let { addWords ->
-            TextButton(onClick = addWords, modifier = Modifier.padding(top = KICKER_TO_BODY / 2)) {
+            TextButton(onClick = addWords, modifier = Modifier.padding(top = CTA_TO_WORDS)) {
                 PbblsGlyphImage(
                     glyph = PbblsGlyph.ABSTRACT_PEN,
                     contentDescription = null,
