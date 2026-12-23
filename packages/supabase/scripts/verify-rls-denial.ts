@@ -498,6 +498,14 @@ async function seedWorld(a: TestUser, b: TestUser, c: TestUser, d: TestUser) {
       `select id from public.connections where ${literal(a.id)} in (user_a, user_b) and ${literal(c.id)} in (user_a, user_b)`,
     ),
   );
+  // C named on A's moment. The level stays secret, so the row alone opens nothing.
+  ctx.set(
+    "audience",
+    await sql(
+      `with r as (insert into public.moment_audience (moment_id, connection_id)
+         values (${literal(momentId)}, ${literal(ctx.get("connection") ?? "")}) returning id) select id from r`,
+    ),
+  );
   // A live token for the preview probe (accepting consumed nothing: the invite is reusable or rotated).
   const inviteLive = await must("create_connection_invite (live)", rpc(a.client, "create_connection_invite", { p_rotate: false }));
   ctx.set("token", field("invite", inviteLive, "token"));
@@ -781,6 +789,126 @@ async function probeMomentOwnership(b: TestUser) {
 }
 
 // ---------------------------------------------------------------------------
+// moment audiences: who sees the moment, level by level (#1849)
+// ---------------------------------------------------------------------------
+// Runs here, on the superuser connection, because no client can write 'people'
+// or photos_shared yet. C is A's connection, D blocked by A, and B a stranger
+// signed up for this probe: the function probes made the usual one accept A's
+// invite. Each closed case has an open twin, so an empty list is never the only evidence.
+
+async function probeMomentAudience(a: TestUser, b: TestUser, c: TestUser, d: TestUser) {
+  const moment = ctx.get("moment");
+  const connection = ctx.get("connection");
+  const snap = ctx.get("snap");
+  if (!moment || !connection || !snap) {
+    check("moment audiences: the seed left a moment, a connection and a snap", false);
+    return;
+  }
+  const set = (audience: string, photos = false) =>
+    sql(`update public.moments set audience = ${literal(audience)}, photos_shared = ${photos} where id = ${literal(moment)}`);
+  const seenByC = async (): Promise<Record<string, unknown> | undefined> => {
+    const r = await rpc(c.client, "list_shared_moments", { p_connection_id: connection });
+    if (r.error) throw new Error(`list_shared_moments (connection): ${r.error.message}`);
+    return (Array.isArray(r.data) ? r.data : []).filter(isObject).find((m) => m.id === moment);
+  };
+  check(
+    "moment audiences: the stranger has no connection",
+    (await sql(`select count(*) from public.connections where ${literal(b.id)} in (user_a, user_b)`)) === "0",
+  );
+  // can_read_moment and moment_audience_includes, asked as each user.
+  const asks = async (fn: string, u: TestUser) =>
+    (await sql(
+      `with me as materialized (select set_config('request.jwt.claims', ${
+        literal(JSON.stringify({ sub: u.id, role: "authenticated" }))
+      }, true) as x) select private.${ident(fn)}(${literal(moment)}) from me where x is not null`,
+    )) === "t";
+
+  const table: Array<[string, Record<"a" | "b" | "c" | "d", boolean>]> = [
+    ["secret", { a: true, b: false, c: false, d: false }],
+    ["people", { a: true, b: false, c: true, d: false }],
+    ["connections", { a: true, b: false, c: true, d: false }],
+    ["public", { a: true, b: true, c: true, d: false }],
+  ];
+  for (const [level, want] of table) {
+    await set(level);
+    for (const [who, u] of [["a", a], ["b", b], ["c", c], ["d", d]] as const) {
+      const got = await asks("can_read_moment", u);
+      check(`audience ${level}: can_read_moment for ${who} is ${want[who]}`, got === want[who], `${got}`);
+    }
+    const item = await seenByC();
+    const sharedAs = level === "people" ? "you" : level;
+    check(
+      `audience ${level}: the connection's list ${want.c ? `holds it as '${sharedAs}'` : "leaves it out"}`,
+      want.c ? item?.shared_as === sharedAs : item === undefined,
+      JSON.stringify(item),
+    );
+    const link = await rpc(anon, "get_shared_moment", { p_id: moment });
+    check(
+      `audience ${level}: the public link ${level === "public" ? "opens" : "reads as null"}`,
+      link.error === null && (link.data !== null) === (level === "public"),
+      link.error?.message ?? JSON.stringify(link.data),
+    );
+  }
+  check("moment_audience_includes: the level alone ignores the block", await asks("moment_audience_includes", d));
+
+  await set("people", false);
+  check("photos: none while photos_shared is false", JSON.stringify((await seenByC())?.photos) === "[]");
+  await set("people", true);
+  const open = await seenByC();
+  check(
+    "photos: the shared one carries the path built from the snap, not the stored one",
+    JSON.stringify(open?.photos ?? []).includes(`"storage_path":"${a.id}/${snap}"`),
+    JSON.stringify(open?.photos),
+  );
+  const keys = new Set<string>();
+  keysDeep(open, keys);
+  const allowed = ["id", "name", "description", "happened_at", "shared_as", "photos", "storage_path", "author", "display_name"];
+  check(
+    "the projection holds exactly the allowed keys",
+    [...keys].sort().join() === [...allowed].sort().join(),
+    [...keys].join(", "),
+  );
+  await sql(`update public.moments set name = null where id = ${literal(moment)}`);
+  check("a moment with only a shared photo is listed", (await seenByC()) !== undefined);
+  await set("people", false);
+  check("a moment with nothing to show is left out", (await seenByC()) === undefined);
+  await sql(`update public.moments set name = 'rls audience', hidden_at = now() where id = ${literal(moment)}`);
+  check("a moment hidden by moderation is left out", (await seenByC()) === undefined);
+  await sql(`update public.moments set hidden_at = null where id = ${literal(moment)}`);
+
+  const mine = await a.client.from("moment_audience").select("id").eq("moment_id", moment);
+  check("moment_audience: the owner reads who they picked", rowsOf(mine.data) === 1, mine.error?.message);
+  const theirs = await c.client.from("moment_audience").select("id").eq("moment_id", moment);
+  check("moment_audience: the person picked reads nothing", rowsOf(theirs.data) === 0);
+
+  // An older build sends back the 'private' it was shown: still people. Any
+  // other value is a choice, and the named rows go with the old level.
+  const level = () => sql(`select audience from public.moments where id = ${literal(moment)}`);
+  await sql(`update public.pebbles set visibility = 'private' where id = ${literal(ctx.get("pebble") ?? "")}`);
+  await must("complete_pebble (unchanged)", rpc(a.client, "complete_pebble", { payload: { moment_id: moment, visibility: "private" } }));
+  check("an older build's unchanged 'private' leaves people on people", (await level()) === "people", await level());
+  await set("people", true);
+  await must("complete_pebble (withdraw)", rpc(a.client, "complete_pebble", { payload: { moment_id: moment, visibility: "secret" } }));
+  check(
+    "an older build's 'secret' withdraws the share, its photos and its names",
+    (await sql(`select audience || ':' || photos_shared::text || ':' ||
+       (select count(*) from public.moment_audience where moment_id = m.id)::text
+       from public.moments m where id = ${literal(moment)}`)) === "secret:false:0",
+  );
+
+  // Removing the connection takes the named rows with it (rolled into cleanup).
+  await sql(`insert into public.moment_audience (moment_id, connection_id) values (${literal(moment)}, ${literal(connection)})`);
+  await set("people");
+  await must("remove_connection (C)", rpc(a.client, "remove_connection", { p_connection_id: connection }));
+  check(
+    "removing the connection deletes the named row and closes the moment",
+    (await sql(`select count(*) from public.moment_audience where moment_id = ${literal(moment)}`)) === "0" &&
+      !(await asks("can_read_moment", c)),
+  );
+  await set("secret");
+}
+
+// ---------------------------------------------------------------------------
 // storage: pebbles-voice
 // ---------------------------------------------------------------------------
 // The file is as private as the row: no one but its author reaches it, not a
@@ -990,6 +1118,8 @@ try {
     }
     await probeMomentOwnership(b);
     await probeVoiceStorage(a, [...actors, { label: "connection", client: c.client }], c);
+    // Last: it ends by removing C's connection.
+    await probeMomentAudience(a, await signUp("e"), c, d);
     if (unwitnessed.length > 0) {
       console.log(`Unwitnessed (no seedable row; only the blanket read is probed): ${unwitnessed.join(", ")}`);
     }
