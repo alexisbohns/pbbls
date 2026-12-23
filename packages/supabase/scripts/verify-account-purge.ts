@@ -950,7 +950,10 @@ try {
   check("anonymized sold glyph is STILL is_custom (analytics does not lose it)",
     keptGlyph?.is_custom === true, JSON.stringify(keptGlyph?.is_custom));
 
-  const { data: strangerMay, error: strangerMayErr } = await stranger
+  // Asked as the service role: can_use_glyph left the client API in
+  // 20261113090100 (#1531), so a signed-in caller gets "permission denied".
+  // The user it answers for is p_user, not the caller.
+  const { data: strangerMay, error: strangerMayErr } = await admin
     .rpc("can_use_glyph", { p_glyph_id: soldGlyph.id, p_user: strangerUserId });
   check("a stranger may NOT use the purged seller's sold glyph",
     !strangerMayErr && strangerMay === false,
@@ -972,7 +975,7 @@ try {
     strangerGlyphErr?.message ?? "the collection glyph was set");
 
   // …and the entitlement still MEANS something: the buyer keeps their access.
-  const { data: buyerMay, error: buyerMayErr } = await buyer
+  const { data: buyerMay, error: buyerMayErr } = await admin
     .rpc("can_use_glyph", { p_glyph_id: soldGlyph.id, p_user: buyerId });
   check("the buyer who paid may still use it",
     !buyerMayErr && buyerMay === true,
@@ -1101,10 +1104,11 @@ try {
     .from("glyph_entitlements").delete().eq("user_id", buyerId).eq("glyph_id", soldGlyph.id);
   if (revokeErr) throw new Error(`revoke buyer entitlement: ${revokeErr.message}`);
 
-  const { data: nowUnusable } = await buyer
+  const { data: nowUnusable, error: nowUnusableErr } = await admin
     .rpc("can_use_glyph", { p_glyph_id: soldGlyph.id, p_user: buyerId });
   check("revoking the entitlement makes the standing mark unusable",
-    nowUnusable === false, String(nowUnusable));
+    !nowUnusableErr && nowUnusable === false,
+    nowUnusableErr ? nowUnusableErr.message : String(nowUnusable));
 
   const { error: unusableRenameErr } = await buyer
     .rpc("update_profile", { p_display_name: `purge-test buyer relabelled ${runId}` });
