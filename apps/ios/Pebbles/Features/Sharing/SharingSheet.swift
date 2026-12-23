@@ -142,7 +142,7 @@ struct SharingChoicesList: View {
         List {
             Section {
                 ForEach(Array(MomentAudience.allCases.enumerated()), id: \.element) { index, level in
-                    SharingChoiceRow(title: level.label, systemImage: level.systemImageName,
+                    SharingChoiceRow(title: level.label, glyph: level.glyph,
                                      detail: level == .people ? model.selectedNames : nil,
                                      isSelected: model.level == level, opens: level == .people) {
                         model.choose(level)
@@ -237,9 +237,15 @@ struct SharingPeopleList: View {
                 PeerGlyphView(glyph: connection.peer.glyph, side: 32)
                 Text(verbatim: connection.displayName).foregroundStyle(Color.pebbles.onSurface)
                 Spacer(minLength: 0)
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isSelected ? Color.pebbles.primary : Color.pebbles.outline)
-                    .accessibilityHidden(true)
+                if isSelected {
+                    PbblsGlyphView(.checkCircle, style: AnyShapeStyle(Color.pebbles.primary))
+                } else {
+                    Image(systemName: "circle")
+                        .font(.title3)
+                        .foregroundStyle(Color.pebbles.outline)
+                        .frame(width: 24)
+                        .accessibilityHidden(true)
+                }
             }
             .contentShape(Rectangle())
         }

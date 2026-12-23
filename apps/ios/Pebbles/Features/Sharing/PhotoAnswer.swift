@@ -78,10 +78,10 @@ struct PhotoAnswerSection: View {
                     .frame(maxWidth: .infinity)
                     .pebblesListRow(position: .only)
             } else if answer.mustPick {
-                SharingChoiceRow(title: "Share the photo too", systemImage: "photo",
+                SharingChoiceRow(title: "Share the photo too", glyph: .cameraFocus,
                                  isSelected: answer.value == true) { answer.pick(true) }
                     .pebblesListRow(position: .top)
-                SharingChoiceRow(title: "Keep the photo private", systemImage: "lock.fill",
+                SharingChoiceRow(title: "Keep the photo private", glyph: .lock,
                                  isSelected: answer.value == false) { answer.pick(false) }
                     .pebblesListRow(position: .bottom)
                 // A plain row, not a `footer:`: a plain-style list draws footers as opaque cells.
@@ -106,7 +106,7 @@ struct PhotoAnswerSection: View {
 /// One choice of a list: its icon, its name, what it holds, a tick when chosen.
 struct SharingChoiceRow: View {
     let title: LocalizedStringResource
-    let systemImage: String
+    let glyph: PbblsGlyph
     var detail: String?
     let isSelected: Bool
     /// The row opens a list of its own.
@@ -119,9 +119,7 @@ struct SharingChoiceRow: View {
             action()
         } label: {
             HStack(spacing: Spacing.md) {
-                Image(systemName: systemImage)
-                    .foregroundStyle(Color.pebbles.onSurfaceVariant)
-                    .frame(width: 24)
+                PbblsGlyphView(glyph, style: AnyShapeStyle(Color.pebbles.onSurfaceVariant))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).foregroundStyle(Color.pebbles.onSurface)
                     if let detail {
@@ -132,9 +130,7 @@ struct SharingChoiceRow: View {
                 }
                 Spacer(minLength: Spacing.sm)
                 if isSelected {
-                    Image(systemName: "checkmark")
-                        .fontWeight(.semibold)
-                        .foregroundStyle(Color.pebbles.primary)
+                    PbblsGlyphView(.checkmarkDot, style: AnyShapeStyle(Color.pebbles.primary))
                 }
                 if opens {
                     Image(systemName: "chevron.right")

@@ -17,12 +17,12 @@ enum MomentAudience: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    var systemImageName: String {
+    var glyph: PbblsGlyph {
         switch self {
-        case .secret: return "lock.fill"
-        case .people: return "person.fill"
-        case .connections: return "person.2.fill"
-        case .public: return "globe"
+        case .secret: return .lock
+        case .people: return .person
+        case .connections: return .people
+        case .public: return .globe
         }
     }
 

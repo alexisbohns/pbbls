@@ -109,10 +109,7 @@ struct MomentPageBlocks<Voice: View>: View {
 
     private func sharingLabel(_ sharing: SharingLine) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: sharing.level.systemImageName)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 16, height: 16)
+            PbblsGlyphView(sharing.level.glyph, size: 18)
             Text(verbatim: sharing.label)
                 .spineType(.cardFooterGrade)
                 .multilineTextAlignment(.leading)
