@@ -12,9 +12,9 @@
  * RPCs.
  *
  * Since the moments split, hidden_at / hidden_by live on the MOMENT and the
- * canonical target kind is 'moment'; pebbles_select probes the moment's flag
- * (private.moment_is_hidden) and moments_select carries its own hidden arm,
- * so the matrix is read through BOTH the pebbles table and v_moments_full.
+ * canonical target kind is 'moment'. Nobody reads another person's rows (#1849),
+ * so the matrix is read through list_shared_moments for a connection and
+ * get_shared_moment for everyone else, and through the tables for the owner.
  * The 'pebble' alias of admin_set_content_hidden is exercised once (it
  * resolves a pebble id to its moment and answers the canonical kind). Seeds
  * go through save_moment + complete_pebble, not the deprecated create_pebble
@@ -171,13 +171,16 @@ try {
 
   // ---------------------------------------------------------------------------
   // 0. owner ↔ connection become mutual through the real M49 path, so the
-  //    `private` arm of pebbles_select is exercised rather than simulated.
+  //    `connections` level is exercised rather than simulated.
   // ---------------------------------------------------------------------------
   const { data: invite, error: inviteErr } = await o.rpc("create_connection_invite");
   const inviteToken = (invite as { token?: string } | null)?.token;
   if (inviteErr || !inviteToken) throw new Error(`create_connection_invite: ${inviteErr?.message}`);
   const { error: acceptErr } = await c.rpc("accept_connection_invite", { p_token: inviteToken });
   if (acceptErr) throw new Error(`accept_connection_invite: ${acceptErr.message}`);
+  const { data: conns } = await c.rpc("get_connections");
+  const connectionId = (conns as { connection_id?: string }[] | null)?.[0]?.connection_id;
+  if (!connectionId) throw new Error("get_connections: no connection");
 
   // ---------------------------------------------------------------------------
   // 1. Seed: a public pebble, a private pebble, a second public pebble for the
@@ -217,16 +220,20 @@ try {
     const { data } = await client.from("pebbles").select("id").eq("id", id).maybeSingle();
     return !!data;
   };
-  // The split's reader, keyed by MOMENT id: moments_select has its own hidden
-  // arm, independent of the probe pebbles_select runs.
   const seesMoment = async (client: SupabaseClient, momentId: string) => {
     const { data } = await client.from("v_moments_full").select("id").eq("id", momentId).maybeSingle();
     return !!data;
   };
-  const sharedByLink = async (id: string) => {
-    const { data, error } = await anon.rpc("get_shared_pebble", { p_pebble_id: id });
-    if (error) throw new Error(`get_shared_pebble: ${error.message}`);
-    return data as Record<string, unknown> | null;
+  const listed = async (momentId: string) => {
+    const { data, error } = await c.rpc("list_shared_moments", { p_connection_id: connectionId });
+    if (error) throw new Error(`list_shared_moments: ${error.message}`);
+    return (data as { id: string }[]).some((row) => row.id === momentId);
+  };
+  // By pebble id: the form links already sent carry.
+  const opensByLink = async (client: SupabaseClient, id: string) => {
+    const { data, error } = await client.rpc("get_shared_moment", { p_id: id });
+    if (error) throw new Error(`get_shared_moment: ${error.message}`);
+    return data !== null;
   };
 
   // ---------------------------------------------------------------------------
@@ -234,13 +241,10 @@ try {
   //    was never visible in the first place.
   // ---------------------------------------------------------------------------
   check("baseline: owner sees their public pebble", await seesPebble(o, publicId));
-  check("baseline: stranger sees the public pebble", await seesPebble(s, publicId));
-  check("baseline: connection sees the public pebble", await seesPebble(c, publicId));
-  check("baseline: connection sees the private pebble", await seesPebble(c, privateId));
-  check("baseline: the public pebble's moment is in v_moments_full for the stranger",
-    await seesMoment(s, pub.momentId));
-  check("baseline: anon resolves the public pebble by link",
-    (await sharedByLink(publicId)) !== null);
+  check("baseline: the public link opens for a stranger and signed out",
+    await opensByLink(s, publicId) && await opensByLink(anon, publicId));
+  check("baseline: the connection lists both moments",
+    await listed(pub.momentId) && await listed(priv.momentId));
 
   // ---------------------------------------------------------------------------
   // 3. Hide the public pebble's MOMENT through the admin RPC (the moderator's
@@ -302,24 +306,14 @@ try {
     await seesMoment(o, pub.momentId),
     "the owner arm of moments_select was gated — this presents as data loss");
 
-  check("a stranger does not see the hidden pebble (public arm)",
-    !(await seesPebble(s, publicId)));
-  check("a mutual connection does not see the hidden pebble",
-    !(await seesPebble(c, publicId)));
-  check("anon get_shared_pebble returns null for the hidden pebble",
-    (await sharedByLink(publicId)) === null);
-  // Proves the view inherits the policy rather than assuming it: v_moments_full
-  // is security_invoker, so moments_select — and its own `hidden_at is null`
-  // arm — applies through it. A view created without that option would still
-  // pass every table assertion above while leaking the row here.
-  check("the hidden moment is absent from v_moments_full for the stranger",
-    !(await seesMoment(s, pub.momentId)),
-    "v_moments_full did not inherit moments_select (security_invoker?)");
+  check("the public link is dark for a stranger and signed out",
+    !(await opensByLink(s, publicId)) && !(await opensByLink(anon, publicId)));
+  check("a mutual connection no longer lists the hidden moment",
+    !(await listed(pub.momentId)));
 
-  // The private arm has its own predicate; a hidden PUBLIC pebble never
-  // reaches it. Hide the private one too so the arm a connection reads through
-  // is proven dark as well — through the 'pebble' ALIAS this time: a pebble id
-  // resolves to its moment, and the response names the canonical kind and id.
+  // The connections level goes dark too — hidden through the 'pebble' ALIAS this
+  // time: a pebble id resolves to its moment, and the response names the
+  // canonical kind and id.
   const { data: hidePrivate, error: hidePrivateErr } = await m.rpc("admin_set_content_hidden", {
     p_target_kind: "pebble",
     p_target_id: privateId,
@@ -330,8 +324,8 @@ try {
     !hidePrivateErr && hidePrivateRow?.target_kind === "moment" &&
       hidePrivateRow?.target_id === priv.momentId,
     hidePrivateErr?.message ?? JSON.stringify(hidePrivate));
-  check("a mutual connection loses a hidden PRIVATE pebble (private arm)",
-    !(await seesPebble(c, privateId)));
+  check("a mutual connection loses a hidden connections-only moment",
+    !(await listed(priv.momentId)));
   check("the owner still sees their own hidden private pebble",
     await seesPebble(o, privateId));
 
@@ -355,16 +349,10 @@ try {
     clearedRow?.hidden_at === null && clearedRow?.hidden_by === null,
     JSON.stringify(clearedRow));
 
-  check("restored: the stranger sees the public pebble again",
-    await seesPebble(s, publicId));
-  check("restored: the connection sees the public pebble again",
-    await seesPebble(c, publicId));
-  check("restored: the connection sees the private pebble again",
-    await seesPebble(c, privateId));
-  check("restored: the public pebble's moment is back in v_moments_full for the stranger",
-    await seesMoment(s, pub.momentId));
-  check("restored: anon resolves the public pebble by link again",
-    (await sharedByLink(publicId)) !== null);
+  check("restored: the public link opens again for a stranger and signed out",
+    await opensByLink(s, publicId) && await opensByLink(anon, publicId));
+  check("restored: the connection lists both moments again",
+    await listed(pub.momentId) && await listed(priv.momentId));
 
   // ---------------------------------------------------------------------------
   // 6. Hidden PROFILE: the public projection goes dark, the handle does not
@@ -487,8 +475,8 @@ try {
     `visibility is '${actionedPebble?.visibility}' — the destructive takedown is back`);
   check("the actioned takedown is attributed to the moderator",
     actioned?.hidden_by === moderator.id, String(actioned?.hidden_by));
-  check("the actioned pebble is dark to a stranger",
-    !(await seesPebble(s, reportedId)));
+  check("the actioned moment's link is dark to a stranger",
+    !(await opensByLink(s, reportedId)));
   check("the owner still sees their actioned pebble",
     await seesPebble(o, reportedId));
 } catch (err) {

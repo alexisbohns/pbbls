@@ -1,41 +1,36 @@
 #!/usr/bin/env -S deno run --allow-env --allow-net
 /**
- * Acceptance test for privacy grades (M51) — runs against the REMOTE project.
+ * Acceptance test for who sees a moment (M51, M72) — runs against the REMOTE
+ * project.
  *
- * The visibility contract crosses every surface: the same `pebbles_select`
- * policy answers web, iOS and Android, and `get_shared_pebble` answers
- * anonymous visitors. No single app's test suite can prove the matrix, so
- * this exercises it against the real database and edge functions:
+ * The audience contract crosses every surface: the same policies and
+ * projections answer web, iOS, Android and anonymous visitors. No single app's
+ * test suite can prove the matrix, so this exercises it against the real
+ * database and edge functions. Readers: the owner, a connection who gets named,
+ * another connection, a stranger, a blocked person, anon.
  *
- *   1. Defaults — a payload without a grade lands 'secret' (column default and
- *      the complete_pebble coalesce both flipped from 'private').
- *   2. CHECK — an invalid grade is unrepresentable.
- *   3. Read matrix — owner sees all grades; a mutual connection sees
- *      'private' + 'public' but never 'secret'; a stranger sees 'public'
- *      only; anon sees nothing through the table.
- *   4. Enrichment fence — a connection reads the pebble row and its moment's
- *      name (through web's connection reader) but none of the enrichments;
- *      v_moments_full shows them the moment with no pebble body.
- *   5. Writes stay owner-only — a viewer cannot re-grade someone else's
- *      pebble.
- *   6. get_shared_pebble — anon gets the projection for 'public' (no user_id,
- *      whole-second UTC happened_at, the derived glyph with render_svg null
- *      since the moments split, D6); 'secret', 'private' and unknown ids are
- *      all indistinguishably null.
- *   7. Block severance (#834) — once the owner removes the friend with a
- *      block, neither party reads the other's public pebbles while signed in
- *      (both directions), a stranger still does, and the invite preview of
- *      the blocker's token goes dark for the blocked user only: 'expired',
- *      the same shape as a real expiry, while the reverse direction, a
- *      stranger and an anonymous visitor still see the live card. Accept is
- *      refused as invite_expired in both directions, and the helper behind
- *      the predicate is not callable as an RPC.
- *   8. Moment audiences, read path (#1849) — `visibility` is carried to
- *      moments.audience on a first completion and on an edit;
- *      list_shared_moments and get_shared_moment return nothing of the pebble;
- *      the owner cannot write the audience directly; deleting the pebble
- *      returns the moment to secret. The 'people' level and shared photos have
- *      no client writer yet, so verify-rls-denial.ts proves them locally.
+ *   1. Defaults — a payload without a grade lands 'secret'; an invalid grade is
+ *      unrepresentable.
+ *   2. Rows are the owner's — nobody else reads pebbles, moments, snaps,
+ *      moment_audience, v_moments_full or the enrichments, whatever the level.
+ *   3. Writes stay owner-only.
+ *   4. The older builds' path — `visibility` is carried to moments.audience on
+ *      a first completion and on an edit; deleting the pebble withdraws.
+ *   5. The projections — list_shared_moments and get_shared_moment return
+ *      nothing of the pebble; get_shared_pebble is gone.
+ *   6. set_moment_audience — every level against every reader, the refusals
+ *      (nothing written), an older build's unchanged 'private' on a moment
+ *      shared with named people, a bare moment, reporting by the named person.
+ *   7. Block severance (#834) — a removal with a block closes the list for
+ *      both, drops the named rows, and leaves the public link open. The invite
+ *      preview of the blocker's token goes dark for the blocked user only:
+ *      'expired', the same shape as a real expiry, while the reverse direction,
+ *      a stranger and an anonymous visitor still see the live card. Accept is
+ *      refused as invite_expired in both directions, and the helper behind the
+ *      predicate is not callable as an RPC.
+ *
+ * Shared photos cannot be turned on yet (part 4): verify-rls-denial.ts proves
+ * their projection on the local stack.
  *
  * Run:
  *   SUPABASE_URL=... SUPABASE_ANON_KEY=... \
@@ -119,15 +114,18 @@ async function createPebble(
 
 let owner: TestUser | null = null;
 let friend: TestUser | null = null;
+let other: TestUser | null = null;
 let stranger: TestUser | null = null;
 
 try {
   owner = await signUp("owner");
   friend = await signUp("friend");
+  other = await signUp("other");
   stranger = await signUp("stranger");
-  console.log(`owner=${owner.id} friend=${friend.id} stranger=${stranger.id}\n`);
+  console.log(`owner=${owner.id} friend=${friend.id} other=${other.id} stranger=${stranger.id}\n`);
   const o = owner.client;
   const f = friend.client;
+  const x = other.client;
   const s = stranger.client;
   // A session-less client: exactly what the /p/[id] page holds for a visitor.
   const anon = createClient(SUPABASE_URL!, ANON_KEY!, { auth: { persistSession: false } });
@@ -143,13 +141,24 @@ try {
   }
 
   // ---------------------------------------------------------------------------
-  // 0. owner↔friend become a mutual connection through the real M49 path.
+  // 0. owner↔friend and owner↔other become mutual connections through the real
+  //    M49 path.
   // ---------------------------------------------------------------------------
   const { data: invite, error: inviteErr } = await o.rpc("create_connection_invite");
   const token = (invite as { token?: string } | null)?.token;
   if (inviteErr || !token) throw new Error(`create_connection_invite: ${inviteErr?.message}`);
   const { error: acceptErr } = await f.rpc("accept_connection_invite", { p_token: token });
   if (acceptErr) throw new Error(`accept_connection_invite: ${acceptErr.message}`);
+  const { error: otherAcceptErr } = await x.rpc("accept_connection_invite", { p_token: token });
+  if (otherAcceptErr) throw new Error(`accept_connection_invite (other): ${otherAcceptErr.message}`);
+  const connectionOf = async (client: SupabaseClient, label: string) => {
+    const { data } = await client.rpc("get_connections");
+    const id = (data as { connection_id?: string }[] | null)?.[0]?.connection_id;
+    if (!id) throw new Error(`get_connections (${label}): no connection`);
+    return id;
+  };
+  const sharedConnectionId = await connectionOf(f, "friend");
+  const otherConnectionId = await connectionOf(x, "other");
 
   // ---------------------------------------------------------------------------
   // 1. Three pebbles, one per grade. The 'secret' one sends NO visibility key
@@ -205,72 +214,42 @@ try {
     badGradeErr ? `stored=${afterBadGrade?.visibility}` : "update succeeded");
 
   // ---------------------------------------------------------------------------
-  // 2. The read matrix over the pebbles table.
+  // 2. Rows are the owner's. A row policy cannot hide a column, so nobody else
+  //    reads one, whatever the level.
   // ---------------------------------------------------------------------------
   const gradeOf = (rows: { id: string }[] | null, id: string) =>
     (rows ?? []).some((r) => r.id === id);
+  const momentIds = [secret.momentId, priv.momentId, pub.momentId];
+  const pebbleIds = [secretId, privateId, publicId];
 
-  // Membership, not a row count: the public arm also returns other users'
-  // public rows, so a count breaks when a parallel run seeds one.
   const { data: ownRows } = await o.from("pebbles").select("id");
-  check("owner sees all three grades",
-    [secretId, privateId, publicId].every((id) => gradeOf(ownRows, id)),
-    JSON.stringify(ownRows));
+  check("owner sees all three grades", pebbleIds.every((id) => gradeOf(ownRows, id)), JSON.stringify(ownRows));
+  const { data: ownFull } = await o
+    .from("v_moments_full").select("id, audience, audience_connection_ids, photos_shared").in("id", momentIds);
+  check("v_moments_full gives the owner the audience of each",
+    ownFull?.length === 3 && ownFull.every((m) =>
+      m.photos_shared === false && Array.isArray(m.audience_connection_ids) && m.audience_connection_ids.length === 0) &&
+      ownFull.find((m) => m.id === priv.momentId)?.audience === "connections",
+    JSON.stringify(ownFull));
 
-  const { data: friendRows } = await f.from("pebbles").select("id");
-  check("connection sees the private pebble", gradeOf(friendRows, privateId));
-  check("connection sees the public pebble", gradeOf(friendRows, publicId));
-  check("connection never sees the secret pebble", !gradeOf(friendRows, secretId),
-    JSON.stringify(friendRows));
-
-  const { data: strangerRows } = await s.from("pebbles").select("id");
-  check("stranger sees the public pebble", gradeOf(strangerRows, publicId));
-  check("stranger sees neither secret nor private",
-    !gradeOf(strangerRows, secretId) && !gradeOf(strangerRows, privateId),
-    JSON.stringify(strangerRows));
-
-  const { data: anonRows, error: anonErr } = await anon.from("pebbles").select("id");
-  check("anon reads nothing through the table (grant revoked)",
-    !!anonErr || (anonRows ?? []).length === 0,
-    JSON.stringify(anonRows));
-
-  // ---------------------------------------------------------------------------
-  // 3. Enrichment fence: the connection gets the row, never the trimmings.
-  // ---------------------------------------------------------------------------
-  // The select is web's listConnectionSharedPebbles, verbatim, so the fence
-  // and the reader web ships are proven together. The private pebble was
-  // seeded with a card, a soul and a snap, so the empty reads are not vacuous.
-  const { data: sharedRow } = await f
-    .from("pebbles")
-    .select(
-      "id, visibility, intensity, positiveness, emotion:emotions(id, slug, name, color), moment:moments!inner(name, happened_at), glyph",
-    )
-    .eq("id", privateId).maybeSingle();
-  check("a connection reads the shared pebble with its moment's name (web's connection reader)",
-    !!sharedRow && (sharedRow.moment as { name?: string } | null)?.name === `private ${runId}`,
-    JSON.stringify(sharedRow));
-  const [{ data: cards }, { data: souls }, { data: snaps }] = await Promise.all([
-    f.from("pebble_cards").select("id").eq("pebble_id", privateId),
-    f.from("pebble_souls").select("soul_id").eq("pebble_id", privateId),
-    f.from("snaps").select("id").eq("moment_id", priv.momentId),
-  ]);
-  check("…with no enrichments (cards/souls/snaps RLS stays owner-only)",
-    (cards ?? []).length === 0 && (souls ?? []).length === 0 && (snaps ?? []).length === 0,
-    JSON.stringify({ cards, souls, snaps }));
-
-  // The split's reader: the moment opens to the connection (moments_select
-  // follows the readable pebble), but `pebble` is the CALLER's pebble on it —
-  // the sharer's cards, souls and grade never ride along.
-  const { data: momentRow } = await f
-    .from("v_moments_full").select("id, name, pebble, snaps")
-    .eq("id", priv.momentId).maybeSingle();
-  check("v_moments_full shows the connection the moment with no pebble body and no snaps",
-    momentRow?.name === `private ${runId}` && momentRow?.pebble === null &&
-      (momentRow?.snaps as unknown[])?.length === 0,
-    JSON.stringify(momentRow));
+  // The private pebble was seeded with a card, a soul and a snap, so the empty
+  // enrichment reads are not vacuous.
+  for (const [who, client] of [["a connection", f], ["a stranger", s], ["anon", anon]] as const) {
+    const reads = await Promise.all([
+      client.from("pebbles").select("id").in("id", pebbleIds),
+      client.from("moments").select("id").in("id", momentIds),
+      client.from("v_moments_full").select("id").in("id", momentIds),
+      client.from("snaps").select("id").in("moment_id", momentIds),
+      client.from("pebble_cards").select("id").eq("pebble_id", privateId),
+      client.from("pebble_souls").select("soul_id").eq("pebble_id", privateId),
+    ]);
+    check(`${who} reads no row of someone else's moments or pebbles`,
+      reads.every((r) => (r.data ?? []).length === 0 && (r.error === null || who === "anon")),
+      JSON.stringify(reads.map((r) => r.error?.message ?? r.data)));
+  }
 
   // ---------------------------------------------------------------------------
-  // 4. Reading is not writing: a viewer cannot re-grade someone else's pebble.
+  // 3. Reading is not writing: a viewer cannot re-grade someone else's pebble.
   // ---------------------------------------------------------------------------
   await f.from("pebbles").update({ visibility: "public" }).eq("id", secretId);
   await s.from("pebbles").update({ visibility: "secret" }).eq("id", publicId);
@@ -282,45 +261,13 @@ try {
     JSON.stringify(afterWrites));
 
   // ---------------------------------------------------------------------------
-  // 5. get_shared_pebble: the anonymous share-by-link projection.
+  // 4. get_shared_pebble is gone: it gave the emotion away.
   // ---------------------------------------------------------------------------
-  const { data: shared, error: sharedErr } = await anon.rpc("get_shared_pebble", {
-    p_pebble_id: publicId,
-  });
-  const sharedObj = shared as Record<string, unknown> | null;
-  check("anon resolves a public pebble by link", !sharedErr && !!sharedObj, sharedErr?.message);
-  check("projection carries name + emotion + palette",
-    sharedObj?.name === `public ${runId}` &&
-    typeof (sharedObj?.emotion as Record<string, unknown>)?.color === "string" &&
-    typeof (sharedObj?.emotion as Record<string, unknown>)?.primary_color === "string",
-    JSON.stringify(sharedObj));
-  // D5/D6: the glyph is derived (here from the domain default) and render_svg
-  // is an explicit null until the web share page reads glyph.
-  check("projection carries the derived glyph and a null render_svg",
-    (sharedObj?.glyph as Record<string, unknown> | null)?.id === domain.default_glyph_id &&
-      sharedObj?.render_svg === null,
-    JSON.stringify({ glyph: sharedObj?.glyph, render_svg: sharedObj?.render_svg }));
-  check("projection never leaks user_id", sharedObj !== null && !("user_id" in sharedObj));
-  check("happened_at is whole-second UTC (standing timestamp rule)",
-    sharedObj?.happened_at === happenedAt, `${sharedObj?.happened_at}`);
-
-  for (const [label, id] of [
-    ["secret", secretId],
-    ["private", privateId],
-    ["unknown", crypto.randomUUID()],
-  ] as const) {
-    const { data: hidden, error: hiddenErr } = await anon.rpc("get_shared_pebble", {
-      p_pebble_id: id,
-    });
-    check(`a ${label} id is indistinguishably null`, !hiddenErr && hidden === null,
-      hiddenErr?.message ?? JSON.stringify(hidden));
-  }
-
-  const { data: authShared } = await f.rpc("get_shared_pebble", { p_pebble_id: publicId });
-  check("the link also resolves for signed-in visitors", !!authShared);
+  const { error: goneErr } = await anon.rpc("get_shared_pebble", { p_pebble_id: publicId });
+  check("get_shared_pebble no longer exists", goneErr?.code === "PGRST202", goneErr?.message ?? "answered");
 
   // ---------------------------------------------------------------------------
-  // 5b. Moment audiences: the read path (#1849).
+  // 5. The projections, and the older builds' `visibility` (#1849).
   // ---------------------------------------------------------------------------
   const audienceOf = async (momentId: string) => {
     const { data } = await o.from("moments").select("audience").eq("id", momentId).maybeSingle();
@@ -331,9 +278,6 @@ try {
       await audienceOf(priv.momentId) === "connections" &&
       await audienceOf(pub.momentId) === "public");
 
-  const { data: friendConns } = await f.rpc("get_connections");
-  const sharedConnectionId = (friendConns as { connection_id?: string }[] | null)?.[0]?.connection_id;
-  if (!sharedConnectionId) throw new Error("get_connections (friend): no connection");
   type SharedMoment = Record<string, unknown> & { id: string; happened_at: string };
   const listShared = async (args: Record<string, unknown> = {}) => {
     const { data, error } = await f.rpc("list_shared_moments", { p_connection_id: sharedConnectionId, ...args });
@@ -404,45 +348,152 @@ try {
     !deleteErr && await audienceOf(edited.momentId) === "secret", deleteErr?.message);
 
   // ---------------------------------------------------------------------------
-  // 6. Block severance (#834). The friend publishes a pebble of their own so
-  //    the reverse direction has something to lose, then the owner removes the
+  // 6. set_moment_audience: every level against every reader.
+  // ---------------------------------------------------------------------------
+  type Level = { audience: string; ids?: string[] };
+  const setAudience = (client: SupabaseClient, momentId: string, level: Level, extra: Record<string, unknown> = {}) =>
+    client.rpc("set_moment_audience", {
+      p_moment_id: momentId, p_audience: level.audience, p_connection_ids: level.ids ?? null, ...extra,
+    });
+  const state = async (momentId: string) => {
+    const { data } = await o
+      .from("v_moments_full").select("audience, audience_connection_ids, photos_shared, pebble").eq("id", momentId).single();
+    return {
+      audience: data?.audience as string | undefined,
+      ids: ((data?.audience_connection_ids ?? []) as string[]).slice().sort(),
+      visibility: (data?.pebble as { visibility?: string } | null)?.visibility,
+    };
+  };
+  const sharedAs = async (client: SupabaseClient, connection: string, momentId: string) => {
+    const { data, error } = await client.rpc("list_shared_moments", { p_connection_id: connection });
+    if (error) throw new Error(`list_shared_moments: ${error.message}`);
+    return (data as SharedMoment[]).find((m) => m.id === momentId)?.shared_as ?? null;
+  };
+  const linkOpens = async (client: SupabaseClient, momentId: string) => {
+    const { data, error } = await client.rpc("get_shared_moment", { p_id: momentId });
+    if (error) throw new Error(`get_shared_moment: ${error.message}`);
+    return data !== null;
+  };
+
+  const aud = await createPebble(o, { name: `audience ${runId}`, happened_at: happenedAt }, base);
+  const both = [sharedConnectionId, otherConnectionId].sort();
+  for (const [label, level, want] of [
+    ["people: the friend", { audience: "people", ids: [sharedConnectionId] }, { f: "you", x: null, link: false, vis: "private" }],
+    ["people: both, one id twice", { audience: "people", ids: [...both, sharedConnectionId] }, { f: "you", x: "you", link: false, vis: "private" }],
+    ["people: the other instead", { audience: "people", ids: [otherConnectionId] }, { f: null, x: "you", link: false, vis: "private" }],
+    ["connections", { audience: "connections" }, { f: "connections", x: "connections", link: false, vis: "private" }],
+    ["public", { audience: "public", ids: [] }, { f: "public", x: "public", link: true, vis: "public" }],
+    ["secret", { audience: "secret" }, { f: null, x: null, link: false, vis: "secret" }],
+  ] as [string, Level, { f: string | null; x: string | null; link: boolean; vis: string }][]) {
+    const { error } = await setAudience(o, aud.momentId, level);
+    const [st, forF, forX, forAnon, forS] = await Promise.all([
+      state(aud.momentId),
+      sharedAs(f, sharedConnectionId, aud.momentId),
+      sharedAs(x, otherConnectionId, aud.momentId),
+      linkOpens(anon, aud.momentId),
+      linkOpens(s, aud.momentId),
+    ]);
+    const ids = level.audience === "people" ? [...new Set(level.ids)].sort() : [];
+    check(`set ${label}: stored whole, and older builds read '${want.vis}'`,
+      !error && st.audience === level.audience && st.ids.join() === ids.join() && st.visibility === want.vis,
+      error?.message ?? JSON.stringify(st));
+    check(`set ${label}: each reader sees exactly their share`,
+      forF === want.f && forX === want.x && forAnon === want.link && forS === want.link,
+      JSON.stringify({ forF, forX, forAnon, forS }));
+  }
+
+  // The refusals, each against a moment shared with the friend: nothing moves.
+  await setAudience(o, aud.momentId, { audience: "people", ids: [sharedConnectionId] });
+  const strangerConnection = crypto.randomUUID();
+  for (const [label, client, level, extra, slug] of [
+    ["someone else's moment", f, { audience: "public" }, {}, "moment_not_found"],
+    ["an unknown level", o, { audience: "private" }, {}, "invalid_audience"],
+    ["people with nobody", o, { audience: "people", ids: [] }, {}, "audience_needs_people"],
+    ["names with another level", o, { audience: "connections", ids: [sharedConnectionId] }, {}, "invalid_payload"],
+    ["an id that is not a connection", o, { audience: "people", ids: [otherConnectionId, strangerConnection] }, {}, "connection_not_found"],
+    ["sharing the photo", o, { audience: "connections" }, { p_share_photos: true }, "photos_not_available"],
+  ] as [string, SupabaseClient, Level, Record<string, unknown>, string][]) {
+    const { error } = await setAudience(client, aud.momentId, level, extra);
+    const st = await state(aud.momentId);
+    check(`refused: ${label} (${slug}), and nothing is written`,
+      !!error?.message.includes(slug) && st.audience === "people" && st.ids.join() === sharedConnectionId,
+      `${error?.message ?? "accepted"} ${JSON.stringify(st)}`);
+  }
+  const { error: anonSetErr } = await setAudience(anon, aud.momentId, { audience: "public" });
+  check("anon cannot call set_moment_audience", anonSetErr?.code === "42501", anonSetErr?.message ?? "accepted");
+
+  // Who was picked is the owner's to know, and the named person can report.
+  const [{ data: ownNames }, { data: friendNames }] = await Promise.all([
+    o.from("moment_audience").select("connection_id").eq("moment_id", aud.momentId),
+    f.from("moment_audience").select("connection_id").eq("moment_id", aud.momentId),
+  ]);
+  check("the named person does not read who was picked",
+    ownNames?.length === 1 && (friendNames ?? []).length === 0, JSON.stringify({ ownNames, friendNames }));
+  for (const [kind, id] of [["moment", aud.momentId], ["pebble", aud.pebbleId]] as const) {
+    const report = (client: SupabaseClient) =>
+      client.rpc("report_content", { p_target_kind: kind, p_target_id: id, p_reason: "spam" });
+    const { error: namedErr } = await report(f);
+    const { error: otherErr } = await report(x);
+    check(`by ${kind} id: the named person can report it, another connection gets not_found`,
+      !namedErr && !!otherErr?.message.includes("not_found"), `${namedErr?.message} / ${otherErr?.message}`);
+  }
+
+  // An installed build saves an edit with the 'private' it was shown.
+  const { error: staleErr } = await o.rpc("complete_pebble", {
+    payload: { moment_id: aud.momentId, visibility: "private", intensity: 3 },
+  });
+  const afterStale = await state(aud.momentId);
+  check("an older build's unchanged 'private' leaves people on people",
+    !staleErr && afterStale.audience === "people" && afterStale.ids.join() === sharedConnectionId,
+    staleErr?.message ?? JSON.stringify(afterStale));
+
+  // A moment with no pebble is shared like any other, and a pebble added later
+  // without `visibility` keeps the level.
+  const { data: bareData, error: bareErr } = await o.rpc("save_moment", {
+    payload: { name: `bare ${runId}`, happened_at: happenedAt },
+  });
+  if (bareErr || typeof bareData !== "string") throw new Error(`save_moment (bare): ${bareErr?.message}`);
+  const { error: bareSetErr } = await setAudience(o, bareData, { audience: "people", ids: [sharedConnectionId] });
+  check("a bare moment is shared with a named person",
+    !bareSetErr && await sharedAs(f, sharedConnectionId, bareData) === "you", bareSetErr?.message);
+  const { error: completeBareErr } = await o.rpc("complete_pebble", { payload: { ...base, moment_id: bareData } });
+  const completed = await state(bareData);
+  check("completing it without visibility keeps the names",
+    !completeBareErr && completed.audience === "people" && completed.visibility === "private" &&
+      completed.ids.join() === sharedConnectionId,
+    completeBareErr?.message ?? JSON.stringify(completed));
+
+  // ---------------------------------------------------------------------------
+  // 7. Block severance (#834). The friend shares a moment of their own so the
+  //    reverse direction has something to lose, then the owner removes the
   //    friend WITH a block through the real path. Blocks are directed rows
   //    (owner → friend); the read paths honour them in both directions.
   // ---------------------------------------------------------------------------
-  const { pebbleId: friendPublicId } = await createPebble(
+  const friendPublic = await createPebble(
     f, { name: `friend public ${runId}`, happened_at: happenedAt }, { ...base, visibility: "public" },
   );
-  const { data: ownerBefore } = await o.from("pebbles").select("id");
-  check("before the block, the owner reads the friend's public pebble",
-    gradeOf(ownerBefore, friendPublicId), JSON.stringify(ownerBefore));
+  check("before the block, the owner lists the friend's public moment",
+    await sharedAs(o, sharedConnectionId, friendPublic.momentId) === "public");
 
-  const { data: connections, error: connErr } = await o.rpc("get_connections");
-  const connectionId = (connections as { connection_id?: string }[] | null)?.[0]?.connection_id;
-  if (connErr || !connectionId) throw new Error(`get_connections: ${connErr?.message}`);
   const { error: blockErr } = await o.rpc("remove_connection", {
-    p_connection_id: connectionId,
+    p_connection_id: sharedConnectionId,
     p_block: true,
   });
   if (blockErr) throw new Error(`remove_connection(p_block): ${blockErr.message}`);
 
-  const { data: blockedRows } = await f.from("pebbles").select("id");
-  check("the blocked user no longer reads the blocker's public pebble",
-    !gradeOf(blockedRows, publicId), JSON.stringify(blockedRows));
-  check("…nor the private one",
-    !gradeOf(blockedRows, privateId), JSON.stringify(blockedRows));
-  const { error: blockedListErr } = await f.rpc("list_shared_moments", { p_connection_id: sharedConnectionId });
-  check("…and the connection's list is gone", !!blockedListErr?.message.includes("not_found"), blockedListErr?.message);
-  check("…and still reads their own",
-    gradeOf(blockedRows, friendPublicId), JSON.stringify(blockedRows));
-
-  const { data: blockerRows } = await o.from("pebbles").select("id");
-  check("the blocker no longer reads the blocked user's public pebble (both directions)",
-    !gradeOf(blockerRows, friendPublicId), JSON.stringify(blockerRows));
-  // Membership, not a row count: the public arm returns every other user's
-  // public rows too, so a count breaks on real content or a parallel run.
-  check("…and still reads all three of their own",
-    [secretId, privateId, publicId].every((id) => gradeOf(blockerRows, id)),
-    JSON.stringify(blockerRows));
+  for (const [who, client] of [["the blocked user", f], ["the blocker", o]] as const) {
+    const { error } = await client.rpc("list_shared_moments", { p_connection_id: sharedConnectionId });
+    check(`${who} no longer lists the other's moments`, !!error?.message.includes("not_found"), error?.message ?? "listed");
+  }
+  const severed = await state(aud.momentId);
+  check("the named rows go with the connection; the level stays people, for nobody",
+    severed.audience === "people" && severed.ids.length === 0, JSON.stringify(severed));
+  check("the other connection keeps the connections moments",
+    await sharedAs(x, otherConnectionId, priv.momentId) === "connections");
+  check("a public link still opens for the blocked user, as it does signed out",
+    await linkOpens(f, pub.momentId) && await linkOpens(anon, pub.momentId));
+  const { data: blockedOwn } = await f.from("pebbles").select("id");
+  check("each still reads their own", gradeOf(blockedOwn, friendPublic.pebbleId), JSON.stringify(blockedOwn));
 
   // The helper behind the predicate lives in a schema PostgREST does not
   // serve. Exposed, it would answer "has this person blocked me" directly.
@@ -451,11 +502,6 @@ try {
   });
   check("the block predicate is not callable as an RPC (no direct oracle)",
     !!oracleErr && oracle === null, oracleErr?.message ?? JSON.stringify(oracle));
-
-  const { data: strangerAfter } = await s.from("pebbles").select("id");
-  check("a stranger still reads both public pebbles (the block is pairwise)",
-    gradeOf(strangerAfter, publicId) && gradeOf(strangerAfter, friendPublicId),
-    JSON.stringify(strangerAfter));
 
   // The owner's invite token from step 0 is still live (multi-use).
   type Preview = { status?: string; inviter?: unknown };
@@ -500,6 +546,7 @@ try {
   for (const [user, label] of [
     [owner, "owner"],
     [friend, "friend"],
+    [other, "other"],
     [stranger, "stranger"],
   ] as const) {
     if (!user) continue;
