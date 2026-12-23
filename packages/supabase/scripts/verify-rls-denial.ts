@@ -792,8 +792,9 @@ async function probeMomentOwnership(b: TestUser) {
 // moment audiences: who sees the moment, level by level (#1849)
 // ---------------------------------------------------------------------------
 // Runs here, on the superuser connection, because no client can write 'people'
-// or photos_shared yet. C is A's connection, B a stranger, D blocked by A. Each
-// closed case has an open twin, so an empty list is never the only evidence.
+// or photos_shared yet. C is A's connection, D blocked by A, and B a stranger
+// signed up for this probe: the function probes made the usual one accept A's
+// invite. Each closed case has an open twin, so an empty list is never the only evidence.
 
 async function probeMomentAudience(a: TestUser, b: TestUser, c: TestUser, d: TestUser) {
   const moment = ctx.get("moment");
@@ -810,6 +811,10 @@ async function probeMomentAudience(a: TestUser, b: TestUser, c: TestUser, d: Tes
     if (r.error) throw new Error(`list_shared_moments (connection): ${r.error.message}`);
     return (Array.isArray(r.data) ? r.data : []).filter(isObject).find((m) => m.id === moment);
   };
+  check(
+    "moment audiences: the stranger has no connection",
+    (await sql(`select count(*) from public.connections where ${literal(b.id)} in (user_a, user_b)`)) === "0",
+  );
   // can_read_moment and moment_audience_includes, asked as each user.
   const asks = async (fn: string, u: TestUser) =>
     (await sql(
@@ -1114,7 +1119,7 @@ try {
     await probeMomentOwnership(b);
     await probeVoiceStorage(a, [...actors, { label: "connection", client: c.client }], c);
     // Last: it ends by removing C's connection.
-    await probeMomentAudience(a, b, c, d);
+    await probeMomentAudience(a, await signUp("e"), c, d);
     if (unwitnessed.length > 0) {
       console.log(`Unwitnessed (no seedable row; only the blanket read is probed): ${unwitnessed.join(", ")}`);
     }

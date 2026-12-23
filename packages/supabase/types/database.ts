@@ -2445,6 +2445,7 @@ export type Database = {
         Returns: {
           color_world: string
           created_at: string
+          default_share_photos: boolean | null
           display_name: string
           glyph_id: string | null
           handle: string | null
