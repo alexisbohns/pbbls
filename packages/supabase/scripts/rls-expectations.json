@@ -1229,12 +1229,26 @@
       },
       "note": "The one definition of who may see a moment; answers about the caller only; not exposed."
     },
+    "private.can_read_shared_photo": {
+      "kind": "internal",
+      "args": {
+        "p_name": "$voice_path"
+      },
+      "note": "Storage policy helper (pebbles-media): answers about the caller only; not exposed."
+    },
     "private.is_blocked_with": {
       "kind": "internal",
       "args": {
         "p_other": "$A"
       },
       "note": "Block test inside can_read_moment and the public profile; private schema is not exposed by PostgREST."
+    },
+    "private.is_reported_photo": {
+      "kind": "internal",
+      "args": {
+        "p_name": "$voice_path"
+      },
+      "note": "Storage policy helper (pebbles-media): false for anyone but an admin; not exposed."
     },
     "private.moment_audience_includes": {
       "kind": "internal",

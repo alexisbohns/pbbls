@@ -2290,3 +2290,22 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** A public feed or public moments on a profile needs its own projection and its own decision.
 - **Supersedes / Superseded-by:** none.
 - **Refs:** #1849, `packages/supabase/supabase/migrations/20261224090000_moment_audiences_close.sql`.
+
+## 2026-12-23 — Shared photos open to the people the moment is shared with; policy 1.7.0 and terms 1.3.0 say so (#1849)
+
+- **Status:** taken
+- **Scope:** db, admin, legal, webapp, ios, android
+- **Context:** Photos were readable by their owner alone, and the privacy policy promised it. M72 lets the owner share a moment with its photos.
+- **Decision:**
+  - A storage read policy on `pebbles-media` asks `private.can_read_shared_photo`: the moment shares its photos, its level is `people` or `connections`, and `private.can_read_moment` holds. `public` is refused by `set_moment_audience` until a route can serve the file without its owner's id.
+  - `save_moment` makes a moment's photos private again whenever its set of snaps changes.
+  - An admin can open the photos a report names, through a second policy on the report's snapshot, open or resolved. No other photo.
+  - Policy 1.7.0 and terms 1.3.0 change together. The terms also stop saying that public content is visible to every Pebbles user.
+- **Why:** The yes was given for one photo, so the next one needs its own. Reading the snapshot keeps the evidence when the owner unshares after a report. Both documents move in one release because every bump asks everyone again.
+- **Consequences:**
+  - Everyone is asked to accept both documents once, on web at the deploy and on the phones at their next update.
+  - A signed URL outlives a withdrawn share, so another person's photo is signed for five minutes and stays out of the one-hour cache.
+  - The Play form and the iOS manifest do not change: Play does not count a transfer the user starts as sharing, and photos are already declared as collected.
+  - An owner who deletes the photo deletes the evidence: the report keeps the path, not the file.
+- **Supersedes / Superseded-by:** Supersedes "only you can see them" in the 2026-11-07 entry's policy wording for photos. Voice notes keep it.
+- **Refs:** #1849, `packages/supabase/supabase/migrations/20261225090000_moment_audiences_photos.sql`, `docs/superpowers/specs/2026-12-22-moment-audiences-design.md`.

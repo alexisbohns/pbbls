@@ -783,11 +783,11 @@ try {
   check("queue shows live content beside the snapshot",
     (queuedPebble?.target_live as { description?: string } | null)?.description === "innocent now",
     JSON.stringify(queuedPebble?.target_live));
-  // A moment has no visibility of its own: the queue reports the widest of its
-  // pebbles' and the moderation flag, which is what a moderator decides on.
-  check("queue's live moment carries hidden=false and the widest pebble visibility",
-    (queuedPebble?.target_live as { hidden?: boolean; visibility?: string } | null)?.hidden === false &&
-      (queuedPebble?.target_live as { visibility?: string } | null)?.visibility === "public",
+  // Who the moment is shared with and the moderation flag are what a moderator
+  // decides on.
+  check("queue's live moment carries hidden=false and the moment's audience",
+    (queuedPebble?.target_live as { hidden?: boolean; audience?: string } | null)?.hidden === false &&
+      (queuedPebble?.target_live as { audience?: string } | null)?.audience === "public",
     JSON.stringify(queuedPebble?.target_live));
   check("queue counts open reports per target",
     Number(queuedPebble?.open_reports_against_target) === 1,
