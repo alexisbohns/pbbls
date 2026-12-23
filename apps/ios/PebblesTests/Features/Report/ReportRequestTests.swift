@@ -21,6 +21,13 @@ struct ReportRequestTests {
             #"{"p_reason":"hate","p_target_id":"6F1C2A4E-8A39-4B52-9A0E-3F1D2C4B5A69","p_target_kind":"glyph"}"#)
     }
 
+    @Test func aMomentGoesThroughReportContent() throws {
+        let request = ReportRequest.make(target: .moment(id), reason: .hate, detail: nil, removeAndBlock: true)
+        guard case .content(let params) = request else { Issue.record("expected report_content"); return }
+        #expect(try json(params) ==
+            #"{"p_reason":"hate","p_target_id":"6F1C2A4E-8A39-4B52-9A0E-3F1D2C4B5A69","p_target_kind":"moment"}"#)
+    }
+
     @Test func aConnectionCarriesTheBlockFlag() throws {
         let request = ReportRequest.make(
             target: .connection(id: id, name: "Ana"), reason: .harassment, detail: "rude", removeAndBlock: true)

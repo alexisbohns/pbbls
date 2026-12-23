@@ -6,6 +6,7 @@ import os
 /// removing with a block also stops the peer re-entering through a live invite.
 struct ConnectionsListView: View {
     @Environment(ConnectionsService.self) private var connections
+    @Environment(TabNavigation.self) private var nav
 
     @State private var rows: [Connection] = []
     @State private var isLoading = true
@@ -94,7 +95,10 @@ struct ConnectionsListView: View {
         } else {
             List {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                    ConnectionRow(connection: row)
+                    Button { nav.people.append(.connection(row.connectionId)) } label: {
+                        ConnectionRow(connection: row)
+                    }
+                        .buttonStyle(.plain)
                         .pebblesListRow(position: pebblesRowPosition(index: index, count: rows.count))
                         .pebblesContextMenu([
                             PebblesMenuItem(title: "Report", icon: .circleDotExclamation) {
@@ -147,19 +151,7 @@ private struct ConnectionRow: View {
 
     var body: some View {
         HStack(spacing: Spacing.sm) {
-            Group {
-                if let glyph = connection.peer.glyph {
-                    GlyphThumbnail(
-                        strokes: glyph.strokes,
-                        side: 28,
-                        strokeColor: Color.pebbles.primary
-                    )
-                } else {
-                    PbblsGlyphView(.person, .row, style: AnyShapeStyle(Color.pebbles.onSurfaceVariant))
-                }
-            }
-            .frame(width: 32, height: 32)
-            .accessibilityHidden(true)
+            PeerGlyphView(glyph: connection.peer.glyph, side: 32)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(connection.peer.displayName ?? String(localized: "Someone"))
@@ -173,5 +165,6 @@ private struct ConnectionRow: View {
             Spacer(minLength: 0)
         }
         .padding(.vertical, 2)
+        .contentShape(Rectangle())
     }
 }

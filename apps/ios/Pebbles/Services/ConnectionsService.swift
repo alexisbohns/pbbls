@@ -75,6 +75,15 @@ final class ConnectionsService {
             .value
     }
 
+    /// One page of what a connection shares with the caller, newest first,
+    /// after `last` or from the top. A connection that is gone → `not_found`.
+    func sharedMoments(connectionId: UUID, after last: SharedMoment? = nil) async throws -> SharedMomentsPage {
+        try await supabase.client
+            .rpc("list_shared_moments", params: SharedMomentsParams(connectionId: connectionId, after: last))
+            .execute()
+            .value
+    }
+
     /// Best-effort refresh used by incidental callers; failures are logged and
     /// swallowed rather than surfaced.
     func refreshIgnoringFailure() async -> [Connection] {
@@ -97,6 +106,27 @@ private struct CreateInviteParams: Encodable {
 
     enum CodingKeys: String, CodingKey {
         case pRotate = "p_rotate"
+    }
+}
+
+/// The cursor is the last item shown, at whole seconds as the server sorts it.
+struct SharedMomentsParams: Encodable {
+    let pConnectionId: String
+    let pBefore: String?
+    let pBeforeId: String?
+    let pLimit = SharedMomentsPage.size
+
+    init(connectionId: UUID, after last: SharedMoment?) {
+        pConnectionId = connectionId.uuidString.lowercased()
+        pBefore = last.map { ISO8601Flexible.string(from: $0.happenedAt) }
+        pBeforeId = last?.id.uuidString.lowercased()
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case pConnectionId = "p_connection_id"
+        case pBefore = "p_before"
+        case pBeforeId = "p_before_id"
+        case pLimit = "p_limit"
     }
 }
 

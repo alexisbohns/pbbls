@@ -58,6 +58,7 @@ struct ReportModelsTests {
         #expect(ReportTarget.connection(id: UUID(), name: "Ana").offersBlock)
         #expect(!ReportTarget.invite(token: "t", name: "Ana").offersBlock)
         #expect(!ReportTarget.glyph(UUID()).offersBlock)
+        #expect(!ReportTarget.moment(UUID()).offersBlock)
     }
 
     @Test func titlesNameThePersonWhenKnown() {
@@ -65,5 +66,6 @@ struct ReportModelsTests {
         #expect(ReportTarget.invite(token: "t", name: nil).title == "Report this person")
         #expect(ReportTarget.connection(id: UUID(), name: "").title == "Report this person")
         #expect(ReportTarget.glyph(UUID()).title == "Report this glyph")
+        #expect(ReportTarget.moment(UUID()).title == "Report this moment")
     }
 }

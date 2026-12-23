@@ -150,7 +150,7 @@ struct TabNavigationHomeTests {
 
     @Test func anIntentPopsTheDestinationToItsRoot() {
         let nav = TabNavigation()
-        nav.people = [.connections]
+        nav.people = [.connections, .connection(UUID())]
         nav.go(.people, intent: .createSoul)
         #expect(nav.selected == .people && nav.people.isEmpty)
         #expect(nav.takeIntent(for: .people) == .createSoul)
