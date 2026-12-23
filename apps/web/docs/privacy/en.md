@@ -3,8 +3,8 @@ title: Privacy Policy
 locale: en
 slug: privacy
 version: 1.7.0
-effective_date: 2026-12-23
-last_updated: 2026-12-23
+effective_date: 2026-12-24
+last_updated: 2026-12-24
 ---
 
 # Privacy Policy for Pebbles
@@ -355,8 +355,8 @@ For any questions, requests, or concerns about this privacy policy or your perso
 ---
 
 - **Version :** 1.7.0
-- **Effective Date :** December 23, 2026
-- **Last Updated :** December 23, 2026
+- **Effective Date :** December 24, 2026
+- **Last Updated :** December 24, 2026
 
 ---
 

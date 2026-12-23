@@ -3,8 +3,8 @@ title: Terms of Service
 locale: en
 slug: terms
 version: 1.3.0
-effective_date: 2026-12-23
-last_updated: 2026-12-23
+effective_date: 2026-12-24
+last_updated: 2026-12-24
 ---
 
 # Terms of Service - Pebbles
@@ -374,11 +374,11 @@ Pebbles' failure to enforce any provision does not constitute a waiver of that p
 | 1.0.0   | 2026-04-09    | Initial version                |
 | 1.1.0   | 2026-09-13    | Minimum age raised to 16       |
 | 1.2.0   | 2026-10-07    | Therapist access, HealthKit and AI features removed; account deletion is immediate; publisher identification clarified (non-professional publisher, LCEN); data portability by request; dispute resolution clarified |
-| 1.3.0   | 2026-12-23    | Sharing levels clarified: a moment is shared without its emotion, public means anyone with the link, and photos are shared only if you choose so |
+| 1.3.0   | 2026-12-24    | Sharing levels clarified: a moment is shared without its emotion, public means anyone with the link, and photos are shared only if you choose so |
 
 ---
 
-**Last Updated: December 23, 2026**
+**Last Updated: December 24, 2026**
 
 These Terms of Service apply as of the effective date noted above. By using Pebbles after this date, you accept these Terms.
 

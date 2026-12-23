@@ -3,8 +3,8 @@ title: Politique de confidentialité
 locale: fr
 slug: privacy
 version: 1.7.0
-effective_date: 2026-12-23
-last_updated: 2026-12-23
+effective_date: 2026-12-24
+last_updated: 2026-12-24
 ---
 
 # Politique de Confidentialité de Pebbles
@@ -319,8 +319,8 @@ Pour toute question, demande ou préoccupation concernant cette politique de con
 ---
 
 - **Version :** 1.7.0
-- **Date d'entrée en vigueur :** 23 décembre 2026
-- **Dernière mise à jour :** 23 décembre 2026
+- **Date d'entrée en vigueur :** 24 décembre 2026
+- **Dernière mise à jour :** 24 décembre 2026
 
 ---
 

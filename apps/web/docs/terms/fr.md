@@ -3,8 +3,8 @@ title: Conditions générales d'utilisation
 locale: fr
 slug: terms
 version: 1.3.0
-effective_date: 2026-12-23
-last_updated: 2026-12-23
+effective_date: 2026-12-24
+last_updated: 2026-12-24
 ---
 
 # Conditions Générales d'Utilisation - Pebbles
@@ -370,11 +370,11 @@ Le défaut de Pebbles à exiger le respect d'une clause ne constitue pas une ren
 | 1.0.0   | 2026-04-09    | Première version               |
 | 1.1.0   | 2026-09-13    | Âge minimum porté à 16 ans     |
 | 1.2.0   | 2026-10-07    | Retrait de l'accès thérapeute, de HealthKit et des fonctionnalités d'IA ; suppression de compte immédiate ; identification de l'éditeur précisée (éditeur non professionnel, LCEN) ; portabilité des données sur demande ; règlement des litiges clarifié |
-| 1.3.0   | 2026-12-23    | Niveaux de partage précisés : un moment est partagé sans son émotion, public signifie toute personne qui a le lien, et les photos ne sont partagées que si vous le choisissez |
+| 1.3.0   | 2026-12-24    | Niveaux de partage précisés : un moment est partagé sans son émotion, public signifie toute personne qui a le lien, et les photos ne sont partagées que si vous le choisissez |
 
 ---
 
-**Dernière mise à jour : 23 décembre 2026**
+**Dernière mise à jour : 24 décembre 2026**
 
 Ces Conditions Générales d'Utilisation s'appliquent à compter de la date d'entrée en vigueur indiquée ci-dessus. En utilisant Pebbles après cette date, vous acceptez les termes.
 

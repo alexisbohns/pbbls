@@ -2,7 +2,7 @@
 title: Ce que Pebbles collecte
 locale: fr
 slug: data-safety
-last_updated: 2026-12-23
+last_updated: 2026-12-24
 ---
 
 # Ce que Pebbles collecte
