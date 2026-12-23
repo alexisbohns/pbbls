@@ -650,51 +650,38 @@ export type PublicAchievement = {
 }
 
 /**
- * The `get_shared_pebble` projection (M51) — what an anonymous `/p/[id]`
- * visitor sees of a `public`-grade pebble. Snake_case because it comes off the
- * jsonb projection; only `name` and `glyph` are mapped (`sharedPebbleFromRpc`).
- * Deliberately owner-less: the RPC never returns `user_id`.
+ * What anyone else sees of a moment (#1850): the `get_shared_moment`
+ * projection an anonymous `/p/[id]` visitor gets, and the core of each item a
+ * connection shares. Snake_case because it comes off the jsonb projection.
+ * Nothing of the pebble (emotion, valence, glyph), and never an owner id.
  */
-export type SharedPebble = {
+export type SharedMoment = {
   id: string
-  name: string
+  /** Null when the moment has none. */
+  name: string | null
   description: string | null
   /** Whole-second UTC ISO timestamp (e.g. "2026-08-01T12:00:00Z"). */
   happened_at: string
-  intensity: number
-  positiveness: number
-  /**
-   * The resolved glyph (the sharer's collection's, else the domain's), drawn
-   * client-side since the server stopped rendering (#1046). Null for none.
-   */
-  glyph: PebbleGlyph | null
-  emotion: {
-    id: string
-    slug: string
-    name: string
-    color: string
-    /** Category palette tints; null when the emotion has no category linked. */
-    primary_color: string | null
-    secondary_color: string | null
-  }
 }
 
-/**
- * One pebble a connection shares with the viewer (M51) — the RLS-visible
- * subset of their pebbles ('private' + 'public'), core row only: enrichments
- * stay owner-only and must not be rendered.
- */
-export type SharedConnectionPebble = {
+/** A photo on a shared moment. Its author is not always the moment's owner. */
+export type SharedPhoto = {
   id: string
-  name: string
-  /** ISO timestamptz as returned by PostgREST. */
-  happened_at: string
-  visibility: Visibility
-  intensity: number
-  positiveness: number
-  emotion: { id: string; slug: string; name: string; color: string }
-  /** The resolved glyph, drawn client-side (#1046). Null for none. */
-  glyph: PebbleGlyph | null
+  authorName: string | null
+  /** Short-lived signed URL; null when it could not be signed. */
+  url: string | null
+}
+
+/** One moment a connection shares with the viewer (`list_shared_moments`). */
+export type ConnectionMoment = SharedMoment & {
+  /** True when the owner picked the viewer by name. */
+  sharedWithYou: boolean
+  photos: SharedPhoto[]
+}
+
+export type ConnectionMomentsPage = {
+  moments: ConnectionMoment[]
+  hasMore: boolean
 }
 
 export type RegisterInput = {

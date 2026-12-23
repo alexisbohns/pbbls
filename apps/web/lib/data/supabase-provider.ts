@@ -36,14 +36,14 @@ import type {
   Guide,
   HomeMonth,
   HomeWrap,
-  SharedConnectionPebble,
+  ConnectionMoment,
+  ConnectionMomentsPage,
 } from "@/lib/types"
 import { unlockResultsFrom } from "@/lib/data/achievement-results"
 import { ceremonyPullFrom } from "@/lib/data/achievements-payload"
 import { decodeClaim, decodeGuides, decodeHomeMonth, decodeHomeWraps } from "@/lib/data/home-payloads"
 import { withTimeout } from "@/lib/utils/with-timeout"
 import { toConnectionPeer } from "@/lib/data/invite-api"
-import { peerIdOf } from "@/lib/data/connection-peer"
 import { DEFAULT_GLYPH_ID } from "@/lib/config/glyphs"
 import {
   snapOriginalPath,
@@ -55,10 +55,7 @@ import {
   deleteMomentPaths,
   momentFromViewRow,
 } from "@/lib/data/moment-row"
-import {
-  compareSharedNewestFirst,
-  sharedConnectionPebbleFromRow,
-} from "@/lib/data/connection-pebble-row"
+import { connectionMomentFromRpc } from "@/lib/data/shared-moment-row"
 import { collectionFromRow, collectionInsertRow, collectionUpdateRow } from "@/lib/data/collection-row"
 import { processPebbleImage } from "@/lib/utils/process-pebble-image"
 import { MomentWriteError } from "@/lib/data/moment-write-error"
@@ -67,6 +64,8 @@ import type { CompletePebblePayload, SaveMomentPayload } from "@/lib/data/moment
 
 const PEBBLE_MEDIA_BUCKET = "pebbles-media"
 const SNAP_URL_TTL_SECONDS = 3600
+const SHARED_PHOTO_URL_TTL_SECONDS = 300
+const SHARED_MOMENTS_PAGE = 30
 
 export class SupabaseProvider implements DataProvider {
   private store: Store
@@ -531,47 +530,53 @@ export class SupabaseProvider implements DataProvider {
     }))
   }
 
-  async listConnectionSharedPebbles(
+  async listConnectionMoments(
     connectionId: string,
-  ): Promise<SharedConnectionPebble[] | null> {
-    const { data: row, error: rowError } = await this.supabase
-      .from("connections")
-      .select("id, user_a, user_b")
-      .eq("id", connectionId)
-      .maybeSingle()
-    if (rowError) throw new Error(`connection lookup failed: ${rowError.message}`)
-    if (!row) return null
+    after?: Pick<ConnectionMoment, "id" | "happened_at">,
+  ): Promise<ConnectionMomentsPage | null> {
+    const { data, error } = await this.supabase.rpc("list_shared_moments", {
+      p_connection_id: connectionId,
+      p_limit: SHARED_MOMENTS_PAGE,
+      ...(after && { p_before: after.happened_at, p_before_id: after.id }),
+    })
+    if (error) {
+      if (error.message.includes("not_found")) return null
+      throw new Error(`list_shared_moments failed: ${error.message}`)
+    }
 
-    const peerId = peerIdOf(row as { user_a: string; user_b: string }, this.userId)
-    if (!peerId) return null
+    const raw: unknown[] = Array.isArray(data) ? data : []
+    const rows = raw.flatMap((item) => {
+      const row = connectionMomentFromRpc(item)
+      if (!row) console.warn("[supabase-provider] dropped a shared moment it could not read")
+      return row ? [row] : []
+    })
 
-    // The widened pebbles_select (M51) trims this to 'private' + 'public'
-    // rows; emotions is reference data (RLS `using (true)`), so that embed
-    // cannot blank rows. name and happened_at live on `moments` (#1046);
-    // moments_select opens a connection's moment exactly when one of its
-    // pebbles is readable, and `!inner` drops a row whose moment is not.
-    // v_moments_full cannot serve this: it nests only the CALLER's pebble.
-    // `glyph` is the pebbles.glyph computed field (#1050): the derived glyph,
-    // gated like resolve_pebble_glyph, in this one request.
-    const { data, error } = await this.supabase
-      .from("pebbles")
-      .select(
-        "id, visibility, intensity, positiveness, emotion:emotions(id, slug, name, color), moment:moments!inner(name, happened_at), glyph",
-      )
-      .eq("user_id", peerId)
-    if (error) throw new Error(`shared pebbles fetch failed: ${error.message}`)
+    // Someone else's photos: signed for five minutes, and kept out of the
+    // one-hour URLs of the store. A signed URL outlives a withdrawn share.
+    const signed = new Map<string, string>()
+    const paths = rows.flatMap((r) => r.photos.map((p) => p.thumbPath))
+    if (paths.length > 0) {
+      const { data: urls, error: signError } = await this.supabase.storage
+        .from(PEBBLE_MEDIA_BUCKET)
+        .createSignedUrls(paths, SHARED_PHOTO_URL_TTL_SECONDS)
+      if (signError) console.warn("[supabase-provider] failed to sign shared photos", signError)
+      for (const entry of urls ?? []) {
+        if (entry.signedUrl && entry.path) signed.set(entry.path, entry.signedUrl)
+      }
+    }
 
-    const rows: Record<string, unknown>[] = data ?? []
-    return rows
-      .flatMap((row) => {
-        const shared = sharedConnectionPebbleFromRow(row)
-        if (!shared) {
-          console.warn("[supabase-provider] dropped shared pebble with a broken embed", row.id)
-          return []
-        }
-        return [shared]
-      })
-      .sort(compareSharedNewestFirst)
+    return {
+      moments: rows.map((moment) => ({
+        ...moment,
+        photos: moment.photos.map(({ id, authorName, thumbPath }) => ({
+          id,
+          authorName,
+          url: signed.get(thumbPath) ?? null,
+        })),
+      })),
+      // Counted before unreadable items are dropped: they still fill the page.
+      hasMore: raw.length === SHARED_MOMENTS_PAGE,
+    }
   }
 
   async createConnectionInvite(rotate = false): Promise<ConnectionInvite> {

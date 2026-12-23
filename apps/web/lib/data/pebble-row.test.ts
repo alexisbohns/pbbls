@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { pebbleGlyphFromRow, pebbleNameFromRow } from "./pebble-row"
+import { pebbleGlyphFromRow } from "./pebble-row"
 
 describe("pebbleGlyphFromRow", () => {
   it("treats a malformed embed as no glyph", () => {
@@ -15,13 +15,5 @@ describe("pebbleGlyphFromRow", () => {
       strokes: [],
       viewBox: "0 0 200 200",
     })
-  })
-})
-
-describe("pebbleNameFromRow", () => {
-  it("maps anything but a string to an empty name", () => {
-    expect(pebbleNameFromRow(null)).toBe("")
-    expect(pebbleNameFromRow(undefined)).toBe("")
-    expect(pebbleNameFromRow("Swim")).toBe("Swim")
   })
 })

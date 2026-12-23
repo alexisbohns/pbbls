@@ -201,9 +201,8 @@
     "achievementsCount": "{count, plural, one {# badge earned} other {# badges earned}}",
     "madeWith": "Made with Pebbles"
   },
-  "sharedPebble": {
-    "overline": "A shared pebble",
-    "visualAria": "Pebble {name}, emotion {emotion}",
+  "sharedMoment": {
+    "overline": "A shared moment",
     "madeWith": "Made with Pebbles"
   },
   "settings": {
@@ -937,11 +936,16 @@
     "signInPrompt": "Sign in or create an account to accept.",
     "logIn": "Log in",
     "signUp": "Create account",
-    "sharedTitle": "Pebbles they share with you",
-    "sharedEmpty": "No shared pebbles yet. Pebbles they grade Connections or Public will show up here.",
+    "sharedTitle": "Moments they share with you",
+    "sharedEmpty": "No shared moments yet. The ones they share will show up here.",
+    "sharedWithYou": "Shared with you",
+    "sharedPhotoAlt": "Photo of this moment",
+    "sharedPhotoBy": "Photo by {name}",
+    "sharedMore": "Load more",
+    "sharedMoreError": "Couldn't load more moments. Please try again.",
     "detailNotFound": "This connection doesn't exist anymore.",
     "backToConnections": "Back to connections",
-    "openDetailAria": "Open {name}'s shared pebbles"
+    "openDetailAria": "Open {name}'s shared moments"
   },
   "path": {
     "loading": "Loading…",

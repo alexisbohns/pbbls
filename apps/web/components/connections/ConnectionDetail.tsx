@@ -6,9 +6,10 @@ import type { ReactNode } from "react"
 import { useTranslations } from "next-intl"
 import { DetailTopBar } from "@/components/layout/DetailTopBar"
 import { useConnections } from "@/lib/data/useConnections"
-import { useConnectionPebbles } from "@/lib/data/useConnectionPebbles"
+import { useConnectionMoments } from "@/lib/data/useConnectionMoments"
 import { PeerGlyphIcon } from "@/components/connections/PeerGlyphIcon"
-import { ConnectionPebbleTile } from "@/components/connections/ConnectionPebbleTile"
+import { ConnectionMomentItem } from "@/components/connections/ConnectionMomentItem"
+import { Button } from "@/components/ui/button"
 import { useFormatRelativeTime } from "@/lib/i18n"
 
 type ConnectionDetailProps = {
@@ -17,9 +18,9 @@ type ConnectionDetailProps = {
 
 /**
  * The connection detail screen (M51): a connection's own header (peer glyph,
- * name, connected date — same projection as `ConnectionRow`) plus the pebbles
+ * name, connected date — same projection as `ConnectionRow`) plus the moments
  * they share with the viewer. `useConnections` doubles as the peer lookup (no
- * dedicated single-connection RPC exists), `useConnectionPebbles` fetches the
+ * dedicated single-connection RPC exists), `useConnectionMoments` fetches the
  * shared list; `notFound` from the latter and "missing from the former list"
  * are indistinguishable by design (foreign vs. removed connection id).
  *
@@ -35,16 +36,20 @@ export function ConnectionDetail({ connectionId }: ConnectionDetailProps) {
     error: connectionsError,
   } = useConnections()
   const {
-    pebbles,
-    notFound: pebblesNotFound,
-    loading: pebblesLoading,
-    error: pebblesError,
-  } = useConnectionPebbles(connectionId)
+    moments,
+    hasMore,
+    loadMore,
+    loadingMore,
+    moreError,
+    notFound: momentsNotFound,
+    loading: momentsLoading,
+    error: momentsError,
+  } = useConnectionMoments(connectionId)
 
-  const loading = connectionsLoading || pebblesLoading
-  const error = connectionsError ?? pebblesError
+  const loading = connectionsLoading || momentsLoading
+  const error = connectionsError ?? momentsError
   const connection = connections.find((c) => c.id === connectionId)
-  const notFound = pebblesNotFound || (!connectionsLoading && !connectionsError && !connection)
+  const notFound = momentsNotFound || (!connectionsLoading && !connectionsError && !connection)
 
   const frame = (title: string, content: ReactNode) => (
     <>
@@ -117,14 +122,31 @@ export function ConnectionDetail({ connectionId }: ConnectionDetailProps) {
       </header>
 
       <h3 className="m3-type-label-large mb-4 px-1 text-m3-primary">{t("sharedTitle")}</h3>
-      {pebbles.length === 0 ? (
+      {moments.length === 0 ? (
         <p className="py-10 text-center text-sm text-muted-foreground">{t("sharedEmpty")}</p>
       ) : (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {pebbles.map((pebble) => (
-            <ConnectionPebbleTile key={pebble.id} pebble={pebble} />
-          ))}
-        </ul>
+        <div className="flex flex-col items-stretch gap-3">
+          <ul className="flex flex-col gap-3">
+            {moments.map((moment) => (
+              <ConnectionMomentItem key={moment.id} moment={moment} ownerName={name} />
+            ))}
+          </ul>
+          {moreError ? (
+            <p role="alert" className="text-center text-sm text-destructive">
+              {t("sharedMoreError")}
+            </p>
+          ) : null}
+          {hasMore ? (
+            <Button
+              variant="ghost"
+              className="m3-type-label-large h-10 self-center rounded-full px-4 text-m3-primary"
+              disabled={loadingMore}
+              onClick={() => void loadMore()}
+            >
+              {t("sharedMore")}
+            </Button>
+          ) : null}
+        </div>
       )}
     </section>,
   )
