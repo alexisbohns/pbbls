@@ -1,8 +1,7 @@
 import Foundation
 
 /// The Complete flow's answers (spec §6). Complete = valence + emotion + at
-/// least one domain (D2, D10); souls and collection are optional; visibility
-/// defaults to secret. Three domains and one collection at most.
+/// least one domain (D2, D10); souls and collection are optional. Three domains and one collection at most.
 struct CompleteDraft: Equatable {
     /// How many domains a pebble carries at most (D10).
     static let domainCap = 3
@@ -21,7 +20,6 @@ struct CompleteDraft: Equatable {
     var domainIds: [UUID] = []
     var soulIds: [UUID] = []
     var collectionId: UUID?
-    var visibility: Visibility = .secret
     /// Set only by `init(from:)`; nil in the Complete flow, so a first
     /// completion sends both sets. Never counts toward `isEmpty`. Not carried
     /// by `CompleteDraftSnapshot`: Edit pebble never persists its draft, and an
@@ -30,7 +28,7 @@ struct CompleteDraft: Equatable {
 
     var isComplete: Bool { valence != nil && emotionId != nil && !domainIds.isEmpty }
 
-    /// Nothing the user picked. Visibility is defaulted, so it never counts.
+    /// Nothing the user picked.
     var isEmpty: Bool {
         valence == nil && emotionId == nil && domainIds.isEmpty && soulIds.isEmpty && collectionId == nil
     }
@@ -60,7 +58,6 @@ extension CompleteDraft {
         domainIds = Array(pebble.domains.map(\.id).prefix(Self.domainCap))
         soulIds = pebble.souls.map(\.id)
         collectionId = pebble.collections.first?.id
-        visibility = pebble.visibility
         prefill = Prefill(domainIds: domainIds, collectionId: collectionId)
     }
 }

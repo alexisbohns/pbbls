@@ -54,6 +54,11 @@ struct InviteSheet: View {
                         .foregroundStyle(Color.pebbles.onSurfaceVariant)
                         .multilineTextAlignment(.center)
 
+                    Text("Whoever connects also sees the moments you already share with your connections.")
+                        .pebblesFont(.meta)
+                        .foregroundStyle(Color.pebbles.onSurfaceVariant)
+                        .multilineTextAlignment(.center)
+
                     qrCode(for: invite.url)
 
                     Text(invite.url.absoluteString)

@@ -33,11 +33,15 @@ struct CompleteRicherStep: View {
     @Environment(EmotionPaletteService.self) private var palettes
     @Environment(ReferenceDataService.self) private var refs
     @Environment(SupabaseService.self) private var supabase
+    @Environment(ConnectionsService.self) private var connections
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
 
     @State private var collectionId: UUID?
-    @State private var visibility: Visibility
+    /// How the sharing row reads; nil when it is not known.
+    @State private var sharingLabel: String?
+    /// The sharing sheet's model while it is up.
+    @State private var sharing: SharingModel?
     @State private var hasWords: Bool
     @State private var words: MomentDetail?
     @State private var editError: String?
@@ -73,7 +77,7 @@ struct CompleteRicherStep: View {
         self.onEdited = onEdited
         self.onWordsAdded = onWordsAdded
         _collectionId = State(initialValue: draft.collectionId)
-        _visibility = State(initialValue: draft.visibility)
+        _sharingLabel = State(initialValue: result.sharing?.summary(connections: []))
         _hasWords = State(initialValue: hasWords)
         if let frozen {
             // Never starts a clock or a haptic. Every wave has ended by the pause, so no reach is needed.
@@ -143,6 +147,12 @@ struct CompleteRicherStep: View {
         .onDisappear { driver?.close() }
         .sheet(isPresented: $showsCrisisResources) {
             CrisisResourcesSheet()
+        }
+        .sheet(item: $sharing) { model in
+            SharingSheet(model: model, opening: .choices) { _, label in
+                sharingLabel = label
+                onEdited()
+            }
         }
         .sheet(item: $words) { detail in
             EditMomentSheet(detail: detail, onSaved: {
@@ -267,7 +277,7 @@ struct CompleteRicherStep: View {
     private func richerRows(frame: StoneCeremonyFrame, accepts: Bool) -> some View {
         // Index 0 is the header; each visible row takes the next.
         let showsCollections = !refs.collections.isEmpty
-        let visibilityIndex = showsCollections ? 2 : 1
+        let sharingIndex = showsCollections ? 2 : 1
         return VStack(alignment: .leading, spacing: Spacing.sm) {
             Text("MAKE IT RICHER")
                 .pebblesFont(.meta)
@@ -275,8 +285,8 @@ struct CompleteRicherStep: View {
                 .cascade(frame, 0)
             Group {
                 if showsCollections { collectionRow.cascade(frame, 1) }
-                visibilityRow.cascade(frame, visibilityIndex)
-                if !hasWords { wordsRow.cascade(frame, visibilityIndex + 1) }
+                sharingRow.cascade(frame, sharingIndex)
+                if !hasWords { wordsRow.cascade(frame, sharingIndex + 1) }
             }
             .disabled(isEditing)
             if let editError {
@@ -406,22 +416,13 @@ struct CompleteRicherStep: View {
         }
     }
 
-    @ViewBuilder
-    private var visibilityRow: some View {
-        let label = row(icon: .abstractKey, title: "Who can see it", value: String(localized: visibility.label))
-        if !scrolls {
-            label
-        } else {
-            Menu {
-                ForEach(Visibility.allCases) { grade in
-                    Button {
-                        Task { await edit(visibility: grade) }
-                    } label: {
-                        Label { Text(grade.label) } icon: { if grade == visibility { tick } }
-                    }
-                }
-            } label: { label }
+    private var sharingRow: some View {
+        Button {
+            Task { await openSharing() }
+        } label: {
+            row(icon: .abstractKey, title: "Who can see it", value: sharingLabel)
         }
+        .buttonStyle(.plain)
     }
 
     private var wordsRow: some View {
@@ -458,12 +459,6 @@ struct CompleteRicherStep: View {
         await send(payload) { collectionId = newId }
     }
 
-    private func edit(visibility grade: Visibility) async {
-        var payload = CompletePebblePayload(momentId: momentId)
-        payload.visibility = grade
-        await send(payload) { visibility = grade }
-    }
-
     private func send(_ payload: CompletePebblePayload, then apply: () -> Void) async {
         editError = nil
         isEditing = true
@@ -480,14 +475,25 @@ struct CompleteRicherStep: View {
     }
 
     private func openWords() async {
+        words = await readMoment()
+    }
+
+    private func openSharing() async {
+        guard let detail = await readMoment() else { return }
+        sharing = SharingModel(detail: detail, store: SharingStore(supabase: supabase, connections: connections))
+    }
+
+    /// The moment as it stands, for a sheet that edits it.
+    private func readMoment() async -> MomentDetail? {
         editError = nil
         isEditing = true
         defer { isEditing = false }
         do {
-            words = try await MomentsService(client: supabase.client).moment(id: momentId)
+            return try await MomentsService(client: supabase.client).moment(id: momentId)
         } catch {
-            logger.error("moment(id:) for words failed: \(error.localizedDescription, privacy: .private)")
+            logger.error("moment(id:) for an edit failed: \(error.localizedDescription, privacy: .private)")
             editError = String(localized: "Something went wrong. Please try again.")
+            return nil
         }
     }
 }

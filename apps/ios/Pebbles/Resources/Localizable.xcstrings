@@ -290,6 +290,23 @@
         }
       }
     },
+    "Anyone with the link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anyone with the link"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toute personne ayant le lien"
+          }
+        }
+      }
+    },
     "Before anything else," : {
       "extractionState" : "manual",
       "localizations" : {
@@ -520,6 +537,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Contraste"
+          }
+        }
+      }
+    },
+    "Couldn't change who can see it. Nothing changed, try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't change who can see it. Nothing changed, try again."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de changer qui peut le voir. Rien n'a changé, réessaie."
           }
         }
       }
@@ -776,6 +810,23 @@
         }
       }
     },
+    "For the next moments you share. Moments already shared don't change." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For the next moments you share. Moments already shared don't change."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour les prochains moments que tu partages. Ceux déjà partagés ne changent pas."
+          }
+        }
+      }
+    },
     "Get through a hard season" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -960,6 +1011,40 @@
         }
       }
     },
+    "Keep the photo private" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep the photo private"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garder la photo privée"
+          }
+        }
+      }
+    },
+    "Keeping the moment leaves it on your path as a blank stone, and only you will see it. Deleting the moment removes its photo too. This can't be undone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keeping the moment leaves it on your path as a blank stone, and only you will see it. Deleting the moment removes its photo too. This can't be undone."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garder le moment le laisse sur ton chemin comme une pierre vierge, visible par toi uniquement. Supprimer le moment retire aussi sa photo. Cette action est irréversible."
+          }
+        }
+      }
+    },
     "Later" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1022,6 +1107,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Souvenir"
+          }
+        }
+      }
+    },
+    "Moment" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moment"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moment"
           }
         }
       }
@@ -1109,6 +1211,40 @@
         }
       }
     },
+    "My connections" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My connections"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mes connexions"
+          }
+        }
+      }
+    },
+    "Name, date and description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name, date and description"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom, date et description"
+          }
+        }
+      }
+    },
     "No rhythm at all. Also fine." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1172,6 +1308,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun sujet trouvé sur cette photo."
+          }
+        }
+      }
+    },
+    "Not now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not now"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas maintenant"
+          }
+        }
+      }
+    },
+    "Nothing would show: this moment has no name or description, and its photo stays private." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing would show: this moment has no name or description, and its photo stays private."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien ne serait visible : ce moment n'a ni nom ni description, et sa photo reste privée."
+          }
+        }
+      }
+    },
+    "Nothing would show: this moment has no name or description." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing would show: this moment has no name or description."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien ne serait visible : ce moment n'a ni nom ni description."
           }
         }
       }
@@ -1261,6 +1448,23 @@
         }
       }
     },
+    "Only me" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only me"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moi seulement"
+          }
+        }
+      }
+    },
     "Only when it matters" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1274,6 +1478,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Seulement quand ça compte"
+          }
+        }
+      }
+    },
+    "Only you" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only you"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toi seulement"
           }
         }
       }
@@ -1510,6 +1731,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choisis d'abord une émotion."
+          }
+        }
+      }
+    },
+    "Pick at least one person." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick at least one person."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisis au moins une personne."
           }
         }
       }
@@ -1884,6 +2122,40 @@
         }
       }
     },
+    "Share photos with the moment" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share photos with the moment"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partager les photos avec le moment"
+          }
+        }
+      }
+    },
+    "Share the photo too" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share the photo too"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partager aussi la photo"
+          }
+        }
+      }
+    },
     "Shared with you" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1897,6 +2169,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Partagé avec toi"
+          }
+        }
+      }
+    },
+    "Sharing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sharing"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partage"
           }
         }
       }
@@ -1945,6 +2234,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Doux"
+          }
+        }
+      }
+    },
+    "Some people" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some people"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quelques personnes"
           }
         }
       }
@@ -2064,6 +2370,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "C'est moi"
+          }
+        }
+      }
+    },
+    "The photo is still private" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The photo is still private"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La photo est encore privée"
+          }
+        }
+      }
+    },
+    "The photo stays private." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The photo stays private."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La photo reste privée."
           }
         }
       }
@@ -2298,6 +2638,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Voix"
+          }
+        }
+      }
+    },
+    "Voice and cards" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voice and cards"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voix et cartes"
           }
         }
       }
@@ -2556,6 +2913,23 @@
         }
       }
     },
+    "Whoever connects also sees the moments you already share with your connections." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whoever connects also sees the moments you already share with your connections."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toute personne qui se connecte voit aussi les moments que tu partages déjà avec tes connexions."
+          }
+        }
+      }
+    },
     "Wrapping the end of the week" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2573,6 +2947,23 @@
         }
       }
     },
+    "You are no longer connected with someone you picked. Check the list and save again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You are no longer connected with someone you picked. Check the list and save again."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu n'es plus en connexion avec une personne choisie. Vérifie la liste et enregistre à nouveau."
+          }
+        }
+      }
+    },
     "You can add more people later." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2586,6 +2977,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu pourras en ajouter d'autres plus tard."
+          }
+        }
+      }
+    },
+    "You'll also see the moments each of you already shares with their connections." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You'll also see the moments each of you already shares with their connections."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque personne verra aussi les moments que l'autre partage déjà avec ses connexions."
+          }
+        }
+      }
+    },
+    "Pick one. Your answer is kept for next time, and you can change it in Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick one. Your answer is kept for next time, and you can change it in Settings."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisis. Ta réponse est gardée pour la prochaine fois, et tu peux la changer dans les Réglages."
           }
         }
       }
@@ -2620,6 +3045,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ton consentement n'a pas pu être enregistré. Vérifie ta connexion et réessaie."
+          }
+        }
+      }
+    },
+    "Your emotions, voice notes and cards stay private." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your emotions, voice notes and cards stay private."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tes émotions, tes notes vocales et tes cartes restent privées."
+          }
+        }
+      }
+    },
+    "Your moment is saved, but its photo couldn't be shared." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your moment is saved, but its photo couldn't be shared."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ton moment est enregistré, mais sa photo n'a pas pu être partagée."
           }
         }
       }
@@ -4174,23 +4633,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Toute personne qui ouvre ce lien peut se connecter avec toi. Il fonctionne pour plusieurs personnes : un seul code suffit pour toute une tablée."
-          }
-        }
-      }
-    },
-    "Anyone with the link can see it." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anyone with the link can see it."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toute personne avec le lien peut le voir."
           }
         }
       }
@@ -11241,23 +11683,6 @@
         }
       }
     },
-    "Only you can see this one." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Only you can see this one."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toi seul peux voir celui-ci."
-          }
-        }
-      }
-    },
     "Open in WhatsApp" : {
       "comment" : "A label for an action that opens a URL in the user's default web browser.",
       "isCommentAutoGenerated" : true,
@@ -14818,23 +15243,6 @@
         }
       }
     },
-    "Privacy" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Privacy"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Confidentialité"
-          }
-        }
-      }
-    },
     "Privacy Policy" : {
       "comment" : "Link in the LegalDisclaimerText that navigates to the Privacy Policy.",
       "isCommentAutoGenerated" : true,
@@ -14843,24 +15251,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Politique de Confidentialité"
-          }
-        }
-      }
-    },
-    "Privacy: %@" : {
-      "comment" : "Accessibility label for the pebble privacy badge",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Privacy: %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Confidentialité : %@"
           }
         }
       }
@@ -14878,22 +15268,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fournisseurs"
-          }
-        }
-      }
-    },
-    "Public" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Public"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Public"
           }
         }
       }
@@ -15523,22 +15897,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enregistrée"
-          }
-        }
-      }
-    },
-    "Secret" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Secret"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Secret"
           }
         }
       }
@@ -17313,23 +17671,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ton moment"
-          }
-        }
-      }
-    },
-    "Your mutual connections can see it." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your mutual connections can see it."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tes connexions mutuelles peuvent le voir."
           }
         }
       }

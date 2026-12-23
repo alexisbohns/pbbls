@@ -16,7 +16,6 @@ struct CompleteDraftFromPebbleTests {
         #expect(draft.domainIds == [MomentFixtures.uuid(MomentFixtures.domainId)])
         #expect(draft.soulIds == [MomentFixtures.uuid(MomentFixtures.soulId)])
         #expect(draft.collectionId == MomentFixtures.uuid(MomentFixtures.collectionId))
-        #expect(draft.visibility == .private)
         #expect(draft.isComplete)
     }
 
@@ -36,6 +35,5 @@ struct CompleteDraftFromPebbleTests {
         #expect(payload.momentId == detail.id)
         #expect(payload.domainIds == nil)
         #expect(payload.collectionIds == nil)
-        #expect(payload.visibility == .private)
     }
 }

@@ -11,7 +11,7 @@ struct HeldCardStill: View {
     var palette: EmotionPalette? = HeldCardFixtures.joy
     var showsBar = false
     var width: CGFloat = ReferenceConfig.phoneWidth
-    /// The page's blocks under the card: the sharing, the note, the voice and the collections,
+    /// The page's blocks under the card: the note, the sharing, the voice and the collections,
     /// then the pebble block.
     var showsBlocks = true
     /// The model the card draws; nil resolves the pebble's own.
@@ -48,7 +48,7 @@ struct HeldCardStill: View {
     private func blocks(_ pebble: MomentDetail.Pebble) -> some View {
         VStack(spacing: CardLayout.blocksGap) {
             MomentPageBlocks(
-                words: detail.description, hasVoice: detail.voice != nil, visibility: pebble.visibility,
+                words: detail.description, hasVoice: detail.voice != nil, sharing: HeldCardFixtures.sharing(detail),
                 collections: pebble.collections,
                 collectionGlyphs: HeldCardFixtures.collectionGlyphs
             ) {
@@ -78,13 +78,14 @@ struct HeldCardStill: View {
         return CardDateline.header(detail.happenedAt, calendar: paris, locale: dateLocale)
     }
 
-    /// A public pebble's share link: Share comes first in the ⋯ menu for no other grade.
+    /// A public moment's share link: Share comes first in the ⋯ menu at no other level.
     private var shareURL: URL? {
-        detail.pebble.flatMap { $0.visibility == .public ? SharedPebbleLink.url(for: $0.id) : nil }
+        detail.sharing?.level == .public ? SharedPebbleLink.url(for: detail.pebble?.id ?? detail.id) : nil
     }
 
     private var menu: [PebblesMenuItem] {
-        HeldCardMenu.items(hasPebble: detail.pebble != nil, shareURL: shareURL, share: { _ in }, editMoment: {},
+        HeldCardMenu.items(hasPebble: detail.pebble != nil, shareURL: shareURL, share: { _ in }, whoCanSee: {},
+                           editMoment: {},
                            editPebble: {}, changeCard: {}, delete: {})
     }
 }

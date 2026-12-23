@@ -40,7 +40,7 @@ extension MomentSummary {
     ) {
         let valence = draft.valence ?? .neutralMedium
         let pebble = PebbleSummary(id: result?.pebbleId ?? id, intensity: valence.intensity,
-                                   positiveness: valence.positiveness, visibility: draft.visibility,
+                                   positiveness: valence.positiveness, visibility: .secret,
                                    emotion: emotion, glyph: result?.glyph, souls: souls, skin: skin)
         self.init(id: id, name: name, happenedAt: happenedAt, createdAt: happenedAt,
                   firstSnapPath: content.photoPath, pebble: pebble, hasVoice: content.hasVoice,

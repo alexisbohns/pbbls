@@ -30,7 +30,6 @@ struct CompletePebblePayloadFromDraftTests {
         #expect(payload.domainIds == [domain, otherDomain])
         #expect(payload.soulIds == [])
         #expect(payload.collectionIds == [])
-        #expect(payload.visibility == .secret)
     }
 
     @Test("a prefilled domain set left as is is omitted, so complete_pebble keeps it")
@@ -58,10 +57,9 @@ struct CompletePebblePayloadFromDraftTests {
         #expect(clean.collectionId == nil)
     }
 
-    @Test("visibility alone is not an answer")
+    @Test("a fresh draft is empty, one domain fills it")
     func isEmpty() {
         var draft = CompleteDraft()
-        draft.visibility = .public
         #expect(draft.isEmpty)
         draft.domainIds = [domain]
         #expect(!draft.isEmpty)

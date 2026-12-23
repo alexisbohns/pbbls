@@ -5,20 +5,24 @@ import SwiftUI
 struct MomentDeleteTarget: Identifiable, Equatable {
     let momentId: UUID
     let pebbleId: UUID?
+    /// Someone else can see the moment now: deleting its pebble ends that.
+    let isShared: Bool
 
     var id: UUID { momentId }
 
-    init(momentId: UUID, pebbleId: UUID?) {
+    init(momentId: UUID, pebbleId: UUID?, isShared: Bool = false) {
         self.momentId = momentId
         self.pebbleId = pebbleId
+        self.isShared = isShared
     }
 
     init(summary: MomentSummary) {
-        self.init(momentId: summary.id, pebbleId: summary.pebble?.id)
+        self.init(momentId: summary.id, pebbleId: summary.pebble?.id,
+                  isShared: summary.pebble.map { $0.visibility != .secret } ?? false)
     }
 
     init(detail: MomentDetail) {
-        self.init(momentId: detail.id, pebbleId: detail.pebble?.id)
+        self.init(momentId: detail.id, pebbleId: detail.pebble?.id, isShared: detail.sharing?.isShared ?? false)
     }
 
     var options: [MomentDeleteOption] {
@@ -36,9 +40,13 @@ struct MomentDeleteTarget: Identifiable, Equatable {
     }
 
     var message: LocalizedStringResource {
-        pebbleId == nil
-            ? "This can't be undone."
-            : "Keeping the moment leaves it on your path as a blank stone. Deleting the moment removes its photo too. This can't be undone."
+        if pebbleId == nil { return "This can't be undone." }
+        if isShared {
+            // swiftlint:disable:next line_length
+            return "Keeping the moment leaves it on your path as a blank stone, and only you will see it. Deleting the moment removes its photo too. This can't be undone."
+        }
+        // swiftlint:disable:next line_length
+        return "Keeping the moment leaves it on your path as a blank stone. Deleting the moment removes its photo too. This can't be undone."
     }
 
     func label(for option: MomentDeleteOption) -> LocalizedStringResource {

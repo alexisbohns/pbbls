@@ -1,17 +1,25 @@
 import SwiftUI
 
+/// Who can see the moment, as the opened page's row says it.
+struct SharingLine {
+    /// "Only me", "Léa and Tom", "My connections"…
+    let label: String
+    let level: MomentAudience
+    /// The moment is shared and its photo is not.
+    var photoStaysPrivate = false
+    /// Opens the sharing sheet; nil while the page cannot (a seed, the print).
+    var onTap: (() -> Void)?
+}
+
 /// What the opened page prints below the card, at the card's width on the page
-/// ground, no container: a pebble's sharing row (its grade, no sentence), the
-/// note, the voice and the collections, in `PageBlocks.shown` order with a
-/// hairline between neighbours, never before the first or after the last.
-/// VoiceOver reads them top to bottom. The date is the header's.
-///
-/// A bare moment passes no visibility: the page prints no sharing row (its
-/// empty pebble block and its call sit below these blocks, the host's).
+/// ground, no container: the note, who can see the moment, the voice and a
+/// pebble's collections, in `PageBlocks.shown` order with a hairline between
+/// neighbours, never before the first or after the last. VoiceOver reads them
+/// top to bottom. The date is the header's.
 struct MomentPageBlocks<Voice: View>: View {
     let words: String?
-    /// Nil on a bare moment's page: it has no sharing yet.
-    let visibility: Visibility?
+    /// Nil until the moment's sharing is known.
+    let sharing: SharingLine?
     /// The blocks to print, from `PageBlocks.shown`: the one source of what is drawn.
     private let blocks: [PageBlock]
     /// A pebble's collections; empty on a bare moment's page.
@@ -19,33 +27,20 @@ struct MomentPageBlocks<Voice: View>: View {
     private let collectionGlyphs: [UUID: Glyph]
     private let voice: Voice?
 
-    /// `voice` is drawn only when `hasVoice`; otherwise it is not called. A
-    /// page with no `visibility` is a bare moment's: it prints no sharing row.
-    init(words: String?, hasVoice: Bool, visibility: Visibility?, @ViewBuilder voice: () -> Voice?) {
-        self.init(words: words, hasVoice: hasVoice, visibility: visibility,
-                  voice: hasVoice ? voice() : nil, collections: [], collectionGlyphs: [:])
-    }
-
-    /// A pebble's page: its collections last when it is in any.
-    init(words: String?, hasVoice: Bool, visibility: Visibility, collections: [MomentDetail.CollectionRef] = [],
+    /// `voice` is drawn only when `hasVoice`; otherwise it is not called.
+    init(words: String?, hasVoice: Bool, sharing: SharingLine?, collections: [MomentDetail.CollectionRef] = [],
          collectionGlyphs: [UUID: Glyph] = [:], @ViewBuilder voice: () -> Voice?) {
-        self.init(words: words, hasVoice: hasVoice, visibility: visibility,
-                  voice: hasVoice ? voice() : nil, collections: collections, collectionGlyphs: collectionGlyphs)
-    }
-
-    private init(words: String?, hasVoice: Bool, visibility: Visibility?,
-                 voice: Voice?, collections: [MomentDetail.CollectionRef], collectionGlyphs: [UUID: Glyph]) {
         self.words = words
-        blocks = PageBlocks.shown(words: words, hasVoice: hasVoice, isPebble: visibility != nil,
-                                  hasCollections: !collections.isEmpty)
+        self.sharing = sharing
         self.collections = collections
         self.collectionGlyphs = collectionGlyphs
-        self.visibility = visibility
-        self.voice = voice
+        self.voice = hasVoice ? voice() : nil
+        blocks = PageBlocks.shown(words: words, hasVoice: hasVoice, hasSharing: sharing != nil,
+                                  hasCollections: !collections.isEmpty)
     }
 
     var body: some View {
-        // A bare moment with no words and no voice has none: nothing is laid out, so the
+        // A bare moment still loading, with no words and no voice, has none: nothing is laid out, so the
         // host's gap does not stack up above its empty pebble block.
         if !blocks.isEmpty {
             VStack(spacing: 0) {
@@ -65,7 +60,7 @@ struct MomentPageBlocks<Voice: View>: View {
     @ViewBuilder
     private func content(of block: PageBlock) -> some View {
         switch block {
-        case .sharing: sharing
+        case .sharing: sharingRow
         case .note: note
         case .voice: voiceBlock
         case .collections: collectionsLine
@@ -104,28 +99,36 @@ struct MomentPageBlocks<Voice: View>: View {
     }
 
     @ViewBuilder
-    private var sharing: some View {
-        if let visibility {
-            sharing(visibility)
+    private var sharingRow: some View {
+        if let sharing {
+            Button { sharing.onTap?() } label: { sharingLabel(sharing) }
+                .buttonStyle(.plain)
+                .allowsHitTesting(sharing.onTap != nil)
         }
     }
 
-    /// The grade's glyph and its name in small caps; what it means is only for VoiceOver.
-    private func sharing(_ visibility: Visibility) -> some View {
+    private func sharingLabel(_ sharing: SharingLine) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: visibility.systemImageName)
+            Image(systemName: sharing.level.systemImageName)
                 .resizable()
                 .scaledToFit()
                 .frame(width: 16, height: 16)
-                .foregroundStyle(Color.pebbles.onSurface)
-            Text(visibility.label)
+            Text(verbatim: sharing.label)
                 .spineType(.cardFooterGrade)
-                .foregroundStyle(Color.pebbles.onSurface)
+                .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color.pebbles.outline)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .foregroundStyle(Color.pebbles.onSurface)
         .padding(.horizontal, CardLayout.footerPaddingH)
         .padding(.vertical, CardLayout.footerPaddingV)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(visibility.label) + Text(verbatim: ". ") + Text(visibility.explanation))
+        .accessibilityLabel(Text("Who can see it"))
+        .accessibilityValue(sharing.photoStaysPrivate
+                            ? Text(verbatim: sharing.label + ". ") + Text("The photo stays private.")
+                            : Text(verbatim: sharing.label))
     }
 }

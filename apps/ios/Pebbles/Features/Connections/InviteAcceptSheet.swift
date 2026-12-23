@@ -84,6 +84,10 @@ struct InviteAcceptSheet: View {
                     .pebblesFont(.meta)
                     .foregroundStyle(Color.pebbles.onSurfaceVariant)
                     .multilineTextAlignment(.center)
+                Text("You'll also see the moments each of you already shares with their connections.")
+                    .pebblesFont(.meta)
+                    .foregroundStyle(Color.pebbles.onSurfaceVariant)
+                    .multilineTextAlignment(.center)
 
                 if let acceptError {
                     Text(acceptError)

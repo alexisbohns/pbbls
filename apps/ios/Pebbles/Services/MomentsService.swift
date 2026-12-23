@@ -11,7 +11,8 @@ struct MomentsService {
     /// Explicit, so a dropped column fails loudly here rather than silently
     /// in a `*` (the web break, #1053).
     static let detailColumns =
-        "id, user_id, name, description, happened_at, hidden_at, created_at, updated_at, snaps, pebble, voice"
+        "id, user_id, name, description, happened_at, hidden_at, created_at, updated_at, snaps, pebble, voice, "
+        + "audience, audience_connection_ids, photos_shared"
 
     // MARK: - Reads
 
@@ -94,7 +95,28 @@ struct MomentsService {
         try await client.rpc("complete_pebble", params: PayloadParams(payload: payload)).execute().value
     }
 
-    /// The pebble only; the moment stays, as a blank stone.
+    /// Who can read the moment, and whether its photos follow. Always a call of
+    /// its own: when it fails, the moment keeps the audience it had.
+    func setAudience(momentId: UUID, sharing: MomentSharing) async throws {
+        try await client
+            .rpc("set_moment_audience", params: SetMomentAudienceParams(momentId: momentId, sharing: sharing))
+            .execute()
+    }
+
+    /// The caller's usual answer to "share the photo too"; nil when never asked.
+    func usualPhotoAnswer() async throws -> Bool? {
+        // RLS returns the caller's own row.
+        let row: UsualPhotoAnswerRow = try await client
+            .from("profiles").select("default_share_photos").single().execute().value
+        return row.answer
+    }
+
+    func setUsualPhotoAnswer(_ answer: Bool, userId: UUID) async throws {
+        try await client
+            .from("profiles").update(["default_share_photos": answer]).eq("user_id", value: userId).execute()
+    }
+
+    /// The pebble only; the moment stays, as a blank stone, and goes back to Only me.
     func deletePebble(id: UUID) async throws {
         try await client.rpc("delete_pebble", params: ["p_pebble_id": id.uuidString.lowercased()]).execute()
     }
@@ -137,6 +159,14 @@ private struct PebbleLink: Decodable {
 
     private enum CodingKeys: String, CodingKey {
         case pebbleId = "pebble_id"
+    }
+}
+
+private struct UsualPhotoAnswerRow: Decodable {
+    let answer: Bool?
+
+    private enum CodingKeys: String, CodingKey {
+        case answer = "default_share_photos"
     }
 }
 

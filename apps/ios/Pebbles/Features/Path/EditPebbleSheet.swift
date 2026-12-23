@@ -2,7 +2,7 @@ import SwiftUI
 import os
 
 /// Edit pebble (R5): the caller's pebble on a moment — emotion, domain,
-/// valence, souls, collection, privacy — saved through `complete_pebble`
+/// valence, souls, collection — saved through `complete_pebble`
 /// only. The moment's fields edit in `EditMomentSheet`.
 ///
 /// On success it shows what the edit earned (A4: karma after − before, capsule
@@ -59,11 +59,6 @@ struct EditPebbleSheet: View {
                         PebbleToolbarButton("Save") { Task { await save() } }
                             .disabled(!draft.isComplete)
                     }
-                }
-                ToolbarItemGroup(placement: .bottomBar) {
-                    VisibilityChip(visibility: $draft.visibility)
-                        .disabled(isSaving)
-                    Spacer()
                 }
             }
             .pebblesScreen()

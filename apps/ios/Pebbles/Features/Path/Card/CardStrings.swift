@@ -2,7 +2,7 @@ import Foundation
 
 /// The held card's own copy (#1146 §Strings). Dotted keys, as `domain.*.name`,
 /// because plain words like "Moment" collide with literal keys that have other uses.
-/// Reused copy (`Visibility.label` / `explanation`, `Valence.headline`, "Edit
+/// Reused copy (`MomentAudience.label`, `Valence.headline`, "Edit
 /// moment", "Edit pebble", "Delete", "Make it a pebble", "Share", "Back",
 /// "More") keeps its own keys. New pattern, named in the E1a PR.
 enum CardStrings {

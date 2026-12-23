@@ -2,9 +2,8 @@ import SwiftUI
 
 /// A moment with no pebble (part C2, Decision 6): its object at the top, the
 /// unsealed `CardRecto` the host hands in (the flight's `Flying` view, as a
-/// pebble's card is), then the page's blocks as for a pebble but with no
-/// sharing row: the note, the voice; under them the empty
-/// pebble block, each cell asking its question, and last
+/// pebble's card is), then the page's blocks as for a pebble: the note, who can
+/// see the moment, the voice; under them the empty pebble block, each cell asking its question, and last
 /// the call: **Make it a pebble** (Continue, under "You started this", with a
 /// draft), the page's one call to action, and "Add a few words" while the
 /// moment has none. The object carries the title and the photo; the header
@@ -33,6 +32,7 @@ struct BareMomentPage<Object: View>: View {
     /// The page's player for the moment's voice, owned by the host so it can stop
     /// it when the user leaves (#1728). Without one the voice machine is not drawn.
     var voicePlayback: VoicePlayback?
+    var sharing: SharingLine?
 
     var body: some View {
         VStack(spacing: CardLayout.blocksGap) {
@@ -40,7 +40,8 @@ struct BareMomentPage<Object: View>: View {
                 .id(BareMomentPageID.object)
             BareMomentBlocks(detail: detail, width: width, onComplete: onComplete,
                              isCompleteDisabled: isCompleteDisabled,
-                             hasDraft: hasDraft, onAddWords: onAddWords, voicePlayback: voicePlayback)
+                             hasDraft: hasDraft, onAddWords: onAddWords, voicePlayback: voicePlayback,
+                             sharing: sharing)
         }
         .padding(.horizontal, CardLayout.pageMargin)
         .frame(maxWidth: CardLayout.maxWidth + 2 * CardLayout.pageMargin)
@@ -60,6 +61,7 @@ struct BareMomentBlocks: View {
     var hasDraft = false
     var onAddWords: (() -> Void)?
     var voicePlayback: VoicePlayback?
+    var sharing: SharingLine?
 
     /// Absent in the references, where the blocks show at full opacity.
     @Environment(HeldCardHostModel.self) private var host: HeldCardHostModel?
@@ -69,7 +71,7 @@ struct BareMomentBlocks: View {
     var body: some View {
         VStack(spacing: CardLayout.blocksGap) {
             MomentPageBlocks(words: detail.description,
-                             hasVoice: detail.voice != nil && voicePlayback != nil, visibility: nil) {
+                             hasVoice: detail.voice != nil && voicePlayback != nil, sharing: sharing) {
                 if let voice = detail.voice, let voicePlayback {
                     MomentVoiceMachine(voice: voice, playback: voicePlayback, date: detail.happenedAt)
                         .id(voice.id)

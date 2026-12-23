@@ -28,6 +28,9 @@ extension MomentDetail {
         snaps = seed.firstSnapPath.map { [Snap(id: seed.id, storagePath: $0, sortOrder: 0)] } ?? []
         self.pebble = pebble
         voice = nil
+        // A secret pebble's moment is Only me for certain, so its row is there
+        // from the first frame; the other grades wait for the load.
+        sharing = seed.pebble?.visibility == .secret ? .onlyMe : nil
         seeded = Seeded(excerpt: seed.excerpt, hasVoice: seed.hasVoice)
     }
 

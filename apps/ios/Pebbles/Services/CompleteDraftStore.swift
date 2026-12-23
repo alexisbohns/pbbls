@@ -145,10 +145,9 @@ struct CompleteDraftSnapshot: Codable, Equatable {
     var domainIds: [UUID]?
     var soulIds: [UUID]?
     var collectionIds: [UUID]?
-    var visibility: String?
 
     private enum CodingKeys: String, CodingKey {
-        case intensity, positiveness, visibility
+        case intensity, positiveness
         case ownerId = "owner_id"
         case momentId = "moment_id"
         case emotionId = "emotion_id"
@@ -166,7 +165,6 @@ struct CompleteDraftSnapshot: Codable, Equatable {
         domainIds = draft.domainIds.isEmpty ? nil : draft.domainIds
         soulIds = draft.soulIds.isEmpty ? nil : draft.soulIds
         collectionIds = draft.collectionId.map { [$0] }
-        visibility = draft.visibility.rawValue
     }
 
     var draft: CompleteDraft {
@@ -178,7 +176,6 @@ struct CompleteDraftSnapshot: Codable, Equatable {
         draft.domainIds = domainIds ?? []
         draft.soulIds = soulIds ?? []
         draft.collectionId = collectionIds?.first
-        draft.visibility = visibility.flatMap(Visibility.init(rawValue:)) ?? .secret
         return draft
     }
 }

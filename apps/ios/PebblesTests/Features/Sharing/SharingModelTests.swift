@@ -1,0 +1,140 @@
+import Foundation
+import Testing
+@testable import Pebbles
+
+@Suite("Sharing model")
+@MainActor
+struct SharingModelTests {
+    private struct Refused: LocalizedError { let errorDescription: String? }
+
+    private final class Recorder {
+        var writes: [MomentSharing] = []
+        var usualWrites: [Bool] = []
+        var failure: String?
+        var people: [Connection] = []
+    }
+
+    private func model(_ sharing: String = SharingFixtures.secret, name: String = #""Coffee""#,
+                       description: String = "null", snaps: Bool = true, usual: Bool? = nil,
+                       usualFails: Bool = false, recorder: Recorder = Recorder()) async throws -> SharingModel {
+        let detail = try SharingFixtures.moment(name: name, description: description, snaps: snaps, sharing: sharing)
+        let model = SharingModel(detail: detail, store: SharingStore(
+            connections: { recorder.people },
+            usualPhotoAnswer: {
+                if usualFails { throw Refused(errorDescription: "offline") }
+                return usual
+            },
+            setAudience: { _, choice in
+                if let failure = recorder.failure { throw Refused(errorDescription: failure) }
+                recorder.writes.append(choice)
+            },
+            setUsualPhotoAnswer: { recorder.usualWrites.append($0) }))
+        await model.load()
+        return model
+    }
+
+    @Test("a new choice starts on Only me, with nothing to save")
+    func start() async throws {
+        let model = try await model()
+        #expect(model.level == .secret)
+        #expect(!model.canSave)
+        #expect(!model.asksPhoto)
+    }
+
+    @Test("the first time, the photo has no answer and must get one; the pick is remembered")
+    func firstPhoto() async throws {
+        let recorder = Recorder()
+        let model = try await model(recorder: recorder)
+        model.choose(.connections)
+        #expect(model.asksPhoto && model.photo.mustPick && model.photo.value == nil)
+        #expect(!model.canSave)
+        model.photo.pick(false)
+        #expect(model.canSave)
+        #expect(await model.save() == MomentSharing(level: .connections))
+        #expect(recorder.usualWrites == [false])
+    }
+
+    @Test("after that the usual answer is preselected, and changing it once does not change it",
+          arguments: [true, false])
+    func usualPhoto(usual: Bool) async throws {
+        let recorder = Recorder()
+        let model = try await model(usual: usual, recorder: recorder)
+        model.choose(.connections)
+        #expect(!model.photo.mustPick && model.photo.value == usual)
+        #expect(model.canSave)
+        model.photo.pick(!usual)
+        #expect(await model.save()?.photosShared == !usual)
+        #expect(recorder.usualWrites.isEmpty)
+    }
+
+    @Test("an unreadable usual answer asks, and overwrites nothing")
+    func unreadableUsual() async throws {
+        let recorder = Recorder()
+        let model = try await model(usualFails: true, recorder: recorder)
+        model.choose(.connections)
+        #expect(model.photo.mustPick)
+        model.photo.pick(true)
+        #expect(await model.save()?.photosShared == true)
+        #expect(recorder.usualWrites.isEmpty)
+    }
+
+    @Test("a moment already shared with people keeps its own photo answer")
+    func currentAnswer() async throws {
+        let recorder = Recorder()
+        recorder.people = [SharingFixtures.connection(SharingFixtures.namedConnection, "Léa")]
+        let model = try await model(SharingFixtures.toOnePerson, usual: false, recorder: recorder)
+        #expect(model.photo.value == true && !model.photo.mustPick)
+        #expect(!model.canSave)
+        #expect(model.summary == "Léa")
+    }
+
+    @Test("some people needs somebody; someone no longer connected is dropped")
+    func people() async throws {
+        let recorder = Recorder()
+        let tom = SharingFixtures.connection(UUID(), "Tom")
+        recorder.people = [tom]
+        let model = try await model(SharingFixtures.toOnePerson, snaps: false, recorder: recorder)
+        #expect(model.needsPeople && !model.canSave)
+        model.toggle(tom.id)
+        #expect(model.canSave)
+        #expect(await model.save() == MomentSharing(level: .people, connectionIds: [tom.id]))
+        model.toggle(tom.id)
+        #expect(model.needsPeople)
+    }
+
+    @Test("by link, the photo is not asked about and stays private")
+    func byLink() async throws {
+        let recorder = Recorder()
+        let model = try await model(usual: true, recorder: recorder)
+        model.choose(.public)
+        #expect(!model.asksPhoto && model.canSave)
+        #expect(await model.save() == MomentSharing(level: .public))
+    }
+
+    @Test("a moment that is only a photo says when nothing would show")
+    func onlyAPhoto() async throws {
+        let model = try await model(name: "null")
+        #expect(!model.showsNothing)
+        model.choose(.connections)
+        #expect(!model.showsNothing)
+        model.photo.pick(false)
+        #expect(model.showsNothing)
+        model.photo.pick(true)
+        #expect(!model.showsNothing)
+        model.choose(.public)
+        #expect(model.showsNothing)
+    }
+
+    @Test("a failed save keeps the choice, says so, and can be tried again")
+    func retry() async throws {
+        let recorder = Recorder()
+        recorder.failure = "connection_not_found"
+        let model = try await model(snaps: false, recorder: recorder)
+        model.choose(.connections)
+        #expect(await model.save() == nil)
+        #expect(model.saveError != nil && model.level == .connections && model.canSave)
+        recorder.failure = nil
+        #expect(await model.save() != nil)
+        #expect(model.saveError == nil && recorder.writes.count == 1)
+    }
+}

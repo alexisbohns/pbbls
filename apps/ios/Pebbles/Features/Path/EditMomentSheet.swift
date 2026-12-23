@@ -49,6 +49,11 @@ struct EditMomentSheet: View {
     @State private var didSave = false
     @State private var isSaving = false
     @State private var saveError: String?
+    /// "Share the photo too", asked for a new photo on a moment shared with
+    /// people: a changed photo is private until they confirm (#1849).
+    @State private var photoAnswer = PhotoAnswer()
+    /// The moment is saved and its new photo could not be shared.
+    @State private var photoShareFailed = false
 
     private let logger = Logger(subsystem: "app.pbbls.ios", category: "edit-moment")
 
@@ -70,9 +75,12 @@ struct EditMomentSheet: View {
         if case .pending = voices?.formVoice { return true }
         return false
     }
+    /// The new photo needs an answer: someone else sees this moment.
+    private var asksPhoto: Bool { hasPendingSnap && detail.sharing?.level.canCarryPhoto == true }
     private var canSave: Bool {
         draft.canSave(hasSnap: hasSnap, hasVoice: voices?.formVoice != nil)
             && snaps?.isBlocking != true && voices?.isBlocking != true && !pickGate.isActive
+            && (!asksPhoto || photoAnswer.value != nil)
     }
 
     /// Non-nil while the attached photo blocks saving.
@@ -98,6 +106,7 @@ struct EditMomentSheet: View {
                 isSaving: isSaving,
                 saveError: saveError,
                 photoRow: { photoRow },
+                photoSharing: { if asksPhoto { PhotoAnswerSection(answer: photoAnswer).disabled(isSaving) } },
                 voiceRow: { voiceRow }
             )
             .pebblesToolbarTitle("Edit moment")
@@ -166,6 +175,16 @@ struct EditMomentSheet: View {
                 repo: PebbleSnapRepository(client: supabase.client),
                 initialSnap: existing
             )
+        }
+        .task(id: asksPhoto) {
+            guard asksPhoto else { return }
+            await photoAnswer.load { try await MomentsService(client: supabase.client).usualPhotoAnswer() }
+        }
+        .alert("The photo is still private", isPresented: $photoShareFailed) {
+            Button("Try again") { Task { await sharePhotoThenClose() } }
+            Button("Not now", role: .cancel) { close() }
+        } message: {
+            Text("Your moment is saved, but its photo couldn't be shared.")
         }
         .sheet(isPresented: $isPhotoPickerPresented, onDismiss: {
             isPickerOnScreen = false
@@ -360,6 +379,7 @@ struct EditMomentSheet: View {
         )
         // Only these are purged on success.
         let detachedAtSave = snaps.detachedStoragePaths
+        let asksPhotoAtSave = asksPhoto
         do {
             _ = try await MomentsService(client: supabase.client).saveMoment(payload)
             snaps.markCommitted()
@@ -380,8 +400,7 @@ struct EditMomentSheet: View {
             // R6: the rows are gone; now the files, best-effort and without
             // holding the sheet open.
             Task { await snaps.purgeDetached(detachedAtSave) }
-            onSaved()
-            dismiss()
+            if asksPhotoAtSave { await sharePhotoThenClose() } else { close() }
         } catch {
             // R6: a failed save keeps every file so a retry can use them.
             logger.error("save_moment (edit) failed: \(error.localizedDescription, privacy: .private)")
@@ -389,6 +408,40 @@ struct EditMomentSheet: View {
             saveError = userMessageForMomentWriteError(error)
             isSaving = false
         }
+    }
+}
+
+// MARK: - Sharing the new photo (#1851)
+
+extension EditMomentSheet {
+    fileprivate func close() {
+        onSaved()
+        dismiss()
+    }
+
+    /// After a save that changed the photo of a moment shared with people. The
+    /// server made the photo private; a yes opens it again, for the audience the
+    /// moment has now: read afresh, so a share withdrawn on another device
+    /// meanwhile stays withdrawn.
+    fileprivate func sharePhotoThenClose() async {
+        let service = MomentsService(client: supabase.client)
+        if photoAnswer.value == true {
+            do {
+                if let now = try await service.moment(id: detail.id).sharing, now.level.canCarryPhoto {
+                    try await service.setAudience(
+                        momentId: detail.id,
+                        sharing: MomentSharing(level: now.level, connectionIds: now.connectionIds, photosShared: true))
+                }
+            } catch {
+                logger.error("sharing the new photo failed: \(error.localizedDescription, privacy: .private)")
+                photoShareFailed = true
+                return
+            }
+        }
+        if let userId = currentUserId {
+            await photoAnswer.remember { try await service.setUsualPhotoAnswer($0, userId: userId) }
+        }
+        close()
     }
 }
 
@@ -473,13 +526,15 @@ extension EditMomentSheet {
 
 /// Edit moment's list: when, name, description, the photo and voice rows the
 /// sheet passes in, the R6 hint and the save error. Pure UI.
-struct EditMomentForm<PhotoRow: View, VoiceRow: View>: View {
+struct EditMomentForm<PhotoRow: View, PhotoSharing: View, VoiceRow: View>: View {
     @Binding var draft: EditMomentDraft
     let hasSnap: Bool
     let hasVoice: Bool
     let isSaving: Bool
     let saveError: String?
     @ViewBuilder let photoRow: () -> PhotoRow
+    /// The photo question's section, when it applies.
+    @ViewBuilder let photoSharing: () -> PhotoSharing
     @ViewBuilder let voiceRow: () -> VoiceRow
 
     var body: some View {
@@ -507,6 +562,8 @@ struct EditMomentForm<PhotoRow: View, VoiceRow: View>: View {
             } header: {
                 Text("Photo").pebblesSectionHeader()
             }
+
+            photoSharing()
 
             Section {
                 voiceRow()
