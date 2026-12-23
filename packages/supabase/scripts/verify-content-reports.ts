@@ -12,7 +12,7 @@
  *      unlisted glyph and a nonexistent uuid are all equally unreportable.
  *   2. Invisible and nonexistent are INDISTINGUISHABLE. Without that, the RPC
  *      is an existence oracle: feed it uuids, learn which secret moments
- *      exist. This is the same choice get_shared_pebble makes.
+ *      exist. This is the same choice get_shared_moment makes.
  *   3. content_reports is opaque. RLS is enabled with NO policies, so the
  *      reporter who just filed cannot read their own report back — a readable
  *      table is a map of who reported whom.

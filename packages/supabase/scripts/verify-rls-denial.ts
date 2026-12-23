@@ -781,8 +781,8 @@ async function probeMomentOwnership(b: TestUser) {
     `insert into public.pebbles (id, user_id, moment_id, emotion_id, intensity, positiveness, visibility)
      values (${literal(stray)}, ${literal(b.id)}, ${literal(theirs)}, ${literal(emotion)}, 1, 0, 'public')`,
   );
-  const link = await rpc(anon, "get_shared_pebble", { p_pebble_id: stray });
-  check("get_shared_pebble: a pebble that is not the moment owner's answers null", link.error === null && link.data === null, link.error?.message);
+  const link = await rpc(anon, "get_shared_moment", { p_id: stray });
+  check("get_shared_moment: a pebble that is not the moment owner's answers null", link.error === null && link.data === null, link.error?.message);
   const seen = await b.client.from("moments").select("id").eq("id", theirs);
   check("moments: a pebble that is not the owner's opens nothing", seen.error === null && rowsOf(seen.data) === 0, seen.error?.message);
   await sql(`delete from public.pebbles where id = ${literal(stray)}`);
@@ -791,8 +791,9 @@ async function probeMomentOwnership(b: TestUser) {
 // ---------------------------------------------------------------------------
 // moment audiences: who sees the moment, level by level (#1849)
 // ---------------------------------------------------------------------------
-// Runs here, on the superuser connection, because no client can write 'people'
-// or photos_shared yet. C is A's connection, D blocked by A, and B a stranger
+// Runs here, on the superuser connection, because no client can turn
+// photos_shared on yet; set_moment_audience itself is proven by
+// verify-pebble-visibility.ts. C is A's connection, D blocked by A, and B a stranger
 // signed up for this probe: the function probes made the usual one accept A's
 // invite. Each closed case has an open twin, so an empty list is never the only evidence.
 
@@ -867,6 +868,15 @@ async function probeMomentAudience(a: TestUser, b: TestUser, c: TestUser, d: Tes
     "the projection holds exactly the allowed keys",
     [...keys].sort().join() === [...allowed].sort().join(),
     [...keys].join(", "),
+  );
+  const reported = await rpc(c.client, "report_content", { p_target_kind: "moment", p_target_id: moment, p_reason: "spam", p_detail: null });
+  const snapshot = await sql(
+    `select target_snapshot->'photos' from public.content_reports where target_id = ${literal(moment)} and reporter_id = ${literal(c.id)}`,
+  );
+  check(
+    "report_content: the snapshot names the shared photo by the path built from the snap",
+    reported.error === null && snapshot.includes(`"storage_path": "${a.id}/${snap}"`),
+    reported.error?.message ?? snapshot,
   );
   await sql(`update public.moments set name = null where id = ${literal(moment)}`);
   check("a moment with only a shared photo is listed", (await seenByC()) !== undefined);

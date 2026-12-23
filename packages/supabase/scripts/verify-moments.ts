@@ -14,8 +14,8 @@
  *      returned for a moment with no pebble.
  *   3. The glyph is derived: domain default first, a collection glyph wins once set.
  *   4. Readers: path_moments shows a null pebble for an uncompleted moment;
- *      v_moments_full nests only the caller's pebble; a second user reads
- *      nothing until the pebble is public, and never the sharer's pebble body.
+ *      a second user reads no row of it, secret or public, and no glyph: what is
+ *      shared goes through the projections (verify-pebble-visibility.ts).
  *   5. happened_at is truncated to whole seconds by save_moment.
  *   5b. Voice notes (#1727): save_moment sets, replaces and removes a moment's
  *      voice note (one per moment, path {caller}/{voice id}/voice.m4a, 1-60 s); a
@@ -23,11 +23,11 @@
  *      removing it from an unnamed, photo-less moment is refused; delete_moment
  *      returns the file under `voice_storage_paths`. Readers: v_moments_full.voice
  *      is the owner's { id, storage_path, duration_ms } (no `shared`), null when
- *      there is none and null for another user; path_moments.has_voice marks it.
+ *      there is none; path_moments.has_voice marks it.
  *   6. delete_pebble keeps the moment; delete_moment removes all and reverses karma.
  *
  * Run: set -a; . ./.env; set +a; npm run db:verify:moments --workspace=packages/supabase
- * Expected: `Summary: passed=73 failed=0` (73 executed checks, a loop counting per iteration, each if/else pair counting once — recount if you add one).
+ * Expected: `Summary: passed=69 failed=0` (69 executed checks, a loop counting per iteration, each if/else pair counting once — recount if you add one).
  * A founding write that fails (first save_moment, first complete_pebble, the
  * collection insert) aborts the run with one `✗ aborted:` line instead of a
  * cascade of dependent reds.
@@ -323,33 +323,18 @@ try {
 
   const toPublic = await a.rpc("complete_pebble", { payload: { moment_id: momentId, visibility: "public" } });
   check("making the pebble public succeeds", !toPublic.error, toPublic.error?.message);
-  const { data: bobSees2 } = await b.from("v_moments_full").select("id, name, pebble").eq("id", momentId);
-  check("a public pebble opens its moment to another user",
-    (bobSees2 ?? []).length === 1 && bobSees2![0].name === `coffee ${runId}`, JSON.stringify(bobSees2));
-  check("the other user never gets the sharer's pebble body",
-    (bobSees2 ?? []).length === 1 && bobSees2![0].pebble === null);
+  const { data: bobSees2 } = await b.from("v_moments_full").select("id").eq("id", momentId);
   const { data: bobPebbles } = await b.from("pebbles").select("id").eq("moment_id", momentId);
-  check("pebbles_select still shows the public pebble row", (bobPebbles ?? []).length === 1);
-
+  check("a public pebble opens neither row to another user",
+    (bobSees2 ?? []).length === 0 && (bobPebbles ?? []).length === 0, JSON.stringify({ bobSees2, bobPebbles }));
+  const probePublic = await b.rpc("resolve_pebble_glyph", { p_pebble_id: pebbleId });
+  check("a public pebble's glyph is null to another user",
+    !probePublic.error && probePublic.data === null, probePublic.error?.message ?? JSON.stringify(probePublic.data));
   // The computed field (#1050) answers the same as the resolver, in the same select.
-  const { data: viaField, error: viaFieldErr } = await b.from("pebbles").select("id, glyph").eq("id", pebbleId).single();
-  check("the pebbles.glyph computed field resolves for another user",
+  const { data: viaField, error: viaFieldErr } = await a.from("pebbles").select("id, glyph").eq("id", pebbleId).single();
+  check("the pebbles.glyph computed field resolves for the owner",
     !viaFieldErr && viaField?.glyph?.id === domain.default_glyph_id,
     viaFieldErr?.message ?? JSON.stringify(viaField));
-  // The collection carries the same glyph as the domain, so the id is the same either way.
-  const probePublic = await b.rpc("resolve_pebble_glyph", { p_pebble_id: pebbleId });
-  check("a public pebble's glyph resolves for another user",
-    !probePublic.error && probePublic.data?.id === domain.default_glyph_id,
-    probePublic.error?.message ?? JSON.stringify(probePublic.data));
-  // A client with no session: the share page's reader. Nothing to clean up.
-  const anonClient = createClient(SUPABASE_URL!, ANON_KEY!, { auth: { persistSession: false } });
-  const sharedAnon = await anonClient.rpc("get_shared_pebble", { p_pebble_id: pebbleId });
-  check("get_shared_pebble answers anon with a glyph",
-    !sharedAnon.error && !!sharedAnon.data?.glyph?.id, sharedAnon.error?.message ?? JSON.stringify(sharedAnon.data));
-  const shared = await b.rpc("get_shared_pebble", { p_pebble_id: pebbleId });
-  check("get_shared_pebble carries the moment name and a glyph",
-    !shared.error && shared.data?.name === `coffee ${runId}` && !!shared.data?.glyph?.id,
-    shared.error?.message ?? JSON.stringify(shared.data));
 
   // 5b. voice notes (#1727) ---------------------------------------------------------
   // The path shape is the one the clients upload to: {user id}/{voice id}/voice.m4a.
@@ -393,10 +378,8 @@ try {
     pathVoiceRows.find((r) => r.id === momentId)?.has_voice === false,
     JSON.stringify(pathVoiceRows.find((r) => r.id === momentId) ?? pathVoice));
 
-  // Cross-user: momentId's pebble is public here, so bob can read the moment. The
-  // harness has no connected pair; the same RLS gate (voice_notes_select is owner-only)
-  // answers null for a stranger as for a connection. A voice is attached for the read
-  // and removed again, so section 6's empty voice_storage_paths still holds.
+  // Cross-user: momentId's pebble is public here, and a voice is attached for the
+  // read, then removed again so section 6's empty voice_storage_paths still holds.
   const voiceX = crypto.randomUUID();
   const attachX = await a.rpc("save_moment", { payload: { id: momentId, voice: voiceFor(alice.id, voiceX) } });
   if (attachX.error) throw new Error(`save_moment (voice on the public moment): ${attachX.error.message}`);
@@ -405,8 +388,8 @@ try {
   check("the owner reads the voice just attached to the public moment",
     aliceFull?.voice?.id === voiceX, JSON.stringify(aliceFull));
   const { data: bobFull } = await b.from("v_moments_full").select("id, voice").eq("id", momentId);
-  check("another user reading a voiced moment gets voice === null",
-    (bobFull ?? []).length === 1 && bobFull![0].voice === null, JSON.stringify(bobFull));
+  check("another user reads neither the voiced moment nor its voice",
+    (bobFull ?? []).length === 0, JSON.stringify(bobFull));
   const detachX = await a.rpc("save_moment", { payload: { id: momentId, remove_voice: true } });
   if (detachX.error) throw new Error(`save_moment (remove voice from the public moment): ${detachX.error.message}`);
 

@@ -634,7 +634,7 @@
       },
       "seed": {
         "via": "insert",
-        "name": "service connection (no client writer until set_moment_audience)"
+        "name": "service connection (set_moment_audience is proven by verify-pebble-visibility)"
       },
       "key": {
         "id": "$audience"
@@ -656,7 +656,7 @@
         "delete": "none"
       },
       "authenticated": {
-        "select": "public-rows",
+        "select": "own",
         "insert": "own",
         "update": "own",
         "delete": "own"
@@ -773,7 +773,7 @@
         "delete": "none"
       },
       "authenticated": {
-        "select": "public-rows",
+        "select": "own",
         "insert": "own",
         "update": "own",
         "delete": "own"
@@ -1196,11 +1196,11 @@
     "public.v_moments_full": {
       "security_invoker": true,
       "anon": "none",
-      "authenticated": "public-rows",
+      "authenticated": "own",
       "key": {
         "id": "$moment"
       },
-      "note": "Invoker view over moments RLS; the seed's pebble is secret."
+      "note": "Invoker view over moments RLS: the caller's own moments."
     },
     "public.v_ripple": {
       "security_invoker": true,
@@ -1234,7 +1234,7 @@
       "args": {
         "p_other": "$A"
       },
-      "note": "RLS helper (pebbles/moments select); private schema is not exposed by PostgREST."
+      "note": "Block test inside can_read_moment and the public profile; private schema is not exposed by PostgREST."
     },
     "private.moment_audience_includes": {
       "kind": "internal",
@@ -1242,13 +1242,6 @@
         "p_moment_id": "$moment"
       },
       "note": "The audience level alone, without the block or moderation tests; not exposed."
-    },
-    "private.moment_is_hidden": {
-      "kind": "internal",
-      "args": {
-        "p_moment_id": "$moment"
-      },
-      "note": "RLS helper; not exposed."
     },
     "private.owns_moment": {
       "kind": "internal",
@@ -1642,16 +1635,6 @@
       },
       "note": "Public-link projection of a moment, by moment or pebble id; anything not public reads as null."
     },
-    "public.get_shared_pebble": {
-      "kind": "public-read",
-      "args": {
-        "p_pebble_id": "$public_pebble"
-      },
-      "null_args": {
-        "p_pebble_id": "$pebble"
-      },
-      "note": "Share-link projection of a public pebble; secret and private read as null."
-    },
     "public.get_user_averages_series": {
       "kind": "admin-only",
       "args": {
@@ -1861,6 +1844,17 @@
         "p_price": 1
       },
       "note": "Admin back-office; refuses any caller whose profile is not is_admin."
+    },
+    "public.set_moment_audience": {
+      "kind": "owner-only",
+      "args": {
+        "p_moment_id": "$moment",
+        "p_audience": "public"
+      },
+      "intact": [
+        "moments"
+      ],
+      "note": "Takes an id; a stranger passing the owner's id is refused and the owner's row is untouched."
     },
     "public.spend_karma": {
       "kind": "owner-only",

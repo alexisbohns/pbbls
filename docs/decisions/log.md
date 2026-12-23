@@ -2253,3 +2253,40 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** The header looks different on the two phones by design; the order, the words and the block do not. The bar grows with the font so two lines of date are never cut.
 - **Supersedes / Superseded-by:** none.
 - **Refs:** #1814, `docs/superpowers/specs/2026-12-20-android-moment-objects-design.md`.
+
+## 2026-12-23 — Nobody reads another person's moments or pebbles row; what is shared goes through projections (#1849)
+
+- **Status:** taken
+- **Scope:** db, webapp, ios, android
+- **Context:** M72 lets a person share a moment with chosen connections. The old policies opened the whole `pebbles` and `moments` rows to connections and signed-in users, and a row policy cannot hide a column: emotion, valence, the audience and who was picked all came along.
+- **Decision:** `pebbles_select` and `moments_select` are owner-only. The one audience lives on the moment (`moments.audience` plus `moment_audience`), `set_moment_audience` writes it, `private.can_read_moment` decides, and `list_shared_moments` / `get_shared_moment` are the only cross-user readers. They return nothing of the pebble. `get_shared_pebble` is dropped. `pebbles.visibility` stays as a copy for installed builds and decides nothing.
+- **Why:** A projection is the only shape that can keep a column back. The writer and the closed policies had to ship together: a `people` moment reads `private` on its pebble, which the old policies opened to every connection.
+- **Consequences:**
+  - Participants (later) are readers added to `private.can_read_moment` and the projections, never a wider policy.
+  - A new thing to share is a key added to the projections; a new cross-user reader of a moment calls `private.can_read_moment`.
+  - `report_content` asks `private.moment_audience_includes`, without the block test (2026-10-07 stands).
+  - Web tabs opened before #1856 list no shared moments until reloaded.
+- **Supersedes / Superseded-by:** Supersedes "Participants later widen `moments_select` only" in the 2026-10-12 moments split entry, and the `pebbles_select` bullet of the 2026-10-07 block entry (the block test now lives in `private.can_read_moment`).
+- **Refs:** #1849, `docs/superpowers/specs/2026-12-22-moment-audiences-design.md`, migrations `20261223090000`, `20261224090000`, `packages/supabase/scripts/verify-pebble-visibility.ts`.
+
+## 2026-12-23 — A shared photo's storage path is the one place a projection may carry a user id (#1849)
+
+- **Status:** taken
+- **Scope:** db
+- **Context:** Cross-user projections never return `user_id`. A photo's storage path starts with its owner's id, and a client needs the path to sign the file.
+- **Decision:** `list_shared_moments` and `get_shared_moment` return `storage_path` for shared photos, built from the snap's own ids. No other key may carry an id of a person.
+- **Why:** The alternatives are moving every stored file or a signing service in front of storage, for an id that opens nothing by itself.
+- **Consequences:** The id is only given to people the photos are shared with. It must never become an argument that grants access.
+- **Supersedes / Superseded-by:** none; a named exception to the standing rule.
+- **Refs:** #1849, `docs/superpowers/specs/2026-12-22-moment-audiences-design.md`.
+
+## 2026-12-23 — A public moment opens by its link; strangers cannot list it (#1849)
+
+- **Status:** taken
+- **Scope:** db, webapp
+- **Context:** Any signed-in user could select every public pebble in the database.
+- **Decision:** `public` means anyone with the link, plus the owner's connections in their list. There is no reader that lists strangers' public moments.
+- **Why:** People choose `public` to send a link, not to be found by accounts they do not know.
+- **Consequences:** A public feed or public moments on a profile needs its own projection and its own decision.
+- **Supersedes / Superseded-by:** none.
+- **Refs:** #1849, `packages/supabase/supabase/migrations/20261224090000_moment_audiences_close.sql`.

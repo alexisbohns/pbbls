@@ -1784,6 +1784,8 @@ export type Database = {
       }
       v_moments_full: {
         Row: {
+          audience: string | null
+          audience_connection_ids: string[] | null
           created_at: string | null
           description: string | null
           happened_at: string | null
@@ -1791,12 +1793,15 @@ export type Database = {
           id: string | null
           name: string | null
           pebble: Json | null
+          photos_shared: boolean | null
           snaps: Json | null
           updated_at: string | null
           user_id: string | null
           voice: Json | null
         }
         Insert: {
+          audience?: string | null
+          audience_connection_ids?: never
           created_at?: string | null
           description?: string | null
           happened_at?: string | null
@@ -1804,12 +1809,15 @@ export type Database = {
           id?: string | null
           name?: string | null
           pebble?: never
+          photos_shared?: boolean | null
           snaps?: never
           updated_at?: string | null
           user_id?: string | null
           voice?: never
         }
         Update: {
+          audience?: string | null
+          audience_connection_ids?: never
           created_at?: string | null
           description?: string | null
           happened_at?: string | null
@@ -1817,6 +1825,7 @@ export type Database = {
           id?: string | null
           name?: string | null
           pebble?: never
+          photos_shared?: boolean | null
           snaps?: never
           updated_at?: string | null
           user_id?: string | null
@@ -2279,7 +2288,6 @@ export type Database = {
         }
       }
       get_shared_moment: { Args: { p_id: string }; Returns: Json }
-      get_shared_pebble: { Args: { p_pebble_id: string }; Returns: Json }
       get_user_averages_series: {
         Args: { p_weeks?: number }
         Returns: {
@@ -2434,6 +2442,15 @@ export type Database = {
         Returns: Json
       }
       set_handle: { Args: { p_handle?: string }; Returns: string }
+      set_moment_audience: {
+        Args: {
+          p_audience: string
+          p_connection_ids?: string[]
+          p_moment_id: string
+          p_share_photos?: boolean
+        }
+        Returns: undefined
+      }
       spend_karma: {
         Args: { p_amount: number; p_reason: string; p_ref_id?: string }
         Returns: string
