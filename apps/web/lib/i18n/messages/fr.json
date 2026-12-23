@@ -201,9 +201,8 @@
     "achievementsCount": "{count, plural, one {# badge décroché} other {# badges décrochés}}",
     "madeWith": "Créé avec Pebbles"
   },
-  "sharedPebble": {
-    "overline": "Un galet partagé",
-    "visualAria": "Galet {name}, émotion {emotion}",
+  "sharedMoment": {
+    "overline": "Un moment partagé",
     "madeWith": "Créé avec Pebbles"
   },
   "settings": {
@@ -937,11 +936,16 @@
     "signInPrompt": "Connecte-toi ou crée un compte pour accepter.",
     "logIn": "Se connecter",
     "signUp": "Créer un compte",
-    "sharedTitle": "Les galets partagés avec toi",
-    "sharedEmpty": "Pas encore de galet partagé. Les galets en visibilité Connexions ou Public apparaîtront ici.",
+    "sharedTitle": "Les moments partagés avec toi",
+    "sharedEmpty": "Pas encore de moment partagé. Ceux que cette personne partage apparaîtront ici.",
+    "sharedWithYou": "Partagé avec toi",
+    "sharedPhotoAlt": "Photo de ce moment",
+    "sharedPhotoBy": "Photo de {name}",
+    "sharedMore": "Voir plus",
+    "sharedMoreError": "Impossible de charger la suite. Réessaie.",
     "detailNotFound": "Cette connexion n'existe plus.",
     "backToConnections": "Retour aux connexions",
-    "openDetailAria": "Voir les galets partagés de {name}"
+    "openDetailAria": "Voir les moments partagés de {name}"
   },
   "path": {
     "loading": "Chargement…",

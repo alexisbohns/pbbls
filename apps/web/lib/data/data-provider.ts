@@ -19,7 +19,8 @@ import type {
   Guide,
   HomeMonth,
   HomeWrap,
-  SharedConnectionPebble,
+  ConnectionMoment,
+  ConnectionMomentsPage,
 } from "@/lib/types"
 import type { CompletePebblePayload, SaveMomentPayload } from "@/lib/data/moment-payloads"
 
@@ -228,11 +229,14 @@ export interface DataProvider {
   // lowercased message. None of these touch karma (D9).
   listConnections(): Promise<Connection[]>
   /**
-   * The pebbles a connection shares with the viewer, newest first. Null when
-   * the connection id does not exist or is not the viewer's (indistinguishable
-   * by design). Direct reads under the widened M51 RLS — no RPC (spec D2).
+   * One page of the moments a connection shares with the viewer, newest first,
+   * after `after` when given. Null when the connection id does not exist or is
+   * not the viewer's (indistinguishable by design).
    */
-  listConnectionSharedPebbles(connectionId: string): Promise<SharedConnectionPebble[] | null>
+  listConnectionMoments(
+    connectionId: string,
+    after?: Pick<ConnectionMoment, "id" | "happened_at">,
+  ): Promise<ConnectionMomentsPage | null>
   /** Returns the live invite; `rotate` revokes it and mints a fresh one. */
   createConnectionInvite(rotate?: boolean): Promise<ConnectionInvite>
   acceptConnectionInvite(token: string): Promise<AcceptConnectionInviteResult>
