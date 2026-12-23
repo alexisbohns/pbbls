@@ -6,6 +6,10 @@ import type { ReportTargetKind } from "@/lib/moderation/types"
 
 export type ActionResult = { error: string } | undefined
 
+const PHOTO_BUCKET = "pebbles-media"
+/** Someone else's photo is signed for five minutes, on every surface (#1849). */
+const PHOTO_TTL_SECONDS = 300
+
 const QUEUE_PATH = "/moderation/reports"
 
 /** Map the SQL error contract to English admin copy. */
@@ -74,6 +78,28 @@ export async function setContentHidden(
   }
   revalidatePath(QUEUE_PATH)
   return undefined
+}
+
+/**
+ * Sign the photos of a reported moment, in the order given. The storage policy
+ * opens only photos a report names, and only to an admin. A null is a file that
+ * is gone: the owner removed the photo since.
+ */
+export async function signReportPhotos(
+  storagePaths: string[],
+): Promise<{ urls: (string | null)[] } | { error: string }> {
+  const supabase = await createServerSupabaseClient()
+  const { data, error } = await supabase.storage
+    .from(PHOTO_BUCKET)
+    .createSignedUrls(
+      storagePaths.map((path) => `${path}/original.jpg`),
+      PHOTO_TTL_SECONDS,
+    )
+  if (error) {
+    console.error("[moderation] signReportPhotos failed:", error.message)
+    return { error: "The photos could not be opened. Try again." }
+  }
+  return { urls: data.map((item) => item.signedUrl || null) }
 }
 
 /**

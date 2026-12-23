@@ -32,7 +32,7 @@ export const REPORT_FIXTURES: { label: string; note: string; report: ContentRepo
       target_live: {
         name: "A bad day",
         description: "Detailed rant naming a person.",
-        visibility: "public",
+        audience: "public",
         hidden: false,
       },
       created_at: "2026-09-14T09:12:00Z",
@@ -52,7 +52,7 @@ export const REPORT_FIXTURES: { label: string; note: string; report: ContentRepo
       target_live: {
         name: "Nice day out",
         description: "Had a lovely walk.",
-        visibility: "public",
+        audience: "public",
         hidden: false,
       },
       created_at: "2026-09-14T10:30:00Z",
@@ -69,8 +69,12 @@ export const REPORT_FIXTURES: { label: string; note: string; report: ContentRepo
       reason: "sexual",
       detail: "Explicit image described in the text.",
       open_reports_against_target: 12,
-      target_snapshot: { name: "NSFW", description: "Explicit." },
-      target_live: { name: "NSFW", description: "Explicit.", visibility: "public", hidden: false },
+      target_snapshot: {
+        name: "NSFW",
+        description: "Explicit.",
+        photos: [{ id: "s-3", storage_path: "22222222-2222-2222-2222-222222222222/s-3" }],
+      },
+      target_live: { name: "NSFW", description: "Explicit.", audience: "connections", hidden: false },
       created_at: "2026-09-15T08:00:00Z",
     },
   },
@@ -127,7 +131,7 @@ export const REPORT_FIXTURES: { label: string; note: string; report: ContentRepo
       target_live: {
         name: "Threat",
         description: "Graphic.",
-        visibility: "public",
+        audience: "public",
         hidden: true,
       },
       created_at: "2026-09-15T09:00:00Z",

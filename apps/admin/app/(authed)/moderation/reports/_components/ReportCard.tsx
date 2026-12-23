@@ -15,8 +15,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { REASON_LABELS, type ContentReport } from "@/lib/moderation/types"
+import { AUDIENCE_LABELS, REASON_LABELS, type ContentReport } from "@/lib/moderation/types"
 import { releaseHandle, resolveReport, setContentHidden } from "../actions"
+import { ReportPhotos } from "./ReportPhotos"
 import { TargetDiff } from "./TargetDiff"
 
 type Mode = "action" | "dismiss" | "unhide" | "release" | null
@@ -60,6 +61,7 @@ export function ReportCard({ report }: { report: ContentReport }) {
 
   const open = report.status === "open"
   const hidden = report.target_live?.hidden === true
+  const audience = report.target_live?.audience
   // Releasing a handle only makes sense for a profile that still holds one.
   const canRelease =
     report.target_kind === "profile" && !report.target_missing && !!report.target_live?.handle
@@ -74,6 +76,7 @@ export function ReportCard({ report }: { report: ContentReport }) {
             {report.open_reports_against_target} open reports on this target
           </Badge>
         ) : null}
+        {audience ? <Badge variant="outline">{AUDIENCE_LABELS[audience]}</Badge> : null}
         {hidden ? <Badge variant="outline">hidden</Badge> : null}
         {report.target_missing ? <Badge variant="outline">content deleted</Badge> : null}
         <span className="ml-auto text-xs text-muted-foreground">{when(report.created_at)}</span>
@@ -87,6 +90,8 @@ export function ReportCard({ report }: { report: ContentReport }) {
         ) : null}
 
         <TargetDiff report={report} />
+
+        <ReportPhotos photos={report.target_snapshot?.photos ?? []} />
 
         {report.status !== "open" ? (
           <p className="text-xs text-muted-foreground">
