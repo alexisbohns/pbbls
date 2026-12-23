@@ -924,8 +924,52 @@ export type Database = {
         }
         Relationships: []
       }
+      moment_audience: {
+        Row: {
+          connection_id: string
+          created_at: string
+          id: string
+          moment_id: string
+        }
+        Insert: {
+          connection_id: string
+          created_at?: string
+          id?: string
+          moment_id: string
+        }
+        Update: {
+          connection_id?: string
+          created_at?: string
+          id?: string
+          moment_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "moment_audience_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "connections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "moment_audience_moment_id_fkey"
+            columns: ["moment_id"]
+            isOneToOne: false
+            referencedRelation: "moments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "moment_audience_moment_id_fkey"
+            columns: ["moment_id"]
+            isOneToOne: false
+            referencedRelation: "v_moments_full"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       moments: {
         Row: {
+          audience: string
           created_at: string
           description: string | null
           happened_at: string
@@ -933,10 +977,12 @@ export type Database = {
           hidden_by: string | null
           id: string
           name: string | null
+          photos_shared: boolean
           updated_at: string
           user_id: string
         }
         Insert: {
+          audience?: string
           created_at?: string
           description?: string | null
           happened_at?: string
@@ -944,10 +990,12 @@ export type Database = {
           hidden_by?: string | null
           id?: string
           name?: string | null
+          photos_shared?: boolean
           updated_at?: string
           user_id: string
         }
         Update: {
+          audience?: string
           created_at?: string
           description?: string | null
           happened_at?: string
@@ -955,6 +1003,7 @@ export type Database = {
           hidden_by?: string | null
           id?: string
           name?: string | null
+          photos_shared?: boolean
           updated_at?: string
           user_id?: string
         }
@@ -1152,6 +1201,7 @@ export type Database = {
         Row: {
           color_world: string
           created_at: string
+          default_share_photos: boolean | null
           display_name: string
           glyph_id: string | null
           handle: string | null
@@ -1172,6 +1222,7 @@ export type Database = {
         Insert: {
           color_world?: string
           created_at?: string
+          default_share_photos?: boolean | null
           display_name: string
           glyph_id?: string | null
           handle?: string | null
@@ -1192,6 +1243,7 @@ export type Database = {
         Update: {
           color_world?: string
           created_at?: string
+          default_share_photos?: boolean | null
           display_name?: string
           glyph_id?: string | null
           handle?: string | null
@@ -2226,6 +2278,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      get_shared_moment: { Args: { p_id: string }; Returns: Json }
       get_shared_pebble: { Args: { p_pebble_id: string }; Returns: Json }
       get_user_averages_series: {
         Args: { p_weeks?: number }
@@ -2264,6 +2317,15 @@ export type Database = {
           name: string
           size: number
         }[]
+      }
+      list_shared_moments: {
+        Args: {
+          p_before?: string
+          p_before_id?: string
+          p_connection_id: string
+          p_limit?: number
+        }
+        Returns: Json
       }
       log_reaction_count: { Args: { p_log_id: string }; Returns: number }
       mark_achievements_seen: { Args: { p_card: string }; Returns: undefined }

@@ -364,9 +364,23 @@ try {
   // the three tables have no client write policies (definer-RPC-only writes).
   const [connUserA, connUserB] =
     sellerId < buyerId ? [sellerId, buyerId] : [buyerId, sellerId];
-  const { error: connErr } = await admin
-    .from("connections").insert({ user_a: connUserA, user_b: connUserB });
+  const { data: connRow, error: connErr } = await admin
+    .from("connections").insert({ user_a: connUserA, user_b: connUserB }).select("id").single();
   if (connErr) throw new Error(`insert connection: ${connErr.message}`);
+
+  // Named shares (#1849), one from each side: the seller's moment shared with
+  // the buyer, and the buyer's with the seller. The purge must take both rows,
+  // the first through the moment, the second through the connection alone.
+  const buyerMomentId = crypto.randomUUID();
+  const { error: buyerMomentErr } = await admin.from("moments").insert({
+    id: buyerMomentId, user_id: buyerId, name: `purge-test buyer moment ${runId}`,
+  });
+  if (buyerMomentErr) throw new Error(`insert buyer moment: ${buyerMomentErr.message}`);
+  const { error: audienceErr } = await admin.from("moment_audience").insert([
+    { moment_id: bareMomentId, connection_id: connRow.id },
+    { moment_id: buyerMomentId, connection_id: connRow.id },
+  ]);
+  if (audienceErr) throw new Error(`insert moment_audience: ${audienceErr.message}`);
 
   const { error: invErr } = await admin
     .from("connection_invites")
@@ -906,6 +920,13 @@ try {
     const n = await countRows(table, column, sellerId);
     check(`no seller rows in ${table}.${column}`, n === 0, `found ${n}`);
   }
+  // moment_audience names nobody directly: count by moment, on each side.
+  for (const [side, momentId] of [["seller", bareMomentId], ["buyer", buyerMomentId]]) {
+    const n = await countRows("moment_audience", "moment_id", momentId);
+    check(`no moment_audience row left on the ${side}'s moment`, n === 0, `found ${n}`);
+  }
+  const buyerMoments = await countRows("moments", "id", buyerMomentId);
+  check("the buyer's own moment survives the seller's purge", buyerMoments === 1, `found ${buyerMoments}`);
   // Deleting A removes blocks in BOTH directions, so the buyer's own
   // buyer→seller block row is gone too (blocked side purged).
   const buyerBlocks = await countRows("connection_blocks", "blocker_id", buyerId);

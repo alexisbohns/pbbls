@@ -619,6 +619,35 @@
       "seed": "none",
       "note": "Lab logs: published rows are public, drafts and writes admin-only. A fresh database holds none; only the blanket read is probed (a published log would be visible, so anon/stranger 'reads nothing' holds only while empty)."
     },
+    "public.moment_audience": {
+      "anon": {
+        "select": "none",
+        "insert": "none",
+        "update": "none",
+        "delete": "none"
+      },
+      "authenticated": {
+        "select": "own",
+        "insert": "none",
+        "update": "none",
+        "delete": "none"
+      },
+      "seed": {
+        "via": "insert",
+        "name": "service connection (no client writer until set_moment_audience)"
+      },
+      "key": {
+        "id": "$audience"
+      },
+      "forge": {
+        "moment_id": "$moment",
+        "connection_id": "$connection"
+      },
+      "update": {
+        "created_at": "2026-01-01T00:00:00Z"
+      },
+      "note": "The people a moment is shared with. Readable by the moment's owner only: a recipient must not learn who else was picked."
+    },
     "public.moments": {
       "anon": {
         "select": "none",
@@ -1193,12 +1222,26 @@
     }
   },
   "functions": {
+    "private.can_read_moment": {
+      "kind": "internal",
+      "args": {
+        "p_moment_id": "$moment"
+      },
+      "note": "The one definition of who may see a moment; answers about the caller only; not exposed."
+    },
     "private.is_blocked_with": {
       "kind": "internal",
       "args": {
         "p_other": "$A"
       },
       "note": "RLS helper (pebbles/moments select); private schema is not exposed by PostgREST."
+    },
+    "private.moment_audience_includes": {
+      "kind": "internal",
+      "args": {
+        "p_moment_id": "$moment"
+      },
+      "note": "The audience level alone, without the block or moderation tests; not exposed."
     },
     "private.moment_is_hidden": {
       "kind": "internal",
@@ -1589,6 +1632,16 @@
       "args": {},
       "note": "Admin analytics; executable by anon (grant never revoked) but the body refuses non-admins with 42501."
     },
+    "public.get_shared_moment": {
+      "kind": "public-read",
+      "args": {
+        "p_id": "$public_pebble"
+      },
+      "null_args": {
+        "p_id": "$moment"
+      },
+      "note": "Public-link projection of a moment, by moment or pebble id; anything not public reads as null."
+    },
     "public.get_shared_pebble": {
       "kind": "public-read",
       "args": {
@@ -1639,6 +1692,16 @@
         "p_log_id": "$pebble"
       },
       "note": "Lab reaction count behind v_logs_with_counts: a number only, and 0 for a log the caller can't read (a draft, or any other id)."
+    },
+    "public.list_shared_moments": {
+      "kind": "owner-only",
+      "args": {
+        "p_connection_id": "$connection"
+      },
+      "intact": [
+        "connections"
+      ],
+      "note": "Takes a connection id; anyone who is not part of it gets not_found. Who sees which moment is proven by probeMomentAudience."
     },
     "public.mark_achievements_seen": {
       "kind": "owner-only",

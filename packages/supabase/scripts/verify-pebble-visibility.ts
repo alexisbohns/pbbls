@@ -30,6 +30,12 @@
  *      stranger and an anonymous visitor still see the live card. Accept is
  *      refused as invite_expired in both directions, and the helper behind
  *      the predicate is not callable as an RPC.
+ *   8. Moment audiences, read path (#1849) — `visibility` is carried to
+ *      moments.audience on a first completion and on an edit;
+ *      list_shared_moments and get_shared_moment return nothing of the pebble;
+ *      the owner cannot write the audience directly; deleting the pebble
+ *      returns the moment to secret. The 'people' level and shared photos have
+ *      no client writer yet, so verify-rls-denial.ts proves them locally.
  *
  * Run:
  *   SUPABASE_URL=... SUPABASE_ANON_KEY=... \
@@ -314,6 +320,90 @@ try {
   check("the link also resolves for signed-in visitors", !!authShared);
 
   // ---------------------------------------------------------------------------
+  // 5b. Moment audiences: the read path (#1849).
+  // ---------------------------------------------------------------------------
+  const audienceOf = async (momentId: string) => {
+    const { data } = await o.from("moments").select("audience").eq("id", momentId).maybeSingle();
+    return data?.audience;
+  };
+  check("a first completion carries visibility to the audience",
+    await audienceOf(secret.momentId) === "secret" &&
+      await audienceOf(priv.momentId) === "connections" &&
+      await audienceOf(pub.momentId) === "public");
+
+  const { data: friendConns } = await f.rpc("get_connections");
+  const sharedConnectionId = (friendConns as { connection_id?: string }[] | null)?.[0]?.connection_id;
+  if (!sharedConnectionId) throw new Error("get_connections (friend): no connection");
+  type SharedMoment = Record<string, unknown> & { id: string; happened_at: string };
+  const listShared = async (args: Record<string, unknown> = {}) => {
+    const { data, error } = await f.rpc("list_shared_moments", { p_connection_id: sharedConnectionId, ...args });
+    if (error) throw new Error(`list_shared_moments: ${error.message}`);
+    return data as SharedMoment[];
+  };
+  const listed = await listShared();
+  check("a connection lists the connections and public moments, not the secret one",
+    listed.length === 2 && listed.some((m) => m.id === priv.momentId && m.shared_as === "connections") &&
+      listed.some((m) => m.id === pub.momentId && m.shared_as === "public"),
+    JSON.stringify(listed));
+  check("…each with exactly the allowed keys, whole-second UTC and no photo",
+    listed.every((m) =>
+      Object.keys(m).sort().join() === "description,happened_at,id,name,photos,shared_as" &&
+      m.happened_at === happenedAt && Array.isArray(m.photos) && m.photos.length === 0),
+    JSON.stringify(listed));
+  // Same second on purpose: only the id breaks the tie.
+  const first = await listShared({ p_limit: 1 });
+  const second = await listShared({ p_limit: 1, p_before: first[0]?.happened_at, p_before_id: first[0]?.id });
+  const third = await listShared({ p_limit: 1, p_before: second[0]?.happened_at, p_before_id: second[0]?.id });
+  check("paging neither skips nor repeats two moments of the same second",
+    first.length === 1 && second.length === 1 && third.length === 0 && first[0].id !== second[0].id,
+    JSON.stringify([first, second, third]));
+  const { error: foreignErr } = await s.rpc("list_shared_moments", { p_connection_id: sharedConnectionId });
+  check("a stranger to the connection gets not_found", !!foreignErr?.message.includes("not_found"), foreignErr?.message);
+  const { error: anonListErr } = await anon.rpc("list_shared_moments", { p_connection_id: sharedConnectionId });
+  check("anon cannot call list_shared_moments", anonListErr?.code === "42501", anonListErr?.message ?? "returned");
+
+  for (const [label, id] of [["pebble", publicId], ["moment", pub.momentId]] as const) {
+    const { data: linked, error: linkedErr } = await anon.rpc("get_shared_moment", { p_id: id });
+    const link = linked as Record<string, unknown> | null;
+    check(`get_shared_moment resolves by ${label} id, with the four keys only`,
+      !!link && link.id === pub.momentId && link.name === `public ${runId}` && link.happened_at === happenedAt &&
+        Object.keys(link).sort().join() === "description,happened_at,id,name",
+      linkedErr?.message ?? JSON.stringify(link));
+  }
+  for (const id of [secretId, secret.momentId, privateId, priv.momentId, crypto.randomUUID()]) {
+    const { data: hidden, error: hiddenErr } = await anon.rpc("get_shared_moment", { p_id: id });
+    check("get_shared_moment: anything not public is null", !hiddenErr && hidden === null,
+      hiddenErr?.message ?? JSON.stringify(hidden));
+  }
+
+  const { error: directErr } = await o.from("moments").update({ audience: "public" }).eq("id", secret.momentId);
+  const { error: directPhotoErr } = await o.from("moments").update({ photos_shared: true }).eq("id", priv.momentId);
+  const { error: directInsertErr } = await o.from("moments").insert({ user_id: owner.id, name: "x", audience: "public" });
+  check("the owner cannot write the audience or the photo flag directly",
+    [directErr, directPhotoErr, directInsertErr].every((e) => !!e?.message.includes("moments_audience_column")) &&
+      await audienceOf(secret.momentId) === "secret",
+    JSON.stringify([directErr?.message, directPhotoErr?.message, directInsertErr?.message]));
+
+  // The visibility table of the spec, on later edits.
+  const edited = await createPebble(o, { name: `edited ${runId}`, happened_at: happenedAt }, base);
+  for (const [label, payload, want] of [
+    ["'private' opens it to connections", { visibility: "private" }, "connections"],
+    ["an edit without visibility keeps it", { intensity: 3 }, "connections"],
+    ["an explicit null keeps it", { visibility: null }, "connections"],
+    ["the same value keeps it", { visibility: "private" }, "connections"],
+    ["'public' opens it to the link", { visibility: "public" }, "public"],
+    ["'secret' withdraws it", { visibility: "secret" }, "secret"],
+    ["'public' again", { visibility: "public" }, "public"],
+  ] as const) {
+    const { error } = await o.rpc("complete_pebble", { payload: { moment_id: edited.momentId, ...payload } });
+    const got = await audienceOf(edited.momentId);
+    check(`edit: ${label}`, !error && got === want, error?.message ?? `${got}`);
+  }
+  const { error: deleteErr } = await o.rpc("delete_pebble", { p_pebble_id: edited.pebbleId });
+  check("deleting the pebble keeps the moment and returns it to secret",
+    !deleteErr && await audienceOf(edited.momentId) === "secret", deleteErr?.message);
+
+  // ---------------------------------------------------------------------------
   // 6. Block severance (#834). The friend publishes a pebble of their own so
   //    the reverse direction has something to lose, then the owner removes the
   //    friend WITH a block through the real path. Blocks are directed rows
@@ -340,6 +430,8 @@ try {
     !gradeOf(blockedRows, publicId), JSON.stringify(blockedRows));
   check("…nor the private one",
     !gradeOf(blockedRows, privateId), JSON.stringify(blockedRows));
+  const { error: blockedListErr } = await f.rpc("list_shared_moments", { p_connection_id: sharedConnectionId });
+  check("…and the connection's list is gone", !!blockedListErr?.message.includes("not_found"), blockedListErr?.message);
   check("…and still reads their own",
     gradeOf(blockedRows, friendPublicId), JSON.stringify(blockedRows));
 
