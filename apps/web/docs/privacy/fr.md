@@ -2,9 +2,9 @@
 title: Politique de confidentialité
 locale: fr
 slug: privacy
-version: 1.6.0
-effective_date: 2026-12-08
-last_updated: 2026-12-08
+version: 1.7.0
+effective_date: 2026-12-23
+last_updated: 2026-12-23
 ---
 
 # Politique de Confidentialité de Pebbles
@@ -13,7 +13,7 @@ last_updated: 2026-12-08
 
 Pebbles est une application conçue pour vous aider à collecter et revisiter vos souvenirs quotidiens, en toute tranquillité. Nous croyons qu'une bonne privacy policy est avant tout un acte de respect envers nos utilisateurs. Ce document explique, de façon claire et transparente, quelles données nous collectons, pourquoi nous les collectons, comment nous les protégeons, et quels droits vous avez.
 
-Pebbles fonctionne comme une application locale et personnelle. Nous ne profilons pas vos émotions pour la publicité. Nous ne partageons vos souvenirs nulle part. Vos données restent vôtres.
+Pebbles fonctionne comme une application locale et personnelle. Nous ne profilons pas vos émotions pour la publicité. Nous ne partageons jamais vos souvenirs de nous-mêmes : un moment n'est montré à quelqu'un d'autre que si vous choisissez de le partager. Vos données restent vôtres.
 
 Cette politique de confidentialité est conforme au Règlement Général sur la Protection des Données (RGPD) et aux lignes directrices de la Commission Nationale de l'Informatique et des Libertés (CNIL).
 
@@ -35,7 +35,7 @@ Lors de votre inscription et utilisation de Pebbles, vous nous fournissez volont
 - **Événements :** Vos réponses en texte libre à des questions structurées (situation, émotions, pensées, réactions, apprentissages, retours) inspirées de la thérapie cognitive-comportementale (TCC).
 - **Humeurs (moods) :** Le type d'humeur enregistrée (humeur quotidienne ou émotion momentanée), votre évaluation sur une échelle de 7 points, jusqu'à 38 étiquettes d'émotions, jusqu'à 18 associations aux domaines de vie, et les scores d'intensité et d'impact.
 - **Souls :** Les prénoms ou noms des personnes auxquelles vous associez vos événements (données de tiers entrées par vos soins).
-- **Photos :** Les photos que vous ajoutez à vos galets. Elles sont stockées de manière privée dans votre compte, et vous êtes la seule personne à pouvoir les voir.
+- **Photos :** Les photos que vous ajoutez à vos galets. Elles sont stockées de manière privée dans votre compte, et vous êtes la seule personne à pouvoir les voir, sauf si vous choisissez de partager un moment avec ses photos. Les personnes avec qui vous partagez ce moment peuvent alors voir ses photos, jusqu'à ce que vous cessiez de le partager. Si l'une d'elles signale le moment, le responsable du traitement peut aussi voir ces photos, uniquement pour examiner le signalement.
 - **Notes vocales :** Les notes vocales que vous enregistrez sur vos galets, de 60 secondes au plus. Le micro de votre appareil n'est utilisé que lorsque vous choisissez d'en enregistrer une, avec votre autorisation. Elles sont stockées de manière privée dans votre compte, et vous êtes la seule personne à pouvoir les écouter. Elles servent uniquement à ce que vous puissiez les réécouter : elles ne sont ni transcrites ni analysées.
 - **Réponses d'accueil :** Si vous y répondez à votre arrivée, ce qui vous amène sur Pebbles et à quelle fréquence vous souhaitez enregistrer. Elles déterminent la première invitation que l'application vous propose. Les deux sont facultatives.
 
@@ -318,9 +318,9 @@ Pour toute question, demande ou préoccupation concernant cette politique de con
 
 ---
 
-- **Version :** 1.6.0
-- **Date d'entrée en vigueur :** 8 décembre 2026
-- **Dernière mise à jour :** 8 décembre 2026
+- **Version :** 1.7.0
+- **Date d'entrée en vigueur :** 23 décembre 2026
+- **Dernière mise à jour :** 23 décembre 2026
 
 ---
 

@@ -8,6 +8,6 @@ import Foundation
 /// cite `privacy`, as web and Android do: both statements live in the privacy
 /// policy. Mirrors Android's `core/model/LegalVersions.kt`.
 enum LegalVersions {
-    static let terms = "1.2.0"
-    static let privacy = "1.6.0"
+    static let terms = "1.3.0"
+    static let privacy = "1.7.0"
 }

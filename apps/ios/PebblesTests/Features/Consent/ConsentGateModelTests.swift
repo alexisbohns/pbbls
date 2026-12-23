@@ -83,8 +83,8 @@ struct ConsentGateModelTests {
         #expect(gate.state == .satisfied(userId: "user-1"))
         #expect(consents.recordCalls.map(\.kind) == ConsentGateLogic.required)
         #expect(consents.recordCalls.allSatisfy { $0.source == "ios_settings" })
-        #expect(consents.recordCalls.first { $0.kind == .terms }?.version == "1.2.0")
-        #expect(consents.recordCalls.first { $0.kind == .healthData }?.version == "1.6.0")
+        #expect(consents.recordCalls.first { $0.kind == .terms }?.version == "1.3.0")
+        #expect(consents.recordCalls.first { $0.kind == .healthData }?.version == "1.7.0")
     }
 
     @Test("continue does nothing until every shown box is ticked")

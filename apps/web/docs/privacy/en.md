@@ -2,9 +2,9 @@
 title: Privacy Policy
 locale: en
 slug: privacy
-version: 1.6.0
-effective_date: 2026-12-08
-last_updated: 2026-12-08
+version: 1.7.0
+effective_date: 2026-12-23
+last_updated: 2026-12-23
 ---
 
 # Privacy Policy for Pebbles
@@ -19,7 +19,7 @@ This is an English translation of the French "Politique de Confidentialité" for
 
 Pebbles is an application designed to help you collect and revisit your daily memories, in complete peace of mind. We believe that a good privacy policy is fundamentally an act of respect toward our users. This document explains, clearly and transparently, what data we collect, why we collect it, how we protect it, and what rights you have.
 
-Pebbles functions as a personal and local application. We do not profile your emotions for advertising. We do not share your memories anywhere. Your data remains yours.
+Pebbles functions as a personal and local application. We do not profile your emotions for advertising. We never share your memories ourselves: a moment is shown to someone else only when you choose to share it. Your data remains yours.
 
 This privacy policy complies with the General Data Protection Regulation (GDPR) and the guidelines of the French Data Protection Authority (CNIL).
 
@@ -45,7 +45,7 @@ When you sign up and use Pebbles, you voluntarily provide us with the following 
 - **Events :** Your free-text responses to structured questions (situation, emotions, thoughts, reactions, learnings, feedback) inspired by Cognitive Behavioral Therapy (CBT).
 - **Moods :** The type of mood recorded (daily mood or momentary emotion), your rating on a 7-point scale, up to 38 emotion labels, up to 18 associations with life domains, and intensity and impact scores.
 - **Souls :** The first names or names of people you associate with your events (third-party data you enter yourself).
-- **Photos :** The photos you attach to your pebbles. They are stored privately in your account, and only you can see them.
+- **Photos :** The photos you attach to your pebbles. They are stored privately in your account, and only you can see them, unless you choose to share a moment together with its photos. The people you share that moment with can then see its photos, until you stop sharing. If one of them reports the moment, the data controller can also see those photos, only to review the report.
 - **Voice Notes :** The voice notes you record on your pebbles, 60 seconds at most. Your device's microphone is used only when you choose to record one, with your permission. They are stored privately in your account, and only you can listen to them. They are used only so that you can play them back: they are neither transcribed nor analyzed.
 - **Onboarding Answers :** If you answer them when you join, why you came to Pebbles and how often you would like to record. They choose the first prompt the app shows you. Both are optional.
 
@@ -354,9 +354,9 @@ For any questions, requests, or concerns about this privacy policy or your perso
 
 ---
 
-- **Version :** 1.6.0
-- **Effective Date :** December 8, 2026
-- **Last Updated :** December 8, 2026
+- **Version :** 1.7.0
+- **Effective Date :** December 23, 2026
+- **Last Updated :** December 23, 2026
 
 ---
 

@@ -2,9 +2,9 @@
 title: Conditions générales d'utilisation
 locale: fr
 slug: terms
-version: 1.2.0
-effective_date: 2026-10-07
-last_updated: 2026-11-06
+version: 1.3.0
+effective_date: 2026-12-23
+last_updated: 2026-12-23
 ---
 
 # Conditions Générales d'Utilisation - Pebbles
@@ -118,8 +118,8 @@ Pebbles offre les fonctionnalités suivantes :
 ### 4.2 Partage social (opt-in)
 
 Le partage de Pebbles est strictement optionnel et soumis à trois niveaux de confidentialité :
-- **Public** : visible pour tous les utilisateurs de Pebbles
-- **Privé** : visible uniquement pour les contacts sélectionnés
+- **Public** : visible par vos connexions et par toute personne qui a le lien
+- **Privé** : visible uniquement par vos connexions, ou par celles que vous sélectionnez
 - **Secret** : visible uniquement pour le Collecteur
 
 Aucun Pebble n'est partagé sans consentement explicite du Collecteur.
@@ -187,12 +187,12 @@ Pebbles utilise des composants et des bibliothèques open-source gouvernés par 
 
 ### 7.1 Partage toujours optionnel
 
-Aucun Pebble n'est partagé sans votre consentement explicite. Le partage est géré au niveau de chaque Pebble individuel.
+Aucun Pebble n'est partagé sans votre consentement explicite. Le partage est géré moment par moment. Ce que vous partagez est le moment : son nom, sa date, sa description et, si vous le choisissez, ses photos. L'émotion que vous y enregistrez, vos notes vocales et vos cartes ne sont pas partagées.
 
 ### 7.2 Trois niveaux de confidentialité
 
-- **Public** : Visible pour tous les utilisateurs de Pebbles. Vous comprenez que le contenu public n'offre aucune garantie de confidentialité.
-- **Privé** : Visible uniquement pour les contacts que vous sélectionnez explicitement.
+- **Public** : Visible par vos connexions et par toute personne qui a le lien, même sans compte. Vous comprenez que le contenu public n'offre aucune garantie de confidentialité.
+- **Privé** : Visible uniquement par vos connexions, ou par celles que vous sélectionnez explicitement.
 - **Secret** : Visible uniquement pour vous. Ce contenu n'est pas partagé, même entre comptes liés.
 
 ### 7.3 Aucune garantie de confidentialité pour le contenu public
@@ -201,7 +201,7 @@ Le contenu marqué comme public peut être vu, cité ou discuté par d'autres ut
 
 ### 7.4 Signalement de contenu inapproprié
 
-Vous pouvez signaler tout contenu public qui viole ces CGU. Pebbles examinera les signalements et pourra retirer le contenu ou suspendre le compte de l'utilisateur en violation.
+Vous pouvez signaler tout contenu partagé avec vous, ou rendu public, qui viole ces CGU. Pebbles examinera les signalements et pourra retirer le contenu ou suspendre le compte de l'utilisateur en violation.
 
 ### 7.5 Modération
 
@@ -370,10 +370,11 @@ Le défaut de Pebbles à exiger le respect d'une clause ne constitue pas une ren
 | 1.0.0   | 2026-04-09    | Première version               |
 | 1.1.0   | 2026-09-13    | Âge minimum porté à 16 ans     |
 | 1.2.0   | 2026-10-07    | Retrait de l'accès thérapeute, de HealthKit et des fonctionnalités d'IA ; suppression de compte immédiate ; identification de l'éditeur précisée (éditeur non professionnel, LCEN) ; portabilité des données sur demande ; règlement des litiges clarifié |
+| 1.3.0   | 2026-12-23    | Niveaux de partage précisés : un moment est partagé sans son émotion, public signifie toute personne qui a le lien, et les photos ne sont partagées que si vous le choisissez |
 
 ---
 
-**Dernière mise à jour : 6 novembre 2026**
+**Dernière mise à jour : 23 décembre 2026**
 
 Ces Conditions Générales d'Utilisation s'appliquent à compter de la date d'entrée en vigueur indiquée ci-dessus. En utilisant Pebbles après cette date, vous acceptez les termes.
 
