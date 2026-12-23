@@ -479,6 +479,56 @@ try {
     !(await opensByLink(s, reportedId)));
   check("the owner still sees their actioned pebble",
     await seesPebble(o, reportedId));
+  // ---------------------------------------------------------------------------
+  // 9. A moderator sees a reported photo (#1849), and no other photo.
+  // ---------------------------------------------------------------------------
+  const photoMoment = async (label: string) => {
+    const id = crypto.randomUUID();
+    const storage_path = `${owner!.id}/${id}`;
+    const { error: upErr } = await o.storage.from("pebbles-media").upload(
+      `${storage_path}/original.jpg`,
+      new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: "image/jpeg" }),
+      { contentType: "image/jpeg" },
+    );
+    if (upErr) throw new Error(`upload: ${upErr.message}`);
+    const seeded = await createPebble(
+      o, { name: `${label} ${runId}`, happened_at: happenedAt, snaps: [{ id, storage_path }] }, base,
+    );
+    const { error } = await o.rpc("set_moment_audience", {
+      p_moment_id: seeded.momentId, p_audience: "connections", p_share_photos: true,
+    });
+    if (error) throw new Error(`set_moment_audience: ${error.message}`);
+    return { ...seeded, storage_path };
+  };
+  const signs = async (client: SupabaseClient, path: string) => {
+    const { data } = await client.storage.from("pebbles-media").createSignedUrl(`${path}/original.jpg`, 60);
+    return !!data?.signedUrl;
+  };
+  const flagged = await photoMoment("flagged photo");
+  const quiet = await photoMoment("quiet photo");
+  check("baseline: the connection opens both photos, the moderator neither",
+    await signs(c, flagged.storage_path) && await signs(c, quiet.storage_path) &&
+      !(await signs(m, flagged.storage_path)) && !(await signs(m, quiet.storage_path)));
+  const { data: photoReport, error: photoReportErr } = await c.rpc("report_content", {
+    p_target_kind: "moment", p_target_id: flagged.momentId, p_reason: "sexual",
+  });
+  check("once reported, the moderator opens that photo and not the other",
+    !photoReportErr && await signs(m, flagged.storage_path) && !(await signs(m, quiet.storage_path)),
+    photoReportErr?.message);
+  check("a stranger still opens neither",
+    !(await signs(s, flagged.storage_path)) && !(await signs(s, quiet.storage_path)));
+  const { data: queue } = await m.rpc("admin_list_content_reports", { p_status: "open" });
+  const queued = (queue as { id: string; target_snapshot: { photos?: { storage_path: string }[] }; target_live: { audience?: string } }[] | null)
+    ?.find((row) => row.id === (photoReport as { id?: string } | null)?.id);
+  check("the queue carries the photo's path and the moment's audience",
+    queued?.target_snapshot.photos?.[0]?.storage_path === flagged.storage_path && queued?.target_live.audience === "connections",
+    JSON.stringify(queued));
+  const { error: hidePhotoErr } = await m.rpc("admin_set_content_hidden", {
+    p_target_kind: "moment", p_target_id: flagged.momentId, p_hidden: true,
+  });
+  check("hiding the moment closes its photo to the connection, not to its author or the moderator",
+    !hidePhotoErr && !(await signs(c, flagged.storage_path)) && await signs(o, flagged.storage_path) &&
+      await signs(m, flagged.storage_path), hidePhotoErr?.message);
 } catch (err) {
   failed += 1;
   console.error(`✗ aborted: ${err instanceof Error ? err.message : String(err)}`);

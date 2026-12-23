@@ -29,8 +29,10 @@
  *      refused as invite_expired in both directions, and the helper behind the
  *      predicate is not callable as an RPC.
  *
- * Shared photos cannot be turned on yet (part 4): verify-rls-denial.ts proves
- * their projection on the local stack.
+ *   6b. Photos — private until the owner shares them, then signable by exactly
+ *      the people the moment is shared with; a replaced photo is private again;
+ *      a snap row naming someone else's file opens nothing. The moderator's side
+ *      is in verify-moderation-state.ts.
  *
  * Run:
  *   SUPABASE_URL=... SUPABASE_ANON_KEY=... \
@@ -411,7 +413,7 @@ try {
     ["people with nobody", o, { audience: "people", ids: [] }, {}, "audience_needs_people"],
     ["names with another level", o, { audience: "connections", ids: [sharedConnectionId] }, {}, "invalid_payload"],
     ["an id that is not a connection", o, { audience: "people", ids: [otherConnectionId, strangerConnection] }, {}, "connection_not_found"],
-    ["sharing the photo", o, { audience: "connections" }, { p_share_photos: true }, "photos_not_available"],
+    ["sharing the photo on a public link", o, { audience: "public" }, { p_share_photos: true }, "photos_not_available"],
   ] as [string, SupabaseClient, Level, Record<string, unknown>, string][]) {
     const { error } = await setAudience(client, aud.momentId, level, extra);
     const st = await state(aud.momentId);
@@ -464,6 +466,83 @@ try {
     completeBareErr?.message ?? JSON.stringify(completed));
 
   // ---------------------------------------------------------------------------
+  // 6b. The photo follows the moment only when its owner says so. Read the way
+  //     clients read it: by signing the file, against the real storage policy.
+  // ---------------------------------------------------------------------------
+  const upload = async (user: TestUser): Promise<{ id: string; storage_path: string }> => {
+    const id = crypto.randomUUID();
+    const storage_path = `${user.id}/${id}`;
+    const { error } = await user.client.storage.from("pebbles-media").upload(
+      `${storage_path}/original.jpg`,
+      new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: "image/jpeg" }),
+      { contentType: "image/jpeg" },
+    );
+    if (error) throw new Error(`upload: ${error.message}`);
+    return { id, storage_path };
+  };
+  const opens = async (client: SupabaseClient, path: string) => {
+    const { data } = await client.storage.from("pebbles-media").createSignedUrl(`${path}/original.jpg`, 60);
+    return !!data?.signedUrl;
+  };
+  /** Who can sign the file: o(wner), f(riend), x (other connection), s(tranger), a(non). */
+  const openTo = async (path: string) => {
+    const got = await Promise.all(([["o", o], ["f", f], ["x", x], ["s", s], ["a", anon]] as const)
+      .map(async ([who, client]) => (await opens(client, path)) ? who : ""));
+    return got.join("");
+  };
+  const photosShared = async (momentId: string) => {
+    const { data } = await o.from("v_moments_full").select("photos_shared").eq("id", momentId).single();
+    return data?.photos_shared as boolean | undefined;
+  };
+  const share = { p_share_photos: true };
+  const toFriend: Level = { audience: "people", ids: [sharedConnectionId] };
+  const photo = await upload(owner);
+  const pic = await createPebble(o, { name: `photo ${runId}`, happened_at: happenedAt, snaps: [photo] }, base);
+
+  for (const [label, level, extra, want] of [
+    ["people, without the photo", toFriend, {}, "o"],
+    ["people, with the photo", toFriend, share, "of"],
+    ["connections, with the photo", { audience: "connections" }, share, "ofx"],
+    ["public, without the photo", { audience: "public" }, {}, "o"],
+    ["secret ignores the photo answer", { audience: "secret" }, share, "o"],
+    ["people again, with the photo", toFriend, share, "of"],
+  ] as [string, Level, Record<string, unknown>, string][]) {
+    const { error } = await setAudience(o, pic.momentId, level, extra);
+    const got = await openTo(photo.storage_path);
+    check(`photo: ${label} opens it to exactly '${want}'`, !error && got === want, error?.message ?? got);
+  }
+  const { data: withPhoto } = await f.rpc("list_shared_moments", { p_connection_id: sharedConnectionId });
+  const listedPhotos = (withPhoto as { id: string; photos: Record<string, unknown>[] }[] | null)
+    ?.find((m) => m.id === pic.momentId)?.photos;
+  check("the list carries the photo, its path and its author's name only",
+    listedPhotos?.length === 1 && listedPhotos[0].id === photo.id && listedPhotos[0].storage_path === photo.storage_path &&
+      Object.keys(listedPhotos[0]).sort().join() === "author,id,storage_path",
+    JSON.stringify(listedPhotos));
+
+  // A row naming someone else's file opens nothing: the path is the snap's own.
+  const theirs = await createPebble(
+    f, { name: `forged ${runId}`, happened_at: happenedAt, snaps: [{ id: crypto.randomUUID(), storage_path: photo.storage_path }] }, base,
+  );
+  await setAudience(o, pic.momentId, { audience: "secret" });
+  await setAudience(f, theirs.momentId, { audience: "connections" }, share);
+  check("a snap row that names someone else's file does not open it",
+    await openTo(photo.storage_path) === "o");
+
+  // Who said yes to one photo has not said yes to the next.
+  await setAudience(o, pic.momentId, toFriend, share);
+  const { error: renameErr } = await o.rpc("save_moment", { payload: { id: pic.momentId, name: `renamed ${runId}`, snaps: [photo] } });
+  check("saving the same photo again keeps it shared", !renameErr && await photosShared(pic.momentId) === true, renameErr?.message);
+  const next = await upload(owner);
+  const { error: replaceErr } = await o.rpc("save_moment", { payload: { id: pic.momentId, snaps: [next] } });
+  check("a replaced photo is private again, and so is the one it replaced",
+    !replaceErr && await photosShared(pic.momentId) === false &&
+      await openTo(next.storage_path) === "o" && await openTo(photo.storage_path) === "o" &&
+      await sharedAs(f, sharedConnectionId, pic.momentId) === "you",
+    replaceErr?.message);
+  const { error: reshareErr } = await setAudience(o, pic.momentId, toFriend, share);
+  check("…until its owner shares it", !reshareErr && await openTo(next.storage_path) === "of", reshareErr?.message);
+
+  // ---------------------------------------------------------------------------
   // 7. Block severance (#834). The friend shares a moment of their own so the
   //    reverse direction has something to lose, then the owner removes the
   //    friend WITH a block through the real path. Blocks are directed rows
@@ -485,6 +564,7 @@ try {
     const { error } = await client.rpc("list_shared_moments", { p_connection_id: sharedConnectionId });
     check(`${who} no longer lists the other's moments`, !!error?.message.includes("not_found"), error?.message ?? "listed");
   }
+  check("the shared photo closes with the connection", await openTo(next.storage_path) === "o");
   const severed = await state(aud.momentId);
   check("the named rows go with the connection; the level stays people, for nobody",
     severed.audience === "people" && severed.ids.length === 0, JSON.stringify(severed));

@@ -2,9 +2,9 @@
 title: Terms of Service
 locale: en
 slug: terms
-version: 1.2.0
-effective_date: 2026-10-07
-last_updated: 2026-11-06
+version: 1.3.0
+effective_date: 2026-12-24
+last_updated: 2026-12-24
 ---
 
 # Terms of Service - Pebbles
@@ -122,8 +122,8 @@ Pebbles offers the following features:
 ### 4.2 Social Sharing (Opt-In)
 
 Sharing of Pebbles is strictly optional and subject to three levels of privacy:
-- **Public**: Visible to all Pebbles users
-- **Private**: Visible only to selected contacts
+- **Public**: Visible to your connections and to anyone who has the link
+- **Private**: Visible only to your connections, or to the ones you select
 - **Secret**: Visible only to the Collector
 
 No Pebble is shared without the Collector's explicit consent.
@@ -191,12 +191,12 @@ Pebbles uses open-source components and libraries governed by their respective l
 
 ### 7.1 Sharing Always Opt-In
 
-No Pebble is shared without your explicit consent. Sharing is managed at the level of each individual Pebble.
+No Pebble is shared without your explicit consent. Sharing is managed moment by moment. What you share is the moment: its name, its date, its description and, if you choose so, its photos. The emotion you record on it, your voice notes and your cards are not shared.
 
 ### 7.2 Three Levels of Privacy
 
-- **Public**: Visible to all Pebbles users. You understand that public content offers no guarantee of confidentiality.
-- **Private**: Visible only to contacts you explicitly select.
+- **Public**: Visible to your connections and to anyone who has the link, even without an account. You understand that public content offers no guarantee of confidentiality.
+- **Private**: Visible only to your connections, or to the ones you explicitly select.
 - **Secret**: Visible only to you. This content is not shared, even between linked accounts.
 
 ### 7.3 No Confidentiality Guarantee for Public Content
@@ -205,7 +205,7 @@ Content marked as public may be viewed, quoted, or discussed by other users. Peb
 
 ### 7.4 Reporting Inappropriate Content
 
-You may report any public content that violates these Terms. Pebbles will review reports and may remove content or suspend the account of the user in violation.
+You may report any content shared with you, or made public, that violates these Terms. Pebbles will review reports and may remove content or suspend the account of the user in violation.
 
 ### 7.5 Moderation
 
@@ -374,10 +374,11 @@ Pebbles' failure to enforce any provision does not constitute a waiver of that p
 | 1.0.0   | 2026-04-09    | Initial version                |
 | 1.1.0   | 2026-09-13    | Minimum age raised to 16       |
 | 1.2.0   | 2026-10-07    | Therapist access, HealthKit and AI features removed; account deletion is immediate; publisher identification clarified (non-professional publisher, LCEN); data portability by request; dispute resolution clarified |
+| 1.3.0   | 2026-12-24    | Sharing levels clarified: a moment is shared without its emotion, public means anyone with the link, and photos are shared only if you choose so |
 
 ---
 
-**Last Updated: November 6, 2026**
+**Last Updated: December 24, 2026**
 
 These Terms of Service apply as of the effective date noted above. By using Pebbles after this date, you accept these Terms.
 

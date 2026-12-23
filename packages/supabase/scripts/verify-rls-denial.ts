@@ -791,8 +791,8 @@ async function probeMomentOwnership(b: TestUser) {
 // ---------------------------------------------------------------------------
 // moment audiences: who sees the moment, level by level (#1849)
 // ---------------------------------------------------------------------------
-// Runs here, on the superuser connection, because no client can turn
-// photos_shared on yet; set_moment_audience itself is proven by
+// Runs here, on the superuser connection, to ask the private helpers directly;
+// set_moment_audience and the photo files are proven by
 // verify-pebble-visibility.ts. C is A's connection, D blocked by A, and B a stranger
 // signed up for this probe: the function probes made the usual one accept A's
 // invite. Each closed case has an open twin, so an empty list is never the only evidence.
@@ -861,6 +861,20 @@ async function probeMomentAudience(a: TestUser, b: TestUser, c: TestUser, d: Tes
     JSON.stringify(open?.photos ?? []).includes(`"storage_path":"${a.id}/${snap}"`),
     JSON.stringify(open?.photos),
   );
+  // The storage policy asks this about any object name: a bad one is a no, never an error.
+  for (const [label, name, want] of [
+    ["the shared photo", `${a.id}/${snap}/original.jpg`, "t"],
+    ["the snap under someone else's folder", `${d.id}/${snap}/original.jpg`, "f"],
+    ["a malformed snap id", `${a.id}/not-a-uuid/original.jpg`, "f"],
+    ["an empty name", "", "f"],
+  ] as const) {
+    const got = await sql(
+      `with me as materialized (select set_config('request.jwt.claims', ${
+        literal(JSON.stringify({ sub: c.id, role: "authenticated" }))
+      }, true) as x) select private.can_read_shared_photo(${literal(name)}) from me where x is not null`,
+    );
+    check(`can_read_shared_photo: ${label} is ${want === "t" ? "open" : "closed"} to the connection`, got === want, got);
+  }
   const keys = new Set<string>();
   keysDeep(open, keys);
   const allowed = ["id", "name", "description", "happened_at", "shared_as", "photos", "storage_path", "author", "display_name"];
