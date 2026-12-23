@@ -284,7 +284,7 @@ class HomeJourneyTest : AppUiTest() {
         onText(R.string.action_done).performClick()
         compose.waitForIdle()
 
-        val open = hasContentDescription("23 ", substring = true)
+        val open = hasContentDescription(", 23 pebbles", substring = true)
         scrollHomeTo(open)
         compose.onNode(open).assertIsDisplayed()
         compose.onNode(folded).assertDoesNotExist()
