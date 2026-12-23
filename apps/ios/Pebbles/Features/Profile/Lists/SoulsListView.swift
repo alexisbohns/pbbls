@@ -55,6 +55,8 @@ struct SoulsListView: View {
                     })
                 case .connections:
                     ConnectionsListView()
+                case .connection(let id):
+                    ConnectionDetailView(connectionId: id)
                 }
             }
             .task { await load() }

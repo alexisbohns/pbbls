@@ -25,6 +25,9 @@ enum ReportRequest {
         case .glyph(let id):
             return .content(ReportContentParams(
                 pTargetKind: "glyph", pTargetId: id.uuidString, pReason: reason.rawValue, pDetail: detail))
+        case .moment(let id):
+            return .content(ReportContentParams(
+                pTargetKind: "moment", pTargetId: id.uuidString, pReason: reason.rawValue, pDetail: detail))
         case .connection(let id, _):
             return .person(ReportPersonParams(
                 pReason: reason.rawValue, pDetail: detail, pConnectionId: id.uuidString,

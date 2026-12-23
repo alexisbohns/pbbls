@@ -52,6 +52,8 @@ enum TabIntent: Equatable {
 enum PeopleRoute: Codable, Hashable {
     case soul(UUID)
     case connections
+    /// One connection's page: the moments they share with me (#1851).
+    case connection(UUID)
 }
 
 enum CollectionsRoute: Codable, Hashable {

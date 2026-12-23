@@ -457,6 +457,23 @@
         }
       }
     },
+    "Connected %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectés %@"
+          }
+        }
+      }
+    },
     "Continue with Apple to confirm it's you." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -520,6 +537,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible de terminer. Vérifie ta connexion et réessaie."
+          }
+        }
+      }
+    },
+    "Couldn't load more moments. Please try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load more moments. Please try again."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger la suite. Réessaie."
+          }
+        }
+      }
+    },
+    "Couldn't load these moments" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load these moments"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger ces moments"
           }
         }
       }
@@ -942,6 +993,23 @@
         }
       }
     },
+    "Load more" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load more"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir plus"
+          }
+        }
+      }
+    },
     "Memory" : {
       "localizations" : {
         "en" : {
@@ -954,6 +1022,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Souvenir"
+          }
+        }
+      }
+    },
+    "Moments they share with you" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moments they share with you"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les moments partagés avec toi"
           }
         }
       }
@@ -1007,6 +1092,23 @@
         }
       }
     },
+    "More about %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More about %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus d'options pour %@"
+          }
+        }
+      }
+    },
     "No rhythm at all. Also fine." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1020,6 +1122,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun rythme. Ça va aussi."
+          }
+        }
+      }
+    },
+    "No shared moments yet. The ones they share will show up here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No shared moments yet. The ones they share will show up here."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore de moment partagé. Ceux que cette personne partage apparaîtront ici."
           }
         }
       }
@@ -1277,6 +1396,23 @@
         }
       }
     },
+    "Photo by %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo by %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo de %@"
+          }
+        }
+      }
+    },
     "Photo limit reached on this moment." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1290,6 +1426,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Limite de photos atteinte pour ce moment."
+          }
+        }
+      }
+    },
+    "Photo of this moment" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo of this moment"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo de ce moment"
           }
         }
       }
@@ -1631,6 +1784,23 @@
         }
       }
     },
+    "Report this moment" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Report this moment"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signaler ce moment"
+          }
+        }
+      }
+    },
     "Saturation" : {
       "localizations" : {
         "en" : {
@@ -1710,6 +1880,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ombres"
+          }
+        }
+      }
+    },
+    "Shared with you" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared with you"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partagé avec toi"
           }
         }
       }
@@ -1911,6 +2098,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ce sont mes proches"
+          }
+        }
+      }
+    },
+    "This connection doesn't exist anymore." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This connection doesn't exist anymore."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette connexion n'existe plus."
           }
         }
       }

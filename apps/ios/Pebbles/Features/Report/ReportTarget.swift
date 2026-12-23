@@ -5,6 +5,8 @@ import Foundation
 /// app never has one (standing rule), and `report_person` resolves it.
 enum ReportTarget: Hashable, Sendable {
     case glyph(UUID)
+    /// A moment someone shares with the reporter (#1851).
+    case moment(UUID)
     case connection(id: UUID, name: String?)
     case invite(token: String, name: String?)
 
@@ -16,7 +18,7 @@ enum ReportTarget: Hashable, Sendable {
 
     var personName: String? {
         switch self {
-        case .glyph: return nil
+        case .glyph, .moment: return nil
         case .connection(_, let name), .invite(_, let name):
             guard let name, !name.isEmpty else { return nil }
             return name
@@ -27,6 +29,8 @@ enum ReportTarget: Hashable, Sendable {
         switch self {
         case .glyph:
             return String(localized: "Report this glyph")
+        case .moment:
+            return String(localized: "Report this moment")
         case .connection, .invite:
             if let name = personName { return String(localized: "Report \(name)") }
             return String(localized: "Report this person")

@@ -26,7 +26,7 @@ protocol PebbleSnapRepositoryProtocol {
 @MainActor
 struct PebbleSnapRepository: PebbleSnapRepositoryProtocol, SignedURLProviding {
 
-    private static let bucketId = "pebbles-media"
+    nonisolated static let bucketId = "pebbles-media"
     private static let signedUrlTTL: Int = 3600    // 1 h
     private static let logger = Logger(subsystem: "app.pbbls.ios", category: "snap-repo")
 
