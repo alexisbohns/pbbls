@@ -124,6 +124,10 @@ jobs:
       - name: Moments and pebbles (split contract)
         run: .github/scripts/verify-harness.sh "moments" db:verify:moments
 
+      - name: People on a moment (#1871)
+        if: '!cancelled()'
+        run: .github/scripts/verify-harness.sh "moment-souls" db:verify:moment-souls
+
       - name: Pebble visibility (grade RLS)
         if: '!cancelled()'
         run: .github/scripts/verify-harness.sh "visibility" db:verify:visibility
