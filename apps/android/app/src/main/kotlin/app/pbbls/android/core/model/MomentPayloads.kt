@@ -101,7 +101,9 @@ data class VoiceSavePayload(
  * [momentId]. A key left null is omitted from the JSON, and the server keeps
  * what it is not sent; an empty list clears. [from] sends every key so a first
  * completion ends up exactly as answered; [edit] omits a set the user left as
- * prefilled. `new_souls`, `new_collections` and `cards` are never sent (A-6). [skin] rides the first completion
+ * prefilled. `new_souls`, `new_collections` and `cards` are never sent (A-6), nor `visibility`: who sees the
+ * moment is `set_moment_audience`'s (#1849), and a stale edit must never share again what was withdrawn on another
+ * device. [skin] rides the first completion
  * (the proposal) and the picker's second call ([skinOnly]); neither [from] nor [edit] sets it.
  */
 @Serializable
@@ -112,7 +114,6 @@ data class PebbleCompletePayload(
     val emotionId: String? = null,
     val intensity: Int? = null,
     val positiveness: Int? = null,
-    val visibility: Visibility? = null,
     @SerialName("domain_ids")
     val domainIds: List<String>? = null,
     @SerialName("soul_ids")
@@ -141,7 +142,6 @@ data class PebbleCompletePayload(
                 emotionId = requireNotNull(answers.emotionId) { "complete without an emotion" },
                 intensity = valence.intensity,
                 positiveness = valence.positiveness,
-                visibility = answers.visibility,
                 domainIds = answers.domainIds,
                 soulIds = answers.soulIds,
                 collectionIds = listOfNotNull(answers.collectionId),

@@ -19,8 +19,6 @@ data class PebbleDraft(
     val valence: Valence? = null,
     val soulIds: List<String> = emptyList(),
     val collectionId: String? = null,
-    // Owner-only unless chosen (M51): 'private' now means connections-visible.
-    val visibility: Visibility = Visibility.SECRET,
     /** What [from] found on the pebble: [PebbleCompletePayload.edit] omits a set still equal to it. */
     val prefillDomainId: String? = null,
     val prefillCollectionId: String? = null,
@@ -28,7 +26,7 @@ data class PebbleDraft(
 ) {
     /** The pebble half, for `complete_pebble`. */
     val answers: PebbleAnswers
-        get() = PebbleAnswers(valence, emotionId, listOfNotNull(domainId), soulIds, collectionId, visibility)
+        get() = PebbleAnswers(valence, emotionId, listOfNotNull(domainId), soulIds, collectionId)
 
     companion object {
         /**
@@ -46,7 +44,6 @@ data class PebbleDraft(
                 valence = pebble?.valence,
                 soulIds = pebble?.souls?.map { it.id }.orEmpty(),
                 collectionId = pebble?.collections?.firstOrNull()?.id,
-                visibility = pebble?.visibility ?: Visibility.SECRET,
                 prefillDomainId = pebble?.domains?.firstOrNull()?.id,
                 prefillCollectionId = pebble?.collections?.firstOrNull()?.id,
                 prefilled = pebble != null,

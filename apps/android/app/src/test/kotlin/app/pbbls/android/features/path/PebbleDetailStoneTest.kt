@@ -33,6 +33,7 @@ import app.pbbls.android.testing.LooperTimeSource
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import app.pbbls.android.testing.UiFixtures
+import app.pbbls.android.testing.fakeSharing
 import app.pbbls.android.testing.inMemorySettings
 import app.pbbls.android.testing.testSession
 import kotlinx.coroutines.CompletableDeferred
@@ -118,7 +119,7 @@ class PebbleDetailStoneTest {
                             val width = PebbleBlockLayout.boxWidth(SCREEN_WIDTH)
                             PebbleBlock(PebbleBlockContent.of(pebble), pebble, null, emptyList(), width)
                         } else {
-                            PebbleDetailScreen(momentId = detail.id, viewModel = vm)
+                            PebbleDetailScreen(momentId = detail.id, viewModel = vm, sharing = fakeSharing())
                         }
                     }
                 }

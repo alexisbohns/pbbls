@@ -67,6 +67,7 @@ import app.pbbls.android.testing.FakeVoiceRepository
 import app.pbbls.android.testing.LooperTimeSource
 import app.pbbls.android.testing.PebblesTestHarness
 import app.pbbls.android.testing.UiFixtures
+import app.pbbls.android.testing.fakeSharing
 import app.pbbls.android.testing.inMemorySettings
 import app.pbbls.android.testing.testSession
 import kotlinx.coroutines.CoroutineScope
@@ -484,7 +485,7 @@ class PebbleDetailPrintTest {
         compose.setContent {
             PebblesTheme {
                 PebblesTestHarness(FakeServices(referenceData = reference)) {
-                    PebbleDetailScreen(momentId = "m1", viewModel = vm)
+                    PebbleDetailScreen(momentId = "m1", viewModel = vm, sharing = fakeSharing())
                 }
             }
         }
@@ -529,6 +530,7 @@ class PebbleDetailPrintTest {
                         PebbleDetailScreen(
                             momentId = "m1",
                             viewModel = vm,
+                            sharing = fakeSharing(),
                             onCompleteRequested = onComplete,
                             haptics = { haptics += it },
                         )

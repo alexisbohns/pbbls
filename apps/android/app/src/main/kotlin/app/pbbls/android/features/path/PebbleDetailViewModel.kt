@@ -19,6 +19,7 @@ import app.pbbls.android.core.data.voice.VoicePlayer
 import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.MomentDeleteChoice
 import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.di.DefaultDispatcher
 import app.pbbls.android.features.path.card.block.WaxSealImages
@@ -492,6 +493,15 @@ class PebbleDetailViewModel
             cardCollector = null
             card = null
             _cardChoice.value = null
+        }
+
+        /** The sharing sheet saved: the row says it at once, then the page re-reads. */
+        fun onAudienceSaved(sharing: MomentSharing) {
+            val current = detail ?: return
+            detail = current.withSharing(sharing)
+            publish()
+            pathChanges.send(PathChange.Audience(current.id))
+            reload()
         }
 
         // MARK: - Delete

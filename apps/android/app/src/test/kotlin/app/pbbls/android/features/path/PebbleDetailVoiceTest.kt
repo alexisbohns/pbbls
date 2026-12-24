@@ -22,9 +22,10 @@ import app.pbbls.android.core.data.SnapUrls
 import app.pbbls.android.core.data.voice.VoiceFileStore
 import app.pbbls.android.core.data.voice.VoicePlayerState
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.SharedPebbleLink
-import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.testing.FakeCompleteSnapshotStore
 import app.pbbls.android.testing.FakeMomentReadService
@@ -36,6 +37,7 @@ import app.pbbls.android.testing.FakeVoiceRepository
 import app.pbbls.android.testing.LooperTimeSource
 import app.pbbls.android.testing.PebblesTestHarness
 import app.pbbls.android.testing.UiFixtures
+import app.pbbls.android.testing.fakeSharing
 import app.pbbls.android.testing.inMemorySettings
 import app.pbbls.android.testing.testSession
 import kotlinx.coroutines.CompletableDeferred
@@ -149,6 +151,7 @@ class PebbleDetailVoiceTest {
                     PebbleDetailScreen(
                         momentId = "m1",
                         viewModel = viewModel,
+                        sharing = fakeSharing(),
                         onEditMoment = { edits += 1 },
                         onBack = { backs += 1 },
                     )
@@ -241,7 +244,7 @@ class PebbleDetailVoiceTest {
         val engine = machines.engines.last
         activity.recreate()
         activity.get().setContent {
-            PebblesTheme { PebblesTestHarness { PebbleDetailScreen(momentId = "m1", viewModel = viewModel) } }
+            PebblesTheme { PebblesTestHarness { PebbleDetailScreen(momentId = "m1", viewModel = viewModel, sharing = fakeSharing()) } }
         }
         pass(2)
         assertEquals(VoicePlayerState.Playing, state)
@@ -291,8 +294,8 @@ class PebbleDetailVoiceTest {
 
     @Test
     fun `sharing from the menu stops it and offers the pebble's link`() {
-        val pebble = UiFixtures.momentPebble(visibility = Visibility.PUBLIC)
-        service.moments = mapOf("m1" to voiceOnly().copy(pebble = pebble))
+        val pebble = UiFixtures.momentPebble()
+        service.moments = mapOf("m1" to voiceOnly().copy(pebble = pebble).withSharing(MomentSharing.of(MomentAudience.PUBLIC)))
         viewModel.retry()
         pass(1)
         play()

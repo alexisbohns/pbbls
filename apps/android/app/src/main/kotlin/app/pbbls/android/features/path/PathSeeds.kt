@@ -1,10 +1,12 @@
 package app.pbbls.android.features.path
 
+import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentPebble
 import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SoulRef
+import app.pbbls.android.core.model.Visibility
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -81,5 +83,8 @@ internal fun PathMoment.toSeedDetail(): MomentDetail? {
         snaps = firstSnapPath?.let { listOf(MomentSnap("seed-$id", it, 0)) } ?: emptyList(),
         pebble = seedPebble,
         voice = null,
+        // A secret pebble's moment is Only me for certain, so its row is there from the first frame; the other
+        // grades wait for the load.
+        audience = MomentAudience.SECRET.wire.takeIf { pebble?.visibility == Visibility.SECRET },
     )
 }

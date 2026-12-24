@@ -4,7 +4,9 @@ import android.util.Log
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.voice.VoiceRepositing
 import app.pbbls.android.core.model.KarmaReason
+import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentSavePayload
+import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.MomentWireJson
 import app.pbbls.android.core.model.PebbleCompletePayload
 import io.github.jan.supabase.postgrest.from
@@ -15,8 +17,11 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -27,6 +32,15 @@ interface MomentWriteServicing {
 
     /** `complete_pebble`; returns the pebble id. Does not check achievements (A-7). */
     suspend fun completePebble(payload: PebbleCompletePayload): String
+
+    /**
+     * `set_moment_audience`: who can read the moment, and whether its photos follow. Always a call of its own: when it
+     * fails, the moment keeps the audience it had.
+     */
+    suspend fun setAudience(
+        momentId: String,
+        sharing: MomentSharing,
+    )
 
     /** `delete_pebble`: the pebble only, the moment stays. Takes a PEBBLE id. */
     suspend fun deletePebble(pebbleId: String)
@@ -70,6 +84,13 @@ class MomentWriteService
                     "complete_pebble",
                     buildJsonObject { put("payload", MomentWireJson.encodeToJsonElement(PebbleCompletePayload.serializer(), payload)) },
                 ).decodeAs<String>()
+
+        override suspend fun setAudience(
+            momentId: String,
+            sharing: MomentSharing,
+        ) {
+            supabase.client.postgrest.rpc("set_moment_audience", momentAudienceParams(momentId, sharing))
+        }
 
         override suspend fun deletePebble(pebbleId: String) {
             supabase.client.postgrest.rpc("delete_pebble", buildJsonObject { put("p_pebble_id", pebbleId) })
@@ -131,6 +152,20 @@ class MomentWriteService
                     KarmaReason.PEBBLE_ENRICHED -> "pebble_enriched"
                 }
         }
+    }
+
+/** `p_connection_ids` is sent for `people` only: the server refuses ids at any other level. Pure; JVM-tested. */
+internal fun momentAudienceParams(
+    momentId: String,
+    sharing: MomentSharing,
+): JsonObject =
+    buildJsonObject {
+        put("p_moment_id", momentId)
+        put("p_audience", sharing.level.wire)
+        if (sharing.level == MomentAudience.PEOPLE) {
+            putJsonArray("p_connection_ids") { sharing.connectionIds.sorted().forEach { add(it) } }
+        }
+        put("p_share_photos", sharing.photosShared)
     }
 
 @Serializable

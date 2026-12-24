@@ -36,6 +36,7 @@ import app.pbbls.android.features.path.card.block.logic.PebbleBlockLayout
 import app.pbbls.android.features.path.objects.MomentObject
 import app.pbbls.android.features.path.objects.MomentObjectDrawings
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
+import app.pbbls.android.features.path.sharing.SharingLine
 
 private val CALL_PAD_V = 8.dp
 private val KICKER_TO_CTA = 14.dp
@@ -86,7 +87,7 @@ internal fun BareObject(
 }
 
 /**
- * The bare page's blocks under its object (iOS `BareMomentBlocks`): the words and the voice ([MomentPageBlocks]), the
+ * The bare page's blocks under its object (iOS `BareMomentBlocks`): the words, who can see it and the voice ([MomentPageBlocks]), the
  * empty [PebbleBlock], each cell asking its question, then the call ([BareCall]), in the same column and one
  * [CardLayout.BLOCKS_GAP] apart as the pebble's blocks ([PebblePageBlocks]), so the two boxes change places in a print.
  *
@@ -104,6 +105,7 @@ internal fun BareMomentBlocks(
     voice: (@Composable () -> Unit)?,
     blockWidth: Dp,
     modifier: Modifier = Modifier,
+    sharing: SharingLine? = null,
 ) {
     Column(
         modifier
@@ -114,7 +116,7 @@ internal fun BareMomentBlocks(
         MomentPageBlocks(
             detail = detail,
             voice = voice?.let { draw -> { draw() } },
-            isPebble = false,
+            sharing = sharing,
             modifier = Modifier.padding(bottom = CardLayout.BLOCKS_GAP),
         )
         // A tap anywhere on the empty box asks to fill it; the button under it is TalkBack's route.
@@ -151,6 +153,7 @@ internal fun BareMomentBlocks(
  *
  * @param detail the bare side: the moment as it was, under a print.
  * @param objectModifier goes on the object: the flight's shared bounds.
+ * @param sharing who can see the moment, for the bare blocks.
  * @param bare whether the bare object and blocks are on the page.
  * @param print the print under way; null at rest.
  * @param blocksModifier goes on the bare blocks: the page's chrome.
@@ -172,6 +175,7 @@ internal fun OpenedPage(
     seed: PathMoment? = null,
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
     bare: Boolean = true,
+    sharing: SharingLine? = null,
     print: MarkPrintState? = null,
     blocksModifier: Modifier = Modifier,
     marked: Boolean = true,
@@ -208,6 +212,7 @@ internal fun OpenedPage(
                             onAddWords = onAddWords,
                             voice = voice,
                             blockWidth = PebbleBlockLayout.boxWidth(maxWidth),
+                            sharing = sharing,
                             modifier = blocksModifier.padding(top = CardLayout.BLOCKS_GAP, bottom = CardLayout.PAGE_FOOT),
                         )
                     }

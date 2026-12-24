@@ -40,6 +40,11 @@ interface ProfileServicing {
 
     suspend fun setPublicProfile(isPublic: Boolean)
 
+    /** The usual answer to "share the photo too" (#1849 A8); null when never asked. */
+    suspend fun usualPhotoAnswer(): Boolean?
+
+    suspend fun setUsualPhotoAnswer(share: Boolean)
+
     suspend fun deleteAccount()
 }
 
@@ -141,6 +146,22 @@ class ProfileService
                 }
         }
 
+        override suspend fun usualPhotoAnswer(): Boolean? =
+            supabase.client
+                .from("profiles")
+                .select(Columns.raw("default_share_photos"))
+                .decodeSingle<UsualPhotoAnswerRow>()
+                .share
+
+        override suspend fun setUsualPhotoAnswer(share: Boolean) {
+            val userId = supabase.session?.user?.id ?: error("not authenticated")
+            supabase.client
+                .from("profiles")
+                .update(buildJsonObject { put("default_share_photos", share) }) {
+                    filter { eq("user_id", userId) }
+                }
+        }
+
         /**
          * Invokes the `delete-account` edge function, which purges the row graph and
          * the auth user. Throws on failure; the caller signs out and maps the error.
@@ -159,6 +180,12 @@ class ProfileService
                 throw e
             }
         }
+
+        @Serializable
+        private data class UsualPhotoAnswerRow(
+            @SerialName("default_share_photos")
+            val share: Boolean? = null,
+        )
 
         @Serializable
         private data class GlyphStrokesRow(

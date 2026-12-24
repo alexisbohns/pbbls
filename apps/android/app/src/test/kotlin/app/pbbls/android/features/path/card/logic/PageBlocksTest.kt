@@ -10,30 +10,23 @@ import org.junit.Test
 /** iOS `PageBlocksTests`. */
 class PageBlocksTest {
     @Test
-    fun pebbleOrder() {
-        assertEquals(
-            listOf(SHARING, NOTE, VOICE, COLLECTIONS),
-            PageBlocks.shown("x", hasVoice = true, isPebble = true, hasCollections = true),
-        )
+    fun fullOrder() {
+        assertEquals(listOf(NOTE, SHARING, VOICE, COLLECTIONS), PageBlocks.shown("x", hasVoice = true, hasCollections = true))
     }
 
     @Test
-    fun pebbleMinimum() {
-        assertEquals(listOf(SHARING), PageBlocks.shown("  \n", hasVoice = false, isPebble = true, hasCollections = false))
+    fun minimum() {
+        assertEquals(listOf(SHARING), PageBlocks.shown("  \n", hasVoice = false))
     }
 
     @Test
-    fun bareNothing() {
-        assertEquals(emptyList<PageBlock>(), PageBlocks.shown(null, hasVoice = false, isPebble = false))
-    }
-
-    @Test
-    fun bareHasNoSharingRow() {
-        assertEquals(listOf(NOTE, VOICE), PageBlocks.shown("x", hasVoice = true, isPebble = false, hasCollections = true))
+    fun noRowUntilTheAudienceIsKnown() {
+        assertEquals(listOf(NOTE, VOICE), PageBlocks.shown("x", hasVoice = true, hasSharing = false))
+        assertEquals(emptyList<PageBlock>(), PageBlocks.shown(null, hasVoice = false, hasSharing = false))
     }
 
     @Test
     fun noCollectionsNoLine() {
-        assertEquals(listOf(SHARING, NOTE), PageBlocks.shown("x", hasVoice = false))
+        assertEquals(listOf(NOTE, SHARING), PageBlocks.shown("x", hasVoice = false))
     }
 }

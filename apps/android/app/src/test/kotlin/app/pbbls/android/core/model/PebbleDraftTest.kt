@@ -20,7 +20,6 @@ class PebbleDraftTest {
                 pebble =
                     UiFixtures.momentPebble(
                         valence = Valence.HIGHLIGHT_LARGE,
-                        visibility = Visibility.PUBLIC,
                         souls = listOf(SoulRef("soul-1", "Me")),
                         collections = listOf(PebbleCollection("collection-1", "Wins")),
                     ),
@@ -36,7 +35,6 @@ class PebbleDraftTest {
         assertEquals(listOf("soul-1"), draft.soulIds)
         assertEquals("collection-1", draft.collectionId)
         assertEquals(Valence.HIGHLIGHT_LARGE, draft.valence)
-        assertEquals(Visibility.PUBLIC, draft.visibility)
     }
 
     @Test
@@ -68,7 +66,6 @@ class PebbleDraftTest {
         assertNull(draft.valence)
         assertNull(draft.collectionId)
         assertTrue(draft.soulIds.isEmpty())
-        assertEquals(Visibility.SECRET, draft.visibility)
     }
 
     @Test
@@ -91,10 +88,9 @@ class PebbleDraftTest {
                 domainId = "domain-1",
                 soulIds = listOf("soul-1"),
                 collectionId = "collection-1",
-                visibility = Visibility.PRIVATE,
             )
         assertEquals(
-            PebbleAnswers(Valence.NEUTRAL_SMALL, "emotion-1", listOf("domain-1"), listOf("soul-1"), "collection-1", Visibility.PRIVATE),
+            PebbleAnswers(Valence.NEUTRAL_SMALL, "emotion-1", listOf("domain-1"), listOf("soul-1"), "collection-1"),
             draft.answers,
         )
     }

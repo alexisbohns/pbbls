@@ -13,6 +13,7 @@ import app.pbbls.android.core.model.LogSpecies
 import app.pbbls.android.core.model.LogStatus
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentPebble
+import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.PathPebble
@@ -135,6 +136,7 @@ object UiFixtures {
         snaps: List<MomentSnap> = emptyList(),
         pebble: MomentPebble? = momentPebble(),
         voice: VoiceNote? = null,
+        sharing: MomentSharing? = null,
     ) = MomentDetail(
         id = id,
         name = name,
@@ -144,7 +146,7 @@ object UiFixtures {
         snaps = snaps,
         pebble = pebble,
         voice = voice,
-    )
+    ).let { detail -> sharing?.let(detail::withSharing) ?: detail }
 
     fun momentPebble(
         id: String = "pebble-1",

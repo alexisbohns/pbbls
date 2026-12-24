@@ -17,7 +17,6 @@ class CompleteSnapshotTest {
             domainIds = listOf("d-1", "d-2"),
             soulIds = listOf("s-1", "s-gone"),
             collectionId = "c-gone",
-            visibility = Visibility.PUBLIC,
         )
 
     @Test
@@ -113,7 +112,7 @@ class CompleteSnapshotTest {
             Json.parseToJsonElement(
                 """
                 {"ownerId":"user-1","snapshot":{"intensity":1,"positiveness":-1,"emotion_id":"e-1","domain_ids":["d-1","d-2"],
-                 "soul_ids":["s-1","s-gone"],"collection_id":"c-gone","visibility":"public"}}
+                 "soul_ids":["s-1","s-gone"],"collection_id":"c-gone"}}
                 """.trimIndent(),
             ),
             Json.parseToJsonElement(json),

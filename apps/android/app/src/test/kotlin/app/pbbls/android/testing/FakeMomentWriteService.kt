@@ -3,6 +3,7 @@ package app.pbbls.android.testing
 import app.pbbls.android.core.data.MomentWriteServicing
 import app.pbbls.android.core.model.KarmaReason
 import app.pbbls.android.core.model.MomentSavePayload
+import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.PebbleCompletePayload
 import kotlinx.coroutines.CompletableDeferred
 
@@ -52,6 +53,24 @@ class FakeMomentWriteService : MomentWriteServicing {
         }
         completed += payload
         return nextPebbleId
+    }
+
+    /** Every audience written, oldest first. */
+    val audiences = mutableListOf<Pair<String, MomentSharing>>()
+
+    /** Thrown by the next `setAudience` only: "the moment is saved, its photo is not shared". */
+    var failOnAudience: Exception? = null
+
+    override suspend fun setAudience(
+        momentId: String,
+        sharing: MomentSharing,
+    ) {
+        gate?.await()
+        failOnAudience?.let {
+            failOnAudience = null
+            throw it
+        }
+        audiences += momentId to sharing
     }
 
     override suspend fun deletePebble(pebbleId: String) {

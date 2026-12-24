@@ -7,7 +7,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
@@ -59,10 +61,10 @@ class PebbleDetailMenuTest {
     }
 
     @Test
-    fun `a pebble's menu - edit moment, edit pebble, change card, delete last`() {
+    fun `a pebble's menu - who can see it, edit moment, edit pebble, change card, delete last`() {
         show(UiFixtures.momentDetail())
         val tops =
-            listOf("Edit moment", "Edit pebble", "Change card", "Delete").map { label ->
+            listOf("Who can see it", "Edit moment", "Edit pebble", "Change card", "Delete").map { label ->
                 compose
                     .onNodeWithText(label)
                     .assertIsDisplayed()
@@ -70,7 +72,7 @@ class PebbleDetailMenuTest {
                     .top
             }
         assertEquals(tops.sorted(), tops)
-        assertEquals(4, tops.toSet().size)
+        assertEquals(5, tops.toSet().size)
 
         compose.onNodeWithText("Change card").performClick()
         assertEquals(1, changes)
@@ -78,7 +80,7 @@ class PebbleDetailMenuTest {
 
     @Test
     fun `a public pebble's menu - share above edit moment`() {
-        show(UiFixtures.momentDetail(pebble = UiFixtures.momentPebble(visibility = Visibility.PUBLIC)))
+        show(UiFixtures.momentDetail(sharing = MomentSharing.of(MomentAudience.PUBLIC)))
         val share = compose.onNodeWithText("Share").assertIsDisplayed().getUnclippedBoundsInRoot()
         val edit = compose.onNodeWithText("Edit moment").getUnclippedBoundsInRoot()
         assertTrue("share is not above edit moment", share.top < edit.top)
@@ -87,10 +89,10 @@ class PebbleDetailMenuTest {
     /** Each entry has its icon (iOS `HeldCardMenu`), so no label is indented past another. */
     @Test
     fun `every entry has its icon, the labels in one column`() {
-        show(UiFixtures.momentDetail(pebble = UiFixtures.momentPebble(visibility = Visibility.PUBLIC)))
+        show(UiFixtures.momentDetail(sharing = MomentSharing.of(MomentAudience.PUBLIC)))
 
         val lefts =
-            listOf("Share", "Edit moment", "Edit pebble", "Change card", "Delete").map {
+            listOf("Share", "Who can see it", "Edit moment", "Edit pebble", "Change card", "Delete").map {
                 compose.onNodeWithText(it, useUnmergedTree = true).getUnclippedBoundsInRoot().left
             }
 

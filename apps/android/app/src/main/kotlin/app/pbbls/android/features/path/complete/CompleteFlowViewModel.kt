@@ -26,9 +26,9 @@ import app.pbbls.android.core.model.EmotionRef
 import app.pbbls.android.core.model.KarmaReason
 import app.pbbls.android.core.model.KnownDraftIds
 import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.PebbleAnswers
 import app.pbbls.android.core.model.PebbleCompletePayload
-import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.core.ui.momentWriteErrorRes
 import app.pbbls.android.core.ui.momentWriteKnownErrorRes
 import app.pbbls.android.features.path.ComposerMedia
@@ -91,6 +91,8 @@ data class CompleteFlowUiState(
      * offered on a guess: it shows only once the moment has loaded and has none.
      */
     val hasWords: Boolean = true,
+    /** Who can read the moment, as last read; completing it changes nothing there. Null when it could not be read. */
+    val sharing: MomentSharing? = null,
     /** One edit of the finished pebble is in flight: the end screen's rows sit out. */
     val isEditing: Boolean = false,
     /** The last edit failed; the old value stays. Cleared by the next edit. */
@@ -206,7 +208,7 @@ class CompleteFlowViewModel
                         .onSuccess { detail ->
                             // A re-created entry (process death on the end screen, then back from Edit moment) finds a
                             // pebble this VM never made: a blank valence step over it would let a full payload replace its
-                            // souls, collections and visibility with empties. Leave instead; the stack below is the origin.
+                            // souls and collections with empties. Leave instead; the stack below is the origin.
                             if (detail.pebble != null && model.completed == null) {
                                 isFinishedElsewhere = true
                                 leave(CompleteFlowEffect.Dismiss)
@@ -219,6 +221,7 @@ class CompleteFlowViewModel
                                     isMomentLoaded = true,
                                     happenedAt = detail.happenedAt,
                                     hasWords = detail.hasWords,
+                                    sharing = detail.sharing,
                                 )
                             }
                         }.onFailure { Log.w(TAG, "moment load failed; the end screen shows no name, week or words row", it) }
@@ -380,7 +383,7 @@ class CompleteFlowViewModel
             viewModelScope.launch {
                 runCatchingCancellable { reads.loadMoment(id) }
                     .onSuccess { detail ->
-                        _uiState.update { it.copy(hasWords = detail.hasWords) }
+                        _uiState.update { it.copy(hasWords = detail.hasWords, sharing = detail.sharing) }
                         // Words added in Edit moment (or a photo changed) reach the card; its selection stays when still met.
                         settleCard(detail)
                     }.onFailure { Log.w(TAG, "moment re-read after Edit moment failed; the words row keeps its state", it) }
@@ -393,11 +396,11 @@ class CompleteFlowViewModel
             edit(PebbleCompletePayload(id, collectionIds = listOfNotNull(collectionId))) { a -> a.copy(collectionId = collectionId) }
         }
 
-        /** The end screen's visibility row: one `complete_pebble` carrying only that key. */
-        fun editVisibility(visibility: Visibility) {
-            val id = momentId ?: return
-            edit(PebbleCompletePayload(id, visibility = visibility)) { a -> a.copy(visibility = visibility) }
-        }
+        /** The sharing sheet saved. */
+        fun onAudienceSaved(sharing: MomentSharing) = _uiState.update { it.copy(sharing = sharing, editErrorRes = null) }
+
+        /** The sheet had no moment to open on: the offline copy, under the rows. */
+        fun onSharingUnavailable() = _uiState.update { it.copy(editErrorRes = R.string.sharing_unavailable) }
 
         /**
          * One edit at a time: a second tap while one runs is ignored (the rows are greyed meanwhile). A
@@ -592,6 +595,7 @@ class CompleteFlowViewModel
                                     }
                                 val result = CompleteResult(pebbleId, delta, glyph)
                                 openCard(id, after, result, attemptedBefore)
+                                (after ?: read)?.sharing?.let { now -> _uiState.update { it.copy(sharing = now) } }
                                 // The success screen shows the amount, so no capsule (M58 D10).
                                 // A high-distress pebble gets no client celebration; the server still grants the karma.
                                 val quiet = answers.valence?.quietSuccess == true

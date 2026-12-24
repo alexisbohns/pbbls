@@ -22,11 +22,9 @@ data class CompleteSnapshot(
     val soulIds: List<String> = emptyList(),
     @SerialName("collection_id")
     val collectionId: String? = null,
-    val visibility: Visibility? = null,
 ) {
     /**
-     * A valence counts: the step no longer preselects (D7), so one is always a pick. The grade never
-     * does, since it arrives at its default and counting it would save every flow merely opened.
+     * A valence counts: the step no longer preselects (D7), so one is always a pick.
      */
     val isEmpty: Boolean
         get() =
@@ -49,7 +47,6 @@ data class CompleteSnapshot(
                     .filter { known == null || it in known.domainIds },
             soulIds = if (known == null) soulIds else soulIds.filter { it in known.soulIds },
             collectionId = collectionId?.takeIf { known == null || it in known.collectionIds },
-            visibility = visibility ?: Visibility.SECRET,
         )
 
     companion object {
@@ -61,7 +58,6 @@ data class CompleteSnapshot(
                 domainIds = answers.domainIds,
                 soulIds = answers.soulIds,
                 collectionId = answers.collectionId,
-                visibility = answers.visibility,
             )
     }
 }

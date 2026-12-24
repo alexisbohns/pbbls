@@ -1,11 +1,12 @@
 package app.pbbls.android.features.path.card
 
-import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,46 +21,50 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.R
+import app.pbbls.android.core.designsystem.PbblsGlyphImage
+import app.pbbls.android.core.designsystem.PbblsGlyphSize
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.SpineTypography
 import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.MomentDetail
-import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.core.model.VoiceNote
-import app.pbbls.android.core.ui.iconRes
-import app.pbbls.android.core.ui.labelRes
 import app.pbbls.android.features.path.card.block.PebbleBlock
 import app.pbbls.android.features.path.card.block.logic.PebbleBlockContent
 import app.pbbls.android.features.path.card.logic.PageBlock
 import app.pbbls.android.features.path.card.logic.PageBlocks
+import app.pbbls.android.features.path.sharing.SharingLine
+import app.pbbls.android.features.path.sharing.glyph
 
 private val HAIRLINE = 1.dp
-private val PRIVACY_GLYPH = 16.dp
-private val PRIVACY_GLYPH_GAP = 8.dp
+private val SHARING_CHEVRON = 16.dp
+private val SHARING_GAP = 8.dp
+private val SHARING_MIN_HEIGHT = 48.dp
 
 /**
- * What the opened page prints below the card, on the page's ground with no container (iOS `MomentPageBlocks`): a pebble's
- * sharing row, the note, the voice and a pebble's collections, in [PageBlocks.shown] order with a hairline between neighbours, never before the
+ * What the opened page prints below the card, on the page's ground with no container (iOS `MomentPageBlocks`): the note,
+ * who can see the moment, the voice and a pebble's collections, in [PageBlocks.shown] order with a hairline between neighbours, never before the
  * first or after the last. TalkBack reads them top to bottom. With none it emits nothing, so no gap is left for it.
  *
+ * @param sharing who can see the moment; null until it is known, and there is no row.
  * @param voice draws the moment's voice machine; the row shows when the moment has a voice and this is not null.
  */
 @Composable
 internal fun MomentPageBlocks(
     detail: MomentDetail,
     voice: (@Composable (VoiceNote) -> Unit)?,
-    isPebble: Boolean,
+    sharing: SharingLine?,
     modifier: Modifier = Modifier,
 ) {
     val note = detail.voice.takeIf { voice != null }
     val collections = detail.pebble?.collections.orEmpty()
-    val blocks = PageBlocks.shown(detail.description, note != null, isPebble, collections.isNotEmpty())
+    val blocks = PageBlocks.shown(detail.description, note != null, sharing != null, collections.isNotEmpty())
     if (blocks.isEmpty()) return
     val colors = PebblesTheme.spine.colors
 
@@ -69,7 +74,7 @@ internal fun MomentPageBlocks(
             key(block) {
                 if (index > 0) HorizontalDivider(thickness = HAIRLINE, color = colors.cardRule)
                 when (block) {
-                    PageBlock.SHARING -> detail.pebble?.let { SharingRow(it.visibility) }
+                    PageBlock.SHARING -> sharing?.let { SharingRow(it) }
                     PageBlock.NOTE ->
                         Text(
                             text = detail.description.orEmpty(),
@@ -114,6 +119,7 @@ internal fun PebblePageBlocks(
     palette: EmotionPalette?,
     domains: List<Domain>,
     voice: (@Composable (VoiceNote) -> Unit)?,
+    sharing: SharingLine?,
     width: Dp,
     modifier: Modifier = Modifier,
     rows: Modifier = Modifier,
@@ -128,7 +134,7 @@ internal fun PebblePageBlocks(
             .padding(top = CardLayout.BLOCKS_GAP, bottom = CardLayout.PAGE_FOOT),
     ) {
         Box(rows.fillMaxWidth()) {
-            MomentPageBlocks(detail, voice, isPebble = true, modifier = Modifier.padding(bottom = CardLayout.BLOCKS_GAP))
+            MomentPageBlocks(detail, voice, sharing, modifier = Modifier.padding(bottom = CardLayout.BLOCKS_GAP))
         }
         PebbleBlock(
             content = PebbleBlockContent.of(detail.pebble),
@@ -142,40 +148,33 @@ internal fun PebblePageBlocks(
     }
 }
 
-/** The grade's glyph and its name in small caps; what it means is only for TalkBack (iOS `MomentPageBlocks.sharing`). */
+/** Who can see the moment, on one line that opens the sharing sheet (iOS `MomentPageBlocks.sharingRow`). */
 @Composable
-private fun SharingRow(
-    visibility: Visibility,
-    modifier: Modifier = Modifier,
-) {
+private fun SharingRow(sharing: SharingLine) {
     val colors = PebblesTheme.spine.colors
-    val grade = stringResource(visibility.labelRes)
-    val spoken = stringResource(R.string.visibility_badge_a11y, grade) + ". " + stringResource(visibility.explanationRes)
-    Row(
-        modifier
-            .fillMaxWidth()
-            // The stop is the whole row, its padding included.
-            .clearAndSetSemantics { contentDescription = spoken }
-            .padding(horizontal = CardLayout.FOOTER_PADDING_H, vertical = CardLayout.FOOTER_PADDING_V),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            painter = painterResource(visibility.iconRes),
-            contentDescription = null,
-            tint = colors.ink,
-            modifier = Modifier.size(PRIVACY_GLYPH),
-        )
-        Spacer(Modifier.width(PRIVACY_GLYPH_GAP))
-        Text(grade, style = SpineTypography.cardFooterGrade, color = colors.ink)
+    val spoken =
+        stringResource(R.string.sharing_row_a11y, sharing.label) +
+            if (sharing.photoStaysPrivate) " " + stringResource(R.string.sharing_photo_stays_private) else ""
+    val tap = sharing.onTap?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier
+    // The stop is the whole row, its padding included.
+    Box(Modifier.fillMaxWidth().then(tap)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = SHARING_MIN_HEIGHT)
+                .clearAndSetSemantics { contentDescription = spoken }
+                .padding(horizontal = CardLayout.FOOTER_PADDING_H, vertical = CardLayout.FOOTER_PADDING_V),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SHARING_GAP),
+        ) {
+            PbblsGlyphImage(glyph = sharing.level.glyph, size = PbblsGlyphSize.INLINE, contentDescription = null, tint = colors.ink)
+            Text(sharing.label, style = SpineTypography.cardFooterGrade, color = colors.ink, modifier = Modifier.weight(1f))
+            Icon(
+                painter = painterResource(R.drawable.ic_chevron_right),
+                contentDescription = null,
+                tint = colors.ink2,
+                modifier = Modifier.size(SHARING_CHEVRON),
+            )
+        }
     }
 }
-
-/** The shipped sentence per grade, from the record flow's privacy step. */
-@get:StringRes
-private val Visibility.explanationRes: Int
-    get() =
-        when (this) {
-            Visibility.SECRET -> R.string.record_privacy_secret_explanation
-            Visibility.PRIVATE -> R.string.record_privacy_private_explanation
-            Visibility.PUBLIC -> R.string.record_privacy_public_explanation
-        }

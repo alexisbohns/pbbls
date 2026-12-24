@@ -240,6 +240,12 @@ private fun ColumnScope.ConsentPrompt(
         color = colors.onSurfaceVariant,
         textAlign = TextAlign.Center,
     )
+    Text(
+        text = stringResource(R.string.connections_accept_sees_shared),
+        style = MaterialTheme.typography.labelSmall,
+        color = colors.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+    )
     // A failed accept leaves the prompt up: the token may well still be good,
     // so the tap is worth offering again.
     state.acceptErrorRes?.let { res ->

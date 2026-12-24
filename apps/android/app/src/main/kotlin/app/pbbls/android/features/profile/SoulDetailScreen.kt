@@ -40,6 +40,7 @@ import app.pbbls.android.core.designsystem.ProfileEmptyState
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SoulWithGlyph
+import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.core.ui.GlyphView
 import app.pbbls.android.core.ui.GlyphViewCase
 import app.pbbls.android.core.ui.MomentDeleteDialog
@@ -100,6 +101,7 @@ fun SoulDetailScreen(
     covers.pendingDeletion?.let { target ->
         MomentDeleteDialog(
             hasPebble = target.isCompleted,
+            isShared = target.pebble != null && target.pebble.visibility != Visibility.SECRET,
             onConfirm = viewModel::confirmDelete,
             onDismiss = viewModel::cancelDelete,
         )

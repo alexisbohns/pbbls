@@ -98,6 +98,7 @@ class SettingsActions(
     val onDisplayNameChange: (String) -> Unit = {},
     val onHandleChange: (String) -> Unit = {},
     val onPublicProfileChange: (Boolean) -> Unit = {},
+    val onPhotoSharingChange: (Boolean) -> Unit = {},
     val onPasswordChange: (String) -> Unit = {},
     val onWithdrawConsent: () -> Unit = {},
     val onSignOutEverywhere: () -> Unit = {},
@@ -356,6 +357,39 @@ internal fun SettingsIdentitySections(
                 }
             },
     )
+
+    SettingsSharingSection(setting = state.photoSharing, onChange = actions.onPhotoSharingChange)
+}
+
+/** Sharing: whether a photo goes with its moment by default. */
+@Composable
+private fun SettingsSharingSection(
+    setting: PhotoSharingSetting,
+    onChange: (Boolean) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(PebblesTheme.spacing.sm)) {
+        ListGroup(
+            header = stringResource(R.string.settings_sharing_header),
+            items =
+                listOf {
+                    ListGroupSwitchItem(
+                        headline = stringResource(R.string.settings_sharing_photos),
+                        supporting = stringResource(R.string.settings_sharing_photos_footer),
+                        checked = setting.isOn,
+                        onCheckedChange = onChange,
+                        enabled = setting.isEnabled,
+                    )
+                },
+        )
+        if (setting.didFail) {
+            Text(
+                text = stringResource(R.string.settings_save_error),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = PebblesTheme.spacing.lg),
+            )
+        }
+    }
 }
 
 /** The password (or, for an SSO account, its providers), then the save error if there is one. */

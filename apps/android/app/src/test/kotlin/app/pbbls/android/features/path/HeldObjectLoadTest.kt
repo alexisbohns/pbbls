@@ -40,6 +40,7 @@ import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.R
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.ui.LocalSharedTransitionScope
 import app.pbbls.android.features.path.objects.MomentObject
@@ -111,7 +112,9 @@ class HeldObjectLoadTest {
     }
 
     private val seed: PathMoment = UiFixtures.pathMoment()
-    private val loaded = UiFixtures.momentDetail()
+
+    // With its audience, as every row the server answers has: the seed already prints a secret pebble's row.
+    private val loaded = UiFixtures.momentDetail(sharing = MomentSharing.ONLY_ME)
 
     private var ui by mutableStateOf<PebbleDetailUiState>(PebbleDetailUiState.Loading)
 

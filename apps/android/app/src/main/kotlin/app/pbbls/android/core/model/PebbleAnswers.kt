@@ -11,7 +11,6 @@ data class PebbleAnswers(
     val domainIds: List<String> = emptyList(),
     val soulIds: List<String> = emptyList(),
     val collectionId: String? = null,
-    val visibility: Visibility = Visibility.SECRET,
 ) {
     val isComplete: Boolean get() = valence != null && emotionId != null && domainIds.isNotEmpty()
 

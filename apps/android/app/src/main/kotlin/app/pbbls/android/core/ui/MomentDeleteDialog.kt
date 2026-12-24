@@ -24,6 +24,8 @@ fun MomentDeleteDialog(
     hasPebble: Boolean,
     onConfirm: (MomentDeleteChoice) -> Unit,
     onDismiss: () -> Unit,
+    /** Someone else can see the moment now: deleting its pebble ends that. */
+    isShared: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     AlertDialog(
@@ -38,7 +40,14 @@ fun MomentDeleteDialog(
         },
         text = {
             Text(
-                text = stringResource(if (hasPebble) R.string.delete_pebble_message else R.string.pebble_delete_confirm_message),
+                text =
+                    stringResource(
+                        when {
+                            !hasPebble -> R.string.pebble_delete_confirm_message
+                            isShared -> R.string.delete_pebble_message_shared
+                            else -> R.string.delete_pebble_message
+                        },
+                    ),
                 style = MaterialTheme.typography.bodyLarge,
                 color = colors.onSurfaceVariant,
             )

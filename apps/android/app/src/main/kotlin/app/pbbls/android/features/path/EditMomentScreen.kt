@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,6 +34,7 @@ import app.pbbls.android.core.designsystem.readableWidth
 import app.pbbls.android.core.model.PebbleDraft
 import app.pbbls.android.features.path.create.PebbleForm
 import app.pbbls.android.features.path.crop.PhotoCropEditor
+import app.pbbls.android.features.path.sharing.PhotoAnswerGroup
 import app.pbbls.android.features.path.voice.VoiceFormSheets
 
 /**
@@ -87,6 +90,7 @@ fun EditMomentScreen(
             onRemoveExistingSnap = viewModel::onRemoveExistingSnap,
             onAddVoice = viewModel.voiceForm::openRecorder,
             onOpenVoice = viewModel.voiceForm::openListening,
+            onPhotoAnswer = viewModel::onPhotoAnswer,
             hapticsOn = { viewModel.hapticsOn },
             modifier = Modifier.fillMaxSize(),
         )
@@ -100,6 +104,9 @@ fun EditMomentScreen(
                 hapticsOn = { viewModel.hapticsOn },
             )
         }
+    }
+    if ((uiState as? EditMomentUiState.Content)?.photoShareFailed == true) {
+        PhotoShareFailedDialog(onRetry = viewModel::retryPhotoShare, onSkip = viewModel::skipPhotoShare)
     }
     VoiceFormSheets(viewModel.voiceForm, hapticsOn = { viewModel.hapticsOn })
 }
@@ -124,6 +131,7 @@ fun EditMomentContent(
     onRemoveExistingSnap: () -> Unit = {},
     onAddVoice: () -> Unit = {},
     onOpenVoice: () -> Unit = {},
+    onPhotoAnswer: (Boolean) -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val content = uiState as? EditMomentUiState.Content
@@ -169,6 +177,12 @@ fun EditMomentContent(
                         onRetryPending = onRetryPhoto,
                         onRemovePending = onRemovePhoto,
                         onRemoveExistingSnap = onRemoveExistingSnap,
+                        photoSharing =
+                            if (state.asksPhoto) {
+                                { PhotoAnswerGroup(state.photoAnswer, enabled = !state.isSaving, onAnswer = onPhotoAnswer, header = null) }
+                            } else {
+                                null
+                            },
                         voice = state.voice,
                         offersVoice = state.offersVoice,
                         onAddVoice = onAddVoice,
@@ -186,4 +200,19 @@ fun EditMomentContent(
                 }
         }
     }
+}
+
+/** The moment is saved; only its new photo is not shared yet. */
+@Composable
+private fun PhotoShareFailedDialog(
+    onRetry: () -> Unit,
+    onSkip: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onSkip,
+        title = { Text(stringResource(R.string.sharing_photo_failed_title)) },
+        text = { Text(stringResource(R.string.sharing_photo_failed_message)) },
+        confirmButton = { TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) } },
+        dismissButton = { TextButton(onClick = onSkip) { Text(stringResource(R.string.action_not_now)) } },
+    )
 }

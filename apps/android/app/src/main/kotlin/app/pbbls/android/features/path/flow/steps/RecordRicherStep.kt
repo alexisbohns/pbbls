@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
@@ -31,6 +32,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.R
 import app.pbbls.android.core.common.UuidHash
@@ -45,9 +47,7 @@ import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.PebbleGlyph
 import app.pbbls.android.core.model.Valence
-import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.core.ui.MomentNameText
-import app.pbbls.android.core.ui.labelRes
 import app.pbbls.android.core.ui.render.stone.LitStone
 import app.pbbls.android.core.ui.render.stone.StoneGeometry
 import app.pbbls.android.core.ui.render.stone.rememberStonePressState
@@ -57,6 +57,8 @@ import java.time.LocalDate
 private val StoneHeight = 240.dp
 
 private val ChevronSize = 16.dp
+
+private val ValueWidth = 140.dp
 
 /**
  * Make it richer (record-flow D12, Riverbed treatment), ports iOS `CompleteRicherStep`: the lit stone
@@ -85,13 +87,13 @@ fun RecordRicherStep(
     palette: EmotionPalette?,
     collections: List<PebbleCollection>,
     collectionId: String?,
-    visibility: Visibility,
+    sharing: String?,
     hasWords: Boolean,
     isEditing: Boolean,
     editError: String?,
     quiet: Boolean,
     onEditCollection: (String?) -> Unit,
-    onEditVisibility: (Visibility) -> Unit,
+    onWhoCanSee: () -> Unit,
     onAddWords: () -> Unit,
     onDone: () -> Unit,
     onOpenSupport: () -> Unit,
@@ -159,11 +161,11 @@ fun RecordRicherStep(
             RicherRows(
                 collections = collections,
                 collectionId = collectionId,
-                visibility = visibility,
+                sharing = sharing,
                 hasWords = hasWords,
                 enabled = !isEditing,
                 onEditCollection = onEditCollection,
-                onEditVisibility = onEditVisibility,
+                onWhoCanSee = onWhoCanSee,
                 onAddWords = onAddWords,
             )
             editError?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium, color = colors.error) }
@@ -216,11 +218,11 @@ private fun StoneBlock(
 private fun RicherRows(
     collections: List<PebbleCollection>,
     collectionId: String?,
-    visibility: Visibility,
+    sharing: String?,
     hasWords: Boolean,
     enabled: Boolean,
     onEditCollection: (String?) -> Unit,
-    onEditVisibility: (Visibility) -> Unit,
+    onWhoCanSee: () -> Unit,
     onAddWords: () -> Unit,
 ) {
     val items =
@@ -231,7 +233,13 @@ private fun RicherRows(
                 }
             }
             add {
-                VisibilityRow(visibility, enabled, onEditVisibility)
+                RicherRow(
+                    icon = PbblsGlyph.ABSTRACT_KEY,
+                    title = stringResource(R.string.richer_who_can_see),
+                    value = sharing,
+                    enabled = enabled,
+                    onClick = onWhoCanSee,
+                )
             }
             if (!hasWords) {
                 add {
@@ -284,33 +292,7 @@ private fun ListGroupItemScope.CollectionRow(
     }
 }
 
-@Composable
-private fun ListGroupItemScope.VisibilityRow(
-    visibility: Visibility,
-    enabled: Boolean,
-    onEdit: (Visibility) -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        RicherRow(
-            icon = PbblsGlyph.ABSTRACT_KEY,
-            title = stringResource(R.string.richer_who_can_see),
-            value = stringResource(visibility.labelRes),
-            enabled = enabled,
-            onClick = { expanded = true },
-        )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            Visibility.entries.forEach { grade ->
-                CheckedMenuItem(text = stringResource(grade.labelRes), checked = grade == visibility) {
-                    expanded = false
-                    onEdit(grade)
-                }
-            }
-        }
-    }
-}
-
-/** A menu item whose current choice carries the icon set's tick, as `VisibilityChip` marks its grade. */
+/** A menu item whose current choice carries the icon set's tick. */
 @Composable
 private fun CheckedMenuItem(
     text: String,
@@ -363,7 +345,14 @@ private fun ListGroupItemScope.RicherRow(
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 if (value != null) {
-                    Text(text = value, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                    Text(
+                        text = value,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        // Two names must leave the title its line.
+                        modifier = Modifier.widthIn(max = ValueWidth),
+                    )
                 }
                 // Mirrored in RTL by the drawable's autoMirrored.
                 Icon(

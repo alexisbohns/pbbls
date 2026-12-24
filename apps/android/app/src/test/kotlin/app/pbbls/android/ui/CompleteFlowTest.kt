@@ -24,9 +24,10 @@ import androidx.compose.ui.test.performTouchInput
 import app.pbbls.android.R
 import app.pbbls.android.core.common.JourneyTags
 import app.pbbls.android.core.model.Domain
+import app.pbbls.android.core.model.MomentAudience
+import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.PebbleCompletePayload
-import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.features.path.card.block.PEBBLE_BLOCK_TAG
 import app.pbbls.android.features.path.objects.choosing.PickerTags
 import app.pbbls.android.features.path.objects.logic.MomentObjects
@@ -285,7 +286,7 @@ class CompleteFlowTest : AppUiTest() {
     }
 
     @Test
-    fun `the end screen shows its rows, a visibility change is one partial write, and Continue then Looks good lands on the read page`() {
+    fun `the end screen shows its rows, who can see it is one write of its own, and Continue then Looks good lands on the read page`() {
         memory.markValenceHelpSeen("user-1")
         refs.collections = listOf(PebbleCollection(id = "c-1", name = "Wins"))
         openCompleteFromPath()
@@ -302,19 +303,19 @@ class CompleteFlowTest : AppUiTest() {
         onText(R.string.richer_record_another).assertDoesNotExist()
 
         onText(R.string.richer_who_can_see).performClick()
-        onText(R.string.visibility_public).performClick()
+        onText(R.string.sharing_anyone_with_link).performClick()
+        onText(R.string.action_save).performClick()
         compose.waitForIdle()
 
-        assertEquals(2, writes.completed.size)
-        assertEquals(PebbleCompletePayload("moment-1", visibility = Visibility.PUBLIC), writes.completed.last())
+        assertEquals(listOf("moment-1" to MomentSharing.of(MomentAudience.PUBLIC)), writes.audiences)
         // The row now reads the new value, beside its title.
-        compose.onNode(hasText(string(R.string.richer_who_can_see)) and hasText(string(R.string.visibility_public))).assertExists()
+        compose.onNode(hasText(string(R.string.richer_who_can_see)) and hasText(string(R.string.sharing_anyone_with_link))).assertExists()
 
         finishKeepingTheCard()
         onText(R.string.path_objects_its_card).assertDoesNotExist()
         compose.onNodeWithContentDescription(string(R.string.more_actions_a11y)).assertIsDisplayed()
-        // Keeping the card wrote nothing: the completion and the visibility, no more.
-        assertEquals(2, writes.completed.size)
+        // Keeping the card wrote nothing: the completion, no more.
+        assertEquals(1, writes.completed.size)
     }
 
     @Test

@@ -41,6 +41,7 @@ import app.pbbls.android.core.designsystem.PebblesTopBarTextButton
 import app.pbbls.android.core.designsystem.ProfileEmptyState
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.PathMoment
+import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.core.ui.MomentDeleteDialog
 import app.pbbls.android.core.ui.PebbleRow
 import app.pbbls.android.features.profile.components.CollectionModeBadge
@@ -104,6 +105,7 @@ fun CollectionDetailScreen(
     covers.pendingDeletion?.let { target ->
         MomentDeleteDialog(
             hasPebble = target.isCompleted,
+            isShared = target.pebble != null && target.pebble.visibility != Visibility.SECRET,
             onConfirm = viewModel::confirmDelete,
             onDismiss = viewModel::cancelDelete,
         )

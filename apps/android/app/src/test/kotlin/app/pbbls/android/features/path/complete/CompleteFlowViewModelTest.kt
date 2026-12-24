@@ -13,12 +13,13 @@ import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.model.CompleteSnapshot
 import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.KarmaReason
+import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.PebbleAnswers
 import app.pbbls.android.core.model.PebbleCompletePayload
 import app.pbbls.android.core.model.Valence
-import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.features.path.PathFocusRequests
 import app.pbbls.android.features.path.objects.choosing.CardChoicePhase
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
@@ -144,7 +145,7 @@ class CompleteFlowViewModelTest {
             advanceUntilIdle()
 
             assertEquals(
-                PebbleCompletePayload("m-1", "e-1", 2, -1, Visibility.SECRET, listOf("d-1"), emptyList(), emptyList(), skin = "tag"),
+                PebbleCompletePayload("m-1", "e-1", 2, -1, listOf("d-1"), emptyList(), emptyList(), skin = "tag"),
                 h.write.completed.single(),
             )
             assertTrue(h.snapshots.stored.isEmpty())
@@ -340,7 +341,7 @@ class CompleteFlowViewModelTest {
             advanceTimeBy(AUTOSAVE_DEBOUNCE_MS - 1)
             assertNull(h.snapshots.stored["m-1"])
             advanceTimeBy(2)
-            assertEquals("user-1" to CompleteSnapshot(emotionId = "e-1", visibility = Visibility.SECRET), h.snapshots.stored["m-1"])
+            assertEquals("user-1" to CompleteSnapshot(emotionId = "e-1"), h.snapshots.stored["m-1"])
         }
 
     @Test
@@ -622,17 +623,18 @@ class CompleteFlowViewModelTest {
         }
 
     @Test
-    fun `editing the visibility sends only that key and updates the answers`() =
+    fun `the end screen says who can see the moment, and what the sheet saved`() =
         runTest {
             val h = harness()
+            val people = MomentSharing.of(MomentAudience.PEOPLE, setOf("c-1"))
+            h.read.moments = mapOf("m-1" to UiFixtures.momentDetail(id = "m-1", pebble = null, sharing = people))
             finished(h)
+            assertEquals(people, h.viewModel.uiState.value.sharing)
 
-            h.viewModel.editVisibility(Visibility.PUBLIC)
-            advanceUntilIdle()
-
-            assertEquals(listOf(PebbleCompletePayload("m-1", visibility = Visibility.PUBLIC)), h.write.completed)
-            assertEquals(Visibility.PUBLIC, h.viewModel.uiState.value.flow.answers.visibility)
-            assertEquals(false, h.viewModel.uiState.value.isEditing)
+            h.viewModel.onAudienceSaved(MomentSharing.ONLY_ME)
+            assertEquals(MomentSharing.ONLY_ME, h.viewModel.uiState.value.sharing)
+            // The sheet did the writing.
+            assertTrue(h.write.completed.isEmpty())
         }
 
     @Test
@@ -663,25 +665,25 @@ class CompleteFlowViewModelTest {
             finished(h)
             val effects = recordEffects(h.viewModel.effects)
 
-            h.viewModel.editVisibility(Visibility.PRIVATE)
+            h.viewModel.editCollection("c-2")
             advanceUntilIdle()
             assertTrue(CompleteFlowEffect.Haptic(TapHaptic.SELECTION) in effects.values)
 
             h.write.failOnComplete = java.io.IOException("offline")
-            h.viewModel.editVisibility(Visibility.PUBLIC)
+            h.viewModel.editCollection("c-1")
             advanceUntilIdle()
             effects.stop()
 
             val ui = h.viewModel.uiState.value
-            assertEquals(Visibility.PRIVATE, ui.flow.answers.visibility)
+            assertEquals("c-2", ui.flow.answers.collectionId)
             assertEquals(R.string.moment_save_error_generic, ui.editErrorRes)
             assertEquals(false, ui.isEditing)
 
             // The next edit clears the line.
-            h.viewModel.editVisibility(Visibility.PUBLIC)
+            h.viewModel.editCollection("c-1")
             advanceUntilIdle()
             assertNull(h.viewModel.uiState.value.editErrorRes)
-            assertEquals(Visibility.PUBLIC, h.viewModel.uiState.value.flow.answers.visibility)
+            assertEquals("c-1", h.viewModel.uiState.value.flow.answers.collectionId)
         }
 
     @Test
@@ -692,23 +694,22 @@ class CompleteFlowViewModelTest {
             val gate = CompletableDeferred<Unit>()
             h.write.gate = gate
 
-            h.viewModel.editVisibility(Visibility.PUBLIC)
+            h.viewModel.editCollection("c-1")
             advanceUntilIdle()
             assertTrue(h.viewModel.uiState.value.isEditing)
-            h.viewModel.editCollection("c-1")
-            h.viewModel.editVisibility(Visibility.PRIVATE)
+            h.viewModel.editCollection("c-2")
             gate.complete(Unit)
             advanceUntilIdle()
 
-            assertEquals(listOf(PebbleCompletePayload("m-1", visibility = Visibility.PUBLIC)), h.write.completed)
-            assertEquals(Visibility.PUBLIC, h.viewModel.uiState.value.flow.answers.visibility)
+            assertEquals(listOf(PebbleCompletePayload("m-1", collectionIds = listOf("c-1"))), h.write.completed)
+            assertEquals("c-1", h.viewModel.uiState.value.flow.answers.collectionId)
         }
 
     @Test
     fun `an edit before the moment is known writes nothing`() =
         runTest {
             val h = harness()
-            h.viewModel.editVisibility(Visibility.PUBLIC)
+            h.viewModel.editCollection("c-1")
             advanceUntilIdle()
             assertTrue(h.write.completed.isEmpty())
         }
@@ -742,7 +743,7 @@ class CompleteFlowViewModelTest {
             val karmaChecks = h.achievements.fireCheckCount
             val effects = recordEffects(h.viewModel.effects)
 
-            h.viewModel.editVisibility(Visibility.PUBLIC)
+            h.viewModel.editCollection("c-1")
             advanceUntilIdle()
             effects.stop()
 

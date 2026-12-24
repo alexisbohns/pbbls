@@ -86,6 +86,7 @@ fun SettingsScreen(
                     onDisplayNameChange = viewModel::onDisplayNameChange,
                     onHandleChange = viewModel::onHandleChange,
                     onPublicProfileChange = viewModel::onPublicProfileChange,
+                    onPhotoSharingChange = viewModel::onPhotoSharingChange,
                     onPasswordChange = viewModel::onPasswordChange,
                     onWithdrawConsent = viewModel::requestWithdrawConsent,
                     onSignOutEverywhere = viewModel::requestSignOutEverywhere,

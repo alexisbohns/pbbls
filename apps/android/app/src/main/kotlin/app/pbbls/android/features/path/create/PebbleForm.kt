@@ -93,6 +93,8 @@ fun PebbleForm(
     onRetryPending: () -> Unit = {},
     onRemovePending: () -> Unit = {},
     onRemoveExistingSnap: () -> Unit = {},
+    /** "Share the photo too", under the photo, when it applies. */
+    photoSharing: (@Composable () -> Unit)? = null,
     voice: FormVoice? = null,
     /** "Add a voice" when there is none; a voice already there shows either way. */
     offersVoice: Boolean = false,
@@ -172,6 +174,7 @@ fun PebbleForm(
                         onRemove = onRemovePending,
                     )
             }
+            photoSharing?.invoke()
             if (voice != null || offersVoice) {
                 FormSectionHeader(stringResource(R.string.voice_section))
                 if (voice != null) {

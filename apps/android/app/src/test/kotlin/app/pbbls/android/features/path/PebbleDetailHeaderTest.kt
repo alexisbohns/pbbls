@@ -26,9 +26,10 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.PathMoment
-import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.features.path.card.MarkPrintState
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
@@ -54,10 +55,10 @@ class PebbleDetailHeaderTest {
 
     private fun detail(
         at: String = "2026-12-12T19:30:00Z",
-        visibility: Visibility = Visibility.PUBLIC,
+        sharing: MomentSharing = MomentSharing.of(MomentAudience.PUBLIC),
     ): MomentDetail =
         UiFixtures
-            .momentDetail(pebble = UiFixtures.momentPebble(visibility = visibility))
+            .momentDetail(sharing = sharing)
             .copy(happenedAt = OffsetDateTime.parse(at))
 
     private fun show(

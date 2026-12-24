@@ -18,8 +18,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DropdownMenu
@@ -78,6 +81,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pbbls.android.R
 import app.pbbls.android.core.common.ObserveUiEffects
+import app.pbbls.android.core.data.Connection
 import app.pbbls.android.core.data.LocalEmotionPaletteService
 import app.pbbls.android.core.data.LocalReferenceDataService
 import app.pbbls.android.core.data.TapHaptic
@@ -92,11 +96,11 @@ import app.pbbls.android.core.designsystem.rememberReduceMotion
 import app.pbbls.android.core.designsystem.rememberTouchExploration
 import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.EmotionPalette
+import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SharedPebbleLink
 import app.pbbls.android.core.model.SoulWithGlyph
-import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.ui.MomentDeleteDialog
 import app.pbbls.android.core.ui.sharedCardBounds
@@ -122,6 +126,11 @@ import app.pbbls.android.features.path.objects.MomentObjectForm
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
 import app.pbbls.android.features.path.objects.logic.MomentObjects
+import app.pbbls.android.features.path.sharing.SharingLine
+import app.pbbls.android.features.path.sharing.SharingPage
+import app.pbbls.android.features.path.sharing.SharingSheet
+import app.pbbls.android.features.path.sharing.SharingViewModel
+import app.pbbls.android.features.path.sharing.sharingSummary
 import app.pbbls.android.features.path.voice.MomentVoiceMachine
 import app.pbbls.android.features.path.voice.OnAppStopped
 import app.pbbls.android.features.path.voice.OnLeft
@@ -143,7 +152,7 @@ import kotlin.math.min
  * comes from the Spine's own probe ([PebbleDetailViewModel.snapAspect]),
  * so a card opened from the Spine finds both already known.
  *
- * The top bar carries the moment's date. Its ⋮ menu (R7, [DetailMenu]) shares a public pebble, opens Edit moment ([onEditMoment]) and, when the moment
+ * The top bar carries the moment's date. Its ⋮ menu (R7, [DetailMenu]) shares a public moment, says who can see it ([SharingSheet]), opens Edit moment ([onEditMoment]) and, when the moment
  * carries your pebble, Edit pebble ([onEditPebble]); returning from either is
  * picked up by [PebbleDetailViewModel.onResumed] rather than a callback. Its
  * last item, Delete, asks what to delete (R8): the moment closes the page
@@ -176,6 +185,7 @@ fun PebbleDetailScreen(
     showBack: Boolean = true,
     onBack: () -> Unit = {},
     viewModel: PebbleDetailViewModel = hiltViewModel(),
+    sharing: SharingViewModel = hiltViewModel(),
     haptics: (TapHaptic) -> Unit = rememberTapHaptics { viewModel.hapticsOn },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -183,6 +193,7 @@ fun PebbleDetailScreen(
     val cardChoice by viewModel.cardChoice.collectAsStateWithLifecycle()
     val isDeleting by viewModel.isDeleting.collectAsStateWithLifecycle()
     val didDeleteFail by viewModel.didDeleteFail.collectAsStateWithLifecycle()
+    val connections by sharing.connections.collectAsStateWithLifecycle()
     val palettes = LocalEmotionPaletteService.current
     val context = LocalContext.current
 
@@ -250,6 +261,7 @@ fun PebbleDetailScreen(
     val detail = (uiState as? PebbleDetailUiState.Content)?.detail
     val pebble = detail?.pebble
     val palette = pebble?.emotion?.id?.let(palettes::palette)
+    LaunchedEffect(detail?.sharing) { sharing.nameRow(detail?.sharing) }
 
     // The cover photo's ratio, from the same process-wide probe as the Path's; the object signs the photo itself.
     // Keyed on the prefix, so an edit that swaps the photo never keeps the last one's. While the moment loads, the
@@ -330,16 +342,15 @@ fun PebbleDetailScreen(
     val souls = reference.souls
     val soulsById = remember(souls) { souls.associateBy { it.id } }
 
-    // Share is in the menu for a public pebble only (M51, [DetailMenu]): anyone with the /p link can open a public
-    // pebble, so sharing a secret or connections one would leak it past its intended audience. The link carries the
-    // PEBBLE id: since the split a moment id is not its pebble's id (A-9).
+    // Share is in the menu for a public moment only (M51, [DetailMenu]): the /p link opens nothing else. It carries the
+    // pebble's id when there is one, as links already sent do (A-9), else the moment's own.
     val menuItem: (DetailMenuItem) -> Unit = { item ->
-        if (item == DetailMenuItem.SHARE && pebble != null) {
+        if (item == DetailMenuItem.SHARE && detail != null) {
             viewModel.stopVoice()
             val send =
                 Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, SharedPebbleLink.url(pebble.id))
+                    putExtra(Intent.EXTRA_TEXT, SharedPebbleLink.url(pebble?.id ?: detail.id))
                 }
             context.startActivity(Intent.createChooser(send, null))
         }
@@ -377,6 +388,11 @@ fun PebbleDetailScreen(
             },
         leaving = leaving,
         deleting = isDeleting,
+        connections = connections,
+        onWhoCanSee = {
+            viewModel.stopVoice()
+            detail?.let { sharing.open(it, SharingPage.PARTS) }
+        },
         voice = { note ->
             MomentVoiceMachine(
                 voice = note,
@@ -399,9 +415,12 @@ fun PebbleDetailScreen(
         onClose = viewModel::closeCardChoice,
     )
 
+    SharingSheet(viewModel = sharing, haptics = haptics, onSaved = viewModel::onAudienceSaved)
+
     if (pendingDelete && detail != null) {
         MomentDeleteDialog(
             hasPebble = pebble != null,
+            isShared = detail.sharing?.isShared == true,
             onConfirm = viewModel::confirmDelete,
             onDismiss = viewModel::cancelDelete,
         )
@@ -473,6 +492,10 @@ internal fun PebbleDetailContent(
     leaving: Boolean = false,
     /** A delete is on its way: the menu rests. */
     deleting: Boolean = false,
+    /** The caller's connections, for the names on the sharing row. */
+    connections: List<Connection> = emptyList(),
+    /** The sharing row and its menu entry: who sees each part. */
+    onWhoCanSee: () -> Unit = {},
     voice: (@Composable (VoiceNote) -> Unit)? = null,
     /** The models' pictures; a seam for tests and the lab, never passed by the page. */
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
@@ -519,11 +542,12 @@ internal fun PebbleDetailContent(
             items =
                 DetailMenu.items(
                     hasPebble = detail?.pebble != null,
-                    canShare = detail?.pebble?.visibility == Visibility.PUBLIC,
+                    canShare = detail?.sharing?.level == MomentAudience.PUBLIC,
                 ),
             onItem = { item ->
                 when (item) {
                     DetailMenuItem.SHARE -> onMenuItem(item)
+                    DetailMenuItem.WHO_CAN_SEE -> onWhoCanSee()
                     DetailMenuItem.EDIT_MOMENT -> onEditMoment()
                     DetailMenuItem.EDIT_PEBBLE -> onEditPebble()
                     DetailMenuItem.CHANGE_CARD -> onChangeCard()
@@ -592,6 +616,17 @@ internal fun PebbleDetailContent(
                             if (loading) rowsHeight.loading = it.height
                         }
                 }
+            // Its tap waits for the loaded moment, and for the print to end.
+            val line: @Composable (MomentDetail) -> SharingLine? = { moment ->
+                moment.sharing?.let {
+                    SharingLine(
+                        label = sharingSummary(it, connections),
+                        level = it.level,
+                        photoStaysPrivate = moment.photoStaysPrivate,
+                        onTap = onWhoCanSee.takeIf { !loading && running == null },
+                    )
+                }
+            }
             val pageVoice: (@Composable (MomentDetail) -> Unit) = { moment ->
                 moment.voice?.let { note -> voice?.let { draw -> key(note.id) { draw(note) } } }
             }
@@ -600,12 +635,13 @@ internal fun PebbleDetailContent(
                 // bring-into-view scrolls all the same.
                 PageColumn(scrollEnabled = running == null) {
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val objectWidth = CardLayout.cardWidth(maxWidth)
                         // The Path's object lands on this one; never while the mark prints, nor once deleted.
                         val flight =
                             if (showsBare) {
                                 sharedCardBounds(
                                     shown.id,
-                                    CardLayout.cardWidth(maxWidth),
+                                    objectWidth,
                                     enabled =
                                         CardFlight.heldCardFlies(printing = running != null, leaving = leaving),
                                 )
@@ -627,6 +663,7 @@ internal fun PebbleDetailContent(
                             seed = seed.takeIf { loading && !hasPebble },
                             drawing = drawing,
                             bare = showsBare,
+                            sharing = line(bare.detail),
                             print = running,
                             blocksModifier = Modifier.pageChrome(chrome),
                             marked = !classic,
@@ -658,6 +695,7 @@ internal fun PebbleDetailContent(
                                             palette = shownPalette,
                                             domains = domains,
                                             voice = voice,
+                                            sharing = line(shown),
                                             width = PebbleBlockLayout.boxWidth(this@BoxWithConstraints.maxWidth),
                                             rows = growth,
                                             stoneFocus = stoneFocus,
@@ -673,6 +711,15 @@ internal fun PebbleDetailContent(
                                     null
                                 },
                         )
+                        if (running == null && shown.photoStaysPrivate) {
+                            PhotoLockBadge(
+                                Modifier
+                                    .align(Alignment.TopCenter)
+                                    .pageChrome(chrome)
+                                    .width(objectWidth)
+                                    .padding(PebblesTheme.spacing.sm),
+                            )
+                        }
                     }
                 }
                 // What the reader sees of the page: outside its scroll, clear of the navigation bar.
@@ -685,6 +732,24 @@ internal fun PebbleDetailContent(
                     )
                 }
             }
+        }
+    }
+}
+
+/** The moment is shared and its photo is not. */
+private val MomentDetail.photoStaysPrivate: Boolean
+    get() = snaps.isNotEmpty() && sharing?.let { it.isShared && !it.photosShared } == true
+
+/**
+ * A small lock on the corner of a shared moment's object when its photo is not shared (iOS `PhotoLockBadge`): the photo
+ * sits above the sharing row with what is. It fades with the page's blocks and never flies; TalkBack hears it on the row.
+ */
+@Composable
+private fun PhotoLockBadge(modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Box(modifier, Alignment.TopEnd) {
+        Box(Modifier.size(LOCK_BADGE).background(colors.surface.copy(alpha = LOCK_BADGE_ALPHA), CircleShape), Alignment.Center) {
+            PbblsGlyphImage(glyph = PbblsGlyph.LOCK, size = LOCK_GLYPH, contentDescription = null, tint = colors.onSurface)
         }
     }
 }
@@ -883,6 +948,7 @@ private fun DetailMenuEntry(
     val (label, glyph) =
         when (item) {
             DetailMenuItem.SHARE -> R.string.pebble_share to PbblsGlyph.UPLOAD_BOX
+            DetailMenuItem.WHO_CAN_SEE -> R.string.richer_who_can_see to PbblsGlyph.ABSTRACT_KEY
             DetailMenuItem.EDIT_MOMENT -> R.string.edit_moment to PbblsGlyph.DRAW_DOTTED
             DetailMenuItem.EDIT_PEBBLE -> R.string.edit_pebble_title to PbblsGlyph.PEBBLE_ROUND
             DetailMenuItem.CHANGE_CARD -> R.string.path_objects_change_card to PbblsGlyph.POSTCARD
@@ -935,6 +1001,10 @@ internal const val DETAIL_DATE_TAG = "detail_date"
 private const val BACK_ORDER = 0f
 private const val DATE_ORDER = 1f
 private const val MENU_ORDER = 2f
+
+private val LOCK_BADGE = 28.dp
+private val LOCK_GLYPH = 16.dp
+private const val LOCK_BADGE_ALPHA = 0.9f
 
 /** The room above and below two lines of date in the bar. */
 private val DATE_ROOM = 16.dp
