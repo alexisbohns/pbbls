@@ -15,6 +15,13 @@
  *   4. Deletes: the pebble leaves the people, the soul and the moment take them.
  *   5. Nobody else reads a row at any audience level, and the owner cannot
  *      write either table directly.
+ *   6. link_soul: one connection per soul and one soul per connection, for a
+ *      given owner; each refusal moves nothing; connection_id has no other
+ *      writer; the linked person's view is the same before and after.
+ *   7. sharing_suggestions: linked to someone on the moment, then shared with
+ *      most recently, then the newest. Someone else's rows change nothing.
+ *   8. Removing the connection, from either side, clears the link and keeps the
+ *      soul.
  *
  * Run: set -a; . ./.env; set +a; npm run db:verify:moment-souls --workspace=packages/supabase
  * Expected: `failed=0`. A seeding write that fails aborts the run with one
@@ -80,11 +87,15 @@ const same = (got: string[], want: string[]) => [...got].sort().join() === [...w
 let owner: TestUser | null = null;
 let friend: TestUser | null = null;
 let stranger: TestUser | null = null;
+let second: TestUser | null = null;
+let third: TestUser | null = null;
 
 try {
   owner = await signUp("owner");
   friend = await signUp("friend");
   stranger = await signUp("stranger");
+  second = await signUp("second");
+  third = await signUp("third");
   console.log(`owner=${owner.id} friend=${friend.id} stranger=${stranger.id}\n`);
   const o = owner.client;
   const f = friend.client;
@@ -95,12 +106,17 @@ try {
   const domain = must<{ id: string }>("domain", await o.from("domains").select("id").limit(1).single());
   const base = { emotion_id: emotion.id, intensity: 2, positiveness: 1, domain_ids: [domain.id] };
 
-  const invite = must<{ token: string }>("create_connection_invite", await o.rpc("create_connection_invite"));
-  const accepted = await f.rpc("accept_connection_invite", { p_token: invite.token });
-  if (accepted.error) throw new Error(`accept_connection_invite: ${accepted.error.message}`);
-  const connections = must<{ connection_id: string }[]>("get_connections", await f.rpc("get_connections"));
-  if (connections.length !== 1) throw new Error("get_connections: expected one connection");
-  const connectionId = connections[0].connection_id;
+  /** Connects two users and returns the connection, the newest of the second one's. */
+  const connect = async (from: SupabaseClient, to: SupabaseClient) => {
+    const before = must<{ connection_id: string }[]>("get_connections", await to.rpc("get_connections"));
+    const invite = must<{ token: string }>("create_connection_invite", await from.rpc("create_connection_invite"));
+    const accepted = await to.rpc("accept_connection_invite", { p_token: invite.token });
+    if (accepted.error) throw new Error(`accept_connection_invite: ${accepted.error.message}`);
+    const after = must<{ connection_id: string }[]>("get_connections", await to.rpc("get_connections"));
+    if (after.length !== before.length + 1) throw new Error("get_connections: expected one more connection");
+    return after[0].connection_id;
+  };
+  const connectionId = await connect(o, f);
 
   // ---------------------------------------------------------------------------
   // Writers and readers.
@@ -340,11 +356,195 @@ try {
   check("deleting the moment removes the rows",
     !delMoment.error && (await momentSouls(absent)).length === 0 && (await pebbleSouls(again)).length === 0,
     delMoment.error?.message);
+
+  // ---------------------------------------------------------------------------
+  // 6. link_soul.
+  // ---------------------------------------------------------------------------
+  // In this order: the friend is the owner's oldest connection, the third the newest.
+  const secondConnection = await connect(o, second.client);
+  const thirdConnection = await connect(o, third.client);
+  const notTheirs = await connect(second.client, third.client);
+
+  const link = (client: SupabaseClient, soulId: string, connection: string | null) =>
+    client.rpc("link_soul", { p_soul_id: soulId, p_connection_id: connection });
+  const linkOf = async (client: SupabaseClient, soulId: string) =>
+    must<{ connection_id: string | null }>("souls.connection_id",
+      await client.from("souls").select("connection_id").eq("id", soulId).single()).connection_id;
+
+  // Looked for in what the friend reads: a word of its own, since a moment's name
+  // ends with the run id and the handle carries it.
+  const leaName = `LinkedSoul-${crypto.randomUUID()}`;
+  const lea = await newSoul(owner, leaName);
+  const tom = await newSoul(owner, "Tom");
+  const leaMoment = await newMoment("with Lea", [lea]);
+  const opened = await o.rpc("set_moment_audience", { p_moment_id: leaMoment, p_audience: "connections", p_connection_ids: null });
+  if (opened.error) throw new Error(`set_moment_audience: ${opened.error.message}`);
+  const handle = `whowasthere${runId}`;
+  must<string>("set_handle", await o.rpc("set_handle", { p_handle: handle }));
+  const shown = await o.from("profiles").update({ public_profile: true }).eq("user_id", owner.id);
+  if (shown.error) throw new Error(`public_profile: ${shown.error.message}`);
+
+  const friendId = friend.id;
+  /** Everything the friend can read of the owner, as one string. */
+  const friendView = async () => {
+    const [listed, connections, profile, souls] = await Promise.all([
+      f.rpc("list_shared_moments", { p_connection_id: connectionId }),
+      f.rpc("get_connections"),
+      f.rpc("get_public_profile", { p_handle: handle }),
+      f.from("souls").select("*").neq("user_id", friendId),
+    ]);
+    const list = must<{ id: string }[]>("list_shared_moments (friend)", listed);
+    if (!list.some((m) => m.id === leaMoment)) throw new Error("list_shared_moments (friend): the moment is missing");
+    must("get_connections (friend)", connections);
+    must("get_public_profile (friend)", profile);
+    return JSON.stringify([list, connections.data, profile.data, must("souls (friend)", souls)]);
+  };
+  const viewUnlinked = await friendView();
+
+  const linked = await link(o, lea, connectionId);
+  check("link_soul links", !linked.error && await linkOf(o, lea) === connectionId, linked.error?.message);
+  const viewLinked = await friendView();
+  check("the linked person's view is the same before and after, with no soul in it",
+    viewLinked === viewUnlinked && viewLinked.endsWith(",[]]") && !viewLinked.includes(lea) && !viewLinked.includes(leaName),
+    `\n  before: ${viewUnlinked}\n  after:  ${viewLinked}`);
+  const probes = await Promise.all([f, s].map((client) =>
+    client.from("souls").select("id").eq("connection_id", connectionId)));
+  check("neither the linked person nor a stranger finds a soul by its connection",
+    probes.every((r) => !r.error && r.data?.length === 0), JSON.stringify(probes.map((r) => r.error?.message ?? r.data)));
+
+  const relink = await link(o, lea, connectionId);
+  check("relinking a soul to the connection it has is accepted",
+    !relink.error && await linkOf(o, lea) === connectionId, relink.error?.message);
+  const otherSide = await link(f, foreign, connectionId);
+  check("the friend links their own soul to the same connection: one soul per owner, not per connection",
+    !otherSide.error && await linkOf(f, foreign) === connectionId && await linkOf(o, lea) === connectionId,
+    otherSide.error?.message);
+
+  // The refusals, with Lea linked to the friend and Tom to nobody: neither moves.
+  const anonLink = await link(anon, lea, null);
+  check("anon has no execute on link_soul", anonLink.error?.code === "42501", anonLink.error?.message ?? "accepted");
+  for (const [label, client, soulId, connection, code, slug] of [
+    ["the friend unlinks the owner's soul", f, lea, null, "42501", "soul_not_owned"],
+    ["the friend links the owner's soul to their shared connection", f, tom, connectionId, "42501", "soul_not_owned"],
+    ["the owner links the friend's soul", o, foreign, secondConnection, "42501", "soul_not_owned"],
+    ["an unknown soul", o, crypto.randomUUID(), secondConnection, "42501", "soul_not_owned"],
+    ["a connection between two other people", o, tom, notTheirs, "P0002", "connection_not_found"],
+    ["an unknown connection", o, tom, crypto.randomUUID(), "P0002", "connection_not_found"],
+    ["a second soul on one connection", o, tom, connectionId, "23505", "connection_already_linked"],
+  ] as [string, SupabaseClient, string, string | null, string, string][]) {
+    const { error } = await link(client, soulId, connection);
+    check(`${slug}: ${label}, and nothing moves`,
+      error?.code === code && error.message === slug &&
+        await linkOf(o, lea) === connectionId && await linkOf(o, tom) === null && await linkOf(f, foreign) === connectionId,
+      error ? `${error.code}: ${error.message}` : "accepted");
+  }
+
+  const directs = await Promise.all([
+    o.from("souls").update({ connection_id: secondConnection }).eq("id", tom),
+    o.from("souls").update({ connection_id: null }).eq("id", lea),
+    o.from("souls").insert({ user_id: owner.id, name: "Direct", connection_id: secondConnection }),
+  ]);
+  check("connection_id is refused to a direct update, a direct unlink and an insert",
+    directs.every((r) => r.error?.message === "souls_connection_column") &&
+      await linkOf(o, lea) === connectionId && await linkOf(o, tom) === null,
+    JSON.stringify(directs.map((r) => r.error?.message ?? "accepted")));
+  const rename = await o.from("souls").update({ name: "Lea R", connection_id: connectionId }).eq("id", lea)
+    .select("name, connection_id").single();
+  check("renaming a linked soul is accepted, its unchanged link sent back or not",
+    rename.data?.name === "Lea R" && rename.data.connection_id === connectionId &&
+      !(await o.from("souls").update({ name: "Lea" }).eq("id", lea)).error,
+    rename.error?.message);
+
+  // Two at once for one free connection: one wins, the other gets the slug.
+  const mia = await newSoul(owner, "Mia");
+  const race = await Promise.all([tom, mia].map((soulId) => link(o, soulId, secondConnection)));
+  const raced = await Promise.all([tom, mia].map((soulId) => linkOf(o, soulId)));
+  check("two links at once to one connection: one lands, the other is connection_already_linked",
+    race.filter((r) => !r.error).length === 1 &&
+      race.some((r) => r.error?.message === "connection_already_linked" && r.error.code === "23505") &&
+      raced.filter((id) => id === secondConnection).length === 1 && raced.filter((id) => id === null).length === 1,
+    JSON.stringify({ errors: race.map((r) => r.error?.message ?? null), raced }));
+
+  const unlinks = await Promise.all([lea, tom, mia].map((soulId) => link(o, soulId, null)));
+  const cleared = await Promise.all([lea, tom, mia].map((soulId) => linkOf(o, soulId)));
+  check("link_soul: null unlinks, and again on a soul with no link",
+    unlinks.every((r) => !r.error) && cleared.every((id) => id === null),
+    JSON.stringify({ errors: unlinks.map((r) => r.error?.message ?? null), cleared }));
+
+  // ---------------------------------------------------------------------------
+  // 7. sharing_suggestions. No moment left holds a named person at this point.
+  // ---------------------------------------------------------------------------
+  const nameOf = new Map([[connectionId, "friend"], [secondConnection, "second"], [thirdConnection, "third"]]);
+  /** The suggestions by name, in order, or the error. */
+  const suggest = async (client: SupabaseClient, args: Record<string, unknown> = {}) => {
+    const { data, error } = await client.rpc("sharing_suggestions", args);
+    return error ? `error: ${error.message}` : (data as string[]).map((id) => nameOf.get(id) ?? id).join();
+  };
+  const suggests = async (label: string, want: string, args?: Record<string, unknown>) => {
+    const got = await suggest(o, args);
+    check(`sharing_suggestions: ${label}`, got === want, got);
+  };
+  const nameOn = async (client: SupabaseClient, momentId: string, ids: string[]) => {
+    const { error } = await client.rpc("set_moment_audience", {
+      p_moment_id: momentId, p_audience: "people", p_connection_ids: ids,
+    });
+    if (error) throw new Error(`set_moment_audience: ${error.message}`);
+  };
+
+  await suggests("with no history, the newest connection first", "third,second,friend");
+  await nameOn(o, await newMoment("for the friend"), [connectionId]);
+  await nameOn(o, await newMoment("for the second"), [secondConnection]);
+  await suggests("after sharing with the friend then the second: second, friend, then the rest", "second,friend,third");
+  await nameOn(o, await newMoment("for the friend again"), [connectionId]);
+  await suggests("sharing with the friend again puts them back first: the latest share counts", "friend,second,third");
+
+  const withTom = await newMoment("with Tom", [tom]);
+  const tomLinked = await link(o, tom, thirdConnection);
+  if (tomLinked.error) throw new Error(`link_soul (Tom): ${tomLinked.error.message}`);
+  await suggests("a moment noting someone linked to the third puts them first", "third,friend,second", { p_moment_id: withTom });
+  await suggests("the same link does nothing without the moment", "friend,second,third");
+  await suggests("a moment noting someone with no link changes nothing", "friend,second,third",
+    { p_moment_id: await newMoment("with Mia", [mia]) });
+  await suggests("p_limit 2 returns two", "friend,second", { p_limit: 2 });
+  await suggests("p_limit 0 is held to one", "friend", { p_limit: 0 });
+  await suggests("p_limit null does not shorten the list", "friend,second,third", { p_limit: null });
+
+  // The second leads again, so that lifting the friend would show. The friend's
+  // moment notes a soul linked to the owner's connection, and is shared with the
+  // owner last of all: read, either would lift them.
+  await nameOn(o, await newMoment("for the second again"), [secondConnection]);
+  const theirs = must<string>("save_moment (friend)", await f.rpc("save_moment", {
+    payload: { name: `theirs ${runId}`, happened_at: "2026-10-11T10:00:00Z" },
+  }));
+  const theirPeople = await setSouls(f, theirs, [foreign]);
+  if (theirPeople.error) throw new Error(`set_moment_souls (friend): ${theirPeople.error.message}`);
+  await nameOn(f, theirs, [connectionId]);
+  await suggests("someone else's moment changes nothing", "second,friend,third", { p_moment_id: theirs });
+  await suggests("being shared with changes nothing", "second,friend,third");
+  const strangers = await suggest(s, { p_moment_id: withTom });
+  check("sharing_suggestions: no connection returns none, even with someone's moment", strangers === "", strangers);
+  const anonSuggest = await anon.rpc("sharing_suggestions");
+  check("anon has no execute on sharing_suggestions",
+    anonSuggest.error?.code === "42501", anonSuggest.error?.message ?? JSON.stringify(anonSuggest.data));
+
+  // ---------------------------------------------------------------------------
+  // 8. The connection goes.
+  // ---------------------------------------------------------------------------
+  const removedByPeer = await third.client.rpc("remove_connection", { p_connection_id: thirdConnection, p_block: true });
+  check("the other person removes the connection: the link is cleared and the soul stays",
+    !removedByPeer.error && await linkOf(o, tom) === null && same(await momentSouls(withTom), [tom]),
+    removedByPeer.error?.message);
+  await suggests("someone removed is no longer suggested", "second,friend", { p_moment_id: withTom });
+  const leaAgain = await link(o, lea, connectionId);
+  const removedByOwner = await o.rpc("remove_connection", { p_connection_id: connectionId, p_block: false });
+  check("the owner removes the connection: both sides' links are cleared and both souls stay",
+    !leaAgain.error && !removedByOwner.error && await linkOf(o, lea) === null && await linkOf(f, foreign) === null,
+    leaAgain.error?.message ?? removedByOwner.error?.message);
 } catch (err) {
   failed += 1;
   console.error(`✗ aborted: ${err instanceof Error ? err.message : String(err)}`);
 } finally {
-  for (const [user, label] of [[owner, "owner"], [friend, "friend"], [stranger, "stranger"]] as const) {
+  for (const [user, label] of [[owner, "owner"], [friend, "friend"], [stranger, "stranger"], [second, "second"], [third, "third"]] as const) {
     if (!user) continue;
     const res = await deleteAccount(user.token).catch(() => null);
     console.log(`… cleanup ${label}: ${res ? res.status : "FAILED — remove moment-souls-verify-* manually"}`);

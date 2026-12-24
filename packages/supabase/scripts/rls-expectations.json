@@ -1696,6 +1696,17 @@
       },
       "note": "RLS helper on public-role policies (logs, guides, settings_links), so anon must execute it. Answers for the caller only (#1531): any other id, and every id when signed out, reads false."
     },
+    "public.link_soul": {
+      "kind": "owner-only",
+      "args": {
+        "p_soul_id": "$soul",
+        "p_connection_id": null
+      },
+      "intact": [
+        "souls"
+      ],
+      "note": "Takes ids; a stranger passing the owner's soul is refused. Null, so the soul's ownership alone answers; verify-moment-souls.ts proves the link itself does not move."
+    },
     "public.list_orphan_snap_files": {
       "kind": "service-only",
       "args": {

@@ -1446,6 +1446,7 @@ export type Database = {
       }
       souls: {
         Row: {
+          connection_id: string | null
           created_at: string
           glyph_id: string
           id: string
@@ -1454,6 +1455,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          connection_id?: string | null
           created_at?: string
           glyph_id?: string
           id?: string
@@ -1462,6 +1464,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          connection_id?: string | null
           created_at?: string
           glyph_id?: string
           id?: string
@@ -1470,6 +1473,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "souls_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "connections"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "souls_glyph_id_fkey"
             columns: ["glyph_id"]
@@ -2353,6 +2363,10 @@ export type Database = {
       }
       home_wraps: { Args: { p_tz: string }; Returns: Json }
       is_admin: { Args: { p_user_id: string }; Returns: boolean }
+      link_soul: {
+        Args: { p_connection_id: string; p_soul_id: string }
+        Returns: undefined
+      }
       list_orphan_snap_files: {
         Args: { p_min_age_seconds?: number; p_owner?: string }
         Returns: {
@@ -2505,6 +2519,10 @@ export type Database = {
       shared_link_photo_path: {
         Args: { p_moment_id: string; p_photo_id: string }
         Returns: string
+      }
+      sharing_suggestions: {
+        Args: { p_limit?: number; p_moment_id?: string }
+        Returns: string[]
       }
       spend_karma: {
         Args: { p_amount: number; p_reason: string; p_ref_id?: string }
