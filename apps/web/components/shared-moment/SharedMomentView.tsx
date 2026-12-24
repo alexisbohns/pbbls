@@ -3,6 +3,8 @@
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 import type { SharedMoment } from "@/lib/types"
+import { PublicReportLink } from "@/components/report/PublicReportLink"
+import { useMoments } from "@/lib/data/useMoments"
 import { useFormatDate } from "@/lib/i18n"
 
 type SharedMomentViewProps = {
@@ -19,6 +21,8 @@ type SharedMomentViewProps = {
 export function SharedMomentView({ moment }: SharedMomentViewProps) {
   const t = useTranslations("sharedMoment")
   const formatDate = useFormatDate()
+  const { moments } = useMoments()
+  const isMine = moments.some((m) => m.id === moment.id)
 
   return (
     <div className="mx-auto flex min-h-full w-full max-w-md flex-col px-4 pt-10 md:px-6 md:pt-14">
@@ -45,13 +49,14 @@ export function SharedMomentView({ moment }: SharedMomentViewProps) {
         ) : null}
       </section>
 
-      <footer className="mt-auto flex justify-center py-10">
+      <footer className="mt-auto flex flex-col items-center gap-2 py-10">
         <Link
           href="/"
           className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
         >
           {t("madeWith")}
         </Link>
+        {!isMine && <PublicReportLink target={{ kind: "moment", id: moment.id }} path={`/p/${moment.id}`} />}
       </footer>
     </div>
   )

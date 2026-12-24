@@ -1131,6 +1131,37 @@
       "deleteMessage": "Something went wrong. Please try again."
     }
   },
+  "report": {
+    "action": "Report",
+    "actionNamed": "Report {name}",
+    "signInAction": "Sign in to report",
+    "title": {
+      "moment": "Report this moment",
+      "glyph": "Report this glyph",
+      "profile": "Report this person"
+    },
+    "reasonsTitle": "Why are you reporting?",
+    "reasons": {
+      "harassment": "Harassment",
+      "hate": "Hate",
+      "impersonation": "Impersonation",
+      "sexual": "Sexual content",
+      "violence": "Violence",
+      "self_harm": "Self-harm",
+      "illegal": "Illegal",
+      "spam": "Spam",
+      "other": "Other"
+    },
+    "detailTitle": "Add details (optional)",
+    "detailPlaceholder": "What happened?",
+    "send": "Send report",
+    "sent": "Thanks. We'll look at it.",
+    "errors": {
+      "unavailable": "This is no longer available.",
+      "own": "You can't report your own.",
+      "generic": "Couldn't send the report. Try again."
+    }
+  },
   "sharing": {
     "title": "Who can see it",
     "loading": "Loading",

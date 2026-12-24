@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useTranslations } from "next-intl"
 import type { ConnectionMoment, SharedPhoto } from "@/lib/types"
 import { useFormatDate } from "@/lib/i18n"
+import { ReportButton } from "@/components/report/ReportButton"
 import { BlankStone } from "@/components/pebble/BlankStone"
 
 type ConnectionMomentItemProps = {
@@ -21,6 +22,7 @@ type ConnectionMomentItemProps = {
 export function ConnectionMomentItem({ moment, ownerName }: ConnectionMomentItemProps) {
   const t = useTranslations("connections")
   const formatDate = useFormatDate()
+  const date = formatDate(moment.happened_at, { dateStyle: "medium" })
   const [failed, setFailed] = useState<readonly string[]>([])
   const [lead, ...others] = moment.photos.filter((p) => p.url && !failed.includes(p.id))
 
@@ -55,7 +57,7 @@ export function ConnectionMomentItem({ moment, ownerName }: ConnectionMomentItem
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         {moment.name ? <h4 className="text-sm font-medium break-words text-foreground">{moment.name}</h4> : null}
         <p className="text-xs text-muted-foreground">
-          <time dateTime={moment.happened_at}>{formatDate(moment.happened_at, { dateStyle: "medium" })}</time>
+          <time dateTime={moment.happened_at}>{date}</time>
           {moment.sharedWithYou ? (
             <>
               <span aria-hidden> · </span>
@@ -74,6 +76,7 @@ export function ConnectionMomentItem({ moment, ownerName }: ConnectionMomentItem
           </ul>
         ) : null}
       </div>
+      <ReportButton target={{ kind: "moment", id: moment.id }} name={moment.name ?? date} />
     </li>
   )
 }

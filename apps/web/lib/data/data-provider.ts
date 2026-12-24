@@ -1,3 +1,4 @@
+import type { ReportReason, ReportTarget } from "@/lib/data/content-report"
 import type {
   Moment,
   PebbleSnap,
@@ -247,6 +248,8 @@ export interface DataProvider {
   acceptConnectionInvite(token: string): Promise<AcceptConnectionInviteResult>
   /** Severs for both sides; `block` additionally blocks the removed peer. */
   removeConnection(id: string, block?: boolean): Promise<void>
+  /** Files a report on what someone else shows (#840). */
+  report(target: ReportTarget, reason: ReportReason, detail: string): Promise<void>
 
   listSouls(): Promise<Soul[]>
   getSoul(id: string): Promise<Soul | undefined>

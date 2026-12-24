@@ -6,6 +6,7 @@ import { PBBLS_ICON_SIZE } from "@/lib/icons/pbbls-icon"
 import { cn } from "@/lib/utils"
 import type { MarketGlyph } from "@/lib/types"
 import { GlyphPreview } from "@/components/glyphs/GlyphPreview"
+import { ReportButton } from "@/components/report/ReportButton"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { BuyGlyphDialog } from "@/components/glyphs/BuyGlyphDialog"
@@ -43,6 +44,8 @@ export function MarketGlyphCard({ glyph, onBuy, onFavourite }: MarketGlyphCardPr
           animate
         />
       </button>
+
+      <ReportButton target={{ kind: "glyph", id: glyph.id }} name={glyph.name || t("untitled")} />
 
       {glyph.owned ? (
         <Badge variant="secondary">{tMarket("owned")}</Badge>
