@@ -2328,3 +2328,21 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
   - Installed apps from before this part never ask about the photo at `public` and save it as private.
 - **Supersedes / Superseded-by:** Supersedes, in the 2026-12-23 entries of #1849, the refusal of photos at `public`, and `get_shared_moment` as a carrier of `storage_path`: only `list_shared_moments` carries one.
 - **Refs:** #1849, `packages/supabase/supabase/migrations/20261227090000_public_link_photos.sql`, `packages/supabase/supabase/functions/shared-photo/`, `docs/superpowers/specs/2026-12-22-moment-audiences-design.md`.
+
+## 2026-12-24 — A blog post may be an exhibition; the new stones live in `lib/lit-stones`, on the blog only
+
+- **Status:** taken
+- **Scope:** webapp
+- **Context:** The new stones are approved as a design and are in no app yet. The blog shows them live, which a post made of typed text blocks cannot hold.
+- **Decision:**
+  - A post may name an `exhibition` and a cover picture instead of a body. Its words and its stones are data in `lib/blog/posts/<slug>.ts`; its components are in `components/blog/exhibition/`; it has its own route, so other posts do not load its code.
+  - The stones are drawn by `apps/web/lib/lit-stones` (WebGL2). `lib/stones` stays the app's flat stones, and no app screen uses `lit-stones`.
+  - Every place for a stone also ships a still picture, drawn from the same data by `scripts/render-blog-stills.ts`.
+  - Styles stay in the blog's one CSS module.
+- **Why:** Pictures alone would not show that only the light moves. A general "embed" block would let any post run any code. One folder shared with the app's stones would read as a change already made in the product.
+- **Consequences:**
+  - A change to `lit-stones` or to the post's data needs the pictures drawn again. The test catches a missing or an extra picture, not an outdated one.
+  - The three refused stones are drawn from the stone atelier, which is not committed; without it their pictures are kept as they are.
+  - Bringing the stones to the apps is a decision of its own: the database keeps one emotion per pebble, and these stones read up to three.
+- **Supersedes / Superseded-by:** Extends 2026-10-23, "Editorial pages may use one scoped CSS module".
+- **Refs:** `apps/web/lib/lit-stones/`, `apps/web/components/blog/exhibition/`, `apps/web/scripts/render-blog-stills.ts`.
