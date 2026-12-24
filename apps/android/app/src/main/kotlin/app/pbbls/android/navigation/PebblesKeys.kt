@@ -57,6 +57,13 @@ sealed interface PebblesKey : NavKey {
     @Serializable
     data object Connections : PebblesKey, BarKey
 
+    /** One connected person and the moments they share (#1852). */
+    @Serializable
+    data class ConnectionDetail(
+        val connectionId: String,
+    ) : PebblesKey,
+        BarKey
+
     /**
      * The glyph store, opened on [tab] (#1383 D17: You's three glyph rows each open
      * their shelf). Defaulted so a stack saved while this was an object still

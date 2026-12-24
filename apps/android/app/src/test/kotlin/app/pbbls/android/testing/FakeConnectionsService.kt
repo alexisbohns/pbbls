@@ -6,7 +6,10 @@ import app.pbbls.android.core.data.ConnectionInvite
 import app.pbbls.android.core.data.ConnectionPeer
 import app.pbbls.android.core.data.ConnectionsServicing
 import app.pbbls.android.core.data.InvitePreview
+import app.pbbls.android.core.model.SharedMoment
+import app.pbbls.android.core.model.SharedMomentsPage
 import kotlinx.coroutines.CompletableDeferred
+import java.io.IOException
 
 /**
  * In-memory [ConnectionsServicing] (#849) — the connections list, the invite
@@ -45,6 +48,19 @@ class FakeConnectionsService(
      * flight — the shape of the cancellation #849 is about.
      */
     var writeGate: CompletableDeferred<Unit>? = null
+
+    /** What [sharedMoments] returns, oldest call first; the last one repeats. */
+    var sharedPages: List<SharedMomentsPage> = listOf(SharedMomentsPage(emptyList(), hasMore = false))
+
+    /** `(connectionId, id of the cursor)` of every [sharedMoments], oldest first. */
+    val sharedMomentsCalls = mutableListOf<Pair<String, String?>>()
+
+    /** Thrown by the next [sharedMoments], then cleared, whatever [list] did before it. */
+    var failNextPage: Exception? = null
+
+    /** What [sharedPhoto] returns by path; a missing one throws. */
+    var sharedPhotos: Map<String, ByteArray> = emptyMap()
+    val sharedPhotoCalls = mutableListOf<String>()
 
     private val armed = ArmedFailure()
 
@@ -88,5 +104,22 @@ class FakeConnectionsService(
         removeCalls += connectionId to block
         writeGate?.await()
         armed.fire()
+    }
+
+    override suspend fun sharedMoments(
+        connectionId: String,
+        after: SharedMoment?,
+    ): SharedMomentsPage {
+        sharedMomentsCalls += connectionId to after?.id
+        failNextPage?.let {
+            failNextPage = null
+            throw it
+        }
+        return sharedPages.getOrElse(sharedMomentsCalls.lastIndex) { sharedPages.last() }
+    }
+
+    override suspend fun sharedPhoto(storagePath: String): ByteArray {
+        sharedPhotoCalls += storagePath
+        return sharedPhotos[storagePath] ?: throw IOException("no such photo")
     }
 }

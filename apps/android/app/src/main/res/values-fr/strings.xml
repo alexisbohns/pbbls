@@ -802,6 +802,19 @@
     <string name="connections_error_own_invite">C\'est ton propre lien d\'invitation.</string>
     <string name="connections_error_session">Reconnecte-toi.</string>
 
+    <!-- La page d'une connexion (#1852) -->
+    <string name="connection_detail_since">Connectés %1$s</string>
+    <string name="connection_detail_section">Les moments partagés avec toi</string>
+    <string name="connection_detail_empty">Pas encore de moment partagé. Ceux que cette personne partage apparaîtront ici.</string>
+    <string name="connection_detail_gone">Cette connexion n\'existe plus.</string>
+    <string name="connection_detail_load_error">Impossible de charger ces moments</string>
+    <string name="connection_detail_load_more">Voir plus</string>
+    <string name="connection_detail_more_error">Impossible de charger la suite. Réessaie.</string>
+    <string name="connection_detail_shared_with_you">Partagé avec toi</string>
+    <string name="connection_detail_photo_a11y">Photo de ce moment</string>
+    <string name="connection_detail_photo_by">Photo de %1$s</string>
+    <string name="connection_detail_more_a11y">Plus</string>
+
     <!-- Report (#839) -->
     <string name="report_reason_harassment">Harcèlement</string>
     <string name="report_reason_hate">Haine</string>
@@ -816,6 +829,7 @@
     <string name="report_error_own">Tu ne peux pas signaler ce qui est à toi.</string>
     <string name="report_error_generic">Impossible d\'envoyer le signalement. Réessaie.</string>
     <string name="report_title_glyph">Signaler ce glyphe</string>
+    <string name="report_title_moment">Signaler ce moment</string>
     <string name="report_title_person">Signaler cette personne</string>
     <string name="report_title_named">Signaler %1$s</string>
     <string name="report_reasons_header">Pourquoi tu signales ?</string>

@@ -104,7 +104,7 @@ class PebbleSnapRepository(
 
     companion object {
         private const val TAG = "snap-repo"
-        private const val BUCKET_ID = "pebbles-media"
+        internal const val BUCKET_ID = "pebbles-media"
 
         /** Mirrors [SnapURLCache.TTL_SECONDS] — web and iOS use 1h too. */
         private const val SIGNED_URL_TTL_SECONDS = 3_600L

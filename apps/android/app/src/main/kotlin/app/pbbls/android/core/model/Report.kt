@@ -37,6 +37,12 @@ sealed interface ReportTarget {
         val glyphId: String,
     ) : ReportTarget
 
+    /** A moment someone shares with the reporter (#1852). */
+    @Serializable
+    data class Moment(
+        val momentId: String,
+    ) : ReportTarget
+
     @Serializable
     data class Connection(
         val connectionId: String,
@@ -55,7 +61,7 @@ sealed interface ReportTarget {
     val personName: String?
         get() =
             when (this) {
-                is Glyph -> null
+                is Glyph, is Moment -> null
                 is Connection -> name?.takeIf { it.isNotEmpty() }
                 is Invite -> name?.takeIf { it.isNotEmpty() }
             }

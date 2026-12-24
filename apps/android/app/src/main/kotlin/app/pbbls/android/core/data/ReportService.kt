@@ -26,8 +26,8 @@ interface ReportServicing {
 }
 
 /**
- * Files a report (#839, ports iOS `ReportService`). A glyph goes through
- * `report_content`; a person through `report_person`, which resolves them from
+ * Files a report (#839, ports iOS `ReportService`). A glyph or a moment goes
+ * through `report_content`; a person through `report_person`, which resolves them from
  * the connection or invite on the server. Both return scalar `jsonb`, so the
  * receipt uses `decodeAs()`. Filing twice is a success: both RPCs hand back the
  * standing open report.
@@ -66,15 +66,10 @@ internal fun reportCall(
 ): ReportCall =
     when (target) {
         is ReportTarget.Glyph ->
-            ReportCall(
-                "report_content",
-                buildJsonObject {
-                    put("p_target_kind", "glyph")
-                    put("p_target_id", target.glyphId)
-                    put("p_reason", reason.slug)
-                    detail?.let { put("p_detail", it) }
-                },
-            )
+            contentCall("glyph", target.glyphId, reason, detail)
+
+        is ReportTarget.Moment ->
+            contentCall("moment", target.momentId, reason, detail)
 
         is ReportTarget.Connection ->
             ReportCall(
@@ -98,6 +93,22 @@ internal fun reportCall(
                 },
             )
     }
+
+private fun contentCall(
+    kind: String,
+    id: String,
+    reason: ReportReason,
+    detail: String?,
+): ReportCall =
+    ReportCall(
+        "report_content",
+        buildJsonObject {
+            put("p_target_kind", kind)
+            put("p_target_id", id)
+            put("p_reason", reason.slug)
+            detail?.let { put("p_detail", it) }
+        },
+    )
 
 /** `{id, status, created_at}` — the projection both report RPCs return. */
 @Serializable
