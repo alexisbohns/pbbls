@@ -70,7 +70,10 @@ describe("the four choices", () => {
     expect(markup).not.toContain("Choisis au moins une personne.")
   })
 
-  it("says the photo stays private behind a link", () => {
-    expect(render("en", { level: "public" })).toContain("The photo stays private.")
+  it("asks the same photo question behind a link", () => {
+    const markup = render("en", { level: "public" })
+    expect(markup).toContain("Share the photo too")
+    expect(markup.match(/type="radio"/g)).toHaveLength(6)
+    expect(markup).not.toContain("The photo stays private.")
   })
 })

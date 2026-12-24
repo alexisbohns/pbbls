@@ -676,6 +676,9 @@ export type SharedMoment = {
   happened_at: string
 }
 
+/** What a public link shows (`get_shared_moment`): the moment, and its photos by id only. */
+export type LinkedMoment = SharedMoment & { photoIds: string[] }
+
 /** A photo on a shared moment. Its author is not always the moment's owner. */
 export type SharedPhoto = {
   id: string

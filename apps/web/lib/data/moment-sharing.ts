@@ -15,9 +15,9 @@ function isAudience(raw: unknown): raw is MomentAudience {
   return MOMENT_AUDIENCES.some((level) => level === raw)
 }
 
-/** The two levels at which a photo can be shown to someone else. */
+/** The levels at which someone else can see a photo: all but Only me. */
 export function canCarryPhoto(level: MomentAudience): boolean {
-  return level === "people" || level === "connections"
+  return level !== "secret"
 }
 
 /** Keeps the three consistent. `people` with nobody left is read by nobody, so it is Only me. */
@@ -92,7 +92,7 @@ export type UsualPhotoAnswer = { status: "loading" } | { status: "failed" } | { 
  * and they must pick.
  */
 export type PhotoAnswer = {
-  /** The answer of a moment already shared with people; null otherwise. */
+  /** The answer of a moment already shared; null otherwise. */
   current: boolean | null
   usual: UsualPhotoAnswer
   picked: boolean | null
@@ -138,7 +138,7 @@ export type SharingChoice = {
   photo: PhotoAnswer
 }
 
-/** The photo question applies: the moment has one, and people can see it. */
+/** The photo question applies: the moment has one, and someone else can see it. */
 export function asksPhoto(choice: SharingChoice): boolean {
   return choice.hasPhoto && canCarryPhoto(choice.level)
 }

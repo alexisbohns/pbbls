@@ -58,8 +58,8 @@ describe("momentSharingFromRow", () => {
 })
 
 describe("momentSharing", () => {
-  it("never shares a photo at a level that cannot carry it, nor names people elsewhere", () => {
-    expect(momentSharing("public", [LEA], true)).toEqual({ level: "public", connectionIds: [], photosShared: false })
+  it("shares a photo at every level but Only me, and names people at one only", () => {
+    expect(momentSharing("public", [LEA], true)).toEqual({ level: "public", connectionIds: [], photosShared: true })
     expect(momentSharing("secret", [], true)).toEqual(ONLY_ME)
   })
 
@@ -121,12 +121,14 @@ describe("the choice on screen", () => {
     expect(isChoiceComplete(choice({ photo: { ...NEVER_ASKED, picked: false } }))).toBe(true)
     expect(isChoiceComplete(choice({ hasPhoto: false }))).toBe(true)
     expect(isChoiceComplete(choice({ level: "secret" }))).toBe(true)
+    expect(isChoiceComplete(choice({ level: "public" }))).toBe(false)
   })
 
   it("drops a photo answer the level cannot carry", () => {
     const yes = { ...NEVER_ASKED, picked: true }
     expect(sharingOf(choice({ photo: yes })).photosShared).toBe(true)
-    expect(sharingOf(choice({ level: "public", photo: yes })).photosShared).toBe(false)
+    expect(sharingOf(choice({ level: "public", photo: yes })).photosShared).toBe(true)
+    expect(sharingOf(choice({ level: "secret", photo: yes })).photosShared).toBe(false)
     expect(sharingOf(choice({ hasPhoto: false, photo: yes })).photosShared).toBe(false)
   })
 
@@ -134,7 +136,8 @@ describe("the choice on screen", () => {
     const untitled = { hasText: false }
     expect(showsNothing(choice(untitled))).toBe(false)
     expect(showsNothing(choice({ ...untitled, photo: { ...NEVER_ASKED, picked: false } }))).toBe(true)
-    expect(showsNothing(choice({ ...untitled, level: "public" }))).toBe(true)
+    expect(showsNothing(choice({ ...untitled, level: "public" }))).toBe(false)
+    expect(showsNothing(choice({ ...untitled, level: "public", hasPhoto: false }))).toBe(true)
     expect(showsNothing(choice({ ...untitled, level: "secret" }))).toBe(false)
   })
 })
