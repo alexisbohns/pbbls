@@ -1800,6 +1800,14 @@
       ],
       "note": "Takes a connection id; a stranger passing the owner's connection is refused not_found and the connection is untouched."
     },
+    "public.report_public_profile": {
+      "kind": "owner-only",
+      "args": {
+        "p_handle": "$handle_A",
+        "p_reason": "spam"
+      },
+      "note": "Any signed-in user may report a public profile by design; the receipt carries no user_id. Only anon refusal is asserted."
+    },
     "public.resolve_content_report": {
       "kind": "admin-only",
       "args": {
