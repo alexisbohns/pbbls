@@ -358,6 +358,11 @@ try {
   const bareMomentId = must<string>("save_moment (bare)", await seller.rpc("save_moment", {
     payload: { name: `purge-test bare moment ${runId}`, happened_at: "2026-09-02T08:00:00Z" },
   }));
+  // Who was there (#1871): with no pebble, only the moment and the soul can take the row.
+  const { error: momentSoulsErr } = await seller.rpc("set_moment_souls", {
+    p_moment_id: bareMomentId, p_soul_ids: [soul.id],
+  });
+  if (momentSoulsErr) throw new Error(`set_moment_souls (seller): ${momentSoulsErr.message}`);
 
   // Connections rows (M49): a seller↔buyer connection, the seller's live
   // invite, and blocks in BOTH directions. Seeded via the service-role client:
@@ -925,6 +930,8 @@ try {
     const n = await countRows("moment_audience", "moment_id", momentId);
     check(`no moment_audience row left on the ${side}'s moment`, n === 0, `found ${n}`);
   }
+  const momentSouls = await countRows("moment_souls", "moment_id", bareMomentId);
+  check("no moment_souls row left on the seller's bare moment", momentSouls === 0, `found ${momentSouls}`);
   const buyerMoments = await countRows("moments", "id", buyerMomentId);
   check("the buyer's own moment survives the seller's purge", buyerMoments === 1, `found ${buyerMoments}`);
   // Deleting A removes blocks in BOTH directions, so the buyer's own

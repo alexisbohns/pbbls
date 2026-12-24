@@ -12,12 +12,13 @@
  *   1. Defaults — a payload without a grade lands 'secret'; an invalid grade is
  *      unrepresentable.
  *   2. Rows are the owner's — nobody else reads pebbles, moments, snaps,
- *      moment_audience, v_moments_full or the enrichments, whatever the level.
+ *      moment_audience, moment_souls, v_moments_full or the enrichments, whatever
+ *      the level.
  *   3. Writes stay owner-only.
  *   4. The older builds' path — `visibility` is carried to moments.audience on
  *      a first completion and on an edit; deleting the pebble withdraws.
  *   5. The projections — list_shared_moments and get_shared_moment return
- *      nothing of the pebble; get_shared_pebble is gone.
+ *      nothing of the pebble nor of who was there; get_shared_pebble is gone.
  *   6. set_moment_audience — every level against every reader, the refusals
  *      (nothing written), an older build's unchanged 'private' on a moment
  *      shared with named people, a bare moment, reporting by the named person.
@@ -238,7 +239,14 @@ try {
     JSON.stringify(ownFull));
 
   // The private pebble was seeded with a card, a soul and a snap, so the empty
-  // enrichment reads are not vacuous.
+  // enrichment reads are not vacuous. The public moment gets the same person, so
+  // the link's projection has one to leave out.
+  const { data: people } = await o.from("moment_souls").select("soul_id").eq("moment_id", priv.momentId);
+  const { error: peopleErr } = await o.rpc("set_moment_souls", {
+    p_moment_id: pub.momentId, p_soul_ids: (people ?? []).map((r) => r.soul_id),
+  });
+  check("the owner reads who was there, and says the same of the public moment",
+    people?.length === 1 && !peopleErr, peopleErr?.message ?? JSON.stringify(people));
   for (const [who, client] of [["a connection", f], ["a stranger", s], ["anon", anon]] as const) {
     const reads = await Promise.all([
       client.from("pebbles").select("id").in("id", pebbleIds),
@@ -247,6 +255,7 @@ try {
       client.from("snaps").select("id").in("moment_id", momentIds),
       client.from("pebble_cards").select("id").eq("pebble_id", privateId),
       client.from("pebble_souls").select("soul_id").eq("pebble_id", privateId),
+      client.from("moment_souls").select("soul_id").in("moment_id", momentIds),
     ]);
     check(`${who} reads no row of someone else's moments or pebbles`,
       reads.every((r) => (r.data ?? []).length === 0 && (r.error === null || who === "anon")),
@@ -320,6 +329,15 @@ try {
         JSON.stringify(link.photos) === "[]",
       linkedErr?.message ?? JSON.stringify(link));
   }
+  // Named on top of the exact key lists above, and looked for at any depth:
+  // what the owner files for themselves reaches no other reader.
+  const ownerOnlyKeys = ["souls"];
+  const { data: linkedPublic } = await anon.rpc("get_shared_moment", { p_id: pub.momentId });
+  const projected = JSON.stringify([listed, linkedPublic]);
+  check("no projection carries who was there, by key or by name",
+    listed.length === 2 && !!linkedPublic && !projected.includes(`soul ${runId}`) &&
+      ownerOnlyKeys.every((key) => !projected.includes(`"${key}":`)),
+    projected);
   for (const id of [secretId, secret.momentId, privateId, priv.momentId, crypto.randomUUID()]) {
     const { data: hidden, error: hiddenErr } = await anon.rpc("get_shared_moment", { p_id: id });
     check("get_shared_moment: anything not public is null", !hiddenErr && hidden === null,

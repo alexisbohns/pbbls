@@ -648,6 +648,35 @@
       },
       "note": "The people a moment is shared with. Readable by the moment's owner only: a recipient must not learn who else was picked."
     },
+    "public.moment_souls": {
+      "anon": {
+        "select": "none",
+        "insert": "none",
+        "update": "none",
+        "delete": "none"
+      },
+      "authenticated": {
+        "select": "own",
+        "insert": "none",
+        "update": "none",
+        "delete": "none"
+      },
+      "seed": {
+        "via": "rpc",
+        "name": "complete_pebble"
+      },
+      "key": {
+        "moment_id": "$moment"
+      },
+      "forge": {
+        "moment_id": "$moment",
+        "soul_id": "$soul"
+      },
+      "update": {
+        "created_at": "2026-01-01T00:00:00Z"
+      },
+      "note": "Who was there. Readable by the moment's owner only; written by set_moment_souls and complete_pebble."
+    },
     "public.moments": {
       "anon": {
         "select": "none",
@@ -745,9 +774,9 @@
       },
       "authenticated": {
         "select": "own",
-        "insert": "own",
+        "insert": "none",
         "update": "none",
-        "delete": "own"
+        "delete": "none"
       },
       "seed": {
         "via": "rpc",
@@ -763,7 +792,7 @@
       "update": {
         "soul_id": "$soul"
       },
-      "note": "Ownership through the parent pebble; no update policy."
+      "note": "Ownership through the parent pebble. A copy of moment_souls, written by set_moment_souls and complete_pebble only."
     },
     "public.pebbles": {
       "anon": {
@@ -1877,6 +1906,18 @@
         "moments"
       ],
       "note": "Takes an id; a stranger passing the owner's id is refused and the owner's row is untouched."
+    },
+    "public.set_moment_souls": {
+      "kind": "owner-only",
+      "args": {
+        "p_moment_id": "$moment",
+        "p_soul_ids": []
+      },
+      "intact": [
+        "moment_souls",
+        "pebble_souls"
+      ],
+      "note": "Takes an id; a stranger passing the owner's id is refused. An empty set would clear the owner's people, so their rows staying is the proof."
     },
     "public.spend_karma": {
       "kind": "owner-only",

@@ -967,6 +967,46 @@ export type Database = {
           },
         ]
       }
+      moment_souls: {
+        Row: {
+          created_at: string
+          moment_id: string
+          soul_id: string
+        }
+        Insert: {
+          created_at?: string
+          moment_id: string
+          soul_id: string
+        }
+        Update: {
+          created_at?: string
+          moment_id?: string
+          soul_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "moment_souls_moment_id_fkey"
+            columns: ["moment_id"]
+            isOneToOne: false
+            referencedRelation: "moments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "moment_souls_moment_id_fkey"
+            columns: ["moment_id"]
+            isOneToOne: false
+            referencedRelation: "v_moments_full"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "moment_souls_soul_id_fkey"
+            columns: ["soul_id"]
+            isOneToOne: false
+            referencedRelation: "souls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       moments: {
         Row: {
           audience: string
@@ -1795,6 +1835,7 @@ export type Database = {
           pebble: Json | null
           photos_shared: boolean | null
           snaps: Json | null
+          souls: Json | null
           updated_at: string | null
           user_id: string | null
           voice: Json | null
@@ -1811,6 +1852,7 @@ export type Database = {
           pebble?: never
           photos_shared?: boolean | null
           snaps?: never
+          souls?: never
           updated_at?: string | null
           user_id?: string | null
           voice?: never
@@ -1827,6 +1869,7 @@ export type Database = {
           pebble?: never
           photos_shared?: boolean | null
           snaps?: never
+          souls?: never
           updated_at?: string | null
           user_id?: string | null
           voice?: never
@@ -2453,6 +2496,10 @@ export type Database = {
           p_moment_id: string
           p_share_photos?: boolean
         }
+        Returns: undefined
+      }
+      set_moment_souls: {
+        Args: { p_moment_id: string; p_soul_ids: string[] }
         Returns: undefined
       }
       shared_link_photo_path: {
