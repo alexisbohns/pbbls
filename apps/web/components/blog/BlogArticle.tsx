@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { cn } from "@/lib/utils"
-import type { BlogBlock, BlogPost, BlogRichText } from "@/lib/blog/types"
+import type { BlogArticlePost, BlogBlock, BlogRichText } from "@/lib/blog/types"
 import { BlogFigure } from "@/components/blog/BlogFigure"
 import { BlogPlate } from "@/components/blog/BlogPlate"
 import styles from "./blog.module.css"
@@ -32,7 +32,7 @@ function renderBlock(slug: string, block: BlogBlock, index: number): ReactNode {
  * the <main> landmark, so the draft's <main class="page"> is a <div> here.
  * `lang` is pinned because the app may switch <html lang> to French.
  */
-export function BlogArticle({ post }: { post: BlogPost }) {
+export function BlogArticle({ post }: { post: BlogArticlePost }) {
   return (
     <div className={styles.page} lang="en">
       <article className={styles.col}>

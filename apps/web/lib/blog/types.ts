@@ -67,7 +67,8 @@ export type BlogBlock =
   | BlogFigure
   | BlogPlate
 
-export type BlogPost = {
+/** What every post has, however it is set. */
+type BlogPostHead = {
   slug: string
   /** The document title, for the browser tab and link previews. */
   documentTitle: string
@@ -78,5 +79,27 @@ export type BlogPost = {
   byline: string
   /** Publication day, `YYYY-MM-DD`. */
   publishedOn: string
+}
+
+export type BlogArticlePost = BlogPostHead & {
   body: readonly BlogBlock[]
 }
+
+/** The link preview of a post that has no first figure to take it from. */
+export type BlogCover = {
+  /** File name under `public/blog/<slug>/`. */
+  file: string
+  alt: string
+  width: number
+  height: number
+}
+
+/** A page built of its own components rather than a body of blocks. */
+export type BlogExhibitionId = "what-a-day"
+
+export type BlogExhibitionPost = BlogPostHead & {
+  exhibition: BlogExhibitionId
+  cover: BlogCover
+}
+
+export type BlogPost = BlogArticlePost | BlogExhibitionPost
