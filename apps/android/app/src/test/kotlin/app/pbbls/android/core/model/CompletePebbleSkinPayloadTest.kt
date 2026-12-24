@@ -28,7 +28,7 @@ class CompletePebbleSkinPayloadTest {
         val expected =
             """
             {"moment_id":"0b7c3f5e-2d41-4a8e-9f6b-1c2d3e4f5a6b","emotion_id":"22222222-2222-4222-8222-222222222222",
-             "intensity":2,"positiveness":1,"visibility":"secret",
+             "intensity":2,"positiveness":1,
              "domain_ids":["33333333-3333-4333-8333-333333333333"],"soul_ids":[],"collection_ids":[],"skin":"old-print"}
             """.trimIndent()
         assertEquals(Json.parseToJsonElement(expected), encoded(payload))
@@ -38,7 +38,6 @@ class CompletePebbleSkinPayloadTest {
                 "emotion_id",
                 "intensity",
                 "positiveness",
-                "visibility",
                 "domain_ids",
                 "soul_ids",
                 "collection_ids",

@@ -3,12 +3,9 @@ package app.pbbls.android.features.path
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
@@ -37,11 +34,10 @@ import app.pbbls.android.core.model.Valence
 import app.pbbls.android.core.model.renderHeightDp
 import app.pbbls.android.core.ui.render.PebbleThumbnail
 import app.pbbls.android.features.path.create.PebbleForm
-import app.pbbls.android.features.path.create.VisibilityChip
 
 /**
  * Edit pebble (R5): the pebble half of a moment — emotion, domain, valence,
- * souls, collection and privacy — under its stone, saved with
+ * souls and collection — under its stone, saved with
  * `complete_pebble` and nothing else. The moment's own fields and its photo
  * are Edit moment's, so there is no photo picker and no upload to clean up.
  *
@@ -134,46 +130,29 @@ fun EditPebbleContent(
             EditPebbleUiState.Error ->
                 EditLoadError(onRetry = onRetry)
             is EditPebbleUiState.Content ->
-                Column(Modifier.fillMaxSize()) {
-                    PebbleForm(
-                        draft = state.draft,
-                        onDraftChange = onDraftChange,
-                        domains = referenceData.domains,
-                        souls = referenceData.souls,
-                        collections = referenceData.collections,
-                        selectedEmotion = selectedEmotion,
-                        saveError = state.saveErrorRes?.let { stringResource(it) },
-                        header = {
-                            val valence = state.draft.valence ?: Valence.NEUTRAL_MEDIUM
-                            PebbleThumbnail(
-                                valence = valence,
-                                glyph = state.glyph,
-                                palette = palette,
-                                modifier = Modifier.fillMaxWidth().height(valence.sizeGroup.renderHeightDp.dp),
-                            )
-                        },
-                        showMomentFields = false,
-                        showPebbleFields = true,
-                        modifier = Modifier.weight(1f),
-                        onAchievementCheck = onAchievementCheck,
-                        hapticsOn = hapticsOn,
-                    )
-                    // Grade chip (M51) — mirrors iOS EditPebbleSheet's bottomBar
-                    // ToolbarItemGroup.
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        VisibilityChip(
-                            value = state.draft.visibility,
-                            onChange = { onDraftChange(state.draft.copy(visibility = it)) },
+                PebbleForm(
+                    draft = state.draft,
+                    onDraftChange = onDraftChange,
+                    domains = referenceData.domains,
+                    souls = referenceData.souls,
+                    collections = referenceData.collections,
+                    selectedEmotion = selectedEmotion,
+                    saveError = state.saveErrorRes?.let { stringResource(it) },
+                    header = {
+                        val valence = state.draft.valence ?: Valence.NEUTRAL_MEDIUM
+                        PebbleThumbnail(
+                            valence = valence,
+                            glyph = state.glyph,
+                            palette = palette,
+                            modifier = Modifier.fillMaxWidth().height(valence.sizeGroup.renderHeightDp.dp),
                         )
-                        Spacer(Modifier.weight(1f))
-                    }
-                }
+                    },
+                    showMomentFields = false,
+                    showPebbleFields = true,
+                    modifier = Modifier.weight(1f),
+                    onAchievementCheck = onAchievementCheck,
+                    hapticsOn = hapticsOn,
+                )
         }
     }
 }

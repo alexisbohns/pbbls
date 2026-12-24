@@ -19,6 +19,7 @@ import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent
 import app.pbbls.android.testing.FakeComposerMedia
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
+import app.pbbls.android.testing.FakeProfileService
 import app.pbbls.android.testing.FakeSnapWriteRepository
 import app.pbbls.android.testing.FakeSupabaseService
 import app.pbbls.android.testing.FakeVoiceForms
@@ -59,6 +60,7 @@ class EditMomentViewModelTest {
         val supabase: FakeSupabaseService = FakeSupabaseService(session = testSession("user-1")),
         val snapRepo: FakeSnapWriteRepository = FakeSnapWriteRepository(),
         val media: FakeComposerMedia = FakeComposerMedia(),
+        val profiles: FakeProfileService = FakeProfileService(),
         val haptics: HapticsPreference = HapticsPreference(inMemorySettings()),
     ) {
         val voices = FakeVoiceForms()
@@ -69,6 +71,7 @@ class EditMomentViewModelTest {
                 supabase = supabase,
                 snapFiles = snapRepo,
                 media = media,
+                profiles = profiles,
                 haptics = haptics,
                 voices = voices.controllers,
             )

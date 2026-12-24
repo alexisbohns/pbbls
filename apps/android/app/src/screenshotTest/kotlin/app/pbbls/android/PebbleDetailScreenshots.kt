@@ -5,10 +5,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.tooling.preview.Preview
+import app.pbbls.android.core.data.Connection
+import app.pbbls.android.core.data.ConnectionPeer
 import app.pbbls.android.core.data.LocalReferenceDataService
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.Glyph
 import app.pbbls.android.core.model.GlyphStroke
+import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.PebbleCollection
@@ -120,6 +123,7 @@ private fun PagePreview(
             ratio = if (detail.snaps.isEmpty()) null else PebbleCardFixtures.ROOFTOP_RATIO,
             soulsById = PebbleCardFixtures.soulsById,
             domains = PebbleCardFixtures.domains,
+            connections = listOf(Connection("c-lea", "2026-10-01T00:00:00Z", ConnectionPeer(displayName = "Léa"))),
             showBack = true,
             onBack = {},
             initialMenuOpen = initialMenuOpen,
@@ -313,6 +317,9 @@ private fun pageWithBlocks(skin: String): MomentDetail =
     PebbleCardFixtures.f1.copy(
         description = "Nadia turned forty on the roof of her building. We lit matches and sang too fast.",
         voice = voiceNote,
+        // Shared with Léa, its photo not: the row, and the lock on the object's corner.
+        audience = MomentAudience.PEOPLE.wire,
+        audienceConnectionIds = listOf("c-lea"),
         pebble =
             PebbleCardFixtures.f1.pebble?.copy(
                 skin = skin,

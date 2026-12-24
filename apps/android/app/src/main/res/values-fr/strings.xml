@@ -357,6 +357,9 @@
     <string name="settings_haptics_section">Retours haptiques</string>
     <string name="settings_haptics_vibrations">Vibrations</string>
     <string name="settings_haptics_footer">Toutes les vibrations de Pebbles, sur ce téléphone.</string>
+    <string name="settings_sharing_header">Partage</string>
+    <string name="settings_sharing_photos">Partager les photos avec le moment</string>
+    <string name="settings_sharing_photos_footer">Pour les prochains moments que tu partages. Ceux déjà partagés ne changent pas.</string>
     <string name="settings_informations_header">Informations</string>
     <string name="settings_name_label">Nom</string>
     <string name="settings_name_placeholder">Votre nom</string>
@@ -562,15 +565,11 @@
     <string name="pebble_delete_confirm_message">Cette action est irréversible.</string>
     <string name="pebble_delete_error">Une erreur est survenue. Veuillez réessayer.</string>
     <string name="action_cancel">Annuler</string>
+    <string name="action_not_now">Pas maintenant</string>
     <string name="pebble_detail_edit">Modifier</string>
     <string name="pebble_detail_load_error">Impossible de charger ce pebble.</string>
     <string name="pebble_detail_retry">Réessayer</string>
     <string name="pebble_share">Partager</string>
-    <!-- Per-grade privacy labels + icon a11y (M51) -->
-    <string name="visibility_secret">Secret</string>
-    <string name="visibility_private">Connexions</string>
-    <string name="visibility_public">Public</string>
-    <string name="visibility_badge_a11y">Confidentialité : %1$s</string>
 
     <!-- ==== Create pebble (M39 sub-project C) ==== -->
     <!-- Shell + shared actions. -->
@@ -673,6 +672,7 @@
     <string name="delete_moment_title">Supprimer ce moment ?</string>
     <string name="delete_pebble_title">Supprimer ce galet ?</string>
     <string name="delete_pebble_message">Garder le moment le laisse sur ton chemin comme une pierre vierge. Supprimer le moment retire aussi sa photo. Cette action est irréversible.</string>
+    <string name="delete_pebble_message_shared">Garder le moment le laisse sur ton chemin comme une pierre vierge, visible par toi uniquement. Supprimer le moment retire aussi sa photo. Cette action est irréversible.</string>
     <string name="delete_pebble_keep_moment">Supprimer le galet, garder le moment</string>
     <string name="delete_moment_too">Supprimer aussi le moment</string>
     <string name="delete_moment">Supprimer le moment</string>
@@ -789,9 +789,11 @@
     <string name="connections_invite_share">Partager</string>
     <string name="connections_invite_rotate">Obtenir un nouveau lien</string>
     <string name="connections_invite_rotate_note">Un nouveau lien remplace celui-ci. Les personnes qui l\'ont encore ne pourront plus se connecter.</string>
+    <string name="connections_invite_sees_shared">Toute personne qui se connecte voit aussi les moments que tu partages déjà avec tes connexions.</string>
     <string name="connections_accept_title">Invitation</string>
     <string name="connections_accept_prompt">%1$s t\'invite à te connecter.</string>
     <string name="connections_accept_explainer">Vous vous verrez tous les deux dans vos connexions. Tu peux retirer la connexion quand tu veux.</string>
+    <string name="connections_accept_sees_shared">Chaque personne verra aussi les moments que l\'autre partage déjà avec ses connexions.</string>
     <string name="connections_accept_action">Se connecter</string>
     <string name="connections_accept_done">Te voilà connecté avec %1$s.</string>
     <string name="connections_accept_already">Tu es déjà connecté avec %1$s.</string>
@@ -814,6 +816,33 @@
     <string name="connection_detail_photo_a11y">Photo de ce moment</string>
     <string name="connection_detail_photo_by">Photo de %1$s</string>
     <string name="connection_detail_more_a11y">Plus</string>
+
+    <!-- Who sees each part of a moment (#1852) -->
+    <string name="sharing_only_me">Moi seulement</string>
+    <string name="sharing_some_people">Quelques personnes</string>
+    <string name="sharing_my_connections">Mes connexions</string>
+    <string name="sharing_anyone_with_link">Toute personne ayant le lien</string>
+    <string name="sharing_two_people">%1$s et %2$s</string>
+    <string name="sharing_many_people">%1$s, %2$s +%3$d</string>
+    <string name="sharing_row_a11y">Qui peut le voir : %1$s.</string>
+    <string name="sharing_part_moment">Moment</string>
+    <string name="sharing_part_moment_detail">Nom, date et description</string>
+    <string name="sharing_part_emotions">Émotions</string>
+    <string name="sharing_part_voice_and_cards">Voix et cartes</string>
+    <string name="sharing_only_you">Toi seulement</string>
+    <string name="sharing_photo_share">Partager aussi la photo</string>
+    <string name="sharing_photo_keep">Garder la photo privée</string>
+    <string name="sharing_photo_first_time">Choisis. Ta réponse est gardée pour la prochaine fois, et tu peux la changer dans les Réglages.</string>
+    <string name="sharing_photo_stays_private">La photo reste privée.</string>
+    <string name="sharing_always_private">Tes émotions, tes notes vocales et tes cartes restent privées.</string>
+    <string name="sharing_pick_someone">Choisis au moins une personne.</string>
+    <string name="sharing_shows_nothing">Rien ne serait visible : ce moment n\'a ni nom ni description.</string>
+    <string name="sharing_shows_nothing_photo">Rien ne serait visible : ce moment n\'a ni nom ni description, et sa photo reste privée.</string>
+    <string name="sharing_error">Impossible de changer qui peut le voir. Rien n\'a changé, réessaie.</string>
+    <string name="sharing_error_person_gone">Tu n\'es plus en connexion avec une personne choisie. Vérifie la liste et enregistre à nouveau.</string>
+    <string name="sharing_unavailable">Impossible d\'ouvrir qui peut le voir. Réessaie.</string>
+    <string name="sharing_photo_failed_title">La photo est encore privée</string>
+    <string name="sharing_photo_failed_message">Ton moment est enregistré, mais sa photo n\'a pas pu être partagée.</string>
 
     <!-- Report (#839) -->
     <string name="report_reason_harassment">Harcèlement</string>
@@ -914,9 +943,6 @@
     <string name="record_name_placeholder">Nom</string>
     <string name="record_name_remaining_a11y">Il reste %1$d caractères</string>
     <string name="record_photo_retry">Réessayer</string>
-    <string name="record_privacy_secret_explanation">Toi seul peux voir celui-ci.</string>
-    <string name="record_privacy_private_explanation">Tes connexions mutuelles peuvent le voir.</string>
-    <string name="record_privacy_public_explanation">Toute personne avec le lien peut le voir.</string>
     <string name="record_close_keep_going">Continuer l\'édition</string>
     <string name="record_close_discard">Abandonner</string>
     <string name="record_karma">+%1$d karma</string>

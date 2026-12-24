@@ -5,17 +5,21 @@ import android.net.Uri
 import androidx.compose.runtime.snapshots.Snapshot
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.ProcessedImage
+import app.pbbls.android.core.model.MomentAudience
+import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.PebbleSnapPayload
 import app.pbbls.android.testing.FakeComposerMedia
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
+import app.pbbls.android.testing.FakeProfileService
 import app.pbbls.android.testing.FakeSnapWriteRepository
 import app.pbbls.android.testing.FakeSupabaseService
 import app.pbbls.android.testing.FakeVoiceForms
 import app.pbbls.android.testing.MainDispatcherRule
 import app.pbbls.android.testing.UiFixtures
 import app.pbbls.android.testing.inMemorySettings
+import app.pbbls.android.testing.recordEffects
 import app.pbbls.android.testing.testSession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.TestScope
@@ -23,6 +27,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -47,6 +52,7 @@ class EditMomentPhotoSwapTest {
         val supabase: FakeSupabaseService = FakeSupabaseService(session = testSession("user-1")),
         val snapRepo: FakeSnapWriteRepository = FakeSnapWriteRepository(),
         val media: FakeComposerMedia = FakeComposerMedia(),
+        val profiles: FakeProfileService = FakeProfileService(),
     ) {
         val viewModel =
             EditMomentViewModel(
@@ -55,15 +61,19 @@ class EditMomentPhotoSwapTest {
                 supabase = supabase,
                 snapFiles = snapRepo,
                 media = media,
+                profiles = profiles,
                 haptics = HapticsPreference(inMemorySettings()),
                 voices = FakeVoiceForms().controllers,
             )
     }
 
     /** Loads a moment holding photo A, detaches it, picks photo B and lets B upload; returns B's snap id. */
-    private fun TestScope.swapToNewPhoto(h: Harness): String {
+    private fun TestScope.swapToNewPhoto(
+        h: Harness,
+        sharing: MomentSharing? = null,
+    ): String {
         h.read.moments =
-            mapOf("moment-1" to UiFixtures.momentDetail(snaps = listOf(MomentSnap("snap-a", "user-1/snap-a", 0))))
+            mapOf("moment-1" to UiFixtures.momentDetail(snaps = listOf(MomentSnap("snap-a", "user-1/snap-a", 0)), sharing = sharing))
         h.media.processed = ProcessedImage(original = byteArrayOf(1), thumb = byteArrayOf(2))
         h.viewModel.start("moment-1")
         advanceUntilIdle()
@@ -126,5 +136,93 @@ class EditMomentPhotoSwapTest {
             )
             assertTrue(h.snapRepo.deletedSnapIds.isEmpty())
             assertEquals(listOf("user-1/snap-a"), h.snapRepo.deletedPrefixes)
+        }
+
+    private val withFriends = MomentSharing.of(MomentAudience.CONNECTIONS, photosShared = true)
+
+    /** The same swap on a moment [sharing] its photo; returns the content that asks about the new one. */
+    private fun TestScope.swapShared(
+        h: Harness,
+        sharing: MomentSharing = withFriends,
+    ): EditMomentUiState.Content {
+        swapToNewPhoto(h, sharing)
+        return h.viewModel.uiState.value as EditMomentUiState.Content
+    }
+
+    @Test
+    fun `a new photo on a shared moment is asked about, nothing preselected the first time`() =
+        runTest {
+            val h = Harness()
+            val state = swapShared(h)
+            assertTrue(state.asksPhoto)
+            assertTrue(state.photoAnswer.mustPick)
+            assertFalse(state.canSave)
+
+            h.viewModel.onPhotoAnswer(true)
+            h.viewModel.save()
+            advanceUntilIdle()
+
+            assertEquals(listOf("moment-1" to withFriends), h.writes.audiences)
+            assertEquals(listOf(true), h.profiles.setUsualPhotoAnswerCalls)
+        }
+
+    @Test
+    fun `the usual answer is preselected, and a no writes no audience`() =
+        runTest {
+            val h = Harness()
+            h.profiles.usualPhotoAnswer = false
+            assertTrue(swapShared(h).canSave)
+
+            h.viewModel.save()
+            advanceUntilIdle()
+
+            assertEquals(1, h.writes.saved.size)
+            assertTrue(h.writes.audiences.isEmpty())
+            assertTrue(h.profiles.setUsualPhotoAnswerCalls.isEmpty())
+        }
+
+    @Test
+    fun `a share withdrawn elsewhere meanwhile stays withdrawn`() =
+        runTest {
+            val h = Harness()
+            h.profiles.usualPhotoAnswer = true
+            swapShared(h)
+            h.read.moments = mapOf("moment-1" to UiFixtures.momentDetail(sharing = MomentSharing.ONLY_ME))
+
+            h.viewModel.save()
+            advanceUntilIdle()
+
+            assertEquals(1, h.writes.saved.size)
+            assertTrue(h.writes.audiences.isEmpty())
+        }
+
+    @Test
+    fun `a photo that could not be shared says so, and Try again shares it without saving twice`() =
+        runTest {
+            val h = Harness()
+            h.profiles.usualPhotoAnswer = true
+            h.writes.failOnAudience = java.io.IOException("offline")
+            swapShared(h)
+            val effects = recordEffects(h.viewModel.effects)
+
+            h.viewModel.save()
+            advanceUntilIdle()
+            assertTrue((h.viewModel.uiState.value as EditMomentUiState.Content).photoShareFailed)
+            assertFalse(EditMomentEffect.Saved in effects.values)
+
+            h.viewModel.retryPhotoShare()
+            advanceUntilIdle()
+            effects.stop()
+            assertTrue(EditMomentEffect.Saved in effects.values)
+            assertEquals(1, h.writes.saved.size)
+            assertEquals(1, h.writes.audiences.size)
+        }
+
+    @Test
+    fun `a moment only its owner sees asks nothing`() =
+        runTest {
+            val state = swapShared(Harness(), MomentSharing.ONLY_ME)
+            assertFalse(state.asksPhoto)
+            assertTrue(state.canSave)
         }
 }

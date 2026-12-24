@@ -123,6 +123,32 @@ class FakeProfileService(
         armed.fire()
     }
 
+    /** `default_share_photos`; null when never asked. */
+    var usualPhotoAnswer: Boolean? = null
+
+    /** Thrown by every [usualPhotoAnswer] read while set. */
+    var usualPhotoAnswerFailure: Exception? = null
+
+    /** Every usual answer kept, oldest first. */
+    val setUsualPhotoAnswerCalls = mutableListOf<Boolean>()
+
+    /** Thrown by the next [setUsualPhotoAnswer] only. */
+    var setUsualPhotoAnswerFailNext: Exception? = null
+
+    override suspend fun usualPhotoAnswer(): Boolean? {
+        usualPhotoAnswerFailure?.let { throw it }
+        return usualPhotoAnswer
+    }
+
+    override suspend fun setUsualPhotoAnswer(share: Boolean) {
+        setUsualPhotoAnswerFailNext?.let {
+            setUsualPhotoAnswerFailNext = null
+            throw it
+        }
+        setUsualPhotoAnswerCalls += share
+        usualPhotoAnswer = share
+    }
+
     override suspend fun deleteAccount() {
         deleteAccountCount += 1
         armed.fire()

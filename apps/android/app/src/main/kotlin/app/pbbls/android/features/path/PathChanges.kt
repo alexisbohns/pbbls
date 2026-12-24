@@ -17,6 +17,11 @@ sealed interface PathChange {
         val skin: String?,
     ) : PathChange
 
+    /** Who can see the moment was saved. */
+    data class Audience(
+        override val momentId: String,
+    ) : PathChange
+
     /** "Delete the pebble only": the moment stays, as a blank stone. */
     data class PebbleDeleted(
         override val momentId: String,

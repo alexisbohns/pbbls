@@ -68,6 +68,7 @@ import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.VoiceNote
@@ -133,6 +134,7 @@ class PebbleDetailPageTest {
         UiFixtures.momentDetail(
             description = words,
             pebble = UiFixtures.momentPebble(collections = collections).copy(skin = skin),
+            sharing = MomentSharing.ONLY_ME,
         )
 
     private lateinit var inputMode: InputModeManager
@@ -213,8 +215,8 @@ class PebbleDetailPageTest {
             listOf(
                 hasText(date),
                 hasTestTag(PEBBLE_CARD_TAG),
-                sharing,
                 hasText(WORDS) and !hasAnyAncestor(hasTestTag(PEBBLE_CARD_TAG)),
+                sharing,
                 hasText("machine"),
                 hasContentDescription("Collections :", substring = true),
                 hasTestTag(PEBBLE_BLOCK_TAG),
@@ -429,7 +431,7 @@ class PebbleDetailPageTest {
                 node.config.getOrNull(SemanticsProperties.Text).toString()
         }
 
-    private val sharing get() = hasContentDescription("Confidentialité :", substring = true)
+    private val sharing get() = hasContentDescription("Qui peut le voir :", substring = true)
 
     /** The card is as tall as what it shows, so a seeded one is already the loaded one: collections and domains are the page's. */
     @Test

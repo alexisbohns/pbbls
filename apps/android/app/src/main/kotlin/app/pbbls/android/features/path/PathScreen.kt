@@ -46,6 +46,7 @@ import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.MomentDeleteChoice
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SoulWithGlyph
+import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.core.model.WeekRollEntry
 import app.pbbls.android.core.model.wrap.MonthWrap
 import app.pbbls.android.core.model.wrap.StripItem
@@ -220,6 +221,7 @@ fun PathScreen(
         covers.pendingDeletion?.let { target ->
             MomentDeleteDialog(
                 hasPebble = target.isCompleted,
+                isShared = target.pebble != null && target.pebble.visibility != Visibility.SECRET,
                 onConfirm = { choice ->
                     // `target` was captured before confirmDelete clears it.
                     viewModel.confirmDelete(choice)

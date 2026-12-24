@@ -214,6 +214,13 @@ fun InviteContent(
                             textAlign = TextAlign.Center,
                         )
 
+                        Text(
+                            text = stringResource(R.string.connections_invite_sees_shared),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+
                         // A rotation that failed leaves the live invite on
                         // screen — it is still the server's answer — with the
                         // reason under it.

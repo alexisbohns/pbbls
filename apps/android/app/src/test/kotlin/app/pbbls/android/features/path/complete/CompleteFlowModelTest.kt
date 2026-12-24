@@ -4,7 +4,6 @@ import app.pbbls.android.R
 import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.model.PebbleAnswers
 import app.pbbls.android.core.model.Valence
-import app.pbbls.android.core.model.Visibility
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -122,9 +121,8 @@ class CompleteFlowModelTest {
     }
 
     @Test
-    fun `collection and visibility keep their defaults through the flow`() {
+    fun `the collection stays empty through the flow`() {
         assertNull(model.answers.collectionId)
-        assertEquals(Visibility.SECRET, model.answers.visibility)
     }
 
     @Test

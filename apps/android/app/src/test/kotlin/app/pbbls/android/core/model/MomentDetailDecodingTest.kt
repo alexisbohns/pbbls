@@ -121,4 +121,30 @@ class MomentDetailDecodingTest {
         assertEquals("joy", row.pebble?.emotion?.slug)
         assertEquals("b2000000-0000-4000-8000-000000000003", row.pebble?.glyph?.id)
     }
+
+    /** `v_moments_full` rows as production answers them since the audiences (#1849), captured verbatim. */
+    private fun captured(sharing: String) =
+        """{"id":"af4ea67d-b8f8-42dd-895b-97fef75d6afc","user_id":"a9935fa5-4e61-4071-89a2-29c4fd719db1","name":"Coffee",""" +
+            """"description":"The first one outside since October.","happened_at":"2026-12-20T09:12:00+00:00","hidden_at":null,""" +
+            """"created_at":"2026-12-23T23:18:56.028983+00:00","updated_at":"2026-12-23T23:18:56.111117+00:00",""" +
+            """"snaps":[{"id":"1a323105-71a8-4881-93c1-66f23055ff85","sort_order":0,"storage_path":""" +
+            """"a9935fa5-4e61-4071-89a2-29c4fd719db1/1a323105-71a8-4881-93c1-66f23055ff85"}],"pebble":null,"voice":null,""" +
+            """$sharing}"""
+
+    @Test
+    fun `a moment shared with one person decodes who and its photo`() {
+        val row =
+            captured(""""audience":"people","audience_connection_ids":["57d15e67-afef-43f7-b467-e823aa2e8084"],"photos_shared":true""")
+        assertEquals(
+            MomentSharing.of(MomentAudience.PEOPLE, setOf("57d15e67-afef-43f7-b467-e823aa2e8084"), photosShared = true),
+            json.decodeFromString<MomentDetail>(row).sharing,
+        )
+    }
+
+    @Test
+    fun `a secret moment decodes to only me, and a row from before the columns to nothing`() {
+        val row = captured(""""audience":"secret","audience_connection_ids":[],"photos_shared":false""")
+        assertEquals(MomentSharing.ONLY_ME, json.decodeFromString<MomentDetail>(row).sharing)
+        assertNull(json.decodeFromString<MomentDetail>(ownCompleted).sharing)
+    }
 }

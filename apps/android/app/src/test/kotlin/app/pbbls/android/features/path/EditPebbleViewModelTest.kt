@@ -7,7 +7,6 @@ import app.pbbls.android.core.data.KarmaNotificationService
 import app.pbbls.android.core.model.DomainRef
 import app.pbbls.android.core.model.KarmaReason
 import app.pbbls.android.core.model.PebbleCompletePayload
-import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.testing.FakeAchievementsService
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
@@ -75,11 +74,11 @@ class EditPebbleViewModelTest {
             h.viewModel.start("moment-1")
             advanceUntilIdle()
             val state = h.viewModel.uiState.value as EditPebbleUiState.Content
-            h.viewModel.onDraftChange(state.draft.copy(visibility = Visibility.PUBLIC))
+            h.viewModel.onDraftChange(state.draft.copy(soulIds = listOf("soul-9")))
             h.viewModel.save()
             advanceUntilIdle()
             assertEquals(
-                PebbleCompletePayload("moment-1", UiFixtures.joy.id, 2, 1, Visibility.PUBLIC, null, emptyList(), null),
+                PebbleCompletePayload("moment-1", UiFixtures.joy.id, 2, 1, null, listOf("soul-9"), null),
                 h.writes.completed.single(),
             )
             assertTrue(h.writes.saved.isEmpty())
@@ -162,7 +161,7 @@ class EditPebbleViewModelTest {
             val h = Harness(backgroundScope)
             h.writes.karmaTotalBefore = 7
             h.writes.karmaTotalAfter = 7
-            savePrivacyChange(h)
+            saveSoulsChange(h)
 
             assertNull(h.karma.activeCapsule)
         }
@@ -173,7 +172,7 @@ class EditPebbleViewModelTest {
             val h = Harness(backgroundScope)
             h.writes.karmaTotalBefore = 7
             h.writes.karmaTotalAfter = 8
-            savePrivacyChange(h)
+            saveSoulsChange(h)
 
             assertEquals(KarmaEarnedContent(1, KarmaReason.PEBBLE_ENRICHED), h.karma.activeCapsule)
         }
@@ -184,22 +183,22 @@ class EditPebbleViewModelTest {
             val before = Harness(backgroundScope)
             before.writes.karmaTotalBefore = null
             before.writes.karmaTotalAfter = 8
-            savePrivacyChange(before)
+            saveSoulsChange(before)
             assertNull(before.karma.activeCapsule)
 
             val after = Harness(backgroundScope)
             after.writes.karmaTotalBefore = 7
             after.writes.karmaTotalAfter = null
-            savePrivacyChange(after)
+            saveSoulsChange(after)
             assertNull(after.karma.activeCapsule)
         }
 
-    private fun TestScope.savePrivacyChange(h: Harness) {
+    private fun TestScope.saveSoulsChange(h: Harness) {
         h.read.moments = mapOf("moment-1" to UiFixtures.momentDetail())
         h.viewModel.start("moment-1")
         advanceUntilIdle()
         val state = h.viewModel.uiState.value as EditPebbleUiState.Content
-        h.viewModel.onDraftChange(state.draft.copy(visibility = Visibility.PUBLIC))
+        h.viewModel.onDraftChange(state.draft.copy(soulIds = listOf("soul-9")))
         h.viewModel.save()
         advanceUntilIdle()
     }
@@ -228,14 +227,14 @@ class EditPebbleViewModelTest {
             h.read.moments = mapOf("moment-1" to UiFixtures.momentDetail())
             h.viewModel.start("moment-1")
             advanceUntilIdle()
-            val edited = (h.viewModel.uiState.value as EditPebbleUiState.Content).draft.copy(visibility = Visibility.PRIVATE)
+            val edited = (h.viewModel.uiState.value as EditPebbleUiState.Content).draft.copy(soulIds = listOf("soul-9"))
             h.viewModel.onDraftChange(edited)
 
             h.viewModel.start("moment-1")
             advanceUntilIdle()
 
             assertEquals(listOf("moment-1"), h.read.loadedMomentIds)
-            assertEquals(Visibility.PRIVATE, (h.viewModel.uiState.value as EditPebbleUiState.Content).draft.visibility)
+            assertEquals(listOf("soul-9"), (h.viewModel.uiState.value as EditPebbleUiState.Content).draft.soulIds)
         }
 
     @Test

@@ -1027,4 +1027,38 @@ class SettingsViewModelTest {
             assertEquals(1, profile.deleteAccountCount)
             assertEquals(1, supabase.signOutCount)
         }
+
+    // MARK: - Sharing (#1852)
+
+    @Test
+    fun `the photo answer loads, saves as it is switched, and goes back when the save fails`() =
+        runTest {
+            val profile = FakeProfileService(profile = profileRow()).apply { usualPhotoAnswer = true }
+            val vm = viewModel(profile)
+            assertFalse("off limits until it is read", vm.uiState.value.photoSharing.isEnabled)
+            advanceUntilIdle()
+            assertEquals(PhotoSharingSetting(isOn = true, isEnabled = true), vm.uiState.value.photoSharing)
+
+            vm.onPhotoSharingChange(false)
+            advanceUntilIdle()
+            assertEquals(listOf(false), profile.setUsualPhotoAnswerCalls)
+            assertEquals(PhotoSharingSetting(isOn = false, isEnabled = true), vm.uiState.value.photoSharing)
+
+            profile.setUsualPhotoAnswerFailNext = IOException("offline")
+            vm.onPhotoSharingChange(true)
+            advanceUntilIdle()
+            assertEquals(PhotoSharingSetting(isOn = false, isEnabled = true, didFail = true), vm.uiState.value.photoSharing)
+        }
+
+    @Test
+    fun `an unreadable photo answer keeps the switch off limits`() =
+        runTest {
+            val profile = FakeProfileService(profile = profileRow()).apply { usualPhotoAnswerFailure = IOException("offline") }
+            val vm = viewModel(profile)
+            advanceUntilIdle()
+            vm.onPhotoSharingChange(true)
+            advanceUntilIdle()
+            assertFalse(vm.uiState.value.photoSharing.isEnabled)
+            assertTrue(profile.setUsualPhotoAnswerCalls.isEmpty())
+        }
 }

@@ -47,6 +47,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import app.pbbls.android.R
 import app.pbbls.android.core.common.ObserveUiEffects
+import app.pbbls.android.core.data.Connection
 import app.pbbls.android.core.data.LocalEmotionPaletteService
 import app.pbbls.android.core.data.LocalReferenceDataService
 import app.pbbls.android.core.data.rememberTapHaptics
@@ -57,7 +58,6 @@ import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.Valence
-import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.features.path.flow.RecordFlowChrome
 import app.pbbls.android.features.path.flow.RecordStepAction
 import app.pbbls.android.features.path.flow.RecordStepScaffold
@@ -66,6 +66,10 @@ import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.MomentObjectForm
 import app.pbbls.android.features.path.objects.choosing.CardChoicePhase
 import app.pbbls.android.features.path.objects.choosing.MomentCardPicker
+import app.pbbls.android.features.path.sharing.SharingPage
+import app.pbbls.android.features.path.sharing.SharingSheet
+import app.pbbls.android.features.path.sharing.SharingViewModel
+import app.pbbls.android.features.path.sharing.sharingSummary
 import app.pbbls.android.navigation.CompleteOrigin
 import java.time.ZoneId
 
@@ -91,6 +95,7 @@ fun CompleteFlowScreen(
     modifier: Modifier = Modifier,
     onRecordAnother: (() -> Unit)? = null,
     viewModel: CompleteFlowViewModel = hiltViewModel(),
+    sharing: SharingViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val refs = LocalReferenceDataService.current
@@ -98,7 +103,10 @@ fun CompleteFlowScreen(
     // Each buzz asks Pebbles' haptics switch (#1242 D23).
     val haptic = rememberTapHaptics { viewModel.hapticsOn }
 
+    val connections by sharing.connections.collectAsStateWithLifecycle()
+
     LaunchedEffect(momentId) { viewModel.start(momentId) }
+    LaunchedEffect(uiState.sharing) { sharing.nameRow(uiState.sharing) }
 
     ObserveUiEffects(viewModel.effects) { effect ->
         when (effect) {
@@ -143,10 +151,17 @@ fun CompleteFlowScreen(
         onCloseValenceHelp = viewModel::closeValenceHelp,
         collections = refs.collections,
         onEditCollection = viewModel::editCollection,
-        onEditVisibility = viewModel::editVisibility,
+        connections = connections,
+        onWhoCanSee = { sharing.open(momentId, SharingPage.CHOICES) },
         onAddWords = onAddWords,
         onRecordAnother = onRecordAnother,
         modifier = modifier,
+    )
+    SharingSheet(
+        viewModel = sharing,
+        haptics = haptic,
+        onSaved = viewModel::onAudienceSaved,
+        onUnavailable = viewModel::onSharingUnavailable,
     )
 }
 
@@ -172,7 +187,8 @@ fun CompleteFlowContent(
     onCloseValenceHelp: () -> Unit = {},
     collections: List<PebbleCollection> = emptyList(),
     onEditCollection: (String?) -> Unit = {},
-    onEditVisibility: (Visibility) -> Unit = {},
+    connections: List<Connection> = emptyList(),
+    onWhoCanSee: () -> Unit = {},
     onAddWords: () -> Unit = {},
     onRecordAnother: (() -> Unit)? = null,
     onSelectCard: (String) -> Unit = {},
@@ -276,13 +292,13 @@ fun CompleteFlowContent(
                                     palette = palette,
                                     collections = collections,
                                     collectionId = flow.answers.collectionId,
-                                    visibility = flow.answers.visibility,
+                                    sharing = uiState.sharing?.let { sharingSummary(it, connections) },
                                     hasWords = uiState.hasWords,
                                     isEditing = uiState.isEditing,
                                     editError = editError,
                                     quiet = flow.answers.valence?.quietSuccess == true,
                                     onEditCollection = onEditCollection,
-                                    onEditVisibility = onEditVisibility,
+                                    onWhoCanSee = onWhoCanSee,
                                     onAddWords = onAddWords,
                                     onDone = onDone,
                                     onOpenSupport = onOpenSupport,

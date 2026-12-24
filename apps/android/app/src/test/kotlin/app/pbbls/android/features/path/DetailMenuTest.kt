@@ -5,6 +5,7 @@ import app.pbbls.android.features.path.DetailMenuItem.DELETE
 import app.pbbls.android.features.path.DetailMenuItem.EDIT_MOMENT
 import app.pbbls.android.features.path.DetailMenuItem.EDIT_PEBBLE
 import app.pbbls.android.features.path.DetailMenuItem.SHARE
+import app.pbbls.android.features.path.DetailMenuItem.WHO_CAN_SEE
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -13,26 +14,26 @@ class DetailMenuTest {
     @Test
     fun pebble() {
         assertEquals(
-            listOf(EDIT_MOMENT, EDIT_PEBBLE, CHANGE_CARD, DELETE),
+            listOf(WHO_CAN_SEE, EDIT_MOMENT, EDIT_PEBBLE, CHANGE_CARD, DELETE),
             DetailMenu.items(hasPebble = true, canShare = false),
         )
     }
 
     @Test
     fun bare() {
-        assertEquals(listOf(EDIT_MOMENT, DELETE), DetailMenu.items(hasPebble = false, canShare = false))
+        assertEquals(listOf(WHO_CAN_SEE, EDIT_MOMENT, DELETE), DetailMenu.items(hasPebble = false, canShare = false))
     }
 
     @Test
-    fun publicPebbleSharesFirst() {
+    fun publicMomentSharesFirst() {
         assertEquals(
-            listOf(SHARE, EDIT_MOMENT, EDIT_PEBBLE, CHANGE_CARD, DELETE),
+            listOf(SHARE, WHO_CAN_SEE, EDIT_MOMENT, EDIT_PEBBLE, CHANGE_CARD, DELETE),
             DetailMenu.items(hasPebble = true, canShare = true),
         )
     }
 
     @Test
-    fun privatePebbleHasNoShare() {
+    fun anyOtherMomentHasNoShare() {
         assertEquals(false, SHARE in DetailMenu.items(hasPebble = true, canShare = false))
     }
 }

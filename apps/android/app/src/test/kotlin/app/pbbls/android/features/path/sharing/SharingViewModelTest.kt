@@ -1,0 +1,215 @@
+package app.pbbls.android.features.path.sharing
+
+import app.pbbls.android.R
+import app.pbbls.android.core.model.MomentAudience
+import app.pbbls.android.core.model.MomentSharing
+import app.pbbls.android.core.model.MomentSnap
+import app.pbbls.android.testing.FakeConnectionsService
+import app.pbbls.android.testing.FakeMomentReadService
+import app.pbbls.android.testing.FakeMomentWriteService
+import app.pbbls.android.testing.FakeProfileService
+import app.pbbls.android.testing.MainDispatcherRule
+import app.pbbls.android.testing.UiFixtures
+import app.pbbls.android.testing.connection
+import app.pbbls.android.testing.fakeSharing
+import app.pbbls.android.testing.postgrestException
+import app.pbbls.android.testing.recordEffects
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import java.io.IOException
+
+/** iOS `SharingModelTests`: the choice, what Save needs, and what each failure says. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class SharingViewModelTest {
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private val connections = FakeConnectionsService(connections = listOf(connection("c-1", "Léa"), connection("c-2", "Tom")))
+    private val profiles = FakeProfileService()
+    private val reads = FakeMomentReadService()
+    private val writes = FakeMomentWriteService()
+    private val vm by lazy { fakeSharing(connections, profiles, reads, writes) }
+
+    private val photo = listOf(MomentSnap("snap-1", "user-1/snap-1", 0))
+    private val sheet get() = vm.sheet.value!!
+
+    private fun detail(
+        sharing: MomentSharing = MomentSharing.ONLY_ME,
+        hasPhoto: Boolean = true,
+        name: String? = "Swim",
+    ) = UiFixtures.momentDetail(name = name, snaps = if (hasPhoto) photo else emptyList(), sharing = sharing)
+
+    @Test
+    fun `the first photo answer is asked, saved with the choice, and kept`() =
+        runTest {
+            vm.open(detail(), SharingPage.CHOICES)
+            advanceUntilIdle()
+            assertFalse("nothing changed", sheet.canSave)
+
+            vm.choose(MomentAudience.CONNECTIONS)
+            assertTrue(sheet.asksPhoto)
+            assertFalse("the photo question is open", sheet.canSave)
+            vm.answerPhoto(true)
+            assertTrue(sheet.canSave)
+
+            val effects = recordEffects(vm.effects)
+            vm.save()
+            advanceUntilIdle()
+            effects.stop()
+
+            val saved = MomentSharing.of(MomentAudience.CONNECTIONS, photosShared = true)
+            assertEquals(listOf("moment-1" to saved), writes.audiences)
+            assertEquals(listOf(true), profiles.setUsualPhotoAnswerCalls)
+            assertNull(vm.sheet.value)
+            assertTrue(SharingEffect.Saved("moment-1", saved) in effects.values)
+        }
+
+    @Test
+    fun `the usual answer is preselected, and another one here leaves it alone`() =
+        runTest {
+            profiles.usualPhotoAnswer = true
+            vm.open(detail(), SharingPage.CHOICES)
+            advanceUntilIdle()
+            vm.choose(MomentAudience.CONNECTIONS)
+            assertTrue(sheet.canSave)
+            vm.answerPhoto(false)
+            vm.save()
+            advanceUntilIdle()
+            assertEquals(
+                false,
+                writes.audiences
+                    .single()
+                    .second.photosShared,
+            )
+            assertTrue(profiles.setUsualPhotoAnswerCalls.isEmpty())
+        }
+
+    @Test
+    fun `some people opens the list and needs someone`() =
+        runTest {
+            vm.open(detail(hasPhoto = false), SharingPage.CHOICES)
+            advanceUntilIdle()
+            vm.choose(MomentAudience.PEOPLE)
+            assertEquals(SharingPage.PEOPLE, sheet.page)
+            assertTrue(sheet.needsPeople)
+            assertFalse(sheet.canSave)
+            vm.toggle("c-2")
+            vm.back()
+            assertEquals(SharingPage.CHOICES, sheet.page)
+            assertTrue(sheet.canSave)
+            vm.save()
+            advanceUntilIdle()
+            assertEquals(MomentSharing.of(MomentAudience.PEOPLE, setOf("c-2")), writes.audiences.single().second)
+        }
+
+    @Test
+    fun `someone removed since leaves the choice when the list loads`() =
+        runTest {
+            vm.open(detail(MomentSharing.of(MomentAudience.PEOPLE, setOf("c-1", "c-gone"))), SharingPage.PARTS)
+            advanceUntilIdle()
+            assertEquals(setOf("c-1"), sheet.selectedIds)
+            assertEquals(PeoplePhase.LOADED, sheet.people)
+        }
+
+    @Test
+    fun `a person gone during the save is said, and the list is read again`() =
+        runTest {
+            vm.open(detail(hasPhoto = false), SharingPage.CHOICES)
+            advanceUntilIdle()
+            vm.choose(MomentAudience.PEOPLE)
+            vm.toggle("c-1")
+            vm.toggle("c-2")
+            connections.connections = listOf(connection("c-1", "Léa"))
+            writes.failOnAudience = postgrestException("connection_not_found", sqlState = "P0002")
+            vm.save()
+            advanceUntilIdle()
+            assertEquals(R.string.sharing_error_person_gone, sheet.errorRes)
+            assertEquals(setOf("c-1"), sheet.selectedIds)
+            assertFalse(sheet.isSaving)
+        }
+
+    @Test
+    fun `offline keeps the choice, says so, and Save tries again`() =
+        runTest {
+            vm.open(detail(hasPhoto = false), SharingPage.CHOICES)
+            advanceUntilIdle()
+            vm.choose(MomentAudience.PUBLIC)
+            writes.failOnAudience = IOException("offline")
+            vm.save()
+            advanceUntilIdle()
+            assertEquals(R.string.sharing_error, sheet.errorRes)
+            assertEquals(MomentAudience.PUBLIC, sheet.level)
+            vm.save()
+            advanceUntilIdle()
+            assertEquals(1, writes.audiences.size)
+            assertNull(vm.sheet.value)
+        }
+
+    @Test
+    fun `nothing closes or changes the sheet while the save runs`() =
+        runTest {
+            vm.open(detail(hasPhoto = false), SharingPage.CHOICES)
+            advanceUntilIdle()
+            vm.choose(MomentAudience.PUBLIC)
+            val gate = CompletableDeferred<Unit>()
+            writes.gate = gate
+            vm.save()
+            advanceUntilIdle()
+            vm.close()
+            vm.back()
+            vm.choose(MomentAudience.SECRET)
+            assertNotNull(vm.sheet.value)
+            assertEquals(MomentAudience.PUBLIC, sheet.level)
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertNull(vm.sheet.value)
+        }
+
+    @Test
+    fun `a photo-only moment with its photo private would show nothing`() =
+        runTest {
+            vm.open(detail(name = null), SharingPage.CHOICES)
+            advanceUntilIdle()
+            vm.choose(MomentAudience.CONNECTIONS)
+            assertFalse("the question is still open", sheet.showsNothing)
+            vm.answerPhoto(false)
+            assertTrue(sheet.showsNothing)
+            vm.answerPhoto(true)
+            assertFalse(sheet.showsNothing)
+        }
+
+    @Test
+    fun `a moment that cannot be read opens no sheet`() =
+        runTest {
+            reads.failNext = IOException("offline")
+            val effects = recordEffects(vm.effects)
+            vm.open("moment-1", SharingPage.CHOICES)
+            advanceUntilIdle()
+            effects.stop()
+            assertNull(vm.sheet.value)
+            assertTrue(SharingEffect.Unavailable in effects.values)
+        }
+
+    @Test
+    fun `the row reads the names once, and only for named people`() =
+        runTest {
+            vm.nameRow(MomentSharing.of(MomentAudience.CONNECTIONS))
+            advanceUntilIdle()
+            assertEquals(0, connections.listCount)
+            val people = MomentSharing.of(MomentAudience.PEOPLE, setOf("c-1"))
+            vm.nameRow(people)
+            advanceUntilIdle()
+            vm.nameRow(people)
+            advanceUntilIdle()
+            assertEquals(1, connections.listCount)
+        }
+}

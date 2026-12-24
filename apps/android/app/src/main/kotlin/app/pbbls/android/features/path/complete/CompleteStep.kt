@@ -7,7 +7,7 @@ import app.pbbls.android.R
  * The Complete flow (record-flow D1, D10), in order: a valence, an emotion, then Life, where domains,
  * people and the button that makes the pebble share one page. Valence before emotion keeps the
  * emotion categories ordered by the valence just chosen. No glyph step: the glyph is derived.
- * Collection and visibility are not steps any more: they are what the end screen lets you add.
+ * Collection and audience are not steps any more: they are what the end screen lets you add.
  */
 enum class CompleteStep(
     @StringRes val titleRes: Int,

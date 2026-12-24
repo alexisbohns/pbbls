@@ -1,5 +1,6 @@
 package app.pbbls.android.core.model
 
+import app.pbbls.android.core.data.momentAudienceParams
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -143,11 +144,10 @@ class MomentPayloadEncodingTest {
                 domainIds = listOf("d-1", "d-2"),
                 soulIds = listOf("s-1", "s-2"),
                 collectionId = null,
-                visibility = Visibility.PRIVATE,
             )
         val expected =
             """
-            {"moment_id":"m-1","emotion_id":"e-1","intensity":3,"positiveness":-1,"visibility":"private",
+            {"moment_id":"m-1","emotion_id":"e-1","intensity":3,"positiveness":-1,
              "domain_ids":["d-1","d-2"],"soul_ids":["s-1","s-2"],"collection_ids":[]}
             """.trimIndent()
         assertEquals(
@@ -157,7 +157,7 @@ class MomentPayloadEncodingTest {
     }
 
     @Test
-    fun `from and edit never send a skin`() {
+    fun `from and edit never send a skin, nor who can see the moment`() {
         val answers =
             PebbleAnswers(
                 valence = Valence.LOWLIGHT_LARGE,
@@ -165,11 +165,10 @@ class MomentPayloadEncodingTest {
                 domainIds = listOf("d-1"),
                 soulIds = emptyList(),
                 collectionId = null,
-                visibility = Visibility.PRIVATE,
             )
         val create = MomentWireJson.encodeToString(PebbleCompletePayload.serializer(), PebbleCompletePayload.from("m-1", answers))
         val edit = MomentWireJson.encodeToString(PebbleCompletePayload.serializer(), PebbleCompletePayload.edit("m-1", draft))
-        for (body in listOf(create, edit)) assertFalse(body, body.contains("\"skin\""))
+        for (body in listOf(create, edit)) assertFalse(body, body.contains("\"skin\"") || body.contains("visibility"))
     }
 
     private val draft =
@@ -178,7 +177,6 @@ class MomentPayloadEncodingTest {
             valence = Valence.LOWLIGHT_LARGE,
             domainId = "d-1",
             collectionId = "c-1",
-            visibility = Visibility.PRIVATE,
             prefillDomainId = "d-1",
             prefillCollectionId = "c-1",
             prefilled = true,
@@ -189,7 +187,7 @@ class MomentPayloadEncodingTest {
     @Test
     fun `an edit that left domains and collection alone omits both keys`() {
         assertEquals(
-            """{"moment_id":"m","emotion_id":"e-1","intensity":3,"positiveness":-1,"visibility":"private","soul_ids":[]}""",
+            """{"moment_id":"m","emotion_id":"e-1","intensity":3,"positiveness":-1,"soul_ids":[]}""",
             wire(PebbleCompletePayload.edit("m", draft)),
         )
     }
@@ -197,16 +195,8 @@ class MomentPayloadEncodingTest {
     @Test
     fun `an edit that changed the domain replaces the set with the pick`() {
         assertEquals(
-            """{"moment_id":"m","emotion_id":"e-1","intensity":3,"positiveness":-1,"visibility":"private","domain_ids":["d9"],"soul_ids":[]}""",
+            """{"moment_id":"m","emotion_id":"e-1","intensity":3,"positiveness":-1,"domain_ids":["d9"],"soul_ids":[]}""",
             wire(PebbleCompletePayload.edit("m", draft.copy(domainId = "d9"))),
-        )
-    }
-
-    @Test
-    fun `an end-screen visibility edit sends only that key`() {
-        assertEquals(
-            """{"moment_id":"m","visibility":"private"}""",
-            wire(PebbleCompletePayload(momentId = "m", visibility = Visibility.PRIVATE)),
         )
     }
 
@@ -226,5 +216,18 @@ class MomentPayloadEncodingTest {
         val fresh = PebbleCompletePayload.edit("m", draft.copy(prefilled = false, prefillDomainId = null, prefillCollectionId = null))
         assertEquals(listOf("d-1"), fresh.domainIds)
         assertEquals(listOf("c-1"), fresh.collectionIds)
+    }
+
+    @Test
+    fun `set_moment_audience names people at that level only, and carries the photo answer`() {
+        val people = MomentSharing.of(MomentAudience.PEOPLE, setOf("c-2", "c-1"), photosShared = true)
+        assertEquals(
+            Json.parseToJsonElement("""{"p_moment_id":"m","p_audience":"people","p_connection_ids":["c-1","c-2"],"p_share_photos":true}"""),
+            momentAudienceParams("m", people),
+        )
+        assertEquals(
+            Json.parseToJsonElement("""{"p_moment_id":"m","p_audience":"public","p_share_photos":false}"""),
+            momentAudienceParams("m", MomentSharing.of(MomentAudience.PUBLIC, setOf("c-1"), photosShared = true)),
+        )
     }
 }

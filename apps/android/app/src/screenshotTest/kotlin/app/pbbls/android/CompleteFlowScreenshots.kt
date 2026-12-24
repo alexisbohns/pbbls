@@ -31,7 +31,6 @@ import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.PebbleGlyph
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.Valence
-import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.features.path.complete.CompleteFlowContent
 import app.pbbls.android.features.path.complete.CompleteFlowModel
 import app.pbbls.android.features.path.complete.CompleteFlowState
@@ -152,7 +151,6 @@ private val answered =
         domainIds = listOf("d-health"),
         soulIds = listOf("s1"),
         collectionId = null,
-        visibility = Visibility.SECRET,
     )
 
 private val lifeAnswered = answered.copy(domainIds = listOf("d-health", "d-family"), soulIds = listOf("s1"))
@@ -437,7 +435,7 @@ fun Complete_RicherNoCollections() {
 @Composable
 fun Complete_RicherWordsDone() {
     RicherPreview(
-        answers = answered.copy(collectionId = "c-wins", visibility = Visibility.PUBLIC),
+        answers = answered.copy(collectionId = "c-wins"),
         hasWords = true,
         karma = null,
         momentName = null,

@@ -80,6 +80,18 @@ sealed interface HealthConsentStatus {
     data object Unavailable : HealthConsentStatus
 }
 
+/**
+ * "Share photos with the moment" (#1849 A8), saved as it is switched. It preselects new choices only and never touches a
+ * moment already shared. Never asked reads as off.
+ *
+ * @property isEnabled false until the answer is read: an unreadable one keeps the switch off limits rather than wrong.
+ */
+data class PhotoSharingSetting(
+    val isOn: Boolean = false,
+    val isEnabled: Boolean = false,
+    val didFail: Boolean = false,
+)
+
 /** "Sign out of all devices": ask, run, or report that the server never heard. */
 enum class SignOutEverywhereState { IDLE, CONFIRMING, WORKING, FAILED }
 
@@ -98,6 +110,8 @@ data class SettingsUiState(
     val isLoading: Boolean = true,
     /** Set when that fetch fails — the screen shows this instead of an empty form. */
     @StringRes val loadErrorRes: Int? = null,
+    /** The usual answer to "share the photo too" (#1852). */
+    val photoSharing: PhotoSharingSetting = PhotoSharingSetting(),
     /** The admin-edited links (#1489): the kept or built-in list, then the fresh one. */
     val links: List<SettingsLink> = emptyList(),
 ) {
@@ -279,6 +293,36 @@ class SettingsViewModel
             load()
             loadHealthConsent()
             loadLinks()
+            loadPhotoSharing()
+        }
+
+        private fun loadPhotoSharing() {
+            viewModelScope.launch {
+                runCatchingCancellable { profileService.usualPhotoAnswer() }
+                    .onSuccess { answer ->
+                        _uiState.update { it.copy(photoSharing = PhotoSharingSetting(isOn = answer == true, isEnabled = true)) }
+                    }.onFailure { Log.e(TAG, "usual photo answer read failed", it) }
+            }
+        }
+
+        fun onPhotoSharingChange(value: Boolean) {
+            val before = _uiState.value.photoSharing
+            if (!before.isEnabled) return
+            _uiState.update { it.copy(photoSharing = PhotoSharingSetting(isOn = value, isEnabled = false)) }
+            viewModelScope.launch {
+                withContext(NonCancellable) {
+                    val saved =
+                        runCatchingCancellable { profileService.setUsualPhotoAnswer(value) }
+                            .onFailure { Log.e(TAG, "usual photo answer write failed", it) }
+                            .isSuccess
+                    _uiState.update {
+                        it.copy(
+                            photoSharing =
+                                PhotoSharingSetting(isOn = if (saved) value else before.isOn, isEnabled = true, didFail = !saved),
+                        )
+                    }
+                }
+            }
         }
 
         /**

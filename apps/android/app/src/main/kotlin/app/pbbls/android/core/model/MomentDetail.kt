@@ -24,8 +24,28 @@ data class MomentDetail(
     val pebble: MomentPebble? = null,
     /** The moment's voice (M71), null when it has none; an explicit null and a missing key read the same. */
     val voice: VoiceNote? = null,
+    /** `moments.audience`, raw: an audience this build does not know still decodes. Read [sharing]. */
+    val audience: String? = null,
+    @SerialName("audience_connection_ids")
+    val audienceConnectionIds: List<String>? = null,
+    @SerialName("photos_shared")
+    val photosShared: Boolean? = null,
 ) {
     val sortedSnaps: List<MomentSnap> get() = snaps.sortedBy { it.sortOrder }
+
+    /**
+     * Who can read the moment. Null on a payload without the columns and on an audience this build does not know:
+     * the page then says nothing rather than understate it.
+     */
+    val sharing: MomentSharing?
+        get() =
+            MomentAudience.fromWire(audience)?.let {
+                MomentSharing.of(it, audienceConnectionIds.orEmpty().toSet(), photosShared == true)
+            }
+
+    /** [sharing] as just saved, before a reload brings it back. */
+    fun withSharing(sharing: MomentSharing): MomentDetail =
+        copy(audience = sharing.level.wire, audienceConnectionIds = sharing.connectionIds.toList(), photosShared = sharing.photosShared)
 
     /** The moment has words of its own: a description that is more than blanks. */
     val hasWords: Boolean get() = !description.isNullOrBlank()
