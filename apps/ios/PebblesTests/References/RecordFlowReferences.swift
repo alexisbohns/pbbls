@@ -204,7 +204,7 @@ extension References {
             return host(height: height) {
                 CompleteRicherStep(
                     momentId: uuid(21), name: "Coffee with Léa", happenedAt: happenedAt,
-                    result: CompletionResult(pebbleId: uuid(22), karmaDelta: 3, glyph: glyph),
+                    result: CompletionResult(pebbleId: uuid(22), karmaDelta: 3, glyph: glyph, sharing: .onlyMe),
                     draft: draft, hasWords: false, onExit: {}, onRecordAnother: {}, onEdited: {},
                     scrolls: false, frozen: frozen
                 )

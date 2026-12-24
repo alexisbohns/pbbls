@@ -19,7 +19,7 @@ struct CompletePebblePayloadEncodingTests {
         #expect(json["moment_id"] as? String == "0b7c3f5e-2d41-4a8e-9f6b-1c2d3e4f5a6b")
     }
 
-    @Test("a full completion, lowercase ids, visibility raw value")
+    @Test("a full completion, lowercase ids, never who can see it (#1849)")
     func full() throws {
         let emotion = UUID(uuidString: "22222222-2222-4222-8222-222222222222")!
         let domain = UUID(uuidString: "33333333-3333-4333-8333-333333333333")!
@@ -27,7 +27,6 @@ struct CompletePebblePayloadEncodingTests {
         payload.emotionId = emotion
         payload.intensity = 2
         payload.positiveness = 1
-        payload.visibility = .private
         payload.domainIds = [domain]
         payload.soulIds = []
         payload.collectionIds = []
@@ -35,7 +34,7 @@ struct CompletePebblePayloadEncodingTests {
         #expect(json["emotion_id"] as? String == "22222222-2222-4222-8222-222222222222")
         #expect(json["intensity"] as? Int == 2)
         #expect(json["positiveness"] as? Int == 1)
-        #expect(json["visibility"] as? String == "private")
+        #expect(json["visibility"] == nil)
         #expect(json["domain_ids"] as? [String] == ["33333333-3333-4333-8333-333333333333"])
         #expect((json["soul_ids"] as? [String])?.isEmpty == true)
         #expect((json["collection_ids"] as? [String])?.isEmpty == true)
@@ -56,7 +55,7 @@ struct CompletePebblePayloadEncodingTests {
         var payload = try #require(CompletePebblePayload(momentId: momentId, draft: completedDraft()))
         payload.skin = "old-print"
         let json = try object(payload)
-        #expect(Set(json.keys) == ["moment_id", "emotion_id", "intensity", "positiveness", "visibility",
+        #expect(Set(json.keys) == ["moment_id", "emotion_id", "intensity", "positiveness",
                                    "domain_ids", "soul_ids", "collection_ids", "skin"])
         #expect(json["skin"] as? String == "old-print")
     }

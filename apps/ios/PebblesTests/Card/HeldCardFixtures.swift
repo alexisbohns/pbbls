@@ -58,6 +58,11 @@ enum HeldCardFixtures {
         "44444444-4444-4444-8444-444444444401": [GlyphStroke(d: "M 40,40 L 160,160", width: 6)]
     ]
 
+    /// The page's sharing row, with no tap.
+    static func sharing(_ detail: MomentDetail) -> SharingLine? {
+        detail.sharing.map { SharingLine(label: $0.summary(connections: []), level: $0.level) }
+    }
+
     private static func decode(_ json: String) -> MomentDetail {
         do {
             return try JSONDecoder().decode(MomentDetail.self, from: Data(json.utf8))
@@ -100,6 +105,8 @@ enum HeldCardFixtures {
           "created_at": "2026-10-08T19:10:00+00:00", "updated_at": "2026-10-08T19:10:00+00:00",
           "snaps": \(snaps),
           "voice": \(voice ? voiceJSON : "null"),
+          "audience": "\(visibility == "private" ? "connections" : visibility)", "audience_connection_ids": [],
+          "photos_shared": false,
           "pebble": {
             "id": "\(id)", "intensity": \(intensity), "positiveness": \(positiveness), "visibility": "\(visibility)",
             "emotion": {"id": "22222222-2222-4222-8222-222222222222", "slug": "\(emotion.slug)",
@@ -211,7 +218,7 @@ enum HeldCardFixtures {
       "happened_at": "2026-10-11T07:40:00+00:00", "hidden_at": null,
       "created_at": "2026-10-11T07:41:00+00:00", "updated_at": "2026-10-11T07:41:00+00:00",
       "snaps": [{"id": "b2c3d4e5-f6a7-4890-9bcd-ef0123456701", "storage_path": "\(fountain)", "sort_order": 0}],
-      "pebble": null
+      "pebble": null, "audience": "secret", "audience_connection_ids": [], "photos_shared": false
     }
     """)
 
@@ -233,7 +240,8 @@ enum HeldCardFixtures {
         "souls": [{"id": "44444444-4444-4444-8444-444444444402", "name": "Elio"}],
         "domains": [{"id": "33333333-3333-4333-8333-333333333302", "slug": "amis", "name": "Friends"}],
         "collections": []
-      }
+      },
+      "audience": "connections", "audience_connection_ids": [], "photos_shared": true
     }
     """)
 
@@ -244,7 +252,7 @@ enum HeldCardFixtures {
       "name": "Sunday market", "description": "Elio wanted the yellow tomatoes.",
       "happened_at": "2026-10-11T07:40:00+00:00", "hidden_at": null,
       "created_at": "2026-10-11T07:41:00+00:00", "updated_at": "2026-10-11T07:41:00+00:00",
-      "snaps": [], "pebble": null
+      "snaps": [], "pebble": null, "audience": "secret", "audience_connection_ids": [], "photos_shared": false
     }
     """)
 
@@ -255,7 +263,8 @@ enum HeldCardFixtures {
       "name": null, "description": null,
       "happened_at": "2026-10-11T07:40:00+00:00", "hidden_at": null,
       "created_at": "2026-10-11T07:41:00+00:00", "updated_at": "2026-10-11T07:41:00+00:00",
-      "snaps": [], "voice": \(voiceJSON), "pebble": null
+      "snaps": [], "voice": \(voiceJSON), "pebble": null,
+      "audience": "secret", "audience_connection_ids": [], "photos_shared": false
     }
     """)
     // MARK: - The pebble block (part 2)

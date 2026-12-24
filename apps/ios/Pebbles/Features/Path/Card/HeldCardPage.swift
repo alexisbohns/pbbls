@@ -26,6 +26,7 @@ struct HeldCardPage: View {
     @Environment(MomentsRevision.self) private var revision
     @Environment(HeldCardHostModel.self) private var host
     @Environment(SnapAspectCache.self) private var aspects
+    @Environment(ConnectionsService.self) private var connections
 
     /// The card the seed can draw before the load; nil without a seed.
     private let seededDetail: MomentDetail?
@@ -41,7 +42,11 @@ struct HeldCardPage: View {
     /// the pebble stage goes, never per body (it is a file read).
     @State private var hasCompleteDraft = false
     @State private var pendingDeletion: MomentDeleteTarget?
-    /// The public pebble's link while the share sheet is up (the ⋯ menu's Share).
+    /// The sharing sheet's model while it is up (the row and the ⋯ menu).
+    @State private var choosingAudience: SharingModel?
+    /// The caller's connections, read when the moment is shared with named people.
+    @State private var knownConnections: [Connection] = []
+    /// The public moment's link while the share sheet is up (the ⋯ menu's Share).
     @State private var sharing: SharedLink?
     /// The moment's voice player (#1728): the page owns it so every way out can stop it.
     @State private var voicePlayback = VoicePlayback()
@@ -103,10 +108,17 @@ struct HeldCardPage: View {
             guard let path = shownDetail?.snaps.first?.storagePath else { return }
             await aspects.probe(path)
         }
+        .task(id: model.detail?.sharing) {
+            guard model.detail?.sharing?.level == .people else { return }
+            knownConnections = await connections.refreshIgnoringFailure()
+        }
+        .sheet(item: $choosingAudience) { model in
+            SharingSheet(model: model, opening: .parts) { _, _ in saved() }
+        }
         .modifier(VoicePlaybackStops(
             playback: voicePlayback, voiceId: model.detail?.voice?.id,
             isLeaving: isPresentingEditMoment || isPresentingEditPebble || isPresentingComplete
-                || cardChoice != nil || pendingDeletion != nil || sharing != nil,
+                || cardChoice != nil || pendingDeletion != nil || sharing != nil || choosingAudience != nil,
             replace: { voicePlayback = VoicePlayback() }))
         .interactiveDismissDisabled(model.isDeleting)
         .sheet(isPresented: $isPresentingEditPebble) {
@@ -239,12 +251,12 @@ struct HeldCardPage: View {
         }
     }
 
-    /// What the page prints below the card: the sharing row, the note, the voice, the
+    /// What the page prints below the card: the note, who can see it, the voice, the
     /// collections, then the pebble block.
     private func blocks(_ detail: MomentDetail, _ pebble: MomentDetail.Pebble) -> some View {
         HeldCardPageBlocks(detail: detail, pebble: pebble, voicePlayback: voicePlayback,
                            pageWidth: pageWidth, awaitingDetail: model.detail == nil, domains: refs.domains,
-                           collectionGlyphs: collectionGlyphs, focus: $focus)
+                           collectionGlyphs: collectionGlyphs, sharing: sharingLine(detail), focus: $focus)
     }
 
     /// The card; `markLanding` below 1 only under the print, which it neither flies in nor focuses.
@@ -259,6 +271,7 @@ struct HeldCardPage: View {
             .animation(.easeOut(duration: 0.25), value: model.detail != nil)
             .modifier(FlightRaster(on: host.phase == .opening && host.flies))
             .modifier(Flying(host: host, onRest: onRest, active: !printing))
+            .modifier(PhotoLock(on: !printing && photoStaysPrivate(detail)))
             .frame(maxWidth: .infinity)
     }
 
@@ -306,15 +319,16 @@ struct HeldCardPage: View {
 
     // MARK: - Data the card reads
 
-    /// Shares the pebble, whose id differs from the moment's; public pebbles only.
+    /// A public moment's link: its pebble's id when it has one, as links already sent, else its own.
     private var shareURL: URL? {
-        guard let pebble = model.detail?.pebble, pebble.visibility == .public else { return nil }
-        return SharedPebbleLink.url(for: pebble.id)
+        guard let detail = model.detail, detail.sharing?.level == .public else { return nil }
+        return SharedPebbleLink.url(for: detail.pebble?.id ?? detail.id)
     }
 
     private var menuItems: [PebblesMenuItem] {
         HeldCardMenu.items(hasPebble: model.detail?.pebble != nil,
                            shareURL: shareURL, share: { sharing = SharedLink(url: $0) },
+                           whoCanSee: openAudience,
                            editMoment: { isPresentingEditMoment = true },
                            editPebble: { isPresentingEditPebble = true },
                            changeCard: openCardChoice,
@@ -402,6 +416,37 @@ private struct Flying: ViewModifier {
     }
 }
 
+/// A small lock on the corner of a shared moment's card when its photo is not
+/// shared: the photo sits above the sharing row with what is. It fades with the
+/// top bar and never flies; VoiceOver hears it on the row.
+private struct PhotoLock: ViewModifier {
+    let on: Bool
+
+    @Environment(HeldCardHostModel.self) private var host
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .topTrailing) {
+            if on {
+                PhotoLockBadge()
+                    .padding(Spacing.sm)
+                    .opacity(host.chrome)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+struct PhotoLockBadge: View {
+    var body: some View {
+        Image(systemName: "lock.fill")
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(Color.pebbles.onSurface)
+            .frame(width: 28, height: 28)
+            .background(Circle().fill(Color.pebbles.surface.opacity(0.9)))
+    }
+}
+
 /// While the open flies, the card is one Metal texture (`drawingGroup`), so the
 /// shell's blurred shadows are not re-rendered on every frame of the scale; at
 /// rest it draws as layers again. The toggle rebuilds the card's subtree once,
@@ -445,14 +490,15 @@ extension HeldCardPage {
                        isCompleteDisabled: model.detail == nil || model.completion != nil || printStart != nil,
                        hasDraft: hasCompleteDraft,
                        onAddWords: detail.description?.isEmpty == false ? nil : { isPresentingEditMoment = true },
-                       voicePlayback: voicePlayback)
+                       voicePlayback: voicePlayback, sharing: sharingLine(detail))
     }
 
     /// The bare page's blocks alone, under the print's swap.
     fileprivate func bareBlocks(_ detail: MomentDetail) -> some View {
         BareMomentBlocks(detail: detail, width: CardLayout.cardWidth(available: pageWidth), onComplete: {},
                          isCompleteDisabled: true, hasDraft: hasCompleteDraft,
-                         onAddWords: detail.description?.isEmpty == false ? nil : {}, voicePlayback: voicePlayback)
+                         onAddWords: detail.description?.isEmpty == false ? nil : {}, voicePlayback: voicePlayback,
+                         sharing: sharingLine(detail))
     }
 
     /// The bare moment's object: `CardRecto` with no pebble, at the card's
@@ -469,10 +515,32 @@ extension HeldCardPage {
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { objectFrame = $0 }
                 .modifier(FlightRaster(on: host.phase == .opening && host.flies))
                 .modifier(Flying(host: host, onRest: onRest))
+                .modifier(PhotoLock(on: photoStaysPrivate(detail)))
                 .frame(maxWidth: .infinity)
         } else {
             recto.frame(maxWidth: .infinity)
         }
+    }
+
+    // MARK: - Who can see it (#1851)
+
+    /// The page's row. Its tap waits for the loaded moment, and for the print to end.
+    fileprivate func sharingLine(_ detail: MomentDetail) -> SharingLine? {
+        guard let sharing = detail.sharing else { return nil }
+        let isIdle = model.detail != nil && model.completion == nil && printStart == nil
+        return SharingLine(label: sharing.summary(connections: knownConnections), level: sharing.level,
+                           photoStaysPrivate: photoStaysPrivate(detail), onTap: isIdle ? openAudience : nil)
+    }
+
+    fileprivate func photoStaysPrivate(_ detail: MomentDetail) -> Bool {
+        guard let sharing = detail.sharing else { return false }
+        return sharing.isShared && !sharing.photosShared && !detail.snaps.isEmpty
+    }
+
+    fileprivate func openAudience() {
+        guard let detail = model.detail else { return }
+        choosingAudience = SharingModel(detail: detail,
+                                        store: SharingStore(supabase: supabase, connections: connections))
     }
 
     // MARK: - Change card (moment objects Decisions 6 and 12)

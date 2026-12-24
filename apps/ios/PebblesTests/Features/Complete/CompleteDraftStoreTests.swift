@@ -23,7 +23,6 @@ struct CompleteDraftStoreTests {
         draft.emotionId = UUID()
         draft.domainIds = [UUID(), UUID()]
         draft.soulIds = [UUID()]
-        draft.visibility = .private
         return draft
     }
 
@@ -71,7 +70,7 @@ struct CompleteDraftStoreTests {
         let data = try Data(contentsOf: file(dir, moment))
         let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(Set(json.keys) == [
-            "owner_id", "moment_id", "intensity", "positiveness", "emotion_id", "domain_ids", "soul_ids", "visibility"
+            "owner_id", "moment_id", "intensity", "positiveness", "emotion_id", "domain_ids", "soul_ids"
         ])
     }
 

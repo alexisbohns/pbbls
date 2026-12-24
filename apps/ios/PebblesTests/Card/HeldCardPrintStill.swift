@@ -26,13 +26,14 @@ struct HeldCardPrintStill: View {
                           sealed: sealed(pebble, width: width, ratio: ratio, t: t),
                           bareBlocks: BareMomentBlocks(detail: bare, width: width, onComplete: {},
                                                        isCompleteDisabled: true, hasDraft: hasDraft,
-                                                       voicePlayback: voicePlayback)
+                                                       voicePlayback: voicePlayback,
+                                                       sharing: HeldCardFixtures.sharing(bare))
                               .frame(width: width).frame(maxWidth: .infinity),
                           pebbleBlocks: pebbleBlocks(pebble).frame(width: width).frame(maxWidth: .infinity))
             } else {
                 BareMomentPage(detail: bare, object: object, width: width, onComplete: {}, hasDraft: hasDraft,
                                onAddWords: bare.description?.isEmpty == false ? nil : {},
-                               voicePlayback: voicePlayback)
+                               voicePlayback: voicePlayback, sharing: HeldCardFixtures.sharing(bare))
             }
         }
         .padding(.vertical, 24)
@@ -54,7 +55,7 @@ struct HeldCardPrintStill: View {
         return VStack(spacing: CardLayout.blocksGap) {
             MomentPageBlocks(
                 words: HeldCardFixtures.f4Sealed.description,
-                hasVoice: false, visibility: pebble.visibility,
+                hasVoice: false, sharing: HeldCardFixtures.sharing(HeldCardFixtures.f4Sealed),
                 collections: pebble.collections,
                 collectionGlyphs: HeldCardFixtures.collectionGlyphs
             ) { EmptyView() }

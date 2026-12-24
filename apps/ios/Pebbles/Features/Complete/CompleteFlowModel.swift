@@ -10,6 +10,9 @@ struct CompletionResult: Equatable {
     /// sent, or the skin the pebble already had. A `var` with a nil default,
     /// so the memberwise initialiser keeps its three-argument form.
     var skin: String?
+    /// Who can read the moment, as read before the write; completing it changes
+    /// nothing there. Nil when it could not be read.
+    var sharing: MomentSharing?
 }
 
 /// The Complete flow's state machine. Views own no flow state: a tap that
@@ -128,11 +131,6 @@ final class CompleteFlowModel {
     func setSouls(_ ids: [UUID]) {
         guard ids != draft.soulIds else { return }
         draft.soulIds = ids
-    }
-
-    func select(visibility: Visibility) {
-        haptic(.selection)
-        draft.visibility = visibility
     }
 
     // MARK: Autosave and restore (A3)

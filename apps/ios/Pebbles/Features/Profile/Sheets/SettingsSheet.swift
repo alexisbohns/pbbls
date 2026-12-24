@@ -143,6 +143,7 @@ struct SettingsSheet: View {
                             .pebblesListRow(position: .only)
                     }
                 }
+                PhotoSharingSettingsSection()
                 homeSection
                 pathSection
                 hapticsSection

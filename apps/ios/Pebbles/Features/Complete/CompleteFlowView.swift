@@ -282,7 +282,8 @@ struct CompleteFlowView: View {
             if let owner = supabase.session?.user.id {
                 RecentDomains().record(model.draft.domainIds, owner: owner)
             }
-            let result = CompletionResult(pebbleId: pebbleId, karmaDelta: karmaDelta, glyph: resolved, skin: skin)
+            let result = CompletionResult(pebbleId: pebbleId, karmaDelta: karmaDelta, glyph: resolved, skin: skin,
+                                          sharing: before.sharing)
             model.succeed(with: result, cardChoice: cardChoice(result: result, service: service), quiet: quiet)
             onCompleted(momentId)
         } catch {
@@ -294,16 +295,26 @@ struct CompleteFlowView: View {
         }
     }
 
-    /// The moment's pebble before the write: its karma total (0 when there is
+    private struct BeforeWrite {
+        let karma: Int?
+        let existing: CompleteSkin.Existing
+        let sharing: MomentSharing?
+    }
+
+    /// The moment before the write: who can read it, and its pebble's karma total (0 when there is
     /// none, nil when it can't be read, R13: show nothing rather than a wrong
     /// number) and its stored skin, so the first call keeps a skin already chosen.
-    private func readBeforeWrite(_ service: MomentsService) async -> (karma: Int?, existing: CompleteSkin.Existing) {
+    private func readBeforeWrite(_ service: MomentsService) async -> BeforeWrite {
         do {
-            guard let pebble = try await service.moment(id: momentId).pebble else { return (0, .none) }
-            return (await karmaTotal(service, refId: pebble.id), .pebble(skin: pebble.skin))
+            let moment = try await service.moment(id: momentId)
+            guard let pebble = moment.pebble else {
+                return BeforeWrite(karma: 0, existing: .none, sharing: moment.sharing)
+            }
+            return BeforeWrite(karma: await karmaTotal(service, refId: pebble.id),
+                               existing: .pebble(skin: pebble.skin), sharing: moment.sharing)
         } catch {
             logger.warning("pre-completion moment read failed: \(error.localizedDescription, privacy: .private)")
-            return (nil, .unknown)
+            return BeforeWrite(karma: nil, existing: .unknown, sharing: nil)
         }
     }
 

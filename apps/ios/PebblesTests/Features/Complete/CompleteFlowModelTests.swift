@@ -106,15 +106,15 @@ struct CompleteFlowModelTests {
         #expect(model.step == .life)
     }
 
-    @Test("visibility selects without advancing; back preserves answers")
-    func visibilityAndBack() {
+    @Test("back preserves answers")
+    func backKeepsAnswers() {
         let (model, _) = model()
         model.go(to: .life)
-        model.select(visibility: .public)
-        #expect(model.step == .life)
+        let domain = UUID()
+        model.toggleDomain(domain)
         model.back()
         #expect(model.step == .emotion)
-        #expect(model.draft.visibility == .public)
+        #expect(model.draft.domainIds == [domain])
     }
 
     @Test("restore sanitizes and lands on the first unanswered mandatory step")

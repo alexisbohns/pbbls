@@ -83,6 +83,10 @@ struct MomentDetail: Identifiable, Decodable, Hashable {
     /// Nil for no voice note, and for one this build cannot read: a malformed
     /// `voice` never fails the moment.
     let voice: VoiceNote?
+    /// Who can read the moment. Nil on a payload without the columns and on an
+    /// audience this build does not know: the page then says nothing rather
+    /// than understate it.
+    let sharing: MomentSharing?
     /// What the Path's summary knew that a seed's detail cannot hold (it has no
     /// description and no voice): set only by `init(seed:)`, nil on a loaded
     /// detail, so `MomentSummary(detail:)` gives the seed's snapshot the Path's
@@ -95,12 +99,14 @@ struct MomentDetail: Identifiable, Decodable, Hashable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, description, snaps, pebble, voice
+        case id, name, description, snaps, pebble, voice, audience
         case userId = "user_id"
         case happenedAt = "happened_at"
         case hiddenAt = "hidden_at"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
+        case audienceConnectionIds = "audience_connection_ids"
+        case photosShared = "photos_shared"
     }
 
     init(from decoder: Decoder) throws {
@@ -118,5 +124,13 @@ struct MomentDetail: Identifiable, Decodable, Hashable {
         pebble = try container.decodeIfPresent(Pebble.self, forKey: .pebble)
         voice = try? container.decodeIfPresent(VoiceNote.self, forKey: .voice)
         seeded = nil
+        sharing = try container.decodeIfPresent(String.self, forKey: .audience)
+            .flatMap(MomentAudience.init(rawValue:))
+            .map { level in
+                MomentSharing(level: level,
+                              connectionIds: Set(try container.decodeIfPresent([UUID].self,
+                                                                               forKey: .audienceConnectionIds) ?? []),
+                              photosShared: try container.decodeIfPresent(Bool.self, forKey: .photosShared) ?? false)
+            }
     }
 }

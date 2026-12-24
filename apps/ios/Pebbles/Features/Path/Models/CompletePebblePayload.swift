@@ -4,13 +4,14 @@ import Foundation
 /// one pebble on `momentId`, inserted or updated. Keys other than
 /// `moment_id` are omitted when nil (absent means "keep"; Edit pebble omits
 /// the sets the user left as prefilled, #1099). iOS never sends
-/// `new_souls`, `new_collections` or `cards` (A2).
+/// `new_souls`, `new_collections` or `cards` (A2), nor `visibility`: who sees
+/// the moment is `set_moment_audience`'s (#1849), and a stale edit must never
+/// share again what was withdrawn on another device.
 struct CompletePebblePayload: Encodable, Equatable {
     let momentId: UUID
     var emotionId: UUID?
     var intensity: Int?
     var positiveness: Int?
-    var visibility: Visibility?
     var domainIds: [UUID]?
     var soulIds: [UUID]?
     var collectionIds: [UUID]?
@@ -23,7 +24,7 @@ struct CompletePebblePayload: Encodable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case intensity, positiveness, visibility, skin
+        case intensity, positiveness, skin
         case momentId = "moment_id"
         case emotionId = "emotion_id"
         case domainIds = "domain_ids"
@@ -38,7 +39,6 @@ struct CompletePebblePayload: Encodable, Equatable {
         try container.encodeIfPresent(emotionId.map { $0.uuidString.lowercased() }, forKey: .emotionId)
         try container.encodeIfPresent(intensity, forKey: .intensity)
         try container.encodeIfPresent(positiveness, forKey: .positiveness)
-        try container.encodeIfPresent(visibility?.rawValue, forKey: .visibility)
         try container.encodeIfPresent(lower(domainIds), forKey: .domainIds)
         try container.encodeIfPresent(lower(soulIds), forKey: .soulIds)
         try container.encodeIfPresent(lower(collectionIds), forKey: .collectionIds)
@@ -57,7 +57,6 @@ extension CompletePebblePayload {
         self.emotionId = emotionId
         self.intensity = valence.intensity
         self.positiveness = valence.positiveness
-        self.visibility = draft.visibility
         self.soulIds = draft.soulIds
         // #1099 D8: a set Edit pebble left as prefilled is omitted, and absent
         // means keep: `complete_pebble` replaces a set only when its key is
