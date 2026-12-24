@@ -194,6 +194,7 @@ function moment(spec: Spec): Moment {
     instants: media?.url ? [media.url] : [],
     snaps: media ? [{ id: media.snapId, storage_path: `fixture/${media.snapId}`, sort_order: 0 }] : [],
     cover: media,
+    voice: null,
     sharing: ONLY_ME,
     created_at: happened,
     updated_at: happened,

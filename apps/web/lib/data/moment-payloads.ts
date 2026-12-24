@@ -19,6 +19,8 @@ export type SaveMomentPayload = {
   description?: string
   happened_at?: string
   snaps?: SnapPayload[]
+  /** Drops the moment's voice note; absent leaves it alone. */
+  remove_voice?: true
 }
 
 export type CompletePebblePayload = {
@@ -86,6 +88,11 @@ export function editMomentSavePayload(
     happened_at: whenPayload(input.happenedAt),
     snaps: input.snaps.map((s, i) => snapPayload(s, i)),
   }
+}
+
+/** Only the flag: every absent key leaves the rest of the moment as it is. */
+export function removeVoicePayload(momentId: string): SaveMomentPayload {
+  return { id: momentId.toLowerCase(), remove_voice: true }
 }
 
 /** Null unless the draft is complete. Every key is always sent (R13). */

@@ -113,6 +113,7 @@ function build(specs: Spec[], scenario: string): CompletedMoment[] {
       snaps: [],
       instants: spec.snap ? [spec.snap] : [],
       cover: null,
+      voice: null,
       sharing: ONLY_ME,
       created_at: iso,
       updated_at: iso,

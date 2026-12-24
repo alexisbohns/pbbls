@@ -1079,6 +1079,21 @@
       "uploadFailed": "Picture upload failed. Try again."
     }
   },
+  "voice": {
+    "section": "Voice",
+    "play": "Play",
+    "pause": "Pause",
+    "loading": "Loading",
+    "seek": "Position",
+    "timeOf": "{elapsed} of {total}",
+    "unavailable": "This voice can't be played right now.",
+    "onlyYou": "Only you",
+    "remove": "Remove voice",
+    "removeTitle": "Remove this voice? It can't be recovered.",
+    "removeConfirm": "Remove",
+    "needsName": "Give this moment a name first, then you can remove the voice.",
+    "removeFailed": "Couldn't remove the voice. Please try again."
+  },
   "moment": {
     "untitled": "Untitled",
     "notAPebble": "Not a pebble yet",

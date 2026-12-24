@@ -8,6 +8,7 @@ import type {
   StoneLook,
 } from "@/lib/types"
 import { momentSharingFromRow } from "@/lib/data/moment-sharing"
+import { voiceFromRow } from "@/lib/data/voice-row"
 import { pebbleCover, pebbleGlyphFromRow, snapOriginalPath, sortedSnaps } from "@/lib/data/pebble-row"
 
 // ---------------------------------------------------------------------------
@@ -108,6 +109,7 @@ export function momentFromViewRow(
     snaps,
     instants,
     cover: pebbleCover(snaps, signedUrlByPath),
+    voice: voiceFromRow(row.voice),
     sharing: momentSharingFromRow(row),
     created_at: createdAt,
     updated_at: stringOr(row.updated_at, createdAt),

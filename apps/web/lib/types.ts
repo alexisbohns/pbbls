@@ -72,6 +72,16 @@ export type MomentPebble = {
 }
 
 /**
+ * A moment's recording (#1727): at most one, and only ever the author's to see.
+ * `storage_path` is the whole object path in the private `pebbles-voice` bucket.
+ */
+export type VoiceNote = {
+  id: string
+  storage_path: string
+  duration_ms: number
+}
+
+/**
  * What happened (#1046 D1): one row of `v_moments_full`. Its id is the route
  * key everywhere (/pebble/[id] is a MOMENT id).
  */
@@ -87,6 +97,8 @@ export type Moment = {
   instants: string[]
   /** The first snap, original and thumb signed. */
   cover: PebbleCover | null
+  /** Null = no recording. Its file is signed on Play, not at load. */
+  voice: VoiceNote | null
   /** Null when the server sent no level this build knows. */
   sharing: MomentSharing | null
   created_at: string

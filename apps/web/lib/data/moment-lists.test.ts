@@ -28,6 +28,7 @@ function moment(id: string, happenedAt: string, p: MomentPebble | null): Moment 
     snaps: [],
     instants: [],
     cover: null,
+    voice: null,
     sharing: null,
     created_at: happenedAt,
     updated_at: happenedAt,

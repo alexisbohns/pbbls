@@ -46,9 +46,12 @@ export function isMomentEditDirty(original: MomentEditDraft, draft: MomentEditDr
   return (original.snap?.id ?? null) !== (draft.snap?.id ?? null)
 }
 
-/** R6: a moment needs a name or a photo; the server says `moment_empty` otherwise. */
-export function momentEditHasContent(draft: MomentEditDraft): boolean {
-  return momentDisplayName(draft.name) !== null || draft.snap !== null
+/**
+ * R6: a moment needs a name, a photo or a voice; the server says `moment_empty`
+ * otherwise. The voice is not part of the form, so the caller says if there is one.
+ */
+export function momentEditHasContent(draft: MomentEditDraft, hasVoice: boolean): boolean {
+  return hasVoice || momentDisplayName(draft.name) !== null || draft.snap !== null
 }
 
 /**

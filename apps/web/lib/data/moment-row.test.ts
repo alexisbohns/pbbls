@@ -108,21 +108,28 @@ describe("momentFromViewRow", () => {
     expect(glyph?.strokes[glyph.strokes.length - 1].d).toBe("M196.4,46.87 L211.07,38.6")
   })
 
-  it("momentFromViewRow ignores voice", () => {
-    for (const body of [WEB_DETAIL_VOICED, WEB_DETAIL_VOICE_NULL]) {
-      const withVoice = firstRow(body)
-      // The body really carries the key, so the equality below is not vacuous.
-      expect("voice" in withVoice).toBe(true)
-      const withoutVoice = Object.fromEntries(Object.entries(withVoice).filter(([key]) => key !== "voice"))
-      expect("voice" in withoutVoice).toBe(false)
-      expect(momentFromViewRow(withVoice, new Map())).toEqual(momentFromViewRow(withoutVoice, new Map()))
-    }
-    expect(firstRow(WEB_DETAIL_VOICED).voice).toEqual({
+  it("decodes the voice note", () => {
+    expect(momentFromViewRow(firstRow(WEB_DETAIL_VOICED), new Map()).voice).toEqual({
       id: "02886352-41ed-44fd-85d9-4211eefaffa3",
       duration_ms: 42000,
       storage_path: "6f7265ea-320e-4231-b94c-1f3f37bdf18c/02886352-41ed-44fd-85d9-4211eefaffa3/voice.m4a",
     })
-    expect(firstRow(WEB_DETAIL_VOICE_NULL).voice).toBeNull()
+  })
+
+  it("has no voice for an explicit null or an absent key", () => {
+    const withNull = firstRow(WEB_DETAIL_VOICE_NULL)
+    expect(withNull.voice).toBeNull()
+    expect(momentFromViewRow(withNull, new Map()).voice).toBeNull()
+    expect(momentFromViewRow(row(IOS_DETAIL_PHOTO), new Map()).voice).toBeNull()
+  })
+
+  it("still loads a moment whose voice is malformed, and says so", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    const m = momentFromViewRow({ ...firstRow(WEB_DETAIL_VOICED), voice: { id: "x" } }, new Map())
+    expect(m.name).toBe("Voice note on the train")
+    expect(m.voice).toBeNull()
+    expect(warn).toHaveBeenCalledOnce()
+    warn.mockRestore()
   })
 
   it("reads the web's pre-split precision and empty description", () => {
@@ -208,7 +215,7 @@ describe("deleteMomentPaths", () => {
   })
 
   it("reads the captured delete_moment body that carries voice_storage_paths", () => {
-    // The voice file is not the web's to delete yet: only the snap paths are read.
+    // The voice path has its own reader (voice-row): this one reads snaps only.
     expect(deleteMomentPaths(JSON.parse(WEB_DELETE_MOMENT_VOICE))).toEqual([])
   })
 
