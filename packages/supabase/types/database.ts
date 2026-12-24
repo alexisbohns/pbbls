@@ -2422,6 +2422,10 @@ export type Database = {
         }
         Returns: Json
       }
+      report_public_profile: {
+        Args: { p_detail?: string; p_handle: string; p_reason: string }
+        Returns: Json
+      }
       resolve_content_report: {
         Args: { p_note?: string; p_outcome: string; p_report_id: string }
         Returns: Json

@@ -446,6 +446,40 @@ try {
   const { error: blockedCallerErr } = await s.rpc("report_person", { p_reason: "spam", p_invite_token: token2 });
   check("an inviter who blocked the caller is not reportable through their invite",
     !!blockedCallerErr && blockedCallerErr.message.includes("not_found"), blockedCallerErr?.message);
+
+  // ---------------------------------------------------------------------------
+  // 8. report_public_profile (#840): a public page is reported by its handle,
+  //    the only thing the page knows. The person is `owner`, public since 0.
+  // ---------------------------------------------------------------------------
+  const { data: viaHandle, error: viaHandleErr } = await r.rpc("report_public_profile", {
+    p_handle: ` ${handle.toUpperCase()} `, p_reason: "spam",
+  });
+  check("a public profile is reportable by its handle, on the standing report",
+    !viaHandleErr && (viaHandle as { id?: string } | null)?.id === (profileFiled as { id?: string } | null)?.id,
+    viaHandleErr ? viaHandleErr.message : JSON.stringify(viaHandle));
+  check("report_public_profile returns id, status and created_at only",
+    JSON.stringify(Object.keys((viaHandle as object | null) ?? {}).sort()) === JSON.stringify(["created_at", "id", "status"]),
+    JSON.stringify(viaHandle));
+
+  const { error: ownHandleErr } = await o.rpc("report_public_profile", { p_handle: handle, p_reason: "spam" });
+  check("reporting your own public profile is refused",
+    !!ownHandleErr && ownHandleErr.message.includes("cannot_report_own"), ownHandleErr?.message);
+
+  const { error: handleReasonErr } = await r.rpc("report_public_profile", { p_handle: handle, p_reason: "vibes" });
+  check("an unknown reason is refused by report_public_profile",
+    !!handleReasonErr && handleReasonErr.message.includes("invalid_reason"), handleReasonErr?.message);
+
+  const anon = createClient(SUPABASE_URL!, ANON_KEY!, { auth: { persistSession: false } });
+  const { error: anonErr } = await anon.rpc("report_public_profile", { p_handle: handle, p_reason: "spam" });
+  check("a signed-out visitor cannot file", anonErr?.code === "42501", anonErr?.message ?? "no error at all");
+
+  const { error: ghostHandleErr } = await r.rpc("report_public_profile", { p_handle: `no${runId}`, p_reason: "spam" });
+  const { error: unpublishErr } = await o.from("profiles").update({ public_profile: false }).eq("user_id", owner.id);
+  if (unpublishErr) throw new Error(`unpublish profile: ${unpublishErr.message}`);
+  const { error: privateHandleErr } = await r.rpc("report_public_profile", { p_handle: handle, p_reason: "spam" });
+  check("a private profile and an unknown handle fail identically",
+    !!ghostHandleErr && ghostHandleErr.message.includes("not_found") && privateHandleErr?.message === ghostHandleErr.message,
+    `private="${privateHandleErr?.message}" ghost="${ghostHandleErr?.message}"`);
 } catch (err) {
   failed += 1;
   console.error(`✗ aborted: ${err instanceof Error ? err.message : String(err)}`);
