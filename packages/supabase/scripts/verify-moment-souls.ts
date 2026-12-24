@@ -371,7 +371,10 @@ try {
     must<{ connection_id: string | null }>("souls.connection_id",
       await client.from("souls").select("connection_id").eq("id", soulId).single()).connection_id;
 
-  const lea = await newSoul(owner, `Lea ${runId}`);
+  // Looked for in what the friend reads: a word of its own, since a moment's name
+  // ends with the run id and the handle carries it.
+  const leaName = `LinkedSoul-${crypto.randomUUID()}`;
+  const lea = await newSoul(owner, leaName);
   const tom = await newSoul(owner, "Tom");
   const leaMoment = await newMoment("with Lea", [lea]);
   const opened = await o.rpc("set_moment_audience", { p_moment_id: leaMoment, p_audience: "connections", p_connection_ids: null });
@@ -402,8 +405,8 @@ try {
   check("link_soul links", !linked.error && await linkOf(o, lea) === connectionId, linked.error?.message);
   const viewLinked = await friendView();
   check("the linked person's view is the same before and after, with no soul in it",
-    viewLinked === viewUnlinked && viewLinked.endsWith(",[]]") && !viewLinked.includes(lea) && !viewLinked.includes(`Lea ${runId}`),
-    viewLinked);
+    viewLinked === viewUnlinked && viewLinked.endsWith(",[]]") && !viewLinked.includes(lea) && !viewLinked.includes(leaName),
+    `\n  before: ${viewUnlinked}\n  after:  ${viewLinked}`);
   const probes = await Promise.all([f, s].map((client) =>
     client.from("souls").select("id").eq("connection_id", connectionId)));
   check("neither the linked person nor a stranger finds a soul by its connection",
