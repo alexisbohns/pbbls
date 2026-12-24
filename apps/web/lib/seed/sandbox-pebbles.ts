@@ -1,4 +1,5 @@
 import type { CompletedMoment, Mark, Soul } from "@/lib/types"
+import { ONLY_ME } from "@/lib/data/moment-sharing"
 import { GLYPH_VIEWBOX } from "@/lib/config/glyphs"
 import { emotionId } from "./sandbox-palettes"
 
@@ -112,13 +113,13 @@ function build(specs: Spec[], scenario: string): CompletedMoment[] {
       snaps: [],
       instants: spec.snap ? [spec.snap] : [],
       cover: null,
+      sharing: ONLY_ME,
       created_at: iso,
       updated_at: iso,
       pebble: {
         id: `${scenario}-${i}-pebble`,
         intensity: spec.intensity,
         positiveness: spec.positiveness ?? 0,
-        visibility: "private",
         emotion_id: emotionId(spec.emotion),
         soul_ids: spec.souls ?? [],
         domain_ids: [],

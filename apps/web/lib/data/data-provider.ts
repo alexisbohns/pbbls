@@ -21,6 +21,7 @@ import type {
   HomeWrap,
   ConnectionMoment,
   ConnectionMomentsPage,
+  MomentSharing,
 } from "@/lib/types"
 import type { CompletePebblePayload, SaveMomentPayload } from "@/lib/data/moment-payloads"
 
@@ -203,6 +204,10 @@ export interface DataProvider {
    * `karma_events` (`ref_id` = the pebble id). Null when the read fails.
    */
   pebbleKarma(pebbleId: string): Promise<number | null>
+  /** `set_moment_audience`: replaces who sees the moment, whole. */
+  setMomentAudience(momentId: string, sharing: MomentSharing): Promise<void>
+  /** The moment's sharing read afresh from the server; null when it is gone or unknown. */
+  readMomentSharing(momentId: string): Promise<MomentSharing | null>
   /** Deletes the moment, its pebbles and snaps, then removes the snap files best-effort. */
   deleteMoment(momentId: string): Promise<void>
   /** Deletes the pebble only, keyed by the PEBBLE id; the moment stays, bare. */

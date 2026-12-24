@@ -38,6 +38,7 @@ import type {
   HomeWrap,
   ConnectionMoment,
   ConnectionMomentsPage,
+  MomentSharing,
 } from "@/lib/types"
 import { unlockResultsFrom } from "@/lib/data/achievement-results"
 import { ceremonyPullFrom } from "@/lib/data/achievements-payload"
@@ -55,6 +56,7 @@ import {
   deleteMomentPaths,
   momentFromViewRow,
 } from "@/lib/data/moment-row"
+import { momentAudienceParams, momentSharingFromRow } from "@/lib/data/moment-sharing"
 import { connectionMomentFromRpc } from "@/lib/data/shared-moment-row"
 import { collectionFromRow, collectionInsertRow, collectionUpdateRow } from "@/lib/data/collection-row"
 import { processPebbleImage } from "@/lib/utils/process-pebble-image"
@@ -113,7 +115,7 @@ export class SupabaseProvider implements DataProvider {
       // connections' moments, which are not this user's path.
       this.supabase
         .from("v_moments_full")
-        .select("id, user_id, name, description, happened_at, created_at, updated_at, snaps, pebble")
+        .select("id, user_id, name, description, happened_at, created_at, updated_at, snaps, pebble, audience, audience_connection_ids, photos_shared")
         .eq("user_id", this.userId),
       this.supabase.from("souls").select("*").eq("user_id", this.userId),
       this.supabase.from("collections").select("*").eq("user_id", this.userId),
@@ -635,6 +637,31 @@ export class SupabaseProvider implements DataProvider {
     }
     await this.reloadAfter("complete_pebble")
     return data
+  }
+
+  async setMomentAudience(momentId: string, sharing: MomentSharing): Promise<void> {
+    const { error } = await this.supabase.rpc("set_moment_audience", momentAudienceParams(momentId, sharing))
+    if (error) {
+      console.error("[moments] set_moment_audience failed", error)
+      throw new MomentWriteError("set_moment_audience", error)
+    }
+    // Patched rather than reloaded: nothing else changed, and a failed reload
+    // would leave the page saying someone else can still see it.
+    this.mutate({
+      ...this.store,
+      moments: this.store.moments.map((m) => (m.id === momentId ? { ...m, sharing } : m)),
+    })
+  }
+
+  async readMomentSharing(momentId: string): Promise<MomentSharing | null> {
+    const { data, error } = await this.supabase
+      .from("v_moments_full")
+      .select("id, audience, audience_connection_ids, photos_shared")
+      .eq("id", momentId)
+      .eq("user_id", this.userId)
+      .maybeSingle()
+    if (error) throw new MomentWriteError("set_moment_audience", error)
+    return data ? momentSharingFromRow(data) : null
   }
 
   async pebbleKarma(pebbleId: string): Promise<number | null> {

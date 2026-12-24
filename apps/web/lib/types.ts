@@ -33,10 +33,19 @@ export type PebbleCover = {
 }
 
 /**
- * Privacy grade (M51): `secret` = owner-only, `private` = owner + mutual
- * connections, `public` = any signed-in user, plus share-by-link via /p/[id].
+ * Who can read a moment (`moments.audience`, #1849): its owner, the connections
+ * it names, every connection, or anyone holding its link (/p/[id]).
  */
-export type Visibility = "secret" | "private" | "public"
+export type MomentAudience = "secret" | "people" | "connections" | "public"
+
+/** A moment's sharing as its owner reads and sets it. Built by `momentSharing`, which keeps it consistent. */
+export type MomentSharing = {
+  level: MomentAudience
+  /** Empty at every level but `people`. */
+  connectionIds: string[]
+  /** Never true at `secret` or `public`. */
+  photosShared: boolean
+}
 
 export type Intensity = 1 | 2 | 3
 export type Positiveness = -1 | 0 | 1
@@ -51,7 +60,6 @@ export type MomentPebble = {
   id: string
   intensity: Intensity
   positiveness: Positiveness
-  visibility: Visibility
   emotion_id: string
   soul_ids: string[]
   domain_ids: string[]
@@ -79,6 +87,8 @@ export type Moment = {
   instants: string[]
   /** The first snap, original and thumb signed. */
   cover: PebbleCover | null
+  /** Null when the server sent no level this build knows. */
+  sharing: MomentSharing | null
   created_at: string
   updated_at: string
   pebble: MomentPebble | null
@@ -595,6 +605,8 @@ export type Profile = {
   public_profile: boolean
   onboarding_completed: boolean
   color_world: ColorWorld
+  /** The usual answer to "share the photo too" (#1849). Null until first asked. */
+  default_share_photos: boolean | null
   terms_accepted_at: string | null
   privacy_accepted_at: string | null
   created_at: string

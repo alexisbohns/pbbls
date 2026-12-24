@@ -1,4 +1,5 @@
 import type { Intensity, Mark, Moment, PebbleCover, Positiveness, Soul } from "@/lib/types"
+import { ONLY_ME } from "@/lib/data/moment-sharing"
 import { emotionId } from "./sandbox-palettes"
 
 // ---------------------------------------------------------------------------
@@ -193,6 +194,7 @@ function moment(spec: Spec): Moment {
     instants: media?.url ? [media.url] : [],
     snaps: media ? [{ id: media.snapId, storage_path: `fixture/${media.snapId}`, sort_order: 0 }] : [],
     cover: media,
+    sharing: ONLY_ME,
     created_at: happened,
     updated_at: happened,
     pebble: p
@@ -202,7 +204,6 @@ function moment(spec: Spec): Moment {
           id,
           intensity: p.intensity,
           positiveness: p.positiveness,
-          visibility: "private",
           emotion_id: emotionId(p.emotion),
           soul_ids: p.souls.map((s) => `soul-${s}`),
           domain_ids: [],

@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react"
 import { canSaveEnrich, enrichDraftFrom, isEnrichDraftDirty } from "@/lib/data/moment-edit"
 import type { CompleteDraft } from "@/lib/data/moment-payloads"
-import type { Intensity, MomentPebble, Positiveness, Visibility } from "@/lib/types"
+import type { Intensity, MomentPebble, Positiveness } from "@/lib/types"
 
 /**
  * Edit pebble's form state (R5), a `CompleteDraft` seeded from the caller's
@@ -23,7 +23,6 @@ export function usePebbleEnrichDraft(pebble: MomentPebble) {
   const setEmotion = useCallback((id: string) => setDraft((d) => ({ ...d, emotionId: id })), [])
   const setDomains = useCallback((ids: string[]) => setDraft((d) => ({ ...d, domainIds: ids })), [])
   const setCollections = useCallback((ids: string[]) => setDraft((d) => ({ ...d, collectionIds: ids })), [])
-  const setVisibility = useCallback((visibility: Visibility) => setDraft((d) => ({ ...d, visibility })), [])
   const toggleSoul = useCallback(
     (id: string) =>
       setDraft((d) => ({
@@ -43,7 +42,6 @@ export function usePebbleEnrichDraft(pebble: MomentPebble) {
     setEmotion,
     setDomains,
     setCollections,
-    setVisibility,
     toggleSoul,
     addSoul,
     isDirty: isEnrichDraftDirty(baseline, draft),

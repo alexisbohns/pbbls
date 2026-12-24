@@ -27,7 +27,7 @@ function pebble(id: string, isoDateLocal: string): Moment {
   const happened_at = new Date(isoDateLocal).toISOString()
   return {
     id, name: id, description: null, happened_at,
-    snaps: [], instants: [], cover: null,
+    snaps: [], instants: [], cover: null, sharing: null,
     created_at: happened_at, updated_at: happened_at, pebble: null,
   }
 }

@@ -206,6 +206,12 @@
     "madeWith": "Créé avec Pebbles"
   },
   "settings": {
+    "sharing": {
+      "title": "Partage",
+      "photos": "Partager les photos avec le moment",
+      "photosHint": "Pour les prochains moments que tu partages. Ceux déjà partagés ne changent pas.",
+      "error": "Impossible d'enregistrer. Réessaie."
+    },
     "linkSections": { "legal": "Légal", "about": "À propos", "support": "Aide" },
     "support": {
       "title": "Trouver du soutien",
@@ -910,6 +916,7 @@
     "inviteError": "Impossible de préparer ton lien d'invitation. Réessaie.",
     "inviteUrlAria": "Ton lien d'invitation",
     "inviteExpires": "Ce lien fonctionne jusqu'au {date}.",
+    "inviteSeesShared": "Toute personne qui se connecte voit aussi les moments que tu partages déjà avec tes connexions.",
     "copy": "Copier le lien",
     "copied": "Lien copié.",
     "copyError": "Impossible de copier le lien.",
@@ -923,7 +930,8 @@
     "newLinkCancel": "Garder ce lien",
     "rotateError": "Impossible de créer un nouveau lien. Réessaie.",
     "acceptTitle": "{name} t'invite à vous connecter",
-    "acceptSubtitle": "Les connexions voient leurs noms et leurs glyphes. Rien de plus.",
+    "acceptSubtitle": "Les connexions voient leurs noms et leurs glyphes.",
+    "acceptSeesShared": "Chaque personne verra aussi les moments que l'autre partage déjà avec ses connexions.",
     "acceptButton": "Accepter",
     "accepting": "Acceptation…",
     "acceptedToast": "Te voilà connecté avec {name}.",
@@ -1091,6 +1099,7 @@
       "deleteMoment": "Supprimer le moment",
       "pebbleTitle": "Supprimer ce galet ?",
       "pebbleMessage": "Garder le moment le laisse sur ton chemin comme une pierre vierge. Supprimer le moment retire aussi sa photo. Cette action est irréversible.",
+      "pebbleMessageShared": "Garder le moment le laisse sur ton chemin comme une pierre vierge, visible par toi uniquement. Supprimer le moment retire aussi sa photo. Cette action est irréversible.",
       "deletePebbleKeepMoment": "Supprimer le galet, garder le moment",
       "deleteMomentToo": "Supprimer aussi le moment",
       "cancel": "Annuler"
@@ -1104,8 +1113,7 @@
       "mood": "Humeur",
       "souls": "Âmes",
       "optional": "Facultatif",
-      "none": "Aucune",
-      "privacy": "Qui peut le voir ?"
+      "none": "Aucune"
     },
     "errors": {
       "momentEmpty": "Ajoute d'abord un nom ou une photo.",
@@ -1115,12 +1123,48 @@
       "pebbleNeedsDomain": "Choisis d'abord un domaine de ta vie.",
       "soulNotOwned": "Une de ces âmes n'existe plus. Retire-la et réessaie.",
       "collectionNotOwned": "Cette collection n'existe plus. Choisis-en une autre.",
+      "personGone": "Tu n'es plus en connexion avec une personne choisie. Vérifie la liste et enregistre à nouveau.",
       "momentNotFound": "Ce moment n'existe plus.",
       "notAuthenticated": "Tu dois être connecté pour enregistrer.",
       "generic": "Impossible d'enregistrer. Réessaie.",
       "deleteTitle": "Impossible de supprimer",
       "deleteMessage": "Quelque chose n'a pas fonctionné. Réessaie."
     }
+  },
+  "sharing": {
+    "title": "Qui peut le voir",
+    "loading": "Chargement",
+    "someone": "Quelqu'un",
+    "level": {
+      "secret": "Moi seulement",
+      "people": "Quelques personnes",
+      "connections": "Mes connexions",
+      "public": "Toute personne ayant le lien"
+    },
+    "twoPeople": "{first} et {second}",
+    "manyPeople": "{first}, {second} +{count}",
+    "rowAria": "Qui peut le voir : {audience}.",
+    "partMoment": "Moment",
+    "partMomentDetail": "Nom, date et description",
+    "partEmotions": "Émotions",
+    "partVoiceAndCards": "Voix et cartes",
+    "onlyYou": "Toi seulement",
+    "photo": "Photo",
+    "photoShare": "Partager aussi la photo",
+    "photoKeep": "Garder la photo privée",
+    "photoFirstTime": "Choisis. Ta réponse est gardée pour la prochaine fois, et tu peux la changer dans les Réglages.",
+    "photoStaysPrivate": "La photo reste privée.",
+    "alwaysPrivate": "Tes émotions, tes notes vocales et tes cartes restent privées.",
+    "pickSomeone": "Choisis au moins une personne.",
+    "showsNothing": "Rien ne serait visible : ce moment n'a ni nom ni description.",
+    "showsNothingPhoto": "Rien ne serait visible : ce moment n'a ni nom ni description, et sa photo reste privée.",
+    "error": "Impossible de changer qui peut le voir. Rien n'a changé, réessaie.",
+    "failedTitle": "Impossible de changer qui peut le voir",
+    "failedMessage": "Ton galet est enregistré. Réessaie maintenant, ou change-le plus tard depuis sa page.",
+    "photoFailedTitle": "La photo est encore privée",
+    "photoFailedMessage": "Ton moment est enregistré, mais sa photo n'a pas pu être partagée.",
+    "tryAgain": "Réessayer",
+    "notNow": "Pas maintenant"
   },
   "record": {
     "flow": {
@@ -1163,11 +1207,6 @@
       },
       "name": {
         "placeholder": "Donne-lui un nom"
-      },
-      "privacy": {
-        "secret": "Toi seul peux le voir.",
-        "private": "Tes connexions mutuelles peuvent le voir.",
-        "public": "Tous ceux qui ont le lien peuvent le voir."
       },
       "success": {
         "karma": "+{count} karma",
@@ -1252,12 +1291,6 @@
       "emptyMine": "Aucun glyphe pour l'instant. Gravez-en un depuis la page Glyphes.",
       "emptyOwned": "Vous n'avez encore acheté aucun glyphe.",
       "emptyCommunity": "Aucun glyphe communautaire à acheter pour le moment."
-    },
-    "visibility": {
-      "secret": "Secret",
-      "private": "Connexions",
-      "public": "Public",
-      "aria": "Visibilité : {grade}"
     },
     "intensity": {
       "ariaTitle": "Intensité et valence",

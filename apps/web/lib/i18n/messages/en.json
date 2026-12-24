@@ -206,6 +206,12 @@
     "madeWith": "Made with Pebbles"
   },
   "settings": {
+    "sharing": {
+      "title": "Sharing",
+      "photos": "Share photos with the moment",
+      "photosHint": "For the next moments you share. Moments already shared don't change.",
+      "error": "Couldn't save this. Please try again."
+    },
     "linkSections": { "legal": "Legal", "about": "About", "support": "Support" },
     "support": {
       "title": "Get support",
@@ -910,6 +916,7 @@
     "inviteError": "Couldn't prepare your invite link. Please try again.",
     "inviteUrlAria": "Your invite link",
     "inviteExpires": "This link works until {date}.",
+    "inviteSeesShared": "Whoever connects also sees the moments you already share with your connections.",
     "copy": "Copy link",
     "copied": "Link copied.",
     "copyError": "Couldn't copy the link.",
@@ -923,7 +930,8 @@
     "newLinkCancel": "Keep current link",
     "rotateError": "Couldn't create a new link. Please try again.",
     "acceptTitle": "{name} invites you to connect",
-    "acceptSubtitle": "Connections see each other's name and glyph. Nothing more.",
+    "acceptSubtitle": "Connections see each other's name and glyph.",
+    "acceptSeesShared": "You'll also see the moments each of you already shares with their connections.",
     "acceptButton": "Accept",
     "accepting": "Accepting…",
     "acceptedToast": "You're now connected with {name}.",
@@ -1091,6 +1099,7 @@
       "deleteMoment": "Delete moment",
       "pebbleTitle": "Delete this pebble?",
       "pebbleMessage": "Keeping the moment leaves it on your path as a blank stone. Deleting the moment removes its photo too. This can't be undone.",
+      "pebbleMessageShared": "Keeping the moment leaves it on your path as a blank stone, and only you will see it. Deleting the moment removes its photo too. This can't be undone.",
       "deletePebbleKeepMoment": "Delete the pebble, keep the moment",
       "deleteMomentToo": "Delete the moment too",
       "cancel": "Cancel"
@@ -1104,8 +1113,7 @@
       "mood": "Mood",
       "souls": "Souls",
       "optional": "Optional",
-      "none": "None",
-      "privacy": "Who can see it?"
+      "none": "None"
     },
     "errors": {
       "momentEmpty": "Add a name or a photo first.",
@@ -1115,12 +1123,48 @@
       "pebbleNeedsDomain": "Pick a part of life first.",
       "soulNotOwned": "One of those souls is gone. Remove it and try again.",
       "collectionNotOwned": "That collection is gone. Pick another one.",
+      "personGone": "You are no longer connected with someone you picked. Check the list and save again.",
       "momentNotFound": "This moment no longer exists.",
       "notAuthenticated": "You must be signed in to save.",
       "generic": "Couldn't save. Please try again.",
       "deleteTitle": "Couldn't delete",
       "deleteMessage": "Something went wrong. Please try again."
     }
+  },
+  "sharing": {
+    "title": "Who can see it",
+    "loading": "Loading",
+    "someone": "Someone",
+    "level": {
+      "secret": "Only me",
+      "people": "Some people",
+      "connections": "My connections",
+      "public": "Anyone with the link"
+    },
+    "twoPeople": "{first} and {second}",
+    "manyPeople": "{first}, {second} +{count}",
+    "rowAria": "Who can see it: {audience}.",
+    "partMoment": "Moment",
+    "partMomentDetail": "Name, date and description",
+    "partEmotions": "Emotions",
+    "partVoiceAndCards": "Voice and cards",
+    "onlyYou": "Only you",
+    "photo": "Photo",
+    "photoShare": "Share the photo too",
+    "photoKeep": "Keep the photo private",
+    "photoFirstTime": "Pick one. Your answer is kept for next time, and you can change it in Settings.",
+    "photoStaysPrivate": "The photo stays private.",
+    "alwaysPrivate": "Your emotions, voice notes and cards stay private.",
+    "pickSomeone": "Pick at least one person.",
+    "showsNothing": "Nothing would show: this moment has no name or description.",
+    "showsNothingPhoto": "Nothing would show: this moment has no name or description, and its photo stays private.",
+    "error": "Couldn't change who can see it. Nothing changed, try again.",
+    "failedTitle": "Couldn't change who can see it",
+    "failedMessage": "Your pebble is saved. Try again now, or change it later from its page.",
+    "photoFailedTitle": "The photo is still private",
+    "photoFailedMessage": "Your moment is saved, but its photo couldn't be shared.",
+    "tryAgain": "Try again",
+    "notNow": "Not now"
   },
   "record": {
     "flow": {
@@ -1163,11 +1207,6 @@
       },
       "name": {
         "placeholder": "Name it"
-      },
-      "privacy": {
-        "secret": "Only you can see this one.",
-        "private": "Your mutual connections can see it.",
-        "public": "Anyone with the link can see it."
       },
       "success": {
         "karma": "+{count} karma",
@@ -1252,12 +1291,6 @@
       "emptyMine": "No glyphs yet. Carve one from the Glyphs page.",
       "emptyOwned": "You haven't bought any glyphs yet.",
       "emptyCommunity": "No community glyphs available to buy right now."
-    },
-    "visibility": {
-      "secret": "Secret",
-      "private": "Connections",
-      "public": "Public",
-      "aria": "Visibility: {grade}"
     },
     "intensity": {
       "ariaTitle": "Intensity and valence",

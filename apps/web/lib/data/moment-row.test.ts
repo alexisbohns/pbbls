@@ -50,7 +50,6 @@ describe("momentFromViewRow", () => {
     expect(m.pebble?.id).toBe("bdbc0b70-f8db-46ef-873f-f93a1ccd72dc")
     expect(m.pebble?.intensity).toBe(2)
     expect(m.pebble?.positiveness).toBe(1)
-    expect(m.pebble?.visibility).toBe("private")
     expect(m.pebble?.emotion_id).toBe("332cabe9-c76d-d737-bba6-f2d7024de808")
     expect(m.pebble?.soul_ids).toEqual(["91034f33-4240-4842-8236-4d797c46ac30"])
     expect(m.pebble?.domain_ids).toEqual(["574216e8-8a96-9059-b3de-cfa568b76016"])

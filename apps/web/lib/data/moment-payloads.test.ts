@@ -23,7 +23,6 @@ const DRAFT: CompleteDraft = {
   domainIds: ["5B0C3D3E-1111-4C6A-9A3A-0D6C2F1E2A10"],
   soulIds: [],
   collectionIds: [],
-  visibility: "private",
 }
 
 describe("captureSavePayload", () => {
@@ -70,9 +69,9 @@ describe("editMomentSavePayload", () => {
 })
 
 describe("completePebblePayload", () => {
-  it("sends every key, ids lowercased", () => {
+  it("sends every key, ids lowercased, and never visibility", () => {
     expect(JSON.stringify(completePebblePayload("DAA2A992-16D1-459A-90D0-E3D42FB863A9", DRAFT))).toBe(
-      `{"moment_id":"daa2a992-16d1-459a-90d0-e3d42fb863a9","emotion_id":"332cabe9-c76d-d737-bba6-f2d7024de808","intensity":2,"positiveness":1,"visibility":"private","domain_ids":["5b0c3d3e-1111-4c6a-9a3a-0d6c2f1e2a10"],"soul_ids":[],"collection_ids":[]}`,
+      `{"moment_id":"daa2a992-16d1-459a-90d0-e3d42fb863a9","emotion_id":"332cabe9-c76d-d737-bba6-f2d7024de808","intensity":2,"positiveness":1,"domain_ids":["5b0c3d3e-1111-4c6a-9a3a-0d6c2f1e2a10"],"soul_ids":[],"collection_ids":[]}`,
     )
   })
 

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest"
 import type { Moment, MomentPebble, PebbleSnap } from "@/lib/types"
 import { completePebblePayload } from "./moment-payloads"
+import { momentSharing } from "./moment-sharing"
 import {
   canSaveEnrich,
   detachedPaths,
+  editAsksPhoto,
   enrichDraftFrom,
   isEnrichDraftDirty,
   isMomentEditDirty,
@@ -31,6 +33,7 @@ function moment(overrides: Partial<Moment> = {}): Moment {
     snaps: [],
     instants: [],
     cover: null,
+    sharing: null,
     created_at: "2026-10-12T08:30:00Z",
     updated_at: "2026-10-12T08:30:00Z",
     pebble: null,
@@ -42,7 +45,6 @@ const LEGACY_PEBBLE: MomentPebble = {
   id: "e1f2a3b4-0000-4000-8000-000000000000",
   intensity: 3,
   positiveness: -1,
-  visibility: "private",
   emotion_id: "332cabe9-c76d-d737-bba6-f2d7024de808",
   soul_ids: [],
   domain_ids: [DOMAIN_1, DOMAIN_2],
@@ -128,6 +130,17 @@ describe("singleSelect", () => {
   })
 })
 
+describe("editAsksPhoto", () => {
+  it("asks for a new photo on a moment people can see, and only then", () => {
+    const shared = moment({ snaps: [A], sharing: momentSharing("connections", [], true) })
+    expect(editAsksPhoto(shared, B)).toBe(true)
+    expect(editAsksPhoto(shared, A)).toBe(false)
+    expect(editAsksPhoto(shared, null)).toBe(false)
+    expect(editAsksPhoto(moment({ sharing: momentSharing("public") }), B)).toBe(false)
+    expect(editAsksPhoto(moment({ sharing: null }), B)).toBe(false)
+  })
+})
+
 describe("Edit pebble (PD-W11)", () => {
   it("seeds a confirmed valence and the whole legacy sets", () => {
     const draft = enrichDraftFrom(LEGACY_PEBBLE)
@@ -138,7 +151,7 @@ describe("Edit pebble (PD-W11)", () => {
 
   it("sends an untouched legacy multi-set back verbatim", () => {
     const original = enrichDraftFrom(LEGACY_PEBBLE)
-    const draft = { ...original, visibility: "public" as const }
+    const draft = { ...original, intensity: 1 as const }
     expect(canSaveEnrich(original, draft)).toBe(true)
     const payload = completePebblePayload("DAA2A992-16D1-459A-90D0-E3D42FB863A9", draft)
     expect(payload?.domain_ids).toEqual([DOMAIN_1, DOMAIN_2])

@@ -1,6 +1,6 @@
 import type { CompleteDraft } from "@/lib/data/moment-payloads"
 import { isCompleted, stoneLookOf } from "@/lib/data/moment-row"
-import type { Intensity, Moment, Positiveness, StoneLook, Visibility } from "@/lib/types"
+import type { Intensity, Moment, Positiveness, StoneLook } from "@/lib/types"
 import { nextIn, previousIn, COMPLETE_STEPS, type CompleteStep } from "./steps"
 
 /**
@@ -28,7 +28,6 @@ export type CompleteFlowAction =
   | { type: "selectDomain"; id: string }
   | { type: "toggleSoul"; id: string }
   | { type: "selectCollection"; id: string | null }
-  | { type: "selectVisibility"; value: Visibility }
   | { type: "hydrate"; draft: CompleteDraft }
   | { type: "completed" }
 
@@ -46,7 +45,6 @@ export function completeDefaults(): CompleteDraft {
     domainIds: [],
     soulIds: [],
     collectionIds: [],
-    visibility: "secret",
   }
 }
 
@@ -175,10 +173,6 @@ export function completeFlowReducer(
         ...state.draft,
         collectionIds: action.id === null ? [] : [action.id],
       })
-
-    // Selects without advancing: the step's action is the write.
-    case "selectVisibility":
-      return { ...state, draft: { ...state.draft, visibility: action.value } }
 
     case "hydrate": {
       const hydrated: CompleteFlowState = { ...state, draft: action.draft }

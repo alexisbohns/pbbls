@@ -1,5 +1,6 @@
 import type { CompleteDraft } from "@/lib/data/moment-payloads"
 import { momentDisplayName } from "@/lib/data/moment-row"
+import { canCarryPhoto } from "@/lib/data/moment-sharing"
 import type { Moment, MomentPebble, PebbleSnap } from "@/lib/types"
 
 // ---------------------------------------------------------------------------
@@ -76,6 +77,19 @@ export function detachedPaths(original: readonly PebbleSnap[], next: readonly Pe
   return original.filter((s) => !kept.has(s.id)).map((s) => s.storage_path)
 }
 
+/**
+ * "Share the photo too" is asked for a NEW photo on a moment people can see:
+ * the server makes a changed photo private until its owner says otherwise.
+ */
+export function editAsksPhoto(moment: Moment, staged: PebbleSnap | null): boolean {
+  return (
+    moment.sharing !== null &&
+    canCarryPhoto(moment.sharing.level) &&
+    staged !== null &&
+    staged.id !== moment.snaps[0]?.id
+  )
+}
+
 // ---------------------------------------------------------------------------
 // Edit pebble
 // ---------------------------------------------------------------------------
@@ -95,7 +109,6 @@ export function enrichDraftFrom(pebble: MomentPebble): CompleteDraft {
     domainIds: [...pebble.domain_ids],
     soulIds: [...pebble.soul_ids],
     collectionIds: [...pebble.collection_ids],
-    visibility: pebble.visibility,
   }
 }
 
@@ -121,7 +134,6 @@ export function isEnrichDraftDirty(original: CompleteDraft, draft: CompleteDraft
     original.intensity !== draft.intensity ||
     original.positiveness !== draft.positiveness ||
     original.emotionId !== draft.emotionId ||
-    original.visibility !== draft.visibility ||
     !sameSet(original.domainIds, draft.domainIds) ||
     !sameSet(original.soulIds, draft.soulIds) ||
     !sameSet(original.collectionIds, draft.collectionIds)

@@ -2,7 +2,7 @@
 
 import { useCallback } from "react"
 import { MoreHorizontal, Share2 } from "lucide-react"
-import { DrawDotted, PebbleRound, Trash } from "@pbbls/icons"
+import { DrawDotted, PebbleRound, People, Trash } from "@pbbls/icons"
 import { toast } from "sonner"
 import { useTranslations } from "next-intl"
 import type { Moment } from "@/lib/types"
@@ -20,6 +20,8 @@ type MomentReadToolbarProps = {
   busy: boolean
   onEditMoment: () => void
   onEditPebble: () => void
+  /** Opens who can see the moment. */
+  onSharing: () => void
   onDelete: () => void
 }
 
@@ -30,21 +32,24 @@ const ICON_BUTTON =
 
 /**
  * The read page's actions (R7, PD-W3), on the detail's top bar since #1384:
- * Share for a public pebble (the PEBBLE's share URL, `/p/<pebbleId>`), then
- * the overflow menu (Edit moment, Edit pebble when the caller's pebble
- * exists, Delete). The pane's own control closes it.
+ * Share for a moment anyone with the link can open (`/p/<id>`: the pebble's id,
+ * as links already sent, or a bare moment's own), then the overflow menu (Edit
+ * moment, Edit pebble when the caller's pebble exists, Who can see it, Delete).
+ * The pane's own control closes it.
  */
 export function MomentReadToolbar({
   moment,
   busy,
   onEditMoment,
   onEditPebble,
+  onSharing,
   onDelete,
 }: MomentReadToolbarProps) {
   const t = useTranslations("moment.read")
   const tPebble = useTranslations("pebble")
   const pebble = moment.pebble
-  const shareId = pebble?.visibility === "public" ? pebble.id : null
+  const tSharing = useTranslations("sharing")
+  const shareId = moment.sharing?.level === "public" ? (pebble?.id ?? moment.id) : null
 
   const handleShare = useCallback(async () => {
     if (!shareId) return
@@ -85,6 +90,12 @@ export function MomentReadToolbar({
             <DropdownMenuItem onClick={onEditPebble}>
               <PebbleRound />
               {t("editPebble")}
+            </DropdownMenuItem>
+          )}
+          {moment.sharing && (
+            <DropdownMenuItem onClick={onSharing}>
+              <People />
+              {tSharing("title")}
             </DropdownMenuItem>
           )}
           <DropdownMenuSeparator />

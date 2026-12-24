@@ -1,5 +1,5 @@
 import type { CompleteDraft } from "@/lib/data/moment-payloads"
-import type { Intensity, Positiveness, Visibility } from "@/lib/types"
+import type { Intensity, Positiveness } from "@/lib/types"
 
 // ---------------------------------------------------------------------------
 // Device-local autosave for a half-finished Complete flow, one entry per
@@ -9,7 +9,8 @@ import type { Intensity, Positiveness, Visibility } from "@/lib/types"
 // guards every access.
 //
 // Body: `complete_pebble`'s key names with absent keys omitted, plus the owner
-// and the moment. An entry with another owner, a mismatched moment, nothing in
+// and the moment. Who can see it is never kept: a resumed draft lands on that
+// question and starts from the moment's own sharing. An entry with another owner, a mismatched moment, nothing in
 // it, or unreadable JSON is deleted on read.
 // ---------------------------------------------------------------------------
 
@@ -26,7 +27,6 @@ export type CompleteDraftSnapshot = {
   domain_ids?: string[]
   soul_ids?: string[]
   collection_ids?: string[]
-  visibility?: Visibility
 }
 
 function isIntensity(v: unknown): v is Intensity {
@@ -37,10 +37,6 @@ function isPositiveness(v: unknown): v is Positiveness {
   return v === -1 || v === 0 || v === 1
 }
 
-function isVisibility(v: unknown): v is Visibility {
-  return v === "secret" || v === "private" || v === "public"
-}
-
 function keyFor(momentId: string): string {
   return COMPLETE_DRAFT_PREFIX + momentId.toLowerCase()
 }
@@ -49,7 +45,7 @@ function lower(ids: readonly string[]): string[] {
   return ids.map((id) => id.toLowerCase())
 }
 
-/** Nothing the user picked. Visibility is defaulted, so it never counts. */
+/** Nothing the user picked. */
 function isEmptySnapshot(s: CompleteDraftSnapshot): boolean {
   return (
     s.intensity === undefined &&
@@ -77,7 +73,6 @@ export function snapshotFromDraft(
     ...(d.domainIds.length > 0 && { domain_ids: lower(d.domainIds) }),
     ...(d.soulIds.length > 0 && { soul_ids: lower(d.soulIds) }),
     ...(d.collectionIds.length > 0 && { collection_ids: lower(d.collectionIds) }),
-    visibility: d.visibility,
   }
   return isEmptySnapshot(snap) ? null : snap
 }
@@ -100,7 +95,6 @@ export function draftFromSnapshot(
     domainIds: (s.domain_ids ?? []).slice(0, 1),
     soulIds: (s.soul_ids ?? []).filter((id) => known.soulIds.has(id)),
     collectionIds: (s.collection_ids ?? []).filter((id) => known.collectionIds.has(id)).slice(0, 1),
-    visibility: s.visibility ?? "secret",
   }
 }
 
@@ -126,7 +120,6 @@ function parseSnapshot(raw: unknown): CompleteDraftSnapshot | null {
     ...(domainIds && { domain_ids: domainIds }),
     ...(soulIds && { soul_ids: soulIds }),
     ...(collectionIds && { collection_ids: collectionIds }),
-    ...(isVisibility(o.visibility) && { visibility: o.visibility }),
   }
 }
 
