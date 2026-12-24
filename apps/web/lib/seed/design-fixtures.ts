@@ -1,3 +1,4 @@
+import { ONLY_ME } from "@/lib/data/moment-sharing"
 import type { Store } from "@/lib/data/data-provider"
 import type { ConsentRow } from "@/lib/data/consent"
 import { compareMomentsNewestFirst } from "@/lib/data/moment-row"
@@ -67,6 +68,7 @@ export function designBareMoments(now: Date): Moment[] {
       snaps: [],
       instants: [],
       cover: null,
+      sharing: ONLY_ME,
       created_at: at(7),
       updated_at: at(7),
       pebble: null,
@@ -79,6 +81,7 @@ export function designBareMoments(now: Date): Moment[] {
       snaps: [{ id: "design-bare-snap", storage_path: "fixture/design-bare-snap", sort_order: 0 }],
       instants: [photo],
       cover: { snapId: "design-bare-snap", url: photo, thumbUrl: photo },
+      sharing: ONLY_ME,
       created_at: at(12),
       updated_at: at(12),
       pebble: null,
@@ -119,6 +122,7 @@ export const DESIGN_PROFILE: Profile = {
   public_profile: true,
   onboarding_completed: true,
   color_world: "blush-quartz",
+  default_share_photos: null,
   terms_accepted_at: SIGNED_UP,
   privacy_accepted_at: SIGNED_UP,
   created_at: SIGNED_UP,

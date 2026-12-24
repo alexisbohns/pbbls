@@ -4,8 +4,9 @@ import { notifyKarma } from "@/lib/activity/karma-activity"
 import { fireAchievementCheck } from "@/lib/activity/fire-achievement-check"
 import { useDataProvider } from "@/lib/data/provider-context"
 import type { CompletePebblePayload, SaveMomentPayload } from "@/lib/data/moment-payloads"
+import { canCarryPhoto } from "@/lib/data/moment-sharing"
 import { clearCompleteDraft } from "@/lib/record/complete-draft-store"
-import type { PebbleSnap } from "@/lib/types"
+import type { MomentSharing, PebbleSnap } from "@/lib/types"
 import { karmaDelta } from "@/lib/data/moment-karma"
 
 type CompleteOptions = {
@@ -57,6 +58,22 @@ export function useMoments() {
     return pebbleId
   }
 
+  const setMomentAudience = async (momentId: string, sharing: MomentSharing): Promise<void> => {
+    if (!provider) throw new Error("Not authenticated")
+    await provider.setMomentAudience(momentId, sharing)
+    setStore(provider.getStore())
+  }
+
+  /**
+   * Shares a moment's new photo with the audience the moment has NOW, read
+   * afresh: a share withdrawn on another device meanwhile stays withdrawn.
+   */
+  const shareMomentPhoto = async (momentId: string): Promise<void> => {
+    if (!provider) throw new Error("Not authenticated")
+    const now = await provider.readMomentSharing(momentId)
+    if (now && canCarryPhoto(now.level)) await setMomentAudience(momentId, { ...now, photosShared: true })
+  }
+
   /** Also drops the moment's Complete autosave on this device: nothing is left to complete. */
   const deleteMoment = async (momentId: string): Promise<void> => {
     if (!provider) throw new Error("Not authenticated")
@@ -92,6 +109,8 @@ export function useMoments() {
     loading,
     saveMoment,
     completePebble,
+    setMomentAudience,
+    shareMomentPhoto,
     deleteMoment,
     deletePebble,
     uploadSnap,

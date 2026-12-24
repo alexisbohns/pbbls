@@ -60,6 +60,9 @@ export function MomentDeleteDialog({
   }
   const pebbleId = shown.pebbleId
   const hasPebble = pebbleId !== null
+  // Deleting the pebble makes its moment Only me again: said when others see it.
+  const isShared = moment.sharing !== null && moment.sharing.level !== "secret"
+  const message = !hasPebble ? t("bareMessage") : isShared ? t("pebbleMessageShared") : t("pebbleMessage")
 
   const setPending = (next: Pending) => {
     setPendingState(next)
@@ -95,7 +98,7 @@ export function MomentDeleteDialog({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{hasPebble ? t("pebbleTitle") : t("bareTitle")}</AlertDialogTitle>
-          <AlertDialogDescription>{hasPebble ? t("pebbleMessage") : t("bareMessage")}</AlertDialogDescription>
+          <AlertDialogDescription>{message}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className={hasPebble ? "sm:flex-col-reverse sm:justify-start" : undefined}>
           <AlertDialogCancel disabled={pending !== null}>{t("cancel")}</AlertDialogCancel>

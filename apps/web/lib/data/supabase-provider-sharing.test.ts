@@ -1,0 +1,81 @@
+import { createClient } from "@supabase/supabase-js"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { momentSharing } from "./moment-sharing"
+import { momentErrorKey } from "./moment-write-error"
+import { SupabaseProvider } from "./supabase-provider"
+
+// Who sees a moment, against a real supabase-js client whose fetch records the
+// request and answers what PostgREST would: the seam is the HTTP body.
+type Seen = { url: string; body: unknown }
+
+const MOMENT = "daa2a992-16d1-459a-90d0-e3d42fb863a9"
+const LEA = "57d15e67-afef-43f7-b467-e823aa2e8084"
+const ROW = `{"id":"${MOMENT}","name":"Coffee","happened_at":"2026-10-12T08:30:00+00:00","snaps":[],"pebble":null,"audience":"connections","audience_connection_ids":[],"photos_shared":false}`
+
+function providerAnswering(answer: (url: string) => { status: number; body: string }) {
+  const seen: Seen[] = []
+  const client = createClient("http://localhost:54321", "anon-key", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = decodeURIComponent(String(input))
+        seen.push({ url, body: typeof init?.body === "string" ? JSON.parse(init.body) : null })
+        const { status, body } = answer(url)
+        return new Response(status === 204 ? null : body, { status, headers: { "Content-Type": "application/json" } })
+      },
+    },
+  })
+  return { provider: new SupabaseProvider("alice", client), seen }
+}
+
+const loadThen = (rpc: { status: number; body: string }) => (url: string) =>
+  url.includes("/rpc/") ? rpc : { status: 200, body: url.includes("v_moments_full") ? `[${ROW}]` : "[]" }
+
+describe("who sees a moment", () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it("loads each moment with its audience", async () => {
+    const { provider, seen } = providerAnswering(loadThen({ status: 204, body: "" }))
+    const store = await provider.loadFromSupabase()
+    expect(store.moments[0].sharing).toEqual(momentSharing("connections"))
+    expect(seen.find((s) => s.url.includes("v_moments_full"))?.url).toContain(
+      "audience,audience_connection_ids,photos_shared",
+    )
+  })
+
+  it("writes the choice whole, and the store follows without a reload", async () => {
+    const { provider, seen } = providerAnswering(loadThen({ status: 204, body: "" }))
+    await provider.loadFromSupabase()
+    const before = seen.length
+    const sharing = momentSharing("people", [LEA], true)
+    await provider.setMomentAudience(MOMENT, sharing)
+    expect(seen.slice(before)).toEqual([
+      {
+        url: expect.stringContaining("/rest/v1/rpc/set_moment_audience"),
+        body: { p_moment_id: MOMENT, p_audience: "people", p_connection_ids: [LEA], p_share_photos: true },
+      },
+    ])
+    expect(provider.getStore().moments[0].sharing).toEqual(sharing)
+  })
+
+  it("keeps the audience on a refusal, and tells a person who is gone from a moment that is", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    const gone = (message: string) => ({ status: 400, body: JSON.stringify({ code: "P0002", message }) })
+    const { provider } = providerAnswering(loadThen(gone("connection_not_found")))
+    await provider.loadFromSupabase()
+    const err = await provider.setMomentAudience(MOMENT, momentSharing("people", [LEA])).catch((e: unknown) => e)
+    expect(momentErrorKey(err)).toBe("personGone")
+    expect(provider.getStore().moments[0].sharing).toEqual(momentSharing("connections"))
+
+    const other = providerAnswering(loadThen(gone("moment_not_found"))).provider
+    const missing = await other.setMomentAudience(MOMENT, momentSharing("public")).catch((e: unknown) => e)
+    expect(momentErrorKey(missing)).toBe("momentNotFound")
+  })
+
+  it("reads one moment's audience afresh", async () => {
+    const { provider, seen } = providerAnswering(() => ({ status: 200, body: `[${ROW}]` }))
+    expect(await provider.readMomentSharing(MOMENT)).toEqual(momentSharing("connections"))
+    expect(seen[0].url).toContain(`id=eq.${MOMENT}`)
+    expect(seen[0].url).toContain("user_id=eq.alice")
+  })
+})

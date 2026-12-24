@@ -131,6 +131,7 @@ export function AcceptInvite({ preview, token }: AcceptInviteProps) {
         {t("acceptTitle", { name })}
       </h1>
       <p className="mt-3 max-w-sm text-muted-foreground">{t("acceptSubtitle")}</p>
+      <p className="mt-2 max-w-sm text-sm text-muted-foreground">{t("acceptSeesShared")}</p>
 
       {/* Hold the affordances until the session state is known — otherwise the
           sign-in CTAs flash before swapping to the Accept button. */}

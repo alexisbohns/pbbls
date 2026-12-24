@@ -19,8 +19,6 @@ import { SheetTrigger } from "@/components/ui/sheet"
 import { PickerSheet } from "@/components/ui/PickerSheet"
 import { ValenceGrid } from "@/components/record/ValenceIntensityGrid"
 import { SoulsSheet } from "@/components/record/SoulsSheet"
-import { VISIBILITY_ICONS, VisibilityMenu } from "@/components/record/VisibilityMenu"
-import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -47,7 +45,7 @@ function FormSection({ title, children }: { title: string; children: ReactNode }
 }
 
 /**
- * Edit pebble (R5): valence, emotion, domain, souls, collection and privacy,
+ * Edit pebble (R5): valence, emotion, domain, souls and collection,
  * saved through one `complete_pebble` that always sends every key. Ported from
  * iOS `EditPebbleSheet`. What the edit earned shows in the karma pill
  * (`pebble_enriched`), then achievements are checked once.
@@ -60,7 +58,6 @@ export function PebbleEnrich({ moment, marks }: PebbleEnrichProps) {
   const tEdit = useTranslations("pebble.edit")
   const tPebble = useTranslations("pebble")
   const tErrors = useTranslations("moment.errors")
-  const tVisibility = useTranslations("record.visibility")
   const tValencePicker = useTranslations("record.valencePicker")
   const router = useRouter()
   const { completePebble } = useMoments()
@@ -120,7 +117,6 @@ export function PebbleEnrich({ moment, marks }: PebbleEnrichProps) {
     positiveness: draft.positiveness,
     emotion_id: draft.emotionId ?? moment.pebble.emotion_id,
   }
-  const VisibilityIcon = VISIBILITY_ICONS[draft.visibility]
 
   return (
     <article className="mx-auto max-w-md pb-12">
@@ -185,21 +181,6 @@ export function PebbleEnrich({ moment, marks }: PebbleEnrichProps) {
           collections={collections}
           className="w-full"
         />
-      </FormSection>
-
-      <FormSection title={t("privacy")}>
-        <Popover>
-          <PopoverTrigger
-            aria-label={tVisibility("aria", { grade: tVisibility(draft.visibility) })}
-            className="inline-flex items-center gap-2 rounded-full bg-surface px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted/70 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <VisibilityIcon className="size-4 text-muted-foreground" aria-hidden />
-            {tVisibility(draft.visibility)}
-          </PopoverTrigger>
-          <PopoverContent align="start" className="min-w-[160px]">
-            <VisibilityMenu value={draft.visibility} onChange={form.setVisibility} />
-          </PopoverContent>
-        </Popover>
       </FormSection>
 
       {saveError && (

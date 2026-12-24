@@ -52,7 +52,6 @@ function fullSnapshot(): CompleteDraftSnapshot {
     domain_ids: [DOMAIN],
     soul_ids: [SOUL],
     collection_ids: [COLLECTION],
-    visibility: "private",
   }
 }
 
@@ -64,7 +63,7 @@ describe("complete draft store", () => {
     expect(readCompleteDraft(store, OWNER, MOMENT)).toEqual(fullSnapshot())
   })
 
-  it("reads the body shape iOS writes, absent keys omitted", () => {
+  it("reads an older build's body, without its visibility", () => {
     const store = new FakeStorage()
     store.setItem(
       KEY,
@@ -78,7 +77,6 @@ describe("complete draft store", () => {
       emotion_id: EMOTION,
       domain_ids: [DOMAIN],
       collection_ids: [],
-      visibility: "secret",
     })
   })
 
@@ -152,14 +150,13 @@ describe("complete draft store", () => {
 })
 
 describe("snapshotFromDraft", () => {
-  it("is null for an empty draft, whatever the visibility", () => {
+  it("is null for an empty draft", () => {
     expect(snapshotFromDraft(OWNER, MOMENT, completeDefaults())).toBeNull()
-    expect(snapshotFromDraft(OWNER, MOMENT, { ...completeDefaults(), visibility: "public" })).toBeNull()
   })
 
   it("keeps the valence only once confirmed", () => {
     const seeded = snapshotFromDraft(OWNER, MOMENT, { ...completeDefaults(), emotionId: EMOTION })
-    expect(seeded).toEqual({ owner_id: OWNER, moment_id: MOMENT, emotion_id: EMOTION, visibility: "secret" })
+    expect(seeded).toEqual({ owner_id: OWNER, moment_id: MOMENT, emotion_id: EMOTION })
 
     const confirmed = snapshotFromDraft(OWNER, MOMENT, {
       ...completeDefaults(),
@@ -172,7 +169,6 @@ describe("snapshotFromDraft", () => {
       moment_id: MOMENT,
       intensity: 1,
       positiveness: 1,
-      visibility: "secret",
     })
   })
 
@@ -190,7 +186,6 @@ describe("snapshotFromDraft", () => {
       positiveness: 0,
       emotion_id: EMOTION,
       domain_ids: [DOMAIN],
-      visibility: "secret",
     })
     expect(snap && "soul_ids" in snap).toBe(false)
     expect(snap && "collection_ids" in snap).toBe(false)
@@ -210,13 +205,12 @@ describe("draftFromSnapshot", () => {
       domainIds: [DOMAIN],
       soulIds: [SOUL],
       collectionIds: [COLLECTION],
-      visibility: "private",
     })
   })
 
   it("leaves the valence unconfirmed at the seed when absent", () => {
     const draft = draftFromSnapshot({ owner_id: OWNER, moment_id: MOMENT, emotion_id: EMOTION }, known)
-    expect(draft).toMatchObject({ intensity: 2, positiveness: 0, valenceConfirmed: false, visibility: "secret" })
+    expect(draft).toMatchObject({ intensity: 2, positiveness: 0, valenceConfirmed: false })
   })
 
   it("drops a soul or a collection that no longer exists", () => {

@@ -151,6 +151,7 @@ export function InviteSection({ ready, createInvite }: InviteSectionProps) {
               date: formatDate(invite.expiresAt, { day: "numeric", month: "long" }),
             })}
           </p>
+          <p className="max-w-sm text-center text-xs text-muted-foreground">{t("inviteSeesShared")}</p>
           <div className="flex w-full flex-wrap justify-center gap-2">
             <Button variant="outline" size="sm" onClick={handleCopy}>
               <Copy className="size-4" aria-hidden />

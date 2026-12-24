@@ -44,7 +44,7 @@ describe("complete steps", () => {
 })
 
 describe("completeDefaults", () => {
-  it("seeds neutral-medium, unconfirmed, secret, with nothing picked", () => {
+  it("seeds neutral-medium, unconfirmed, with nothing picked", () => {
     expect(completeDefaults()).toEqual({
       intensity: 2,
       positiveness: 0,
@@ -53,7 +53,6 @@ describe("completeDefaults", () => {
       domainIds: [],
       soulIds: [],
       collectionIds: [],
-      visibility: "secret",
     })
     expect(initialCompleteState().step).toBe("valence")
   })
@@ -101,14 +100,11 @@ describe("completeFlowReducer", () => {
     expect(none.draft.collectionIds).toEqual([])
   })
 
-  it("a privacy pick keeps the step, and advance from privacy never reaches success", () => {
-    const next = run(at("privacy", answered()), { type: "selectVisibility", value: "public" })
-    expect(next.step).toBe("privacy")
-    expect(next.draft.visibility).toBe("public")
-    expect(run(next, { type: "advance" }).step).toBe("privacy")
+  it("advance from privacy never reaches success", () => {
+    expect(run(at("privacy", answered()), { type: "advance" }).step).toBe("privacy")
   })
 
-  it("optional steps advance unanswered, with Skip then Done", () => {
+ it("optional steps advance unanswered, with Skip then Done", () => {
     expect(optionalButtonIsSkip(at("souls"))).toBe(true)
     expect(optionalButtonIsSkip(at("souls", { soulIds: ["s1"] }))).toBe(false)
     expect(run(at("souls"), { type: "advance" }).step).toBe("collection")
@@ -185,6 +181,7 @@ describe("successLook", () => {
     snaps: [],
     instants: [],
     cover: null,
+    sharing: null,
     created_at: "2026-10-13T00:12:41+00:00",
     updated_at: "2026-10-13T00:12:41+00:00",
     pebble: null,
@@ -193,7 +190,6 @@ describe("successLook", () => {
     id: "bdbc0b70-f8db-46ef-873f-f93a1ccd72dc",
     intensity: 3,
     positiveness: 1,
-    visibility: "private",
     emotion_id: "e-server",
     soul_ids: [],
     domain_ids: ["d1"],

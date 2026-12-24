@@ -1,12 +1,15 @@
 "use client"
 
 import { useState, type ReactNode } from "react"
+import { Lock } from "@pbbls/icons"
 import { useTranslations } from "next-intl"
 import type { Collection, Mark, Moment, Soul } from "@/lib/types"
 import { momentDisplayName, stoneLookOf } from "@/lib/data/moment-row"
 import { useFormatPeekDate } from "@/lib/i18n"
+import { PBBLS_ICON_SIZE } from "@/lib/icons/pbbls-icon"
 import { Button } from "@/components/ui/button"
-import { VISIBILITY_ICONS } from "@/components/record/VisibilityMenu"
+import { SharingRow } from "@/components/sharing/SharingRow"
+import { SharingSheet } from "@/components/sharing/SharingSheet"
 import { MomentDeleteDialog } from "@/components/pebble/MomentDeleteDialog"
 import { MomentName } from "@/components/pebble/MomentName"
 import { MomentReadTiles } from "@/components/pebble/MomentReadTiles"
@@ -32,8 +35,9 @@ type MomentReadProps = {
  * spec D5). Its actions sit on the detail's top bar, whose title names it for
  * assistive tech while the name shows large here. Read-only: every edit goes
  * through Edit moment or Edit pebble.
- * A moment carrying the caller's pebble shows its privacy, tiles and souls; a
- * bare one shows a blank stone and "Make it a pebble".
+ * A moment carrying the caller's pebble shows its tiles and souls; a bare one
+ * shows a blank stone and "Make it a pebble". Both say who can see them, below
+ * the description, which is part of what is shared (#1850).
  */
 export function MomentRead({
   moment,
@@ -45,10 +49,11 @@ export function MomentRead({
 }: MomentReadProps) {
   const t = useTranslations("moment.read")
   const tMoment = useTranslations("moment")
-  const tVisibility = useTranslations("record.visibility")
+  const tSharing = useTranslations("sharing")
   const formatPeekDate = useFormatPeekDate()
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [sharingOpen, setSharingOpen] = useState(false)
 
   const pebble = moment.pebble
   const photo = moment.instants[0]
@@ -61,7 +66,8 @@ export function MomentRead({
     <PebbleFramed look={stoneLookOf(moment)} className={className} animateIn={animateIn} />
   )
 
-  const VisibilityIcon = pebble ? VISIBILITY_ICONS[pebble.visibility] : null
+  const { sharing } = moment
+  const isShared = sharing !== null && sharing.level !== "secret"
 
   return (
     <>
@@ -74,6 +80,7 @@ export function MomentRead({
             busy={deleting}
             onEditMoment={() => onNavigate(`/pebble/${moment.id}/edit`)}
             onEditPebble={() => onNavigate(`/pebble/${moment.id}/edit-pebble`)}
+            onSharing={() => setSharingOpen(true)}
             onDelete={() => setDeleteOpen(true)}
           />
         }
@@ -86,6 +93,12 @@ export function MomentRead({
             {/* eslint-disable-next-line @next/next/no-img-element -- signed storage URL, next/image optimization not applicable */}
             <img src={photo} alt={t("photoAlt")} className="aspect-square w-full scale-90 -rotate-4 rounded-2xl object-cover" />
             {stone("absolute -right-4 -top-4 size-[100px] rotate-7", true)}
+            {isShared && !sharing.photosShared && (
+              <span className="absolute bottom-2 left-2 grid size-8 place-items-center rounded-full bg-background text-foreground shadow-sm">
+                <Lock className={PBBLS_ICON_SIZE.inline} />
+                <span className="sr-only">{tSharing("photoStaysPrivate")}</span>
+              </span>
+            )}
           </div>
         ) : (
           stone("mx-auto size-[100px]", true)
@@ -101,19 +114,10 @@ export function MomentRead({
         <time dateTime={moment.happened_at}>{formatPeekDate(moment.happened_at)}</time>
       </p>
 
-      {pebble && VisibilityIcon ? (
-        <>
-          <p className="mt-4 flex justify-center">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-xs font-medium text-muted-foreground">
-              <VisibilityIcon className="size-3.5" aria-hidden />
-              <span aria-hidden>{tVisibility(pebble.visibility)}</span>
-              <span className="sr-only">{tVisibility("aria", { grade: tVisibility(pebble.visibility) })}</span>
-            </span>
-          </p>
-          <div className="mt-6">
-            <MomentReadTiles pebble={pebble} collections={collections} />
-          </div>
-        </>
+      {pebble ? (
+        <div className="mt-6">
+          <MomentReadTiles pebble={pebble} collections={collections} />
+        </div>
       ) : (
         <div className="mt-6 flex justify-center">
           <Button onClick={() => onNavigate(`/record/complete/${moment.id}`)}>{t("makeItAPebble")}</Button>
@@ -124,11 +128,19 @@ export function MomentRead({
         <p className="mt-6 whitespace-pre-wrap text-base leading-[1.4] text-foreground">{description}</p>
       )}
 
+      {sharing && (
+        <div className="mt-6">
+          <SharingRow sharing={sharing} onOpen={() => setSharingOpen(true)} />
+        </div>
+      )}
+
       {matchedSouls.length > 0 && (
         <div className="mt-6">
           <PebbleDetailSoulsGrid souls={matchedSouls} marks={marks} />
         </div>
       )}
+
+      <SharingSheet moment={moment} open={sharingOpen} onOpenChange={setSharingOpen} />
 
       <MomentDeleteDialog
         moment={moment}

@@ -6,8 +6,8 @@ import type {
   PebbleCard,
   Positiveness,
   StoneLook,
-  Visibility,
 } from "@/lib/types"
+import { momentSharingFromRow } from "@/lib/data/moment-sharing"
 import { pebbleCover, pebbleGlyphFromRow, snapOriginalPath, sortedSnaps } from "@/lib/data/pebble-row"
 
 // ---------------------------------------------------------------------------
@@ -55,15 +55,11 @@ function isPositiveness(raw: unknown): raw is Positiveness {
   return raw === -1 || raw === 0 || raw === 1
 }
 
-function isVisibility(raw: unknown): raw is Visibility {
-  return raw === "secret" || raw === "private" || raw === "public"
-}
-
 /**
  * `v_moments_full.pebble`, or null: for a bare moment (JSON null), for anything
  * that is not an object, and for a pebble missing its id or emotion. A valence
- * or visibility outside the schema's CHECK sets is logged and drawn as no
- * pebble (a blank stone) rather than crashing a lookup table downstream.
+ * outside the schema's CHECK set is logged and drawn as no pebble (a blank
+ * stone) rather than crashing a lookup table downstream.
  */
 export function momentPebbleFromRow(raw: unknown): MomentPebble | null {
   if (typeof raw !== "object" || raw === null) return null
@@ -73,16 +69,11 @@ export function momentPebbleFromRow(raw: unknown): MomentPebble | null {
     console.warn("[moments] unexpected valence", p.id)
     return null
   }
-  if (!isVisibility(p.visibility)) {
-    console.warn("[moments] unexpected visibility", p.id)
-    return null
-  }
   const createdAt = stringOr(p.created_at, "")
   return {
     id: p.id,
     intensity: p.intensity,
     positiveness: p.positiveness,
-    visibility: p.visibility,
     emotion_id: p.emotion_id,
     soul_ids: idsOf(p.souls),
     domain_ids: idsOf(p.domains),
@@ -117,6 +108,7 @@ export function momentFromViewRow(
     snaps,
     instants,
     cover: pebbleCover(snaps, signedUrlByPath),
+    sharing: momentSharingFromRow(row),
     created_at: createdAt,
     updated_at: stringOr(row.updated_at, createdAt),
     pebble: momentPebbleFromRow(row.pebble),

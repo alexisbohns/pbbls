@@ -24,6 +24,7 @@ import {
 } from "@/components/settings/PublicProfileSection"
 import { ProvidersSection } from "@/components/settings/ProvidersSection"
 import { PasswordSection } from "@/components/settings/PasswordSection"
+import { SharingSection } from "@/components/settings/SharingSection"
 import { SupportSection } from "@/components/settings/SupportSection"
 import { LegalSection } from "@/components/settings/LegalSection"
 import { ConsentSection } from "@/components/settings/ConsentSection"
@@ -292,6 +293,7 @@ export default function SettingsPage() {
             savedHandle={savedHandle}
             savedPublic={profile.public_profile}
           />
+          <SharingSection />
           <ProvidersSection providers={providers} />
           {showPassword && <PasswordSection value={password} onChange={setPassword} />}
           <SupportSection />

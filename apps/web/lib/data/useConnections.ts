@@ -11,25 +11,27 @@ import type { Connection } from "@/lib/types"
 /**
  * Mutual connections (M49). Fetched on demand rather than joining the eager
  * global store: connections are their own surface, refreshed on screen open —
- * no push, no realtime.
+ * no push, no realtime. `enabled: false` fetches nothing, for a caller that only
+ * sometimes needs the names.
  *
  * Nothing here touches karma (design D9): the social graph must not be
  * karma-farmable, and none of the five connection RPCs emit events.
  */
-export function useConnections() {
+export function useConnections(enabled = true) {
   const { provider } = useDataProvider()
   const [connections, setConnections] = useState<Connection[]>([])
   // Only "loading" when there is a provider to load from; unauthenticated has
   // nothing to fetch.
-  const [loading, setLoading] = useState(() => provider !== null)
+  const [loading, setLoading] = useState(() => provider !== null && enabled)
   const [error, setError] = useState<Error | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   // Invite creation is a WRITE (it mints a token), so consumers must gate it
   // on `ready` — calling before the provider exists throws.
   const ready = provider !== null
 
   useEffect(() => {
-    if (!provider) return
+    if (!provider || !enabled) return
     let cancelled = false
 
     // `await Promise.resolve()` defers the state updates past the synchronous
@@ -55,7 +57,9 @@ export function useConnections() {
     return () => {
       cancelled = true
     }
-  }, [provider])
+  }, [provider, enabled, attempt])
+
+  const reload = useCallback(() => setAttempt((n) => n + 1), [])
 
   const createInvite = useCallback(
     async (rotate = false): Promise<ConnectionInvite> => {
@@ -111,5 +115,5 @@ export function useConnections() {
     [provider, connections],
   )
 
-  return { connections, loading, error, ready, createInvite, acceptInvite, removeConnection }
+  return { connections, loading, error, ready, reload, createInvite, acceptInvite, removeConnection }
 }

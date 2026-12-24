@@ -5,10 +5,14 @@ import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import type { Moment } from "@/lib/types"
 import { useMoments } from "@/lib/data/useMoments"
-import { detachedPaths, snapsAfterEdit } from "@/lib/data/moment-edit"
+import { usePhotoAnswer } from "@/lib/data/usePhotoAnswer"
+import { photoAnswerValue } from "@/lib/data/moment-sharing"
+import { detachedPaths, editAsksPhoto, snapsAfterEdit } from "@/lib/data/moment-edit"
 import { editMomentSavePayload } from "@/lib/data/moment-payloads"
 import { momentErrorKey } from "@/lib/data/moment-write-error"
 import { useMomentEditDraft } from "@/lib/hooks/useMomentEditDraft"
+import { PhotoQuestion } from "@/components/sharing/PhotoQuestion"
+import { SharingFailedDialog } from "@/components/sharing/SharingFailedDialog"
 import { PebbleEditToolbar } from "@/components/pebble/PebbleEditToolbar"
 import { PebbleEditTitle } from "@/components/pebble/PebbleEditTitle"
 import { PebbleEditDate } from "@/components/pebble/PebbleEditDate"
@@ -38,13 +42,17 @@ type MomentEditProps = {
  * server checks "a name or a photo" in the same write, then the detached files
  * go best-effort. Cancel and a failed save keep the saved photo; Discard
  * removes only a new upload's files.
+ *
+ * A new photo on a moment people can see asks "share the photo too" (#1850):
+ * the save makes it private, and a yes shares it in a second write.
  */
 export function MomentEdit({ moment }: MomentEditProps) {
   const t = useTranslations("pebble.edit")
   const tMoment = useTranslations("moment.editMoment")
   const tErrors = useTranslations("moment.errors")
+  const tSharing = useTranslations("sharing")
   const router = useRouter()
-  const { saveMoment, uploadSnap, removeSnapFiles } = useMoments()
+  const { saveMoment, shareMomentPhoto, uploadSnap, removeSnapFiles } = useMoments()
 
   const form = useMomentEditDraft(moment)
   const { draft, originalSnaps } = form
@@ -52,6 +60,7 @@ export function MomentEdit({ moment }: MomentEditProps) {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false)
+  const [photoFailure, setPhotoFailure] = useState<"idle" | "failed" | "retrying">("idle")
 
   const snap = useSnapStaging({
     originalSnap: originalSnaps[0] ?? null,
@@ -63,7 +72,33 @@ export function MomentEdit({ moment }: MomentEditProps) {
   })
 
   const readPage = `/pebble/${moment.id}`
-  const canSave = form.isDirty && form.hasContent && !saving && !snap.uploading && !snap.failed
+  // Read as the form opened: the save itself reloads the store under it.
+  const [openedMoment] = useState(moment)
+  const asksPhoto = editAsksPhoto(openedMoment, draft.snap)
+  const { answer: photoAnswer, pick: pickPhotoAnswer, remember: rememberPhotoAnswer } = usePhotoAnswer(null)
+  const sharesPhoto = photoAnswerValue(photoAnswer)
+  const canSave =
+    form.isDirty &&
+    form.hasContent &&
+    !saving &&
+    !snap.uploading &&
+    !snap.failed &&
+    (!asksPhoto || sharesPhoto !== null)
+
+  const sharePhotoThenLeave = useCallback(async () => {
+    try {
+      await shareMomentPhoto(moment.id)
+      router.replace(readPage)
+    } catch (err) {
+      console.error("[moment-edit] sharing the new photo failed", err)
+      setPhotoFailure("failed")
+    }
+  }, [shareMomentPhoto, moment.id, router, readPage])
+
+  const handleRetryPhoto = () => {
+    setPhotoFailure("retrying")
+    void sharePhotoThenLeave()
+  }
 
   const handleCancel = useCallback(() => {
     if (saving) return
@@ -102,8 +137,29 @@ export function MomentEdit({ moment }: MomentEditProps) {
     }
     // The rows are gone; now the files, best-effort and without holding the form.
     void removeSnapFiles(detachedPaths(originalSnaps, snaps))
+    if (asksPhoto) {
+      await rememberPhotoAnswer()
+      if (sharesPhoto) {
+        await sharePhotoThenLeave()
+        return
+      }
+    }
     router.replace(readPage)
-  }, [canSave, originalSnaps, draft, moment.id, saveMoment, removeSnapFiles, router, readPage, tErrors])
+  }, [
+    canSave,
+    originalSnaps,
+    draft,
+    moment.id,
+    saveMoment,
+    removeSnapFiles,
+    asksPhoto,
+    sharesPhoto,
+    rememberPhotoAnswer,
+    sharePhotoThenLeave,
+    router,
+    readPage,
+    tErrors,
+  ])
 
   return (
     <article className="mx-auto max-w-md pb-12">
@@ -126,6 +182,12 @@ export function MomentEdit({ moment }: MomentEditProps) {
         />
       </section>
 
+      {asksPhoto && (
+        <div className="mt-4">
+          <PhotoQuestion answer={photoAnswer} disabled={saving} onAnswer={pickPhotoAnswer} />
+        </div>
+      )}
+
       <PebbleEditTitle value={draft.name} onChange={form.setName} className="mt-4" />
 
       <PebbleEditDate value={draft.happenedAt} onChange={form.setHappenedAt} className="mt-2" />
@@ -144,6 +206,18 @@ export function MomentEdit({ moment }: MomentEditProps) {
           {saveError}
         </p>
       )}
+
+      <SharingFailedDialog
+        open={photoFailure !== "idle"}
+        title={tSharing("photoFailedTitle")}
+        message={tSharing("photoFailedMessage")}
+        retrying={photoFailure === "retrying"}
+        onRetry={handleRetryPhoto}
+        onSkip={() => {
+          setPhotoFailure("idle")
+          router.replace(readPage)
+        }}
+      />
 
       <AlertDialog open={confirmDiscardOpen} onOpenChange={setConfirmDiscardOpen}>
         <AlertDialogContent size="sm">

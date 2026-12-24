@@ -1,5 +1,5 @@
 import { wholeSecondIso } from "@/lib/auth/signup-metadata"
-import type { Intensity, PebbleSnap, Positiveness, Visibility } from "@/lib/types"
+import type { Intensity, PebbleSnap, Positiveness } from "@/lib/types"
 
 // ---------------------------------------------------------------------------
 // Wire payloads for `save_moment` and `complete_pebble` (#1050), pure so the
@@ -26,7 +26,6 @@ export type CompletePebblePayload = {
   emotion_id: string
   intensity: Intensity
   positiveness: Positiveness
-  visibility: Visibility
   domain_ids: string[]
   soul_ids: string[]
   collection_ids: string[]
@@ -46,7 +45,6 @@ export type CompleteDraft = {
   domainIds: string[]
   soulIds: string[]
   collectionIds: string[]
-  visibility: Visibility
 }
 
 function snapPayload(snap: PebbleSnap, sortOrder: number): SnapPayload {
@@ -98,7 +96,6 @@ export function completePebblePayload(momentId: string, draft: CompleteDraft): C
     emotion_id: draft.emotionId.toLowerCase(),
     intensity: draft.intensity,
     positiveness: draft.positiveness,
-    visibility: draft.visibility,
     domain_ids: draft.domainIds.map((id) => id.toLowerCase()),
     soul_ids: draft.soulIds.map((id) => id.toLowerCase()),
     collection_ids: draft.collectionIds.map((id) => id.toLowerCase()),

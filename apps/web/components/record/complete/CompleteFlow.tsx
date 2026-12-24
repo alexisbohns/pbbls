@@ -1,12 +1,13 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useReducer, useState } from "react"
+import { useCallback, useEffect, useReducer, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
-import type { Moment, Visibility } from "@/lib/types"
+import type { Moment } from "@/lib/types"
 import { useAuth } from "@/lib/data/auth-context"
 import { useMoment } from "@/lib/data/useMoment"
 import { useMoments } from "@/lib/data/useMoments"
+import { useSharingChoice } from "@/lib/data/useSharingChoice"
 import { useSouls } from "@/lib/data/useSouls"
 import { useCollections } from "@/lib/data/useCollections"
 import { completePebblePayload } from "@/lib/data/moment-payloads"
@@ -29,6 +30,7 @@ import {
   RecordStepScaffold,
   type RecordStepAction,
 } from "@/components/record/flow/RecordStepScaffold"
+import { SharingFailedDialog } from "@/components/sharing/SharingFailedDialog"
 import { CompleteStepContent } from "./CompleteStepContent"
 import { CompleteSuccessStep } from "./CompleteSuccessStep"
 import { useCompleteStepCopy } from "./complete-step-copy"
@@ -45,7 +47,9 @@ type Completion = { karmaDelta: number; before: Moment }
 /**
  * The Complete flow (#1050): valence · emotion · domain · souls · collection ·
  * privacy → success, turning a moment into the caller's pebble through one
- * `complete_pebble` write. Ported from iOS `CompleteFlowView`.
+ * `complete_pebble` write. Ported from iOS `CompleteFlowView`. The choice of
+ * who sees it is a second write, `set_moment_audience`, after the pebble: a
+ * failure leaves the moment seen by no one new, and is offered again.
  *
  * Orchestration only — gating, back, Skip / Done and resume live in the pure
  * reducer (`lib/record/complete.ts`), the autosave in `useCompleteAutosave`.
@@ -55,6 +59,7 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
   const t = useTranslations("record.flow")
   const tComplete = useTranslations("record.complete")
   const tErrors = useTranslations("moment.errors")
+  const tSharing = useTranslations("sharing")
   const router = useRouter()
 
   const { user } = useAuth()
@@ -67,6 +72,8 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [completion, setCompletion] = useState<Completion | null>(null)
+  const [shareFailure, setShareFailure] = useState<"idle" | "failed" | "retrying">("idle")
+  const sharing = useSharingChoice(moment)
 
   const alreadyCompleted = !loading && moment?.pebble != null && completion === null && !submitting
 
@@ -136,9 +143,25 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
   // Completing
   // ---------------------------------------------------------------------------
 
-  const canSubmit = isDraftComplete(flow.draft)
+  const canSubmit = isDraftComplete(flow.draft) && sharing.complete
+  const { save: saveSharing, changed: sharingChanged } = sharing
 
-  const handleSubmit = useCallback(async () => {
+  const shareMoment = async () => {
+    try {
+      await saveSharing(momentId)
+      setShareFailure("idle")
+    } catch (err) {
+      console.error("[complete-flow] set_moment_audience failed", err)
+      setShareFailure("failed")
+    }
+  }
+
+  const handleRetryShare = () => {
+    setShareFailure("retrying")
+    void shareMoment()
+  }
+
+  const handleSubmit = async () => {
     if (submitting || !moment) return
     const payload = completePebblePayload(momentId, flow.draft)
     if (!payload) return
@@ -155,6 +178,7 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
         },
       })
       clearAutosave()
+      if (sharingChanged) await shareMoment()
       setCompletion({ karmaDelta, before })
       dispatch({ type: "completed" })
     } catch (err) {
@@ -164,7 +188,7 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
     } finally {
       setSubmitting(false)
     }
-  }, [submitting, moment, momentId, flow.draft, completePebble, clearAutosave, tErrors])
+  }
 
   // ---------------------------------------------------------------------------
   // Render
@@ -172,7 +196,7 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
 
   const copy = useCompleteStepCopy(flow.step)
 
-  const action = useMemo((): RecordStepAction | undefined => {
+  const actionFor = (): RecordStepAction | undefined => {
     switch (flow.step) {
       case "emotion":
       case "domain":
@@ -201,7 +225,7 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
           onPress: () => void handleSubmit(),
         }
     }
-  }, [flow, t, tComplete, canSubmit, submitting, handleSubmit])
+  }
 
   if (loading || alreadyCompleted) {
     return <p className="py-12 text-center text-sm text-muted-foreground">{t("loading")}</p>
@@ -236,9 +260,11 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
           onExit={exitToPath}
         />
       ) : (
-        <RecordStepScaffold title={copy.title} subtitle={copy.subtitle} action={action}>
+        <RecordStepScaffold title={copy.title} subtitle={copy.subtitle} action={actionFor()}>
           <CompleteStepContent
             state={flow}
+            sharing={sharing}
+            submitting={submitting}
             submitError={submitError}
             onSelectValence={(intensity, positiveness) =>
               dispatch({ type: "selectValence", intensity, positiveness })
@@ -247,10 +273,18 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
             onSelectDomain={(id) => dispatch({ type: "selectDomain", id })}
             onToggleSoul={(id) => dispatch({ type: "toggleSoul", id })}
             onSelectCollection={(id) => dispatch({ type: "selectCollection", id })}
-            onSelectVisibility={(value: Visibility) => dispatch({ type: "selectVisibility", value })}
           />
         </RecordStepScaffold>
       )}
+
+      <SharingFailedDialog
+        open={shareFailure !== "idle"}
+        title={tSharing("failedTitle")}
+        message={tSharing("failedMessage")}
+        retrying={shareFailure === "retrying"}
+        onRetry={handleRetryShare}
+        onSkip={() => setShareFailure("idle")}
+      />
     </section>
   )
 }
