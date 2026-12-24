@@ -1,6 +1,7 @@
 import { Loader2, Pause, Play } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import { voiceTime, type PlayerState } from "@/lib/voice/player"
 
 type VoiceControlsProps = {
@@ -17,27 +18,24 @@ export function VoiceControls({ state, durationMs, onToggle, onSeek }: VoiceCont
   const tCommon = useTranslations("common")
   const { phase, positionMs } = state
 
-  if (phase === "failed") {
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p role="alert" className="text-sm text-destructive">
-          {t("unavailable")}
-        </p>
-        {/* Focus follows the button that was just pressed, which this replaces. */}
-        <Button autoFocus variant="secondary" className="min-h-11 px-4" onClick={onToggle}>
-          {tCommon("retry")}
-        </Button>
-      </div>
-    )
-  }
-
+  const failed = phase === "failed"
+  const loading = phase === "loading"
   const time = t("timeOf", { elapsed: voiceTime(positionMs), total: voiceTime(durationMs) })
-  const label = phase === "loading" ? t("loading") : phase === "playing" ? t("pause") : t("play")
+  const label = loading ? t("loading") : phase === "playing" ? t("pause") : t("play")
 
   return (
     <div className="flex items-center gap-3">
-      <Button size="icon" className="size-11 rounded-full" aria-label={label} onClick={onToggle}>
-        {phase === "loading" ? (
+      {/* One element in every phase, Retry included, so focus never drops. */}
+      <Button
+        variant={failed ? "secondary" : "default"}
+        className={cn("h-11 min-w-11 rounded-full", failed ? "order-last px-4" : "w-11")}
+        aria-label={failed ? undefined : label}
+        aria-disabled={loading || undefined}
+        onClick={onToggle}
+      >
+        {failed ? (
+          tCommon("retry")
+        ) : loading ? (
           <Loader2 className="size-5 animate-spin motion-reduce:animate-none" aria-hidden />
         ) : phase === "playing" ? (
           <Pause className="size-5" aria-hidden />
@@ -45,19 +43,27 @@ export function VoiceControls({ state, durationMs, onToggle, onSeek }: VoiceCont
           <Play className="size-5" aria-hidden />
         )}
       </Button>
-      <input
-        type="range"
-        min={0}
-        max={durationMs}
-        step="any"
-        value={positionMs}
-        disabled={phase !== "playing" && phase !== "paused"}
-        aria-label={t("seek")}
-        aria-valuetext={time}
-        onChange={(e) => onSeek(Number(e.target.value))}
-        className="h-11 min-w-0 flex-1 accent-primary"
-      />
-      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{time}</span>
+      {failed ? (
+        <p role="alert" className="min-w-0 flex-1 text-sm text-destructive">
+          {t("unavailable")}
+        </p>
+      ) : (
+        <>
+          <input
+            type="range"
+            min={0}
+            max={durationMs}
+            step="any"
+            value={positionMs}
+            disabled={phase !== "playing" && phase !== "paused"}
+            aria-label={t("seek")}
+            aria-valuetext={time}
+            onChange={(e) => onSeek(Number(e.target.value))}
+            className="h-11 min-w-0 flex-1 accent-primary"
+          />
+          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{time}</span>
+        </>
+      )}
     </div>
   )
 }

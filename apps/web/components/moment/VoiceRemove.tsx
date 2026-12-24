@@ -19,20 +19,33 @@ import { momentErrorKey } from "@/lib/data/moment-write-error"
 type VoiceRemoveProps = {
   /** The voice is all the moment holds: it cannot go before the moment has a name. */
   needsName: boolean
+  /** The dialog is opening: the player holds still. */
+  onOpen: () => void
   /** Rejects with the server's error. */
   onRemove: () => Promise<void>
 }
 
 /** "Remove voice", its confirmation, and why it could not happen. */
-export function VoiceRemove({ needsName, onRemove }: VoiceRemoveProps) {
+export function VoiceRemove({ needsName, onOpen, onRemove }: VoiceRemoveProps) {
   const t = useTranslations("voice")
   const tCommon = useTranslations("common")
   const [open, setOpen] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<"needsName" | "removeFailed" | null>(null)
 
+  // What the server said about the name is stale once the name changes.
+  const [seenNeedsName, setSeenNeedsName] = useState(needsName)
+  if (seenNeedsName !== needsName) {
+    setSeenNeedsName(needsName)
+    setError(null)
+  }
+
   if (needsName || error === "needsName") {
-    return <p className="text-sm text-muted-foreground">{t("needsName")}</p>
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        {t("needsName")}
+      </p>
+    )
   }
 
   const confirm = async () => {
@@ -52,7 +65,14 @@ export function VoiceRemove({ needsName, onRemove }: VoiceRemoveProps) {
 
   return (
     <div className="flex flex-col items-start gap-1">
-      <AlertDialog open={open} onOpenChange={(next) => !pending && setOpen(next)}>
+      <AlertDialog
+        open={open}
+        onOpenChange={(next) => {
+          if (pending) return
+          if (next) onOpen()
+          setOpen(next)
+        }}
+      >
         <AlertDialogTrigger render={<Button variant="ghost" className="min-h-11 px-2 text-muted-foreground" />}>
           {t("remove")}
         </AlertDialogTrigger>

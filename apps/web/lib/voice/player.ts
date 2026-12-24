@@ -52,6 +52,37 @@ export function playerReducer(state: PlayerState, action: PlayerAction): PlayerS
   }
 }
 
+export type TapIntent = "load" | "replay" | "pause" | "resume" | "none"
+
+/**
+ * What a tap on the one button does. `hasSource` says the element still holds a
+ * signed link: after the end it is played again rather than signed again.
+ */
+export function tapIntent(phase: PlayerPhase, hasSource: boolean): TapIntent {
+  switch (phase) {
+    case "idle":
+      return hasSource ? "replay" : "load"
+    case "loading":
+      return "none"
+    case "playing":
+      return "pause"
+    case "paused":
+      return "resume"
+    case "failed":
+      return "load"
+  }
+}
+
+/**
+ * What a refused `play()` means. `isCurrent` is false once our own unload or
+ * cancel outdated it: nothing changes. Otherwise an interruption from outside,
+ * or autoplay rules, leave the link loaded for the next tap.
+ */
+export function afterPlayRefused(errorName: string, isCurrent: boolean): "blocked" | "error" | null {
+  if (!isCurrent) return null
+  return errorName === "AbortError" || errorName === "NotAllowedError" ? "blocked" : "error"
+}
+
 /** "0:42". Whole seconds, rounded down. */
 export function voiceTime(ms: number): string {
   const seconds = Number.isFinite(ms) && ms > 0 ? Math.floor(ms / 1000) : 0
@@ -78,6 +109,14 @@ export function createLoadGate() {
       if (!busy || load !== turn) return false
       busy = false
       return true
+    },
+    /** The latest load's number, for a `play()` that starts no new one. */
+    current(): number {
+      return turn
+    },
+    /** Whether nothing has outdated this load, finished or not. */
+    isCurrent(load: number): boolean {
+      return load === turn
     },
     cancel(): void {
       busy = false

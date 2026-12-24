@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest"
 import {
+  afterPlayRefused,
   createLoadGate,
   initialPlayerState,
   playerReducer,
+  tapIntent,
   voiceIsAllItHolds,
   voiceTime,
   type PlayerAction,
@@ -74,7 +76,54 @@ describe("playerReducer", () => {
   })
 })
 
+describe("tapIntent", () => {
+  it("does nothing while loading, so one tap is one signing", () => {
+    expect(tapIntent("loading", false)).toBe("none")
+    expect(tapIntent("loading", true)).toBe("none")
+  })
+
+  it("pauses and resumes", () => {
+    expect(tapIntent("playing", true)).toBe("pause")
+    expect(tapIntent("paused", true)).toBe("resume")
+  })
+
+  it("signs the first time, then replays what it has", () => {
+    expect(tapIntent("idle", false)).toBe("load")
+    expect(tapIntent("idle", true)).toBe("replay")
+  })
+
+  it("signs again after a failure", () => {
+    expect(tapIntent("failed", true)).toBe("load")
+  })
+})
+
+describe("afterPlayRefused", () => {
+  it("leaves a playable state when something outside interrupted the current load", () => {
+    expect(afterPlayRefused("AbortError", true)).toBe("blocked")
+    expect(afterPlayRefused("NotAllowedError", true)).toBe("blocked")
+  })
+
+  it("changes nothing after our own unload or cancel", () => {
+    expect(afterPlayRefused("AbortError", false)).toBeNull()
+    expect(afterPlayRefused("NotSupportedError", false)).toBeNull()
+  })
+
+  it("fails on anything else", () => {
+    expect(afterPlayRefused("NotSupportedError", true)).toBe("error")
+  })
+})
+
 describe("createLoadGate", () => {
+  it("knows whether a load has been outdated, even once finished", () => {
+    const gate = createLoadGate()
+    const load = gate.begin()!
+    gate.finish(load)
+    expect(gate.isCurrent(load)).toBe(true)
+    expect(gate.current()).toBe(load)
+    gate.cancel()
+    expect(gate.isCurrent(load)).toBe(false)
+  })
+
   it("lets one load run at a time", () => {
     const gate = createLoadGate()
     const first = gate.begin()

@@ -71,6 +71,24 @@ describe("the voice player", () => {
   })
 })
 
+describe("the one button", () => {
+  const phases = ["idle", "loading", "playing", "paused", "failed"] as const
+
+  it("is the first element in every phase, so focus stays on it", () => {
+    for (const phase of phases) {
+      const markup = controls("en", { phase, positionMs: 0 })
+      expect(markup).toMatch(/^<div[^>]*><button/)
+      expect(markup.match(/<button/g)).toHaveLength(1)
+      expect(markup).not.toContain("autofocus")
+    }
+  })
+
+  it("says it is unavailable while loading", () => {
+    expect(controls("en", { phase: "loading", positionMs: 0 })).toContain('aria-disabled="true"')
+    expect(controls("en", { phase: "paused", positionMs: 0 })).not.toContain('aria-disabled="true"')
+  })
+})
+
 describe("the voice row", () => {
   it("renders nothing without a voice", () => {
     expect(row("en", { voice: null })).toBe("")
@@ -84,6 +102,7 @@ describe("the voice row", () => {
   it("asks for a name first when the voice is all the moment holds", () => {
     const english = row("en", { name: null })
     expect(english).toContain("Give this moment a name first")
+    expect(english).toContain('role="status"')
     expect(english).not.toContain("Remove voice")
     expect(row("fr", { name: null })).toContain("Donne d'abord un nom")
   })

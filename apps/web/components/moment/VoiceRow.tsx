@@ -6,7 +6,14 @@ import { VoiceControls } from "@/components/moment/VoiceControls"
 import { VoiceRemove } from "@/components/moment/VoiceRemove"
 import { useMoments } from "@/lib/data/useMoments"
 import type { Moment } from "@/lib/types"
-import { createLoadGate, initialPlayerState, playerReducer, voiceIsAllItHolds } from "@/lib/voice/player"
+import {
+  afterPlayRefused,
+  createLoadGate,
+  initialPlayerState,
+  playerReducer,
+  tapIntent,
+  voiceIsAllItHolds,
+} from "@/lib/voice/player"
 
 type VoiceRowProps = {
   moment: Moment
@@ -38,13 +45,13 @@ export function VoiceRow({ moment, onRemoved }: VoiceRowProps) {
   const { voice } = moment
   if (!voice) return null
 
-  const start = (audio: HTMLAudioElement) => {
+  const start = (audio: HTMLAudioElement, turn: number) => {
     audio.play().catch((err: unknown) => {
       const name = err instanceof Error ? err.name : ""
-      // Interrupted by a pause or an unload: whoever did that set the state.
-      if (name === "AbortError") return
+      const type = afterPlayRefused(name, gateRef.current.isCurrent(turn))
+      if (!type) return
       console.warn("[voice] play refused", err)
-      dispatch({ type: name === "NotAllowedError" ? "blocked" : "error" })
+      dispatch({ type })
     })
   }
 
@@ -58,7 +65,7 @@ export function VoiceRow({ moment, onRemoved }: VoiceRowProps) {
       const url = await signVoice(voice.storage_path)
       if (!gateRef.current.finish(turn)) return
       audio.src = url
-      start(audio)
+      start(audio, turn)
     } catch (err) {
       console.warn("[voice] could not load", err)
       if (gateRef.current.finish(turn)) dispatch({ type: "error" })
@@ -68,9 +75,37 @@ export function VoiceRow({ moment, onRemoved }: VoiceRowProps) {
   const toggle = () => {
     const audio = audioRef.current
     if (!audio) return
-    if (state.phase === "playing") audio.pause()
-    else if (state.phase === "paused") start(audio)
-    else void load(audio)
+    switch (tapIntent(state.phase, audio.hasAttribute("src"))) {
+      case "load":
+        void load(audio)
+        break
+      case "replay":
+        // Through `loading`, so that an expired link fails like any other.
+        dispatch({ type: "load" })
+        start(audio, gateRef.current.current())
+        break
+      case "resume":
+        start(audio, gateRef.current.current())
+        break
+      case "pause":
+        audio.pause()
+        break
+      case "none":
+        break
+    }
+  }
+
+  /** Cancels a load still in flight, forgetting the link. */
+  const stop = () => {
+    gateRef.current.cancel()
+    if (audioRef.current) unload(audioRef.current)
+    dispatch({ type: "stop" })
+  }
+
+  // Nothing may start, or keep sounding, behind the remove dialog.
+  const interrupt = () => {
+    if (state.phase === "loading") stop()
+    else audioRef.current?.pause()
   }
 
   const seek = (positionMs: number) => {
@@ -79,9 +114,7 @@ export function VoiceRow({ moment, onRemoved }: VoiceRowProps) {
   }
 
   const remove = async () => {
-    gateRef.current.cancel()
-    if (audioRef.current) unload(audioRef.current)
-    dispatch({ type: "stop" })
+    stop()
     await removeVoice(moment)
     onRemoved?.()
   }
@@ -110,7 +143,7 @@ export function VoiceRow({ moment, onRemoved }: VoiceRowProps) {
         onSeek={seek}
       />
       {isShared && <p className="text-xs text-muted-foreground">{t("onlyYou")}</p>}
-      <VoiceRemove needsName={voiceIsAllItHolds(moment)} onRemove={remove} />
+      <VoiceRemove needsName={voiceIsAllItHolds(moment)} onOpen={interrupt} onRemove={remove} />
     </section>
   )
 }
