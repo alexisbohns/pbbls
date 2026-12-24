@@ -18,7 +18,8 @@
  *   4. The older builds' path — `visibility` is carried to moments.audience on
  *      a first completion and on an edit; deleting the pebble withdraws.
  *   5. The projections — list_shared_moments and get_shared_moment return
- *      nothing of the pebble nor of who was there; get_shared_pebble is gone.
+ *      nothing of the pebble, of who was there, nor of who they are linked to;
+ *      get_shared_pebble is gone.
  *   6. set_moment_audience — every level against every reader, the refusals
  *      (nothing written), an older build's unchanged 'private' on a moment
  *      shared with named people, a bare moment, reporting by the named person.
@@ -247,6 +248,12 @@ try {
   });
   check("the owner reads who was there, and says the same of the public moment",
     people?.length === 1 && !peopleErr, peopleErr?.message ?? JSON.stringify(people));
+  // …and is linked to the friend, who is the first reader below.
+  const soulId = people?.[0]?.soul_id;
+  const { error: linkErr } = await o.rpc("link_soul", { p_soul_id: soulId, p_connection_id: sharedConnectionId });
+  const { data: linkedSoul } = await o.from("souls").select("connection_id").eq("id", soulId).single();
+  check("the owner links that person to the friend's connection",
+    !linkErr && linkedSoul?.connection_id === sharedConnectionId, linkErr?.message ?? JSON.stringify(linkedSoul));
   for (const [who, client] of [["a connection", f], ["a stranger", s], ["anon", anon]] as const) {
     const reads = await Promise.all([
       client.from("pebbles").select("id").in("id", pebbleIds),
@@ -256,6 +263,7 @@ try {
       client.from("pebble_cards").select("id").eq("pebble_id", privateId),
       client.from("pebble_souls").select("soul_id").eq("pebble_id", privateId),
       client.from("moment_souls").select("soul_id").in("moment_id", momentIds),
+      client.from("souls").select("id").eq("connection_id", sharedConnectionId),
     ]);
     check(`${who} reads no row of someone else's moments or pebbles`,
       reads.every((r) => (r.data ?? []).length === 0 && (r.error === null || who === "anon")),
@@ -331,10 +339,10 @@ try {
   }
   // Named on top of the exact key lists above, and looked for at any depth:
   // what the owner files for themselves reaches no other reader.
-  const ownerOnlyKeys = ["souls"];
+  const ownerOnlyKeys = ["souls", "connection_id"];
   const { data: linkedPublic } = await anon.rpc("get_shared_moment", { p_id: pub.momentId });
   const projected = JSON.stringify([listed, linkedPublic]);
-  check("no projection carries who was there, by key or by name",
+  check("no projection carries who was there or who they are linked to, by key or by name",
     listed.length === 2 && !!linkedPublic && !projected.includes(`soul ${runId}`) &&
       ownerOnlyKeys.every((key) => !projected.includes(`"${key}":`)),
     projected);

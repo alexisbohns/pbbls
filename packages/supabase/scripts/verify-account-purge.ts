@@ -387,6 +387,12 @@ try {
   ]);
   if (audienceErr) throw new Error(`insert moment_audience: ${audienceErr.message}`);
 
+  // The seller's soul is linked to that connection (#1871); the buyer links
+  // theirs in section 3.
+  const { error: linkErr } = await seller.rpc("link_soul", { p_soul_id: soul.id, p_connection_id: connRow.id });
+  if (linkErr) throw new Error(`link_soul (seller): ${linkErr.message}`);
+  const suggestedBefore = await seller.rpc("sharing_suggestions");
+
   const { error: invErr } = await admin
     .from("connection_invites")
     .insert({ inviter_id: sellerId, token: `purge-test-token-${runId}` });
@@ -397,6 +403,13 @@ try {
       .from("connection_blocks").insert({ blocker_id: blocker, blocked_id: blocked });
     if (blockErr) throw new Error(`insert block ${blocker}->${blocked}: ${blockErr.message}`);
   }
+  // Only here do a connection and a block stand together: remove_connection
+  // never leaves both, so no client can reach the block test of the suggestions.
+  const suggestedAfter = await seller.rpc("sharing_suggestions");
+  check("sharing_suggestions leaves out a connection with a block",
+    JSON.stringify(suggestedBefore.data) === JSON.stringify([connRow.id]) &&
+      !suggestedAfter.error && JSON.stringify(suggestedAfter.data) === "[]",
+    JSON.stringify([suggestedBefore.error?.message ?? suggestedBefore.data, suggestedAfter.error?.message ?? suggestedAfter.data]));
 
   // A public profile (M50). Claimed through the real RPC + direct toggle so
   // the purge run also proves the handle frees up (profiles-row delete).
@@ -566,6 +579,13 @@ try {
     .insert({ user_id: buyerId, name: `purge-test buyer soul ${runId}`, glyph_id: soldGlyph.id })
     .select("id").single();
   if (buyerSoulErr || !buyerSoul) throw new Error(`buyer soul: ${buyerSoulErr?.message}`);
+  const { error: buyerLinkErr } = await buyer.rpc("link_soul", {
+    p_soul_id: buyerSoul.id, p_connection_id: connRow.id,
+  });
+  if (buyerLinkErr) throw new Error(`link_soul (buyer): ${buyerLinkErr.message}`);
+  // Both ends of what the purge has to undo, or its checks below prove nothing.
+  const linkedSouls = await countRows("souls", "connection_id", connRow.id);
+  if (linkedSouls !== 2) throw new Error(`expected 2 souls linked to the connection, got ${linkedSouls}`);
 
   // …and on a COLLECTION, the moments-split arm of `v_kept`: a pebble's glyph
   // is derived from its collections, so another user's collection wearing the
@@ -1042,9 +1062,11 @@ try {
   // "the soul survives" is also the proof the purge anonymized the glyph
   // rather than deleting it — a delete would have raised, not cascaded.
   const { data: buyerSoulAfter } = await admin
-    .from("souls").select("glyph_id").eq("id", buyerSoul.id).maybeSingle();
+    .from("souls").select("glyph_id, connection_id").eq("id", buyerSoul.id).maybeSingle();
   check("buyer's soul glyph survives the seller's purge",
     buyerSoulAfter?.glyph_id === soldGlyph.id, JSON.stringify(buyerSoulAfter?.glyph_id));
+  check("buyer's soul survives with its link to the seller gone",
+    buyerSoulAfter?.connection_id === null, JSON.stringify(buyerSoulAfter));
 
   const { data: buyerCollectionAfter } = await admin
     .from("collections").select("glyph_id").eq("id", buyerCollection.id).maybeSingle();

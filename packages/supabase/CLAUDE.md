@@ -25,7 +25,7 @@ The database is the contract between four clients, and these Deno scripts are th
 | Command | Harness | Proves | Needs |
 |---|---|---|---|
 | `npm run db:verify:moments` | `verify-moments.ts` | the moments / pebbles split contract (save_moment, complete_pebble, derived glyph, v_moments_full / path_moments RLS, deletes) | anon |
-| `npm run db:verify:moment-souls` | `verify-moment-souls.ts` | who was there (#1871): `set_moment_souls` and its refusals, `complete_pebble` with and without soul keys, `pebble_souls` equal to `moment_souls` after every writer, the karma delta, deletes, owner-only reads at every audience level, no direct write to either table | anon |
+| `npm run db:verify:moment-souls` | `verify-moment-souls.ts` | who was there (#1871): `set_moment_souls` and its refusals, `complete_pebble` with and without soul keys, `pebble_souls` equal to `moment_souls` after every writer, the karma delta, deletes, owner-only reads at every audience level, no direct write to either table; `link_soul` and its refusals, the column guard, a linked person's view unchanged by the link, the order of `sharing_suggestions` | anon |
 | `npm run db:verify:visibility` | `verify-pebble-visibility.ts` | who sees a moment (#1849): rows are the owner's only, `set_moment_audience` at every level against every reader through `list_shared_moments` / `get_shared_moment`, its refusals, the older builds' `visibility`, who can sign a shared photo, block severance | anon |
 | `npm run db:verify:public-profile` | `verify-public-profile.ts` | `get_public_profile` jsonb allowlist | anon |
 | `npm run db:verify:guard` | `verify-profiles-privileged-guard.ts` | `profiles_privileged_guard` (#739) | anon |
