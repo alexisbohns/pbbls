@@ -226,8 +226,12 @@ class MomentPayloadEncodingTest {
             momentAudienceParams("m", people),
         )
         assertEquals(
-            Json.parseToJsonElement("""{"p_moment_id":"m","p_audience":"public","p_share_photos":false}"""),
+            Json.parseToJsonElement("""{"p_moment_id":"m","p_audience":"public","p_share_photos":true}"""),
             momentAudienceParams("m", MomentSharing.of(MomentAudience.PUBLIC, setOf("c-1"), photosShared = true)),
+        )
+        assertEquals(
+            Json.parseToJsonElement("""{"p_moment_id":"m","p_audience":"secret","p_share_photos":false}"""),
+            momentAudienceParams("m", MomentSharing.of(MomentAudience.SECRET, setOf("c-1"), photosShared = true)),
         )
     }
 }
