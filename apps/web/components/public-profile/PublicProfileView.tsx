@@ -7,6 +7,8 @@ import { PBBLS_ICON_SIZE } from "@/lib/icons/pbbls-icon"
 import { cn } from "@/lib/utils"
 import { useTranslations } from "next-intl"
 import type { PublicProfile } from "@/lib/types"
+import { PublicReportLink } from "@/components/report/PublicReportLink"
+import { useAuth } from "@/lib/data/auth-context"
 import { useFormatDate } from "@/lib/i18n"
 import { GlyphPreview } from "@/components/glyphs/GlyphPreview"
 import { RippleBadge } from "@/components/profile/ripples/RippleBadge"
@@ -30,6 +32,8 @@ type PublicProfileViewProps = {
 export function PublicProfileView({ profile }: PublicProfileViewProps) {
   const t = useTranslations("publicProfile")
   const formatDate = useFormatDate()
+  const { profile: viewer } = useAuth()
+  const isMine = viewer?.handle === profile.handle
 
   // Not RipplesRow: that component renders "N more pebbles to level X" from
   // `pebbles28d`, a raw count the public projection deliberately withholds.
@@ -111,13 +115,16 @@ export function PublicProfileView({ profile }: PublicProfileViewProps) {
         />
       </section>
 
-      <footer className="mt-auto flex justify-center py-10">
+      <footer className="mt-auto flex flex-col items-center gap-2 py-10">
         <Link
           href="/"
           className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
         >
           {t("madeWith")}
         </Link>
+        {!isMine && (
+          <PublicReportLink target={{ kind: "profile", handle: profile.handle }} path={`/u/${profile.handle}`} />
+        )}
       </footer>
     </div>
   )

@@ -1131,6 +1131,37 @@
       "deleteMessage": "Quelque chose n'a pas fonctionné. Réessaie."
     }
   },
+  "report": {
+    "action": "Signaler",
+    "actionNamed": "Signaler {name}",
+    "signInAction": "Se connecter pour signaler",
+    "title": {
+      "moment": "Signaler ce moment",
+      "glyph": "Signaler ce glyphe",
+      "profile": "Signaler cette personne"
+    },
+    "reasonsTitle": "Pourquoi tu signales ?",
+    "reasons": {
+      "harassment": "Harcèlement",
+      "hate": "Haine",
+      "impersonation": "Usurpation d'identité",
+      "sexual": "Contenu sexuel",
+      "violence": "Violence",
+      "self_harm": "Automutilation",
+      "illegal": "Illégal",
+      "spam": "Spam",
+      "other": "Autre"
+    },
+    "detailTitle": "Ajouter des détails (facultatif)",
+    "detailPlaceholder": "Que s'est-il passé ?",
+    "send": "Envoyer le signalement",
+    "sent": "Merci. On va regarder.",
+    "errors": {
+      "unavailable": "Ce n'est plus disponible.",
+      "own": "Tu ne peux pas signaler ce qui est à toi.",
+      "generic": "Impossible d'envoyer le signalement. Réessaie."
+    }
+  },
   "sharing": {
     "title": "Qui peut le voir",
     "loading": "Chargement",

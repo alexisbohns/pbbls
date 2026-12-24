@@ -1,3 +1,4 @@
+import { reportCall, type ReportReason, type ReportTarget } from "@/lib/data/content-report"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import {
   EMPTY_STORE,
@@ -612,6 +613,12 @@ export class SupabaseProvider implements DataProvider {
       p_block: block,
     })
     if (error) throw new Error(`remove_connection failed: ${error.message}`)
+  }
+
+  async report(target: ReportTarget, reason: ReportReason, detail: string): Promise<void> {
+    const { fn, args } = reportCall(target, reason, detail)
+    const { error } = await this.supabase.rpc(fn, args)
+    if (error) throw new Error(`${fn} failed: ${error.message}`)
   }
 
   // ---------------------------------------------------------------------------
