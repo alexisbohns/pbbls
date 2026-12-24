@@ -2,21 +2,22 @@
 
 import Link from "next/link"
 import { useTranslations } from "next-intl"
-import type { SharedMoment } from "@/lib/types"
+import type { LinkedMoment } from "@/lib/types"
+import { SharedMomentPhoto } from "@/components/shared-moment/SharedMomentPhoto"
 import { PublicReportLink } from "@/components/report/PublicReportLink"
 import { useMoments } from "@/lib/data/useMoments"
 import { useFormatDate } from "@/lib/i18n"
 
 type SharedMomentViewProps = {
-  moment: SharedMoment
+  moment: LinkedMoment
 }
 
 /**
  * The /p/[id] public share page body. Anonymous-friendly: renders only the
- * `get_shared_moment` projection (name, date, description) plus a "made with
- * Pebbles" CTA back to the landing page. No stone and no emotion: what the
- * moment meant stays with its owner (#1850). Deliberately owner-less, and
- * photo-less until public links can show one.
+ * `get_shared_moment` projection (photos the owner shares, name, date,
+ * description) plus a "made with Pebbles" CTA back to the landing page. No
+ * stone and no emotion: what the moment meant stays with its owner (#1850).
+ * Deliberately owner-less: a photo is served without its owner's id (#1849).
  */
 export function SharedMomentView({ moment }: SharedMomentViewProps) {
   const t = useTranslations("sharedMoment")
@@ -32,6 +33,10 @@ export function SharedMomentView({ moment }: SharedMomentViewProps) {
             {t("overline")}
           </span>
         ) : null}
+
+        {moment.photoIds.map((id) => (
+          <SharedMomentPhoto key={id} momentId={moment.id} photoId={id} />
+        ))}
 
         <div className="flex max-w-full flex-col items-center gap-3">
           <h1 className="max-w-full font-script text-[41px] leading-none tracking-[-0.05em] break-words text-foreground">

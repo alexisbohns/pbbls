@@ -3,8 +3,8 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 import { SharedMomentView } from "@/components/shared-moment/SharedMomentView"
-import type { SharedMoment } from "@/lib/types"
-import { sharedMomentFromRpc } from "@/lib/data/shared-moment-row"
+import type { LinkedMoment } from "@/lib/types"
+import { linkedMomentFromRpc } from "@/lib/data/shared-moment-row"
 
 // The public share-by-link page (M51) — pattern: /u/[handle]. Anonymous-
 // friendly by construction: get_shared_moment is granted to `anon`, so the
@@ -23,7 +23,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // `cache` dedupes within a single request: generateMetadata and the page both
 // need the moment, and an unauthenticated RPC call is not free.
 const fetchSharedMoment = cache(
-  async (id: string): Promise<SharedMoment | null> => {
+  async (id: string): Promise<LinkedMoment | null> => {
     if (!UUID_RE.test(id)) return null
     const supabase = await createServerSupabaseClient()
     const { data, error } = await supabase.rpc("get_shared_moment", { p_id: id })
@@ -31,7 +31,7 @@ const fetchSharedMoment = cache(
       console.error("[shared-moment] get_shared_moment failed:", error.message)
       return null
     }
-    return sharedMomentFromRpc(data)
+    return linkedMomentFromRpc(data)
   },
 )
 
@@ -42,6 +42,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   // that are not public or unknown.
   if (!moment) return {}
 
+  // No photo here: a preview is copied into the messaging service the link is
+  // sent through, and withdrawing the moment would not remove it (#1849).
   const title = moment.name ?? "A shared moment"
   const description = "A moment kept on Pebbles."
   return {

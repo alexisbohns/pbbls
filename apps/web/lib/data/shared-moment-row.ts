@@ -1,4 +1,4 @@
-import type { ConnectionMoment, SharedMoment, SharedPhoto } from "@/lib/types"
+import type { ConnectionMoment, LinkedMoment, SharedMoment, SharedPhoto } from "@/lib/types"
 
 function isRecord(raw: unknown): raw is Record<string, unknown> {
   return typeof raw === "object" && raw !== null && !Array.isArray(raw)
@@ -22,6 +22,17 @@ export function sharedMomentFromRpc(raw: unknown): SharedMoment | null {
     name: textOrNull(raw.name),
     description: textOrNull(raw.description),
     happened_at: raw.happened_at,
+  }
+}
+
+/** `get_shared_moment`. The file of each photo is served by `sharedPhotoUrl`. */
+export function linkedMomentFromRpc(raw: unknown): LinkedMoment | null {
+  const moment = sharedMomentFromRpc(raw)
+  if (!moment || !isRecord(raw)) return null
+  const photos: unknown[] = Array.isArray(raw.photos) ? raw.photos : []
+  return {
+    ...moment,
+    photoIds: photos.flatMap((photo) => (isRecord(photo) && typeof photo.id === "string" ? [photo.id] : [])),
   }
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { connectionMomentFromRpc, sharedMomentFromRpc } from "./shared-moment-row"
+import { connectionMomentFromRpc, linkedMomentFromRpc, sharedMomentFromRpc } from "./shared-moment-row"
 
 // Captured from the linked project on 2026-12-23, copied BYTE FOR BYTE
 // (throwaway accounts, deleted at the end of the capture). Never reformat.
@@ -78,5 +78,20 @@ describe("sharedMomentFromRpc", () => {
     expect(sharedMomentFromRpc({ ...JSON.parse(LINK), emotion: { slug: "joy" }, user_id: "x" })).toEqual(
       sharedMomentFromRpc(JSON.parse(LINK)),
     )
+  })
+})
+
+describe("linkedMomentFromRpc", () => {
+  // HAND-MADE from the contract (migration 20261227090000).
+  const PHOTO = "d49168b5-b97a-4888-a787-43ec65bb416a"
+
+  it("reads the photos by id, and none from the payload before them", () => {
+    expect(linkedMomentFromRpc({ ...JSON.parse(LINK), photos: [{ id: PHOTO }] })?.photoIds).toEqual([PHOTO])
+    expect(linkedMomentFromRpc(JSON.parse(LINK))?.photoIds).toEqual([])
+  })
+
+  it("survives photos it cannot read, and answers null for a closed link", () => {
+    expect(linkedMomentFromRpc({ ...JSON.parse(LINK), photos: [null, { id: 3 }, { id: PHOTO }] })?.photoIds).toEqual([PHOTO])
+    expect(linkedMomentFromRpc(null)).toBeNull()
   })
 })

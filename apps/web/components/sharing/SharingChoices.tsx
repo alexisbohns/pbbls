@@ -25,7 +25,6 @@ export function SharingChoices({ controls, disabled }: SharingChoicesProps) {
   const summary = useSharingSummary()
   const name = useId()
   const { choice, people } = controls
-  const isEmpty = showsNothing(choice)
 
   return (
     <div className="flex flex-col gap-4">
@@ -61,8 +60,7 @@ export function SharingChoices({ controls, disabled }: SharingChoicesProps) {
 
       <div className="flex flex-col gap-1 text-sm text-muted-foreground" aria-live="polite">
         {needsPeople(choice) && <p>{t("pickSomeone")}</p>}
-        {isEmpty && <p>{t(choice.hasPhoto ? "showsNothingPhoto" : "showsNothing")}</p>}
-        {!isEmpty && choice.hasPhoto && choice.level === "public" && <p>{t("photoStaysPrivate")}</p>}
+        {showsNothing(choice) && <p>{t(choice.hasPhoto ? "showsNothingPhoto" : "showsNothing")}</p>}
         <p>{t("alwaysPrivate")}</p>
       </div>
     </div>
