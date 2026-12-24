@@ -33,6 +33,17 @@ class ReportServiceTest {
     }
 
     @Test
+    fun `a shared moment goes to report_content by its id`() {
+        val call = reportCall(ReportTarget.Moment("m-1"), ReportReason.HATE, detail = "why", removeAndBlock = true)
+        assertEquals("report_content", call.function)
+        assertEquals(JsonPrimitive("moment"), call.params["p_target_kind"])
+        assertEquals(JsonPrimitive("m-1"), call.params["p_target_id"])
+        assertEquals(JsonPrimitive("why"), call.params["p_detail"])
+        assertFalse(call.params.containsKey("p_remove_and_block"))
+        assertFalse(ReportTarget.Moment("m-1").offersBlock)
+    }
+
+    @Test
     fun `a connection goes to report_person and carries the block`() {
         val call = reportCall(ReportTarget.Connection("c-1", "Ana"), ReportReason.HATE, detail = null, removeAndBlock = true)
         assertEquals("report_person", call.function)

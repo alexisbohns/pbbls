@@ -5,6 +5,7 @@ import app.pbbls.android.core.model.Glyph
 import app.pbbls.android.core.model.GlyphGridItem
 import app.pbbls.android.core.model.GlyphShelf
 import app.pbbls.android.core.model.GlyphStroke
+import app.pbbls.android.core.model.ReportTarget
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -58,6 +59,8 @@ class PebblesKeysTest {
                 PebblesKey.SoulDetail("soul-1"),
                 PebblesKey.CollectionDetail("col-1"),
                 PebblesKey.Connections,
+                PebblesKey.ConnectionDetail("conn-1"),
+                PebblesKey.Report(ReportTarget.Moment("m-1")),
                 PebblesKey.Glyphs(),
                 PebblesKey.Glyphs(GlyphShelf.OWNED),
                 PebblesKey.Glyphs(GlyphShelf.COMMU),

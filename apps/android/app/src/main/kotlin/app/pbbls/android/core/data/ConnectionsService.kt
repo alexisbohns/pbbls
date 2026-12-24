@@ -1,15 +1,24 @@
 package app.pbbls.android.core.data
 
+import android.util.Log
 import androidx.annotation.StringRes
 import app.pbbls.android.R
 import app.pbbls.android.core.model.GlyphStroke
+import app.pbbls.android.core.model.SharedMoment
+import app.pbbls.android.core.model.SharedMomentsPage
+import app.pbbls.android.core.model.WholeSecondTimestampSerializer
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.storage.storage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import javax.inject.Inject
 import javax.inject.Singleton
+
+private const val TAG = "connections"
 
 /**
  * The connections seam (#849) — what [ConnectionsViewModel], [InviteViewModel]
@@ -28,6 +37,15 @@ interface ConnectionsServicing {
         connectionId: String,
         block: Boolean = false,
     )
+
+    /** One page of what a connection shares with the caller, newest first, after [after] or from the top. */
+    suspend fun sharedMoments(
+        connectionId: String,
+        after: SharedMoment? = null,
+    ): SharedMomentsPage
+
+    /** The thumb of a photo someone else shares. */
+    suspend fun sharedPhoto(storagePath: String): ByteArray
 }
 
 /**
@@ -101,6 +119,40 @@ class ConnectionsService
                     put("p_block", block)
                 },
             )
+        }
+
+        /** A connection that is gone raises `not_found`, a [DataError.NotFound]. */
+        override suspend fun sharedMoments(
+            connectionId: String,
+            after: SharedMoment?,
+        ): SharedMomentsPage =
+            SharedMomentsPage.decode(
+                supabase.client.postgrest
+                    .rpc("list_shared_moments", sharedMomentsParams(connectionId, after))
+                    .decodeAs<JsonArray>(),
+            ) { Log.e(TAG, "unreadable shared moment", it) }
+
+        /**
+         * Read with the caller's own session, so the server checks the share on every read. No signed link is
+         * made (one keeps working after its owner stops sharing) and the bytes reach no cache.
+         */
+        override suspend fun sharedPhoto(storagePath: String): ByteArray =
+            supabase.client.storage
+                .from(PebbleSnapRepository.BUCKET_ID)
+                .downloadAuthenticated("$storagePath/thumb.jpg")
+    }
+
+/** The cursor is the last item shown, at whole seconds as the server sorts it. Pure; JVM-tested. */
+internal fun sharedMomentsParams(
+    connectionId: String,
+    after: SharedMoment?,
+): JsonObject =
+    buildJsonObject {
+        put("p_connection_id", connectionId)
+        put("p_limit", SharedMomentsPage.SIZE)
+        after?.let {
+            put("p_before", WholeSecondTimestampSerializer.encode(it.happenedAt))
+            put("p_before_id", it.id)
         }
     }
 

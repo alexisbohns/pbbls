@@ -349,6 +349,7 @@ private fun SentMessage() {
 private fun reportTitle(target: ReportTarget): String =
     when (target) {
         is ReportTarget.Glyph -> stringResource(R.string.report_title_glyph)
+        is ReportTarget.Moment -> stringResource(R.string.report_title_moment)
         is ReportTarget.Connection, is ReportTarget.Invite ->
             target.personName?.let { stringResource(R.string.report_title_named, it) }
                 ?: stringResource(R.string.report_title_person)

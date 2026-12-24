@@ -807,6 +807,19 @@
     <string name="connections_error_own_invite">That\'s your own invite link.</string>
     <string name="connections_error_session">Please sign in again.</string>
 
+    <!-- A connection's page (#1852): the moments they share with me -->
+    <string name="connection_detail_since">Connected %1$s</string>
+    <string name="connection_detail_section">Moments they share with you</string>
+    <string name="connection_detail_empty">No shared moments yet. The ones they share will show up here.</string>
+    <string name="connection_detail_gone">This connection doesn\'t exist anymore.</string>
+    <string name="connection_detail_load_error">Couldn\'t load these moments</string>
+    <string name="connection_detail_load_more">Load more</string>
+    <string name="connection_detail_more_error">Couldn\'t load more moments. Please try again.</string>
+    <string name="connection_detail_shared_with_you">Shared with you</string>
+    <string name="connection_detail_photo_a11y">Photo of this moment</string>
+    <string name="connection_detail_photo_by">Photo by %1$s</string>
+    <string name="connection_detail_more_a11y">More</string>
+
     <!-- Report (#839) -->
     <string name="report_reason_harassment">Harassment</string>
     <string name="report_reason_hate">Hate</string>
@@ -821,6 +834,7 @@
     <string name="report_error_own">You can\'t report your own.</string>
     <string name="report_error_generic">Couldn\'t send the report. Try again.</string>
     <string name="report_title_glyph">Report this glyph</string>
+    <string name="report_title_moment">Report this moment</string>
     <string name="report_title_person">Report this person</string>
     <string name="report_title_named">Report %1$s</string>
     <string name="report_reasons_header">Why are you reporting?</string>

@@ -11,13 +11,20 @@ import app.pbbls.android.core.data.InvitePreview
 import app.pbbls.android.core.data.PeerGlyph
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.GlyphStroke
+import app.pbbls.android.core.model.SharedMoment
+import app.pbbls.android.core.model.SharedPhoto
+import app.pbbls.android.core.model.SharedPhotoAuthor
 import app.pbbls.android.features.connections.AcceptInviteContent
 import app.pbbls.android.features.connections.AcceptInviteUiState
+import app.pbbls.android.features.connections.ConnectionDetailContent
+import app.pbbls.android.features.connections.ConnectionDetailUiState
 import app.pbbls.android.features.connections.ConnectionsContent
 import app.pbbls.android.features.connections.ConnectionsUiState
 import app.pbbls.android.features.connections.InviteContent
 import app.pbbls.android.features.connections.InviteUiState
+import app.pbbls.android.features.connections.NextPage
 import com.android.tools.screenshot.PreviewTest
+import java.time.OffsetDateTime
 
 /**
  * Render-to-view previews for the M49 connections surfaces — the SDK-less
@@ -61,6 +68,7 @@ private fun ConnectionsListPreview() {
         ConnectionsContent(
             uiState = ConnectionsUiState.Content(sampleConnections),
             onRetry = {},
+            onOpenConnection = {},
             onRemoveRequest = {},
             onReport = {},
             onOpenInvite = {},
@@ -77,6 +85,7 @@ private fun ConnectionsEmptyPreview() {
         ConnectionsContent(
             uiState = ConnectionsUiState.Content(emptyList()),
             onRetry = {},
+            onOpenConnection = {},
             onRemoveRequest = {},
             onReport = {},
             onOpenInvite = {},
@@ -93,6 +102,7 @@ private fun ConnectionsListDarkPreview() {
         ConnectionsContent(
             uiState = ConnectionsUiState.Content(sampleConnections),
             onRetry = {},
+            onOpenConnection = {},
             onRemoveRequest = {},
             onReport = {},
             onOpenInvite = {},
@@ -109,6 +119,7 @@ private fun ConnectionsRowMenuPreview() {
         ConnectionsContent(
             uiState = ConnectionsUiState.Content(sampleConnections),
             onRetry = {},
+            onOpenConnection = {},
             onRemoveRequest = {},
             onReport = {},
             onOpenInvite = {},
@@ -206,3 +217,62 @@ private fun AcceptUnusablePreview() {
         )
     }
 }
+
+private val sampleShared =
+    listOf(
+        SharedMoment(
+            id = "767f209a-b3a8-47e4-8362-6b08750afe32",
+            name = "Coffee",
+            description = "The first one outside since October.",
+            happenedAt = OffsetDateTime.parse("2026-12-20T09:12:00Z"),
+            sharedAs = "you",
+            photos = listOf(SharedPhoto("p1", "u/p1", SharedPhotoAuthor("Tom"))),
+        ),
+        SharedMoment(
+            id = "c4818cc0-1596-4e86-96d6-5e487b4d84ff",
+            description = "No name, just words.",
+            happenedAt = OffsetDateTime.parse("2026-12-19T18:00:00Z"),
+            sharedAs = "connections",
+        ),
+        SharedMoment(
+            id = "5dabcb08-96a0-4ee0-8ae6-c247aec58ca8",
+            name = "No words",
+            happenedAt = OffsetDateTime.parse("2026-12-18T07:30:00Z"),
+            sharedAs = "public",
+        ),
+    )
+
+@Composable
+private fun ConnectionDetailSample(uiState: ConnectionDetailUiState) {
+    PebblesTheme {
+        ConnectionDetailContent(
+            uiState = uiState,
+            onBack = {},
+            onRetry = {},
+            onRefresh = {},
+            onLoadMore = {},
+            onReport = {},
+            loadPhoto = { null },
+        )
+    }
+}
+
+@PreviewTest
+@Preview(showBackground = true)
+@PreviewLargeFont
+@PreviewFrench
+@Composable
+private fun ConnectionDetailPreview() =
+    ConnectionDetailSample(ConnectionDetailUiState.Content(sampleConnections.first(), sampleShared, NextPage.READY))
+
+@PreviewTest
+@Preview(name = "Connection · dark", uiMode = UI_MODE_NIGHT_YES, showBackground = true)
+@Composable
+private fun ConnectionDetailDarkPreview() =
+    ConnectionDetailSample(ConnectionDetailUiState.Content(sampleConnections.last(), sampleShared, NextPage.FAILED))
+
+@PreviewTest
+@Preview(name = "Connection · empty", showBackground = true)
+@Composable
+private fun ConnectionDetailEmptyPreview() =
+    ConnectionDetailSample(ConnectionDetailUiState.Content(sampleConnections.first(), emptyList(), NextPage.NONE))

@@ -19,6 +19,7 @@ import app.pbbls.android.core.ui.HomeWrapSlot
 import app.pbbls.android.features.achievements.AchievementsScreen
 import app.pbbls.android.features.auth.AuthScreen
 import app.pbbls.android.features.connections.AcceptInviteScreen
+import app.pbbls.android.features.connections.ConnectionDetailScreen
 import app.pbbls.android.features.connections.ConnectionsScreen
 import app.pbbls.android.features.connections.InviteScreen
 import app.pbbls.android.features.glyph.carve.GlyphCarveScreen
@@ -194,10 +195,19 @@ fun EntryProviderScope<NavKey>.pebblesEntries(
     entry<PebblesKey.Connections>(metadata = NavTransitions.forKey(PebblesKey.Connections)) {
         ConnectionsScreen(
             onDismiss = navigator::goBack,
+            onOpenConnection = { navigator.navigate(PebblesKey.ConnectionDetail(it.connectionId)) },
             onOpenInvite = { navigator.navigate(PebblesKey.Invite) },
             onReport = { row ->
                 navigator.navigate(PebblesKey.Report(ReportTarget.Connection(row.connectionId, row.peer.displayName)))
             },
+        )
+    }
+
+    entry<PebblesKey.ConnectionDetail>(metadata = NavTransitions.forKey(PebblesKey.ConnectionDetail(""))) { key ->
+        ConnectionDetailScreen(
+            connectionId = key.connectionId,
+            onBack = navigator::goBack,
+            onReport = { navigator.navigate(PebblesKey.Report(ReportTarget.Moment(it.id))) },
         )
     }
 
