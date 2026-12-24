@@ -14,6 +14,7 @@ import { MomentDeleteDialog } from "@/components/pebble/MomentDeleteDialog"
 import { MomentName } from "@/components/pebble/MomentName"
 import { MomentReadTiles } from "@/components/pebble/MomentReadTiles"
 import { MomentReadToolbar } from "@/components/pebble/MomentReadToolbar"
+import { VoiceRow } from "@/components/moment/VoiceRow"
 import { DetailTopBar } from "@/components/layout/DetailTopBar"
 import { PebbleDetailSoulsGrid } from "@/components/pebble/PebbleDetailSoulsGrid"
 import { PebbleFramed } from "@/components/pebble/PebbleFramed"
@@ -126,6 +127,13 @@ export function MomentRead({
 
       {description && (
         <p className="mt-6 whitespace-pre-wrap text-base leading-[1.4] text-foreground">{description}</p>
+      )}
+
+      {moment.voice && (
+        <div className="mt-6">
+          {/* Keyed by the recording: its player never carries over to another. */}
+          <VoiceRow key={moment.voice.id} moment={moment} />
+        </div>
       )}
 
       {sharing && (

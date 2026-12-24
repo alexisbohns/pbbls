@@ -1079,6 +1079,21 @@
       "uploadFailed": "Échec de l'envoi de la photo. Réessayez."
     }
   },
+  "voice": {
+    "section": "Voix",
+    "play": "Écouter",
+    "pause": "Pause",
+    "loading": "Chargement",
+    "seek": "Position",
+    "timeOf": "{elapsed} sur {total}",
+    "unavailable": "Cette voix ne peut pas être lue pour le moment.",
+    "onlyYou": "Pour toi seulement",
+    "remove": "Retirer la voix",
+    "removeTitle": "Retirer cette voix ? Elle ne pourra pas être récupérée.",
+    "removeConfirm": "Retirer",
+    "needsName": "Donne d'abord un nom à ce moment, puis tu pourras retirer la voix.",
+    "removeFailed": "Impossible de retirer la voix. Réessaie."
+  },
   "moment": {
     "untitled": "Sans titre",
     "notAPebble": "Pas encore un galet",

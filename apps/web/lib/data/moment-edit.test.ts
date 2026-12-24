@@ -107,10 +107,14 @@ describe("isMomentEditDirty", () => {
 describe("momentEditHasContent", () => {
   it("needs a name or a photo (R6)", () => {
     const draft = momentEditDraftFrom(moment())
-    expect(momentEditHasContent(draft)).toBe(false)
-    expect(momentEditHasContent({ ...draft, name: "  " })).toBe(false)
-    expect(momentEditHasContent({ ...draft, name: "Coffee" })).toBe(true)
-    expect(momentEditHasContent({ ...draft, snap: A })).toBe(true)
+    expect(momentEditHasContent(draft, false)).toBe(false)
+    expect(momentEditHasContent({ ...draft, name: "  " }, false)).toBe(false)
+    expect(momentEditHasContent({ ...draft, name: "Coffee" }, false)).toBe(true)
+    expect(momentEditHasContent({ ...draft, snap: A }, false)).toBe(true)
+  })
+
+  it("counts a voice as content, as the server does", () => {
+    expect(momentEditHasContent(momentEditDraftFrom(moment()), true)).toBe(true)
   })
 })
 
