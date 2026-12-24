@@ -26,8 +26,8 @@ enum MomentAudience: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    /// The two levels at which a photo can be shown to someone else.
-    var canCarryPhoto: Bool { self == .people || self == .connections }
+    /// The levels at which someone else can see a photo: all but Only me.
+    var canCarryPhoto: Bool { self != .secret }
 }
 
 /// A moment's sharing as its owner reads and sets it: the level, the named
@@ -37,7 +37,7 @@ struct MomentSharing: Hashable {
     let level: MomentAudience
     /// Empty at every level but `people`.
     let connectionIds: Set<UUID>
-    /// Never true at `secret` or `public`.
+    /// Never true at `secret`.
     let photosShared: Bool
 
     static let onlyMe = MomentSharing(level: .secret)

@@ -152,7 +152,7 @@ struct SharingChoicesList: View {
                 }
             }
             if model.asksPhoto { PhotoAnswerSection(answer: model.photo) }
-            SharingNotices(model: model, showsPhoto: true)
+            SharingNotices(model: model)
         }
         .pebblesList()
         .disabled(model.isSaving)
@@ -163,7 +163,6 @@ struct SharingChoicesList: View {
 /// always stays private, and a failed save.
 private struct SharingNotices: View {
     let model: SharingModel
-    var showsPhoto = false
 
     var body: some View {
         Section {
@@ -173,8 +172,6 @@ private struct SharingNotices: View {
                 line(model.hasPhoto
                      ? Text("Nothing would show: this moment has no name or description, and its photo stays private.")
                      : Text("Nothing would show: this moment has no name or description."))
-            } else if showsPhoto, model.hasPhoto, model.level == .public {
-                line(Text("The photo stays private."))
             }
             line(Text("Your emotions, voice notes and cards stay private."))
         }

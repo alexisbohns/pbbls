@@ -10,8 +10,8 @@ enum class MomentAudience(
     PUBLIC("public"),
     ;
 
-    /** The two levels at which a photo can be shown to someone else. */
-    val canCarryPhoto: Boolean get() = this == PEOPLE || this == CONNECTIONS
+    /** The levels at which someone else can see a photo: all but Only me. */
+    val canCarryPhoto: Boolean get() = this != SECRET
 
     companion object {
         fun fromWire(value: String?): MomentAudience? = entries.firstOrNull { it.wire == value }
@@ -27,7 +27,7 @@ data class MomentSharing private constructor(
     val level: MomentAudience,
     /** Empty at every level but `people`. */
     val connectionIds: Set<String>,
-    /** Never true at `secret` or `public`. */
+    /** Never true at `secret`. */
     val photosShared: Boolean,
 ) {
     val isShared: Boolean get() = level != MomentAudience.SECRET

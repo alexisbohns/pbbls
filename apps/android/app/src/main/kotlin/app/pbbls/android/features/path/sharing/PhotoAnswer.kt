@@ -12,7 +12,7 @@ private const val TAG = "sharing-photo"
  * answer, or the person's usual one; the first time there is neither, nothing is preselected and they must pick.
  * That first pick becomes their usual answer; changing it on one moment later does not.
  *
- * @property current the answer of a moment already shared with people; null otherwise.
+ * @property current the answer of a moment already shared; null otherwise.
  */
 @Immutable
 data class PhotoAnswer(
