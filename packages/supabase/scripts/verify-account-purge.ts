@@ -398,18 +398,25 @@ try {
     .insert({ inviter_id: sellerId, token: `purge-test-token-${runId}` });
   if (invErr) throw new Error(`insert invite: ${invErr.message}`);
 
-  for (const [blocker, blocked] of [[sellerId, buyerId], [buyerId, sellerId]]) {
+  // The buyer's block first: alone, it is a row the seller cannot read, so only
+  // the definer block test can leave the buyer out of the seller's suggestions.
+  // Only here do a connection and a block stand together: remove_connection
+  // never leaves both, so no client can reach that test.
+  check("sharing_suggestions names the connection before any block",
+    JSON.stringify(suggestedBefore.data) === JSON.stringify([connRow.id]),
+    suggestedBefore.error?.message ?? JSON.stringify(suggestedBefore.data));
+  for (const [blocker, blocked, label] of [
+    [buyerId, sellerId, "the other person's block alone"],
+    [sellerId, buyerId, "a block in both directions"],
+  ]) {
     const { error: blockErr } = await admin
       .from("connection_blocks").insert({ blocker_id: blocker, blocked_id: blocked });
     if (blockErr) throw new Error(`insert block ${blocker}->${blocked}: ${blockErr.message}`);
+    const suggested = await seller.rpc("sharing_suggestions");
+    check(`sharing_suggestions leaves the connection out: ${label}`,
+      !suggested.error && JSON.stringify(suggested.data) === "[]",
+      suggested.error?.message ?? JSON.stringify(suggested.data));
   }
-  // Only here do a connection and a block stand together: remove_connection
-  // never leaves both, so no client can reach the block test of the suggestions.
-  const suggestedAfter = await seller.rpc("sharing_suggestions");
-  check("sharing_suggestions leaves out a connection with a block",
-    JSON.stringify(suggestedBefore.data) === JSON.stringify([connRow.id]) &&
-      !suggestedAfter.error && JSON.stringify(suggestedAfter.data) === "[]",
-    JSON.stringify([suggestedBefore.error?.message ?? suggestedBefore.data, suggestedAfter.error?.message ?? suggestedAfter.data]));
 
   // A public profile (M50). Claimed through the real RPC + direct toggle so
   // the purge run also proves the handle frees up (profiles-row delete).

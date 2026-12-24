@@ -227,7 +227,7 @@ try {
   // The two pebbles differ by their people alone, and one person or more is worth 1.
   const createdKarma = async (pebbleId: string) =>
     must<{ reason: string; delta: number }[]>("karma_events",
-      await o.from("karma_events").select("reason, delta").eq("refriendId", pebbleId));
+      await o.from("karma_events").select("reason, delta").eq("ref_id", pebbleId));
   const [withPeople, withNobody] = await Promise.all([createdKarma(absentPebble), createdKarma(nobodyPebble)]);
   check("first completion: pebble_created counts the people taken from the moment",
     withPeople.length === 1 && withNobody.length === 1 &&
@@ -276,7 +276,7 @@ try {
   const freshPebble = must<string>("complete_pebble (karma)", await complete(fresh, base));
   const events = async () =>
     must<{ reason: string; delta: number }[]>("karma_events",
-      await o.from("karma_events").select("reason, delta").eq("refriendId", freshPebble));
+      await o.from("karma_events").select("reason, delta").eq("ref_id", freshPebble));
   /** Runs one write and returns the events it added, as "reason:delta". */
   const added = async (ids: string[]) => {
     const before = (await events()).map((e) => `${e.reason}:${e.delta}`);
@@ -492,20 +492,24 @@ try {
   await nameOn(o, await newMoment("for the friend"), [connectionId]);
   await nameOn(o, await newMoment("for the second"), [secondConnection]);
   await suggests("after sharing with the friend then the second: second, friend, then the rest", "second,friend,third");
+  await nameOn(o, await newMoment("for the friend again"), [connectionId]);
+  await suggests("sharing with the friend again puts them back first: the latest share counts", "friend,second,third");
 
   const withTom = await newMoment("with Tom", [tom]);
   const tomLinked = await link(o, tom, thirdConnection);
   if (tomLinked.error) throw new Error(`link_soul (Tom): ${tomLinked.error.message}`);
-  await suggests("a moment noting someone linked to the third puts them first", "third,second,friend", { p_moment_id: withTom });
-  await suggests("the same link does nothing without the moment", "second,friend,third");
-  await suggests("a moment noting someone with no link changes nothing", "second,friend,third",
+  await suggests("a moment noting someone linked to the third puts them first", "third,friend,second", { p_moment_id: withTom });
+  await suggests("the same link does nothing without the moment", "friend,second,third");
+  await suggests("a moment noting someone with no link changes nothing", "friend,second,third",
     { p_moment_id: await newMoment("with Mia", [mia]) });
-  await suggests("p_limit 2 returns two", "second,friend", { p_limit: 2 });
-  await suggests("p_limit 0 is held to one", "second", { p_limit: 0 });
-  await suggests("p_limit null is the default", "second,friend,third", { p_limit: null });
+  await suggests("p_limit 2 returns two", "friend,second", { p_limit: 2 });
+  await suggests("p_limit 0 is held to one", "friend", { p_limit: 0 });
+  await suggests("p_limit null does not shorten the list", "friend,second,third", { p_limit: null });
 
-  // The friend's moment notes a soul linked to the owner's connection, and is
-  // shared with the owner last of all: read, either would lift the friend.
+  // The second leads again, so that lifting the friend would show. The friend's
+  // moment notes a soul linked to the owner's connection, and is shared with the
+  // owner last of all: read, either would lift them.
+  await nameOn(o, await newMoment("for the second again"), [secondConnection]);
   const theirs = must<string>("save_moment (friend)", await f.rpc("save_moment", {
     payload: { name: `theirs ${runId}`, happened_at: "2026-10-11T10:00:00Z" },
   }));
