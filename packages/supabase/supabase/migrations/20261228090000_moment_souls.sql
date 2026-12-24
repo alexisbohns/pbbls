@@ -4,8 +4,9 @@
 -- Who was there is a question about the moment, so it can be answered on one
 -- that never becomes a pebble. moment_souls holds the answer; pebble_souls
 -- becomes its copy, kept for the readers that count people on pebbles (path,
--- wraps, prompts, analytics). Two writers keep them equal: set_moment_souls and
--- complete_pebble.
+-- wraps, prompts, analytics). The two RPCs that write people, set_moment_souls
+-- and complete_pebble, write the same set to both. Nothing enforces it below
+-- them; 20261228091000 repairs what calls in flight during this migration leave.
 --
 -- People are the owner's own filing: they enter no cross-user projection.
 --
@@ -36,11 +37,23 @@ grant select on public.moment_souls to authenticated;
 -- ---------------------------------------------------------------------------
 -- 2. Backfill from the owner's own pebble.
 -- ---------------------------------------------------------------------------
-insert into public.moment_souls (moment_id, soul_id)
-select distinct p.moment_id, ps.soul_id
-  from public.pebble_souls ps
-  join public.pebbles p on p.id = ps.pebble_id
-  join public.moments m on m.id = p.moment_id and m.user_id = p.user_id;
+-- The lock comes first and at full strength: section 3 needs access exclusive
+-- anyway, and upgrading to it could deadlock with a call in flight. It waits for
+-- open writers, and the insert, a later statement, sees what they committed. One
+-- block, because a bare LOCK TABLE is refused outside a transaction block.
+-- Only souls of the pebble's own user: the old insert policy never checked the
+-- soul, so a row naming someone else's could exist. Such rows stay where they are.
+do $$
+begin
+  lock table public.pebble_souls in access exclusive mode;
+  insert into public.moment_souls (moment_id, soul_id)
+  select distinct p.moment_id, ps.soul_id
+    from public.pebble_souls ps
+    join public.pebbles p on p.id = ps.pebble_id
+    join public.moments m on m.id = p.moment_id and m.user_id = p.user_id
+    join public.souls   s on s.id = ps.soul_id  and s.user_id = p.user_id;
+end;
+$$;
 
 -- ---------------------------------------------------------------------------
 -- 3. pebble_souls is a copy: no client writes it.
@@ -93,7 +106,10 @@ begin
   delete from public.moment_souls where moment_id = p_moment_id;
   insert into public.moment_souls (moment_id, soul_id) select distinct p_moment_id, s_id from unnest(p_soul_ids) s_id;
 
-  select p.id into v_pebble_id from public.pebbles p where p.moment_id = p_moment_id and p.user_id = v_user;
+  -- Locked, so a delete_pebble in progress is waited for and its pebble is then
+  -- not found: no karma for a pebble that is gone.
+  select p.id into v_pebble_id from public.pebbles p
+   where p.moment_id = p_moment_id and p.user_id = v_user for update;
   if v_pebble_id is null then
     return;
   end if;
@@ -101,7 +117,7 @@ begin
   delete from public.pebble_souls where pebble_id = v_pebble_id;
   insert into public.pebble_souls (pebble_id, soul_id) select distinct v_pebble_id, s_id from unnest(p_soul_ids) s_id;
 
-  -- karma: the enrichment delta, as complete_pebble's update branch writes it.
+  -- karma: the enrichment delta. The same block is in complete_pebble: change both.
   select m.description is not null and m.description <> '' into v_has_desc from public.moments m where m.id = p_moment_id;
   select count(*) into v_cards   from public.pebble_cards   where pebble_id = v_pebble_id;
   select count(*) into v_souls   from public.pebble_souls   where pebble_id = v_pebble_id;
@@ -294,6 +310,7 @@ begin
   end if;
 
   -- karma: D4, rewarded on the first completion; enrichment deltas after.
+  -- The same block is in set_moment_souls: change both.
   select m.description is not null and m.description <> '' into v_has_desc from public.moments m where m.id = v_moment_id;
   select count(*) into v_cards   from public.pebble_cards   where pebble_id = v_pebble_id;
   select count(*) into v_souls   from public.pebble_souls   where pebble_id = v_pebble_id;

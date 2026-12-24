@@ -174,9 +174,10 @@ try {
 
   // The refusals, each against a moment that holds Mara: nothing moves.
   await setSouls(o, bare, [mara]);
-  // Execute is revoked from anon, so the grant answers before the function does.
+  // The grant answers before the function does: its own not_authenticated is a
+  // backstop no caller reaches.
   const anonWrite = await setSouls(anon, bare, [mara]);
-  check("not_authenticated: anon cannot call set_moment_souls",
+  check("anon has no execute on set_moment_souls",
     anonWrite.error?.code === "42501", anonWrite.error?.message ?? "accepted");
   for (const [label, client, momentId, ids, code, slug] of [
     ["someone else's moment", f, bare, [foreign], "P0002", "moment_not_found"],
@@ -206,6 +207,17 @@ try {
   const nobody = await newMoment("nobody");
   const nobodyPebble = must<string>("complete_pebble (nobody)", await complete(nobody, base));
   check("first completion of a moment with nobody writes nobody", await both(nobody, nobodyPebble, []));
+
+  // The two pebbles differ by their people alone, and one person or more is worth 1.
+  const createdKarma = async (pebbleId: string) =>
+    must<{ reason: string; delta: number }[]>("karma_events",
+      await o.from("karma_events").select("reason, delta").eq("ref_id", pebbleId));
+  const [withPeople, withNobody] = await Promise.all([createdKarma(absentPebble), createdKarma(nobodyPebble)]);
+  check("first completion: pebble_created counts the people taken from the moment",
+    withPeople.length === 1 && withNobody.length === 1 &&
+      withPeople[0].reason === "pebble_created" && withNobody[0].reason === "pebble_created" &&
+      withPeople[0].delta === withNobody[0].delta + 1,
+    JSON.stringify({ withPeople, withNobody }));
 
   const union = await newMoment("union", [mara]);
   const unionPebble = must<string>("complete_pebble (union)", await complete(union, { ...base, soul_ids: [mara, elio] }));
