@@ -2455,6 +2455,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      shared_link_photo_path: {
+        Args: { p_moment_id: string; p_photo_id: string }
+        Returns: string
+      }
       spend_karma: {
         Args: { p_amount: number; p_reason: string; p_ref_id?: string }
         Returns: string

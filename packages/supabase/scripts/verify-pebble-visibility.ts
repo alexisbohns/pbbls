@@ -34,6 +34,9 @@
  *      a snap row naming someone else's file opens nothing. The moderator's side
  *      is in verify-moderation-state.ts.
  *
+ *   6c. The photo on a public link — served signed out by the shared-photo edge
+ *      function while the link shows it, and the owner's id is nowhere in it.
+ *
  * Run:
  *   SUPABASE_URL=... SUPABASE_ANON_KEY=... \
  *     deno run --allow-env --allow-net packages/supabase/scripts/verify-pebble-visibility.ts
@@ -311,9 +314,10 @@ try {
   for (const [label, id] of [["pebble", publicId], ["moment", pub.momentId]] as const) {
     const { data: linked, error: linkedErr } = await anon.rpc("get_shared_moment", { p_id: id });
     const link = linked as Record<string, unknown> | null;
-    check(`get_shared_moment resolves by ${label} id, with the four keys only`,
+    check(`get_shared_moment resolves by ${label} id, with the five keys only`,
       !!link && link.id === pub.momentId && link.name === `public ${runId}` && link.happened_at === happenedAt &&
-        Object.keys(link).sort().join() === "description,happened_at,id,name",
+        Object.keys(link).sort().join() === "description,happened_at,id,name,photos" &&
+        JSON.stringify(link.photos) === "[]",
       linkedErr?.message ?? JSON.stringify(link));
   }
   for (const id of [secretId, secret.momentId, privateId, priv.momentId, crypto.randomUUID()]) {
@@ -413,7 +417,6 @@ try {
     ["people with nobody", o, { audience: "people", ids: [] }, {}, "audience_needs_people"],
     ["names with another level", o, { audience: "connections", ids: [sharedConnectionId] }, {}, "invalid_payload"],
     ["an id that is not a connection", o, { audience: "people", ids: [otherConnectionId, strangerConnection] }, {}, "connection_not_found"],
-    ["sharing the photo on a public link", o, { audience: "public" }, { p_share_photos: true }, "photos_not_available"],
   ] as [string, SupabaseClient, Level, Record<string, unknown>, string][]) {
     const { error } = await setAudience(client, aud.momentId, level, extra);
     const st = await state(aud.momentId);
@@ -504,6 +507,7 @@ try {
     ["people, with the photo", toFriend, share, "of"],
     ["connections, with the photo", { audience: "connections" }, share, "ofx"],
     ["public, without the photo", { audience: "public" }, {}, "o"],
+    ["public, with the photo (connections only: a stranger could list the files)", { audience: "public" }, share, "ofx"],
     ["secret ignores the photo answer", { audience: "secret" }, share, "o"],
     ["people again, with the photo", toFriend, share, "of"],
   ] as [string, Level, Record<string, unknown>, string][]) {
@@ -518,6 +522,40 @@ try {
     listedPhotos?.length === 1 && listedPhotos[0].id === photo.id && listedPhotos[0].storage_path === photo.storage_path &&
       Object.keys(listedPhotos[0]).sort().join() === "author,id,storage_path",
     JSON.stringify(listedPhotos));
+
+  // 6c. On a public link the shared-photo function serves the file, signed out,
+  //     and nothing an anonymous reader gets carries the owner's id.
+  const linkPhoto = async (photoId: string, query = "") => {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/shared-photo?moment=${pic.momentId}&photo=${photoId}${query}`);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    return { status: res.status, type: res.headers.get("content-type"), size: bytes.length, headers: JSON.stringify([...res.headers]) };
+  };
+  const linkPhotos = async () => {
+    const { data, error } = await anon.rpc("get_shared_moment", { p_id: pic.momentId });
+    return error?.message ?? JSON.stringify(data);
+  };
+  await setAudience(o, pic.momentId, { audience: "public" });
+  check("link photo: not named and not served while the owner keeps it private",
+    (await linkPhotos()).includes(`"photos":[]`) && (await linkPhoto(photo.id)).status === 404);
+  const { error: linkShareErr } = await setAudience(o, pic.momentId, { audience: "public" }, share);
+  const linkJson = await linkPhotos();
+  check("link photo: named by its id only, with no trace of the owner's id",
+    !linkShareErr && linkJson.includes(`"photos":[{"id":"${photo.id}"}]`) && !linkJson.includes(owner.id),
+    linkShareErr?.message ?? linkJson);
+  const served = await linkPhoto(photo.id);
+  check("link photo: served signed out, whole, with no trace of the owner's id",
+    served.status === 200 && served.type === "image/jpeg" && served.size === 4 && !served.headers.includes(owner.id),
+    JSON.stringify(served));
+  check("link photo: an unknown photo and a malformed id are 404",
+    (await linkPhoto(crypto.randomUUID())).status === 404 && (await linkPhoto("nope")).status === 404);
+  const { error: pathErr } = await anon.rpc("shared_link_photo_path", { p_moment_id: pic.momentId, p_photo_id: photo.id });
+  const { error: friendPathErr } = await f.rpc("shared_link_photo_path", { p_moment_id: pic.momentId, p_photo_id: photo.id });
+  check("link photo: no client can ask for the path",
+    pathErr?.code === "42501" && friendPathErr?.code === "42501", pathErr?.message ?? "answered");
+  for (const level of [toFriend, { audience: "connections" }, { audience: "secret" }] as Level[]) {
+    await setAudience(o, pic.momentId, level, share);
+    check(`link photo: closed at ${level.audience}`, (await linkPhoto(photo.id)).status === 404);
+  }
 
   // A row naming someone else's file opens nothing: the path is the snap's own.
   const theirs = await createPebble(

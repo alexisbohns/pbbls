@@ -377,6 +377,11 @@ deno_version = 2
 [functions.sweep-orphan-snaps]
 verify_jwt = false
 
+# An <img> on the public /p/<id> page carries no JWT. The function serves a
+# photo only while its moment's link shows it (#1849).
+[functions.shared-photo]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327
