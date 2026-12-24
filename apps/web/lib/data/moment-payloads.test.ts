@@ -3,6 +3,7 @@ import {
   captureSavePayload,
   completePebblePayload,
   editMomentSavePayload,
+  removeVoicePayload,
   type CompleteDraft,
 } from "./moment-payloads"
 
@@ -79,6 +80,14 @@ describe("completePebblePayload", () => {
     expect(completePebblePayload("m", { ...DRAFT, emotionId: null })).toBeNull()
     expect(completePebblePayload("m", { ...DRAFT, domainIds: [] })).toBeNull()
     expect(completePebblePayload("m", { ...DRAFT, valenceConfirmed: false })).toBeNull()
+  })
+})
+
+describe("removeVoicePayload", () => {
+  it("sends the lowercased id and the flag, nothing else", () => {
+    expect(JSON.stringify(removeVoicePayload("DAA2A992-16D1-459A-90D0-E3D42FB863A9"))).toBe(
+      `{"id":"daa2a992-16d1-459a-90d0-e3d42fb863a9","remove_voice":true}`,
+    )
   })
 })
 

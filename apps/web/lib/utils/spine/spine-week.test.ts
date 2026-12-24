@@ -33,6 +33,7 @@ function momentFixture(overrides: Partial<Moment> & Pick<Moment, "id" | "happene
     snaps: [],
     instants: [],
     cover: null,
+    voice: null,
     sharing: null,
     created_at: happened_at,
     updated_at: happened_at,

@@ -181,6 +181,7 @@ describe("successLook", () => {
     snaps: [],
     instants: [],
     cover: null,
+    voice: null,
     sharing: null,
     created_at: "2026-10-13T00:12:41+00:00",
     updated_at: "2026-10-13T00:12:41+00:00",

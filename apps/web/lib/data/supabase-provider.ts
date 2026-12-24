@@ -57,17 +57,20 @@ import {
   deleteMomentPaths,
   momentFromViewRow,
 } from "@/lib/data/moment-row"
+import { deleteMomentVoicePaths } from "@/lib/data/voice-row"
 import { momentAudienceParams, momentSharingFromRow } from "@/lib/data/moment-sharing"
 import { connectionMomentFromRpc } from "@/lib/data/shared-moment-row"
 import { collectionFromRow, collectionInsertRow, collectionUpdateRow } from "@/lib/data/collection-row"
 import { processPebbleImage } from "@/lib/utils/process-pebble-image"
 import { MomentWriteError } from "@/lib/data/moment-write-error"
 import { decodeProfileEngagement } from "@/lib/data/profile-engagement"
-import type { CompletePebblePayload, SaveMomentPayload } from "@/lib/data/moment-payloads"
+import { removeVoicePayload, type CompletePebblePayload, type SaveMomentPayload } from "@/lib/data/moment-payloads"
 
 const PEBBLE_MEDIA_BUCKET = "pebbles-media"
 const SNAP_URL_TTL_SECONDS = 3600
 const SHARED_PHOTO_URL_TTL_SECONDS = 300
+const VOICE_BUCKET = "pebbles-voice"
+const VOICE_URL_TTL_SECONDS = 3600
 const SHARED_MOMENTS_PAGE = 30
 
 export class SupabaseProvider implements DataProvider {
@@ -116,7 +119,7 @@ export class SupabaseProvider implements DataProvider {
       // connections' moments, which are not this user's path.
       this.supabase
         .from("v_moments_full")
-        .select("id, user_id, name, description, happened_at, created_at, updated_at, snaps, pebble, audience, audience_connection_ids, photos_shared")
+        .select("id, user_id, name, description, happened_at, created_at, updated_at, snaps, pebble, voice, audience, audience_connection_ids, photos_shared")
         .eq("user_id", this.userId),
       this.supabase.from("souls").select("*").eq("user_id", this.userId),
       this.supabase.from("collections").select("*").eq("user_id", this.userId),
@@ -512,6 +515,35 @@ export class SupabaseProvider implements DataProvider {
   }
 
   // ---------------------------------------------------------------------------
+  // Voice notes (#1727). Signed one at a time, when someone presses Play.
+  // ---------------------------------------------------------------------------
+
+  async signVoice(storagePath: string): Promise<string> {
+    const { data, error } = await withTimeout(
+      this.supabase.storage.from(VOICE_BUCKET).createSignedUrl(storagePath, VOICE_URL_TTL_SECONDS),
+      10000,
+      "sign voice URL",
+    )
+    if (error) {
+      console.warn("[moments] failed to sign the voice URL", error)
+      throw new Error(`Voice signing failed: ${error.message}`)
+    }
+    return data.signedUrl
+  }
+
+  async removeVoice(moment: Moment): Promise<void> {
+    await this.saveMoment(removeVoicePayload(moment.id))
+    if (moment.voice) await this.removeVoiceFiles([moment.voice.storage_path])
+  }
+
+  /** Only once no row names them: the bucket silently keeps a file a row still does. */
+  private async removeVoiceFiles(paths: string[]): Promise<void> {
+    if (paths.length === 0) return
+    const { error } = await this.supabase.storage.from(VOICE_BUCKET).remove(paths)
+    if (error) console.warn("[moments] voice file cleanup failed (orphan sweep is the backstop)", error)
+  }
+
+  // ---------------------------------------------------------------------------
   // Connections (M49) — definer-RPC-only, no direct table access: every write
   // is multi-table validated logic (accept touches invites, blocks and
   // connections), and cross-user reads are display projections, never a
@@ -697,6 +729,7 @@ export class SupabaseProvider implements DataProvider {
         .remove(paths.flatMap((p) => [`${p}/original.jpg`, `${p}/thumb.jpg`]))
       if (rmErr) console.warn("[moments] snap file cleanup failed (orphan sweep is the backstop)", rmErr)
     }
+    await this.removeVoiceFiles(deleteMomentVoicePaths(data))
     await this.reloadAfter("delete_moment")
   }
 
