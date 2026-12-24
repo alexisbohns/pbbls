@@ -1897,6 +1897,14 @@
       ],
       "note": "Takes an id; a stranger passing the owner's id is refused and the owner's row is untouched."
     },
+    "public.shared_link_photo_path": {
+      "kind": "service-only",
+      "args": {
+        "p_moment_id": "$moment",
+        "p_photo_id": "$snap"
+      },
+      "note": "Behind the shared-photo edge function: the path carries the owner's id, so no client may read it."
+    },
     "public.sync_achievement_catalog": {
       "kind": "service-only",
       "args": {},

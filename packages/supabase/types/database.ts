@@ -2460,6 +2460,10 @@ export type Database = {
         Returns: string
       }
       submit_glyph: { Args: { p_glyph_id: string }; Returns: Json }
+      shared_link_photo_path: {
+        Args: { p_moment_id: string; p_photo_id: string }
+        Returns: string
+      }
       sync_achievement_catalog: { Args: never; Returns: undefined }
       update_profile: {
         Args: { p_display_name?: string; p_glyph_id?: string }

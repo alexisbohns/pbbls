@@ -2309,3 +2309,22 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
   - An owner who deletes the photo deletes the evidence: the report keeps the path, not the file.
 - **Supersedes / Superseded-by:** Supersedes "only you can see them" in the 2026-11-07 entry's policy wording for photos. Voice notes keep it.
 - **Refs:** #1849, `packages/supabase/supabase/migrations/20261225090000_moment_audiences_photos.sql`, `docs/superpowers/specs/2026-12-22-moment-audiences-design.md`.
+
+## 2026-12-24 — The photo on a public link is served by an edge function, by its own id (#1849)
+
+- **Status:** taken
+- **Scope:** db, webapp, ios, android, legal
+- **Context:** A stored photo's path starts with its owner's id, so neither the path nor a URL signed from it can go on `/p/<id>`. The owner could not share a photo at `public`.
+- **Decision:**
+  - `get_shared_moment` names a public moment's shared photos by id only. The `shared-photo` edge function (no JWT) serves the file; on every request it asks `shared_link_photo_path`, which only the service role can call.
+  - Connections open a public moment's photo from their list by signing it, as at the other levels. Other signed-in users cannot: a storage read policy also lets them list files.
+  - The photo question is the same at every level, with the usual answer preselected.
+  - The link's preview (Open Graph) carries no photo.
+  - The privacy policy names the link in its Photos line and stays at 1.7.0.
+- **Why:** The alternative, a Next.js route, would put the service role key in the web app, which has none today. Moving the stored files to neutral paths would touch every photo of every client. A preview image is copied into the messaging service the link is sent through, where withdrawing it does nothing.
+- **Consequences:**
+  - A photo can stay in a browser's cache for five minutes after the owner withdraws it, like a signed URL.
+  - The function is deployed by hand (`supabase functions deploy shared-photo`), after its migration.
+  - Installed apps from before this part never ask about the photo at `public` and save it as private.
+- **Supersedes / Superseded-by:** Supersedes, in the 2026-12-23 entries of #1849, the refusal of photos at `public`, and `get_shared_moment` as a carrier of `storage_path`: only `list_shared_moments` carries one.
+- **Refs:** #1849, `packages/supabase/supabase/migrations/20261227090000_public_link_photos.sql`, `packages/supabase/supabase/functions/shared-photo/`, `docs/superpowers/specs/2026-12-22-moment-audiences-design.md`.

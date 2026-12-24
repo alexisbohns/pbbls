@@ -875,6 +875,33 @@ async function probeMomentAudience(a: TestUser, b: TestUser, c: TestUser, d: Tes
     );
     check(`can_read_shared_photo: ${label} is ${want === "t" ? "open" : "closed"} to the connection`, got === want, got);
   }
+  // At public the file opens to the owner's connections, never to every account:
+  // a storage read policy also lets its readers list the files.
+  await set("public", true);
+  for (const [who, u, want] of [["the connection", c, "t"], ["a stranger", b, "f"], ["someone blocked", d, "f"]] as const) {
+    const got = await sql(
+      `with me as materialized (select set_config('request.jwt.claims', ${
+        literal(JSON.stringify({ sub: u.id, role: "authenticated" }))
+      }, true) as x) select private.can_read_shared_photo(${literal(`${a.id}/${snap}/original.jpg`)}) from me where x is not null`,
+    );
+    check(`can_read_shared_photo: a public moment's photo is ${want === "t" ? "open" : "closed"} to ${who}`, got === want, got);
+  }
+  const linkPhotos = async () => {
+    const r = await rpc(anon, "get_shared_moment", { p_id: moment });
+    return JSON.stringify(isObject(r.data) ? r.data.photos : r.error?.message);
+  };
+  const linkPath = () => sql(`select coalesce(public.shared_link_photo_path(${literal(moment)}, ${literal(snap)}), 'none')`);
+  check("the public link names the photo by its id only", await linkPhotos() === JSON.stringify([{ id: snap }]), await linkPhotos());
+  check("shared_link_photo_path: the path built from the snap", await linkPath() === `${a.id}/${snap}`, await linkPath());
+  for (const [level, photos] of [["public", false], ["connections", true], ["people", true], ["secret", true]] as const) {
+    await set(level, photos);
+    check(`shared_link_photo_path: none at ${level}, photo ${photos ? "shared" : "kept private"}`, await linkPath() === "none");
+  }
+  await set("public", true);
+  await sql(`update public.moments set hidden_at = now() where id = ${literal(moment)}`);
+  check("shared_link_photo_path: none once hidden by moderation", await linkPath() === "none");
+  await sql(`update public.moments set hidden_at = null where id = ${literal(moment)}`);
+  await set("people", true);
   const keys = new Set<string>();
   keysDeep(open, keys);
   const allowed = ["id", "name", "description", "happened_at", "shared_as", "photos", "storage_path", "author", "display_name"];
