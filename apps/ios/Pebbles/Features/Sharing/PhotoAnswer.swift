@@ -20,7 +20,7 @@ final class PhotoAnswer {
 
     private(set) var usual: Usual = .loading
     private(set) var picked: Bool?
-    /// The answer of a moment already shared with people; nil otherwise.
+    /// The answer of a moment already shared; nil otherwise.
     private let current: Bool?
 
     private let logger = Logger(subsystem: "app.pbbls.ios", category: "sharing-photo")

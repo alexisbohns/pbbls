@@ -281,7 +281,7 @@ private fun PartsPage(
                 add { OnlyYouItem(stringResource(R.string.sharing_part_voice_and_cards)) }
             },
     )
-    Notices(state, saysPhoto = false)
+    Notices(state)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -336,22 +336,17 @@ private fun ChoicesPage(
     if (state.asksPhoto) {
         PhotoAnswerGroup(state.photo, enabled = !state.isSaving, onAnswer = actions.onPhoto)
     }
-    Notices(state, saysPhoto = true)
+    Notices(state)
 }
 
 /** What is missing, what nobody would see, what always stays private, and a failed save. */
 @Composable
-private fun Notices(
-    state: SharingState,
-    saysPhoto: Boolean,
-) {
+private fun Notices(state: SharingState) {
     Column(verticalArrangement = Arrangement.spacedBy(PebblesTheme.spacing.sm)) {
         state.errorRes?.let { SharingNote(stringResource(it), isError = true) }
         if (state.needsPeople) SharingNote(stringResource(R.string.sharing_pick_someone))
         if (state.showsNothing) {
             SharingNote(stringResource(if (state.hasPhoto) R.string.sharing_shows_nothing_photo else R.string.sharing_shows_nothing))
-        } else if (saysPhoto && state.hasPhoto && state.level == MomentAudience.PUBLIC) {
-            SharingNote(stringResource(R.string.sharing_photo_stays_private))
         }
         SharingNote(stringResource(R.string.sharing_always_private))
     }

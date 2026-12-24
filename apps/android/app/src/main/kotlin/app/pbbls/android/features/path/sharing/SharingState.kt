@@ -35,7 +35,7 @@ data class SharingState(
     val isSaving: Boolean = false,
     @StringRes val errorRes: Int? = null,
 ) {
-    /** The photo question applies: the moment has one, and people are named. */
+    /** The photo question applies: the moment has one, and someone else can see it. */
     val asksPhoto: Boolean get() = hasPhoto && level.canCarryPhoto
 
     /** `people` with nobody chosen yet: [MomentSharing] would read it as Only me. */

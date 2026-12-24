@@ -102,13 +102,13 @@ struct SharingModelTests {
         #expect(model.needsPeople)
     }
 
-    @Test("by link, the photo is not asked about and stays private")
-    func byLink() async throws {
-        let recorder = Recorder()
-        let model = try await model(usual: true, recorder: recorder)
+    @Test("by link, the photo is asked about like at the other levels", arguments: [true, false])
+    func byLink(shares: Bool) async throws {
+        let model = try await model()
         model.choose(.public)
-        #expect(!model.asksPhoto && model.canSave)
-        #expect(await model.save() == MomentSharing(level: .public))
+        #expect(model.asksPhoto && model.photo.mustPick && !model.canSave)
+        model.photo.pick(shares)
+        #expect(await model.save() == MomentSharing(level: .public, photosShared: shares))
     }
 
     @Test("a moment that is only a photo says when nothing would show")
@@ -122,6 +122,8 @@ struct SharingModelTests {
         model.photo.pick(true)
         #expect(!model.showsNothing)
         model.choose(.public)
+        #expect(!model.showsNothing)
+        model.photo.pick(false)
         #expect(model.showsNothing)
     }
 

@@ -155,6 +155,20 @@ class SharingViewModelTest {
         }
 
     @Test
+    fun `by link, the photo is asked about like at the other levels`() =
+        runTest {
+            vm.open(detail(), SharingPage.CHOICES)
+            advanceUntilIdle()
+            vm.choose(MomentAudience.PUBLIC)
+            assertTrue(sheet.asksPhoto)
+            assertFalse(sheet.canSave)
+            vm.answerPhoto(true)
+            vm.save()
+            advanceUntilIdle()
+            assertEquals(MomentSharing.of(MomentAudience.PUBLIC, photosShared = true), writes.audiences.single().second)
+        }
+
+    @Test
     fun `nothing closes or changes the sheet while the save runs`() =
         runTest {
             vm.open(detail(hasPhoto = false), SharingPage.CHOICES)

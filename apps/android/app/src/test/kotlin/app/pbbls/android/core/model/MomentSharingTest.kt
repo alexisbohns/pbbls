@@ -14,10 +14,10 @@ class MomentSharingTest {
     }
 
     @Test
-    fun `ids belong to people only, and a photo never follows to the public or to nobody`() {
+    fun `ids belong to people only, and a photo follows at every level but only me`() {
         val public = MomentSharing.of(MomentAudience.PUBLIC, setOf("c-1"), photosShared = true)
         assertTrue(public.connectionIds.isEmpty())
-        assertFalse(public.photosShared)
+        assertTrue(public.photosShared)
         assertFalse(MomentSharing.of(MomentAudience.SECRET, photosShared = true).photosShared)
         assertTrue(MomentSharing.of(MomentAudience.CONNECTIONS, photosShared = true).photosShared)
     }

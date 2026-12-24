@@ -47,9 +47,9 @@ struct MomentSharingTests {
         #expect(try SharingFixtures.moment(sharing: raw).sharing == .onlyMe)
     }
 
-    @Test("a photo is never shared at Only me or by link")
+    @Test("a photo is shared at every level but Only me")
     func photoLevels() {
-        #expect(!MomentSharing(level: .public, photosShared: true).photosShared)
+        #expect(MomentSharing(level: .public, photosShared: true).photosShared)
         #expect(!MomentSharing(level: .secret, photosShared: true).photosShared)
         #expect(MomentSharing(level: .connections, photosShared: true).photosShared)
     }

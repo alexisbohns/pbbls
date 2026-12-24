@@ -382,7 +382,7 @@ class EditMomentViewModel
         }
 
         /**
-         * After a save that changed the photo of a moment shared with people. The server made the photo private; a yes
+         * After a save that changed the photo of a shared moment. The server made the photo private; a yes
          * opens it again, for the audience the moment has now: read afresh, so a share withdrawn on another device
          * meanwhile stays withdrawn.
          */
