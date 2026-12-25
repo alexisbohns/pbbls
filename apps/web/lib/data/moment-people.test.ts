@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Moment, Soul } from "@/lib/types"
-import { inOrder, mergePeople, peopleNames, peopleOf, peopleSave, soulsByUse } from "./moment-people"
+import { doneRetries, inOrder, mergePeople, peopleNames, peopleOf, peopleSave, soulsByUse } from "./moment-people"
 
 function soul(id: string, name: string): Soul {
   return { id, name, glyph_id: "g", created_at: "2026-10-01T09:00:00Z", updated_at: "2026-10-01T09:00:00Z" }
@@ -82,5 +82,14 @@ describe("peopleSave", () => {
 
   it("leaves out a person who no longer exists, which the server would refuse", () => {
     expect(peopleSave(["gone", "l"], ["gone", "l", "t"], PEOPLE)).toEqual({ soulIds: ["l", "t"], added: ["t"] })
+  })
+})
+
+describe("doneRetries", () => {
+  it("turns Done into Retry after a failed save only", () => {
+    expect(doneRetries({ from: "save", message: "no" })).toBe(true)
+    // After a failed add the Add row, which still holds the name, is what retries.
+    expect(doneRetries({ from: "add", message: "no" })).toBe(false)
+    expect(doneRetries(null)).toBe(false)
   })
 })

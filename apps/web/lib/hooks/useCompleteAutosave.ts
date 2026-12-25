@@ -41,6 +41,14 @@ function guarded<T>(label: string, run: (store: DraftStorage) => T): T | null {
   }
 }
 
+/**
+ * Takes the people out of the moment's stored draft once a write has put the
+ * moment's set where the user wants it.
+ */
+export function forgetStoredPeople(momentId: string): void {
+  guarded("drop people", (store) => dropDraftPeople(store, momentId))
+}
+
 /** What a flush writes: a snapshot, or null to clear an emptied draft. */
 type Pending = { ownerId: string; snapshot: CompleteDraftSnapshot | null }
 
@@ -113,7 +121,7 @@ export function useCompleteAutosave({ ownerId, momentId, draft, ready, onRestore
   // Called from the write's own success path, so it works after unmount too.
   const forgetPendingPeople = useCallback((savedMomentId: string) => {
     peopleSavedFor.current = savedMomentId.toLowerCase()
-    guarded("drop people", (store) => dropDraftPeople(store, savedMomentId))
+    forgetStoredPeople(savedMomentId)
   }, [])
 
   // Silent restore, once. Runs before the write effect below so a restore's

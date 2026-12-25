@@ -57,3 +57,11 @@ export function peopleSave(
   const soulIds = peopleOf([...is], souls).map((s) => s.id)
   return { soulIds, added: soulIds.filter((id) => !was.has(id)) }
 }
+
+/** A failure in the choice, by what failed. */
+export type PeopleError = { from: "save" | "add"; message: string }
+
+/** Done retries only the write it makes: a failed add is retried from the Add row. */
+export function doneRetries(error: PeopleError | null): boolean {
+  return error?.from === "save"
+}

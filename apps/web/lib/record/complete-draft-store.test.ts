@@ -266,6 +266,16 @@ describe("once the moment holds the draft's people", () => {
     expect(rest?.collection_ids).toEqual([COLLECTION])
   })
 
+  it("leaves a restore nobody to add back", () => {
+    const store = new FakeStorage()
+    writeCompleteDraft(store, fullSnapshot())
+    dropDraftPeople(store, MOMENT)
+    const snap = readCompleteDraft(store, OWNER, MOMENT)
+    expect(snap).not.toBeNull()
+    const known = { soulIds: new Set([SOUL]), collectionIds: new Set([COLLECTION]) }
+    expect(snap && draftFromSnapshot(snap, known).pendingSoulIds).toEqual([])
+  })
+
   it("removes a draft that held nothing else", () => {
     const store = new FakeStorage()
     writeCompleteDraft(store, onlyPeople)

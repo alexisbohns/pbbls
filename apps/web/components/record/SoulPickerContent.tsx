@@ -151,7 +151,7 @@ export function SoulPickerContent({
         <button
           type="button"
           onClick={() => void handleAdd()}
-          className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground"
+          className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground"
         >
           <PlusCircle className={cn(PBBLS_ICON_SIZE.inline, "shrink-0")} />
           {t("addNew", { name: query.trim() })}

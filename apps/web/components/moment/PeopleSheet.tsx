@@ -6,11 +6,19 @@ import { useTranslations } from "next-intl"
 import { SoulPickerContent } from "@/components/record/SoulPickerContent"
 import { Button } from "@/components/ui/button"
 import { PickerSheet } from "@/components/ui/PickerSheet"
-import { inOrder, mergePeople, peopleSave, soulsByUse } from "@/lib/data/moment-people"
+import {
+  doneRetries,
+  inOrder,
+  mergePeople,
+  peopleSave,
+  soulsByUse,
+  type PeopleError,
+} from "@/lib/data/moment-people"
 import { momentErrorKey } from "@/lib/data/moment-write-error"
 import { useMoments } from "@/lib/data/useMoments"
 import { useSouls } from "@/lib/data/useSouls"
 import { useUsableGlyphs } from "@/lib/data/useUsableGlyphs"
+import { forgetStoredPeople } from "@/lib/hooks/useCompleteAutosave"
 import type { Moment } from "@/lib/types"
 
 type PeopleSheetProps = {
@@ -33,7 +41,7 @@ const NO_CHOICE: Choice = { before: [], staged: [], order: [] }
 
 /**
  * Who was there (#1871): a set staged here and written once, on Done. Closing
- * any other way writes nothing; a failed write keeps the choice and offers it
+ * any other way writes nothing; a failed save keeps the choice and offers it
  * again. Nothing closes the sheet while a save runs.
  */
 export function PeopleSheet({ moment, open, onOpenChange, onSaved }: PeopleSheetProps) {
@@ -49,7 +57,7 @@ export function PeopleSheet({ moment, open, onOpenChange, onSaved }: PeopleSheet
   const [choice, setChoice] = useState<Choice>(NO_CHOICE)
   const [saving, setSaving] = useState(false)
   const [adding, setAdding] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<PeopleError | null>(null)
   // A second press can land before the disabled button renders.
   const busy = useRef(false)
 
@@ -82,7 +90,7 @@ export function PeopleSheet({ moment, open, onOpenChange, onSaved }: PeopleSheet
       const soul = await addSoul({ name })
       setChoice((c) => ({ ...c, staged: mergePeople(c.staged, [soul.id]) }))
     } catch (err) {
-      setError(tErrors("generic"))
+      setError({ from: "add", message: tErrors("generic") })
       throw err
     } finally {
       busy.current = false
@@ -102,11 +110,13 @@ export function PeopleSheet({ moment, open, onOpenChange, onSaved }: PeopleSheet
     setError(null)
     try {
       await setMomentSouls(moment.id, save.soulIds)
+      // An old Complete draft must not bring back someone just removed.
+      forgetStoredPeople(moment.id)
       onOpenChange(false)
       onSaved?.(save.added)
     } catch (err) {
       console.error("[people] set_moment_souls failed", err)
-      setError(tErrors(momentErrorKey(err)))
+      setError({ from: "save", message: tErrors(momentErrorKey(err)) })
     } finally {
       busy.current = false
       setSaving(false)
@@ -123,12 +133,12 @@ export function PeopleSheet({ moment, open, onOpenChange, onSaved }: PeopleSheet
         <div className="flex flex-col gap-2">
           {error && (
             <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              {error}
+              {error.message}
             </p>
           )}
           <Button size="lg" className="h-11 w-full" onClick={() => void handleDone()} disabled={saving || adding}>
             {saving && <Loader2 className="size-4 animate-spin" aria-hidden />}
-            {error ? tCommon("retry") : tSouls("done")}
+            {doneRetries(error) ? tCommon("retry") : tSouls("done")}
           </Button>
         </div>
       }
