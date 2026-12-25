@@ -2,7 +2,7 @@
 
 import type { CSSProperties } from "react"
 import { describeStone, SIZE_STONE, SIZE_WORDS, SIZES_PX } from "@/lib/blog/posts/what-a-day-is-made-of"
-import { materialFor } from "@/lib/lit-stones/rule"
+import { materialFor } from "@pbbls/stones/rule"
 import { LiveStone } from "./LiveStone"
 import { Section } from "./Section"
 import styles from "../blog.module.css"

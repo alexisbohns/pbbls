@@ -2346,3 +2346,21 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
   - Bringing the stones to the apps is a decision of its own: the database keeps one emotion per pebble, and these stones read up to three.
 - **Supersedes / Superseded-by:** Extends 2026-10-23, "Editorial pages may use one scoped CSS module".
 - **Refs:** `apps/web/lib/lit-stones/`, `apps/web/components/blog/exhibition/`, `apps/web/scripts/render-blog-stills.ts`.
+
+## 2026-12-25 — The new stones go to the apps: one engine package, one or two emotions (#1876, #1877, #1878)
+
+- **Status:** taken
+- **Scope:** core, db, webapp, ios, android
+- **Context:** The new stones were live on the blog only. Tests on an iPhone 15 and a Pixel 8 gave the same pictures as the web.
+- **Decision:**
+  - The engine is `packages/stones` (`@pbbls/stones`), the only description of a stone. Each app keeps generated copies, checked in CI. iOS runs its layout script in JavaScriptCore; Android has a Kotlin port checked against the package's reference numbers.
+  - A pebble holds a main emotion and an optional second. Statistics, achievements and the month's gem count the main one.
+  - The shaders' hash uses integers only, so the grain is the same on every GPU.
+  - A stone's sign stays live: a domain or a collection that changes its sign changes its stones.
+  - The light moves only where one stone is shown alone.
+- **Why:** Three hand-written copies of nine matters would drift. A layout computed by the server would leave a new pebble without its stone offline.
+- **Consequences:**
+  - A change to the engine means drawing the blog's pictures again and regenerating the copies.
+  - With one emotion a pebble can be one of six matters; onyx, nicolo and mended basalt need two.
+- **Supersedes / Superseded-by:** Supersedes, in 2026-12-24 "A blog post may be an exhibition", the engine's place and "on the blog only". Reopens 2026-11-26 "the tilt light goes" for the opened pebble and the end of the ceremony.
+- **Refs:** `docs/superpowers/specs/2026-12-25-new-stones-in-the-apps-design.md`, `packages/stones/`.

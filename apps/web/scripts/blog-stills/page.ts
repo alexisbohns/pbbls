@@ -7,7 +7,7 @@ import { specOf } from "@/lib/blog/exhibitions/still-files"
 import { WHAT_A_DAY_STILLS } from "@/lib/blog/exhibitions/what-a-day-stills"
 import type { ExhibitStone, Still } from "@/lib/blog/exhibitions/types"
 import { whatADayIsMadeOf } from "@/lib/blog/posts/what-a-day-is-made-of"
-import { CONCEPTS, loadStoneFields, starryOpalStages, StoneRenderer } from "@/lib/lit-stones"
+import { CONCEPTS, loadStoneFields, starryOpalStages, StoneRenderer } from "@pbbls/stones"
 import { COVER_STONES, PAPER } from "./cover"
 
 const post = async (file: string, canvas: HTMLCanvasElement) => {

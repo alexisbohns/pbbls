@@ -23,8 +23,8 @@ import {
   REFUSED,
   SIZE_STONE,
 } from "@/lib/blog/posts/what-a-day-is-made-of"
-import { materialFor, MIXES, POLARITIES } from "@/lib/lit-stones/rule"
-import type { StoneCrop } from "@/lib/lit-stones/types"
+import { materialFor, MIXES, POLARITIES } from "@pbbls/stones/rule"
+import type { StoneCrop } from "@pbbls/stones/types"
 import { FINISHED_STAGE, refusedFile, stillFile } from "./still-files"
 import type { ExhibitStone, Still } from "./types"
 

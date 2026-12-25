@@ -23,6 +23,7 @@
     "@fontsource-variable/ysabeau-sc": "^5.3.1",
     "@fontsource/reenie-beanie": "^5.3.1",
     "@pbbls/icons": "*",
+    "@pbbls/stones": "*",
     "@serwist/turbopack": "^9.6.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",

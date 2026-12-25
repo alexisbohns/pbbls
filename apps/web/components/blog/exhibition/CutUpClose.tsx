@@ -8,7 +8,7 @@ import {
   NAMES,
   SIGN_WORDS,
 } from "@/lib/blog/posts/what-a-day-is-made-of"
-import { materialFor } from "@/lib/lit-stones/rule"
+import { materialFor } from "@pbbls/stones/rule"
 import type { ExhibitStone } from "@/lib/blog/exhibitions/types"
 import { LiveStone } from "./LiveStone"
 import { Section } from "./Section"

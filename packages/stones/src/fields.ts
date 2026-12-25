@@ -2,7 +2,7 @@
  * The two fields every stone is built on: the signed distance to its outline and
  * an inflated membrane (the dome). The distance is quick to compute from the
  * outline; the membrane is a slow relaxation, so it ships precomputed in one
- * small binary (`public/stones/fields-v1.bin`). Without the binary the same
+ * small binary (`fields/fields-v1.bin`, copied into each app). Without the binary the same
  * membrane is solved here, only slower.
  */
 import { SHAPES } from "./data/shapes"

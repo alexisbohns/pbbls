@@ -1,0 +1,65 @@
+# The new stones in the apps — delivery plan
+
+Spec: `docs/superpowers/specs/2026-12-25-new-stones-in-the-apps-design.md` (N1–N12). Stack 1 is detailed here. Stacks 2 to 5 get their task lists when Stack 1 has landed, because its results decide theirs.
+
+| Stack | Holds | Size | Needs |
+|---|---|---|---|
+| 1 · Foundation | database, package, shaders, signs | L | – |
+| 2 · Web | drawing queue, Path, opened pebble | L | 1 |
+| 3 · iOS | Metal, pictures, screens | L | 1 |
+| 4 · Android | OpenGL, layout port, pictures, screens | XL | 1 |
+| 5 · Ceremonies | web #1693, Android #1692, iOS | L | 2, 3, 4 |
+
+Stacks 3 and 4 can run side by side once 2 has proved the queue. Issues to create: one back-end, one package, one per client; milestone to confirm with the maintainer.
+
+## Stack 1 · Foundation
+
+**Part 1 — `feat(db): a pebble can hold a second emotion`** (N7)
+- [ ] Migration: column, foreign key, `check (secondary_emotion_id <> emotion_id)`.
+- [ ] `complete_pebble`: re-emit from the **latest** body on `main` (`20261228090000_moment_souls.sql` or later), diff to prove only the emotion lines moved. Errors: `too_many_emotions`, `duplicate_emotion`.
+- [ ] Re-emit `v_moments_full` and `path_moments`, each from its latest body. Another session is changing `v_moments_full` and `complete_pebble`: re-check before pushing.
+- [ ] Harness `verify-moments.ts`: create with one and two; replace; old build edits the main and the second survives; main set to the second clears it; three refused; equal refused; a shared moment returns no emotion.
+- [ ] `db:types`, all harnesses, purge harness. Push to the shared project only on the maintainer's word.
+
+**Part 2 — `chore(core): move the stone engine to its own package`** (N1)
+- [ ] Move only. The blog imports `@pbbls/stones`; its pictures come out byte-identical.
+- [ ] Move the shared outline fields too. Tests move with the code; CI job on the pattern of `icons.yml`.
+
+**Part 3 — `feat(core): the approved grain, and shaders phones can run`** (N6)
+- [ ] Integer hash from the atelier's `grain/hash.mjs`, in GLSL and in the opal's script; looped probes; opal storage fix.
+- [ ] Compare the twelve board stones with `grain/out/after`: at most 0.1 level of mean difference.
+- [ ] Slim the hot crack's bake and the night opal's light. Measure on the Pixel 8 with the bench. **Target: under 60 MB for all nine, with no visible change.** If missed, test the short-lived process, then report before going on.
+- [ ] Redraw the blog's pictures. Open the blog on the Pixel 8 in Chrome.
+
+**Part 4 — `feat(core): a stone from a real pebble`** (N3, N4, N5)
+- [ ] `stoneFor({ positiveness, intensity, families, strokes, pebbleId, displayed })`. Tests for each rule of N3; palettes equal `reference/emotion-categories.json`.
+- [ ] Signs by strokes: flattening, simplification to 700, dots, size floor. Fixtures: the 18 defaults, a dot, a dash, a 788-segment drawing, a dense scribble.
+- [ ] Three detail classes; boundaries tested at 60 and 140.
+- [ ] Precomputed fields, no half-second at start.
+- [ ] Golden set: 60 stones covering nine materials, three classes, one and two emotions: inputs, layout numbers, pictures.
+- [ ] One contact sheet of the 18 signs on nine materials, for the maintainer.
+
+**Part 5 — `feat(db): new default signs for eleven domains`** (appendix)
+- [ ] Migration replacing the strokes of each domain's glyph in place, by domain slug, as `admin_set_domain_glyph` does. Sources: the atelier's `domain-glyphs/defaults-2026-12-25/candidates.json`. Stroke width 6 in the 200 box.
+- [ ] Test: each stored sign flattens to the same segments as its source. The blog showcase takes the live identity and weather signs.
+- [ ] Check in today's apps too: the old stones wear these signs until the new ones ship.
+- [ ] Push only on the maintainer's word.
+
+Parts 1 and 5 touch nothing the others need. Parts 2 → 3 → 4 go in a row.
+
+## Stack 2 · Web, in outline
+1. Kept pictures and the drawing queue (N9), behind no screen. Riskiest part: do it first, try it on the iPhone, the Pixel and Firefox.
+2. Path, lists and cards.
+3. The opened pebble with its light (N10), edit preview, success step.
+4. Remove the old stones.
+
+The second emotion's question (N8) belongs to Part 6 of the creation flows plan (`2026-12-24-web-moment-to-pebble-flows.md`, Tasks 10 to 12). It is not built yet: amend that plan before it starts.
+
+## Stacks 3 and 4, in outline
+Each: engine and golden set on the real phone → pictures and preparation → screens → light → removal of the old stone. Android starts with the layout port. The bench apps are in the atelier, `phones/`. The pickers of the current apps keep one emotion until the phones get the new creation flow; the second survives an edit (N7).
+
+## Checks that close a stack
+- Golden numbers and pictures on the platform.
+- A signed-in pass: scroll a full year, dark and light, airplane mode, memory after ten minutes.
+- The same ten pebbles photographed on the three platforms, side by side.
+- Decision log: this supersedes 2026-12-24's "on the blog only" and, for two places, 2026-11-26's "the tilt light goes".

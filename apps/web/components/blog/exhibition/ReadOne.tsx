@@ -6,7 +6,7 @@ import {
   READ_WORDS,
 } from "@/lib/blog/posts/what-a-day-is-made-of"
 import { sentenceOf } from "@/lib/blog/exhibitions/what-a-day-text"
-import { materialFor } from "@/lib/lit-stones/rule"
+import { materialFor } from "@pbbls/stones/rule"
 import { cn } from "@/lib/utils"
 import { LiveStone } from "./LiveStone"
 import { usePageStones } from "./usePageStones"

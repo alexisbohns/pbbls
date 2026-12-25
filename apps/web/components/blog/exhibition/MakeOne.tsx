@@ -1,9 +1,9 @@
 "use client"
 
-import { BRIGHT_EMOTIONS, EMOTIONS, INTENSITIES, materialFor, POLARITIES } from "@/lib/lit-stones/rule"
-import { GLYPHS } from "@/lib/lit-stones/data/glyphs"
-import { PALETTES } from "@/lib/lit-stones/data/palettes"
-import type { Emotion, GlyphName } from "@/lib/lit-stones/types"
+import { BRIGHT_EMOTIONS, EMOTIONS, INTENSITIES, materialFor, POLARITIES } from "@pbbls/stones/rule"
+import { GLYPHS } from "@pbbls/stones/data/glyphs"
+import { PALETTES } from "@pbbls/stones/data/palettes"
+import type { Emotion, GlyphName } from "@pbbls/stones/types"
 import {
   describeStone,
   EMOTION_WORDS,
