@@ -61,7 +61,8 @@ function SoulOption({ soul, mark, selected, muted, onSelect }: {
  * create-from-the-query row below.
  *
  * Multi-select throughout: a tap toggles and never commits. Presentation only —
- * `SoulsSheet` wraps it with a Done affordance.
+ * `PeopleSheet` wraps it with a Done affordance. An `onAddSoul` that rejects
+ * keeps the typed name.
  */
 export function SoulPickerContent({
   souls,
@@ -87,7 +88,12 @@ export function SoulPickerContent({
   const handleAdd = async () => {
     const trimmed = query.trim()
     if (!trimmed) return
-    await onAddSoul(trimmed)
+    try {
+      await onAddSoul(trimmed)
+    } catch (err) {
+      console.warn("[soul-picker] adding a soul failed", err)
+      return
+    }
     setQuery("")
   }
 

@@ -5,8 +5,10 @@ import {
   clearCompleteDraft,
   COMPLETE_DRAFT_PREFIX,
   draftFromSnapshot,
+  dropDraftPeople,
   readCompleteDraft,
   snapshotFromDraft,
+  withoutPendingPeople,
   writeCompleteDraft,
   type CompleteDraftSnapshot,
   type DraftStorage,
@@ -247,5 +249,42 @@ describe("draftFromSnapshot", () => {
     )
     expect(draft.domainIds).toEqual([DOMAIN])
     expect(draft.collectionIds).toEqual([COLLECTION])
+  })
+})
+
+describe("once the moment holds the draft's people", () => {
+  const onlyPeople: CompleteDraftSnapshot = { owner_id: OWNER, moment_id: MOMENT, soul_ids: [SOUL] }
+
+  it("drops them from the stored draft and keeps the other answers", () => {
+    const store = new FakeStorage()
+    writeCompleteDraft(store, fullSnapshot())
+    dropDraftPeople(store, MOMENT.toUpperCase())
+    const rest = readCompleteDraft(store, OWNER, MOMENT)
+    expect(rest).not.toHaveProperty("soul_ids")
+    expect(rest).toEqual(withoutPendingPeople(fullSnapshot()))
+    expect(rest?.emotion_id).toBe(EMOTION)
+    expect(rest?.collection_ids).toEqual([COLLECTION])
+  })
+
+  it("removes a draft that held nothing else", () => {
+    const store = new FakeStorage()
+    writeCompleteDraft(store, onlyPeople)
+    dropDraftPeople(store, MOMENT)
+    expect(store.map.size).toBe(0)
+    expect(withoutPendingPeople(onlyPeople)).toBeNull()
+  })
+
+  it("never creates an entry, and leaves other moments alone", () => {
+    const store = new FakeStorage()
+    store.setItem("unrelated", "1")
+    dropDraftPeople(store, MOMENT)
+    expect([...store.map.keys()]).toEqual(["unrelated"])
+  })
+
+  it("leaves an unreadable entry for the next read to remove", () => {
+    const store = new FakeStorage()
+    store.setItem(KEY, "{not json")
+    dropDraftPeople(store, MOMENT)
+    expect(store.getItem(KEY)).toBe("{not json")
   })
 })

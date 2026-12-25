@@ -109,7 +109,11 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
     [souls, collections],
   )
 
-  const { flush: flushAutosave, clear: clearAutosave } = useCompleteAutosave({
+  const {
+    flush: flushAutosave,
+    clear: clearAutosave,
+    forgetPendingPeople,
+  } = useCompleteAutosave({
     ownerId: user?.id ?? null,
     momentId,
     draft: flow.draft,
@@ -123,8 +127,11 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
 
   const [peopleSaver] = useState(createPendingPeopleSaver)
   const { pendingSoulIds } = flow.draft
-  const writePendingPeople = () =>
-    setMomentSouls(momentId, mergePeople(moment?.soul_ids ?? [], pendingSoulIds))
+  const writePendingPeople = async () => {
+    await setMomentSouls(momentId, mergePeople(moment?.soul_ids ?? [], pendingSoulIds))
+    // Here and not after a dispatch: the flow may be closed by now.
+    forgetPendingPeople(momentId)
+  }
 
   useEffect(() => {
     if (!moment || moment.pebble || pendingSoulIds.length === 0) return

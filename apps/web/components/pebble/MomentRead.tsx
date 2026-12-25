@@ -6,10 +6,13 @@ import { useTranslations } from "next-intl"
 import type { Collection, Mark, Moment, Soul } from "@/lib/types"
 import { momentDisplayName, stoneLookOf } from "@/lib/data/moment-row"
 import { useFormatPeekDate } from "@/lib/i18n"
+import { peopleOf } from "@/lib/data/moment-people"
 import { PBBLS_ICON_SIZE } from "@/lib/icons/pbbls-icon"
 import { Button } from "@/components/ui/button"
 import { SharingRow } from "@/components/sharing/SharingRow"
 import { SharingSheet } from "@/components/sharing/SharingSheet"
+import { PeopleRow } from "@/components/moment/PeopleRow"
+import { PeopleSheet } from "@/components/moment/PeopleSheet"
 import { MomentDeleteDialog } from "@/components/pebble/MomentDeleteDialog"
 import { MomentName } from "@/components/pebble/MomentName"
 import { MomentReadTiles } from "@/components/pebble/MomentReadTiles"
@@ -34,7 +37,8 @@ type MomentReadProps = {
  * over the whole right area from 1024 px, the overlay below (#1384, two-area
  * spec D5). Its actions sit on the detail's top bar, whose title names it for
  * assistive tech while the name shows large here. Read-only: every edit goes
- * through Edit moment or Edit pebble.
+ * through Edit moment or Edit pebble, except who was there and who can see it,
+ * each asked on its own row.
  * A moment carrying the caller's pebble shows its tiles; a bare one shows a
  * blank stone and "Make it a pebble". Both show who was there and say who can see them, below
  * the description, which is part of what is shared (#1850).
@@ -58,9 +62,8 @@ export function MomentRead({
   const pebble = moment.pebble
   const photo = moment.instants[0]
   const description = moment.description?.trim()
-  const matchedSouls = moment.soul_ids
-    .map((id) => souls.find((s) => s.id === id))
-    .filter((s): s is Soul => s !== undefined)
+  const [peopleOpen, setPeopleOpen] = useState(false)
+  const matchedSouls = peopleOf(moment.soul_ids, souls)
 
   const stone = (className: string, animateIn: boolean): ReactNode => (
     <PebbleFramed look={stoneLookOf(moment)} className={className} animateIn={animateIn} />
@@ -134,13 +137,15 @@ export function MomentRead({
         </div>
       )}
 
-      {matchedSouls.length > 0 && (
-        <div className="mt-6">
-          <PebbleDetailSoulsGrid souls={matchedSouls} marks={marks} />
-        </div>
-      )}
+      <div className="mt-6 flex flex-col gap-3">
+        <PeopleRow moment={moment} onOpen={() => setPeopleOpen(true)} />
+        <PebbleDetailSoulsGrid souls={matchedSouls} marks={marks} />
+      </div>
 
       <SharingSheet moment={moment} open={sharingOpen} onOpenChange={setSharingOpen} />
+
+      {/* Keyed: a choice staged for one moment is never saved on another. */}
+      <PeopleSheet key={moment.id} moment={moment} open={peopleOpen} onOpenChange={setPeopleOpen} />
 
       <MomentDeleteDialog
         moment={moment}

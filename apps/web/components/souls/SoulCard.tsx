@@ -11,10 +11,10 @@ import { SoulGlyphThumbnail } from "@/components/souls/SoulGlyphThumbnail"
 type SoulCardProps = {
   soul: Soul
   mark: Mark | undefined
-  pebbleCount: number
+  momentCount: number
 }
 
-export function SoulCard({ soul, mark, pebbleCount }: SoulCardProps) {
+export function SoulCard({ soul, mark, momentCount }: SoulCardProps) {
   const t = useTranslations("souls")
   return (
     <Link
@@ -30,8 +30,8 @@ export function SoulCard({ soul, mark, pebbleCount }: SoulCardProps) {
       </span>
       <span className="flex items-center gap-1 text-xs text-foreground">
         <PebbleRound className={cn(PBBLS_ICON_SIZE.inline, "text-primary")} />
-        <span aria-label={t("pebbleCount", { count: pebbleCount })}>
-          {pebbleCount}
+        <span aria-label={t("pebbleCount", { count: momentCount })}>
+          {momentCount}
         </span>
       </span>
     </Link>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Moment, Soul } from "@/lib/types"
-import { mergePeople, soulsByUse } from "./moment-people"
+import { inOrder, mergePeople, peopleNames, peopleOf, peopleSave, soulsByUse } from "./moment-people"
 
 function soul(id: string, name: string): Soul {
   return { id, name, glyph_id: "g", created_at: "2026-10-01T09:00:00Z", updated_at: "2026-10-01T09:00:00Z" }
@@ -37,5 +37,50 @@ describe("soulsByUse", () => {
     expect(soulsByUse(souls, moments).map((s) => s.name)).toEqual(["Léa", "Tom", "Zoé", "Ana"])
     // The caller's list is left as it was.
     expect(souls.map((s) => s.name)).toEqual(["Zoé", "Tom", "Léa", "Ana"])
+  })
+})
+
+const PEOPLE = [soul("l", "Léa"), soul("t", "Tom"), soul("z", "Zoé")]
+
+describe("peopleOf and peopleNames", () => {
+  it("keeps the moment's order and skips an unknown person", () => {
+    expect(peopleOf(["t", "gone", "l"], PEOPLE).map((s) => s.name)).toEqual(["Tom", "Léa"])
+  })
+
+  it("joins the names as the language does", () => {
+    expect(peopleNames(["l", "t", "z"], PEOPLE, "en")).toBe("Léa, Tom, and Zoé")
+    expect(peopleNames(["l", "t"], PEOPLE, "fr")).toBe("Léa et Tom")
+    expect(peopleNames(["l"], PEOPLE, "fr")).toBe("Léa")
+  })
+
+  it("says nothing when nobody is known", () => {
+    expect(peopleNames([], PEOPLE, "en")).toBeNull()
+    expect(peopleNames(["gone"], PEOPLE, "en")).toBeNull()
+  })
+})
+
+describe("inOrder", () => {
+  it("keeps the order taken at the start, with anyone new after", () => {
+    const later = [soul("n", "Nils"), ...PEOPLE]
+    expect(inOrder(later, ["z", "gone", "l", "t"]).map((s) => s.id)).toEqual(["z", "l", "t", "n"])
+  })
+})
+
+describe("peopleSave", () => {
+  it("writes nothing when the set is the one the choice started from", () => {
+    expect(peopleSave(["l", "t"], ["t", "l"], PEOPLE)).toBeNull()
+    expect(peopleSave([], [], PEOPLE)).toBeNull()
+  })
+
+  it("sends everyone, and names the ones added", () => {
+    expect(peopleSave(["l"], ["l", "t"], PEOPLE)).toEqual({ soulIds: ["l", "t"], added: ["t"] })
+  })
+
+  it("can leave nobody", () => {
+    expect(peopleSave(["l"], [], PEOPLE)).toEqual({ soulIds: [], added: [] })
+  })
+
+  it("leaves out a person who no longer exists, which the server would refuse", () => {
+    expect(peopleSave(["gone", "l"], ["gone", "l", "t"], PEOPLE)).toEqual({ soulIds: ["l", "t"], added: ["t"] })
   })
 })

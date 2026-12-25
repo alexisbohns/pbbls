@@ -4,8 +4,10 @@ import { useCallback, useEffect, useRef } from "react"
 import type { CompleteDraft } from "@/lib/data/moment-payloads"
 import {
   clearCompleteDraft,
+  dropDraftPeople,
   readCompleteDraft,
   snapshotFromDraft,
+  withoutPendingPeople,
   writeCompleteDraft,
   type CompleteDraftSnapshot,
   type DraftStorage,
@@ -69,6 +71,8 @@ export function useCompleteAutosave({ ownerId, momentId, draft, ready, onRestore
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pending = useRef<Pending | null>(null)
   const restored = useRef(false)
+  // The moment whose pending people are saved: no later write may carry them.
+  const peopleSavedFor = useRef<string | null>(null)
   const ownerRef = useRef(ownerId)
   const momentRef = useRef(momentId)
 
@@ -87,8 +91,12 @@ export function useCompleteAutosave({ ownerId, momentId, draft, ready, onRestore
     const next = pending.current
     pending.current = null
     if (!next || next.ownerId !== ownerRef.current) return
+    const snapshot =
+      next.snapshot && peopleSavedFor.current === next.snapshot.moment_id
+        ? withoutPendingPeople(next.snapshot)
+        : next.snapshot
     guarded("write", (store) => {
-      if (next.snapshot) writeCompleteDraft(store, next.snapshot)
+      if (snapshot) writeCompleteDraft(store, snapshot)
       else clearCompleteDraft(store, momentRef.current)
     })
   }, [])
@@ -100,6 +108,12 @@ export function useCompleteAutosave({ ownerId, momentId, draft, ready, onRestore
     }
     pending.current = null
     guarded("clear", (store) => clearCompleteDraft(store, momentRef.current))
+  }, [])
+
+  // Called from the write's own success path, so it works after unmount too.
+  const forgetPendingPeople = useCallback((savedMomentId: string) => {
+    peopleSavedFor.current = savedMomentId.toLowerCase()
+    guarded("drop people", (store) => dropDraftPeople(store, savedMomentId))
   }, [])
 
   // Silent restore, once. Runs before the write effect below so a restore's
@@ -131,5 +145,5 @@ export function useCompleteAutosave({ ownerId, momentId, draft, ready, onRestore
     }
   }, [flush])
 
-  return { flush, clear }
+  return { flush, clear, forgetPendingPeople }
 }

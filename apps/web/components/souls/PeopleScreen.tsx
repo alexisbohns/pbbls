@@ -22,7 +22,7 @@ export function PeopleScreen() {
 
   const loading = soulsLoading || momentsLoading
 
-  const pebbleCounts = useMemo(() => soulMomentCounts(moments), [moments])
+  const momentCounts = useMemo(() => soulMomentCounts(moments), [moments])
 
   const handleAdd = async (input: { name: string; glyph_id: string }) => {
     await addSoul(input)
@@ -45,7 +45,7 @@ export function PeopleScreen() {
           <SoulList
             souls={souls}
             marks={marks}
-            pebbleCounts={pebbleCounts}
+            momentCounts={momentCounts}
           />
         )}
       </section>

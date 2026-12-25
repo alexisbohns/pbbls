@@ -824,11 +824,11 @@
     "addPlaceholder": "New soul name…",
     "addNameAria": "New soul name",
     "addCta": "Add",
-    "pebbleCount": "{count, plural, one {# pebble} other {# pebbles}}",
+    "pebbleCount": "{count, plural, one {# moment} other {# moments}}",
     "deleteAria": "Delete {name}",
     "deleteCta": "Delete soul",
     "deleteTitle": "Delete soul?",
-    "deleteDescription": "This will remove {name} from your directory and unlink them from all pebbles. This cannot be undone.",
+    "deleteDescription": "This will remove {name} from your directory and unlink them from all moments. This cannot be undone.",
     "deleteConfirm": "Delete",
     "empty": {
       "title": "No souls yet",
@@ -841,7 +841,7 @@
       "editAria": "Edit soul name",
       "save": "Save",
       "cancel": "Cancel",
-      "noPebbles": "No pebbles linked to this soul yet.",
+      "noPebbles": "No moments with this soul yet.",
       "notFoundTitle": "Soul not found",
       "notFoundDescription": "This soul doesn't exist or may have been removed."
     },
@@ -1078,6 +1078,10 @@
     "notAPebble": "Not a pebble yet",
     "notFoundTitle": "Moment not found",
     "notFoundInline": "Moment not found.",
+    "people": {
+      "ask": "Who was there?",
+      "rowAria": "Who was there: {names}"
+    },
     "read": {
       "makeItAPebble": "Make it a pebble",
       "photoAlt": "Moment photo",
@@ -1291,7 +1295,6 @@
     },
     "souls": {
       "label": "Souls",
-      "title": "Souls",
       "close": "Close",
       "selectedListAria": "Selected souls",
       "removeAria": "Remove {name}",

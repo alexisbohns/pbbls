@@ -160,6 +160,33 @@ export function writeCompleteDraft(store: DraftStorage, snap: CompleteDraftSnaps
   store.setItem(keyFor(snap.moment_id), JSON.stringify(snap))
 }
 
+/** The snapshot once the moment holds its people, or null when nothing else was picked. */
+export function withoutPendingPeople(snap: CompleteDraftSnapshot): CompleteDraftSnapshot | null {
+  const rest = { ...snap }
+  delete rest.soul_ids
+  return isEmptySnapshot(rest) ? null : rest
+}
+
+/**
+ * Takes the saved people out of the moment's stored draft, so a later visit
+ * does not add back someone removed since. Never creates an entry; an
+ * unreadable one is left for `readCompleteDraft` to remove.
+ */
+export function dropDraftPeople(store: DraftStorage, momentId: string): void {
+  const raw = store.getItem(keyFor(momentId))
+  if (raw === null) return
+  let snap: CompleteDraftSnapshot | null
+  try {
+    snap = parseSnapshot(JSON.parse(raw))
+  } catch {
+    return
+  }
+  if (!snap) return
+  const rest = withoutPendingPeople(snap)
+  if (rest) store.setItem(keyFor(momentId), JSON.stringify(rest))
+  else store.removeItem(keyFor(momentId))
+}
+
 export function clearCompleteDraft(store: DraftStorage, momentId: string): void {
   store.removeItem(keyFor(momentId))
 }
