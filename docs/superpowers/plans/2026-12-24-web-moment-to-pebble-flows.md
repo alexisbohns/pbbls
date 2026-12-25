@@ -603,6 +603,8 @@ it("uploads as audio/mp4 to {user}/{voice}/voice.m4a, lowercased", …)
 
 ## Part 6 — The sentence
 
+*Amended 2026-12-25: a pebble holds one or two emotions (#1876). The migration behind `emotion_ids` must be live before Task 12 ships.*
+
 ### Task 10: The sentence, as rules
 
 **Files:**
@@ -615,7 +617,7 @@ it("uploads as audio/mp4 to {user}/{voice}/voice.m4a, lowercased", …)
 ```ts
 export type SentenceDraft = {
   intensity: Intensity | null; positiveness: Positiveness | null
-  emotionId: string | null; domainIds: string[]
+  emotionIds: string[]; domainIds: string[]          // emotions: at most two, main first
   collectionIds: string[]; pendingSoulIds: string[]
 }
 export const SENTENCE_STEPS = ["duration", "polarity", "emotion", "domain", "success"] as const
@@ -637,7 +639,7 @@ export function domainGroups(withPeople: boolean): typeof DOMAIN_GROUPS
 export function cellsWith(ten: readonly string[], picked: readonly string[]): string[]
 ```
 
-`completePebblePayload(momentId, draft: SentenceDraft)`: same JSON as Task 3.
+`completePebblePayload(momentId, draft: SentenceDraft)`: same JSON as Task 3, with `emotion_ids: [main, second?]` in place of `emotion_id`.
 
 - [ ] **Step 1: Write the failing tests.** The ten emotions for the nine cells, verbatim; iOS and Android will reuse this table:
 
@@ -660,13 +662,15 @@ it("moves on when a duration or a polarity is tapped", …)
 it("swiping up accepts the pale default: 1, then 0", …)
 it("stores nothing before an answer is accepted", …)          // initial draft: null, null
 it("swiping up on the emotions and the domains opens the list", …)
-it("tapping the chosen emotion clears it, and nothing advances", …)
+it("tapping a chosen emotion clears it, and nothing advances", …)
+it("a second emotion is kept after the first, a third does nothing", …)
+it("clearing the main emotion promotes the second", …)
 it("validate goes from emotions to domains, from the emotion list too", …)
 it("validate in the domain list returns to the sentence, never to success", …)
 it("validate does nothing without an emotion", …)
 it("a fourth domain does nothing, and the order tapped is kept", …)
 it("back closes a list first, then goes to the previous question, and erases nothing", …)
-it("changing the duration or the polarity keeps the emotion", …)
+it("changing the duration or the polarity keeps the emotions", …)
 it("hydrate opens the first question with no answer, or the domains", …)
 it("only completed reaches success, and nothing leaves it", …)
 cellsWith(ten, ["guilty"]) → "guilty" in the last cell; two outsiders → the last two unpicked
@@ -684,7 +688,7 @@ Catalogue test, FR and EN: `record.sentence.emotion.<slug>` and `.domain.<slug>`
 **Interfaces:**
 - Produces: `snapshotFromDraft(ownerId, momentId, d: SentenceDraft)`, `draftFromSnapshot(s, known): SentenceDraft`, `hasCompleteDraft(store, ownerId, momentId): boolean`, `enrichDraftFrom(pebble): SentenceDraft`. Keys on disk do not change.
 
-- [ ] **Step 1: Write the failing tests.** A polarity alone and a duration alone each survive a round trip (today a polarity without an intensity is dropped); an untouched sentence is null; an older draft (`intensity: 3, positiveness: -1, emotion_id, domain_ids: [a], soul_ids: [x], collection_ids: [c]`) restores its answers, `pendingSoulIds [x]` and its collection; four stored domains are cut to three; `hasCompleteDraft` is false for another owner. An edit of a pebble with four legacy domains, untouched, sends all four.
+- [ ] **Step 1: Write the failing tests.** A polarity alone and a duration alone each survive a round trip (today a polarity without an intensity is dropped); an untouched sentence is null; an older draft (`intensity: 3, positiveness: -1, emotion_id, domain_ids: [a], soul_ids: [x], collection_ids: [c]`) restores its answers, `pendingSoulIds [x]` and its collection; four stored domains are cut to three; `hasCompleteDraft` is false for another owner. Two emotions survive a round trip (`emotion_ids`); a draft or a pebble with `emotion_id` alone restores one; a pebble's `secondary_emotion` comes back second. An edit of a pebble with four legacy domains, untouched, sends all four.
 - [ ] **Step 2: Run, implement, web gate.** Commit `feat(web): keep a half-finished sentence on the device`.
 
 ### Task 12: The sentence on screen, and editing with it
@@ -698,7 +702,7 @@ Catalogue test, FR and EN: `record.sentence.emotion.<slug>` and `.domain.<slug>`
 - Consumes: Tasks 10 and 11.
 - Produces: `SentenceFlow({ momentId, from }: { momentId: string; from: "kept" | null })`; `Sentence({ state, dispatch, withPeople, end })` with `end: { label: string; busy: boolean; error: string | null; onPress: () => void }`; `swipeOf(start: Point, end: Point): "up" | "down" | null`; `useRecordFlowHistory(…, { locked, onHeldBack? })`.
 
-- [ ] **Step 1: Write the failing tests.** `swipeOf`: 60 px up → "up"; 20 px → null; mostly sideways → null. Render tests, both languages: a question is an `h2` and its answers are buttons with `aria-pressed`; the default is drawn pale and not pressed; stem and answer are separate elements; **no stone**: the markup of the four questions holds no `PebbleFramed` output; an emotion or domain slug with no form shows its name.
+- [ ] **Step 1: Write the failing tests.** `swipeOf`: 60 px up → "up"; 20 px → null; mostly sideways → null. Render tests, both languages: a question is an `h2` and its answers are buttons with `aria-pressed`; the default is drawn pale and not pressed; stem and answer are separate elements; two emotions are joined by « et » / "and", each in its own family's colour, and the other cells are then disabled; **no stone**: the markup of the four questions holds no `PebbleFramed` output; an emotion or domain slug with no form shows its name.
 - [ ] **Step 2: Build the questions** as page 6 of the canvas: the question in the middle, its answers at the bottom, the answered one above it, faded, a button going back. Duration cells carry `PebbleFlat`, `Menhir`, `Dolmen` from `@pbbls/icons`. An emotion's word is in its family's `primary_color`, with the dark tone the picker already uses. Pointer events of type `touch` only feed `swipeOf`, and a swipe swallows the click that follows. Focus moves to the question's heading when it changes.
 - [ ] **Step 3: Build the lists**, full height over the sentence: search first, then families (or the four groups with descriptions), family names as shortcuts, « Valider » / "Validate" pinned above the keyboard. Back closes the list: the history hook is `locked` while a list is open, and calls `onHeldBack`. The French `domain.*.label` strings that say « vous / votre / vos » move to « tu ».
 - [ ] **Step 4: Finish.** "See my pebble" saves pending people first, then `complete_pebble`, then the success screen, which gains two rows: the collection (`CollectionSheet`, saved by `complete_pebble`) and `SharingRow` with `SharingSheet`. A failure keeps the sentence, with Retry in orange. While reference data is missing, questions 3 and 4 show Retry (`useEmotionsWithPalette` and `useDomains` gain `failed` and `retry`). `MomentRead` says « Tu as commencé » / "You started this" beside "Make it a pebble" when `hasCompleteDraft`.
