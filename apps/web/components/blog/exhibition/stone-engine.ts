@@ -119,10 +119,10 @@ export class StoneEngine {
     const load = async () => {
       try {
         const stones = await import("@pbbls/stones")
-        await stones.loadStoneFields()
+        const loaded = await stones.loadStoneFields()
         if (run !== this.run) return
         this.stones = stones
-        if (!this.open()) this.fallBack()
+        if (!loaded || !this.open()) this.fallBack()
       } catch (error) {
         console.error("[blog/stones] could not start drawing:", error)
         if (run === this.run) this.fallBack()

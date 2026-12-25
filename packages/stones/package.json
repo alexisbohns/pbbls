@@ -18,6 +18,7 @@
     "build": "tsc --noEmit",
     "test": "vitest run",
     "generate": "tsx scripts/outputs.ts",
+    "fields": "tsx scripts/write-fields.ts",
     "check": "tsx scripts/outputs.ts --check"
   },
   "devDependencies": {
