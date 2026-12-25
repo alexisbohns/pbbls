@@ -110,8 +110,9 @@ export function PeopleSheet({ moment, open, onOpenChange, onSaved }: PeopleSheet
     setError(null)
     try {
       await setMomentSouls(moment.id, save.soulIds)
-      // An old Complete draft must not bring back someone just removed.
-      forgetStoredPeople(moment.id)
+      // An old Complete draft must not bring back someone just removed. Those
+      // this choice never saw stay in it until they are saved (F23).
+      forgetStoredPeople(moment.id, [...choice.before, ...save.soulIds])
       onOpenChange(false)
       onSaved?.(save.added)
     } catch (err) {

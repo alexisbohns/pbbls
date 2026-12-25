@@ -202,8 +202,9 @@ export interface DataProvider {
   completePebble(payload: CompletePebblePayload): Promise<string>
   /**
    * `set_moment_souls`: replaces who was there, whole; `[]` clears it. The
-   * pebble's copy follows. The store is patched, not reloaded. A refusal
-   * throws a `MomentWriteError`.
+   * pebble's copy follows. The store is patched at once, then reloaded when
+   * the moment has a pebble, for its karma. A refusal throws a
+   * `MomentWriteError`; a failed reload does not.
    */
   setMomentSouls(momentId: string, soulIds: readonly string[]): Promise<void>
   /**

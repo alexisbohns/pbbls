@@ -660,6 +660,8 @@ export class SupabaseProvider implements DataProvider {
         m.id === id ? { ...m, soul_ids: ids, pebble: m.pebble && { ...m.pebble, soul_ids: ids } } : m,
       ),
     })
+    // A pebble's karma is recomputed by the write; a bare moment earns none.
+    if (this.store.moments.some((m) => m.id === id && m.pebble)) await this.reloadAfter("set_moment_souls")
   }
 
   async setMomentAudience(momentId: string, sharing: MomentSharing): Promise<void> {

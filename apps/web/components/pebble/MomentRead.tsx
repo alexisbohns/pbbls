@@ -40,8 +40,8 @@ type MomentReadProps = {
  * through Edit moment or Edit pebble, except who was there and who can see it,
  * each asked on its own row.
  * A moment carrying the caller's pebble shows its tiles; a bare one shows a
- * blank stone and "Make it a pebble". Both show who was there and say who can see them, below
- * the description, which is part of what is shared (#1850).
+ * blank stone and "Make it a pebble". Both show who was there and say who can
+ * see them, below the description, which is part of what is shared (#1850).
  */
 export function MomentRead({
   moment,

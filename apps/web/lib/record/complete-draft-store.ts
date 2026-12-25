@@ -10,9 +10,10 @@ import type { Intensity, Positiveness } from "@/lib/types"
 //
 // Body: `complete_pebble`'s key names with absent keys omitted, plus the owner
 // and the moment. `soul_ids` dates from when a pebble held the people (#1871):
-// an older draft's are restored as pending and saved on the moment. Who can see it is never kept: a resumed draft lands on that
-// question and starts from the moment's own sharing. An entry with another owner, a mismatched moment, nothing in
-// it, or unreadable JSON is deleted on read.
+// an older draft's are restored as pending and saved on the moment. Who can see
+// it is never kept: a resumed draft lands on that question and starts from the
+// moment's own sharing. An entry with another owner, a mismatched moment,
+// nothing in it, or unreadable JSON is deleted on read.
 // ---------------------------------------------------------------------------
 
 export const COMPLETE_DRAFT_PREFIX = "pbbls-complete-draft:"
@@ -160,19 +161,28 @@ export function writeCompleteDraft(store: DraftStorage, snap: CompleteDraftSnaps
   store.setItem(keyFor(snap.moment_id), JSON.stringify(snap))
 }
 
-/** The snapshot once the moment holds its people, or null when nothing else was picked. */
-export function withoutPendingPeople(snap: CompleteDraftSnapshot): CompleteDraftSnapshot | null {
+/**
+ * The snapshot without the pending people that are dealt with: those in
+ * `handled`, or all of them when it is omitted. Null when nothing is left.
+ */
+export function withoutPendingPeople(
+  snap: CompleteDraftSnapshot,
+  handled?: readonly string[],
+): CompleteDraftSnapshot | null {
+  const done = handled && new Set(lower(handled))
+  const left = done ? (snap.soul_ids ?? []).filter((id) => !done.has(id.toLowerCase())) : []
   const rest = { ...snap }
-  delete rest.soul_ids
+  if (left.length > 0) rest.soul_ids = left
+  else delete rest.soul_ids
   return isEmptySnapshot(rest) ? null : rest
 }
 
 /**
- * Takes the saved people out of the moment's stored draft, so a later visit
- * does not add back someone removed since. Never creates an entry; an
- * unreadable one is left for `readCompleteDraft` to remove.
+ * Takes the dealt-with people out of the moment's stored draft, so a later
+ * visit does not add back someone removed since (`handled` as above). Never
+ * creates an entry; an unreadable one is left for `readCompleteDraft` to remove.
  */
-export function dropDraftPeople(store: DraftStorage, momentId: string): void {
+export function dropDraftPeople(store: DraftStorage, momentId: string, handled?: readonly string[]): void {
   const raw = store.getItem(keyFor(momentId))
   if (raw === null) return
   let snap: CompleteDraftSnapshot | null
@@ -182,7 +192,7 @@ export function dropDraftPeople(store: DraftStorage, momentId: string): void {
     return
   }
   if (!snap) return
-  const rest = withoutPendingPeople(snap)
+  const rest = withoutPendingPeople(snap, handled)
   if (rest) store.setItem(keyFor(momentId), JSON.stringify(rest))
   else store.removeItem(keyFor(momentId))
 }

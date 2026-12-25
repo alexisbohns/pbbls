@@ -42,11 +42,11 @@ function guarded<T>(label: string, run: (store: DraftStorage) => T): T | null {
 }
 
 /**
- * Takes the people out of the moment's stored draft once a write has put the
- * moment's set where the user wants it.
+ * Takes people out of the moment's stored draft once a write has dealt with
+ * them: those in `handled`, or all of them when it is omitted.
  */
-export function forgetStoredPeople(momentId: string): void {
-  guarded("drop people", (store) => dropDraftPeople(store, momentId))
+export function forgetStoredPeople(momentId: string, handled?: readonly string[]): void {
+  guarded("drop people", (store) => dropDraftPeople(store, momentId, handled))
 }
 
 /** What a flush writes: a snapshot, or null to clear an emptied draft. */
