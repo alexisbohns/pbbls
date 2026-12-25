@@ -25,9 +25,14 @@
  *      is the owner's { id, storage_path, duration_ms } (no `shared`), null when
  *      there is none; path_moments.has_voice marks it.
  *   6. delete_pebble keeps the moment; delete_moment removes all and reverses karma.
+ *   7. The second emotion (#1876): `emotion_ids` (one or two, main first) replaces
+ *      both and wins over `emotion_id`; `emotion_id` alone, what installed builds
+ *      send, sets the main and keeps the second unless they are now equal; the
+ *      refusals change nothing; both readers carry the second in the main's shape;
+ *      a shared moment gives another person no emotion.
  *
  * Run: set -a; . ./.env; set +a; npm run db:verify:moments --workspace=packages/supabase
- * Expected: `Summary: passed=69 failed=0` (69 executed checks, a loop counting per iteration, each if/else pair counting once — recount if you add one).
+ * Expected: `Summary: passed=93 failed=0` (93 executed checks, a loop counting per iteration, each if/else pair counting once — recount if you add one).
  * A founding write that fails (first save_moment, first complete_pebble, the
  * collection insert) aborts the run with one `✗ aborted:` line instead of a
  * cascade of dependent reds.
@@ -487,6 +492,111 @@ try {
     delM.error?.message ?? JSON.stringify(delM.data));
   const { data: gone } = await a.from("moments").select("id").eq("id", momentId);
   check("the moment is gone", (gone ?? []).length === 0);
+
+  // 7. the second emotion (#1876) ---------------------------------------------------
+  const { data: roster } = await a.from("emotions").select("id").order("slug").limit(3);
+  if (!roster || roster.length < 3) throw new Error("reference data missing (need 3 emotions)");
+  const [e1, e2, e3] = roster.map((r: { id: string }) => r.id);
+  type EmotionJson = Record<string, unknown> | null | undefined;
+  type EmotionPebble = {
+    emotion: EmotionJson; secondary_emotion: EmotionJson;
+    emotion_id?: string; secondary_emotion_id?: string | null;
+  };
+  const emotionReads = async (ref: string) => {
+    const { data: pathData } = await a.rpc("path_moments");
+    const path = ((pathData ?? []) as { id: string; pebble: EmotionPebble | null }[]).find((r) => r.id === ref)?.pebble;
+    const { data: fullRow } = await a.from("v_moments_full").select("pebble").eq("id", ref).single();
+    return { path, full: fullRow?.pebble as EmotionPebble | null | undefined };
+  };
+  // Null must be an explicit null: a missing key would be a reader that forgot it.
+  const holds = (r: Awaited<ReturnType<typeof emotionReads>>, main: string, second: string | null) =>
+    r.path?.emotion?.id === main && r.full?.emotion?.id === main && r.full?.emotion_id === main &&
+    r.full?.secondary_emotion_id === second &&
+    (second === null
+      ? r.path?.secondary_emotion === null && r.full?.secondary_emotion === null
+      : r.path?.secondary_emotion?.id === second && r.full?.secondary_emotion?.id === second);
+  const newMoment = async (label: string) => must<string>(`save_moment (${label})`, await a.rpc("save_moment", {
+    payload: { name: `${label} ${runId}`, happened_at: "2026-10-07T10:00:00Z" },
+  }));
+  const valence = { intensity: 2, positiveness: 1, domain_ids: [domain.id] };
+
+  const oneMoment = await newMoment("single");
+  const one = await a.rpc("complete_pebble", { payload: { moment_id: oneMoment, emotion_ids: [e1], ...valence } });
+  const oneRead = await emotionReads(oneMoment);
+  check("a pebble is created with one emotion, its second null in both readers",
+    !one.error && holds(oneRead, e1, null), one.error?.message ?? JSON.stringify(oneRead));
+
+  const twoMoment = await newMoment("pair");
+  const two = await a.rpc("complete_pebble", { payload: { moment_id: twoMoment, emotion_ids: [e1, e2], ...valence } });
+  const twoRead = await emotionReads(twoMoment);
+  check("a pebble is created with two emotions, main first, in both readers",
+    !two.error && holds(twoRead, e1, e2), two.error?.message ?? JSON.stringify(twoRead));
+  const keysOf = (x: EmotionJson) => Object.keys(x ?? {}).sort().join();
+  check("each reader gives the second emotion the shape of the main",
+    keysOf(twoRead.path?.emotion) === "id,name,slug" && keysOf(twoRead.path?.secondary_emotion) === "id,name,slug" &&
+      keysOf(twoRead.full?.emotion) === "color,id,name,slug" && keysOf(twoRead.full?.secondary_emotion) === "color,id,name,slug",
+    JSON.stringify(twoRead));
+
+  // Each edit starts from what the one before left.
+  const edits: Array<[string, Record<string, unknown>, string, string | null]> = [
+    ["emotion_ids replaces both", { emotion_ids: [e2, e3] }, e2, e3],
+    ["emotion_ids can swap the two", { emotion_ids: [e3, e2] }, e3, e2],
+    ["an installed build changes the main and the second survives", { ...valence, emotion_id: e1 }, e1, e2],
+    ["an installed build sends back the same main and the second survives", { ...valence, emotion_id: e1 }, e1, e2],
+    ["an edit with neither key keeps both", { intensity: 3 }, e1, e2],
+    ["a null emotion_ids counts as absent", { emotion_ids: null, emotion_id: e3 }, e3, e2],
+    ["an installed build makes the second the main and the second is cleared", { ...valence, emotion_id: e2 }, e2, null],
+    ["emotion_ids wins over emotion_id", { emotion_ids: [e1, e2], emotion_id: e3 }, e1, e2],
+    ["one id clears the second", { emotion_ids: [e1] }, e1, null],
+  ];
+  for (const [label, payload, main, second] of edits) {
+    const edit = await a.rpc("complete_pebble", { payload: { moment_id: twoMoment, ...payload } });
+    const read = await emotionReads(twoMoment);
+    check(label, !edit.error && holds(read, main, second), edit.error?.message ?? JSON.stringify(read));
+  }
+
+  must<string>("complete_pebble (two again)", await a.rpc("complete_pebble", {
+    payload: { moment_id: twoMoment, emotion_ids: [e1, e2] },
+  }));
+  const badEmotions: Array<[string, unknown, string]> = [
+    ["three emotions", [e1, e2, e3], "too_many_emotions"],
+    ["the same emotion twice", [e3, e3], "duplicate_emotion"],
+    ["the same emotion twice, once in capitals", [e3, e3.toUpperCase()], "duplicate_emotion"],
+    ["an empty list", [], "pebble_needs_emotion"],
+    ["a null second emotion", [e3, null], "invalid_payload"],
+    ["a string instead of a list", e3, "invalid_payload"],
+  ];
+  for (const [label, emotionIds, refusal] of badEmotions) {
+    const bad = await a.rpc("complete_pebble", { payload: { moment_id: twoMoment, emotion_ids: emotionIds } });
+    check(`${label} is refused as ${refusal}`,
+      !!bad.error && bad.error.message.includes(refusal), bad.error?.message);
+  }
+  const unknownSecond = await a.rpc("complete_pebble", { payload: { moment_id: twoMoment, emotion_ids: [e3, crypto.randomUUID()] } });
+  check("an unknown second emotion is refused by the foreign key, like an unknown main",
+    unknownSecond.error?.code === "23503", JSON.stringify(unknownSecond.error));
+  const equalRow = await a.from("pebbles").update({ secondary_emotion_id: e1 }).eq("moment_id", twoMoment);
+  check("the table itself refuses a second equal to the main", equalRow.error?.code === "23514", JSON.stringify(equalRow.error));
+  const afterRefusals = await emotionReads(twoMoment);
+  check("the refusals left both emotions in place", holds(afterRefusals, e1, e2), JSON.stringify(afterRefusals));
+
+  // Another person: a connection's list, then the public link, then the row.
+  const invite = must<{ token: string }>("create_connection_invite", await a.rpc("create_connection_invite"));
+  const accepted = await b.rpc("accept_connection_invite", { p_token: invite.token });
+  if (accepted.error) throw new Error(`accept_connection_invite: ${accepted.error.message}`);
+  const links = must<{ connection_id: string }[]>("get_connections", await b.rpc("get_connections"));
+  const share = await a.rpc("set_moment_audience", { p_moment_id: twoMoment, p_audience: "public" });
+  if (share.error) throw new Error(`set_moment_audience: ${share.error.message}`);
+  const givesEmotion = (x: unknown) => /emotion/i.test(JSON.stringify(x)) || [e1, e2].some((id) => JSON.stringify(x).includes(id));
+  const { data: listed } = await b.rpc("list_shared_moments", { p_connection_id: links[0].connection_id });
+  const listedTwo = ((listed ?? []) as { id: string }[]).find((m) => m.id === twoMoment);
+  check("a connection's list gives the shared moment and no emotion", !!listedTwo && !givesEmotion(listedTwo), JSON.stringify(listed));
+  const { data: linked } = await b.rpc("get_shared_moment", { p_id: twoMoment });
+  check("the public link gives the shared moment and no emotion",
+    (linked as { id?: string } | null)?.id === twoMoment && !givesEmotion(linked), JSON.stringify(linked));
+  const { data: bobRows } = await b.from("pebbles").select("secondary_emotion_id").eq("moment_id", twoMoment);
+  const { data: bobView } = await b.from("v_moments_full").select("pebble").eq("id", twoMoment);
+  check("neither the shared moment's pebble row nor its full view opens to another person",
+    bobRows?.length === 0 && bobView?.length === 0, JSON.stringify({ bobRows, bobView }));
 } catch (err) {
   failed += 1;
   console.error(`✗ aborted: ${err instanceof Error ? err.message : String(err)}`);
