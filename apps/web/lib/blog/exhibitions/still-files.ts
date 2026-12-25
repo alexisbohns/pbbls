@@ -2,8 +2,8 @@
  * One name for one picture. The page and the manifest both ask here, so a still
  * picture cannot drift from the stone it stands in for.
  */
-import { materialFor, seedOf } from "@/lib/lit-stones/rule"
-import type { MaterialId, StoneCrop, StoneSpec } from "@/lib/lit-stones/types"
+import { materialFor, seedOf } from "@pbbls/stones/rule"
+import type { MaterialId, StoneCrop, StoneSpec } from "@pbbls/stones/types"
 import type { ExhibitStone, RefusedConcept } from "./types"
 
 export function specOf(stone: ExhibitStone): { material: MaterialId; spec: StoneSpec } {

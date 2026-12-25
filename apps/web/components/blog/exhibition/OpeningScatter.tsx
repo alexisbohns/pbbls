@@ -2,7 +2,7 @@
 
 import { useRef, type CSSProperties, type PointerEvent } from "react"
 import { describeStone, HERO_STONES, HERO_WORDS } from "@/lib/blog/posts/what-a-day-is-made-of"
-import { materialFor } from "@/lib/lit-stones/rule"
+import { materialFor } from "@pbbls/stones/rule"
 import { cn } from "@/lib/utils"
 import { LiveStone } from "./LiveStone"
 import { useDragLean } from "./useDragLean"

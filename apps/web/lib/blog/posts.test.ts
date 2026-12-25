@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest"
 import { BLOG_POSTS, blogImagePath, blogPostPath, formatPublishedOn, getBlogPost } from "@/lib/blog/posts"
 import { stillFile } from "@/lib/blog/exhibitions/still-files"
 import { WHAT_A_DAY_STILLS } from "@/lib/blog/exhibitions/what-a-day-stills"
-import type { Intensity } from "@/lib/lit-stones/types"
+import type { Intensity } from "@pbbls/stones/types"
 import { BOARD, HERO_STONES, HOME_STONE, LAYERS } from "@/lib/blog/posts/what-a-day-is-made-of"
 import type { BlogFigure, BlogPlate, BlogPost } from "@/lib/blog/types"
-import { materialFor, MIXES, POLARITIES, RULE } from "@/lib/lit-stones/rule"
+import { materialFor, MIXES, POLARITIES, RULE } from "@pbbls/stones/rule"
 
 const PUBLIC_DIR = fileURLToPath(new URL("../../public", import.meta.url))
 

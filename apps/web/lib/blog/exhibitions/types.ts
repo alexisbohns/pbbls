@@ -2,8 +2,8 @@
  * The shapes an exhibition's data is written in: which moment a stone keeps, and
  * which still picture stands in for it.
  */
-import type { Moment } from "@/lib/lit-stones/rule"
-import type { GlyphName, MaterialId, StoneCrop } from "@/lib/lit-stones/types"
+import type { Moment } from "@pbbls/stones/rule"
+import type { GlyphName, MaterialId, StoneCrop } from "@pbbls/stones/types"
 
 /** A moment to be drawn. The material follows from it by the rule. */
 export interface ExhibitStone extends Moment {

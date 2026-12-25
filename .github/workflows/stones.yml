@@ -1,0 +1,46 @@
+name: Stones
+
+# packages/stones is the one description of a stone, and the files it writes into
+# the apps are committed there, so no app needs node at build time. This job
+# fails when a committed copy no longer matches its source. A red `fresh` step is
+# fixed by `npm run generate --workspace=@pbbls/stones` and a commit, never by
+# editing the copy.
+#
+# No `paths:` filter, for the web.yml reason: a workflow skipped by a path filter
+# never reports a status, so it could never become a required check.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: stones-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: typecheck · vitest · fresh
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run build --workspace=@pbbls/stones
+
+      - name: Vitest
+        if: '!cancelled()'
+        run: npm run test --workspace=@pbbls/stones
+
+      - name: Committed copies are fresh
+        if: '!cancelled()'
+        run: npm run check --workspace=@pbbls/stones
