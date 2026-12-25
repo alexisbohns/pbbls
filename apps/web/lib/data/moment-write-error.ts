@@ -1,5 +1,6 @@
 // ---------------------------------------------------------------------------
-// The slugs `save_moment` / `complete_pebble` / `set_moment_audience` raise, mapped to the i18n keys under `moment.errors` (R10). They
+// The slugs `save_moment` / `complete_pebble` / `set_moment_souls` /
+// `set_moment_audience` raise, mapped to the i18n keys under `moment.errors` (R10). They
 // arrive in the PostgREST error `message`; matching is `includes`, as on iOS.
 // A `P0002` (no_data_found) with no known slug is a moment that is gone
 // (Android's rule). `invalid_payload`, `invalid_snap` and anything unknown are
@@ -34,7 +35,10 @@ export class MomentWriteError extends Error {
   readonly key: MomentErrorKey
   readonly code: string | null
 
-  constructor(fn: "save_moment" | "complete_pebble" | "set_moment_audience", error: { message?: string; code?: string } | null) {
+  constructor(
+    fn: "save_moment" | "complete_pebble" | "set_moment_souls" | "set_moment_audience",
+    error: { message?: string; code?: string } | null,
+  ) {
     const message = error?.message ?? "unknown"
     super(`${fn} failed: ${message}`)
     this.name = "MomentWriteError"

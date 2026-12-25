@@ -1065,12 +1065,6 @@
       "dateAria": "Date and time",
       "descriptionPlaceholder": "Add a description",
       "descriptionAria": "Pebble description",
-      "addSoul": "Add",
-      "addSoulAria": "Add a soul",
-      "removeSoulTitle": "Remove soul?",
-      "removeSoulDescription": "{name} won't be linked to this pebble anymore.",
-      "removeSoulConfirm": "Remove",
-      "removeSoulCancel": "Keep",
       "pictureEmptyAria": "Add a picture",
       "pictureFilledAria": "Replace or remove the picture",
       "replacePhoto": "Replace",
@@ -1111,7 +1105,6 @@
     "editPebble": {
       "title": "Edit pebble",
       "mood": "Mood",
-      "souls": "Souls",
       "optional": "Optional",
       "none": "None"
     },
@@ -1217,7 +1210,6 @@
         "valenceSubtitle": "How much of your life did this take up?",
         "emotionTitle": "What did you feel?",
         "domainTitle": "What part of life?",
-        "soulsTitle": "Anyone in this one?",
         "collectionTitle": "Add it to a collection?",
         "privacyTitle": "Who can see it?",
         "successTitle": "Your pebble"

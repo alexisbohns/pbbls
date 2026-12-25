@@ -5,7 +5,6 @@ import type { CompleteFlowState } from "@/lib/record/complete"
 import { RecordValenceStep } from "@/components/record/flow/steps/RecordValenceStep"
 import { RecordEmotionStep } from "@/components/record/flow/steps/RecordEmotionStep"
 import { RecordDomainStep } from "@/components/record/flow/steps/RecordDomainStep"
-import { RecordSoulsStep } from "@/components/record/flow/steps/RecordSoulsStep"
 import { SharingChoices } from "@/components/sharing/SharingChoices"
 import { CompleteCollectionStep } from "./CompleteCollectionStep"
 
@@ -18,7 +17,6 @@ type CompleteStepContentProps = {
   onSelectValence: (intensity: 1 | 2 | 3, positiveness: -1 | 0 | 1) => void
   onSelectEmotion: (id: string) => void
   onSelectDomain: (id: string) => void
-  onToggleSoul: (id: string) => void
   onSelectCollection: (id: string | null) => void
 }
 
@@ -50,8 +48,6 @@ export function CompleteStepContent(props: CompleteStepContentProps) {
       )
     case "domain":
       return <RecordDomainStep selected={draft.domainIds[0]} onSelect={props.onSelectDomain} />
-    case "souls":
-      return <RecordSoulsStep selectedIds={draft.soulIds} onToggle={props.onToggleSoul} />
     case "collection":
       return (
         <CompleteCollectionStep

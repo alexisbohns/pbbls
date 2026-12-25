@@ -35,8 +35,8 @@ type MomentReadProps = {
  * spec D5). Its actions sit on the detail's top bar, whose title names it for
  * assistive tech while the name shows large here. Read-only: every edit goes
  * through Edit moment or Edit pebble.
- * A moment carrying the caller's pebble shows its tiles and souls; a bare one
- * shows a blank stone and "Make it a pebble". Both say who can see them, below
+ * A moment carrying the caller's pebble shows its tiles; a bare one shows a
+ * blank stone and "Make it a pebble". Both show who was there and say who can see them, below
  * the description, which is part of what is shared (#1850).
  */
 export function MomentRead({
@@ -58,7 +58,7 @@ export function MomentRead({
   const pebble = moment.pebble
   const photo = moment.instants[0]
   const description = moment.description?.trim()
-  const matchedSouls = (pebble?.soul_ids ?? [])
+  const matchedSouls = moment.soul_ids
     .map((id) => souls.find((s) => s.id === id))
     .filter((s): s is Soul => s !== undefined)
 

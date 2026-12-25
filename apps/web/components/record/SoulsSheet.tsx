@@ -20,7 +20,7 @@ type SoulsSheetProps = {
 
 /**
  * Multi-select soul picker presented in the shared drawer. The grid is
- * `SoulPickerContent`, shared with the flow's souls step; what stays here is
+ * `SoulPickerContent`; what stays here is
  * the sheet's own Done affordance, which is how a sheet commits.
  */
 export function SoulsSheet({

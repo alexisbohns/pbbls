@@ -195,6 +195,7 @@ function moment(spec: Spec): Moment {
     snaps: media ? [{ id: media.snapId, storage_path: `fixture/${media.snapId}`, sort_order: 0 }] : [],
     cover: media,
     sharing: ONLY_ME,
+    soul_ids: p ? p.souls.map((s) => `soul-${s}`) : [],
     created_at: happened,
     updated_at: happened,
     pebble: p

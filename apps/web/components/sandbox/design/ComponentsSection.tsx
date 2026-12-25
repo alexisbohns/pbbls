@@ -27,7 +27,7 @@ import { SettingsRow } from "@/components/settings/SettingsRow"
 import { EMOTIONS } from "@/lib/config/emotions"
 import { useCollections } from "@/lib/data/useCollections"
 import { isCompleted, stoneLookOf } from "@/lib/data/moment-row"
-import { soulPebbleCounts } from "@/lib/data/moment-lists"
+import { soulMomentCounts } from "@/lib/data/moment-lists"
 import { useMoments } from "@/lib/data/useMoments"
 import { DESIGN_ASSIDUITY, DESIGN_PROFILE, DESIGN_RIPPLE } from "@/lib/seed/design-fixtures"
 import { SANDBOX_MARK_MAP, SANDBOX_SOULS } from "@/lib/seed/sandbox-pebbles"
@@ -57,7 +57,7 @@ function soulNames(ids: string[]): string[] {
 export function ComponentsSection() {
   const { moments } = useMoments()
   const completed = moments.filter(isCompleted)
-  const soulCounts = soulPebbleCounts(moments)
+  const soulCounts = soulMomentCounts(moments)
   const { collections } = useCollections()
 
   return (

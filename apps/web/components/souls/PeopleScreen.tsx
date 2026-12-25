@@ -4,7 +4,7 @@ import { useMemo } from "react"
 import { useTranslations } from "next-intl"
 import { useSouls } from "@/lib/data/useSouls"
 import { useMoments } from "@/lib/data/useMoments"
-import { soulPebbleCounts } from "@/lib/data/moment-lists"
+import { soulMomentCounts } from "@/lib/data/moment-lists"
 import { useUsableGlyphs } from "@/lib/data/useUsableGlyphs"
 import { AddSoulForm } from "@/components/souls/AddSoulForm"
 import { SoulList } from "@/components/souls/SoulList"
@@ -22,7 +22,7 @@ export function PeopleScreen() {
 
   const loading = soulsLoading || momentsLoading
 
-  const pebbleCounts = useMemo(() => soulPebbleCounts(moments), [moments])
+  const pebbleCounts = useMemo(() => soulMomentCounts(moments), [moments])
 
   const handleAdd = async (input: { name: string; glyph_id: string }) => {
     await addSoul(input)

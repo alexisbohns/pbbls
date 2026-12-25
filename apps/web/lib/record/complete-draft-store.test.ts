@@ -203,7 +203,7 @@ describe("draftFromSnapshot", () => {
       valenceConfirmed: true,
       emotionId: EMOTION,
       domainIds: [DOMAIN],
-      soulIds: [SOUL],
+      pendingSoulIds: [SOUL],
       collectionIds: [COLLECTION],
     })
   })
@@ -222,8 +222,22 @@ describe("draftFromSnapshot", () => {
       },
       known,
     )
-    expect(draft.soulIds).toEqual([SOUL])
+    expect(draft.pendingSoulIds).toEqual([SOUL])
     expect(draft.collectionIds).toEqual([])
+  })
+
+  it("keeps an older draft's people as pending", () => {
+    const older = { owner_id: OWNER, moment_id: MOMENT, soul_ids: [SOUL, "deadbeef-0000-4000-8000-000000000000"] }
+    const store = new FakeStorage()
+    store.setItem(KEY, JSON.stringify(older))
+    const snap = readCompleteDraft(store, OWNER, MOMENT)
+    expect(snap && draftFromSnapshot(snap, known).pendingSoulIds).toEqual([SOUL])
+  })
+
+  it("writes pending people back until they are saved", () => {
+    const draft = { ...completeDefaults(), pendingSoulIds: [SOUL.toUpperCase()] }
+    expect(snapshotFromDraft(OWNER, MOMENT, draft)).toEqual({ owner_id: OWNER, moment_id: MOMENT, soul_ids: [SOUL] })
+    expect(snapshotFromDraft(OWNER, MOMENT, { ...draft, pendingSoulIds: [] })).toBeNull()
   })
 
   it("keeps at most one domain and one collection", () => {

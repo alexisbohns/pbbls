@@ -9,7 +9,6 @@ export const COMPLETE_STEPS = [
   "valence",
   "emotion",
   "domain",
-  "souls",
   "collection",
   "privacy",
   "success",

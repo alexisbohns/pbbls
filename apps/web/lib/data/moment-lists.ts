@@ -2,17 +2,15 @@ import type { Collection, CompletedMoment, Moment } from "@/lib/types"
 import { compareMomentsNewestFirst, isCompleted } from "@/lib/data/moment-row"
 
 // ---------------------------------------------------------------------------
-// The soul and collection detail lists (R9): moments carrying the caller's
-// pebble tagged with that soul or collection, newest `happened_at` first. A
-// bare moment has no souls or collections, so it never shows here.
+// The soul and collection detail lists (R9), newest `happened_at` first. A
+// soul's list holds every moment they were at, bare ones included: people
+// belong to the moment (#1871). A collection holds pebbles, so a bare moment
+// never shows in one.
 // ---------------------------------------------------------------------------
 
-/** The completed moments whose pebble names this soul, newest first. */
-export function momentsWithSoul(moments: readonly Moment[], soulId: string): CompletedMoment[] {
-  return moments
-    .filter(isCompleted)
-    .filter((m) => m.pebble.soul_ids.includes(soulId))
-    .sort(compareMomentsNewestFirst)
+/** The moments this soul was at, newest first. */
+export function momentsWithSoul(moments: readonly Moment[], soulId: string): Moment[] {
+  return moments.filter((m) => m.soul_ids.includes(soulId)).sort(compareMomentsNewestFirst)
 }
 
 /**
@@ -31,12 +29,11 @@ export function momentsInCollection(
     .sort(compareMomentsNewestFirst)
 }
 
-/** How many pebbles name each soul (the souls page). Bare moments count for none. */
-export function soulPebbleCounts(moments: readonly Moment[]): Map<string, number> {
+/** How many moments each soul was at (the souls page). */
+export function soulMomentCounts(moments: readonly Moment[]): Map<string, number> {
   const counts = new Map<string, number>()
   for (const m of moments) {
-    if (!isCompleted(m)) continue
-    for (const soulId of m.pebble.soul_ids) {
+    for (const soulId of m.soul_ids) {
       counts.set(soulId, (counts.get(soulId) ?? 0) + 1)
     }
   }

@@ -1065,12 +1065,6 @@
       "dateAria": "Date et heure",
       "descriptionPlaceholder": "Ajouter une description",
       "descriptionAria": "Description du galet",
-      "addSoul": "Ajouter",
-      "addSoulAria": "Ajouter une âme",
-      "removeSoulTitle": "Retirer l'âme ?",
-      "removeSoulDescription": "{name} ne sera plus liée à ce galet.",
-      "removeSoulConfirm": "Retirer",
-      "removeSoulCancel": "Garder",
       "pictureEmptyAria": "Ajouter une photo",
       "pictureFilledAria": "Remplacer ou retirer la photo",
       "replacePhoto": "Remplacer",
@@ -1111,7 +1105,6 @@
     "editPebble": {
       "title": "Modifier le galet",
       "mood": "Humeur",
-      "souls": "Âmes",
       "optional": "Facultatif",
       "none": "Aucune"
     },
@@ -1217,7 +1210,6 @@
         "valenceSubtitle": "Quelle place ça a pris dans ta vie ?",
         "emotionTitle": "Tu as ressenti quoi ?",
         "domainTitle": "Quel pan de ta vie ?",
-        "soulsTitle": "Quelqu'un dans ce moment ?",
         "collectionTitle": "Dans une collection ?",
         "privacyTitle": "Qui peut le voir ?",
         "successTitle": "Ton galet"

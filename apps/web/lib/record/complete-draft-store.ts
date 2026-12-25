@@ -9,7 +9,8 @@ import type { Intensity, Positiveness } from "@/lib/types"
 // guards every access.
 //
 // Body: `complete_pebble`'s key names with absent keys omitted, plus the owner
-// and the moment. Who can see it is never kept: a resumed draft lands on that
+// and the moment. `soul_ids` dates from when a pebble held the people (#1871):
+// an older draft's are restored as pending and saved on the moment. Who can see it is never kept: a resumed draft lands on that
 // question and starts from the moment's own sharing. An entry with another owner, a mismatched moment, nothing in
 // it, or unreadable JSON is deleted on read.
 // ---------------------------------------------------------------------------
@@ -71,7 +72,8 @@ export function snapshotFromDraft(
     ...(d.valenceConfirmed && { intensity: d.intensity, positiveness: d.positiveness }),
     ...(d.emotionId !== null && { emotion_id: d.emotionId.toLowerCase() }),
     ...(d.domainIds.length > 0 && { domain_ids: lower(d.domainIds) }),
-    ...(d.soulIds.length > 0 && { soul_ids: lower(d.soulIds) }),
+    // Pending people are written back until the moment holds them.
+    ...(d.pendingSoulIds.length > 0 && { soul_ids: lower(d.pendingSoulIds) }),
     ...(d.collectionIds.length > 0 && { collection_ids: lower(d.collectionIds) }),
   }
   return isEmptySnapshot(snap) ? null : snap
@@ -93,7 +95,7 @@ export function draftFromSnapshot(
     valenceConfirmed: confirmed,
     emotionId: s.emotion_id ?? null,
     domainIds: (s.domain_ids ?? []).slice(0, 1),
-    soulIds: (s.soul_ids ?? []).filter((id) => known.soulIds.has(id)),
+    pendingSoulIds: (s.soul_ids ?? []).filter((id) => known.soulIds.has(id)),
     collectionIds: (s.collection_ids ?? []).filter((id) => known.collectionIds.has(id)).slice(0, 1),
   }
 }

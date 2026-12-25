@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { isCompleted } from "@/lib/data/moment-row"
 import { useMomentRoute } from "@/lib/data/useMomentRoute"
-import { useUsableGlyphs } from "@/lib/data/useUsableGlyphs"
 import { PebbleEnrich } from "@/components/pebble/PebbleEnrich"
 import { PebbleNotFound } from "@/components/pebble/PebbleNotFound"
 import { PageLayout } from "@/components/layout/PageLayout"
@@ -24,7 +23,6 @@ export default function PebbleEnrichPage({
   const t = useTranslations("pebble")
   const tErrors = useTranslations("moment.errors")
   const { moment, loading, redirecting } = useMomentRoute(id, "/edit-pebble")
-  const { glyphs: marks, loading: marksLoading } = useUsableGlyphs()
 
   const bareId = moment && !isCompleted(moment) ? moment.id : undefined
   useEffect(() => {
@@ -34,10 +32,10 @@ export default function PebbleEnrichPage({
   return (
     <PageLayout>
       <section>
-        {loading || marksLoading || redirecting || bareId ? (
+        {loading || redirecting || bareId ? (
           <p className="text-sm text-muted-foreground">{t("loading")}</p>
         ) : moment && isCompleted(moment) ? (
-          <PebbleEnrich moment={moment} marks={marks} />
+          <PebbleEnrich moment={moment} />
         ) : (
           <PebbleNotFound description={tErrors("momentNotFound")} />
         )}

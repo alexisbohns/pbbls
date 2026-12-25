@@ -60,10 +60,8 @@ function SoulOption({ soul, mark, selected, muted, onSelect }: {
  * The searchable soul grid, with the selected chips above it and the
  * create-from-the-query row below.
  *
- * Multi-select throughout: a tap toggles and never commits the step, because
- * dropping multi-soul tagging to make every step of the flow uniform would be a
- * real capability loss against the composer. Presentation only — `SoulsSheet`
- * wraps it with a Done affordance, the flow step with its Skip / Done button.
+ * Multi-select throughout: a tap toggles and never commits. Presentation only —
+ * `SoulsSheet` wraps it with a Done affordance.
  */
 export function SoulPickerContent({
   souls,
