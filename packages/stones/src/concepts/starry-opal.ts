@@ -70,7 +70,9 @@ const BAKE = `void bake(vec2 p,float d,float dome,inout Bake b){
  c*=1.+(band-.5)*.30*(1.-sm);
  c*=1.-(uSize==2?.38:.24)*(1.-smoothstep(.0,.085,v.y))*area*smoothstep(.30,.62,noise(p*9.+uSeed+4.))*(1.-sm);
  fl*=mix(.30,1.,smoothstep(.34,.56,fbm(p*2.2+uSeed*5.+3.,3)+(uSize==0?.10:.04)));
- b.albedo=c;b.rough=.05;b.m=vec3(v.z,fl,tex);}`
+ b.albedo=c;b.rough=.05;
+ // the patch's number is stored on 1/2048 steps, so every GPU reads back the one it wrote
+ b.m=vec3(floor(v.z*2048.)/2048.,fl,tex);}`
 
 const SKIN = SEAT + `// a fixed cool lamp direction for what must not travel
 float farWall(Surf s){vec2 q=s.p/uHalf;return sat(.5-dot(q,normalize(vec2(-.52,.66)))*.75)*smoothstep(0.,.45,s.dome)*(1.-.35*smoothstep(.55,1.,s.dome));}
