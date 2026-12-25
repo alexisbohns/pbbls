@@ -1170,6 +1170,7 @@ export type Database = {
           intensity: number
           moment_id: string
           positiveness: number
+          secondary_emotion_id: string | null
           skin: string | null
           updated_at: string
           user_id: string
@@ -1182,6 +1183,7 @@ export type Database = {
           intensity: number
           moment_id: string
           positiveness: number
+          secondary_emotion_id?: string | null
           skin?: string | null
           updated_at?: string
           user_id: string
@@ -1194,6 +1196,7 @@ export type Database = {
           intensity?: number
           moment_id?: string
           positiveness?: number
+          secondary_emotion_id?: string | null
           skin?: string | null
           updated_at?: string
           user_id?: string
@@ -1233,6 +1236,27 @@ export type Database = {
             columns: ["moment_id"]
             isOneToOne: false
             referencedRelation: "v_moments_full"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pebbles_secondary_emotion_id_fkey"
+            columns: ["secondary_emotion_id"]
+            isOneToOne: false
+            referencedRelation: "emotions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pebbles_secondary_emotion_id_fkey"
+            columns: ["secondary_emotion_id"]
+            isOneToOne: false
+            referencedRelation: "v_analytics_emotion_share_weekly"
+            referencedColumns: ["emotion_id"]
+          },
+          {
+            foreignKeyName: "pebbles_secondary_emotion_id_fkey"
+            columns: ["secondary_emotion_id"]
+            isOneToOne: false
+            referencedRelation: "v_emotions_with_palette"
             referencedColumns: ["id"]
           },
         ]
