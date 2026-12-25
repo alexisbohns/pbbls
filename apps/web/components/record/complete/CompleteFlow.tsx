@@ -10,6 +10,7 @@ import { useMoments } from "@/lib/data/useMoments"
 import { useSharingChoice } from "@/lib/data/useSharingChoice"
 import { useSouls } from "@/lib/data/useSouls"
 import { useCollections } from "@/lib/data/useCollections"
+import { mergePeople } from "@/lib/data/moment-people"
 import { completePebblePayload } from "@/lib/data/moment-payloads"
 import { momentErrorKey } from "@/lib/data/moment-write-error"
 import { useCompleteAutosave } from "@/lib/hooks/useCompleteAutosave"
@@ -22,6 +23,7 @@ import {
   optionalButtonIsSkip,
   quietSuccess,
 } from "@/lib/record/complete"
+import { createPendingPeopleSaver } from "@/lib/record/pending-people"
 import { COMPLETE_COUNTED_STEPS, COMPLETE_STEPS, type CompleteStep } from "@/lib/record/steps"
 import { prewarmValenceArt } from "@/lib/valence/stone-art"
 import { PebbleNotFound } from "@/components/pebble/PebbleNotFound"
@@ -45,11 +47,14 @@ type CompleteFlowProps = {
 type Completion = { karmaDelta: number; before: Moment }
 
 /**
- * The Complete flow (#1050): valence · emotion · domain · souls · collection ·
+ * The Complete flow (#1050): valence · emotion · domain · collection ·
  * privacy → success, turning a moment into the caller's pebble through one
  * `complete_pebble` write. Ported from iOS `CompleteFlowView`. The choice of
  * who sees it is a second write, `set_moment_audience`, after the pebble: a
  * failure leaves the moment seen by no one new, and is offered again.
+ *
+ * Who was there belongs to the moment (#1871), so it is not asked here. An
+ * older draft's people are saved on the moment when restored.
  *
  * Orchestration only — gating, back, Skip / Done and resume live in the pure
  * reducer (`lib/record/complete.ts`), the autosave in `useCompleteAutosave`.
@@ -64,7 +69,7 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
 
   const { user } = useAuth()
   const { moment, loading } = useMoment(momentId)
-  const { completePebble } = useMoments()
+  const { completePebble, setMomentSouls } = useMoments()
   const { souls } = useSouls()
   const { collections } = useCollections()
 
@@ -104,12 +109,37 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
     [souls, collections],
   )
 
-  const { flush: flushAutosave, clear: clearAutosave } = useCompleteAutosave({
+  const {
+    flush: flushAutosave,
+    clear: clearAutosave,
+    forgetPendingPeople,
+  } = useCompleteAutosave({
     ownerId: user?.id ?? null,
     momentId,
     draft: flow.draft,
     ready: !loading && moment !== undefined && moment.pebble === null && completion === null,
     onRestore: handleRestore,
+  })
+
+  // ---------------------------------------------------------------------------
+  // An older draft's people: the moment's now, saved before the pebble is made
+  // ---------------------------------------------------------------------------
+
+  const [peopleSaver] = useState(createPendingPeopleSaver)
+  const { pendingSoulIds } = flow.draft
+  const writePendingPeople = async () => {
+    await setMomentSouls(momentId, mergePeople(moment?.soul_ids ?? [], pendingSoulIds))
+    // Here and not after a dispatch: the flow may be closed by now.
+    forgetPendingPeople(momentId)
+  }
+
+  useEffect(() => {
+    if (!moment || moment.pebble || pendingSoulIds.length === 0) return
+    peopleSaver
+      .saveOnRestore(writePendingPeople)
+      ?.then(() => dispatch({ type: "peopleSaved" }))
+      // They stay in the draft: `handleSubmit` tries again.
+      .catch((err: unknown) => console.warn("[complete-flow] saving the draft's people failed", err))
   })
 
   // ---------------------------------------------------------------------------
@@ -169,6 +199,11 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
     setSubmitError(null)
     const before = moment
     try {
+      // First: a first completion takes the people the moment holds.
+      if (pendingSoulIds.length > 0) {
+        await peopleSaver.saveBeforeCompleting(writePendingPeople)
+        dispatch({ type: "peopleSaved" })
+      }
       let karmaDelta = 0
       await completePebble(payload, {
         reason: "pebble_created",
@@ -183,7 +218,7 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
       dispatch({ type: "completed" })
     } catch (err) {
       // The flow stays put with its answers and its autosave.
-      console.error("[complete-flow] complete_pebble failed", err)
+      console.error("[complete-flow] completing failed", err)
       setSubmitError(tErrors(momentErrorKey(err)))
     } finally {
       setSubmitting(false)
@@ -209,7 +244,6 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
           enabled: true,
           onPress: () => dispatch({ type: "advance" }),
         }
-      case "souls":
       case "collection":
         return {
           kind: "text",
@@ -271,7 +305,6 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
             }
             onSelectEmotion={(id) => dispatch({ type: "selectEmotion", id })}
             onSelectDomain={(id) => dispatch({ type: "selectDomain", id })}
-            onToggleSoul={(id) => dispatch({ type: "toggleSoul", id })}
             onSelectCollection={(id) => dispatch({ type: "selectCollection", id })}
           />
         </RecordStepScaffold>

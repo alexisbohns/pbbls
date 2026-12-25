@@ -80,6 +80,7 @@ export const SPECIMENS = [
   { id: "spine-week", name: "SpineWeek", source: "components/path/spine/SpineWeek.tsx", section: "components", m3: "bridged", group: "path" },
   { id: "achievement-cards", name: "Achievements page", source: "components/achievements/page/AchievementsPageContent.tsx", section: "components", m3: "bridged", group: "path" },
   { id: "pebble-indicators", name: "IntensityDots · PositivenessIndicator", source: "components/pebble/PebbleIndicators.tsx", section: "components", m3: "bridged", group: "pebbles" },
+  { id: "people-row", name: "PeopleRow · PeopleSheet", source: "components/moment/PeopleRow.tsx", section: "components", m3: "bridged", group: "people", note: "Writes are off here: Done on a changed set shows the failure line and Retry." },
   { id: "soul-card", name: "SoulCard", source: "components/souls/SoulCard.tsx", section: "components", m3: "bridged", group: "people" },
   { id: "souls-empty-state", name: "SoulsEmptyState", source: "components/souls/SoulsEmptyState.tsx", section: "components", m3: "bridged", group: "people" },
   { id: "collection-card", name: "CollectionCard", source: "components/collections/CollectionCard.tsx", section: "components", m3: "bridged", group: "people" },

@@ -116,7 +116,7 @@ export class SupabaseProvider implements DataProvider {
       // connections' moments, which are not this user's path.
       this.supabase
         .from("v_moments_full")
-        .select("id, user_id, name, description, happened_at, created_at, updated_at, snaps, pebble, audience, audience_connection_ids, photos_shared")
+        .select("id, user_id, name, description, happened_at, created_at, updated_at, snaps, pebble, audience, audience_connection_ids, photos_shared, souls")
         .eq("user_id", this.userId),
       this.supabase.from("souls").select("*").eq("user_id", this.userId),
       this.supabase.from("collections").select("*").eq("user_id", this.userId),
@@ -646,6 +646,24 @@ export class SupabaseProvider implements DataProvider {
     return data
   }
 
+  async setMomentSouls(momentId: string, soulIds: readonly string[]): Promise<void> {
+    const id = momentId.toLowerCase()
+    const ids = soulIds.map((s) => s.toLowerCase())
+    const { error } = await this.supabase.rpc("set_moment_souls", { p_moment_id: id, p_soul_ids: ids })
+    if (error) {
+      console.error("[moments] set_moment_souls failed", error)
+      throw new MomentWriteError("set_moment_souls", error)
+    }
+    this.mutate({
+      ...this.store,
+      moments: this.store.moments.map((m) =>
+        m.id === id ? { ...m, soul_ids: ids, pebble: m.pebble && { ...m.pebble, soul_ids: ids } } : m,
+      ),
+    })
+    // A pebble's karma is recomputed by the write; a bare moment earns none.
+    if (this.store.moments.some((m) => m.id === id && m.pebble)) await this.reloadAfter("set_moment_souls")
+  }
+
   async setMomentAudience(momentId: string, sharing: MomentSharing): Promise<void> {
     const { error } = await this.supabase.rpc("set_moment_audience", momentAudienceParams(momentId, sharing))
     if (error) {
@@ -779,11 +797,12 @@ export class SupabaseProvider implements DataProvider {
   async deleteSoul(id: string): Promise<void> {
     this.unwrap(await this.supabase.from("souls").delete().eq("id", id))
     const souls = this.store.souls.filter((s) => s.id !== id)
-    const moments = this.store.moments.map((m) =>
-      m.pebble && m.pebble.soul_ids.includes(id)
-        ? { ...m, pebble: { ...m.pebble, soul_ids: m.pebble.soul_ids.filter((sid) => sid !== id) } }
-        : m,
-    )
+    const without = (ids: string[]) => ids.filter((sid) => sid !== id)
+    const moments = this.store.moments.map((m) => ({
+      ...m,
+      soul_ids: without(m.soul_ids),
+      pebble: m.pebble && { ...m.pebble, soul_ids: without(m.pebble.soul_ids) },
+    }))
     this.mutate({ ...this.store, souls, moments })
   }
 

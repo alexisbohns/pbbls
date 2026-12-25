@@ -13,7 +13,7 @@ import type { Mark, Soul } from "@/lib/types"
 
 type SoulDetailHeaderProps = {
   soul: Soul
-  pebbleCount: number
+  momentCount: number
   marks: Mark[]
   onUpdateName: (name: string) => Promise<void>
   onUpdateGlyph: (glyphId: string) => Promise<void>
@@ -21,7 +21,7 @@ type SoulDetailHeaderProps = {
 
 export function SoulDetailHeader({
   soul,
-  pebbleCount,
+  momentCount,
   marks,
   onUpdateName,
   onUpdateGlyph,
@@ -99,7 +99,7 @@ export function SoulDetailHeader({
         ) : (
           <div className="flex flex-1 items-center gap-2">
             {/* The name is the detail's title, in the top bar (#1384, two-area spec D6). */}
-            <p className="m3-type-body-large text-m3-on-surface-variant">{t("pebbleCount", { count: pebbleCount })}</p>
+            <p className="m3-type-body-large text-m3-on-surface-variant">{t("pebbleCount", { count: momentCount })}</p>
             <Button
               variant="ghost"
               size="icon"

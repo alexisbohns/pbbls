@@ -37,9 +37,9 @@ function answered(overrides: Partial<CompleteDraft> = {}): CompleteDraft {
 describe("complete steps", () => {
   it("starts at valence, ends on success, and has no glyph step", () => {
     expect(COMPLETE_STEPS).toEqual([
-      "valence", "emotion", "domain", "souls", "collection", "privacy", "success",
+      "valence", "emotion", "domain", "collection", "privacy", "success",
     ])
-    expect(COMPLETE_COUNTED_STEPS).toHaveLength(6)
+    expect(COMPLETE_COUNTED_STEPS).toHaveLength(5)
   })
 })
 
@@ -51,7 +51,7 @@ describe("completeDefaults", () => {
       valenceConfirmed: false,
       emotionId: null,
       domainIds: [],
-      soulIds: [],
+      pendingSoulIds: [],
       collectionIds: [],
     })
     expect(initialCompleteState().step).toBe("valence")
@@ -79,15 +79,14 @@ describe("completeFlowReducer", () => {
 
   it("a domain pick holds exactly one domain and advances", () => {
     const next = run(at("domain", { domainIds: ["old-1", "old-2"] }), { type: "selectDomain", id: "d1" })
-    expect(next.step).toBe("souls")
+    expect(next.step).toBe("collection")
     expect(next.draft.domainIds).toEqual(["d1"])
   })
 
-  it("a soul toggle keeps the step, and toggles off on a second tap", () => {
-    const once = run(at("souls"), { type: "toggleSoul", id: "s1" })
-    expect(once.step).toBe("souls")
-    expect(once.draft.soulIds).toEqual(["s1"])
-    expect(run(once, { type: "toggleSoul", id: "s1" }).draft.soulIds).toEqual([])
+  it("forgets pending people once they are saved, without moving", () => {
+    const next = run(at("emotion", { pendingSoulIds: ["s1"] }), { type: "peopleSaved" })
+    expect(next.step).toBe("emotion")
+    expect(next.draft.pendingSoulIds).toEqual([])
   })
 
   it("a collection pick holds one and advances; null selects none", () => {
@@ -104,10 +103,9 @@ describe("completeFlowReducer", () => {
     expect(run(at("privacy", answered()), { type: "advance" }).step).toBe("privacy")
   })
 
- it("optional steps advance unanswered, with Skip then Done", () => {
-    expect(optionalButtonIsSkip(at("souls"))).toBe(true)
-    expect(optionalButtonIsSkip(at("souls", { soulIds: ["s1"] }))).toBe(false)
-    expect(run(at("souls"), { type: "advance" }).step).toBe("collection")
+  it("the optional step advances unanswered, with Skip then Done", () => {
+    expect(optionalButtonIsSkip(at("collection"))).toBe(true)
+    expect(optionalButtonIsSkip(at("collection", { collectionIds: ["c1"] }))).toBe(false)
     expect(run(at("collection"), { type: "advance" }).step).toBe("privacy")
   })
 
@@ -133,7 +131,7 @@ describe("completeFlowReducer", () => {
   })
 
   it("hydrate of an unconfirmed valence lands on valence", () => {
-    const next = run(at("valence"), { type: "hydrate", draft: { ...completeDefaults(), soulIds: ["s1"] } })
+    const next = run(at("valence"), { type: "hydrate", draft: { ...completeDefaults(), pendingSoulIds: ["s1"] } })
     expect(next.step).toBe("valence")
   })
 
@@ -158,8 +156,8 @@ describe("isDraftComplete", () => {
     expect(isDraftComplete(answered({ domainIds: ["d1", "d2"] }))).toBe(false)
   })
 
-  it("does not need souls or a collection", () => {
-    expect(isDraftComplete(answered({ soulIds: [], collectionIds: [] }))).toBe(true)
+  it("does not need people or a collection", () => {
+    expect(isDraftComplete(answered({ pendingSoulIds: [], collectionIds: [] }))).toBe(true)
   })
 })
 
@@ -185,6 +183,7 @@ describe("successLook", () => {
     created_at: "2026-10-13T00:12:41+00:00",
     updated_at: "2026-10-13T00:12:41+00:00",
     pebble: null,
+    soul_ids: [],
   }
   const pebble: MomentPebble = {
     id: "bdbc0b70-f8db-46ef-873f-f93a1ccd72dc",

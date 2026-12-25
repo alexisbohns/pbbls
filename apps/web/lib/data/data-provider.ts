@@ -201,6 +201,13 @@ export interface DataProvider {
   /** Creates or updates the caller's pebble on a moment; returns the pebble id. */
   completePebble(payload: CompletePebblePayload): Promise<string>
   /**
+   * `set_moment_souls`: replaces who was there, whole; `[]` clears it. The
+   * pebble's copy follows. The store is patched at once, then reloaded when
+   * the moment has a pebble, for its karma. A refusal throws a
+   * `MomentWriteError`; a failed reload does not.
+   */
+  setMomentSouls(momentId: string, soulIds: readonly string[]): Promise<void>
+  /**
    * The karma one pebble has earned the caller so far: the sum of its
    * `karma_events` (`ref_id` = the pebble id). Null when the read fails.
    */

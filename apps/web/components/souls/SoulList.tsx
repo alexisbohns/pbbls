@@ -4,10 +4,10 @@ import { SoulCard } from "@/components/souls/SoulCard"
 type SoulListProps = {
   souls: Soul[]
   marks: Mark[]
-  pebbleCounts: Map<string, number>
+  momentCounts: Map<string, number>
 }
 
-export function SoulList({ souls, marks, pebbleCounts }: SoulListProps) {
+export function SoulList({ souls, marks, momentCounts }: SoulListProps) {
   return (
     <ul className="grid grid-cols-3 gap-3">
       {souls.map((soul) => (
@@ -15,7 +15,7 @@ export function SoulList({ souls, marks, pebbleCounts }: SoulListProps) {
           <SoulCard
             soul={soul}
             mark={marks.find((m) => m.id === soul.glyph_id)}
-            pebbleCount={pebbleCounts.get(soul.id) ?? 0}
+            momentCount={momentCounts.get(soul.id) ?? 0}
           />
         </li>
       ))}

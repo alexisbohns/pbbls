@@ -21,7 +21,7 @@ const DRAFT: CompleteDraft = {
   valenceConfirmed: true,
   emotionId: "332CABE9-C76D-D737-BBA6-F2D7024DE808",
   domainIds: ["5B0C3D3E-1111-4C6A-9A3A-0D6C2F1E2A10"],
-  soulIds: [],
+  pendingSoulIds: [],
   collectionIds: [],
 }
 
@@ -69,10 +69,15 @@ describe("editMomentSavePayload", () => {
 })
 
 describe("completePebblePayload", () => {
-  it("sends every key, ids lowercased, and never visibility", () => {
+  it("sends every key, ids lowercased, never visibility, never people", () => {
     expect(JSON.stringify(completePebblePayload("DAA2A992-16D1-459A-90D0-E3D42FB863A9", DRAFT))).toBe(
-      `{"moment_id":"daa2a992-16d1-459a-90d0-e3d42fb863a9","emotion_id":"332cabe9-c76d-d737-bba6-f2d7024de808","intensity":2,"positiveness":1,"domain_ids":["5b0c3d3e-1111-4c6a-9a3a-0d6c2f1e2a10"],"soul_ids":[],"collection_ids":[]}`,
+      `{"moment_id":"daa2a992-16d1-459a-90d0-e3d42fb863a9","emotion_id":"332cabe9-c76d-d737-bba6-f2d7024de808","intensity":2,"positiveness":1,"domain_ids":["5b0c3d3e-1111-4c6a-9a3a-0d6c2f1e2a10"],"collection_ids":[]}`,
     )
+  })
+
+  it("leaves pending people out: set_moment_souls writes them", () => {
+    const json = JSON.stringify(completePebblePayload("m", { ...DRAFT, pendingSoulIds: ["s1"] }))
+    expect(json).not.toContain("soul")
   })
 
   it("is null until the draft is complete", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Moment, MomentPebble } from "@/lib/types"
-import { momentsInCollection, momentsWithSoul, soulPebbleCounts } from "./moment-lists"
+import { momentsInCollection, momentsWithSoul, soulMomentCounts } from "./moment-lists"
 
 function pebble(id: string, overrides: Partial<MomentPebble> = {}): MomentPebble {
   return {
@@ -19,7 +19,7 @@ function pebble(id: string, overrides: Partial<MomentPebble> = {}): MomentPebble
   }
 }
 
-function moment(id: string, happenedAt: string, p: MomentPebble | null): Moment {
+function moment(id: string, happenedAt: string, p: MomentPebble | null, people: string[] = p?.soul_ids ?? []): Moment {
   return {
     id,
     name: id,
@@ -32,6 +32,7 @@ function moment(id: string, happenedAt: string, p: MomentPebble | null): Moment 
     created_at: happenedAt,
     updated_at: happenedAt,
     pebble: p,
+    soul_ids: people,
   }
 }
 
@@ -44,9 +45,14 @@ const MOMENTS: Moment[] = [
 ]
 
 describe("momentsWithSoul", () => {
-  it("keeps the completed moments naming the soul, newest happened_at first", () => {
+  it("keeps the moments naming the soul, newest happened_at first", () => {
     expect(momentsWithSoul(MOMENTS, "soul-a").map((m) => m.id)).toEqual(["m-new", "m-old"])
     expect(momentsWithSoul(MOMENTS, "soul-b").map((m) => m.id)).toEqual(["m-new", "m-mid"])
+  })
+
+  it("lists a bare moment under its person, newest first", () => {
+    const bare = moment("m-bare-a", "2026-10-07T08:00:00Z", null, ["soul-a"])
+    expect(momentsWithSoul([...MOMENTS, bare], "soul-a").map((m) => m.id)).toEqual(["m-new", "m-bare-a", "m-old"])
   })
 
   it("is empty for a soul nobody names", () => {
@@ -65,8 +71,9 @@ describe("momentsInCollection", () => {
   })
 })
 
-describe("soulPebbleCounts", () => {
-  it("counts completed moments per soul, bare moments for none", () => {
-    expect(Object.fromEntries(soulPebbleCounts(MOMENTS))).toEqual({ "soul-a": 2, "soul-b": 2 })
+describe("soulMomentCounts", () => {
+  it("counts moments, bare ones included", () => {
+    const bare = moment("m-bare-a", "2026-10-07T08:00:00Z", null, ["soul-a"])
+    expect(Object.fromEntries(soulMomentCounts([...MOMENTS, bare]))).toEqual({ "soul-a": 3, "soul-b": 2 })
   })
 })

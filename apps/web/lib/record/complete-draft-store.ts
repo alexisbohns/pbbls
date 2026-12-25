@@ -9,9 +9,11 @@ import type { Intensity, Positiveness } from "@/lib/types"
 // guards every access.
 //
 // Body: `complete_pebble`'s key names with absent keys omitted, plus the owner
-// and the moment. Who can see it is never kept: a resumed draft lands on that
-// question and starts from the moment's own sharing. An entry with another owner, a mismatched moment, nothing in
-// it, or unreadable JSON is deleted on read.
+// and the moment. `soul_ids` dates from when a pebble held the people (#1871):
+// an older draft's are restored as pending and saved on the moment. Who can see
+// it is never kept: a resumed draft lands on that question and starts from the
+// moment's own sharing. An entry with another owner, a mismatched moment,
+// nothing in it, or unreadable JSON is deleted on read.
 // ---------------------------------------------------------------------------
 
 export const COMPLETE_DRAFT_PREFIX = "pbbls-complete-draft:"
@@ -71,7 +73,8 @@ export function snapshotFromDraft(
     ...(d.valenceConfirmed && { intensity: d.intensity, positiveness: d.positiveness }),
     ...(d.emotionId !== null && { emotion_id: d.emotionId.toLowerCase() }),
     ...(d.domainIds.length > 0 && { domain_ids: lower(d.domainIds) }),
-    ...(d.soulIds.length > 0 && { soul_ids: lower(d.soulIds) }),
+    // Pending people are written back until the moment holds them.
+    ...(d.pendingSoulIds.length > 0 && { soul_ids: lower(d.pendingSoulIds) }),
     ...(d.collectionIds.length > 0 && { collection_ids: lower(d.collectionIds) }),
   }
   return isEmptySnapshot(snap) ? null : snap
@@ -93,7 +96,7 @@ export function draftFromSnapshot(
     valenceConfirmed: confirmed,
     emotionId: s.emotion_id ?? null,
     domainIds: (s.domain_ids ?? []).slice(0, 1),
-    soulIds: (s.soul_ids ?? []).filter((id) => known.soulIds.has(id)),
+    pendingSoulIds: (s.soul_ids ?? []).filter((id) => known.soulIds.has(id)),
     collectionIds: (s.collection_ids ?? []).filter((id) => known.collectionIds.has(id)).slice(0, 1),
   }
 }
@@ -156,6 +159,42 @@ export function readCompleteDraft(
 
 export function writeCompleteDraft(store: DraftStorage, snap: CompleteDraftSnapshot): void {
   store.setItem(keyFor(snap.moment_id), JSON.stringify(snap))
+}
+
+/**
+ * The snapshot without the pending people that are dealt with: those in
+ * `handled`, or all of them when it is omitted. Null when nothing is left.
+ */
+export function withoutPendingPeople(
+  snap: CompleteDraftSnapshot,
+  handled?: readonly string[],
+): CompleteDraftSnapshot | null {
+  const done = handled && new Set(lower(handled))
+  const left = done ? (snap.soul_ids ?? []).filter((id) => !done.has(id.toLowerCase())) : []
+  const rest = { ...snap }
+  if (left.length > 0) rest.soul_ids = left
+  else delete rest.soul_ids
+  return isEmptySnapshot(rest) ? null : rest
+}
+
+/**
+ * Takes the dealt-with people out of the moment's stored draft, so a later
+ * visit does not add back someone removed since (`handled` as above). Never
+ * creates an entry; an unreadable one is left for `readCompleteDraft` to remove.
+ */
+export function dropDraftPeople(store: DraftStorage, momentId: string, handled?: readonly string[]): void {
+  const raw = store.getItem(keyFor(momentId))
+  if (raw === null) return
+  let snap: CompleteDraftSnapshot | null
+  try {
+    snap = parseSnapshot(JSON.parse(raw))
+  } catch {
+    return
+  }
+  if (!snap) return
+  const rest = withoutPendingPeople(snap, handled)
+  if (rest) store.setItem(keyFor(momentId), JSON.stringify(rest))
+  else store.removeItem(keyFor(momentId))
 }
 
 export function clearCompleteDraft(store: DraftStorage, momentId: string): void {

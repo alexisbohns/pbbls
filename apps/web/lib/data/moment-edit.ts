@@ -107,7 +107,7 @@ export function enrichDraftFrom(pebble: MomentPebble): CompleteDraft {
     valenceConfirmed: true,
     emotionId: pebble.emotion_id,
     domainIds: [...pebble.domain_ids],
-    soulIds: [...pebble.soul_ids],
+    pendingSoulIds: [],
     collectionIds: [...pebble.collection_ids],
   }
 }
@@ -135,7 +135,6 @@ export function isEnrichDraftDirty(original: CompleteDraft, draft: CompleteDraft
     original.positiveness !== draft.positiveness ||
     original.emotionId !== draft.emotionId ||
     !sameSet(original.domainIds, draft.domainIds) ||
-    !sameSet(original.soulIds, draft.soulIds) ||
     !sameSet(original.collectionIds, draft.collectionIds)
   )
 }

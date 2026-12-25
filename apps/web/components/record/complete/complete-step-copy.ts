@@ -19,8 +19,6 @@ export function useCompleteStepCopy(step: CompleteStep): RecordStepCopy {
       return { title: t("emotionTitle") }
     case "domain":
       return { title: t("domainTitle") }
-    case "souls":
-      return { title: t("soulsTitle") }
     case "collection":
       return { title: t("collectionTitle") }
     case "privacy":
