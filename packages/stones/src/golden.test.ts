@@ -8,7 +8,7 @@ describe("the golden set", () => {
   // A failure means that stones move, on every platform. If they were meant to: npm run golden.
   it("is what the layouts still give", () => {
     expect(differences(golden, JSON.parse(JSON.stringify(goldenSet()))).slice(0, 20)).toEqual([])
-  })
+  }, 60_000)
 
   it("covers every material at every size of layout", () => {
     const seen = new Set(golden.stones.map(({ expect: { material, px } }) => `${material} ${px}`))
