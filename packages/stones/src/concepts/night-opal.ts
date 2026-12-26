@@ -306,7 +306,11 @@ const BAKE = `void bake(vec2 p,float d,float dome,inout Bake b){
  b.m=vec3(inT*mix(.45,1.,fill)*keep,fract(v.z*.983+v.w*.317),inT);}`
 
 const LIGHT = `vec3 light(Surf s){
- vec3 L=keyDir(),N=s.n;vec2 p=s.p;float tiny=tinyF(),grey=greyness(),warm=warmness();
+ vec2 p=s.p;
+ // the third feeling: a few small flakes of the same fire, another colour and nothing else.
+ // Read first: deeper in, it doubles the memory a Mali phone keeps for this shader
+ float third=uEmo>2&&s.m.z>.001?thirdAt(p):0.;
+ vec3 L=keyDir(),N=s.n;float tiny=tinyF(),grey=greyness(),warm=warmness();
  float f=(s.rough-.5)/5.,aa=max(uAA*1.2,.004);
  float face=smoothstep(-aa,aa,f);
  // ── the dull matrix: matte, lit by its own broken relief ──
@@ -350,8 +354,6 @@ const LIGHT = `vec3 light(Surf s){
   int e=fireEm(p,sv.x,fract(id*29.3));
   if(e==1)al=sat(al+.16);
   vec3 col=fireOf(e,turn,.62+.18*al);
-  // the third feeling: a few small flakes of the same fire, another colour and nothing else
-  float third=uEmo>2?thirdAt(p):0.;
   col=mix(col,fireOf(2,turn,.58+.18*al),third);I=max(I,third*s.m.z*.55);
   vec3 fire=col*(.06+al*(.30+1.75*tex*tex))*(1.+.12*tiny);
   fire+=mix(col,vec3(1),.45)*smoothstep(.66,.98,al)*smoothstep(.70,1.,tex)*.45;

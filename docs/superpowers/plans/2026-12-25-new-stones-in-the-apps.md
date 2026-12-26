@@ -28,7 +28,7 @@ Stacks 3 and 4 can run side by side once 2 has proved the queue. Issues to creat
 **Part 3 — `feat(core): the approved grain, and shaders phones can run`** (N6)
 - [ ] Integer hash from the atelier's `grain/hash.mjs`, in GLSL and in the opal's script; looped probes; opal storage fix.
 - [ ] Compare the twelve board stones with `grain/out/after`: at most 0.1 level of mean difference.
-- [ ] Slim the hot crack's bake and the night opal's light. Measure on the Pixel 8 with the bench. **Target: under 60 MB for all nine, with no visible change.** If missed, test the short-lived process, then report before going on.
+- [x] Slim the hot crack's bake and the night opal's light (2026-12-26: 109 to 57.5 MB, pictures identical). Measure on the Pixel 8 with the bench. **Target: under 60 MB for all nine, with no visible change.** If missed, test the short-lived process, then report before going on.
 - [ ] Redraw the blog's pictures. Open the blog on the Pixel 8 in Chrome.
 
 **Part 4 — `feat(core): a stone from a real pebble`** (N3, N4, N5)

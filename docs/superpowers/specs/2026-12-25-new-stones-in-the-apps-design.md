@@ -83,7 +83,7 @@ The draw stops at 99999 because the layouts and the 32-bit floats of the shaders
 
 | Risk | Answer |
 |---|---|
-| Android keeps 100 MB | N6, settled first. If slimming is not enough: draw in a short-lived process |
+| Android keeps 100 MB | Settled 2026-12-26: 57.5 MB for all nine. A Mali phone keeps a block per shader size (3, 6.5, 13, 26 or 51 MB, each once), so what only depends on the place is computed before the rest. Measure again when a shader grows |
 | First stones of a new install are slow | silhouettes, preparation in the background |
 | The Kotlin layout drifts | golden numbers in CI |
 | A phone draws the stone wrong | pictures compared on demand on the maintainer's two phones |
