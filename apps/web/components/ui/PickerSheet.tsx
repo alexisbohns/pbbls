@@ -1,6 +1,6 @@
 "use client"
 
-import type { ReactNode } from "react"
+import type { ComponentProps, ReactNode } from "react"
 import { X } from "lucide-react"
 import {
   Sheet,
@@ -32,6 +32,8 @@ type PickerSheetProps = {
    * bottom-right of the scrollable body, instead of occupying its own row.
    */
   overlay?: ReactNode
+  /** Where focus goes on close, for a caller whose opener may be gone by then. */
+  finalFocus?: ComponentProps<typeof SheetContent>["finalFocus"]
 }
 
 /**
@@ -54,11 +56,12 @@ export function PickerSheet({
   contentClassName,
   footer,
   overlay,
+  finalFocus,
 }: PickerSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       {trigger}
-      <SheetContent className={cn("flex h-[92dvh] flex-col md:h-full", contentClassName)}>
+      <SheetContent finalFocus={finalFocus} className={cn("flex h-[92dvh] flex-col md:h-full", contentClassName)}>
         <SheetHeader className="relative shrink-0">
           <SheetTitle>{title}</SheetTitle>
           <SheetClose

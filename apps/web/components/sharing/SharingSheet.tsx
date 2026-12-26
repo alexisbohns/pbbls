@@ -1,13 +1,13 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Loader2 } from "lucide-react"
 import { Lock } from "@pbbls/icons"
 import { useTranslations } from "next-intl"
 import { SharingChoices } from "@/components/sharing/SharingChoices"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { momentErrorKey } from "@/lib/data/moment-write-error"
+import { momentErrorKey, shareFailureOf } from "@/lib/data/moment-write-error"
 import { useSharingChoice } from "@/lib/data/useSharingChoice"
 import { PBBLS_ICON_SIZE } from "@/lib/icons/pbbls-icon"
 import { cn } from "@/lib/utils"
@@ -46,6 +46,7 @@ function SharingForm({ moment, saving, setSaving, onSaved }: SharingFormProps) {
   const tErrors = useTranslations("moment.errors")
   const controls = useSharingChoice(moment)
   const [error, setError] = useState<string | null>(null)
+  const lostAnswer = useRef(false)
 
   const handleSave = async () => {
     setSaving(true)
@@ -56,7 +57,10 @@ function SharingForm({ moment, saving, setSaving, onSaved }: SharingFormProps) {
     } catch (err) {
       console.error("[sharing] save failed", err)
       const key = momentErrorKey(err)
-      setError(key === "generic" ? t("error") : tErrors(key))
+      // A lost answer may hide a change that went through: "nothing changed" would be a guess.
+      lostAnswer.current ||= shareFailureOf(err) === "unconfirmed"
+      if (lostAnswer.current) setError(t("keptUnchecked"))
+      else setError(key === "generic" ? t("error") : tErrors(key))
     } finally {
       setSaving(false)
     }

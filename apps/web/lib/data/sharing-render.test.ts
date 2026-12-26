@@ -32,6 +32,7 @@ function render(locale: "en" | "fr", over: Partial<SharingChoice>): string {
     },
     choose: () => {},
     toggle: () => {},
+    tapPerson: () => {},
     answerPhoto: () => {},
     save: async () => {},
   }
@@ -45,9 +46,9 @@ function render(locale: "en" | "fr", over: Partial<SharingChoice>): string {
 }
 
 describe("the four choices", () => {
-  it("starts on Only me, with no question about people or the photo", () => {
+  it("starts on Only you, with no question about people or the photo", () => {
     const markup = render("en", {})
-    for (const label of ["Only me", "Some people", "My connections", "Anyone with the link"]) expect(markup).toContain(label)
+    for (const label of ["Only you", "Some people", "My connections", "Public", "Anyone with the link"]) expect(markup).toContain(label)
     expect(markup.match(/type="radio"/g)).toHaveLength(4)
     expect(markup.match(/checked=""/g)).toHaveLength(1)
     expect(markup).not.toContain("Léa")

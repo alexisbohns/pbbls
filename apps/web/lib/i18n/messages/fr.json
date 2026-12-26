@@ -57,14 +57,6 @@
       "nameIt": "Nommer",
       "cameraFailed": "La photo n'a pas été envoyée. Rien n'a été enregistré."
     },
-    "quick": {
-      "title": "Moment rapide",
-      "name": "Que s'est-il passé ?",
-      "when": "Quand",
-      "save": "Enregistrer et fermer",
-      "saveAndComplete": "Enregistrer et compléter",
-      "saved": "Moment enregistré"
-    },
     "firstFive": {
       "title": "Tes cinq premières fois",
       "count": "{count} <of>sur</of> 5",
@@ -1164,10 +1156,10 @@
     "loading": "Chargement",
     "someone": "Quelqu'un",
     "level": {
-      "secret": "Moi seulement",
+      "secret": "Pour toi seulement",
       "people": "Quelques personnes",
       "connections": "Mes connexions",
-      "public": "Toute personne ayant le lien"
+      "public": "Public"
     },
     "twoPeople": "{first} et {second}",
     "manyPeople": "{first}, {second} +{count}",
@@ -1182,13 +1174,48 @@
     "photoKeep": "Garder la photo privée",
     "photoFirstTime": "Choisis. Ta réponse est gardée pour la prochaine fois, et tu peux la changer dans les Réglages.",
     "photoStaysPrivate": "La photo reste privée.",
-    "alwaysPrivate": "Tes émotions, tes notes vocales et tes cartes restent privées.",
+    "alwaysPrivate": "Ton galet, tes voix et tes cartes restent à toi.",
+    "levelDetail": {
+      "public": "Toute personne ayant le lien"
+    },
+    "face": {
+      "me": "Moi",
+      "connections": "Connexions",
+      "public": "Public",
+      "other": "Autre",
+      "stack": "{names}. Changer les personnes choisies",
+      "unfold": "Qui le voit : {audience}. Changer"
+    },
+    "keep": {
+      "me": "Garder pour moi",
+      "one": "Garder et montrer à {name}",
+      "two": "Garder et montrer à {first} et {second}",
+      "many": "Garder et montrer à {count, plural, one {# personne} other {# personnes}}",
+      "connections": "Garder et montrer à mes connexions",
+      "public": "Garder et rendre public"
+    },
+    "show": {
+      "me": "Montrer à…",
+      "one": "Montrer à {name}",
+      "two": "Montrer à {first} et {second}",
+      "many": "Montrer à {count, plural, one {# personne} other {# personnes}}",
+      "connections": "Montrer à mes connexions",
+      "public": "Rendre public"
+    },
+    "andPhoto": "Et la photo ?",
+    "photoToo": "La photo aussi ?",
+    "photoYes": "Oui",
+    "photoNo": "Non",
     "pickSomeone": "Choisis au moins une personne.",
     "showsNothing": "Rien ne serait visible : ce moment n'a ni nom ni description.",
     "showsNothingPhoto": "Rien ne serait visible : ce moment n'a ni nom ni description, et sa photo reste privée.",
     "error": "Impossible de changer qui peut le voir. Rien n'a changé, réessaie.",
     "failedTitle": "Impossible de changer qui peut le voir",
     "failedMessage": "Ton galet est enregistré. Réessaie maintenant, ou change-le plus tard depuis sa page.",
+    "failedKeptMessage": "Ton moment est gardé. Réessaie maintenant, ou change-le plus tard depuis sa page.",
+    "keptNotShared": "Ton moment est gardé, pour toi seulement. Tu peux changer qui le voit depuis sa page.",
+    "staysWithYou": "Ton moment est gardé, pour toi seulement. Aucune personne choisie n'est plus en connexion avec toi.",
+    "keptUnchecked": "Ton moment est gardé, mais on n'a pas pu vérifier qui le voit. Recharge l'app, puis regarde sur sa page.",
     "photoFailedTitle": "La photo est encore privée",
     "photoFailedMessage": "Ton moment est enregistré, mais sa photo n'a pas pu être partagée.",
     "tryAgain": "Réessayer",
@@ -1206,10 +1233,6 @@
       "done": "Terminé",
       "discard": "Abandonner",
       "step": {
-        "photoTitle": "Commence par une photo",
-        "photoSubtitle": "Ou passe et écris de mémoire.",
-        "whenTitle": "C'était quand ?",
-        "nameTitle": "Tu l'appelles comment ?",
         "valenceTitle": "Ça t'a fait quoi ?",
         "valenceSubtitle": "Quelle place ça a pris dans ta vie ?",
         "emotionTitle": "Tu as ressenti quoi ?",
@@ -1229,12 +1252,6 @@
         "blockedUploading": "La photo est encore en cours d'envoi.",
         "blockedFailed": "L'envoi de la photo a échoué. Réessaie ou retire-la."
       },
-      "when": {
-        "fromPhoto": "Récupéré de ta photo"
-      },
-      "name": {
-        "placeholder": "Donne-lui un nom"
-      },
       "success": {
         "karma": "+{count} karma",
         "quiet": "Merci d'avoir gardé ce moment. Si la journée est lourde, un soutien est à un geste.",
@@ -1250,11 +1267,20 @@
       "karmaAria": "{count} karma gagnés"
     },
     "capture": {
-      "aria": "Capturer un moment, une question à la fois",
-      "save": "Garder le moment",
-      "makePebbleNow": "En faire un galet maintenant",
-      "nameSubtitle": "Un nom, une photo, ou les deux.",
+      "aria": "Garder un moment",
+      "notKept": "Ton moment n'a pas été gardé. Enregistre-le à nouveau.",
+      "unchecked": "On n'a pas pu vérifier que ton moment a été gardé. Recharge l'app, puis regarde sur ton chemin.",
+      "newTitle": "Nouveau moment",
+      "startTitle": "Commence par une image",
+      "justWrite": "Juste écrire",
+      "momentTitle": "Ton moment",
       "nameLabel": "Nom",
+      "namePlaceholder": "Tu l'appelles comment ?",
+      "whenLabel": "Quand",
+      "fromPhoto": "d'après la photo",
+      "wordsLabel": "Quelques mots",
+      "wordsPlaceholder": "Qu'est-ce qui s'est passé ?",
+      "makePebbleNow": "En faire un galet maintenant",
       "closeTitle": "Tu gardes ce moment ?",
       "keepGoing": "Continuer l'édition",
       "charactersLeft": "{count, plural, one {# caractère restant} other {# caractères restants}}"
