@@ -6,14 +6,14 @@ import { ListItem } from "@/components/m3/ListItem"
 import { PebbleFramed } from "@/components/pebble/PebbleFramed"
 import { momentDisplayName, stoneLookOf } from "@/lib/data/moment-row"
 import { useFormatDate } from "@/lib/i18n"
-import type { CompletedMoment } from "@/lib/types"
+import type { Moment } from "@/lib/types"
 
 /**
- * A completed moment as an M3 list item (#1384, two-area spec D6), in a
- * soul's or a collection's detail: its stone, its name over its day and time,
- * a link to the pebble.
+ * A moment as an M3 list item (#1384, two-area spec D6), in a soul's or a
+ * collection's detail: its stone (blank while it is not a pebble), its name
+ * over its day and time, a link to its page.
  */
-export function PebbleListItem({ moment, action }: { moment: CompletedMoment; action?: ReactNode }) {
+export function PebbleListItem({ moment, action }: { moment: Moment; action?: ReactNode }) {
   const tMoment = useTranslations("moment")
   const formatDate = useFormatDate()
   const name = momentDisplayName(moment.name) ?? tMoment("untitled")

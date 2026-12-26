@@ -196,6 +196,7 @@ function moment(spec: Spec): Moment {
     cover: media,
     voice: null,
     sharing: ONLY_ME,
+    soul_ids: p ? p.souls.map((s) => `soul-${s}`) : [],
     created_at: happened,
     updated_at: happened,
     pebble: p

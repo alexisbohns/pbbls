@@ -23,6 +23,7 @@ function pebble(id: string, happened_at: string, soul_ids: string[]): Moment {
     cover: null,
     voice: null,
     sharing: null,
+    soul_ids,
     created_at: happened_at,
     updated_at: happened_at,
     pebble: {

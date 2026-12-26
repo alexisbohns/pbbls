@@ -76,7 +76,7 @@ export default function SoulDetailPage({
           <>
             <SoulDetailHeader
               soul={soul}
-              pebbleCount={relatedMoments.length}
+              momentCount={relatedMoments.length}
               marks={marks}
               onUpdateName={handleUpdateName}
               onUpdateGlyph={handleUpdateGlyph}

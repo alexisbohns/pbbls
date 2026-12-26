@@ -21,6 +21,7 @@ function makeMoment(
     cover: null,
     voice: null,
     sharing: null,
+    soul_ids: [],
     created_at: "2026-07-29T00:00:00Z",
     updated_at: "2026-07-29T00:00:00Z",
     ...moment,

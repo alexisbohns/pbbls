@@ -35,6 +35,7 @@ function momentFixture(overrides: Partial<Moment> & Pick<Moment, "id" | "happene
     cover: null,
     voice: null,
     sharing: null,
+    soul_ids: [],
     created_at: happened_at,
     updated_at: happened_at,
     pebble,

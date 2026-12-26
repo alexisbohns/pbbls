@@ -3,9 +3,8 @@
 import { useCallback, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
-import type { CompletedMoment, Mark, StoneLook } from "@/lib/types"
+import type { CompletedMoment, StoneLook } from "@/lib/types"
 import { useMoments } from "@/lib/data/useMoments"
-import { useSouls } from "@/lib/data/useSouls"
 import { useCollections } from "@/lib/data/useCollections"
 import { stoneLookOf } from "@/lib/data/moment-row"
 import { completePebblePayload } from "@/lib/data/moment-payloads"
@@ -14,11 +13,9 @@ import { usePebbleEnrichDraft } from "@/lib/hooks/usePebbleEnrichDraft"
 import { PebbleFramed } from "@/components/pebble/PebbleFramed"
 import { EmotionTile, DomainTile, CollectionTile } from "@/components/pebble/PebbleDetailTiles"
 import { PebbleEditToolbar } from "@/components/pebble/PebbleEditToolbar"
-import { PebbleEditSoulsGrid } from "@/components/pebble/PebbleEditSoulsGrid"
 import { SheetTrigger } from "@/components/ui/sheet"
 import { PickerSheet } from "@/components/ui/PickerSheet"
 import { ValenceGrid } from "@/components/record/ValenceIntensityGrid"
-import { SoulsSheet } from "@/components/record/SoulsSheet"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,7 +29,6 @@ import {
 
 type PebbleEnrichProps = {
   moment: CompletedMoment
-  marks: Mark[]
 }
 
 function FormSection({ title, children }: { title: string; children: ReactNode }) {
@@ -45,15 +41,15 @@ function FormSection({ title, children }: { title: string; children: ReactNode }
 }
 
 /**
- * Edit pebble (R5): valence, emotion, domain, souls and collection,
- * saved through one `complete_pebble` that always sends every key. Ported from
- * iOS `EditPebbleSheet`. What the edit earned shows in the karma pill
- * (`pebble_enriched`), then achievements are checked once.
+ * Edit pebble (R5): valence, emotion, domain and collection, saved through one
+ * `complete_pebble` that always sends every key (never the people, #1871).
+ * Ported from iOS `EditPebbleSheet`. What the edit earned shows in the karma
+ * pill (`pebble_enriched`), then achievements are checked once.
  *
  * Domain and collection are single-select, but an untouched legacy multi-set
  * goes back verbatim (PD-W11).
  */
-export function PebbleEnrich({ moment, marks }: PebbleEnrichProps) {
+export function PebbleEnrich({ moment }: PebbleEnrichProps) {
   const t = useTranslations("moment.editPebble")
   const tEdit = useTranslations("pebble.edit")
   const tPebble = useTranslations("pebble")
@@ -61,14 +57,12 @@ export function PebbleEnrich({ moment, marks }: PebbleEnrichProps) {
   const tValencePicker = useTranslations("record.valencePicker")
   const router = useRouter()
   const { completePebble } = useMoments()
-  const { souls, addSoul } = useSouls()
   const { collections } = useCollections()
 
   const form = usePebbleEnrichDraft(moment.pebble)
   const { draft } = form
 
   const [valenceOpen, setValenceOpen] = useState(false)
-  const [soulsOpen, setSoulsOpen] = useState(false)
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -100,14 +94,6 @@ export function PebbleEnrich({ moment, marks }: PebbleEnrichProps) {
       setSaving(false)
     }
   }, [canSave, moment.id, draft, completePebble, router, readPage, tErrors])
-
-  const handleAddSoul = useCallback(
-    async (name: string) => {
-      const soul = await addSoul({ name })
-      form.addSoul(soul.id)
-    },
-    [addSoul, form],
-  )
 
   // The stone reflects the staged look; its glyph is the server's and follows
   // a domain or collection change once saved.
@@ -162,16 +148,6 @@ export function PebbleEnrich({ moment, marks }: PebbleEnrichProps) {
         </div>
       </FormSection>
 
-      <FormSection title={t("souls")}>
-        <PebbleEditSoulsGrid
-          soulIds={draft.soulIds}
-          souls={souls}
-          marks={marks}
-          onAddRequest={() => setSoulsOpen(true)}
-          onRemove={form.toggleSoul}
-        />
-      </FormSection>
-
       <FormSection title={t("optional")}>
         <CollectionTile
           editing
@@ -191,16 +167,6 @@ export function PebbleEnrich({ moment, marks }: PebbleEnrichProps) {
           {saveError}
         </p>
       )}
-
-      <SoulsSheet
-        open={soulsOpen}
-        onOpenChange={setSoulsOpen}
-        selectedIds={draft.soulIds}
-        onToggle={form.toggleSoul}
-        souls={souls}
-        marks={marks}
-        onAddSoul={handleAddSoul}
-      />
 
       <AlertDialog open={confirmDiscardOpen} onOpenChange={setConfirmDiscardOpen}>
         <AlertDialogContent size="sm">

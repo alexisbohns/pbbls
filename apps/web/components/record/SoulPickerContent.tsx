@@ -60,10 +60,9 @@ function SoulOption({ soul, mark, selected, muted, onSelect }: {
  * The searchable soul grid, with the selected chips above it and the
  * create-from-the-query row below.
  *
- * Multi-select throughout: a tap toggles and never commits the step, because
- * dropping multi-soul tagging to make every step of the flow uniform would be a
- * real capability loss against the composer. Presentation only — `SoulsSheet`
- * wraps it with a Done affordance, the flow step with its Skip / Done button.
+ * Multi-select throughout: a tap toggles and never commits. Presentation only —
+ * `PeopleSheet` wraps it with a Done affordance. An `onAddSoul` that rejects
+ * keeps the typed name.
  */
 export function SoulPickerContent({
   souls,
@@ -89,7 +88,12 @@ export function SoulPickerContent({
   const handleAdd = async () => {
     const trimmed = query.trim()
     if (!trimmed) return
-    await onAddSoul(trimmed)
+    try {
+      await onAddSoul(trimmed)
+    } catch (err) {
+      console.warn("[soul-picker] adding a soul failed", err)
+      return
+    }
     setQuery("")
   }
 
@@ -147,7 +151,7 @@ export function SoulPickerContent({
         <button
           type="button"
           onClick={() => void handleAdd()}
-          className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground"
+          className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground"
         >
           <PlusCircle className={cn(PBBLS_ICON_SIZE.inline, "shrink-0")} />
           {t("addNew", { name: query.trim() })}

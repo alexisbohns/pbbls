@@ -65,7 +65,8 @@ export function PickerSheet({
             aria-label={closeLabel}
             variant="ghost"
             size="icon-sm"
-            className="absolute right-0 top-0"
+            // 44 px of hit area around the 28 px button, inside its 1 px border.
+            className="absolute right-0 top-0 after:absolute after:-inset-[9px]"
           >
             <X aria-hidden />
           </SheetClose>

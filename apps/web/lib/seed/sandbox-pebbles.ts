@@ -115,6 +115,7 @@ function build(specs: Spec[], scenario: string): CompletedMoment[] {
       cover: null,
       voice: null,
       sharing: ONLY_ME,
+      soul_ids: spec.souls ?? [],
       created_at: iso,
       updated_at: iso,
       pebble: {

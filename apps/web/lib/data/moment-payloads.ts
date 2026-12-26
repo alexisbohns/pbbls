@@ -29,7 +29,6 @@ export type CompletePebblePayload = {
   intensity: Intensity
   positiveness: Positiveness
   domain_ids: string[]
-  soul_ids: string[]
   collection_ids: string[]
 }
 
@@ -38,6 +37,8 @@ export type CompletePebblePayload = {
  * `lib/record/complete.ts`). `domainIds` and `collectionIds` are arrays only so
  * Edit pebble can carry an untouched legacy multi-set back; Complete holds at
  * most one of each. `valenceConfirmed` is set by a valence pick or Continue.
+ * People are not part of a pebble (#1871): `pendingSoulIds` are those an older
+ * draft still holds, saved on the moment by `set_moment_souls`, never here.
  */
 export type CompleteDraft = {
   intensity: Intensity
@@ -45,7 +46,7 @@ export type CompleteDraft = {
   valenceConfirmed: boolean
   emotionId: string | null
   domainIds: string[]
-  soulIds: string[]
+  pendingSoulIds: string[]
   collectionIds: string[]
 }
 
@@ -95,7 +96,7 @@ export function removeVoicePayload(momentId: string): SaveMomentPayload {
   return { id: momentId.toLowerCase(), remove_voice: true }
 }
 
-/** Null unless the draft is complete. Every key is always sent (R13). */
+/** Null unless the draft is complete. Every key is always sent (R13); never the people (#1871). */
 export function completePebblePayload(momentId: string, draft: CompleteDraft): CompletePebblePayload | null {
   if (!draft.valenceConfirmed || draft.emotionId === null || draft.domainIds.length === 0) return null
   return {
@@ -104,7 +105,6 @@ export function completePebblePayload(momentId: string, draft: CompleteDraft): C
     intensity: draft.intensity,
     positiveness: draft.positiveness,
     domain_ids: draft.domainIds.map((id) => id.toLowerCase()),
-    soul_ids: draft.soulIds.map((id) => id.toLowerCase()),
     collection_ids: draft.collectionIds.map((id) => id.toLowerCase()),
   }
 }

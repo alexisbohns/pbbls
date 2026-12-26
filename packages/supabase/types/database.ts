@@ -967,6 +967,46 @@ export type Database = {
           },
         ]
       }
+      moment_souls: {
+        Row: {
+          created_at: string
+          moment_id: string
+          soul_id: string
+        }
+        Insert: {
+          created_at?: string
+          moment_id: string
+          soul_id: string
+        }
+        Update: {
+          created_at?: string
+          moment_id?: string
+          soul_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "moment_souls_moment_id_fkey"
+            columns: ["moment_id"]
+            isOneToOne: false
+            referencedRelation: "moments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "moment_souls_moment_id_fkey"
+            columns: ["moment_id"]
+            isOneToOne: false
+            referencedRelation: "v_moments_full"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "moment_souls_soul_id_fkey"
+            columns: ["soul_id"]
+            isOneToOne: false
+            referencedRelation: "souls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       moments: {
         Row: {
           audience: string
@@ -1406,6 +1446,7 @@ export type Database = {
       }
       souls: {
         Row: {
+          connection_id: string | null
           created_at: string
           glyph_id: string
           id: string
@@ -1414,6 +1455,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          connection_id?: string | null
           created_at?: string
           glyph_id?: string
           id?: string
@@ -1422,6 +1464,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          connection_id?: string | null
           created_at?: string
           glyph_id?: string
           id?: string
@@ -1430,6 +1473,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "souls_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "connections"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "souls_glyph_id_fkey"
             columns: ["glyph_id"]
@@ -1795,6 +1845,7 @@ export type Database = {
           pebble: Json | null
           photos_shared: boolean | null
           snaps: Json | null
+          souls: Json | null
           updated_at: string | null
           user_id: string | null
           voice: Json | null
@@ -1811,6 +1862,7 @@ export type Database = {
           pebble?: never
           photos_shared?: boolean | null
           snaps?: never
+          souls?: never
           updated_at?: string | null
           user_id?: string | null
           voice?: never
@@ -1827,6 +1879,7 @@ export type Database = {
           pebble?: never
           photos_shared?: boolean | null
           snaps?: never
+          souls?: never
           updated_at?: string | null
           user_id?: string | null
           voice?: never
@@ -2310,6 +2363,10 @@ export type Database = {
       }
       home_wraps: { Args: { p_tz: string }; Returns: Json }
       is_admin: { Args: { p_user_id: string }; Returns: boolean }
+      link_soul: {
+        Args: { p_connection_id: string; p_soul_id: string }
+        Returns: undefined
+      }
       list_orphan_snap_files: {
         Args: { p_min_age_seconds?: number; p_owner?: string }
         Returns: {
@@ -2455,9 +2512,17 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_moment_souls: {
+        Args: { p_moment_id: string; p_soul_ids: string[] }
+        Returns: undefined
+      }
       shared_link_photo_path: {
         Args: { p_moment_id: string; p_photo_id: string }
         Returns: string
+      }
+      sharing_suggestions: {
+        Args: { p_limit?: number; p_moment_id?: string }
+        Returns: string[]
       }
       spend_karma: {
         Args: { p_amount: number; p_reason: string; p_ref_id?: string }

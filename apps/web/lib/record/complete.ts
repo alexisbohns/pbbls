@@ -26,7 +26,7 @@ export type CompleteFlowAction =
   | { type: "selectValence"; intensity: Intensity; positiveness: Positiveness }
   | { type: "selectEmotion"; id: string }
   | { type: "selectDomain"; id: string }
-  | { type: "toggleSoul"; id: string }
+  | { type: "peopleSaved" }
   | { type: "selectCollection"; id: string | null }
   | { type: "hydrate"; draft: CompleteDraft }
   | { type: "completed" }
@@ -43,7 +43,7 @@ export function completeDefaults(): CompleteDraft {
     valenceConfirmed: false,
     emotionId: null,
     domainIds: [],
-    soulIds: [],
+    pendingSoulIds: [],
     collectionIds: [],
   }
 }
@@ -54,7 +54,7 @@ export function initialCompleteState(draft?: CompleteDraft): CompleteFlowState {
 
 /** Steps the user may pass without answering. */
 export function isCompleteOptionalStep(step: CompleteStep): boolean {
-  return step === "souls" || step === "collection"
+  return step === "collection"
 }
 
 /**
@@ -72,8 +72,6 @@ export function hasCompleteAnswer(step: CompleteStep, draft: CompleteDraft): boo
       return draft.emotionId !== null
     case "domain":
       return draft.domainIds.length > 0
-    case "souls":
-      return draft.soulIds.length > 0
     case "collection":
       return draft.collectionIds.length > 0
   }
@@ -158,13 +156,9 @@ export function completeFlowReducer(
     case "selectDomain":
       return commitAndAdvance(state, { ...state.draft, domainIds: [action.id] })
 
-    // Multi-select: a toggle never advances, the Skip / Done button does.
-    case "toggleSoul": {
-      const soulIds = state.draft.soulIds.includes(action.id)
-        ? state.draft.soulIds.filter((id) => id !== action.id)
-        : [...state.draft.soulIds, action.id]
-      return { ...state, draft: { ...state.draft, soulIds } }
-    }
+    // The moment holds them now: nothing left for the draft to keep.
+    case "peopleSaved":
+      return { ...state, draft: { ...state.draft, pendingSoulIds: [] } }
 
     // Zero or one collection (R13, PD-W11): a pick commits and advances, and
     // `null` is the "None" row.
