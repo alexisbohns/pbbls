@@ -34,12 +34,14 @@ export const PANES_QUERY = "(width >= 1024px)"
 /**
  * Whether a detail is open, from the `@detail` slot's segments
  * (`useSelectedLayoutSegments("detail")`). The details live in the slot's
- * `(pane)` group and its null pages do not, so the first segment says it.
+ * `(pane)` group and its null pages do not, so that group says it, wherever it
+ * sits: Next 16.5 put a `(__SLOT__)` group of its own before it, and reading
+ * the first segment then opened no detail below 1024 px.
  * Never `useSelectedLayoutSegment("detail")`: for a slot, Next gives its last
  * segment ("settings", a pebble's id), so no detail ever opened below 1024 px.
  */
 export function isDetailOpen(slotSegments: readonly string[] | null): boolean {
-  return slotSegments?.[0] === "(pane)"
+  return slotSegments?.includes("(pane)") ?? false
 }
 
 /** The tab roots, from the navigation's own items. */
