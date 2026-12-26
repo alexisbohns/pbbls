@@ -214,9 +214,17 @@ export async function shareAgain(
   return "shared"
 }
 
-/** What to say of a save that failed with no page left: a lost answer may hide a kept moment. */
-export function unsavedNotice(err: unknown): "notKept" | "unchecked" {
-  return isRefusal(err) ? "notKept" : "unchecked"
+/**
+ * What to say of a save that failed with no page left: a lost answer, now or on
+ * an earlier press, may hide a kept moment.
+ */
+export function unsavedNotice(err: unknown, lostBefore: boolean): "notKept" | "unchecked" {
+  return !lostBefore && isRefusal(err) ? "notKept" : "unchecked"
+}
+
+/** A later failure does not prove an earlier share, whose answer was lost, never landed. */
+export function afterLostAnswer(lostBefore: boolean, failure: ShareFailure): ShareFailure {
+  return lostBefore ? "unconfirmed" : failure
 }
 
 /** Where a kept moment leads. `leaveTo` is where the person was going when asked to keep it. */

@@ -12,7 +12,9 @@ const MOMENT = "daa2a992-16d1-459a-90d0-e3d42fb863a9"
 const LEA = "57d15e67-afef-43f7-b467-e823aa2e8084"
 const ROW = `{"id":"${MOMENT}","name":"Coffee","happened_at":"2026-10-12T08:30:00+00:00","snaps":[],"pebble":null,"audience":"connections","audience_connection_ids":[],"photos_shared":false}`
 
-function providerAnswering(answer: (url: string) => { status: number; body: string }) {
+type Answer = { status: number; body: string }
+
+function providerAnswering(answer: (url: string) => Answer | Promise<Answer>) {
   const seen: Seen[] = []
   const client = createClient("http://localhost:54321", "anon-key", {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -20,7 +22,7 @@ function providerAnswering(answer: (url: string) => { status: number; body: stri
       fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = decodeURIComponent(String(input))
         seen.push({ url, body: typeof init?.body === "string" ? JSON.parse(init.body) : null })
-        const { status, body } = answer(url)
+        const { status, body } = await answer(url)
         return new Response(status === 204 ? null : body, { status, headers: { "Content-Type": "application/json" } })
       },
     },
@@ -73,14 +75,14 @@ describe("who sees a moment", () => {
   })
 
   // fetch throwing is a lost answer: supabase-js reports it with no server code.
-  const lostAnswer = (read: () => { status: number; body: string }) =>
+  const lostAnswer = (read: () => Answer | Promise<Answer>) =>
     providerAnswering((url) => {
       if (url.includes("/rpc/")) throw new TypeError("fetch failed")
       return url.includes("eq.") && url.includes("select=id,audience,") ? read() : loadThen({ status: 204, body: "" })(url)
     })
   const reading = (audience: string) => () => ({ status: 200, body: `[${ROW.replace('"connections"', `"${audience}"`)}]` })
 
-  async function shareWith(read: () => { status: number; body: string }) {
+  async function shareWith(read: () => Answer | Promise<Answer>) {
     vi.spyOn(console, "error").mockImplementation(() => {})
     const { provider, seen } = lostAnswer(read)
     await provider.loadFromSupabase()
@@ -106,9 +108,9 @@ describe("who sees a moment", () => {
     expect(provider.getStore().moments[0].sharing).toEqual(momentSharing("public"))
   })
 
-  it("fails when the answer was lost and the share did not go through", async () => {
+  it("stays unsure when the read shows another sharing: the write may still land", async () => {
     const { provider, result } = await shareWith(reading("secret"))
-    expect(shareFailureOf(result)).toBe("failed")
+    expect(shareFailureOf(result)).toBe("unconfirmed")
     expect(provider.getStore().moments[0].sharing).toEqual(momentSharing("secret"))
   })
 
@@ -118,6 +120,18 @@ describe("who sees a moment", () => {
     expect(shareFailureOf(result)).toBe("unconfirmed")
     expect(momentErrorKey(result)).toBe("generic")
     expect(provider.getStore().moments[0].sharing).toEqual(momentSharing("connections"))
+  })
+
+  it("stops waiting for the read after 10 seconds, and stays unsure", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    const { provider } = lostAnswer(() => new Promise<Answer>(() => {}))
+    await provider.loadFromSupabase()
+    vi.useFakeTimers()
+    const result = provider.setMomentAudience(MOMENT, momentSharing("public")).catch((e: unknown) => e)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(shareFailureOf(await result)).toBe("unconfirmed")
+    vi.useRealTimers()
   })
 
   it("reads one moment's audience afresh", async () => {

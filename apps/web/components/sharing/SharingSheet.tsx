@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Loader2 } from "lucide-react"
 import { Lock } from "@pbbls/icons"
 import { useTranslations } from "next-intl"
@@ -46,6 +46,7 @@ function SharingForm({ moment, saving, setSaving, onSaved }: SharingFormProps) {
   const tErrors = useTranslations("moment.errors")
   const controls = useSharingChoice(moment)
   const [error, setError] = useState<string | null>(null)
+  const lostAnswer = useRef(false)
 
   const handleSave = async () => {
     setSaving(true)
@@ -57,7 +58,8 @@ function SharingForm({ moment, saving, setSaving, onSaved }: SharingFormProps) {
       console.error("[sharing] save failed", err)
       const key = momentErrorKey(err)
       // A lost answer may hide a change that went through: "nothing changed" would be a guess.
-      if (shareFailureOf(err) === "unconfirmed") setError(t("keptUnchecked"))
+      lostAnswer.current ||= shareFailureOf(err) === "unconfirmed"
+      if (lostAnswer.current) setError(t("keptUnchecked"))
       else setError(key === "generic" ? t("error") : tErrors(key))
     } finally {
       setSaving(false)

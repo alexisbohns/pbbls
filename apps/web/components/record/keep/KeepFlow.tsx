@@ -26,6 +26,7 @@ import { useRetiredComposerDraftCleanup } from "@/lib/hooks/useRetiredComposerDr
 import {
   KEEP_STEPS,
   afterKeepHref,
+  afterLostAnswer,
   hasAnythingToKeep,
   initialKeepState,
   keepContent,
@@ -76,6 +77,9 @@ export function KeepFlow({ start }: { start: KeepStep }) {
   const [leaveTo, setLeaveTo] = useState<string | null>(null)
   const [unshared, setUnshared] = useState<Unshared | null>(null)
   const [retrying, setRetrying] = useState(false)
+  // Once an answer is lost, no later refusal proves what was written.
+  const lostSaveRef = useRef(false)
+  const lostShareRef = useRef(false)
   // Two presses in the same tick come before the buttons lock: one runs.
   const [once] = useState(() => singleFlight((job: () => Promise<void>) => job()))
 
@@ -156,8 +160,10 @@ export function KeepFlow({ start }: { start: KeepStep }) {
       } catch (err) {
         // The upload stays for the retry, and the error lives on the moment page.
         console.error("[record] save_moment failed", err)
+        const notice = unsavedNotice(err, lostSaveRef.current)
+        lostSaveRef.current = notice === "unchecked"
         if (!mountedRef.current) {
-          toast.error(t(unsavedNotice(err)))
+          toast.error(t(notice))
           return
         }
         dispatch({ type: "goTo", step: "moment" })
@@ -165,6 +171,7 @@ export function KeepFlow({ start }: { start: KeepStep }) {
         setSaving(null)
         return
       }
+      lostShareRef.current = kept.failure === "unconfirmed"
       // `saving` stays set while the page leaves, so nothing can be pressed twice.
       if (!mountedRef.current) {
         if (kept.failure) tellNotShared(kept.failure)
@@ -180,11 +187,13 @@ export function KeepFlow({ start }: { start: KeepStep }) {
       setRetrying(true)
       const outcome = await shareAgain(controls.sharing.level, () => controls.save(id))
       if (outcome !== "shared" && outcome !== "onlyMe") {
+        const failure = afterLostAnswer(lostShareRef.current, outcome)
+        lostShareRef.current = failure === "unconfirmed"
         if (!mountedRef.current) {
-          tellNotShared(outcome)
+          tellNotShared(failure)
           return
         }
-        setUnshared({ id, href, then, failure: outcome })
+        setUnshared({ id, href, then, failure })
         setRetrying(false)
         return
       }

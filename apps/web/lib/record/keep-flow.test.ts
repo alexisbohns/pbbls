@@ -5,6 +5,7 @@ import type { PebbleSnap } from "@/lib/types"
 import {
   KEEP_STEPS,
   afterKeepHref,
+  afterLostAnswer,
   canKeep,
   hasAnythingToKeep,
   initialKeepState,
@@ -392,11 +393,25 @@ describe("shareAgain", () => {
 })
 
 describe("unsavedNotice", () => {
+  const refused = new MomentWriteError("save_moment", { message: "moment_empty", code: "P0001" })
+
   it("says not kept only when the server refused", () => {
-    expect(unsavedNotice(new MomentWriteError("save_moment", { message: "moment_empty", code: "P0001" }))).toBe("notKept")
-    expect(unsavedNotice(new MomentWriteError("save_moment", { message: "TypeError: fetch failed", code: "" }))).toBe(
+    expect(unsavedNotice(refused, false)).toBe("notKept")
+    expect(unsavedNotice(new MomentWriteError("save_moment", { message: "TypeError: fetch failed", code: "" }), false)).toBe(
       "unchecked",
     )
-    expect(unsavedNotice(new Error("offline"))).toBe("unchecked")
+    expect(unsavedNotice(new Error("offline"), false)).toBe("unchecked")
+  })
+
+  it("stays unsure after a lost answer, whatever the retry is told", () => {
+    expect(unsavedNotice(refused, true)).toBe("unchecked")
+  })
+})
+
+describe("afterLostAnswer", () => {
+  it("keeps a later refusal from proving an earlier share was lost", () => {
+    expect(afterLostAnswer(false, "refused")).toBe("refused")
+    expect(afterLostAnswer(true, "refused")).toBe("unconfirmed")
+    expect(afterLostAnswer(true, "failed")).toBe("unconfirmed")
   })
 })

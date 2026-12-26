@@ -47,10 +47,13 @@ export class MomentWriteError extends Error {
   }
 }
 
-/** The answer to `set_moment_audience` was lost and the sharing could not be read back: it may have gone through. */
+/**
+ * The answer to `set_moment_audience` was lost and reading back did not show the
+ * wanted sharing: it may have gone through, or still do so.
+ */
 export class SharingUnconfirmedError extends MomentWriteError {
   constructor() {
-    super("set_moment_audience", { message: "answer lost, sharing unreadable" })
+    super("set_moment_audience", { message: "answer lost, sharing unconfirmed" })
     this.name = "SharingUnconfirmedError"
   }
 }
@@ -60,6 +63,7 @@ export function isRefusal(err: unknown): boolean {
   return err instanceof MomentWriteError && Boolean(err.code)
 }
 
+/** `failed` means nothing was sent. */
 export type ShareFailure = "refused" | "failed" | "unconfirmed"
 
 export function shareFailureOf(err: unknown): ShareFailure {

@@ -686,13 +686,14 @@ export class SupabaseProvider implements DataProvider {
       const failure = new MomentWriteError("set_moment_audience", error)
       if (isRefusal(failure)) throw failure
       // The answer was lost: the share may have gone through, so ask what is there now.
-      const now = await this.readMomentSharing(momentId).catch((err: unknown) => {
+      const now = await withTimeout(this.readMomentSharing(momentId), 10000, "read sharing back").catch((err: unknown) => {
         console.warn("[moments] could not read the sharing back", err)
         return null
       })
       if (!now) throw new SharingUnconfirmedError()
       this.patchMomentSharing(momentId, now)
-      if (!sameSharing(now, sharing)) throw failure
+      // Anything else there is no proof of a no: the write may still land.
+      if (!sameSharing(now, sharing)) throw new SharingUnconfirmedError()
       return
     }
     this.patchMomentSharing(momentId, sharing)

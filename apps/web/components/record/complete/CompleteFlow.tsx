@@ -12,7 +12,7 @@ import { useSouls } from "@/lib/data/useSouls"
 import { useCollections } from "@/lib/data/useCollections"
 import { mergePeople } from "@/lib/data/moment-people"
 import { completePebblePayload } from "@/lib/data/moment-payloads"
-import { momentErrorKey } from "@/lib/data/moment-write-error"
+import { momentErrorKey, shareFailureOf } from "@/lib/data/moment-write-error"
 import { useCompleteAutosave } from "@/lib/hooks/useCompleteAutosave"
 import { useRecordFlowHistory } from "@/lib/hooks/useRecordFlowHistory"
 import { draftFromSnapshot, type CompleteDraftSnapshot } from "@/lib/record/complete-draft-store"
@@ -78,6 +78,8 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [completion, setCompletion] = useState<Completion | null>(null)
   const [shareFailure, setShareFailure] = useState<"idle" | "failed" | "retrying">("idle")
+  /** The pebble may be shared: the dialog must not say nothing changed. */
+  const [shareUnchecked, setShareUnchecked] = useState(false)
   const sharing = useSharingChoice(moment)
 
   const alreadyCompleted = !loading && moment?.pebble != null && completion === null && !submitting
@@ -182,6 +184,8 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
       setShareFailure("idle")
     } catch (err) {
       console.error("[complete-flow] set_moment_audience failed", err)
+      // Kept across retries: a later failure does not prove the first write was lost.
+      setShareUnchecked((unchecked) => unchecked || shareFailureOf(err) === "unconfirmed")
       setShareFailure("failed")
     }
   }
@@ -312,8 +316,8 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
 
       <SharingFailedDialog
         open={shareFailure !== "idle"}
-        title={tSharing("failedTitle")}
-        message={tSharing("failedMessage")}
+        title={tSharing(shareUnchecked ? "title" : "failedTitle")}
+        message={tSharing(shareUnchecked ? "keptUnchecked" : "failedMessage")}
         retrying={shareFailure === "retrying"}
         onRetry={handleRetryShare}
         onSkip={() => setShareFailure("idle")}
