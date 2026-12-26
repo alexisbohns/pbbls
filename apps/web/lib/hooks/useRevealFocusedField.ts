@@ -18,7 +18,7 @@ export function useRevealFocusedField(keyboardOpen: boolean) {
       const field = document.activeElement
       const viewport = window.visualViewport
       if (!field || field === document.body || !viewport) return
-      const hidden = hiddenAbove(field.getBoundingClientRect().top, viewport.offsetTop)
+      const hidden = hiddenAbove(field.getBoundingClientRect(), viewport)
       if (hidden > 0) window.scrollBy(0, -hidden)
     }, SETTLED_MS)
     return () => clearTimeout(timer)
