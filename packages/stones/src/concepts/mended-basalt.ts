@@ -48,11 +48,11 @@ float edgeOf(vec2 p,float d){float tiny=1.-smoothstep(46.,66.,uPx);
  return d;}`
 
 const BAKE = `
-float facetH(vec2 p){float m=9.;for(int i=17;i<26;i++){vec4 F=uData[i];if(F.z>5.)continue;float t=(F.z-dot(F.xy,p))*F.w+.06;m=min(m,t);}return m;}
+float facetH(vec2 p){float m=9.;for(int i=17+uFrom;i<26;i++){vec4 F=uData[i];if(F.z>5.)continue;float t=(F.z-dot(F.xy,p))*F.w+.06;m=min(m,t);}return m;}
 vec3 fracAt(vec2 p){ // distance, position along, side
  float m=9.,t=0.,sd=1.;if(uData[16].x<=0.)return vec3(9.,0.,1.);
  vec2 q=p+((vec2(noise(p*13.+uSeed),noise(p*13.+uSeed+5.))-.5)*.040+(vec2(noise(p*37.),noise(p*37.+3.))-.5)*.014)*(1.-tinyF());
- for(int i=0;i<11;i++){vec4 A=uData[26+i/2],B=uData[26+(i+1)/2];vec2 a=(i%2==0)?A.xy:A.zw,b=((i+1)%2==0)?B.xy:B.zw;
+ for(int i=uFrom;i<11;i++){vec4 A=uData[26+i/2],B=uData[26+(i+1)/2];vec2 a=(i%2==0)?A.xy:A.zw,b=((i+1)%2==0)?B.xy:B.zw;
   vec2 v=b-a,w=q-a;float k=clamp(dot(w,v)/(dot(v,v)+1e-6),0.,1.);float d=length(w-v*k);if(d<m){m=d;t=(float(i)+k)/11.;sd=sign(v.x*w.y-v.y*w.x);}}
  return vec3(m,t,sd);}
 // signed distance into the filled wound (+ inside) for two or three feelings
@@ -70,7 +70,7 @@ void bubbles(vec2 p,float f,float keep,float rmin,float rmax,float calm,inout fl
 // a row of crystals of very uneven sizes, rooted on a lip (t=0) and pointing inward. s runs along the lip.
 void teeth(float s,float t,float freq,float len,float seed,inout float best,inout vec3 info){
  float x=s*freq+(noise(vec2(s*freq*.8,seed))-.5)*.8;float i=floor(x);
- for(int j=-1;j<=1;j++){float id=i+float(j);float r1=h11(id*7.13+seed),r2=h11(id*3.71+seed*1.7),r3=h11(id*5.33+seed*.3+2.);
+ for(int j=-1+uFrom;j<=1;j++){float id=i+float(j);float r1=h11(id*7.13+seed),r2=h11(id*3.71+seed*1.7),r3=h11(id*5.33+seed*.3+2.);
   float hw=(.24+.95*r2*r2)/freq,L=len*(.30+1.20*r3*r3);
   float c=(x-id-.15-.7*r1)/freq-(r1-.5)*.9*t;
   float side=hw-abs(c),tip=(L-t)*.80-abs(c)*.45;
@@ -207,7 +207,7 @@ void bake(vec2 p,float d,float dome,inout Bake b){
    cutm=max(cutm,in_*shad*.8);}
   lip=max(lip,exp(-sq((wd+.012)/.010))*(1.-shad)*.20*(1.-tiny));}
  // ── third feeling: one or two crystals rooted in the lining ──
- if(uEmo>2){for(int i=11;i<13;i++){vec4 C=uData[i];if(C.z>5.)continue;vec2 dir=vec2(cos(C.w),sin(C.w));vec2 q=p-C.xy;float L=C.z;
+ if(uEmo>2){for(int i=11+uFrom;i<13;i++){vec4 C=uData[i];if(C.z>5.)continue;vec2 dir=vec2(cos(C.w),sin(C.w));vec2 q=p-C.xy;float L=C.z;
    float al=dot(q,dir),c=dot(q,vec2(-dir.y,dir.x))+((noise(p*14.+uSeed)-.5)*.012+(noise(p*44.+uSeed)-.5)*.006)*(1.-tiny);
    float w=L*mix(.25,.34,tiny)*(1.-.10*sat(al/L));
    float side=w-abs(c),tip=(L-al)*.78-abs(c)*.50+(c>0.?.012:-.008),root=al+.03+(noise(p*26.+uSeed)-.5)*.09*(1.-tiny);
@@ -224,7 +224,7 @@ void bake(vec2 p,float d,float dome,inout Bake b){
      col*=1.+.65*exp(-sq((c-w*.34)/.005))*step(.0,tip-.012)*(1.-tiny)+.45*exp(-sq((tip-side)/.006))*(1.-tiny);col*=1.-.45*exp(-sq((c+w*.30)/.005))*step(.0,tip-.012)*(1.-tiny);
      col=mix(col,a,smoothstep(L*.22,-.02,al)*.45*(1.-tiny));col*=1.+(noise(p*70.+uSeed+9.)-.5)*.22*(1.-tiny);a=mix(a,col,cr);rough=mix(rough,.66,cr);lath=mix(lath,.2+.3*step(face,.1),cr);gold*=1.-cr;cutm*=1.-cr*.7;lip*=1.-cr;}}}}
  // ── the cut: two bare walls, a flat floor, the leaf on the floor only ──
- float e0=9.;for(int i=1;i<9;i++){e0=min(e0,min(length(p-uData[i].xy),length(p-uData[i].zw)));}
+ float e0=9.;for(int i=1+uFrom;i<9;i++){e0=min(e0,min(length(p-uData[i].xy),length(p-uData[i].zw)));}
  float W=uGw*mix(1.62,1.08,D)*mix(.52,1.,smoothstep(0.,.15-.07*D,e0));
  W=mix(W,uGw*mix(1.75,1.22,D),sm);
  W*=1.+.16*(noise(vec2(g.y*mix(17.,31.,D),uSeed))-.5)*(1.-sm);
@@ -257,7 +257,7 @@ void bake(vec2 p,float d,float dome,inout Bake b){
  b.m=vec3(gold,cutm,lip>.04?lip:-lath*(1.-sat(gold)));}`
 
 const LIGHT = `
-float cutShadow(vec2 p,float h,vec3 L){vec2 dir=L.xy/max(L.z,.15);float o=0.;for(int i=1;i<=4;i++){float t=.060*float(i)/4.-.007;o=max(o,(H(p+dir*t)-(h+t)-.0010)/(t+.005));}return 1.-sat(o*3.0);}
+float cutShadow(vec2 p,float h,vec3 L){vec2 dir=L.xy/max(L.z,.15);float o=0.;for(int i=1+uFrom;i<=4;i++){float t=.060*float(i)/4.-.007;o=max(o,(H(p+dir*t)-(h+t)-.0010)/(t+.005));}return 1.-sat(o*3.0);}
 vec3 light(Surf s){vec3 L=keyDir(),N=s.n,V=s.v;float tiny=tinyF(),sm=max(smallness(),tiny);
  Pbr q=pbrDefaults();q.shadow=0.;q.envGain=.32;q.f0=.035;vec3 c=pbr(s,q);
  float lam=dot(N,L);c*=mix(.62,1.15,smoothstep(.16,.95,lam));

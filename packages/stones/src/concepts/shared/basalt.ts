@@ -270,7 +270,7 @@ export function basaltData(input: LayoutInput): Vec4[] {
 }
 
 export const BASALT_COMMON = `
-float endDist(vec2 p){float m=9.;for(int i=1;i<32;i++){if(i>=uDataN)break;m=min(m,min(length(p-uData[i].xy),length(p-uData[i].zw)));}return m;}
+float endDist(vec2 p){float m=9.;for(int i=1+uFrom;i<32;i++){if(i>=uDataN)break;m=min(m,min(length(p-uData[i].xy),length(p-uData[i].zw)));}return m;}
 float dens(){return uData[0].x;}
 float smallness(){return 1.-smoothstep(56.,120.,uPx);}
 

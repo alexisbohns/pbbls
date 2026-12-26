@@ -142,7 +142,7 @@ void girdle(inout vec3 c,Surf s){
 `
 
 const GILD = `
-float endDist(vec2 p){float m=9.;for(int i=1;i<32;i++){if(i>=uDataN)break;m=min(m,min(length(p-uData[i].xy),length(p-uData[i].zw)));}return m;}
+float endDist(vec2 p){float m=9.;for(int i=1+uFrom;i<32;i++){if(i>=uDataN)break;m=min(m,min(length(p-uData[i].xy),length(p-uData[i].zw)));}return m;}
 void gildCut(inout vec3 c,Surf s){
  if(uGlyph<.5||s.g.x>uGw*3.4)return;
  float sm=smallness();vec2 p=s.p;vec3 L=keyDir();vec2 Ld=normalize(L.xy);
@@ -210,7 +210,7 @@ vec3 starLight(vec2 p,vec2 jit,float wide){
  q+=jit*mix(.30,1.,smoothstep(.03,.30,r));
  float top=uGbox.y+uGbox.w;
  float best=0.,W=0.,two=0.,far=0.;
- for(int i=0;i<6;i++){float fi=float(i),a=a0+fi*1.0472;vec2 d=vec2(cos(a),sin(a));
+ for(int i=uFrom;i<6;i++){float fi=float(i),a=a0+fi*1.0472;vec2 d=vec2(cos(a),sin(a));
   float R=mix(.82,1.02,h11(fi*3.7+uSeed))*(uSize==0?.84:(uSize==1?.92:1.));
   if(uGlyph>.5&&d.y<-.05)R=min(R,max((c0.y-top+.01)/(-d.y),.24));          // the lower arms end above the sign
   float al=dot(q,d),pe=q.y*d.x-q.x*d.y,t=sat(al/R);

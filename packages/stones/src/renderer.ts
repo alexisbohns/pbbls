@@ -9,6 +9,7 @@
 import { remember } from "./cache"
 import { shapeField } from "./fields"
 import { bindTexture, createTexture, linkProgram, setTarget, type Program } from "./gl"
+import { GEOMETRY_FRAGMENT, PROBE_REACH, PROBES } from "./glsl/bake"
 import { GLYPH_FRAGMENT, VERTEX } from "./glsl/programs"
 import { shaderSources, type ShaderSources } from "./shader-source"
 import { signSegments, type Sign } from "./sign"
@@ -277,7 +278,6 @@ export class StoneRenderer {
 
     const { gl } = this
     const { width, height, texel } = window
-    const sources = this.sourcesOf(concept)
     const texture = () => createTexture(gl, width, height, gl.RGBA16F, gl.HALF_FLOAT, null, gl.LINEAR)
     const textures: Bake["textures"] = [texture(), texture(), texture()]
     const layout = layoutOf(concept, spec, px)
@@ -285,26 +285,43 @@ export class StoneRenderer {
     const shape = this.shapeTexturesOf(spec.size, spec.polarity)
     const glyph = sign ? this.glyphTexture(sign) : shape.smooth
 
-    // First the matter (height, masks, colour), then normals and occlusion from the height.
-    const passes = [
-      { name: "bake", source: sources.bake, targets: [textures[0], textures[1]], relief: shape.smooth },
-      { name: "geo", source: sources.geometry, targets: [textures[2]], relief: textures[0] },
-    ]
-    for (const pass of passes) {
-      const program = this.program(`${concept.id}:${pass.name}`, pass.source)
-      gl.useProgram(program.program)
-      setTarget(gl, this.framebuffer, pass.targets, width, height)
-      const halfWidth = (width * texel) / 2
-      const halfHeight = (height * texel) / 2
-      setView(gl, program, halfWidth, halfHeight, window.x + halfWidth, window.y + halfHeight)
-      setBakeMap(gl, program, window)
-      gl.uniform1f(program.uniforms.get("uTexel") ?? null, texel)
-      setUniforms(gl, program, concept, frame, layout)
-      bindTexture(gl, program, "tShape", shape.exact, 0)
-      bindTexture(gl, program, "tGlyph", glyph, 1)
-      bindTexture(gl, program, "tRelief", pass.relief, 2)
+    const halfWidth = (width * texel) / 2
+    const halfHeight = (height * texel) / 2
+    const cover = (program: Program, x = 0, y = 0) => setView(gl, program, halfWidth, halfHeight, window.x + halfWidth + x, window.y + halfHeight + y)
+
+    // First the matter: height, masks, colour. Then its height again, a little to each side, by the same program.
+    const matter = this.program(`${concept.id}:bake`, this.sourcesOf(concept).bake)
+    gl.useProgram(matter.program)
+    setBakeMap(gl, matter, window)
+    setUniforms(gl, matter, concept, frame, layout)
+    bindTexture(gl, matter, "tShape", shape.exact, 0)
+    bindTexture(gl, matter, "tGlyph", glyph, 1)
+    const probing = matter.uniforms.get("uProbe") ?? null
+    gl.uniform1f(probing, 0)
+    cover(matter)
+    setTarget(gl, this.framebuffer, [textures[0], textures[1]], width, height)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    // Made by the unit of the last sampler, which the matter does not read.
+    gl.activeTexture(gl.TEXTURE2)
+    const probes = PROBES.map(() => createTexture(gl, width, height, gl.RG16F, gl.HALF_FLOAT, null, gl.NEAREST, gl.RG))
+    gl.uniform1f(probing, 1)
+    PROBES.forEach(({ x, y }, i) => {
+      cover(matter, x * texel * PROBE_REACH, y * texel * PROBE_REACH)
+      setTarget(gl, this.framebuffer, [probes[i]], width, height)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
-    }
+    })
+
+    // Then normals and occlusion, from those heights.
+    const geometry = this.program("geometry", GEOMETRY_FRAGMENT)
+    gl.useProgram(geometry.program)
+    setBakeMap(gl, geometry, window)
+    cover(geometry)
+    gl.uniform1f(geometry.uniforms.get("uTexel") ?? null, texel)
+    setTarget(gl, this.framebuffer, [textures[2]], width, height)
+    bindTexture(gl, geometry, "tRelief", textures[0], 2)
+    PROBES.forEach(({ name }, i) => bindTexture(gl, geometry, name, probes[i], 3 + i))
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    for (const probe of probes) gl.deleteTexture(probe)
 
     const bake: Bake = { textures, layout, window, bytes: width * height * BYTES_PER_TEXEL }
     this.remember(key, bake)

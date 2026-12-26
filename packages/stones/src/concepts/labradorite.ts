@@ -109,7 +109,7 @@ vec3 rockHue(float L,float C){vec3 k=toLab(PRI(0));float c=length(k.yz),h=atan(k
 `
 
 const BAKE = `
-float facetH(vec2 p){float m=9.;for(int i=17;i<26;i++){vec4 F=uData[i];if(F.z>5.)continue;float t=(F.z-dot(F.xy,p))*F.w+.06;m=min(m,t);}return m;}
+float facetH(vec2 p){float m=9.;for(int i=17+uFrom;i<26;i++){vec4 F=uData[i];if(F.z>5.)continue;float t=(F.z-dot(F.xy,p))*F.w+.06;m=min(m,t);}return m;}
 // one direction of cleavage for the whole crystal
 vec2 cleave(){float a=-.45+(h11(uSeed+5.)-.5)*.7;return vec2(cos(a),sin(a));}
 // short flat cleavage faces, each with its own place and its own slope: they catch the lamp one by one
@@ -250,7 +250,7 @@ void bake(vec2 p,float d,float dome,inout Bake b){
    h+=c*(.008+dot(p-A,au*(r-.5)*.5+wn*(h11(cell*3.7)-.5)*.5)*.06*(1.-tiny));
    a*=1.-.5*smoothstep(0.,.4,c)*(1.-c);a=mix(a,col,c);rough=mix(rough,.30,c);sch*=1.-c;lath=mix(lath,.3+.7*r,c);cutm*=1.-c;}}
  // ── the cut: two bare walls, and on the floor the living crystal ──
- float e0=9.;for(int i=1;i<9;i++){e0=min(e0,min(length(p-uData[i].xy),length(p-uData[i].zw)));}
+ float e0=9.;for(int i=1+uFrom;i<9;i++){e0=min(e0,min(length(p-uData[i].xy),length(p-uData[i].zw)));}
  float W=uGw*mix(1.92,1.28,D)*mix(.60,1.,smoothstep(0.,.15-.07*D,e0));
  W=mix(W,uGw*mix(1.80,1.26,D),sm);
  W*=1.+.20*(noise(vec2(g.y*mix(17.,31.,D),uSeed))-.5)*(1.-sm);
@@ -313,7 +313,7 @@ void bake(vec2 p,float d,float dome,inout Bake b){
  b.m=vec3(sch,sat(cutm),lip>.04?lip:-lath);}`
 
 const LIGHT = `
-float cutShadow(vec2 p,float h,vec3 L){vec2 dir=L.xy/max(L.z,.15);float o=0.;for(int i=1;i<=4;i++){float t=.060*float(i)/4.-.007;o=max(o,(H(p+dir*t)-(h+t)-.0010)/(t+.005));}return 1.-sat(o*3.0);}
+float cutShadow(vec2 p,float h,vec3 L){vec2 dir=L.xy/max(L.z,.15);float o=0.;for(int i=1+uFrom;i<=4;i++){float t=.060*float(i)/4.-.007;o=max(o,(H(p+dir*t)-(h+t)-.0010)/(t+.005));}return 1.-sat(o*3.0);}
 vec3 light(Surf s){vec3 L=keyDir(),N=s.n;float tiny=tinyF(),sm=max(smallness(),tiny);
  Pbr q=pbrDefaults();q.shadow=0.;q.envGain=.34;q.f0=.040;vec3 c=pbr(s,q);
  float lam=dot(N,L);c*=mix(.60,1.18,smoothstep(.16,.95,lam));

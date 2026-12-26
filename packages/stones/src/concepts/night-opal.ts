@@ -144,7 +144,7 @@ vec3 metalOf(int e){vec3 k=toLab(e==1?PRI(1):PRI(0));float h=atan(k.z,k.y)*57.29
  return vec3(.670,.175,6.090);}                        // pride: rose magenta metal
 vec3 metalAt(vec3 m,float dL){return fromLab(vec3(m.x+dL,m.y*cos(m.z),m.y*sin(m.z)));}
 bool isJoy(vec3 m){return abs(m.z-1.501)<.01;}
-float endDist(vec2 p){float m=9.;for(int i=1;i<17;i++){if(i>=uDataN)break;m=min(m,min(length(p-uData[i].xy),length(p-uData[i].zw)));}return m;}
+float endDist(vec2 p){float m=9.;for(int i=1+uFrom;i<17;i++){if(i>=uDataN)break;m=min(m,min(length(p-uData[i].xy),length(p-uData[i].zw)));}return m;}
 // (value taken off, chroma kept) for each inlay below 70 px, measured against the 250 px view
 vec2 leafSmall(vec3 m){if(isJoy(m))return vec2(.143,.60);float h=m.z;
  if(abs(h-1.57)<.01)return vec2(.133,1.);if(abs(h-.700)<.01)return vec2(.093,.70);if(abs(h-2.147)<.01)return vec2(.133,.64);
@@ -198,7 +198,7 @@ const EDGE = `
 float edgeOf(vec2 p,float d){
  float fine=mix(.35,1.,smoothstep(40.,110.,uPx));
  vec2 q=p+(vec2(noise(p*9.+uSeed),noise(p*9.+uSeed+4.))-.5)*.055*fine;
- for(int i=20;i<28;i++){vec4 F=uData[i];if(F.z<5.)d=min(d,F.z+.045*(1.-fine)/.65-dot(F.xy,q));}
+ for(int i=20+uFrom;i<28;i++){vec4 F=uData[i];if(F.z<5.)d=min(d,F.z+.045*(1.-fine)/.65-dot(F.xy,q));}
  d-=(noise(p*7.+uSeed)*.022+noise(p*23.+uSeed)*.012+sq(noise(p*3.3+uSeed*2.))*.030+noise(p*61.)*.003)*fine;
  return d;}`
 
@@ -244,7 +244,7 @@ float thirdAt(vec2 p){
  vec2 s=seamUV(wp);s.y-=seamV(s.x);
  s+=(vec2(noise(p*34.+uSeed+5.),noise(p*34.+uSeed+8.))-.5)*.020;
  float u3=mix(uData[18].x,uData[18].y,.34),m=0.;
- for(int i=0;i<5;i++){float k=float(i),h=h11(uSeed+61.+k*3.7),h2=h11(uSeed+83.+k*5.3);
+ for(int i=uFrom;i<5;i++){float k=float(i),h=h11(uSeed+61.+k*3.7),h2=h11(uSeed+83.+k*5.3);
   vec2 q=rot(h*6.283)*(s-vec2(u3+(k-2.)*.078+(h2-.5)*.045,(fract(h*7.31)-.5)*.105));
   q.x*=.80;
   float d=max(max(abs(q.x),q.x*.5+q.y*.87),q.x*.5-q.y*.87);
