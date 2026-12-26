@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { momentSharing } from "./moment-sharing"
-import { momentErrorKey } from "./moment-write-error"
+import { momentErrorKey, shareFailureOf } from "./moment-write-error"
 import { SupabaseProvider } from "./supabase-provider"
 
 // Who sees a moment, against a real supabase-js client whose fetch records the
@@ -70,6 +70,54 @@ describe("who sees a moment", () => {
     const other = providerAnswering(loadThen(gone("moment_not_found"))).provider
     const missing = await other.setMomentAudience(MOMENT, momentSharing("public")).catch((e: unknown) => e)
     expect(momentErrorKey(missing)).toBe("momentNotFound")
+  })
+
+  // fetch throwing is a lost answer: supabase-js reports it with no server code.
+  const lostAnswer = (read: () => { status: number; body: string }) =>
+    providerAnswering((url) => {
+      if (url.includes("/rpc/")) throw new TypeError("fetch failed")
+      return url.includes("eq.") && url.includes("select=id,audience,") ? read() : loadThen({ status: 204, body: "" })(url)
+    })
+  const reading = (audience: string) => () => ({ status: 200, body: `[${ROW.replace('"connections"', `"${audience}"`)}]` })
+
+  async function shareWith(read: () => { status: number; body: string }) {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    const { provider, seen } = lostAnswer(read)
+    await provider.loadFromSupabase()
+    const result = await provider.setMomentAudience(MOMENT, momentSharing("public")).catch((e: unknown) => e)
+    return { provider, seen, result }
+  }
+
+  it("takes a refusal for what it is, without reading back", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    const { provider, seen } = providerAnswering(
+      loadThen({ status: 400, body: JSON.stringify({ code: "P0002", message: "moment_not_found" }) }),
+    )
+    await provider.loadFromSupabase()
+    const before = seen.length
+    const err = await provider.setMomentAudience(MOMENT, momentSharing("public")).catch((e: unknown) => e)
+    expect(shareFailureOf(err)).toBe("refused")
+    expect(seen).toHaveLength(before + 1)
+  })
+
+  it("succeeds when the answer was lost but the share went through", async () => {
+    const { provider, result } = await shareWith(reading("public"))
+    expect(result).toBeUndefined()
+    expect(provider.getStore().moments[0].sharing).toEqual(momentSharing("public"))
+  })
+
+  it("fails when the answer was lost and the share did not go through", async () => {
+    const { provider, result } = await shareWith(reading("secret"))
+    expect(shareFailureOf(result)).toBe("failed")
+    expect(provider.getStore().moments[0].sharing).toEqual(momentSharing("secret"))
+  })
+
+  it("says it could not check when the read fails too, and leaves the store alone", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    const { provider, result } = await shareWith(() => ({ status: 500, body: `{"message":"boom"}` }))
+    expect(shareFailureOf(result)).toBe("unconfirmed")
+    expect(momentErrorKey(result)).toBe("generic")
+    expect(provider.getStore().moments[0].sharing).toEqual(momentSharing("connections"))
   })
 
   it("reads one moment's audience afresh", async () => {

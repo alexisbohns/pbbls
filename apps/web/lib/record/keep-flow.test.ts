@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
-import type { SharingChoice } from "@/lib/data/moment-sharing"
+import { photoAnswerToRemember, photoAnswerValue, type PhotoAnswer, type SharingChoice } from "@/lib/data/moment-sharing"
+import { MomentWriteError, SharingUnconfirmedError } from "@/lib/data/moment-write-error"
 import type { PebbleSnap } from "@/lib/types"
 import {
   KEEP_STEPS,
@@ -14,7 +15,9 @@ import {
   keepStart,
   pickPhoto,
   readyToKeep,
+  removePhoto,
   shareAgain,
+  unsavedNotice,
   type KeepAction,
   type KeepState,
 } from "./keep-flow"
@@ -295,13 +298,13 @@ describe("keepMoment", () => {
 
   it("saves, commits the photo, then shares", async () => {
     const d = deps()
-    await expect(keepMoment(d)).resolves.toEqual({ id: ID, shared: true })
+    await expect(keepMoment(d)).resolves.toEqual({ id: ID, failure: null })
     expect(d.calls).toEqual(["save", "commit", `share ${ID}`])
   })
 
   it("shares nothing when kept for yourself", async () => {
     const d = deps()
-    await expect(keepMoment({ save: d.save, commit: d.commit })).resolves.toEqual({ id: ID, shared: true })
+    await expect(keepMoment({ save: d.save, commit: d.commit })).resolves.toEqual({ id: ID, failure: null })
     expect(d.calls).toEqual(["save", "commit"])
   })
 
@@ -309,7 +312,7 @@ describe("keepMoment", () => {
     const d = deps()
     vi.spyOn(console, "error").mockImplementation(() => {})
     d.share.mockRejectedValueOnce(new Error("offline"))
-    await expect(keepMoment(d)).resolves.toEqual({ id: ID, shared: false })
+    await expect(keepMoment(d)).resolves.toEqual({ id: ID, failure: "failed" })
     expect(d.commit).toHaveBeenCalledOnce()
     vi.restoreAllMocks()
   })
@@ -331,33 +334,53 @@ describe("afterKeepHref", () => {
   })
 })
 
-describe("pickPhoto", () => {
+describe("picking and removing a photo", () => {
   const file = new File([], "a.jpg")
+  const steps = () => ({ dispatch: vi.fn(), pick: vi.fn(), remove: vi.fn(), clearAnswer: vi.fn() })
 
-  it("leads to the moment page and hands the file to the upload", () => {
-    const dispatch = vi.fn()
-    const pick = vi.fn()
-    pickPhoto(false, file, { dispatch, pick })
-    expect(dispatch).toHaveBeenCalledWith({ type: "pick" })
-    expect(pick).toHaveBeenCalledWith(file)
+  it("leads to the moment page, hands the file to the upload, and asks about it afresh", () => {
+    const s = steps()
+    pickPhoto(false, file, s)
+    expect(s.dispatch).toHaveBeenCalledWith({ type: "pick" })
+    expect(s.pick).toHaveBeenCalledWith(file)
+    expect(s.clearAnswer).toHaveBeenCalledOnce()
+  })
+
+  it("forgets the answer when the photo is removed", () => {
+    const s = steps()
+    removePhoto(false, s)
+    expect(s.remove).toHaveBeenCalledOnce()
+    expect(s.clearAnswer).toHaveBeenCalledOnce()
   })
 
   it("is ignored while a save runs, so the page and the upload cannot disagree", () => {
-    const dispatch = vi.fn()
-    const pick = vi.fn()
-    pickPhoto(true, file, { dispatch, pick })
-    expect(dispatch).not.toHaveBeenCalled()
-    expect(pick).not.toHaveBeenCalled()
+    const s = steps()
+    pickPhoto(true, file, s)
+    removePhoto(true, s)
+    for (const step of Object.values(s)) expect(step).not.toHaveBeenCalled()
+  })
+
+  it("leaves a cleared answer at the usual one, or none, and never remembers it", () => {
+    const cleared = (usual: boolean | null): PhotoAnswer => ({
+      current: null,
+      usual: { status: "known", answer: usual },
+      picked: null,
+    })
+    expect(photoAnswerValue(cleared(false))).toBe(false)
+    expect(photoAnswerValue(cleared(null))).toBeNull()
+    expect(photoAnswerToRemember(cleared(null))).toBeNull()
   })
 })
 
 describe("shareAgain", () => {
-  it("shares, or reports that it failed again", async () => {
+  it("shares, or says how it failed again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
     const share = vi.fn(async () => {})
     await expect(shareAgain("people", share)).resolves.toBe("shared")
-    vi.spyOn(console, "error").mockImplementation(() => {})
-    share.mockRejectedValueOnce(new Error("offline"))
-    await expect(shareAgain("people", share)).resolves.toBe("failed")
+    share.mockRejectedValueOnce(new MomentWriteError("set_moment_audience", { message: "no", code: "P0001" }))
+    await expect(shareAgain("people", share)).resolves.toBe("refused")
+    share.mockRejectedValueOnce(new SharingUnconfirmedError())
+    await expect(shareAgain("people", share)).resolves.toBe("unconfirmed")
     vi.restoreAllMocks()
   })
 
@@ -365,5 +388,15 @@ describe("shareAgain", () => {
     const share = vi.fn(async () => {})
     await expect(shareAgain("secret", share)).resolves.toBe("onlyMe")
     expect(share).not.toHaveBeenCalled()
+  })
+})
+
+describe("unsavedNotice", () => {
+  it("says not kept only when the server refused", () => {
+    expect(unsavedNotice(new MomentWriteError("save_moment", { message: "moment_empty", code: "P0001" }))).toBe("notKept")
+    expect(unsavedNotice(new MomentWriteError("save_moment", { message: "TypeError: fetch failed", code: "" }))).toBe(
+      "unchecked",
+    )
+    expect(unsavedNotice(new Error("offline"))).toBe("unchecked")
   })
 })

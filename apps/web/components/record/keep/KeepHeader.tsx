@@ -33,7 +33,10 @@ export function KeepHeader({ title, onBack, onClose, backDisabled }: KeepHeaderP
       ) : (
         close
       )}
-      <h1 className="text-lg font-semibold">{title}</h1>
+      {/* Focusable so that it can take over when one page replaces the other. */}
+      <h1 tabIndex={-1} className="text-lg font-semibold outline-none">
+        {title}
+      </h1>
       {onBack ? close : <span className="size-11" aria-hidden />}
     </header>
   )

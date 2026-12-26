@@ -196,6 +196,10 @@ describe("the moment page", () => {
     expect(markup).not.toContain("Couldn&#x27;t save.")
   })
 
+  it("has a heading that can take the focus", () => {
+    expect(momentPage("en", moment())).toMatch(/<h1[^>]*tabindex="-1"[^>]*>Your moment<\/h1>/)
+  })
+
   it("goes back only where there is a page behind", () => {
     expect(momentPage("en", moment(), {}, () => {})).toContain('aria-label="Back"')
     expect(momentPage("en", moment())).not.toContain('aria-label="Back"')

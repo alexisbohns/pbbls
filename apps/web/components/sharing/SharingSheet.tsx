@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl"
 import { SharingChoices } from "@/components/sharing/SharingChoices"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { momentErrorKey } from "@/lib/data/moment-write-error"
+import { momentErrorKey, shareFailureOf } from "@/lib/data/moment-write-error"
 import { useSharingChoice } from "@/lib/data/useSharingChoice"
 import { PBBLS_ICON_SIZE } from "@/lib/icons/pbbls-icon"
 import { cn } from "@/lib/utils"
@@ -56,7 +56,9 @@ function SharingForm({ moment, saving, setSaving, onSaved }: SharingFormProps) {
     } catch (err) {
       console.error("[sharing] save failed", err)
       const key = momentErrorKey(err)
-      setError(key === "generic" ? t("error") : tErrors(key))
+      // A lost answer may hide a change that went through: "nothing changed" would be a guess.
+      if (shareFailureOf(err) === "unconfirmed") setError(t("keptUnchecked"))
+      else setError(key === "generic" ? t("error") : tErrors(key))
     } finally {
       setSaving(false)
     }

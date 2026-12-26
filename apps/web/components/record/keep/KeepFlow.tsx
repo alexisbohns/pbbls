@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { captureSavePayload } from "@/lib/data/moment-payloads"
-import { momentErrorKey } from "@/lib/data/moment-write-error"
+import { momentErrorKey, type ShareFailure } from "@/lib/data/moment-write-error"
 import { useMoments } from "@/lib/data/useMoments"
 import { useSharingChoice } from "@/lib/data/useSharingChoice"
 import { useCapturePhoto } from "@/lib/hooks/useCapturePhoto"
@@ -33,7 +33,9 @@ import {
   keepReducer,
   pickPhoto,
   readyToKeep,
+  removePhoto,
   shareAgain,
+  unsavedNotice,
   type KeepStep,
 } from "@/lib/record/keep-flow"
 import { saveOnce } from "@/lib/record/keep-photo"
@@ -45,7 +47,7 @@ import { cn } from "@/lib/utils"
 type Saving = "save" | "complete" | null
 
 /** A kept moment whose sharing failed, and where it was leading. */
-type Unshared = { id: string; href: string; then: "save" | "complete" }
+type Unshared = { id: string; href: string; then: "save" | "complete"; failure: ShareFailure }
 
 /**
  * `/record` (#1516): the start page, then the moment page, kept with one
@@ -91,6 +93,17 @@ export function KeepFlow({ start }: { start: KeepStep }) {
 
   useRetiredComposerDraftCleanup()
 
+  // The other page's focused element is gone: its heading takes over, with no
+  // keyboard and no scroll. Not on arrival, nor where the name is focused.
+  const sectionRef = useRef<HTMLElement>(null)
+  const shownStepRef = useRef(state.step)
+  useEffect(() => {
+    if (shownStepRef.current === state.step) return
+    shownStepRef.current = state.step
+    if (state.step === "moment" && focusName) return
+    sectionRef.current?.querySelector("h1")?.focus({ preventScroll: true })
+  }, [state.step, focusName])
+
   const photo = useCapturePhoto({
     uploadSnap,
     findMomentBySnap,
@@ -103,15 +116,19 @@ export function KeepFlow({ start }: { start: KeepStep }) {
   const goTo = useCallback((step: KeepStep) => dispatch({ type: "goTo", step }), [])
   const { goBack } = useRecordFlowHistory(KEEP_STEPS, state.step, goTo, { locked: saving !== null })
 
+  const clearAnswer = () => controls.answerPhoto(null)
+
   const leave = (href: string, then: "save" | "complete") => {
     // Replaced, so Back never returns to an already kept moment.
     if (then === "complete") router.replace(href)
     else router.push(href)
   }
 
-  /** For a share that failed with no page left to say so. */
-  const tellNotShared = () =>
-    toast.error(tSharing("failedTitle"), { description: tSharing("keptNotShared") })
+  /** For a share that failed with no page left to say so. Only a refusal proves it stayed private. */
+  const tellNotShared = (failure: ShareFailure) => {
+    if (failure === "refused") toast.error(tSharing("failedTitle"), { description: tSharing("keptNotShared") })
+    else toast.error(tSharing("keptUnchecked"))
+  }
 
   const keep = (then: "save" | "complete", to: string | null = null) =>
     void once(async () => {
@@ -120,7 +137,7 @@ export function KeepFlow({ start }: { start: KeepStep }) {
       if (state.step === "start") goTo("moment")
       setSaving(then)
       setSaveError(null)
-      let kept: { id: string; shared: boolean }
+      let kept: { id: string; failure: ShareFailure | null }
       try {
         kept = await keepMoment({
           save: () =>
@@ -139,6 +156,10 @@ export function KeepFlow({ start }: { start: KeepStep }) {
       } catch (err) {
         // The upload stays for the retry, and the error lives on the moment page.
         console.error("[record] save_moment failed", err)
+        if (!mountedRef.current) {
+          toast.error(t(unsavedNotice(err)))
+          return
+        }
         dispatch({ type: "goTo", step: "moment" })
         setSaveError(tErrors(momentErrorKey(err)))
         setSaving(null)
@@ -146,21 +167,25 @@ export function KeepFlow({ start }: { start: KeepStep }) {
       }
       // `saving` stays set while the page leaves, so nothing can be pressed twice.
       if (!mountedRef.current) {
-        if (!kept.shared) tellNotShared()
+        if (kept.failure) tellNotShared(kept.failure)
         return
       }
       const href = afterKeepHref(kept.id, then, to)
-      if (kept.shared) leave(href, then)
-      else setUnshared({ id: kept.id, href, then })
+      if (kept.failure) setUnshared({ id: kept.id, href, then, failure: kept.failure })
+      else leave(href, then)
     })
 
-  const retryShare = ({ id, href, then }: Unshared) =>
+  const retryShare = ({ id, href, then }: Omit<Unshared, "failure">) =>
     void once(async () => {
       setRetrying(true)
       const outcome = await shareAgain(controls.sharing.level, () => controls.save(id))
-      if (outcome === "failed") {
-        if (mountedRef.current) setRetrying(false)
-        else tellNotShared()
+      if (outcome !== "shared" && outcome !== "onlyMe") {
+        if (!mountedRef.current) {
+          tellNotShared(outcome)
+          return
+        }
+        setUnshared({ id, href, then, failure: outcome })
+        setRetrying(false)
         return
       }
       if (outcome === "onlyMe") toast(tSharing("staysWithYou"))
@@ -201,6 +226,7 @@ export function KeepFlow({ start }: { start: KeepStep }) {
   return (
     <>
       <section
+        ref={sectionRef}
         aria-label={t("aria")}
         onClickCapture={askBeforeLink}
         // Down to the bottom edge, past <main>'s padding, where the keep bar sits.
@@ -217,10 +243,10 @@ export function KeepFlow({ start }: { start: KeepStep }) {
             previewUrl={photo.previewUrl}
             onPick={(file) => {
               setFocusName(false)
-              pickPhoto(saving !== null, file, { dispatch, pick: photo.pick })
+              pickPhoto(saving !== null, file, { dispatch, pick: photo.pick, clearAnswer })
             }}
             onRetryPhoto={photo.retry}
-            onRemovePhoto={photo.remove}
+            onRemovePhoto={() => removePhoto(saving !== null, { remove: photo.remove, clearAnswer })}
             onWrite={() => {
               setFocusName(state.photo === "none")
               goTo("moment")
@@ -237,7 +263,7 @@ export function KeepFlow({ start }: { start: KeepStep }) {
             focusName={focusName}
             dispatch={dispatch}
             onRetryPhoto={photo.retry}
-            onRemovePhoto={photo.remove}
+            onRemovePhoto={() => removePhoto(saving !== null, { remove: photo.remove, clearAnswer })}
             onKeep={(then) => keep(then)}
             onBack={start === "start" ? goBack : undefined}
             onClose={close}
@@ -272,8 +298,9 @@ export function KeepFlow({ start }: { start: KeepStep }) {
 
       <SharingFailedDialog
         open={unshared !== null}
-        title={tSharing("failedTitle")}
-        message={tSharing("failedKeptMessage")}
+        // Unchecked, it may be shared: the title must not say it could not be changed.
+        title={tSharing(unshared?.failure === "unconfirmed" ? "title" : "failedTitle")}
+        message={tSharing(unshared?.failure === "unconfirmed" ? "keptUnchecked" : "failedKeptMessage")}
         retrying={retrying}
         onRetry={() => unshared && retryShare(unshared)}
         onSkip={() => unshared && leave(unshared.href, unshared.then)}

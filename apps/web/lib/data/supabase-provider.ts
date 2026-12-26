@@ -57,11 +57,15 @@ import {
   deleteMomentPaths,
   momentFromViewRow,
 } from "@/lib/data/moment-row"
-import { momentAudienceParams, momentSharingFromRow } from "@/lib/data/moment-sharing"
+import {
+  momentAudienceParams,
+  momentSharingFromRow,
+  sameSharing,
+} from "@/lib/data/moment-sharing"
 import { connectionMomentFromRpc } from "@/lib/data/shared-moment-row"
 import { collectionFromRow, collectionInsertRow, collectionUpdateRow } from "@/lib/data/collection-row"
 import { processPebbleImage } from "@/lib/utils/process-pebble-image"
-import { MomentWriteError } from "@/lib/data/moment-write-error"
+import { MomentWriteError, SharingUnconfirmedError, isRefusal } from "@/lib/data/moment-write-error"
 import { decodeProfileEngagement } from "@/lib/data/profile-engagement"
 import type { CompletePebblePayload, SaveMomentPayload } from "@/lib/data/moment-payloads"
 
@@ -679,8 +683,22 @@ export class SupabaseProvider implements DataProvider {
     const { error } = await this.supabase.rpc("set_moment_audience", momentAudienceParams(momentId, sharing))
     if (error) {
       console.error("[moments] set_moment_audience failed", error)
-      throw new MomentWriteError("set_moment_audience", error)
+      const failure = new MomentWriteError("set_moment_audience", error)
+      if (isRefusal(failure)) throw failure
+      // The answer was lost: the share may have gone through, so ask what is there now.
+      const now = await this.readMomentSharing(momentId).catch((err: unknown) => {
+        console.warn("[moments] could not read the sharing back", err)
+        return null
+      })
+      if (!now) throw new SharingUnconfirmedError()
+      this.patchMomentSharing(momentId, now)
+      if (!sameSharing(now, sharing)) throw failure
+      return
     }
+    this.patchMomentSharing(momentId, sharing)
+  }
+
+  private patchMomentSharing(momentId: string, sharing: MomentSharing): void {
     // Patched rather than reloaded: nothing else changed, and a failed reload
     // would leave the page saying someone else can still see it.
     this.mutate({

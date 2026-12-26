@@ -77,7 +77,7 @@ export function MomentPage(props: MomentPageProps) {
       tErrors("momentEmpty")
     ) : (
       // An older failure must not cover what holds the button now.
-    ((ready ? props.saveError : null) ?? undefined)
+      ((ready ? props.saveError : null) ?? undefined)
     )
 
   const keepOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {

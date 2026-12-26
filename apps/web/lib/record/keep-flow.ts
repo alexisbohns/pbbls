@@ -1,5 +1,6 @@
 import type { SharingChoice } from "@/lib/data/moment-sharing"
 import { momentDisplayName } from "@/lib/data/moment-row"
+import { isRefusal, shareFailureOf, type ShareFailure } from "@/lib/data/moment-write-error"
 import { isReadyToKeep } from "@/lib/sharing/ready"
 import type { MomentAudience, PebbleSnap } from "@/lib/types"
 import { clampName } from "./name"
@@ -112,6 +113,11 @@ export function hasAnythingToKeep(state: KeepState): boolean {
   return hasPhoto || hasText
 }
 
+type PhotoSteps = {
+  /** The photo answer is the old photo's: a yes must not carry to another. */
+  clearAnswer: () => void
+}
+
 /**
  * A photo chosen on the start page. Ignored while a save runs: the upload is
  * locked then, and the page must not say otherwise.
@@ -119,11 +125,18 @@ export function hasAnythingToKeep(state: KeepState): boolean {
 export function pickPhoto(
   saving: boolean,
   file: File,
-  steps: { dispatch: (action: KeepAction) => void; pick: (file: File) => void },
+  steps: PhotoSteps & { dispatch: (action: KeepAction) => void; pick: (file: File) => void },
 ): void {
   if (saving) return
+  steps.clearAnswer()
   steps.dispatch({ type: "pick" })
   steps.pick(file)
+}
+
+export function removePhoto(saving: boolean, steps: PhotoSteps & { remove: () => void }): void {
+  if (saving) return
+  steps.clearAnswer()
+  steps.remove()
 }
 
 export function keepReducer(state: KeepState, action: KeepAction): KeepState {
@@ -171,16 +184,16 @@ export async function keepMoment(steps: {
   commit: () => void
   /** Absent when the moment is kept for its owner alone. */
   share?: (momentId: string) => Promise<void>
-}): Promise<{ id: string; shared: boolean }> {
+}): Promise<{ id: string; failure: ShareFailure | null }> {
   const id = (await steps.save()).toLowerCase()
   steps.commit()
   try {
     await steps.share?.(id)
   } catch (err) {
     console.error("[record] set_moment_audience failed", err)
-    return { id, shared: false }
+    return { id, failure: shareFailureOf(err) }
   }
-  return { id, shared: true }
+  return { id, failure: null }
 }
 
 /**
@@ -190,15 +203,20 @@ export async function keepMoment(steps: {
 export async function shareAgain(
   level: MomentAudience,
   share: () => Promise<void>,
-): Promise<"shared" | "onlyMe" | "failed"> {
+): Promise<"shared" | "onlyMe" | ShareFailure> {
   if (level === "secret") return "onlyMe"
   try {
     await share()
   } catch (err) {
     console.error("[record] set_moment_audience failed", err)
-    return "failed"
+    return shareFailureOf(err)
   }
   return "shared"
+}
+
+/** What to say of a save that failed with no page left: a lost answer may hide a kept moment. */
+export function unsavedNotice(err: unknown): "notKept" | "unchecked" {
+  return isRefusal(err) ? "notKept" : "unchecked"
 }
 
 /** Where a kept moment leads. `leaveTo` is where the person was going when asked to keep it. */

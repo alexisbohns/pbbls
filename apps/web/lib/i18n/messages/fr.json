@@ -1214,7 +1214,8 @@
     "failedMessage": "Ton galet est enregistré. Réessaie maintenant, ou change-le plus tard depuis sa page.",
     "failedKeptMessage": "Ton moment est gardé. Réessaie maintenant, ou change-le plus tard depuis sa page.",
     "keptNotShared": "Ton moment est gardé, pour toi seulement. Tu peux changer qui le voit depuis sa page.",
-    "staysWithYou": "Ton moment est gardé, pour toi seulement. La personne choisie n'est plus en connexion avec toi.",
+    "staysWithYou": "Ton moment est gardé, pour toi seulement. Aucune personne choisie n'est plus en connexion avec toi.",
+    "keptUnchecked": "Ton moment est gardé, mais on n'a pas pu vérifier qui le voit. Regarde sur sa page.",
     "photoFailedTitle": "La photo est encore privée",
     "photoFailedMessage": "Ton moment est enregistré, mais sa photo n'a pas pu être partagée.",
     "tryAgain": "Réessayer",
@@ -1267,6 +1268,8 @@
     },
     "capture": {
       "aria": "Garder un moment",
+      "notKept": "Ton moment n'a pas été gardé. Enregistre-le à nouveau.",
+      "unchecked": "On n'a pas pu vérifier que ton moment a été gardé. Regarde sur ton chemin.",
       "newTitle": "Nouveau moment",
       "startTitle": "Commence par une image",
       "justWrite": "Juste écrire",

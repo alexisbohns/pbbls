@@ -1214,7 +1214,8 @@
     "failedMessage": "Your pebble is saved. Try again now, or change it later from its page.",
     "failedKeptMessage": "Your moment is kept. Try again now, or change it later from its page.",
     "keptNotShared": "Your moment is kept, only for you. You can change who sees it from its page.",
-    "staysWithYou": "Your moment is kept, for you only. The person you picked is no longer connected with you.",
+    "staysWithYou": "Your moment is kept, for you only. Nobody you picked is still connected with you.",
+    "keptUnchecked": "Your moment is kept, but we couldn't check who can see it. Look on its page.",
     "photoFailedTitle": "The photo is still private",
     "photoFailedMessage": "Your moment is saved, but its photo couldn't be shared.",
     "tryAgain": "Try again",
@@ -1267,6 +1268,8 @@
     },
     "capture": {
       "aria": "Keep a moment",
+      "notKept": "Your moment wasn't kept. Please record it again.",
+      "unchecked": "We couldn't check that your moment was kept. Look on your path.",
       "newTitle": "New moment",
       "startTitle": "Start with a picture",
       "justWrite": "Just write",
