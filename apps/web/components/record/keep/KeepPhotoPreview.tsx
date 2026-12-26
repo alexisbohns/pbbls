@@ -11,6 +11,8 @@ type KeepPhotoPreviewProps = {
   photo: KeepPhoto
   /** Beside the name, over an on-screen keyboard. */
   small?: boolean
+  /** The full photo's height, where the page has less room than the default. */
+  heightClass?: string
   disabled?: boolean
   onRetry: () => void
   onRemove: () => void
@@ -19,7 +21,7 @@ type KeepPhotoPreviewProps = {
 }
 
 /** The picked photo, its upload's progress, and what can be done about it. */
-export function KeepPhotoPreview({ previewUrl, photo, small, disabled, onRetry, onRemove, onReplace }: KeepPhotoPreviewProps) {
+export function KeepPhotoPreview({ previewUrl, photo, small, heightClass = "h-55", disabled, onRetry, onRemove, onReplace }: KeepPhotoPreviewProps) {
   const t = useTranslations("record.flow.photo")
   const sending = photo === "picking" || photo === "uploading"
 
@@ -28,7 +30,7 @@ export function KeepPhotoPreview({ previewUrl, photo, small, disabled, onRetry, 
       <div
         className={cn(
           "relative shrink-0 transition-[width,height] duration-200 motion-reduce:transition-none",
-          small ? "size-18" : "h-46 w-full",
+          small ? "size-18" : ["w-full", heightClass],
         )}
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- object URL */}

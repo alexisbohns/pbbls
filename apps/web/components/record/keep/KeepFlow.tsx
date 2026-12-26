@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type MouseEvent } from "react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
+import { toast } from "sonner"
 import { MomentPage } from "@/components/record/keep/MomentPage"
 import { StartPage } from "@/components/record/keep/StartPage"
 import { SharingFailedDialog } from "@/components/sharing/SharingFailedDialog"
@@ -30,13 +31,16 @@ import {
   keepContent,
   keepMoment,
   keepReducer,
+  pickPhoto,
   readyToKeep,
+  shareAgain,
   type KeepStep,
 } from "@/lib/record/keep-flow"
 import { saveOnce } from "@/lib/record/keep-photo"
 import { singleFlight } from "@/lib/record/single-flight"
 import { faceNames } from "@/lib/sharing/faces"
 import { saveWords } from "@/lib/sharing/save-words"
+import { cn } from "@/lib/utils"
 
 type Saving = "save" | "complete" | null
 
@@ -105,9 +109,15 @@ export function KeepFlow({ start }: { start: KeepStep }) {
     else router.push(href)
   }
 
+  /** For a share that failed with no page left to say so. */
+  const tellNotShared = () =>
+    toast.error(tSharing("failedTitle"), { description: tSharing("keptNotShared") })
+
   const keep = (then: "save" | "complete", to: string | null = null) =>
     void once(async () => {
       if (!readyToKeep(state, controls.choice, saving !== null)) return
+      // The save is followed, locked and spinning, on the moment page.
+      if (state.step === "start") goTo("moment")
       setSaving(then)
       setSaveError(null)
       let kept: { id: string; shared: boolean }
@@ -135,7 +145,10 @@ export function KeepFlow({ start }: { start: KeepStep }) {
         return
       }
       // `saving` stays set while the page leaves, so nothing can be pressed twice.
-      if (!mountedRef.current) return
+      if (!mountedRef.current) {
+        if (!kept.shared) tellNotShared()
+        return
+      }
       const href = afterKeepHref(kept.id, then, to)
       if (kept.shared) leave(href, then)
       else setUnshared({ id: kept.id, href, then })
@@ -144,13 +157,13 @@ export function KeepFlow({ start }: { start: KeepStep }) {
   const retryShare = ({ id, href, then }: Unshared) =>
     void once(async () => {
       setRetrying(true)
-      try {
-        await controls.save(id)
-      } catch (err) {
-        console.error("[record] set_moment_audience failed", err)
-        setRetrying(false)
+      const outcome = await shareAgain(controls.sharing.level, () => controls.save(id))
+      if (outcome === "failed") {
+        if (mountedRef.current) setRetrying(false)
+        else tellNotShared()
         return
       }
+      if (outcome === "onlyMe") toast(tSharing("staysWithYou"))
       if (mountedRef.current) leave(href, then)
     })
 
@@ -191,7 +204,12 @@ export function KeepFlow({ start }: { start: KeepStep }) {
         aria-label={t("aria")}
         onClickCapture={askBeforeLink}
         // Down to the bottom edge, past <main>'s padding, where the keep bar sits.
-        className="mx-auto -mb-[calc(2rem+var(--safe-area-bottom))] flex min-h-[calc(100dvh-2rem-var(--safe-area-top))] w-full max-w-lg flex-col gap-3.5"
+        className={cn(
+          "relative mx-auto -mb-[calc(2rem+var(--safe-area-bottom))] flex min-h-[calc(100dvh-2rem-var(--safe-area-top))] w-full max-w-lg flex-col gap-3.5",
+          // Exactly the screen's height, so the form scrolls and the bar stays.
+          // Too short for both (landscape): the page flows.
+          state.step === "moment" && "[@media(min-height:35rem)]:h-[calc(100dvh-2rem-var(--safe-area-top))]",
+        )}
       >
         {state.step === "start" ? (
           <StartPage
@@ -199,8 +217,7 @@ export function KeepFlow({ start }: { start: KeepStep }) {
             previewUrl={photo.previewUrl}
             onPick={(file) => {
               setFocusName(false)
-              dispatch({ type: "pick" })
-              photo.pick(file)
+              pickPhoto(saving !== null, file, { dispatch, pick: photo.pick })
             }}
             onRetryPhoto={photo.retry}
             onRemovePhoto={photo.remove}

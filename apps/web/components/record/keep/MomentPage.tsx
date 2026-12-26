@@ -35,6 +35,8 @@ type MomentPageProps = {
 
 /** The counter stays out of the way until the end is in sight. */
 const COUNTDOWN_FROM = 15
+/** What the rest of the page leaves of the screen, between 120 and 220 px. */
+const PHOTO_HEIGHT = "h-[clamp(7.5rem,calc(100dvh-40rem-var(--safe-area-top)-var(--safe-area-bottom)),13.75rem)]"
 const LABEL = "text-xs font-semibold text-muted-foreground"
 
 /** The moment page (F3): photo, name, when, a few words, then who sees it at the button. */
@@ -74,7 +76,8 @@ export function MomentPage(props: MomentPageProps) {
     ) : blocker === "needsName" ? (
       tErrors("momentEmpty")
     ) : (
-      (props.saveError ?? undefined)
+      // An older failure must not cover what holds the button now.
+    ((ready ? props.saveError : null) ?? undefined)
     )
 
   const keepOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -88,8 +91,9 @@ export function MomentPage(props: MomentPageProps) {
     <>
       <KeepHeader title={t("momentTitle")} onBack={props.onBack} onClose={props.onClose} backDisabled={locked} />
 
+      {/* The scrolling part, between the header and the bar. Its side and top room keeps focus rings whole. */}
       <div
-        className="group flex flex-col gap-3.5"
+        className="group relative -mx-4 -my-1 flex flex-1 flex-col gap-3.5 px-4 py-1 [@media(min-height:35rem)]:min-h-0 [@media(min-height:35rem)]:overflow-y-auto"
         // Room for the keyboard, so the last field can be scrolled above the line.
         style={open ? { paddingBottom: inset } : undefined}
       >
@@ -99,6 +103,7 @@ export function MomentPage(props: MomentPageProps) {
               previewUrl={previewUrl}
               photo={state.photo}
               small={open}
+              heightClass={PHOTO_HEIGHT}
               disabled={locked}
               onRetry={props.onRetryPhoto}
               onRemove={props.onRemovePhoto}
@@ -170,9 +175,21 @@ export function MomentPage(props: MomentPageProps) {
             rows={3}
             placeholder={t("wordsPlaceholder")}
             onChange={(e) => dispatch({ type: "setDescription", value: e.target.value })}
-            className="field-sizing-content w-full scroll-mb-32 resize-none rounded-xl border border-input bg-transparent px-3.5 py-3 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="field-sizing-content w-full shrink-0 scroll-mb-32 resize-none rounded-xl border border-input bg-transparent px-3.5 py-3 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           />
         </div>
+
+        {!open && (
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={!ready}
+            onClick={() => props.onKeep("complete")}
+            className="mt-auto h-11 shrink-0 self-center rounded-full px-4 text-muted-foreground"
+          >
+            {t("makePebbleNow")}
+          </Button>
+        )}
       </div>
 
       <div className={cn("-mx-4 mt-auto", !open && "bg-surface pb-[var(--safe-area-bottom)]")}>
@@ -185,19 +202,6 @@ export function MomentPage(props: MomentPageProps) {
           busy={locked}
           onPress={() => props.onKeep("save")}
         />
-        {!open && (
-          <div className="flex justify-center pb-2">
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={!ready}
-              onClick={() => props.onKeep("complete")}
-              className="h-11 rounded-full px-4 text-muted-foreground"
-            >
-              {t("makePebbleNow")}
-            </Button>
-          </div>
-        )}
       </div>
 
       <DatePickerDialog

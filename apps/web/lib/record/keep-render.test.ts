@@ -72,7 +72,13 @@ function controlsFor(state: KeepState, over: Partial<SharingChoice> = {}): Shari
 
 const moment = (over: Partial<KeepState> = {}): KeepState => ({ ...initialKeepState(NOW, "moment"), ...over })
 
-function momentPage(locale: "en" | "fr", state: KeepState, over: Partial<SharingChoice> = {}, onBack?: () => void) {
+function momentPage(
+  locale: "en" | "fr",
+  state: KeepState,
+  over: Partial<SharingChoice> = {},
+  onBack?: () => void,
+  saveError: string | null = null,
+) {
   return html(
     locale,
     createElement(MomentPage, {
@@ -80,7 +86,7 @@ function momentPage(locale: "en" | "fr", state: KeepState, over: Partial<Sharing
       previewUrl: state.photo === "none" ? undefined : "blob:photo",
       controls: controlsFor(state, over),
       saving: null,
-      saveError: null,
+      saveError,
       focusName: false,
       dispatch: () => {},
       onRetryPhoto: () => {},
@@ -92,8 +98,11 @@ function momentPage(locale: "en" | "fr", state: KeepState, over: Partial<Sharing
   )
 }
 
-const button = (markup: string, label: string) =>
-  markup.match(new RegExp(`<button[^>]*>(?:<svg[^>]*></svg>)?${label}</button>`))?.[0] ?? ""
+function button(markup: string, label: string): string {
+  const found = markup.match(new RegExp(`<button[^>]*>(?:<svg[^>]*></svg>)?${label}</button>`))
+  if (!found) throw new Error(`no button reads "${label}"`)
+  return found[0]
+}
 
 describe("the start page", () => {
   const start = (locale: "en" | "fr", state: KeepState, previewUrl?: string) =>
@@ -171,6 +180,20 @@ describe("the moment page", () => {
     expect(markup).toContain("Nothing would show")
     expect(button(markup, "Keep and make public")).toContain('disabled=""')
     expect(button(markup, "Make it a pebble now")).toContain('disabled=""')
+  })
+
+  it("shows a save error only while the moment could be kept", () => {
+    const failed = "Couldn't save."
+    expect(momentPage("en", moment({ name: "Canal" }), {}, undefined, failed)).toContain("Couldn&#x27;t save.")
+    const markup = momentPage(
+      "en",
+      moment({ photo: "uploaded" }),
+      { level: "public", photo: { current: null, usual: { status: "known", answer: null }, picked: false } },
+      undefined,
+      failed,
+    )
+    expect(markup).toContain("Nothing would show")
+    expect(markup).not.toContain("Couldn&#x27;t save.")
   })
 
   it("goes back only where there is a page behind", () => {

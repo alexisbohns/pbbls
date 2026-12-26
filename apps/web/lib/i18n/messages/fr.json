@@ -1213,6 +1213,8 @@
     "failedTitle": "Impossible de changer qui peut le voir",
     "failedMessage": "Ton galet est enregistré. Réessaie maintenant, ou change-le plus tard depuis sa page.",
     "failedKeptMessage": "Ton moment est gardé. Réessaie maintenant, ou change-le plus tard depuis sa page.",
+    "keptNotShared": "Ton moment est gardé, pour toi seulement. Tu peux changer qui le voit depuis sa page.",
+    "staysWithYou": "Ton moment est gardé, pour toi seulement. La personne choisie n'est plus en connexion avec toi.",
     "photoFailedTitle": "La photo est encore privée",
     "photoFailedMessage": "Ton moment est enregistré, mais sa photo n'a pas pu être partagée.",
     "tryAgain": "Réessayer",

@@ -1,7 +1,7 @@
 import type { SharingChoice } from "@/lib/data/moment-sharing"
 import { momentDisplayName } from "@/lib/data/moment-row"
 import { isReadyToKeep } from "@/lib/sharing/ready"
-import type { PebbleSnap } from "@/lib/types"
+import type { MomentAudience, PebbleSnap } from "@/lib/types"
 import { clampName } from "./name"
 
 /**
@@ -112,6 +112,20 @@ export function hasAnythingToKeep(state: KeepState): boolean {
   return hasPhoto || hasText
 }
 
+/**
+ * A photo chosen on the start page. Ignored while a save runs: the upload is
+ * locked then, and the page must not say otherwise.
+ */
+export function pickPhoto(
+  saving: boolean,
+  file: File,
+  steps: { dispatch: (action: KeepAction) => void; pick: (file: File) => void },
+): void {
+  if (saving) return
+  steps.dispatch({ type: "pick" })
+  steps.pick(file)
+}
+
 export function keepReducer(state: KeepState, action: KeepAction): KeepState {
   switch (action.type) {
     case "goTo":
@@ -167,6 +181,24 @@ export async function keepMoment(steps: {
     return { id, shared: false }
   }
   return { id, shared: true }
+}
+
+/**
+ * Try again after a failed share. A choice that has become Me since (the person
+ * picked is gone) sends nothing: the moment is already its owner's alone.
+ */
+export async function shareAgain(
+  level: MomentAudience,
+  share: () => Promise<void>,
+): Promise<"shared" | "onlyMe" | "failed"> {
+  if (level === "secret") return "onlyMe"
+  try {
+    await share()
+  } catch (err) {
+    console.error("[record] set_moment_audience failed", err)
+    return "failed"
+  }
+  return "shared"
 }
 
 /** Where a kept moment leads. `leaveTo` is where the person was going when asked to keep it. */

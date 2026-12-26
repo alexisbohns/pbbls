@@ -12,7 +12,9 @@ import {
   keepMoment,
   keepReducer,
   keepStart,
+  pickPhoto,
   readyToKeep,
+  shareAgain,
   type KeepAction,
   type KeepState,
 } from "./keep-flow"
@@ -326,5 +328,42 @@ describe("afterKeepHref", () => {
     expect(afterKeepHref("abc", "save", null)).toBe("/path?focus=abc")
     expect(afterKeepHref("abc", "complete", null)).toBe("/record/complete/abc?from=capture")
     expect(afterKeepHref("abc", "save", "/connections")).toBe("/connections")
+  })
+})
+
+describe("pickPhoto", () => {
+  const file = new File([], "a.jpg")
+
+  it("leads to the moment page and hands the file to the upload", () => {
+    const dispatch = vi.fn()
+    const pick = vi.fn()
+    pickPhoto(false, file, { dispatch, pick })
+    expect(dispatch).toHaveBeenCalledWith({ type: "pick" })
+    expect(pick).toHaveBeenCalledWith(file)
+  })
+
+  it("is ignored while a save runs, so the page and the upload cannot disagree", () => {
+    const dispatch = vi.fn()
+    const pick = vi.fn()
+    pickPhoto(true, file, { dispatch, pick })
+    expect(dispatch).not.toHaveBeenCalled()
+    expect(pick).not.toHaveBeenCalled()
+  })
+})
+
+describe("shareAgain", () => {
+  it("shares, or reports that it failed again", async () => {
+    const share = vi.fn(async () => {})
+    await expect(shareAgain("people", share)).resolves.toBe("shared")
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    share.mockRejectedValueOnce(new Error("offline"))
+    await expect(shareAgain("people", share)).resolves.toBe("failed")
+    vi.restoreAllMocks()
+  })
+
+  it("sends nothing once the choice has become Me", async () => {
+    const share = vi.fn(async () => {})
+    await expect(shareAgain("secret", share)).resolves.toBe("onlyMe")
+    expect(share).not.toHaveBeenCalled()
   })
 })

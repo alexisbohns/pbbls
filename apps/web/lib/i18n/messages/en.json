@@ -1213,6 +1213,8 @@
     "failedTitle": "Couldn't change who can see it",
     "failedMessage": "Your pebble is saved. Try again now, or change it later from its page.",
     "failedKeptMessage": "Your moment is kept. Try again now, or change it later from its page.",
+    "keptNotShared": "Your moment is kept, only for you. You can change who sees it from its page.",
+    "staysWithYou": "Your moment is kept, for you only. The person you picked is no longer connected with you.",
     "photoFailedTitle": "The photo is still private",
     "photoFailedMessage": "Your moment is saved, but its photo couldn't be shared.",
     "tryAgain": "Try again",
