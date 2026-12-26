@@ -36,6 +36,7 @@ import { DesignSection } from "./DesignSection"
 import { Specimen } from "./Specimen"
 import { AchievementSpecimens } from "./AchievementSpecimens"
 import { SpineWeekSpecimen } from "./SpineWeekSpecimen"
+import { OpenedStoneSpecimen } from "./OpenedStoneSpecimen"
 import { StonePictureSpecimen } from "./StonePictureSpecimen"
 import { StoneSpecimens } from "./StoneSpecimens"
 
@@ -112,6 +113,7 @@ export function ComponentsSection() {
       </Specimen>
 
       <StonePictureSpecimen />
+      <OpenedStoneSpecimen />
       <StoneSpecimens />
 
       <SpineWeekSpecimen />

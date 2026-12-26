@@ -8,24 +8,27 @@ import { EMOTIONS } from "@/lib/config/emotions"
 import { momentDisplayName } from "@/lib/data/moment-row"
 import { useEmotionPalettes } from "@/lib/data/useEmotionPalettes"
 import { useEmotionLocalized } from "@/lib/i18n"
-import { pebbleInputs } from "@/lib/stones/pebble-inputs"
+import { pebbleInputs, type StonePebble } from "@/lib/stones/pebble-inputs"
 import type { Moment } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
-type MomentStoneProps = {
-  moment: Pick<Moment, "name" | "pebble">
+export type MomentStoneProps = {
+  moment: Pick<Moment, "name"> & { pebble: StonePebble | null }
   /** The side of its square box, in CSS pixels: the stone's longest side. */
   displayed: number
   /** The words around already say which pebble it is. */
   decorative?: boolean
+  /** Its light follows the pointer: only for a stone shown alone. */
+  lit?: boolean
   className?: string
 }
 
 /**
- * A moment's stone, still (#1887): its pebble as the engine draws it, or the
- * grey outline while it is not a pebble yet (R4). Lists, cards and the Path.
+ * A moment's stone, (#1887): its pebble as the engine draws it, or the
+ * grey outline while it is not a pebble yet (R4). Lists, cards, the
+ * Path and the edit preview; shown alone, it is an `OpenedStone`.
  */
-export function MomentStone({ moment, displayed, decorative = false, className }: MomentStoneProps) {
+export function MomentStone({ moment, displayed, decorative = false, lit, className }: MomentStoneProps) {
   const { pebble } = moment
   const { paletteByEmotionId, loading } = useEmotionPalettes()
   const t = useTranslations("pebble")
@@ -57,5 +60,5 @@ export function MomentStone({ moment, displayed, decorative = false, className }
     emotion: emotionName,
     intensity: pebble.intensity,
   })
-  return <StonePicture inputs={inputs} label={decorative ? undefined : label} className={className} />
+  return <StonePicture inputs={inputs} label={decorative ? undefined : label} lit={lit} className={className} />
 }

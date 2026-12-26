@@ -7,7 +7,7 @@ import {
   isDraftComplete,
   optionalButtonIsSkip,
   quietSuccess,
-  successLook,
+  successStone,
   type CompleteDraft,
   type CompleteFlowAction,
   type CompleteFlowState,
@@ -170,7 +170,7 @@ describe("firstGap", () => {
   })
 })
 
-describe("successLook", () => {
+describe("successStone", () => {
   const bare: Moment = {
     id: "492238c2-e6c2-4cea-943b-26ea8e16b961",
     name: null,
@@ -201,25 +201,18 @@ describe("successLook", () => {
   }
   const draft = answered({ intensity: 1, positiveness: -1, emotionId: "e-draft" })
 
-  it("draws the reloaded pebble, with its derived glyph", () => {
-    const { look, reloaded } = successLook({ ...bare, pebble }, bare, draft)
-    expect(reloaded).toBe(true)
-    expect(look.glyph).toEqual(pebble.glyph)
-    expect(look).toMatchObject({ intensity: 3, positiveness: 1, emotion_id: "e-server", created_at: pebble.created_at })
+  it("draws the reloaded pebble as the store holds it", () => {
+    expect(successStone({ ...bare, pebble }, bare, draft)).toEqual({ pebble, reloaded: true })
   })
 
-  it("falls back to the draft's look with no glyph when the store is stale", () => {
-    const { look, reloaded } = successLook(bare, bare, draft)
-    expect(reloaded).toBe(false)
-    expect(look).toMatchObject({ intensity: 1, positiveness: -1, emotion_id: "e-draft", glyph: null })
-    expect(look.happened_at).toBe(bare.happened_at)
-  })
-
-  it("falls back to the moment as it was when it has gone from the store", () => {
-    const renamed = { ...bare, name: "Before the write" }
-    const { look, reloaded } = successLook(undefined, renamed, draft)
-    expect(reloaded).toBe(false)
-    expect(look).toMatchObject({ name: "Before the write", happened_at: bare.happened_at })
+  it.each([
+    ["the store is stale", bare],
+    ["the moment has gone from the store", undefined],
+  ])("draws the draft's pebble, without a glyph, when %s", (_, current) => {
+    expect(successStone(current, bare, draft)).toEqual({
+      reloaded: false,
+      pebble: { id: bare.id, intensity: 1, positiveness: -1, emotion_id: "e-draft", secondary_emotion_id: null, glyph: null },
+    })
   })
 })
 

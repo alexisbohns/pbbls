@@ -2,7 +2,8 @@ import type { PebbleInputs } from "@pbbls/stones/stone-for"
 import type { EmotionPalette } from "@/lib/data/useEmotionPalettes"
 import type { MomentPebble } from "@/lib/types"
 
-type StonePebble = Pick<MomentPebble, "id" | "intensity" | "positiveness" | "emotion_id" | "secondary_emotion_id" | "glyph">
+/** The part of a pebble its stone depends on. */
+export type StonePebble = Pick<MomentPebble, "id" | "intensity" | "positiveness" | "emotion_id" | "secondary_emotion_id" | "glyph">
 
 /** What the engine needs to draw a pebble's stone. An emotion without a palette is left out: the stone is grey with none. */
 export function pebbleInputs(
