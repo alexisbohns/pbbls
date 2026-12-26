@@ -1,7 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { MomentWriteError, SharingUnconfirmedError } from "@/lib/data/moment-write-error"
 import type { Moment, MomentSharing } from "@/lib/types"
-import { pendingShares, pendingWords, retryPendingShare, shareWithout, showMoment, showsPending, unsentFailure } from "./pending-share"
+import {
+  pendingShares,
+  pendingWords,
+  retryPendingShare,
+  shareAfterSaving,
+  shareWithout,
+  showMoment,
+  showsPending,
+  unsentFailure,
+} from "./pending-share"
 
 const people = (...connectionIds: string[]): MomentSharing => ({ level: "people", connectionIds, photosShared: true })
 const refusal = (message: string) => new MomentWriteError("set_moment_audience", { message, code: "P0001" })
@@ -82,6 +91,14 @@ describe("pendingWords", () => {
       key: "many",
       values: { count: 3 },
     })
+  })
+
+  it("falls back on the names it was asked with while the connections are unknown", () => {
+    const pending = { sharing: people("lea"), failure: "failed" as const, names: ["Léa"] }
+    expect(pendingWords(pending, null)).toEqual({ key: "one", values: { name: "Léa" } })
+    // Known, and she is not among them: she is counted, as before.
+    expect(pendingWords(pending, [])).toEqual({ key: "many", values: { count: 1 } })
+    expect(pendingWords({ sharing: people("lea"), failure: "failed" }, null)).toEqual({ key: "many", values: { count: 1 } })
   })
 
   it("claims nothing after a lost answer", () => {
@@ -190,6 +207,16 @@ describe("showMoment", () => {
     expect(pendingShares.get("m1")).toEqual({ sharing: people("lea"), failure: "refused" })
   })
 
+  it("remembers the names, through a failed Retry too", async () => {
+    const offline = async () => {
+      throw new Error("offline")
+    }
+    await showMoment("m1", people("lea"), offline, ["Léa"])
+    expect(pendingShares.get("m1")?.names).toEqual(["Léa"])
+    await retryPendingShare("m1", { knownIds: null, share: offline })
+    expect(pendingShares.get("m1")?.names).toEqual(["Léa"])
+  })
+
   it("stays unsure once an answer was lost, whoever is asked next", async () => {
     await showMoment("m1", people("lea"), async () => {
       throw new SharingUnconfirmedError()
@@ -206,6 +233,30 @@ describe("showMoment", () => {
     })
     expect(outcome).toEqual({ kind: "gone" })
     expect(pendingShares.get("m1")).toBeUndefined()
+  })
+})
+
+describe("shareAfterSaving", () => {
+  it("sends the share only once the text is saved", async () => {
+    const order: string[] = []
+    let saved: (ok: boolean) => void = () => {}
+    const flush = () => new Promise<boolean>((resolve) => (saved = resolve)).finally(() => order.push("saved"))
+    const send = async () => {
+      order.push("sent")
+      return { kind: "shared", fewer: false } as const
+    }
+    const outcome = shareAfterSaving(flush, send)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(order).toEqual([])
+    saved(true)
+    await expect(outcome).resolves.toEqual({ kind: "shared", fewer: false })
+    expect(order).toEqual(["saved", "sent"])
+  })
+
+  it("sends nothing when the text could not be saved", async () => {
+    const send = vi.fn(async () => ({ kind: "shared", fewer: false }) as const)
+    await expect(shareAfterSaving(async () => false, send)).resolves.toEqual({ kind: "unsaved" })
+    expect(send).not.toHaveBeenCalled()
   })
 })
 

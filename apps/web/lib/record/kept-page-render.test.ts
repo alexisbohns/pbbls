@@ -114,6 +114,18 @@ describe("the camera's kept page", () => {
     inOrder(page(locale), [...texts])
   })
 
+  it("is named by its heading, which speaks of a photo only when there is one", () => {
+    for (const [markup, title] of [
+      [page("en"), "Your photo"],
+      [page("en", { name: "Le canal", snaps: [], instants: [] }), "Your moment"],
+      [page("en", {}, null), "Your moment"],
+    ]) {
+      const [, id] = markup.match(/<section aria-labelledby="([^"]+)"/) ?? []
+      expect(markup).toMatch(new RegExp(`<h1 id="${id}"[^>]*>${title}</h1>`))
+      expect(markup).not.toContain("Keep a moment")
+    }
+  })
+
   it("starts at Me, with nothing to press and nothing said to be kept again", () => {
     const markup = page("en")
     expect(button(markup, "Show to…")).toContain('disabled=""')

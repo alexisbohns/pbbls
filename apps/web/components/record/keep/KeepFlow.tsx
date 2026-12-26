@@ -171,7 +171,10 @@ export function KeepFlow({ start }: { start: KeepStep }) {
         if (kept.failure) tellNotShared(kept.failure)
         return
       }
-      if (kept.failure) pendingShares.set(kept.id, { sharing: controls.sharing, failure: kept.failure })
+      if (kept.failure) {
+        const names = faceNames(controls.sharing.connectionIds, controls.people.connections, tSharing("someone"))
+        pendingShares.set(kept.id, { sharing: controls.sharing, failure: kept.failure, names })
+      }
       const { href, replace } = afterKeepHref(kept.id, to, kept.failure === null)
       // Replaced, so Back never returns to an already kept moment.
       depart(() => (replace ? router.replace(href) : router.push(href)), { replace })

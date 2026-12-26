@@ -7,7 +7,12 @@ import { afterLostAnswer, shareAgain } from "./keep-flow"
  * A moment kept whose second call, the share, failed (#1516, F12): what was
  * asked, and how it failed. The kept page says so and tries again.
  */
-export type PendingShare = { sharing: MomentSharing; failure: ShareFailure }
+export type PendingShare = {
+  sharing: MomentSharing
+  failure: ShareFailure
+  /** Whom it was asked for, for when the connections cannot be read again. */
+  names?: readonly string[]
+}
 
 const held = new Map<string, PendingShare>()
 const listeners = new Set<() => void>()
@@ -58,9 +63,10 @@ export type PendingWords =
   | Extract<SaveWords, { key: "one" | "two" | "many" }>
   | { key: "connections" | "public" | "unchecked" }
 
-export function pendingWords({ sharing, failure }: PendingShare, names: readonly string[]): PendingWords {
+/** `known` is null while the connections are not known. */
+export function pendingWords({ sharing, failure, names = [] }: PendingShare, known: readonly string[] | null): PendingWords {
   if (failure === "unconfirmed") return { key: "unchecked" }
-  const words = saveWords(sharing, names)
+  const words = saveWords(sharing, known ?? names)
   if (words.key === "one" || words.key === "two" || words.key === "many") return words
   // Me is never pending: there was no second call to fail.
   return { key: words.key === "me" ? "unchecked" : words.key }
@@ -79,7 +85,7 @@ export type RetryOutcome =
  */
 async function sendShare(
   momentId: string,
-  asked: MomentSharing,
+  asked: Pick<PendingShare, "sharing" | "names">,
   sharing: MomentSharing | null,
   share: (sharing: MomentSharing) => Promise<void>,
 ): Promise<RetryOutcome> {
@@ -99,10 +105,10 @@ async function sendShare(
     pendingShares.clear(momentId)
     if (outcome === "onlyMe") return { kind: "onlyMe" }
     if (outcome !== "shared") return { kind: "gone" }
-    return { kind: "shared", fewer: (sharing?.connectionIds.length ?? 0) < asked.connectionIds.length }
+    return { kind: "shared", fewer: (sharing?.connectionIds.length ?? 0) < asked.sharing.connectionIds.length }
   }
   const failure = afterLostAnswer(lostBefore, outcome)
-  pendingShares.set(momentId, { sharing: asked, failure })
+  pendingShares.set(momentId, { ...asked, failure })
   return { kind: "failed", failure, personGone: key === "personGone" }
 }
 
@@ -114,7 +120,7 @@ export async function retryPendingShare(
   const pending = pendingShares.get(momentId)
   if (!pending) return { kind: "none" }
   const sharing = steps.knownIds ? shareWithout(pending.sharing, steps.knownIds) : pending.sharing
-  return sendShare(momentId, pending.sharing, sharing, steps.share)
+  return sendShare(momentId, { sharing: pending.sharing, names: pending.names }, sharing, steps.share)
 }
 
 /** The camera's Show: a moment already kept, shown for the first time. */
@@ -122,6 +128,15 @@ export function showMoment(
   momentId: string,
   sharing: MomentSharing,
   share: (sharing: MomentSharing) => Promise<void>,
+  names?: readonly string[],
 ): Promise<RetryOutcome> {
-  return sendShare(momentId, sharing, sharing, share)
+  return sendShare(momentId, { sharing, names }, sharing, share)
+}
+
+/** They are shown what is on screen, never an older text: no save, no share. */
+export async function shareAfterSaving(
+  flush: () => Promise<boolean>,
+  send: () => Promise<RetryOutcome>,
+): Promise<RetryOutcome | { kind: "unsaved" }> {
+  return (await flush()) ? send() : { kind: "unsaved" }
 }

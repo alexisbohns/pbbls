@@ -127,7 +127,9 @@ export function createCameraShot(steps: () => CameraSteps) {
     /** A save goes on; anything before it goes with the page, and its files with it. */
     left: () => {
       atHome = false
-      if (phase === "uploading" || undecided()) end(lost())
+      if (phase !== "uploading" && !undecided()) return
+      steps().discard()
+      end(lost())
     },
   }
 }

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { Loader2 } from "lucide-react"
@@ -29,6 +29,7 @@ import {
   pendingShares,
   pendingWords,
   retryPendingShare,
+  shareAfterSaving,
   showMoment,
   showsPending,
   unsentFailure,
@@ -109,6 +110,24 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
   const [shareOnce] = useState(() => singleFlight((job: () => Promise<void>) => job()))
   const [moveOnce] = useState(() => singleFlight((job: () => Promise<void>) => job()))
 
+  /** Held while the page is on its way out, so that a second press adds nothing. */
+  const releaseRef = useRef<(() => void) | null>(null)
+  const hold = () =>
+    new Promise<void>((resolve) => {
+      releaseRef.current = resolve
+    })
+  useEffect(() => {
+    // The browser's own Back can show this very page again, as it was left.
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return
+      releaseRef.current?.()
+      setLeaving(false)
+    }
+    window.addEventListener("pageshow", onPageShow)
+    return () => window.removeEventListener("pageshow", onPageShow)
+  }, [])
+
+  const headingId = useId()
   const headingRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => headingRef.current?.focus({ preventScroll: true }), [])
 
@@ -135,14 +154,13 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
     void shareOnce(async () => {
       setSharingBy(by)
       leaveTextField()
-      // They are shown what is on screen, never an older text.
-      if (!(await fields.flush())) {
+      const outcome = await shareAfterSaving(fields.flush, send)
+      if (outcome.kind === "unsaved") {
         if (!mountedRef.current && !goneRef.current) tellNotShared(unsentFailure(momentId))
         setSharingBy(null)
         setRefused((n) => n + 1)
         return
       }
-      const outcome = await send()
       if (outcome.kind === "shared" && outcome.fewer) toast(tSharing("someoneGone"))
       if (outcome.kind === "onlyMe") toast(tSharing("staysWithYou"))
       if (outcome.kind === "gone") leaveGone()
@@ -160,8 +178,8 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
       setSharingBy(null)
     })
 
+  const known = connections.ready && !connections.loading && !connections.error
   const retryShare = () => {
-    const known = connections.ready && !connections.loading && !connections.error
     share("retry", () =>
       retryPendingShare(momentId, {
         knownIds: known ? connections.connections.map((c) => c.id) : null,
@@ -170,8 +188,10 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
     )
   }
 
-  const show = (controls: SharingChoiceControls) =>
-    share("show", () => showMoment(momentId, controls.sharing, () => controls.save(momentId)))
+  const show = ({ sharing, people, save }: SharingChoiceControls) => {
+    const names = faceNames(sharing.connectionIds, people.connections, tSharing("someone"))
+    share("show", () => showMoment(momentId, sharing, () => save(momentId), names))
+  }
 
   const saveAgain = async () => {
     setSavingAgain(true)
@@ -195,8 +215,7 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
   const done = () =>
     afterSaving(() => {
       router.replace(doneHref(momentId, from))
-      // Held: the page is on its way out, and a second press adds nothing.
-      return new Promise<void>(() => {})
+      return hold()
     }, true)
 
   const pick = (door: KeptDoor) =>
@@ -204,8 +223,8 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
       if (door === "people") return setPeopleOpen(true)
       sentenceDoor.open(momentId)
       router.push(completeHref(momentId, from))
-      // Held, as Done is: a second entry would be one too many to go back over.
-      return new Promise<void>(() => {})
+      // A second entry would be one too many to go back over.
+      return hold()
     })
 
   // Retry goes with its notice: the row in its place takes the focus, or the heading.
@@ -219,13 +238,21 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
     hadNoticeRef.current = noticeShown
   }, [noticeShown])
 
+  // So does the fields' Retry, once they are saved.
+  const saveFailed = fields.failure !== null
+  const hadSaveFailedRef = useRef(false)
+  useEffect(() => {
+    if (hadSaveFailedRef.current && !saveFailed) focusIfLost(document, headingRef.current)
+    hadSaveFailedRef.current = saveFailed
+  }, [saveFailed])
+
   // The people door goes once someone is noted: the sheet closes onto their row.
   const peopleRef = useRef<HTMLDivElement>(null)
 
   const words = showsPending(pending, moment)
     ? pendingWords(
         pending,
-        faceNames(pending.sharing.connectionIds, connections.connections, tSharing("someone")),
+        known ? faceNames(pending.sharing.connectionIds, connections.connections, tSharing("someone")) : null,
       )
     : null
   const shareNotice = words && <KeptNotice words={words} retrying={sharingBy !== null} onRetry={retryShare} />
@@ -269,13 +296,13 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
     const failure = fields.failure && tErrors(fields.failure)
     return (
       <section
-        aria-label={t("aria")}
+        aria-labelledby={headingId}
         // With no bar, the page ends above the bottom edge by itself.
         className={cn(MOMENT_SCREEN, MOMENT_SCREEN_PINNED, !onlyMe && "pb-[calc(1rem+var(--safe-area-bottom))]")}
       >
         <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-          <h1 ref={headingRef} tabIndex={-1} className="col-start-2 text-lg font-semibold outline-none">
-            {tKept("photoTitle")}
+          <h1 id={headingId} ref={headingRef} tabIndex={-1} className="col-start-2 text-lg font-semibold outline-none">
+            {moment.snaps.length > 0 ? tKept("photoTitle") : t("momentTitle")}
           </h1>
           <div className="flex justify-end">{doneButton}</div>
         </header>
@@ -320,8 +347,8 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
   }
 
   return (
-    <section aria-label={t("aria")} className="mx-auto flex w-full max-w-lg flex-col gap-4">
-      <h1 ref={headingRef} tabIndex={-1} className="sr-only">
+    <section aria-labelledby={headingId} className="mx-auto flex w-full max-w-lg flex-col gap-4">
+      <h1 id={headingId} ref={headingRef} tabIndex={-1} className="sr-only">
         {t("momentTitle")}
       </h1>
       <div className="flex justify-end">{doneButton}</div>

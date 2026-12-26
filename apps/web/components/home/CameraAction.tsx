@@ -8,10 +8,14 @@ import { Camera } from "@pbbls/icons"
 import { useMoments } from "@/lib/data/useMoments"
 import { useCapturePhoto } from "@/lib/hooks/useCapturePhoto"
 import { createCameraShot, type CameraNotice, type CameraPhase, type CameraSteps } from "@/lib/record/camera-shot"
-import { saveOnce } from "@/lib/record/keep-photo"
+import { discardSnap, saveOnce } from "@/lib/record/keep-photo"
 import { keptHref } from "@/lib/record/kept"
+import { createTimedUpload } from "@/lib/record/timed-upload"
 import { cn } from "@/lib/utils"
 import { quickActionCell } from "./quick-action-cell"
+
+/** A stalled upload must not hold the camera: past this, Retry and Discard. */
+const UPLOAD_TIMEOUT_MS = 60_000
 
 /** An updated toast keeps what the new one does not name, so each names everything. */
 const PLAIN: ExternalToast = {
@@ -51,6 +55,7 @@ export function CameraAction() {
   // Made by the first event that needs it; its steps are read as they are then.
   const shotRef = useRef<ReturnType<typeof createCameraShot> | null>(null)
   const stepsRef = useRef<CameraSteps | null>(null)
+  const uploadRef = useRef<ReturnType<typeof createTimedUpload> | null>(null)
   const toastRef = useRef<string | number | null>(null)
 
   const shot = () => {
@@ -62,7 +67,14 @@ export function CameraAction() {
   }
 
   const photo = useCapturePhoto({
-    uploadSnap,
+    uploadSnap: (file, snapId) => {
+      uploadRef.current ??= createTimedUpload(UPLOAD_TIMEOUT_MS)
+      return uploadRef.current.run(
+        snapId,
+        () => uploadSnap(file, snapId),
+        (snap) => void discardSnap({ findMomentBySnap, removeSnapFiles }, snap),
+      )
+    },
     findMomentBySnap,
     removeSnapFiles,
     locked: phase === "saving",
@@ -130,7 +142,10 @@ export function CameraAction() {
       save: (payload) => saveOnce({ saveMoment, findMomentBySnap }, payload),
       retryUpload: photo.retry,
       commit: photo.commit,
-      discard: photo.discard,
+      discard: () => {
+        photo.discard()
+        uploadRef.current?.letGo()
+      },
       open: (momentId) => router.push(keptHref(momentId, "camera")),
       tell,
       onPhase: (next) => setPhase(next),

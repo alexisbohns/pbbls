@@ -88,7 +88,10 @@ describe("the line for a share that failed", () => {
     const idle = notice("fr", { key: "connections" })
     expect(idle).toContain('role="alert"')
     expect(idle).toMatch(/<button(?![^>]*disabled="")[^>]*>Réessayer<\/button>/)
-    expect(notice("en", { key: "connections" }, true)).toMatch(/<button[^>]*disabled=""/)
+    // Not `disabled`, which would drop the focus.
+    const running = notice("en", { key: "connections" }, true)
+    expect(running).toMatch(/<button[^>]*aria-disabled="true"/)
+    expect(running).not.toContain('disabled=""')
   })
 })
 

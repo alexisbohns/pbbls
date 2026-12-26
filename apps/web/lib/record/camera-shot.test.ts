@@ -213,6 +213,8 @@ describe("a camera shot after leaving Home", () => {
     c.shot.picked(NOW)
     c.shot.left()
     expect(c.told.at(-1)).toEqual({ kind: "lost", notice: "notKept" })
+    // An upload that lands later is let go of too.
+    expect(c.steps.discard).toHaveBeenCalledOnce()
   })
 
   it("says nothing with nothing pending", async () => {
