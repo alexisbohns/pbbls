@@ -206,6 +206,7 @@ function moment(spec: Spec): Moment {
           intensity: p.intensity,
           positiveness: p.positiveness,
           emotion_id: emotionId(p.emotion),
+          secondary_emotion_id: null,
           soul_ids: p.souls.map((s) => `soul-${s}`),
           domain_ids: [],
           collection_ids: [],

@@ -36,6 +36,7 @@ import { DesignSection } from "./DesignSection"
 import { Specimen } from "./Specimen"
 import { AchievementSpecimens } from "./AchievementSpecimens"
 import { SpineWeekSpecimen } from "./SpineWeekSpecimen"
+import { StonePictureSpecimen } from "./StonePictureSpecimen"
 import { StoneSpecimens } from "./StoneSpecimens"
 
 /** The four drawings the sizes specimen shows at every size (spec D7). */
@@ -110,6 +111,7 @@ export function ComponentsSection() {
         ))}
       </Specimen>
 
+      <StonePictureSpecimen />
       <StoneSpecimens />
 
       <SpineWeekSpecimen />

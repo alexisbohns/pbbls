@@ -3,9 +3,9 @@
 import { useEffect, useRef } from "react"
 import { useTheme } from "next-themes"
 import type { PebbleInputs } from "@pbbls/stones/stone-for"
-import { silhouetteOf } from "@/lib/stones/pictures/silhouette"
 import { useStonePicture } from "@/lib/stones/pictures/useStonePicture"
 import { cn } from "@/lib/utils"
+import { StoneSilhouette } from "./StoneSilhouette"
 
 export interface StonePictureProps {
   /** `displayed` is the side of the box, in CSS pixels. */
@@ -35,8 +35,7 @@ export function StonePicture({ inputs, label, className }: StonePictureProps) {
   const box = useRef<HTMLSpanElement>(null)
   const { resolvedTheme } = useTheme()
   const picture = useStonePicture(box, inputs, resolvedTheme === "dark")
-  const { path, colour } = silhouetteOf(inputs)
-  const { displayed, strokes } = inputs
+  const { displayed } = inputs
   const naming = label ? ({ role: "img", "aria-label": label } as const) : ({ "aria-hidden": true } as const)
 
   return (
@@ -47,18 +46,7 @@ export function StonePicture({ inputs, label, className }: StonePictureProps) {
       style={{ width: displayed, height: displayed }}
       {...naming}
     >
-      {picture.state !== "ready" && (
-        <svg viewBox="-1 -1 2 2" className="absolute inset-0 size-full" aria-hidden="true">
-          <path d={path} fill={colour} />
-          {picture.state === "failed" && (
-            <g transform="translate(-0.42 -0.42) scale(0.0042)" fill="none" stroke="white" strokeLinecap="round" strokeLinejoin="round">
-              {strokes?.map((stroke, i) => (
-                <path key={i} d={stroke.d} strokeWidth={9} />
-              ))}
-            </g>
-          )}
-        </svg>
-      )}
+      {picture.state !== "ready" && <StoneSilhouette inputs={inputs} signed={picture.state === "failed"} />}
       {picture.state === "ready" &&
         (picture.bitmap ? (
           <BitmapPicture bitmap={picture.bitmap} />
