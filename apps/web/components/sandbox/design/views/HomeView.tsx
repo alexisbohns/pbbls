@@ -7,7 +7,6 @@ import { HomeGreetingLines } from "@/components/home/HomeGreetingLines"
 import { HomeMonthGrid } from "@/components/home/HomeMonthGrid"
 import { MonthlyWrapsList } from "@/components/home/MonthlyWrapsList"
 import { QuickActions } from "@/components/home/QuickActions"
-import { QuickMomentDialog } from "@/components/home/QuickMomentDialog"
 import { M3Island } from "@/components/layout/M3Island"
 import { ShellFrame } from "./ShellFrame"
 import { useAchievementPalettes } from "@/lib/data/useAchievementPalettes"
@@ -20,7 +19,6 @@ import { DESIGN_GUIDES, DESIGN_HOME_MONTH, DESIGN_HOME_WRAPS } from "@/lib/seed/
 export function HomeView({ at = "/home", detail }: { at?: string; detail?: ReactNode } = {}) {
   const { locale } = useLocale()
   const palettes = useAchievementPalettes()
-  const [quickOpen, setQuickOpen] = useState(false)
   const [now] = useState(() => new Date())
   const state = useMemo(
     () => firstFiveState(new Set([...FIRST_FIVE_ORDER, BLUE_PEBBLE]), new Set(["first-moment", "first-pebble"])),
@@ -38,14 +36,13 @@ export function HomeView({ at = "/home", detail }: { at?: string; detail?: React
               <HomeGreetingLines now={now} name={DESIGN_PROFILE.display_name} locale={locale} timeZone="Europe/Paris" />
             </div>
             <div className="mt-[26px]">
-              <QuickActions onQuickMoment={() => setQuickOpen(true)} />
+              <QuickActions />
             </div>
           </header>
-          <FirstFiveBox state={state} hrefFor={() => "/collections"} onQuickMoment={() => setQuickOpen(true)} onClaim={() => {}} />
+          <FirstFiveBox state={state} hrefFor={() => "/collections"} onClaim={() => {}} />
           <MonthlyWrapsList wraps={DESIGN_HOME_WRAPS} currentMonth="2026-10-01" locale={locale} onReveal={async () => {}} />
           <AboutPebblesList guides={DESIGN_GUIDES} />
         </div>
-        <QuickMomentDialog open={quickOpen} onOpenChange={setQuickOpen} />
       </M3Island>
     </ShellFrame>
   )

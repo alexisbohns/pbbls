@@ -1,0 +1,424 @@
+import { describe, expect, it } from "vitest"
+import { createBackGuard, type HistoryPort } from "./back-guard"
+
+/** A tab's entry stack. A traversal's popstate waits in a queue, as in a browser. */
+function fakeHistory(initial: unknown[]) {
+  const entries = [...initial]
+  let cursor = entries.length - 1
+  const pending: unknown[] = []
+  const port: HistoryPort = {
+    get state() {
+      return entries[cursor]
+    },
+    get length() {
+      return entries.length
+    },
+    replaceState: (state: unknown) => {
+      entries[cursor] = state
+    },
+    pushState: (state: unknown) => {
+      entries.splice(cursor + 1, entries.length, state)
+      cursor += 1
+    },
+    back: () => port.go(-1),
+    go: (delta = 0) => {
+      const target = cursor + delta
+      if (target < 0 || target >= entries.length) return
+      cursor = target
+      pending.push(entries[cursor])
+    },
+  }
+  return { port, pending, at: () => cursor, size: () => entries.length }
+}
+
+const HOME = { __NA: true, page: "home" }
+const RECORD = { __NA: true, page: "record" }
+
+/** The page as the flow drives it: step, what there is to keep, a save running. */
+function open(tab: ReturnType<typeof fakeHistory>, opening = 0) {
+  const guard = createBackGuard(() => tab.port)
+  const page = { step: opening, hold: false, locked: false, asked: 0 }
+  // The router's navigation, pending until `arrive`. Any popstate drops it.
+  let pendingNavigation: (() => void) | null = null
+  const issued: string[] = []
+  const navigate = (kind: "push" | "replace", to: string) => () => {
+    issued.push(`${kind} ${to}`)
+    pendingNavigation = () => tab.port[`${kind}State`]({ __NA: true, page: to }, "")
+  }
+  const sync = () => guard.sync(page)
+  /** One popstate reaches the router, then the guard. */
+  const hear = () => {
+    pendingNavigation = null
+    const { show, ask, then } = guard.pop(tab.pending.shift())
+    if (ask) page.asked += 1
+    if (show !== undefined) {
+      page.step = show
+      sync()
+    }
+    then?.()
+  }
+  const settle = () => {
+    while (tab.pending.length > 0) hear()
+  }
+  sync()
+  return {
+    page,
+    set: (next: Partial<typeof page>) => {
+      Object.assign(page, next)
+      sync()
+    },
+    sync,
+    issued,
+    /** The page leaves: a push, or a replace for the Complete flow. */
+    depart: (kind: "push" | "replace", to: string) => {
+      guard.depart(navigate(kind, to), { replace: kind === "replace" })
+      settle()
+    },
+    /** A Back the guard has not heard of yet. */
+    press: () => tab.port.go(-1),
+    hear,
+    settle,
+    arrive: () => {
+      pendingNavigation?.()
+      pendingNavigation = null
+    },
+    /** The browser's button. */
+    back: () => {
+      tab.port.go(-1)
+      settle()
+    },
+    forward: () => {
+      tab.port.go(1)
+      settle()
+    },
+    discard: (fallback: () => void) => {
+      guard.leave(fallback)
+      settle()
+    },
+  }
+}
+
+/** Home, then /record, the flow opened on it. */
+const fromHome = (opening = 0) => {
+  const tab = fakeHistory([HOME, RECORD])
+  return { tab, flow: open(tab, opening) }
+}
+const onHome = (tab: ReturnType<typeof fakeHistory>) => tab.at() === 0
+
+describe("back with nothing to keep", () => {
+  it("leaves at once, and arriving pushes nothing", () => {
+    for (const opening of [0, 1]) {
+      const { tab, flow } = fromHome(opening)
+      expect(tab.size()).toBe(2)
+      flow.back()
+      expect(onHome(tab)).toBe(true)
+      expect(flow.page.asked).toBe(0)
+    }
+  })
+
+  it("leaves in one press once the words are erased", () => {
+    const { tab, flow } = fromHome(1)
+    flow.set({ hold: true })
+    flow.set({ hold: false })
+    flow.back()
+    expect(onHome(tab)).toBe(true)
+    expect(flow.page.asked).toBe(0)
+  })
+})
+
+describe("back with something to keep", () => {
+  it("asks, stays, and asks again every time", () => {
+    const { tab, flow } = fromHome(1)
+    flow.set({ hold: true })
+    const guard = tab.at()
+    for (const press of [1, 2, 3]) {
+      flow.back()
+      expect(flow.page.asked).toBe(press)
+      expect(tab.at()).toBe(guard)
+    }
+    // One guard only, however long it is typed.
+    flow.set({ hold: true })
+    expect(tab.size()).toBe(3)
+  })
+
+  it("keeps the other state of the entry, which the router needs", () => {
+    const { tab, flow } = fromHome()
+    flow.set({ hold: true })
+    expect(tab.port.state).toMatchObject(RECORD)
+  })
+
+  it("steps from the moment page to the start page without asking, then asks", () => {
+    const { tab, flow } = fromHome()
+    flow.set({ step: 1 })
+    flow.set({ hold: true })
+    flow.back()
+    expect(flow.page).toMatchObject({ step: 0, asked: 0 })
+    flow.back()
+    expect(flow.page).toMatchObject({ step: 0, asked: 1 })
+    expect(onHome(tab)).toBe(false)
+  })
+
+  it("guards a photo picked on the start page, which changes page at once", () => {
+    const { flow } = fromHome()
+    flow.set({ step: 1, hold: true })
+    flow.back()
+    expect(flow.page).toMatchObject({ step: 0, asked: 0 })
+    flow.back()
+    expect(flow.page.asked).toBe(1)
+  })
+
+  it("goes forward again after a step back", () => {
+    const { flow } = fromHome()
+    flow.set({ step: 1, hold: true })
+    flow.back()
+    flow.forward()
+    expect(flow.page).toMatchObject({ step: 1, asked: 0 })
+  })
+
+  it("has nothing forward after a back that asked", () => {
+    const { tab, flow } = fromHome(1)
+    flow.set({ hold: true })
+    flow.back()
+    const guard = tab.at()
+    flow.forward()
+    expect(tab.at()).toBe(guard)
+    expect(flow.page.asked).toBe(1)
+  })
+})
+
+describe("back while a save runs", () => {
+  it("is held, on the guard and on a later step, without asking", () => {
+    for (const opening of [0, 1]) {
+      const { tab, flow } = fromHome(opening)
+      flow.set({ hold: true })
+      flow.set({ step: 1, locked: true })
+      const here = tab.at()
+      flow.back()
+      flow.back()
+      expect(tab.at()).toBe(here)
+      expect(flow.page).toMatchObject({ step: 1, asked: 0 })
+    }
+  })
+})
+
+describe("discard after a back", () => {
+  const asked = (opening: number, initial = [HOME, RECORD]) => {
+    const tab = fakeHistory(initial)
+    const flow = open(tab, opening)
+    flow.set({ step: 1 })
+    flow.set({ hold: true })
+    if (opening === 0) flow.back()
+    flow.back()
+    expect(flow.page.asked).toBe(1)
+    return { tab, flow }
+  }
+
+  it("goes where back was going", () => {
+    for (const opening of [0, 1]) {
+      const { tab, flow } = asked(opening)
+      let fellBack = false
+      flow.discard(() => (fellBack = true))
+      expect(onHome(tab)).toBe(true)
+      expect(fellBack).toBe(false)
+    }
+  })
+
+  it("falls back when nothing is before the flow, a later page ahead or not", () => {
+    for (const opening of [0, 1]) {
+      const { flow } = asked(opening, [RECORD])
+      let fellBack = false
+      flow.discard(() => (fellBack = true))
+      expect(fellBack).toBe(true)
+    }
+  })
+})
+
+describe("a page loaded again", () => {
+  it("leaves in one press from the guard, and guards again once typed", () => {
+    const { tab, flow } = fromHome(1)
+    flow.set({ hold: true })
+    const again = open(tab, 1)
+    again.back()
+    expect(onHome(tab)).toBe(true)
+
+    const typed = fromHome(1)
+    typed.flow.set({ hold: true })
+    const reloaded = open(typed.tab, 1)
+    reloaded.set({ hold: true })
+    reloaded.back()
+    expect(reloaded.page.asked).toBe(1)
+    expect(typed.tab.size()).toBe(3)
+  })
+
+  it("leaves in one press from a later step", () => {
+    const { tab, flow } = fromHome()
+    flow.set({ step: 1, hold: true })
+    open(tab, 0).back()
+    expect(onHome(tab)).toBe(true)
+  })
+
+  it("leaves in one press after a kept moment was left and returned to", () => {
+    const { tab, flow } = fromHome(1)
+    flow.set({ hold: true })
+    tab.port.pushState({ __NA: true, page: "path" }, "")
+    tab.port.go(-1)
+    tab.pending.length = 0
+    open(tab, 1).back()
+    expect(onHome(tab)).toBe(true)
+  })
+})
+
+describe("adding entries", () => {
+  it("happens only on what the person does, never while answering a back", () => {
+    const { tab, flow } = fromHome()
+    flow.set({ step: 1 })
+    flow.set({ hold: true })
+    let pushed = 0
+    const push = tab.port.pushState
+    tab.port.pushState = (...args) => {
+      pushed += 1
+      push(...args)
+    }
+    flow.back()
+    flow.back()
+    expect(flow.page).toMatchObject({ step: 0, asked: 1 })
+    expect(pushed).toBe(0)
+  })
+
+  it("leaves in one press after a visit to the moment page with nothing typed", () => {
+    const { tab, flow } = fromHome()
+    flow.set({ step: 1 })
+    flow.back()
+    flow.back()
+    expect(onHome(tab)).toBe(true)
+    expect(flow.page.asked).toBe(0)
+  })
+})
+
+describe("running the effect twice", () => {
+  it("pushes one guard", () => {
+    const { tab, flow } = fromHome(1)
+    flow.sync()
+    flow.set({ hold: true })
+    flow.sync()
+    expect(tab.size()).toBe(3)
+  })
+})
+
+describe("forward onto the flow", () => {
+  it("still asks, after a discard and two forwards", () => {
+    for (const opening of [0, 1]) {
+      const { tab, flow } = fromHome(opening)
+      flow.set({ step: 1, hold: true })
+      if (opening === 0) flow.back()
+      flow.back()
+      flow.discard(() => {})
+      expect(onHome(tab)).toBe(true)
+
+      tab.port.go(1)
+      tab.pending.length = 0
+      const again = open(tab, opening)
+      again.forward()
+      again.set({ step: 1, hold: true })
+      if (opening === 0) again.back()
+      again.back()
+      expect(again.page.asked).toBe(1)
+      expect(onHome(tab)).toBe(false)
+    }
+  })
+
+  it("still asks when typed on the floor itself", () => {
+    const { tab, flow } = fromHome(1)
+    flow.set({ hold: true })
+    flow.set({ hold: false })
+    tab.port.go(-1)
+    tab.pending.length = 0
+    const again = open(tab, 1)
+    again.set({ hold: true })
+    again.back()
+    expect(again.page.asked).toBe(1)
+  })
+})
+
+describe("back while the page is leaving", () => {
+  it("is held, asks nothing and issues the same navigation again", () => {
+    for (const opening of [0, 1]) {
+      for (const locked of [true, false]) {
+        const { tab, flow } = fromHome(opening)
+        flow.set({ step: 1, hold: true })
+        flow.set({ locked })
+        flow.depart("push", "path")
+        flow.back()
+        flow.back()
+        expect(flow.page.asked).toBe(0)
+        expect(flow.issued).toEqual(["push path", "push path", "push path"])
+        flow.arrive()
+        expect(tab.port.state).toMatchObject({ page: "path" })
+      }
+    }
+  })
+
+  it("waits for a held back to return before it navigates", () => {
+    for (const kind of ["push", "replace"] as const) {
+      const { tab, flow } = fromHome(1)
+      flow.set({ hold: true, locked: true })
+      flow.press()
+      // Saved once the back is undone, before the way back has landed.
+      flow.hear()
+      flow.depart(kind, "next")
+      flow.arrive()
+      expect(tab.port.state).toMatchObject({ page: "next" })
+      expect(flow.issued).toEqual([`${kind} next`])
+    }
+  })
+})
+
+describe("leaving for the Complete flow", () => {
+  it("takes the floor's place, so one back returns where the person came from", () => {
+    for (const opening of [0, 1]) {
+      const { tab, flow } = fromHome(opening)
+      flow.set({ step: 1, hold: true })
+      flow.set({ locked: true })
+      flow.depart("replace", "complete")
+      flow.arrive()
+      expect(tab.at()).toBe(1)
+      expect(tab.port.state).toEqual({ __NA: true, page: "complete" })
+      tab.port.back()
+      expect(onHome(tab)).toBe(true)
+    }
+  })
+
+  it("does not guard again, nor go back twice when pressed twice", () => {
+    const { tab, flow } = fromHome(0)
+    flow.set({ step: 1, hold: true, locked: true })
+    const { issued } = flow
+    flow.depart("replace", "complete")
+    flow.depart("replace", "complete")
+    flow.sync()
+    expect(tab.at()).toBe(1)
+    expect(issued.at(-1)).toBe("replace complete")
+  })
+
+  it("replaces at once when nothing was guarded", () => {
+    const { tab, flow } = fromHome(1)
+    flow.depart("replace", "complete")
+    flow.arrive()
+    expect(tab.at()).toBe(1)
+    expect(tab.port.state).toMatchObject({ page: "complete" })
+  })
+})
+
+describe("a save that ends between a back and its popstate", () => {
+  it("still arrives", () => {
+    for (const kind of ["push", "replace"] as const) {
+      const { tab, flow } = fromHome(1)
+      flow.set({ hold: true, locked: true })
+      flow.press()
+      flow.depart(kind, "next")
+      flow.arrive()
+      expect(tab.port.state).toMatchObject({ page: "next" })
+      tab.port.back()
+      expect(onHome(tab)).toBe(kind === "replace")
+    }
+  })
+})

@@ -216,6 +216,11 @@ export interface DataProvider {
   setMomentAudience(momentId: string, sharing: MomentSharing): Promise<void>
   /** The moment's sharing read afresh from the server; null when it is gone or unknown. */
   readMomentSharing(momentId: string): Promise<MomentSharing | null>
+  /**
+   * `sharing_suggestions`: the caller's connection ids, best guess first. A null
+   * `momentId` is a moment not saved yet. Throws when the call fails.
+   */
+  sharingSuggestions(momentId: string | null): Promise<string[]>
   /** Deletes the moment, its pebbles, snaps and voice note, then removes their files best-effort. */
   deleteMoment(momentId: string): Promise<void>
   /** Deletes the pebble only, keyed by the PEBBLE id; the moment stays, bare. */
@@ -231,7 +236,11 @@ export interface DataProvider {
   // returned `PebbleSnap` is what a `save_moment` payload carries in `snaps`.
   // A photo is detached by saving the moment without it (R6), never by a
   // separate call.
-  uploadSnap(file: File): Promise<PebbleSnap>
+  // `snapId` is reused by a retry, and a file that is already there counts as
+  // uploaded (`lib/record/keep-photo.ts`).
+  uploadSnap(file: File, snapId?: string): Promise<PebbleSnap>
+  /** The moment that holds this snap, or null. Throws when the read fails. */
+  findMomentBySnap(snapId: string): Promise<string | null>
 
   // Voice notes (#1727): owner-only files in the private `pebbles-voice` bucket.
   /** A short-lived URL for the recording, asked for on Play rather than at load. */

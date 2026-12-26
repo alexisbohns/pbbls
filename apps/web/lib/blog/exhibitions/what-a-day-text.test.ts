@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { ARRIVALS, HOME_STONE, READ_WORDS } from "@/lib/blog/posts/what-a-day-is-made-of"
-import { INTENSITIES, MIXES, POLARITIES } from "@/lib/lit-stones/rule"
+import { INTENSITIES, MIXES, POLARITIES } from "@pbbls/stones/rule"
 import { stillFile } from "./still-files"
 import { WHAT_A_DAY_STILLS } from "./what-a-day-stills"
 import { fits, madeStone, sentenceOf, stillOfKind } from "./what-a-day-text"

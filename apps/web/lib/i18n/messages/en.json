@@ -57,14 +57,6 @@
       "nameIt": "Name it",
       "cameraFailed": "The photo didn't upload. Nothing was saved."
     },
-    "quick": {
-      "title": "Quick moment",
-      "name": "What happened?",
-      "when": "When",
-      "save": "Save & close",
-      "saveAndComplete": "Save & complete",
-      "saved": "Moment saved"
-    },
     "firstFive": {
       "title": "Your first five",
       "count": "{count} <of>of</of> 5",
@@ -1179,10 +1171,10 @@
     "loading": "Loading",
     "someone": "Someone",
     "level": {
-      "secret": "Only me",
+      "secret": "Only you",
       "people": "Some people",
       "connections": "My connections",
-      "public": "Anyone with the link"
+      "public": "Public"
     },
     "twoPeople": "{first} and {second}",
     "manyPeople": "{first}, {second} +{count}",
@@ -1197,13 +1189,48 @@
     "photoKeep": "Keep the photo private",
     "photoFirstTime": "Pick one. Your answer is kept for next time, and you can change it in Settings.",
     "photoStaysPrivate": "The photo stays private.",
-    "alwaysPrivate": "Your emotions, voice notes and cards stay private.",
+    "alwaysPrivate": "Your pebble, voices and cards stay yours.",
+    "levelDetail": {
+      "public": "Anyone with the link"
+    },
+    "face": {
+      "me": "Me",
+      "connections": "Connections",
+      "public": "Public",
+      "other": "Other",
+      "stack": "{names}. Change who is picked",
+      "unfold": "Who sees it: {audience}. Change"
+    },
+    "keep": {
+      "me": "Keep for me",
+      "one": "Keep and show to {name}",
+      "two": "Keep and show to {first} and {second}",
+      "many": "Keep and show to {count, plural, one {# person} other {# people}}",
+      "connections": "Keep and show to my connections",
+      "public": "Keep and make public"
+    },
+    "show": {
+      "me": "Show to…",
+      "one": "Show to {name}",
+      "two": "Show to {first} and {second}",
+      "many": "Show to {count, plural, one {# person} other {# people}}",
+      "connections": "Show to my connections",
+      "public": "Make public"
+    },
+    "andPhoto": "And the photo?",
+    "photoToo": "The photo too?",
+    "photoYes": "Yes",
+    "photoNo": "No",
     "pickSomeone": "Pick at least one person.",
     "showsNothing": "Nothing would show: this moment has no name or description.",
     "showsNothingPhoto": "Nothing would show: this moment has no name or description, and its photo stays private.",
     "error": "Couldn't change who can see it. Nothing changed, try again.",
     "failedTitle": "Couldn't change who can see it",
     "failedMessage": "Your pebble is saved. Try again now, or change it later from its page.",
+    "failedKeptMessage": "Your moment is kept. Try again now, or change it later from its page.",
+    "keptNotShared": "Your moment is kept, only for you. You can change who sees it from its page.",
+    "staysWithYou": "Your moment is kept, for you only. Nobody you picked is still connected with you.",
+    "keptUnchecked": "Your moment is kept, but we couldn't check who can see it. Reload the app, then look on its page.",
     "photoFailedTitle": "The photo is still private",
     "photoFailedMessage": "Your moment is saved, but its photo couldn't be shared.",
     "tryAgain": "Try again",
@@ -1221,10 +1248,6 @@
       "done": "Done",
       "discard": "Discard",
       "step": {
-        "photoTitle": "Start with a picture",
-        "photoSubtitle": "Or skip it and write from memory.",
-        "whenTitle": "When did it happen?",
-        "nameTitle": "What do you call it?",
         "valenceTitle": "How did it land?",
         "valenceSubtitle": "How much of your life did this take up?",
         "emotionTitle": "What did you feel?",
@@ -1244,12 +1267,6 @@
         "blockedUploading": "Photo is still uploading.",
         "blockedFailed": "Photo upload failed. Retry or remove it."
       },
-      "when": {
-        "fromPhoto": "Taken from your photo"
-      },
-      "name": {
-        "placeholder": "Name it"
-      },
       "success": {
         "karma": "+{count} karma",
         "quiet": "Thank you for keeping this. If today is heavy, support is one tap away.",
@@ -1265,11 +1282,20 @@
       "karmaAria": "Earned {count} karma"
     },
     "capture": {
-      "aria": "Capture a moment, one question at a time",
-      "save": "Save moment",
-      "makePebbleNow": "Make it a pebble now",
-      "nameSubtitle": "A name, a photo, or both.",
+      "aria": "Keep a moment",
+      "notKept": "Your moment wasn't kept. Please record it again.",
+      "unchecked": "We couldn't check that your moment was kept. Reload the app, then look on your path.",
+      "newTitle": "New moment",
+      "startTitle": "Start with a picture",
+      "justWrite": "Just write",
+      "momentTitle": "Your moment",
       "nameLabel": "Name",
+      "namePlaceholder": "What do you call it?",
+      "whenLabel": "When",
+      "fromPhoto": "from the photo",
+      "wordsLabel": "A few words",
+      "wordsPlaceholder": "What happened?",
+      "makePebbleNow": "Make it a pebble now",
       "closeTitle": "Keep this moment?",
       "keepGoing": "Keep going",
       "charactersLeft": "{count, plural, one {# character left} other {# characters left}}"

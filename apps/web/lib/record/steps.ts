@@ -22,9 +22,8 @@ export const COMPLETE_COUNTED_STEPS: readonly CompleteStep[] = COMPLETE_STEPS.fi
 )
 
 // ---------------------------------------------------------------------------
-// Order helpers over any step list, so the Capture and Complete flows share one
-// chrome and one history hook. Capture's list lives with its reducer
-// (`lib/record/capture.ts`).
+// Order helpers over any step list: the Complete flow's, and the two pages of
+// `lib/record/keep-flow.ts`, which share the history hook.
 // ---------------------------------------------------------------------------
 
 export function stepIndexIn<S extends string>(steps: readonly S[], step: S): number {

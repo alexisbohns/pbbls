@@ -35,9 +35,11 @@ export function SharingChoices({ controls, disabled }: SharingChoicesProps) {
             name={name}
             label={t(`level.${level}`)}
             detail={
-              level === "people" && choice.level === "people" && !needsPeople(choice) && !people.loading && !people.failed
-                ? summary(controls.sharing, people.connections)
-                : undefined
+              level === "public"
+                ? t("levelDetail.public")
+                : level === "people" && choice.level === "people" && !needsPeople(choice) && !people.loading && !people.failed
+                  ? summary(controls.sharing, people.connections)
+                  : undefined
             }
             icon={AUDIENCE_ICONS[level]}
             checked={choice.level === level}

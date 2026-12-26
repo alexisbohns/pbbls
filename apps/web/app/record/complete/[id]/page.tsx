@@ -6,7 +6,7 @@ import { CompleteFlow } from "@/components/record/complete/CompleteFlow"
 /**
  * Complete for one moment (#1050). Under `/record` for the immersive chrome,
  * the auth gate and the store gating, with no layout edits. `?from=capture`
- * marks a flow chained from Capture, which changes where ✕ lands.
+ * marks a flow chained from `/record`, which changes where ✕ lands.
  */
 export default function CompletePage({
   params,

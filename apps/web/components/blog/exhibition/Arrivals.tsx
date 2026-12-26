@@ -7,7 +7,7 @@ import {
   describeStone,
   type Arrival,
 } from "@/lib/blog/posts/what-a-day-is-made-of"
-import { materialFor } from "@/lib/lit-stones/rule"
+import { materialFor } from "@pbbls/stones/rule"
 import { cn } from "@/lib/utils"
 import { LiveStone } from "./LiveStone"
 import { Section } from "./Section"

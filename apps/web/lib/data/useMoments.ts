@@ -110,9 +110,14 @@ export function useMoments() {
     setStore(provider.getStore())
   }
 
-  const uploadSnap = async (file: File): Promise<PebbleSnap> => {
+  const uploadSnap = async (file: File, snapId?: string): Promise<PebbleSnap> => {
     if (!provider) throw new Error("Not authenticated")
-    return provider.uploadSnap(file)
+    return provider.uploadSnap(file, snapId)
+  }
+
+  const findMomentBySnap = async (snapId: string): Promise<string | null> => {
+    if (!provider) throw new Error("Not authenticated")
+    return provider.findMomentBySnap(snapId)
   }
 
   /** Best-effort; never throws (see `DataProvider.removeSnapFiles`). */
@@ -144,6 +149,7 @@ export function useMoments() {
     deleteMoment,
     deletePebble,
     uploadSnap,
+    findMomentBySnap,
     removeSnapFiles,
     signVoice,
     removeVoice,

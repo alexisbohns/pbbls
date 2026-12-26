@@ -12,7 +12,7 @@ import { isPhotoAnswerLoading, mustPickPhoto, photoAnswerValue, type PhotoAnswer
  * The Complete flow is outside the `.m3` island, where the switch's roles have
  * no value: they are set here from the tokens every screen has.
  */
-const SWITCH_ROLES =
+export const SWITCH_ROLES =
   "[--m3-on-primary:var(--primary-foreground)] [--m3-on-primary-container:var(--primary)] [--m3-outline:var(--muted-foreground)] [--m3-primary:var(--primary)] [--m3-surface-container-highest:var(--muted)]"
 
 type PhotoQuestionProps = {

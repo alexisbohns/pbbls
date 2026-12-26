@@ -1,0 +1,183 @@
+/**
+ * The history side of a flow whose Back must ask before it drops something
+ * (#1516). The flow's opening entry becomes the floor and a guard is pushed
+ * above it, once, when there is first something to keep or the flow moves on: a
+ * Back that lands on the floor goes forward again to where it came from, and
+ * asks, or goes on out when there is nothing to keep. Later steps push above
+ * the guard. Nothing is pushed on arrival, nor while answering a Back: a
+ * browser skips entries added without the person doing something.
+ *
+ * Once the page is leaving, a navigation is pending that any popstate drops: a
+ * Back is then undone without asking, and the navigation issued again when the
+ * way back has landed. Leaving by replace (the Complete flow) first steps down
+ * to the floor, so that nothing of this flow stays behind what replaces it.
+ *
+ * Every entry carries its depth in the flow, which says which way a popstate
+ * went and how far.
+ */
+
+export type HistoryPort = Pick<History, "state" | "length" | "pushState" | "replaceState" | "back" | "go">
+
+const STEP_KEY = "pbblsRecordStep"
+const DEPTH_KEY = "pbblsRecordDepth"
+const KIND_KEY = "pbblsRecordKind"
+const BEFORE_KEY = "pbblsRecordBefore"
+
+type Mark = {
+  step: number
+  depth: number
+  kind: "floor" | "guard" | "step"
+  /** On a guard: whether the tab has a page before the flow. */
+  before?: boolean
+}
+
+type Sync = { step: number; hold: boolean; locked: boolean }
+
+/**
+ * What the page must do after a popstate: show a step, ask before leaving, or
+ * nothing. `then` is a navigation to issue once every popstate listener has run,
+ * the router's included, which would otherwise drop it.
+ */
+export type PopOutcome = { show?: number; ask?: boolean; then?: () => void }
+
+function readMark(state: unknown): Mark | null {
+  if (typeof state !== "object" || state === null) return null
+  const entry: Record<string, unknown> = { ...state }
+  const step = entry[STEP_KEY]
+  const depth = entry[DEPTH_KEY]
+  if (typeof step !== "number" || typeof depth !== "number") return null
+  const kind = entry[KIND_KEY]
+  return {
+    step,
+    depth,
+    kind: kind === "floor" || kind === "guard" ? kind : "step",
+    before: entry[BEFORE_KEY] === true,
+  }
+}
+
+export function createBackGuard(history: () => HistoryPort) {
+  let at: Mark | null = null
+  let opening = 0
+  let hold = false
+  let locked = false
+  let departing: { navigate: () => void; replace: boolean } | null = null
+  /** A traversal of ours is on its way: back to where a Back left from, or down to the floor. */
+  let returning = false
+  let stepping = false
+
+  // The entry's other state is spread: the router keeps its tree there.
+  const write = (method: "pushState" | "replaceState", mark: Mark) =>
+    history()[method](
+      {
+        ...history().state,
+        [STEP_KEY]: mark.step,
+        [DEPTH_KEY]: mark.depth,
+        [KIND_KEY]: mark.kind,
+        [BEFORE_KEY]: mark.before,
+      },
+      "",
+    )
+
+  const setOff = () => {
+    if (!departing) return
+    // Where the tab is, which an unheard Back may have moved from `at`.
+    const depth = readMark(history().state)?.depth ?? 0
+    if (departing.replace && depth > 0) {
+      stepping = true
+      history().go(-depth)
+      return
+    }
+    departing.navigate()
+  }
+
+  const undo = (by: number) => {
+    returning = true
+    history().go(by)
+  }
+
+  return {
+    /** Called whenever the step, or what there is to lose, changes. */
+    sync(next: Sync): void {
+      hold = next.hold
+      locked = next.locked
+      // Nothing is guarded again on the way out.
+      if (departing) return
+      if (at === null) {
+        // A page loaded again, or come back to, finds its floor or guard in place.
+        const found = readMark(history().state)
+        at = {
+          step: next.step,
+          depth: found?.depth ?? 0,
+          kind: found?.kind ?? "step",
+          before: found?.before,
+        }
+        opening = next.step
+        write("replaceState", at)
+      }
+      // Also on the way off the opening step: what is typed further on must be
+      // asked about there, and the entry cannot be added while answering a Back.
+      if ((hold || next.step > at.step) && at.step === opening && at.kind !== "guard") {
+        write("replaceState", { ...at, kind: "floor" })
+        at = { step: at.step, depth: at.depth + 1, kind: "guard" }
+        write("pushState", at)
+        // Pushing dropped what was ahead, so the length now counts what is behind.
+        at.before = history().length > at.depth + 1
+        write("replaceState", at)
+      }
+      for (let step = at.step + 1; step <= next.step; step++) {
+        at = { step, depth: at.depth + 1, kind: "step", before: at.before }
+        write("pushState", at)
+      }
+      at = { ...at, step: next.step }
+    },
+
+    pop(state: unknown): PopOutcome {
+      const landed = readMark(state)
+      // Unmarked: past the flow, and the router's to handle. Same depth: our own return.
+      if (!landed || !at) return {}
+      if (stepping && landed.depth === 0) {
+        stepping = false
+        at = landed
+        return { then: departing?.navigate }
+      }
+      if (landed.depth === at.depth) {
+        if (!returning) return {}
+        returning = false
+        return departing ? { then: setOff } : {}
+      }
+      const by = at.depth - landed.depth
+      if (locked || (departing && by > 0)) {
+        undo(by)
+        return {}
+      }
+      if (by > 0 && landed.kind === "floor" && hold) {
+        undo(by)
+        return { ask: true }
+      }
+      // A back onto the floor, or onto an entry that would show the same page, goes on.
+      const passes = by > 0 && (landed.kind === "floor" || landed.step === at.step)
+      // Only a guard knows what is behind the flow: the others carry it along.
+      at = { ...landed, before: landed.before || at.before }
+      if (passes) {
+        history().back()
+        return {}
+      }
+      return { show: landed.step }
+    },
+
+    /**
+     * The page is leaving by `navigate`, which may be called again. With
+     * `replace`, it is called from the floor, to take its place.
+     */
+    depart(navigate: () => void, { replace = false } = {}): void {
+      departing = { navigate, replace }
+      if (!returning && !stepping) setOff()
+    },
+
+    /** Leaves for the page before the flow, or calls `fallback` when the tab has none. */
+    leave(fallback: () => void): void {
+      if (at?.before) history().go(-(at.depth + 1))
+      else fallback()
+    },
+  }
+}

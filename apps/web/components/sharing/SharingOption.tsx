@@ -6,7 +6,7 @@ type SharingOptionProps = {
   /** The radio group's name. */
   name: string
   label: string
-  /** What the choice holds: the names picked. */
+  /** A second line: the names picked, or who the choice reaches. */
   detail?: string
   icon: PbblsIconComponent
   checked: boolean

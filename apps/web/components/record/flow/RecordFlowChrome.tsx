@@ -24,7 +24,7 @@ type RecordFlowChromeProps<S extends string> = {
  * competing with the dots, and "Save as draft" lives in the close confirmation
  * rather than taking permanent residence here.
  *
- * Generic over the step list: the record and Complete flows share it.
+ * Generic over the step list.
  */
 export function RecordFlowChrome<S extends string>({
   steps,

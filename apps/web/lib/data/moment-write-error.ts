@@ -47,6 +47,30 @@ export class MomentWriteError extends Error {
   }
 }
 
+/**
+ * The answer to `set_moment_audience` was lost and reading back did not show the
+ * wanted sharing: it may have gone through, or still do so.
+ */
+export class SharingUnconfirmedError extends MomentWriteError {
+  constructor() {
+    super("set_moment_audience", { message: "answer lost, sharing unconfirmed" })
+    this.name = "SharingUnconfirmedError"
+  }
+}
+
+/** A server code means the server answered no. Without one the answer was lost, and the write may have gone through. */
+export function isRefusal(err: unknown): boolean {
+  return err instanceof MomentWriteError && Boolean(err.code)
+}
+
+/** `failed` means nothing was sent. */
+export type ShareFailure = "refused" | "failed" | "unconfirmed"
+
+export function shareFailureOf(err: unknown): ShareFailure {
+  if (err instanceof SharingUnconfirmedError) return "unconfirmed"
+  return isRefusal(err) ? "refused" : "failed"
+}
+
 /** The i18n key under `moment.errors` for any thrown value; anything but a MomentWriteError is "generic". */
 export function momentErrorKey(err: unknown): MomentErrorKey {
   return err instanceof MomentWriteError ? err.key : "generic"

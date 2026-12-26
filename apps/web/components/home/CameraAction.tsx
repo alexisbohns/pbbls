@@ -17,13 +17,13 @@ import { quickActionCell } from "./quick-action-cell"
  * behind the cell, then one bare moment with the photo, dated by its EXIF date
  * or now. The toast says it was saved and offers to name it. The photo's
  * upload, EXIF and cleanup rules are `useCapturePhoto`'s: a failed upload or
- * save says so and keeps nothing.
+ * save says so, and a photo no moment uses is discarded.
  */
 export function CameraAction() {
   const t = useTranslations("home.actions")
   const tErrors = useTranslations("moment.errors")
   const router = useRouter()
-  const { saveMoment, uploadSnap, removeSnapFiles } = useMoments()
+  const { saveMoment, uploadSnap, findMomentBySnap, removeSnapFiles } = useMoments()
   const [saving, setSaving] = useState(false)
   const snapRef = useRef<PebbleSnap | null>(null)
   /** undefined while the photo's EXIF date is still being read. */
@@ -73,6 +73,7 @@ export function CameraAction() {
 
   const photo = useCapturePhoto({
     uploadSnap,
+    findMomentBySnap,
     removeSnapFiles,
     locked: saving,
     onCaptureDate: (iso) => {

@@ -1,7 +1,7 @@
 /**
  * Draws the still pictures and the link preview of "What a day is made of" with
  * the page's own stone library, into `public/blog/what-a-day-is-made-of/`.
- * Run it again whenever the manifest or `lib/lit-stones` changes.
+ * Run it again whenever the manifest or `@pbbls/stones` changes.
  *
  *   npx tsx scripts/render-blog-stills.ts          (from apps/web)
  *
@@ -133,7 +133,7 @@ async function main(): Promise<void> {
         return send("text/html", '<!doctype html><meta charset="utf-8"><body><p id="log">Drawing…</p><script type="module" src="/page.js"></script>')
       }
       if (url.pathname === "/page.js") return send("text/javascript", script)
-      if (url.pathname === "/lit-stones/fields-v1.bin") {
+      if (url.pathname === "/lit-stones/fields-v2.bin") {
         return send("application/octet-stream", readFileSync(join(WEB, "public", url.pathname)))
       }
       response.writeHead(404).end()

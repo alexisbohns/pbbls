@@ -9,7 +9,7 @@ import { usePhotoAnswer } from "@/lib/data/usePhotoAnswer"
 import { photoAnswerValue } from "@/lib/data/moment-sharing"
 import { detachedPaths, editAsksPhoto, snapsAfterEdit } from "@/lib/data/moment-edit"
 import { editMomentSavePayload } from "@/lib/data/moment-payloads"
-import { momentErrorKey } from "@/lib/data/moment-write-error"
+import { momentErrorKey, shareFailureOf } from "@/lib/data/moment-write-error"
 import { useMomentEditDraft } from "@/lib/hooks/useMomentEditDraft"
 import { PhotoQuestion } from "@/components/sharing/PhotoQuestion"
 import { SharingFailedDialog } from "@/components/sharing/SharingFailedDialog"
@@ -61,6 +61,8 @@ export function MomentEdit({ moment }: MomentEditProps) {
   const [saveError, setSaveError] = useState<string | null>(null)
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false)
   const [photoFailure, setPhotoFailure] = useState<"idle" | "failed" | "retrying">("idle")
+  /** The photo may be shared: the dialog must not say it is still private. */
+  const [photoUnchecked, setPhotoUnchecked] = useState(false)
 
   const snap = useSnapStaging({
     originalSnap: originalSnaps[0] ?? null,
@@ -91,6 +93,8 @@ export function MomentEdit({ moment }: MomentEditProps) {
       router.replace(readPage)
     } catch (err) {
       console.error("[moment-edit] sharing the new photo failed", err)
+      // Kept across retries: a later failure does not prove the first write was lost.
+      setPhotoUnchecked((unchecked) => unchecked || shareFailureOf(err) === "unconfirmed")
       setPhotoFailure("failed")
     }
   }, [shareMomentPhoto, moment.id, router, readPage])
@@ -209,8 +213,8 @@ export function MomentEdit({ moment }: MomentEditProps) {
 
       <SharingFailedDialog
         open={photoFailure !== "idle"}
-        title={tSharing("photoFailedTitle")}
-        message={tSharing("photoFailedMessage")}
+        title={tSharing(photoUnchecked ? "title" : "photoFailedTitle")}
+        message={tSharing(photoUnchecked ? "keptUnchecked" : "photoFailedMessage")}
         retrying={photoFailure === "retrying"}
         onRetry={handleRetryPhoto}
         onSkip={() => {

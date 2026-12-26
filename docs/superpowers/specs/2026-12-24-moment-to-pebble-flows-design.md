@@ -140,12 +140,14 @@ The link is also offered when noting someone whose name equals a connection's di
 |---|---|---|---|
 | 1 | Ce moment a marqué… | ma journée, ma semaine, mon mois (intensity 1, 2, 3), drawn as a pebble, a menhir and a dolmen | on tap |
 | 2 | de façon… | négative, neutre, positive (positiveness -1, 0, 1) | on tap |
-| 3 | J'ai ressenti… | ten emotions, one picked | Validate |
+| 3 | J'ai ressenti… | ten emotions, one or two picked | Validate |
 | 4 | Ça touche… | ten domains, one to three picked | See my pebble |
 
 The question sits in the middle, its answers at the bottom of the screen. The answered one moves up and fades. "Ma journée" and "neutre" are there from the start, in a pale tone, and count if left untouched: swiping up accepts them. Until then they are not an answer: nothing is stored. The draft holds the two answers separately, where today it holds one valence. This reverses "no preselection" (record flow, D7).
 
-**F18. Ten emotions.** From the four families nearest to the two first answers, in the order of `EmotionCategoryOrdering`: 4, 3, 2 and 1 of each, in the order of the appendix. That order is new: today both apps sort a family by translated name, which would offer different emotions in French and in English. When a family has fewer, the missing cells come last, filled from the families in the same order. The word is written in its family's colour, in the cell and in the sentence. Tapping a chosen cell clears it. Changing answer 1 or 2 keeps the emotion.
+**F18. Ten emotions.** From the four families nearest to the two first answers, in the order of `EmotionCategoryOrdering`: 4, 3, 2 and 1 of each, in the order of the appendix. That order is new: today both apps sort a family by translated name, which would offer different emotions in French and in English. When a family has fewer, the missing cells come last, filled from the families in the same order. The word is written in its family's colour, in the cell and in the sentence. Tapping a chosen cell clears it. Changing answer 1 or 2 keeps the emotions.
+
+*Amended 2026-12-25 (N8 of the new stones design).* One or two emotions. The first one tapped is the main one, and the hint says a second is optional. At two, the other cells fade and do nothing. Clearing the main one promotes the second. The sentence reads them in that order: « de la joie et de la peur ».
 
 **F19. Ten domains, sorted by who was there.**
 

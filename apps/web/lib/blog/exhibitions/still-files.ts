@@ -2,8 +2,8 @@
  * One name for one picture. The page and the manifest both ask here, so a still
  * picture cannot drift from the stone it stands in for.
  */
-import { materialFor, seedOf } from "@/lib/lit-stones/rule"
-import type { MaterialId, StoneCrop, StoneSpec } from "@/lib/lit-stones/types"
+import { materialFor, seedOf } from "@pbbls/stones/rule"
+import type { MaterialId, StoneCrop, StoneSpec } from "@pbbls/stones/types"
 import type { ExhibitStone, RefusedConcept } from "./types"
 
 export function specOf(stone: ExhibitStone): { material: MaterialId; spec: StoneSpec } {
@@ -21,7 +21,7 @@ const code = (crop: StoneCrop) => [crop.x, crop.y, crop.width, crop.height].map(
 
 export function stillFile(stone: ExhibitStone, extra: { stage?: number; crop?: StoneCrop } = {}): string {
   const { material, spec } = specOf(stone)
-  const parts = [material, spec.polarity, spec.size, spec.emotions.join("-"), spec.glyph ?? "plain", String(spec.seed)]
+  const parts = [material, spec.polarity, spec.size, spec.emotions.join("-"), stone.glyph, String(spec.seed)]
   // The last layer is the finished stone, pixel for pixel: it shares the stone's picture.
   if (extra.stage !== undefined && extra.stage !== FINISHED_STAGE) parts.push(`layer${extra.stage}`)
   if (extra.crop) parts.push(`crop${code(extra.crop)}`)

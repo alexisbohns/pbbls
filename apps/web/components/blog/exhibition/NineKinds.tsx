@@ -2,8 +2,8 @@
 
 import { useState } from "react"
 import { BOARD, BOARD_WORDS, describeStone, NAMES, STRENGTH_WORDS } from "@/lib/blog/posts/what-a-day-is-made-of"
-import { INTENSITIES, materialFor, MIXES, POLARITIES } from "@/lib/lit-stones/rule"
-import type { Intensity } from "@/lib/lit-stones/types"
+import { INTENSITIES, materialFor, MIXES, POLARITIES } from "@pbbls/stones/rule"
+import type { Intensity } from "@pbbls/stones/types"
 import { cn } from "@/lib/utils"
 import { LiveStone } from "./LiveStone"
 import { Section } from "./Section"
