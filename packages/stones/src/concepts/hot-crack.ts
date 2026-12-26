@@ -3,7 +3,8 @@
  * A crack lit from inside, and a sign in the calm field above it.
  */
 import { shapeField } from "../fields"
-import { freeStrokeEnds, placedPoint, placeGlyph, type GlyphPlacement } from "../glyph-layout"
+import { remember } from "../cache"
+import { placedPoint, placeGlyph, type GlyphPlacement } from "../glyph-layout"
 import { sineHash, smoothstep } from "../math"
 import type { GlyphPlacementOptions, Intensity, LayoutContext, LayoutInput, Point, ShapeField, StoneConcept, Vec4 } from "../types"
 
@@ -18,6 +19,12 @@ function profile(size: Intensity, t: number, peak: number, side: number): number
   }
   return 0.62 + 1.05 * Math.exp(-(((t - peak) / 0.17) ** 2))
 }
+
+/** Kept free above the upper lip. */
+const GAP = 0.085
+/** On this stone a sign below this scale looks lost: it gets a better seat, and at most the size of its neighbours. */
+const SMALL_SIGN = 0.35
+const ROOMY_SIGN = 0.4
 
 interface Crack {
   options: GlyphPlacementOptions
@@ -43,9 +50,12 @@ const cracks = new Map<string, Crack>()
 function plan(input: LayoutInput): Crack {
   const list = input.px < 70
   const { size, glyph } = input
-  const key = [size, input.polarity, glyph, input.seed, list].join()
-  const hit = cracks.get(key)
-  if (hit) return hit
+  const key = [size, input.polarity, glyph?.key, input.seed, list].join()
+  return remember(cracks, key, 64, () => computePlan(input, list))
+}
+
+function computePlan(input: LayoutInput, list: boolean): Crack {
+  const { size, glyph } = input
 
   const field = shapeField(size, input.polarity)
   const seed = input.seed || 1
@@ -155,26 +165,42 @@ function plan(input: LayoutInput): Crack {
   }
 
   // The drawing: as large as it can be while staying clear of the upper lip.
+  const clearOfLip = ({ c, ex, ey }: GlyphPlacement) => c[1] - ey > ceiling(c[0] - ex, c[0] + ex) + GAP * 0.5
   let options: GlyphPlacementOptions = {}
   let placement: GlyphPlacement | null = null
   if (glyph) {
-    const gap = 0.085
-    const clear = Math.max(ceiling(c0 - 0.45, c0 + 0.45), y0) + gap
+    const clear = Math.max(ceiling(c0 - 0.45, c0 + 0.45), y0) + GAP
     const room = top - clear
     const cy = clear + room * 0.46
     let max = Math.min(size === "large" ? 0.46 : 0.48, room * 0.66)
     for (let k = 0; k < 16; k++) {
       options = { margin: 0.15, max, zone: { c: [c0, cy + k * 0.012] } }
       placement = placeGlyph(glyph, size, input.polarity, options)
-      const { c, ex, ey } = placement
-      if (c[1] - ey > ceiling(c[0] - ex, c[0] + ex) + gap * 0.5) break
+      if (clearOfLip(placement)) break
       max *= 0.955
+    }
+    // That seat is high, where the stone is narrow: a square drawing ends up tiny in a wide empty field.
+    // It then comes down toward the crack, and if that is not enough the crack goes down too.
+    for (let sunk = 0; size === "large" && placement && placement.s < SMALL_SIGN; sunk++) {
+      for (let y = cy + 0.04; y > y0; y -= 0.04) {
+        for (const wanted of [ROOMY_SIGN, SMALL_SIGN]) {
+          const tried: GlyphPlacementOptions = { margin: 0.15, max: wanted, zone: { c: [c0, y] } }
+          const there = placeGlyph(glyph, size, input.polarity, tried)
+          if (there.s > placement.s && clearOfLip(there)) {
+            placement = there
+            options = tried
+          }
+        }
+      }
+      if (sunk === 4) break
+      if (placement.s < SMALL_SIGN) {
+        for (const point of [...course, ...fork.slice(1)]) point[1] -= 0.03
+        y0 -= 0.03
+      }
     }
   }
 
-  const crack: Crack = { options, placement, course, fork, width, y0, slope, field, peak, side, along }
-  cracks.set(key, crack)
-  return crack
+  return { options, placement, course, fork, width, y0, slope, field, peak, side, along }
 }
 
 /**
@@ -186,7 +212,7 @@ function data(input: LayoutContext): Vec4[] {
   const { size, glyph } = input
   const ends: Point[] =
     glyph && placement
-      ? freeStrokeEnds(glyph)
+      ? glyph.ends
           .map((end) => placedPoint(placement, end))
           .slice(0, 28)
       : []

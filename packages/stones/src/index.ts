@@ -11,6 +11,7 @@ export { DEFAULT_FIELDS_URL, loadStoneFields } from "./fields"
 export { playReveal, revealIdFor, revealOf, revealRoom, revealView } from "./reveal"
 export type { PlayRevealOptions, RevealFilm, RevealId, Rgb, StoneReveal } from "./reveal"
 export { StoneRenderer, type StoneRendererOptions } from "./renderer"
+export { signFrom, type GlyphStroke, type Sign } from "./sign"
 export {
   BRIGHT_EMOTIONS,
   EMOTIONS,

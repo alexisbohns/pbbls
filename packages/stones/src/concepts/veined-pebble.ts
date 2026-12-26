@@ -6,10 +6,10 @@
  * The veins are planes through the stone. The layout is the large view's at
  * every size; in a list a vein is only never thinner than the eye can see.
  */
-import { GLYPHS } from "../data/glyphs"
+import { remember } from "../cache"
 import { shapeField } from "../fields"
-import { placedPoint, placeGlyph, strokeDensity } from "../glyph-layout"
-import { sineHash } from "../math"
+import { placedPoint, placeGlyph } from "../glyph-layout"
+import { hypot, sineHash } from "../math"
 import type { GlyphPlacementOptions, Intensity, LayoutContext, LayoutInput, Point, StoneConcept, Vec4 } from "../types"
 
 const DEGREES = Math.PI / 180
@@ -74,7 +74,7 @@ function computeLayout(input: LayoutInput): Layout {
   const { size, seed, glyph } = input
   const field = shapeField(size, input.polarity)
   const veins = plan(size, seed)
-  const density = glyph ? strokeDensity(glyph) : 0
+  const density = glyph ? glyph.density : 0
   const duo = input.emotions.length > 1
 
   const domeAt = (x: number, y: number) => {
@@ -99,7 +99,7 @@ function computeLayout(input: LayoutInput): Layout {
       mx += Math.cos(a) * vein.w
       my += Math.sin(a) * vein.w
     }
-    const length = Math.hypot(mx, my) || 1
+    const length = hypot(mx, my) || 1
     const options: GlyphPlacementOptions = {
       margin: 0.17 - 0.03 * density,
       max: maxScale,
@@ -109,7 +109,7 @@ function computeLayout(input: LayoutInput): Layout {
     const ends: Point[] = []
     if (!glyph) return { options, sign, ends }
     const placement = placeGlyph(glyph, size, input.polarity, options)
-    for (const stroke of GLYPHS[glyph]) {
+    for (const stroke of glyph.strokes) {
       // The whole strokes, not only their points: an arrow has very few.
       let last: Point | null = null
       for (let i = 0; i < stroke.length; i++) {
@@ -119,7 +119,7 @@ function computeLayout(input: LayoutInput): Layout {
           last = p
           continue
         }
-        const step = Math.hypot(p[0] - last[0], p[1] - last[1])
+        const step = hypot(p[0] - last[0], p[1] - last[1])
         if (step < 0.045 && i < stroke.length - 1) continue
         const pieces = Math.max(1, Math.ceil(step / 0.055))
         for (let k = 1; k <= pieces; k++) {
@@ -130,7 +130,7 @@ function computeLayout(input: LayoutInput): Layout {
       if (stroke.length > 1) {
         const a = stroke[0]
         const b = stroke[stroke.length - 1]
-        if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 4) ends.push(placedPoint(placement, a), placedPoint(placement, b))
+        if (hypot(a[0] - b[0], a[1] - b[1]) > 4) ends.push(placedPoint(placement, a), placedPoint(placement, b))
       }
     }
     return { options, sign, ends }
@@ -146,7 +146,7 @@ function computeLayout(input: LayoutInput): Layout {
       for (const nudge of nudges) {
         const a = (planned.a + turn + nudge) * DEGREES
         const nz = -[0.5, 0.28, 0.2][k] * (0.4 + 1.1 * sineHash(seed, 5 + k))
-        const length = Math.hypot(Math.cos(a), Math.sin(a), nz)
+        const length = hypot(Math.cos(a), Math.sin(a), nz)
         const n: Point3 = [Math.cos(a) / length, Math.sin(a) / length, nz / length]
         let signReach = -9
         for (const q of tried.sign) signReach = Math.max(signReach, dot(n, q))
@@ -182,7 +182,7 @@ function computeLayout(input: LayoutInput): Layout {
       for (const flip of [1, -1]) {
         const a = heading + flip * sign * (base + nudge) * DEGREES
         const nz = -0.26 * (0.4 + 1.1 * sineHash(seed, 6))
-        const length = Math.hypot(Math.cos(a), Math.sin(a), nz)
+        const length = hypot(Math.cos(a), Math.sin(a), nz)
         const n: Point3 = [Math.cos(a) / length, Math.sin(a) / length, nz / length]
         const signDepths = tried.sign.map((q) => dot(n, q))
         for (let i = 0; i < lode.length; i += 2) {
@@ -263,13 +263,8 @@ function computeLayout(input: LayoutInput): Layout {
 const layouts = new Map<string, Layout>()
 
 function layout(input: LayoutInput): Layout {
-  const key = [input.size, input.polarity, input.seed, input.glyph, input.emotions.length > 1].join()
-  let hit = layouts.get(key)
-  if (!hit) {
-    hit = computeLayout(input)
-    layouts.set(key, hit)
-  }
-  return hit
+  const key = [input.size, input.polarity, input.seed, input.glyph?.key, input.emotions.length > 1].join()
+  return remember(layouts, key, 64, () => computeLayout(input))
 }
 
 /** uData: each vein's plane and looks, where the pocket sits, then the free stroke ends. */
@@ -286,7 +281,7 @@ function data(context: LayoutContext): Vec4[] {
   // Where the pocket sits on the lode (also where the glint rests): well inside the face, clear of the sign.
   const main = veins[0]
   const n = main.n
-  const length = Math.hypot(n[0], n[1]) || 1
+  const length = hypot(n[0], n[1]) || 1
   const tangent: Point = [n[1] / length, -n[0] / length]
   const onLode = face.map((q) => ({ q, s: dot(n, q) - main.c })).filter((entry) => Math.abs(entry.s - main.w * 0.35) < 0.04)
   const deepest = onLode.length ? Math.max(...onLode.map((entry) => entry.q[3])) : 0
@@ -297,7 +292,7 @@ function data(context: LayoutContext): Vec4[] {
   out.push([good.length ? good[Math.floor(good.length * (0.25 + 0.5 * sineHash(seed, 41)))] : 0, 0, 0, 0])
 
   const free = ends
-    .filter((e, i) => ends.every((g, j) => i === j || Math.hypot(e[0] - g[0], e[1] - g[1]) > 0.02))
+    .filter((e, i) => ends.every((g, j) => i === j || hypot(e[0] - g[0], e[1] - g[1]) > 0.02))
     .slice(0, 40)
   for (let i = 0; i < free.length; i += 2) out.push([...free[i], ...(free[i + 1] ?? [9, 9])])
 

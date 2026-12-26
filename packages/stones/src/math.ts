@@ -5,6 +5,11 @@ export function smoothstep(from: number, to: number, value: number): number {
   return t * t * (3 - 2 * t)
 }
 
+/** `Math.hypot` ends in other bits on other engines; this does not. */
+export function hypot(x: number, y: number, z = 0): number {
+  return Math.sqrt(x * x + y * y + z * z)
+}
+
 /** Rises between a and b, holds, falls between c and d. */
 export function bump(value: number, a: number, b: number, c: number, d: number): number {
   return smoothstep(a, b, value) * (1 - smoothstep(c, d, value))

@@ -1,6 +1,5 @@
 /** The gilded V cut the two opals share: its layout data and its helpers. */
-import { freeStrokeEnds, pairRows, placedPoint, placeGlyph } from "../../glyph-layout"
-import { GLYPHS } from "../../data/glyphs"
+import { pairRows, placedPoint, placeGlyph } from "../../glyph-layout"
 import type { GlyphPlacementOptions, LayoutInput, Vec4 } from "../../types"
 
 /**
@@ -10,17 +9,10 @@ import type { GlyphPlacementOptions, LayoutInput, Vec4 } from "../../types"
 export function leafCutData(input: LayoutInput, glyphFor: (input: LayoutInput) => GlyphPlacementOptions): Vec4[] {
   if (!input.glyph) return [[0, 0, 0, 0]]
   const placement = placeGlyph(input.glyph, input.size, input.polarity, glyphFor(input))
-  const ends = freeStrokeEnds(input.glyph)
+  const ends = input.glyph.ends
     .map((end) => placedPoint(placement, end))
     .slice(0, 60)
-  let length = 0
-  for (const stroke of GLYPHS[input.glyph]) {
-    for (let i = 1; i < stroke.length; i++) {
-      length += Math.hypot(stroke[i][0] - stroke[i - 1][0], stroke[i][1] - stroke[i - 1][1])
-    }
-  }
-  const density = Math.min(1, Math.max(0, (length / placement.half - 3) / 10))
-  return [[density, placement.s, ends.length, 0], ...pairRows(ends)]
+  return [[input.glyph.density, placement.s, ends.length, 0], ...pairRows(ends)]
 }
 
 export const CUT_COMMON = `

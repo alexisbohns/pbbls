@@ -6,15 +6,16 @@
  * is the only thing that runs again when the light leans. Nothing is drawn on
  * its own: no call, no frame.
  */
-import { glyphBounds, placeGlyph, type GlyphPlacement } from "./glyph-layout"
-import { GLYPHS } from "./data/glyphs"
+import { remember } from "./cache"
 import { shapeField } from "./fields"
 import { bindTexture, createTexture, linkProgram, setTarget, type Program } from "./gl"
 import { GLYPH_FRAGMENT, VERTEX } from "./glsl/programs"
 import { shaderSources, type ShaderSources } from "./shader-source"
-import type { GlyphName, Intensity, LayoutContext, Polarity, StoneConcept, StoneCrop, StoneSpec, StoneView } from "./types"
+import { signSegments, type Sign } from "./sign"
+import { layoutOf, signOfSpec, type StoneLayout } from "./stone-layout"
+import type { Intensity, Polarity, StoneConcept, StoneCrop, StoneSpec, StoneView } from "./types"
 import { bakeWindow, type BakeWindow } from "./bake-window"
-import { setUniforms, type Frame, type StoneLayout } from "./uniforms"
+import { setUniforms, type Frame } from "./uniforms"
 
 interface ShapeTextures {
   /** Full precision, read cell by cell by the bake's bicubic filter. */
@@ -47,6 +48,8 @@ export interface StoneRendererOptions {
 const GRID = 256
 /** Resolution of the distance-to-the-drawing texture. */
 const GLYPH_SIDE = 512
+/** Drawings kept as textures, 1 MB each. */
+const MAX_SIGNS = 12
 /** Three RGBA16F textures. */
 const BYTES_PER_TEXEL = 24
 /** Largest canvas side asked of the shared context. */
@@ -72,7 +75,7 @@ export class StoneRenderer {
   private readonly programs = new Map<string, Program>()
   private readonly sources = new Map<StoneConcept, ShaderSources>()
   private readonly shapeTextures = new Map<string, ShapeTextures>()
-  private readonly glyphTextures = new Map<GlyphName, WebGLTexture>()
+  private readonly glyphTextures = new Map<string, WebGLTexture>()
   /** Insertion order is use order: the first key is the least recently drawn. */
   private readonly bakes = new Map<string, Bake>()
   private bakedBytes = 0
@@ -133,7 +136,9 @@ export class StoneRenderer {
    */
   draw(target: HTMLCanvasElement, concept: StoneConcept, spec: StoneSpec, view: StoneView): boolean {
     if (this.isLost) return false
-    const dpr = view.dpr ?? Math.min(window.devicePixelRatio || 1, 2)
+    const shown = view.displayed ?? view.px
+    // Laid out at `px`, then scaled by its density: the picture does not depend on the size it is shown at.
+    const dpr = ((view.dpr ?? Math.min(window.devicePixelRatio || 1, 2)) * shown) / view.px
     const extent = view.extent ?? 1.5
     const frame: Frame = {
       spec,
@@ -176,8 +181,8 @@ export class StoneRenderer {
         if (target.width !== width || target.height !== height) {
           target.width = width
           target.height = height
-          target.style.width = `${cssWidth}px`
-          target.style.height = `${cssHeight}px`
+          target.style.width = `${(cssWidth * shown) / view.px}px`
+          target.style.height = `${(cssHeight * shown) / view.px}px`
         }
         context = target.getContext("2d")
         if (!context) return false
@@ -225,6 +230,10 @@ export class StoneRenderer {
       this.canvas.width = width
       this.canvas.height = height
     }
+    // Made before the program is current: a new drawing's texture is drawn by another.
+    const sign = signOfSpec(spec)
+    const shape = this.shapeTexturesOf(spec.size, spec.polarity)
+    const glyph = sign ? this.glyphTexture(sign) : shape.smooth
     const program = this.program(`${concept.id}:light`, this.sourcesOf(concept).light)
     gl.useProgram(program.program)
     setTarget(gl, this.framebuffer, null, width, height)
@@ -234,9 +243,8 @@ export class StoneRenderer {
     setView(gl, program, area.width / 2, area.height / 2, area.x, area.y)
     setBakeMap(gl, program, bake.window)
     setUniforms(gl, program, concept, frame, bake.layout)
-    const shape = this.shapeTexturesOf(spec.size, spec.polarity)
     bindTexture(gl, program, "tShape", shape.smooth, 0)
-    bindTexture(gl, program, "tGlyph", spec.glyph ? this.glyphTexture(spec.glyph) : shape.smooth, 1)
+    bindTexture(gl, program, "tGlyph", glyph, 1)
     bindTexture(gl, program, "tRelief", bake.textures[0], 2)
     bindTexture(gl, program, "tMat", bake.textures[1], 3)
     bindTexture(gl, program, "tGeo", bake.textures[2], 4)
@@ -250,10 +258,11 @@ export class StoneRenderer {
 
   private bake(concept: StoneConcept, frame: Frame, crop: StoneCrop | undefined): Bake {
     const { spec, px, dpr, supersample, night, blank, params } = frame
+    const sign = signOfSpec(spec)
     const field = shapeField(spec.size, spec.polarity)
     const window = bakeWindow({ px, dpr, supersample, scale: this.options.bakeScale ?? 1, half: [field.width, field.height], crop })
     const read = Object.entries(params).filter(([name]) => !concept.lightUniforms?.includes(name))
-    const key = JSON.stringify([concept.bakeAs ?? concept.id, spec.size, spec.polarity, spec.emotions, spec.weights, spec.glyph, spec.seed, px, dpr, supersample, night, blank, read, window])
+    const key = JSON.stringify([concept.bakeAs ?? concept.id, spec.size, spec.polarity, spec.emotions, spec.weights, sign?.key, spec.seed, px, dpr, supersample, night, blank, read, window])
     const hit = this.bakes.get(key)
     if (hit) {
       this.bakes.delete(key)
@@ -266,10 +275,10 @@ export class StoneRenderer {
     const sources = this.sourcesOf(concept)
     const texture = () => createTexture(gl, width, height, gl.RGBA16F, gl.HALF_FLOAT, null, gl.LINEAR)
     const textures: Bake["textures"] = [texture(), texture(), texture()]
-    const layout = this.layout(concept, frame)
+    const layout = layoutOf(concept, spec, px)
     gl.disable(gl.BLEND)
     const shape = this.shapeTexturesOf(spec.size, spec.polarity)
-    const glyph = spec.glyph ? this.glyphTexture(spec.glyph) : shape.smooth
+    const glyph = sign ? this.glyphTexture(sign) : shape.smooth
 
     // First the matter (height, masks, colour), then normals and occlusion from the height.
     const passes = [
@@ -313,25 +322,6 @@ export class StoneRenderer {
     }
   }
 
-  private layout(concept: StoneConcept, { spec, px }: Frame): StoneLayout {
-    const field = shapeField(spec.size, spec.polarity)
-    const input = { ...spec, px }
-    const placement: Pick<GlyphPlacement, "c" | "s" | "ex" | "ey"> = spec.glyph
-      ? placeGlyph(spec.glyph, spec.size, spec.polarity, { ...concept.glyph, ...concept.glyphFor?.(input) })
-      : { c: [0, 0], s: 0.4, ex: 0, ey: 0 }
-    const context: LayoutContext = { ...input, field }
-    return {
-      width: field.width,
-      height: field.height,
-      // Never thinner than a list can show.
-      glyphHalfWidth: Math.max((concept.stroke || 0.021) * (0.72 + (0.28 * placement.s) / 0.45), 1.25 / px),
-      glyphScale: placement.s * 1.18,
-      glyphBox: [placement.c[0], placement.c[1], placement.ex, placement.ey],
-      planes: concept.planes?.(context).slice(0, 48) ?? [],
-      data: concept.data?.(context).slice(0, 32) ?? [],
-    }
-  }
-
   private sourcesOf(concept: StoneConcept): ShaderSources {
     let sources = this.sources.get(concept)
     if (!sources) {
@@ -371,47 +361,29 @@ export class StoneRenderer {
   }
 
   /** Distance to the drawing's centre line, and how far along the drawing it is. */
-  private glyphTexture(name: GlyphName): WebGLTexture {
-    const hit = this.glyphTextures.get(name)
-    if (hit) return hit
-
+  private glyphTexture(sign: Sign): WebGLTexture {
     const { gl } = this
-    const strokes = GLYPHS[name]
-    const { mx, my, half } = glyphBounds(name)
-    const x = (value: number) => (value - mx) / half
-    const y = (value: number) => -(value - my) / half
-    let total = 0
-    for (const stroke of strokes) {
-      for (let i = 1; i < stroke.length; i++) total += Math.hypot(stroke[i][0] - stroke[i - 1][0], stroke[i][1] - stroke[i - 1][1])
+    const make = () => {
+      const { segments, along } = signSegments(sign)
+      const count = segments.length / 4
+      const pairs = new Float32Array(count * 4)
+      for (let i = 0; i < count; i++) pairs.set([along[i * 2], along[i * 2 + 1]], i * 4)
+      const segmentTexture = createTexture(gl, count, 1, gl.RGBA32F, gl.FLOAT, new Float32Array(segments), gl.NEAREST)
+      const alongTexture = createTexture(gl, count, 1, gl.RGBA32F, gl.FLOAT, pairs, gl.NEAREST)
+      const texture = createTexture(gl, GLYPH_SIDE, GLYPH_SIDE, gl.RG16F, gl.HALF_FLOAT, null, gl.LINEAR, gl.RG)
+      const program = this.program("glyph", GLYPH_FRAGMENT)
+      gl.useProgram(program.program)
+      setTarget(gl, this.framebuffer, [texture], GLYPH_SIDE, GLYPH_SIDE)
+      setView(gl, program, 1.18, 1.18, 0, 0)
+      gl.uniform1i(program.uniforms.get("uN") ?? null, count)
+      bindTexture(gl, program, "tSeg", segmentTexture, 0)
+      bindTexture(gl, program, "tPar", alongTexture, 1)
+      gl.disable(gl.BLEND)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      gl.deleteTexture(segmentTexture)
+      gl.deleteTexture(alongTexture)
+      return texture
     }
-    const segments: number[] = []
-    const along: number[] = []
-    let drawn = 0
-    for (const stroke of strokes) {
-      for (let i = 1; i < stroke.length; i++) {
-        const length = Math.hypot(stroke[i][0] - stroke[i - 1][0], stroke[i][1] - stroke[i - 1][1])
-        segments.push(x(stroke[i - 1][0]), y(stroke[i - 1][1]), x(stroke[i][0]), y(stroke[i][1]))
-        along.push(drawn / total, (drawn + length) / total, 0, 0)
-        drawn += length
-      }
-    }
-
-    const count = segments.length / 4
-    const segmentTexture = createTexture(gl, count, 1, gl.RGBA32F, gl.FLOAT, new Float32Array(segments), gl.NEAREST)
-    const alongTexture = createTexture(gl, count, 1, gl.RGBA32F, gl.FLOAT, new Float32Array(along), gl.NEAREST)
-    const texture = createTexture(gl, GLYPH_SIDE, GLYPH_SIDE, gl.RG16F, gl.HALF_FLOAT, null, gl.LINEAR, gl.RG)
-    const program = this.program("glyph", GLYPH_FRAGMENT)
-    gl.useProgram(program.program)
-    setTarget(gl, this.framebuffer, [texture], GLYPH_SIDE, GLYPH_SIDE)
-    setView(gl, program, 1.18, 1.18, 0, 0)
-    gl.uniform1i(program.uniforms.get("uN") ?? null, count)
-    bindTexture(gl, program, "tSeg", segmentTexture, 0)
-    bindTexture(gl, program, "tPar", alongTexture, 1)
-    gl.disable(gl.BLEND)
-    gl.drawArrays(gl.TRIANGLES, 0, 3)
-    gl.deleteTexture(segmentTexture)
-    gl.deleteTexture(alongTexture)
-    this.glyphTextures.set(name, texture)
-    return texture
+    return remember(this.glyphTextures, sign.key, MAX_SIGNS, make, (old) => gl.deleteTexture(old))
   }
 }

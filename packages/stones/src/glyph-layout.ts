@@ -1,7 +1,9 @@
 /** Where a sign sits on an outline, and the measures of a drawing the layouts share. */
-import { GLYPHS } from "./data/glyphs"
-import { shapeField } from "./fields"
-import type { GlyphName, GlyphPlacementOptions, Intensity, Point, Polarity } from "./types"
+import { remember } from "./cache"
+import { FIELD_SIDE, FIELD_SPAN, shapeField } from "./fields"
+import { hypot } from "./math"
+import type { Polyline, Sign } from "./sign"
+import type { GlyphPlacementOptions, Intensity, Point, Polarity } from "./types"
 
 export interface GlyphPlacement {
   /** Centre of the drawing, stone units. */
@@ -18,87 +20,107 @@ export interface GlyphPlacement {
   ey: number
 }
 
-export interface GlyphBounds {
-  mx: number
-  my: number
-  half: number
-  width: number
-  height: number
+/** Every nth point of the strokes and their ends: enough to know where the drawing is, and much faster than all. */
+export function samplesOf({ strokes }: Sign, n: number): Array<readonly [number, number]> {
+  return strokes.flatMap((stroke) => stroke.filter((_, i) => i % n === 0 || i === stroke.length - 1 || isCorner(stroke, i)))
 }
 
-export function glyphBounds(name: GlyphName): GlyphBounds {
-  let x0 = 1e9
-  let x1 = -1e9
-  let y0 = 1e9
-  let y1 = -1e9
-  for (const stroke of GLYPHS[name]) {
-    for (const [x, y] of stroke) {
-      x0 = Math.min(x0, x)
-      x1 = Math.max(x1, x)
-      y0 = Math.min(y0, y)
-      y1 = Math.max(y1, y)
-    }
-  }
-  return {
-    mx: (x0 + x1) / 2,
-    my: (y0 + y1) / 2,
-    half: Math.max(x1 - x0, y1 - y0) / 2 || 1,
-    width: x1 - x0,
-    height: y1 - y0,
-  }
+/** An end of a long straight line. */
+function isCorner(stroke: Polyline, i: number): boolean {
+  const [x, y] = stroke[i]
+  return [stroke[i - 1], stroke[i + 1]].some((next) => next !== undefined && hypot(next[0] - x, next[1] - y) > 6)
 }
+
+/**
+ * The smallest a sign may be: its longest side takes a third of the stone's, 14
+ * points in a list. The smallest sign of the approved stones is just above it.
+ */
+export const SIGN_FLOOR = 0.32
+/** What the floor may take from the calm between the sign and the rim, at worst. */
+const LEAST_MARGIN = 0.08
 
 const placements = new Map<string, GlyphPlacement>()
 
 /**
  * The largest scale at which every point of the drawing keeps `margin` from the
- * rim, searched on a small grid around the optical centre.
+ * rim, searched on a small grid around the optical centre. A sign that would be
+ * smaller than the floor goes nearer the rim instead.
  */
 export function placeGlyph(
-  name: GlyphName,
+  sign: Sign,
   size: Intensity,
   polarity: Polarity,
   { margin = 0.2, max = 0.56, zone }: GlyphPlacementOptions = {},
 ): GlyphPlacement {
-  const key = [name, size, polarity, margin, max, JSON.stringify(zone ?? null)].join()
-  const hit = placements.get(key)
-  if (hit) return hit
-
-  const field = shapeField(size, polarity)
-  const { mx, my, half, width, height } = glyphBounds(name)
-  // Every fourth point is enough to keep the drawing inside, and much faster.
-  const samples = GLYPHS[name]
-    .flatMap((stroke) => stroke.filter((_, i) => i % 4 === 0 || i === stroke.length - 1))
-    .map(([x, y]): Point => [(x - mx) / half, -(y - my) / half])
-  const centre = zone?.c ?? field.centre
-  const radius = zone?.r
-  const fits = (cx: number, cy: number, scale: number) =>
-    samples.every(([x, y]) => {
-      const px = cx + x * scale
-      const py = cy + y * scale
-      if (field.at(px, py) < margin) return false
-      return !radius || Math.hypot(px - centre[0], py - centre[1]) <= radius
-    })
-
-  let best: { s: number; q: number; c: Point } = { s: 0, q: -9, c: centre }
-  for (let i = -4; i <= 4; i++) {
-    for (let j = -4; j <= 4; j++) {
-      const cx = centre[0] + i * 0.035
-      const cy = centre[1] + j * 0.035
-      let low = 0
-      let high = max
-      for (let step = 0; step < 9; step++) {
-        const middle = (low + high) / 2
-        if (fits(cx, cy, middle)) low = middle
-        else high = middle
-      }
-      // A slightly smaller sign near the centre beats a bigger one off to a side.
-      const quality = low - 0.9 * Math.hypot(i * 0.035, j * 0.035)
-      if (quality > best.q) best = { s: low, q: quality, c: [cx, cy] }
+  const key = [sign.key, size, polarity, margin, max, zone?.c, zone?.r].join()
+  return remember(placements, key, 400, () => {
+    let placement = place(sign, size, polarity, { margin, max, zone })
+    // A layout that asks for less than the floor is only trying: it decides itself.
+    if (max < SIGN_FLOOR) return placement
+    for (let less = margin - 0.02; placement.s < SIGN_FLOOR * 0.99 && less >= LEAST_MARGIN; less -= 0.02) {
+      placement = place(sign, size, polarity, { margin: less, max: SIGN_FLOOR, zone })
     }
+    return placement
+  })
+}
+
+const CELL = FIELD_SPAN / FIELD_SIDE
+
+/** The seats tried around the centre, nearest first. A slightly smaller sign near the centre beats a bigger one off to a side. */
+const STEPS = Array.from({ length: 81 }, (_, order) => {
+  const dx = (((order / 9) | 0) - 4) * 0.035
+  const dy = ((order % 9) - 4) * 0.035
+  return { dx, dy, off: 0.9 * hypot(dx, dy), order }
+}).sort((a, b) => a.off - b.off || a.order - b.order)
+
+function place(
+  sign: Sign,
+  size: Intensity,
+  polarity: Polarity,
+  { margin, max, zone }: GlyphPlacementOptions & { margin: number; max: number },
+): GlyphPlacement {
+  const { distance, centre: optical } = shapeField(size, polarity)
+  const { mx, my, half, width, height } = sign
+  const samples = samplesOf(sign, 4)
+  const xs = samples.map(([x]) => (x - mx) / half)
+  const ys = samples.map(([, y]) => -(y - my) / half)
+  const centre = zone?.c ?? optical
+  const radius = zone?.r
+  // The point that did not fit last time is asked first: most scales are refused at once.
+  let suspect = 0
+  const fits = (cx: number, cy: number, scale: number) => {
+    for (let k = -1; k < xs.length; k++) {
+      const i = k < 0 ? suspect : k
+      const x = cx + xs[i] * scale
+      const y = cy + ys[i] * scale
+      const column = Math.max(0, Math.min(FIELD_SIDE - 1, Math.floor((x + FIELD_SPAN / 2) / CELL)))
+      const row = Math.max(0, Math.min(FIELD_SIDE - 1, Math.floor((y + FIELD_SPAN / 2) / CELL)))
+      if (distance[row * FIELD_SIDE + column] < margin || (radius && hypot(x - centre[0], y - centre[1]) > radius)) {
+        suspect = i
+        return false
+      }
+    }
+    return true
   }
 
-  const placement: GlyphPlacement = {
+  let best: { s: number; q: number; c: Point; order: number } = { s: 0, q: -9, c: centre, order: 0 }
+  for (const { dx, dy, off, order } of STEPS) {
+    // Even at full size it would not be better than what is found, and the next ones are further.
+    if (max - off < best.q) break
+    const cx = centre[0] + dx
+    const cy = centre[1] + dy
+    let low = 0
+    let high = max
+    for (let step = 0; step < 9; step++) {
+      const middle = (low + high) / 2
+      if (fits(cx, cy, middle)) low = middle
+      else high = middle
+    }
+    const quality = low - off
+    if (quality > best.q || (quality === best.q && order < best.order)) best = { s: low, q: quality, c: [cx, cy], order }
+  }
+
+  return {
     c: best.c,
     s: best.s,
     half,
@@ -107,8 +129,6 @@ export function placeGlyph(
     ex: (width / 2 / half) * best.s,
     ey: (height / 2 / half) * best.s,
   }
-  placements.set(key, placement)
-  return placement
 }
 
 /** A point of a drawing, moved onto the stone. */
@@ -117,34 +137,6 @@ export function placedPoint(placement: GlyphPlacement, [x, y]: readonly [number,
     placement.c[0] + ((x - placement.mx) / placement.half) * placement.s,
     placement.c[1] - ((y - placement.my) / placement.half) * placement.s,
   ]
-}
-
-/** How long the drawing is compared to its size: 0 sparse, 1 dense. */
-export function strokeDensity(name: GlyphName): number {
-  const { half } = glyphBounds(name)
-  let length = 0
-  for (const stroke of GLYPHS[name]) {
-    for (let i = 1; i < stroke.length; i++) {
-      length += Math.hypot(stroke[i][0] - stroke[i - 1][0], stroke[i][1] - stroke[i - 1][1])
-    }
-  }
-  return Math.min(1, Math.max(0, (length / half - 3) / 10))
-}
-
-/** The open ends of the strokes that meet no other end: where a tool starts and stops. */
-export function freeStrokeEnds(name: GlyphName): Array<readonly [number, number]> {
-  const ends: Array<readonly [number, number]> = []
-  for (const stroke of GLYPHS[name]) {
-    if (stroke.length < 2) continue
-    const first = stroke[0]
-    const last = stroke[stroke.length - 1]
-    // A closed stroke has no end.
-    if (Math.hypot(first[0] - last[0], first[1] - last[1]) < 4) continue
-    ends.push(first, last)
-  }
-  return ends.filter((end, i) =>
-    ends.every((other, j) => i === j || Math.hypot(end[0] - other[0], end[1] - other[1]) > 4),
-  )
 }
 
 /** Packs points two per vec4, padding the last one far outside the stone. */

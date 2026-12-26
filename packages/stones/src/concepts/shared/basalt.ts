@@ -3,10 +3,12 @@
  * nodule whose wound and writing are laid out together. The break takes one
  * side, the drawing takes the other. The layout is the large view's at every size.
  */
-import { GLYPHS } from "../../data/glyphs"
+import { remember } from "../../cache"
 import { shapeField } from "../../fields"
-import { freeStrokeEnds, pairRows, placedPoint, placeGlyph, strokeDensity, type GlyphPlacement } from "../../glyph-layout"
-import type { GlyphName, GlyphPlacementOptions, Intensity, LayoutInput, Point, ShapeField, Vec4 } from "../../types"
+import { pairRows, placedPoint, placeGlyph, samplesOf, type GlyphPlacement } from "../../glyph-layout"
+import { hypot } from "../../math"
+import type { Sign } from "../../sign"
+import type { GlyphPlacementOptions, Intensity, LayoutInput, Point, ShapeField, Vec4 } from "../../types"
 
 export const SIZE_INDEX: Record<Intensity, number> = { small: 0, medium: 1, large: 2 }
 
@@ -19,10 +21,8 @@ function randomSequence(seed: number): () => number {
   }
 }
 
-function glyphPoints(name: GlyphName, placement: GlyphPlacement): Point[] {
-  return GLYPHS[name]
-    .flatMap((stroke) => stroke.filter((_, i) => i % 3 === 0 || i === stroke.length - 1))
-    .map((point) => placedPoint(placement, point))
+function glyphPoints(sign: Sign, placement: GlyphPlacement): Point[] {
+  return samplesOf(sign, 3).map((point) => placedPoint(placement, point))
 }
 
 interface Wound {
@@ -47,17 +47,18 @@ interface Wound {
 const wounds = new Map<string, Wound>()
 
 function layout(input: LayoutInput): Wound {
+  const key = [input.size, input.polarity, input.glyph?.key, input.emotions.length > 1, input.seed].join()
+  return remember(wounds, key, 64, () => computeLayout(input))
+}
+
+function computeLayout(input: LayoutInput): Wound {
   const size = SIZE_INDEX[input.size]
   const several = input.emotions.length > 1
   const { glyph } = input
-  const key = [input.size, input.polarity, glyph, several, Math.floor(input.seed * 977)].join()
-  const hit = wounds.get(key)
-  if (hit) return hit
-
   const field = shapeField(input.size, input.polarity)
   const centre = field.centre
   const random = randomSequence(Math.floor(input.seed * 977 + 13))
-  const density = glyph ? strokeDensity(glyph) : 0
+  const density = glyph ? glyph.density : 0
   const wounded = size > 0 || several
   const clear = size === 0 ? (several ? 0.16 : 0) : size === 1 ? (several ? 0.17 : 0.09) : several ? 0.21 : 0.15
   const base = { margin: 0.17 - 0.04 * density, max: 0.5 + 0.15 * density }
@@ -122,7 +123,7 @@ function layout(input: LayoutInput): Wound {
       hi = s
     }
   }
-  const wound: Wound = {
+  return {
     options: best.options,
     n,
     off,
@@ -135,8 +136,6 @@ function layout(input: LayoutInput): Wound {
     flip: random() < 0.5,
     field,
   }
-  wounds.set(key, wound)
-  return wound
 }
 
 export function basaltGlyphFor(input: LayoutInput): GlyphPlacementOptions {
@@ -162,9 +161,9 @@ export function basaltData(input: LayoutInput): Vec4[] {
   if (input.glyph) {
     const placement = placeGlyph(input.glyph, input.size, input.polarity, basaltGlyphFor(input))
     scale = placement.s
-    density = strokeDensity(input.glyph)
+    density = input.glyph.density
     drawing = glyphPoints(input.glyph, placement)
-    ends = freeStrokeEnds(input.glyph)
+    ends = input.glyph.ends
       .map((end) => placedPoint(placement, end))
       .slice(0, 16)
   }
@@ -178,7 +177,7 @@ export function basaltData(input: LayoutInput): Vec4[] {
   if (wound.flip) [lo, hi] = [hi, lo]
   const A: Point = [c[0] + t[0] * lo, c[1] + t[1] * lo]
   const B: Point = [c[0] + t[0] * hi, c[1] + t[1] * hi]
-  const length = Math.hypot(B[0] - A[0], B[1] - A[1])
+  const length = hypot(B[0] - A[0], B[1] - A[1])
   const u: Point = [(B[0] - A[0]) / length, (B[1] - A[1]) / length]
   const stop = size === 2 ? 1 : 0.8
   out[9] = [n[0], n[1], wound.off, length]
@@ -227,7 +226,7 @@ export function basaltData(input: LayoutInput): Vec4[] {
     }
     const score = (seat: Vec4) => {
       const tip: Point = [seat[0] + Math.cos(seat[2]) * big * 0.6, seat[1] + Math.sin(seat[2]) * big * 0.6]
-      const gap = Math.min(9, ...drawing.map((q) => Math.hypot(q[0] - tip[0], q[1] - tip[1])))
+      const gap = Math.min(9, ...drawing.map((q) => hypot(q[0] - tip[0], q[1] - tip[1])))
       return (
         Math.min(field.at(tip[0], tip[1]), 0.24) * 2 +
         Math.min(gap, 0.3) * 1.6 +

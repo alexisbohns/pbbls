@@ -4,7 +4,7 @@
  * sign is the metal of the second feeling, or of the only one.
  */
 import { shapeField } from "../fields"
-import { hash } from "../math"
+import { hash, hypot } from "../math"
 import type { GlyphPlacementOptions, Intensity, LayoutContext, LayoutInput, Point, StoneConcept, Vec4 } from "../types"
 import { CUT_COMMON, leafCutData } from "./shared/leaf-cut"
 import { CRAZE, SEAT } from "./shared/polish"
@@ -27,7 +27,7 @@ function insideDistance(points: readonly Point[], x: number, y: number): number 
     const vy = b[1] - a[1]
     let t = ((x - a[0]) * vx + (y - a[1]) * vy) / (vx * vx + vy * vy + 1e-12)
     t = t < 0 ? 0 : t > 1 ? 1 : t
-    nearest = Math.min(nearest, Math.hypot(x - a[0] - t * vx, y - a[1] - t * vy))
+    nearest = Math.min(nearest, hypot(x - a[0] - t * vx, y - a[1] - t * vy))
     if (a[1] > y !== b[1] > y && x < a[0] + ((y - a[1]) * vx) / vy) inside = !inside
   }
   return inside ? nearest : -nearest
