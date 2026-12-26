@@ -5,7 +5,7 @@
  */
 import { remember } from "../../cache"
 import { shapeField } from "../../fields"
-import { pairRows, placedPoint, placeGlyph, samplesOf, type GlyphPlacement } from "../../glyph-layout"
+import { pairRows, placedPoint, placeGlyph, samplesOf, SIGN_FLOOR, type GlyphPlacement } from "../../glyph-layout"
 import { hypot } from "../../math"
 import type { Sign } from "../../sign"
 import type { GlyphPlacementOptions, Intensity, LayoutInput, Point, ShapeField, Vec4 } from "../../types"
@@ -67,49 +67,57 @@ function computeLayout(input: LayoutInput): Wound {
 
   interface Candidate {
     quality: number
+    /** The sign's. */
+    scale: number
     options: GlyphPlacementOptions
     n: Point
     off: number
     reach: number
   }
-  let best: Candidate | null = null
-  for (let k = 0; k < angles.length; k++) {
-    const angle = angles[(k + start) % angles.length] + (random() - 0.5) * 0.22
-    const n: Point = [Math.cos(angle), Math.sin(angle)]
-    const reach = Math.max(...field.points.map((p) => (p[0] - centre[0]) * n[0] + (p[1] - centre[1]) * n[1]))
-    const off = reach - (size === 0 ? 0.36 : size === 1 ? (several ? 0.44 : 0.36) : several ? 0.52 : 0.4)
-    const zoneAt = (shift: number): Point => [
-      centre[0] - n[0] * (wounded ? shift : 0),
-      centre[1] - n[1] * (wounded ? shift : 0),
-    ]
-    let pick: { options: GlyphPlacementOptions; quality: number } | null = null
-    if (!glyph) {
-      pick = { options: base, quality: 1 }
-    } else {
-      // For each shift away from the break, the largest sign that stays clear of it.
-      for (const shift of [0.04, 0.12, 0.2]) {
-        for (let max = base.max; max > 0.24; max -= 0.035) {
-          const options: GlyphPlacementOptions = { margin: base.margin, max, zone: { c: zoneAt(shift) } }
-          const placement = placeGlyph(glyph, input.size, input.polarity, options)
-          const furthest = Math.max(
-            ...glyphPoints(glyph, placement).map(([x, y]) => (x - centre[0]) * n[0] + (y - centre[1]) * n[1]),
-          )
-          if (!wounded || furthest < off - clear) {
-            const quality = placement.s - shift * 0.25 - (k > 2 ? 0.03 : 0)
-            if (!pick || quality > pick.quality) pick = { options, quality }
-            break
+  const turns = (wounded ? angles : [0]).map(() => (random() - 0.5) * 0.22)
+
+  /** The best side to break, with the break moved toward the rim by `moved`. */
+  const seatOf = (moved: number): Candidate => {
+    const seats = turns.map((turn, k): Candidate => {
+      const angle = angles[(k + start) % angles.length] + turn
+      const n: Point = [Math.cos(angle), Math.sin(angle)]
+      const reach = Math.max(...field.points.map((p) => (p[0] - centre[0]) * n[0] + (p[1] - centre[1]) * n[1]))
+      const off = reach - (size === 0 ? 0.36 : size === 1 ? (several ? 0.44 : 0.36) : several ? 0.52 : 0.4) + moved
+      const zoneAt = (shift: number): Point => [
+        centre[0] - n[0] * (wounded ? shift : 0),
+        centre[1] - n[1] * (wounded ? shift : 0),
+      ]
+      let pick: Pick<Candidate, "options" | "quality" | "scale"> | null = null
+      if (!glyph) {
+        pick = { options: base, quality: 1, scale: 1 }
+      } else {
+        // For each shift away from the break, the largest sign that stays clear of it.
+        for (const shift of [0.04, 0.12, 0.2]) {
+          for (let max = base.max; max > 0.24; max -= 0.035) {
+            const options: GlyphPlacementOptions = { margin: base.margin, max, zone: { c: zoneAt(shift) } }
+            const placement = placeGlyph(glyph, input.size, input.polarity, options)
+            const furthest = Math.max(
+              ...glyphPoints(glyph, placement).map(([x, y]) => (x - centre[0]) * n[0] + (y - centre[1]) * n[1]),
+            )
+            if (!wounded || furthest < off - clear) {
+              const quality = placement.s - shift * 0.25 - (k > 2 ? 0.03 : 0)
+              if (!pick || quality > pick.quality) pick = { options, quality, scale: placement.s }
+              break
+            }
           }
         }
       }
-    }
-    pick ??= {
-      options: { margin: base.margin, max: 0.26, zone: { c: [centre[0] - n[0] * 0.22, centre[1] - n[1] * 0.22] } },
-      quality: 0,
-    }
-    if (!best || pick.quality > best.quality + 0.012) best = { quality: pick.quality, options: pick.options, n, off, reach }
-    if (!wounded) break
+      pick ??= {
+        options: { margin: base.margin, max: 0.26, zone: { c: zoneAt(0.22) } },
+        quality: 0,
+        scale: 0,
+      }
+      return { ...pick, n, off, reach }
+    })
+    return seats.reduce((best, seat) => (seat.quality > best.quality + 0.012 ? seat : best))
   }
-  if (!best) throw new Error("stones: no layout for the break")
+  let best = seatOf(0)
+  for (let k = 1; k <= 8 && best.scale < SIGN_FLOOR * 0.99; k++) best = seatOf(k * 0.03)
 
   // The extent of the break inside the outline.
   const { n, off } = best

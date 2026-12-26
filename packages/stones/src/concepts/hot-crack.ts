@@ -4,7 +4,7 @@
  */
 import { shapeField } from "../fields"
 import { remember } from "../cache"
-import { placedPoint, placeGlyph, type GlyphPlacement } from "../glyph-layout"
+import { placedPoint, placeGlyph, SIGN_FLOOR, type GlyphPlacement } from "../glyph-layout"
 import { sineHash, smoothstep } from "../math"
 import type { GlyphPlacementOptions, Intensity, LayoutContext, LayoutInput, Point, ShapeField, StoneConcept, Vec4 } from "../types"
 
@@ -192,7 +192,9 @@ function computePlan(input: LayoutInput, list: boolean): Crack {
           }
         }
       }
-      if (sunk === 4) break
+      // Four steps for comfort, more only for a sign that is still under the floor.
+      if (sunk >= 4 && placement.s >= SIGN_FLOOR * 0.99) break
+      if (sunk === 12) break
       if (placement.s < SMALL_SIGN) {
         for (const point of [...course, ...fork.slice(1)]) point[1] -= 0.03
         y0 -= 0.03
