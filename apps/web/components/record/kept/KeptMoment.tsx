@@ -31,6 +31,7 @@ import {
   retryPendingShare,
   showMoment,
   showsPending,
+  unsentFailure,
   type RetryOutcome,
 } from "@/lib/record/pending-share"
 import { sentenceDoor } from "@/lib/record/sentence-door"
@@ -118,11 +119,17 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
   }, [shared, momentId])
 
   const noticeRef = useRef<HTMLDivElement>(null)
-  const failed = pending !== undefined || fields.failure !== null
+  const failures = Number(showsPending(pending, moment)) + Number(fields.failure !== null)
+  const seenRef = useRef({ failures: 0, refused: 0 })
   useEffect(() => {
-    // Not while someone types: the bar's line says it over the keyboard.
-    if (failed && !keyboardOpen) noticeRef.current?.scrollIntoView({ block: "nearest" })
-  }, [failed, keyboardOpen, refused])
+    const seen = seenRef.current
+    const isNew = failures > seen.failures || refused > seen.refused
+    // Not while someone types: the bar's line says it over the keyboard, and
+    // the notice comes into view once, when the keyboard closes.
+    if (isNew && keyboardOpen) return
+    seenRef.current = { failures, refused }
+    if (isNew) noticeRef.current?.scrollIntoView({ block: "nearest" })
+  }, [failures, refused, keyboardOpen])
 
   const share = (by: "retry" | "show", send: () => Promise<RetryOutcome>) =>
     void shareOnce(async () => {
@@ -130,7 +137,7 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
       leaveTextField()
       // They are shown what is on screen, never an older text.
       if (!(await fields.flush())) {
-        if (!mountedRef.current && by === "show" && !goneRef.current) tellNotShared("refused")
+        if (!mountedRef.current && !goneRef.current) tellNotShared(unsentFailure(momentId))
         setSharingBy(null)
         setRefused((n) => n + 1)
         return
@@ -173,8 +180,9 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
   }
 
   /** Every way on: what was typed is saved first, or the page stays. */
-  const afterSaving = (move: () => void | Promise<void>) =>
+  const afterSaving = (move: () => void | Promise<void>, isDone = false) =>
     void moveOnce(async () => {
+      setLeaving(isDone)
       leaveTextField()
       const saved = await fields.flush()
       // Left meanwhile: they are not pulled back.
@@ -184,14 +192,12 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
       setRefused((n) => n + 1)
     })
 
-  const done = () => {
-    setLeaving(true)
+  const done = () =>
     afterSaving(() => {
       router.replace(doneHref(momentId, from))
       // Held: the page is on its way out, and a second press adds nothing.
       return new Promise<void>(() => {})
-    })
-  }
+    }, true)
 
   const pick = (door: KeptDoor) =>
     afterSaving(() => {
@@ -277,7 +283,8 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
         <KeptFields
           moment={moment}
           fields={fields}
-          locked={sharingBy === "show"}
+          // A save read back before the share landed would put Me on screen again.
+          locked={sharingBy !== null}
           notice={
             (failure || shareNotice) && (
               <div ref={noticeRef} className="flex flex-col gap-2">
@@ -287,8 +294,14 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
             )
           }
         >
-          {!onlyMe && sharingRow}
-          {peopleAndDoors}
+          {/* Over the keyboard, keeps the field focused: closing it first would move the row from under the finger. */}
+          <div
+            onMouseDown={(event) => keyboardOpen && event.preventDefault()}
+            className="flex flex-col gap-3.5"
+          >
+            {!onlyMe && sharingRow}
+            {peopleAndDoors}
+          </div>
         </KeptFields>
 
         {onlyMe && (

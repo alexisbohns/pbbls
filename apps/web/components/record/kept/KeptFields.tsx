@@ -1,6 +1,6 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { useTranslations } from "next-intl"
 import { MomentFields } from "@/components/record/keep/MomentFields"
 import { PhotoFrame } from "@/components/record/keep/PhotoFrame"
@@ -18,7 +18,14 @@ type KeptFieldsProps = {
 /** The photo the camera kept, and what can be said of it: each field saves as it is left (F5). */
 export function KeptFields({ moment, fields, locked, notice, children }: KeptFieldsProps) {
   const t = useTranslations("moment.read")
-  const photo = moment.instants[0]
+  // Each save reads the moment again and signs its photo again: the first URL
+  // stays, or the original would be downloaded after every field.
+  const snapId = moment.snaps[0]?.id
+  const [signed, setSigned] = useState({ snapId, url: moment.instants[0] })
+  if (signed.snapId !== snapId || (!signed.url && moment.instants[0])) {
+    setSigned({ snapId, url: moment.instants[0] })
+  }
+  const photo = signed.url
 
   return (
     <MomentFields

@@ -3,8 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { momentErrorKey, type MomentErrorKey } from "@/lib/data/moment-write-error"
 import { useMoments } from "@/lib/data/useMoments"
-import { keptFields, keptFieldsSaver, type KeptFieldsDraft } from "@/lib/record/kept"
-import { clampName } from "@/lib/record/name"
+import { editFields, keptFields, keptFieldsSaver, type KeptFieldsDraft } from "@/lib/record/kept"
 import { createSaveQueue, type SaveQueue } from "@/lib/record/save-queue"
 import type { Moment } from "@/lib/types"
 
@@ -64,7 +63,7 @@ export function useKeptFields(moment: Moment, events: KeptFieldsEvents) {
   }, [queue])
 
   const edit = (change: Partial<KeptFieldsDraft>) => {
-    const next = { ...draft, ...change, name: clampName(change.name ?? draft.name) }
+    const next = editFields(draft, change)
     setDraft(next)
     queue().edit(next)
   }

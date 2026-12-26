@@ -89,6 +89,19 @@ describe("a camera shot", () => {
     expect(c.steps.open).toHaveBeenCalledWith("m1")
   })
 
+  it("saves after a Retry pressed before the photo's date was read", async () => {
+    const c = camera()
+    c.shot.picked(NOW)
+    c.shot.photo(failed)
+    // The hook drops the date still being read: it belongs to the first try.
+    c.shot.retry()
+    c.shot.photo(uploaded)
+    await settle()
+    expect(c.steps.save).toHaveBeenCalledOnce()
+    expect(c.steps.save.mock.calls[0][0].happened_at).toBe("2026-12-23T17:52:10Z")
+    expect(c.steps.open).toHaveBeenCalledWith("m1")
+  })
+
   it("keeps the upload when the save fails, and Retry only saves again", async () => {
     const c = camera()
     c.steps.save.mockRejectedValueOnce(refusal)

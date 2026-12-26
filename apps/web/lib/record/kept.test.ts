@@ -7,6 +7,7 @@ import {
   completeFrom,
   completeHref,
   doneHref,
+  editFields,
   keptDoors,
   keptFields,
   keptFieldsPayload,
@@ -177,5 +178,19 @@ describe("closeSentence", () => {
 
   it("goes to the moment's page when the sentence was not opened from the kept page", () => {
     expect(closeSentence("abc", null, byDoor(2))).toEqual({ push: "/pebble/abc" })
+  })
+})
+
+describe("editFields", () => {
+  const long = "a".repeat(45)
+  const draft = { name: long, description: "", happenedAt: "2026-12-23T17:52:00Z" }
+
+  it("leaves a longer name from another device alone while something else changes", () => {
+    expect(editFields(draft, { description: "Léa" })).toEqual({ ...draft, description: "Léa" })
+    expect(editFields(draft, { happenedAt: "2026-12-24T08:00:00Z" }).name).toBe(long)
+  })
+
+  it("holds a name typed here to its limit", () => {
+    expect(editFields(draft, { name: `${long}b` }).name).toBe("a".repeat(40))
   })
 })

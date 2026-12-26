@@ -33,6 +33,14 @@ export const pendingShares = {
   },
 }
 
+/**
+ * What to say of a share that was never sent, with no page left to say it. The
+ * moment is private for sure only when no earlier share may have landed.
+ */
+export function unsentFailure(momentId: string): ShareFailure {
+  return pendingShares.get(momentId)?.failure ?? "refused"
+}
+
 /** The share to retry once these people are gone; null when nobody is left. */
 export function shareWithout(sharing: MomentSharing, knownIds: readonly string[]): MomentSharing | null {
   if (sharing.level !== "people") return sharing

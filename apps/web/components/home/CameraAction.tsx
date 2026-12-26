@@ -26,7 +26,8 @@ const PLAIN: ExternalToast = {
 const DECISION: ExternalToast["classNames"] = {
   toast: "flex-wrap",
   content: "min-w-[calc(100%-2rem)]!",
-  actionButton: "h-11! px-4!",
+  // Beside Discard, which holds both to the right.
+  actionButton: "ml-0! h-11! px-4!",
   cancelButton: "h-11! px-4!",
 }
 

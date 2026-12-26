@@ -107,6 +107,8 @@ export function createCameraShot(steps: () => CameraSteps) {
       if (!undecided()) return
       steps().tell({ kind: "saving" })
       if (phase === "saveFailed") return void save()
+      // The hook drops a date still being read with the try it belonged to.
+      date ??= null
       enter("uploading")
       steps().retryUpload()
     },

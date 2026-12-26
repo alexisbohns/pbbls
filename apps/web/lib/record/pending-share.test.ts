@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { MomentWriteError, SharingUnconfirmedError } from "@/lib/data/moment-write-error"
 import type { Moment, MomentSharing } from "@/lib/types"
-import { pendingShares, pendingWords, retryPendingShare, shareWithout, showMoment, showsPending } from "./pending-share"
+import { pendingShares, pendingWords, retryPendingShare, shareWithout, showMoment, showsPending, unsentFailure } from "./pending-share"
 
 const people = (...connectionIds: string[]): MomentSharing => ({ level: "people", connectionIds, photosShared: true })
 const refusal = (message: string) => new MomentWriteError("set_moment_audience", { message, code: "P0001" })
@@ -206,5 +206,18 @@ describe("showMoment", () => {
     })
     expect(outcome).toEqual({ kind: "gone" })
     expect(pendingShares.get("m1")).toBeUndefined()
+  })
+})
+
+describe("unsentFailure", () => {
+  it("proves the moment stayed private when no share was ever tried", () => {
+    expect(unsentFailure("m1")).toBe("refused")
+  })
+
+  it("claims no more than the share before it", () => {
+    pendingShares.set("m1", { sharing: people("lea"), failure: "unconfirmed" })
+    expect(unsentFailure("m1")).toBe("unconfirmed")
+    pendingShares.set("m1", { sharing: people("lea"), failure: "failed" })
+    expect(unsentFailure("m1")).toBe("failed")
   })
 })

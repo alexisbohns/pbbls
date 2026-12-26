@@ -2,6 +2,7 @@ import { wholeSecondIso } from "@/lib/auth/signup-metadata"
 import type { SaveMomentPayload } from "@/lib/data/moment-payloads"
 import { MomentWriteError } from "@/lib/data/moment-write-error"
 import type { Moment } from "@/lib/types"
+import { clampName } from "./name"
 
 /**
  * The kept page (#1516, F4), pure: which doors it offers, where it and the
@@ -73,6 +74,11 @@ export type KeptFieldsDraft = { name: string; description: string; happenedAt: s
 
 export function keptFields(moment: Pick<Moment, "name" | "description" | "happened_at">): KeptFieldsDraft {
   return { name: moment.name ?? "", description: moment.description ?? "", happenedAt: moment.happened_at }
+}
+
+/** Holds the name to its limit only when it is edited here: a longer one from another device stays whole. */
+export function editFields(draft: KeptFieldsDraft, change: Partial<KeptFieldsDraft>): KeptFieldsDraft {
+  return { ...draft, ...change, ...(change.name !== undefined && { name: clampName(change.name) }) }
 }
 
 /** What the server holds, as far as is known: an absent field is unknown. */
