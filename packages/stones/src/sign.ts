@@ -622,6 +622,11 @@ function read(strokes: readonly Written[]): Sign | null {
       const last = placed[placed.length - 1]
       if (!last || last[0] !== next[0] || last[1] !== next[1]) placed.push(next)
     }
+    // Too short to see once placed: a touch of the pen too.
+    if (placed.length < 2) {
+      dots.add(lines.length)
+      placed.push(placed[0])
+    }
     lines.push(placed)
   }
   // A few dots keep their discs even in a dense drawing. With many of them in one, each stays a point: a dent as wide as the groove.

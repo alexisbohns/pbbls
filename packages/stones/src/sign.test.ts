@@ -117,7 +117,7 @@ describe("sharing the segments", () => {
 
 describe("anything at all", () => {
   const giant: Record<string, GlyphStroke[]> = {
-    "many paths in one": [{ d: "M0 0L9 9".repeat(130000) }],
+    "many paths in one": [{ d: "M0 0L9 9".repeat(1e6) }],
     "5,000 points": [{ d: zigzag(5000, 100) }],
     "40,000 points": [{ d: zigzag(40000, 100) }],
     "a million points": [{ d: zigzag(1e6, 100) }],
@@ -126,6 +126,11 @@ describe("anything at all", () => {
     "digits": [{ d: `M0 0L${"1".repeat(1e6)} 5` }],
     "many strokes": Array.from({ length: 200000 }, (_, i) => ({ d: `M${i % 100} ${i % 77}l5 5` })),
   }
+
+  it("engraves strokes too short to see as dots", () => {
+    const sign = signFrom([{ d: "M0 0l1e-9 0", width: 1e-300 }, { d: "M10 10l1e-9 0", width: 1e-300 }])
+    expect(segments(sign)).toBeGreaterThan(0)
+  })
 
   it.each(Object.entries(giant))("is read at once: %s", (_, strokes) => {
     signFrom([{ d: zigzag(900, 9) }])
