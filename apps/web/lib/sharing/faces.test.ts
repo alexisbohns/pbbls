@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Connection, MomentAudience } from "@/lib/types"
-import { afterPersonTap, facesFor, foldedFaces, orderSuggestions, stackNames, type Face } from "./faces"
+import { afterPersonTap, faceNames, facesFor, stackLabel, foldedFaces, orderSuggestions, type Face } from "./faces"
 
 const ALL = ["lea", "tom", "ines", "max", "noa", "sam", "zoe", "eli"]
 
@@ -56,6 +56,17 @@ describe("facesFor", () => {
     expect(faces("people", ["tom", "ines"])).toEqual(["me", "ines+", "tom+", "other", "connections", "public"])
   })
 
+  it("gives two picked people their places over the suggested ones, both lit", () => {
+    expect(faces("people", ["ines", "lea"], ALL, ["lea", "tom"])).toEqual([
+      "me",
+      "ines+",
+      "lea+",
+      "other",
+      "connections",
+      "public",
+    ])
+  })
+
   it("stacks from three, and counts past four", () => {
     expect(faces("people", ALL.slice(0, 3))).toEqual(["me", "stack lea,tom,ines +0", "connections", "public"])
     expect(faces("people", ALL.slice(0, 4))).toEqual(["me", "stack lea,tom,ines,max +0", "connections", "public"])
@@ -97,11 +108,21 @@ describe("afterPersonTap", () => {
   })
 })
 
-describe("stackNames", () => {
-  it("shows up to four, then three and a count", () => {
-    expect(stackNames(["a", "b", "c"])).toEqual({ shown: ["a", "b", "c"], more: 0 })
-    expect(stackNames(["a", "b", "c", "d"])).toEqual({ shown: ["a", "b", "c", "d"], more: 0 })
-    expect(stackNames(["a", "b", "c", "d", "e", "f", "g", "h"])).toEqual({ shown: ["a", "b", "c"], more: 5 })
+describe("faceNames", () => {
+  const connections: Connection[] = [
+    { id: "lea", connectedAt: "2026-10-12T08:30:00+00:00", peer: { displayName: "Léa", glyph: null } },
+    { id: "tom", connectedAt: "2026-10-12T08:30:00+00:00", peer: { displayName: " ", glyph: null } },
+  ]
+
+  it("follows the ids, names the unnamed, and leaves out who is unknown", () => {
+    expect(faceNames(["tom", "gone", "lea"], connections, "Someone")).toEqual(["Someone", "Léa"])
+  })
+})
+
+describe("stackLabel", () => {
+  it("lists the names, then how many are left", () => {
+    expect(stackLabel(["Léa", "Tom", "Inès"], 2)).toBe("Léa, Tom, Inès +2")
+    expect(stackLabel(["Léa", "Tom", "Inès"], 0)).toBe("Léa, Tom, Inès")
   })
 })
 

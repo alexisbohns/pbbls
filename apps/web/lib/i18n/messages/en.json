@@ -1164,10 +1164,10 @@
     "loading": "Loading",
     "someone": "Someone",
     "level": {
-      "secret": "Only me",
+      "secret": "Only you",
       "people": "Some people",
       "connections": "My connections",
-      "public": "Anyone with the link"
+      "public": "Public"
     },
     "twoPeople": "{first} and {second}",
     "manyPeople": "{first}, {second} +{count}",
@@ -1182,7 +1182,37 @@
     "photoKeep": "Keep the photo private",
     "photoFirstTime": "Pick one. Your answer is kept for next time, and you can change it in Settings.",
     "photoStaysPrivate": "The photo stays private.",
-    "alwaysPrivate": "Your emotions, voice notes and cards stay private.",
+    "alwaysPrivate": "Your pebble, voices and cards stay yours.",
+    "levelDetail": {
+      "public": "Anyone with the link"
+    },
+    "face": {
+      "me": "Me",
+      "connections": "Connections",
+      "public": "Public",
+      "other": "Other",
+      "stack": "{names}. Change who is picked",
+      "unfold": "Who sees it: {audience}. Change"
+    },
+    "keep": {
+      "me": "Keep for me",
+      "one": "Keep and show to {name}",
+      "two": "Keep and show to {first} and {second}",
+      "many": "Keep and show to {count, plural, one {# person} other {# people}}",
+      "connections": "Keep and show to my connections",
+      "public": "Keep and make public"
+    },
+    "show": {
+      "me": "Show to…",
+      "one": "Show to {name}",
+      "two": "Show to {first} and {second}",
+      "many": "Show to {count, plural, one {# person} other {# people}}",
+      "connections": "Show to my connections",
+      "public": "Make public"
+    },
+    "photoToo": "The photo too?",
+    "photoYes": "Yes",
+    "photoNo": "No",
     "pickSomeone": "Pick at least one person.",
     "showsNothing": "Nothing would show: this moment has no name or description.",
     "showsNothingPhoto": "Nothing would show: this moment has no name or description, and its photo stays private.",

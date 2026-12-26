@@ -17,3 +17,14 @@ export function saveWords(sharing: MomentSharing, names: readonly string[]): Sav
   if (count === 2 && names.length === 2) return { key: "two", values: { first, second } }
   return { key: "many", values: { count } }
 }
+
+export type SaveVerb = "keep" | "show"
+
+/**
+ * Which of the two sets of words the button reads. A moment already kept and
+ * left at Me has nothing to show; taken back to Me, it is kept for you.
+ */
+export function buttonWords(verb: SaveVerb, key: SaveWords["key"], changed: boolean): { verb: SaveVerb; idle: boolean } {
+  if (verb === "keep" || key !== "me") return { verb, idle: false }
+  return changed ? { verb: "keep", idle: false } : { verb, idle: true }
+}

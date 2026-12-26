@@ -1164,10 +1164,10 @@
     "loading": "Chargement",
     "someone": "Quelqu'un",
     "level": {
-      "secret": "Moi seulement",
+      "secret": "Pour toi seulement",
       "people": "Quelques personnes",
       "connections": "Mes connexions",
-      "public": "Toute personne ayant le lien"
+      "public": "Public"
     },
     "twoPeople": "{first} et {second}",
     "manyPeople": "{first}, {second} +{count}",
@@ -1182,7 +1182,37 @@
     "photoKeep": "Garder la photo privée",
     "photoFirstTime": "Choisis. Ta réponse est gardée pour la prochaine fois, et tu peux la changer dans les Réglages.",
     "photoStaysPrivate": "La photo reste privée.",
-    "alwaysPrivate": "Tes émotions, tes notes vocales et tes cartes restent privées.",
+    "alwaysPrivate": "Ton galet, tes voix et tes cartes restent à toi.",
+    "levelDetail": {
+      "public": "Toute personne ayant le lien"
+    },
+    "face": {
+      "me": "Moi",
+      "connections": "Connexions",
+      "public": "Public",
+      "other": "Autre",
+      "stack": "{names}. Changer les personnes choisies",
+      "unfold": "Qui le voit : {audience}. Changer"
+    },
+    "keep": {
+      "me": "Garder pour moi",
+      "one": "Garder et montrer à {name}",
+      "two": "Garder et montrer à {first} et {second}",
+      "many": "Garder et montrer à {count, plural, one {# personne} other {# personnes}}",
+      "connections": "Garder et montrer à mes connexions",
+      "public": "Garder et rendre public"
+    },
+    "show": {
+      "me": "Montrer à…",
+      "one": "Montrer à {name}",
+      "two": "Montrer à {first} et {second}",
+      "many": "Montrer à {count, plural, one {# personne} other {# personnes}}",
+      "connections": "Montrer à mes connexions",
+      "public": "Rendre public"
+    },
+    "photoToo": "La photo aussi ?",
+    "photoYes": "Oui",
+    "photoNo": "Non",
     "pickSomeone": "Choisis au moins une personne.",
     "showsNothing": "Rien ne serait visible : ce moment n'a ni nom ni description.",
     "showsNothingPhoto": "Rien ne serait visible : ce moment n'a ni nom ni description, et sa photo reste privée.",

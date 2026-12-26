@@ -75,9 +75,17 @@ export function afterPersonTap(
   return { level: connectionIds.length === 0 ? "secret" : "people", connectionIds }
 }
 
-/** The names printed beside a stack. */
-export function stackNames(names: readonly string[]): { shown: string[]; more: number } {
-  return upToFour(names)
+/** The names printed under a stack. */
+export function stackLabel(names: readonly string[], more: number): string {
+  return more > 0 ? `${names.join(", ")} +${more}` : names.join(", ")
+}
+
+/** Names in the ids' order. Someone whose name is not known yet is left out. */
+export function faceNames(ids: readonly string[], connections: readonly Connection[], unnamed: string): string[] {
+  return ids.flatMap((id) => {
+    const connection = connections.find((c) => c.id === id)
+    return connection ? [connection.peer.displayName.trim() || unnamed] : []
+  })
 }
 
 /** The people in the folded pill over the keyboard (F11). */

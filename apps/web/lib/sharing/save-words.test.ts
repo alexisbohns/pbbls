@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { momentSharing } from "@/lib/data/moment-sharing"
-import { saveWords } from "./save-words"
+import { buttonWords, saveWords } from "./save-words"
 
 describe("saveWords", () => {
   it.each(["connections", "public"] as const)("names the level %s", (level) => {
@@ -27,5 +27,20 @@ describe("saveWords", () => {
   it("counts people whose names are not all known", () => {
     expect(saveWords(momentSharing("people", ["a"]), [])).toEqual({ key: "many", values: { count: 1 } })
     expect(saveWords(momentSharing("people", ["a", "b"]), ["Léa"])).toEqual({ key: "many", values: { count: 2 } })
+  })
+})
+
+describe("buttonWords", () => {
+  it("says what Keep or Show would do", () => {
+    expect(buttonWords("keep", "me", false)).toEqual({ verb: "keep", idle: false })
+    expect(buttonWords("show", "one", true)).toEqual({ verb: "show", idle: false })
+  })
+
+  it("has nothing to do on a kept moment left at Me", () => {
+    expect(buttonWords("show", "me", false)).toEqual({ verb: "show", idle: true })
+  })
+
+  it("says Keep for me when a shared moment goes back to Me", () => {
+    expect(buttonWords("show", "me", true)).toEqual({ verb: "keep", idle: false })
   })
 })
