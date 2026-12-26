@@ -8,11 +8,15 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./fields": "./src/fields.ts",
     "./rule": "./src/rule.ts",
     "./reveal": "./src/reveal.ts",
+    "./stone-for": "./src/stone-for.ts",
     "./types": "./src/types.ts",
+    "./version": "./src/version.ts",
     "./data/glyphs": "./src/data/glyphs.ts",
-    "./data/palettes": "./src/data/palettes.ts"
+    "./data/palettes": "./src/data/palettes.ts",
+    "./data/shapes": "./src/data/shapes.ts"
   },
   "scripts": {
     "build": "tsc --noEmit",

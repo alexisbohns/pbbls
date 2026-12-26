@@ -144,7 +144,7 @@ vec3 metalOf(int e){vec3 k=toLab(e==1?PRI(1):PRI(0));float h=atan(k.z,k.y)*57.29
  return vec3(.670,.175,6.090);}                        // pride: rose magenta metal
 vec3 metalAt(vec3 m,float dL){return fromLab(vec3(m.x+dL,m.y*cos(m.z),m.y*sin(m.z)));}
 bool isJoy(vec3 m){return abs(m.z-1.501)<.01;}
-float endDist(vec2 p){float m=9.;for(int i=1;i<17;i++){if(i>=uDataN)break;m=min(m,min(length(p-uData[i].xy),length(p-uData[i].zw)));}return m;}
+float endDist(vec2 p){float m=9.;for(int i=1+uFrom;i<17;i++){if(i>=uDataN)break;m=min(m,min(length(p-uData[i].xy),length(p-uData[i].zw)));}return m;}
 // (value taken off, chroma kept) for each inlay below 70 px, measured against the 250 px view
 vec2 leafSmall(vec3 m){if(isJoy(m))return vec2(.143,.60);float h=m.z;
  if(abs(h-1.57)<.01)return vec2(.133,1.);if(abs(h-.700)<.01)return vec2(.093,.70);if(abs(h-2.147)<.01)return vec2(.133,.64);
@@ -196,9 +196,9 @@ void leafCut4(inout vec3 c,Surf s,vec3 body){
 
 const EDGE = `
 float edgeOf(vec2 p,float d){
- float fine=mix(.35,1.,smoothstep(40.,110.,uPx));
+ float fine=mix(.75,1.,smoothstep(40.,110.,uPx));
  vec2 q=p+(vec2(noise(p*9.+uSeed),noise(p*9.+uSeed+4.))-.5)*.055*fine;
- for(int i=20;i<28;i++){vec4 F=uData[i];if(F.z<5.)d=min(d,F.z+.045*(1.-fine)/.65-dot(F.xy,q));}
+ for(int i=20+uFrom;i<28;i++){vec4 F=uData[i];if(F.z<5.)d=min(d,F.z+.045*(1.-fine)/.65-dot(F.xy,q));}
  d-=(noise(p*7.+uSeed)*.022+noise(p*23.+uSeed)*.012+sq(noise(p*3.3+uSeed*2.))*.030+noise(p*61.)*.003)*fine;
  return d;}`
 
@@ -244,7 +244,7 @@ float thirdAt(vec2 p){
  vec2 s=seamUV(wp);s.y-=seamV(s.x);
  s+=(vec2(noise(p*34.+uSeed+5.),noise(p*34.+uSeed+8.))-.5)*.020;
  float u3=mix(uData[18].x,uData[18].y,.34),m=0.;
- for(int i=0;i<5;i++){float k=float(i),h=h11(uSeed+61.+k*3.7),h2=h11(uSeed+83.+k*5.3);
+ for(int i=uFrom;i<5;i++){float k=float(i),h=h11(uSeed+61.+k*3.7),h2=h11(uSeed+83.+k*5.3);
   vec2 q=rot(h*6.283)*(s-vec2(u3+(k-2.)*.078+(h2-.5)*.045,(fract(h*7.31)-.5)*.105));
   q.x*=.80;
   float d=max(max(abs(q.x),q.x*.5+q.y*.87),q.x*.5-q.y*.87);
@@ -289,8 +289,8 @@ const BAKE = `void bake(vec2 p,float d,float dome,inout Bake b){
  mx=mix(mx,fromLab(vec3(.42,.010,.022)),smoothstep(.66,.84,noise(p*3.4+uSeed+11.))*.45);       // a little ironstone
  float gold=smoothstep(.3,.8,warmness());
  mx=mix(mx,fromLab(vec3(.495+.28*(band-.5)+.20*(noise(p*5.+uSeed+9.)-.5),.014,.106)),gold*.94);
- mx*=mix(.72+.56*noise(p*31.+uSeed),1.,tiny);
- mx=mix(mx,mix(potch(.50+.14*(band-.5),.34-.14*warmness()),fromLab(vec3(.60+.14*(band-.5),.016,.108)),gold),tiny*.75);
+ mx*=mix(.72+.56*noise(p*31.+uSeed),1.,tiny*.5);
+ mx=mix(mx,mix(potch(.50+.14*(band-.5),.34-.14*warmness()),fromLab(vec3(.60+.14*(band-.5),.016,.108)),gold),tiny*.22);
  vec4 gv=voro(p*29.+uSeed);mx=mix(mx,potch(.62,.30),step(.93,gv.z)*smoothstep(.55*gv.w+.05,.06,gv.x)*.60*(1.-tiny));
  mx*=1.-pit*.55*(1.-tiny);
  b.albedo=mix(mx,blk,face);
@@ -321,7 +321,7 @@ const LIGHT = `vec3 light(Surf s){
   vec3 kn=normalize(vec3((k.zw-.5)*1.7,1.));
   mx*=mix(1.,clamp(1.+1.8*(dot(kn,L)-dot(kn,normalize(vec3(-.52,.66,.72)))),.55,1.5),(1.-face)*(1.-.7*tiny)*smoothstep(.0,.05,k.y)*(.45+1.1*noise(p*24.+uSeed)));
   mx+=potch(.62,.35)*smoothstep(.93,1.,dot(kn,normalize(L+vec3(0,0,1))))*.11*step(.6,fract(k.z*7.3))*smoothstep(.0,.06,k.y)*sq(noise(p*38.+uSeed)*1.6)*(1.-tiny);}
- mx*=mix(1.,1.30,uNight);
+ mx*=mix(1.,1.12,uNight);
  // ── the polished face: black, deep ──
  vec3 c=s.albedo*(.80+.45*max(dot(N,L),0.));
  // a fainter sheet of colour far down, seen through the black
@@ -389,13 +389,14 @@ const LIGHT = `vec3 light(Surf s){
  leafCut4(c,s,potch(.34,.28));
  {float u=s.g.x/uGw;float band=smoothstep(2.3,1.5,u)*smoothstep(.85,1.15,u)*(1.-tiny)*face;c*=1.-band*(smoothstep(.35,.70,noise(p*46.+uSeed))*.50+.10);}\n vec3 pol=c;skin(pol,s);c=mix(c,pol,face);
  // the polish: the cool room, in a broken band along the lamp side of the face
- float room=exp(-sq((f-.075)/.022))*sat(lit*1.5-.3)*smoothstep(.38,.72,noise(p*4.5+uSeed+6.))*(.75+.5*noise(p*40.));
+ // (f stops at .1, so without the last step a quarter of the band would lie over the whole face, in grey smears)
+ float room=exp(-sq((f-.075)/.022))*smoothstep(.0995,.090,f)*sat(lit*1.5-.3)*smoothstep(.38,.72,noise(p*4.5+uSeed+6.))*(.75+.5*noise(p*40.));
  c+=vec3(.52,.62,.82)*room*face*(.06+.05*cos(dot(uTilt,vec2(2.6,2.0))))*mix(1.,.8,uNight)*(1.-tiny)*smoothstep(uGw,uGw*2.5,s.g.x);
  // the outline against paper and night
  vec3 R_=reflect(-s.v,N),Rl=R_*tiltM();float Fr=fres(N.z,.05);
  c+=mix(vec3(.55,.66,.86),potch(.70,1.),.45)*Fr*smoothstep(-.4,.9,Rl.y)*.20;
- float edge_=smoothstep(mix(.050,.085,tiny),.004,edgeOf(p,s.d));
- c+=potch(.72,.9)*edge_*(.10+.30*smoothstep(-.1,.9,dot(normalize(p+1e-4),normalize(vec2(-.6,.75)))))*uNight;
+ float edge_=smoothstep(max(.022,uAA*1.6),.004,edgeOf(p,s.d));
+ c+=potch(.72,.9)*edge_*(.30*smoothstep(-.1,.9,dot(normalize(p+1e-4),normalize(vec2(-.6,.75)))))*uNight;
  return c;}`
 
 const GROUND = `vec4 ground(vec2 p,float d){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.5)*.17;

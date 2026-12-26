@@ -31,10 +31,11 @@ export type DetailClass = 44 | 96 | 240
 
 /**
  * The layout and the finest grain change with the size, so every platform picks
- * the size here, then scales the picture (N4).
+ * the size here, then scales the picture (N4). 44 is a simpler drawing: at 56
+ * points a phone has the pixels for the full one, and shows the difference.
  */
 export function detailClass(displayed: number): DetailClass {
-  if (displayed <= 60) return 44
+  if (displayed <= 40) return 44
   if (displayed <= 140) return 96
   return 240
 }
@@ -77,8 +78,8 @@ export function emotionsOf(families: readonly string[]): Emotion[] {
   return two.length ? two : ["shame"]
 }
 
-const polarityOf = (positiveness: number): Polarity => (positiveness > 0 ? "highlight" : positiveness < 0 ? "lowlight" : "neutral")
-const sizeOf = (intensity: number): Intensity => (intensity >= 3 ? "large" : intensity >= 2 ? "medium" : "small")
+export const polarityOf = (positiveness: number): Polarity => (positiveness > 0 ? "highlight" : positiveness < 0 ? "lowlight" : "neutral")
+export const sizeOf = (intensity: number): Intensity => (intensity >= 3 ? "large" : intensity >= 2 ? "medium" : "small")
 
 export function stoneFor({ positiveness, intensity, families, strokes, pebbleId, displayed }: PebbleInputs): PebbleStone {
   const polarity = polarityOf(positiveness)

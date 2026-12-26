@@ -142,19 +142,19 @@ void girdle(inout vec3 c,Surf s){
 `
 
 const GILD = `
-float endDist(vec2 p){float m=9.;for(int i=1;i<32;i++){if(i>=uDataN)break;m=min(m,min(length(p-uData[i].xy),length(p-uData[i].zw)));}return m;}
+float endDist(vec2 p){float m=9.;for(int i=1+uFrom;i<32;i++){if(i>=uDataN)break;m=min(m,min(length(p-uData[i].xy),length(p-uData[i].zw)));}return m;}
 void gildCut(inout vec3 c,Surf s){
  if(uGlyph<.5||s.g.x>uGw*3.4)return;
  float sm=smallness();vec2 p=s.p;vec3 L=keyDir();vec2 Ld=normalize(L.xy);
  // the hand: width swells and thins along the stroke, ends run out to a point
  float w=uGw*(1.50-.22*uData[0].x)*(1.+.30*(swell(p,vec2(s.g.y*26.,uSeed*.37))-.5))*mix(mix(.66,.42,sm),1.,smoothstep(0.,.13,endDist(p)));
- w=mix(w,uGw*1.30,sm);
+ w=mix(w,uGw*1.16,sm);
  float tip=1.-smoothstep(.02,.15,endDist(p));   // short shapes: the groove stays open, the leaf draws in
  float u=s.g.x/w,aa=uAA/w*1.1;
  float face=wallFace(p,s.g.x,Ld);                     // +1: the wall next to the lamp, -1: the far wall
  float cut=smoothstep(1.+aa,1.-aa,u);
  // the stone around: a soft dark bevel so the drawing holds on the busiest fire or star
- c*=1.-mix(.68,.90,sm)*smoothstep(mix(2.9,2.9,sm),1.,max(softDist(p,s.g.x)/w,min(u,1.)))*mix(1.,smoothstep(uGw*3.4,uGw*2.,s.g.x),closeUp())*(1.-cut)*mix(.6+.4*face,1.,sm);
+ c*=1.-mix(.68,.50,sm)*smoothstep(mix(2.9,2.1,sm),1.,max(softDist(p,s.g.x)/w,min(u,1.)))*mix(1.,smoothstep(uGw*3.4,uGw*2.,s.g.x),closeUp())*(1.-cut)*mix(.6+.4*face,1.,sm);
  // walls of the cut, in the stone's own body
  vec3 body=tone(PRI(0),.26,1.2);
  vec3 dark=body*.05+c*.08;
@@ -163,7 +163,7 @@ void gildCut(inout vec3 c,Surf s){
  wall*=.84+.32*noise(p*70.+uSeed);
  // the leaf
  // up close the leaf's edge is cut clean: the waver that looks alive on a page reads as torn
- float bedW=mix(.43-.09*tip+(noise(p*46.+uSeed)-.5)*.16*(1.-.85*closeUp()),uPx<70.?.70:.80,sm);
+ float bedW=mix(.43-.09*tip+(noise(p*46.+uSeed)-.5)*.16*(1.-.85*closeUp()),.52,sm);
  float leaf=noise(p*11.+uSeed*2.),crumple=noise(p*48.+uSeed);
  float sweep=exp(-sq((dot(p,vec2(.80,.60))+.05)/.30));
  // the leaf is crumpled: each crease has its own angle, and lights or dims where it lies
@@ -175,23 +175,24 @@ void gildCut(inout vec3 c,Surf s){
  au=mix(au,vec3(1.,.96,.78),smoothstep(.90,1.0,sweep)*smoothstep(.55,.75,crumple));
  // shadow of the near wall, thrown across the bed
  float sh=smoothstep(.26,.74,glyphAt(p+Ld*w*.42).x/w);
- au*=1.-mix(.84,.20,sm)*sh*sat(face*1.5+.6);
+ au*=1.-mix(.84,.80,sm)*sh*sat(face*1.5+.6);
  au*=1.-.45*(1.-sm)*smoothstep(.25,bedW,u)*smoothstep(-.3,.6,face);
  // wear: the leaf has lifted in a few places and shows the dark of the cut
  float worn=smoothstep(.79,.87,noise(p*17.+uSeed*5.))*(1.-sm);
  au=mix(au,mix(body,vec3(.20,.10,.012),.6),worn*.65);
- au=mix(au,uPx<70.?vec3(.74,.43,.060)*(.90+.25*sweep):vec3(1.,.88,.50)*(.95+.15*sweep),sm*.88);
+ au=mix(au,uPx<70.?vec3(.74,.43,.060)*(.90+.25*sweep):vec3(1.,.88,.50)*(.95+.15*sweep),sm*.35);
  au*=mix(1.,.94,uNight);
  au=seatLeaf(au,p,u,bedW,face,body*.30+vec3(.020,.010,.001),sm,tip);
  wall+=tone(PRI(0),.50,1.1)*.16*smoothstep(-.15,-.80,face)*(1.-sm);
  // up close the far wall is a face of its own, pale in the light, and the hairline is its top edge
  vec3 faceLit=tone(PRI(0),.76,.85)*(.84+.30*noise(p*40.+uSeed*4.));
  wall=mix(wall,faceLit,smoothstep(-.05,-.70,face)*smoothstep(bedW,bedW+.14,u)*closeUp()*.82);
+ wall=mix(wall,body*.10,sm*smoothstep(-.35,.35,face));au*=1.-.30*sm*smoothstep(-.2,.8,face);   // in a list the wall by the lamp is one dark line: that is what says "cut"
  vec3 inner=mix(wall,au,smoothstep(bedW+aa,bedW-aa,u));
  c=mix(c,inner,cut);
  seatEdge(c,u,aa,face,sm);
  // one hairline of light on the far lip only
- float lip=exp(-sq((u-.99+.03*closeUp())/max(.052+.06*closeUp(),aa*.8)))*smoothstep(.10,.80,-face)*(1.-sm*.7);
+ float lip=exp(-sq((u-.99+.03*closeUp())/max(.052+.06*closeUp(),aa*.8)))*smoothstep(.10,.80,-face)*(1.-sm*.15);
  c+=mix(tone(PRI(0),.90,.6),vec3(1),.35)*lip*(.30+.22*sweep)*(1.-.5*closeUp())*mix(.20,1.,smoothstep(.32,.68,noise(p*34.+uSeed)));
 }
 `
@@ -210,7 +211,7 @@ vec3 starLight(vec2 p,vec2 jit,float wide){
  q+=jit*mix(.30,1.,smoothstep(.03,.30,r));
  float top=uGbox.y+uGbox.w;
  float best=0.,W=0.,two=0.,far=0.;
- for(int i=0;i<6;i++){float fi=float(i),a=a0+fi*1.0472;vec2 d=vec2(cos(a),sin(a));
+ for(int i=uFrom;i<6;i++){float fi=float(i),a=a0+fi*1.0472;vec2 d=vec2(cos(a),sin(a));
   float R=mix(.82,1.02,h11(fi*3.7+uSeed))*(uSize==0?.84:(uSize==1?.92:1.));
   if(uGlyph>.5&&d.y<-.05)R=min(R,max((c0.y-top+.01)/(-d.y),.24));          // the lower arms end above the sign
   float al=dot(q,d),pe=q.y*d.x-q.x*d.y,t=sat(al/R);

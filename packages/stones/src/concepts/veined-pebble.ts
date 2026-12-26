@@ -317,7 +317,7 @@ float stoneL(vec3 c){vec3 k=toLab(c);float h=atan(k.z,k.y);
 `
 
 const BAKE = `
-float endDist(vec2 p){float m=9.;for(int i=10;i<32;i++){if(i>=uDataN)break;m=min(m,min(length(p-uData[i].xy),length(p-uData[i].zw)));}return m;}
+float endDist(vec2 p){float m=9.;for(int i=10+uFrom;i<32;i++){if(i>=uDataN)break;m=min(m,min(length(p-uData[i].xy),length(p-uData[i].zw)));}return m;}
 void veinAt(int k,vec3 Q,out float s,out float t,out float w){vec4 A=uData[2*k],B=uData[2*k+1];
  s=dot(A.xyz,Q)-A.w;vec3 T=normalize(cross(A.xyz,vec3(0,0,1)));t=dot(Q,T);
  float sw=noise(vec2(t*2.3+B.y,B.y*.7)),sw2=noise(vec2(t*7.+B.y*2.,3.1));
@@ -340,7 +340,7 @@ void bake(vec2 p,float d,float dome,inout Bake b){
  // ── veins: the younger one faults the older
  float cov=0.,U=0.,T=0.,W=1.,halo=9.,side=0.,edge=9.,sm=9.,tm=0.,wm=1.;
  float s1=-1.,t1,w1;if(nv>1)veinAt(1,Q,s1,t1,w1);
- for(int k=0;k<3;k++){if(k>=nv)break;float s,t,w;
+ for(int k=uFrom;k<3;k++){if(k>=nv)break;float s,t,w;
   vec3 Qk=Q;if(k==0&&nv>1){vec4 A=uData[0];Qk+=A.xyz*(.055*smoothstep(-.004,.004,s1));}
   veinAt(k,Qk,s,t,w);
   float rag=((noise(vec2(t*19.+float(k)*9.,sign(s)*3.+so))-.5)*.34+(noise(vec2(t*55.,sign(s)*7.+so))-.5)*.20)*min(w,.06)*lod
@@ -360,7 +360,7 @@ void bake(vec2 p,float d,float dome,inout Bake b){
  }
  // gash veinlets: short en-echelon lenses splintering off the lode, on the side away from the sign
  if(uSize==2&&!tiny){float s,t,w;veinAt(0,Q,s,t,w);
-  for(int i=0;i<5;i++){float fi=float(i);float tc0=uData[9].x+(fi-2.)*.20+(h11(so+fi)-.5)*.12;float s0=w+.040+.040*h11(so*2.+fi);
+  for(int i=uFrom;i<5;i++){float fi=float(i);float tc0=uData[9].x+(fi-2.)*.20+(h11(so+fi)-.5)*.12;float s0=w+.040+.040*h11(so*2.+fi);
    vec2 r=rot(.55)*vec2(t-tc0,s-s0);float L=.07+.07*h11(so+fi*3.);
    float e=abs(r.y+(noise(vec2(r.x*20.,fi))-.5)*.014)-.012*sqrt(sat(1.-sq(r.x/L)));if(abs(r.x)>L)e=1.;
    float c=smoothstep(aa,-aa,e);if(c>cov){cov=c;U=clamp(r.y/.013,-1.,1.);T=t*2.+fi;W=.012;edge=e;}halo=min(halo,e);}}
@@ -494,7 +494,7 @@ void bake(vec2 p,float d,float dome,inout Bake b){
 }`
 
 const LIGHT = `
-float softShadow(vec2 p,float h,vec3 L){vec2 dir=L.xy/max(L.z,.15);float o=0.;for(int i=1;i<=7;i++){float t=.085*float(i)/7.;o=max(o,(H(p+dir*t)-(h+t)-.0012)/(t+.006));}return 1.-sat(o*2.0);}
+float softShadow(vec2 p,float h,vec3 L){vec2 dir=L.xy/max(L.z,.15);float o=0.;for(int i=1+uFrom;i<=7;i++){float t=.085*float(i)/7.;o=max(o,(H(p+dir*t)-(h+t)-.0012)/(t+.006));}return 1.-sat(o*2.0);}
 vec3 pbrFlat(Surf s,Pbr q){vec3 L=keyDir(),N=s.n,Hh=normalize(L+s.v);float nl=dot(N,L),nv=max(N.z,.03);
  vec3 key=vec3(1.,.95,.875)*1.18;vec3 amb=mix(mix(paper()*.26,vec3(.05,.047,.05),uNight),mix(vec3(.40,.42,.47),vec3(.15,.16,.20),uNight),N.y*.35+.5+.15*N.z);
  vec3 c=s.albedo*(key*max(nl,0.)*mix(1.,.72,uNight)+amb*s.ao);

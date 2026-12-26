@@ -172,8 +172,8 @@ float grooveW(vec2 p){return uGw*mix(mix(1.00,1.08,smoothstep(24.,34.,uPx)),1.30
 float signD(vec2 p){vec2 r=vec2(uGs*.99),pc=clamp(p,uGbox.xy-r,uGbox.xy+r);return uGlyph<.5?9.:glyphAt(pc).x+length(p-pc);}
 // interlocking grains: xy = vector to the grain's centre, z = distance to its boundary, w = its own number
 vec4 grain(vec2 x){vec2 n=floor(x),f=fract(x),mg=vec2(0),mr=vec2(0);float md=8.;
- for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=vec2(float(i),float(j)),r=g+h22(n+g)-f;float d=dot(r,r);if(d<md){md=d;mr=r;mg=g;}}
- float b=8.;for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){vec2 g=mg+vec2(float(i),float(j)),r=g+h22(n+g)-f;if(dot(mr-r,mr-r)>1e-5)b=min(b,dot(.5*(mr+r),normalize(r-mr)));}
+ for(int j=-1+uFrom;j<=1;j++)for(int i=-1+uFrom;i<=1;i++){vec2 g=vec2(float(i),float(j)),r=g+h22(n+g)-f;float d=dot(r,r);if(d<md){md=d;mr=r;mg=g;}}
+ float b=8.;for(int j=-2+uFrom;j<=2;j++)for(int i=-2+uFrom;i<=2;i++){vec2 g=mg+vec2(float(i),float(j)),r=g+h22(n+g)-f;if(dot(mr-r,mr-r)>1e-5)b=min(b,dot(.5*(mr+r),normalize(r-mr)));}
  return vec4(mr,b,h21(n+mg+17.3));}
 `
 
@@ -280,7 +280,7 @@ void bake(vec2 p,float d,float dome,inout Bake b){
    float hh=floorH+min(dr.z,.35)*.050+(dr.w-.5)*.018;
    vec3 col=calc(c1,L0-.20+(dr.w-.5)*.22+min(dr.z,.3)*.25+(n3-.5)*.10,1.6);
    float fc=fract(dr.w*13.),shade=0.,rg=.45;
-   for(int i=3;i<19;i++){if(i>=uDataN)break;vec4 X=uData[i];vec2 q=p-X.xy;vec2 ax=vec2(cos(X.z),sin(X.z));
+   for(int i=3+uFrom;i<19;i++){if(i>=uDataN)break;vec4 X=uData[i];vec2 q=p-X.xy;vec2 ax=vec2(cos(X.z),sin(X.z));
     float Ln=max(X.w,4./uPx),cu=dot(q,ax),v=dot(q,vec2(-ax.y,ax.x));
     float fi=float(i),W=Ln*(.25+.05*h11(fi+so))*min(1.,(1.-sat(cu/Ln))*1.25)*(.8+.2*sat(cu/Ln*4.));
     if(cu<-.06||cu>Ln+.04||abs(v)>W+.05)continue;
@@ -288,7 +288,7 @@ void bake(vec2 p,float d,float dome,inout Bake b){
     float tipS=(Ln-cu)*.55,vk=v*(.55+.25*h11(fi*5.));
     float f[6];f[0]=(W-v)*1.9;f[1]=(W+v)*1.9;f[2]=H0-(v-rv)*.55;f[3]=H0+(v-rv)*.20;f[4]=tipS-vk;f[5]=tipS+vk*.8;
     float m=9.,m2=9.;int id=0;
-    for(int j=0;j<6;j++){if(f[j]<m){m2=m;m=f[j];id=j;}else m2=min(m2,f[j]);}
+    for(int j=uFrom;j<6;j++){if(f[j]<m){m2=m;m=f[j];id=j;}else m2=min(m2,f[j]);}
     m=min(m,(cu+.035)*1.5);
     float sm=min(min(W-abs(v-.012),cu+.03),Ln-cu);
     shade=max(shade,smoothstep(-.040,.002,sm));
@@ -335,7 +335,7 @@ void bake(vec2 p,float d,float dome,inout Bake b){
 }`
 
 const LIGHT = `
-float softShadow(vec2 p,float h,vec3 L){vec2 dir=L.xy/max(L.z,.15);float o=0.;for(int i=1;i<=4;i++){float t=.09*float(i)/4.;o=max(o,(H(p+dir*t)-(h+t)-.0015)/(t+.008));}return 1.-sat(o*1.8);}
+float softShadow(vec2 p,float h,vec3 L){vec2 dir=L.xy/max(L.z,.15);float o=0.;for(int i=1+uFrom;i<=4;i++){float t=.09*float(i)/4.;o=max(o,(H(p+dir*t)-(h+t)-.0015)/(t+.008));}return 1.-sat(o*1.8);}
 vec3 light(Surf s){vec3 L=keyDir(),N=s.n,Hh=normalize(L+s.v);float nl=dot(N,L),nv=max(N.z,.03);
  float thin=sat(s.m.x),calm=sat(s.m.z),vug=sat(-s.m.z),f=s.m.y;
  float W=grooveW(s.p),aw=uAA*.8,cut=uGlyph>.5?smoothstep(W+aw,W-aw,s.g.x)*(1.-step(.5,vug)):0.;
