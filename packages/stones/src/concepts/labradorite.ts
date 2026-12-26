@@ -4,8 +4,8 @@
  * wakes it.
  */
 import { shapeField } from "../fields"
-import { GLYPHS } from "../data/glyphs"
-import { freeStrokeEnds, pairRows, placedPoint, placeGlyph } from "../glyph-layout"
+import { remember } from "../cache"
+import { pairRows, placedPoint, placeGlyph, SIGN_FLOOR } from "../glyph-layout"
 import type { GlyphPlacementOptions, LayoutInput, Point, StoneConcept, Vec4 } from "../types"
 import { basaltData, basaltGlyphFor, BASALT_COMMON, BASALT_EDGE, BASALT_GROUND, SIZE_INDEX } from "./shared/basalt"
 
@@ -14,21 +14,19 @@ const placements = new Map<string, GlyphPlacementOptions>()
 /** On a large stone the sign gives up a little room and steps back from the break. */
 function glyphFor(input: LayoutInput): GlyphPlacementOptions {
   const basalt = basaltGlyphFor(input)
-  if (input.size !== "large" || !input.glyph) return basalt
-  const key = [input.glyph, input.polarity, input.seed, input.emotions.length > 1].join()
-  let hit = placements.get(key)
-  if (!hit) {
+  const { glyph } = input
+  if (input.size !== "large" || !glyph) return basalt
+  const key = [glyph.key, input.polarity, input.seed, input.emotions.length > 1].join()
+  return remember(placements, key, 64, () => {
     const data = basaltData(input)
-    const placement = placeGlyph(input.glyph, input.size, input.polarity, basalt)
+    const placement = placeGlyph(glyph, input.size, input.polarity, basalt)
     const [nx, ny] = data[9]
-    hit = {
+    return {
       margin: basalt.margin,
-      max: placement.s * 0.9,
+      max: Math.max(placement.s * 0.9, Math.min(placement.s, SIGN_FLOOR)),
       zone: { c: [placement.c[0] - nx * 0.1, placement.c[1] - ny * 0.1] },
     }
-    placements.set(key, hit)
-  }
-  return hit
+  })
 }
 
 /** The basalt's layout, with the break moved as far into the stone as the sign allows: the field of light is wider. */
@@ -40,7 +38,7 @@ function data(input: LayoutInput): Vec4[] {
   out[16] = [0, 0, out[16][2], 0]
   const placement = input.glyph ? placeGlyph(input.glyph, input.size, input.polarity, glyphFor(input)) : null
   if (input.glyph && placement && size === 2) {
-    const ends = freeStrokeEnds(input.glyph)
+    const ends = input.glyph.ends
       .map((end) => placedPoint(placement, end))
       .slice(0, 16)
     const rows = pairRows(ends)
@@ -54,7 +52,7 @@ function data(input: LayoutInput): Vec4[] {
   // How far the sign reaches toward the break.
   let furthest = -9
   if (input.glyph && placement) {
-    for (const stroke of GLYPHS[input.glyph]) {
+    for (const stroke of input.glyph.strokes) {
       for (const point of stroke) {
         const [x, y] = placedPoint(placement, point)
         furthest = Math.max(furthest, (x - centre[0]) * nx + (y - centre[1]) * ny)

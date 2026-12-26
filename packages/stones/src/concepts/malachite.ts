@@ -2,10 +2,9 @@
  * Polished malachite, for heavy feelings in a good or an ordinary moment: unequal
  * eyes growing around what was tight, silk, one healed fracture, worn chips.
  */
-import { GLYPHS } from "../data/glyphs"
 import { PALETTE_FAMILIES } from "../data/palettes"
 import { placedPoint, placeGlyph } from "../glyph-layout"
-import { sineHash } from "../math"
+import { hypot, sineHash } from "../math"
 import type { GlyphPlacementOptions, LayoutContext, LayoutInput, Point, StoneConcept, Vec4 } from "../types"
 
 const MARGIN = 0.2
@@ -37,11 +36,11 @@ function drawingPoints(input: LayoutInput): Point[] {
   if (!input.glyph) return []
   const placement = placeGlyph(input.glyph, input.size, input.polarity, glyphFor(input))
   const out: Point[] = []
-  for (const stroke of GLYPHS[input.glyph]) {
+  for (const stroke of input.glyph.strokes) {
     for (let i = 1; i < stroke.length; i++) {
       const a = placedPoint(placement, stroke[i - 1])
       const b = placedPoint(placement, stroke[i])
-      const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.015))
+      const steps = Math.max(1, Math.ceil(hypot(b[0] - a[0], b[1] - a[1]) / 0.015))
       for (let k = 0; k <= steps; k++) out.push([a[0] + ((b[0] - a[0]) * k) / steps, a[1] + ((b[1] - a[1]) * k) / steps])
     }
   }
@@ -52,7 +51,7 @@ function drawingPoints(input: LayoutInput): Point[] {
 function spread(points: readonly Point[], count: number): Point[] {
   if (!points.length) return Array.from({ length: count }, (): Point => [9, 9])
   const out = [points[0]]
-  const distances = points.map((q) => Math.hypot(q[0] - points[0][0], q[1] - points[0][1]))
+  const distances = points.map((q) => hypot(q[0] - points[0][0], q[1] - points[0][1]))
   while (out.length < count) {
     let furthest = 0
     for (let i = 1; i < points.length; i++) {
@@ -60,7 +59,7 @@ function spread(points: readonly Point[], count: number): Point[] {
     }
     out.push(points[furthest])
     for (let i = 0; i < points.length; i++) {
-      distances[i] = Math.min(distances[i], Math.hypot(points[i][0] - points[furthest][0], points[i][1] - points[furthest][1]))
+      distances[i] = Math.min(distances[i], hypot(points[i][0] - points[furthest][0], points[i][1] - points[furthest][1]))
     }
   }
   return out
@@ -79,7 +78,7 @@ interface Seat {
 function eyes({ field, size, seed }: LayoutContext, drawing: readonly Point[]): Eye[] {
   const { centre } = field
   const start = eyeAngle(seed)
-  const clearOf = (x: number, y: number) => drawing.reduce((m, q) => Math.min(m, Math.hypot(q[0] - x, q[1] - y)), 2)
+  const clearOf = (x: number, y: number) => drawing.reduce((m, q) => Math.min(m, hypot(q[0] - x, q[1] - y)), 2)
   const seats: Seat[] = []
   for (let x = -1; x <= 1.001; x += 0.04) {
     for (let y = -1; y <= 1.001; y += 0.04) {
@@ -119,7 +118,7 @@ function eyes({ field, size, seed }: LayoutContext, drawing: readonly Point[]): 
         let nearest = 9
         let buried = 0
         for (const eye of out) {
-          const d = Math.hypot(seat.x - eye.e[0], seat.y - eye.e[1])
+          const d = hypot(seat.x - eye.e[0], seat.y - eye.e[1])
           nearest = Math.min(nearest, d / (r + eye.r))
           if (d < Math.max(r, eye.r) * 0.85) buried = 1
         }
@@ -175,7 +174,7 @@ function chips({ field, seed, size }: LayoutContext): Vec4[] {
     for (const p of points) {
       const x = p[0] - centre[0]
       const y = p[1] - centre[1]
-      const along = (x * d[0] + y * d[1]) / (Math.hypot(x, y) || 1)
+      const along = (x * d[0] + y * d[1]) / (hypot(x, y) || 1)
       if (along > most) {
         most = along
         at = p

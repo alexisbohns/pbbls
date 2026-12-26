@@ -14,7 +14,7 @@ const REPO = join(PACKAGE, "../..")
 
 /** Path in the repository, and what it must hold. */
 const outputs: ReadonlyArray<readonly [string, () => Buffer]> = [
-  ["apps/web/public/lit-stones/fields-v1.bin", () => readFileSync(join(PACKAGE, "fields/fields-v1.bin"))],
+  ["apps/web/public/lit-stones/fields-v2.bin", () => readFileSync(join(PACKAGE, "fields/fields-v2.bin"))],
 ]
 
 const read = (path: string): Buffer | null => {

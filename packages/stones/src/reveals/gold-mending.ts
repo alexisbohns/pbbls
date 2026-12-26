@@ -4,9 +4,8 @@
  * at rest.
  */
 import { mendedBasalt } from "../concepts/mended-basalt"
-import { GLYPHS } from "../data/glyphs"
 import { placedPoint, placeGlyph } from "../glyph-layout"
-import { bump } from "../math"
+import { bump, hypot } from "../math"
 import type { LayoutContext, Point, StoneConcept, Vec4 } from "../types"
 import type { RevealKind, StoneReveal } from "./types"
 import { wrapReveal } from "./wrap"
@@ -301,10 +300,10 @@ function pourData(context: LayoutContext): Vec4[] {
   let y0 = 0
   let y1 = 1
   if (context.glyph) {
-    const strokes = GLYPHS[context.glyph]
+    const strokes = context.glyph.strokes
     const placement = placeGlyph(context.glyph, context.size, context.polarity, mendedBasalt.glyphFor?.(context))
     const lengths = strokes.map((stroke) =>
-      stroke.reduce((sum, p, i) => (i ? sum + Math.hypot(p[0] - stroke[i - 1][0], p[1] - stroke[i - 1][1]) : 0), 0),
+      stroke.reduce((sum, p, i) => (i ? sum + hypot(p[0] - stroke[i - 1][0], p[1] - stroke[i - 1][1]) : 0), 0),
     )
     const total = lengths.reduce((a, b) => a + b, 0) || 1
     const longest = lengths.indexOf(Math.max(...lengths))
@@ -326,7 +325,7 @@ function pourData(context: LayoutContext): Vec4[] {
           const s = (i + q) / 11
           if (s < 0.1 || s > 0.9) continue
           const x: Point = [line[i][0] + (line[i + 1][0] - line[i][0]) * q, line[i][1] + (line[i + 1][1] - line[i][1]) * q]
-          const d = Math.hypot(x[0] - start[0], x[1] - start[1])
+          const d = hypot(x[0] - start[0], x[1] - start[1])
           if (d < nearest) {
             nearest = d
             joint = x

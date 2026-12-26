@@ -4,6 +4,8 @@
  * under a `StoneView` (how it is looked at right now).
  */
 
+import type { Sign } from "./sign"
+
 export type Emotion = "joy" | "pride" | "peace" | "anger" | "fear" | "sadness" | "shame"
 
 /** How the moment was. It gives the outline its shape. */
@@ -43,8 +45,8 @@ export interface StoneSpec {
   polarity: Polarity
   /** One to three, the first is the one that weighs most. */
   emotions: readonly Emotion[]
-  /** The engraved sign, or none. */
-  glyph: GlyphName | null
+  /** The engraved sign, by name or as a drawing, or none. */
+  glyph: GlyphName | Sign | null
   seed: number
   /** Share of each emotion; defaults to 1, .5, .3. */
   weights?: readonly number[]
@@ -64,8 +66,10 @@ export interface StoneCrop {
 
 /** How a stone is looked at. Only `tilt` (and a reveal) changes between frames. */
 export interface StoneView {
-  /** CSS px of the stone's longest side. */
+  /** CSS px of the stone's longest side, as it is laid out. */
   px: number
+  /** The size it is shown at, when it is laid out at another (see `stoneFor`). Defaults to `px`. */
+  displayed?: number
   night?: boolean
   /** The lean of the light, each in -1..1. */
   tilt?: Point
@@ -104,7 +108,8 @@ export interface ShapeField {
 }
 
 /** What a concept's JavaScript layout may read. */
-export interface LayoutInput extends StoneSpec {
+export interface LayoutInput extends Omit<StoneSpec, "glyph"> {
+  glyph: Sign | null
   px: number
 }
 

@@ -2,11 +2,11 @@
  * Calcite onyx, for a good moment with mixed feelings: two emotions laid side by
  * side as beds, a crystal nest seated clear of the sign, and a deep groove.
  */
-import { GLYPHS } from "../data/glyphs"
 import { shapeField } from "../fields"
 import { placedPoint, placeGlyph } from "../glyph-layout"
-import { sineHash } from "../math"
-import type { GlyphName, GlyphPlacementOptions, LayoutContext, LayoutInput, Point, ShapeField, StoneConcept, Vec4 } from "../types"
+import { hypot, sineHash } from "../math"
+import type { Sign } from "../sign"
+import type { GlyphPlacementOptions, LayoutContext, LayoutInput, Point, ShapeField, StoneConcept, Vec4 } from "../types"
 
 const PLACEMENT = { margin: 0.16, max: 0.54 }
 
@@ -37,15 +37,15 @@ function frame(input: LayoutInput) {
 }
 
 /** The placed drawing, sampled finely along every stroke. */
-function signPoints(input: LayoutInput, glyph: GlyphName, options: GlyphPlacementOptions): Point[] {
+function signPoints(input: LayoutInput, glyph: Sign, options: GlyphPlacementOptions): Point[] {
   const placement = placeGlyph(glyph, input.size, input.polarity, { ...PLACEMENT, ...options })
   const out: Point[] = []
-  for (const stroke of GLYPHS[glyph]) {
+  for (const stroke of glyph.strokes) {
     let a = placedPoint(placement, stroke[0])
     out.push(a)
     for (let i = 1; i < stroke.length; i++) {
       const b = placedPoint(placement, stroke[i])
-      const steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.025) || 1
+      const steps = Math.ceil(hypot(b[0] - a[0], b[1] - a[1]) / 0.025) || 1
       for (let k = 1; k <= steps; k++) out.push([a[0] + ((b[0] - a[0]) * k) / steps, a[1] + ((b[1] - a[1]) * k) / steps])
       a = b
     }
@@ -59,7 +59,7 @@ function signPoints(input: LayoutInput, glyph: GlyphName, options: GlyphPlacemen
  */
 function clearNest(
   input: LayoutInput,
-  glyph: GlyphName,
+  glyph: Sign,
   field: ShapeField,
   options: GlyphPlacementOptions,
   seat: Point,
@@ -68,7 +68,7 @@ function clearNest(
   const sign = signPoints(input, glyph, options)
   const gap = (q: Point) => {
     let nearest = 1e9
-    for (const p of sign) nearest = Math.min(nearest, Math.hypot(q[0] - p[0], q[1] - p[1]))
+    for (const p of sign) nearest = Math.min(nearest, hypot(q[0] - p[0], q[1] - p[1]))
     return nearest
   }
   if (gap(seat) >= 1.3 * radius + 3 * 0.027) return [seat, radius]
@@ -84,7 +84,7 @@ function clearNest(
       for (let y = -1; y <= 1.001; y += 0.025) {
         if (field.at(x, y) < depth) continue
         const free = gap([x, y])
-        const distance = Math.hypot(x - seat[0], y - seat[1])
+        const distance = hypot(x - seat[0], y - seat[1])
         if (free >= needed) {
           if (distance < bestDistance) {
             bestDistance = distance
@@ -116,7 +116,7 @@ function data(context: LayoutContext): Vec4[] {
     offset =
       (placed.c[0] - centre[0]) * normal[0] +
       (placed.c[1] - centre[1]) * normal[1] +
-      0.82 * Math.hypot(placed.ex * normal[0], placed.ey * normal[1]) +
+      0.82 * hypot(placed.ex * normal[0], placed.ey * normal[1]) +
       (large ? 0.19 : 0.11)
   }
   offset = Math.min(Math.max(offset, reach * (large ? 0.56 : 0.52)), reach - (large ? 0.2 : 0.13))

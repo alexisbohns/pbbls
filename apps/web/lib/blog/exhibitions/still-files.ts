@@ -21,7 +21,7 @@ const code = (crop: StoneCrop) => [crop.x, crop.y, crop.width, crop.height].map(
 
 export function stillFile(stone: ExhibitStone, extra: { stage?: number; crop?: StoneCrop } = {}): string {
   const { material, spec } = specOf(stone)
-  const parts = [material, spec.polarity, spec.size, spec.emotions.join("-"), spec.glyph ?? "plain", String(spec.seed)]
+  const parts = [material, spec.polarity, spec.size, spec.emotions.join("-"), stone.glyph, String(spec.seed)]
   // The last layer is the finished stone, pixel for pixel: it shares the stone's picture.
   if (extra.stage !== undefined && extra.stage !== FINISHED_STAGE) parts.push(`layer${extra.stage}`)
   if (extra.crop) parts.push(`crop${code(extra.crop)}`)
