@@ -77,8 +77,8 @@ export function emotionsOf(families: readonly string[]): Emotion[] {
   return two.length ? two : ["shame"]
 }
 
-const polarityOf = (positiveness: number): Polarity => (positiveness > 0 ? "highlight" : positiveness < 0 ? "lowlight" : "neutral")
-const sizeOf = (intensity: number): Intensity => (intensity >= 3 ? "large" : intensity >= 2 ? "medium" : "small")
+export const polarityOf = (positiveness: number): Polarity => (positiveness > 0 ? "highlight" : positiveness < 0 ? "lowlight" : "neutral")
+export const sizeOf = (intensity: number): Intensity => (intensity >= 3 ? "large" : intensity >= 2 ? "medium" : "small")
 
 export function stoneFor({ positiveness, intensity, families, strokes, pebbleId, displayed }: PebbleInputs): PebbleStone {
   const polarity = polarityOf(positiveness)

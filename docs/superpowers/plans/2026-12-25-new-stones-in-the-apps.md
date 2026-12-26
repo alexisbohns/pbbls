@@ -49,6 +49,9 @@ Parts 1 and 5 touch nothing the others need. Parts 2 → 3 → 4 go in a row.
 
 ## Stack 2 · Web, in outline
 1. Kept pictures and the drawing queue (N9), behind no screen. Riskiest part: do it first, try it on the iPhone, the Pixel and Firefox.
+   - Built 2026-12-26 (#1887): `apps/web/lib/stones/pictures/` and `components/stones/StonePicture.tsx`. A worker draws; the page itself does where workers have no WebGL.
+   - Measured on the Mac in Chromium: a first screen of 56 px stones in about 1 s, 0.03 s once kept, 800 stones scrolled without a missed frame, 6 to 21 KB a picture. The Pixel, the iPhone and Firefox are still to measure with the final code.
+   - Lesson: a Turbopack worker gets its settings after the `#` of its address, and loses them when a service worker answers for its file. Try the production build with the service worker on: the development server shows nothing of it.
 2. Path, lists and cards.
 3. The opened pebble with its light (N10), edit preview, success step.
 4. Remove the old stones.

@@ -52,6 +52,12 @@ const GLYPH_SIDE = 512
 const MAX_SIGNS = 12
 /** Three RGBA16F textures. */
 const BYTES_PER_TEXEL = 24
+/** A worker has no `HTMLCanvasElement`: there, stones are drawn from and into these. */
+export type StoneCanvas = HTMLCanvasElement | OffscreenCanvas
+
+/** Not `instanceof`: a browser may lack either class. */
+const isPageCanvas = (canvas: StoneCanvas): canvas is HTMLCanvasElement => "style" in canvas
+
 /** Largest canvas side asked of the shared context. */
 const MAX_CANVAS = 4096
 
@@ -68,7 +74,7 @@ function setBakeMap(gl: WebGL2RenderingContext, { uniforms }: Program, { x, y, w
 }
 
 export class StoneRenderer {
-  private readonly canvas: HTMLCanvasElement
+  private readonly canvas: StoneCanvas
   private readonly gl: WebGL2RenderingContext
   private readonly framebuffer: WebGLFramebuffer
   private readonly options: StoneRendererOptions
@@ -93,22 +99,18 @@ export class StoneRenderer {
     this.bakedBytes = 0
   }
 
-  /** Null when this browser cannot draw the stones. Client only. */
+  /** Null when this browser cannot draw the stones. In a page or a worker, never on a server. */
   static create(options: StoneRendererOptions = {}): StoneRenderer | null {
-    const canvas = document.createElement("canvas")
-    const gl = canvas.getContext("webgl2", {
-      premultipliedAlpha: true,
-      alpha: true,
-      antialias: false,
-      preserveDrawingBuffer: true,
-    })
+    const settings: WebGLContextAttributes = { premultipliedAlpha: true, alpha: true, antialias: false, preserveDrawingBuffer: true }
+    const canvas: StoneCanvas = typeof document === "undefined" ? new OffscreenCanvas(1, 1) : document.createElement("canvas")
+    const gl = isPageCanvas(canvas) ? canvas.getContext("webgl2", settings) : canvas.getContext("webgl2", settings)
     if (!gl) return null
     // The bake draws into float textures: without that it gives black stones, not an error.
     if (!gl.getExtension("EXT_color_buffer_float") && !gl.getExtension("EXT_color_buffer_half_float")) return null
     return new StoneRenderer(canvas, gl, options)
   }
 
-  private constructor(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, options: StoneRendererOptions) {
+  private constructor(canvas: StoneCanvas, gl: WebGL2RenderingContext, options: StoneRendererOptions) {
     this.canvas = canvas
     this.gl = gl
     this.options = options
@@ -130,11 +132,12 @@ export class StoneRenderer {
   }
 
   /**
-   * Draws one stone into `target`, resizing it to `px × extent` CSS pixels.
+   * Draws one stone into `target`, resizing it to `px × extent` CSS pixels. A
+   * worker has no screen density to read: give it as `view.dpr`.
    * Returns false, leaving the canvas alone, when the context is gone. Throws if
    * a shader does not compile.
    */
-  draw(target: HTMLCanvasElement, concept: StoneConcept, spec: StoneSpec, view: StoneView): boolean {
+  draw(target: StoneCanvas, concept: StoneConcept, spec: StoneSpec, view: StoneView): boolean {
     if (this.isLost) return false
     const shown = view.displayed ?? view.px
     // Laid out at `px`, then scaled by its density: the picture does not depend on the size it is shown at.
@@ -167,7 +170,7 @@ export class StoneRenderer {
 
     const width = Math.round(cssWidth * dpr)
     const height = Math.round(cssHeight * dpr)
-    let context: CanvasRenderingContext2D | null = null
+    let context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null = null
     for (const [layer, at, alpha] of layers) {
       try {
         this.renderLight(layer, at, area, crop)
@@ -181,10 +184,12 @@ export class StoneRenderer {
         if (target.width !== width || target.height !== height) {
           target.width = width
           target.height = height
-          target.style.width = `${(cssWidth * shown) / view.px}px`
-          target.style.height = `${(cssHeight * shown) / view.px}px`
+          if (isPageCanvas(target)) {
+            target.style.width = `${(cssWidth * shown) / view.px}px`
+            target.style.height = `${(cssHeight * shown) / view.px}px`
+          }
         }
-        context = target.getContext("2d")
+        context = isPageCanvas(target) ? target.getContext("2d") : target.getContext("2d")
         if (!context) return false
         context.clearRect(0, 0, width, height)
         context.imageSmoothingEnabled = true

@@ -42,4 +42,12 @@ const serwist = new Serwist({
   },
 });
 
+// A web worker's own file must come straight from the browser. Turbopack hands
+// a worker its settings after the `#` of its address, and a worker whose file
+// came through here takes the response's address, which has none: it would not
+// start (#1887). The scripts it then loads are cached as usual.
+self.addEventListener("fetch", (event) => {
+  if (event.request.destination === "worker") event.stopImmediatePropagation();
+});
+
 serwist.addEventListeners();
