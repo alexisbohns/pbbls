@@ -41,11 +41,11 @@ Not measured: Firefox, Android phones without a Mali chip, any low-end phone, ba
 | size and relief | `intensity` |
 | material and colours | the families of the one or two emotions |
 | sign | the strokes the server resolves today |
-| draw of the grain | FNV-1a, 32 bits, of the pebble id |
+| draw of the grain | 1 + FNV-1a (32 bits) of the lowercase pebble id % 99999 |
 | detail class | the displayed size, N4 |
 | light or dark | the theme |
 
-Two emotions of one family count as one. The engine's palettes equal the database's today; a test keeps it so.
+The draw stops at 99999 because the layouts and the 32-bit floats of the shaders are exact up to there, and each value gives its own grain. Two emotions of one family count as one. The engine's palettes equal the database's today; a test keeps it so.
 
 **N4. Three detail classes.** The layout changes with the displayed size, so the platforms must agree on it. A stone is laid out at 44 (shown up to 60 points), 96 (up to 140) or 240, then scaled. The choice is in the package.
 
