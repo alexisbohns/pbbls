@@ -1,7 +1,7 @@
 // Non-golden regression coverage for the parse → flatten → outline/displace
 // pipeline and the per-surface entry points. The cross-platform parity gate
 // lives in `wobble.golden.test.ts`; this file guards the web-only plumbing
-// (SVG rewrite, caching, fallbacks) that has no iOS golden.
+// (caching, fallbacks) that has no iOS golden.
 
 import { describe, expect, it } from "vitest"
 
@@ -9,7 +9,7 @@ import { parsePath } from "./path-parser"
 import { flatten } from "./flatten"
 import { contours } from "./outline"
 import { CANONICAL } from "./params"
-import { wobbleBackdrop, wobbleGlyphInk, wobblePebbleSvg } from "./renderer"
+import { wobbleBackdrop, wobbleGlyphInk } from "./renderer"
 import { getOutline } from "../config/pebble-outlines"
 
 describe("path parser", () => {
@@ -112,61 +112,5 @@ describe("backdrop entry point", () => {
     const wobbled = wobbleBackdrop(o.path, o.width, o.height)!
     // Two source subpaths (silhouette + hole) → two displaced closed contours.
     expect((wobbled.match(/M/g) ?? []).length).toBeGreaterThanOrEqual(2)
-  })
-})
-
-describe("composed pebble SVG rewrite", () => {
-  const svg = `<svg viewBox="0 0 242 283" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="high-negative">
-<path id="pebble-outline" d="M19.67 233.24C2.50 223.06 -5.75 43.48 16.49 6.83L60.77 22.82L64.29 21.94Z" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
-<g id="glyph-wrapper"><g id="glyph"><g transform="translate(14, 56) scale(0.8)"><path id="Vector" d="M43.08 106.03C35.02 112.47 30.54 117.93 29.64 122.42L45.82 146.76" stroke="currentColor" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/></g></g></g>
-<path id="fossil" fill-rule="evenodd" clip-rule="evenodd" d="M178.02 105.92C179.87 98.38 186.64 91.60 194.31 90.03L227.29 116.62L216.93 142.78Z" fill="currentColor"/>
-</g></svg>`
-
-  it("converts stroke paths to filled ink and drops stroke width", () => {
-    const wob = wobblePebbleSvg(svg)
-    expect(/stroke-width/.test(wob)).toBe(false)
-    expect(/id="pebble-outline" d="[^"]+" fill="currentColor" stroke="none"/.test(wob)).toBe(true)
-  })
-
-  it("preserves the glyph transform group and the fossil evenodd fill-rule", () => {
-    const wob = wobblePebbleSvg(svg)
-    expect(/transform="translate\(14, 56\) scale\(0\.8\)"/.test(wob)).toBe(true)
-    expect(/id="Vector"/.test(wob)).toBe(true)
-    expect(/id="fossil"[^>]*fill-rule="evenodd"/.test(wob)).toBe(true)
-  })
-
-  it("preserves the root svg wrapper and is content-cached", () => {
-    const wob = wobblePebbleSvg(svg)
-    expect(wob.startsWith(`<svg viewBox="0 0 242 283"`)).toBe(true)
-    expect(wob.endsWith("</svg>")).toBe(true)
-    expect(wobblePebbleSvg(svg)).toBe(wob)
-  })
-
-  it("returns the original string unchanged when there are no paths", () => {
-    const plain = `<svg viewBox="0 0 10 10"><g id="x"></g></svg>`
-    expect(wobblePebbleSvg(plain)).toBe(plain)
-  })
-
-  it("traces glyph strokes at the outline weight regardless of authored width", () => {
-    // Custom glyphs are authored heavier than the outline; the wobble must
-    // ignore the authored stroke-width and trace at OUTLINE_WIDTH (iOS #511 /
-    // Android #552), so varying only the authored width leaves the ink identical.
-    const make = (w: number) =>
-      `<svg viewBox="0 0 200 200"><g id="glyph"><g transform="translate(10, 10) scale(0.5)"><path id="g" d="M20 20 L180 180" stroke="currentColor" stroke-width="${w}" stroke-linecap="round"/></g></g></svg>`
-    const thin = /id="g" d="([^"]+)"/.exec(wobblePebbleSvg(make(6)))![1]
-    const heavy = /id="g" d="([^"]+)"/.exec(wobblePebbleSvg(make(24)))![1]
-    expect(heavy).toBe(thin)
-  })
-
-  it("divides the outline weight by the group scale (transform-aware)", () => {
-    // Same glyph path and canonical params at two transform scales differ only
-    // in half-width (OUTLINE_WIDTH/2/scale), so the ink must differ — proving the
-    // scale is applied rather than ignored.
-    const at = (s: number) =>
-      `<svg viewBox="0 0 200 200"><g id="glyph"><g transform="scale(${s})"><path id="g" d="M0 100 L200 100" stroke="currentColor" stroke-width="6"/></g></g></svg>`
-    const half = /id="g" d="([^"]+)"/.exec(wobblePebbleSvg(at(0.5)))![1]
-    const full = /id="g" d="([^"]+)"/.exec(wobblePebbleSvg(at(1)))![1]
-    expect(half).not.toBe(full)
   })
 })

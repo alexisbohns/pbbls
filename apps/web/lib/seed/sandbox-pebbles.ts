@@ -7,8 +7,8 @@ import { emotionId } from "./sandbox-palettes"
 // Fixture content for /sandbox/design (first written for the retired /sandbox/path).
 //
 // Self-contained on purpose: no Supabase, no auth, no Storage. Every pebble
-// carries one of the sandbox marks as its resolved glyph, which PebbleVisual
-// draws like any other, and pictures are local files under `public/sandbox/`.
+// carries one of the sandbox marks as its resolved glyph, which the stone
+// carves like any other, and pictures are local files under `public/sandbox/`.
 // ---------------------------------------------------------------------------
 
 // Real photographs rather than generated gradients: a smooth gradient never tests

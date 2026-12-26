@@ -9,7 +9,7 @@ The main Pebbles web application — a PWA built with Next.js (App Router) on Su
 ## Data layer
 
 - **Data hooks** live in `lib/data/` — they wrap the `DataProvider` interface: `useMoments`, `useSouls`, `useCollections`, `useMarks`, `useKarma`, `useBounce`, `useLookupMaps`, `useSupabaseAuth`, `useReset`.
-- **Non-data hooks** live in `lib/hooks/` — UI logic with no data dependency: `useStepNavigation`, `useHaptics`, `useComboboxFilter`, `usePebbleVisual`, etc.
+- **Non-data hooks** live in `lib/hooks/` — UI logic with no data dependency: `useStepNavigation`, `useHaptics`, `useComboboxFilter`, etc.
 - Components never call the provider directly — always go through hooks.
 - **Static configs** (emotions, domains, card types, color worlds, pebble shapes, positiveness, navigation) live in `lib/config/` and are imported directly — they do not go through the provider.
 - **Business logic** for gamification lives in `lib/data/bounce-levels.ts` (streak mechanic) and `lib/data/karma.ts` (karma computation). Both are pure functions.

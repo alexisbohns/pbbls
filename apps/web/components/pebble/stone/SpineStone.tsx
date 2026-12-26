@@ -9,7 +9,7 @@ import { useMediaQuery } from "@/lib/hooks/useMediaQuery"
 import type { Moment } from "@/lib/types"
 import { STONE_WIDTH_CLASS, WIDE_STONE_QUERY, stoneSide } from "@/lib/utils/spine/stone-box"
 import { STONE_GLINT_SHEEN_ID, STONE_GLINT_SWEEP_ID, stoneClipId, stoneRingId } from "@/lib/utils/spine/stone-ids"
-import { glintGeometry } from "@/lib/utils/spine/stone-recipe"
+import { glintGeometry } from "@/lib/utils/spine/stone-glint"
 
 type SpineStoneProps = {
   moment: Pick<Moment, "name" | "pebble">
