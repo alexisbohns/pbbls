@@ -3,8 +3,8 @@
  * gives, the picture that stands in, the sentence read off it, the births it fits.
  */
 import { BOARD, EMOTION_WORDS, HOME_STONE, READ_WORDS, type Arrival } from "@/lib/blog/posts/what-a-day-is-made-of"
-import { materialFor, mixOf, seedOf } from "@/lib/lit-stones/rule"
-import type { Emotion, GlyphName, Intensity, Polarity } from "@/lib/lit-stones/types"
+import { materialFor, mixOf, seedOf } from "@pbbls/stones/rule"
+import type { Emotion, GlyphName, Intensity, Polarity } from "@pbbls/stones/types"
 import { stillFile } from "./still-files"
 import type { ExhibitStone } from "./types"
 
