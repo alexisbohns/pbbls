@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { isKeyboardOpen, keyboardInset } from "./keyboard-open"
+import { hiddenAbove, isKeyboardOpen, keyboardInset } from "./keyboard-open"
 
 describe("isKeyboardOpen", () => {
   it("is open when a text field is focused and the screen lost a keyboard's height", () => {
@@ -45,5 +45,17 @@ describe("keyboardInset", () => {
   it("is null with no keyboard", () => {
     expect(keyboardInset(812, { height: 460, offsetTop: 0, scale: 1 }, false)).toBeNull()
     expect(keyboardInset(812, { height: 760, offsetTop: 0, scale: 1 }, true)).toBeNull()
+  })
+})
+
+describe("hiddenAbove", () => {
+  it("is 0 for a field in sight, at the edge too", () => {
+    expect(hiddenAbove(245, 0)).toBe(0)
+    expect(hiddenAbove(300, 300)).toBe(0)
+  })
+
+  it("brings a field above the visible part back under the status bar", () => {
+    expect(hiddenAbove(240, 300)).toBe(132)
+    expect(hiddenAbove(-65, 0)).toBe(137)
   })
 })

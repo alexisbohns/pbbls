@@ -7,6 +7,7 @@ import { DatePickerDialog } from "@/components/record/DatePickerDialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useKeyboardOpen } from "@/lib/hooks/useKeyboardOpen"
+import { useRevealFocusedField } from "@/lib/hooks/useRevealFocusedField"
 import type { KeptFieldsDraft } from "@/lib/record/kept"
 import { NAME_LIMIT } from "@/lib/record/name"
 import { cn } from "@/lib/utils"
@@ -43,6 +44,7 @@ export function MomentFields(props: MomentFieldsProps) {
   const t = useTranslations("record.capture")
   const locale = useLocale()
   const { open, inset } = useKeyboardOpen()
+  useRevealFocusedField(open)
   const nameId = useId()
   const wordsId = useId()
   const whenId = useId()

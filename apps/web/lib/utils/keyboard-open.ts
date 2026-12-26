@@ -19,3 +19,12 @@ export function keyboardInset(
   if (!isKeyboardOpen(layoutHeight, viewport.height * viewport.scale, textFocused)) return null
   return Math.max(0, Math.round(layoutHeight - viewport.height - viewport.offsetTop))
 }
+
+/** Room kept above a field brought back into view, for the phone's status bar and the focus ring. */
+const REVEAL_ROOM = 72
+
+/** How far a field sits above the visible part of the page, with its room; 0 when it is in sight. */
+export function hiddenAbove(fieldTop: number, viewportTop: number): number {
+  const top = fieldTop - viewportTop
+  return top < 0 ? REVEAL_ROOM - top : 0
+}
