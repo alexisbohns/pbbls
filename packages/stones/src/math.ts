@@ -15,3 +15,22 @@ export function sineHash(seed: number, index: number, seedScale = 127.1, indexSc
   const x = Math.sin(seed * seedScale + index * indexScale) * 43758.5453
   return x - Math.floor(x)
 }
+
+/** The shaders' `h11`, bit for bit, so a layout and its light agree. */
+export function hash(value: number): number {
+  const mix = (word: number) => (Math.imul(word, 1664525) + 1013904223) | 0
+  let x = mix(Math.floor(Math.fround(value) * 64 + 0.5))
+  let y = mix(11)
+  let z = mix(101)
+  const round = () => {
+    x = (x + Math.imul(y, z)) | 0
+    y = (y + Math.imul(z, x)) | 0
+    z = (z + Math.imul(x, y)) | 0
+  }
+  round()
+  x ^= x >>> 16
+  y ^= y >>> 16
+  z ^= z >>> 16
+  round()
+  return (x >>> 8) / 16777216
+}

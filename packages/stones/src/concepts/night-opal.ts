@@ -4,6 +4,7 @@
  * sign is the metal of the second feeling, or of the only one.
  */
 import { shapeField } from "../fields"
+import { hash } from "../math"
 import type { GlyphPlacementOptions, Intensity, LayoutContext, LayoutInput, Point, StoneConcept, Vec4 } from "../types"
 import { CUT_COMMON, leafCutData } from "./shared/leaf-cut"
 import { CRAZE, SEAT } from "./shared/polish"
@@ -30,18 +31,6 @@ function insideDistance(points: readonly Point[], x: number, y: number): number 
     if (a[1] > y !== b[1] > y && x < a[0] + ((y - a[1]) * vx) / vy) inside = !inside
   }
   return inside ? nearest : -nearest
-}
-
-function fraction(value: number): number {
-  return value - Math.floor(value)
-}
-
-/** The shader's own hash, so the layout and the light agree on the trail's angle. */
-function hash(value: number): number {
-  let p = fraction(value * 0.1031)
-  p *= p + 33.33
-  p *= p + p
-  return fraction(p)
 }
 
 /** uData 0..16: the drawing's density and free ends. 17..18: the trail of fire. 20..27: the planes the nodule broke along. */
