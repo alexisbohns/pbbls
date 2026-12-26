@@ -824,11 +824,11 @@
     "addPlaceholder": "Nom de la nouvelle âme…",
     "addNameAria": "Nom de la nouvelle âme",
     "addCta": "Ajouter",
-    "pebbleCount": "{count, plural, one {# galet} other {# galets}}",
+    "pebbleCount": "{count, plural, one {# moment} other {# moments}}",
     "deleteAria": "Supprimer {name}",
     "deleteCta": "Supprimer l'âme",
     "deleteTitle": "Supprimer l'âme ?",
-    "deleteDescription": "{name} sera retiré·e de votre répertoire et délié·e de tous les galets. Cette action est irréversible.",
+    "deleteDescription": "{name} sera retiré·e de ton répertoire et délié·e de tous les moments. Cette action est irréversible.",
     "deleteConfirm": "Supprimer",
     "empty": {
       "title": "Aucune âme pour l'instant",
@@ -841,7 +841,7 @@
       "editAria": "Modifier le nom",
       "save": "Enregistrer",
       "cancel": "Annuler",
-      "noPebbles": "Aucun galet lié à cette âme pour l'instant.",
+      "noPebbles": "Aucun moment avec cette âme pour l'instant.",
       "notFoundTitle": "Âme introuvable",
       "notFoundDescription": "Cette âme n'existe pas ou a été supprimée."
     },
@@ -1065,12 +1065,6 @@
       "dateAria": "Date et heure",
       "descriptionPlaceholder": "Ajouter une description",
       "descriptionAria": "Description du galet",
-      "addSoul": "Ajouter",
-      "addSoulAria": "Ajouter une âme",
-      "removeSoulTitle": "Retirer l'âme ?",
-      "removeSoulDescription": "{name} ne sera plus liée à ce galet.",
-      "removeSoulConfirm": "Retirer",
-      "removeSoulCancel": "Garder",
       "pictureEmptyAria": "Ajouter une photo",
       "pictureFilledAria": "Remplacer ou retirer la photo",
       "replacePhoto": "Remplacer",
@@ -1084,6 +1078,10 @@
     "notAPebble": "Pas encore un galet",
     "notFoundTitle": "Moment introuvable",
     "notFoundInline": "Moment introuvable.",
+    "people": {
+      "ask": "Qui était là ?",
+      "rowAria": "Qui était là : {names}"
+    },
     "read": {
       "makeItAPebble": "En faire un galet",
       "photoAlt": "Photo du moment",
@@ -1111,7 +1109,6 @@
     "editPebble": {
       "title": "Modifier le galet",
       "mood": "Humeur",
-      "souls": "Âmes",
       "optional": "Facultatif",
       "none": "Aucune"
     },
@@ -1217,7 +1214,6 @@
         "valenceSubtitle": "Quelle place ça a pris dans ta vie ?",
         "emotionTitle": "Tu as ressenti quoi ?",
         "domainTitle": "Quel pan de ta vie ?",
-        "soulsTitle": "Quelqu'un dans ce moment ?",
         "collectionTitle": "Dans une collection ?",
         "privacyTitle": "Qui peut le voir ?",
         "successTitle": "Ton galet"
@@ -1299,7 +1295,6 @@
     },
     "souls": {
       "label": "Âmes",
-      "title": "Âmes",
       "close": "Fermer",
       "selectedListAria": "Âmes sélectionnées",
       "removeAria": "Retirer {name}",

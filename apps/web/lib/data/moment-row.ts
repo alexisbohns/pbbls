@@ -100,6 +100,7 @@ export function momentFromViewRow(
     .map((s) => signedUrlByPath.get(snapOriginalPath(s)))
     .filter((url): url is string => typeof url === "string")
   const createdAt = stringOr(row.created_at, "")
+  const pebble = momentPebbleFromRow(row.pebble)
   return {
     id: stringOr(row.id, ""),
     name: stringOrNull(row.name),
@@ -111,7 +112,9 @@ export function momentFromViewRow(
     sharing: momentSharingFromRow(row),
     created_at: createdAt,
     updated_at: stringOr(row.updated_at, createdAt),
-    pebble: momentPebbleFromRow(row.pebble),
+    // A row without the key (an older select) still has its pebble's copy.
+    soul_ids: Array.isArray(row.souls) ? idsOf(row.souls) : [...(pebble?.soul_ids ?? [])],
+    pebble,
   }
 }
 

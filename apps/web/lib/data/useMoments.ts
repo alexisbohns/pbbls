@@ -20,8 +20,8 @@ type CompleteOptions = {
 }
 
 /**
- * The caller's moments (newest first) and the four moment writes (#1050).
- * Writers throw on a refused RPC (`MomentWriteError` for save and complete,
+ * The caller's moments (newest first) and the moment writes (#1050).
+ * Writers throw on a refused RPC (`MomentWriteError` for save, complete and people,
  * map it with `momentErrorKey`); a stale store after a failed reload is not an
  * error.
  */
@@ -56,6 +56,23 @@ export function useMoments() {
     }
     fireAchievementCheck(provider)
     return pebbleId
+  }
+
+  /**
+   * Sets who was there, whole. On a pebble the server recomputes its karma: the
+   * pill shows a gain only, and achievements are evaluated as after a completion.
+   */
+  const setMomentSouls = async (momentId: string, soulIds: readonly string[]): Promise<void> => {
+    if (!provider) throw new Error("Not authenticated")
+    const id = momentId.toLowerCase()
+    const pebbleId = provider.getStore().moments.find((m) => m.id === id)?.pebble?.id
+    const before = pebbleId ? await provider.pebbleKarma(pebbleId) : null
+    await provider.setMomentSouls(id, soulIds)
+    setStore(provider.getStore())
+    if (!pebbleId) return
+    const delta = karmaDelta(before, await provider.pebbleKarma(pebbleId))
+    if (delta > 0) notifyKarma(delta, "pebble_enriched")
+    fireAchievementCheck(provider)
   }
 
   const setMomentAudience = async (momentId: string, sharing: MomentSharing): Promise<void> => {
@@ -109,6 +126,7 @@ export function useMoments() {
     loading,
     saveMoment,
     completePebble,
+    setMomentSouls,
     setMomentAudience,
     shareMomentPhoto,
     deleteMoment,

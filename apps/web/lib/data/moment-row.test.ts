@@ -18,6 +18,7 @@ import {
   WEB_DELETE_MOMENT_VOICE,
   WEB_DETAIL_VOICE_NULL,
   WEB_DETAIL_VOICED,
+  WEB_MOMENTS_WITH_PEOPLE,
 } from "./__fixtures__/moments-captured"
 
 const row = (json: string): Record<string, unknown> => JSON.parse(json)
@@ -34,6 +35,8 @@ describe("captured fixtures", () => {
     expect(WEB_DETAIL_VOICED.length).toBe(491)
     expect(WEB_DETAIL_VOICE_NULL.length).toBe(312)
     expect(WEB_DELETE_MOMENT_VOICE.length).toBe(133)
+    // Captured 2026-12-25 with `souls` (#1871).
+    expect(WEB_MOMENTS_WITH_PEOPLE.length).toBe(3649)
   })
 })
 
@@ -130,6 +133,38 @@ describe("momentFromViewRow", () => {
     expect(m.description).toBeNull()
     expect(new Date(m.happened_at).getTime()).toBe(Date.UTC(2026, 9, 6, 17, 42, 9, 123))
     expect(m.happened_at).toBe("2026-10-06T17:42:09.123456+00:00")
+  })
+})
+
+describe("the moment's people", () => {
+  const A = "91034f33-4240-4842-8236-4d797c46ac30"
+  const B = "57d15e67-afef-43f7-b467-e823aa2e8084"
+  const completed = row(IOS_DETAIL_COMPLETED)
+
+  it("reads the moment's people, pebble or not", () => {
+    const bare = { ...row(IOS_DETAIL_PHOTO), souls: [{ id: A, name: "Léa" }] }
+    expect(momentFromViewRow(bare, new Map()).soul_ids).toEqual([A])
+    expect(momentFromViewRow({ ...completed, souls: [{ id: B, name: "Tom" }] }, new Map()).soul_ids).toEqual([B])
+  })
+
+  it("reads an empty list as nobody", () => {
+    expect(momentFromViewRow({ ...completed, souls: [] }, new Map()).soul_ids).toEqual([])
+  })
+
+  it("falls back to the pebble's people when the key is absent", () => {
+    expect("souls" in completed).toBe(false)
+    expect(momentFromViewRow(completed, new Map()).soul_ids).toEqual([A])
+    expect(momentFromViewRow(row(IOS_DETAIL_PHOTO), new Map()).soul_ids).toEqual([])
+  })
+
+  it("decodes the captured rows, bare and completed", () => {
+    const rows: Record<string, unknown>[] = JSON.parse(WEB_MOMENTS_WITH_PEOPLE)
+    const [bare, done] = rows.map((r) => momentFromViewRow(r, new Map()))
+    const people = ["83a4489c-b437-4d2d-b7ea-20deabcc463b", "a1a2085e-59bb-4920-9a97-6f5a08333ea0"]
+    expect(bare.pebble).toBeNull()
+    expect(bare.soul_ids).toEqual(people)
+    expect(done.pebble?.soul_ids).toEqual(people)
+    expect(done.soul_ids).toEqual(people)
   })
 })
 

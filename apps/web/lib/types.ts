@@ -89,6 +89,8 @@ export type Moment = {
   cover: PebbleCover | null
   /** Null when the server sent no level this build knows. */
   sharing: MomentSharing | null
+  /** Who was there (#1871), pebble or not. A pebble's `soul_ids` is its copy. */
+  soul_ids: string[]
   created_at: string
   updated_at: string
   pebble: MomentPebble | null

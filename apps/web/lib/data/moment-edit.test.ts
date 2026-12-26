@@ -37,6 +37,7 @@ function moment(overrides: Partial<Moment> = {}): Moment {
     created_at: "2026-10-12T08:30:00Z",
     updated_at: "2026-10-12T08:30:00Z",
     pebble: null,
+    soul_ids: [],
     ...overrides,
   }
 }
@@ -165,10 +166,10 @@ describe("Edit pebble (PD-W11)", () => {
     expect(completePebblePayload("daa2a992-16d1-459a-90d0-e3d42fb863a9", draft)?.domain_ids).toEqual([DOMAIN_2])
   })
 
-  it("is not dirty when untouched, nor when the souls only reorder", () => {
+  it("is not dirty when untouched, and leaves the people to the moment", () => {
     const original = enrichDraftFrom({ ...LEGACY_PEBBLE, soul_ids: ["s1", "s2"] })
     expect(isEnrichDraftDirty(original, { ...original })).toBe(false)
-    expect(isEnrichDraftDirty(original, { ...original, soulIds: ["s2", "s1"] })).toBe(false)
+    expect(original.pendingSoulIds).toEqual([])
     expect(canSaveEnrich(original, original)).toBe(false)
   })
 

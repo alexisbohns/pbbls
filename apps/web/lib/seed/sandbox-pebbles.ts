@@ -114,6 +114,7 @@ function build(specs: Spec[], scenario: string): CompletedMoment[] {
       instants: spec.snap ? [spec.snap] : [],
       cover: null,
       sharing: ONLY_ME,
+      soul_ids: spec.souls ?? [],
       created_at: iso,
       updated_at: iso,
       pebble: {

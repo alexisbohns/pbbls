@@ -5,8 +5,10 @@ import {
   clearCompleteDraft,
   COMPLETE_DRAFT_PREFIX,
   draftFromSnapshot,
+  dropDraftPeople,
   readCompleteDraft,
   snapshotFromDraft,
+  withoutPendingPeople,
   writeCompleteDraft,
   type CompleteDraftSnapshot,
   type DraftStorage,
@@ -203,7 +205,7 @@ describe("draftFromSnapshot", () => {
       valenceConfirmed: true,
       emotionId: EMOTION,
       domainIds: [DOMAIN],
-      soulIds: [SOUL],
+      pendingSoulIds: [SOUL],
       collectionIds: [COLLECTION],
     })
   })
@@ -222,8 +224,22 @@ describe("draftFromSnapshot", () => {
       },
       known,
     )
-    expect(draft.soulIds).toEqual([SOUL])
+    expect(draft.pendingSoulIds).toEqual([SOUL])
     expect(draft.collectionIds).toEqual([])
+  })
+
+  it("keeps an older draft's people as pending", () => {
+    const older = { owner_id: OWNER, moment_id: MOMENT, soul_ids: [SOUL, "deadbeef-0000-4000-8000-000000000000"] }
+    const store = new FakeStorage()
+    store.setItem(KEY, JSON.stringify(older))
+    const snap = readCompleteDraft(store, OWNER, MOMENT)
+    expect(snap && draftFromSnapshot(snap, known).pendingSoulIds).toEqual([SOUL])
+  })
+
+  it("writes pending people back until they are saved", () => {
+    const draft = { ...completeDefaults(), pendingSoulIds: [SOUL.toUpperCase()] }
+    expect(snapshotFromDraft(OWNER, MOMENT, draft)).toEqual({ owner_id: OWNER, moment_id: MOMENT, soul_ids: [SOUL] })
+    expect(snapshotFromDraft(OWNER, MOMENT, { ...draft, pendingSoulIds: [] })).toBeNull()
   })
 
   it("keeps at most one domain and one collection", () => {
@@ -233,5 +249,87 @@ describe("draftFromSnapshot", () => {
     )
     expect(draft.domainIds).toEqual([DOMAIN])
     expect(draft.collectionIds).toEqual([COLLECTION])
+  })
+})
+
+describe("once the moment holds the draft's people", () => {
+  const onlyPeople: CompleteDraftSnapshot = { owner_id: OWNER, moment_id: MOMENT, soul_ids: [SOUL] }
+
+  it("drops them from the stored draft and keeps the other answers", () => {
+    const store = new FakeStorage()
+    writeCompleteDraft(store, fullSnapshot())
+    dropDraftPeople(store, MOMENT.toUpperCase())
+    const rest = readCompleteDraft(store, OWNER, MOMENT)
+    expect(rest).not.toHaveProperty("soul_ids")
+    expect(rest).toEqual(withoutPendingPeople(fullSnapshot()))
+    expect(rest?.emotion_id).toBe(EMOTION)
+    expect(rest?.collection_ids).toEqual([COLLECTION])
+  })
+
+  it("leaves a restore nobody to add back", () => {
+    const store = new FakeStorage()
+    writeCompleteDraft(store, fullSnapshot())
+    dropDraftPeople(store, MOMENT)
+    const snap = readCompleteDraft(store, OWNER, MOMENT)
+    expect(snap).not.toBeNull()
+    const known = { soulIds: new Set([SOUL]), collectionIds: new Set([COLLECTION]) }
+    expect(snap && draftFromSnapshot(snap, known).pendingSoulIds).toEqual([])
+  })
+
+  it("removes a draft that held nothing else", () => {
+    const store = new FakeStorage()
+    writeCompleteDraft(store, onlyPeople)
+    dropDraftPeople(store, MOMENT)
+    expect(store.map.size).toBe(0)
+    expect(withoutPendingPeople(onlyPeople)).toBeNull()
+  })
+
+  it("never creates an entry, and leaves other moments alone", () => {
+    const store = new FakeStorage()
+    store.setItem("unrelated", "1")
+    dropDraftPeople(store, MOMENT)
+    expect([...store.map.keys()]).toEqual(["unrelated"])
+  })
+
+  it("leaves an unreadable entry for the next read to remove", () => {
+    const store = new FakeStorage()
+    store.setItem(KEY, "{not json")
+    dropDraftPeople(store, MOMENT)
+    expect(store.getItem(KEY)).toBe("{not json")
+  })
+})
+
+describe("after a choice made outside the flow", () => {
+  const LEA = SOUL
+  const TOM = "a1b2c3d4-0000-4000-8000-000000000003"
+  const draft: CompleteDraftSnapshot = { ...fullSnapshot(), soul_ids: [LEA] }
+
+  it("keeps a person the choice never saw", () => {
+    const store = new FakeStorage()
+    writeCompleteDraft(store, draft)
+    // The moment held nobody, and Tom was saved.
+    dropDraftPeople(store, MOMENT, [TOM])
+    expect(readCompleteDraft(store, OWNER, MOMENT)).toEqual(draft)
+  })
+
+  it("drops a person the choice removed, and keeps the other answers", () => {
+    const store = new FakeStorage()
+    writeCompleteDraft(store, draft)
+    // The moment held Léa (ids compare whatever their case), and nobody was saved.
+    dropDraftPeople(store, MOMENT, [LEA.toUpperCase()])
+    const rest = readCompleteDraft(store, OWNER, MOMENT)
+    expect(rest).not.toHaveProperty("soul_ids")
+    expect(rest).toEqual(withoutPendingPeople(draft))
+  })
+
+  it("keeps only those it did not deal with", () => {
+    expect(withoutPendingPeople({ ...draft, soul_ids: [LEA, TOM] }, [TOM])?.soul_ids).toEqual([LEA])
+  })
+
+  it("removes a draft left with nothing", () => {
+    const store = new FakeStorage()
+    writeCompleteDraft(store, { owner_id: OWNER, moment_id: MOMENT, soul_ids: [LEA] })
+    dropDraftPeople(store, MOMENT, [LEA])
+    expect(store.map.size).toBe(0)
   })
 })
