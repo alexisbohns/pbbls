@@ -3,6 +3,8 @@
 The engine of the new stones, and the only place where a stone is described. Design: `docs/superpowers/specs/2026-12-25-new-stones-in-the-apps-design.md`.
 
 - `src/rule.ts` says which stone a moment gets. `src/concepts/` holds one file per matter: its shaders (GLSL) and its layout (plain TypeScript). `src/renderer.ts` draws them with WebGL2.
+- `src/stone-for.ts` turns a real pebble into its stone: material, seed, size of layout. `src/sign.ts` reads any drawing as a sign. `src/stone-layout.ts` gives the numbers the shaders receive.
+- `golden/` holds the reference stones every port must match (`stones.json`), and the drawings they use.
 - `fields/` holds the outlines' precomputed fields.
 - Nothing runs at rest, and importing the package from server code is safe: only the renderer, the field loader and the reveals need a browser.
 
@@ -10,6 +12,9 @@ The engine of the new stones, and the only place where a stone is described. Des
 |---|---|
 | `npm run build` / `npm run test` | typecheck / Vitest |
 | `npm run generate --workspace=@pbbls/stones` | writes the files each app keeps a copy of |
+| `npm run golden --workspace=@pbbls/stones` | writes `golden/stones.json` again, only when stones were meant to move |
+| `npm run golden:jsc --workspace=@pbbls/stones` | checks it in JavaScriptCore, as on iOS (Mac only) |
+| `npm run golden:pictures --workspace=@pbbls/stones -- <folder>` | draws the golden stones |
 | `npm run check --workspace=@pbbls/stones` | fails when a copy is stale (CI) |
 
 Never edit a copy in an app by hand: change it here, then `generate`.
