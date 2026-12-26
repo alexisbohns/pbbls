@@ -2,11 +2,12 @@
 
 import { use } from "react"
 import { CompleteFlow } from "@/components/record/complete/CompleteFlow"
+import { completeFrom } from "@/lib/record/kept"
 
 /**
  * Complete for one moment (#1050). Under `/record` for the immersive chrome,
- * the auth gate and the store gating, with no layout edits. `?from=capture`
- * marks a flow chained from `/record`, which changes where ✕ lands.
+ * the auth gate and the store gating, with no layout edits. `?from=kept` or
+ * `?from=camera` marks a flow opened from the kept page, where ✕ returns.
  */
 export default function CompletePage({
   params,
@@ -17,5 +18,5 @@ export default function CompletePage({
 }) {
   const { id } = use(params)
   const { from } = use(searchParams)
-  return <CompleteFlow momentId={id.toLowerCase()} from={from === "capture" ? "capture" : null} />
+  return <CompleteFlow momentId={id.toLowerCase()} from={completeFrom(from)} />
 }

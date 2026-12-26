@@ -1227,9 +1227,16 @@
     "error": "Impossible de changer qui peut le voir. Rien n'a changé, réessaie.",
     "failedTitle": "Impossible de changer qui peut le voir",
     "failedMessage": "Ton galet est enregistré. Réessaie maintenant, ou change-le plus tard depuis sa page.",
-    "failedKeptMessage": "Ton moment est gardé. Réessaie maintenant, ou change-le plus tard depuis sa page.",
     "keptNotShared": "Ton moment est gardé, pour toi seulement. Tu peux changer qui le voit depuis sa page.",
     "staysWithYou": "Ton moment est gardé, pour toi seulement. Aucune personne choisie n'est plus en connexion avec toi.",
+    "someoneGone": "Une personne choisie n'est plus en connexion avec toi.",
+    "kept": {
+      "one": "Gardé pour toi. {name} ne le voit pas encore",
+      "two": "Gardé pour toi. {first} et {second} ne le voient pas encore",
+      "many": "Gardé pour toi. {count, plural, one {# personne ne le voit} other {# personnes ne le voient}} pas encore",
+      "connections": "Gardé pour toi. Tes connexions ne le voient pas encore",
+      "public": "Gardé pour toi. Il n'est pas encore public"
+    },
     "keptUnchecked": "Ton moment est gardé, mais on n'a pas pu vérifier qui le voit. Recharge l'app, puis regarde sur sa page.",
     "photoFailedTitle": "La photo est encore privée",
     "photoFailedMessage": "Ton moment est enregistré, mais sa photo n'a pas pu être partagée.",
@@ -1281,6 +1288,13 @@
       "noCollection": "Aucune",
       "karmaAria": "{count} karma gagnés"
     },
+    "kept": {
+      "more": "Et si tu veux",
+      "peopleDetail": "Pour toi seulement, personne n'est prévenu",
+      "pebbleDetail": "Quelques questions, et ta pierre apparaît",
+      "photoTitle": "Ta photo",
+      "changesUnchecked": "On n'a pas pu vérifier que tes derniers changements ont été enregistrés. Regarde la page du moment."
+    },
     "capture": {
       "aria": "Garder un moment",
       "notKept": "Ton moment n'a pas été gardé. Enregistre-le à nouveau.",
@@ -1295,7 +1309,6 @@
       "fromPhoto": "d'après la photo",
       "wordsLabel": "Quelques mots",
       "wordsPlaceholder": "Qu'est-ce qui s'est passé ?",
-      "makePebbleNow": "En faire un galet maintenant",
       "closeTitle": "Tu gardes ce moment ?",
       "keepGoing": "Continuer l'édition",
       "charactersLeft": "{count, plural, one {# caractère restant} other {# caractères restants}}"

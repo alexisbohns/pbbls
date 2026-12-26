@@ -42,6 +42,8 @@ export function useRecordFlowHistory<S extends string>(
   { locked = false, guard }: { locked?: boolean; guard?: { hold: boolean; onAsk: () => void } } = {},
 ) {
   const syncedRef = useRef<number | null>(null)
+  /** The step of the entry an unguarded flow opened on. */
+  const claimedRef = useRef(0)
   const lockedRef = useRef(locked)
   const [backGuard] = useState(() => createBackGuard(() => window.history))
   const guarded = guard !== undefined
@@ -99,6 +101,7 @@ export function useRecordFlowHistory<S extends string>(
         "",
       )
       syncedRef.current = index
+      claimedRef.current = index
       return
     }
 
@@ -128,5 +131,8 @@ export function useRecordFlowHistory<S extends string>(
     [backGuard],
   )
 
-  return { goBack, leave, depart }
+  /** How far above its opening entry an unguarded flow stands, in entries. */
+  const pushed = useCallback(() => (syncedRef.current ?? claimedRef.current) - claimedRef.current, [])
+
+  return { goBack, leave, depart, pushed }
 }
