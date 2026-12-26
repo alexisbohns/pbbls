@@ -196,7 +196,7 @@ void leafCut4(inout vec3 c,Surf s,vec3 body){
 
 const EDGE = `
 float edgeOf(vec2 p,float d){
- float fine=mix(.35,1.,smoothstep(40.,110.,uPx));
+ float fine=mix(.75,1.,smoothstep(40.,110.,uPx));
  vec2 q=p+(vec2(noise(p*9.+uSeed),noise(p*9.+uSeed+4.))-.5)*.055*fine;
  for(int i=20+uFrom;i<28;i++){vec4 F=uData[i];if(F.z<5.)d=min(d,F.z+.045*(1.-fine)/.65-dot(F.xy,q));}
  d-=(noise(p*7.+uSeed)*.022+noise(p*23.+uSeed)*.012+sq(noise(p*3.3+uSeed*2.))*.030+noise(p*61.)*.003)*fine;
@@ -289,8 +289,8 @@ const BAKE = `void bake(vec2 p,float d,float dome,inout Bake b){
  mx=mix(mx,fromLab(vec3(.42,.010,.022)),smoothstep(.66,.84,noise(p*3.4+uSeed+11.))*.45);       // a little ironstone
  float gold=smoothstep(.3,.8,warmness());
  mx=mix(mx,fromLab(vec3(.495+.28*(band-.5)+.20*(noise(p*5.+uSeed+9.)-.5),.014,.106)),gold*.94);
- mx*=mix(.72+.56*noise(p*31.+uSeed),1.,tiny);
- mx=mix(mx,mix(potch(.50+.14*(band-.5),.34-.14*warmness()),fromLab(vec3(.60+.14*(band-.5),.016,.108)),gold),tiny*.75);
+ mx*=mix(.72+.56*noise(p*31.+uSeed),1.,tiny*.5);
+ mx=mix(mx,mix(potch(.50+.14*(band-.5),.34-.14*warmness()),fromLab(vec3(.60+.14*(band-.5),.016,.108)),gold),tiny*.22);
  vec4 gv=voro(p*29.+uSeed);mx=mix(mx,potch(.62,.30),step(.93,gv.z)*smoothstep(.55*gv.w+.05,.06,gv.x)*.60*(1.-tiny));
  mx*=1.-pit*.55*(1.-tiny);
  b.albedo=mix(mx,blk,face);
@@ -321,7 +321,7 @@ const LIGHT = `vec3 light(Surf s){
   vec3 kn=normalize(vec3((k.zw-.5)*1.7,1.));
   mx*=mix(1.,clamp(1.+1.8*(dot(kn,L)-dot(kn,normalize(vec3(-.52,.66,.72)))),.55,1.5),(1.-face)*(1.-.7*tiny)*smoothstep(.0,.05,k.y)*(.45+1.1*noise(p*24.+uSeed)));
   mx+=potch(.62,.35)*smoothstep(.93,1.,dot(kn,normalize(L+vec3(0,0,1))))*.11*step(.6,fract(k.z*7.3))*smoothstep(.0,.06,k.y)*sq(noise(p*38.+uSeed)*1.6)*(1.-tiny);}
- mx*=mix(1.,1.30,uNight);
+ mx*=mix(1.,1.12,uNight);
  // ── the polished face: black, deep ──
  vec3 c=s.albedo*(.80+.45*max(dot(N,L),0.));
  // a fainter sheet of colour far down, seen through the black
@@ -394,8 +394,8 @@ const LIGHT = `vec3 light(Surf s){
  // the outline against paper and night
  vec3 R_=reflect(-s.v,N),Rl=R_*tiltM();float Fr=fres(N.z,.05);
  c+=mix(vec3(.55,.66,.86),potch(.70,1.),.45)*Fr*smoothstep(-.4,.9,Rl.y)*.20;
- float edge_=smoothstep(mix(.050,.085,tiny),.004,edgeOf(p,s.d));
- c+=potch(.72,.9)*edge_*(.10+.30*smoothstep(-.1,.9,dot(normalize(p+1e-4),normalize(vec2(-.6,.75)))))*uNight;
+ float edge_=smoothstep(max(.022,uAA*1.6),.004,edgeOf(p,s.d));
+ c+=potch(.72,.9)*edge_*(.30*smoothstep(-.1,.9,dot(normalize(p+1e-4),normalize(vec2(-.6,.75)))))*uNight;
  return c;}`
 
 const GROUND = `vec4 ground(vec2 p,float d){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.5)*.17;

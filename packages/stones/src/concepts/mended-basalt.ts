@@ -306,10 +306,10 @@ vec3 light(Surf s){vec3 L=keyDir(),N=s.n,V=s.v;float tiny=tinyF(),sm=max(smallne
   m=mix(m,sgnTone(vec3(.84,.50,.085)),run*.6);
   m*=mix(.42,1.,sh);m=mix(m,sgnTone(vec3(.30,.155,.020))*(1.+.5*run)*mix(.75,1.15,sh)/sq(1.+.25*uNight),tiny);
   c=mix(c,m,mend);}
- // night: a faint light along the rim so dark hues keep their outline
+ // night: a hairline of light on the lamp side only, so dark hues keep their outline and the rock runs to its edge
  float e=edgeOf(s.p,s.d);
  float up=sat(.55+.6*dot(normalize(s.p+1e-4),lx));
- c+=uNight*smoothstep(mix(.075,.11,tiny),.0,e)*hueAt(PRI(0),.72,.55)*(.07+.24*up)*mix(1.35,.55,smoothstep(.08,.30,lum(PRI(0))));
+ c+=uNight*smoothstep(max(.020,uAA*1.6),.0,e)*hueAt(PRI(0),.72,.55)*(.02+.22*up*up)*mix(1.35,.55,smoothstep(.08,.30,lum(PRI(0))));
  c*=1.+uNight*tiny*.25;
  return c;}`
 

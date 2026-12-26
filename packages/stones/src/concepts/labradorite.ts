@@ -358,7 +358,7 @@ vec3 light(Surf s){vec3 L=keyDir(),N=s.n;float tiny=tinyF(),sm=max(smallness(),t
   c=c*(1.-.6*sat(k*1.5))+col;}
  float e=edgeOf(s.p,s.d);
  float up=sat(.55+.6*dot(normalize(s.p+1e-4),lx));
- c+=uNight*smoothstep(mix(.075,.11,tiny),.0,e)*rockHue(.70,1.3)*(.07+.20*up);
+ c+=uNight*smoothstep(max(.020,uAA*1.6),.0,e)*rockHue(.70,1.3)*(.015+.19*up*up);
  // at night a list lifts the stone, not the sign, and the sign gives up what the small cut gains
  float inSign=uGlyph>.5?smoothstep(uGw*2.6,uGw*1.8,s.g.x):0.;
  c*=1.+uNight*tiny*.3*(1.-inSign);
