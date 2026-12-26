@@ -24,6 +24,7 @@ import type { SharingChoiceControls } from "@/lib/data/useSharingChoice"
 import { useKeyboardOpen } from "@/lib/hooks/useKeyboardOpen"
 import { useTellNotShared } from "@/lib/hooks/useTellNotShared"
 import { completeHref, doneHref, keptDoors, type KeptDoor } from "@/lib/record/kept"
+import { focusIfLost } from "@/lib/record/lost-focus"
 import {
   pendingShares,
   pendingWords,
@@ -32,6 +33,7 @@ import {
   showsPending,
   type RetryOutcome,
 } from "@/lib/record/pending-share"
+import { sentenceDoor } from "@/lib/record/sentence-door"
 import { singleFlight } from "@/lib/record/single-flight"
 import { faceNames } from "@/lib/sharing/faces"
 import { cn } from "@/lib/utils"
@@ -193,9 +195,26 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
 
   const pick = (door: KeptDoor) =>
     afterSaving(() => {
-      if (door === "people") setPeopleOpen(true)
-      else router.push(completeHref(momentId, from))
+      if (door === "people") return setPeopleOpen(true)
+      sentenceDoor.open(momentId)
+      router.push(completeHref(momentId, from))
+      // Held, as Done is: a second entry would be one too many to go back over.
+      return new Promise<void>(() => {})
     })
+
+  // Retry goes with its notice: the row in its place takes the focus, or the heading.
+  const sharingRef = useRef<HTMLDivElement>(null)
+  const noticeShown = showsPending(pending, moment)
+  const hadNoticeRef = useRef(false)
+  useEffect(() => {
+    if (hadNoticeRef.current && !noticeShown) {
+      focusIfLost(document, sharingRef.current?.querySelector("button") ?? headingRef.current)
+    }
+    hadNoticeRef.current = noticeShown
+  }, [noticeShown])
+
+  // The people door goes once someone is noted: the sheet closes onto their row.
+  const peopleRef = useRef<HTMLDivElement>(null)
 
   const words = showsPending(pending, moment)
     ? pendingWords(
@@ -205,11 +224,17 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
     : null
   const shareNotice = words && <KeptNotice words={words} retrying={sharingBy !== null} onRetry={retryShare} />
   const sharingRow = moment.sharing && (
-    <SharingRow sharing={moment.sharing} onOpen={() => afterSaving(() => setSharingOpen(true))} />
+    <div ref={sharingRef}>
+      <SharingRow sharing={moment.sharing} onOpen={() => afterSaving(() => setSharingOpen(true))} />
+    </div>
   )
   const peopleAndDoors = (
     <>
-      {moment.soul_ids.length > 0 && <PeopleRow moment={moment} onOpen={() => pick("people")} />}
+      {moment.soul_ids.length > 0 && (
+        <div ref={peopleRef}>
+          <PeopleRow moment={moment} onOpen={() => pick("people")} />
+        </div>
+      )}
       <KeptDoors doors={keptDoors(moment)} onPick={pick} />
     </>
   )
@@ -223,7 +248,13 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
     <>
       <SharingSheet moment={moment} open={sharingOpen} onOpenChange={setSharingOpen} />
       {/* Keyed: a choice staged for one moment is never saved on another. */}
-      <PeopleSheet key={moment.id} moment={moment} open={peopleOpen} onOpenChange={setPeopleOpen} />
+      <PeopleSheet
+        key={moment.id}
+        moment={moment}
+        open={peopleOpen}
+        onOpenChange={setPeopleOpen}
+        finalFocus={() => peopleRef.current?.querySelector("button") ?? true}
+      />
     </>
   )
 

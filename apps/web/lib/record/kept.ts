@@ -51,9 +51,21 @@ export function doneHref(id: string, from: "camera" | null): string {
   return from === "camera" ? "/home" : `/path?focus=${id}`
 }
 
-/** ✕ on the sentence: back to the kept page it came from, else to the moment's page. */
-export function closeSentence(id: string, from: KeptFrom | null): { href: string; replace: boolean } {
-  return from ? { href: keptHref(id, from), replace: true } : { href: `/pebble/${id}`, replace: false }
+export type SentenceExit = { go: number } | { replace: string } | { push: string }
+
+/**
+ * ✕ on the sentence. Opened by the kept page's door, it goes back to that
+ * page's own entry, past the `pushed` step entries above the sentence's first,
+ * so that Back from there leaves the flow. Reached otherwise with a `?from=`,
+ * the kept page takes its place; without one, the moment's page follows.
+ */
+export function closeSentence(
+  id: string,
+  from: KeptFrom | null,
+  { byDoor, pushed }: { byDoor: boolean; pushed: number },
+): SentenceExit {
+  if (!from) return { push: `/pebble/${id}` }
+  return byDoor ? { go: -(pushed + 1) } : { replace: keptHref(id, from) }
 }
 
 /** The fields the camera's kept page draws. `happenedAt` is an ISO string. */

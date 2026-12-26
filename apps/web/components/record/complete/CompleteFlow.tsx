@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useReducer, useState } from "react"
+import { useCallback, useEffect, useReducer, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import type { Moment } from "@/lib/types"
@@ -25,6 +25,7 @@ import {
 } from "@/lib/record/complete"
 import { closeSentence, type KeptFrom } from "@/lib/record/kept"
 import { createPendingPeopleSaver } from "@/lib/record/pending-people"
+import { sentenceDoor } from "@/lib/record/sentence-door"
 import { COMPLETE_COUNTED_STEPS, COMPLETE_STEPS, type CompleteStep } from "@/lib/record/steps"
 import { prewarmValenceArt } from "@/lib/valence/stone-art"
 import { PebbleNotFound } from "@/components/pebble/PebbleNotFound"
@@ -153,13 +154,6 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
     router.push(`/path?focus=${momentId}`)
   }, [router, momentId])
 
-  const handleClose = useCallback(() => {
-    flushAutosave()
-    const { href, replace } = closeSentence(momentId, from)
-    if (replace) router.replace(href)
-    else router.push(href)
-  }, [flushAutosave, router, from, momentId])
-
   const goTo = useCallback(
     (step: CompleteStep) => {
       // Back out of the success screen leaves the flow: the pebble exists, and
@@ -172,7 +166,25 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
     },
     [completion, exitToPath],
   )
-  const { goBack } = useRecordFlowHistory(COMPLETE_STEPS, flow.step, goTo)
+  const { goBack, pushed } = useRecordFlowHistory(COMPLETE_STEPS, flow.step, goTo)
+
+  // Taken on arrival, so a sentence left by the browser's Back leaves no marker.
+  const byDoorRef = useRef(false)
+  useEffect(() => {
+    if (sentenceDoor.take(momentId)) byDoorRef.current = true
+  }, [momentId])
+
+  // A second press before the page has moved would go back twice as far.
+  const closingRef = useRef(false)
+  const handleClose = useCallback(() => {
+    if (closingRef.current) return
+    closingRef.current = true
+    flushAutosave()
+    const exit = closeSentence(momentId, from, { byDoor: byDoorRef.current, pushed: pushed() })
+    if ("go" in exit) window.history.go(exit.go)
+    else if ("replace" in exit) router.replace(exit.replace)
+    else router.push(exit.push)
+  }, [flushAutosave, router, from, momentId, pushed])
 
   // ---------------------------------------------------------------------------
   // Completing

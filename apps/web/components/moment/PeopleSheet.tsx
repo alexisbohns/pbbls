@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useRef, useState, type ComponentProps } from "react"
 import { Loader2 } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { SoulPickerContent } from "@/components/record/SoulPickerContent"
@@ -27,6 +27,8 @@ type PeopleSheetProps = {
   onOpenChange: (open: boolean) => void
   /** After a save, with the people it added. */
   onSaved?: (addedSoulIds: string[]) => void
+  /** Where focus goes on close, for a caller whose opener may be gone by then. */
+  finalFocus?: ComponentProps<typeof PickerSheet>["finalFocus"]
 }
 
 type Choice = {
@@ -44,7 +46,7 @@ const NO_CHOICE: Choice = { before: [], staged: [], order: [] }
  * any other way writes nothing; a failed save keeps the choice and offers it
  * again. Nothing closes the sheet while a save runs.
  */
-export function PeopleSheet({ moment, open, onOpenChange, onSaved }: PeopleSheetProps) {
+export function PeopleSheet({ moment, open, onOpenChange, onSaved, finalFocus }: PeopleSheetProps) {
   const t = useTranslations("moment.people")
   const tSouls = useTranslations("record.souls")
   const tCommon = useTranslations("common")
@@ -129,6 +131,7 @@ export function PeopleSheet({ moment, open, onOpenChange, onSaved }: PeopleSheet
       open={open}
       onOpenChange={(next) => !saving && onOpenChange(next)}
       title={t("ask")}
+      finalFocus={finalFocus}
       closeLabel={tSouls("close")}
       footer={
         <div className="flex flex-col gap-2">

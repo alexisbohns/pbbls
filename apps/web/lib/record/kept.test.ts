@@ -65,11 +65,6 @@ describe("where the kept page leads", () => {
     expect(doneHref("abc", "camera")).toBe("/home")
   })
 
-  it("closes the sentence back to where it was opened", () => {
-    expect(closeSentence("abc", "kept")).toEqual({ href: "/record/kept/abc", replace: true })
-    expect(closeSentence("abc", "camera")).toEqual({ href: "/record/kept/abc?from=camera", replace: true })
-    expect(closeSentence("abc", null)).toEqual({ href: "/pebble/abc", replace: false })
-  })
 })
 
 const SNAP: PebbleSnap = { id: "s1", storage_path: "u/s1", sort_order: 0 }
@@ -141,5 +136,46 @@ describe("keptFieldsSaver", () => {
     expect(refused).toBeInstanceOf(MomentWriteError)
     expect(momentErrorKey(refused)).toBe("momentEmpty")
     expect(send).not.toHaveBeenCalled()
+  })
+})
+
+describe("closeSentence", () => {
+  const byDoor = (pushed: number) => ({ byDoor: true, pushed })
+
+  it("goes back to the kept page's own entry, whatever the step", () => {
+    // ✕ on the first step, then on a later one (a resumed draft lands there).
+    expect(closeSentence("abc", "kept", byDoor(0))).toEqual({ go: -1 })
+    expect(closeSentence("abc", "kept", byDoor(3))).toEqual({ go: -4 })
+    expect(closeSentence("abc", "camera", byDoor(2))).toEqual({ go: -3 })
+  })
+
+  it("leaves Back from the kept page leading out, however many trips were made", () => {
+    const entries = ["before", "kept"]
+    let at = 1
+    const push = (entry: string) => {
+      entries.splice(++at, Infinity, entry)
+    }
+    for (const [forward, back] of [
+      [3, 0],
+      [4, 2],
+    ]) {
+      push("sentence:0")
+      for (let step = 1; step <= forward; step++) push(`sentence:${step}`)
+      // Back within the sentence: the position counts, not the furthest step.
+      at -= back
+      const exit = closeSentence("abc", "kept", byDoor(forward - back))
+      if ("go" in exit) at += exit.go
+      expect(entries[at]).toBe("kept")
+    }
+  })
+
+  it("replaces with the kept page after a reload or from a typed address", () => {
+    const direct = { byDoor: false, pushed: 2 }
+    expect(closeSentence("abc", "kept", direct)).toEqual({ replace: "/record/kept/abc" })
+    expect(closeSentence("abc", "camera", direct)).toEqual({ replace: "/record/kept/abc?from=camera" })
+  })
+
+  it("goes to the moment's page when the sentence was not opened from the kept page", () => {
+    expect(closeSentence("abc", null, byDoor(2))).toEqual({ push: "/pebble/abc" })
   })
 })

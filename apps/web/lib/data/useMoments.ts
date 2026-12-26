@@ -6,6 +6,7 @@ import { useDataProvider } from "@/lib/data/provider-context"
 import type { CompletePebblePayload, SaveMomentPayload } from "@/lib/data/moment-payloads"
 import { canCarryPhoto } from "@/lib/data/moment-sharing"
 import { clearCompleteDraft } from "@/lib/record/complete-draft-store"
+import { pendingShares } from "@/lib/record/pending-share"
 import type { MomentSharing, PebbleSnap } from "@/lib/types"
 import { karmaDelta } from "@/lib/data/moment-karma"
 
@@ -75,9 +76,11 @@ export function useMoments() {
     fireAchievementCheck(provider)
   }
 
+  /** Every sharing choice goes through here: one that succeeds settles a share still pending. */
   const setMomentAudience = async (momentId: string, sharing: MomentSharing): Promise<void> => {
     if (!provider) throw new Error("Not authenticated")
     await provider.setMomentAudience(momentId, sharing)
+    pendingShares.clear(momentId)
     setStore(provider.getStore())
   }
 
