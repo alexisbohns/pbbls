@@ -344,6 +344,16 @@ const BAKE = `void bake(vec2 p,float d,float dome,inout Bake b){
  float ch=crustH(p,dome);h+=ch*(1.-.70*calm)*(1.-.8*bed);
  // the two lips heaved, the lower plate riding a little higher
  float lipD=u>0.?max(u-uE,0.):max(-1.32-u,0.);
+ // which way the split is, and how high the rock stands between. Only the place decides, so it is read
+ // here: at the end, next to everything else, it doubles the memory a Mali phone keeps for this shader
+ bool lit_=w>.006&&lipD<1.3;float ang=0.;vec3 between=vec3(0);
+ if(lit_){
+  float s2,w2,a2;float ss=s>0.?1.:-1.;crack(p+vec2(.014,0.),s2,w2,a2);float gx=abs(s2)-abs(s);crack(p+vec2(0.,.014),s2,w2,a2);float gy=abs(s2)-abs(s);
+  vec2 dir=-vec2(gx,gy)/(length(vec2(gx,gy))+1e-5);
+  // inside the mouth the source is the floor's middle
+  if(open_>0.){float toC=u>.18?-1.:1.;dir*=-toC*ss;}
+  ang=atan(dir.y,dir.x);
+  if(open_<.5){float dist=max(abs(s)-w,0.)+.02;for(int i=1;i<=3;i++)between[i-1]=.40*pow(sat(dome),.66)+crustH(p+dir*dist*(float(i)/3.)*.9,dome);}}
  h+=(s>0.?.040:.030)*exp(-sq(lipD/.55))*onW*(1.-open_);
  // gas pores, few and of uneven outline
  float pits=0.;for(int i=0;i<2;i++){float fr=8.+float(i)*10.;vec4 v=voro(warpR(p*1.7)*fr*.62+uSeed+float(i)*7.);float r=(.14+.27*v.z)*step(i==0?.72:.62,v.w);if(r>0.){float k=sat(1.-(v.x+(noise(p*34.+uSeed)-.5)*.16)/r);k=sqrt(sat(1.-sq(1.-k)));float a_=k*(1.-calm)*(1.-sm)*(1.-open_);h-=a_*r/fr*.70;pits=max(pits,a_);}}
@@ -483,19 +493,13 @@ const BAKE = `void bake(vec2 p,float d,float dome,inout Bake b){
   // lit from below: the melt colours the roots. kept in T below zero, so it never counts as melt
   T-=under3*(.80+.30*along)*(face_>0.?.30:face_<0.?1.:.68)*(.55+.9*noise(p*55.+uSeed));}
  a=mix(a,slabC*.8,sock*.75);
- // ── its light on the rock: which way the split is, how far, and whether something stands between ──
+ // ── its light on the rock: how far the split is, and whether something stands between ──
  float power=(.45+.75*along)*(uSize==0?.75:uSize==1?.90:1.);
- float spill=0.,ang=0.;
- if(w>.006&&lipD<1.3){
-  float s2,w2,a2;float ss=s>0.?1.:-1.;crack(p+vec2(.014,0.),s2,w2,a2);float gx=abs(s2)-abs(s);crack(p+vec2(0.,.014),s2,w2,a2);float gy=abs(s2)-abs(s);
-  vec2 dir=-vec2(gx,gy)/(length(vec2(gx,gy))+1e-5);
-  // inside the mouth the source is the floor's middle
-  if(open_>0.){float toC=u>.18?-1.:1.;dir*=-toC*ss;}
-  ang=atan(dir.y,dir.x);
+ float spill=0.;
+ if(lit_){
   float fall=exp(-lipD/.55)*(1.-smoothstep(.9,1.3,lipD));
   float occ=1.;
-  if(open_<.5){float dist=max(abs(s)-w,0.)+.02;for(int i=1;i<=3;i++){float t=float(i)/3.;vec2 q=p+dir*dist*t*.9;
-    float hq=.40*pow(sat(dome),.66)+crustH(q,dome);float ray=h-.012*t;occ*=1.-.6*smoothstep(.002,.016,hq-ray);}}
+  if(open_<.5)for(int i=1;i<=3;i++){float ray=h-.012*(float(i)/3.);occ*=1.-.6*smoothstep(.002,.016,between[i-1]-ray);}
   float wallK=lower>0.?.55+.9*fw.w*fw.w:upper>0.?.75:1.;
   spill=fall*occ*power*wallK*onW*(1.-.75*pits)*(1.-crys*.6);
   // the lowest of the walls stands right over the melt
