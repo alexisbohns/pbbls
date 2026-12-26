@@ -1,6 +1,7 @@
 import type { CompleteDraft } from "@/lib/data/moment-payloads"
 import { momentDisplayName } from "@/lib/data/moment-row"
 import { canCarryPhoto } from "@/lib/data/moment-sharing"
+import type { StonePebble } from "@/lib/stones/pebble-inputs"
 import type { Moment, MomentPebble, PebbleSnap } from "@/lib/types"
 
 // ---------------------------------------------------------------------------
@@ -109,6 +110,22 @@ export function enrichDraftFrom(pebble: MomentPebble): CompleteDraft {
     domainIds: [...pebble.domain_ids],
     pendingSoulIds: [],
     collectionIds: [...pebble.collection_ids],
+  }
+}
+
+/**
+ * What the staged pebble's stone is drawn from. The form knows one emotion:
+ * `complete_pebble` keeps the second, unless it just became the main one.
+ */
+export function stonePebbleOf(pebble: StonePebble, draft: Pick<CompleteDraft, "intensity" | "positiveness" | "emotionId">): StonePebble {
+  const main = draft.emotionId ?? pebble.emotion_id
+  return {
+    id: pebble.id,
+    glyph: pebble.glyph,
+    intensity: draft.intensity,
+    positiveness: draft.positiveness,
+    emotion_id: main,
+    secondary_emotion_id: pebble.secondary_emotion_id === main ? null : pebble.secondary_emotion_id,
   }
 }
 

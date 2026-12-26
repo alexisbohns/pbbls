@@ -1,6 +1,7 @@
 import type { CompleteDraft } from "@/lib/data/moment-payloads"
-import { isCompleted, stoneLookOf } from "@/lib/data/moment-row"
-import type { Intensity, Moment, Positiveness, StoneLook } from "@/lib/types"
+import { isCompleted } from "@/lib/data/moment-row"
+import type { StonePebble } from "@/lib/stones/pebble-inputs"
+import type { Intensity, Moment, Positiveness } from "@/lib/types"
 import { nextIn, previousIn, COMPLETE_STEPS, type CompleteStep } from "./steps"
 
 /**
@@ -182,28 +183,26 @@ export function completeFlowReducer(
  * What the success screen draws (R12). After a good reload the store holds the
  * moment with its pebble, glyph derived server-side, so it is drawn as is. If
  * the reload failed the store is stale (no pebble, or the moment gone): draw
- * the draft's look on the moment as it was before the write, with no glyph,
- * and say `reloaded: false` so no karma is claimed.
+ * the draft's pebble, with no glyph and the moment's id for its own, which it
+ * does not know yet, and say `reloaded: false` so no karma is claimed.
  */
-export function successLook(
+export function successStone(
   current: Moment | undefined,
   before: Moment,
   draft: CompleteDraft,
-): { look: StoneLook; reloaded: boolean } {
+): { pebble: StonePebble; reloaded: boolean } {
   if (current && isCompleted(current)) {
-    return { look: stoneLookOf(current), reloaded: true }
+    return { pebble: current.pebble, reloaded: true }
   }
-  const m = current ?? before
   return {
     reloaded: false,
-    look: {
+    pebble: {
+      id: before.id,
       intensity: draft.intensity,
       positiveness: draft.positiveness,
       emotion_id: draft.emotionId ?? "",
+      secondary_emotion_id: null,
       glyph: null,
-      happened_at: m.happened_at,
-      created_at: m.created_at,
-      name: m.name,
     },
   }
 }

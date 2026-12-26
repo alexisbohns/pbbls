@@ -76,6 +76,7 @@ export const SPECIMENS = [
   { id: "gamification-block", name: "GamificationBlock", source: "components/path/GamificationBlock.tsx", section: "components", m3: "bridged", group: "path" },
   { id: "pebble-visual", name: "PebbleVisual", source: "components/pebble/PebbleVisual.tsx", section: "components", m3: "bridged", group: "pebbles" },
   { id: "stone-picture", name: "StonePicture", source: "components/stones/StonePicture.tsx", section: "components", m3: "bridged", group: "pebbles" },
+  { id: "opened-stone", name: "OpenedStone", source: "components/pebble/stone/OpenedStone.tsx", section: "components", m3: "bridged", group: "pebbles" },
   { id: "lit-stone", name: "LitStone", source: "components/pebble/stone/LitStone.tsx", section: "components", m3: "bridged", group: "pebbles" },
   { id: "stone-seal", name: "StoneSeal", source: "components/pebble/stone/StoneSeal.tsx", section: "components", m3: "bridged", group: "pebbles" },
   { id: "spine-week", name: "SpineWeek", source: "components/path/spine/SpineWeek.tsx", section: "components", m3: "bridged", group: "path" },

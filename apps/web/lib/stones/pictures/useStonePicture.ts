@@ -1,11 +1,12 @@
 "use client"
 
-import { useEffect, useState, useSyncExternalStore, type RefObject } from "react"
+import { useEffect, useState, type RefObject } from "react"
 import type { PebbleInputs } from "@pbbls/stones/stone-for"
 import { stonePictures } from "."
 import { watchNearScreen } from "./near-screen"
-import { densityOf, pictureKey } from "./picture-key"
+import { pictureKey } from "./picture-key"
 import type { StonePicture } from "./stone-pictures"
+import { useDensity } from "./useDensity"
 
 const WAITING: StonePicture = { state: "waiting" }
 
@@ -20,18 +21,11 @@ const awayFromMiddle = (element: Element) => {
   return seen ? away : OFF_SCREEN + away
 }
 
-/** Zooming the page, or taking the window to another screen, changes the density and resizes the page. */
-const onResize = (changed: () => void) => {
-  window.addEventListener("resize", changed)
-  return () => window.removeEventListener("resize", changed)
-}
-const densityNow = () => densityOf(window.devicePixelRatio)
-
 /** The picture of a pebble's stone, asked for when `box` comes near the screen and let go when it leaves. */
 export function useStonePicture(box: RefObject<Element | null>, inputs: PebbleInputs, night: boolean): StonePicture {
   const [shown, setShown] = useState<{ key: string; picture: StonePicture } | null>(null)
   // Callers build the inputs as they render: only a change in what they say asks again.
-  const density = useSyncExternalStore(onResize, densityNow, () => 1)
+  const density = useDensity()
   const key = pictureKey({ inputs, density, night })
 
   useEffect(() => {

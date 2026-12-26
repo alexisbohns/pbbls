@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react"
 import { Lock } from "@pbbls/icons"
 import { useTranslations } from "next-intl"
 import type { Collection, Mark, Moment, Soul } from "@/lib/types"
-import { momentDisplayName, stoneLookOf } from "@/lib/data/moment-row"
+import { momentDisplayName } from "@/lib/data/moment-row"
 import { useFormatPeekDate } from "@/lib/i18n"
 import { peopleOf } from "@/lib/data/moment-people"
 import { PBBLS_ICON_SIZE } from "@/lib/icons/pbbls-icon"
@@ -19,7 +19,10 @@ import { MomentReadTiles } from "@/components/pebble/MomentReadTiles"
 import { MomentReadToolbar } from "@/components/pebble/MomentReadToolbar"
 import { DetailTopBar } from "@/components/layout/DetailTopBar"
 import { PebbleDetailSoulsGrid } from "@/components/pebble/PebbleDetailSoulsGrid"
-import { PebbleFramed } from "@/components/pebble/PebbleFramed"
+import { OpenedStone } from "@/components/pebble/stone/OpenedStone"
+
+/** The stone's longest side, in CSS pixels. */
+const STONE_SIDE = 100
 
 type MomentReadProps = {
   moment: Moment
@@ -65,9 +68,7 @@ export function MomentRead({
   const [peopleOpen, setPeopleOpen] = useState(false)
   const matchedSouls = peopleOf(moment.soul_ids, souls)
 
-  const stone = (className: string, animateIn: boolean): ReactNode => (
-    <PebbleFramed look={stoneLookOf(moment)} className={className} animateIn={animateIn} />
-  )
+  const stone = (className: string): ReactNode => <OpenedStone moment={moment} displayed={STONE_SIDE} className={className} />
 
   const { sharing } = moment
   const isShared = sharing !== null && sharing.level !== "secret"
@@ -95,7 +96,7 @@ export function MomentRead({
           <div className="relative mx-auto w-[240px]">
             {/* eslint-disable-next-line @next/next/no-img-element -- signed storage URL, next/image optimization not applicable */}
             <img src={photo} alt={t("photoAlt")} className="aspect-square w-full scale-90 -rotate-4 rounded-2xl object-cover" />
-            {stone("absolute -right-4 -top-4 size-[100px] rotate-7", true)}
+            {stone("absolute -right-4 -top-4 rotate-7")}
             {isShared && !sharing.photosShared && (
               <span className="absolute bottom-2 left-2 grid size-8 place-items-center rounded-full bg-background text-foreground shadow-sm">
                 <Lock className={PBBLS_ICON_SIZE.inline} />
@@ -104,7 +105,7 @@ export function MomentRead({
             )}
           </div>
         ) : (
-          stone("mx-auto size-[100px]", true)
+          stone("mx-auto")
         )}
       </div>
 

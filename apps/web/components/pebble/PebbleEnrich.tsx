@@ -3,14 +3,14 @@
 import { useCallback, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
-import type { CompletedMoment, StoneLook } from "@/lib/types"
+import type { CompletedMoment } from "@/lib/types"
 import { useMoments } from "@/lib/data/useMoments"
 import { useCollections } from "@/lib/data/useCollections"
-import { stoneLookOf } from "@/lib/data/moment-row"
+import { stonePebbleOf } from "@/lib/data/moment-edit"
 import { completePebblePayload } from "@/lib/data/moment-payloads"
 import { momentErrorKey } from "@/lib/data/moment-write-error"
 import { usePebbleEnrichDraft } from "@/lib/hooks/usePebbleEnrichDraft"
-import { PebbleFramed } from "@/components/pebble/PebbleFramed"
+import { MomentStone } from "@/components/pebble/stone/MomentStone"
 import { EmotionTile, DomainTile, CollectionTile } from "@/components/pebble/PebbleDetailTiles"
 import { PebbleEditToolbar } from "@/components/pebble/PebbleEditToolbar"
 import { SheetTrigger } from "@/components/ui/sheet"
@@ -95,14 +95,9 @@ export function PebbleEnrich({ moment }: PebbleEnrichProps) {
     }
   }, [canSave, moment.id, draft, completePebble, router, readPage, tErrors])
 
-  // The stone reflects the staged look; its glyph is the server's and follows
+  // The stone reflects the staged choices; its glyph is the server's and follows
   // a domain or collection change once saved.
-  const draftLook: StoneLook = {
-    ...stoneLookOf(moment),
-    intensity: draft.intensity,
-    positiveness: draft.positiveness,
-    emotion_id: draft.emotionId ?? moment.pebble.emotion_id,
-  }
+  const preview = { name: moment.name, pebble: stonePebbleOf(moment.pebble, draft) }
 
   return (
     <article className="mx-auto max-w-md pb-12">
@@ -125,7 +120,7 @@ export function PebbleEnrich({ moment }: PebbleEnrichProps) {
               aria-label={tPebble("editIntensityAria")}
               className="mx-auto mb-4 block cursor-pointer rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <PebbleFramed look={draftLook} className="mx-auto size-24" />
+              <MomentStone moment={preview} displayed={96} decorative className="mx-auto" />
             </SheetTrigger>
           }
         >

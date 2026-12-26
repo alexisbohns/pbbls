@@ -13,6 +13,7 @@ import {
   momentEditHasContent,
   singleSelect,
   snapsAfterEdit,
+  stonePebbleOf,
 } from "./moment-edit"
 
 const USER = "907e7d76-00d3-4e53-82a3-4849bf0a9614"
@@ -177,5 +178,26 @@ describe("Edit pebble (PD-W11)", () => {
   it("will not save without a domain", () => {
     const original = enrichDraftFrom(LEGACY_PEBBLE)
     expect(canSaveEnrich(original, { ...original, domainIds: [] })).toBe(false)
+  })
+
+  it("previews the staged choices on the same stone", () => {
+    const glyph = { id: "g1", name: "domain:hobbies", viewBox: "0 0 200 200", strokes: [] }
+    const draft = { ...enrichDraftFrom(LEGACY_PEBBLE), intensity: 1 as const, positiveness: 1 as const, emotionId: "e-new" }
+    expect(stonePebbleOf({ ...LEGACY_PEBBLE, secondary_emotion_id: "e-second", glyph }, draft)).toEqual({
+      id: LEGACY_PEBBLE.id,
+      glyph,
+      intensity: 1,
+      positiveness: 1,
+      emotion_id: "e-new",
+      secondary_emotion_id: "e-second",
+    })
+  })
+
+  it("drops the second emotion once it is the main one, as the server does", () => {
+    const draft = { ...enrichDraftFrom(LEGACY_PEBBLE), emotionId: "e-second" }
+    expect(stonePebbleOf({ ...LEGACY_PEBBLE, secondary_emotion_id: "e-second" }, draft)).toMatchObject({
+      emotion_id: "e-second",
+      secondary_emotion_id: null,
+    })
   })
 })

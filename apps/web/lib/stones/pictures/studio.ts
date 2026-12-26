@@ -3,7 +3,7 @@ import { StudioLost, type OpenStudio, type Studio, type StoneImage } from "./stu
 import type { FromStudio, ToStudio } from "./studio.worker"
 
 /** The address is made whole here: a worker's own may be a blob, which has no root to start from. */
-const fieldsUrl = async () => {
+export const fieldsUrl = async () => {
   const { DEFAULT_FIELDS_URL } = await import("@pbbls/stones/fields")
   return new URL(DEFAULT_FIELDS_URL, window.location.origin).href
 }

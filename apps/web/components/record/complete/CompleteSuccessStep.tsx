@@ -7,10 +7,10 @@ import { cn } from "@/lib/utils"
 import { useTranslations } from "next-intl"
 import type { CompleteDraft } from "@/lib/data/moment-payloads"
 import { momentDisplayName } from "@/lib/data/moment-row"
-import { successLook } from "@/lib/record/complete"
+import { successStone } from "@/lib/record/complete"
 import type { Moment } from "@/lib/types"
 import { Button } from "@/components/ui/button"
-import { PebbleFramed } from "@/components/pebble/PebbleFramed"
+import { OpenedStone } from "@/components/pebble/stone/OpenedStone"
 
 type CompleteSuccessStepProps = {
   /** The moment as the store holds it now, after the reload. */
@@ -41,14 +41,15 @@ export function CompleteSuccessStep({
   const tComplete = useTranslations("record.complete")
   const tMoment = useTranslations("moment")
 
-  const { look, reloaded } = successLook(moment, before, draft)
-  const name = momentDisplayName((moment ?? before).name)
+  const { pebble, reloaded } = successStone(moment, before, draft)
+  const named = (moment ?? before).name
+  const name = momentDisplayName(named)
   // The server still granted the karma; this screen just does not announce it.
   const karma = reloaded && !quiet ? karmaDelta : 0
 
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-8 py-8">
-      <PebbleFramed look={look} animateIn className="w-56" />
+      <OpenedStone moment={{ name: named, pebble }} displayed={224} />
 
       <div className="flex flex-col items-center gap-2 text-center">
         {name ? (
