@@ -62,7 +62,8 @@ type Unshared = { id: string; href: string; then: "save" | "complete"; failure: 
  * The photo is the moment's once the save succeeds. A failed share leaves the
  * moment kept and private, and is retried alone. Leaving, by ✕, a link or the
  * browser's Back, asks only when there is something to keep, and Back is held
- * while a save runs or its failed share is asked about. Rules live in
+ * while a save runs, its failed share is asked about, or the page is on its way
+ * out. Rules live in
  * `lib/record/keep-flow.ts`.
  */
 export function KeepFlow({ start }: { start: KeepStep }) {
@@ -124,7 +125,11 @@ export function KeepFlow({ start }: { start: KeepStep }) {
 
   const goTo = useCallback((step: KeepStep) => dispatch({ type: "goTo", step }), [])
   const askOnBack = useCallback(() => setLeaveTo(BACK), [])
-  const { goBack, leave: leaveByBack } = useRecordFlowHistory(KEEP_STEPS, state.step, goTo, {
+  const {
+    goBack,
+    leave: leaveByBack,
+    depart,
+  } = useRecordFlowHistory(KEEP_STEPS, state.step, goTo, {
     locked: saving !== null,
     guard: { hold: hasAnythingToKeep(state), onAsk: askOnBack },
   })
@@ -133,8 +138,8 @@ export function KeepFlow({ start }: { start: KeepStep }) {
 
   const leave = (href: string, then: "save" | "complete") => {
     // Replaced, so Back never returns to an already kept moment.
-    if (then === "complete") router.replace(href)
-    else router.push(href)
+    const replace = then === "complete"
+    depart(() => (replace ? router.replace(href) : router.push(href)), { replace })
   }
 
   /** For a share that failed with no page left to say so. Only a refusal proves it stayed private. */
@@ -233,8 +238,8 @@ export function KeepFlow({ start }: { start: KeepStep }) {
   const discard = (to: string | typeof BACK) => {
     setLeaveTo(null)
     photo.discard()
-    if (to === BACK) leaveByBack(() => router.push("/path"))
-    else router.push(to)
+    if (to === BACK) leaveByBack(() => depart(() => router.push("/path")))
+    else depart(() => router.push(to))
   }
 
   // The close dialog's keep button names who will see it, as the bar does.

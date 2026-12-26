@@ -31,8 +31,9 @@ const STEP_KEY = "pbblsRecordStep"
  * entry again. A Back past the flow's first entry is a route change and is
  * not held, unless the flow passes `guard`: then `lib/record/back-guard.ts`
  * keeps the entries, holds Back while `locked`, and while `hold` is true asks
- * through `onAsk` (a stable function) instead of leaving. `leave` is for the
- * answer that drops everything.
+ * through `onAsk` (a stable function) instead of leaving. A guarded page leaves
+ * through `depart`, which survives a Back while its navigation is pending, and
+ * `leave` is for the answer that drops everything after a Back.
  */
 export function useRecordFlowHistory<S extends string>(
   steps: readonly S[],
@@ -54,7 +55,9 @@ export function useRecordFlowHistory<S extends string>(
   useEffect(() => {
     const onPopState = (event: PopStateEvent) => {
       if (guarded) {
-        const { show, ask } = backGuard.pop(event.state)
+        const { show, ask, then } = backGuard.pop(event.state)
+        // Next's own popstate listener may run after this one.
+        if (then) window.setTimeout(then, 0)
         if (ask) onAsk?.()
         if (show !== undefined && steps[show]) onPopTo(steps[show])
         return
@@ -120,5 +123,10 @@ export function useRecordFlowHistory<S extends string>(
 
   const leave = useCallback((fallback: () => void) => backGuard.leave(fallback), [backGuard])
 
-  return { goBack, leave }
+  const depart = useCallback(
+    (navigate: () => void, options?: { replace?: boolean }) => backGuard.depart(navigate, options),
+    [backGuard],
+  )
+
+  return { goBack, leave, depart }
 }

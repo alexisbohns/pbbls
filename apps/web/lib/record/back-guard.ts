@@ -7,6 +7,11 @@
  * the guard. Nothing is pushed on arrival, nor while answering a Back: a
  * browser skips entries added without the person doing something.
  *
+ * Once the page is leaving, a navigation is pending that any popstate drops: a
+ * Back is then undone without asking, and the navigation issued again when the
+ * way back has landed. Leaving by replace (the Complete flow) first steps down
+ * to the floor, so that nothing of this flow stays behind what replaces it.
+ *
  * Every entry carries its depth in the flow, which says which way a popstate
  * went and how far.
  */
@@ -28,8 +33,12 @@ type Mark = {
 
 type Sync = { step: number; hold: boolean; locked: boolean }
 
-/** What the page must do after a popstate: show a step, ask before leaving, or nothing. */
-export type PopOutcome = { show?: number; ask?: boolean }
+/**
+ * What the page must do after a popstate: show a step, ask before leaving, or
+ * nothing. `then` is a navigation to issue once every popstate listener has run,
+ * the router's included, which would otherwise drop it.
+ */
+export type PopOutcome = { show?: number; ask?: boolean; then?: () => void }
 
 function readMark(state: unknown): Mark | null {
   if (typeof state !== "object" || state === null) return null
@@ -51,6 +60,10 @@ export function createBackGuard(history: () => HistoryPort) {
   let opening = 0
   let hold = false
   let locked = false
+  let departing: { navigate: () => void; replace: boolean } | null = null
+  /** A traversal of ours is on its way: back to where a Back left from, or down to the floor. */
+  let returning = false
+  let stepping = false
 
   // The entry's other state is spread: the router keeps its tree there.
   const write = (method: "pushState" | "replaceState", mark: Mark) =>
@@ -65,18 +78,37 @@ export function createBackGuard(history: () => HistoryPort) {
       "",
     )
 
+  const setOff = () => {
+    if (!departing) return
+    // Where the tab is, which an unheard Back may have moved from `at`.
+    const depth = readMark(history().state)?.depth ?? 0
+    if (departing.replace && depth > 0) {
+      stepping = true
+      history().go(-depth)
+      return
+    }
+    departing.navigate()
+  }
+
+  const undo = (by: number) => {
+    returning = true
+    history().go(by)
+  }
+
   return {
     /** Called whenever the step, or what there is to lose, changes. */
     sync(next: Sync): void {
       hold = next.hold
       locked = next.locked
+      // Nothing is guarded again on the way out.
+      if (departing) return
       if (at === null) {
-        // A reload on the guard keeps it: its floor is still below.
+        // A page loaded again, or come back to, finds its floor or guard in place.
         const found = readMark(history().state)
         at = {
           step: next.step,
           depth: found?.depth ?? 0,
-          kind: found?.kind === "guard" ? "guard" : "step",
+          kind: found?.kind ?? "step",
           before: found?.before,
         }
         opening = next.step
@@ -102,14 +134,24 @@ export function createBackGuard(history: () => HistoryPort) {
     pop(state: unknown): PopOutcome {
       const landed = readMark(state)
       // Unmarked: past the flow, and the router's to handle. Same depth: our own return.
-      if (!landed || !at || landed.depth === at.depth) return {}
+      if (!landed || !at) return {}
+      if (stepping && landed.depth === 0) {
+        stepping = false
+        at = landed
+        return { then: departing?.navigate }
+      }
+      if (landed.depth === at.depth) {
+        if (!returning) return {}
+        returning = false
+        return departing ? { then: setOff } : {}
+      }
       const by = at.depth - landed.depth
-      if (locked) {
-        history().go(by)
+      if (locked || (departing && by > 0)) {
+        undo(by)
         return {}
       }
       if (by > 0 && landed.kind === "floor" && hold) {
-        history().go(by)
+        undo(by)
         return { ask: true }
       }
       // A back onto the floor, or onto an entry that would show the same page, goes on.
@@ -121,6 +163,15 @@ export function createBackGuard(history: () => HistoryPort) {
         return {}
       }
       return { show: landed.step }
+    },
+
+    /**
+     * The page is leaving by `navigate`, which may be called again. With
+     * `replace`, it is called from the floor, to take its place.
+     */
+    depart(navigate: () => void, { replace = false } = {}): void {
+      departing = { navigate, replace }
+      if (!returning && !stepping) setOff()
     },
 
     /** Leaves for the page before the flow, or calls `fallback` when the tab has none. */
