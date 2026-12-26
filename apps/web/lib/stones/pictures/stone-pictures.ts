@@ -45,6 +45,8 @@ const MAX_LOSSES = 3
 /** Wait before a studio that did not open is asked for again: 3 s, then twice as long each time. */
 const FIRST_WAIT = 3000
 const LONGEST_WAIT = 5 * 60 * 1000
+/** The page rests once it has not scrolled for this long. */
+const STILL_AFTER = 200
 /** A storage that has not answered by then is taken as empty. */
 const STORE_PATIENCE = 4000
 
@@ -69,6 +71,8 @@ export class StonePictures {
   private failedOpenings = 0
   private retry: ReturnType<typeof setTimeout> | undefined
   private rest: ReturnType<typeof setTimeout> | undefined
+  /** Set while the page scrolls. */
+  private scrolling: ReturnType<typeof setTimeout> | undefined
   /** Changes when everything is forgotten, so that what was under way is not kept. */
   private era = 0
   private storeWarned = false
@@ -107,6 +111,20 @@ export class StonePictures {
     this.stopWaiting()
     if (!paused) void this.draw()
     else if (!this.busy) this.closeStudio()
+  }
+
+  /**
+   * The page scrolls: no stone is started until it rests. Phones build a
+   * material's shaders on the thread that shows the page, wherever they were
+   * asked from, and the first stone of a material would stop the scroll for
+   * up to half a second.
+   */
+  scrolled(): void {
+    clearTimeout(this.scrolling)
+    this.scrolling = setTimeout(() => {
+      this.scrolling = undefined
+      void this.draw()
+    }, STILL_AFTER)
   }
 
   /**
@@ -159,7 +177,7 @@ export class StonePictures {
   }
 
   private async draw(): Promise<void> {
-    if (this.busy || this.paused || this.unable || this.retry !== undefined) return
+    if (this.busy || this.paused || this.unable || this.retry !== undefined || this.scrolling !== undefined) return
     if (!this.nextToDraw()) return
     clearTimeout(this.rest)
     this.busy = true
@@ -168,7 +186,7 @@ export class StonePictures {
       this.studio ??= await this.options.openStudio()
       this.failedOpenings = 0
       // Chosen once the studio is ready: the person may have scrolled since.
-      const entry = era === this.era && !this.paused ? this.nextToDraw() : null
+      const entry = era === this.era && !this.paused && this.scrolling === undefined ? this.nextToDraw() : null
       if (!this.studio) this.giveUp()
       else if (entry) await this.drawOne(this.studio, entry, era)
     } catch (error) {

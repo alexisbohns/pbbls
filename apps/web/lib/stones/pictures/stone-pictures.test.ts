@@ -140,6 +140,42 @@ describe("StonePictures", () => {
     expect(asked).toEqual(["a"])
   })
 
+  it("starts no stone while the page scrolls, and goes on once it rests", async () => {
+    const { asked, answers, open } = studioByHand()
+    const pictures = new StonePictures({ openStudio: open, store: memoryStore().store })
+    pictures.ask(job("a"), asker(0))
+    pictures.ask(job("b"), asker(1))
+    await settle()
+    pictures.scrolled()
+    answers[0].resolve(file())
+    await vi.advanceTimersByTimeAsync(150)
+    // What was under way is shown, and the scroll goes on.
+    expect(pictures.look(job("a")).state).toBe("ready")
+    pictures.scrolled()
+    await vi.advanceTimersByTimeAsync(150)
+    expect(asked).toEqual(["a"])
+    await vi.advanceTimersByTimeAsync(50)
+    expect(asked).toEqual(["a", "b"])
+  })
+
+  it("starts no stone when the page scrolls while the studio opens", async () => {
+    const studio = studioByHand()
+    let opened = () => {}
+    const open: OpenStudio = async () => {
+      await new Promise<void>((resolve) => (opened = resolve))
+      return studio.open()
+    }
+    const pictures = new StonePictures({ openStudio: open, store: memoryStore().store })
+    pictures.ask(job("a"), asker(0))
+    await settle()
+    pictures.scrolled()
+    opened()
+    await settle()
+    expect(studio.asked).toEqual([])
+    await vi.advanceTimersByTimeAsync(200)
+    expect(studio.asked).toEqual(["a"])
+  })
+
   it("opens another studio when one is lost, and gives up after three in a row", async () => {
     const { answers, open } = studioByHand()
     const pictures = new StonePictures({ openStudio: open, store: memoryStore().store })
