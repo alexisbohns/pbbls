@@ -85,7 +85,7 @@ function momentPage(
       state,
       previewUrl: state.photo === "none" ? undefined : "blob:photo",
       controls: controlsFor(state, over),
-      saving: null,
+      saving: false,
       saveError,
       focusName: false,
       dispatch: () => {},
@@ -143,7 +143,8 @@ describe("the moment page", () => {
     expect(markup).toContain('placeholder="Qu&#x27;est-ce qui s&#x27;est passé ?"')
     expect(markup.indexOf("Quelques mots")).toBeLessThan(markup.indexOf("Qui peut le voir"))
     expect(button(markup, "Garder pour moi")).not.toContain('disabled=""')
-    expect(button(markup, "En faire un galet maintenant")).not.toContain('disabled=""')
+    // The pebble is offered once the moment is kept, not here.
+    expect(markup).not.toContain("En faire un galet")
     expect(markup).not.toContain("d&#x27;après la photo")
     expect(markup).not.toContain("autofocus")
   })
@@ -152,7 +153,6 @@ describe("the moment page", () => {
     const markup = momentPage("en", moment({ description: "By the canal" }))
     expect(markup).toMatch(/role="status"[^>]*>Add a name or a photo first\.</)
     expect(button(markup, "Keep for me")).toContain('disabled=""')
-    expect(button(markup, "Make it a pebble now")).toContain('disabled=""')
   })
 
   it("waits for the photo, and says so", () => {
@@ -179,7 +179,6 @@ describe("the moment page", () => {
     })
     expect(markup).toContain("Nothing would show")
     expect(button(markup, "Keep and make public")).toContain('disabled=""')
-    expect(button(markup, "Make it a pebble now")).toContain('disabled=""')
   })
 
   it("shows a save error only while the moment could be kept", () => {

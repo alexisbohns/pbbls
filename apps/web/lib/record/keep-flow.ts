@@ -3,6 +3,7 @@ import { momentDisplayName } from "@/lib/data/moment-row"
 import { isRefusal, shareFailureOf, type ShareFailure } from "@/lib/data/moment-write-error"
 import { isReadyToKeep } from "@/lib/sharing/ready"
 import type { MomentAudience, PebbleSnap } from "@/lib/types"
+import { keptHref } from "./kept"
 import { clampName } from "./name"
 
 /**
@@ -227,8 +228,11 @@ export function afterLostAnswer(lostBefore: boolean, failure: ShareFailure): Sha
   return lostBefore ? "unconfirmed" : failure
 }
 
-/** Where a kept moment leads. `leaveTo` is where the person was going when asked to keep it. */
-export function afterKeepHref(id: string, then: "save" | "complete", leaveTo: string | null): string {
-  if (then === "complete") return `/record/complete/${id}?from=capture`
-  return leaveTo ?? `/path?focus=${id}`
+/**
+ * Where a kept moment leads: the kept page, in the flow's place. `leaveTo` is
+ * where the person was going when asked to keep it, followed unless the share
+ * failed: the kept page is where that is said and tried again.
+ */
+export function afterKeepHref(id: string, leaveTo: string | null, shared: boolean): { href: string; replace: boolean } {
+  return leaveTo && shared ? { href: leaveTo, replace: false } : { href: keptHref(id, null), replace: true }
 }

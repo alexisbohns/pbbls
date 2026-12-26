@@ -115,7 +115,10 @@ export function KeepBar({ controls, momentId, verb, blocked, note, busy, onPress
         className={cn(
           BAR,
           "flex flex-col",
-          open ? "fixed inset-x-0 z-50 gap-1.5 px-3 py-2.5" : "gap-3 px-3 py-3.5 min-[375px]:px-4",
+          open
+            ? // Safari on iPhone leaves a gap over its own bar and the keyboard: the page must not show through.
+              "fixed inset-x-0 z-50 gap-1.5 px-3 py-2.5 after:absolute after:inset-x-0 after:top-full after:h-24 after:bg-surface"
+            : "gap-3 px-3 py-3.5 min-[375px]:px-4",
         )}
         style={open ? { bottom: inset } : undefined}
       >
