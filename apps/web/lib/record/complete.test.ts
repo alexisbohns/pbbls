@@ -190,6 +190,7 @@ describe("successLook", () => {
     intensity: 3,
     positiveness: 1,
     emotion_id: "e-server",
+    secondary_emotion_id: null,
     soul_ids: [],
     domain_ids: ["d1"],
     collection_ids: [],

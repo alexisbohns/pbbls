@@ -67,6 +67,9 @@ Parts 1 and 5 touch nothing the others need. Parts 2 → 3 → 4 go in a row.
    - Lesson: a worker keeps the page's script free, not its display. Measure while scrolling and drawing at once, not only at rest, and check that a "kept" run draws nothing.
    - Lesson: a Turbopack worker gets its settings after the `#` of its address, and loses them when a service worker answers for its file. Try the production build with the service worker on: the development server shows nothing of it.
 2. Path, lists and cards.
+   - Built 2026-12-26 (#1887): `MomentStone` draws a moment's stone in lists and cards, `SpineStone` on the Path, with its rings, its dip and its glint kept. The second emotion is read. A list shows its stones at 56 px instead of 40, where the engine gives the full drawing. A moment with no pebble is the grey outline on the Path too.
+   - One silence of the storage is enough: the stones waiting are drawn, the next ones do not wait, and a late answer is still taken.
+   - Lesson: a page in a hidden browser pane paints nothing, so nothing comes near the screen and no stone is asked for. Look at `performance.getEntriesByType("paint")` before suspecting the queue.
 3. The opened pebble with its light (N10), edit preview, success step.
 4. Remove the old stones.
 

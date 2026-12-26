@@ -122,6 +122,7 @@ function build(specs: Spec[], scenario: string): CompletedMoment[] {
         intensity: spec.intensity,
         positiveness: spec.positiveness ?? 0,
         emotion_id: emotionId(spec.emotion),
+        secondary_emotion_id: null,
         soul_ids: spec.souls ?? [],
         domain_ids: [],
         collection_ids: [],

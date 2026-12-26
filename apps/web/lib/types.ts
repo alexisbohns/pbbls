@@ -61,6 +61,8 @@ export type MomentPebble = {
   intensity: Intensity
   positiveness: Positiveness
   emotion_id: string
+  /** A second emotion, felt less (#1876). Null for one. */
+  secondary_emotion_id: string | null
   soul_ids: string[]
   domain_ids: string[]
   collection_ids: string[]

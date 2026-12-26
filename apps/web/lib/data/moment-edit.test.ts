@@ -47,6 +47,7 @@ const LEGACY_PEBBLE: MomentPebble = {
   intensity: 3,
   positiveness: -1,
   emotion_id: "332cabe9-c76d-d737-bba6-f2d7024de808",
+  secondary_emotion_id: null,
   soul_ids: [],
   domain_ids: [DOMAIN_1, DOMAIN_2],
   collection_ids: [COLL_1, COLL_2],

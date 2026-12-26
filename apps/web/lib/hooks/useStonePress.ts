@@ -12,7 +12,7 @@ function prefersReducedMotion(): boolean {
  * The press of a lit stone (#1052): the stone dips, its rings swell, a glint
  * crosses it and three waves travel out (`ripple` mounts a `StoneRipple`;
  * `endRipple` unmounts it). Every animation is a finite WAAPI one on the
- * elements `LitStone` marks with `data-stone-*`, found under `hostRef`.
+ * elements `SpineStone` marks with `data-stone-*`, found under `hostRef`.
  *
  * With reduced motion nothing moves: `touched` is true for a moment, which
  * darkens the rings and holds a still sheen.

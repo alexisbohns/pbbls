@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/client"
 import { withTimeout } from "@/lib/utils/with-timeout"
 
 export type EmotionPalette = {
+  /** The emotion's family, which decides the matter of its stone. */
+  category_slug: string
   primary_color: string
   secondary_color: string
   light_color: string
@@ -19,6 +21,7 @@ type PaletteMap = Map<string, EmotionPalette>
 
 type PaletteRow = {
   id: string | null
+  category_slug: string | null
   primary_color: string | null
   secondary_color: string | null
   light_color: string | null
@@ -39,7 +42,7 @@ async function fetchPalettes(): Promise<PaletteMap> {
     supabase
       .from("v_emotions_with_palette")
       .select(
-        "id, primary_color, secondary_color, light_color, surface_color, shaded_color, dark_color",
+        "id, category_slug, primary_color, secondary_color, light_color, surface_color, shaded_color, dark_color",
       ),
     8000,
     "fetch v_emotions_with_palette",
@@ -54,6 +57,7 @@ async function fetchPalettes(): Promise<PaletteMap> {
     // `emotions.category_id NOT NULL` so any null here is a real data bug.
     if (
       row.id &&
+      row.category_slug &&
       row.primary_color &&
       row.secondary_color &&
       row.light_color &&
@@ -62,6 +66,7 @@ async function fetchPalettes(): Promise<PaletteMap> {
       row.dark_color
     ) {
       map.set(row.id, {
+        category_slug: row.category_slug,
         primary_color: row.primary_color,
         secondary_color: row.secondary_color,
         light_color: row.light_color,

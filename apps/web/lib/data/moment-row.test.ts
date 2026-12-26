@@ -171,6 +171,12 @@ describe("the moment's people", () => {
 describe("momentPebbleFromRow", () => {
   const completed = row(IOS_DETAIL_COMPLETED).pebble as Record<string, unknown>
 
+  it("reads a second emotion, and none from a server that has none", () => {
+    expect(momentPebbleFromRow({ ...completed, secondary_emotion_id: "second" })?.secondary_emotion_id).toBe("second")
+    expect(momentPebbleFromRow({ ...completed, secondary_emotion_id: null })?.secondary_emotion_id).toBeNull()
+    expect(momentPebbleFromRow(completed)?.secondary_emotion_id).toBeNull()
+  })
+
   it("treats a null or malformed glyph as no glyph", () => {
     expect(momentPebbleFromRow({ ...completed, glyph: null })?.glyph).toBeNull()
     expect(momentPebbleFromRow({ ...completed, glyph: { id: "x" } })?.glyph).toBeNull()

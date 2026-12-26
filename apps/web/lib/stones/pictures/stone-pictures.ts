@@ -1,4 +1,3 @@
-import { withTimeout } from "@/lib/utils/with-timeout"
 import { pictureKey, type PictureJob } from "./picture-key"
 import type { PictureStore } from "./picture-store"
 import { StudioLost, type OpenStudio, type Studio, type StoneImage } from "./studio-types"
@@ -47,7 +46,7 @@ const FIRST_WAIT = 3000
 const LONGEST_WAIT = 5 * 60 * 1000
 /** The page rests once it has not scrolled for this long. */
 const STILL_AFTER = 200
-/** A storage that has not answered by then is taken as empty. */
+/** A storage that has not answered by then is taken as silent: stones are drawn without waiting for it, until it answers. */
 const STORE_PATIENCE = 4000
 
 const toPicture = (image: StoneImage): StonePicture =>
@@ -76,6 +75,8 @@ export class StonePictures {
   /** Changes when everything is forgotten, so that what was under way is not kept. */
   private era = 0
   private storeWarned = false
+  /** The storage let a question go unanswered: another tab may be holding it. */
+  private storeSilent = false
 
   constructor(options: StonePicturesOptions) {
     this.options = { spare: 120, idle: 20_000, ...options }
@@ -151,15 +152,28 @@ export class StonePictures {
 
   private async fetch(entry: Entry): Promise<void> {
     const { era } = this
+    const patience = this.storeSilent ? undefined : setTimeout(() => this.stopWaitingForStore(), STORE_PATIENCE)
+    if (this.storeSilent) entry.absent = true
     let image: Blob | null = null
     try {
-      image = await withTimeout(this.options.store.read(entry.key), STORE_PATIENCE, "stones.read")
+      image = await this.options.store.read(entry.key)
     } catch (error) {
       this.warnStore(error)
     }
+    clearTimeout(patience)
+    this.storeSilent = false
     if (era !== this.era) return
     entry.absent = true
-    if (image && entry.picture.state !== "ready") this.receive(entry, image)
+    // Even late, a kept picture is worth having: the stone may still be waiting its turn.
+    if (image) this.receive(entry, image)
+    void this.draw()
+  }
+
+  /** One silence is enough: what is waiting is drawn, and what comes next does not wait. */
+  private stopWaitingForStore(): void {
+    this.storeSilent = true
+    this.warnStore(new Error(`no answer after ${STORE_PATIENCE} ms`))
+    for (const entry of this.entries.values()) entry.absent = true
     void this.draw()
   }
 
@@ -229,9 +243,9 @@ export class StonePictures {
     for (const entry of this.entries.values()) if (entry.picture.state === "waiting") this.settle(entry, FAILED)
   }
 
-  /** The entry may have been let go meanwhile: a picture made for it then would never be freed. */
+  /** The entry may have been let go, or served, meanwhile: a picture made for it then would never be freed. */
   private receive(entry: Entry, image: StoneImage): void {
-    if (this.entries.get(entry.key) === entry) this.settle(entry, toPicture(image))
+    if (this.entries.get(entry.key) === entry && entry.picture.state !== "ready") this.settle(entry, toPicture(image))
     else if (!(image instanceof Blob)) image.close()
   }
 

@@ -75,6 +75,7 @@ export function momentPebbleFromRow(raw: unknown): MomentPebble | null {
     intensity: p.intensity,
     positiveness: p.positiveness,
     emotion_id: p.emotion_id,
+    secondary_emotion_id: stringOrNull(p.secondary_emotion_id),
     soul_ids: idsOf(p.souls),
     domain_ids: idsOf(p.domains),
     collection_ids: idsOf(p.collections),
