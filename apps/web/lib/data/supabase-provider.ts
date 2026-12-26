@@ -496,9 +496,9 @@ export class SupabaseProvider implements DataProvider {
   // Snap media — mirror of iOS PebbleSnapRepository.uploadProcessed.
   // ---------------------------------------------------------------------------
 
-  async uploadSnap(file: File): Promise<PebbleSnap> {
+  async uploadSnap(file: File, id: string = crypto.randomUUID()): Promise<PebbleSnap> {
     const processed = await processPebbleImage(file)
-    const snapId = crypto.randomUUID()
+    const snapId = id.toLowerCase()
     const storagePath = `${this.userId}/${snapId}`
     const bucket = this.supabase.storage.from(PEBBLE_MEDIA_BUCKET)
     const options = { contentType: "image/jpeg", upsert: false }
@@ -506,9 +506,20 @@ export class SupabaseProvider implements DataProvider {
       bucket.upload(`${storagePath}/original.jpg`, processed.original, options),
       bucket.upload(`${storagePath}/thumb.jpg`, processed.thumb, options),
     ])
-    if (originalRes.error) throw new Error(`Snap original upload failed: ${originalRes.error.message}`)
-    if (thumbRes.error) throw new Error(`Snap thumb upload failed: ${thumbRes.error.message}`)
+    // "409" means an earlier attempt already wrote this file.
+    if (originalRes.error && originalRes.error.statusCode !== "409") {
+      throw new Error(`Snap original upload failed: ${originalRes.error.message}`)
+    }
+    if (thumbRes.error && thumbRes.error.statusCode !== "409") {
+      throw new Error(`Snap thumb upload failed: ${thumbRes.error.message}`)
+    }
     return { id: snapId, storage_path: storagePath, sort_order: 0 }
+  }
+
+  async findMomentBySnap(snapId: string): Promise<string | null> {
+    const { data, error } = await this.supabase.from("snaps").select("moment_id").eq("id", snapId).maybeSingle()
+    if (error) throw new Error(`snaps read failed: ${error.message}`)
+    return (data as { moment_id: string } | null)?.moment_id ?? null
   }
 
   // ---------------------------------------------------------------------------

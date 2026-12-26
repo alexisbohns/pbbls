@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl"
 import { useMoments } from "@/lib/data/useMoments"
 import { captureSavePayload } from "@/lib/data/moment-payloads"
 import { momentErrorKey } from "@/lib/data/moment-write-error"
+import { saveOnce } from "@/lib/record/keep-photo"
 import { useCapturePhoto } from "@/lib/hooks/useCapturePhoto"
 import { useRetiredComposerDraftCleanup } from "@/lib/hooks/useRetiredComposerDraftCleanup"
 import { useRecordFlowHistory } from "@/lib/hooks/useRecordFlowHistory"
@@ -58,7 +59,7 @@ export function CaptureFlow() {
   const tErrors = useTranslations("moment.errors")
   const router = useRouter()
 
-  const { saveMoment, uploadSnap, removeSnapFiles } = useMoments()
+  const { saveMoment, uploadSnap, findMomentBySnap, removeSnapFiles } = useMoments()
 
   const [state, dispatch] = useReducer(captureReducer, undefined, () => initialCaptureState())
   const [saving, setSaving] = useState<Saving>(null)
@@ -80,6 +81,7 @@ export function CaptureFlow() {
 
   const photo = useCapturePhoto({
     uploadSnap,
+    findMomentBySnap,
     removeSnapFiles,
     onPhoto: dispatch,
     onCaptureDate: (value) => dispatch({ type: "applyCaptureDate", value }),
@@ -111,7 +113,8 @@ export function CaptureFlow() {
       setSaveError(null)
       let momentId: string
       try {
-        momentId = await saveMoment(
+        momentId = await saveOnce(
+          { saveMoment, findMomentBySnap },
           captureSavePayload({ name: state.name, happenedAt: state.happenedAt, snap: state.snap }),
         )
       } catch (err) {
@@ -131,7 +134,7 @@ export function CaptureFlow() {
       if (then === "complete") router.replace(`/record/complete/${id}?from=capture`)
       else router.push(`/path?focus=${id}`)
     },
-    [state, saving, saveMoment, photo, router, tErrors],
+    [state, saving, saveMoment, findMomentBySnap, photo, router, tErrors],
   )
 
   // ---------------------------------------------------------------------------

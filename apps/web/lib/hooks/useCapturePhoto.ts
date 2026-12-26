@@ -4,14 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import type { PebbleSnap } from "@/lib/types"
 import type { CaptureAction } from "@/lib/record/capture"
 import { exifCaptureDate } from "@/lib/record/exif-capture-date"
+import { discardSnap, type KeepDeps } from "@/lib/record/keep-photo"
 import { createLatestRequest } from "@/lib/utils/latest-request"
 
 type PhotoAction = Extract<CaptureAction, { type: "photo" }>
 
-type UseCapturePhotoOptions = {
-  uploadSnap: (file: File) => Promise<PebbleSnap>
-  /** Best-effort removal of uploaded files; never throws. */
-  removeSnapFiles: (storagePaths: string[]) => Promise<void>
+type UseCapturePhotoOptions = Pick<KeepDeps, "uploadSnap" | "findMomentBySnap" | "removeSnapFiles"> & {
   /** Mirrors the photo's state into the capture reducer. */
   onPhoto: (action: PhotoAction) => void
   /** The picked photo's EXIF date, or null when it has none. */
@@ -30,8 +28,10 @@ type UseCapturePhotoOptions = {
  *
  * - One token per pick (`createLatestRequest`), so a quick re-pick can't stage
  *   the earlier photo: a stale upload deletes its own files instead.
- * - A photo replaced, removed or discarded before any save has its files
- *   deleted (best-effort; the orphan sweep is the backstop).
+ * - One snap id per picked file, reused by every retry.
+ * - A photo replaced, removed or discarded has its files deleted only once a
+ *   read shows no moment uses them (`discardSnap`), since a save whose answer
+ *   was lost may have gone through.
  * - A failed save keeps the upload for the retry. A successful one hands the
  *   files to the moment (`commit`), and nothing here touches them again.
  * - Leaving the flow any other way (browser Back past the first step) is a
@@ -52,13 +52,17 @@ export function useCapturePhoto(options: UseCapturePhotoOptions) {
   /** The uploaded snap no saved moment holds yet: the files a discard deletes. */
   const stagedRef = useRef<PebbleSnap | null>(null)
   const fileRef = useRef<File | null>(null)
+  /** The picked file's snap id; null once the file is let go of. */
+  const snapIdRef = useRef<string | null>(null)
   const previewRef = useRef<string | undefined>(undefined)
 
   const removeFiles = useCallback((snap: PebbleSnap) => {
-    void optionsRef.current.removeSnapFiles([snap.storage_path])
+    void discardSnap(optionsRef.current, snap)
   }, [])
 
+  /** Lets go of the picked file: its upload, staged or still in flight, goes. */
   const discardStaged = useCallback(() => {
+    snapIdRef.current = null
     const staged = stagedRef.current
     stagedRef.current = null
     if (staged) removeFiles(staged)
@@ -81,14 +85,15 @@ export function useCapturePhoto(options: UseCapturePhotoOptions) {
   }, [discardStaged])
 
   const upload = useCallback(
-    async (file: File, token: number) => {
+    async (file: File, snapId: string, token: number) => {
       const { onPhoto, uploadSnap } = optionsRef.current
       onPhoto({ type: "photo", state: "uploading" })
       try {
-        const snap = await uploadSnap(file)
+        const snap = await uploadSnap(file, snapId)
         if (!requestsRef.current.isLatest(token)) {
           // A newer pick, a Remove, a Discard or leaving superseded this one.
-          removeFiles(snap)
+          // A newer retry of the same file writes the same paths: those stay.
+          if (snap.id !== snapIdRef.current) removeFiles(snap)
           return
         }
         stagedRef.current = snap
@@ -110,6 +115,8 @@ export function useCapturePhoto(options: UseCapturePhotoOptions) {
       const token = requestsRef.current.begin()
       discardStaged()
       fileRef.current = file
+      const snapId = crypto.randomUUID()
+      snapIdRef.current = snapId
       replacePreview(URL.createObjectURL(file))
 
       // Read the capture date before the upload pipeline strips it, so the
@@ -127,14 +134,14 @@ export function useCapturePhoto(options: UseCapturePhotoOptions) {
         }
       })()
 
-      void upload(file, token)
+      void upload(file, snapId, token)
     },
     [discardStaged, replacePreview, upload],
   )
 
   const retry = useCallback(() => {
-    if (optionsRef.current.locked || !fileRef.current) return
-    void upload(fileRef.current, requestsRef.current.begin())
+    if (optionsRef.current.locked || !fileRef.current || !snapIdRef.current) return
+    void upload(fileRef.current, snapIdRef.current, requestsRef.current.begin())
   }, [upload])
 
   const remove = useCallback(() => {
@@ -146,7 +153,7 @@ export function useCapturePhoto(options: UseCapturePhotoOptions) {
     optionsRef.current.onPhoto({ type: "photo", state: "none" })
   }, [discardStaged, replacePreview])
 
-  /** The close dialog's Discard: deletes whatever this capture uploaded. */
+  /** The close dialog's Discard: deletes whatever this capture uploaded and no moment holds. */
   const discard = useCallback(() => {
     requestsRef.current.invalidate()
     discardStaged()

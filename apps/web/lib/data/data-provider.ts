@@ -231,7 +231,11 @@ export interface DataProvider {
   // returned `PebbleSnap` is what a `save_moment` payload carries in `snaps`.
   // A photo is detached by saving the moment without it (R6), never by a
   // separate call.
-  uploadSnap(file: File): Promise<PebbleSnap>
+  // `snapId` is reused by a retry, and a file that is already there counts as
+  // uploaded (`lib/record/keep-photo.ts`).
+  uploadSnap(file: File, snapId?: string): Promise<PebbleSnap>
+  /** The moment that holds this snap, or null. Throws when the read fails. */
+  findMomentBySnap(snapId: string): Promise<string | null>
 
   // Connections (M49): definer-RPC-only — every write is multi-table validated
   // logic (accept touches invites, blocks and connections), so there are no
