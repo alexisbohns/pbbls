@@ -2,7 +2,7 @@
 
 import { useCallback, useId, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
-import { Plus } from "lucide-react"
+import { PlusCircle } from "@pbbls/icons"
 import { useTranslations } from "next-intl"
 import { AUDIENCE_ICONS, AUDIENCE_SHAPES } from "@/components/sharing/audience"
 import { FaceShape } from "@/components/sharing/FaceShape"
@@ -102,7 +102,7 @@ export function FacesRow({ controls, momentId, disabled }: FacesRowProps) {
         const content = (
           <>
             <FaceShape shape="gens" tone="add">
-              <Plus className="size-full" />
+              <PlusCircle className="size-full" />
             </FaceShape>
             <span className="max-w-full truncate">{t("face.other")}</span>
           </>
