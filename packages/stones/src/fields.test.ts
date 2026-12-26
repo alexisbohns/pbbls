@@ -6,14 +6,14 @@ import { FIELD_SHAPES, decodeFields, shapeField } from "./fields"
 const rounded = (value: number) => Math.fround(Math.round(value * 1e4) / 1e4)
 
 describe("the fields file", () => {
-  // The search behind the distance is the slow, sure one: every side, for every cell.
+  // The search behind the distance is the slow, sure one: every side, for every cell. It takes 6 s on CI.
   it("gives the exact distance to every outline", () => {
     for (const [size, polarity] of FIELD_SHAPES) {
       const { distance } = nearestSides(SHAPES[size][polarity].pts)
       const field = shapeField(size, polarity)
       expect(field.distance.every((value, i) => value === rounded(distance[i])), `${size} ${polarity}`).toBe(true)
     }
-  })
+  }, 60_000)
 
   it("holds the dome that its script solves", () => {
     const { distance } = nearestSides(SHAPES.medium.highlight.pts)
