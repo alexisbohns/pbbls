@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { MomentWriteError, SharingUnconfirmedError } from "@/lib/data/moment-write-error"
 import type { Moment, MomentSharing } from "@/lib/types"
-import { pendingShares, pendingWords, retryPendingShare, shareWithout, showsPending } from "./pending-share"
+import { pendingShares, pendingWords, retryPendingShare, shareWithout, showMoment, showsPending } from "./pending-share"
 
 const people = (...connectionIds: string[]): MomentSharing => ({ level: "people", connectionIds, photosShared: true })
 const refusal = (message: string) => new MomentWriteError("set_moment_audience", { message, code: "P0001" })
@@ -170,5 +170,41 @@ describe("retryPendingShare", () => {
     const share = vi.fn(async () => {})
     await expect(retryPendingShare("m1", { knownIds: [], share })).resolves.toEqual({ kind: "none" })
     expect(share).not.toHaveBeenCalled()
+  })
+})
+
+describe("showMoment", () => {
+  it("shares what was asked, and forgets an older failure", async () => {
+    pendingShares.set("m1", { sharing: people("tom"), failure: "refused" })
+    const share = vi.fn(async () => {})
+    await expect(showMoment("m1", people("lea"), share)).resolves.toEqual({ kind: "shared", fewer: false })
+    expect(share).toHaveBeenCalledExactlyOnceWith(people("lea"))
+    expect(pendingShares.get("m1")).toBeUndefined()
+  })
+
+  it("keeps a failed one for Retry", async () => {
+    const outcome = await showMoment("m1", people("lea"), async () => {
+      throw refusal("connection_not_found")
+    })
+    expect(outcome).toEqual({ kind: "failed", failure: "refused", personGone: true })
+    expect(pendingShares.get("m1")).toEqual({ sharing: people("lea"), failure: "refused" })
+  })
+
+  it("stays unsure once an answer was lost, whoever is asked next", async () => {
+    await showMoment("m1", people("lea"), async () => {
+      throw new SharingUnconfirmedError()
+    })
+    await showMoment("m1", people("tom"), async () => {
+      throw refusal("connection_not_found")
+    })
+    expect(pendingShares.get("m1")).toEqual({ sharing: people("tom"), failure: "unconfirmed" })
+  })
+
+  it("has nothing to retry on a moment that is gone", async () => {
+    const outcome = await showMoment("m1", people("lea"), async () => {
+      throw refusal("moment_not_found")
+    })
+    expect(outcome).toEqual({ kind: "gone" })
+    expect(pendingShares.get("m1")).toBeUndefined()
   })
 })

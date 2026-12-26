@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { MomentPage } from "@/components/record/keep/MomentPage"
+import { MOMENT_SCREEN, MOMENT_SCREEN_PINNED } from "@/components/record/keep/MomentScreen"
 import { StartPage } from "@/components/record/keep/StartPage"
 import {
   AlertDialog,
@@ -214,13 +215,7 @@ export function KeepFlow({ start }: { start: KeepStep }) {
         ref={sectionRef}
         aria-label={t("aria")}
         onClickCapture={askBeforeLink}
-        // Down to the bottom edge, past <main>'s padding, where the keep bar sits.
-        className={cn(
-          "relative mx-auto -mb-[calc(2rem+var(--safe-area-bottom))] flex min-h-[calc(100dvh-2rem-var(--safe-area-top))] w-full max-w-lg flex-col gap-3.5",
-          // Exactly the screen's height, so the form scrolls and the bar stays.
-          // Too short for both (landscape): the page flows.
-          state.step === "moment" && "[@media(min-height:35rem)]:h-[calc(100dvh-2rem-var(--safe-area-top))]",
-        )}
+        className={cn(MOMENT_SCREEN, state.step === "moment" && MOMENT_SCREEN_PINNED)}
       >
         {state.step === "start" ? (
           <StartPage

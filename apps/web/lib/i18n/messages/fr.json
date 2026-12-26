@@ -1276,7 +1276,9 @@
     "kept": {
       "more": "Et si tu veux",
       "peopleDetail": "Pour toi seulement, personne n'est prévenu",
-      "pebbleDetail": "Quelques questions, et ta pierre apparaît"
+      "pebbleDetail": "Quelques questions, et ta pierre apparaît",
+      "photoTitle": "Ta photo",
+      "changesUnchecked": "On n'a pas pu vérifier que tes derniers changements ont été enregistrés. Regarde la page du moment."
     },
     "capture": {
       "aria": "Garder un moment",

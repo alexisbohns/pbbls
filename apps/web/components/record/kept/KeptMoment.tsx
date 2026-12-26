@@ -1,0 +1,294 @@
+"use client"
+
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { useRouter } from "next/navigation"
+import { useTranslations } from "next-intl"
+import { Loader2 } from "lucide-react"
+import { toast } from "sonner"
+import { PeopleRow } from "@/components/moment/PeopleRow"
+import { PeopleSheet } from "@/components/moment/PeopleSheet"
+import { MOMENT_SCREEN, MOMENT_SCREEN_PINNED } from "@/components/record/keep/MomentScreen"
+import { KeptDoors } from "@/components/record/kept/KeptDoors"
+import { KeptFields } from "@/components/record/kept/KeptFields"
+import { KeptNotice } from "@/components/record/kept/KeptNotice"
+import { KeptObject } from "@/components/record/kept/KeptObject"
+import { RetryLine } from "@/components/record/kept/RetryLine"
+import { ShowBar } from "@/components/record/kept/ShowBar"
+import { SharingRow } from "@/components/sharing/SharingRow"
+import { SharingSheet } from "@/components/sharing/SharingSheet"
+import { Button } from "@/components/ui/button"
+import { useConnections } from "@/lib/data/useConnections"
+import { useKeptFields } from "@/lib/data/useKeptFields"
+import { useMoments } from "@/lib/data/useMoments"
+import type { SharingChoiceControls } from "@/lib/data/useSharingChoice"
+import { useKeyboardOpen } from "@/lib/hooks/useKeyboardOpen"
+import { useTellNotShared } from "@/lib/hooks/useTellNotShared"
+import { completeHref, doneHref, keptDoors, type KeptDoor } from "@/lib/record/kept"
+import {
+  pendingShares,
+  pendingWords,
+  retryPendingShare,
+  showMoment,
+  showsPending,
+  type RetryOutcome,
+} from "@/lib/record/pending-share"
+import { singleFlight } from "@/lib/record/single-flight"
+import { faceNames } from "@/lib/sharing/faces"
+import { cn } from "@/lib/utils"
+import type { Moment } from "@/lib/types"
+
+type KeptMomentProps = {
+  moment: Moment
+  from: "camera" | null
+}
+
+/** Closes the keyboard, so that what the page answers is seen. */
+function leaveTextField() {
+  const field = document.activeElement
+  if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.blur()
+}
+
+/**
+ * The kept page (#1516, F4, F5 and F12): the moment, who can see it, and what
+ * can still be added. A share that failed is said here, with Retry; until it
+ * succeeds the moment is private. After the camera, the moment's fields are
+ * drawn too, and every way out waits for them to be saved. Rules live in
+ * `lib/record/kept.ts` and `lib/record/pending-share.ts`.
+ */
+export function KeptMoment({ moment, from }: KeptMomentProps) {
+  const t = useTranslations("record.capture")
+  const tKept = useTranslations("record.kept")
+  const tFlow = useTranslations("record.flow")
+  const tSharing = useTranslations("sharing")
+  const tErrors = useTranslations("moment.errors")
+  const router = useRouter()
+  const tellNotShared = useTellNotShared()
+  const { open: keyboardOpen } = useKeyboardOpen()
+  const { setMomentAudience } = useMoments()
+  const momentId = moment.id
+
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  const goneRef = useRef(false)
+  const leaveGone = () => {
+    goneRef.current = true
+    toast.error(tErrors("momentNotFound"))
+    if (mountedRef.current) router.replace("/path")
+  }
+
+  const fields = useKeptFields(moment, {
+    onGone: leaveGone,
+    onLost: () => toast.error(tKept("changesUnchecked")),
+  })
+
+  const pending = useSyncExternalStore(
+    pendingShares.subscribe,
+    () => pendingShares.get(momentId),
+    () => undefined,
+  )
+  // Only named people need the connections, to name them and to drop who is gone.
+  const connections = useConnections(pending?.sharing.level === "people")
+
+  const [sharingOpen, setSharingOpen] = useState(false)
+  const [peopleOpen, setPeopleOpen] = useState(false)
+  const [sharingBy, setSharingBy] = useState<"retry" | "show" | null>(null)
+  const [savingAgain, setSavingAgain] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+  /** Counts the presses a failure answered: each brings the failure into view. */
+  const [refused, setRefused] = useState(0)
+  // Two presses in the same tick come before the buttons lock: one runs.
+  const [shareOnce] = useState(() => singleFlight((job: () => Promise<void>) => job()))
+  const [moveOnce] = useState(() => singleFlight((job: () => Promise<void>) => job()))
+
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => headingRef.current?.focus({ preventScroll: true }), [])
+
+  // Shared since, from here or elsewhere: nothing is left to retry.
+  const shared = pending !== undefined && !showsPending(pending, moment)
+  useEffect(() => {
+    if (shared) pendingShares.clear(momentId)
+  }, [shared, momentId])
+
+  const noticeRef = useRef<HTMLDivElement>(null)
+  const failed = pending !== undefined || fields.failure !== null
+  useEffect(() => {
+    // Not while someone types: the bar's line says it over the keyboard.
+    if (failed && !keyboardOpen) noticeRef.current?.scrollIntoView({ block: "nearest" })
+  }, [failed, keyboardOpen, refused])
+
+  const share = (by: "retry" | "show", send: () => Promise<RetryOutcome>) =>
+    void shareOnce(async () => {
+      setSharingBy(by)
+      leaveTextField()
+      // They are shown what is on screen, never an older text.
+      if (!(await fields.flush())) {
+        if (!mountedRef.current && by === "show" && !goneRef.current) tellNotShared("refused")
+        setSharingBy(null)
+        setRefused((n) => n + 1)
+        return
+      }
+      const outcome = await send()
+      if (outcome.kind === "shared" && outcome.fewer) toast(tSharing("someoneGone"))
+      if (outcome.kind === "onlyMe") toast(tSharing("staysWithYou"))
+      if (outcome.kind === "gone") leaveGone()
+      if (!mountedRef.current) {
+        if (outcome.kind === "failed") tellNotShared(outcome.failure)
+        return
+      }
+      if (outcome.kind === "failed") {
+        // The people read again drop the one who is gone.
+        if (outcome.personGone) connections.reload()
+        setRefused((n) => n + 1)
+      }
+      // The pressed button is gone with its bar.
+      if (outcome.kind === "shared" && by === "show") headingRef.current?.focus({ preventScroll: true })
+      setSharingBy(null)
+    })
+
+  const retryShare = () => {
+    const known = connections.ready && !connections.loading && !connections.error
+    share("retry", () =>
+      retryPendingShare(momentId, {
+        knownIds: known ? connections.connections.map((c) => c.id) : null,
+        share: (sharing) => setMomentAudience(momentId, sharing),
+      }),
+    )
+  }
+
+  const show = (controls: SharingChoiceControls) =>
+    share("show", () => showMoment(momentId, controls.sharing, () => controls.save(momentId)))
+
+  const saveAgain = async () => {
+    setSavingAgain(true)
+    await fields.flush()
+    setSavingAgain(false)
+  }
+
+  /** Every way on: what was typed is saved first, or the page stays. */
+  const afterSaving = (move: () => void | Promise<void>) =>
+    void moveOnce(async () => {
+      leaveTextField()
+      const saved = await fields.flush()
+      // Left meanwhile: they are not pulled back.
+      if (!mountedRef.current) return
+      if (saved) return move()
+      setLeaving(false)
+      setRefused((n) => n + 1)
+    })
+
+  const done = () => {
+    setLeaving(true)
+    afterSaving(() => {
+      router.replace(doneHref(momentId, from))
+      // Held: the page is on its way out, and a second press adds nothing.
+      return new Promise<void>(() => {})
+    })
+  }
+
+  const pick = (door: KeptDoor) =>
+    afterSaving(() => {
+      if (door === "people") setPeopleOpen(true)
+      else router.push(completeHref(momentId, from))
+    })
+
+  const words = showsPending(pending, moment)
+    ? pendingWords(
+        pending,
+        faceNames(pending.sharing.connectionIds, connections.connections, tSharing("someone")),
+      )
+    : null
+  const shareNotice = words && <KeptNotice words={words} retrying={sharingBy !== null} onRetry={retryShare} />
+  const sharingRow = moment.sharing && (
+    <SharingRow sharing={moment.sharing} onOpen={() => afterSaving(() => setSharingOpen(true))} />
+  )
+  const peopleAndDoors = (
+    <>
+      {moment.soul_ids.length > 0 && <PeopleRow moment={moment} onOpen={() => pick("people")} />}
+      <KeptDoors doors={keptDoors(moment)} onPick={pick} />
+    </>
+  )
+  const doneButton = (
+    <Button variant="outline" onClick={done} className="h-11 rounded-full px-5 font-semibold">
+      {leaving && from === "camera" && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />}
+      {tFlow("done")}
+    </Button>
+  )
+  const sheets = (
+    <>
+      <SharingSheet moment={moment} open={sharingOpen} onOpenChange={setSharingOpen} />
+      {/* Keyed: a choice staged for one moment is never saved on another. */}
+      <PeopleSheet key={moment.id} moment={moment} open={peopleOpen} onOpenChange={setPeopleOpen} />
+    </>
+  )
+
+  if (from === "camera") {
+    const onlyMe = moment.sharing?.level === "secret"
+    const failure = fields.failure && tErrors(fields.failure)
+    return (
+      <section
+        aria-label={t("aria")}
+        // With no bar, the page ends above the bottom edge by itself.
+        className={cn(MOMENT_SCREEN, MOMENT_SCREEN_PINNED, !onlyMe && "pb-[calc(1rem+var(--safe-area-bottom))]")}
+      >
+        <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+          <h1 ref={headingRef} tabIndex={-1} className="col-start-2 text-lg font-semibold outline-none">
+            {tKept("photoTitle")}
+          </h1>
+          <div className="flex justify-end">{doneButton}</div>
+        </header>
+
+        <KeptFields
+          moment={moment}
+          fields={fields}
+          locked={sharingBy === "show"}
+          notice={
+            (failure || shareNotice) && (
+              <div ref={noticeRef} className="flex flex-col gap-2">
+                {failure && <RetryLine message={failure} retrying={savingAgain} onRetry={() => void saveAgain()} />}
+                {shareNotice}
+              </div>
+            )
+          }
+        >
+          {!onlyMe && sharingRow}
+          {peopleAndDoors}
+        </KeptFields>
+
+        {onlyMe && (
+          <ShowBar
+            moment={moment}
+            hasText={Boolean(fields.draft.name.trim() || fields.draft.description.trim())}
+            note={keyboardOpen && failure ? failure : undefined}
+            blocked={sharingBy === "retry"}
+            busy={sharingBy === "show"}
+            onShow={show}
+          />
+        )}
+        {sheets}
+      </section>
+    )
+  }
+
+  return (
+    <section aria-label={t("aria")} className="mx-auto flex w-full max-w-lg flex-col gap-4">
+      <h1 ref={headingRef} tabIndex={-1} className="sr-only">
+        {t("momentTitle")}
+      </h1>
+      <div className="flex justify-end">{doneButton}</div>
+
+      <KeptObject moment={moment} />
+
+      {/* In the row's place: after a lost answer it must not read "Only you". */}
+      {shareNotice ?? sharingRow}
+
+      {peopleAndDoors}
+      {sheets}
+    </section>
+  )
+}

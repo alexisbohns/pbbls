@@ -1276,7 +1276,9 @@
     "kept": {
       "more": "If you like",
       "peopleDetail": "Just for you, nobody is told",
-      "pebbleDetail": "A few questions, and your stone appears"
+      "pebbleDetail": "A few questions, and your stone appears",
+      "photoTitle": "Your photo",
+      "changesUnchecked": "We couldn't check that your last changes were saved. Look at the moment's page."
     },
     "capture": {
       "aria": "Keep a moment",

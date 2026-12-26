@@ -64,22 +64,23 @@ export type RetryOutcome =
   | { kind: "failed"; failure: ShareFailure; personGone: boolean }
 
 /**
- * One Retry. The store of pending shares is brought up to date here, so it
- * stays true when the page is left before the answer. `knownIds` is null while
- * the connections are not known.
+ * One `set_moment_audience`. The store of pending shares is brought up to date
+ * here, so it stays true when the page is left before the answer. `asked` is
+ * what a failure offers to try again, `sharing` what is sent: null when nobody
+ * is left.
  */
-export async function retryPendingShare(
+async function sendShare(
   momentId: string,
-  steps: { knownIds: readonly string[] | null; share: (sharing: MomentSharing) => Promise<void> },
+  asked: MomentSharing,
+  sharing: MomentSharing | null,
+  share: (sharing: MomentSharing) => Promise<void>,
 ): Promise<RetryOutcome> {
-  const pending = pendingShares.get(momentId)
-  if (!pending) return { kind: "none" }
-  const sharing = steps.knownIds ? shareWithout(pending.sharing, steps.knownIds) : pending.sharing
+  const lostBefore = pendingShares.get(momentId)?.failure === "unconfirmed"
   const errorKeys: ReturnType<typeof momentErrorKey>[] = []
   const outcome = await shareAgain(sharing?.level ?? "secret", async () => {
     if (!sharing) return
     try {
-      await steps.share(sharing)
+      await share(sharing)
     } catch (err) {
       errorKeys.push(momentErrorKey(err))
       throw err
@@ -90,9 +91,29 @@ export async function retryPendingShare(
     pendingShares.clear(momentId)
     if (outcome === "onlyMe") return { kind: "onlyMe" }
     if (outcome !== "shared") return { kind: "gone" }
-    return { kind: "shared", fewer: (sharing?.connectionIds.length ?? 0) < pending.sharing.connectionIds.length }
+    return { kind: "shared", fewer: (sharing?.connectionIds.length ?? 0) < asked.connectionIds.length }
   }
-  const failure = afterLostAnswer(pending.failure === "unconfirmed", outcome)
-  pendingShares.set(momentId, { sharing: pending.sharing, failure })
+  const failure = afterLostAnswer(lostBefore, outcome)
+  pendingShares.set(momentId, { sharing: asked, failure })
   return { kind: "failed", failure, personGone: key === "personGone" }
+}
+
+/** One Retry. `knownIds` is null while the connections are not known. */
+export async function retryPendingShare(
+  momentId: string,
+  steps: { knownIds: readonly string[] | null; share: (sharing: MomentSharing) => Promise<void> },
+): Promise<RetryOutcome> {
+  const pending = pendingShares.get(momentId)
+  if (!pending) return { kind: "none" }
+  const sharing = steps.knownIds ? shareWithout(pending.sharing, steps.knownIds) : pending.sharing
+  return sendShare(momentId, pending.sharing, sharing, steps.share)
+}
+
+/** The camera's Show: a moment already kept, shown for the first time. */
+export function showMoment(
+  momentId: string,
+  sharing: MomentSharing,
+  share: (sharing: MomentSharing) => Promise<void>,
+): Promise<RetryOutcome> {
+  return sendShare(momentId, sharing, sharing, share)
 }

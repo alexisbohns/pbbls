@@ -2,9 +2,9 @@
 
 import { Loader2 } from "lucide-react"
 import { useTranslations } from "next-intl"
+import { PhotoFrame } from "@/components/record/keep/PhotoFrame"
 import { Button } from "@/components/ui/button"
 import type { KeepPhoto } from "@/lib/record/keep-flow"
-import { cn } from "@/lib/utils"
 
 type KeepPhotoPreviewProps = {
   previewUrl: string
@@ -21,24 +21,13 @@ type KeepPhotoPreviewProps = {
 }
 
 /** The picked photo, its upload's progress, and what can be done about it. */
-export function KeepPhotoPreview({ previewUrl, photo, small, heightClass = "h-55", disabled, onRetry, onRemove, onReplace }: KeepPhotoPreviewProps) {
+export function KeepPhotoPreview({ previewUrl, photo, small, heightClass, disabled, onRetry, onRemove, onReplace }: KeepPhotoPreviewProps) {
   const t = useTranslations("record.flow.photo")
   const sending = photo === "picking" || photo === "uploading"
 
   return (
     <>
-      <div
-        className={cn(
-          "relative shrink-0 transition-[width,height] duration-200 motion-reduce:transition-none",
-          small ? "size-18" : ["w-full", heightClass],
-        )}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element -- object URL */}
-        <img
-          src={previewUrl}
-          alt={t("alt")}
-          className={cn("size-full object-cover", small ? "rounded-xl" : "rounded-2xl")}
-        />
+      <PhotoFrame src={previewUrl} alt={t("alt")} small={small} heightClass={heightClass}>
         {sending && (
           <span role="status" className="absolute inset-0 flex items-center justify-center">
             <span className="rounded-full bg-background/80 p-1.5">
@@ -47,7 +36,7 @@ export function KeepPhotoPreview({ previewUrl, photo, small, heightClass = "h-55
             <span className="sr-only">{t("uploading")}</span>
           </span>
         )}
-      </div>
+      </PhotoFrame>
       {(photo === "failed" || (photo === "uploaded" && onReplace)) && (
         <div className="order-last flex w-full justify-center gap-2">
           {photo === "failed" ? (
