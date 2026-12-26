@@ -14,7 +14,7 @@ The engine of the new stones, and the only place where a stone is described. Des
 | `npm run generate --workspace=@pbbls/stones` | writes the files each app keeps a copy of |
 | `npm run golden --workspace=@pbbls/stones` | writes `golden/stones.json` again, only when stones were meant to move |
 | `npm run golden:jsc --workspace=@pbbls/stones` | checks it in JavaScriptCore, as on iOS (Mac only) |
-| `npm run golden:pictures --workspace=@pbbls/stones -- <folder>` | draws the golden stones |
+| `npm run golden:pictures --workspace=@pbbls/stones -- <folder>` | draws the golden stones; add `signs` for the domains on every matter |
 | `npm run check --workspace=@pbbls/stones` | fails when a copy is stale (CI) |
 
 Never edit a copy in an app by hand: change it here, then `generate`.

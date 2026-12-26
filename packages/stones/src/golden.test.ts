@@ -13,7 +13,7 @@ describe("the golden set", () => {
   it("covers every material at every size of layout", () => {
     const seen = new Set(golden.stones.map(({ expect: { material, px } }) => `${material} ${px}`))
     for (const material of Object.keys(CONCEPTS)) for (const px of [44, 96, 240]) expect(seen).toContain(`${material} ${px}`)
-    expect(new Set(GOLDEN_INPUTS.map(({ sign }) => sign)).size).toBe(24)
+    expect(new Set(GOLDEN_INPUTS.map(({ sign }) => sign)).size).toBe(29)
   })
 
   it("has no sign below the floor", () => {

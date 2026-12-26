@@ -1,24 +1,14 @@
 /** The browser half of `render-golden.ts`: draws every golden stone, then all of them on one sheet. */
 import { CONCEPTS } from "../src/concepts"
-import { loadStoneFields } from "../src/fields"
-import { StoneRenderer } from "../src/renderer"
 import { stoneFor } from "../src/stone-for"
 import { DRAWINGS, GOLDEN_INPUTS } from "./golden-set"
+import { run, send } from "./page-kit"
 
 const DPR = 2
 const COLUMNS = 10
 const CELL = 220
 
-async function send(name: string, canvas: HTMLCanvasElement): Promise<void> {
-  const picture = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"))
-  if (!picture) throw new Error(`no picture for ${name}`)
-  await fetch(`/picture?file=${encodeURIComponent(name)}`, { method: "POST", body: picture })
-}
-
-async function draw(): Promise<void> {
-  if (!(await loadStoneFields())) throw new Error("the fields did not load")
-  const renderer = StoneRenderer.create({ maxBakes: 2 })
-  if (!renderer) throw new Error("no WebGL2")
+run(async (renderer) => {
   const sheet = document.createElement("canvas")
   sheet.width = COLUMNS * CELL
   sheet.height = Math.ceil(GOLDEN_INPUTS.length / COLUMNS) * CELL
@@ -39,9 +29,4 @@ async function draw(): Promise<void> {
     paper.drawImage(canvas, x + (CELL - side) / 2, y + (CELL - tall) / 2, side, tall)
   }
   await send("sheet.png", sheet)
-}
-
-draw().then(
-  () => fetch("/done", { method: "POST" }),
-  (error: unknown) => fetch(`/fail?why=${encodeURIComponent(String(error))}`, { method: "POST" }),
-)
+})

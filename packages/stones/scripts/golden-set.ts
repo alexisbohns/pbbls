@@ -24,6 +24,14 @@ const PEN = 6
 export const DRAWINGS: Readonly<Record<string, readonly GlyphStroke[]>> = {
   ...Object.fromEntries(Object.entries(signs).map(([name, paths]) => [name, paths.map((d) => ({ d, width: PEN }))])),
   ...drawings,
+  // Too long to be kept as files: more strokes than segments, and more points than are read.
+  rain: [
+    { d: "M0 0H200V200H0Z", width: PEN },
+    ...Array.from({ length: 900 }, (_, i) => ({ d: `M${7 * (i % 30)} ${7 * ((i / 30) | 0)}l${1 + (i % 4)} 4`, width: 1 })),
+  ],
+  endless: [{ d: `M0 0${Array.from({ length: 30000 }, (_, i) => `L${i % 200} ${(i * 7) % 173}`).join("")}`, width: PEN }],
+  // 200,000 letters end inside the last number, which must be left out: its point would be far off.
+  longwinded: [{ d: `M0 0L100.${"0".repeat(199999 - 31)} 0L100 100L0 100L50 160`, width: PEN }],
 }
 
 /** An id like the database's, always the same for the same number. */
@@ -104,6 +112,12 @@ const ROWS: readonly Row[] = [
   [0, 2, "wonder peace", "friends", 44],
   [-1, 2, "wonder", "dating", 96],
   [0, 3, "", "community", 44],
+  // What a drawing gives up when it is too much: points, discs, strokes, its end.
+  [1, 3, "fear", "hatched", 240],
+  [0, 2, "joy", "dotted", 96],
+  [-1, 2, "peace", "rain", 240],
+  [0, 3, "sadness", "endless", 96],
+  [0, 1, "pride", "longwinded", 44],
 ]
 
 export const GOLDEN_INPUTS: readonly GoldenInput[] = ROWS.map(([positiveness, intensity, families, sign, displayed], i) => ({

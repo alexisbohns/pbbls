@@ -4,6 +4,7 @@
  *
  *   CHROME=/path/to/chrome npm run golden:pictures --workspace=@pbbls/stones -- <folder>
  *
+ * Add `signs` after the folder for the contact sheets: the eighteen domains on the nine materials.
  * Without CHROME, open the printed address in a browser with WebGL2.
  */
 import { spawn, type ChildProcess } from "node:child_process"
@@ -18,9 +19,10 @@ const here = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 const folder = process.argv[2]
 if (!folder) throw new Error("name the folder to write the pictures in")
 const out = resolve(folder)
+const page = process.argv[3] === "signs" ? "./signs-page.ts" : "./golden-page.ts"
 mkdirSync(out, { recursive: true })
 
-const bundle = await esbuild.build({ entryPoints: [here("./golden-page.ts")], bundle: true, write: false, format: "esm", logLevel: "error" })
+const bundle = await esbuild.build({ entryPoints: [here(page)], bundle: true, write: false, format: "esm", logLevel: "error" })
 const script = bundle.outputFiles[0].text
 const profile = mkdtempSync(join(tmpdir(), "golden-pictures-"))
 let browser: ChildProcess | null = null
