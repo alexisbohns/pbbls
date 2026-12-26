@@ -389,7 +389,8 @@ const LIGHT = `vec3 light(Surf s){
  leafCut4(c,s,potch(.34,.28));
  {float u=s.g.x/uGw;float band=smoothstep(2.3,1.5,u)*smoothstep(.85,1.15,u)*(1.-tiny)*face;c*=1.-band*(smoothstep(.35,.70,noise(p*46.+uSeed))*.50+.10);}\n vec3 pol=c;skin(pol,s);c=mix(c,pol,face);
  // the polish: the cool room, in a broken band along the lamp side of the face
- float room=exp(-sq((f-.075)/.022))*sat(lit*1.5-.3)*smoothstep(.38,.72,noise(p*4.5+uSeed+6.))*(.75+.5*noise(p*40.));
+ // (f stops at .1, so without the last step a quarter of the band would lie over the whole face, in grey smears)
+ float room=exp(-sq((f-.075)/.022))*smoothstep(.0995,.090,f)*sat(lit*1.5-.3)*smoothstep(.38,.72,noise(p*4.5+uSeed+6.))*(.75+.5*noise(p*40.));
  c+=vec3(.52,.62,.82)*room*face*(.06+.05*cos(dot(uTilt,vec2(2.6,2.0))))*mix(1.,.8,uNight)*(1.-tiny)*smoothstep(uGw,uGw*2.5,s.g.x);
  // the outline against paper and night
  vec3 R_=reflect(-s.v,N),Rl=R_*tiltM();float Fr=fres(N.z,.05);
