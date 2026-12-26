@@ -76,6 +76,9 @@ Parts 1 and 5 touch nothing the others need. Parts 2 → 3 → 4 go in a row.
    - Where workers have no WebGL there is no light, only the picture: building a matter on the page freezes it.
    - The edit preview keeps the second emotion, as `complete_pebble` does, unless it becomes the main one.
 4. Remove the old stones.
+   - Built 2026-12-27 (#1887): `LitStone`, `PebbleVisual` and its frame, the client render engine, the carvings with their generator, and the nine `public/pebbles` files are gone. `lib/engine/seed.ts` stays, for the achievements.
+   - Kept on purpose (N11): the engraved seals (`StoneSeal`), the Path's rings, dip and glint, the grey outline, the valence figures. `StoneSprite` holds only what these draw from.
+   - The glyph safety gate (#829) moved to `lib/stones/glyph-xss.test.ts`. It now covers the two places that still write a glyph's strokes into the page: the seals, and the silhouette of a stone that cannot be drawn.
 
 The second emotion's question (N8) belongs to Part 6 of the creation flows plan (`2026-12-24-web-moment-to-pebble-flows.md`, Tasks 10 to 12). It is not built yet: amend that plan before it starts.
 

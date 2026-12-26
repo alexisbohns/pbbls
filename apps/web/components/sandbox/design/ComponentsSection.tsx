@@ -11,7 +11,6 @@ import { EmptyState } from "@/components/layout/EmptyState"
 import { PebbleCard } from "@/components/path/PebbleCard"
 import { PathEmptyState } from "@/components/path/PathEmptyState"
 import { GamificationBlock } from "@/components/path/GamificationBlock"
-import { PebbleVisual } from "@/components/pebble/PebbleVisual"
 import { IntensityDots, PositivenessIndicator } from "@/components/pebble/PebbleIndicators"
 import { SoulCard } from "@/components/souls/SoulCard"
 import { SoulsEmptyState } from "@/components/souls/SoulsEmptyState"
@@ -27,7 +26,7 @@ import { SettingsGroup } from "@/components/settings/SettingsGroup"
 import { SettingsRow } from "@/components/settings/SettingsRow"
 import { EMOTIONS } from "@/lib/config/emotions"
 import { useCollections } from "@/lib/data/useCollections"
-import { isCompleted, stoneLookOf } from "@/lib/data/moment-row"
+import { isCompleted } from "@/lib/data/moment-row"
 import { soulMomentCounts } from "@/lib/data/moment-lists"
 import { useMoments } from "@/lib/data/useMoments"
 import { DESIGN_ASSIDUITY, DESIGN_PROFILE, DESIGN_RIPPLE } from "@/lib/seed/design-fixtures"
@@ -102,14 +101,6 @@ export function ComponentsSection() {
           dialogTitle="Karma"
           dialogDescription="Earned by recording and caring for pebbles."
         />
-      </Specimen>
-
-      <Specimen id="pebble-visual">
-        {completed.slice(0, 4).map((moment) => (
-          <div key={moment.id} className="size-24">
-            <PebbleVisual look={stoneLookOf(moment)} />
-          </div>
-        ))}
       </Specimen>
 
       <StonePictureSpecimen />

@@ -973,26 +973,6 @@
   }
 }
 
-.pbbls-visual {
-  @apply h-full;
-  color: var(--pebble-stroke-light);
-}
-
-.dark .pbbls-visual {
-  color: var(--pebble-stroke-dark);
-}
-
-/* The glyph layer of PebbleArtwork: fluid-fit over the body, aspect ratio kept
- * through the default `preserveAspectRatio` (`xMidYMid meet`), so both layers
- * share one viewBox box at every size. */
-.pbbls-visual > svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-
-
 .prose {
   @apply flex flex-col gap-4;
 

@@ -2,13 +2,10 @@ import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 
-import { PebbleArtwork } from "@/components/pebble/PebbleArtwork"
-import { PebbleGlyphStrokes } from "@/components/pebble/PebbleGlyphStrokes"
+import { StoneGlyph } from "@/components/pebble/stone/StoneGlyph"
+import { StoneSilhouette } from "@/components/stones/StoneSilhouette"
 import { pebbleGlyphFromRow } from "@/lib/data/pebble-row"
 import type { MarkStroke } from "@/lib/types"
-import { placeGlyph } from "./glyph"
-import { renderPebble } from "./render"
-import { toPebbleParams } from "./params"
 
 /**
  * The #829 stored-XSS gate, restored on web (#1049).
@@ -41,23 +38,30 @@ const HOSTILE: string[] = [
 
 const HONEST: MarkStroke = { d: "M 20 100 L 180 100", width: 6 }
 
-const PLACEMENT = placeGlyph("0 0 200 200", { x: 16, y: 88, width: 160, height: 160 })!
-
-/** Every element the glyph layer and the template body may emit. */
+/** Every element a drawn glyph and the shape under it may emit. */
 const ALLOWED_TAG = /^<\/?(div|svg|g|path)[\s/>]/
 
-function strokesMarkup(strokes: MarkStroke[]): string {
-  return renderToStaticMarkup(
-    createElement("svg", null, createElement(PebbleGlyphStrokes, { strokes, placement: PLACEMENT })),
-  )
-}
+type Drawn = { markup: string; /** Paths that are not the glyph's. */ others: number }
 
-function artworkMarkup(strokes: MarkStroke[]): string {
-  const body = renderPebble(toPebbleParams({ intensity: 2, positiveness: 0, happened_at: "2026-10-01T10:00:00Z" }))
-  return renderToStaticMarkup(
-    createElement(PebbleArtwork, { body, glyph: { strokes, viewBox: "0 0 200 200" }, "aria-hidden": true }),
-  )
-}
+/** Where a glyph's strokes reach the page as markup: the seals, and a stone that cannot be drawn. */
+const SURFACES: [string, (strokes: MarkStroke[]) => Drawn][] = [
+  [
+    "a seal's glyph",
+    (strokes) => ({
+      markup: renderToStaticMarkup(createElement("svg", null, createElement(StoneGlyph, { strokes, wobbleSide: 200 }))),
+      others: 0,
+    }),
+  ],
+  [
+    "a signed silhouette",
+    (strokes) => ({
+      markup: renderToStaticMarkup(
+        createElement(StoneSilhouette, { inputs: { positiveness: 0, intensity: 2, families: ["joy"], strokes }, signed: true }),
+      ),
+      others: 1,
+    }),
+  ],
+]
 
 function assertInert(markup: string, label: string): void {
   expect(markup, label).not.toMatch(/<script/i)
@@ -71,37 +75,26 @@ function assertInert(markup: string, label: string): void {
   expect((markup.match(/"/g) ?? []).length % 2, `${label}: unbalanced quotes`).toBe(0)
 }
 
-describe("glyph strokes renderer (#829 gate)", () => {
+describe.each(SURFACES)("glyph strokes in %s (#829 gate)", (_, draw) => {
   it("draws exactly one <path> per stroke, hostile or not", () => {
     for (const d of HOSTILE) {
-      const markup = strokesMarkup([HONEST, { d, width: 6 }])
+      const { markup, others } = draw([HONEST, { d, width: 6 }])
       assertInert(markup, d)
-      expect(markup.match(/<path\b/g), d).toHaveLength(2)
+      expect(markup.match(/<path\b/g), d).toHaveLength(2 + others)
     }
   })
 
   it("draws a glyph whose every stroke is hostile as inert paths", () => {
-    const strokes = HOSTILE.map((d) => ({ d, width: 6 }))
-    const markup = strokesMarkup(strokes)
+    const { markup, others } = draw(HOSTILE.map((d) => ({ d, width: 6 })))
     assertInert(markup, "all hostile")
-    expect(markup.match(/<path\b/g)).toHaveLength(HOSTILE.length)
+    expect(markup.match(/<path\b/g)).toHaveLength(HOSTILE.length + others)
   })
 
-  it("never reads the stored width, so a hostile one cannot reach an attribute", () => {
+  it("never lets a hostile stored width reach an attribute", () => {
     const hostileWidth = '3" onload="alert(1)' as unknown as number
-    const markup = strokesMarkup([{ d: HONEST.d, width: hostileWidth }])
+    const { markup } = draw([{ d: HONEST.d, width: hostileWidth }])
     assertInert(markup, "hostile width")
     expect(markup).not.toContain("onload")
-  })
-
-  it("keeps the glyph out of the injected template body", () => {
-    for (const d of HOSTILE) {
-      const markup = artworkMarkup([HONEST, { d, width: 6 }])
-      assertInert(markup, `artwork(${d})`)
-      // The template body has its own paths; the glyph layer adds exactly two.
-      const layer = markup.slice(markup.lastIndexOf("<svg"))
-      expect(layer.match(/<path\b/g), d).toHaveLength(2)
-    }
   })
 
   it("reads a glyph embed from the wire without trusting its d, and drops a malformed one", () => {
@@ -112,23 +105,7 @@ describe("glyph strokes renderer (#829 gate)", () => {
       strokes: [HONEST, { d: BREAKOUT, width: 6 }],
     })
     expect(glyph?.strokes).toHaveLength(2)
-    assertInert(strokesMarkup(glyph!.strokes), "from row")
+    assertInert(draw(glyph!.strokes).markup, "from row")
     expect(pebbleGlyphFromRow({ id: "g", view_box: "0 0 200 200", strokes: [{ d: BREAKOUT }] })).toBeNull()
-  })
-})
-
-describe("placeGlyph", () => {
-  it("fits a square glyph into the zone and keeps the outline weight", () => {
-    const placement = placeGlyph("0 0 200 200", { x: 16, y: 88, width: 160, height: 160 })
-    expect(placement).toEqual({
-      transform: "translate(16 88) scale(0.8)",
-      scale: 0.8,
-      strokeWidth: 7.5,
-    })
-  })
-
-  it("refuses an unreadable viewBox rather than drawing at a guess", () => {
-    expect(placeGlyph("nonsense", { x: 0, y: 0, width: 10, height: 10 })).toBeNull()
-    expect(placeGlyph("0 0 0 200", { x: 0, y: 0, width: 10, height: 10 })).toBeNull()
   })
 })

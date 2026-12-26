@@ -5,7 +5,6 @@ import type {
   MomentPebble,
   PebbleCard,
   Positiveness,
-  StoneLook,
 } from "@/lib/types"
 import { momentSharingFromRow } from "@/lib/data/moment-sharing"
 import { pebbleCover, pebbleGlyphFromRow, snapOriginalPath, sortedSnaps } from "@/lib/data/pebble-row"
@@ -121,27 +120,6 @@ export function momentFromViewRow(
 
 export function isCompleted(m: Moment): m is CompletedMoment {
   return m.pebble !== null
-}
-
-/**
- * The look a moment's stone is drawn from, or null for a bare moment (the
- * blank stone, R4). The fossil reads the PEBBLE's `created_at`, as the flat
- * pebble did: the record date is when it was made a pebble.
- */
-export function stoneLookOf(m: CompletedMoment): StoneLook
-export function stoneLookOf(m: Moment): StoneLook | null
-export function stoneLookOf(m: Moment): StoneLook | null {
-  const p = m.pebble
-  if (!p) return null
-  return {
-    intensity: p.intensity,
-    positiveness: p.positiveness,
-    emotion_id: p.emotion_id,
-    glyph: p.glyph,
-    happened_at: m.happened_at,
-    created_at: p.created_at,
-    name: m.name,
-  }
 }
 
 /** The name to show: trimmed, and null when blank (the caller says "Untitled"). */

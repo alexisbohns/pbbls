@@ -22,7 +22,7 @@ type BlankStoneProps = {
  */
 export function BlankStone({ className }: BlankStoneProps) {
   const t = useTranslations("moment")
-  // Fit the silhouette's ratio inside the caller's box, as PebbleFramed does.
+  // Fit the silhouette's ratio inside the caller's box.
   const ar = outlineAspectRatio("medium")
   const fit: CSSProperties = ar <= 1 ? { height: "100%", aspectRatio: ar } : { width: "100%", aspectRatio: ar }
 
