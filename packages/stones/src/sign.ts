@@ -47,9 +47,16 @@ const FLATNESS = 0.1
 const SHORT = 16
 /** Radius of an engraved dot. */
 const DOT = 5
-/** Points read from one drawing at most, so that a broken one cannot freeze an app. */
-const MAX_POINTS = 40000
+/** Letters and points read from one drawing at most, so that a broken one cannot freeze an app. The rest is left out. */
+const MAX_LETTERS = 200000
+const MAX_POINTS = 20000
 const LARGEST = 1e6
+/** Dots that keep their disc in a drawing that has to be thinned. */
+const MAX_DISCS = 12
+/** Segments kept for curves and corners when strokes have to go. */
+const ROOM_FOR_SHAPES = 100
+/** Above this, a drawing skips the first pass, whose time grows with the square of the points. */
+const MAX_FIRST_PASS = 3000
 
 const length2 = (x: number, y: number) => x * x + y * y
 const distance = (a: Pair, b: Pair) => Math.sqrt(length2(a[0] - b[0], a[1] - b[1]))
@@ -61,6 +68,13 @@ function lengthOf(stroke: Polyline): number {
 }
 
 // ── Reading path data ──
+
+/** A stroke as it is read: `cut` when its end was left out. */
+interface Written {
+  d: string
+  width: number
+  cut: boolean
+}
 
 type Curve = readonly [Pair, Pair, Pair]
 interface Arc {
@@ -111,8 +125,10 @@ function tokens(d: string): string[] {
 }
 
 /** The strokes of one path. What follows a mistake is left out, as a browser does. */
-function readPath(d: string, width: number): Path[] {
+function readPath({ d, width, cut }: Written): Path[] {
   const list = tokens(d)
+  // The last number may have been cut in two.
+  if (cut) list.pop()
   const paths: Path[] = []
   let path: Path | null = null
   let at: Pair = [0, 0]
@@ -232,7 +248,10 @@ function pushCurve(out: Pair[], from: Pair, [a, b, to]: Curve, flatness: number)
 function pushArc(out: Pair[], from: Pair, { rx, ry, cos, sin, large, sweep, to }: Arc, flatness: number): void {
   const hx = (from[0] - to[0]) / 2
   const hy = (from[1] - to[1]) / 2
-  if (rx === 0 || ry === 0 || (hx === 0 && hy === 0)) {
+  const chord = Math.sqrt(length2(hx, hy))
+  const widest = Math.max(rx, ry)
+  // No arc to see, or one whose numbers would overflow: a line, as for a radius of 0.
+  if (Math.min(rx, ry) <= widest * 1e-6 || widest <= chord * 1e-6 || chord <= widest * 1e-9) {
     out.push(to)
     return
   }
@@ -276,16 +295,16 @@ function pushArc(out: Pair[], from: Pair, { rx, ry, cos, sin, large, sweep, to }
   out.push(to)
 }
 
-function flattenPath({ from, pieces }: Path, flatness: number): Pair[] {
+function flattenPath({ from, pieces }: Path, flatness: number, most: number): Pair[] {
   const out: Pair[] = [from]
   for (const piece of pieces) {
     const last = out[out.length - 1]
     if ("curve" in piece) pushCurve(out, last, piece.curve, flatness)
     else if ("arc" in piece) pushArc(out, last, piece.arc, flatness)
     else out.push(piece.to)
-    if (out.length > MAX_POINTS) break
+    if (out.length >= most) break
   }
-  return out
+  return out.slice(0, most)
 }
 
 /** Left, top, right, bottom. */
@@ -341,24 +360,119 @@ function simplify(stroke: Polyline, tolerance: number): Pair[] {
   return stroke.filter((_, i) => keep[i])
 }
 
-const segmentsOf = (strokes: readonly Polyline[]) => strokes.reduce((sum, stroke) => sum + Math.max(0, stroke.length - 1), 0)
+const segmentsOf = (strokes: readonly Polyline[]) => strokes.reduce((sum, stroke) => sum + stroke.length - 1, 0)
 
-/** Too many segments: every stroke gets a little coarser, together, until they fit. Nothing is cut off. */
-function fit(strokes: readonly Polyline[]): readonly Polyline[] {
-  let out = strokes
-  for (let tolerance = FLATNESS; segmentsOf(out) > MAX_SEGMENTS && tolerance < SIGN_SIDE / 8; tolerance *= 1.25) {
-    out = strokes.map((stroke) => simplify(stroke, tolerance))
+/** The segments a stroke keeps at least: a closed one stays a triangle, an open one keeps a bend. */
+function leastOf(stroke: Polyline): number {
+  const last = stroke[stroke.length - 1]
+  const closed = stroke[0][0] === last[0] && stroke[0][1] === last[1]
+  return Math.min(closed ? 3 : 2, stroke.length - 1)
+}
+
+/**
+ * More strokes than there is room for, even at their simplest: those clearly
+ * longer than the rest stay, those clearly shorter go, and the others are
+ * thinned evenly in the order they were drawn, so that they still cover the same
+ * place. Gives the indices that stay.
+ */
+function thinStrokes(strokes: readonly Polyline[], room: number): number[] {
+  const all = strokes.map((stroke, i) => ({ i, long: lengthOf(stroke), least: leastOf(stroke) }))
+  let sum = 0
+  const first = [...all].sort((a, b) => b.long - a.long || a.i - b.i).find(({ least }) => (sum += least) > room)
+  if (!first) return all.map(({ i }) => i)
+  let left = room
+  let total = 0
+  for (const { long, least } of all) {
+    if (long > first.long * 2) left -= least
+    else if (long * 2 >= first.long) total += least
   }
-  if (segmentsOf(out) <= MAX_SEGMENTS) return out
-  // More strokes than segments: the longest stay, in the order they were drawn.
-  const kept = new Set(
-    out
-      .map((stroke, i) => ({ i, long: lengthOf(stroke) }))
-      .sort((a, b) => b.long - a.long || a.i - b.i)
-      .slice(0, Math.floor(MAX_SEGMENTS / 2))
-      .map(({ i }) => i),
-  )
-  return out.filter((_, i) => kept.has(i)).map((stroke) => (stroke.length > 3 ? [stroke[0], stroke[stroke.length >> 1], stroke[stroke.length - 1]] : stroke))
+  let offered = 0
+  let taken = 0
+  return all
+    .filter(({ long, least }) => {
+      if (long > first.long * 2) return true
+      if (long * 2 < first.long) return false
+      offered += least
+      if ((taken + least) * total > left * offered) return false
+      taken += least
+      return true
+    })
+    .map(({ i }) => i)
+}
+
+/**
+ * Visvalingam and Whyatt: takes out, one at a time over the whole drawing, the
+ * point that changes it least, the one whose triangle with its two neighbours is
+ * the smallest. So a dense patch gives its points up, and a simple stroke keeps
+ * its corners. The first drawn goes first when two are equal.
+ */
+function thinPoints(strokes: readonly Polyline[], limit: number): readonly Polyline[] {
+  let extra = segmentsOf(strokes) - limit
+  if (extra <= 0) return strokes
+  const points = strokes.flat()
+  const before = points.map((_, i) => i - 1)
+  const after = points.map((_, i) => i + 1)
+  const area = points.map(() => Infinity)
+  const gone = points.map(() => false)
+  const owner: number[] = []
+  const spare = strokes.map((stroke) => stroke.length - 1 - leastOf(stroke))
+  strokes.forEach((stroke, k) => stroke.forEach(() => owner.push(k)))
+  const inside = (i: number) => owner[before[i]] === owner[i] && owner[after[i]] === owner[i]
+  const areaOf = (i: number) => {
+    const [ax, ay] = points[before[i]]
+    const [bx, by] = points[i]
+    const [cx, cy] = points[after[i]]
+    return Math.abs((bx - ax) * (cy - ay) - (cx - ax) * (by - ay))
+  }
+
+  // A heap of (area, point). A point whose area changed is put in again; its old entry is then passed over.
+  const heap: Array<readonly [number, number]> = []
+  const earlier = (a: readonly [number, number], b: readonly [number, number]) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1])
+  const put = (i: number) => {
+    area[i] = areaOf(i)
+    const entry = [area[i], i] as const
+    let at = heap.length
+    heap.push(entry)
+    while (at > 0) {
+      const up = (at - 1) >> 1
+      if (!earlier(entry, heap[up])) break
+      heap[at] = heap[up]
+      at = up
+    }
+    heap[at] = entry
+  }
+  const take = () => {
+    const top = heap[0]
+    const entry = heap.pop()
+    if (!entry || !heap.length) return top
+    let at = 0
+    for (let next = 1; next < heap.length; next = 2 * at + 1) {
+      if (next + 1 < heap.length && earlier(heap[next + 1], heap[next])) next++
+      if (!earlier(heap[next], entry)) break
+      heap[at] = heap[next]
+      at = next
+    }
+    heap[at] = entry
+    return top
+  }
+
+  points.forEach((_, i) => {
+    if (inside(i)) put(i)
+  })
+  while (extra > 0 && heap.length) {
+    const [size, i] = take()
+    if (gone[i] || size !== area[i] || spare[owner[i]] === 0) continue
+    gone[i] = true
+    spare[owner[i]]--
+    extra--
+    const [a, b] = [before[i], after[i]]
+    after[a] = b
+    before[b] = a
+    if (inside(a)) put(a)
+    if (inside(b)) put(b)
+  }
+  let at = 0
+  return strokes.map((stroke) => stroke.filter(() => !gone[at++]))
 }
 
 /** A dot is a small filled disc: its middle and its rim, one stroke. */
@@ -440,13 +554,25 @@ function measure(strokes: readonly Polyline[], short: number, lines = strokes): 
   }
 }
 
-function read(strokes: readonly GlyphStroke[]): Sign | null {
-  const paths: Path[] = []
+/** What is read of a drawing. */
+function written(strokes: readonly GlyphStroke[]): Written[] {
+  const out: Written[] = []
+  let left = MAX_LETTERS
   for (const stroke of strokes) {
+    if (left <= 0) break
+    // Each stroke counts for one more, so that a list of empty ones ends too.
+    left--
     if (typeof stroke?.d !== "string") continue
-    const { width } = stroke
-    paths.push(...readPath(stroke.d, typeof width === "number" && width > 0 && width <= LARGEST ? width : PEN))
+    const { d, width } = stroke
+    const known = typeof width === "number" && width > 0 && width <= LARGEST
+    out.push({ d: d.slice(0, left), width: known ? width : PEN, cut: d.length > left })
+    left -= d.length
   }
+  return out
+}
+
+function read(strokes: readonly Written[]): Sign | null {
+  const paths: Path[] = strokes.flatMap(readPath)
   if (!paths.length) return null
 
   // The drawing's own size first, handles included: how fine to cut depends on it.
@@ -454,21 +580,22 @@ function read(strokes: readonly GlyphStroke[]): Sign | null {
     paths.map(({ from, pieces }) => [from, ...pieces.flatMap((p) => ("curve" in p ? p.curve : "arc" in p ? [p.arc.to] : [p.to]))]),
   )
   const flatness = Math.max(rough, 1e-3) * (FLATNESS / SIGN_SIDE)
-  let points = 0
+  let left = MAX_POINTS
+  let pen = 0
   const drawn: Array<{ stroke: Pair[]; width: number }> = []
   for (const path of paths) {
-    const stroke = flattenPath(path, flatness)
-    points += stroke.length
-    if (points > MAX_POINTS) break
+    if (left < 2) break
+    const stroke = flattenPath(path, flatness, left)
+    left -= stroke.length
+    pen = Math.max(pen, path.width)
     drawn.push({ stroke, width: path.width })
   }
-  if (!drawn.length) return null
 
   // Every sign is brought to one size, so that nothing depends on the box it was drawn in.
   const [x0, y0, x1, y1] = boxOf(drawn.map(({ stroke }) => stroke))
   const side = Math.max(x1 - x0, y1 - y0)
   // No larger than the pen that drew it: the whole drawing is one dot.
-  if (side <= Math.max(...drawn.map(({ width }) => width))) {
+  if (side <= Math.max(pen, 1e-6)) {
     const dot = measure([disc([0, 0])], SHORT, [])
     // As large as in a drawing, where its rim and its middle still meet: a larger one would be a ring.
     return { ...dot, half: SIGN_SIDE / 2.2, density: 0 }
@@ -477,7 +604,7 @@ function read(strokes: readonly GlyphStroke[]): Sign | null {
   const round = (value: number) => Math.floor(value * 10000 + 0.5) / 10000
   const place = ([x, y]: Pair): Pair => [round((x - x0) * scale), round((y - y0) * scale)]
 
-  const lines: Polyline[] = []
+  let lines: Polyline[] = []
   /** Index in `lines` of the strokes that are only a touch of the pen. */
   const dots = new Set<number>()
   for (const { stroke, width } of drawn) {
@@ -497,18 +624,31 @@ function read(strokes: readonly GlyphStroke[]): Sign | null {
     }
     lines.push(placed)
   }
-  const fitted = fit(lines)
-  // With too many dots for their discs, each stays a point: a dent as wide as the groove.
-  const roomy = fitted.length === lines.length && segmentsOf(fitted) + dots.size * 12 <= MAX_SEGMENTS
-  return measure(roomy ? fitted.map((line, i) => (dots.has(i) ? disc(line[0]) : line)) : fitted, SHORT, fitted)
+  // A few dots keep their discs even in a dense drawing. With many of them in one, each stays a point: a dent as wide as the groove.
+  let count = segmentsOf(lines)
+  // First, the points that nobody can see. Most drawings then fit.
+  if (count > MAX_SEGMENTS && count <= MAX_FIRST_PASS) lines = lines.map((line) => simplify(line, FLATNESS))
+  count = segmentsOf(lines)
+  const discs = count + dots.size * 12 <= MAX_SEGMENTS || dots.size <= MAX_DISCS
+  const limit = MAX_SEGMENTS - (discs ? dots.size * 12 : 0)
+  if (count <= limit) return finish(lines, discs ? dots : new Set())
+  const stay = thinStrokes(lines, limit - ROOM_FOR_SHAPES)
+  const kept = new Set(discs ? stay.flatMap((i, k) => (dots.has(i) ? [k] : [])) : [])
+  return finish(thinPoints(stay.map((i) => lines[i]), limit), kept)
+}
+
+/** The strokes at `dots` are engraved as discs. */
+function finish(lines: readonly Polyline[], dots: ReadonlySet<number>): Sign {
+  return measure(dots.size ? lines.map((line, i) => (dots.has(i) ? disc(line[0]) : line)) : lines, SHORT, lines)
 }
 
 const drawings = new Map<string, { sign: Sign | null }>()
 
 /** The sign of a drawing, or null when there is nothing in it to engrave. Never throws. */
 export function signFrom(strokes: readonly GlyphStroke[] | null | undefined): Sign | null {
-  if (!strokes?.length) return null
-  return remember(drawings, JSON.stringify(strokes), 64, () => ({ sign: read(strokes) })).sign
+  if (!Array.isArray(strokes)) return null
+  const all = written(strokes)
+  return remember(drawings, JSON.stringify(all), 64, () => ({ sign: read(all) })).sign
 }
 
 const named = new Map<GlyphName, Sign>()

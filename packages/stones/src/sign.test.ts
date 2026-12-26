@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest"
 import drawings from "../golden/drawings.json"
 import signs from "../golden/signs.json"
-import { MAX_SEGMENTS, SIGN_SIDE, namedSign, signFrom, signSegments, type Sign } from "./sign"
+import { MAX_SEGMENTS, SIGN_SIDE, namedSign, signFrom, signSegments, type GlyphStroke, type Polyline, type Sign } from "./sign"
 
 const one = (d: string, width = 6) => signFrom([{ d, width }])
 const segments = (sign: Sign | null) => (sign ? signSegments(sign).segments.length / 4 : 0)
 const reach = (sign: Sign | null) => (sign ? Math.max(sign.width, sign.height) : 0)
+
+const extent = (stroke: Polyline) => {
+  const xs = stroke.map(([x]) => x)
+  const ys = stroke.map(([, y]) => y)
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
+}
 
 describe("reading a drawing", () => {
   it("reads the same shape however it is written", () => {
@@ -62,6 +68,94 @@ describe("fitting the shader", () => {
       expect(segments(signFrom(paths.map((d) => ({ d, width: 6 })))), name).toBeLessThan(MAX_SEGMENTS)
     }
     expect(Object.keys(signs)).toHaveLength(18)
+  })
+})
+
+/** Lines up and down, `n` points from left to right. */
+const zigzag = (n: number, tall: number) => `M0 0${Array.from({ length: n }, (_, i) => `L${((i * 160) / n).toFixed(3)} ${(i & 1) * tall}`).join("")}`
+
+describe("sharing the segments", () => {
+  it("takes them from what is dense, and leaves a simple stroke whole", () => {
+    const sign = signFrom([
+      { d: "M0 0H160V160H0Z", width: 6 },
+      { d: zigzag(1000, 60), width: 6 },
+      { d: "M40 120L90 150L140 120", width: 6 },
+    ])
+    expect(sign?.strokes[0]).toEqual([[0, 0], [160, 0], [160, 160], [0, 160], [0, 0]])
+    expect(sign?.strokes[2]).toEqual([[40, 120], [90, 150], [140, 120]])
+    const [, y0, , y1] = extent(sign?.strokes[1] ?? [])
+    expect([y0, y1]).toEqual([0, 60])
+    expect(segments(sign)).toBe(MAX_SEGMENTS)
+  })
+
+  it("thins many equal strokes alike", () => {
+    const many = signFrom(Array.from({ length: 150 }, (_, i) => ({ d: `M${i} 0l1 60l1 -60l1 60l1 -60l1 60`, width: 1 })))
+    expect(many?.strokes).toHaveLength(150)
+    expect(segments(many)).toBe(MAX_SEGMENTS)
+    for (const stroke of many?.strokes ?? []) expect(stroke.length).toBeGreaterThan(2)
+  })
+
+  it("keeps the drawing's extent when there are more strokes than segments", () => {
+    const frame = { d: "M0 0H200V200H0Z", width: 1 }
+    const rain = Array.from({ length: 2000 }, (_, i) => ({ d: `M${4 * (i % 50)} ${5 * ((i / 50) | 0)}l1 3`, width: 1 }))
+    const sign = signFrom([frame, ...rain])
+    expect(sign?.strokes[0]).toHaveLength(5)
+    expect(segments(sign)).toBeGreaterThan(MAX_SEGMENTS * 0.8)
+    // The rain is thinner, and still falls everywhere.
+    const alone = signFrom(rain)
+    const quarters = [0, 0, 0, 0]
+    for (const [[x, y]] of alone?.strokes ?? []) quarters[(x > 80 ? 1 : 0) + (y > 80 ? 2 : 0)]++
+    for (const count of quarters) expect(count).toBeGreaterThan(100)
+  })
+
+  it("keeps the dots of a dense drawing round", () => {
+    const sign = signFrom([{ d: zigzag(1000, 60), width: 6 }, { d: "M80 100l0 0", width: 6 }])
+    expect(sign?.strokes[1]).toHaveLength(14)
+    expect(segments(sign)).toBe(MAX_SEGMENTS)
+  })
+})
+
+describe("anything at all", () => {
+  const giant: Record<string, GlyphStroke[]> = {
+    "many paths in one": [{ d: "M0 0L9 9".repeat(130000) }],
+    "5,000 points": [{ d: zigzag(5000, 100) }],
+    "40,000 points": [{ d: zigzag(40000, 100) }],
+    "a million points": [{ d: zigzag(1e6, 100) }],
+    "curves": [{ d: `M0 0${"C0 900 900 0 900 900S0 0 0 0".repeat(20000)}` }],
+    "arcs": [{ d: `M0 0${"a50 20 30 1 1 9 9".repeat(20000)}` }],
+    "digits": [{ d: `M0 0L${"1".repeat(1e6)} 5` }],
+    "many strokes": Array.from({ length: 200000 }, (_, i) => ({ d: `M${i % 100} ${i % 77}l5 5` })),
+  }
+
+  it.each(Object.entries(giant))("is read at once: %s", (_, strokes) => {
+    signFrom([{ d: zigzag(900, 9) }])
+    const start = performance.now()
+    const sign = signFrom(strokes)
+    // Some 20 ms on a laptop; the margin is for a busy CI.
+    expect(performance.now() - start).toBeLessThan(250)
+    expect(segments(sign)).toBeLessThanOrEqual(MAX_SEGMENTS)
+  })
+
+  it("keeps what it had the time to read", () => {
+    const sign = signFrom([{ d: zigzag(40000, 100) }])
+    expect(segments(sign)).toBe(MAX_SEGMENTS)
+    expect(reach(sign)).toBeCloseTo(SIGN_SIDE, 0)
+  })
+
+  it("never gives a number that is not one", () => {
+    const sizes = ["0", "1e-300", "1e-9", ".5", "3", "10", "1e5", "-7", "1e6"]
+    const pick = (n: number) => sizes[n % sizes.length]
+    for (let i = 0; i < 6000; i++) {
+      const n = (k: number) => pick(Math.floor(i / 7 ** (k % 4)) + k)
+      const d = `M${n(1)} ${n(2)}a${pick(i)} ${pick(Math.floor(i / 9))} ${n(3)} ${i & 1} ${(i >> 1) & 1} ${pick(Math.floor(i / 81))} ${pick(Math.floor(i / 729))}L${n(4)} ${n(5)}`
+      const sign = signFrom([{ d, width: i % 3 ? 6 : 1e-300 }])
+      if (!sign) continue
+      const { segments: numbers, along } = signSegments(sign)
+      const all = [...numbers, ...along, sign.mx, sign.my, sign.half, sign.width, sign.height, sign.density, ...sign.ends.flat()]
+      expect(all.every(Number.isFinite), d).toBe(true)
+    }
+    const tiny = one("M0 0 a1e-300 1e-300 0 0 1 10 10 L 50 0")
+    expect(tiny?.width).toBeGreaterThan(100)
   })
 })
 
