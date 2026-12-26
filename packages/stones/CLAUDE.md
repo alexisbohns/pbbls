@@ -6,6 +6,7 @@ The engine of the new stones, and the only place where a stone is described. Des
 - `src/stone-for.ts` turns a real pebble into its stone: material, seed, size of layout. `src/sign.ts` reads any drawing as a sign. `src/stone-layout.ts` gives the numbers the shaders receive.
 - `golden/` holds the reference stones every port must match (`stones.json`), and the drawings they use.
 - `fields/` holds the outlines' precomputed fields.
+- `src/version.ts` is generated: a digest of everything that changes a drawing. Apps name their kept pictures with it, so run `generate` after any change in `src/`.
 - Nothing runs at rest, and importing the package from server code is safe: only the renderer, the field loader and the reveals need a browser.
 
 | Command | Does |

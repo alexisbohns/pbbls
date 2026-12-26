@@ -9,6 +9,7 @@
 import { remember } from "./cache"
 import { shapeField } from "./fields"
 import { bindTexture, createTexture, linkProgram, setTarget, type Program } from "./gl"
+import { GEOMETRY_FRAGMENT, PROBE_REACH, PROBES } from "./glsl/bake"
 import { GLYPH_FRAGMENT, VERTEX } from "./glsl/programs"
 import { shaderSources, type ShaderSources } from "./shader-source"
 import { signSegments, type Sign } from "./sign"
@@ -52,6 +53,12 @@ const GLYPH_SIDE = 512
 const MAX_SIGNS = 12
 /** Three RGBA16F textures. */
 const BYTES_PER_TEXEL = 24
+/** A worker has no `HTMLCanvasElement`: there, stones are drawn from and into these. */
+export type StoneCanvas = HTMLCanvasElement | OffscreenCanvas
+
+/** Not `instanceof`: a browser may lack either class. */
+const isPageCanvas = (canvas: StoneCanvas): canvas is HTMLCanvasElement => "style" in canvas
+
 /** Largest canvas side asked of the shared context. */
 const MAX_CANVAS = 4096
 
@@ -68,7 +75,7 @@ function setBakeMap(gl: WebGL2RenderingContext, { uniforms }: Program, { x, y, w
 }
 
 export class StoneRenderer {
-  private readonly canvas: HTMLCanvasElement
+  private readonly canvas: StoneCanvas
   private readonly gl: WebGL2RenderingContext
   private readonly framebuffer: WebGLFramebuffer
   private readonly options: StoneRendererOptions
@@ -93,22 +100,18 @@ export class StoneRenderer {
     this.bakedBytes = 0
   }
 
-  /** Null when this browser cannot draw the stones. Client only. */
+  /** Null when this browser cannot draw the stones. In a page or a worker, never on a server. */
   static create(options: StoneRendererOptions = {}): StoneRenderer | null {
-    const canvas = document.createElement("canvas")
-    const gl = canvas.getContext("webgl2", {
-      premultipliedAlpha: true,
-      alpha: true,
-      antialias: false,
-      preserveDrawingBuffer: true,
-    })
+    const settings: WebGLContextAttributes = { premultipliedAlpha: true, alpha: true, antialias: false, preserveDrawingBuffer: true }
+    const canvas: StoneCanvas = typeof document === "undefined" ? new OffscreenCanvas(1, 1) : document.createElement("canvas")
+    const gl = isPageCanvas(canvas) ? canvas.getContext("webgl2", settings) : canvas.getContext("webgl2", settings)
     if (!gl) return null
     // The bake draws into float textures: without that it gives black stones, not an error.
     if (!gl.getExtension("EXT_color_buffer_float") && !gl.getExtension("EXT_color_buffer_half_float")) return null
     return new StoneRenderer(canvas, gl, options)
   }
 
-  private constructor(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, options: StoneRendererOptions) {
+  private constructor(canvas: StoneCanvas, gl: WebGL2RenderingContext, options: StoneRendererOptions) {
     this.canvas = canvas
     this.gl = gl
     this.options = options
@@ -130,11 +133,12 @@ export class StoneRenderer {
   }
 
   /**
-   * Draws one stone into `target`, resizing it to `px × extent` CSS pixels.
+   * Draws one stone into `target`, resizing it to `px × extent` CSS pixels. A
+   * worker has no screen density to read: give it as `view.dpr`.
    * Returns false, leaving the canvas alone, when the context is gone. Throws if
    * a shader does not compile.
    */
-  draw(target: HTMLCanvasElement, concept: StoneConcept, spec: StoneSpec, view: StoneView): boolean {
+  draw(target: StoneCanvas, concept: StoneConcept, spec: StoneSpec, view: StoneView): boolean {
     if (this.isLost) return false
     const shown = view.displayed ?? view.px
     // Laid out at `px`, then scaled by its density: the picture does not depend on the size it is shown at.
@@ -167,7 +171,7 @@ export class StoneRenderer {
 
     const width = Math.round(cssWidth * dpr)
     const height = Math.round(cssHeight * dpr)
-    let context: CanvasRenderingContext2D | null = null
+    let context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null = null
     for (const [layer, at, alpha] of layers) {
       try {
         this.renderLight(layer, at, area, crop)
@@ -181,10 +185,12 @@ export class StoneRenderer {
         if (target.width !== width || target.height !== height) {
           target.width = width
           target.height = height
-          target.style.width = `${(cssWidth * shown) / view.px}px`
-          target.style.height = `${(cssHeight * shown) / view.px}px`
+          if (isPageCanvas(target)) {
+            target.style.width = `${(cssWidth * shown) / view.px}px`
+            target.style.height = `${(cssHeight * shown) / view.px}px`
+          }
         }
-        context = target.getContext("2d")
+        context = isPageCanvas(target) ? target.getContext("2d") : target.getContext("2d")
         if (!context) return false
         context.clearRect(0, 0, width, height)
         context.imageSmoothingEnabled = true
@@ -272,7 +278,6 @@ export class StoneRenderer {
 
     const { gl } = this
     const { width, height, texel } = window
-    const sources = this.sourcesOf(concept)
     const texture = () => createTexture(gl, width, height, gl.RGBA16F, gl.HALF_FLOAT, null, gl.LINEAR)
     const textures: Bake["textures"] = [texture(), texture(), texture()]
     const layout = layoutOf(concept, spec, px)
@@ -280,26 +285,43 @@ export class StoneRenderer {
     const shape = this.shapeTexturesOf(spec.size, spec.polarity)
     const glyph = sign ? this.glyphTexture(sign) : shape.smooth
 
-    // First the matter (height, masks, colour), then normals and occlusion from the height.
-    const passes = [
-      { name: "bake", source: sources.bake, targets: [textures[0], textures[1]], relief: shape.smooth },
-      { name: "geo", source: sources.geometry, targets: [textures[2]], relief: textures[0] },
-    ]
-    for (const pass of passes) {
-      const program = this.program(`${concept.id}:${pass.name}`, pass.source)
-      gl.useProgram(program.program)
-      setTarget(gl, this.framebuffer, pass.targets, width, height)
-      const halfWidth = (width * texel) / 2
-      const halfHeight = (height * texel) / 2
-      setView(gl, program, halfWidth, halfHeight, window.x + halfWidth, window.y + halfHeight)
-      setBakeMap(gl, program, window)
-      gl.uniform1f(program.uniforms.get("uTexel") ?? null, texel)
-      setUniforms(gl, program, concept, frame, layout)
-      bindTexture(gl, program, "tShape", shape.exact, 0)
-      bindTexture(gl, program, "tGlyph", glyph, 1)
-      bindTexture(gl, program, "tRelief", pass.relief, 2)
+    const halfWidth = (width * texel) / 2
+    const halfHeight = (height * texel) / 2
+    const cover = (program: Program, x = 0, y = 0) => setView(gl, program, halfWidth, halfHeight, window.x + halfWidth + x, window.y + halfHeight + y)
+
+    // First the matter: height, masks, colour. Then its height again, a little to each side, by the same program.
+    const matter = this.program(`${concept.id}:bake`, this.sourcesOf(concept).bake)
+    gl.useProgram(matter.program)
+    setBakeMap(gl, matter, window)
+    setUniforms(gl, matter, concept, frame, layout)
+    bindTexture(gl, matter, "tShape", shape.exact, 0)
+    bindTexture(gl, matter, "tGlyph", glyph, 1)
+    const probing = matter.uniforms.get("uProbe") ?? null
+    gl.uniform1f(probing, 0)
+    cover(matter)
+    setTarget(gl, this.framebuffer, [textures[0], textures[1]], width, height)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    // Made by the unit of the last sampler, which the matter does not read.
+    gl.activeTexture(gl.TEXTURE2)
+    const probes = PROBES.map(() => createTexture(gl, width, height, gl.RG16F, gl.HALF_FLOAT, null, gl.NEAREST, gl.RG))
+    gl.uniform1f(probing, 1)
+    PROBES.forEach(({ x, y }, i) => {
+      cover(matter, x * texel * PROBE_REACH, y * texel * PROBE_REACH)
+      setTarget(gl, this.framebuffer, [probes[i]], width, height)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
-    }
+    })
+
+    // Then normals and occlusion, from those heights.
+    const geometry = this.program("geometry", GEOMETRY_FRAGMENT)
+    gl.useProgram(geometry.program)
+    setBakeMap(gl, geometry, window)
+    cover(geometry)
+    gl.uniform1f(geometry.uniforms.get("uTexel") ?? null, texel)
+    setTarget(gl, this.framebuffer, [textures[2]], width, height)
+    bindTexture(gl, geometry, "tRelief", textures[0], 2)
+    PROBES.forEach(({ name }, i) => bindTexture(gl, geometry, name, probes[i], 3 + i))
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    for (const probe of probes) gl.deleteTexture(probe)
 
     const bake: Bake = { textures, layout, window, bytes: width * height * BYTES_PER_TEXEL }
     this.remember(key, bake)

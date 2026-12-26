@@ -10,7 +10,7 @@ export { PALETTES } from "./data/palettes"
 export { DEFAULT_FIELDS_URL, loadStoneFields } from "./fields"
 export { playReveal, revealIdFor, revealOf, revealRoom, revealView } from "./reveal"
 export type { PlayRevealOptions, RevealFilm, RevealId, Rgb, StoneReveal } from "./reveal"
-export { StoneRenderer, type StoneRendererOptions } from "./renderer"
+export { StoneRenderer, type StoneCanvas, type StoneRendererOptions } from "./renderer"
 export { signFrom, type GlyphStroke, type Sign } from "./sign"
 export { detailClass, stoneFor, type DetailClass, type PebbleInputs, type PebbleStone } from "./stone-for"
 export {

@@ -47,7 +47,7 @@ Not measured: Firefox, Android phones without a Mali chip, any low-end phone, ba
 
 The draw stops at 99999 because the layouts and the 32-bit floats of the shaders are exact up to there, and each value gives its own grain. Two emotions of one family count as one. The engine's palettes equal the database's today; a test keeps it so.
 
-**N4. Three detail classes.** The layout changes with the displayed size, so the platforms must agree on it. A stone is laid out at 44 (shown up to 60 points), 96 (up to 140) or 240, then scaled. The choice is in the package.
+**N4. Three detail classes.** The layout changes with the displayed size, so the platforms must agree on it. A stone is laid out at 44 (shown up to 40 points), 96 (up to 140) or 240, then scaled. The first limit was 60: a list at 56 points got the simple drawing meant for 34, and lost the carving, the grain and the polish the board was approved with. The choice is in the package.
 
 **N5. Any sign.** Today the engine knows nine drawings by name. It must take strokes, including a person's own glyph: same flattening everywhere, 700 segments at most with simplification instead of a silent cut, dots kept visible, and a floor on size. The floor also fixes the hot crack, which shrinks some signs too far.
 
