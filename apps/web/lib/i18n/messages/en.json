@@ -1210,6 +1210,7 @@
       "connections": "Show to my connections",
       "public": "Make public"
     },
+    "andPhoto": "And the photo?",
     "photoToo": "The photo too?",
     "photoYes": "Yes",
     "photoNo": "No",

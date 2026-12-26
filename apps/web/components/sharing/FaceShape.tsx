@@ -28,7 +28,12 @@ export function FaceShape({ shape, tone, small, stacked, children }: FaceShapePr
   return (
     <span
       aria-hidden
-      className={cn("relative grid shrink-0 place-items-center", small ? "size-9" : "size-13", TONES[tone].content)}
+      className={cn(
+        "relative grid place-items-center",
+        // On a narrow screen the row's shapes give way to their column.
+        small ? "size-9 shrink-0" : "aspect-square w-13 max-w-full min-w-0",
+        TONES[tone].content,
+      )}
     >
       <svg viewBox="0 0 52 52" className="absolute inset-0 size-full overflow-visible">
         <path

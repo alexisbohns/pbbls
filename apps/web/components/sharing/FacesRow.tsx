@@ -1,6 +1,6 @@
 "use client"
 
-import { useId, useState, type ReactNode } from "react"
+import { useCallback, useId, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { Plus } from "lucide-react"
 import { useTranslations } from "next-intl"
@@ -23,7 +23,7 @@ type FacesRowProps = {
 }
 
 const FACE =
-  "flex min-w-0 flex-1 cursor-pointer flex-col items-center gap-1.5 rounded-xl py-0.5 text-[0.8125rem] leading-4 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60"
+  "flex min-w-11 flex-1 cursor-pointer flex-col items-center gap-1.5 rounded-xl py-0.5 text-xs leading-4 min-[375px]:text-[0.8125rem] text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60"
 const LIT = "font-semibold text-foreground"
 
 /** Who sees the moment, as a row of shapes from Me to Public (F7). */
@@ -32,6 +32,12 @@ export function FacesRow({ controls, momentId, disabled }: FacesRowProps) {
   const tCommon = useTranslations("common")
   const labelId = useId()
   const [picking, setPicking] = useState(false)
+  // Other or the stack, whichever is drawn: the picks can swap one for the other.
+  const opener = useRef<HTMLElement | null>(null)
+  const setOpener = useCallback((element: HTMLElement | null) => {
+    opener.current = element
+  }, [])
+  const group = useRef<HTMLDivElement>(null)
   const { choice, people, choose, tapPerson } = controls
   const suggestedIds = useSharingSuggestions(momentId, people.connections)
   const known = !people.loading && !people.failed
@@ -68,13 +74,15 @@ export function FacesRow({ controls, momentId, disabled }: FacesRowProps) {
         return (
           <button
             key="stack"
+            ref={setOpener}
             type="button"
+            data-stack
             aria-label={t("face.stack", { names })}
             disabled={disabled}
             onClick={() => setPicking(true)}
             className={cn(FACE, LIT, "flex-[3]")}
           >
-            <span className="flex -space-x-3.5">
+            <span className="flex max-w-full items-center justify-center -space-x-3.5">
               {face.ids.map((id) => (
                 <FaceShape key={id} shape="gens" tone="lit" stacked>
                   <PersonDrawing connection={find(id)} />
@@ -101,11 +109,11 @@ export function FacesRow({ controls, momentId, disabled }: FacesRowProps) {
         )
         // With no one to pick, Other leads to where connections are made.
         return known && people.connections.length === 0 && !disabled ? (
-          <Link key="other" href="/connections" className={FACE}>
+          <Link key="other" ref={setOpener} href="/connections" className={FACE}>
             {content}
           </Link>
         ) : (
-          <button key="other" type="button" disabled={disabled} onClick={() => setPicking(true)} className={FACE}>
+          <button key="other" ref={setOpener} type="button" disabled={disabled} onClick={() => setPicking(true)} className={FACE}>
             {content}
           </button>
         )
@@ -120,7 +128,7 @@ export function FacesRow({ controls, momentId, disabled }: FacesRowProps) {
             aria-pressed={face.on}
             disabled={disabled}
             onClick={() => choose(level)}
-            className={cn(FACE, face.on && LIT, face.kind === "connections" && "flex-[1.3]")}
+            className={cn(FACE, face.on && LIT, face.kind === "connections" && "min-w-max flex-[1.3]")}
           >
             <FaceShape shape={AUDIENCE_SHAPES[level]} tone={face.on ? "lit" : "open"}>
               <Icon className="size-full" />
@@ -137,10 +145,16 @@ export function FacesRow({ controls, momentId, disabled }: FacesRowProps) {
       <SectionLabel id={labelId} className="text-xs">
         {t("title")}
       </SectionLabel>
-      <div role="group" aria-labelledby={labelId} className="flex items-start gap-0.5">
+      <div ref={group} role="group" aria-labelledby={labelId} tabIndex={-1} className="flex items-start outline-none">
         {faces.map(draw)}
       </div>
-      <PickerSheet title={t("level.people")} closeLabel={tCommon("close")} open={picking} onOpenChange={setPicking}>
+      <PickerSheet
+        title={t("level.people")}
+        closeLabel={tCommon("close")}
+        open={picking}
+        onOpenChange={setPicking}
+        finalFocus={() => opener.current ?? group.current}
+      >
         <PeoplePicker
           people={people}
           // People picked at another level are not lit, so not ticked either.

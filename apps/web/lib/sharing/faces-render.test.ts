@@ -85,6 +85,22 @@ function buttons(markup: string) {
 
 const button = (markup: string, text: string) => buttons(markup).find((b) => b.text === text)
 
+/** Whether the only status line sits under a `hidden` element. */
+function statusIsHidden(markup: string): boolean {
+  const open: boolean[] = []
+  const found: boolean[] = []
+  for (const [tag, closing, , attributes, selfClosing] of markup.matchAll(/<(\/?)([a-z]+)([^>]*?)(\/?)>/g)) {
+    if (closing) open.pop()
+    else {
+      const hidden = / hidden=""/.test(attributes)
+      if (attributes.includes('role="status"')) found.push(hidden || open.some(Boolean))
+      if (!selfClosing && !/^<(input|br|img)\b/.test(tag)) open.push(hidden)
+    }
+  }
+  expect(found).toHaveLength(1)
+  return found[0]
+}
+
 const people = (count: number) => ({
   level: "people" as const,
   connectionIds: IDS.slice(0, count),
@@ -205,10 +221,44 @@ describe("the line over the keyboard", () => {
   })
 
   it("is pinned above the keyboard, the row and the question put away", () => {
-    const markup = render("en", { ...people(1), hasPhoto: true })
+    const markup = render("en", people(1))
     expect(markup).toContain("bottom:336px")
     expect(markup).toMatch(/<div[^>]* hidden=""/)
-    expect(button(markup, "Keep and show to Léa")).toBeDefined()
+    expect(button(markup, "Keep and show to Léa")?.disabled).toBe(false)
+    expect(markup).toContain("h-19")
+  })
+
+  it.each([
+    ["en", "Nothing would show", "Keep and show to Léa"],
+    ["fr", "Rien ne serait visible", "Garder et montrer à Léa"],
+  ] as const)("%s: says why the button waits, above the line", (locale, reason, words) => {
+    const markup = render(locale, { ...people(1), hasText: false })
+    expect(markup).toMatch(new RegExp(`role="status"[^>]*>${reason}`))
+    expect(statusIsHidden(markup)).toBe(false)
+    expect(markup.indexOf(reason)).toBeLessThan(markup.indexOf(words))
+    expect(button(markup, words)?.disabled).toBe(true)
+    // More room, for the two lines of the reason.
+    expect(markup).toContain("h-31")
+  })
+
+  it("keeps the status line in reach when it has nothing to say", () => {
+    expect(statusIsHidden(render("en", {}))).toBe(false)
+  })
+
+  it.each([
+    ["en", "And the photo?", { level: "connections" }],
+    ["fr", "Et la photo ?", people(1)],
+  ] as const)("%s: asks for the photo answer on a button that is not greyed", (locale, words, over) => {
+    const markup = render(locale, { ...over, hasPhoto: true })
+    expect(button(markup, words)?.disabled).toBe(false)
+    // The question it leads to can take the focus.
+    expect(markup).toMatch(/role="group"[^>]*tabindex="-1"[^>]*data-photo-question/)
+  })
+
+  it("stays greyed when the page holds the button back", () => {
+    const markup = render("en", { level: "connections", hasPhoto: true }, { blocked: true })
+    expect(button(markup, "Keep and show to my connections")?.disabled).toBe(true)
+    expect(button(markup, "And the photo?")).toBeUndefined()
   })
 
   it("names what a tap on the faces does", () => {
@@ -218,11 +268,5 @@ describe("the line over the keyboard", () => {
 
   it("counts past three", () => {
     expect(render("en", people(5))).toContain(">+3<")
-  })
-
-  it("disables the button while the photo answer is needed", () => {
-    const markup = render("en", { level: "connections", hasPhoto: true })
-    const folded = buttons(markup).filter((b) => b.text === "Keep and show to my connections")
-    expect(folded.map((b) => b.disabled)).toEqual([true, true])
   })
 })

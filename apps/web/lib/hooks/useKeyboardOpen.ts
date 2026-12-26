@@ -1,7 +1,7 @@
 "use client"
 
 import { useSyncExternalStore } from "react"
-import { isKeyboardOpen } from "@/lib/utils/keyboard-open"
+import { keyboardInset } from "@/lib/utils/keyboard-open"
 
 const CLOSED = -1
 
@@ -34,11 +34,7 @@ function getInset(): number {
   const viewport = window.visualViewport
   if (!viewport) return CLOSED
   const layoutHeight = document.documentElement.clientHeight
-  // Times the scale: a pinch zoom shrinks the visible height too.
-  if (!isKeyboardOpen(layoutHeight, viewport.height * viewport.scale, isTextField(document.activeElement))) {
-    return CLOSED
-  }
-  return Math.max(0, Math.round(layoutHeight - viewport.height - viewport.offsetTop))
+  return keyboardInset(layoutHeight, viewport, isTextField(document.activeElement)) ?? CLOSED
 }
 
 const getServerInset = () => CLOSED
