@@ -1,7 +1,7 @@
 /**
  * Draws the still pictures and the link preview of "What a day is made of" with
  * the page's own stone library, into `public/blog/what-a-day-is-made-of/`.
- * Run it again whenever the manifest or `lib/lit-stones` changes.
+ * Run it again whenever the manifest or `@pbbls/stones` changes.
  *
  *   npx tsx scripts/render-blog-stills.ts          (from apps/web)
  *
