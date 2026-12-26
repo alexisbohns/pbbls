@@ -23,6 +23,7 @@ import {
   optionalButtonIsSkip,
   quietSuccess,
 } from "@/lib/record/complete"
+import { closeSentence, type KeptFrom } from "@/lib/record/kept"
 import { createPendingPeopleSaver } from "@/lib/record/pending-people"
 import { COMPLETE_COUNTED_STEPS, COMPLETE_STEPS, type CompleteStep } from "@/lib/record/steps"
 import { prewarmValenceArt } from "@/lib/valence/stone-art"
@@ -40,8 +41,8 @@ import { useCompleteStepCopy } from "./complete-step-copy"
 type CompleteFlowProps = {
   /** The moment to complete, lowercased. */
   momentId: string
-  /** `capture` when chained from `/record` (PD-W5): ✕ then lands on the Path. */
-  from: "capture" | null
+  /** Set when opened from the kept page: ✕ then returns there. */
+  from: KeptFrom | null
 }
 
 type Completion = { karmaDelta: number; before: Moment }
@@ -154,7 +155,9 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
 
   const handleClose = useCallback(() => {
     flushAutosave()
-    router.push(from === "capture" ? `/path?focus=${momentId}` : `/pebble/${momentId}`)
+    const { href, replace } = closeSentence(momentId, from)
+    if (replace) router.replace(href)
+    else router.push(href)
   }, [flushAutosave, router, from, momentId])
 
   const goTo = useCallback(

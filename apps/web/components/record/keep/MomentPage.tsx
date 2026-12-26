@@ -19,15 +19,15 @@ type MomentPageProps = {
   state: KeepState
   previewUrl: string | undefined
   controls: SharingChoiceControls
-  /** Which button started the save in flight. */
-  saving: "save" | "complete" | null
+  /** A save is in flight. */
+  saving: boolean
   saveError: string | null
   /** True after "Just write": arriving from a photo does not steal focus. */
   focusName: boolean
   dispatch: (action: KeepAction) => void
   onRetryPhoto: () => void
   onRemovePhoto: () => void
-  onKeep: (then: "save" | "complete") => void
+  onKeep: () => void
   /** Absent when the flow opened on this page. */
   onBack?: () => void
   onClose: () => void
@@ -54,7 +54,7 @@ export function MomentPage(props: MomentPageProps) {
   // The picker reads its date when mounted: a new key for each opening.
   const [picker, setPicker] = useState({ open: false, key: 0 })
 
-  const locked = saving !== null
+  const locked = saving
   const ready = readyToKeep(state, controls.choice, locked)
   const date = new Date(state.happenedAt)
   const when = new Intl.DateTimeFormat(locale, {
@@ -84,7 +84,7 @@ export function MomentPage(props: MomentPageProps) {
     // Enter that confirms an IME composition is not a submit; Safari reports it as keyCode 229.
     if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return
     event.preventDefault()
-    if (ready) props.onKeep("save")
+    if (ready) props.onKeep()
   }
 
   return (
@@ -178,18 +178,6 @@ export function MomentPage(props: MomentPageProps) {
             className="field-sizing-content w-full shrink-0 scroll-mb-32 resize-none rounded-xl border border-input bg-transparent px-3.5 py-3 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           />
         </div>
-
-        {!open && (
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={!ready}
-            onClick={() => props.onKeep("complete")}
-            className="mt-auto h-11 shrink-0 self-center rounded-full px-4 text-muted-foreground"
-          >
-            {t("makePebbleNow")}
-          </Button>
-        )}
       </div>
 
       <div className={cn("-mx-4 mt-auto", !open && "bg-surface pb-[var(--safe-area-bottom)]")}>
@@ -200,7 +188,7 @@ export function MomentPage(props: MomentPageProps) {
           blocked={!canKeep(state, false)}
           note={note}
           busy={locked}
-          onPress={() => props.onKeep("save")}
+          onPress={props.onKeep}
         />
       </div>
 

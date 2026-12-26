@@ -1,0 +1,98 @@
+import { momentErrorKey, type ShareFailure } from "@/lib/data/moment-write-error"
+import { saveWords, type SaveWords } from "@/lib/sharing/save-words"
+import type { Moment, MomentSharing } from "@/lib/types"
+import { afterLostAnswer, shareAgain } from "./keep-flow"
+
+/**
+ * A moment kept whose second call, the share, failed (#1516, F12): what was
+ * asked, and how it failed. The kept page says so and tries again.
+ */
+export type PendingShare = { sharing: MomentSharing; failure: ShareFailure }
+
+const held = new Map<string, PendingShare>()
+const listeners = new Set<() => void>()
+const changed = () => listeners.forEach((listener) => listener())
+
+/** In memory only: a reload forgets it, and the moment then truthfully says Me. */
+export const pendingShares = {
+  set(momentId: string, pending: PendingShare): void {
+    held.set(momentId, pending)
+    changed()
+  },
+  get(momentId: string): PendingShare | undefined {
+    return held.get(momentId)
+  },
+  clear(momentId: string): void {
+    if (held.delete(momentId)) changed()
+  },
+  subscribe(listener: () => void): () => void {
+    listeners.add(listener)
+    return () => {
+      listeners.delete(listener)
+    }
+  },
+}
+
+/** The share to retry once these people are gone; null when nobody is left. */
+export function shareWithout(sharing: MomentSharing, knownIds: readonly string[]): MomentSharing | null {
+  if (sharing.level !== "people") return sharing
+  const connectionIds = sharing.connectionIds.filter((id) => knownIds.includes(id))
+  return connectionIds.length > 0 ? { ...sharing, connectionIds } : null
+}
+
+/** The line shows only while the moment is still at Me. */
+export function showsPending(pending: PendingShare | undefined, moment: Moment): pending is PendingShare {
+  return pending !== undefined && (moment.sharing === null || moment.sharing.level === "secret")
+}
+
+/** What the line says: who cannot see it yet, or that we could not check. */
+export type PendingWords =
+  | Extract<SaveWords, { key: "one" | "two" | "many" }>
+  | { key: "connections" | "public" | "unchecked" }
+
+export function pendingWords({ sharing, failure }: PendingShare, names: readonly string[]): PendingWords {
+  if (failure === "unconfirmed") return { key: "unchecked" }
+  const words = saveWords(sharing, names)
+  if (words.key === "one" || words.key === "two" || words.key === "many") return words
+  // Me is never pending: there was no second call to fail.
+  return { key: words.key === "me" ? "unchecked" : words.key }
+}
+
+export type RetryOutcome =
+  | { kind: "none" | "onlyMe" | "gone" }
+  | { kind: "shared"; fewer: boolean }
+  | { kind: "failed"; failure: ShareFailure; personGone: boolean }
+
+/**
+ * One Retry. The store of pending shares is brought up to date here, so it
+ * stays true when the page is left before the answer. `knownIds` is null while
+ * the connections are not known.
+ */
+export async function retryPendingShare(
+  momentId: string,
+  steps: { knownIds: readonly string[] | null; share: (sharing: MomentSharing) => Promise<void> },
+): Promise<RetryOutcome> {
+  const pending = pendingShares.get(momentId)
+  if (!pending) return { kind: "none" }
+  const sharing = steps.knownIds ? shareWithout(pending.sharing, steps.knownIds) : pending.sharing
+  const errorKeys: ReturnType<typeof momentErrorKey>[] = []
+  const outcome = await shareAgain(sharing?.level ?? "secret", async () => {
+    if (!sharing) return
+    try {
+      await steps.share(sharing)
+    } catch (err) {
+      errorKeys.push(momentErrorKey(err))
+      throw err
+    }
+  })
+  const [key] = errorKeys
+  if (outcome === "shared" || outcome === "onlyMe" || key === "momentNotFound") {
+    pendingShares.clear(momentId)
+    if (outcome === "onlyMe") return { kind: "onlyMe" }
+    if (outcome !== "shared") return { kind: "gone" }
+    return { kind: "shared", fewer: (sharing?.connectionIds.length ?? 0) < pending.sharing.connectionIds.length }
+  }
+  const failure = afterLostAnswer(pending.failure === "unconfirmed", outcome)
+  pendingShares.set(momentId, { sharing: pending.sharing, failure })
+  return { kind: "failed", failure, personGone: key === "personGone" }
+}

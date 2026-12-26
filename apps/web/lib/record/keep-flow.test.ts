@@ -328,10 +328,14 @@ describe("keepMoment", () => {
 })
 
 describe("afterKeepHref", () => {
-  it("lands on the Path, on Complete, or where the person was heading", () => {
-    expect(afterKeepHref("abc", "save", null)).toBe("/path?focus=abc")
-    expect(afterKeepHref("abc", "complete", null)).toBe("/record/complete/abc?from=capture")
-    expect(afterKeepHref("abc", "save", "/connections")).toBe("/connections")
+  it("replaces the flow with the kept page", () => {
+    expect(afterKeepHref("abc", null, true)).toEqual({ href: "/record/kept/abc", replace: true })
+    expect(afterKeepHref("abc", null, false)).toEqual({ href: "/record/kept/abc", replace: true })
+  })
+
+  it("follows a link the person was heading to, unless the share failed", () => {
+    expect(afterKeepHref("abc", "/connections", true)).toEqual({ href: "/connections", replace: false })
+    expect(afterKeepHref("abc", "/connections", false)).toEqual({ href: "/record/kept/abc", replace: true })
   })
 })
 

@@ -1212,9 +1212,16 @@
     "error": "Couldn't change who can see it. Nothing changed, try again.",
     "failedTitle": "Couldn't change who can see it",
     "failedMessage": "Your pebble is saved. Try again now, or change it later from its page.",
-    "failedKeptMessage": "Your moment is kept. Try again now, or change it later from its page.",
     "keptNotShared": "Your moment is kept, only for you. You can change who sees it from its page.",
     "staysWithYou": "Your moment is kept, for you only. Nobody you picked is still connected with you.",
+    "someoneGone": "Someone you picked is no longer a connection.",
+    "kept": {
+      "one": "Kept for you. {name} can't see it yet",
+      "two": "Kept for you. {first} and {second} can't see it yet",
+      "many": "Kept for you. {count, plural, one {# person} other {# people}} can't see it yet",
+      "connections": "Kept for you. Your connections can't see it yet",
+      "public": "Kept for you. It isn't public yet"
+    },
     "keptUnchecked": "Your moment is kept, but we couldn't check who can see it. Reload the app, then look on its page.",
     "photoFailedTitle": "The photo is still private",
     "photoFailedMessage": "Your moment is saved, but its photo couldn't be shared.",
@@ -1266,6 +1273,11 @@
       "noCollection": "None",
       "karmaAria": "Earned {count} karma"
     },
+    "kept": {
+      "more": "If you like",
+      "peopleDetail": "Just for you, nobody is told",
+      "pebbleDetail": "A few questions, and your stone appears"
+    },
     "capture": {
       "aria": "Keep a moment",
       "notKept": "Your moment wasn't kept. Please record it again.",
@@ -1280,7 +1292,6 @@
       "fromPhoto": "from the photo",
       "wordsLabel": "A few words",
       "wordsPlaceholder": "What happened?",
-      "makePebbleNow": "Make it a pebble now",
       "closeTitle": "Keep this moment?",
       "keepGoing": "Keep going",
       "charactersLeft": "{count, plural, one {# character left} other {# characters left}}"
