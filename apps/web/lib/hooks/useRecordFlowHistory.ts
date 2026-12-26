@@ -1,6 +1,7 @@
 "use client"
 
-import { useCallback, useEffect, useRef } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { createBackGuard } from "@/lib/record/back-guard"
 import { stepIndexIn } from "@/lib/record/steps"
 
 /** Marker on `history.state` identifying an entry this flow pushed. */
@@ -28,16 +29,23 @@ const STEP_KEY = "pbblsRecordStep"
  * `locked` (e.g. a save in flight) holds the flow on its step: a Back that
  * pops one of the flow's own entries is undone by pushing the current step's
  * entry again. A Back past the flow's first entry is a route change and is
- * not held.
+ * not held, unless the flow passes `guard`: then `lib/record/back-guard.ts`
+ * keeps the entries, holds Back while `locked`, and while `hold` is true asks
+ * through `onAsk` (a stable function) instead of leaving. `leave` is for the
+ * answer that drops everything.
  */
 export function useRecordFlowHistory<S extends string>(
   steps: readonly S[],
   step: S,
   onPopTo: (step: S) => void,
-  { locked = false }: { locked?: boolean } = {},
+  { locked = false, guard }: { locked?: boolean; guard?: { hold: boolean; onAsk: () => void } } = {},
 ) {
   const syncedRef = useRef<number | null>(null)
   const lockedRef = useRef(locked)
+  const [backGuard] = useState(() => createBackGuard(() => window.history))
+  const guarded = guard !== undefined
+  const hold = guard?.hold ?? false
+  const onAsk = guard?.onAsk
 
   useEffect(() => {
     lockedRef.current = locked
@@ -45,6 +53,12 @@ export function useRecordFlowHistory<S extends string>(
 
   useEffect(() => {
     const onPopState = (event: PopStateEvent) => {
+      if (guarded) {
+        const { show, ask } = backGuard.pop(event.state)
+        if (ask) onAsk?.()
+        if (show !== undefined && steps[show]) onPopTo(steps[show])
+        return
+      }
       const state = event.state as Record<string, unknown> | null
       const index = state?.[STEP_KEY]
       // No marker means we popped past the flow's first entry, onto whatever
@@ -64,10 +78,14 @@ export function useRecordFlowHistory<S extends string>(
     }
     window.addEventListener("popstate", onPopState)
     return () => window.removeEventListener("popstate", onPopState)
-  }, [steps, onPopTo])
+  }, [steps, onPopTo, guarded, onAsk, backGuard])
 
   useEffect(() => {
     const index = stepIndexIn(steps, step)
+    if (guarded) {
+      backGuard.sync({ step: index, hold, locked })
+      return
+    }
 
     // Claim the entry the flow opened on, so popping back to it is recognised
     // as step 0 rather than as leaving. Spread the existing state: Next's
@@ -88,7 +106,7 @@ export function useRecordFlowHistory<S extends string>(
       window.history.pushState({ ...window.history.state, [STEP_KEY]: next }, "")
     }
     syncedRef.current = index
-  }, [steps, step])
+  }, [steps, step, guarded, hold, locked, backGuard])
 
   /**
    * The in-flow back gesture. Routed through history rather than straight into
@@ -100,5 +118,7 @@ export function useRecordFlowHistory<S extends string>(
     window.history.back()
   }, [])
 
-  return { goBack }
+  const leave = useCallback((fallback: () => void) => backGuard.leave(fallback), [backGuard])
+
+  return { goBack, leave }
 }

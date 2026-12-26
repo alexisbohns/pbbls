@@ -47,18 +47,23 @@ import { cn } from "@/lib/utils"
 
 type Saving = "save" | "complete" | null
 
+/** Leaving by the browser's Back, which goes wherever it was going. */
+const BACK = Symbol("back")
+
 /** A kept moment whose sharing failed, and where it was leading. */
 type Unshared = { id: string; href: string; then: "save" | "complete"; failure: ShareFailure }
 
 /**
  * `/record` (#1516): the start page, then the moment page, kept with one
  * `save_moment` and then, when someone else is to see it, one
- * `set_moment_audience` (F12). `start` is where the flow opened: on the moment
- * page, Back leaves it.
+ * `set_moment_audience` (F12). `start` is where the flow opened: opened on the
+ * moment page, it has no start page to go back to.
  *
  * The photo is the moment's once the save succeeds. A failed share leaves the
- * moment kept and private, and is retried alone. Leaving asks only when there
- * is something to keep. Rules live in `lib/record/keep-flow.ts`.
+ * moment kept and private, and is retried alone. Leaving, by ✕, a link or the
+ * browser's Back, asks only when there is something to keep, and Back is held
+ * while a save runs or its failed share is asked about. Rules live in
+ * `lib/record/keep-flow.ts`.
  */
 export function KeepFlow({ start }: { start: KeepStep }) {
   const t = useTranslations("record.capture")
@@ -74,7 +79,7 @@ export function KeepFlow({ start }: { start: KeepStep }) {
   const [saveError, setSaveError] = useState<string | null>(null)
   const [focusName, setFocusName] = useState(start === "moment")
   /** Where the person is going, while the close dialog asks. */
-  const [leaveTo, setLeaveTo] = useState<string | null>(null)
+  const [leaveTo, setLeaveTo] = useState<string | typeof BACK | null>(null)
   const [unshared, setUnshared] = useState<Unshared | null>(null)
   const [retrying, setRetrying] = useState(false)
   // Once an answer is lost, no later refusal proves what was written.
@@ -118,7 +123,11 @@ export function KeepFlow({ start }: { start: KeepStep }) {
   })
 
   const goTo = useCallback((step: KeepStep) => dispatch({ type: "goTo", step }), [])
-  const { goBack } = useRecordFlowHistory(KEEP_STEPS, state.step, goTo, { locked: saving !== null })
+  const askOnBack = useCallback(() => setLeaveTo(BACK), [])
+  const { goBack, leave: leaveByBack } = useRecordFlowHistory(KEEP_STEPS, state.step, goTo, {
+    locked: saving !== null,
+    guard: { hold: hasAnythingToKeep(state), onAsk: askOnBack },
+  })
 
   const clearAnswer = () => controls.answerPhoto(null)
 
@@ -221,10 +230,11 @@ export function KeepFlow({ start }: { start: KeepStep }) {
   const close = () => leaveFor("/path")
 
   /** The only path that deletes the uploaded photo's files on purpose. */
-  const discard = (href: string) => {
+  const discard = (to: string | typeof BACK) => {
     setLeaveTo(null)
     photo.discard()
-    router.push(href)
+    if (to === BACK) leaveByBack(() => router.push("/path"))
+    else router.push(to)
   }
 
   // The close dialog's keep button names who will see it, as the bar does.
@@ -294,7 +304,8 @@ export function KeepFlow({ start }: { start: KeepStep }) {
               <Button
                 onClick={() => {
                   setLeaveTo(null)
-                  keep("save", leaveTo === "/path" ? null : leaveTo)
+                  // ✕ and Back keep as the bar does; a link is still followed.
+                  keep("save", leaveTo === BACK || leaveTo === "/path" ? null : leaveTo)
                 }}
                 className="h-auto min-h-8 whitespace-normal"
               >
