@@ -12,6 +12,7 @@ export { playReveal, revealIdFor, revealOf, revealRoom, revealView } from "./rev
 export type { PlayRevealOptions, RevealFilm, RevealId, Rgb, StoneReveal } from "./reveal"
 export { StoneRenderer, type StoneRendererOptions } from "./renderer"
 export { signFrom, type GlyphStroke, type Sign } from "./sign"
+export { detailClass, stoneFor, type DetailClass, type PebbleInputs, type PebbleStone } from "./stone-for"
 export {
   BRIGHT_EMOTIONS,
   EMOTIONS,
