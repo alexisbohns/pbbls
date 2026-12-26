@@ -177,7 +177,7 @@ const BAKE = `void bake(vec2 p,float d,float dome,inout Bake b){
  b.m=vec3(inCut,sat(trans*(1.-inCut)),gz);}`
 
 const LIGHT = `
- float shade3(vec2 p,float h,vec3 L){vec2 dir=L.xy/max(L.z,.2);float r=1.;for(int i=1;i<=3;i++){float t=.027*float(i)-.012;float k=(H(p+dir*t)-(h+t*.9))/(t+.006);r=min(r,1.-sat(k*1.6));}return r;}
+ float shade3(vec2 p,float h,vec3 L){vec2 dir=L.xy/max(L.z,.2);float r=1.;for(int i=1+uFrom;i<=3;i++){float t=.027*float(i)-.012;float k=(H(p+dir*t)-(h+t*.9))/(t+.006);r=min(r,1.-sat(k*1.6));}return r;}
  vec3 light(Surf s){Pbr q=pbrDefaults();q.shadow=0.;s.rough=mix(max(s.rough,.60),s.rough,s.m.x);q.f0=.030;q.sss=.22*(.35+s.m.y);q.sssCol=tone(PRI(0),.80,1.3);q.envGain=.20;q.coat=.013*(1.-s.m.x);
  vec3 L=keyDir();
  vec3 c=pbr(s,q);

@@ -89,8 +89,8 @@ describe("the draw", () => {
 })
 
 describe("the detail classes", () => {
-  it("change after 60 and 140", () => {
-    expect([12, 60, 60.5, 61, 140, 141, 400].map(detailClass)).toEqual([44, 44, 96, 96, 96, 240, 240])
-    expect(stoneFor({ ...pebble, displayed: 52 }).view).toEqual({ px: 44, displayed: 52 })
+  it("change after 40 and 140", () => {
+    expect([12, 40, 40.5, 60, 140, 141, 400].map(detailClass)).toEqual([44, 44, 96, 96, 96, 240, 240])
+    expect(stoneFor({ ...pebble, displayed: 52 }).view).toEqual({ px: 96, displayed: 52 })
   })
 })

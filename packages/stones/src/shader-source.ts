@@ -1,12 +1,11 @@
-/** Assembles a concept's chunks into the three fragment shaders. */
-import { BAKE_HEAD, BAKE_TAIL, GEO_TAIL } from "./glsl/bake"
+/** Assembles a concept's chunks into its two fragment shaders. */
+import { BAKE_HEAD, BAKE_TAIL } from "./glsl/bake"
 import { HEAD } from "./glsl/head"
 import { LIGHT_HEAD, LIGHT_TAIL } from "./glsl/light"
 import type { StoneConcept } from "./types"
 
 export interface ShaderSources {
   bake: string
-  geometry: string
   light: string
 }
 
@@ -35,7 +34,6 @@ export function shaderSources(concept: StoneConcept): ShaderSources {
   const lightHead = concept.ceremony ? HEAD.replace("#version 300 es", "#version 300 es\n#define CER 1") : HEAD
   return {
     bake: bake + BAKE_TAIL,
-    geometry: inBakeWindow(bake + GEO_TAIL),
     light: inBakeWindow(
       lightHead +
       LIGHT_HEAD +

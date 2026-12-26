@@ -218,14 +218,14 @@ function data(context: LayoutContext): Vec4[] {
 }
 
 const COMMON = `
+// hue in degrees, chroma, shift in lightness, one row for each family. A table: this is called some forty times
+const vec3 MAL[7]=vec3[7](vec3(0,0,.02),vec3(345,.150,0),vec3(27,.155,-.035),vec3(305,.135,0),vec3(65,.012,.015),vec3(264,.105,-.01),vec3(158,.115,0));
 vec3 mal(int f,float L,float ch){
- float h=f==0?(L<.45?50.:L>.82?86.:L>.64?74.:64.):f==1?345.:f==2?27.:f==3?305.:f==4?65.:f==5?264.:158.;
- float C=f==0?(L>.82?.085:L<.40?.11:.152):f==1?.150:f==2?.155:f==3?.135:f==4?.012:f==5?.105:.115;
- L+=f==0?.02:f==2?-.035:f==5?-.01:f==4?.015:0.;
- float a=h*.0174533;return fromLab(vec3(clamp(L,0.,.97),vec2(cos(a),sin(a))*C*ch));}
+ vec3 m=MAL[f];if(f==0)m.xy=vec2(L<.45?50.:L>.82?86.:L>.64?74.:64.,L>.82?.085:L<.40?.11:.152); // joy turns with its lightness
+ float a=m.x*.0174533;return fromLab(vec3(clamp(L+m.z,0.,.97),vec2(cos(a),sin(a))*m.y*ch));}
 // crystals with their own centre: xy = offset from it, z = gap to the neighbour, w = id
 vec4 druse(vec2 x){vec2 n=floor(x),f=fract(x),mr=vec2(0),mg=vec2(0);float a=8.,b2=8.;
- for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=vec2(i,j),r=g+h22(n+g)-f;float d=dot(r,r);if(d<a){b2=a;a=d;mr=r;mg=g;}else b2=min(b2,d);}
+ for(int j=-1+uFrom;j<=1;j++)for(int i=-1+uFrom;i<=1;i++){vec2 g=vec2(i,j),r=g+h22(n+g)-f;float d=dot(r,r);if(d<a){b2=a;a=d;mr=r;mg=g;}else b2=min(b2,d);}
  return vec4(-mr,sqrt(b2)-sqrt(a),h21(n+mg+31.));}
 vec2 warpP(vec2 p){return p+(vec2(noise(p*3.1+uSeed),noise(p*3.1+uSeed+17.))-.5)*.075+(vec2(noise(p*9.+uSeed),noise(p*9.+uSeed+5.))-.5)*.018;}
 vec3 bedTone(float k,int f,int f0,float ev,float third,float ws,float R,float w,vec2 dir,float nearSign,float small,float mid){
@@ -240,7 +240,7 @@ vec3 bedTone(float k,int f,int f0,float ev,float third,float ws,float R,float w,
  float wl=(.012+.075*sq(noise(dir*4.+k*5.+ws)))*step(.42,hk2)/max(w*R,.03)*.8;
  return mix(c,mal(f,mix(.90,.76,nearSign),.34),sat(wl*.8)*.4*(1.-mid));}
 // how far the drawing is, anywhere on the stone
-float signDist(vec2 p){float m=glyphAt(p).x;for(int i=0;i<21;i++){vec4 G=uData[8+i];m=min(m,min(length(p-G.xy),length(p-G.zw)));}return m;}
+float signDist(vec2 p){float m=glyphAt(p).x;for(int i=uFrom;i<21;i++){vec4 G=uData[8+i];m=min(m,min(length(p-G.xy),length(p-G.zw)));}return m;}
 // signed distance to the healed fracture (jagged), and the bands' small throw across it
 float crackD(vec2 p){vec2 n=uData[6].yz;float a=dot(p,vec2(-n.y,n.x));return dot(p,n)-uData[6].w+(noise(vec2(a*3.7,uSeed+2.))-.5)*.17+(noise(vec2(a*16.,uSeed+8.))-.5)*.040;}
 // 1 along most of the chord, 0 where the fracture has pinched out before reaching one rim
@@ -249,7 +249,7 @@ vec2 faultP(vec2 p){vec2 n=uData[6].yz;return p+vec2(-n.y,n.x)*.025*crackFade(p)
 // s = own = nearest eye in units of its own reach: the contours of the minimum meet in cusps
 float eyeField(vec2 p,out int id,out float own,out float s2){
  vec2 w=warpP(p);float s=1e3;s2=1e3;id=0;int n=int(uData[0].x+.5);
- for(int i=0;i<5;i++){if(i>=n)break;vec4 E=uData[1+i];vec2 q=w-E.xy;float l=length(q);vec2 dir=q/max(l,1e-4);
+ for(int i=uFrom;i<5;i++){if(i>=n)break;vec4 E=uData[1+i];vec2 q=w-E.xy;float l=length(q);vec2 dir=q/max(l,1e-4);
   // a few broad botryoidal swellings, each of its own size
   float lob=noise(dir*1.7+E.w)-.5;float lob2=pow(abs(sin(atan(dir.y,dir.x)*(2.+floor(mod(E.w,3.)))+E.w+noise(dir*2.3+E.w)*3.)),.6)-.65;
   float v=l/E.z*(1.-.22*lob-.075*lob2);
@@ -257,7 +257,7 @@ float eyeField(vec2 p,out int id,out float own,out float s2){
  own=s;return s;}
 `
 
-const EDGE = `float chipD(vec2 p){float m=9.;for(int i=29;i<32;i++){vec4 C=uData[i];m=min(m,length(p-C.xy)-C.z+(noise(p*11.+C.w)-.5)*.040+(noise(p*34.+C.w)-.5)*.013);}return m;}
+const EDGE = `float chipD(vec2 p){float m=9.;for(int i=29+uFrom;i<32;i++){vec4 C=uData[i];m=min(m,length(p-C.xy)-C.z+(noise(p*11.+C.w)-.5)*.040+(noise(p*34.+C.w)-.5)*.013);}return m;}
 float edgeOf(vec2 p,float d){d-=.011*noise(p*7.+uSeed)+.006*noise(p*23.+uSeed)+.030*smoothstep(.70,.90,noise(p*3.3+uSeed*3.));return min(d,chipD(p));}`
 
 const BAKE = `void bake(vec2 p,float d,float dome,inout Bake b){
@@ -289,7 +289,7 @@ const BAKE = `void bake(vec2 p,float d,float dome,inout Bake b){
  float pk=0.,plo=0.,pw=1.;bool found=false;vec4 acc=vec4(0);
  // where the centre (cavity, button, crescent) lies over the beds, they no longer count
  bool third_eye=uEmo>2&&id==int(uData[6].x+.5);float reach=.80+(noise(dir*2.2+ws+7.)-.5)*.30;
- for(int i=0;i<12;i++){k=float(i);float hh=h11(k*7.13+ws+1.);w=(.34+1.75*hh*hh)/nb;
+ for(int i=uFrom;i<12;i++){k=float(i);float hh=h11(k*7.13+ws+1.);w=(.34+1.75*hh*hh)/nb;
   if(mod(k-gk,2.)>.5&&lo-g0>=wmin){if(found)break;gk=k;g0=lo;acc=vec4(0);}
   if(wmin>0.){ // every bed the group replaces, weighted by the ring of stone it covers
    float a0=clamp(lo,.30,1.),a1=clamp(i==11?1.:lo+w,.30,1.);
