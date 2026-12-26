@@ -2,15 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { PebbleSnap } from "@/lib/types"
-import type { CaptureAction } from "@/lib/record/capture"
 import { exifCaptureDate } from "@/lib/record/exif-capture-date"
+import type { PhotoAction } from "@/lib/record/keep-flow"
 import { discardSnap, type KeepDeps } from "@/lib/record/keep-photo"
 import { createLatestRequest } from "@/lib/utils/latest-request"
 
-type PhotoAction = Extract<CaptureAction, { type: "photo" }>
-
 type UseCapturePhotoOptions = Pick<KeepDeps, "uploadSnap" | "findMomentBySnap" | "removeSnapFiles"> & {
-  /** Mirrors the photo's state into the capture reducer. */
+  /** Mirrors the photo's state into the caller's state. */
   onPhoto: (action: PhotoAction) => void
   /** The picked photo's EXIF date, or null when it has none. */
   onCaptureDate: (iso: string | null) => void
@@ -22,7 +20,7 @@ type UseCapturePhotoOptions = Pick<KeepDeps, "uploadSnap" | "findMomentBySnap" |
 }
 
 /**
- * Capture's photo (#1050): pick → preview → EXIF date → upload, with Retry,
+ * The photo of a moment not kept yet (#1050): pick → preview → EXIF date → upload, with Retry,
  * Remove and the close dialog's Discard. Ported from the M58 record flow, with
  * iOS `SnapUploadCoordinator`'s cleanup rules:
  *
@@ -35,7 +33,7 @@ type UseCapturePhotoOptions = Pick<KeepDeps, "uploadSnap" | "findMomentBySnap" |
  * - A failed save keeps the upload for the retry. A successful one hands the
  *   files to the moment (`commit`), and nothing here touches them again.
  * - Leaving the flow any other way (browser Back past the first step) is a
- *   discard: there is no Capture autosave to come back to (PD-W7).
+ *   discard: there is no autosave to come back to (PD-W7).
  */
 export function useCapturePhoto(options: UseCapturePhotoOptions) {
   const [previewUrl, setPreviewUrl] = useState<string | undefined>(undefined)
@@ -120,7 +118,7 @@ export function useCapturePhoto(options: UseCapturePhotoOptions) {
       replacePreview(URL.createObjectURL(file))
 
       // Read the capture date before the upload pipeline strips it, so the
-      // when step is already right by the time the user gets there.
+      // date on screen is already right when the person reads it.
       void (async () => {
         try {
           const captured = exifCaptureDate(await file.arrayBuffer())
@@ -153,7 +151,7 @@ export function useCapturePhoto(options: UseCapturePhotoOptions) {
     optionsRef.current.onPhoto({ type: "photo", state: "none" })
   }, [discardStaged, replacePreview])
 
-  /** The close dialog's Discard: deletes whatever this capture uploaded and no moment holds. */
+  /** The close dialog's Discard: deletes whatever this flow uploaded and no moment holds. */
   const discard = useCallback(() => {
     requestsRef.current.invalidate()
     discardStaged()

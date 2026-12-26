@@ -38,6 +38,18 @@ describe("saveOnce", () => {
     ])
   })
 
+  it("writes the words again with the retry", async () => {
+    const d = deps({ findMomentBySnap: vi.fn(async () => MOMENT) })
+    d.saveMoment.mockRejectedValueOnce(taken())
+    await saveOnce(d, { ...PAYLOAD, description: "By the canal" })
+    expect(d.saveMoment.mock.calls[1][0]).toStrictEqual({
+      id: MOMENT,
+      name: "Swim",
+      description: "By the canal",
+      happened_at: WHEN,
+    })
+  })
+
   it("clears a name erased before the retry", async () => {
     const d = deps({ findMomentBySnap: vi.fn(async () => MOMENT) })
     d.saveMoment.mockRejectedValueOnce(taken())

@@ -38,6 +38,14 @@ describe("captureSavePayload", () => {
     )
   })
 
+  it("sends the words trimmed, and omits blank ones", () => {
+    const input = { name: "Swim", happenedAt: "2026-10-12T08:30:00.000Z", snap: undefined }
+    expect(JSON.stringify(captureSavePayload({ ...input, description: "  By the canal\n" }))).toBe(
+      `{"name":"Swim","description":"By the canal","happened_at":"2026-10-12T08:30:00Z"}`,
+    )
+    expect(captureSavePayload({ ...input, description: " \n " })).not.toHaveProperty("description")
+  })
+
   it("truncates to the second, never rounds", () => {
     const payload = captureSavePayload({ name: "Late", happenedAt: "2026-10-06T17:42:09.999Z", snap: undefined })
     expect(payload.happened_at).toBe("2026-10-06T17:42:09Z")

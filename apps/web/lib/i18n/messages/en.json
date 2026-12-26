@@ -57,14 +57,6 @@
       "nameIt": "Name it",
       "cameraFailed": "The photo didn't upload. Nothing was saved."
     },
-    "quick": {
-      "title": "Quick moment",
-      "name": "What happened?",
-      "when": "When",
-      "save": "Save & close",
-      "saveAndComplete": "Save & complete",
-      "saved": "Moment saved"
-    },
     "firstFive": {
       "title": "Your first five",
       "count": "{count} <of>of</of> 5",
@@ -1220,6 +1212,7 @@
     "error": "Couldn't change who can see it. Nothing changed, try again.",
     "failedTitle": "Couldn't change who can see it",
     "failedMessage": "Your pebble is saved. Try again now, or change it later from its page.",
+    "failedKeptMessage": "Your moment is kept. Try again now, or change it later from its page.",
     "photoFailedTitle": "The photo is still private",
     "photoFailedMessage": "Your moment is saved, but its photo couldn't be shared.",
     "tryAgain": "Try again",
@@ -1237,10 +1230,6 @@
       "done": "Done",
       "discard": "Discard",
       "step": {
-        "photoTitle": "Start with a picture",
-        "photoSubtitle": "Or skip it and write from memory.",
-        "whenTitle": "When did it happen?",
-        "nameTitle": "What do you call it?",
         "valenceTitle": "How did it land?",
         "valenceSubtitle": "How much of your life did this take up?",
         "emotionTitle": "What did you feel?",
@@ -1260,12 +1249,6 @@
         "blockedUploading": "Photo is still uploading.",
         "blockedFailed": "Photo upload failed. Retry or remove it."
       },
-      "when": {
-        "fromPhoto": "Taken from your photo"
-      },
-      "name": {
-        "placeholder": "Name it"
-      },
       "success": {
         "karma": "+{count} karma",
         "quiet": "Thank you for keeping this. If today is heavy, support is one tap away.",
@@ -1281,11 +1264,18 @@
       "karmaAria": "Earned {count} karma"
     },
     "capture": {
-      "aria": "Capture a moment, one question at a time",
-      "save": "Save moment",
-      "makePebbleNow": "Make it a pebble now",
-      "nameSubtitle": "A name, a photo, or both.",
+      "aria": "Keep a moment",
+      "newTitle": "New moment",
+      "startTitle": "Start with a picture",
+      "justWrite": "Just write",
+      "momentTitle": "Your moment",
       "nameLabel": "Name",
+      "namePlaceholder": "What do you call it?",
+      "whenLabel": "When",
+      "fromPhoto": "from the photo",
+      "wordsLabel": "A few words",
+      "wordsPlaceholder": "What happened?",
+      "makePebbleNow": "Make it a pebble now",
       "closeTitle": "Keep this moment?",
       "keepGoing": "Keep going",
       "charactersLeft": "{count, plural, one {# character left} other {# characters left}}"

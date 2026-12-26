@@ -40,7 +40,7 @@ import { useCompleteStepCopy } from "./complete-step-copy"
 type CompleteFlowProps = {
   /** The moment to complete, lowercased. */
   momentId: string
-  /** `capture` when chained from Capture (PD-W5): ✕ then lands on the Path. */
+  /** `capture` when chained from `/record` (PD-W5): ✕ then lands on the Path. */
   from: "capture" | null
 }
 

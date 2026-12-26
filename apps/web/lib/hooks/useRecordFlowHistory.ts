@@ -21,7 +21,7 @@ const STEP_KEY = "pbblsRecordStep"
  * bar would be stale the moment the page is reloaded, since the draft itself
  * lives in the autosave snapshot rather than in the URL.
  *
- * Generic over the step list so the record and Complete flows share it.
+ * Generic over the step list so the keep and Complete flows share it.
  * `steps` must be a stable (module-level) array: an entry stores an index
  * into it.
  *

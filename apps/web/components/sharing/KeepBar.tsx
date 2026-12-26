@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useId, useRef } from "react"
+import { useEffect, useId, useRef, type ReactNode } from "react"
 import { ChevronDown, Loader2 } from "lucide-react"
 import { Checkmark } from "@pbbls/icons"
 import { useTranslations } from "next-intl"
@@ -35,6 +35,8 @@ type KeepBarProps = {
   verb: SaveVerb
   /** The page has its own reason to hold the button back. */
   blocked?: boolean
+  /** The page's own line above the button, in place of the sharing one. */
+  note?: ReactNode
   busy: boolean
   onPress: () => void
 }
@@ -53,7 +55,7 @@ const UNFOLD_TARGETS = {
  * the right, the reason above. The full row stays mounted, so it does not ask
  * again who to suggest.
  */
-export function KeepBar({ controls, momentId, verb, blocked, busy, onPress }: KeepBarProps) {
+export function KeepBar({ controls, momentId, verb, blocked, note, busy, onPress }: KeepBarProps) {
   const t = useTranslations("sharing")
   const summary = useSharingSummary()
   const { open, inset } = useKeyboardOpen()
@@ -66,7 +68,7 @@ export function KeepBar({ controls, momentId, verb, blocked, busy, onPress }: Ke
   const disabled = blocked || busy || button.idle || !isReadyToKeep(choice)
   // People with nobody left is Me: no question, and nothing to say about it.
   const effective = !needsPeople(choice)
-  const reason = effective && showsNothing(choice)
+  const reason = note ?? (effective && showsNothing(choice) && t(choice.hasPhoto ? "showsNothingPhoto" : "showsNothing"))
 
   const full = useRef<HTMLDivElement>(null)
   const focusNext = useRef<keyof typeof UNFOLD_TARGETS | null>(null)
@@ -129,7 +131,7 @@ export function KeepBar({ controls, momentId, verb, blocked, busy, onPress }: Ke
         </div>
         {/* Never under `hidden`, and always there, so the reason is announced when it arrives. */}
         <p role="status" className={cn("text-center text-sm text-destructive", open ? "empty:-mb-1.5" : "empty:-mt-3")}>
-          {reason && t(choice.hasPhoto ? "showsNothingPhoto" : "showsNothing")}
+          {reason}
         </p>
         {open ? (
           <div className="flex items-center gap-2">

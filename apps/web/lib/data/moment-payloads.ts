@@ -58,15 +58,18 @@ function whenPayload(happenedAt: string): string {
   return wholeSecondIso(new Date(happenedAt))
 }
 
-/** Capture create: no id, no description; the name omitted when blank, snaps omitted without a photo. */
+/** Create: no id; the name and the words omitted when blank, snaps omitted without a photo. */
 export function captureSavePayload(input: {
   name: string
+  description?: string
   happenedAt: string
   snap: PebbleSnap | undefined
 }): SaveMomentPayload {
   const name = input.name.trim()
+  const description = input.description?.trim() ?? ""
   return {
     ...(name !== "" && { name }),
+    ...(description !== "" && { description }),
     happened_at: whenPayload(input.happenedAt),
     ...(input.snap && { snaps: [snapPayload(input.snap, 0)] }),
   }

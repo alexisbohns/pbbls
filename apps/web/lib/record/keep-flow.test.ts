@@ -1,0 +1,330 @@
+import { describe, expect, it, vi } from "vitest"
+import type { SharingChoice } from "@/lib/data/moment-sharing"
+import type { PebbleSnap } from "@/lib/types"
+import {
+  KEEP_STEPS,
+  afterKeepHref,
+  canKeep,
+  hasAnythingToKeep,
+  initialKeepState,
+  keepBlocker,
+  keepContent,
+  keepMoment,
+  keepReducer,
+  keepStart,
+  readyToKeep,
+  type KeepAction,
+  type KeepState,
+} from "./keep-flow"
+import { NAME_LIMIT } from "./name"
+
+const NOW = new Date("2026-10-14T09:30:12.345Z")
+
+const SNAP: PebbleSnap = {
+  id: "5f0c1d2e-3a4b-4c5d-8e6f-7a8b9c0d1e2f",
+  storage_path: "907e7d76-00d3-4e53-82a3-4849bf0a9614/5f0c1d2e-3a4b-4c5d-8e6f-7a8b9c0d1e2f",
+  sort_order: 0,
+}
+
+function run(state: KeepState, ...actions: KeepAction[]): KeepState {
+  return actions.reduce(keepReducer, state)
+}
+
+const initial = () => initialKeepState(NOW)
+
+describe("keep steps", () => {
+  it("runs start then moment", () => {
+    expect(KEEP_STEPS).toEqual(["start", "moment"])
+  })
+
+  it("starts on the start page, at now, with nothing attached", () => {
+    expect(initial()).toEqual({
+      step: "start",
+      name: "",
+      description: "",
+      happenedAt: NOW.toISOString(),
+      hasEditedDate: false,
+      seededFromPhoto: false,
+      photo: "none",
+      snap: undefined,
+    })
+  })
+
+  it("goes to the moment page when a photo is picked", () => {
+    const state = run(initial(), { type: "pick" })
+    expect(state.step).toBe("moment")
+    expect(state.photo).toBe("picking")
+  })
+
+  it("goes to the moment page on Just write", () => {
+    expect(run(initial(), { type: "goTo", step: "moment" }).step).toBe("moment")
+  })
+
+  it("keeps name, words, date and photo on the way back to start", () => {
+    const state = run(
+      initial(),
+      { type: "pick" },
+      { type: "photo", state: "uploaded", snap: SNAP },
+      { type: "setName", value: "Picnic" },
+      { type: "setDescription", value: "By the canal" },
+      { type: "setHappenedAt", value: "2026-10-10T08:00:00.000Z" },
+      { type: "goTo", step: "start" },
+    )
+    expect(state).toMatchObject({
+      step: "start",
+      name: "Picnic",
+      description: "By the canal",
+      happenedAt: "2026-10-10T08:00:00.000Z",
+      photo: "uploaded",
+      snap: SNAP,
+    })
+  })
+
+  it("opens on the moment page for ?start=write", () => {
+    expect(initialKeepState(NOW, "moment").step).toBe("moment")
+    expect(keepStart("write")).toBe("moment")
+    for (const raw of [null, "", "photo"]) expect(keepStart(raw)).toBe("start")
+  })
+})
+
+describe("name", () => {
+  it("clamps at the name limit", () => {
+    const long = "x".repeat(NAME_LIMIT + 5)
+    const state = run(initial(), { type: "setName", value: long })
+    expect(state.name).toHaveLength(40)
+    expect(NAME_LIMIT).toBe(40)
+  })
+})
+
+describe("when", () => {
+  const exif = "2026-10-12T17:04:00.000Z"
+
+  it("takes the photo's capture date before any manual edit", () => {
+    const state = run(initial(), { type: "applyCaptureDate", value: exif })
+    expect(state.happenedAt).toBe(exif)
+    expect(state.seededFromPhoto).toBe(true)
+  })
+
+  it("ignores the photo's capture date once the user set the date", () => {
+    const manual = "2026-10-10T08:00:00.000Z"
+    const state = run(
+      initial(),
+      { type: "setHappenedAt", value: manual },
+      { type: "applyCaptureDate", value: exif },
+    )
+    expect(state.happenedAt).toBe(manual)
+    expect(state.hasEditedDate).toBe(true)
+    expect(state.seededFromPhoto).toBe(false)
+  })
+
+  it("keeps now for a photo without a readable date", () => {
+    const state = run(initial(), { type: "applyCaptureDate", value: null })
+    expect(state.happenedAt).toBe(NOW.toISOString())
+    expect(state.seededFromPhoto).toBe(false)
+  })
+
+  it("keeps the photo's date but drops the credit when the photo is removed", () => {
+    const state = run(
+      initial(),
+      { type: "photo", state: "uploading" },
+      { type: "applyCaptureDate", value: exif },
+      { type: "photo", state: "uploaded", snap: SNAP },
+      { type: "photo", state: "none" },
+    )
+    expect(state.happenedAt).toBe(exif)
+    expect(state.seededFromPhoto).toBe(false)
+  })
+
+  it("keeps the previous photo's date but drops the credit on a re-pick without one", () => {
+    const state = run(
+      initial(),
+      { type: "applyCaptureDate", value: exif },
+      { type: "photo", state: "uploading" },
+      { type: "applyCaptureDate", value: null },
+    )
+    expect(state.happenedAt).toBe(exif)
+    expect(state.seededFromPhoto).toBe(false)
+  })
+
+  it("stops crediting the photo once the user edits the date", () => {
+    const state = run(
+      initial(),
+      { type: "applyCaptureDate", value: exif },
+      { type: "setHappenedAt", value: "2026-10-11T08:00:00.000Z" },
+    )
+    expect(state.seededFromPhoto).toBe(false)
+  })
+})
+
+describe("photo", () => {
+  it("holds a snap only once uploaded", () => {
+    const uploaded = run(initial(), { type: "photo", state: "uploaded", snap: SNAP })
+    expect(uploaded.snap).toEqual(SNAP)
+    expect(run(uploaded, { type: "photo", state: "uploading" }).snap).toBeUndefined()
+    expect(run(uploaded, { type: "photo", state: "none" }).snap).toBeUndefined()
+  })
+})
+
+describe("canKeep", () => {
+  const named = () => run(initial(), { type: "setName", value: "Picnic" })
+
+  it("is false for a blank name and no photo", () => {
+    expect(canKeep(initial(), false)).toBe(false)
+    expect(canKeep(run(initial(), { type: "setName", value: "   " }), false)).toBe(false)
+  })
+
+  it("is true for a name and no photo", () => {
+    expect(canKeep(named(), false)).toBe(true)
+  })
+
+  it("is true for a photo alone only once it is uploaded", () => {
+    expect(canKeep(run(initial(), { type: "photo", state: "uploaded", snap: SNAP }), false)).toBe(true)
+  })
+
+  it("is false while the photo is picking, uploading or failed, even with a name", () => {
+    for (const photo of ["picking", "uploading", "failed"] as const) {
+      expect(canKeep(run(initial(), { type: "photo", state: photo }), false)).toBe(false)
+      expect(canKeep(run(named(), { type: "photo", state: photo }), false)).toBe(false)
+    }
+  })
+
+  it("is false while saving", () => {
+    expect(canKeep(named(), true)).toBe(false)
+  })
+})
+
+describe("hasAnythingToKeep", () => {
+  it("is false initially", () => {
+    expect(hasAnythingToKeep(initial())).toBe(false)
+  })
+
+  it("is false for a date edit or a blank name alone", () => {
+    expect(
+      hasAnythingToKeep(
+        run(
+          initial(),
+          { type: "setHappenedAt", value: "2026-10-10T08:00:00.000Z" },
+          { type: "setName", value: "  " },
+        ),
+      ),
+    ).toBe(false)
+  })
+
+  it("is true with only a picked photo, whatever its upload is doing", () => {
+    for (const photo of ["picking", "uploading", "failed"] as const) {
+      expect(hasAnythingToKeep(run(initial(), { type: "photo", state: photo }))).toBe(true)
+    }
+    expect(hasAnythingToKeep(run(initial(), { type: "photo", state: "uploaded", snap: SNAP }))).toBe(true)
+  })
+
+  it("is true with a name", () => {
+    expect(hasAnythingToKeep(run(initial(), { type: "setName", value: "Picnic" }))).toBe(true)
+  })
+})
+
+const choice = (over: Partial<SharingChoice> = {}): SharingChoice => ({
+  hasPhoto: false,
+  hasText: true,
+  level: "secret",
+  connectionIds: [],
+  photo: { current: null, usual: { status: "known", answer: null }, picked: null },
+  ...over,
+})
+
+describe("words alone", () => {
+  const words = () => run(initial(), { type: "setDescription", value: "By the canal" })
+
+  it("cannot be kept, and say why", () => {
+    expect(canKeep(words(), false)).toBe(false)
+    expect(keepBlocker(words())).toBe("needsName")
+  })
+
+  it("can be kept once named", () => {
+    const state = run(words(), { type: "setName", value: "Picnic" })
+    expect(canKeep(state, false)).toBe(true)
+    expect(keepBlocker(state)).toBeNull()
+  })
+
+  it("count as something to keep, and as text for sharing", () => {
+    expect(hasAnythingToKeep(words())).toBe(true)
+    expect(keepContent(words())).toEqual({ hasPhoto: false, hasText: true })
+    expect(keepContent(initial())).toEqual({ hasPhoto: false, hasText: false })
+    expect(keepContent(run(initial(), { type: "pick" }))).toEqual({ hasPhoto: true, hasText: false })
+  })
+})
+
+describe("keepBlocker", () => {
+  it("names the photo that holds the button back", () => {
+    expect(keepBlocker(run(initial(), { type: "pick" }))).toBe("uploading")
+    expect(keepBlocker(run(initial(), { type: "photo", state: "uploading" }))).toBe("uploading")
+    expect(keepBlocker(run(initial(), { type: "photo", state: "failed" }))).toBe("failed")
+    expect(keepBlocker(initial())).toBeNull()
+  })
+})
+
+describe("readyToKeep", () => {
+  const named = () => run(initial(), { type: "setName", value: "Picnic" })
+
+  it("needs both something to keep and a choice that is complete", () => {
+    expect(readyToKeep(named(), choice(), false)).toBe(true)
+    expect(readyToKeep(initial(), choice(), false)).toBe(false)
+    expect(readyToKeep(named(), choice(), true)).toBe(false)
+    // The photo question is open.
+    expect(readyToKeep(named(), choice({ level: "public", hasPhoto: true }), false)).toBe(false)
+    // Nothing anyone else would see.
+    expect(readyToKeep(named(), choice({ level: "public", hasText: false }), false)).toBe(false)
+  })
+})
+
+describe("keepMoment", () => {
+  const deps = () => {
+    const calls: string[] = []
+    return {
+      calls,
+      save: vi.fn(async () => {
+        calls.push("save")
+        return "847F4AB7-CE89-4CCE-B643-195F864743C4"
+      }),
+      commit: vi.fn(() => void calls.push("commit")),
+      share: vi.fn(async (id: string) => void calls.push(`share ${id}`)),
+    }
+  }
+  const ID = "847f4ab7-ce89-4cce-b643-195f864743c4"
+
+  it("saves, commits the photo, then shares", async () => {
+    const d = deps()
+    await expect(keepMoment(d)).resolves.toEqual({ id: ID, shared: true })
+    expect(d.calls).toEqual(["save", "commit", `share ${ID}`])
+  })
+
+  it("shares nothing when kept for yourself", async () => {
+    const d = deps()
+    await expect(keepMoment({ save: d.save, commit: d.commit })).resolves.toEqual({ id: ID, shared: true })
+    expect(d.calls).toEqual(["save", "commit"])
+  })
+
+  it("keeps the moment when sharing fails", async () => {
+    const d = deps()
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    d.share.mockRejectedValueOnce(new Error("offline"))
+    await expect(keepMoment(d)).resolves.toEqual({ id: ID, shared: false })
+    expect(d.commit).toHaveBeenCalledOnce()
+    vi.restoreAllMocks()
+  })
+
+  it("commits and shares nothing when the save fails", async () => {
+    const d = deps()
+    d.save.mockRejectedValueOnce(new Error("offline"))
+    await expect(keepMoment(d)).rejects.toThrow("offline")
+    expect(d.commit).not.toHaveBeenCalled()
+    expect(d.share).not.toHaveBeenCalled()
+  })
+})
+
+describe("afterKeepHref", () => {
+  it("lands on the Path, on Complete, or where the person was heading", () => {
+    expect(afterKeepHref("abc", "save", null)).toBe("/path?focus=abc")
+    expect(afterKeepHref("abc", "complete", null)).toBe("/record/complete/abc?from=capture")
+    expect(afterKeepHref("abc", "save", "/connections")).toBe("/connections")
+  })
+})

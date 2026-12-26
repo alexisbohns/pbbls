@@ -57,14 +57,6 @@
       "nameIt": "Nommer",
       "cameraFailed": "La photo n'a pas été envoyée. Rien n'a été enregistré."
     },
-    "quick": {
-      "title": "Moment rapide",
-      "name": "Que s'est-il passé ?",
-      "when": "Quand",
-      "save": "Enregistrer et fermer",
-      "saveAndComplete": "Enregistrer et compléter",
-      "saved": "Moment enregistré"
-    },
     "firstFive": {
       "title": "Tes cinq premières fois",
       "count": "{count} <of>sur</of> 5",
@@ -1220,6 +1212,7 @@
     "error": "Impossible de changer qui peut le voir. Rien n'a changé, réessaie.",
     "failedTitle": "Impossible de changer qui peut le voir",
     "failedMessage": "Ton galet est enregistré. Réessaie maintenant, ou change-le plus tard depuis sa page.",
+    "failedKeptMessage": "Ton moment est gardé. Réessaie maintenant, ou change-le plus tard depuis sa page.",
     "photoFailedTitle": "La photo est encore privée",
     "photoFailedMessage": "Ton moment est enregistré, mais sa photo n'a pas pu être partagée.",
     "tryAgain": "Réessayer",
@@ -1237,10 +1230,6 @@
       "done": "Terminé",
       "discard": "Abandonner",
       "step": {
-        "photoTitle": "Commence par une photo",
-        "photoSubtitle": "Ou passe et écris de mémoire.",
-        "whenTitle": "C'était quand ?",
-        "nameTitle": "Tu l'appelles comment ?",
         "valenceTitle": "Ça t'a fait quoi ?",
         "valenceSubtitle": "Quelle place ça a pris dans ta vie ?",
         "emotionTitle": "Tu as ressenti quoi ?",
@@ -1260,12 +1249,6 @@
         "blockedUploading": "La photo est encore en cours d'envoi.",
         "blockedFailed": "L'envoi de la photo a échoué. Réessaie ou retire-la."
       },
-      "when": {
-        "fromPhoto": "Récupéré de ta photo"
-      },
-      "name": {
-        "placeholder": "Donne-lui un nom"
-      },
       "success": {
         "karma": "+{count} karma",
         "quiet": "Merci d'avoir gardé ce moment. Si la journée est lourde, un soutien est à un geste.",
@@ -1281,11 +1264,18 @@
       "karmaAria": "{count} karma gagnés"
     },
     "capture": {
-      "aria": "Capturer un moment, une question à la fois",
-      "save": "Garder le moment",
-      "makePebbleNow": "En faire un galet maintenant",
-      "nameSubtitle": "Un nom, une photo, ou les deux.",
+      "aria": "Garder un moment",
+      "newTitle": "Nouveau moment",
+      "startTitle": "Commence par une image",
+      "justWrite": "Juste écrire",
+      "momentTitle": "Ton moment",
       "nameLabel": "Nom",
+      "namePlaceholder": "Tu l'appelles comment ?",
+      "whenLabel": "Quand",
+      "fromPhoto": "d'après la photo",
+      "wordsLabel": "Quelques mots",
+      "wordsPlaceholder": "Qu'est-ce qui s'est passé ?",
+      "makePebbleNow": "En faire un galet maintenant",
       "closeTitle": "Tu gardes ce moment ?",
       "keepGoing": "Continuer l'édition",
       "charactersLeft": "{count, plural, one {# caractère restant} other {# caractères restants}}"
