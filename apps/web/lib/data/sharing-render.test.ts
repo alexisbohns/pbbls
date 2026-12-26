@@ -32,6 +32,7 @@ function render(locale: "en" | "fr", over: Partial<SharingChoice>): string {
     },
     choose: () => {},
     toggle: () => {},
+    tapPerson: () => {},
     answerPhoto: () => {},
     save: async () => {},
   }

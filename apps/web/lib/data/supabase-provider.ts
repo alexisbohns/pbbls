@@ -700,6 +700,14 @@ export class SupabaseProvider implements DataProvider {
     return data ? momentSharingFromRow(data) : null
   }
 
+  async sharingSuggestions(momentId: string | null): Promise<string[]> {
+    const { data, error } = await this.supabase.rpc("sharing_suggestions", {
+      ...(momentId !== null && { p_moment_id: momentId.toLowerCase() }),
+    })
+    if (error) throw new Error(`sharing_suggestions failed: ${error.message}`)
+    return data ?? []
+  }
+
   async pebbleKarma(pebbleId: string): Promise<number | null> {
     const { data, error } = await this.supabase
       .from("karma_events")

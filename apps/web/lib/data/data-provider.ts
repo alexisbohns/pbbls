@@ -216,6 +216,11 @@ export interface DataProvider {
   setMomentAudience(momentId: string, sharing: MomentSharing): Promise<void>
   /** The moment's sharing read afresh from the server; null when it is gone or unknown. */
   readMomentSharing(momentId: string): Promise<MomentSharing | null>
+  /**
+   * `sharing_suggestions`: the caller's connection ids, best guess first. A null
+   * `momentId` is a moment not saved yet. Throws when the call fails.
+   */
+  sharingSuggestions(momentId: string | null): Promise<string[]>
   /** Deletes the moment, its pebbles and snaps, then removes the snap files best-effort. */
   deleteMoment(momentId: string): Promise<void>
   /** Deletes the pebble only, keyed by the PEBBLE id; the moment stays, bare. */

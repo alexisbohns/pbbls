@@ -79,3 +79,22 @@ describe("who sees a moment", () => {
     expect(seen[0].url).toContain("user_id=eq.alice")
   })
 })
+
+describe("who to share with", () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it("asks for a moment, and leaves the id out for one not saved yet", async () => {
+    const { provider, seen } = providerAnswering(() => ({ status: 200, body: `["${LEA}"]` }))
+    expect(await provider.sharingSuggestions(MOMENT)).toEqual([LEA])
+    await provider.sharingSuggestions(null)
+    expect(seen).toEqual([
+      { url: expect.stringContaining("/rest/v1/rpc/sharing_suggestions"), body: { p_moment_id: MOMENT } },
+      { url: expect.stringContaining("/rest/v1/rpc/sharing_suggestions"), body: {} },
+    ])
+  })
+
+  it("throws when the call fails, for the caller to fall back", async () => {
+    const { provider } = providerAnswering(() => ({ status: 500, body: `{"message":"boom"}` }))
+    await expect(provider.sharingSuggestions(null)).rejects.toThrow("boom")
+  })
+})
