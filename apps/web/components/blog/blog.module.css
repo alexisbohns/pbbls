@@ -112,6 +112,17 @@
 }
 .p { margin: 0 0 1.05em; }
 .em { font-style: italic; }
+.link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .16em;
+}
+.link:focus-visible {
+  outline: 2px solid var(--ink-2);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
 .num { font-family: "Ysabeau Office Variable", "Ysabeau Office", "Ysabeau Variable", "Ysabeau", sans-serif; font-variant-numeric: lining-nums; }
 
 .figure {

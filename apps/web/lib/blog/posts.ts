@@ -4,6 +4,7 @@ import { beforeAnythingElse } from "@/lib/blog/posts/before-anything-else"
 import { countingInStone } from "@/lib/blog/posts/counting-in-stone"
 import { cutFromOneStone } from "@/lib/blog/posts/cut-from-one-stone"
 import { inOneVoice } from "@/lib/blog/posts/in-one-voice"
+import { oneStoneAtATime } from "@/lib/blog/posts/one-stone-at-a-time"
 import { redrawingTheWeek } from "@/lib/blog/posts/redrawing-the-week"
 import { setInStone } from "@/lib/blog/posts/set-in-stone"
 import { whatADayIsMadeOf } from "@/lib/blog/posts/what-a-day-is-made-of"
@@ -12,6 +13,7 @@ export { blogImagePath, blogPostPath }
 
 /** Every published post, newest first. */
 export const BLOG_POSTS: readonly BlogPost[] = [
+  oneStoneAtATime,
   whatADayIsMadeOf,
   beforeAnythingElse,
   inOneVoice,

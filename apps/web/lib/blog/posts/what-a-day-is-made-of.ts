@@ -94,7 +94,7 @@ export const HERO_STONES: readonly HeroStone[] = [
 export const HERO_WORDS = {
   title: ["What a day", "is made of"],
   lead: "In Pebbles, you keep a moment of your life as a small stone.",
-  note: "These are the new stones, drawn in code. They are not in the apps yet.",
+  note: "These are the new stones, drawn in code. They are in the web app. The iPhone and Android apps come next.",
   hintPointer: "Move across them. Touch one to look closer.",
   hintTouch: "Drag across a stone, or tap one.",
   look: "Look closer at",
