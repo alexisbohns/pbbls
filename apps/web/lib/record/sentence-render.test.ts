@@ -238,7 +238,31 @@ describe("a question of the sentence", () => {
 
     const failed = sentence("en", { step: "domain", draft: answered }, { error: "Went wrong" })
     expect(failed).toContain("Went wrong")
+    named(failed, "Retry")
     expect(pressed(failed)).toHaveLength(2)
+  })
+})
+
+describe("a draft restored before the words are loaded", () => {
+  it("keeps its question open rather than stop short", () => {
+    source.emotions = { ...loaded([]), loading: true }
+    source.domains = { ...loaded([]), failed: true }
+    expect(text(heading(sentence("fr", { step: "emotion", draft: answered })))).toBe("J’ai ressenti…")
+    const last = sentence("fr", { step: "domain", draft: answered })
+    expect(text(heading(last))).toBe("Ça touche…")
+    expect(buttons(last).map(text)).toContain("Question précédente|J’ai ressenti…")
+  })
+})
+
+describe("the end", () => {
+  it.each([
+    ["duration", { intensity: null }],
+    ["polarity", { positiveness: null }],
+    ["emotion", { emotionId: null }],
+    ["domain", { domainIds: [] }],
+  ] as const)("is closed while %s has no answer", (_, missing) => {
+    const markup = sentence("en", { step: "domain", draft: { ...answered, ...missing, domainIds: "domainIds" in missing ? [] : answered.domainIds } })
+    expect(named(markup, "END")).toContain('disabled=""')
   })
 })
 

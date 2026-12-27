@@ -13,8 +13,10 @@ import { SentenceHeader } from "@/components/record/sentence/SentenceHeader"
 import { SentenceLine } from "@/components/record/sentence/SentenceLine"
 import { useSentenceLines } from "@/components/record/sentence/useSentenceLines"
 import { Button } from "@/components/ui/button"
+import { focusIfLost } from "@/lib/record/lost-focus"
 import { useSwipe } from "@/lib/hooks/useSwipe"
 import {
+  isSentenceComplete,
   MAX_DOMAINS,
   SENTENCE_QUESTIONS,
   SETTLE_MS,
@@ -101,6 +103,13 @@ export function Sentence({ state, dispatch, withPeople, name, faces, openedAt, o
     target?.scrollIntoView({ block: "nearest" })
   }, [step, list])
 
+  // Retry leaves with its line once the cells are there: the question takes its focus.
+  const [askedAgain, setAskedAgain] = useState(false)
+  const missing = (step === "emotion" && emotions.rows.length === 0) || (step === "domain" && domains.rows.length === 0)
+  useEffect(() => {
+    if (askedAgain && !missing) focusIfLost(document, headingRef.current)
+  }, [askedAgain, missing])
+
   const press = (act: () => void) => {
     if (!end.busy && Date.now() >= settledAtRef.current) act()
   }
@@ -164,16 +173,17 @@ export function Sentence({ state, dispatch, withPeople, name, faces, openedAt, o
 
   // One press for both: they fail together, offline.
   const loadAgain = () => {
+    setAskedAgain(true)
     if (emotions.failed) emotions.retry()
     if (domains.failed) domains.retry()
   }
   /** The cells, or what stands in for them while there is nothing to choose from. */
-  const choices = (question: "emotion" | "domain", source: { rows: readonly unknown[]; failed: boolean }, cells: ReactNode) => {
+  const choices = (question: "emotion" | "domain", source: { rows: readonly unknown[]; loading: boolean; failed: boolean }, cells: ReactNode) => {
     if (source.rows.length > 0) return cells
     return (
       <div className="flex min-h-68 flex-col justify-center">
-        {source.failed ? (
-          <RetryLine message={t(`failed.${question}`)} retrying={false} onRetry={loadAgain} />
+        {source.failed || askedAgain ? (
+          <RetryLine message={t(`failed.${question}`)} retrying={source.loading} onRetry={loadAgain} />
         ) : (
           <p className="text-center text-sm text-muted-foreground">{tFlow("loading")}</p>
         )}
@@ -300,7 +310,7 @@ export function Sentence({ state, dispatch, withPeople, name, faces, openedAt, o
             ) : (
               <Button
                 key="end"
-                disabled={draft.domainIds.length === 0 || draft.emotionId === null}
+                disabled={!isSentenceComplete(draft)}
                 // Not `disabled`: that would drop the focus while it runs.
                 aria-disabled={end.busy || undefined}
                 onClick={() => press(end.onPress)}

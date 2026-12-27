@@ -1211,7 +1211,6 @@
     "showsNothingPhoto": "Nothing would show: this moment has no name or description, and its photo stays private.",
     "error": "Couldn't change who can see it. Nothing changed, try again.",
     "failedTitle": "Couldn't change who can see it",
-    "failedMessage": "Your pebble is saved. Try again now, or change it later from its page.",
     "keptNotShared": "Your moment is kept, only for you. You can change who sees it from its page.",
     "staysWithYou": "Your moment is kept, for you only. Nobody you picked is still connected with you.",
     "someoneGone": "Someone you picked is no longer a connection.",
@@ -1294,6 +1293,7 @@
       "pickAria": "Pick collections",
       "selectedAria": "Collections: {names}",
       "tilePickAria": "Add to collection",
+      "notSaved": "The collection wasn't saved",
       "empty": "No collections yet",
       "title": "Collections",
       "close": "Close"

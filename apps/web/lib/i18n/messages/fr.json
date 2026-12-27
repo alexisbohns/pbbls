@@ -1211,7 +1211,6 @@
     "showsNothingPhoto": "Rien ne serait visible : ce moment n'a ni nom ni description, et sa photo reste privée.",
     "error": "Impossible de changer qui peut le voir. Rien n'a changé, réessaie.",
     "failedTitle": "Impossible de changer qui peut le voir",
-    "failedMessage": "Ton galet est enregistré. Réessaie maintenant, ou change-le plus tard depuis sa page.",
     "keptNotShared": "Ton moment est gardé, pour toi seulement. Tu peux changer qui le voit depuis sa page.",
     "staysWithYou": "Ton moment est gardé, pour toi seulement. Aucune personne choisie n'est plus en connexion avec toi.",
     "someoneGone": "Une personne choisie n'est plus en connexion avec toi.",
@@ -1294,6 +1293,7 @@
       "pickAria": "Choisir des collections",
       "selectedAria": "Collections : {names}",
       "tilePickAria": "Ajouter à une collection",
+      "notSaved": "La collection n'a pas été enregistrée",
       "empty": "Aucune collection pour l'instant",
       "title": "Collections",
       "close": "Fermer"

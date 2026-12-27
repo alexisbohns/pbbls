@@ -37,8 +37,8 @@ export function useSentenceLines(draft: SentenceDraft) {
     }
   }
   const stemOf = (question: SentenceQuestion): string => {
-    if (question === "emotion" && draft.emotionId === null) return t("stemOpen.emotion")
-    if (question === "domain" && draft.domainIds.length === 0) return t("stemOpen.domain")
+    // Also while the words of an answer are not loaded: never a stem with nothing after it.
+    if ((question === "emotion" || question === "domain") && !answerOf(question)) return t(`stemOpen.${question}`)
     return t(`stem.${question}`)
   }
 

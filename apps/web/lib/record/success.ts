@@ -31,6 +31,11 @@ export function successStone(
   }
 }
 
+/** The collection is saved by sending the whole pebble again, only `collection_ids` changed. */
+export function collectionPayload(sent: CompletePebblePayload, collectionIds: readonly string[]): CompletePebblePayload {
+  return { ...sent, collection_ids: collectionIds.map((id) => id.toLowerCase()) }
+}
+
 /** A lowlight at full intensity: the one state where celebrating would be wrong. Mirrors Valence.quietSuccess on iOS and Android. */
 export function quietSuccess(sent: Pick<CompletePebblePayload, "positiveness" | "intensity">): boolean {
   return sent.positiveness === -1 && sent.intensity === 3

@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
+import { Loader2 } from "lucide-react"
 import { KarmaDot } from "@pbbls/icons"
 import { PBBLS_ICON_SIZE } from "@/lib/icons/pbbls-icon"
 import Link from "next/link"
@@ -50,6 +51,8 @@ export function CompleteSuccessStep({
   // The server still granted the karma; this screen just does not announce it.
   const karma = reloaded && !quiet ? karmaDelta : 0
 
+  const [saving, setSaving] = useState(false)
+
   // The button that led here is gone.
   const headingRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => headingRef.current?.focus({ preventScroll: true }), [])
@@ -87,9 +90,15 @@ export function CompleteSuccessStep({
         )}
       </div>
 
-      {moment && isCompleted(moment) && <SuccessRows moment={moment} sent={sent} quiet={quiet} />}
+      {moment && isCompleted(moment) && <SuccessRows moment={moment} sent={sent} quiet={quiet} saving={saving} onSaving={setSaving} />}
 
-      <Button onClick={onExit} className="h-auto min-h-13 w-full rounded-full py-2 text-base font-semibold whitespace-normal">
+      <Button
+        // Not `disabled`: that would drop the focus while it is held.
+        aria-disabled={saving || undefined}
+        onClick={saving ? undefined : onExit}
+        className="h-auto min-h-13 w-full rounded-full py-2 text-base font-semibold whitespace-normal aria-disabled:cursor-default aria-disabled:opacity-60"
+      >
+        {saving && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />}
         {t("exit")}
       </Button>
     </div>

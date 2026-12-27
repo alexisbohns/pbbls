@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Moment, MomentPebble } from "@/lib/types"
-import { quietSuccess, successStone } from "./success"
+import { collectionPayload, quietSuccess, successStone } from "./success"
 
 describe("successStone", () => {
   const bare: Moment = {
@@ -45,6 +45,26 @@ describe("successStone", () => {
       reloaded: false,
       pebble: { id: bare.id, intensity: 1, positiveness: -1, emotion_id: "e-sent", secondary_emotion_id: null, glyph: null },
     })
+  })
+})
+
+describe("collectionPayload", () => {
+  const sent = {
+    moment_id: "m",
+    emotion_id: "e",
+    intensity: 2,
+    positiveness: 1,
+    domain_ids: ["d1", "d2"],
+    collection_ids: ["c1"],
+  } as const satisfies Record<string, unknown>
+
+  it("is the first payload whole, with only the collections changed", () => {
+    const first = { ...sent, domain_ids: [...sent.domain_ids], collection_ids: [...sent.collection_ids] }
+    const second = collectionPayload(first, ["C2"])
+    expect(second).toEqual({ ...first, collection_ids: ["c2"] })
+    expect(second).not.toHaveProperty("emotion_ids")
+    expect(first.collection_ids).toEqual(["c1"])
+    expect(collectionPayload(first, []).collection_ids).toEqual([])
   })
 })
 

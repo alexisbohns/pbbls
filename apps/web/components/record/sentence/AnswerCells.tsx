@@ -1,6 +1,7 @@
 "use client"
 
 import { DomainGlyph } from "@/components/record/DomainGlyph"
+import { DOMAIN_PICKED, DOMAIN_PICKED_SIGN } from "@/components/record/sentence/domain-ink"
 import { emotionInk, EMOTION_CELL, EMOTION_CELL_PRESSED } from "@/components/record/sentence/emotion-ink"
 import type { SentenceWords } from "@/components/record/sentence/useSentenceWords"
 import type { DomainRow } from "@/lib/data/useDomains"
@@ -58,7 +59,7 @@ export function AnswerCells(props: AnswerCellsProps) {
                   onClick={idle ? undefined : () => onToggle(row.id)}
                   className={cn(
                     CELL,
-                    pressed ? "bg-primary text-primary-foreground" : "bg-surface text-foreground",
+                    pressed ? DOMAIN_PICKED : "bg-surface text-foreground",
                     "aria-disabled:cursor-default aria-disabled:opacity-40",
                   )}
                 >
@@ -67,7 +68,7 @@ export function AnswerCells(props: AnswerCellsProps) {
                       strokes={row.glyph.strokes}
                       viewBox={row.glyph.viewBox}
                       className="size-6 shrink-0"
-                      strokeClassName={pressed ? "text-primary-foreground" : "text-primary"}
+                      strokeClassName={pressed ? DOMAIN_PICKED_SIGN : "text-primary"}
                     />
                   )}
                   <span className="min-w-0 break-words hyphens-auto">{words.domainName(row)}</span>

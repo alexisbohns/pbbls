@@ -12,9 +12,9 @@ import type { Intensity, Positiveness } from "@/lib/types"
 // and the moment. The duration and the polarity are two answers, each kept on
 // its own. `soul_ids` dates from when a pebble held the people (#1871):
 // an older draft's are restored as pending and saved on the moment. Who can see
-// it is never kept: a resumed draft lands on that question and starts from the
-// moment's own sharing. An entry with another owner, a mismatched moment,
-// nothing in it, or unreadable JSON is deleted on read.
+// it is never kept: that is the moment's own sharing, asked once the pebble is
+// made. An entry with another owner, a mismatched moment, nothing in it, or
+// unreadable JSON is deleted on read.
 // ---------------------------------------------------------------------------
 
 export const COMPLETE_DRAFT_PREFIX = "pbbls-complete-draft:"
