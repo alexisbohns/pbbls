@@ -9,9 +9,11 @@ import { createHash } from "node:crypto"
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { metalFiles } from "./ios/metal"
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url))
 const REPO = join(PACKAGE, "../..")
+const IOS_SHADERS = "apps/ios/Pebbles/Features/Path/Stone/Engine/Shaders"
 
 /** Not part of a stone at rest: the version itself, the tests, the way in and the births. */
 const APART = /(^version|^index|^reveal|\.test)\.ts$|(^|\/)reveals?\//
@@ -36,6 +38,7 @@ function versionFile(): Buffer {
 const outputs: ReadonlyArray<readonly [string, () => Buffer]> = [
   ["apps/web/public/lit-stones/fields-v2.bin", () => readFileSync(join(PACKAGE, "fields/fields-v2.bin"))],
   ["packages/stones/src/version.ts", versionFile],
+  ...[...metalFiles()].map(([name, text]) => [`${IOS_SHADERS}/${name}`, () => Buffer.from(text)] as const),
 ]
 
 const read = (path: string): Buffer | null => {
