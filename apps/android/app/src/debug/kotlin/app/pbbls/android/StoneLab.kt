@@ -118,9 +118,14 @@ internal class StoneLab(
     /** Where Android has the driver keep the programs it built (`ActivityThread.setupGraphicsSupport`). */
     private val driverCaches = context.createDeviceProtectedStorageContext().run { listOf(cacheDir, codeCacheDir) }
 
-    /** Read before this process draws anything. When it is not empty, a program may come back without being built. */
-    val driverCacheAtStart: JSONObject = driverCache()
-    val isDriverCold: Boolean = driverCacheAtStart.getLong("bytes") == 0L
+    /** Read before this screen draws anything. When it is not empty, a program may come back without being built. */
+    private val driverCacheAtStart: JSONObject = driverCache()
+
+    /** Whether the run under way is the first of its process: another may have left programs and warm code in memory. */
+    private var isFirstRun = false
+
+    /** Whether the driver must build every program of the run under way. */
+    val isDriverCold: Boolean get() = isFirstRun && driverCacheAtStart.getLong("bytes") == 0L
 
     private fun driverCache(): JSONObject {
         val files = driverCaches.flatMap { folder -> folder.walk().filter { it.isFile } }
@@ -142,8 +147,23 @@ internal class StoneLab(
 
     fun asset(name: String): InputStream = context.assets.open("stones/$name")
 
-    fun prepareThread(options: StoneLabOptions) =
+    /** Before every run, on the lab's thread. The run's own old reports go: were it to fail, they would pass for its own. */
+    fun begin(
+        name: String,
+        options: StoneLabOptions,
+    ) {
         Process.setThreadPriority(if (options.urgent) Process.THREAD_PRIORITY_DEFAULT else Process.THREAD_PRIORITY_BACKGROUND)
+        isFirstRun = !hasRun
+        hasRun = true
+        val old =
+            when (name) {
+                // From nothing and from kept programs are read together: only a new start from nothing ends the pair.
+                "timings" -> if (StoneLabPrograms(programs).isEmpty) "timings" else "timings-kept"
+                "dense" -> "dense-${options.first}"
+                else -> name
+            }
+        folder.listFiles()?.filter { it.isFile && it.name.startsWith(old) }?.forEach { it.delete() }
+    }
 
     /** Forgets the lab's kept programs and the driver's. This process may hold them still: only the next one is cold. */
     private fun clear(): JSONObject {
@@ -181,6 +201,7 @@ internal class StoneLab(
             .put("gl", listOf(GLES30.GL_RENDERER, GLES30.GL_VERSION).joinToString { GLES30.glGetString(it).orEmpty() })
             .put("contextPriority", PRIORITIES[priority[0]] ?: "not said, 0x${priority[0].toString(16)}")
             .put("driverCacheAtStart", driverCacheAtStart)
+            .put("firstRunOfItsProcess", isFirstRun)
     }
 
     private fun <T> withRenderer(
@@ -310,7 +331,7 @@ internal class StoneLab(
         require(options.first in rain) { "no dense stone of ${options.first}" }
         for ((name, stone) in rain.entries.sortedByDescending { it.key == options.first }) {
             // Only the first one meets code that has never run.
-            val once = if (name == options.first) "cold" else "first"
+            val once = if (isFirstRun && name == options.first) "cold" else "first"
             check(stone.material.id == name) { "$name is ${stone.material.id}" }
             say("rain on $name")
             report.put(
@@ -446,6 +467,9 @@ internal class StoneLab(
     companion object {
         /** The key a run puts in its report when it finished but found something wrong. */
         const val FAILED = "failed"
+
+        /** Outlives the screen, as what the driver holds does. */
+        private var hasRun = false
 
         /** The run that must be the last of its process. */
         const val CLEAR = "clear"

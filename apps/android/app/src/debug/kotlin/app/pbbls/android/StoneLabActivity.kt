@@ -127,7 +127,7 @@ class StoneLabActivity : ComponentActivity() {
         lifecycleScope.launch {
             val result =
                 runCatchingCancellable {
-                    withContext(thread) { lab.prepareThread(options) }
+                    withContext(thread) { lab.begin(name, options) }
                     val found = if (name == SCROLL) scroll() else withContext(thread) { lab.runs.getValue(name)(options) }
                     report = found.toString(1)
                     withContext(thread) { File(lab.folder, "${fileName(name, found)}.json").writeText(report) }
