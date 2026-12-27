@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { Plus, X } from "lucide-react"
+import { X } from "lucide-react"
 import { PlusCircle } from "@pbbls/icons"
 import { PBBLS_ICON_SIZE } from "@/lib/icons/pbbls-icon"
 import { useTranslations } from "next-intl"
@@ -214,7 +214,7 @@ export function SoulPickerContent({
             className={cn(MATCH_ROW, "bg-surface")}
           >
             <span aria-hidden className="grid size-9 place-items-center rounded-full border border-dashed border-muted-foreground text-primary">
-              <Plus className="size-4" />
+              <PlusCircle className={PBBLS_ICON_SIZE.inline} />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block break-words">{t("addApart", { name: query.trim() })}</span>

@@ -2,8 +2,8 @@
 
 import { useId, useState, type ComponentProps } from "react"
 import Link from "next/link"
-import { ChevronRight, Loader2, Plus } from "lucide-react"
-import { CheckCircle } from "@pbbls/icons"
+import { ChevronRight, Loader2 } from "lucide-react"
+import { CheckCircle, PlusCircle } from "@pbbls/icons"
 import { useTranslations } from "next-intl"
 import { FaceShape } from "@/components/sharing/FaceShape"
 import { PersonDrawing } from "@/components/sharing/PersonDrawing"
@@ -148,7 +148,7 @@ export function ConnectionLinkSheet({ soul, connections, open, onOpenChange, onS
         className={cn(ROW_LINK, "my-4")}
       >
         <span className={ROW_DISC}>
-          <Plus className="size-5" aria-hidden />
+          <PlusCircle className={PBBLS_ICON_SIZE.row} aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">{t("invite")}</span>
