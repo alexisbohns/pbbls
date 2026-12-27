@@ -1,15 +1,16 @@
-import type { CompleteDraft } from "@/lib/data/moment-payloads"
+import type { SentenceDraft } from "@/lib/data/moment-payloads"
 import type { Intensity, Positiveness } from "@/lib/types"
 
 // ---------------------------------------------------------------------------
-// Device-local autosave for a half-finished Complete flow, one entry per
+// Device-local autosave for a half-finished sentence, one entry per
 // moment (#1050, PD-W7; iOS `CompleteDraftStore`). Crash insurance, not
 // offline support: no sync, no merge. Pure over an injected storage so Vitest
 // runs it on a fake; `useCompleteAutosave` binds it to `localStorage` and
 // guards every access.
 //
 // Body: `complete_pebble`'s key names with absent keys omitted, plus the owner
-// and the moment. `soul_ids` dates from when a pebble held the people (#1871):
+// and the moment. The duration and the polarity are two answers, each kept on
+// its own. `soul_ids` dates from when a pebble held the people (#1871):
 // an older draft's are restored as pending and saved on the moment. Who can see
 // it is never kept: a resumed draft lands on that question and starts from the
 // moment's own sharing. An entry with another owner, a mismatched moment,
@@ -51,6 +52,7 @@ function lower(ids: readonly string[]): string[] {
 function isEmptySnapshot(s: CompleteDraftSnapshot): boolean {
   return (
     s.intensity === undefined &&
+    s.positiveness === undefined &&
     s.emotion_id === undefined &&
     (s.domain_ids?.length ?? 0) === 0 &&
     (s.soul_ids?.length ?? 0) === 0 &&
@@ -59,18 +61,19 @@ function isEmptySnapshot(s: CompleteDraftSnapshot): boolean {
 }
 
 /**
- * What gets written, or null when there is nothing worth keeping. The valence
- * is only kept once confirmed: the seed is what the user sees, not a choice.
+ * What gets written, or null when there is nothing worth keeping: an untouched
+ * sentence is not a draft.
  */
 export function snapshotFromDraft(
   ownerId: string,
   momentId: string,
-  d: CompleteDraft,
+  d: SentenceDraft,
 ): CompleteDraftSnapshot | null {
   const snap: CompleteDraftSnapshot = {
     owner_id: ownerId.toLowerCase(),
     moment_id: momentId.toLowerCase(),
-    ...(d.valenceConfirmed && { intensity: d.intensity, positiveness: d.positiveness }),
+    ...(d.intensity !== null && { intensity: d.intensity }),
+    ...(d.positiveness !== null && { positiveness: d.positiveness }),
     ...(d.emotionId !== null && { emotion_id: d.emotionId.toLowerCase() }),
     ...(d.domainIds.length > 0 && { domain_ids: lower(d.domainIds) }),
     // Pending people are written back until the moment holds them.
@@ -83,19 +86,17 @@ export function snapshotFromDraft(
 /**
  * Back to a draft, sanitized: souls and collections are deletable and a draft
  * can outlive them, so an unknown one costs a chip rather than a
- * `soul_not_owned` at the write. Complete holds one domain and one collection.
+ * `soul_not_owned` at the write. Three domains and one collection at most.
  */
 export function draftFromSnapshot(
   s: CompleteDraftSnapshot,
   known: { soulIds: ReadonlySet<string>; collectionIds: ReadonlySet<string> },
-): CompleteDraft {
-  const confirmed = s.intensity !== undefined
+): SentenceDraft {
   return {
-    intensity: s.intensity ?? 2,
-    positiveness: confirmed ? (s.positiveness ?? 0) : 0,
-    valenceConfirmed: confirmed,
+    intensity: s.intensity ?? null,
+    positiveness: s.positiveness ?? null,
     emotionId: s.emotion_id ?? null,
-    domainIds: (s.domain_ids ?? []).slice(0, 1),
+    domainIds: (s.domain_ids ?? []).slice(0, 3),
     pendingSoulIds: (s.soul_ids ?? []).filter((id) => known.soulIds.has(id)),
     collectionIds: (s.collection_ids ?? []).filter((id) => known.collectionIds.has(id)).slice(0, 1),
   }
@@ -155,6 +156,11 @@ export function readCompleteDraft(
     return null
   }
   return snap
+}
+
+/** Whether this owner has a sentence started on the moment. */
+export function hasCompleteDraft(store: DraftStorage, ownerId: string, momentId: string): boolean {
+  return readCompleteDraft(store, ownerId, momentId) !== null
 }
 
 export function writeCompleteDraft(store: DraftStorage, snap: CompleteDraftSnapshot): void {

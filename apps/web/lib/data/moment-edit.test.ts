@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Moment, MomentPebble, PebbleSnap } from "@/lib/types"
-import { completePebblePayload, sentenceDraftOf } from "./moment-payloads"
+import { completeDraftOf, completePebblePayload } from "./moment-payloads"
 import { momentSharing } from "./moment-sharing"
 import {
   canSaveEnrich,
@@ -146,9 +146,13 @@ describe("editAsksPhoto", () => {
 })
 
 describe("Edit pebble (PD-W11)", () => {
-  it("seeds a confirmed valence and the whole legacy sets", () => {
+  it("seeds the pebble's answers and the whole legacy sets", () => {
     const draft = enrichDraftFrom(LEGACY_PEBBLE)
-    expect(draft.valenceConfirmed).toBe(true)
+    expect(draft).toMatchObject({
+      intensity: LEGACY_PEBBLE.intensity,
+      positiveness: LEGACY_PEBBLE.positiveness,
+      emotionId: LEGACY_PEBBLE.emotion_id,
+    })
     expect(draft.domainIds).toEqual([DOMAIN_1, DOMAIN_2])
     expect(draft.collectionIds).toEqual([COLL_1, COLL_2])
   })
@@ -157,7 +161,7 @@ describe("Edit pebble (PD-W11)", () => {
     const original = enrichDraftFrom(LEGACY_PEBBLE)
     const draft = { ...original, intensity: 1 as const }
     expect(canSaveEnrich(original, draft)).toBe(true)
-    const payload = completePebblePayload("DAA2A992-16D1-459A-90D0-E3D42FB863A9", sentenceDraftOf(draft))
+    const payload = completePebblePayload("DAA2A992-16D1-459A-90D0-E3D42FB863A9", draft)
     expect(payload?.domain_ids).toEqual([DOMAIN_1, DOMAIN_2])
     expect(payload?.collection_ids).toEqual([COLL_1, COLL_2])
   })
@@ -165,7 +169,13 @@ describe("Edit pebble (PD-W11)", () => {
   it("collapses a touched field to one", () => {
     const original = enrichDraftFrom(LEGACY_PEBBLE)
     const draft = { ...original, domainIds: singleSelect(original.domainIds, DOMAIN_2, false) }
-    expect(completePebblePayload("daa2a992-16d1-459a-90d0-e3d42fb863a9", sentenceDraftOf(draft))?.domain_ids).toEqual([DOMAIN_2])
+    expect(completePebblePayload("daa2a992-16d1-459a-90d0-e3d42fb863a9", draft)?.domain_ids).toEqual([DOMAIN_2])
+  })
+
+  it("sends all four domains of an untouched legacy pebble", () => {
+    const domains = [DOMAIN_1, DOMAIN_2, "d3", "d4"]
+    const draft = enrichDraftFrom({ ...LEGACY_PEBBLE, domain_ids: domains })
+    expect(completePebblePayload("daa2a992-16d1-459a-90d0-e3d42fb863a9", draft)?.domain_ids).toEqual(domains)
   })
 
   it("is not dirty when untouched, and leaves the people to the moment", () => {
@@ -182,7 +192,7 @@ describe("Edit pebble (PD-W11)", () => {
 
   it("previews the staged choices on the same stone", () => {
     const glyph = { id: "g1", name: "domain:hobbies", viewBox: "0 0 200 200", strokes: [] }
-    const draft = { ...enrichDraftFrom(LEGACY_PEBBLE), intensity: 1 as const, positiveness: 1 as const, emotionId: "e-new" }
+    const draft = { ...completeDraftOf(enrichDraftFrom(LEGACY_PEBBLE)), intensity: 1 as const, positiveness: 1 as const, emotionId: "e-new" }
     expect(stonePebbleOf({ ...LEGACY_PEBBLE, secondary_emotion_id: "e-second", glyph }, draft)).toEqual({
       id: LEGACY_PEBBLE.id,
       glyph,
@@ -194,7 +204,7 @@ describe("Edit pebble (PD-W11)", () => {
   })
 
   it("drops the second emotion once it is the main one, as the server does", () => {
-    const draft = { ...enrichDraftFrom(LEGACY_PEBBLE), emotionId: "e-second" }
+    const draft = { ...completeDraftOf(enrichDraftFrom(LEGACY_PEBBLE)), emotionId: "e-second" }
     expect(stonePebbleOf({ ...LEGACY_PEBBLE, secondary_emotion_id: "e-second" }, draft)).toMatchObject({
       emotion_id: "e-second",
       secondary_emotion_id: null,

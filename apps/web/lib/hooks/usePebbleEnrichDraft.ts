@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react"
 import { canSaveEnrich, enrichDraftFrom, isEnrichDraftDirty } from "@/lib/data/moment-edit"
-import type { CompleteDraft } from "@/lib/data/moment-payloads"
+import { completeDraftOf, sentenceDraftOf, type CompleteDraft } from "@/lib/data/moment-payloads"
 import type { Intensity, MomentPebble, Positiveness } from "@/lib/types"
 
 /**
@@ -13,7 +13,7 @@ import type { Intensity, MomentPebble, Positiveness } from "@/lib/types"
  */
 export function usePebbleEnrichDraft(pebble: MomentPebble) {
   const [baseline] = useState(() => enrichDraftFrom(pebble))
-  const [draft, setDraft] = useState<CompleteDraft>(baseline)
+  const [draft, setDraft] = useState<CompleteDraft>(() => completeDraftOf(baseline))
 
   const setValence = useCallback(
     (intensity: Intensity, positiveness: Positiveness) =>
@@ -30,7 +30,7 @@ export function usePebbleEnrichDraft(pebble: MomentPebble) {
     setEmotion,
     setDomains,
     setCollections,
-    isDirty: isEnrichDraftDirty(baseline, draft),
-    canSave: canSaveEnrich(baseline, draft),
+    isDirty: isEnrichDraftDirty(baseline, sentenceDraftOf(draft)),
+    canSave: canSaveEnrich(baseline, sentenceDraftOf(draft)),
   }
 }

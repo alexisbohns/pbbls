@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useReducer, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import type { Moment } from "@/lib/types"
@@ -11,7 +11,7 @@ import { useSharingChoice } from "@/lib/data/useSharingChoice"
 import { useSouls } from "@/lib/data/useSouls"
 import { useCollections } from "@/lib/data/useCollections"
 import { mergePeople } from "@/lib/data/moment-people"
-import { completePebblePayload, sentenceDraftOf } from "@/lib/data/moment-payloads"
+import { completeDraftOf, completePebblePayload, sentenceDraftOf } from "@/lib/data/moment-payloads"
 import { momentErrorKey, shareFailureOf } from "@/lib/data/moment-write-error"
 import { useCompleteAutosave } from "@/lib/hooks/useCompleteAutosave"
 import { useRecordFlowHistory } from "@/lib/hooks/useRecordFlowHistory"
@@ -102,17 +102,17 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
 
   const handleRestore = useCallback(
     (snapshot: CompleteDraftSnapshot) => {
-      dispatch({
-        type: "hydrate",
-        draft: draftFromSnapshot(snapshot, {
-          soulIds: new Set(souls.map((s) => s.id)),
-          collectionIds: new Set(collections.map((c) => c.id)),
-        }),
+      const draft = draftFromSnapshot(snapshot, {
+        soulIds: new Set(souls.map((s) => s.id)),
+        collectionIds: new Set(collections.map((c) => c.id)),
       })
+      // This flow holds one domain (R13).
+      dispatch({ type: "hydrate", draft: completeDraftOf({ ...draft, domainIds: draft.domainIds.slice(0, 1) }) })
     },
     [souls, collections],
   )
 
+  const sentenceDraft = useMemo(() => sentenceDraftOf(flow.draft), [flow.draft])
   const {
     flush: flushAutosave,
     clear: clearAutosave,
@@ -120,7 +120,7 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
   } = useCompleteAutosave({
     ownerId: user?.id ?? null,
     momentId,
-    draft: flow.draft,
+    draft: sentenceDraft,
     ready: !loading && moment !== undefined && moment.pebble === null && completion === null,
     onRestore: handleRestore,
   })
@@ -212,7 +212,7 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
 
   const handleSubmit = async () => {
     if (submitting || !moment) return
-    const payload = completePebblePayload(momentId, sentenceDraftOf(flow.draft))
+    const payload = completePebblePayload(momentId, sentenceDraft)
     if (!payload) return
     setSubmitting(true)
     setSubmitError(null)

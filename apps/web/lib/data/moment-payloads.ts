@@ -74,6 +74,16 @@ export function sentenceDraftOf(draft: CompleteDraft): SentenceDraft {
   }
 }
 
+/** The inverse of `sentenceDraftOf`: the flow's seed stands in for an unanswered valence. */
+export function completeDraftOf(draft: SentenceDraft): CompleteDraft {
+  return {
+    ...draft,
+    intensity: draft.intensity ?? 2,
+    positiveness: draft.intensity === null ? 0 : (draft.positiveness ?? 0),
+    valenceConfirmed: draft.intensity !== null,
+  }
+}
+
 function snapPayload(snap: PebbleSnap, sortOrder: number): SnapPayload {
   // The storage path is a storage key: the files live at exactly that spelling.
   return { id: snap.id.toLowerCase(), storage_path: snap.storage_path, sort_order: sortOrder }

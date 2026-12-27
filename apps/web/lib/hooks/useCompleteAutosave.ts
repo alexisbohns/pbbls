@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef } from "react"
-import type { CompleteDraft } from "@/lib/data/moment-payloads"
+import type { SentenceDraft } from "@/lib/data/moment-payloads"
 import {
   clearCompleteDraft,
   dropDraftPeople,
@@ -56,7 +56,8 @@ type Options = {
   /** The signed-in account. Null while signed out: nothing is read or written. */
   ownerId: string | null
   momentId: string
-  draft: CompleteDraft
+  /** Must keep its identity between changes: each new one restarts the debounce. */
+  draft: SentenceDraft
   /**
    * Restore and writes wait for this: the store must be loaded so the
    * restored souls and collections can be sanitized, and nothing is written

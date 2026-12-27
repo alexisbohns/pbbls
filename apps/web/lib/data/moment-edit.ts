@@ -1,6 +1,7 @@
-import type { CompleteDraft } from "@/lib/data/moment-payloads"
+import type { CompleteDraft, SentenceDraft } from "@/lib/data/moment-payloads"
 import { momentDisplayName } from "@/lib/data/moment-row"
 import { canCarryPhoto } from "@/lib/data/moment-sharing"
+import { isSentenceComplete } from "@/lib/record/sentence"
 import type { StonePebble } from "@/lib/stones/pebble-inputs"
 import type { Moment, MomentPebble, PebbleSnap } from "@/lib/types"
 
@@ -96,16 +97,15 @@ export function editAsksPhoto(moment: Moment, staged: PebbleSnap | null): boolea
 // ---------------------------------------------------------------------------
 
 /**
- * Edit pebble's form, seeded from the caller's pebble. The valence is an
- * answer already, and the domain and collection sets are carried whole
+ * Edit pebble's form, seeded from the caller's pebble. Every question is
+ * answered already, and the domain and collection sets are carried whole
  * (PD-W11): a legacy pebble with several of either keeps them until the user
  * touches that field.
  */
-export function enrichDraftFrom(pebble: MomentPebble): CompleteDraft {
+export function enrichDraftFrom(pebble: MomentPebble): SentenceDraft {
   return {
     intensity: pebble.intensity,
     positiveness: pebble.positiveness,
-    valenceConfirmed: true,
     emotionId: pebble.emotion_id,
     domainIds: [...pebble.domain_ids],
     pendingSoulIds: [],
@@ -146,7 +146,7 @@ function sameSet(a: readonly string[], b: readonly string[]): boolean {
   return b.every((id) => set.has(id))
 }
 
-export function isEnrichDraftDirty(original: CompleteDraft, draft: CompleteDraft): boolean {
+export function isEnrichDraftDirty(original: SentenceDraft, draft: SentenceDraft): boolean {
   return (
     original.intensity !== draft.intensity ||
     original.positiveness !== draft.positiveness ||
@@ -160,11 +160,6 @@ export function isEnrichDraftDirty(original: CompleteDraft, draft: CompleteDraft
  * Save on Edit pebble: something changed and the pebble is still whole. Unlike
  * the Complete flow, an untouched legacy multi-domain set counts (PD-W11).
  */
-export function canSaveEnrich(original: CompleteDraft, draft: CompleteDraft): boolean {
-  return (
-    isEnrichDraftDirty(original, draft) &&
-    draft.valenceConfirmed &&
-    draft.emotionId !== null &&
-    draft.domainIds.length >= 1
-  )
+export function canSaveEnrich(original: SentenceDraft, draft: SentenceDraft): boolean {
+  return isEnrichDraftDirty(original, draft) && isSentenceComplete(draft)
 }
