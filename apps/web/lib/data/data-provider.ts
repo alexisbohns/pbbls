@@ -64,10 +64,10 @@ export const EMPTY_STORE: Store = {
 
 // glyph_id is optional on create — providers default it to the system glyph
 // (matches the DB column default in `20260426000000_add_glyph_to_souls.sql`).
-export type CreateSoulInput = Omit<Soul, "id" | "glyph_id" | "created_at" | "updated_at"> & {
+export type CreateSoulInput = Omit<Soul, "id" | "glyph_id" | "connection_id" | "created_at" | "updated_at"> & {
   glyph_id?: string
 }
-export type UpdateSoulInput = Partial<Omit<Soul, "id" | "created_at" | "updated_at">>
+export type UpdateSoulInput = Partial<Omit<Soul, "id" | "connection_id" | "created_at" | "updated_at">>
 
 export type CreateCollectionInput = Omit<Collection, "id" | "created_at" | "updated_at">
 export type UpdateCollectionInput = Partial<Omit<Collection, "id" | "created_at" | "updated_at">>
@@ -224,6 +224,8 @@ export interface DataProvider {
   setMomentAudience(momentId: string, sharing: MomentSharing): Promise<void>
   /** The moment's sharing read afresh from the server; null when it is gone or unknown. */
   readMomentSharing(momentId: string): Promise<MomentSharing | null>
+  /** The same read, bounded, and the store follows. Throws when it fails, or when the moment is gone. */
+  refreshMomentSharing(momentId: string): Promise<MomentSharing>
   /**
    * `sharing_suggestions`: the caller's connection ids, best guess first. A null
    * `momentId` is a moment not saved yet. Throws when the call fails.
@@ -280,7 +282,7 @@ export interface DataProvider {
   /** Returns the live invite; `rotate` revokes it and mints a fresh one. */
   createConnectionInvite(rotate?: boolean): Promise<ConnectionInvite>
   acceptConnectionInvite(token: string): Promise<AcceptConnectionInviteResult>
-  /** Severs for both sides; `block` additionally blocks the removed peer. */
+  /** Severs for both sides, and unlinks the person it was; `block` additionally blocks the removed peer. */
   removeConnection(id: string, block?: boolean): Promise<void>
   /** Files a report on what someone else shows (#840). */
   report(target: ReportTarget, reason: ReportReason, detail: string): Promise<void>
@@ -290,6 +292,11 @@ export interface DataProvider {
   createSoul(input: CreateSoulInput): Promise<Soul>
   updateSoul(id: string, input: UpdateSoulInput): Promise<Soul>
   deleteSoul(id: string): Promise<void>
+  /**
+   * `link_soul`: this person is this connection, or none with null. Shares
+   * nothing, withdraws nothing. A refusal throws a `MomentWriteError`.
+   */
+  linkSoul(soulId: string, connectionId: string | null): Promise<void>
 
   listCollections(): Promise<Collection[]>
   getCollection(id: string): Promise<Collection | undefined>

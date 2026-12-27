@@ -837,6 +837,24 @@
       "notFoundTitle": "Soul not found",
       "notFoundDescription": "This soul doesn't exist or may have been removed."
     },
+    "link": {
+      "ask": "Is {name} one of your connections?",
+      "askDetail": "Choose which one",
+      "linked": "Connection: <b>{name}</b>",
+      "undo": "Undo",
+      "undoAria": "Undo the link with {name}",
+      "explain": "When you add {name} to a moment, Pebbles asks if you want to show it to them. Nothing is shared without you.",
+      "title": "Link",
+      "heading": "Which connection is {name}?",
+      "since": "Connected since {date}",
+      "taken": "Already matched with {name}",
+      "invite": "Not on Pebbles yet",
+      "inviteDetail": "Send an invite, then link",
+      "note": "This link is yours. {name} will never know.",
+      "confirm": "Link",
+      "failed": "Couldn’t link. Try again.",
+      "undoFailed": "Couldn’t undo this link. Try again."
+    },
     "glyph": {
       "addAria": "Choose glyph",
       "changeAria": "Change glyph"
@@ -1086,7 +1104,12 @@
     "notFoundInline": "Moment not found.",
     "people": {
       "ask": "Who was there?",
-      "rowAria": "Who was there: {names}"
+      "rowAria": "Who was there: {names}",
+      "linkAsk": "Is {name} also your connection?",
+      "linkDetail": "One of your connections has the same name.",
+      "linkYes": "Yes, link",
+      "linkNo": "No",
+      "linkedAria": "{name}, one of your connections"
     },
     "read": {
       "makeItAPebble": "Make it a pebble",
@@ -1128,6 +1151,7 @@
       "soulNotOwned": "One of those souls is gone. Remove it and try again.",
       "collectionNotOwned": "That collection is gone. Pick another one.",
       "personGone": "You are no longer connected with someone you picked. Check the list and save again.",
+      "connectionLinked": "This connection is already matched with someone else.",
       "momentNotFound": "This moment no longer exists.",
       "notAuthenticated": "You must be signed in to save.",
       "generic": "Couldn't save. Please try again.",
@@ -1234,9 +1258,15 @@
       "two": "Kept for you. {first} and {second} can't see it yet",
       "many": "Kept for you. {count, plural, one {# person} other {# people}} can't see it yet",
       "connections": "Kept for you. Your connections can't see it yet",
-      "public": "Kept for you. It isn't public yet"
+      "public": "Kept for you. It isn't public yet",
+      "added": "{name} can’t see this moment yet"
     },
     "keptUnchecked": "Your moment is kept, but we couldn't check who can see it. Reload the app, then look on its page.",
+    "showTo": {
+      "ask": "Show this moment to {name} too?",
+      "yes": "Show",
+      "no": "No"
+    },
     "photoFailedTitle": "The photo is still private",
     "photoFailedMessage": "Your moment is saved, but its photo couldn't be shared.",
     "tryAgain": "Try again",
@@ -1324,6 +1354,10 @@
       "searchOrAddLabel": "Search or add a soul",
       "empty": "No souls found",
       "addNew": "Add \"{name}\"",
+      "addLinked": "Add {name} and link",
+      "addLinkedDetail": "To your connection {name}, only you know",
+      "addApart": "Add {name} without linking",
+      "addApartDetail": "It’s someone else",
       "adding": "Adding…",
       "found": "{count, plural, one {# soul} other {# souls}} found",
       "addHint": ", type Enter to add \"{name}\"",

@@ -8,7 +8,8 @@ import type { CompletePebblePayload, SaveMomentPayload } from "@/lib/data/moment
 import { canCarryPhoto } from "@/lib/data/moment-sharing"
 import { clearCompleteDraft } from "@/lib/record/complete-draft-store"
 import { pendingShares } from "@/lib/record/pending-share"
-import type { Moment, MomentSharing, PebbleSnap } from "@/lib/types"
+import { showToOne, type ShowOutcome } from "@/lib/sharing/show-to-one"
+import type { Connection, Moment, MomentSharing, PebbleSnap } from "@/lib/types"
 import { karmaDelta } from "@/lib/data/moment-karma"
 
 type CompleteOptions = {
@@ -97,6 +98,20 @@ export function useMoments() {
     setStore(provider.getStore())
   }
 
+  /** "Show it to Tom too": from who sees the moment on the server now, which the store then follows. */
+  const showMomentTo = async (
+    momentId: string,
+    connectionId: string,
+    connections: readonly Connection[] | null,
+  ): Promise<ShowOutcome> => {
+    if (!provider) throw new Error("Not authenticated")
+    try {
+      return await showToOne(provider, momentId, connectionId, connections)
+    } finally {
+      setStore(provider.getStore())
+    }
+  }
+
   /**
    * Shares a moment's new photo with the audience the moment has NOW, read
    * afresh: a share withdrawn on another device meanwhile stays withdrawn.
@@ -163,6 +178,7 @@ export function useMoments() {
     completePebble,
     setMomentSouls,
     setMomentAudience,
+    showMomentTo,
     shareMomentPhoto,
     deleteMoment,
     deletePebble,
