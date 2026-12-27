@@ -534,6 +534,21 @@ describe("Safari, which goes past entries added without a gesture", () => {
     expect(onHome(tab)).toBe(true)
   })
 
+  it("still renews a late guard after the page is loaded again", () => {
+    const { tab, gesture } = fromPicker()
+    // Nothing of an earlier flow under it: a swipe past the guard goes Home.
+    tab.port.go(-1)
+    tab.pending.length = 0
+    tab.port.replaceState(RECORD, "")
+    open(tab, 0, gesture).set({ hold: true })
+    const again = open(tab, 0, gesture)
+    again.touch()
+    gesture.recent = false
+    again.set({ hold: true })
+    again.swipe()
+    expect(again.page.asked).toBe(1)
+  })
+
   // The guard at the first press, then the moment page and its one copy.
   it("adds one entry however often the page is pressed", () => {
     const { tab, flow, gesture } = fromPicker()

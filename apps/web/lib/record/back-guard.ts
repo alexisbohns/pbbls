@@ -136,6 +136,7 @@ export function createBackGuard(history: () => HistoryPort, active: () => boolea
           depth: found?.depth ?? 0,
           kind: found?.kind ?? "step",
           before: found?.before,
+          quiet: found?.quiet,
         }
         opening = next.step
         write("replaceState", at)
