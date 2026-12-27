@@ -48,7 +48,7 @@ Part 3 is the riskiest and has a stop: if Task 7 misses its limits, report to th
 export ANDROID_HOME=$HOME/Library/Android/sdk JAVA_HOME="$(ls -d /opt/homebrew/Cellar/openjdk@21/*/libexec/openjdk.jdk/Contents/Home | tail -1)"
 ```
 
-**Gate of every task**, from `apps/android`: `./gradlew :app:testDebugUnitTest --tests '<its classes>' ktlintCheck`. **Gate of every part:** `./gradlew ktlintCheck lint testDebugUnitTest compileDebugScreenshotTestKotlin assembleDebug bundleRelease`, and `npm run check --workspace=@pbbls/stones`.
+**Gate of every task**, from `apps/android`: `./gradlew :app:testDebugUnitTest --tests '<its classes>' ktlintCheck`. **Gate of every part:** `./gradlew -Dorg.gradle.jvmargs=-Xmx6g ktlintCheck lint testDebugUnitTest compileDebugScreenshotTestKotlin assembleDebug bundleRelease` (the project's 2 GB run out when all go together), and `npm run check --workspace=@pbbls/stones`.
 
 **The phone:** the maintainer's Pixel 8 holds the Play build, signed in, under the same application id as a debug build. Never uninstall it. Task 7 gives the lab its own id.
 
@@ -86,7 +86,7 @@ export ANDROID_HOME=$HOME/Library/Android/sdk JAVA_HOME="$(ls -d /opt/homebrew/C
 - [ ] `npm run generate --workspace=@pbbls/stones`, then `npm run check`, then `ktlintCheck` on the generated Kotlin.
 - [ ] Commit: `feat(core): write the android copies of the stones`.
 
-A change to the engine now touches `apps/android/**`, so Android's CI runs its golden test without a new path filter.
+A change to the engine now touches `apps/android/**`, so Android's CI runs its golden test without a new path filter. A change to `golden/` alone does not: its path is in `android.yml`.
 
 ### Task 2: rule, seed and sign
 
@@ -154,7 +154,10 @@ internal interface MaterialLayout { val stroke: Double; fun placement(input: Lay
 class StoneLayouts(private val fields: StoneFields) { fun of(stone: EngineStone): StoneLayout }
 class StoneUniforms(…)   // the fields of `stoneUniforms`, same names
 fun stoneUniforms(stone: EngineStone, layout: StoneLayout): StoneUniforms
+internal class LayoutInput(val spec: EngineSpec, val px: Int, val field: StoneField, val place: (PlacementOptions) -> Placement)
 ```
+
+`place` keeps its answers, in `StoneLayouts`: key of sign, size, polarity, margin, max, centre, radius. `planes` stays empty: no matter makes any today. Every matter writes its margin and max: Kotlin's defaults cannot tell "not given".
 
 - [ ] The golden test runs the stones of these five materials and compares `uSeed`, `uSize`, `uPol`, `uEmo`, `uWeight`, `uHalf`, `uGw`, `uGs`, `uGbox`, `planes`, `data`, and once `uFam`. A failure prints the path of each wrong number, as `differences` does.
 - [ ] Port one matter, make its stones pass, go to the next. `planes` is cut at 48 and `data` at 32.
@@ -166,6 +169,8 @@ fun stoneUniforms(stone: EngineStone, layout: StoneLayout): StoneUniforms
 
 - [ ] The golden test now runs all 66 stones, and checks that the nine matters at the three classes are all seen.
 - [ ] `sign-floor.test.ts` through every material's own layout, its seeds and hot crack's seats included: no sign under `0.32`. Task 3 could only check the placement alone.
+- [ ] Hot crack and veined pebble keep their whole plan: `placement` and `data` both need it.
+- [ ] A committed script writes the engine's numbers frozen in `StoneFieldsTest` and `SignPlacementTest`, and a test for many equal strokes joins `StoneSignTest`.
 - [ ] Layout caches hold at most 400 placements and go with the studio (Task 6); nothing global.
 - [ ] Commit: `feat(android): lay out the basalts, labradorite, hot crack and veined pebble`.
 
@@ -194,6 +199,7 @@ Reference: `renderer.ts`, `uniforms.ts`, `gl.ts`, `bake-window.ts`. Not ported: 
 - [ ] One context, one 1×1 pbuffer, on the thread that opened it. No ES 3, or neither `EXT_color_buffer_float` nor `EXT_color_buffer_half_float`: the constructor throws `StoneGlException(lost = false)`.
 - [ ] Passes in the web's order: matter, four probes with `uProbe`, geometry, light, then one bilinear pass that shrinks and turns the picture so its first row is the top. Read back into a premultiplied `ARGB_8888` bitmap.
 - [ ] Ask for a low-priority context when `EGL_IMG_context_priority` is there, so that a stone does not delay the screen. Task 7 says whether it is enough.
+- [ ] `StoneFields` belongs to the studio and goes with it: 7 MB once unpacked. A corrupt file throws `IOException`, a short one `IllegalStateException`: both are caught.
 - [ ] Delete the bake after each draw, except for the light. Check `glGetError` after each pass; `GL_OUT_OF_MEMORY` and `EGL_CONTEXT_LOST` are `lost = true`.
 - [ ] Commit: `feat(android): draw a stone off screen`.
 
@@ -238,6 +244,7 @@ interface StonePictureStoring { suspend fun read(key: String): Bitmap?; suspend 
 ```
 
 - [ ] Tests: any input that changes changes the key; an id in capitals does not; a write cut short leaves no half file (written beside, then renamed, as `WrapDiskCache`); a file that cannot be read is a miss and is removed; over 80 MB the longest unseen go until 64 MB are left; another version's folder is removed.
+- [ ] `StoneInputs` and `SignStroke` become `data class`, so that equal inputs do not start a composable again. `stoneFor` is never called in composition: it can be slow on a dense drawing.
 - [ ] Pictures: WebP, `WEBP_LOSSY`, quality 95, in `cacheDir/stone-pictures/<PICTURE_VERSION>/`. `PICTURE_VERSION = "${StoneData.ENGINE_VERSION}.1"`.
 - [ ] Programs: `noBackupFilesDir/stone-programs/<engine version>-<hash of GL_RENDERER, GL_VERSION, Build.FINGERPRINT>/`. They say nothing of anyone and survive a sign-out. A binary the driver refuses is removed and built again.
 - [ ] Commit: `feat(android): keep stone pictures and compiled programs`.
@@ -303,7 +310,7 @@ Behaviour of `stone-pictures.ts`, without its browser half (tabs, silent storage
 - [ ] `LitStone` keeps its rings, dip and glint and takes a `MomentStone` in the middle, in place of its painted bitmap.
 - [ ] `PebbleRow`'s stone goes from 40 to 56 dp, as on the web: at 40 it would get the simple drawing.
 - [ ] `SharedMomentRow` shows `BlankStone`: a neutral stone that says nothing of the person's pebble.
-- [ ] After a load, `PathViewModel` calls `prepare` with the materials of the person's pebbles; a test with a fake checks the set. TalkBack's descriptions do not change here (#1142 is its own issue).
+- [ ] After a load, `PathViewModel` calls `prepare` with the materials (`materialFor`, not `stoneFor`) of the person's pebbles; a test with a fake checks the set. TalkBack's descriptions do not change here (#1142 is its own issue).
 - [ ] Commit: `feat(android): the new stones on the path, in lists and in the month`.
 
 ### Task 13: objects, opened pebble, edit and success
