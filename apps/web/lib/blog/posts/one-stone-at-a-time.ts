@@ -178,7 +178,7 @@ export const oneStoneAtATime: BlogPost = {
     { kind: "heading", text: "When the test is what's broken" },
     {
       kind: "paragraph",
-      text: "Much of the last day went into alarms that were not real. A page that nobody can see draws nothing, on purpose. Twice, that looked exactly like a breakdown: once in our own test browser, once in Safari, whose window was hidden. A script scrolled the wrong part of the page and found that nothing moved. Another reported stones that never arrived, and they were outside the visible part of their table, where they had no reason to be drawn.",
+      text: "On the last day, every alarm we had turned out to be false. A page that nobody can see draws nothing, on purpose. Twice, that looked exactly like a breakdown: once in our own test browser, once in Safari, whose window was hidden. A script scrolled the wrong part of the page and found that nothing moved. Another reported stones that never arrived, and they were outside the visible part of their table, where they had no reason to be drawn.",
     },
     {
       kind: "paragraph",
