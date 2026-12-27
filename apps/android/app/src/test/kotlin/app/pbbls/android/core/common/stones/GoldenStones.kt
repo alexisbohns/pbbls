@@ -57,6 +57,17 @@ object GoldenStones {
         val seed: Int,
         val px: Int,
         val emotions: List<String>,
+        val uSeed: Double,
+        val uSize: Int,
+        val uPol: Int,
+        val uEmo: Int,
+        val uWeight: List<Double>,
+        val uHalf: List<Double>,
+        val uGw: Double,
+        val uGs: Double,
+        val uGbox: List<Double>,
+        val planes: List<List<Double>>,
+        val data: List<List<Double>>,
     )
 
     @Serializable
@@ -68,6 +79,7 @@ object GoldenStones {
     @Serializable
     private class Golden(
         val tolerance: Double,
+        val uFam: List<Double>,
         val signs: Map<String, Sign>,
         val stones: List<Stone>,
     )
@@ -75,6 +87,9 @@ object GoldenStones {
     private val golden by lazy { json.decodeFromString<Golden>(read("stones.json")) }
 
     val tolerance: Double get() = golden.tolerance
+
+    /** The linear tones of every family, the same for every stone. */
+    val uFam: List<Double> get() = golden.uFam
     val signs: Map<String, Sign> get() = golden.signs
     val stones: List<Stone> get() = golden.stones
 
