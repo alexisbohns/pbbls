@@ -3,6 +3,10 @@
  * on iOS, without its compiler as in an app. On a Mac only: the shell ships with
  * the system.
  *
+ * It also fails when one layout takes longer than the budget, 1000 ms unless
+ * `STONES_LAYOUT_BUDGET_MS` allows a slower machine more: a phone draws one
+ * stone after the other, and the others wait.
+ *
  *   npm run golden:jsc --workspace=@pbbls/stones
  */
 import { execFileSync } from "node:child_process"
@@ -15,6 +19,8 @@ import * as esbuild from "esbuild-wasm"
 
 const JSC = "/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc"
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url))
+const budget = Number(process.env.STONES_LAYOUT_BUDGET_MS ?? 1000)
+if (!(budget > 0)) throw new Error("STONES_LAYOUT_BUDGET_MS must be a number of milliseconds")
 const folder = mkdtempSync(join(tmpdir(), "stones-jsc-"))
 
 try {
@@ -40,6 +46,8 @@ try {
         }).sort((a, b) => b.ms - a.ms)
         const total = times.reduce((sum, { ms }) => sum + ms, 0)
         print("one layout: " + (total / times.length).toFixed(0) + " ms on average, at most " + times.slice(0, 4).map(({ ms, what }) => ms + " (" + what + ")").join(", "))
+        const slow = times.filter(({ ms }) => ms > ${budget})
+        for (const { ms, what } of slow) print(what + " takes " + ms + " ms, over the budget of ${budget} ms")
         const wrong = differences(golden, JSON.parse(JSON.stringify(goldenSet())))
         for (const line of wrong.slice(0, 40)) print(line)
         print(wrong.length ? wrong.length + " differences" : GOLDEN_INPUTS.length + " stones agree")
@@ -54,7 +62,7 @@ try {
   writeFileSync(join(folder, "fields.bin"), gunzipSync(readFileSync(here("../fields/fields-v2.bin"))))
   const said = execFileSync(JSC, ["--useJIT=false", "golden.js"], { cwd: folder, encoding: "utf8", maxBuffer: 1e8 })
   console.log(said.trim())
-  if (!said.includes("stones agree")) process.exitCode = 1
+  if (!said.includes("stones agree") || said.includes("over the budget")) process.exitCode = 1
 } finally {
   rmSync(folder, { recursive: true, force: true })
 }
