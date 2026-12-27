@@ -112,10 +112,14 @@ export type ShowAnswer =
   /** They see it already, or it is not known who does. */
   | { kind: "none" }
 
-/** What Show does, from the moment as it is at the press. */
-export function acceptShow(moment: Moment, connectionId: string, connections: readonly Connection[]): ShowAnswer {
+/** What Show does, from the moment as it is at the press. `connections` is null while they are not known. */
+export function acceptShow(
+  moment: Moment,
+  connectionId: string,
+  connections: readonly Connection[] | null,
+): ShowAnswer {
   const { sharing } = moment
-  const known = (id: string) => connections.some((c) => c.id === id)
+  const known = (id: string) => !connections || connections.some((c) => c.id === id)
   if (!sharing || !known(connectionId) || !canShowTo(moment, connectionId)) return { kind: "none" }
   if (sharing.level === "secret" && moment.snaps.length > 0) return { kind: "sheet", connectionId }
   // Someone removed since: the server would refuse the whole choice.

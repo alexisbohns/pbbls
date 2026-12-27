@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useRef, useState, type ComponentProps } from "react"
 import { Loader2 } from "lucide-react"
 import { Lock } from "@pbbls/icons"
 import { useTranslations } from "next-intl"
@@ -17,17 +17,27 @@ type SharingSheetProps = {
   moment: Moment
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Opens with this connection picked too. Nothing is shared before Save. */
+  initialPick?: string
+  /** Where focus goes on close, for a caller whose opener may be gone by then. */
+  finalFocus?: ComponentProps<typeof SheetContent>["finalFocus"]
 }
 
 /** Who sees each part of a moment (#1850). Nothing closes it while a save runs. */
-export function SharingSheet({ moment, open, onOpenChange }: SharingSheetProps) {
+export function SharingSheet({ moment, open, onOpenChange, initialPick, finalFocus }: SharingSheetProps) {
   const [saving, setSaving] = useState(false)
 
   return (
     <Sheet open={open} onOpenChange={(next) => !saving && onOpenChange(next)}>
-      <SheetContent className="flex flex-col">
+      <SheetContent finalFocus={finalFocus} className="flex flex-col">
         {/* Mounted with the panel, so each opening starts on what is saved. */}
-        <SharingForm moment={moment} saving={saving} setSaving={setSaving} onSaved={() => onOpenChange(false)} />
+        <SharingForm
+          moment={moment}
+          initialPick={initialPick}
+          saving={saving}
+          setSaving={setSaving}
+          onSaved={() => onOpenChange(false)}
+        />
       </SheetContent>
     </Sheet>
   )
@@ -35,16 +45,17 @@ export function SharingSheet({ moment, open, onOpenChange }: SharingSheetProps) 
 
 type SharingFormProps = {
   moment: Moment
+  initialPick?: string
   saving: boolean
   setSaving: (saving: boolean) => void
   onSaved: () => void
 }
 
-function SharingForm({ moment, saving, setSaving, onSaved }: SharingFormProps) {
+function SharingForm({ moment, initialPick, saving, setSaving, onSaved }: SharingFormProps) {
   const t = useTranslations("sharing")
   const tCommon = useTranslations("common")
   const tErrors = useTranslations("moment.errors")
-  const controls = useSharingChoice(moment)
+  const controls = useSharingChoice(moment, undefined, initialPick)
   const [error, setError] = useState<string | null>(null)
   const lostAnswer = useRef(false)
 

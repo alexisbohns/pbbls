@@ -24,6 +24,8 @@ export function useConnections(enabled = true) {
   // nothing to fetch.
   const [loading, setLoading] = useState(() => provider !== null && enabled)
   const [error, setError] = useState<Error | null>(null)
+  /** The list was read at least once: until then, an empty one says nothing. */
+  const [loaded, setLoaded] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
   // Invite creation is a WRITE (it mints a token), so consumers must gate it
@@ -45,6 +47,7 @@ export function useConnections(enabled = true) {
         const rows = await provider.listConnections()
         if (cancelled) return
         setConnections(rows)
+        setLoaded(true)
         setLoading(false)
       } catch (err) {
         if (cancelled) return
@@ -117,5 +120,5 @@ export function useConnections(enabled = true) {
     [provider, setStore, connections],
   )
 
-  return { connections, loading, error, ready, reload, createInvite, acceptInvite, removeConnection }
+  return { connections, loading, loaded, error, ready, reload, createInvite, acceptInvite, removeConnection }
 }

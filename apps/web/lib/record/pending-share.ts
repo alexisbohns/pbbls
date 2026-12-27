@@ -12,6 +12,8 @@ export type PendingShare = {
   failure: ShareFailure
   /** Whom it was asked for, for when the connections cannot be read again. */
   names?: readonly string[]
+  /** The one person it was to add, when others already saw the moment: only they are concerned. */
+  adds?: { connectionId: string; name: string }
 }
 
 const held = new Map<string, PendingShare>()
@@ -53,19 +55,24 @@ export function shareWithout(sharing: MomentSharing, knownIds: readonly string[]
   return connectionIds.length > 0 ? { ...sharing, connectionIds } : null
 }
 
-/** The line shows only while the moment is still at Me. */
+/** The line shows only while the moment is still at Me, or without the one person to add. */
 export function showsPending(pending: PendingShare | undefined, moment: Moment): pending is PendingShare {
-  return pending !== undefined && (moment.sharing === null || moment.sharing.level === "secret")
+  if (!pending) return false
+  const { sharing } = moment
+  if (pending.adds) return sharing?.level === "people" && !sharing.connectionIds.includes(pending.adds.connectionId)
+  return sharing === null || sharing.level === "secret"
 }
 
 /** What the line says: who cannot see it yet, or that we could not check. */
 export type PendingWords =
   | Extract<SaveWords, { key: "one" | "two" | "many" }>
   | { key: "connections" | "public" | "unchecked" }
+  | { key: "added"; values: { name: string } }
 
 /** `known` is null while the connections are not known. */
-export function pendingWords({ sharing, failure, names = [] }: PendingShare, known: readonly string[] | null): PendingWords {
+export function pendingWords({ sharing, failure, names = [], adds }: PendingShare, known: readonly string[] | null): PendingWords {
   if (failure === "unconfirmed") return { key: "unchecked" }
+  if (adds) return { key: "added", values: { name: adds.name } }
   const words = saveWords(sharing, known ?? names)
   if (words.key === "one" || words.key === "two" || words.key === "many") return words
   // Me is never pending: there was no second call to fail.
@@ -85,7 +92,7 @@ export type RetryOutcome =
  */
 async function sendShare(
   momentId: string,
-  asked: Pick<PendingShare, "sharing" | "names">,
+  asked: Omit<PendingShare, "failure">,
   sharing: MomentSharing | null,
   share: (sharing: MomentSharing) => Promise<void>,
 ): Promise<RetryOutcome> {
@@ -120,17 +127,19 @@ export async function retryPendingShare(
   const pending = pendingShares.get(momentId)
   if (!pending) return { kind: "none" }
   const sharing = steps.knownIds ? shareWithout(pending.sharing, steps.knownIds) : pending.sharing
-  return sendShare(momentId, { sharing: pending.sharing, names: pending.names }, sharing, steps.share)
+  const { names, adds } = pending
+  return sendShare(momentId, { sharing: pending.sharing, names, ...(adds && { adds }) }, sharing, steps.share)
 }
 
-/** The camera's Show: a moment already kept, shown for the first time. */
+/** Show on the kept page: a moment already kept, shown for the first time, or to one more person (`adds`). */
 export function showMoment(
   momentId: string,
   sharing: MomentSharing,
   share: (sharing: MomentSharing) => Promise<void>,
   names?: readonly string[],
+  adds?: PendingShare["adds"],
 ): Promise<RetryOutcome> {
-  return sendShare(momentId, { sharing, names }, sharing, share)
+  return sendShare(momentId, { sharing, names, ...(adds && { adds }) }, sharing, share)
 }
 
 /** They are shown what is on screen, never an older text: no save, no share. */

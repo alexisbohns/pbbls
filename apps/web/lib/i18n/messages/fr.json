@@ -837,6 +837,24 @@
       "notFoundTitle": "Âme introuvable",
       "notFoundDescription": "Cette âme n'existe pas ou a été supprimée."
     },
+    "link": {
+      "ask": "{name} est sur Pebbles ?",
+      "askDetail": "Choisis sa connexion",
+      "linked": "Connexion : <b>{name}</b>",
+      "undo": "Défaire",
+      "undoAria": "Défaire le lien avec {name}",
+      "explain": "Quand tu notes {name} dans un moment, Pebbles te propose de le lui montrer. Rien ne se partage sans toi.",
+      "title": "Relier",
+      "heading": "Quelle connexion est {name} ?",
+      "since": "Connexion depuis {date}",
+      "taken": "Correspond déjà à {name}",
+      "invite": "Pas encore sur Pebbles",
+      "inviteDetail": "Envoie une invitation, tu relieras après",
+      "note": "Ce lien est pour toi. {name} n’en saura rien.",
+      "confirm": "Relier",
+      "failed": "Impossible de relier. Réessaie.",
+      "undoFailed": "Impossible de défaire ce lien. Réessaie."
+    },
     "glyph": {
       "addAria": "Choisir un glyphe",
       "changeAria": "Modifier le glyphe"
@@ -1086,7 +1104,12 @@
     "notFoundInline": "Moment introuvable.",
     "people": {
       "ask": "Qui était là ?",
-      "rowAria": "Qui était là : {names}"
+      "rowAria": "Qui était là : {names}",
+      "linkAsk": "{name}, c’est aussi ta connexion ?",
+      "linkDetail": "Une de tes connexions porte le même nom.",
+      "linkYes": "Oui, relier",
+      "linkNo": "Non",
+      "linkedAria": "{name}, une de tes connexions"
     },
     "read": {
       "makeItAPebble": "En faire un galet",
@@ -1235,9 +1258,15 @@
       "two": "Gardé pour toi. {first} et {second} ne le voient pas encore",
       "many": "Gardé pour toi. {count, plural, one {# personne ne le voit} other {# personnes ne le voient}} pas encore",
       "connections": "Gardé pour toi. Tes connexions ne le voient pas encore",
-      "public": "Gardé pour toi. Il n'est pas encore public"
+      "public": "Gardé pour toi. Il n'est pas encore public",
+      "added": "{name} ne voit pas encore ce moment"
     },
     "keptUnchecked": "Ton moment est gardé, mais on n'a pas pu vérifier qui le voit. Recharge l'app, puis regarde sur sa page.",
+    "showTo": {
+      "ask": "Montrer aussi ce moment à {name} ?",
+      "yes": "Montrer",
+      "no": "Non"
+    },
     "photoFailedTitle": "La photo est encore privée",
     "photoFailedMessage": "Ton moment est enregistré, mais sa photo n'a pas pu être partagée.",
     "tryAgain": "Réessayer",
@@ -1325,6 +1354,10 @@
       "searchOrAddLabel": "Rechercher ou ajouter une âme",
       "empty": "Aucune âme trouvée",
       "addNew": "Ajouter « {name} »",
+      "addLinked": "Ajouter {name} et relier",
+      "addLinkedDetail": "À ta connexion {name}, c’est privé",
+      "addApart": "Ajouter {name} sans relier",
+      "addApartDetail": "C’est quelqu’un d’autre",
       "adding": "Ajout…",
       "found": "{count, plural, one {# âme trouvée} other {# âmes trouvées}}",
       "addHint": ", appuyez sur Entrée pour ajouter « {name} »",

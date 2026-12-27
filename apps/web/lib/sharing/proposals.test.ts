@@ -210,6 +210,14 @@ describe("acceptShow", () => {
     })
   })
 
+  it("leaves nobody out while the connections are not known", () => {
+    const sharing = momentSharing("people", ["c-lea", "c-old"])
+    expect(acceptShow(moment({ sharing }), "c-tom", null)).toEqual({
+      kind: "share",
+      sharing: momentSharing("people", ["c-lea", "c-old", "c-tom"]),
+    })
+  })
+
   // Sharing with "people" from here would take it away from everyone else.
   it("does nothing once they can see it, or when it is not known who can", () => {
     for (const sharing of [momentSharing("connections"), momentSharing("public"), momentSharing("people", ["c-tom"]), null]) {

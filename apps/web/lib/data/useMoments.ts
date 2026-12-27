@@ -37,6 +37,10 @@ export function useMoments() {
     return id
   }
 
+  /** The moment as the store holds it now, for a press that must not act on what was drawn. */
+  const currentMoment = (momentId: string): Moment | undefined =>
+    provider?.getStore().moments.find((m) => m.id === momentId)
+
   /** After saves made with `reload: false`. */
   const reload = async (): Promise<void> => {
     if (!provider) return
@@ -157,6 +161,7 @@ export function useMoments() {
   return {
     moments: store.moments,
     loading,
+    currentMoment,
     saveMoment,
     reload,
     checkAchievements,

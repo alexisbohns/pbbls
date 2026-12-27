@@ -32,6 +32,8 @@ type KeepBarProps = {
   controls: SharingChoiceControls
   /** Null while the moment is not saved yet. */
   momentId: string | null
+  /** Who is noted on it, as one key: a change asks again who to suggest. */
+  noted?: string
   verb: SaveVerb
   /** The page has its own reason to hold the button back. */
   blocked?: boolean
@@ -55,7 +57,7 @@ const UNFOLD_TARGETS = {
  * the right, the reason above. The full row stays mounted, so it does not ask
  * again who to suggest.
  */
-export function KeepBar({ controls, momentId, verb, blocked, note, busy, onPress }: KeepBarProps) {
+export function KeepBar({ controls, momentId, noted, verb, blocked, note, busy, onPress }: KeepBarProps) {
   const t = useTranslations("sharing")
   const summary = useSharingSummary()
   const { open, inset } = useKeyboardOpen()
@@ -123,7 +125,7 @@ export function KeepBar({ controls, momentId, verb, blocked, note, busy, onPress
         style={open ? { bottom: inset } : undefined}
       >
         <div ref={full} hidden={open} className="flex flex-col gap-3">
-          <FacesRow controls={controls} momentId={momentId} disabled={busy} />
+          <FacesRow controls={controls} momentId={momentId} noted={noted} disabled={busy} />
           {effective && asksPhoto(choice) && (
             <PhotoAsk answer={choice.photo} disabled={busy} onAnswer={controls.answerPhoto} />
           )}

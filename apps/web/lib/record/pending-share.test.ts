@@ -79,6 +79,13 @@ describe("showsPending", () => {
     expect(showsPending(pending, at(people("tom")))).toBe(false)
     expect(showsPending(undefined, at(null))).toBe(false)
   })
+
+  it("for one more person, shows while others see it and they do not", () => {
+    const pending = { sharing: people("lea", "tom"), failure: "failed" as const, adds: { connectionId: "tom", name: "Tom" } }
+    expect(showsPending(pending, at(people("lea")))).toBe(true)
+    expect(showsPending(pending, at(people("lea", "tom")))).toBe(false)
+    expect(showsPending(pending, at(null))).toBe(false)
+  })
 })
 
 describe("pendingWords", () => {
@@ -103,6 +110,27 @@ describe("pendingWords", () => {
 
   it("claims nothing after a lost answer", () => {
     expect(pendingWords({ sharing: people("lea"), failure: "unconfirmed" }, ["Léa"])).toEqual({ key: "unchecked" })
+  })
+})
+
+describe("one more person", () => {
+  const adds = { connectionId: "tom", name: "Tom" }
+
+  it("says only who does not see it, never that the moment is kept for you", () => {
+    const pending = { sharing: people("lea", "tom"), names: ["Tom"], adds }
+    expect(pendingWords({ ...pending, failure: "refused" }, ["Léa", "Tom"])).toEqual({
+      key: "added",
+      values: { name: "Tom" },
+    })
+    expect(pendingWords({ ...pending, failure: "unconfirmed" }, null)).toEqual({ key: "unchecked" })
+  })
+
+  it("remembers whom a failed Show was to add", async () => {
+    const share = vi.fn(async () => {
+      throw refusal("no")
+    })
+    await showMoment("m1", people("lea", "tom"), share, ["Tom"], adds)
+    expect(pendingShares.get("m1")).toEqual({ sharing: people("lea", "tom"), names: ["Tom"], adds, failure: "refused" })
   })
 })
 

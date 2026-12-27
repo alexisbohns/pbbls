@@ -7,6 +7,7 @@ import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { PeopleRow } from "@/components/moment/PeopleRow"
 import { PeopleSheet } from "@/components/moment/PeopleSheet"
+import { ShowToBanner } from "@/components/moment/ShowToBanner"
 import { MOMENT_SCREEN, MOMENT_SCREEN_PINNED } from "@/components/record/keep/MomentScreen"
 import { KeptDoors } from "@/components/record/kept/KeptDoors"
 import { KeptFields } from "@/components/record/kept/KeptFields"
@@ -21,6 +22,7 @@ import { useConnections } from "@/lib/data/useConnections"
 import { useKeptFields } from "@/lib/data/useKeptFields"
 import { useMoments } from "@/lib/data/useMoments"
 import type { SharingChoiceControls } from "@/lib/data/useSharingChoice"
+import { useShowProposals } from "@/lib/data/useShowProposals"
 import { useKeyboardOpen } from "@/lib/hooks/useKeyboardOpen"
 import { useTellNotShared } from "@/lib/hooks/useTellNotShared"
 import { completeHref, doneHref, keptDoors, type KeptDoor } from "@/lib/record/kept"
@@ -33,13 +35,15 @@ import {
   showMoment,
   showsPending,
   unsentFailure,
+  type PendingShare,
   type RetryOutcome,
 } from "@/lib/record/pending-share"
 import { sentenceDoor } from "@/lib/record/sentence-door"
 import { singleFlight } from "@/lib/record/single-flight"
 import { faceNames } from "@/lib/sharing/faces"
+import { acceptShow } from "@/lib/sharing/proposals"
 import { cn } from "@/lib/utils"
-import type { Moment } from "@/lib/types"
+import type { Connection, Moment } from "@/lib/types"
 
 type KeptMomentProps = {
   moment: Moment
@@ -68,7 +72,7 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
   const router = useRouter()
   const tellNotShared = useTellNotShared()
   const { open: keyboardOpen } = useKeyboardOpen()
-  const { setMomentAudience } = useMoments()
+  const { currentMoment, setMomentAudience } = useMoments()
   const momentId = moment.id
 
   const mountedRef = useRef(true)
@@ -99,9 +103,17 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
   // Only named people need the connections, to name them and to drop who is gone.
   const connections = useConnections(pending?.sharing.level === "people")
 
+  const proposals = useShowProposals(moment)
+
   const [sharingOpen, setSharingOpen] = useState(false)
+  /** The connection the sharing sheet opens with, when the line at the bottom opened it. */
+  const [sharingPick, setSharingPick] = useState<string>()
+  const openSharing = (pick?: string) => {
+    setSharingPick(pick)
+    setSharingOpen(true)
+  }
   const [peopleOpen, setPeopleOpen] = useState(false)
-  const [sharingBy, setSharingBy] = useState<"retry" | "show" | null>(null)
+  const [sharingBy, setSharingBy] = useState<"retry" | "show" | "line" | null>(null)
   const [savingAgain, setSavingAgain] = useState(false)
   const [leaving, setLeaving] = useState(false)
   /** Counts the presses a failure answered: each brings the failure into view. */
@@ -150,27 +162,35 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
     if (isNew) noticeRef.current?.scrollIntoView({ block: "nearest" })
   }, [failures, refused, keyboardOpen])
 
-  const share = (by: "retry" | "show", send: () => Promise<RetryOutcome>) =>
+  const share = (
+    by: "retry" | "show" | "line",
+    send: () => Promise<RetryOutcome>,
+    { adds, onSent }: { adds?: PendingShare["adds"]; onSent?: () => void } = {},
+  ) =>
     void shareOnce(async () => {
       setSharingBy(by)
       leaveTextField()
       const outcome = await shareAfterSaving(fields.flush, send)
       if (outcome.kind === "unsaved") {
-        if (!mountedRef.current && !goneRef.current) tellNotShared(unsentFailure(momentId))
+        if (!mountedRef.current && !goneRef.current) tellNotShared(unsentFailure(momentId), adds?.name)
         setSharingBy(null)
         setRefused((n) => n + 1)
         return
       }
+      onSent?.()
       if (outcome.kind === "shared" && outcome.fewer) toast(tSharing("someoneGone"))
       if (outcome.kind === "onlyMe") toast(tSharing("staysWithYou"))
       if (outcome.kind === "gone") leaveGone()
       if (!mountedRef.current) {
-        if (outcome.kind === "failed") tellNotShared(outcome.failure)
+        if (outcome.kind === "failed") tellNotShared(outcome.failure, adds?.name)
         return
       }
       if (outcome.kind === "failed") {
         // The people read again drop the one who is gone.
-        if (outcome.personGone) connections.reload()
+        if (outcome.personGone) {
+          connections.reload()
+          proposals.reload()
+        }
         setRefused((n) => n + 1)
       }
       // The pressed button is gone with its bar.
@@ -180,6 +200,7 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
 
   const known = connections.ready && !connections.loading && !connections.error
   const retryShare = () => {
+    if (pending?.adds) return showToOne(pending.adds, "retry", known ? connections.connections : null)
     share("retry", () =>
       retryPendingShare(momentId, {
         knownIds: known ? connections.connections.map((c) => c.id) : null,
@@ -191,6 +212,36 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
   const show = ({ sharing, people, save }: SharingChoiceControls) => {
     const names = faceNames(sharing.connectionIds, people.connections, tSharing("someone"))
     share("show", () => showMoment(momentId, sharing, () => save(momentId), names))
+  }
+
+  /** One more person, from the moment as it is once the typed fields are saved. */
+  const showToOne = (
+    person: NonNullable<PendingShare["adds"]>,
+    by: "line" | "retry",
+    list: readonly Connection[] | null,
+    onSent?: () => void,
+  ) => {
+    // Others see it already: a failure concerns them alone.
+    const adds = moment.sharing?.level === "people" ? person : undefined
+    const send = async (): Promise<RetryOutcome> => {
+      const now = currentMoment(momentId)
+      const answer = now ? acceptShow(now, person.connectionId, list) : null
+      if (answer?.kind === "share") {
+        return showMoment(momentId, answer.sharing, (sharing) => setMomentAudience(momentId, sharing), [person.name], adds)
+      }
+      // Seen already, no longer a connection, or a photo to ask about first.
+      pendingShares.clear(momentId)
+      if (answer?.kind === "sheet" && mountedRef.current) openSharing(answer.connectionId)
+      return { kind: "none" }
+    }
+    share(by, send, { adds, onSent })
+  }
+
+  const showNext = () => {
+    const { next, connections: list, settle } = proposals
+    if (!next) return
+    const name = next.connection.peer.displayName.trim() || tSharing("someone")
+    showToOne({ connectionId: next.connection.id, name }, "line", list, () => settle(next.soulId))
   }
 
   const saveAgain = async () => {
@@ -258,7 +309,7 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
   const shareNotice = words && <KeptNotice words={words} retrying={sharingBy !== null} onRetry={retryShare} />
   const sharingRow = moment.sharing && (
     <div ref={sharingRef}>
-      <SharingRow sharing={moment.sharing} onOpen={() => afterSaving(() => setSharingOpen(true))} />
+      <SharingRow sharing={moment.sharing} onOpen={() => afterSaving(() => openSharing())} />
     </div>
   )
   const peopleAndDoors = (
@@ -277,28 +328,52 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
       {tFlow("done")}
     </Button>
   )
+  const onlyMe = moment.sharing?.level === "secret"
+  const barAsks = from === "camera" && onlyMe
+  const lineHidden =
+    barAsks || noticeShown || sharingOpen || peopleOpen || keyboardOpen || leaving || (sharingBy !== null && sharingBy !== "line")
+  const proposal = lineHidden ? null : proposals.next
+  const line = (
+    <ShowToBanner
+      // Over <main>'s padding, which a sticky element stops at.
+      className="-bottom-[calc(2rem+var(--safe-area-bottom))] -mx-4"
+      proposal={proposal}
+      busy={sharingBy === "line"}
+      onShow={showNext}
+      onNo={() => proposal && proposals.settle(proposal.soulId)}
+      focusAfter={() => sharingRef.current?.querySelector("button") ?? headingRef.current}
+    />
+  )
   const sheets = (
     <>
-      <SharingSheet moment={moment} open={sharingOpen} onOpenChange={setSharingOpen} />
+      <SharingSheet
+        moment={moment}
+        open={sharingOpen}
+        onOpenChange={setSharingOpen}
+        initialPick={sharingPick}
+        // The line that opened it is gone.
+        finalFocus={() => (sharingPick && sharingRef.current?.querySelector("button")) || true}
+      />
       {/* Keyed: a choice staged for one moment is never saved on another. */}
       <PeopleSheet
         key={moment.id}
         moment={moment}
         open={peopleOpen}
         onOpenChange={setPeopleOpen}
+        // The camera's bar asks who sees it already, with them first.
+        onSaved={(added) => !barAsks && proposals.offer(added)}
         finalFocus={() => peopleRef.current?.querySelector("button") ?? true}
       />
     </>
   )
 
   if (from === "camera") {
-    const onlyMe = moment.sharing?.level === "secret"
     const failure = fields.failure && tErrors(fields.failure)
     return (
       <section
         aria-labelledby={headingId}
         // With no bar, the page ends above the bottom edge by itself.
-        className={cn(MOMENT_SCREEN, MOMENT_SCREEN_PINNED, !onlyMe && "pb-[calc(1rem+var(--safe-area-bottom))]")}
+        className={cn(MOMENT_SCREEN, MOMENT_SCREEN_PINNED, !onlyMe && !proposal && "pb-[calc(1rem+var(--safe-area-bottom))]")}
       >
         <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <h1 id={headingId} ref={headingRef} tabIndex={-1} className="col-start-2 text-lg font-semibold outline-none">
@@ -341,13 +416,18 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
             onShow={show}
           />
         )}
+        {line}
         {sheets}
       </section>
     )
   }
 
   return (
-    <section aria-labelledby={headingId} className="mx-auto flex w-full max-w-lg flex-col gap-4">
+    // Down to the screen's bottom edge, where the line sits.
+    <section
+      aria-labelledby={headingId}
+      className={cn(MOMENT_SCREEN, "gap-4", !proposal && "pb-[calc(2rem+var(--safe-area-bottom))]")}
+    >
       <h1 id={headingId} ref={headingRef} tabIndex={-1} className="sr-only">
         {t("momentTitle")}
       </h1>
@@ -359,6 +439,7 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
       {shareNotice ?? sharingRow}
 
       {peopleAndDoors}
+      {line}
       {sheets}
     </section>
   )

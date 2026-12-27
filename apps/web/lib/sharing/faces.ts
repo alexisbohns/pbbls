@@ -88,6 +88,22 @@ export function faceNames(ids: readonly string[], connections: readonly Connecti
   })
 }
 
+/**
+ * A newer answer to whom to suggest, for a row already on screen: those picked
+ * keep their place in it, and the best guess takes the first one left.
+ */
+export function suggestAgain(
+  shown: readonly string[],
+  next: readonly string[],
+  pickedIds: readonly string[],
+): string[] {
+  const drawn = personFaces(pickedIds, shown).flatMap((face) => (face.kind === "person" ? [face] : []))
+  const held = new Map(drawn.flatMap((face, place) => (face.on ? [[face.id, place] as const] : [])))
+  const order = next.filter((id) => !held.has(id))
+  for (const [id, place] of held) order.splice(place, 0, id)
+  return order
+}
+
 /** The people in the folded pill over the keyboard (F11). */
 export function foldedFaces(level: MomentAudience, pickedIds: readonly string[]): { ids: string[]; more: number } {
   const picked = level === "people" ? pickedIds : []

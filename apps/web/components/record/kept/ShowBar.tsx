@@ -25,6 +25,7 @@ export function ShowBar({ moment, hasText, note, blocked, busy, onShow }: ShowBa
       <KeepBar
         controls={controls}
         momentId={moment.id}
+        noted={moment.soul_ids.join()}
         verb="show"
         blocked={blocked}
         note={note}
