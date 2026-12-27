@@ -1128,6 +1128,7 @@
       "soulNotOwned": "Une de ces âmes n'existe plus. Retire-la et réessaie.",
       "collectionNotOwned": "Cette collection n'existe plus. Choisis-en une autre.",
       "personGone": "Tu n'es plus en connexion avec une personne choisie. Vérifie la liste et enregistre à nouveau.",
+      "connectionLinked": "Cette connexion correspond déjà à quelqu’un d’autre.",
       "momentNotFound": "Ce moment n'existe plus.",
       "notAuthenticated": "Tu dois être connecté pour enregistrer.",
       "generic": "Impossible d'enregistrer. Réessaie.",

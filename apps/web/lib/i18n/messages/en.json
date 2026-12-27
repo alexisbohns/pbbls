@@ -1128,6 +1128,7 @@
       "soulNotOwned": "One of those souls is gone. Remove it and try again.",
       "collectionNotOwned": "That collection is gone. Pick another one.",
       "personGone": "You are no longer connected with someone you picked. Check the list and save again.",
+      "connectionLinked": "This connection is already matched with someone else.",
       "momentNotFound": "This moment no longer exists.",
       "notAuthenticated": "You must be signed in to save.",
       "generic": "Couldn't save. Please try again.",

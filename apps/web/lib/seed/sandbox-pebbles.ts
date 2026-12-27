@@ -71,11 +71,11 @@ export const SANDBOX_MARK_MAP: Map<string, Mark> = new Map(
 )
 
 export const SANDBOX_SOULS: Soul[] = [
-  { id: "soul-mia", name: "Mia", glyph_id: "mark-wave", created_at: "", updated_at: "" },
-  { id: "soul-lucas", name: "Lucas", glyph_id: "mark-arrow", created_at: "", updated_at: "" },
-  { id: "soul-papa", name: "Papa", glyph_id: "mark-spiral", created_at: "", updated_at: "" },
-  { id: "soul-luna", name: "Luna", glyph_id: "mark-cross", created_at: "", updated_at: "" },
-  { id: "soul-noor", name: "Noor", glyph_id: "mark-wave", created_at: "", updated_at: "" },
+  { id: "soul-mia", name: "Mia", glyph_id: "mark-wave", connection_id: null, created_at: "", updated_at: "" },
+  { id: "soul-lucas", name: "Lucas", glyph_id: "mark-arrow", connection_id: null, created_at: "", updated_at: "" },
+  { id: "soul-papa", name: "Papa", glyph_id: "mark-spiral", connection_id: null, created_at: "", updated_at: "" },
+  { id: "soul-luna", name: "Luna", glyph_id: "mark-cross", connection_id: null, created_at: "", updated_at: "" },
+  { id: "soul-noor", name: "Noor", glyph_id: "mark-wave", connection_id: null, created_at: "", updated_at: "" },
 ]
 
 export const SANDBOX_SOUL_MAP: Map<string, Soul> = new Map(

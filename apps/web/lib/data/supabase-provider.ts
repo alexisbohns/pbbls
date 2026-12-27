@@ -187,6 +187,7 @@ export class SupabaseProvider implements DataProvider {
       id: row.id as string,
       name: row.name as string,
       glyph_id: row.glyph_id as string,
+      connection_id: (row.connection_id as string | null) ?? null,
       created_at: row.created_at as string,
       updated_at: row.updated_at as string,
     }))
@@ -661,6 +662,11 @@ export class SupabaseProvider implements DataProvider {
       p_block: block,
     })
     if (error) throw new Error(`remove_connection failed: ${error.message}`)
+    // The server's foreign key clears the link too.
+    this.mutate({
+      ...this.store,
+      souls: this.store.souls.map((s) => (s.connection_id === id ? { ...s, connection_id: null } : s)),
+    })
   }
 
   async report(target: ReportTarget, reason: ReportReason, detail: string): Promise<void> {
@@ -840,6 +846,7 @@ export class SupabaseProvider implements DataProvider {
       id: soul.id as string,
       name: soul.name as string,
       glyph_id: soul.glyph_id as string,
+      connection_id: (soul.connection_id as string | null) ?? null,
       created_at: soul.created_at as string,
       updated_at: soul.updated_at as string,
     }
@@ -862,12 +869,31 @@ export class SupabaseProvider implements DataProvider {
       id: soul.id as string,
       name: soul.name as string,
       glyph_id: soul.glyph_id as string,
+      connection_id: (soul.connection_id as string | null) ?? null,
       created_at: soul.created_at as string,
       updated_at: soul.updated_at as string,
     }
     const souls = this.store.souls.map((s) => (s.id === id ? updated : s))
     this.mutate({ ...this.store, souls })
     return updated
+  }
+
+  async linkSoul(soulId: string, connectionId: string | null): Promise<void> {
+    const id = soulId.toLowerCase()
+    const connection_id = connectionId?.toLowerCase() ?? null
+    const { error } = await withTimeout(
+      this.supabase.rpc("link_soul", { p_soul_id: id, p_connection_id: connection_id }),
+      10000,
+      "link a person",
+    )
+    if (error) {
+      console.error("[souls] link_soul failed", error)
+      throw new MomentWriteError("link_soul", error)
+    }
+    this.mutate({
+      ...this.store,
+      souls: this.store.souls.map((s) => (s.id === id ? { ...s, connection_id } : s)),
+    })
   }
 
   async deleteSoul(id: string): Promise<void> {
