@@ -92,8 +92,9 @@ class StonePictureSize(
  * them, and is the only part that depends on the lean.
  *
  * It belongs to the thread that made it, and calling it from another is a mistake in the code. Every other failure is a
- * [StoneGlException], from the constructor as well, a lack of memory included. After one that says `lost`, only [close] is left to call. [open]
- * reads a file of `assets/stones/`.
+ * [StoneGlException], from the constructor as well. A lack of memory is one too, except in the constructor, which lets
+ * its [OutOfMemoryError] out. After one that says `lost`, only [close] is left to call. [open] reads a file of
+ * `assets/stones/`.
  */
 internal class StoneRenderer(
     private val open: (String) -> InputStream,
@@ -311,6 +312,9 @@ internal class StoneRenderer(
         GLES30.glPixelStorei(GLES30.GL_PACK_ALIGNMENT, 1)
         GLES30.glReadPixels(0, 0, side, side, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, pixels)
         gl.check("read the picture")
+        // Every stone covers its centre: a clear one was drawn by a context that is gone and says nothing of it.
+        val centre = side / 2 * side + side / 2
+        if (pixels.get(centre * 4 + 3) == 0.toByte()) throw StoneGlException("stones: the picture is blank", lost = true)
         // Copied as it is: both are premultiplied, red first.
         return createBitmap(side, side).apply { copyPixelsFromBuffer(pixels) }
     }
