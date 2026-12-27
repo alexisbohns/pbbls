@@ -142,7 +142,7 @@ it("refuses a uniform the table does not know", () => {
 - [x] **Step 3:** Implement. `layout.js` is bundled with esbuild-wasm: `iife`, minified, target `safari17`, no reveals.
 - [x] **Step 4:** Draw the golden pictures before and after (`golden:pictures`). Expected: byte-identical. Run the web's stone tests and `npm run build --workspace=@pbbls/web`. Expected: green.
 - [x] **Step 5:** Run `generate`, `check`, commit `feat(core): write the stones' layout script for ios`.
-- [ ] **Step 6:** Open the draft PR of part 1.
+- [x] **Step 6:** Open the draft PR of part 1 (#1903).
 
 ---
 
