@@ -55,6 +55,20 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Debug builds only (#1899): draws and times the new stones. `singleTask`, so that each `am start` reaches it. -->
+        <activity
+            android:name=".StoneLabActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
+            android:exported="true"
+            android:label="Stone Lab"
+            android:launchMode="singleTask"
+            android:taskAffinity="app.pbbls.android.stonelab"
+            android:theme="@style/Theme.Pebbles">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>

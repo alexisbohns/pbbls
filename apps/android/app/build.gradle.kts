@@ -37,6 +37,10 @@ fun secret(key: String): String {
     return System.getenv(key).orEmpty()
 }
 
+// `-PlabApp`: a debug build under an id of its own, so that the stone lab sits beside the real app on a phone. Not
+// debuggable, because Android runs debuggable code slower and the lab times it. Without the property nothing changes.
+val labApp = providers.gradleProperty("labApp").isPresent
+
 android {
     namespace = "app.pbbls.android"
     // 37.1: Compose 1.13 (the 2026.11.01 BOM) requires it.
@@ -93,6 +97,10 @@ android {
             // The petroglyph wobble experiment (#555) is always on in debug —
             // the analog of iOS WobbleFlags' `#if DEBUG`.
             buildConfigField("boolean", "WOBBLE_ENABLED", "true")
+            if (labApp) {
+                applicationIdSuffix = ".lab"
+                isDebuggable = false
+            }
         }
         release {
             // R8 shrink + obfuscate + optimize, and the resource shrinker on top
@@ -241,6 +249,11 @@ baselineProfile {
 // on the device that generates the profile. Sign those two with the debug key
 // instead. `release` itself is untouched, so nothing uploadable changes.
 androidComponents {
+    if (labApp) {
+        onVariants(selector().withBuildType("debug")) { variant ->
+            variant.sources.manifests.addStaticManifestFile("src/lab/AndroidManifest.xml")
+        }
+    }
     onVariants(selector().withBuildType("nonMinifiedRelease")) { variant ->
         variant.signingConfig.setConfig(android.signingConfigs.getByName("debug"))
     }
