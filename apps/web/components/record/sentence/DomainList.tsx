@@ -70,7 +70,7 @@ export function DomainList({ heading, rows, withPeople, picked, words, onToggle,
                       aria-disabled={idle || undefined}
                       onClick={idle ? undefined : () => onToggle(row.id)}
                       className={cn(
-                        "flex min-h-15 w-full scroll-mb-24 cursor-pointer items-center gap-4 rounded-2xl px-4 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring aria-disabled:cursor-default aria-disabled:opacity-40",
+                        "flex min-h-15 w-full scroll-mb-24 cursor-pointer items-center gap-4 rounded-m3-large px-4 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring aria-disabled:cursor-default aria-disabled:opacity-40",
                         pressed ? "bg-primary text-primary-foreground" : "bg-card text-foreground",
                       )}
                     >
@@ -83,8 +83,8 @@ export function DomainList({ heading, rows, withPeople, picked, words, onToggle,
                         />
                       )}
                       <span className="flex min-w-0 flex-col break-words hyphens-auto">
-                        <span className="font-semibold">{words.domainName(row)}</span>
-                        <span className={cn("text-[0.8125rem]", !pressed && "text-muted-foreground")}>{words.domainLabel(row)}</span>
+                        <span className="text-[1.0625rem] font-semibold">{words.domainName(row)}</span>
+                        <span className={cn("text-sm", !pressed && "text-muted-foreground")}>{words.domainLabel(row)}</span>
                       </span>
                     </button>
                   </li>

@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils"
 
 /** The sentence's round buttons: the main one, and the quiet one beside it. */
 export const SENTENCE_BUTTON =
-  "h-auto min-h-13 rounded-full px-[20px] py-2 text-base font-semibold whitespace-normal disabled:bg-muted disabled:text-muted-foreground"
+  "h-auto min-h-13 rounded-full px-[20px] py-2 text-[1.0625rem] font-semibold whitespace-normal disabled:bg-muted disabled:text-muted-foreground"
 /** Alone on its line where large text leaves too little beside the quiet one. */
 export const SENTENCE_MAIN_BUTTON = "min-w-0 flex-[1_1_150px]"
 export const SENTENCE_QUIET_BUTTON = "bg-m3-primary-container text-m3-on-primary-container hover:bg-m3-primary-container/80"

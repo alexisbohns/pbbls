@@ -143,7 +143,7 @@ export function Sentence({ state, dispatch, withPeople, name, faces, openedAt, o
     return screen(
       <EmotionList
         heading={listHeading}
-        question={<SentenceLine stem={stemOf(step)} answer={answerOf(step)} className="text-[2rem] font-medium" />}
+        question={<SentenceLine stem={stemOf(step)} answer={answerOf(step)} className="text-[2.125rem] font-medium" />}
         name={name}
         rows={emotions.rows}
         intensity={intensity}
@@ -231,7 +231,7 @@ export function Sentence({ state, dispatch, withPeople, name, faces, openedAt, o
             "max-w-full scroll-my-4 font-medium outline-none",
           )}
         >
-          <SentenceLine stem={stemOf(step)} answer={answerOf(step)} className="text-[2rem]" />
+          <SentenceLine stem={stemOf(step)} answer={answerOf(step)} className="text-[2.125rem]" />
         </h2>
         <div className="flex-1 pb-2">
           {step === "domain" && draft.domainIds.length === 0 && <p className="text-foreground/80">{t("hint")}</p>}

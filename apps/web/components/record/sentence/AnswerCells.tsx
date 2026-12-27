@@ -22,7 +22,7 @@ type AnswerCellsProps = {
 )
 
 const CELL =
-  "flex min-h-12 w-full scroll-mb-24 cursor-pointer items-center gap-1.5 rounded-2xl px-2 py-1.5 text-left text-[0.8125rem] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring min-[375px]:gap-2 min-[375px]:px-3 min-[375px]:text-[0.9375rem]"
+  "flex min-h-12 w-full scroll-mb-24 cursor-pointer items-center gap-1.5 rounded-[0.875rem] px-2 py-1.5 text-left text-[0.8125rem] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring min-[375px]:gap-2 min-[375px]:px-3 min-[375px]:text-[0.9375rem]"
 
 /** Emotions or domains in two columns; one where the reader's text is large. */
 export function AnswerCells(props: AnswerCellsProps) {
