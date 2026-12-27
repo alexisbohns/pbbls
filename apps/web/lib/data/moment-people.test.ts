@@ -15,6 +15,7 @@ function moment(id: string, soul_ids: string[]): Moment {
     snaps: [],
     instants: [],
     cover: null,
+    voice: null,
     sharing: null,
     soul_ids,
     created_at: "2026-10-01T09:00:00Z",

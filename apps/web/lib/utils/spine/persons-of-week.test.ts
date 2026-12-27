@@ -21,6 +21,7 @@ function pebble(id: string, happened_at: string, soul_ids: string[]): Moment {
     snaps: [],
     instants: [],
     cover: null,
+    voice: null,
     sharing: null,
     soul_ids,
     created_at: happened_at,
