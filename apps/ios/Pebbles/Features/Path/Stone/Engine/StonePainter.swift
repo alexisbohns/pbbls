@@ -28,9 +28,6 @@ final class StonePainter {
         resources = try StoneResources(bundle: bundle)
     }
 
-    /// Texels of a bake above which the probes weigh enough to be freed early (16 MB).
-    private static let largeBake = 1 << 20
-
     static func failure(_ error: Error?) -> StoneEngineError {
         let error = error as NSError?
         if error?.domain == MTLCommandBufferErrorDomain,
@@ -67,9 +64,7 @@ final class StonePainter {
         let flip: Float
     }
 
-    /// One command buffer for a small stone. A large one takes two, the matter and
-    /// its geometry then the light, so that what only the first reads (the probes) is
-    /// freed before the second's textures are made: one more wait, for less memory.
+    /// One command buffer for the whole stone. The textures of the bake are freed on return.
     func draw(_ sheet: StoneSheet, timings: inout StonePaintTimings) throws -> CGImage {
         let plan = sheet.plan
         let clock = ContinuousClock()
@@ -78,48 +73,30 @@ final class StonePainter {
         timings.pipelines = resources.buildTime - before
 
         let start = clock.now
-        var waited: Duration = .zero
         let shape = try resources.shape(plan.outline, field: sheet.field)
-        let apart = plan.bake.width * plan.bake.height > Self.largeBake
-        let (plates, sign, early) = try submit(timings: &timings, waited: &waited) { buffer in
-            let sign = try signTexture(sheet, pipelines.glyph, into: buffer)
-            let plates = try Plates(
-                shape: shape,
-                drawing: sign ?? shape.smooth,
-                relief: resources.texture(plan.bake.width, plan.bake.height, .rgba16Float),
-                matter: resources.texture(plan.bake.width, plan.bake.height, .rgba16Float),
-                geo: resources.texture(plan.bake.width, plan.bake.height, .rgba16Float))
-            try bake(sheet, plates, pipelines, into: buffer)
-            return (plates, sign, apart ? nil : try light(sheet, plates, pipelines, into: buffer))
-        }
-        let picture = try early ?? submit(timings: &timings, waited: &waited) { buffer in
-            try light(sheet, plates, pipelines, into: buffer)
-        }
+        guard let buffer = resources.queue.makeCommandBuffer() else { throw Self.failure(nil) }
+        let sign = try signTexture(sheet, pipelines.glyph, into: buffer)
+        let plates = try Plates(
+            shape: shape,
+            drawing: sign ?? shape.smooth,
+            relief: resources.texture(plan.bake.width, plan.bake.height, .rgba16Float),
+            matter: resources.texture(plan.bake.width, plan.bake.height, .rgba16Float),
+            geo: resources.texture(plan.bake.width, plan.bake.height, .rgba16Float))
+        try bake(sheet, plates, pipelines, into: buffer)
+        let picture = try light(sheet, plates, pipelines, into: buffer)
+
+        let committed = clock.now
+        buffer.commit()
+        buffer.waitUntilCompleted()
+        let waited = clock.now - committed
+        guard buffer.status == .completed else { throw Self.failure(buffer.error) }
+        timings.gpu = .seconds(buffer.gpuEndTime - buffer.gpuStartTime)
         // Only a drawn texture is kept: a refused one holds nothing.
         if let key = plan.sign, sheet.sign != nil, let sign { resources.keep(sign, for: key) }
         let image = try Self.image(from: picture)
         timings.drawing = clock.now - start
         timings.cpu = timings.drawing - waited
         return image
-    }
-
-    /// Encodes one command buffer, runs it and waits. The pool lets go of the
-    /// buffer, and so of what only it held, before this returns.
-    private func submit<T>(
-        timings: inout StonePaintTimings, waited: inout Duration, _ encode: (MTLCommandBuffer) throws -> T
-    ) throws -> T {
-        try autoreleasepool {
-            guard let buffer = resources.queue.makeCommandBuffer() else { throw Self.failure(nil) }
-            let made = try encode(buffer)
-            let clock = ContinuousClock()
-            let start = clock.now
-            buffer.commit()
-            buffer.waitUntilCompleted()
-            waited += clock.now - start
-            guard buffer.status == .completed else { throw Self.failure(buffer.error) }
-            timings.gpu += .seconds(buffer.gpuEndTime - buffer.gpuStartTime)
-            return made
-        }
     }
 
     /// The kept texture of the stone's drawing, or a new one with the pass that measures into it.

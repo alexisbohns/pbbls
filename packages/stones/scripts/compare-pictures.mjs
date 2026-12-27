@@ -1,12 +1,13 @@
 /**
  * How far a port's pictures are from the web's, in levels of 255.
  *
- *   node packages/stones/scripts/compare-pictures.mjs <web folder> <port folder> [--except rain,endless,longwinded]
+ *   node packages/stones/scripts/compare-pictures.mjs <web folder> <port folder> [--except rain,endless,longwinded] [--count 63]
  *
  * The web's pictures come from `golden:pictures`, at the same density as the
  * port's. Every one must have its picture of the same name in the port's folder,
  * and no other may be there; `--except` names the drawings a port does not draw.
- * `sheet.png` is left out. Each picture is held to the limits on its own: colour
+ * `--count` fails a run that compared any other number of pictures, so that two
+ * folders short of the same ones do not pass. `sheet.png` is left out. Each picture is held to the limits on its own: colour
  * over the pixels the web draws fully opaque, alpha over all of them. Prints the
  * five worst, then PASS or FAIL, and exits with 0 or 1.
  */
@@ -76,10 +77,14 @@ function summary(histogram) {
 
 const folders = []
 const except = new Set()
+let expected
 const given = process.argv.slice(2)
 for (let i = 0; i < given.length; i++) {
   if (given[i] === "--except") for (const name of (given[++i] ?? "").split(",")) except.add(name)
-  else folders.push(given[i])
+  else if (given[i] === "--count") {
+    expected = Number(given[++i])
+    if (!Number.isInteger(expected) || expected < 1) throw new Error("--count takes a number of pictures")
+  } else folders.push(given[i])
 }
 if (folders.length !== 2) throw new Error("name the web's folder, then the port's")
 const [web, port] = folders
@@ -115,6 +120,7 @@ for (const name of [...ours].filter((name) => theirs.has(name)).sort()) {
   found.push({ name, colour, alpha, score: Math.max(over(colour, COLOUR), over(alpha, ALPHA)) })
 }
 if (!found.length) problems.push("no picture to compare")
+if (expected !== undefined && found.length !== expected) problems.push(`${found.length} pictures compared, not ${expected}`)
 
 const line = ({ name, colour, alpha }) =>
   `${name}  colour mean ${colour.mean.toFixed(3)} p99 ${colour.p99}  alpha mean ${alpha.mean.toFixed(3)} p99 ${alpha.p99}`

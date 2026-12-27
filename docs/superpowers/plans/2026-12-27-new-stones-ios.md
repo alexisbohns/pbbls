@@ -167,7 +167,7 @@ struct StoneInputs: Codable, Hashable, Sendable {
 }
 struct StoneJob: Hashable, Sendable { let inputs: StoneInputs; let density: Double; let night: Bool }
 enum StoneEngineError: Error { case unavailable, interrupted, script(String), gpu(String) }
-final class StoneEngine: @unchecked Sendable {      // one serial queue, .utility
+final class StoneEngine: @unchecked Sendable {      // one serial queue, .userInitiated
     static func open() async throws -> StoneEngine  // .unavailable without Metal
     func material(_ inputs: StoneInputs) async throws -> String
     func prepare(material: String) async throws     // builds its two pipelines
@@ -192,11 +192,11 @@ final class StoneEngine: @unchecked Sendable {      // one serial queue, .utilit
 - `goldenNumbers` compares with `Float(expected)`: seeds reach 991, where a 32-bit float is good to about 6e-5.
 - `golden:jsc` runs on a Mac only and is not in CI: `goldenNumbers` is what runs `layout.js` there.
 
-- [ ] **Step 1:** Write the failing tests: `goldenNumbers` (the bundled script against `packages/stones/golden/`, read through `#filePath`, within `1e-5`; the three drawings made by code, `rain`, `endless` and `longwinded`, stay with `golden:jsc`, so 63 stones); `fieldsHaveTheirLength`; `versionMatches`; `paintsAStone` for each material (right size, opaque in the middle, transparent in the corner), skipped when `MTLCreateSystemDefaultDevice()` is nil.
-- [ ] **Step 2:** Run with `-only-testing:PebblesTests/StoneScriptTests -only-testing:PebblesTests/StoneEngineTests`. Expected: compile failure.
-- [ ] **Step 3:** Implement from the bench engine. Differences: one shared geometry pass fed by four probe draws of the matter (`rg16Float`); the sign's distance drawn on the phone (512², `rg16Float`); reduction by `stone_reduce`; shared textures only for the final picture. The nine outlines are unpacked on demand. Keep 12 signs. Free the bake after each stone. A thrown JavaScript exception becomes `.script`.
-- [ ] **Step 4:** Run the tests, SwiftLint and `npm run verify:privacy --workspace=@pbbls/ios`. Expected: green.
-- [ ] **Step 5:** Commit `feat(ios): draw a new stone with metal`.
+- [x] **Step 1:** Write the failing tests: `goldenNumbers` (the bundled script against `packages/stones/golden/`, read through `#filePath`, within `1e-5`; the three drawings made by code, `rain`, `endless` and `longwinded`, stay with `golden:jsc`, so 63 stones); `fieldsHaveTheirLength`; `versionMatches`; `paintsAStone` for each material (right size, opaque in the middle, transparent in the corner), skipped when `MTLCreateSystemDefaultDevice()` is nil.
+- [x] **Step 2:** Run with `-only-testing:PebblesTests/StoneScriptTests -only-testing:PebblesTests/StoneEngineTests`. Expected: compile failure.
+- [x] **Step 3:** Implement from the bench engine. Differences: one shared geometry pass fed by four probe draws of the matter (`rg16Float`); the sign's distance drawn on the phone (512², `rg16Float`); reduction by `stone_reduce`; shared textures only for the final picture. The nine outlines are unpacked on demand. Keep 12 signs. Free the bake after each stone. A thrown JavaScript exception becomes `.script`.
+- [x] **Step 4:** Run the tests, SwiftLint and `npm run verify:privacy --workspace=@pbbls/ios`. Expected: green.
+- [x] **Step 5:** Commit `feat(ios): draw a new stone with metal`.
 
 ### Task 5: Prove it on the iPhone 15 (gate)
 

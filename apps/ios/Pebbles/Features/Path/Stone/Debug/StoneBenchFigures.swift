@@ -4,12 +4,13 @@ import Foundation
 /// What the bench found, written to `Documents/figures.json` as it goes.
 struct StoneBenchFigures: Codable {
     struct Material: Codable {
-        /// Its three pipelines, built side by side in this launch: wall time.
+        /// Its three pipelines, built side by side in this launch: wall time. The first
+        /// material's also has the geometry's and the reduction's, which all share.
         var pipelinesMs = 0.0
-        /// Its first stone at 56 pt after that, layout included.
+        /// Its first stone at 56 pt after that, layout included. The first stone with a
+        /// drawing also builds the pipeline that measures it.
         var firstStoneMs = 0.0
-        /// The two together, the gate's figure in any launch. The first material's
-        /// first stone also builds the shared pipelines, so they are in it.
+        /// The two together, the gate's figure in any launch.
         var totalMs = 0.0
         var error: String?
     }
@@ -53,8 +54,6 @@ struct StoneBenchFigures: Codable {
     /// Launches of the bench before this one, on this install.
     var earlierLaunches = 0
     var engineOpenMs = 0.0
-    /// The glyph, geometry and reduction pipelines, built by the first stone.
-    var sharedPipelinesMs = 0.0
     var materials: [String: Material] = [:]
     /// The eighteen domains' drawings, each on the nine materials, nothing cached.
     var layoutOfSigns: Spread?
@@ -64,6 +63,7 @@ struct StoneBenchFigures: Codable {
     var paintAt56: Spread?
     /// Of those paints, the GPU's own time, and the CPU's (textures, encoding, copy).
     /// What is left of a paint is waiting for the GPU to take the work and give it back.
+    /// Each median is taken on its own, so they do not add up to the paint's.
     var gpuAt56: Spread?
     var cpuAt56: Spread?
     var twelveStonesMs = 0.0

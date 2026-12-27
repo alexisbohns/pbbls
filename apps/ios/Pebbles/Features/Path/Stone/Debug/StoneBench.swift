@@ -29,8 +29,8 @@ final class StoneBench {
         figures.scale = scale
         density = min(scale, 3)
         figures.density = density
-        self.qos = qos == "userInitiated" ? .userInitiated : .utility
-        figures.qos = qos == "userInitiated" ? qos : "utility"
+        self.qos = qos == "utility" ? .utility : .userInitiated
+        figures.qos = qos == "utility" ? qos : "userInitiated"
         self.progress = progress
     }
 
@@ -81,7 +81,8 @@ final class StoneBench {
         figures.memoryMB.afterClose = StoneBenchMemory.footprint()
     }
 
-    /// Each material's pipelines, then its first stone.
+    /// Each material's pipelines, then its first stone. The first `prepare` also builds
+    /// the geometry's and the reduction's, side by side with its material's.
     private func firstStones(_ engine: StoneEngine) async {
         for (index, stone) in inputs.nine(displayed: 56).enumerated() {
             var name = "stone \(index)"
@@ -92,10 +93,9 @@ final class StoneBench {
                 try await engine.prepare(material: name)
                 material.pipelinesMs = milliseconds(since: start)
                 start = clock.now
-                let painted = try await engine.paintMeasured(job(stone))
+                _ = try await engine.paint(job(stone))
                 material.firstStoneMs = milliseconds(since: start)
                 material.totalMs = material.pipelinesMs + material.firstStoneMs
-                if index == 0 { figures.sharedPipelinesMs = milliseconds(painted.timings.pipelines) }
             } catch {
                 material.error = Self.describe(error)
                 note(name, error)

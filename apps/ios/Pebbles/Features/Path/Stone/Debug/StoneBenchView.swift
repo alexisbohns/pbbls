@@ -27,7 +27,7 @@ struct StoneBenchView: View {
         let background = arguments.firstIndex(of: "--background")
         let priority = arguments.firstIndex(of: "--qos")
         token = (run ?? background).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil } ?? ""
-        qos = priority.flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil } ?? "utility"
+        qos = priority.flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil } ?? "userInitiated"
         _mode = State(initialValue: run != nil ? .measuring : background != nil ? .background : .gallery)
     }
 

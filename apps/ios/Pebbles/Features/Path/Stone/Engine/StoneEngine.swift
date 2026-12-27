@@ -42,7 +42,8 @@ final class StoneEngine: @unchecked Sendable {
     }
 
     /// Throws `.unavailable` without Metal or without the resources in `bundle`.
-    static func open(bundle: Bundle = .main, qos: DispatchQoS = .utility) async throws -> StoneEngine {
+    /// `.userInitiated`: on the slow cores a sign took 3 to 7 times longer to lay out (iPhone 15).
+    static func open(bundle: Bundle = .main, qos: DispatchQoS = .userInitiated) async throws -> StoneEngine {
         // Each block drains its own pool, so a stone's textures and a closed core go at once.
         let queue = DispatchQueue(label: "app.pbbls.stones", qos: qos, autoreleaseFrequency: .workItem)
         return try await withCheckedThrowingContinuation { continuation in

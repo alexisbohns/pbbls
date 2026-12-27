@@ -295,6 +295,19 @@ struct StoneEngineTests {
         #expect(second.gpu < second.drawing && second.cpu < second.drawing)
     }
 
+    @Test("the background's refusal is told apart from other failures of the graphics")
+    func failures() {
+        func failure(_ code: MTLCommandBufferError.Code) -> StoneEngineError {
+            StonePainter.failure(NSError(domain: MTLCommandBufferErrorDomain, code: Int(code.rawValue)))
+        }
+        if case .interrupted = failure(.notPermitted) {} else { Issue.record("not interrupted") }
+        if case .gpu = failure(.timeout) {} else { Issue.record("not a gpu error") }
+        if case .gpu = StonePainter.failure(nil) {} else { Issue.record("not a gpu error") }
+    }
+}
+
+extension StoneEngineTests {
+
     @Test("pipelines asked for together are each built once, and one that is missing fails them all")
     func pipelinesSideBySide() throws {
         let resources = try StoneResources(bundle: .main)
@@ -313,15 +326,13 @@ struct StoneEngineTests {
         }
         // A format the shader cannot write into is the driver's refusal, not a crash.
         #expect(throws: StoneEngineError.self) { try resources.pipelines([.init("onyx_light", [.r32Uint])]) }
-    }
-
-    @Test("the background's refusal is told apart from other failures of the graphics")
-    func failures() {
-        func failure(_ code: MTLCommandBufferError.Code) -> StoneEngineError {
-            StonePainter.failure(NSError(domain: MTLCommandBufferErrorDomain, code: Int(code.rawValue)))
+        // Refused by the driver among others, it loses none of those built with it.
+        let kept = StoneResources.Request("nicolo_light", [.rgba8Unorm])
+        #expect(throws: StoneEngineError.self) {
+            try resources.pipelines([kept, .init("nicolo_light", [.r32Uint])])
         }
-        if case .interrupted = failure(.notPermitted) {} else { Issue.record("not interrupted") }
-        if case .gpu = failure(.timeout) {} else { Issue.record("not a gpu error") }
-        if case .gpu = StonePainter.failure(nil) {} else { Issue.record("not a gpu error") }
+        let afterRefusal = resources.buildTime
+        _ = try resources.pipelines([kept])
+        #expect(resources.buildTime == afterRefusal)
     }
 }
