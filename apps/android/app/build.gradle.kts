@@ -162,6 +162,12 @@ android {
             resources.srcDir("../../../packages/supabase/scripts/oracles/achievements/design")
             // Home's payloads (#1383), dumped by verify-home.ts (HOME_DUMP=1); read verbatim, as iOS reads them.
             resources.srcDir("../../../packages/supabase/scripts/oracles/home/payloads")
+            // The stone engine's reference stones (#1899), written by packages/stones/scripts/write-golden.ts.
+            resources.srcDir("../../../packages/stones/golden")
+        }
+        // The same reference stones for the debug build's stone lab.
+        getByName("debug") {
+            assets.srcDir("../../../packages/stones/golden")
         }
     }
 
