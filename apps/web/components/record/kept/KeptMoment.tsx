@@ -288,7 +288,7 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
     void afterSaving(() => {
       if (door === "people") {
         // The sharing sheet may have opened during the save.
-        if (turn.holder() !== "sheet") setPeopleOpen(true)
+        if (!isDialogOpen()) setPeopleOpen(true)
         return
       }
       sentenceDoor.open(momentId)
