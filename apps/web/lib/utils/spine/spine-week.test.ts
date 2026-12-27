@@ -18,7 +18,7 @@ function momentFixture(overrides: Partial<Moment> & Pick<Moment, "id" | "happene
     id: `pebble-${id}`,
     intensity: 2,
     positiveness: 0,
-    emotion_id: "e",
+    emotion_id: "e", secondary_emotion_id: null,
     soul_ids: [],
     domain_ids: [],
     collection_ids: [],

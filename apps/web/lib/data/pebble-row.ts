@@ -39,7 +39,7 @@ function isStroke(value: unknown): value is MarkStroke {
  * treated as no glyph: the pebble then draws without one rather than failing
  * the whole load. Every stroke must carry a string `d` and a numeric `width`;
  * what the `d` says is not checked here, because it only ever reaches the page
- * as a React attribute (`PebbleGlyphStrokes`, #829).
+ * as a React attribute (`StoneGlyph`, #829).
  */
 export function pebbleGlyphFromRow(raw: unknown): PebbleGlyph | null {
   if (typeof raw !== "object" || raw === null) return null

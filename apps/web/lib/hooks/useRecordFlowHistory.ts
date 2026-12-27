@@ -2,10 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { createBackGuard } from "@/lib/record/back-guard"
-import { stepIndexIn } from "@/lib/record/steps"
-
-/** Marker on `history.state` identifying an entry this flow pushed. */
-const STEP_KEY = "pbblsRecordStep"
+import { markEntry, ownIndex, ownStep } from "@/lib/record/flow-mark"
+import { heldMove, stepIndexIn } from "@/lib/record/steps"
 
 /**
  * Mirrors the flow's current step into browser history, one entry per step
@@ -22,24 +20,40 @@ const STEP_KEY = "pbblsRecordStep"
  * bar would be stale the moment the page is reloaded, since the draft itself
  * lives in the autosave snapshot rather than in the URL.
  *
- * Generic over the step list so the keep and Complete flows share it.
+ * Generic over the step list so the keep flow and the sentence share it.
  * `steps` must be a stable (module-level) array: an entry stores an index
- * into it.
+ * into it. `flow` names the flow and its moment: a flow reads only the entries
+ * it wrote (`lib/record/flow-mark.ts`; a guarded one has its own marks).
  *
- * `locked` (e.g. a save in flight) holds the flow on its step: a Back that
- * pops one of the flow's own entries is undone by pushing the current step's
- * entry again. A Back past the flow's first entry is a route change and is
- * not held, unless the flow passes `guard`: then `lib/record/back-guard.ts`
- * keeps the entries, holds Back while `locked`, and while `hold` is true asks
- * through `onAsk` (a stable function) instead of leaving. A guarded page leaves
- * through `depart`, which survives a Back while its navigation is pending, and
- * `leave` is for the answer that drops everything after a Back.
+ * `fromFirst` is for a flow that always mounts on its first step (Edit pebble):
+ * loaded again further up, it goes back down to its first entry, once.
+ *
+ * `locked` (a save in flight, a list open over the step) holds the flow on its
+ * step: a Back or a Forward within the flow's own entries is undone, and a Back
+ * calls `onHeldBack` (a stable function). A Back past the flow's first entry is
+ * a route change and is not held, unless the flow passes `guard`: then
+ * `lib/record/back-guard.ts` keeps the entries, holds Back while `locked`, and
+ * while `hold` is true asks through `onAsk` (a stable function) instead of
+ * leaving. A guarded page leaves through `depart`, which survives a Back while
+ * its navigation is pending, and `leave` is for the answer that drops
+ * everything after a Back.
  */
 export function useRecordFlowHistory<S extends string>(
+  flow: string,
   steps: readonly S[],
   step: S,
   onPopTo: (step: S) => void,
-  { locked = false, guard }: { locked?: boolean; guard?: { hold: boolean; onAsk: () => void } } = {},
+  {
+    locked = false,
+    onHeldBack,
+    guard,
+    fromFirst = false,
+  }: {
+    locked?: boolean
+    onHeldBack?: () => void
+    guard?: { hold: boolean; onAsk: () => void }
+    fromFirst?: boolean
+  } = {},
 ) {
   const syncedRef = useRef<number | null>(null)
   /** The step of the entry an unguarded flow opened on. */
@@ -64,26 +78,29 @@ export function useRecordFlowHistory<S extends string>(
         if (show !== undefined && steps[show]) onPopTo(steps[show])
         return
       }
-      const state = event.state as Record<string, unknown> | null
-      const index = state?.[STEP_KEY]
-      // No marker means we popped past the flow's first entry, onto whatever
-      // preceded the flow. That is a route change and Next's router owns it.
-      if (typeof index !== "number") return
-      const popped = steps[index]
-      if (!popped) return
+      const index = ownStep(event.state, flow, steps)
+      if (index === null) {
+        // A Forward onto a step this list does not have (left from before a
+        // reload) is walked back.
+        const above = (ownIndex(event.state, flow) ?? 0) - (syncedRef.current ?? 0)
+        if (above > 0) window.history.go(-above)
+        // Otherwise we popped past the flow's first entry, onto whatever
+        // preceded the flow. That is a route change and Next's router owns it.
+        return
+      }
       if (lockedRef.current && syncedRef.current !== null) {
-        window.history.pushState(
-          { ...window.history.state, [STEP_KEY]: syncedRef.current },
-          "",
-        )
+        const { push, go } = heldMove(index, syncedRef.current)
+        for (const held of push) window.history.pushState(markEntry(window.history.state, flow, steps, held), "")
+        if (go !== 0) window.history.go(go)
+        if (push.length > 0) onHeldBack?.()
         return
       }
       syncedRef.current = index
-      onPopTo(popped)
+      onPopTo(steps[index])
     }
     window.addEventListener("popstate", onPopState)
     return () => window.removeEventListener("popstate", onPopState)
-  }, [steps, onPopTo, guarded, onAsk, backGuard])
+  }, [flow, steps, onPopTo, guarded, onAsk, backGuard, onHeldBack])
 
   useEffect(() => {
     const index = stepIndexIn(steps, step)
@@ -96,10 +113,10 @@ export function useRecordFlowHistory<S extends string>(
     // as step 0 rather than as leaving. Spread the existing state: Next's
     // router keeps its own tree there and clobbering it breaks navigation.
     if (syncedRef.current === null) {
-      window.history.replaceState(
-        { ...window.history.state, [STEP_KEY]: index },
-        "",
-      )
+      const above = fromFirst ? (ownIndex(window.history.state, flow) ?? 0) : 0
+      // The first entry is marked already.
+      if (above > 0) window.history.go(-above)
+      else window.history.replaceState(markEntry(window.history.state, flow, steps, index), "")
       syncedRef.current = index
       claimedRef.current = index
       return
@@ -109,10 +126,10 @@ export function useRecordFlowHistory<S extends string>(
     // steps the user answered on the way in (which is what a resumed draft
     // landing deep in the flow would otherwise produce).
     for (let next = syncedRef.current + 1; next <= index; next++) {
-      window.history.pushState({ ...window.history.state, [STEP_KEY]: next }, "")
+      window.history.pushState(markEntry(window.history.state, flow, steps, next), "")
     }
     syncedRef.current = index
-  }, [steps, step, guarded, hold, locked, backGuard])
+  }, [flow, steps, step, guarded, hold, locked, backGuard, fromFirst])
 
   /**
    * The in-flow back gesture. Routed through history rather than straight into

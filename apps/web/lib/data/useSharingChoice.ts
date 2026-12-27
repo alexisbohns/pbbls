@@ -18,10 +18,10 @@ import { afterPersonTap } from "@/lib/sharing/faces"
 import type { Moment, MomentAudience } from "@/lib/types"
 
 /**
- * Who sees `moment`, while the person is choosing (#1850): the sharing sheet
- * and the Complete flow's last step each hold one. It starts on the moment's
- * own sharing, which may arrive after the first render, and writes nothing
- * before `save`. `content` stands in for a moment not saved yet.
+ * Who sees `moment`, while the person is choosing (#1850): the sharing sheet,
+ * the keep flow and the moment page's bar each hold one. It starts on the
+ * moment's own sharing, which may arrive after the first render, and writes
+ * nothing before `save`. `content` stands in for a moment not saved yet.
  */
 export function useSharingChoice(moment: Moment | undefined, content?: { hasPhoto: boolean; hasText: boolean }) {
   const saved = moment?.sharing ?? ONLY_ME

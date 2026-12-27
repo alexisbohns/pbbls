@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl"
 import type { Collection, MomentPebble } from "@/lib/types"
 import { useDomains, type DomainRow } from "@/lib/data/useDomains"
 import { useDomainLocalized } from "@/lib/i18n"
-import { useSelectedEmotionDisplay } from "@/components/record/EmotionPicker"
+import { useSelectedEmotionDisplay } from "@/lib/hooks/useSelectedEmotionDisplay"
 import { cn } from "@/lib/utils"
 
 type MomentReadTilesProps = {

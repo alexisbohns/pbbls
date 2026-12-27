@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { withTimeout } from "@/lib/utils/with-timeout"
 
@@ -92,7 +92,8 @@ function loadOnce(): Promise<EmotionWithPalette[]> {
   if (inflight) return inflight
   inflight = fetchRows()
     .then((rows) => {
-      cached = rows
+      // None at all is not an answer: the next load asks again.
+      if (rows.length > 0) cached = rows
       return rows
     })
     .finally(() => {
@@ -104,9 +105,14 @@ function loadOnce(): Promise<EmotionWithPalette[]> {
 export function useEmotionsWithPalette(): {
   rows: EmotionWithPalette[]
   loading: boolean
+  /** The load failed, or brought nothing. */
+  failed: boolean
+  retry: () => void
 } {
   const [rows, setRows] = useState<EmotionWithPalette[]>(() => cached ?? [])
   const [loading, setLoading] = useState<boolean>(() => cached === null)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -114,17 +120,25 @@ export function useEmotionsWithPalette(): {
       .then((next) => {
         if (cancelled) return
         setRows(next)
+        setFailed(next.length === 0)
         setLoading(false)
       })
       .catch((err) => {
         if (cancelled) return
         console.error("[useEmotionsWithPalette]", err)
+        setFailed(true)
         setLoading(false)
       })
     return () => {
       cancelled = true
     }
+  }, [attempt])
+
+  const retry = useCallback(() => {
+    setFailed(false)
+    setLoading(true)
+    setAttempt((n) => n + 1)
   }, [])
 
-  return { rows, loading }
+  return { rows, loading, failed, retry }
 }

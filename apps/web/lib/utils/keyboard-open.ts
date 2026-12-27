@@ -8,16 +8,18 @@ export function isKeyboardOpen(layoutHeight: number, visualHeight: number, textF
 
 /**
  * How far above the bottom of the layout viewport the keyboard reaches, or null
- * with none. `viewport` is the visual one.
+ * with none. `viewport` is the visual one, `leftOut` what it wrongly counts as
+ * in sight.
  */
 export function keyboardInset(
   layoutHeight: number,
   viewport: { height: number; offsetTop: number; scale: number },
   textFocused: boolean,
+  leftOut = 0,
 ): number | null {
   // Times the scale: a pinch zoom shrinks the visible height too.
   if (!isKeyboardOpen(layoutHeight, viewport.height * viewport.scale, textFocused)) return null
-  return Math.max(0, Math.round(layoutHeight - viewport.height - viewport.offsetTop))
+  return Math.max(0, Math.round(layoutHeight - viewport.height - viewport.offsetTop + leftOut))
 }
 
 /** Room kept above a field brought back into view, for the phone's status bar and the focus ring. */

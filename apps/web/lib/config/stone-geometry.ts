@@ -1,15 +1,13 @@
-// Where each part of a lit stone sits (#1052). Three spaces meet in one stone:
+// Where the rings, the glint and a seal's glyph sit (#1052). Three spaces meet:
 //
 // - outline units: the backdrop silhouette's own viewBox (337 × 270 for small).
-//   The stone's SVG is drawn in it, so the body, its clip and the rings are
-//   the iOS geometry (spec D3).
+//   The seal and the rings are drawn in it: the iOS geometry (spec D3).
 // - canvas units: the engine canvas (250 × 200 for small) fitted to the box.
-//   The final mock drew its stones in this space at the same on-screen size,
-//   so every material constant lifted from it (facets, specks, sheen, glint)
-//   is used verbatim inside `canvasTransform`.
+//   The final mock drew its glint in this space, used verbatim inside
+//   `canvasTransform`.
 // - seed units: the engine canvas again, but placed with iOS's carving inset
-//   (`pebbleScale × 1.22`, `StoneLook.carvingScale`). The veins, fossil and
-//   glyph live here, inside `carveTransform`.
+//   (`pebbleScale × 1.22`, `StoneLook.carvingScale`). The glyph lives
+//   here, inside `carveTransform`.
 //
 // Pixel constants are the mock's, measured on its phone stones; they convert
 // to outline units through `unitsPerPx`.
@@ -90,11 +88,7 @@ function centred(outline: Box, seed: Box, scale: number): string {
   return `matrix(${round(scale)} 0 0 ${round(scale)} ${round(tx)} ${round(ty)})`
 }
 
-/** Canvas units → outline units: the mock's stone, fitted to the silhouette box. */
-export function canvasScale(size: Size): number {
-  return fit(size, "neutral").scale
-}
-
+/** Canvas units → outline units, for the glint a press draws. */
 export function canvasTransform(size: Size, polarity: Polarity): string {
   const { outline, seed, scale } = fit(size, polarity)
   return centred(outline, seed, scale)
@@ -111,17 +105,6 @@ export function glyphTransform(size: Size, polarity: Polarity, viewBox: number):
   const { x, y } = GLYPH_POSITION[size][polarity]
   return `translate(${x} ${y}) scale(${round(GLYPH_SIZE[size] / viewBox)})`
 }
-
-// ── Shadow and lip (px, from the mock) ──────────────────────
-
-/** The two blurred copies under the stone, pushed away from the light. */
-export const SHADOW_FAR_PX = { x: 3.86, y: 6.95 }
-export const SHADOW_NEAR_PX = { x: 0.93, y: 2.01 }
-/** The glyph's lit lip, drawn under the ink and pushed down-right. */
-export const LIP_PX = { x: 0.32, y: 0.54 }
-
-/** The sprite's blurs in canvas units, as the mock declared them. */
-export const BLUR = { near: 5, far: 15, ao: 7, soft: 12, glow: 4 } as const
 
 // ── Rings and halo ──────────────────────────────────────────
 // The rings are the silhouette scaled about its centroid, each a step further

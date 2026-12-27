@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest"
-import { completeDefaults } from "./complete"
 import {
   clearAllCompleteDrafts,
   clearCompleteDraft,
   COMPLETE_DRAFT_PREFIX,
   draftFromSnapshot,
   dropDraftPeople,
+  hasCompleteDraft,
   readCompleteDraft,
   snapshotFromDraft,
   withoutPendingPeople,
@@ -13,6 +13,7 @@ import {
   type CompleteDraftSnapshot,
   type DraftStorage,
 } from "./complete-draft-store"
+import { emptySentence, type SentenceDraft } from "./sentence"
 
 const OWNER = "907e7d76-00d3-4e53-82a3-4849bf0a9614"
 const OTHER_OWNER = "11111111-2222-4333-8444-555555555555"
@@ -152,32 +153,29 @@ describe("complete draft store", () => {
 })
 
 describe("snapshotFromDraft", () => {
-  it("is null for an empty draft", () => {
-    expect(snapshotFromDraft(OWNER, MOMENT, completeDefaults())).toBeNull()
+  it("is null for an untouched sentence", () => {
+    expect(snapshotFromDraft(OWNER, MOMENT, emptySentence())).toBeNull()
   })
 
-  it("keeps the valence only once confirmed", () => {
-    const seeded = snapshotFromDraft(OWNER, MOMENT, { ...completeDefaults(), emotionId: EMOTION })
-    expect(seeded).toEqual({ owner_id: OWNER, moment_id: MOMENT, emotion_id: EMOTION })
-
-    const confirmed = snapshotFromDraft(OWNER, MOMENT, {
-      ...completeDefaults(),
-      intensity: 1,
-      positiveness: 1,
-      valenceConfirmed: true,
-    })
-    expect(confirmed).toEqual({
-      owner_id: OWNER,
-      moment_id: MOMENT,
-      intensity: 1,
-      positiveness: 1,
-    })
+  it.each<[string, Partial<SentenceDraft>, Partial<CompleteDraftSnapshot>]>([
+    ["a duration alone", { intensity: 1 }, { intensity: 1 }],
+    ["a polarity alone", { positiveness: -1 }, { positiveness: -1 }],
+    ["a neutral polarity alone", { positiveness: 0 }, { positiveness: 0 }],
+  ])("keeps %s through a round trip", (_, answer, stored) => {
+    const store = new FakeStorage()
+    const written = { ...emptySentence(), ...answer }
+    const snap = snapshotFromDraft(OWNER, MOMENT, written)
+    expect(snap).toEqual({ owner_id: OWNER, moment_id: MOMENT, ...stored })
+    if (snap) writeCompleteDraft(store, snap)
+    const read = readCompleteDraft(store, OWNER, MOMENT)
+    expect(read && draftFromSnapshot(read, { soulIds: new Set(), collectionIds: new Set() })).toEqual(written)
   })
 
   it("omits empty lists and lowercases every id", () => {
     const snap = snapshotFromDraft(OWNER.toUpperCase(), MOMENT.toUpperCase(), {
-      ...completeDefaults(),
-      valenceConfirmed: true,
+      ...emptySentence(),
+      intensity: 2,
+      positiveness: 0,
       emotionId: EMOTION.toUpperCase(),
       domainIds: [DOMAIN.toUpperCase()],
     })
@@ -189,20 +187,33 @@ describe("snapshotFromDraft", () => {
       emotion_id: EMOTION,
       domain_ids: [DOMAIN],
     })
-    expect(snap && "soul_ids" in snap).toBe(false)
-    expect(snap && "collection_ids" in snap).toBe(false)
+  })
+})
+
+describe("hasCompleteDraft", () => {
+  it("is true for this owner's draft of this moment only", () => {
+    const store = new FakeStorage()
+    expect(hasCompleteDraft(store, OWNER, MOMENT)).toBe(false)
+    writeCompleteDraft(store, fullSnapshot())
+    expect(hasCompleteDraft(store, OWNER, MOMENT)).toBe(true)
+    expect(hasCompleteDraft(store, OWNER, "ffffffff-0000-4000-8000-000000000000")).toBe(false)
+    expect(hasCompleteDraft(store, OTHER_OWNER, MOMENT)).toBe(false)
   })
 })
 
 describe("draftFromSnapshot", () => {
   const known = { soulIds: new Set([SOUL]), collectionIds: new Set([COLLECTION]) }
 
-  it("confirms the valence when intensity is present", () => {
-    const draft = draftFromSnapshot(fullSnapshot(), known)
-    expect(draft).toEqual({
+  it("restores an older draft's answers, people and collection", () => {
+    const store = new FakeStorage()
+    store.setItem(
+      KEY,
+      `{"owner_id":"${OWNER}","moment_id":"${MOMENT}","intensity":3,"positiveness":-1,"emotion_id":"${EMOTION}","domain_ids":["${DOMAIN}"],"soul_ids":["${SOUL}"],"collection_ids":["${COLLECTION}"]}`,
+    )
+    const snap = readCompleteDraft(store, OWNER, MOMENT)
+    expect(snap && draftFromSnapshot(snap, known)).toEqual({
       intensity: 3,
       positiveness: -1,
-      valenceConfirmed: true,
       emotionId: EMOTION,
       domainIds: [DOMAIN],
       pendingSoulIds: [SOUL],
@@ -210,9 +221,9 @@ describe("draftFromSnapshot", () => {
     })
   })
 
-  it("leaves the valence unconfirmed at the seed when absent", () => {
+  it("leaves an absent answer unanswered", () => {
     const draft = draftFromSnapshot({ owner_id: OWNER, moment_id: MOMENT, emotion_id: EMOTION }, known)
-    expect(draft).toMatchObject({ intensity: 2, positiveness: 0, valenceConfirmed: false })
+    expect(draft).toMatchObject({ intensity: null, positiveness: null, emotionId: EMOTION })
   })
 
   it("drops a soul or a collection that no longer exists", () => {
@@ -237,17 +248,17 @@ describe("draftFromSnapshot", () => {
   })
 
   it("writes pending people back until they are saved", () => {
-    const draft = { ...completeDefaults(), pendingSoulIds: [SOUL.toUpperCase()] }
+    const draft = { ...emptySentence(), pendingSoulIds: [SOUL.toUpperCase()] }
     expect(snapshotFromDraft(OWNER, MOMENT, draft)).toEqual({ owner_id: OWNER, moment_id: MOMENT, soul_ids: [SOUL] })
     expect(snapshotFromDraft(OWNER, MOMENT, { ...draft, pendingSoulIds: [] })).toBeNull()
   })
 
-  it("keeps at most one domain and one collection", () => {
+  it("cuts four stored domains to three, and collections to one", () => {
     const draft = draftFromSnapshot(
-      { ...fullSnapshot(), domain_ids: [DOMAIN, "d2"], collection_ids: [COLLECTION, COLLECTION] },
+      { ...fullSnapshot(), domain_ids: ["d1", "d2", "d3", "d4"], collection_ids: [COLLECTION, COLLECTION] },
       known,
     )
-    expect(draft.domainIds).toEqual([DOMAIN])
+    expect(draft.domainIds).toEqual(["d1", "d2", "d3"])
     expect(draft.collectionIds).toEqual([COLLECTION])
   })
 })

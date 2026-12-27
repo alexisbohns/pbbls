@@ -1,81 +1,66 @@
 "use client"
 
+import { useState } from "react"
+import { ChevronRight, Loader2 } from "lucide-react"
 import { Collection as CollectionIcon } from "@pbbls/icons"
-import { PBBLS_ICON_SIZE } from "@/lib/icons/pbbls-icon"
 import { useTranslations } from "next-intl"
-import type { Collection } from "@/lib/types"
-import { PickerSheet } from "@/components/ui/PickerSheet"
-import { SheetTrigger } from "@/components/ui/sheet"
-import { cn } from "@/lib/utils"
 import { CollectionPickerContent } from "@/components/record/CollectionPickerContent"
+import { PickerSheet } from "@/components/ui/PickerSheet"
+import { SelectableItem } from "@/components/ui/SelectableItem"
+import { SheetTrigger } from "@/components/ui/sheet"
+import { singleSelect } from "@/lib/data/moment-edit"
+import { PBBLS_ICON_SIZE } from "@/lib/icons/pbbls-icon"
+import type { Collection } from "@/lib/types"
+import { cn } from "@/lib/utils"
 
 type CollectionSheetProps = {
-  value: string[]
+  value: readonly string[]
+  /** Zero or one id (R13, PD-W11). */
   onChange: (ids: string[]) => void
   collections: Collection[]
-  variant?: "tile" | "chip"
+  /** Keeps the sheet closed while a pick is being saved. */
+  saving: boolean
 }
 
-/**
- * Multi-select collection picker presented in the shared drawer. Toggling a
- * row keeps the sheet open; the header `X` (or a backdrop tap) dismisses it.
- *
- * The list itself is `CollectionPickerContent`, shared with the flow's
- * collection step.
- */
-export function CollectionSheet({ value, onChange, collections, variant = "tile" }: CollectionSheetProps) {
+/** The pebble's collection, on one line that opens the list. A pick is the choice: the sheet closes. */
+export function CollectionSheet({ value, onChange, collections, saving }: CollectionSheetProps) {
   const t = useTranslations("record.collection")
-  const selectedNames = collections
-    .filter((c) => value.includes(c.id))
-    .map((c) => c.name)
+  const tEdit = useTranslations("moment.editPebble")
+  const [open, setOpen] = useState(false)
+  const names = collections.filter((c) => value.includes(c.id)).map((c) => c.name)
 
-  const toggle = (id: string) => {
-    onChange(
-      value.includes(id) ? value.filter((c) => c !== id) : [...value, id],
-    )
+  const pick = (ids: string[]) => {
+    setOpen(false)
+    onChange(ids)
   }
 
-  const trigger =
-    variant === "chip" ? (
-      <SheetTrigger
-        className={cn(
-          "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-          value.length > 0
-            ? "border border-border bg-background text-foreground"
-            : "border border-dashed border-muted-foreground/30 text-muted-foreground hover:border-muted-foreground/50",
-        )}
-        aria-label={value.length > 0 ? t("selectedAria", { names: selectedNames.join(", ") }) : t("pickAria")}
-      >
-        <CollectionIcon className={PBBLS_ICON_SIZE.inline} />
-        {selectedNames.length > 0 ? selectedNames.join(", ") : t("label")}
-      </SheetTrigger>
-    ) : (
-      <SheetTrigger
-        className={cn(
-          "relative flex aspect-square items-center justify-center rounded-xl transition-all duration-100 outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95 overflow-hidden",
-          value.length > 0
-            ? "border border-border bg-muted/50"
-            : "border border-dashed border-muted-foreground/30 hover:border-muted-foreground/50 hover:bg-muted/30",
-        )}
-        aria-label={value.length > 0 ? t("tileSelectedAria", { count: value.length }) : t("tilePickAria")}
-      >
-        {value.length > 0 ? (
-          <span className="text-xs font-medium text-muted-foreground">
-            {value.length}
-          </span>
-        ) : (
-          <CollectionIcon className={cn(PBBLS_ICON_SIZE.row, "text-muted-foreground/50")} />
-        )}
-      </SheetTrigger>
-    )
-
   return (
-    <PickerSheet title={t("title")} closeLabel={t("close")} trigger={trigger}>
-      <CollectionPickerContent
-        collections={collections}
-        selectedIds={value}
-        onToggle={toggle}
-      />
+    <PickerSheet
+      open={open}
+      onOpenChange={(next) => setOpen(next && !saving)}
+      title={t("title")}
+      closeLabel={t("close")}
+      trigger={
+        <SheetTrigger
+          aria-label={names.length > 0 ? t("selectedAria", { names: names.join(", ") }) : undefined}
+          className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xl bg-surface px-4 py-2 text-left text-sm font-medium text-foreground transition-colors outline-none hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+        >
+          <CollectionIcon className={cn(PBBLS_ICON_SIZE.inline, "shrink-0 text-muted-foreground")} />
+          <span className="min-w-0 flex-1 break-words">{names.length > 0 ? names.join(", ") : t("tilePickAria")}</span>
+          {saving ? (
+            <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none" aria-hidden />
+          ) : (
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          )}
+        </SheetTrigger>
+      }
+    >
+      {collections.length > 0 && (
+        <SelectableItem selected={value.length === 0} onSelect={() => pick([])} className="py-2 text-muted-foreground">
+          {tEdit("none")}
+        </SelectableItem>
+      )}
+      <CollectionPickerContent collections={collections} selectedIds={[...value]} onToggle={(id) => pick(singleSelect(value, id))} />
     </PickerSheet>
   )
 }

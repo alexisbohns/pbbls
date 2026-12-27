@@ -9,8 +9,8 @@ import { SharingOption } from "@/components/sharing/SharingOption"
 import { isPhotoAnswerLoading, mustPickPhoto, photoAnswerValue, type PhotoAnswer } from "@/lib/data/moment-sharing"
 
 /**
- * The Complete flow is outside the `.m3` island, where the switch's roles have
- * no value: they are set here from the tokens every screen has.
+ * The switch's roles, set from the tokens every screen has, so it also reads
+ * where there is no `.m3` ground.
  */
 export const SWITCH_ROLES =
   "[--m3-on-primary:var(--primary-foreground)] [--m3-on-primary-container:var(--primary)] [--m3-outline:var(--muted-foreground)] [--m3-primary:var(--primary)] [--m3-surface-container-highest:var(--muted)]"

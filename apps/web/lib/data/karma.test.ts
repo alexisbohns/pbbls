@@ -30,6 +30,7 @@ function makeMoment(
       intensity: 2,
       positiveness: 0,
       emotion_id: "emotion-1",
+      secondary_emotion_id: null,
       soul_ids: [],
       domain_ids: [],
       collection_ids: [],

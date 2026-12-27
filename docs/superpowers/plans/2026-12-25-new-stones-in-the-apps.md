@@ -67,8 +67,18 @@ Parts 1 and 5 touch nothing the others need. Parts 2 → 3 → 4 go in a row.
    - Lesson: a worker keeps the page's script free, not its display. Measure while scrolling and drawing at once, not only at rest, and check that a "kept" run draws nothing.
    - Lesson: a Turbopack worker gets its settings after the `#` of its address, and loses them when a service worker answers for its file. Try the production build with the service worker on: the development server shows nothing of it.
 2. Path, lists and cards.
+   - Built 2026-12-26 (#1887): `MomentStone` draws a moment's stone in lists and cards, `SpineStone` on the Path, with its rings, its dip and its glint kept. The second emotion is read. A list shows its stones at 56 px instead of 40, where the engine gives the full drawing. A moment with no pebble is the grey outline on the Path too.
+   - One silence of the storage is enough: the stones waiting are drawn, the next ones do not wait, and a late answer is still taken.
+   - Lesson: a page in a hidden browser pane paints nothing, so nothing comes near the screen and no stone is asked for. Look at `performance.getEntriesByType("paint")` before suspecting the queue.
 3. The opened pebble with its light (N10), edit preview, success step.
+   - Built 2026-12-27 (#1887): `OpenedStone` on the read page and the success step, `MomentStone` for the edit preview. `lib/stones/light/` leans the light: the kept picture shows first, and a worker of its own draws the same stone once the pointer moves. A mouse leads it from anywhere on the page, a finger only from the stone, so scrolling never builds a matter. The phone's own tilt is left to the native apps: a web page would have to ask for it.
+   - Nothing runs at rest: no worker before the first lean, no image once the light has settled, the worker closed after 20 s of stillness or as soon as the page is hidden. Reduced motion keeps the picture. A web page cannot read the low-power mode.
+   - Where workers have no WebGL there is no light, only the picture: building a matter on the page freezes it.
+   - The edit preview keeps the second emotion, as `complete_pebble` does, unless it becomes the main one.
 4. Remove the old stones.
+   - Built 2026-12-27 (#1887): `LitStone`, `PebbleVisual` and its frame, the client render engine, the carvings with their generator, and the nine `public/pebbles` files are gone. `lib/engine/seed.ts` stays, for the achievements.
+   - Kept on purpose (N11): the engraved seals (`StoneSeal`), the Path's rings, dip and glint, the grey outline, the valence figures. `StoneSprite` holds only what these draw from.
+   - The glyph safety gate (#829) moved to `lib/stones/glyph-xss.test.ts`. It now covers the two places that still write a glyph's strokes into the page: the seals, and the silhouette of a stone that cannot be drawn.
 
 The second emotion's question (N8) belongs to Part 6 of the creation flows plan (`2026-12-24-web-moment-to-pebble-flows.md`, Tasks 10 to 12). It is not built yet: amend that plan before it starts.
 

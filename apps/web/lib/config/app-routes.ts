@@ -7,7 +7,7 @@ import { NAV_ITEMS } from "./navigation"
 export type RouteShell = {
   /** A tab root: the navigation shows, and the page leaves it room. */
   tab: boolean
-  /** On the M3 ground (`.m3` on <body>): the five tabs, Settings and the guides. */
+  /** On the M3 ground (`.m3` on <body>): the tabs, their details, the docs, Record and Edit pebble. */
   m3: boolean
   /** The Path: its own scroll, on the Spine paper (`path-route` on <body>). */
   path: boolean
@@ -76,7 +76,9 @@ export const DETAILS: readonly {
 
 /** Beyond the tabs and the details, the routes on the M3 ground. Deeper pages keep the colour world for now. */
 // The docs site (/docs) wears the M3 roles and Inclusive Sans too (#1483).
-const M3_PREFIXES: readonly string[] = ["/docs"]
+// Record too (#1516), and Edit pebble, which opens the same sentence.
+const M3_PREFIXES: readonly string[] = ["/docs", "/record"]
+const EDIT_PEBBLE = /^\/pebble\/[^/]+\/edit-pebble$/
 
 const FULL_SCREEN_EXACT = ["/", "/login", "/register"] as const
 const FULL_SCREEN_PREFIXES = ["/onboarding", "/path", "/blog"] as const
@@ -105,7 +107,7 @@ export function routeShell(pathname: string): RouteShell {
     detail: detailOf !== undefined,
     parentTab: tab ? pathname : (detailOf?.tab ?? null),
     overAnyTab: detailOf?.overAnyTab ?? false,
-    m3: tab || detailOf !== undefined || M3_PREFIXES.some((p) => underPrefix(pathname, p)),
+    m3: tab || detailOf !== undefined || M3_PREFIXES.some((p) => underPrefix(pathname, p)) || EDIT_PEBBLE.test(pathname),
     path,
     fullScreen: FULL_SCREEN_EXACT.some((p) => pathname === p) || FULL_SCREEN_PREFIXES.some((p) => underPrefix(pathname, p)),
     immersive: IMMERSIVE_PREFIXES.some((p) => underPrefix(pathname, p)),

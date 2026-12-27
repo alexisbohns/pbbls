@@ -17,3 +17,12 @@ export function stoneHeight(size: Size): { phone: number; wide: number } {
     wide: Math.round((STONE_WIDTH[size].wide / ratio) * 10) / 10,
   }
 }
+
+/** Where the wide widths above start: the `spread` breakpoint. */
+export const WIDE_STONE_QUERY = "(width >= 900px)"
+
+/** The stone's longest side on screen, in whole px: what the engine is asked for. */
+export function stoneSide(size: Size, wide: boolean): number {
+  const at = wide ? "wide" : "phone"
+  return Math.round(Math.max(STONE_WIDTH[size][at], stoneHeight(size)[at]))
+}

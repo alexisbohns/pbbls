@@ -3,8 +3,8 @@
 import type { ReactNode } from "react"
 import { useTranslations } from "next-intl"
 import { ListItem } from "@/components/m3/ListItem"
-import { PebbleFramed } from "@/components/pebble/PebbleFramed"
-import { momentDisplayName, stoneLookOf } from "@/lib/data/moment-row"
+import { MomentStone } from "@/components/pebble/stone/MomentStone"
+import { momentDisplayName } from "@/lib/data/moment-row"
 import { useFormatDate } from "@/lib/i18n"
 import type { Moment } from "@/lib/types"
 
@@ -20,7 +20,7 @@ export function PebbleListItem({ moment, action }: { moment: Moment; action?: Re
   return (
     <ListItem
       href={`/pebble/${moment.id}`}
-      leading={<PebbleFramed look={stoneLookOf(moment)} className="size-10" />}
+      leading={<MomentStone moment={moment} displayed={56} />}
       headline={name}
       supporting={formatDate(moment.happened_at, { dateStyle: "medium", timeStyle: "short" })}
       action={action}

@@ -25,7 +25,7 @@ export function PebbleEditToolbar({
 }: PebbleEditToolbarProps) {
   const t = useTranslations("pebble.edit")
   return (
-    <header className="grid grid-cols-3 items-center py-2">
+    <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-2">
       <div className="justify-self-start">
         <button
           type="button"
@@ -41,7 +41,7 @@ export function PebbleEditToolbar({
           {t("cancel")}
         </button>
       </div>
-      <p className="justify-self-center text-xs font-medium uppercase tracking-[0.1em] text-muted-foreground">
+      <p className="text-center text-xs font-medium uppercase tracking-[0.1em] text-muted-foreground">
         {isSaving ? t("saving") : title}
       </p>
       <div className="justify-self-end">

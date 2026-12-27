@@ -6,7 +6,6 @@ import {
   momentDisplayName,
   momentFromViewRow,
   momentPebbleFromRow,
-  stoneLookOf,
 } from "./moment-row"
 import {
   ANDROID_DETAIL_BARE_NAMED,
@@ -178,6 +177,12 @@ describe("the moment's people", () => {
 describe("momentPebbleFromRow", () => {
   const completed = row(IOS_DETAIL_COMPLETED).pebble as Record<string, unknown>
 
+  it("reads a second emotion, and none from a server that has none", () => {
+    expect(momentPebbleFromRow({ ...completed, secondary_emotion_id: "second" })?.secondary_emotion_id).toBe("second")
+    expect(momentPebbleFromRow({ ...completed, secondary_emotion_id: null })?.secondary_emotion_id).toBeNull()
+    expect(momentPebbleFromRow(completed)?.secondary_emotion_id).toBeNull()
+  })
+
   it("treats a null or malformed glyph as no glyph", () => {
     expect(momentPebbleFromRow({ ...completed, glyph: null })?.glyph).toBeNull()
     expect(momentPebbleFromRow({ ...completed, glyph: { id: "x" } })?.glyph).toBeNull()
@@ -196,26 +201,6 @@ describe("momentPebbleFromRow", () => {
     expect(momentPebbleFromRow("pebble")).toBeNull()
     expect(momentPebbleFromRow({ ...completed, id: undefined })).toBeNull()
     expect(momentPebbleFromRow({ ...completed, emotion_id: null })).toBeNull()
-  })
-})
-
-describe("stoneLookOf", () => {
-  it("draws a completed moment from its pebble, with the pebble's record date", () => {
-    const look = stoneLookOf(momentFromViewRow(row(IOS_DETAIL_COMPLETED), new Map()))
-    expect(look).toMatchObject({
-      intensity: 2,
-      positiveness: 1,
-      emotion_id: "332cabe9-c76d-d737-bba6-f2d7024de808",
-      happened_at: "2026-10-12T08:30:00+00:00",
-      created_at: "2026-10-13T00:12:41.550659+00:00",
-      name: "Coffee",
-    })
-    expect(look?.glyph?.id).toBe("f738661b-6f49-448e-916c-443fed751475")
-  })
-
-  it("is null for a bare moment: the blank stone", () => {
-    expect(stoneLookOf(momentFromViewRow(row(IOS_DETAIL_PHOTO), new Map()))).toBeNull()
-    expect(stoneLookOf(momentFromViewRow(firstRow(ANDROID_DETAIL_BARE_NAMED), new Map()))).toBeNull()
   })
 })
 

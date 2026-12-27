@@ -13,25 +13,31 @@ const TONES: Record<FaceTone, { shape: string; content: string }> = {
   count: { shape: "fill-accent stroke-accent", content: "text-accent-foreground" },
 }
 
+const SIZES = {
+  // On a narrow screen the row's shapes give way to their column.
+  row: { shape: "aspect-square w-13 max-w-full min-w-0", content: "size-6 text-lg" },
+  line: { shape: "size-9 shrink-0", content: "size-4 text-sm" },
+  badge: { shape: "size-7 shrink-0", content: "size-4 text-[0.6875rem]" },
+}
+
 type FaceShapeProps = {
   shape: FaceShapeName
   tone: FaceTone
-  /** The smaller cut of the line over the keyboard. */
-  small?: boolean
+  /** `line` is the smaller cut over the keyboard, `badge` the one beside a name. */
+  size?: keyof typeof SIZES
   /** Overlapped by its neighbour: a rim in the bar's colour keeps them apart. */
   stacked?: boolean
   children: ReactNode
 }
 
 /** One shape of the faces row with its drawing. Decorative: the words beside it name it. */
-export function FaceShape({ shape, tone, small, stacked, children }: FaceShapeProps) {
+export function FaceShape({ shape, tone, size = "row", stacked, children }: FaceShapeProps) {
   return (
     <span
       aria-hidden
       className={cn(
         "relative grid place-items-center",
-        // On a narrow screen the row's shapes give way to their column.
-        small ? "size-9 shrink-0" : "aspect-square w-13 max-w-full min-w-0",
+        SIZES[size].shape,
         TONES[tone].content,
       )}
     >
@@ -43,7 +49,7 @@ export function FaceShape({ shape, tone, small, stacked, children }: FaceShapePr
           className={cn(TONES[tone].shape, stacked && "stroke-surface")}
         />
       </svg>
-      <span className={cn("relative grid place-items-center font-semibold", small ? "size-4 text-sm" : "size-6 text-lg")}>
+      <span className={cn("relative grid place-items-center font-semibold", SIZES[size].content)}>
         {children}
       </span>
     </span>

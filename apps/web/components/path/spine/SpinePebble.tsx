@@ -2,13 +2,12 @@
 
 import { useCallback, useEffect, useId, useRef, type CSSProperties } from "react"
 import { useTranslations } from "next-intl"
-import { LitStone } from "@/components/pebble/stone/LitStone"
+import { SpineStone } from "@/components/pebble/stone/SpineStone"
 import { StoneRipple } from "@/components/pebble/stone/StoneRipple"
 import { EMOTIONS } from "@/lib/config/emotions"
 import { POLARITY_BY_VALENCE, SIZE_BY_INTENSITY } from "@/lib/config/pebble-geometry"
 import { OPEN_DELAY_MS } from "@/lib/config/stone-motion"
 import { BLANK_PALETTE, stonePaletteVars, type StonePalette } from "@/lib/config/stone-tones"
-import { hashUUID } from "@/lib/engine/seed"
 import { useEmotionLocalized, useFormatTime, useLocale } from "@/lib/i18n"
 import { momentDisplayName } from "@/lib/data/moment-row"
 import { useRegisterSpinePress } from "@/lib/hooks/useSpinePresses"
@@ -41,14 +40,14 @@ function reducedMotion(): boolean {
 }
 
 /**
- * One moment on the Spine (#1052): its lit stone on the margin line, and to
+ * One moment on the Spine (#1052): its stone on the margin line, and to
  * the right a Deck card if it has a photo, the entry set as type if not.
  * Pressing the stone dips it, ripples the ground and glints, then opens the
  * moment once the dip lands (spec D8); pressing the card or entry opens it at
  * once and ripples its stone all the same.
  *
- * A moment that is not a pebble yet (#1050, R4, PD-W9) is a blank stone at
- * medium size: neutral, uncarved, the blank ramp's grey, set at intensity 2
+ * A moment that is not a pebble yet (#1050, R4, PD-W9) is the grey outline at
+ * medium size: neutral, nothing carved, set at intensity 2
  * with no emotion. Every id here (the press registry, the `#pebble-` anchor,
  * `onOpen`) is the MOMENT id.
  */
@@ -149,7 +148,7 @@ export function SpinePebble({ moment, palette, order, soulMap, markMap, onOpen }
         <StoneRipple
           key={ripple}
           size={size}
-          polarity={palette ? polarity : "neutral"}
+          polarity={polarity}
           onDone={endRipple}
           className={cn(stoneBox, "pointer-events-none z-1 overflow-visible")}
         />
@@ -166,16 +165,7 @@ export function SpinePebble({ moment, palette, order, soulMap, markMap, onOpen }
           "focus-visible:rounded-full focus-visible:outline-[1.5px] focus-visible:outline-offset-[9px] focus-visible:outline-(--spine-ink)",
         )}
       >
-        <LitStone
-          size={size}
-          polarity={polarity}
-          palette={palette}
-          glyph={pebble?.glyph ?? null}
-          // The pebble's id keeps a completed stone's grain as it was before
-          // the split; a bare one has only its moment's.
-          seed={hashUUID(pebble?.id ?? moment.id)}
-          touched={touched}
-        />
+        <SpineStone moment={moment} size={size} polarity={polarity} touched={touched} />
       </button>
 
       {moment.cover ? (

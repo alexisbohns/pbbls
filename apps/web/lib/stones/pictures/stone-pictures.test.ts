@@ -291,6 +291,50 @@ describe("StonePictures", () => {
     expect(asked).toEqual(["a"])
   })
 
+  it("waits once for a silent storage, not once for each stone", async () => {
+    const { asked, answers, open } = studioByHand()
+    const { store } = memoryStore()
+    const pictures = new StonePictures({ openStudio: open, store: { ...store, read: () => new Promise(() => {}) } })
+    pictures.ask(job("a"), asker(0))
+    await vi.advanceTimersByTimeAsync(3000)
+    pictures.ask(job("b"), asker(1))
+    await vi.advanceTimersByTimeAsync(1000)
+    answers[0].resolve(file())
+    await settle()
+    expect(asked).toEqual(["a", "b"])
+    answers[1].resolve(file())
+    pictures.ask(job("c"), asker(2))
+    await settle()
+    expect(asked).toEqual(["a", "b", "c"])
+  })
+
+  it("takes a late answer, and trusts the storage again", async () => {
+    const create = vi.spyOn(URL, "createObjectURL")
+    const { asked, answers, open } = studioByHand()
+    const { store } = memoryStore()
+    const reads: Array<(picture: Blob | null) => void> = []
+    const pictures = new StonePictures({ openStudio: open, store: { ...store, read: () => new Promise((resolve) => reads.push(resolve)) } })
+    pictures.ask(job("a"), asker(0))
+    pictures.ask(job("b"), asker(1))
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(asked).toEqual(["a"])
+    // The other tab closes while the first stone is drawn.
+    reads[0](file())
+    reads[1](file())
+    await settle()
+    expect(pictures.look(job("a")).state).toBe("ready")
+    expect(pictures.look(job("b")).state).toBe("ready")
+    answers[0].resolve(file())
+    await settle()
+    // The drawing that came second is dropped, not left behind.
+    expect(create).toHaveBeenCalledTimes(2)
+    pictures.ask(job("c"), asker(2))
+    await vi.advanceTimersByTimeAsync(3999)
+    expect(asked).toEqual(["a"])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(asked).toEqual(["a", "c"])
+  })
+
   it("makes no picture for a stone let go while it was drawn", async () => {
     const create = vi.spyOn(URL, "createObjectURL")
     const { store, files } = memoryStore()

@@ -120,7 +120,7 @@ export function KeepFlow({ start }: { start: KeepStep }) {
     goBack,
     leave: leaveByBack,
     depart,
-  } = useRecordFlowHistory(KEEP_STEPS, state.step, goTo, {
+  } = useRecordFlowHistory("keep", KEEP_STEPS, state.step, goTo, {
     locked: saving,
     guard: { hold: hasAnythingToKeep(state), onAsk: askOnBack },
   })
