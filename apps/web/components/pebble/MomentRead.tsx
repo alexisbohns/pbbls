@@ -6,7 +6,9 @@ import { useTranslations } from "next-intl"
 import type { Collection, Mark, Moment, Soul } from "@/lib/types"
 import { momentDisplayName } from "@/lib/data/moment-row"
 import { useFormatPeekDate } from "@/lib/i18n"
+import { useAuth } from "@/lib/data/auth-context"
 import { peopleOf } from "@/lib/data/moment-people"
+import { useHasCompleteDraft } from "@/lib/hooks/useCompleteAutosave"
 import { PBBLS_ICON_SIZE } from "@/lib/icons/pbbls-icon"
 import { Button } from "@/components/ui/button"
 import { SharingRow } from "@/components/sharing/SharingRow"
@@ -61,6 +63,9 @@ export function MomentRead({
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [sharingOpen, setSharingOpen] = useState(false)
+
+  const { user } = useAuth()
+  const started = useHasCompleteDraft(user?.id ?? null, moment.id)
 
   const pebble = moment.pebble
   const photo = moment.instants[0]
@@ -123,7 +128,8 @@ export function MomentRead({
           <MomentReadTiles pebble={pebble} collections={collections} />
         </div>
       ) : (
-        <div className="mt-6 flex justify-center">
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          {started && <p className="text-sm text-muted-foreground">{t("started")}</p>}
           <Button onClick={() => onNavigate(`/record/complete/${moment.id}`)}>{t("makeItAPebble")}</Button>
         </div>
       )}

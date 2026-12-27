@@ -34,6 +34,12 @@ describe("keyboardInset", () => {
     expect(keyboardInset(812, { height: 460.4, offsetTop: 100.2, scale: 1 }, true)).toBe(251)
   })
 
+  it("adds the navigation bar Chrome on Android leaves out", () => {
+    // Measured on a Pixel 8: the keyboard starts at 428 to 430, Chrome says 454.
+    expect(keyboardInset(808, { height: 453.71, offsetTop: 0, scale: 1 }, true, 24)).toBe(378)
+    expect(keyboardInset(808, { height: 808, offsetTop: 0, scale: 1 }, true, 24)).toBeNull()
+  })
+
   it("never goes below the bottom", () => {
     expect(keyboardInset(812, { height: 460, offsetTop: 400, scale: 1 }, true)).toBe(0)
   })

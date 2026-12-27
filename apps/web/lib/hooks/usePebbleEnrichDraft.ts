@@ -1,34 +1,25 @@
 "use client"
 
-import { useCallback, useState } from "react"
+import { useReducer, useState } from "react"
 import { canSaveEnrich, enrichDraftFrom, isEnrichDraftDirty } from "@/lib/data/moment-edit"
-import type { CompleteDraft } from "@/lib/data/moment-payloads"
-import type { Intensity, MomentPebble, Positiveness } from "@/lib/types"
+import { initialSentenceState, sentenceReducer, type SentenceDraft } from "@/lib/record/sentence"
+import type { MomentPebble } from "@/lib/types"
 
 /**
- * Edit pebble's form state (R5), a `CompleteDraft` seeded from the caller's
- * pebble with its whole domain and collection sets (PD-W11): the tiles in
- * `single` mode collapse a set to one only once it is touched. The baseline is
- * frozen on mount, like Edit moment's.
+ * Edit pebble's form state (R5): the sentence's, seeded from the caller's
+ * pebble with its whole domain and collection sets (PD-W11), and the
+ * collections beside it. The baseline is frozen on mount, like Edit moment's.
  */
 export function usePebbleEnrichDraft(pebble: MomentPebble) {
   const [baseline] = useState(() => enrichDraftFrom(pebble))
-  const [draft, setDraft] = useState<CompleteDraft>(baseline)
-
-  const setValence = useCallback(
-    (intensity: Intensity, positiveness: Positiveness) =>
-      setDraft((d) => ({ ...d, intensity, positiveness, valenceConfirmed: true })),
-    [],
-  )
-  const setEmotion = useCallback((id: string) => setDraft((d) => ({ ...d, emotionId: id })), [])
-  const setDomains = useCallback((ids: string[]) => setDraft((d) => ({ ...d, domainIds: ids })), [])
-  const setCollections = useCallback((ids: string[]) => setDraft((d) => ({ ...d, collectionIds: ids })), [])
+  const [sentence, dispatch] = useReducer(sentenceReducer, baseline, initialSentenceState)
+  const [collectionIds, setCollections] = useState(baseline.collectionIds)
+  const draft: SentenceDraft = { ...sentence.draft, collectionIds }
 
   return {
+    sentence,
+    dispatch,
     draft,
-    setValence,
-    setEmotion,
-    setDomains,
     setCollections,
     isDirty: isEnrichDraftDirty(baseline, draft),
     canSave: canSaveEnrich(baseline, draft),

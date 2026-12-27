@@ -13,7 +13,6 @@ import {
   momentEditHasContent,
   singleSelect,
   snapsAfterEdit,
-  stonePebbleOf,
 } from "./moment-edit"
 
 const USER = "907e7d76-00d3-4e53-82a3-4849bf0a9614"
@@ -118,18 +117,16 @@ describe("momentEditHasContent", () => {
 
 describe("singleSelect", () => {
   it("collapses a legacy multi-set to the picked id", () => {
-    expect(singleSelect([DOMAIN_1, DOMAIN_2], DOMAIN_1, false)).toEqual([DOMAIN_1])
-    expect(singleSelect([COLL_1, COLL_2], COLL_2, true)).toEqual([COLL_2])
+    expect(singleSelect([COLL_1, COLL_2], COLL_2)).toEqual([COLL_2])
   })
 
-  it("clears the one selected collection, never the one domain", () => {
-    expect(singleSelect([COLL_1], COLL_1, true)).toEqual([])
-    expect(singleSelect([DOMAIN_1], DOMAIN_1, false)).toEqual([DOMAIN_1])
+  it("clears the only one selected", () => {
+    expect(singleSelect([COLL_1], COLL_1)).toEqual([])
   })
 
   it("replaces a different selection", () => {
-    expect(singleSelect([DOMAIN_1], DOMAIN_2, false)).toEqual([DOMAIN_2])
-    expect(singleSelect([], COLL_1, true)).toEqual([COLL_1])
+    expect(singleSelect([COLL_1], COLL_2)).toEqual([COLL_2])
+    expect(singleSelect([], COLL_1)).toEqual([COLL_1])
   })
 })
 
@@ -146,9 +143,13 @@ describe("editAsksPhoto", () => {
 })
 
 describe("Edit pebble (PD-W11)", () => {
-  it("seeds a confirmed valence and the whole legacy sets", () => {
+  it("seeds the pebble's answers and the whole legacy sets", () => {
     const draft = enrichDraftFrom(LEGACY_PEBBLE)
-    expect(draft.valenceConfirmed).toBe(true)
+    expect(draft).toMatchObject({
+      intensity: LEGACY_PEBBLE.intensity,
+      positiveness: LEGACY_PEBBLE.positiveness,
+      emotionId: LEGACY_PEBBLE.emotion_id,
+    })
     expect(draft.domainIds).toEqual([DOMAIN_1, DOMAIN_2])
     expect(draft.collectionIds).toEqual([COLL_1, COLL_2])
   })
@@ -162,10 +163,10 @@ describe("Edit pebble (PD-W11)", () => {
     expect(payload?.collection_ids).toEqual([COLL_1, COLL_2])
   })
 
-  it("collapses a touched field to one", () => {
-    const original = enrichDraftFrom(LEGACY_PEBBLE)
-    const draft = { ...original, domainIds: singleSelect(original.domainIds, DOMAIN_2, false) }
-    expect(completePebblePayload("daa2a992-16d1-459a-90d0-e3d42fb863a9", draft)?.domain_ids).toEqual([DOMAIN_2])
+  it("sends all four domains of an untouched legacy pebble", () => {
+    const domains = [DOMAIN_1, DOMAIN_2, "d3", "d4"]
+    const draft = enrichDraftFrom({ ...LEGACY_PEBBLE, domain_ids: domains })
+    expect(completePebblePayload("daa2a992-16d1-459a-90d0-e3d42fb863a9", draft)?.domain_ids).toEqual(domains)
   })
 
   it("is not dirty when untouched, and leaves the people to the moment", () => {
@@ -178,26 +179,5 @@ describe("Edit pebble (PD-W11)", () => {
   it("will not save without a domain", () => {
     const original = enrichDraftFrom(LEGACY_PEBBLE)
     expect(canSaveEnrich(original, { ...original, domainIds: [] })).toBe(false)
-  })
-
-  it("previews the staged choices on the same stone", () => {
-    const glyph = { id: "g1", name: "domain:hobbies", viewBox: "0 0 200 200", strokes: [] }
-    const draft = { ...enrichDraftFrom(LEGACY_PEBBLE), intensity: 1 as const, positiveness: 1 as const, emotionId: "e-new" }
-    expect(stonePebbleOf({ ...LEGACY_PEBBLE, secondary_emotion_id: "e-second", glyph }, draft)).toEqual({
-      id: LEGACY_PEBBLE.id,
-      glyph,
-      intensity: 1,
-      positiveness: 1,
-      emotion_id: "e-new",
-      secondary_emotion_id: "e-second",
-    })
-  })
-
-  it("drops the second emotion once it is the main one, as the server does", () => {
-    const draft = { ...enrichDraftFrom(LEGACY_PEBBLE), emotionId: "e-second" }
-    expect(stonePebbleOf({ ...LEGACY_PEBBLE, secondary_emotion_id: "e-second" }, draft)).toMatchObject({
-      emotion_id: "e-second",
-      secondary_emotion_id: null,
-    })
   })
 })

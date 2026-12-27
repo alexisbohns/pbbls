@@ -1039,7 +1039,6 @@
       "close": "Close",
       "editSoulAria": "Edit souls — {name}"
     },
-    "editIntensityAria": "Edit intensity and valence",
     "shareAria": "Share this pebble",
     "shareCopied": "Link copied",
     "edit": {
@@ -1076,6 +1075,7 @@
     },
     "read": {
       "makeItAPebble": "Make it a pebble",
+      "started": "You started this",
       "photoAlt": "Moment photo",
       "more": "More",
       "editMoment": "Edit moment",
@@ -1211,7 +1211,6 @@
     "showsNothingPhoto": "Nothing would show: this moment has no name or description, and its photo stays private.",
     "error": "Couldn't change who can see it. Nothing changed, try again.",
     "failedTitle": "Couldn't change who can see it",
-    "failedMessage": "Your pebble is saved. Try again now, or change it later from its page.",
     "keptNotShared": "Your moment is kept, only for you. You can change who sees it from its page.",
     "staysWithYou": "Your moment is kept, for you only. Nobody you picked is still connected with you.",
     "someoneGone": "Someone you picked is no longer a connection.",
@@ -1232,22 +1231,10 @@
     "flow": {
       "back": "Back",
       "close": "Close",
-      "stepOf": "Step {current} of {total}",
-      "stepDone": "Done",
       "loading": "Loading…",
       "continue": "Continue",
-      "skip": "Skip",
       "done": "Done",
       "discard": "Discard",
-      "step": {
-        "valenceTitle": "How did it land?",
-        "valenceSubtitle": "How much of your life did this take up?",
-        "emotionTitle": "What did you feel?",
-        "domainTitle": "What part of life?",
-        "collectionTitle": "Add it to a collection?",
-        "privacyTitle": "Who can see it?",
-        "successTitle": "Your pebble"
-      },
       "photo": {
         "add": "Add a photo",
         "alt": "The photo you picked",
@@ -1268,15 +1255,12 @@
     },
     "complete": {
       "aria": "Make it a pebble, one question at a time",
-      "submit": "Make it a pebble",
-      "noCollections": "You don't have any collections yet.",
-      "noCollection": "None",
       "karmaAria": "Earned {count} karma"
     },
     "kept": {
       "more": "If you like",
       "peopleDetail": "Just for you, nobody is told",
-      "pebbleDetail": "A few questions, and your stone appears",
+      "pebbleDetail": "A sentence to complete, and your stone appears",
       "photoTitle": "Your photo",
       "changesUnchecked": "We couldn't check that your last changes were saved. Look at the moment's page."
     },
@@ -1301,33 +1285,15 @@
     "srTitle": "Record a pebble",
     "back": "Back to Path",
     "triggerAria": "What happened?",
-    "domain": {
-      "label": "Domain",
-      "pickerLabel": "Domains",
-      "pickerAria": "Life domains",
-      "pickAria": "Pick domains",
-      "selectedAria": "Domains: {names}",
-      "title": "Domains",
-      "close": "Close"
-    },
     "emotion": {
-      "label": "Emotion",
-      "pickAria": "Pick emotion",
-      "selectedAria": "Emotion: {name}",
-      "searchPlaceholder": "Search emotions…",
-      "empty": "No emotions found"
-    },
-    "emotionPicker": {
-      "title": "Emotions",
-      "close": "Close",
-      "loading": "Loading emotions…"
+      "label": "Emotion"
     },
     "collection": {
       "label": "Collection",
       "pickAria": "Pick collections",
       "selectedAria": "Collections: {names}",
       "tilePickAria": "Add to collection",
-      "tileSelectedAria": "{count, plural, one {# collection selected} other {# collections selected}}",
+      "notSaved": "The collection wasn't saved",
       "empty": "No collections yet",
       "title": "Collections",
       "close": "Close"
@@ -1357,51 +1323,110 @@
       "emptyOwned": "You haven't bought any glyphs yet.",
       "emptyCommunity": "No community glyphs available to buy right now."
     },
-    "intensity": {
-      "ariaTitle": "Intensity and valence",
-      "ariaSelected": "Intensity: {intensity}, Valence: {valence}",
-      "small": "S",
-      "medium": "M",
-      "large": "L",
-      "longSmall": "Small",
-      "longMedium": "Medium",
-      "longLarge": "Large"
-    },
-    "valence": {
-      "highlight": "HIGHLIGHT",
-      "neutral": "NEUTRAL",
-      "lowlight": "LOWLIGHT"
-    },
-    "valencePicker": {
-      "title": "Choose a valence",
-      "close": "Close",
-      "optionAria": "{section}, {polarity}",
-      "highlight": "Highlight",
-      "neutral": "Neutral",
-      "lowlight": "Lowlight",
-      "small": {
-        "name": "Day event",
-        "description": "This moment impacted my day."
+    "sentence": {
+      "stem": {
+        "duration": "This moment marked",
+        "polarity": "It was",
+        "emotion": "I felt",
+        "domain": "It's about"
       },
-      "medium": {
-        "name": "Week event",
-        "description": "This moment impacted my whole week."
+      "stemOpen": {
+        "emotion": "I felt…",
+        "domain": "It's about…"
       },
-      "large": {
-        "name": "Month event",
-        "description": "This moment impacted my whole month."
-      }
-    },
-    "valenceFan": {
-      "word": {
-        "lowlight": "Lowlight",
-        "neutral": "Moment",
-        "highlight": "Highlight"
+      "hint": "up to three",
+      "all": {
+        "emotion": "All",
+        "domain": "All"
       },
-      "span": {
-        "small": "OF MY DAY",
-        "medium": "OF MY WEEK",
-        "large": "OF MY MONTH"
+      "validate": "Validate",
+      "seeMyPebble": "See my pebble",
+      "previous": "Previous question",
+      "families": "Families",
+      "otherGroup": "Others",
+      "search": "Search emotions",
+      "clearSearch": "Clear the search",
+      "closeSearch": "Close the search",
+      "noMatch": "No emotion matches.",
+      "failed": {
+        "emotion": "The emotions couldn't be loaded.",
+        "domain": "The domains couldn't be loaded."
+      },
+      "duration": {
+        "1": "my day",
+        "2": "my week",
+        "3": "my month"
+      },
+      "polarity": {
+        "-1": "negative",
+        "0": "neutral",
+        "1": "positive"
+      },
+      "emotion": {
+        "joyful": "joy",
+        "happy": "happy",
+        "amused": "amused",
+        "amazed": "awe",
+        "excited": "excitement",
+        "passionate": "passion",
+        "proud": "pride",
+        "confident": "confident",
+        "brave": "brave",
+        "grateful": "gratitude",
+        "calm": "calm",
+        "peaceful": "peaceful",
+        "surprised": "surprise",
+        "hopeful": "hopeful",
+        "relieved": "relieved",
+        "satisfied": "satisfied",
+        "content": "content",
+        "worried": "worried",
+        "scared": "fear",
+        "stressed": "stressed",
+        "anxious": "anxiety",
+        "overwhelmed": "overwhelmed",
+        "angry": "anger",
+        "frustrated": "frustrated",
+        "annoyed": "annoyed",
+        "irritated": "irritated",
+        "jealous": "jealous",
+        "disgusted": "disgust",
+        "ashamed": "shame",
+        "guilty": "guilt",
+        "embarrassed": "embarrassed",
+        "indifferent": "indifferent",
+        "sad": "sadness",
+        "lonely": "loneliness",
+        "disappointed": "disappointed",
+        "discouraged": "discouraged",
+        "drained": "drained",
+        "hopeless": "hopeless"
+      },
+      "group": {
+        "people": "My people",
+        "me": "Me",
+        "days": "My days",
+        "world": "The world"
+      },
+      "domain": {
+        "friends": "my friends",
+        "family": "my family",
+        "partner": "my partner",
+        "dating": "my dating life",
+        "community": "my community",
+        "health": "my health",
+        "selfcare": "my self care",
+        "fitness": "sport",
+        "identity": "my identity",
+        "spirituality": "my spirituality",
+        "work": "my work",
+        "hobbies": "my passions",
+        "education": "my education",
+        "tasks": "my tasks",
+        "money": "my finances",
+        "travel": "my travels",
+        "weather": "the weather",
+        "currentevents": "world events"
       }
     },
     "date": {

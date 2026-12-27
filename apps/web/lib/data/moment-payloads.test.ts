@@ -3,7 +3,7 @@ import {
   captureSavePayload,
   completePebblePayload,
   editMomentSavePayload,
-  type CompleteDraft,
+  type SentenceDraft,
 } from "./moment-payloads"
 
 // The exact serialized JSON is the contract: key order, lowercase ids, whole
@@ -15,10 +15,9 @@ const SNAP = {
   sort_order: 0,
 }
 
-const DRAFT: CompleteDraft = {
+const DRAFT: SentenceDraft = {
   intensity: 2,
   positiveness: 1,
-  valenceConfirmed: true,
   emotionId: "332CABE9-C76D-D737-BBA6-F2D7024DE808",
   domainIds: ["5B0C3D3E-1111-4C6A-9A3A-0D6C2F1E2A10"],
   pendingSoulIds: [],
@@ -91,7 +90,8 @@ describe("completePebblePayload", () => {
   it("is null until the draft is complete", () => {
     expect(completePebblePayload("m", { ...DRAFT, emotionId: null })).toBeNull()
     expect(completePebblePayload("m", { ...DRAFT, domainIds: [] })).toBeNull()
-    expect(completePebblePayload("m", { ...DRAFT, valenceConfirmed: false })).toBeNull()
+    expect(completePebblePayload("m", { ...DRAFT, intensity: null })).toBeNull()
+    expect(completePebblePayload("m", { ...DRAFT, positiveness: null })).toBeNull()
   })
 })
 

@@ -11,12 +11,11 @@ type CollectionPickerContentProps = {
 }
 
 /**
- * The collection list. Multi-select — a pebble can sit in several collections
- * on web, and the flow keeps that.
+ * The collection list, for `CollectionSheet`, which decides what a pick does: a
+ * pebble made before the choice was one collection may sit in several.
  *
- * Presentation only, shared by `CollectionSheet` and the flow's collection step.
- * No inline creation on either: `CreateCollectionSheet` lives in Profile, and a
- * second creation entry point here is out of scope.
+ * Presentation only. No inline creation: `CreateCollectionSheet` lives in
+ * Profile, and a second creation entry point here is out of scope.
  */
 export function CollectionPickerContent({
   collections,
