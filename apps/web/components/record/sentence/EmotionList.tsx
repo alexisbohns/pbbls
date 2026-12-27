@@ -82,6 +82,10 @@ export function EmotionList({ heading, question, name, rows, intensity, positive
         className="flex min-h-0 flex-1 flex-col"
         style={{ paddingBottom: keyboard.inset }}
         onKeyDown={onKeyDown}
+        // On an iPhone, the field losing the focus drops the page before the click, which then misses its button.
+        onMouseDown={(event) => {
+          if (event.target instanceof Element && event.target.closest("button")) event.preventDefault()
+        }}
       >
         <SentenceHeader onBack={() => closeSearch("search")}>
           {name && <p className="max-w-full truncate px-1 font-hand text-[1.375rem] font-semibold">{name}</p>}
