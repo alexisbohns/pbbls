@@ -82,7 +82,7 @@ export function editFields(draft: KeptFieldsDraft, change: Partial<KeptFieldsDra
 }
 
 /** What the server holds, as far as is known: an absent field is unknown. */
-type HeldFields = Pick<Moment, "id" | "snaps"> & Partial<Pick<Moment, "name" | "description" | "happened_at">>
+type HeldFields = { id: string; snaps: readonly unknown[] } & Partial<Pick<Moment, "name" | "description" | "happened_at">>
 
 /** Without a photo, a moment needs its name. */
 const emptiesMoment = (held: HeldFields, draft: KeptFieldsDraft) => held.snaps.length === 0 && draft.name.trim() === ""
@@ -117,7 +117,7 @@ export function keptFieldsPayload(held: HeldFields, draft: KeptFieldsDraft): Sav
  * would empty the moment.
  */
 export function keptFieldsSaver(
-  moment: Moment,
+  moment: HeldFields,
   send: (payload: SaveMomentPayload) => Promise<unknown>,
 ): (draft: KeptFieldsDraft) => Promise<void> {
   let held: HeldFields = moment

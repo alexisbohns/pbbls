@@ -7,12 +7,15 @@ import { KeepHeader } from "@/components/record/keep/KeepHeader"
 import { KeepPhotoPreview } from "@/components/record/keep/KeepPhotoPreview"
 import { Button } from "@/components/ui/button"
 import { PBBLS_ICON_SIZE } from "@/lib/icons/pbbls-icon"
+import { pickedPhotos } from "@/lib/record/batch"
 import { hasAnythingToKeep, type KeepState } from "@/lib/record/keep-flow"
 
 type StartPageProps = {
   state: KeepState
   previewUrl: string | undefined
   onPick: (file: File) => void
+  /** Two or more, which only an empty page asks for. */
+  onPickSeveral: (files: readonly File[]) => void
   onRetryPhoto: () => void
   onRemovePhoto: () => void
   /** "Just write", or "Continue" once there is something. */
@@ -28,6 +31,8 @@ export function StartPage(props: StartPageProps) {
   const tPhoto = useTranslations("record.flow.photo")
   const input = useRef<HTMLInputElement>(null)
   const openPicker = () => input.current?.click()
+  // Several photos leave no room for what is typed or picked already.
+  const several = !hasAnythingToKeep(state)
 
   return (
     <>
@@ -56,7 +61,7 @@ export function StartPage(props: StartPageProps) {
           className="flex min-h-64 w-full flex-1 cursor-pointer flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-muted-foreground/30 text-muted-foreground transition-colors outline-none hover:border-muted-foreground/50 hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring"
         >
           <CameraFocus className={PBBLS_ICON_SIZE.hero} />
-          <span className="text-sm font-medium">{tPhoto("add")}</span>
+          <span className="text-sm font-medium">{tPhoto(several ? "addSeveral" : "add")}</span>
         </button>
       )}
 
@@ -64,13 +69,16 @@ export function StartPage(props: StartPageProps) {
         ref={input}
         type="file"
         accept="image/*"
+        multiple={several}
         className="hidden"
         aria-hidden="true"
         tabIndex={-1}
         onChange={(e) => {
-          const file = e.target.files?.[0]
-          if (file) props.onPick(file)
+          const picked = pickedPhotos([...(e.target.files ?? [])])
           e.target.value = ""
+          if (!picked) return
+          if ("one" in picked) props.onPick(picked.one)
+          else props.onPickSeveral(picked.several)
         }}
       />
 
@@ -81,7 +89,7 @@ export function StartPage(props: StartPageProps) {
           onClick={props.onWrite}
           className="h-13 w-full rounded-full text-base font-semibold"
         >
-          {hasAnythingToKeep(state) ? tFlow("continue") : t("justWrite")}
+          {several ? t("justWrite") : tFlow("continue")}
         </Button>
       </div>
     </>

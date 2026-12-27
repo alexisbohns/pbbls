@@ -112,6 +112,7 @@ describe("the start page", () => {
         state,
         previewUrl,
         onPick: () => {},
+        onPickSeveral: () => {},
         onRetryPhoto: () => {},
         onRemovePhoto: () => {},
         onWrite: () => {},
@@ -124,7 +125,15 @@ describe("the start page", () => {
     expect(markup).toMatch(/<h2[^>]*>Commence par une image<\/h2>/)
     expect(markup).toContain('type="file" accept="image/*"')
     expect(markup).toContain("Juste écrire")
-    expect(markup.indexOf("Ajouter une photo")).toBeLessThan(markup.indexOf("Juste écrire"))
+    expect(markup.indexOf("Ajouter une ou plusieurs photos")).toBeLessThan(markup.indexOf("Juste écrire"))
+  })
+
+  it("asks for several photos only while there is nothing on the page", () => {
+    const multiple = (state: KeepState) => /<input[^>]* multiple=""/.test(start("fr", state))
+    expect(multiple(initialKeepState(NOW))).toBe(true)
+    expect(multiple({ ...initialKeepState(NOW), name: "Le canal" })).toBe(false)
+    expect(multiple({ ...initialKeepState(NOW), description: "Au bord de l'eau" })).toBe(false)
+    expect(start("fr", { ...initialKeepState(NOW), name: "Le canal" })).toContain("Ajouter une photo<")
   })
 
   it("keeps the photo on the way back, and says Continue", () => {

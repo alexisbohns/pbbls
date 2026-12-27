@@ -59,7 +59,12 @@ export function useRecordFlowHistory<S extends string>(
   /** The step of the entry an unguarded flow opened on. */
   const claimedRef = useRef(0)
   const lockedRef = useRef(locked)
-  const [backGuard] = useState(() => createBackGuard(() => window.history))
+  const [backGuard] = useState(() =>
+    createBackGuard(
+      () => window.history,
+      () => navigator.userActivation?.isActive ?? true,
+    ),
+  )
   const guarded = guard !== undefined
   const hold = guard?.hold ?? false
   const onAsk = guard?.onAsk
@@ -75,7 +80,11 @@ export function useRecordFlowHistory<S extends string>(
         // Next's own popstate listener may run after this one.
         if (then) window.setTimeout(then, 0)
         if (ask) onAsk?.()
-        if (show !== undefined && steps[show]) onPopTo(steps[show])
+        if (show === undefined) return
+        if (steps[show]) onPopTo(steps[show])
+        // A Forward onto a step this list does not have (left by the flow this one
+        // took over from) is walked back.
+        else window.history.back()
         return
       }
       const index = ownStep(event.state, flow, steps)
@@ -101,6 +110,13 @@ export function useRecordFlowHistory<S extends string>(
     window.addEventListener("popstate", onPopState)
     return () => window.removeEventListener("popstate", onPopState)
   }, [flow, steps, onPopTo, guarded, onAsk, backGuard, onHeldBack])
+
+  // Captured, so that a press is known before what it does.
+  useEffect(() => {
+    if (!guarded) return
+    document.addEventListener("click", backGuard.pressed, true)
+    return () => document.removeEventListener("click", backGuard.pressed, true)
+  }, [guarded, backGuard])
 
   useEffect(() => {
     const index = stepIndexIn(steps, step)
