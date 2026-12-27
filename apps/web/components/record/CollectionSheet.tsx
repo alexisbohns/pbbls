@@ -60,7 +60,7 @@ export function CollectionSheet({ value, onChange, collections, saving }: Collec
           {tEdit("none")}
         </SelectableItem>
       )}
-      <CollectionPickerContent collections={collections} selectedIds={[...value]} onToggle={(id) => pick(singleSelect(value, id, true))} />
+      <CollectionPickerContent collections={collections} selectedIds={[...value]} onToggle={(id) => pick(singleSelect(value, id))} />
     </PickerSheet>
   )
 }

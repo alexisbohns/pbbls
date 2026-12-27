@@ -1039,7 +1039,6 @@
       "close": "Fermer",
       "editSoulAria": "Modifier les âmes — {name}"
     },
-    "editIntensityAria": "Modifier l'intensité et la valence",
     "shareAria": "Partager ce galet",
     "shareCopied": "Lien copié",
     "edit": {
@@ -1287,26 +1286,8 @@
     "srTitle": "Capturer l'instant",
     "back": "Retour au chemin",
     "triggerAria": "Que s'est-il passé ?",
-    "domain": {
-      "label": "Domaine",
-      "pickerLabel": "Domaines",
-      "pickerAria": "Domaines de vie",
-      "pickAria": "Choisir des domaines",
-      "selectedAria": "Domaines : {names}",
-      "title": "Domaines",
-      "close": "Fermer"
-    },
     "emotion": {
-      "label": "Émotion",
-      "pickAria": "Choisir une émotion",
-      "selectedAria": "Émotion : {name}",
-      "searchPlaceholder": "Rechercher une émotion…",
-      "empty": "Aucune émotion trouvée"
-    },
-    "emotionPicker": {
-      "title": "Émotions",
-      "close": "Fermer",
-      "loading": "Chargement des émotions…"
+      "label": "Émotion"
     },
     "collection": {
       "label": "Collection",
@@ -1341,41 +1322,6 @@
       "emptyMine": "Aucun glyphe pour l'instant. Gravez-en un depuis la page Glyphes.",
       "emptyOwned": "Vous n'avez encore acheté aucun glyphe.",
       "emptyCommunity": "Aucun glyphe communautaire à acheter pour le moment."
-    },
-    "intensity": {
-      "ariaTitle": "Intensité et valence",
-      "ariaSelected": "Intensité : {intensity}, Valence : {valence}",
-      "small": "S",
-      "medium": "M",
-      "large": "L",
-      "longSmall": "Petit",
-      "longMedium": "Moyen",
-      "longLarge": "Grand"
-    },
-    "valence": {
-      "highlight": "TEMPS FORT",
-      "neutral": "NEUTRE",
-      "lowlight": "CREUX"
-    },
-    "valencePicker": {
-      "title": "Choisir une valence",
-      "close": "Fermer",
-      "optionAria": "{section}, {polarity}",
-      "highlight": "Temps fort",
-      "neutral": "Neutre",
-      "lowlight": "Creux",
-      "small": {
-        "name": "Évènement du jour",
-        "description": "Ce moment a marqué ma journée."
-      },
-      "medium": {
-        "name": "Évènement de la semaine",
-        "description": "Ce moment a marqué toute ma semaine."
-      },
-      "large": {
-        "name": "Évènement du mois",
-        "description": "Ce moment a marqué tout mon mois."
-      }
     },
     "sentence": {
       "stem": {

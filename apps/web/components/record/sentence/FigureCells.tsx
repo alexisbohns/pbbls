@@ -53,7 +53,7 @@ export function FigureCells<V extends number>({ options, figures, picked, onPick
             type="button"
             aria-pressed={picked === value}
             onClick={() => onPick(value)}
-            className="flex w-full cursor-pointer flex-col items-center gap-2 rounded-2xl px-1 py-2 font-heading text-lg font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-primary/10 min-[375px]:text-[1.3125rem]"
+            className="flex w-full cursor-pointer flex-col items-center gap-2 rounded-2xl px-1 py-2 font-heading text-lg font-semibold outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-primary/10 min-[375px]:text-[1.3125rem]"
           >
             <span aria-hidden className="flex h-12 items-end">
               {figures[value]}

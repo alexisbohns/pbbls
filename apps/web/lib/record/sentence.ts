@@ -37,6 +37,9 @@ export type SentenceAction =
   | { type: "hydrate"; draft: SentenceDraft }
   | { type: "completed" }
 
+/** One tap is one answer: a second one this soon after the screen changed is the same. */
+export const SETTLE_MS = 300
+
 /** At three, a fourth does nothing (F19). */
 export const MAX_DOMAINS = 3
 

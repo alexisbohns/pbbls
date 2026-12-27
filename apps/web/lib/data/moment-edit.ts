@@ -1,8 +1,7 @@
-import type { CompleteDraft, SentenceDraft } from "@/lib/data/moment-payloads"
+import type { SentenceDraft } from "@/lib/data/moment-payloads"
 import { momentDisplayName } from "@/lib/data/moment-row"
 import { canCarryPhoto } from "@/lib/data/moment-sharing"
 import { isSentenceComplete } from "@/lib/record/sentence"
-import type { StonePebble } from "@/lib/stones/pebble-inputs"
 import type { Moment, MomentPebble, PebbleSnap } from "@/lib/types"
 
 // ---------------------------------------------------------------------------
@@ -114,30 +113,11 @@ export function enrichDraftFrom(pebble: MomentPebble): SentenceDraft {
 }
 
 /**
- * What the staged pebble's stone is drawn from. The form knows one emotion:
- * `complete_pebble` keeps the second, unless it just became the main one.
+ * A pick of the pebble's one collection, if any (PD-W11, R13): it collapses a
+ * legacy set to that id, and picking the only one there clears it.
  */
-export function stonePebbleOf(pebble: StonePebble, draft: Pick<CompleteDraft, "intensity" | "positiveness" | "emotionId">): StonePebble {
-  const main = draft.emotionId ?? pebble.emotion_id
-  return {
-    id: pebble.id,
-    glyph: pebble.glyph,
-    intensity: draft.intensity,
-    positiveness: draft.positiveness,
-    emotion_id: main,
-    secondary_emotion_id: pebble.secondary_emotion_id === main ? null : pebble.secondary_emotion_id,
-  }
-}
-
-/**
- * A pick in a single-select field (PD-W11, R13 "exactly one domain, zero or
- * one collection"). Any pick collapses the set to that one id, legacy
- * multi-sets included. Picking the one selected id clears it when the field may
- * be empty (collection), and keeps it when not (domain).
- */
-export function singleSelect(current: readonly string[], id: string, allowEmpty: boolean): string[] {
-  if (allowEmpty && current.length === 1 && current[0] === id) return []
-  return [id]
+export function singleSelect(current: readonly string[], id: string): string[] {
+  return current.length === 1 && current[0] === id ? [] : [id]
 }
 
 function sameSet(a: readonly string[], b: readonly string[]): boolean {
@@ -157,8 +137,8 @@ export function isEnrichDraftDirty(original: SentenceDraft, draft: SentenceDraft
 }
 
 /**
- * Save on Edit pebble: something changed and the pebble is still whole. Unlike
- * the Complete flow, an untouched legacy multi-domain set counts (PD-W11).
+ * Save on Edit pebble: something changed and the pebble is still whole. An
+ * untouched legacy multi-domain set counts (PD-W11).
  */
 export function canSaveEnrich(original: SentenceDraft, draft: SentenceDraft): boolean {
   return isEnrichDraftDirty(original, draft) && isSentenceComplete(draft)

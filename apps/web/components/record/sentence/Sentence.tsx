@@ -6,20 +6,18 @@ import { useTranslations } from "next-intl"
 import { RetryLine } from "@/components/record/kept/RetryLine"
 import { AnswerCells } from "@/components/record/sentence/AnswerCells"
 import { DomainList } from "@/components/record/sentence/DomainList"
-import { emotionInk, EMOTION_WORD } from "@/components/record/sentence/emotion-ink"
 import { EmotionList } from "@/components/record/sentence/EmotionList"
 import { DURATION_FIGURES, FigureCells, POLARITY_FIGURES } from "@/components/record/sentence/FigureCells"
 import { SENTENCE_BUTTON, SENTENCE_MAIN_BUTTON, SENTENCE_QUIET_BUTTON, SentenceBar } from "@/components/record/sentence/SentenceBar"
 import { SentenceHeader } from "@/components/record/sentence/SentenceHeader"
-import { SentenceLine, type SentenceAnswer } from "@/components/record/sentence/SentenceLine"
-import { useSentenceWords } from "@/components/record/sentence/useSentenceWords"
+import { SentenceLine } from "@/components/record/sentence/SentenceLine"
+import { useSentenceLines } from "@/components/record/sentence/useSentenceLines"
 import { Button } from "@/components/ui/button"
-import { useDomains } from "@/lib/data/useDomains"
-import { useEmotionsWithPalette } from "@/lib/data/useEmotionsWithPalette"
 import { useSwipe } from "@/lib/hooks/useSwipe"
 import {
   MAX_DOMAINS,
   SENTENCE_QUESTIONS,
+  SETTLE_MS,
   type SentenceAction,
   type SentenceQuestion,
   type SentenceState,
@@ -32,9 +30,6 @@ import { cn } from "@/lib/utils"
 const DURATIONS: readonly Intensity[] = [1, 2, 3]
 const POLARITIES: readonly Positiveness[] = [-1, 0, 1]
 
-/** One tap is one answer: a second one this soon after the screen changed is the same. */
-const SETTLE_MS = 300
-
 type SentenceProps = {
   state: SentenceState
   dispatch: Dispatch<SentenceAction>
@@ -42,6 +37,10 @@ type SentenceProps = {
   withPeople: boolean
   /** The moment's name; the header holds nothing without one. */
   name: string | null
+  /** Who was there, beside the name. */
+  faces?: ReactNode
+  /** The question it was opened at, when not the first: nothing is shown before it. */
+  openedAt?: SentenceQuestion
   /** To the previous question, or out of the first: the caller's, whose history it is. */
   onBack: (by: "button" | "swipe") => void
   /** Leaves from any question. Without it there is no ✕. */
@@ -67,21 +66,17 @@ function rowsOf<T extends { slug: string }>(rows: readonly T[], slugs: readonly 
  * full list the last two open. Fills a flex column of the caller's. Holds no
  * answer: rules live in `lib/record/sentence.ts`. Nothing here shows the stone.
  */
-export function Sentence({ state, dispatch, withPeople, name, onBack, onClose, end }: SentenceProps) {
+export function Sentence({ state, dispatch, withPeople, name, faces, openedAt, onBack, onClose, end }: SentenceProps) {
   const t = useTranslations("record.sentence")
   const tFlow = useTranslations("record.flow")
   const tComplete = useTranslations("record.complete")
-  const words = useSentenceWords()
-  const emotions = useEmotionsWithPalette()
-  const domains = useDomains()
   const { draft, list } = state
   const step: SentenceQuestion = state.step === "success" ? "domain" : state.step
-  const previous = previousIn(SENTENCE_QUESTIONS, step)
+  const previous = step === openedAt ? null : previousIn(SENTENCE_QUESTIONS, step)
+  const { words, emotions, domains, emotion, pickedDomains, answerOf, stemOf } = useSentenceLines(draft)
 
   const intensity = draft.intensity ?? 1
   const positiveness = draft.positiveness ?? 0
-  const emotion = emotions.rows.find((row) => row.id === draft.emotionId)
-  const pickedDomains = draft.domainIds.flatMap((id) => domains.rows.find((row) => row.id === id) ?? [])
   const emotionCells = useShownCells(tenEmotions(intensity, positiveness), emotion ? [emotion.slug] : [])
   const domainCells = useShownCells(
     tenDomains(withPeople),
@@ -127,28 +122,6 @@ export function Sentence({ state, dispatch, withPeople, name, onBack, onClose, e
   const at = stepIndexIn(SENTENCE_QUESTIONS, step)
   const [came, setCame] = useState({ at, back: false })
   if (came.at !== at) setCame({ at, back: at < came.at })
-
-  const answerOf = (question: SentenceQuestion): SentenceAnswer | null => {
-    switch (question) {
-      case "duration":
-        return { text: t(`duration.${intensity}`), className: cn(draft.intensity === null && "text-muted-foreground") }
-      case "polarity":
-        return { text: t(`polarity.${positiveness}`), className: cn(draft.positiveness === null && "text-muted-foreground") }
-      case "emotion":
-        return emotion
-          ? { text: words.emotionForm(emotion), className: cn("font-semibold", EMOTION_WORD), style: emotionInk(emotion) }
-          : null
-      case "domain":
-        return pickedDomains.length > 0
-          ? { text: words.domainsForm(pickedDomains), className: "font-semibold text-primary" }
-          : null
-    }
-  }
-  const stemOf = (question: SentenceQuestion): string => {
-    if (question === "emotion" && draft.emotionId === null) return t("stemOpen.emotion")
-    if (question === "domain" && draft.domainIds.length === 0) return t("stemOpen.domain")
-    return t(`stem.${question}`)
-  }
 
   // One element whatever it holds: the swipes listen on it.
   const screen = (content: ReactNode) => (
@@ -213,9 +186,12 @@ export function Sentence({ state, dispatch, withPeople, name, onBack, onClose, e
   return screen(
     <>
       <SentenceHeader onBack={() => press(() => onBack("button"))} onClose={previous ? onClose : undefined}>
-        <h1 className={cn("max-w-full truncate px-1 font-hand text-[1.375rem] font-semibold", !name && "sr-only")}>
-          {name ?? tComplete("aria")}
-        </h1>
+        <div className="flex max-w-full items-center gap-2">
+          {faces}
+          <h1 className={cn("min-w-0 truncate px-1 font-hand text-[1.375rem] font-semibold", !name && "sr-only")}>
+            {name ?? tComplete("aria")}
+          </h1>
+        </div>
       </SentenceHeader>
 
       {/* Equal shares above and below keep the question in the middle; the one above never overlaps it. */}
@@ -232,7 +208,7 @@ export function Sentence({ state, dispatch, withPeople, name, onBack, onClose, e
               )}
             >
               <span className="sr-only">{t("previous")}</span>
-              <PastLine stem={stemOf(previous)} answer={answerOf(previous)} />
+              <SentenceLine stem={stemOf(previous)} answer={answerOf(previous)} className="text-2xl font-medium" />
             </button>
           )}
         </div>
@@ -338,16 +314,5 @@ export function Sentence({ state, dispatch, withPeople, name, onBack, onClose, e
         </div>
       )}
     </>,
-  )
-}
-
-/** The question answered, above: its answer stands out a little. */
-function PastLine({ stem, answer }: { stem: string; answer: SentenceAnswer | null }) {
-  return (
-    <SentenceLine
-      stem={stem}
-      answer={answer && { ...answer, className: cn("font-semibold", answer.className) }}
-      className="text-2xl font-medium"
-    />
   )
 }

@@ -11,7 +11,6 @@ export { useLocale } from "./useLocale"
 export { LocaleProvider } from "./LocaleProvider"
 export {
   useEmotionLocalized,
-  useEmotionCategoryName,
   useDomainLocalized,
 } from "./useReferenceCatalog"
 export { useAchievementCopy, type AchievementCopy } from "./useAchievementCopy"

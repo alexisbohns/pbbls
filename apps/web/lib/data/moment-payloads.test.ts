@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest"
 import {
   captureSavePayload,
-  completeDraftOf,
   completePebblePayload,
   editMomentSavePayload,
-  sentenceDraftOf,
   type SentenceDraft,
 } from "./moment-payloads"
 
@@ -94,20 +92,6 @@ describe("completePebblePayload", () => {
     expect(completePebblePayload("m", { ...DRAFT, domainIds: [] })).toBeNull()
     expect(completePebblePayload("m", { ...DRAFT, intensity: null })).toBeNull()
     expect(completePebblePayload("m", { ...DRAFT, positiveness: null })).toBeNull()
-  })
-})
-
-describe("sentenceDraftOf", () => {
-  it("reads an unconfirmed valence as no answer", () => {
-    const flow = { ...DRAFT, intensity: 2 as const, positiveness: 0 as const, valenceConfirmed: false }
-    expect(sentenceDraftOf(flow)).toEqual({ ...DRAFT, intensity: null, positiveness: null })
-    expect(sentenceDraftOf({ ...flow, valenceConfirmed: true })).toEqual({ ...DRAFT, positiveness: 0 })
-  })
-
-  it("gives the flow its seed back for an unanswered valence", () => {
-    const unanswered = { ...DRAFT, intensity: null, positiveness: null }
-    expect(completeDraftOf(unanswered)).toEqual({ ...DRAFT, intensity: 2, positiveness: 0, valenceConfirmed: false })
-    expect(completeDraftOf(DRAFT)).toEqual({ ...DRAFT, valenceConfirmed: true })
   })
 })
 

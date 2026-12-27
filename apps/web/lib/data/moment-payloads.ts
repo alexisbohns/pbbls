@@ -44,45 +44,6 @@ export type SentenceDraft = {
   pendingSoulIds: string[]
 }
 
-/**
- * What Edit pebble and the drafts of the flow before the sentence hold.
- * `domainIds` and `collectionIds` are arrays only so Edit pebble can carry an
- * untouched legacy multi-set back. `valenceConfirmed` is set by a valence pick.
- * People are not part of a pebble (#1871): `pendingSoulIds` are those an older
- * draft still holds, saved on the moment by `set_moment_souls`, never here.
- */
-export type CompleteDraft = {
-  intensity: Intensity
-  positiveness: Positiveness
-  valenceConfirmed: boolean
-  emotionId: string | null
-  domainIds: string[]
-  pendingSoulIds: string[]
-  collectionIds: string[]
-}
-
-/** Until the sentence replaces the Complete flow: an unconfirmed valence is no answer. */
-export function sentenceDraftOf(draft: CompleteDraft): SentenceDraft {
-  return {
-    intensity: draft.valenceConfirmed ? draft.intensity : null,
-    positiveness: draft.valenceConfirmed ? draft.positiveness : null,
-    emotionId: draft.emotionId,
-    domainIds: draft.domainIds,
-    collectionIds: draft.collectionIds,
-    pendingSoulIds: draft.pendingSoulIds,
-  }
-}
-
-/** The inverse of `sentenceDraftOf`: the flow's seed stands in for an unanswered valence. */
-export function completeDraftOf(draft: SentenceDraft): CompleteDraft {
-  return {
-    ...draft,
-    intensity: draft.intensity ?? 2,
-    positiveness: draft.intensity === null ? 0 : (draft.positiveness ?? 0),
-    valenceConfirmed: draft.intensity !== null,
-  }
-}
-
 function snapPayload(snap: PebbleSnap, sortOrder: number): SnapPayload {
   // The storage path is a storage key: the files live at exactly that spelling.
   return { id: snap.id.toLowerCase(), storage_path: snap.storage_path, sort_order: sortOrder }

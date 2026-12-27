@@ -1039,7 +1039,6 @@
       "close": "Close",
       "editSoulAria": "Edit souls — {name}"
     },
-    "editIntensityAria": "Edit intensity and valence",
     "shareAria": "Share this pebble",
     "shareCopied": "Link copied",
     "edit": {
@@ -1287,26 +1286,8 @@
     "srTitle": "Record a pebble",
     "back": "Back to Path",
     "triggerAria": "What happened?",
-    "domain": {
-      "label": "Domain",
-      "pickerLabel": "Domains",
-      "pickerAria": "Life domains",
-      "pickAria": "Pick domains",
-      "selectedAria": "Domains: {names}",
-      "title": "Domains",
-      "close": "Close"
-    },
     "emotion": {
-      "label": "Emotion",
-      "pickAria": "Pick emotion",
-      "selectedAria": "Emotion: {name}",
-      "searchPlaceholder": "Search emotions…",
-      "empty": "No emotions found"
-    },
-    "emotionPicker": {
-      "title": "Emotions",
-      "close": "Close",
-      "loading": "Loading emotions…"
+      "label": "Emotion"
     },
     "collection": {
       "label": "Collection",
@@ -1341,41 +1322,6 @@
       "emptyMine": "No glyphs yet. Carve one from the Glyphs page.",
       "emptyOwned": "You haven't bought any glyphs yet.",
       "emptyCommunity": "No community glyphs available to buy right now."
-    },
-    "intensity": {
-      "ariaTitle": "Intensity and valence",
-      "ariaSelected": "Intensity: {intensity}, Valence: {valence}",
-      "small": "S",
-      "medium": "M",
-      "large": "L",
-      "longSmall": "Small",
-      "longMedium": "Medium",
-      "longLarge": "Large"
-    },
-    "valence": {
-      "highlight": "HIGHLIGHT",
-      "neutral": "NEUTRAL",
-      "lowlight": "LOWLIGHT"
-    },
-    "valencePicker": {
-      "title": "Choose a valence",
-      "close": "Close",
-      "optionAria": "{section}, {polarity}",
-      "highlight": "Highlight",
-      "neutral": "Neutral",
-      "lowlight": "Lowlight",
-      "small": {
-        "name": "Day event",
-        "description": "This moment impacted my day."
-      },
-      "medium": {
-        "name": "Week event",
-        "description": "This moment impacted my whole week."
-      },
-      "large": {
-        "name": "Month event",
-        "description": "This moment impacted my whole month."
-      }
     },
     "sentence": {
       "stem": {

@@ -1,0 +1,46 @@
+"use client"
+
+import { useTranslations } from "next-intl"
+import { emotionInk, EMOTION_WORD } from "@/components/record/sentence/emotion-ink"
+import type { SentenceAnswer } from "@/components/record/sentence/SentenceLine"
+import { useSentenceWords } from "@/components/record/sentence/useSentenceWords"
+import { useDomains } from "@/lib/data/useDomains"
+import { useEmotionsWithPalette } from "@/lib/data/useEmotionsWithPalette"
+import type { SentenceDraft, SentenceQuestion } from "@/lib/record/sentence"
+import { cn } from "@/lib/utils"
+
+const PALE = "font-normal text-muted-foreground"
+
+/** The sentence's words for a draft, question by question, with the rows they come from. */
+export function useSentenceLines(draft: SentenceDraft) {
+  const t = useTranslations("record.sentence")
+  const words = useSentenceWords()
+  const emotions = useEmotionsWithPalette()
+  const domains = useDomains()
+  const emotion = emotions.rows.find((row) => row.id === draft.emotionId)
+  const pickedDomains = draft.domainIds.flatMap((id) => domains.rows.find((row) => row.id === id) ?? [])
+
+  const answerOf = (question: SentenceQuestion): SentenceAnswer | null => {
+    switch (question) {
+      case "duration":
+        return { text: t(`duration.${draft.intensity ?? 1}`), className: draft.intensity === null ? PALE : "font-semibold" }
+      case "polarity":
+        return { text: t(`polarity.${draft.positiveness ?? 0}`), className: draft.positiveness === null ? PALE : "font-semibold" }
+      case "emotion":
+        return emotion
+          ? { text: words.emotionForm(emotion), className: cn("font-semibold", EMOTION_WORD), style: emotionInk(emotion) }
+          : null
+      case "domain":
+        return pickedDomains.length > 0
+          ? { text: words.domainsForm(pickedDomains), className: "font-semibold text-primary" }
+          : null
+    }
+  }
+  const stemOf = (question: SentenceQuestion): string => {
+    if (question === "emotion" && draft.emotionId === null) return t("stemOpen.emotion")
+    if (question === "domain" && draft.domainIds.length === 0) return t("stemOpen.domain")
+    return t(`stem.${question}`)
+  }
+
+  return { words, emotions, domains, emotion, pickedDomains, answerOf, stemOf }
+}

@@ -1,21 +1,19 @@
 "use client"
 
-import { useCallback, useState, type ReactNode } from "react"
+import { useCallback, useRef, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import type { CompletedMoment } from "@/lib/types"
 import { useMoments } from "@/lib/data/useMoments"
 import { useCollections } from "@/lib/data/useCollections"
-import { stonePebbleOf } from "@/lib/data/moment-edit"
-import { completePebblePayload, sentenceDraftOf } from "@/lib/data/moment-payloads"
+import { completePebblePayload } from "@/lib/data/moment-payloads"
 import { momentErrorKey } from "@/lib/data/moment-write-error"
+import { useEditSentence } from "@/lib/hooks/useEditSentence"
 import { usePebbleEnrichDraft } from "@/lib/hooks/usePebbleEnrichDraft"
-import { MomentStone } from "@/components/pebble/stone/MomentStone"
-import { EmotionTile, DomainTile, CollectionTile } from "@/components/pebble/PebbleDetailTiles"
+import { CollectionTile } from "@/components/pebble/PebbleDetailTiles"
 import { PebbleEditToolbar } from "@/components/pebble/PebbleEditToolbar"
-import { SheetTrigger } from "@/components/ui/sheet"
-import { PickerSheet } from "@/components/ui/PickerSheet"
-import { ValenceGrid } from "@/components/record/ValenceIntensityGrid"
+import { PebbleSentence } from "@/components/pebble/PebbleSentence"
+import { PebbleSentenceLines } from "@/components/pebble/PebbleSentenceLines"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -41,20 +39,19 @@ function FormSection({ title, children }: { title: string; children: ReactNode }
 }
 
 /**
- * Edit pebble (R5): valence, emotion, domain and collection, saved through one
- * `complete_pebble` that always sends every key (never the people, #1871).
- * Ported from iOS `EditPebbleSheet`. What the edit earned shows in the karma
- * pill (`pebble_enriched`), then achievements are checked once.
+ * Edit pebble (R5, spec F24): the sentence written out, each answer opening it
+ * at its question, and the collection. One `complete_pebble` saves both,
+ * always with every key but the people (#1871) and the second emotion, which
+ * the server keeps. What the edit earned shows in the karma pill
+ * (`pebble_enriched`), then achievements are checked once.
  *
- * Domain and collection are single-select, but an untouched legacy multi-set
- * goes back verbatim (PD-W11).
+ * An untouched legacy set of domains or collections goes back verbatim
+ * (PD-W11).
  */
 export function PebbleEnrich({ moment }: PebbleEnrichProps) {
   const t = useTranslations("moment.editPebble")
   const tEdit = useTranslations("pebble.edit")
-  const tPebble = useTranslations("pebble")
   const tErrors = useTranslations("moment.errors")
-  const tValencePicker = useTranslations("record.valencePicker")
   const router = useRouter()
   const { completePebble } = useMoments()
   const { collections } = useCollections()
@@ -62,84 +59,70 @@ export function PebbleEnrich({ moment }: PebbleEnrichProps) {
   const form = usePebbleEnrichDraft(moment.pebble)
   const { draft } = form
 
-  const [valenceOpen, setValenceOpen] = useState(false)
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
 
   const readPage = `/pebble/${moment.id}`
-  const canSave = form.canSave && !saving
+  const onLeave = useCallback(() => router.replace(readPage), [router, readPage])
+  const over = useEditSentence({ state: form.sentence, dispatch: form.dispatch, saving, onLeave })
+  const busy = saving || over.leaving
+  const linesRef = useRef<HTMLDivElement>(null)
 
   const handleCancel = useCallback(() => {
-    if (saving) return
+    if (busy) return
     if (!form.isDirty) {
       router.replace(readPage)
       return
     }
     setConfirmDiscardOpen(true)
-  }, [saving, form.isDirty, router, readPage])
+  }, [busy, form.isDirty, router, readPage])
 
-  const handleSave = useCallback(async () => {
-    if (!canSave) return
-    const payload = completePebblePayload(moment.id, sentenceDraftOf(draft))
+  // Two presses in the same tick come before the buttons lock: one runs.
+  // Kept after a success: the page is on its way out.
+  const savingRef = useRef(false)
+  const handleSave = async () => {
+    if (savingRef.current) return
+    if (!form.isDirty) {
+      over.leave()
+      return
+    }
+    const payload = completePebblePayload(moment.id, draft)
     if (!payload) return
+    savingRef.current = true
     setSaving(true)
-    setSaveError(null)
     try {
       await completePebble(payload, { reason: "pebble_enriched" })
-      router.replace(readPage)
+      over.leave()
     } catch (err) {
       console.error("[pebble-enrich] complete_pebble failed", err)
       setSaveError(tErrors(momentErrorKey(err)))
+      savingRef.current = false
+    } finally {
       setSaving(false)
     }
-  }, [canSave, moment.id, draft, completePebble, router, readPage, tErrors])
-
-  // The stone reflects the staged choices; its glyph is the server's and follows
-  // a domain or collection change once saved.
-  const preview = { name: moment.name, pebble: stonePebbleOf(moment.pebble, draft) }
+  }
 
   return (
-    <article className="mx-auto max-w-md pb-12">
+    <article
+      inert={over.open}
+      onClickCapture={(event) => {
+        if (over.justClosed()) event.stopPropagation()
+      }}
+      className="mx-auto max-w-md pb-12"
+    >
       <PebbleEditToolbar
         title={t("title")}
-        isSaving={saving}
-        canSave={canSave}
+        isSaving={busy}
+        canSave={form.canSave && !busy}
         onCancel={handleCancel}
         onSave={() => void handleSave()}
       />
 
       <FormSection title={t("mood")}>
-        <PickerSheet
-          open={valenceOpen}
-          onOpenChange={setValenceOpen}
-          title={tValencePicker("title")}
-          closeLabel={tValencePicker("close")}
-          trigger={
-            <SheetTrigger
-              aria-label={tPebble("editIntensityAria")}
-              className="mx-auto mb-4 block cursor-pointer rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <MomentStone moment={preview} displayed={96} decorative className="mx-auto" />
-            </SheetTrigger>
-          }
-        >
-          {valenceOpen && (
-            <ValenceGrid
-              intensity={draft.intensity}
-              valence={draft.positiveness}
-              onSelect={(intensity, positiveness) => {
-                form.setValence(intensity, positiveness)
-                setValenceOpen(false)
-              }}
-            />
-          )}
-        </PickerSheet>
-        <div className="grid grid-cols-2 gap-3">
-          <EmotionTile editing value={draft.emotionId ?? ""} onChange={(id) => {
-              if (id) form.setEmotion(id)
-            }} />
-          <DomainTile editing single value={draft.domainIds} onChange={form.setDomains} />
+        <div ref={linesRef}>
+          {/* Keyed: words that failed to load may have been loaded by the sentence. */}
+          <PebbleSentenceLines key={String(over.open)} draft={draft} disabled={busy} onOpen={over.openAt} />
         </div>
       </FormSection>
 
@@ -162,6 +145,20 @@ export function PebbleEnrich({ moment }: PebbleEnrichProps) {
           {saveError}
         </p>
       )}
+
+      <PebbleSentence
+        moment={moment}
+        open={over.open}
+        openedAt={over.openedAt}
+        state={form.sentence}
+        dispatch={form.dispatch}
+        busy={busy}
+        error={saveError}
+        onBack={over.back}
+        onClose={over.close}
+        onSave={() => void handleSave()}
+        finalFocus={() => linesRef.current?.querySelector<HTMLElement>(`[data-question="${over.openedAt}"]`) ?? null}
+      />
 
       <AlertDialog open={confirmDiscardOpen} onOpenChange={setConfirmDiscardOpen}>
         <AlertDialogContent size="sm">

@@ -1,6 +1,5 @@
 // Static curation: the order in which the 7 emotion categories surface in
-// `EmotionPickerSheet`, keyed by the form's currently-selected
-// (intensity, valence) cell.
+// the sentence's emotions, keyed by its (intensity, valence) answers.
 //
 // Ported from `apps/ios/Pebbles/Features/Path/Models/EmotionCategoryOrdering.swift`
 // (PR #382). Web's `intensity` maps to iOS `sizeGroup` and `valence` to
@@ -20,10 +19,6 @@ import {
   type Intensity,
   type Valence,
 } from "./pebble-geometry"
-
-// Re-exported so existing importers (e.g. `EmotionPickerSheet`) keep their
-// `from "@/lib/config/emotion-category-ordering"` import path.
-export type { Intensity, Valence }
 
 const TABLE: Record<`${Size}.${Polarity}`, readonly string[]> = {
   // HIGHLIGHTS — pleasant first

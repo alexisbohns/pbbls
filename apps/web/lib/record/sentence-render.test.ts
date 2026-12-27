@@ -4,11 +4,12 @@ import { NextIntlClientProvider } from "next-intl"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import en from "@/lib/i18n/messages/en.json"
 import fr from "@/lib/i18n/messages/fr.json"
+import { PebbleSentenceLines } from "@/components/pebble/PebbleSentenceLines"
 import { Sentence } from "@/components/record/sentence/Sentence"
 import type { DomainRow } from "@/lib/data/useDomains"
 import type { EmotionWithPalette } from "@/lib/data/useEmotionsWithPalette"
 import { DOMAIN_GROUPS, EMOTION_FAMILIES } from "./sentence-choices"
-import { initialSentenceState, type SentenceState } from "./sentence"
+import { initialSentenceState, type SentenceQuestion, type SentenceState } from "./sentence"
 
 // Plain elements stand in for the packages that resolve the root workspace's
 // React (see lib/home/home-render.test.ts).
@@ -62,7 +63,13 @@ reset()
 afterEach(reset)
 
 type Draft = Partial<SentenceState["draft"]>
-type Over = { withPeople?: boolean; name?: string | null; error?: string | null }
+type Over = {
+  withPeople?: boolean
+  name?: string | null
+  error?: string | null
+  openedAt?: SentenceQuestion
+  faces?: React.ReactNode
+}
 
 function sentence(locale: "en" | "fr", state: Partial<Omit<SentenceState, "draft">> & { draft?: Draft }, over: Over = {}) {
   const start = initialSentenceState()
@@ -75,9 +82,25 @@ function sentence(locale: "en" | "fr", state: Partial<Omit<SentenceState, "draft
       dispatch: () => {},
       withPeople: over.withPeople ?? false,
       name: over.name === undefined ? "Le canal" : over.name,
+      faces: over.faces,
+      openedAt: over.openedAt,
       onBack: () => {},
       onClose: () => {},
       end: { label: "END", busy: false, error: over.error ?? null, onPress: () => {} },
+    }),
+  }
+  return renderToStaticMarkup(createElement(NextIntlClientProvider, intl))
+}
+
+function lines(locale: "en" | "fr", draft: Draft) {
+  const intl: ComponentProps<typeof NextIntlClientProvider> = {
+    locale,
+    messages: locale === "en" ? en : fr,
+    timeZone: "UTC",
+    children: createElement(PebbleSentenceLines, {
+      draft: { ...initialSentenceState().draft, ...draft },
+      disabled: false,
+      onOpen: () => {},
     }),
   }
   return renderToStaticMarkup(createElement(NextIntlClientProvider, intl))
@@ -168,6 +191,39 @@ describe("a question of the sentence", () => {
     named(second, "Close")
   })
 
+  it("has nothing before the question it was opened at, whatever it is", () => {
+    const opened = sentence("en", { step: "emotion", draft: answered }, { openedAt: "emotion" })
+    expect(opened).not.toContain("Previous question")
+    expect(opened).not.toContain('aria-label="Close"')
+
+    const walked = sentence("en", { step: "domain", draft: answered }, { openedAt: "emotion" })
+    expect(buttons(walked).map(text)).toContain("Previous question|I felt|calm")
+    named(walked, "Close")
+  })
+
+  it("shows the four domains of an older pebble, and takes no fifth", () => {
+    const four = ["d-work", "d-travel", "d-health", "d-weather"]
+    const markup = sentence("en", { step: "domain", draft: { ...answered, domainIds: four } })
+    expect(pressed(markup)).toHaveLength(4)
+    expect(answers(markup).filter((b) => b.includes('aria-disabled="true"'))).toHaveLength(6)
+    expect(text(heading(markup))).toContain("my work, my travels, my health, and the weather")
+  })
+
+  it("writes an answer in semibold, and the pale default in regular", () => {
+    const weight = (step: SentenceQuestion, draft: Draft) =>
+      heading(sentence("en", { step, draft })).match(/font-(normal|medium|semibold)/g)
+    for (const step of ["duration", "polarity"] as const) {
+      expect(weight(step, {})).toEqual(["font-normal"])
+      expect(weight(step, answered)).toEqual(["font-semibold"])
+    }
+  })
+
+  it("has the faces beside the name on a question, and not over a list", () => {
+    const faces = createElement("i", null, "FACES")
+    expect(sentence("en", {}, { faces }).match(/<header.*?<\/header>/)![0]).toContain("FACES")
+    expect(sentence("en", { step: "emotion", list: "emotion" }, { faces })).not.toContain("FACES")
+  })
+
   it("is headed by the moment's name, or by what the page is", () => {
     expect(text(sentence("en", {}).match(/<h1.*?<\/h1>/)![0])).toBe("Le canal")
     expect(sentence("en", {}, { name: null })).toMatch(/<h1 class="[^"]*sr-only[^"]*">Make it a pebble/)
@@ -207,6 +263,19 @@ describe("a full list", () => {
   })
 })
 
+describe("the sentence written out", () => {
+  it.each([
+    ["en", ["This moment marked|my week", "It was|positive", "I felt|calm", "It's about|my work and my travels"]],
+    ["fr", ["Ce moment a marqué|ma semaine", "de façon|positive", "J’ai ressenti|du calme", "Ça touche|mon travail et mes voyages"]],
+  ] as const)("is four buttons, one per question (%s)", (locale, words) => {
+    expect(buttons(lines(locale, answered)).map((b) => text(b).replaceAll("&#x27;", "'"))).toEqual(words)
+  })
+
+  it("keeps a button for an answer that was cleared", () => {
+    expect(text(buttons(lines("en", { ...answered, emotionId: null }))[2])).toBe("I felt…")
+  })
+})
+
 describe("the stone", () => {
   it("is nowhere before the end: no stone, no carved mark", () => {
     const draft = answered
@@ -217,6 +286,7 @@ describe("the stone", () => {
       sentence("en", { step: "domain", draft }),
       sentence("en", { step: "emotion", list: "emotion", draft }),
       sentence("en", { step: "domain", list: "domain", draft }),
+      lines("en", draft),
     ]
     for (const markup of screens) {
       expect(markup).not.toContain("STONE")

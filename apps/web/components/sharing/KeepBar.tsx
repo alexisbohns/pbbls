@@ -148,18 +148,18 @@ export function KeepBar({ controls, momentId, verb, blocked, note, busy, onPress
               {folded.ids.length > 0 ? (
                 <span className="flex -space-x-2.5">
                   {folded.ids.map((id) => (
-                    <FaceShape key={id} shape="gens" tone="lit" small stacked>
+                    <FaceShape key={id} shape="gens" tone="lit" size="line" stacked>
                       <PersonDrawing connection={people.connections.find((c) => c.id === id)} />
                     </FaceShape>
                   ))}
                   {folded.more > 0 && (
-                    <FaceShape shape="gens" tone="count" small stacked>
+                    <FaceShape shape="gens" tone="count" size="line" stacked>
                       +{folded.more}
                     </FaceShape>
                   )}
                 </span>
               ) : (
-                <FaceShape shape={AUDIENCE_SHAPES[sharing.level]} tone={sharing.level === "secret" ? "open" : "lit"} small>
+                <FaceShape shape={AUDIENCE_SHAPES[sharing.level]} tone={sharing.level === "secret" ? "open" : "lit"} size="line">
                   <LevelIcon className="size-full" />
                 </FaceShape>
               )}

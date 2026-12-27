@@ -20,6 +20,7 @@ import { closeSentence, type KeptFrom } from "@/lib/record/kept"
 import { createPendingPeopleSaver } from "@/lib/record/pending-people"
 import { initialSentenceState, SENTENCE_STEPS, sentenceReducer, type SentenceStep } from "@/lib/record/sentence"
 import { sentenceDoor } from "@/lib/record/sentence-door"
+import { PeopleFaces } from "@/components/moment/PeopleFaces"
 import { PebbleNotFound } from "@/components/pebble/PebbleNotFound"
 import { CompleteSuccessStep } from "@/components/record/complete/CompleteSuccessStep"
 import { MOMENT_SCREEN, MOMENT_SCREEN_PINNED } from "@/components/record/keep/MomentScreen"
@@ -243,13 +244,15 @@ export function SentenceFlow({ momentId, from }: SentenceFlowProps) {
     )
   }
 
+  const people = mergePeople(moment?.soul_ids ?? [], pendingSoulIds)
   return (
     <section aria-label={tComplete("aria")} className={cn(MOMENT_SCREEN, MOMENT_SCREEN_PINNED)}>
       <Sentence
         state={flow}
         dispatch={dispatch}
-        withPeople={(moment?.soul_ids.length ?? 0) > 0 || pendingSoulIds.length > 0}
+        withPeople={people.length > 0}
         name={momentDisplayName(moment?.name ?? null)}
+        faces={<PeopleFaces soulIds={people} />}
         onBack={handleBack}
         onClose={handleClose}
         end={{ label: tSentence("seeMyPebble"), busy: submitting, error: submitError, onPress: () => void handleSubmit() }}
