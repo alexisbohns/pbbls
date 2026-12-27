@@ -4,7 +4,7 @@ import Foundation
 /// What the bench found, written to `Documents/figures.json` as it goes.
 struct StoneBenchFigures: Codable {
     struct Material: Codable {
-        /// Its three pipelines, built in this launch.
+        /// Its three pipelines, built side by side in this launch: wall time.
         var pipelinesMs = 0.0
         /// Its first stone at 56 pt after that, layout included.
         var firstStoneMs = 0.0
@@ -48,6 +48,8 @@ struct StoneBenchFigures: Codable {
     var system = ""
     var scale = 0.0
     var density = 0.0
+    /// The priority the engine and the layout ran at.
+    var qos = ""
     /// Launches of the bench before this one, on this install.
     var earlierLaunches = 0
     var engineOpenMs = 0.0
@@ -60,6 +62,10 @@ struct StoneBenchFigures: Codable {
     var layoutOfDenseDrawings: [String: Double] = [:]
     /// A 56 pt stone without its layout: the passes and the copy out.
     var paintAt56: Spread?
+    /// Of those paints, the GPU's own time, and the CPU's (textures, encoding, copy).
+    /// What is left of a paint is waiting for the GPU to take the work and give it back.
+    var gpuAt56: Spread?
+    var cpuAt56: Spread?
     var twelveStonesMs = 0.0
     var memoryMB = Memory()
     var goldenPictures = 0

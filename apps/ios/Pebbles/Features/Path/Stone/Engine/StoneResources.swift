@@ -1,6 +1,7 @@
 import Accelerate
 import Foundation
 import Metal
+import os
 
 /// What the painter keeps from one stone to the next: pipelines until it goes,
 /// the outlines' textures (nine at most) and the last drawings.
@@ -36,26 +37,65 @@ final class StoneResources {
         self.library = library
     }
 
-    func pipeline(_ function: String, _ formats: [MTLPixelFormat]) throws -> MTLRenderPipelineState {
-        let key = function + formats.map { " \($0.rawValue)" }.joined()
-        if let built = pipelines[key] { return built }
-        let clock = ContinuousClock()
-        let start = clock.now
+    /// One pipeline: a fragment function and the formats it writes.
+    struct Request {
+        let function: String
+        let formats: [MTLPixelFormat]
+
+        init(_ function: String, _ formats: [MTLPixelFormat]) {
+            self.function = function
+            self.formats = formats
+        }
+
+        var key: String { function + formats.map { " \($0.rawValue)" }.joined() }
+    }
+
+    /// The pipelines asked for, in their order. Those not yet built are compiled side
+    /// by side, and the caller's queue waits for them: Metal answers on threads of its
+    /// own, so the wait cannot lock.
+    func pipelines(_ wanted: [Request]) throws -> [MTLRenderPipelineState] {
+        let missing = try wanted.filter { pipelines[$0.key] == nil }.map { ($0, try descriptor($0)) }
+        if !missing.isEmpty { try build(missing) }
+        return wanted.compactMap { pipelines[$0.key] }
+    }
+
+    private func descriptor(_ request: Request) throws -> MTLRenderPipelineDescriptor {
         let descriptor = MTLRenderPipelineDescriptor()
         descriptor.vertexFunction = library.makeFunction(name: "stone_vertex")
-        guard let fragment = library.makeFunction(name: function) else {
-            throw StoneEngineError.gpu("stones: no shader \(function)")
+        guard let fragment = library.makeFunction(name: request.function) else {
+            throw StoneEngineError.gpu("stones: no shader \(request.function)")
         }
         descriptor.fragmentFunction = fragment
-        for (index, format) in formats.enumerated() { descriptor.colorAttachments[index].pixelFormat = format }
-        do {
-            let built = try device.makeRenderPipelineState(descriptor: descriptor)
-            pipelines[key] = built
-            buildTime += clock.now - start
-            return built
-        } catch {
-            throw StoneEngineError.gpu("stones: \(function): \(error.localizedDescription)")
+        for (index, format) in request.formats.enumerated() { descriptor.colorAttachments[index].pixelFormat = format }
+        return descriptor
+    }
+
+    /// Keeps every pipeline that was built, then throws the first refusal in the order asked.
+    private func build(_ missing: [(Request, MTLRenderPipelineDescriptor)]) throws {
+        let clock = ContinuousClock()
+        let start = clock.now
+        let group = DispatchGroup()
+        let answers = OSAllocatedUnfairLock(uncheckedState: [String: (MTLRenderPipelineState?, Error?)]())
+        for (request, descriptor) in missing {
+            group.enter()
+            let key = request.key
+            device.makeRenderPipelineState(descriptor: descriptor) { built, error in
+                answers.withLockUnchecked { $0[key] = (built, error) }
+                group.leave()
+            }
         }
+        group.wait()
+        buildTime += clock.now - start
+        var refusal: StoneEngineError?
+        for (request, _) in missing {
+            let (built, error) = answers.withLockUnchecked { $0[request.key] } ?? (nil, nil)
+            if let built {
+                pipelines[request.key] = built
+            } else if refusal == nil {
+                refusal = .gpu("stones: \(request.function): \(error?.localizedDescription ?? "no pipeline")")
+            }
+        }
+        if let refusal { throw refusal }
     }
 
     /// A render target that shaders read back; `shared` only for what the CPU reads or writes.

@@ -10,6 +10,10 @@ struct StonePaintTimings: Sendable {
     var pipelines: Duration = .zero
     /// The passes on the GPU and the copy of the picture out.
     var drawing: Duration = .zero
+    /// Of `drawing`, the time the GPU itself was at work.
+    var gpu: Duration = .zero
+    /// Of `drawing`, what was not spent waiting for the GPU: textures, encoding, the copy.
+    var cpu: Duration = .zero
 }
 
 /// Draws new stones, one at a time, off the main thread.
@@ -38,9 +42,9 @@ final class StoneEngine: @unchecked Sendable {
     }
 
     /// Throws `.unavailable` without Metal or without the resources in `bundle`.
-    static func open(bundle: Bundle = .main) async throws -> StoneEngine {
+    static func open(bundle: Bundle = .main, qos: DispatchQoS = .utility) async throws -> StoneEngine {
         // Each block drains its own pool, so a stone's textures and a closed core go at once.
-        let queue = DispatchQueue(label: "app.pbbls.stones", qos: .utility, autoreleaseFrequency: .workItem)
+        let queue = DispatchQueue(label: "app.pbbls.stones", qos: qos, autoreleaseFrequency: .workItem)
         return try await withCheckedThrowingContinuation { continuation in
             queue.async {
                 continuation.resume(with: Result {

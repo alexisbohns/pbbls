@@ -15,11 +15,12 @@ final class StoneBench {
     private var figures = StoneBenchFigures()
     private var inputs = StoneBenchInputs()
     private let density: Double
+    private let qos: DispatchQoS
     private let progress: @Sendable (String) -> Void
     private let figuresURL = documents.appendingPathComponent("figures.json")
 
     init(
-        token: String, device: String, system: String, scale: Double,
+        token: String, device: String, system: String, scale: Double, qos: String,
         progress: @escaping @Sendable (String) -> Void
     ) {
         figures.run = token
@@ -28,6 +29,8 @@ final class StoneBench {
         figures.scale = scale
         density = min(scale, 3)
         figures.density = density
+        self.qos = qos == "userInitiated" ? .userInitiated : .utility
+        figures.qos = qos == "userInitiated" ? qos : "utility"
         self.progress = progress
     }
 
@@ -55,7 +58,7 @@ final class StoneBench {
     private func measureEngine() async {
         do {
             let start = clock.now
-            let engine = try await StoneEngine.open()
+            let engine = try await StoneEngine.open(qos: qos)
             figures.engineOpenMs = milliseconds(since: start)
             defer { engine.close() }
             figures.memoryMB.peakNineAt56 = await StoneBenchMemory.peak { await firstStones(engine) }
@@ -104,17 +107,24 @@ final class StoneBench {
 
     private func paintAt56(_ engine: StoneEngine) async {
         var samples: [(name: String, ms: Double)] = []
+        var gpu: [(name: String, ms: Double)] = []
+        var cpu: [(name: String, ms: Double)] = []
         for index in 0..<36 {
             let stone = inputs.fresh(index, displayed: 56)
             do {
                 let painted = try await engine.paintMeasured(job(stone))
                 let material = try await engine.material(stone)
-                samples.append(("\(material) \(index)", milliseconds(painted.timings.drawing)))
+                let name = "\(material) \(index)"
+                samples.append((name, milliseconds(painted.timings.drawing)))
+                gpu.append((name, milliseconds(painted.timings.gpu)))
+                cpu.append((name, milliseconds(painted.timings.cpu)))
             } catch {
                 note("56 pt \(index)", error)
             }
         }
         figures.paintAt56 = StoneBenchFigures.Spread(samples)
+        figures.gpuAt56 = StoneBenchFigures.Spread(gpu)
+        figures.cpuAt56 = StoneBenchFigures.Spread(cpu)
     }
 
     /// A list's worth, as a screen would ask for it.
@@ -138,9 +148,10 @@ final class StoneBench {
     /// Scripts of their own, at the engine's priority, with nothing cached for what they time.
     private func measureLayout() async {
         let inputs = inputs
+        let qos = qos
         guard !inputs.signs.isEmpty else { return }
         let found: Result<StoneBenchLayout, Error> = await withCheckedContinuation { done in
-            DispatchQueue(label: "app.pbbls.stones.bench.layout", qos: .utility).async {
+            DispatchQueue(label: "app.pbbls.stones.bench.layout", qos: qos).async {
                 done.resume(returning: Result { try StoneBenchLayout.measure(inputs) })
             }
         }
@@ -166,7 +177,7 @@ final class StoneBench {
         do {
             try? FileManager.default.removeItem(at: folder)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let engine = try await StoneEngine.open()
+            let engine = try await StoneEngine.open(qos: qos)
             defer { engine.close() }
             for golden in inputs.golden {
                 do {

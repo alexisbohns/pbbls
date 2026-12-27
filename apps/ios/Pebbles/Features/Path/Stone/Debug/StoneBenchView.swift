@@ -6,7 +6,8 @@ import UIKit
 /// sizes screens use, light and dark, and the measures of the phone gate. A
 /// small app outside the repo compiles it with the engine alone, so it uses no
 /// design token. `--run` starts the measures, `--background` the loop that
-/// records what iOS answers off the screen. Verbatim text throughout.
+/// records what iOS answers off the screen. `--qos utility|userInitiated` sets the
+/// priority the measures run at, the engine's default without it. Verbatim text throughout.
 ///
 /// Figures taken after the gallery are warm (pipelines, fields, memory): the
 /// gate reads those of a launch with `--run`.
@@ -18,12 +19,15 @@ struct StoneBenchView: View {
     /// The gallery's engine, held here so that a measure can close it and wait.
     @State private var gallery: StoneEngine?
     private let token: String
+    private let qos: String
 
     init() {
         let arguments = ProcessInfo.processInfo.arguments
         let run = arguments.firstIndex(of: "--run")
         let background = arguments.firstIndex(of: "--background")
+        let priority = arguments.firstIndex(of: "--qos")
         token = (run ?? background).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil } ?? ""
+        qos = priority.flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil } ?? "utility"
         _mode = State(initialValue: run != nil ? .measuring : background != nil ? .background : .gallery)
     }
 
@@ -65,7 +69,7 @@ struct StoneBenchView: View {
         let (lines, progress) = AsyncStream<String>.makeStream()
         let bench = StoneBench(
             token: token, device: Self.machine, system: UIDevice.current.systemVersion,
-            scale: Double(UITraitCollection.current.displayScale)
+            scale: Double(UITraitCollection.current.displayScale), qos: qos
         ) { progress.yield($0) }
         // Off the main actor: the measures must not wait for the screen.
         let run = Task.detached {

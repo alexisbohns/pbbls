@@ -31,7 +31,8 @@ struct StoneBenchLayout {
         var bench = StoneBenchLayout(script: try StoneScript(bundle: .main))
         bench.signs = signs
         // The golden stones' own ids: a layout's search starts from the seed.
-        for golden in inputs.golden where ["hatched", "scribble"].contains(golden.sign ?? "") {
+        // The dense drawings are told by the length of their paths: a domain's sign stays under half of this.
+        for golden in inputs.golden where (golden.inputs.strokes?.reduce(0) { $0 + $1.d.count } ?? 0) > 8_500 {
             try bench.timeDense(golden.sign ?? "", golden.row, golden.inputs)
         }
         if let endless = inputs.endless { try bench.timeDense("endless", endless.row, endless.inputs) }

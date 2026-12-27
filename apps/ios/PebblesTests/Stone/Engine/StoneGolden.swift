@@ -61,8 +61,9 @@ enum StoneGolden {
         "night-opal": 16, "mended-basalt": 19, "labradorite": 22, "hot-crack": 25
     ]
 
-    /// The golden inputs of a material, shown at another size.
-    static func inputs(of material: String, displayed: Int = 96, strokes: [GlyphStroke]? = nil,
+    /// The golden inputs of a material, shown small unless the size is the point: the
+    /// graphics of a CI runner are slow.
+    static func inputs(of material: String, displayed: Int = 44, strokes: [GlyphStroke]? = nil,
                        keepSign: Bool = true) throws -> StoneInputs {
         let stones = try stones()
         guard let row = materialRows[material] else { throw CocoaError(.keyValueValidation) }

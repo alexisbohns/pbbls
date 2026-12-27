@@ -40,6 +40,10 @@ private struct Pixels {
 @Suite("Stone engine", .enabled(if: hasMetal))
 struct StoneEngineTests {
 
+    /// One engine for the tests that only draw, so that each material's pipelines are
+    /// built once. A test about the engine's own life opens its own.
+    private static let drawer = Task { try await StoneEngine.open() }
+
     private static let materials = Array(StoneGolden.materialRows.keys).sorted()
 
     private func job(_ inputs: StoneInputs, night: Bool = false) -> StoneJob {
@@ -48,8 +52,7 @@ struct StoneEngineTests {
 
     @Test("paints a stone", arguments: materials)
     func paintsAStone(material: String) async throws {
-        let engine = try await StoneEngine.open()
-        defer { engine.close() }
+        let engine = try await Self.drawer.value
         let inputs = try StoneGolden.inputs(of: material)
         #expect(try await engine.material(inputs) == material)
         try await engine.prepare(material: material)
@@ -57,8 +60,8 @@ struct StoneEngineTests {
         #expect(image.alphaInfo == .premultipliedLast)
         #expect(image.colorSpace?.name == CGColorSpace.sRGB)
         let pixels = try Pixels(image)
-        #expect(pixels.side == 432) // 1.5 × 96 points × 3
-        #expect(pixels[216, 216].a == 255)
+        #expect(pixels.side == 198) // 1.5 × 44 points × 3
+        #expect(pixels[99, 99].a == 255)
         #expect(pixels[0, 0].a == 0)
         // Premultiplied: no colour above its alpha, so no bright fringe.
         let over = stride(from: 0, to: pixels.bytes.count, by: 4).filter { at in
@@ -70,8 +73,7 @@ struct StoneEngineTests {
     /// The opaque pixels are about the cells inside the outline's field, and not the field flipped.
     @Test("the stone stands the right way up", arguments: materials)
     func upright(material: String) async throws {
-        let engine = try await StoneEngine.open()
-        defer { engine.close() }
+        let engine = try await Self.drawer.value
         let inputs = try StoneGolden.inputs(of: material)
         let pixels = try Pixels(try await engine.paint(job(inputs)))
         let script = try StoneScript(bundle: .main)
@@ -127,8 +129,7 @@ struct StoneEngineTests {
 
     @Test("day and night differ")
     func dayAndNight() async throws {
-        let engine = try await StoneEngine.open()
-        defer { engine.close() }
+        let engine = try await Self.drawer.value
         let inputs = try StoneGolden.inputs(of: "onyx")
         let day = try Pixels(try await engine.paint(job(inputs)))
         let night = try Pixels(try await engine.paint(job(inputs, night: true)))
@@ -189,7 +190,7 @@ struct StoneEngineTests {
         let after = Task { try await engine.paint(asked) }
         await engine.waitForAsks(2)
         release.signal()
-        #expect(try await before.value.width == 432)
+        #expect(try await before.value.width == 198)
         await #expect(throws: StoneEngineError.self) { try await after.value }
     }
 
@@ -223,8 +224,7 @@ struct StoneEngineTests {
 
     @Test("the colours are the web's", arguments: materials)
     func colours(material: String) async throws {
-        let engine = try await StoneEngine.open()
-        defer { engine.close() }
+        let engine = try await Self.drawer.value
         let row = try #require(StoneGolden.materialRows[material])
         let stone = try StoneGolden.stones()[row]
         let image = try await engine.paint(StoneJob(inputs: stone.inputs, density: 2, night: stone.night))
@@ -283,13 +283,36 @@ struct StoneEngineTests {
 
     @Test("the engine tells what a painting cost")
     func measured() async throws {
-        let engine = try await StoneEngine.open()
+        let engine = try await StoneEngine.open(qos: .userInitiated)
         defer { engine.close() }
         let asked = job(try StoneGolden.inputs(of: "malachite"))
         let first = try await engine.paintMeasured(asked).timings
         let second = try await engine.paintMeasured(asked).timings
         #expect(first.layout > .zero && first.drawing > .zero && first.pipelines > .zero)
         #expect(second.pipelines == .zero)
+        // The GPU's own time and the CPU's, both parts of the drawing.
+        #expect(second.gpu > .zero && second.cpu > .zero)
+        #expect(second.gpu < second.drawing && second.cpu < second.drawing)
+    }
+
+    @Test("pipelines asked for together are each built once, and one that is missing fails them all")
+    func pipelinesSideBySide() throws {
+        let resources = try StoneResources(bundle: .main)
+        let wanted: [StoneResources.Request] = [
+            .init("onyx_bake", [.rgba16Float, .rgba16Float]), .init("onyx_bake", [.rg16Float])
+        ]
+        let built = try resources.pipelines(wanted)
+        #expect(built.count == 2 && built[0] !== built[1])
+        let spent = resources.buildTime
+        #expect(spent > .zero)
+        let again = try resources.pipelines(wanted)
+        #expect(zip(built, again).allSatisfy { $0 === $1 })
+        #expect(resources.buildTime == spent)
+        #expect(throws: StoneEngineError.self) {
+            try resources.pipelines([.init("onyx_light", [.rgba8Unorm]), .init("amber_light", [.rgba8Unorm])])
+        }
+        // A format the shader cannot write into is the driver's refusal, not a crash.
+        #expect(throws: StoneEngineError.self) { try resources.pipelines([.init("onyx_light", [.r32Uint])]) }
     }
 
     @Test("the background's refusal is told apart from other failures of the graphics")
