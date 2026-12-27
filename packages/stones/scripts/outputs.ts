@@ -9,6 +9,7 @@ import { createHash } from "node:crypto"
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { androidOutputs } from "./android-outputs"
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url))
 const REPO = join(PACKAGE, "../..")
@@ -21,14 +22,20 @@ const APART = /(^version|^index|^reveal|\.test)\.ts$|(^|\/)reveals?\//
  * changes. A comment changes it too: a few pictures drawn again for nothing, but
  * never an old one kept by mistake.
  */
-function versionFile(): Buffer {
+function engineVersion(): string {
   const hash = createHash("sha256")
   const source = join(PACKAGE, "src")
   const files = readdirSync(source, { recursive: true, encoding: "utf8" }).map((file) => file.replaceAll("\\", "/"))
   for (const file of files.filter((name) => name.endsWith(".ts") && !APART.test(name)).sort()) hash.update(`${file}\n`).update(readFileSync(join(source, file)))
   hash.update(readFileSync(join(PACKAGE, "fields/fields-v2.bin")))
+  return hash.digest("hex").slice(0, 12)
+}
+
+const version = engineVersion()
+
+function versionFile(): Buffer {
   return Buffer.from(
-    `// Written by \`npm run generate --workspace=@pbbls/stones\`. Never edit it.\n/** Changes with everything a stone is drawn from. */\nexport const ENGINE_VERSION = "${hash.digest("hex").slice(0, 12)}"\n`,
+    `// Written by \`npm run generate --workspace=@pbbls/stones\`. Never edit it.\n/** Changes with everything a stone is drawn from. */\nexport const ENGINE_VERSION = "${version}"\n`,
   )
 }
 
@@ -36,6 +43,7 @@ function versionFile(): Buffer {
 const outputs: ReadonlyArray<readonly [string, () => Buffer]> = [
   ["apps/web/public/lit-stones/fields-v2.bin", () => readFileSync(join(PACKAGE, "fields/fields-v2.bin"))],
   ["packages/stones/src/version.ts", versionFile],
+  ...androidOutputs(version),
 ]
 
 const read = (path: string): Buffer | null => {
