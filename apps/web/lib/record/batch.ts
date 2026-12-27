@@ -82,7 +82,8 @@ type PhotoReader = {
 
 /**
  * One file after another, never two decoded at once: a phone would run out of
- * memory. The dates come first, as they are quick and put the board in order.
+ * memory. The dates come first, as they are quick and put the board in order;
+ * the previews follow that order.
  */
 export async function readPhotos(items: readonly BatchItem[], reader: PhotoReader): Promise<void> {
   const read = async <T>(what: string, get: () => Promise<T>): Promise<T | null> => {
@@ -100,7 +101,7 @@ export async function readPhotos(items: readonly BatchItem[], reader: PhotoReade
     if (reader.stopped()) return
   }
   reader.onDates(dates)
-  for (const { snapId, file } of items) {
+  for (const { snapId, file } of dateBatch(items, dates)) {
     await reader.idle()
     if (reader.stopped()) return
     const preview = await read("preview", () => reader.previewOf(file))

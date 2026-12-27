@@ -94,6 +94,19 @@ describe("reading the photos", () => {
     expect(most).toBe(1)
   })
 
+  it("draws the previews in the board's order, oldest first", async () => {
+    const drawn: string[] = []
+    await readPhotos(items(3), {
+      dateOf: async (file) => new Date(`2026-12-${{ p0: 23, p1: 20, p2: 21 }[file.name]}T10:00:00Z`),
+      previewOf: async (file) => (drawn.push(file.name), new Blob()),
+      onDates: () => {},
+      onPreview: () => {},
+      idle: async () => {},
+      stopped: () => false,
+    })
+    expect(drawn).toEqual(["p1", "p2", "p0"])
+  })
+
   it("goes on past a photo it cannot read", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {})
     const list = items(2)

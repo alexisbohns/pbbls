@@ -55,9 +55,11 @@ export function BatchNaming({ item, at, count, preview, draft, onEdit, onNext, o
   /** Over a keyboard, only what is being typed stays: the name, or the words. */
   const folded = open ? (inWords ? "words" : "name") : null
 
-  // Another photo starts at the top.
+  // Another photo starts at the top, unless its words are typed next: over a
+  // small screen's keyboard, they are lower than that.
   const bodyRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
+    if (document.activeElement instanceof HTMLTextAreaElement) return
     if (bodyRef.current) bodyRef.current.scrollTop = 0
   }, [at])
 
@@ -124,7 +126,7 @@ export function BatchNaming({ item, at, count, preview, draft, onEdit, onNext, o
                   folded === "name"
                     ? "h-[clamp(4rem,calc(100dvh-var(--keyboard)-19rem-var(--safe-area-top)),11.375rem)]"
                     : folded === "words"
-                      ? "h-20"
+                      ? "h-16"
                       : "h-[clamp(7.5rem,calc(100dvh-34rem-var(--safe-area-top)-var(--safe-area-bottom)),11.875rem)]",
                 )}
               >
