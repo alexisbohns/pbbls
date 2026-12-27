@@ -10,6 +10,7 @@ import { useTellNotShared } from "@/lib/hooks/useTellNotShared"
 import { singleFlight } from "@/lib/record/single-flight"
 import { showFailureOf } from "@/lib/sharing/show-failure"
 import type { Moment } from "@/lib/types"
+import { isDialogOpen } from "@/lib/utils/open-dialog"
 
 /**
  * The moment page's answers to "Show this moment to Tom too?": a failure stays
@@ -23,7 +24,8 @@ export function useShowTo(moment: Moment, proposals: ShowProposals, onSheet: (co
   const tellNotShared = useTellNotShared()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<{ soulId: string; message: string } | null>(null)
-  const lostAnswer = useRef(false)
+  /** The people whose answer was lost: for them alone, "nothing changed" would be a guess. */
+  const lostAnswers = useRef(new Set<string>())
   // Two presses in the same tick come before the button locks: one runs.
   const [once] = useState(() => singleFlight((job: () => Promise<void>) => job()))
 
@@ -40,11 +42,14 @@ export function useShowTo(moment: Moment, proposals: ShowProposals, onSheet: (co
   const show = () =>
     void once(async () => {
       if (!next) return
+      const asked = `${moment.id} ${next.soulId}`
       setBusy(true)
       setFailed(null)
       try {
         const outcome = await showMomentTo(moment.id, next.connection.id, connections)
-        if (outcome === "shared" || outcome === "seen") lostAnswer.current = false
+        if (outcome === "shared" || outcome === "seen") lostAnswers.current.delete(asked)
+        // Never over another sheet: nothing was sent, so the line stays for another press.
+        if (outcome === "sheet" && mounted.current && isDialogOpen()) return
         settle(next.soulId)
         if (outcome === "notConnected") toast(t("someoneGone"))
         if (outcome !== "sheet") return
@@ -58,8 +63,8 @@ export function useShowTo(moment: Moment, proposals: ShowProposals, onSheet: (co
           toast.error(t("someoneGone"))
           return
         }
-        const failure = showFailureOf(err, lostAnswer.current)
-        lostAnswer.current = "sharing" in failure && failure.sharing === "keptUnchecked"
+        const failure = showFailureOf(err, lostAnswers.current.has(asked))
+        if ("sharing" in failure && failure.sharing === "keptUnchecked") lostAnswers.current.add(asked)
         const message = "sharing" in failure ? t(failure.sharing) : tErrors(failure.error)
         setFailed({ soulId: next.soulId, message })
         if (!mounted.current) toast.error(message)

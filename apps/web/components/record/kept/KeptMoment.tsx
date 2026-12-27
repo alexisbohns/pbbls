@@ -40,9 +40,11 @@ import {
   type RetryOutcome,
 } from "@/lib/record/pending-share"
 import { sentenceDoor } from "@/lib/record/sentence-door"
+import { sharingTurn } from "@/lib/record/sharing-turn"
 import { singleFlight } from "@/lib/record/single-flight"
 import { faceNames } from "@/lib/sharing/faces"
 import { cn } from "@/lib/utils"
+import { isDialogOpen } from "@/lib/utils/open-dialog"
 import type { Connection, Moment } from "@/lib/types"
 
 type KeptMomentProps = {
@@ -116,10 +118,13 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
   const [sharingBy, setSharingBy] = useState<"retry" | "show" | "line" | null>(null)
   const [savingAgain, setSavingAgain] = useState(false)
   const [leaving, setLeaving] = useState(false)
+  /** Any way out was taken, and its route change may already be sent. */
+  const leavingRef = useRef(false)
   /** Counts the presses a failure answered: each brings the failure into view. */
   const [refused, setRefused] = useState(0)
   // Two presses in the same tick come before the buttons lock: one runs.
   const [shareOnce] = useState(() => singleFlight((job: () => Promise<void>) => job()))
+  const [turn] = useState(sharingTurn)
   const [moveOnce] = useState(() => singleFlight((job: () => Promise<void>) => job()))
 
   /** Held while the page is on its way out, so that a second press adds nothing. */
@@ -133,6 +138,7 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
     const onPageShow = (event: PageTransitionEvent) => {
       if (!event.persisted) return
       releaseRef.current?.()
+      leavingRef.current = false
       setLeaving(false)
     }
     window.addEventListener("pageshow", onPageShow)
@@ -168,25 +174,34 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
     { adds, onSent }: { adds?: PendingShare["adds"]; onSent?: () => void } = {},
   ) =>
     void shareOnce(async () => {
+      if (!turn.take("share")) return
       setSharingBy(by)
       leaveTextField()
       const outcome = await shareAfterSaving(fields.flush, send)
       if (outcome.kind === "unsaved") {
         if (!mountedRef.current && !goneRef.current) tellNotShared(unsentFailure(momentId), adds?.name)
+        turn.release("share")
         setSharingBy(null)
         setRefused((n) => n + 1)
         return
       }
-      onSent?.()
+      const left = !mountedRef.current || leavingRef.current
+      // Never over another sheet: nothing was sent, so what asked stays for another press.
+      const inTheWay = outcome.kind === "sheet" && !left && isDialogOpen()
+      if (inTheWay && by === "retry" && pending) pendingShares.set(momentId, pending)
+      if (!inTheWay) onSent?.()
       if ((outcome.kind === "shared" && outcome.fewer) || outcome.kind === "notConnected") toast(tSharing("someoneGone"))
       if (outcome.kind === "onlyMe") toast(tSharing("staysWithYou"))
       if (outcome.kind === "gone") leaveGone()
-      if (!mountedRef.current) {
+      if (left) {
         if (outcome.kind === "failed") tellNotShared(outcome.failure, adds?.name)
         if (outcome.kind === "sheet") tellNotShared("refused", adds?.name)
-        return
+      } else if (outcome.kind === "sheet" && !inTheWay) {
+        turn.pass("sheet")
+        openSharing(adds?.connectionId)
       }
-      if (outcome.kind === "sheet") openSharing(adds?.connectionId)
+      turn.release("share")
+      if (!mountedRef.current) return
       if (outcome.kind === "failed") {
         // The people read again drop the one who is gone.
         if (outcome.personGone) {
@@ -239,32 +254,48 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
   }
 
   /** Every way on: what was typed is saved first, or the page stays. */
-  const afterSaving = (move: () => void | Promise<void>, isDone = false) =>
-    void moveOnce(async () => {
-      setLeaving(isDone)
+  const afterSaving = (move: () => void | Promise<void>, out?: "done" | "complete") =>
+    moveOnce(async () => {
+      leavingRef.current = out !== undefined
+      setLeaving(out === "done")
       leaveTextField()
       const saved = await fields.flush()
       // Left meanwhile: they are not pulled back.
       if (!mountedRef.current) return
       if (saved) return move()
+      leavingRef.current = false
       setLeaving(false)
       setRefused((n) => n + 1)
     })
 
+  const askSharing = async () => {
+    if (!turn.take("sheet")) return
+    let opened = false
+    await afterSaving(() => {
+      opened = true
+      openSharing()
+    })
+    if (!opened) turn.release("sheet")
+  }
+
   const done = () =>
-    afterSaving(() => {
+    void afterSaving(() => {
       router.replace(doneHref(momentId, from))
       return hold()
-    }, true)
+    }, "done")
 
   const pick = (door: KeptDoor) =>
-    afterSaving(() => {
-      if (door === "people") return setPeopleOpen(true)
+    void afterSaving(() => {
+      if (door === "people") {
+        // The sharing sheet may have opened during the save.
+        if (turn.holder() !== "sheet") setPeopleOpen(true)
+        return
+      }
       sentenceDoor.open(momentId)
       router.push(completeHref(momentId, from))
       // A second entry would be one too many to go back over.
       return hold()
-    })
+    }, door === "people" ? undefined : "complete")
 
   // Retry goes with its notice: the row in its place takes the focus, or the heading.
   const sharingRef = useRef<HTMLDivElement>(null)
@@ -297,11 +328,7 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
   const shareNotice = words && <KeptNotice words={words} retrying={sharingBy !== null} onRetry={retryShare} />
   const sharingRow = moment.sharing && (
     <div ref={sharingRef}>
-      <SharingRow
-        sharing={moment.sharing}
-        // Two choices sent at once could land in either order.
-        onOpen={() => sharingBy !== "line" && afterSaving(() => openSharing())}
-      />
+      <SharingRow sharing={moment.sharing} onOpen={() => void askSharing()} />
     </div>
   )
   const peopleAndDoors = (
@@ -341,7 +368,10 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
       <SharingSheet
         moment={moment}
         open={sharingOpen}
-        onOpenChange={setSharingOpen}
+        onOpenChange={(open) => {
+          if (!open) turn.release("sheet")
+          setSharingOpen(open)
+        }}
         initialPick={sharingPick}
         // The line that opened it is gone.
         finalFocus={() => (sharingPick && sharingRef.current?.querySelector("button")) || true}
