@@ -31,6 +31,20 @@ export type CompletePebblePayload = {
 }
 
 /**
+ * What the sentence holds (re-exported by `lib/record/sentence.ts`). Null is a
+ * question not answered. `domainIds` keeps the order picked, three at most,
+ * though an untouched legacy pebble may carry more.
+ */
+export type SentenceDraft = {
+  intensity: Intensity | null
+  positiveness: Positiveness | null
+  emotionId: string | null
+  domainIds: string[]
+  collectionIds: string[]
+  pendingSoulIds: string[]
+}
+
+/**
  * What the Complete flow holds (Part 2 re-exports it from
  * `lib/record/complete.ts`). `domainIds` and `collectionIds` are arrays only so
  * Edit pebble can carry an untouched legacy multi-set back; Complete holds at
@@ -46,6 +60,18 @@ export type CompleteDraft = {
   domainIds: string[]
   pendingSoulIds: string[]
   collectionIds: string[]
+}
+
+/** Until the sentence replaces the Complete flow: an unconfirmed valence is no answer. */
+export function sentenceDraftOf(draft: CompleteDraft): SentenceDraft {
+  return {
+    intensity: draft.valenceConfirmed ? draft.intensity : null,
+    positiveness: draft.valenceConfirmed ? draft.positiveness : null,
+    emotionId: draft.emotionId,
+    domainIds: draft.domainIds,
+    collectionIds: draft.collectionIds,
+    pendingSoulIds: draft.pendingSoulIds,
+  }
 }
 
 function snapPayload(snap: PebbleSnap, sortOrder: number): SnapPayload {
@@ -92,9 +118,10 @@ export function editMomentSavePayload(
   }
 }
 
-/** Null unless the draft is complete. Every key is always sent (R13); never the people (#1871). */
-export function completePebblePayload(momentId: string, draft: CompleteDraft): CompletePebblePayload | null {
-  if (!draft.valenceConfirmed || draft.emotionId === null || draft.domainIds.length === 0) return null
+/** Null unless the four answers are there. Every key is always sent (R13); never the people (#1871). */
+export function completePebblePayload(momentId: string, draft: SentenceDraft): CompletePebblePayload | null {
+  if (draft.intensity === null || draft.positiveness === null) return null
+  if (draft.emotionId === null || draft.domainIds.length === 0) return null
   return {
     moment_id: momentId.toLowerCase(),
     emotion_id: draft.emotionId.toLowerCase(),

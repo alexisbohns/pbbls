@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Moment, MomentPebble, PebbleSnap } from "@/lib/types"
-import { completePebblePayload } from "./moment-payloads"
+import { completePebblePayload, sentenceDraftOf } from "./moment-payloads"
 import { momentSharing } from "./moment-sharing"
 import {
   canSaveEnrich,
@@ -157,7 +157,7 @@ describe("Edit pebble (PD-W11)", () => {
     const original = enrichDraftFrom(LEGACY_PEBBLE)
     const draft = { ...original, intensity: 1 as const }
     expect(canSaveEnrich(original, draft)).toBe(true)
-    const payload = completePebblePayload("DAA2A992-16D1-459A-90D0-E3D42FB863A9", draft)
+    const payload = completePebblePayload("DAA2A992-16D1-459A-90D0-E3D42FB863A9", sentenceDraftOf(draft))
     expect(payload?.domain_ids).toEqual([DOMAIN_1, DOMAIN_2])
     expect(payload?.collection_ids).toEqual([COLL_1, COLL_2])
   })
@@ -165,7 +165,7 @@ describe("Edit pebble (PD-W11)", () => {
   it("collapses a touched field to one", () => {
     const original = enrichDraftFrom(LEGACY_PEBBLE)
     const draft = { ...original, domainIds: singleSelect(original.domainIds, DOMAIN_2, false) }
-    expect(completePebblePayload("daa2a992-16d1-459a-90d0-e3d42fb863a9", draft)?.domain_ids).toEqual([DOMAIN_2])
+    expect(completePebblePayload("daa2a992-16d1-459a-90d0-e3d42fb863a9", sentenceDraftOf(draft))?.domain_ids).toEqual([DOMAIN_2])
   })
 
   it("is not dirty when untouched, and leaves the people to the moment", () => {

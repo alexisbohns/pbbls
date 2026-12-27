@@ -1404,6 +1404,95 @@
         "large": "DE MON MOIS"
       }
     },
+    "sentence": {
+      "stem": {
+        "duration": "Ce moment a marqué",
+        "polarity": "de façon",
+        "emotion": "J’ai ressenti",
+        "domain": "Ça touche"
+      },
+      "stemOpen": {
+        "emotion": "J’ai ressenti…",
+        "domain": "Ça touche…"
+      },
+      "hint": "jusqu’à trois",
+      "duration": {
+        "1": "ma journée",
+        "2": "ma semaine",
+        "3": "mon mois"
+      },
+      "polarity": {
+        "-1": "négative",
+        "0": "neutre",
+        "1": "positive"
+      },
+      "emotion": {
+        "joyful": "de la joie",
+        "happy": "du bonheur",
+        "amused": "de l’amusement",
+        "amazed": "de l’émerveillement",
+        "excited": "de l’excitation",
+        "passionate": "de la passion",
+        "proud": "de la fierté",
+        "confident": "de la confiance",
+        "brave": "du courage",
+        "grateful": "de la gratitude",
+        "calm": "du calme",
+        "peaceful": "de la sérénité",
+        "surprised": "de la surprise",
+        "hopeful": "de l’espoir",
+        "relieved": "du soulagement",
+        "satisfied": "de la satisfaction",
+        "content": "du contentement",
+        "worried": "de l’inquiétude",
+        "scared": "de la peur",
+        "stressed": "du stress",
+        "anxious": "de l’anxiété",
+        "overwhelmed": "de l’accablement",
+        "angry": "de la colère",
+        "frustrated": "de la frustration",
+        "annoyed": "de l’agacement",
+        "irritated": "de l’irritation",
+        "jealous": "de la jalousie",
+        "disgusted": "du dégoût",
+        "ashamed": "de la honte",
+        "guilty": "de la culpabilité",
+        "embarrassed": "de l’embarras",
+        "indifferent": "de l’indifférence",
+        "sad": "de la tristesse",
+        "lonely": "de la solitude",
+        "disappointed": "de la déception",
+        "discouraged": "du découragement",
+        "drained": "de l’épuisement",
+        "hopeless": "du désespoir"
+      },
+      "group": {
+        "people": "Mes proches",
+        "me": "Moi",
+        "days": "Mes journées",
+        "world": "Le monde"
+      },
+      "domain": {
+        "friends": "mes amis",
+        "family": "ma famille",
+        "partner": "ma moitié",
+        "dating": "mes rencontres",
+        "community": "ma communauté",
+        "health": "ma santé",
+        "selfcare": "mon bien-être",
+        "fitness": "le sport",
+        "identity": "mon identité",
+        "spirituality": "ma spiritualité",
+        "work": "mon travail",
+        "hobbies": "mes passions",
+        "education": "mon éducation",
+        "tasks": "mes tâches",
+        "money": "mes finances",
+        "travel": "mes voyages",
+        "weather": "la météo",
+        "currentevents": "l’actualité"
+      }
+    },
     "date": {
       "title": "Quand",
       "close": "Fermer",

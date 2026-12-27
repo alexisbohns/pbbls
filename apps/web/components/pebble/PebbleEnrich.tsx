@@ -7,7 +7,7 @@ import type { CompletedMoment } from "@/lib/types"
 import { useMoments } from "@/lib/data/useMoments"
 import { useCollections } from "@/lib/data/useCollections"
 import { stonePebbleOf } from "@/lib/data/moment-edit"
-import { completePebblePayload } from "@/lib/data/moment-payloads"
+import { completePebblePayload, sentenceDraftOf } from "@/lib/data/moment-payloads"
 import { momentErrorKey } from "@/lib/data/moment-write-error"
 import { usePebbleEnrichDraft } from "@/lib/hooks/usePebbleEnrichDraft"
 import { MomentStone } from "@/components/pebble/stone/MomentStone"
@@ -81,7 +81,7 @@ export function PebbleEnrich({ moment }: PebbleEnrichProps) {
 
   const handleSave = useCallback(async () => {
     if (!canSave) return
-    const payload = completePebblePayload(moment.id, draft)
+    const payload = completePebblePayload(moment.id, sentenceDraftOf(draft))
     if (!payload) return
     setSaving(true)
     setSaveError(null)

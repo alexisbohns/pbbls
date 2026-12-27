@@ -11,7 +11,7 @@ import { useSharingChoice } from "@/lib/data/useSharingChoice"
 import { useSouls } from "@/lib/data/useSouls"
 import { useCollections } from "@/lib/data/useCollections"
 import { mergePeople } from "@/lib/data/moment-people"
-import { completePebblePayload } from "@/lib/data/moment-payloads"
+import { completePebblePayload, sentenceDraftOf } from "@/lib/data/moment-payloads"
 import { momentErrorKey, shareFailureOf } from "@/lib/data/moment-write-error"
 import { useCompleteAutosave } from "@/lib/hooks/useCompleteAutosave"
 import { useRecordFlowHistory } from "@/lib/hooks/useRecordFlowHistory"
@@ -212,7 +212,7 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
 
   const handleSubmit = async () => {
     if (submitting || !moment) return
-    const payload = completePebblePayload(momentId, flow.draft)
+    const payload = completePebblePayload(momentId, sentenceDraftOf(flow.draft))
     if (!payload) return
     setSubmitting(true)
     setSubmitError(null)

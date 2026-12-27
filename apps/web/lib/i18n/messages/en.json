@@ -1404,6 +1404,95 @@
         "large": "OF MY MONTH"
       }
     },
+    "sentence": {
+      "stem": {
+        "duration": "This moment marked",
+        "polarity": "It was",
+        "emotion": "I felt",
+        "domain": "It’s about"
+      },
+      "stemOpen": {
+        "emotion": "I felt…",
+        "domain": "It’s about…"
+      },
+      "hint": "up to three",
+      "duration": {
+        "1": "my day",
+        "2": "my week",
+        "3": "my month"
+      },
+      "polarity": {
+        "-1": "negative",
+        "0": "neutral",
+        "1": "positive"
+      },
+      "emotion": {
+        "joyful": "joy",
+        "happy": "happy",
+        "amused": "amused",
+        "amazed": "awe",
+        "excited": "excitement",
+        "passionate": "passion",
+        "proud": "pride",
+        "confident": "confident",
+        "brave": "brave",
+        "grateful": "gratitude",
+        "calm": "calm",
+        "peaceful": "peaceful",
+        "surprised": "surprise",
+        "hopeful": "hopeful",
+        "relieved": "relieved",
+        "satisfied": "satisfied",
+        "content": "content",
+        "worried": "worried",
+        "scared": "fear",
+        "stressed": "stressed",
+        "anxious": "anxiety",
+        "overwhelmed": "overwhelmed",
+        "angry": "anger",
+        "frustrated": "frustrated",
+        "annoyed": "annoyed",
+        "irritated": "irritated",
+        "jealous": "jealous",
+        "disgusted": "disgust",
+        "ashamed": "shame",
+        "guilty": "guilt",
+        "embarrassed": "embarrassed",
+        "indifferent": "indifferent",
+        "sad": "sadness",
+        "lonely": "loneliness",
+        "disappointed": "disappointed",
+        "discouraged": "discouraged",
+        "drained": "drained",
+        "hopeless": "hopeless"
+      },
+      "group": {
+        "people": "My people",
+        "me": "Me",
+        "days": "My days",
+        "world": "The world"
+      },
+      "domain": {
+        "friends": "my friends",
+        "family": "my family",
+        "partner": "my partner",
+        "dating": "my dating life",
+        "community": "my community",
+        "health": "my health",
+        "selfcare": "my self care",
+        "fitness": "sport",
+        "identity": "my identity",
+        "spirituality": "my spirituality",
+        "work": "my work",
+        "hobbies": "my passions",
+        "education": "my education",
+        "tasks": "my tasks",
+        "money": "my finances",
+        "travel": "my travels",
+        "weather": "the weather",
+        "currentevents": "world events"
+      }
+    },
     "date": {
       "title": "When",
       "close": "Close",
