@@ -9,11 +9,13 @@ import { createHash } from "node:crypto"
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { layoutScript } from "./ios/bundle"
 import { metalFiles } from "./ios/metal"
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url))
 const REPO = join(PACKAGE, "../..")
 const IOS_SHADERS = "apps/ios/Pebbles/Features/Path/Stone/Engine/Shaders"
+const IOS_RESOURCES = "apps/ios/Pebbles/Resources/Stones"
 
 /** Not part of a stone at rest: the version itself, the tests, the way in and the births. */
 const APART = /(^version|^index|^reveal|\.test)\.ts$|(^|\/)reveals?\//
@@ -23,21 +25,29 @@ const APART = /(^version|^index|^reveal|\.test)\.ts$|(^|\/)reveals?\//
  * changes. A comment changes it too: a few pictures drawn again for nothing, but
  * never an old one kept by mistake.
  */
-function versionFile(): Buffer {
+function engineVersion(): string {
   const hash = createHash("sha256")
   const source = join(PACKAGE, "src")
   const files = readdirSync(source, { recursive: true, encoding: "utf8" }).map((file) => file.replaceAll("\\", "/"))
   for (const file of files.filter((name) => name.endsWith(".ts") && !APART.test(name)).sort()) hash.update(`${file}\n`).update(readFileSync(join(source, file)))
   hash.update(readFileSync(join(PACKAGE, "fields/fields-v2.bin")))
-  return Buffer.from(
-    `// Written by \`npm run generate --workspace=@pbbls/stones\`. Never edit it.\n/** Changes with everything a stone is drawn from. */\nexport const ENGINE_VERSION = "${hash.digest("hex").slice(0, 12)}"\n`,
-  )
+  return hash.digest("hex").slice(0, 12)
 }
+
+const version = engineVersion()
+const versionFile = Buffer.from(
+  `// Written by \`npm run generate --workspace=@pbbls/stones\`. Never edit it.\n/** Changes with everything a stone is drawn from. */\nexport const ENGINE_VERSION = "${version}"\n`,
+)
+const layout = await layoutScript()
 
 /** Path in the repository, and what it must hold. */
 const outputs: ReadonlyArray<readonly [string, () => Buffer]> = [
   ["apps/web/public/lit-stones/fields-v2.bin", () => readFileSync(join(PACKAGE, "fields/fields-v2.bin"))],
-  ["packages/stones/src/version.ts", versionFile],
+  ["packages/stones/src/version.ts", () => versionFile],
+  [`${IOS_RESOURCES}/layout.js`, () => layout],
+  [`${IOS_RESOURCES}/fields-v2.bin`, () => readFileSync(join(PACKAGE, "fields/fields-v2.bin"))],
+  // Read by the app without opening the engine.
+  [`${IOS_RESOURCES}/version.json`, () => Buffer.from(`${JSON.stringify({ engine: version })}\n`)],
   ...[...metalFiles()].map(([name, text]) => [`${IOS_SHADERS}/${name}`, () => Buffer.from(text)] as const),
 ]
 

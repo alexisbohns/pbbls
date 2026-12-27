@@ -3,6 +3,9 @@
  * on iOS, without its compiler as in an app. On a Mac only: the shell ships with
  * the system.
  *
+ * It then runs the iPhone's `layout.js`, the generated file itself, with what a
+ * page has and a JSContext has not taken away.
+ *
  * It also fails when one layout takes longer than the budget, 1000 ms unless
  * `STONES_LAYOUT_BUDGET_MS` allows a slower machine more: a phone draws one
  * stone after the other, and the others wait.
@@ -63,6 +66,14 @@ try {
   const said = execFileSync(JSC, ["--useJIT=false", "golden.js"], { cwd: folder, encoding: "utf8", maxBuffer: 1e8 })
   console.log(said.trim())
   if (!said.includes("stones agree") || said.includes("over the budget")) process.exitCode = 1
+
+  const driver = await esbuild.build({ entryPoints: [here("./ios/jsc-driver.ts")], bundle: true, write: false, format: "iife", define: { BUDGET: String(budget) }, logLevel: "error" })
+  writeFileSync(join(folder, "driver.js"), driver.outputFiles[0].text)
+  writeFileSync(join(folder, "bare.js"), "for (const name of ['console', 'setTimeout', 'setInterval', 'TextEncoder', 'TextDecoder', 'fetch', 'window', 'document', 'performance', 'URL']) delete globalThis[name]\n")
+  const layout = here("../../../apps/ios/Pebbles/Resources/Stones/layout.js")
+  const told = execFileSync(JSC, ["--useJIT=false", "bare.js", layout, "driver.js"], { cwd: folder, encoding: "utf8", maxBuffer: 1e8 })
+  console.log(told.trim())
+  if (!told.includes("plans agree") || told.includes("over the budget")) process.exitCode = 1
 } finally {
   rmSync(folder, { recursive: true, force: true })
 }

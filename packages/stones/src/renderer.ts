@@ -15,7 +15,8 @@ import { shaderSources, type ShaderSources } from "./shader-source"
 import { signSegments, type Sign } from "./sign"
 import { layoutOf, signOfSpec, type StoneLayout } from "./stone-layout"
 import type { Intensity, Polarity, StoneConcept, StoneCrop, StoneSpec, StoneView } from "./types"
-import { bakeWindow, type BakeWindow } from "./bake-window"
+import type { BakeWindow } from "./bake-window"
+import { DEFAULT_EXTENT, stoneFrame, supersampleOf, type StoneFrame } from "./stone-frame"
 import { setUniforms, type Frame } from "./uniforms"
 
 interface ShapeTextures {
@@ -58,9 +59,6 @@ export type StoneCanvas = HTMLCanvasElement | OffscreenCanvas
 
 /** Not `instanceof`: a browser may lack either class. */
 const isPageCanvas = (canvas: StoneCanvas): canvas is HTMLCanvasElement => "style" in canvas
-
-/** Largest canvas side asked of the shared context. */
-const MAX_CANVAS = 4096
 
 /** The rectangle the current pass draws: half extents and centre, stone units. */
 function setView(gl: WebGL2RenderingContext, { uniforms }: Program, halfX: number, halfY: number, x: number, y: number): void {
@@ -141,14 +139,17 @@ export class StoneRenderer {
   draw(target: StoneCanvas, concept: StoneConcept, spec: StoneSpec, view: StoneView): boolean {
     if (this.isLost) return false
     const shown = view.displayed ?? view.px
-    // Laid out at `px`, then scaled by its density: the picture does not depend on the size it is shown at.
-    const dpr = ((view.dpr ?? Math.min(window.devicePixelRatio || 1, 2)) * shown) / view.px
-    const extent = view.extent ?? 1.5
+    const screen = view.dpr ?? Math.min(window.devicePixelRatio || 1, 2)
+    const extent = view.extent ?? DEFAULT_EXTENT
+    const supersample = view.supersample ?? supersampleOf(view.px)
+    const crop = view.crop
+    const field = shapeField(spec.size, spec.polarity)
+    const sizes = stoneFrame({ px: view.px, displayed: shown, dpr: screen, extent, supersample, half: [field.width, field.height], crop, scale: this.options.bakeScale })
     const frame: Frame = {
       spec,
       px: view.px,
-      dpr,
-      supersample: view.supersample ?? (view.px < 130 ? 2 : 1.5),
+      dpr: sizes.density,
+      supersample,
       night: view.night ?? false,
       tilt: view.tilt ?? [0, 0],
       time: view.time ?? 0,
@@ -156,7 +157,6 @@ export class StoneRenderer {
       blank: false,
       params: view.params ?? {},
     }
-    const crop = view.crop
     const area: StoneCrop = crop ?? { x: 0, y: 0, width: extent * 2, height: extent * 2 }
     // CSS px of the canvas: one stone unit is px / 2.
     const cssWidth = (area.width * view.px) / 2
@@ -169,12 +169,11 @@ export class StoneRenderer {
     if (share < 1) layers.push([concept, frame, 1 - share])
     if (settle && share > 0) layers.push([settle.into, { ...frame, progress: 1, time: 0 }, share])
 
-    const width = Math.round(cssWidth * dpr)
-    const height = Math.round(cssHeight * dpr)
+    const { width, height } = sizes
     let context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null = null
     for (const [layer, at, alpha] of layers) {
       try {
-        this.renderLight(layer, at, area, crop)
+        this.renderLight(layer, at, area, sizes)
       } catch (error) {
         // A context that dies mid-draw fails in odd ways; that is not a bug to raise.
         if (this.gl.isContextLost()) return false
@@ -222,16 +221,13 @@ export class StoneRenderer {
     this.options.onContextLost?.()
   }
 
-  private renderLight(concept: StoneConcept, frame: Frame, area: StoneCrop, crop: StoneCrop | undefined): void {
+  private renderLight(concept: StoneConcept, frame: Frame, area: StoneCrop, sizes: StoneFrame): void {
     const { gl } = this
     const { spec } = frame
-    const bake = this.bake(concept, frame, crop)
+    const bake = this.bake(concept, frame, sizes.window)
     // A reveal also needs the stone before the tool passed.
-    const before = concept.ceremony ? (frame.progress < 1 && spec.glyph ? this.bake(concept, { ...frame, blank: true }, crop) : bake) : null
-    const unit = (frame.px * frame.dpr * frame.supersample) / 2
-    const fit = Math.min(1, MAX_CANVAS / (unit * Math.max(area.width, area.height)))
-    const width = Math.round(unit * area.width * fit)
-    const height = Math.round(unit * area.height * fit)
+    const before = concept.ceremony ? (frame.progress < 1 && spec.glyph ? this.bake(concept, { ...frame, blank: true }, sizes.window) : bake) : null
+    const { lightWidth: width, lightHeight: height } = sizes
     if (this.canvas.width !== width || this.canvas.height !== height) {
       this.canvas.width = width
       this.canvas.height = height
@@ -262,11 +258,9 @@ export class StoneRenderer {
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
 
-  private bake(concept: StoneConcept, frame: Frame, crop: StoneCrop | undefined): Bake {
+  private bake(concept: StoneConcept, frame: Frame, window: BakeWindow): Bake {
     const { spec, px, dpr, supersample, night, blank, params } = frame
     const sign = signOfSpec(spec)
-    const field = shapeField(spec.size, spec.polarity)
-    const window = bakeWindow({ px, dpr, supersample, scale: this.options.bakeScale ?? 1, half: [field.width, field.height], crop })
     const read = Object.entries(params).filter(([name]) => !concept.lightUniforms?.includes(name))
     const key = JSON.stringify([concept.bakeAs ?? concept.id, spec.size, spec.polarity, spec.emotions, spec.weights, sign?.key, spec.seed, px, dpr, supersample, night, blank, read, window])
     const hit = this.bakes.get(key)
