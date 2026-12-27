@@ -29,12 +29,27 @@ function subscribe(callback: () => void): () => void {
   }
 }
 
+/** The tallest bottom safe area seen: the system's navigation bar. */
+let navigationBar = 0
+
+/**
+ * Chrome on Android draws the page under the navigation bar. With the keyboard
+ * up, its visual viewport leaves that bar's height out, though the safe area
+ * drops to 0: the keyboard stands that much higher than it says.
+ */
+function leftOutByChrome(): number {
+  if (!/Android/.test(navigator.userAgent)) return 0
+  const safeArea = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--safe-area-bottom")) || 0
+  navigationBar = Math.max(navigationBar, safeArea)
+  return navigationBar - safeArea
+}
+
 /** A number, so the snapshot stays the same while nothing moves. */
 function getInset(): number {
   const viewport = window.visualViewport
   if (!viewport) return CLOSED
   const layoutHeight = document.documentElement.clientHeight
-  return keyboardInset(layoutHeight, viewport, isTextField(document.activeElement)) ?? CLOSED
+  return keyboardInset(layoutHeight, viewport, isTextField(document.activeElement), leftOutByChrome()) ?? CLOSED
 }
 
 const getServerInset = () => CLOSED
