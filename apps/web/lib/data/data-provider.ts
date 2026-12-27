@@ -128,6 +128,8 @@ export type AcceptConnectionInviteResult = {
   peer: ConnectionPeer
 }
 
+export type SaveMomentOptions = { reload?: boolean }
+
 // ---------------------------------------------------------------------------
 // DataProvider interface — implemented by SupabaseProvider.
 // All mutation methods return Promises to match async Supabase calls.
@@ -196,8 +198,14 @@ export interface DataProvider {
   // best-effort: a failed reload is logged and leaves the store stale, and the
   // write still counts (retrying a `save_moment` create would duplicate the
   // moment). A refused save or completion throws a `MomentWriteError`.
-  /** Creates (no id) or edits a moment; returns the moment id. */
-  saveMoment(payload: SaveMomentPayload): Promise<string>
+  /**
+   * Creates (no id) or edits a moment; returns the moment id. `reload: false`
+   * leaves the store as it is, for a caller that saves several and then calls
+   * `reload` once.
+   */
+  saveMoment(payload: SaveMomentPayload, options?: SaveMomentOptions): Promise<string>
+  /** Reads the store again. A failure is logged and leaves it stale. */
+  reload(): Promise<void>
   /** Creates or updates the caller's pebble on a moment; returns the pebble id. */
   completePebble(payload: CompletePebblePayload): Promise<string>
   /**

@@ -15,6 +15,7 @@ import {
   type AcceptConnectionInviteResult,
   type AchievementUnlockResult,
   type CeremonyPull,
+  type SaveMomentOptions,
   CeremonyNotReadyError,
 } from "@/lib/data/data-provider"
 import type {
@@ -673,14 +674,18 @@ export class SupabaseProvider implements DataProvider {
   // delete_pebble, no edge function. Reload is not the write: see reloadAfter.
   // ---------------------------------------------------------------------------
 
-  async saveMoment(payload: SaveMomentPayload): Promise<string> {
+  async saveMoment(payload: SaveMomentPayload, { reload = true }: SaveMomentOptions = {}): Promise<string> {
     const { data, error } = await this.supabase.rpc("save_moment", { payload })
     if (error || typeof data !== "string") {
       console.error("[moments] save_moment failed", error ?? data)
       throw new MomentWriteError("save_moment", error)
     }
-    await this.reloadAfter("save_moment")
+    if (reload) await this.reloadAfter("save_moment")
     return data
+  }
+
+  async reload(): Promise<void> {
+    await this.reloadAfter("a batch")
   }
 
   async completePebble(payload: CompletePebblePayload): Promise<string> {
