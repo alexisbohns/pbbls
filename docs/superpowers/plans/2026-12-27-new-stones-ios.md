@@ -220,7 +220,7 @@ It draws those 63 golden stones on the phone (their files copied to the app's Do
 - The densest drawing (`endless`) is laid out in 0.9 s, 2.4 s at `.utility`.
 - In the background iOS refuses the work with `notPermitted`, every time (35 of 35).
 - Freeing the probes before the light saved 5 MB: not kept.
-- The memory at 240 pt is the maintainer's call. Under 60 MB, the picture is no longer the web's.
+- The maintainer approved the sheet of nine materials and the memory at 240 pt on 2026-12-28. Under 60 MB, the picture would no longer be the web's.
 
 - [ ] **Step 3:** Put the figures in the parent plan and the PR. Send the maintainer one sheet: each material at list size on the dark theme, beside its larger self and the web's. **Wait for their word before Part 4.** Part 3 may go on.
 - [ ] **Step 4:** Commit `feat(ios): a bench for the new stones`. Open the draft PR.
