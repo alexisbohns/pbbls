@@ -7,8 +7,8 @@ import { emotionId } from "./sandbox-palettes"
 // Fixture content for /sandbox/design (first written for the retired /sandbox/path).
 //
 // Self-contained on purpose: no Supabase, no auth, no Storage. Every pebble
-// carries one of the sandbox marks as its resolved glyph, which PebbleVisual
-// draws like any other, and pictures are local files under `public/sandbox/`.
+// carries one of the sandbox marks as its resolved glyph, which the stone
+// carves like any other, and pictures are local files under `public/sandbox/`.
 // ---------------------------------------------------------------------------
 
 // Real photographs rather than generated gradients: a smooth gradient never tests
@@ -113,6 +113,7 @@ function build(specs: Spec[], scenario: string): CompletedMoment[] {
       snaps: [],
       instants: spec.snap ? [spec.snap] : [],
       cover: null,
+      voice: null,
       sharing: ONLY_ME,
       soul_ids: spec.souls ?? [],
       created_at: iso,
@@ -122,6 +123,7 @@ function build(specs: Spec[], scenario: string): CompletedMoment[] {
         intensity: spec.intensity,
         positiveness: spec.positiveness ?? 0,
         emotion_id: emotionId(spec.emotion),
+        secondary_emotion_id: null,
         soul_ids: spec.souls ?? [],
         domain_ids: [],
         collection_ids: [],

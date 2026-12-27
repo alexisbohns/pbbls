@@ -57,14 +57,6 @@
       "nameIt": "Nommer",
       "cameraFailed": "La photo n'a pas été envoyée. Rien n'a été enregistré."
     },
-    "quick": {
-      "title": "Moment rapide",
-      "name": "Que s'est-il passé ?",
-      "when": "Quand",
-      "save": "Enregistrer et fermer",
-      "saveAndComplete": "Enregistrer et compléter",
-      "saved": "Moment enregistré"
-    },
     "firstFive": {
       "title": "Tes cinq premières fois",
       "count": "{count} <of>sur</of> 5",
@@ -1047,7 +1039,6 @@
       "close": "Fermer",
       "editSoulAria": "Modifier les âmes — {name}"
     },
-    "editIntensityAria": "Modifier l'intensité et la valence",
     "shareAria": "Partager ce galet",
     "shareCopied": "Lien copié",
     "edit": {
@@ -1073,6 +1064,21 @@
       "uploadFailed": "Échec de l'envoi de la photo. Réessayez."
     }
   },
+  "voice": {
+    "section": "Voix",
+    "play": "Écouter",
+    "pause": "Pause",
+    "loading": "Chargement",
+    "seek": "Position",
+    "timeOf": "{elapsed} sur {total}",
+    "unavailable": "Cette voix ne peut pas être lue pour le moment.",
+    "onlyYou": "Pour toi seulement",
+    "remove": "Retirer la voix",
+    "removeTitle": "Retirer cette voix ? Elle ne pourra pas être récupérée.",
+    "removeConfirm": "Retirer",
+    "needsName": "Donne d'abord un nom à ce moment, puis tu pourras retirer la voix.",
+    "removeFailed": "Impossible de retirer la voix. Réessaie."
+  },
   "moment": {
     "untitled": "Sans titre",
     "notAPebble": "Pas encore un galet",
@@ -1084,6 +1090,7 @@
     },
     "read": {
       "makeItAPebble": "En faire un galet",
+      "started": "Tu as commencé",
       "photoAlt": "Photo du moment",
       "more": "Plus",
       "editMoment": "Modifier le moment",
@@ -1164,10 +1171,10 @@
     "loading": "Chargement",
     "someone": "Quelqu'un",
     "level": {
-      "secret": "Moi seulement",
+      "secret": "Pour toi seulement",
       "people": "Quelques personnes",
       "connections": "Mes connexions",
-      "public": "Toute personne ayant le lien"
+      "public": "Public"
     },
     "twoPeople": "{first} et {second}",
     "manyPeople": "{first}, {second} +{count}",
@@ -1182,13 +1189,54 @@
     "photoKeep": "Garder la photo privée",
     "photoFirstTime": "Choisis. Ta réponse est gardée pour la prochaine fois, et tu peux la changer dans les Réglages.",
     "photoStaysPrivate": "La photo reste privée.",
-    "alwaysPrivate": "Tes émotions, tes notes vocales et tes cartes restent privées.",
+    "alwaysPrivate": "Ton galet, tes voix et tes cartes restent à toi.",
+    "levelDetail": {
+      "public": "Toute personne ayant le lien"
+    },
+    "face": {
+      "me": "Moi",
+      "connections": "Connexions",
+      "public": "Public",
+      "other": "Autre",
+      "stack": "{names}. Changer les personnes choisies",
+      "unfold": "Qui le voit : {audience}. Changer"
+    },
+    "keep": {
+      "me": "Garder pour moi",
+      "one": "Garder et montrer à {name}",
+      "two": "Garder et montrer à {first} et {second}",
+      "many": "Garder et montrer à {count, plural, one {# personne} other {# personnes}}",
+      "connections": "Garder et montrer à mes connexions",
+      "public": "Garder et rendre public"
+    },
+    "show": {
+      "me": "Montrer à…",
+      "one": "Montrer à {name}",
+      "two": "Montrer à {first} et {second}",
+      "many": "Montrer à {count, plural, one {# personne} other {# personnes}}",
+      "connections": "Montrer à mes connexions",
+      "public": "Rendre public"
+    },
+    "andPhoto": "Et la photo ?",
+    "photoToo": "La photo aussi ?",
+    "photoYes": "Oui",
+    "photoNo": "Non",
     "pickSomeone": "Choisis au moins une personne.",
     "showsNothing": "Rien ne serait visible : ce moment n'a ni nom ni description.",
     "showsNothingPhoto": "Rien ne serait visible : ce moment n'a ni nom ni description, et sa photo reste privée.",
     "error": "Impossible de changer qui peut le voir. Rien n'a changé, réessaie.",
     "failedTitle": "Impossible de changer qui peut le voir",
-    "failedMessage": "Ton galet est enregistré. Réessaie maintenant, ou change-le plus tard depuis sa page.",
+    "keptNotShared": "Ton moment est gardé, pour toi seulement. Tu peux changer qui le voit depuis sa page.",
+    "staysWithYou": "Ton moment est gardé, pour toi seulement. Aucune personne choisie n'est plus en connexion avec toi.",
+    "someoneGone": "Une personne choisie n'est plus en connexion avec toi.",
+    "kept": {
+      "one": "Gardé pour toi. {name} ne le voit pas encore",
+      "two": "Gardé pour toi. {first} et {second} ne le voient pas encore",
+      "many": "Gardé pour toi. {count, plural, one {# personne ne le voit} other {# personnes ne le voient}} pas encore",
+      "connections": "Gardé pour toi. Tes connexions ne le voient pas encore",
+      "public": "Gardé pour toi. Il n'est pas encore public"
+    },
+    "keptUnchecked": "Ton moment est gardé, mais on n'a pas pu vérifier qui le voit. Recharge l'app, puis regarde sur sa page.",
     "photoFailedTitle": "La photo est encore privée",
     "photoFailedMessage": "Ton moment est enregistré, mais sa photo n'a pas pu être partagée.",
     "tryAgain": "Réessayer",
@@ -1198,26 +1246,10 @@
     "flow": {
       "back": "Retour",
       "close": "Fermer",
-      "stepOf": "Étape {current} sur {total}",
-      "stepDone": "Terminé",
       "loading": "Chargement…",
       "continue": "Continuer",
-      "skip": "Passer",
       "done": "Terminé",
       "discard": "Abandonner",
-      "step": {
-        "photoTitle": "Commence par une photo",
-        "photoSubtitle": "Ou passe et écris de mémoire.",
-        "whenTitle": "C'était quand ?",
-        "nameTitle": "Tu l'appelles comment ?",
-        "valenceTitle": "Ça t'a fait quoi ?",
-        "valenceSubtitle": "Quelle place ça a pris dans ta vie ?",
-        "emotionTitle": "Tu as ressenti quoi ?",
-        "domainTitle": "Quel pan de ta vie ?",
-        "collectionTitle": "Dans une collection ?",
-        "privacyTitle": "Qui peut le voir ?",
-        "successTitle": "Ton galet"
-      },
       "photo": {
         "add": "Ajouter une photo",
         "alt": "La photo que tu as choisie",
@@ -1229,12 +1261,6 @@
         "blockedUploading": "La photo est encore en cours d'envoi.",
         "blockedFailed": "L'envoi de la photo a échoué. Réessaie ou retire-la."
       },
-      "when": {
-        "fromPhoto": "Récupéré de ta photo"
-      },
-      "name": {
-        "placeholder": "Donne-lui un nom"
-      },
       "success": {
         "karma": "+{count} karma",
         "quiet": "Merci d'avoir gardé ce moment. Si la journée est lourde, un soutien est à un geste.",
@@ -1244,17 +1270,29 @@
     },
     "complete": {
       "aria": "En faire un galet, une question à la fois",
-      "submit": "En faire un galet",
-      "noCollections": "Tu n'as pas encore de collection.",
-      "noCollection": "Aucune",
       "karmaAria": "{count} karma gagnés"
     },
+    "kept": {
+      "more": "Et si tu veux",
+      "peopleDetail": "Pour toi seulement, personne n'est prévenu",
+      "pebbleDetail": "Une phrase à compléter, et ta pierre apparaît",
+      "photoTitle": "Ta photo",
+      "changesUnchecked": "On n'a pas pu vérifier que tes derniers changements ont été enregistrés. Regarde la page du moment."
+    },
     "capture": {
-      "aria": "Capturer un moment, une question à la fois",
-      "save": "Garder le moment",
-      "makePebbleNow": "En faire un galet maintenant",
-      "nameSubtitle": "Un nom, une photo, ou les deux.",
+      "aria": "Garder un moment",
+      "notKept": "Ton moment n'a pas été gardé. Enregistre-le à nouveau.",
+      "unchecked": "On n'a pas pu vérifier que ton moment a été gardé. Recharge l'app, puis regarde sur ton chemin.",
+      "newTitle": "Nouveau moment",
+      "startTitle": "Commence par une image",
+      "justWrite": "Juste écrire",
+      "momentTitle": "Ton moment",
       "nameLabel": "Nom",
+      "namePlaceholder": "Tu l'appelles comment ?",
+      "whenLabel": "Quand",
+      "fromPhoto": "d'après la photo",
+      "wordsLabel": "Quelques mots",
+      "wordsPlaceholder": "Qu'est-ce qui s'est passé ?",
       "closeTitle": "Tu gardes ce moment ?",
       "keepGoing": "Continuer l'édition",
       "charactersLeft": "{count, plural, one {# caractère restant} other {# caractères restants}}"
@@ -1262,33 +1300,15 @@
     "srTitle": "Capturer l'instant",
     "back": "Retour au chemin",
     "triggerAria": "Que s'est-il passé ?",
-    "domain": {
-      "label": "Domaine",
-      "pickerLabel": "Domaines",
-      "pickerAria": "Domaines de vie",
-      "pickAria": "Choisir des domaines",
-      "selectedAria": "Domaines : {names}",
-      "title": "Domaines",
-      "close": "Fermer"
-    },
     "emotion": {
-      "label": "Émotion",
-      "pickAria": "Choisir une émotion",
-      "selectedAria": "Émotion : {name}",
-      "searchPlaceholder": "Rechercher une émotion…",
-      "empty": "Aucune émotion trouvée"
-    },
-    "emotionPicker": {
-      "title": "Émotions",
-      "close": "Fermer",
-      "loading": "Chargement des émotions…"
+      "label": "Émotion"
     },
     "collection": {
       "label": "Collection",
       "pickAria": "Choisir des collections",
       "selectedAria": "Collections : {names}",
       "tilePickAria": "Ajouter à une collection",
-      "tileSelectedAria": "{count, plural, one {# collection sélectionnée} other {# collections sélectionnées}}",
+      "notSaved": "La collection n'a pas été enregistrée",
       "empty": "Aucune collection pour l'instant",
       "title": "Collections",
       "close": "Fermer"
@@ -1318,51 +1338,110 @@
       "emptyOwned": "Vous n'avez encore acheté aucun glyphe.",
       "emptyCommunity": "Aucun glyphe communautaire à acheter pour le moment."
     },
-    "intensity": {
-      "ariaTitle": "Intensité et valence",
-      "ariaSelected": "Intensité : {intensity}, Valence : {valence}",
-      "small": "S",
-      "medium": "M",
-      "large": "L",
-      "longSmall": "Petit",
-      "longMedium": "Moyen",
-      "longLarge": "Grand"
-    },
-    "valence": {
-      "highlight": "TEMPS FORT",
-      "neutral": "NEUTRE",
-      "lowlight": "CREUX"
-    },
-    "valencePicker": {
-      "title": "Choisir une valence",
-      "close": "Fermer",
-      "optionAria": "{section}, {polarity}",
-      "highlight": "Temps fort",
-      "neutral": "Neutre",
-      "lowlight": "Creux",
-      "small": {
-        "name": "Évènement du jour",
-        "description": "Ce moment a marqué ma journée."
+    "sentence": {
+      "stem": {
+        "duration": "Ce moment a marqué",
+        "polarity": "de façon",
+        "emotion": "J’ai ressenti",
+        "domain": "Ça touche"
       },
-      "medium": {
-        "name": "Évènement de la semaine",
-        "description": "Ce moment a marqué toute ma semaine."
+      "stemOpen": {
+        "emotion": "J’ai ressenti…",
+        "domain": "Ça touche…"
       },
-      "large": {
-        "name": "Évènement du mois",
-        "description": "Ce moment a marqué tout mon mois."
-      }
-    },
-    "valenceFan": {
-      "word": {
-        "lowlight": "Creux",
-        "neutral": "Moment",
-        "highlight": "Temps fort"
+      "hint": "jusqu’à trois",
+      "all": {
+        "emotion": "Toutes",
+        "domain": "Tous"
       },
-      "span": {
-        "small": "DE MA JOURNÉE",
-        "medium": "DE MA SEMAINE",
-        "large": "DE MON MOIS"
+      "validate": "Valider",
+      "seeMyPebble": "Voir mon galet",
+      "previous": "Question précédente",
+      "families": "Familles",
+      "otherGroup": "Autres",
+      "search": "Chercher une émotion",
+      "clearSearch": "Effacer la recherche",
+      "closeSearch": "Fermer la recherche",
+      "noMatch": "Aucune émotion ne correspond.",
+      "failed": {
+        "emotion": "Les émotions n’ont pas pu être chargées.",
+        "domain": "Les domaines n’ont pas pu être chargés."
+      },
+      "duration": {
+        "1": "ma journée",
+        "2": "ma semaine",
+        "3": "mon mois"
+      },
+      "polarity": {
+        "-1": "négative",
+        "0": "neutre",
+        "1": "positive"
+      },
+      "emotion": {
+        "joyful": "de la joie",
+        "happy": "du bonheur",
+        "amused": "de l’amusement",
+        "amazed": "de l’émerveillement",
+        "excited": "de l’excitation",
+        "passionate": "de la passion",
+        "proud": "de la fierté",
+        "confident": "de la confiance",
+        "brave": "du courage",
+        "grateful": "de la gratitude",
+        "calm": "du calme",
+        "peaceful": "de la sérénité",
+        "surprised": "de la surprise",
+        "hopeful": "de l’espoir",
+        "relieved": "du soulagement",
+        "satisfied": "de la satisfaction",
+        "content": "du contentement",
+        "worried": "de l’inquiétude",
+        "scared": "de la peur",
+        "stressed": "du stress",
+        "anxious": "de l’anxiété",
+        "overwhelmed": "de l’accablement",
+        "angry": "de la colère",
+        "frustrated": "de la frustration",
+        "annoyed": "de l’agacement",
+        "irritated": "de l’irritation",
+        "jealous": "de la jalousie",
+        "disgusted": "du dégoût",
+        "ashamed": "de la honte",
+        "guilty": "de la culpabilité",
+        "embarrassed": "de l’embarras",
+        "indifferent": "de l’indifférence",
+        "sad": "de la tristesse",
+        "lonely": "de la solitude",
+        "disappointed": "de la déception",
+        "discouraged": "du découragement",
+        "drained": "de l’épuisement",
+        "hopeless": "du désespoir"
+      },
+      "group": {
+        "people": "Mes proches",
+        "me": "Moi",
+        "days": "Mes journées",
+        "world": "Le monde"
+      },
+      "domain": {
+        "friends": "mes amis",
+        "family": "ma famille",
+        "partner": "ma moitié",
+        "dating": "mes rencontres",
+        "community": "ma communauté",
+        "health": "ma santé",
+        "selfcare": "mon bien-être",
+        "fitness": "le sport",
+        "identity": "mon identité",
+        "spirituality": "ma spiritualité",
+        "work": "mon travail",
+        "hobbies": "mes passions",
+        "education": "mon éducation",
+        "tasks": "mes tâches",
+        "money": "mes finances",
+        "travel": "mes voyages",
+        "weather": "la météo",
+        "currentevents": "l’actualité"
       }
     },
     "date": {
@@ -1433,22 +1512,22 @@
     "shame":   { "name": "Honte" }
   },
   "domain": {
-    "health": { "name": "Santé", "label": "Votre corps, votre énergie et votre bien-être physique" },
+    "health": { "name": "Santé", "label": "Ton corps, ton énergie et ton bien-être" },
     "money": { "name": "Finances", "label": "Argent, stabilité et sécurité matérielle" },
-    "friends": { "name": "Amis", "label": "Les personnes que vous choisissez d'avoir à vos côtés" },
-    "work": { "name": "Travail", "label": "Votre emploi, votre carrière et votre vie professionnelle" },
-    "hobbies": { "name": "Passions", "label": "Activités créatives et choses que vous aimez faire" },
-    "selfcare": { "name": "Bien-être", "label": "Rituels et habitudes qui vous ressourcent" },
-    "currentevents": { "name": "Actualité", "label": "Ce qui se passe dans le monde qui vous entoure" },
-    "tasks": { "name": "Tâches", "label": "Les choses que vous devez accomplir" },
+    "friends": { "name": "Amis", "label": "Ceux que tu choisis d’avoir à tes côtés" },
+    "work": { "name": "Travail", "label": "Ton emploi, ta carrière et ta vie professionnelle" },
+    "hobbies": { "name": "Passions", "label": "Activités créatives et choses que tu aimes faire" },
+    "selfcare": { "name": "Bien-être", "label": "Rituels et habitudes qui te ressourcent" },
+    "currentevents": { "name": "Actualité", "label": "Ce qui se passe dans le monde qui t’entoure" },
+    "tasks": { "name": "Tâches", "label": "Les choses que tu dois accomplir" },
     "weather": { "name": "Météo", "label": "Soleil ou pluie, saisons et ciels" },
-    "identity": { "name": "Identité", "label": "Qui vous êtes et qui vous devenez" },
+    "identity": { "name": "Identité", "label": "Qui tu es et qui tu deviens" },
     "spirituality": { "name": "Spiritualité", "label": "Foi, sens et vie intérieure" },
     "travel": { "name": "Voyage", "label": "Explorer de nouveaux lieux et horizons" },
-    "community": { "name": "Communauté", "label": "Celles et ceux qui partagent vos valeurs, votre culture ou vos croyances" },
-    "dating": { "name": "Rencontres", "label": "Relations amoureuses et nouvelles connexions" },
-    "family": { "name": "Famille", "label": "Celles et ceux qui vous sont liés par le sang ou par le cœur" },
-    "partner": { "name": "Partenaire", "label": "Votre moitié ou relation amoureuse" },
+    "community": { "name": "Communauté", "label": "Les gens qui partagent tes valeurs" },
+    "dating": { "name": "Rencontres", "label": "Amours et nouvelles rencontres" },
+    "family": { "name": "Famille", "label": "Liés à toi par le sang ou par le cœur" },
+    "partner": { "name": "Partenaire", "label": "Ta moitié ou ta relation amoureuse" },
     "education": { "name": "Éducation", "label": "Apprentissage, croissance et quête intellectuelle" },
     "fitness": { "name": "Sport", "label": "Activité physique, jeux et compétition" }
   }

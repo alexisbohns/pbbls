@@ -1,6 +1,7 @@
-import type { CompleteDraft } from "@/lib/data/moment-payloads"
+import type { SentenceDraft } from "@/lib/data/moment-payloads"
 import { momentDisplayName } from "@/lib/data/moment-row"
 import { canCarryPhoto } from "@/lib/data/moment-sharing"
+import { isSentenceComplete } from "@/lib/record/sentence"
 import type { Moment, MomentPebble, PebbleSnap } from "@/lib/types"
 
 // ---------------------------------------------------------------------------
@@ -46,9 +47,12 @@ export function isMomentEditDirty(original: MomentEditDraft, draft: MomentEditDr
   return (original.snap?.id ?? null) !== (draft.snap?.id ?? null)
 }
 
-/** R6: a moment needs a name or a photo; the server says `moment_empty` otherwise. */
-export function momentEditHasContent(draft: MomentEditDraft): boolean {
-  return momentDisplayName(draft.name) !== null || draft.snap !== null
+/**
+ * R6: a moment needs a name, a photo or a voice; the server says `moment_empty`
+ * otherwise. The voice is not part of the form, so the caller says if there is one.
+ */
+export function momentEditHasContent(draft: MomentEditDraft, hasVoice: boolean): boolean {
+  return hasVoice || momentDisplayName(draft.name) !== null || draft.snap !== null
 }
 
 /**
@@ -95,16 +99,15 @@ export function editAsksPhoto(moment: Moment, staged: PebbleSnap | null): boolea
 // ---------------------------------------------------------------------------
 
 /**
- * Edit pebble's form, seeded from the caller's pebble. The valence is an
- * answer already, and the domain and collection sets are carried whole
+ * Edit pebble's form, seeded from the caller's pebble. Every question is
+ * answered already, and the domain and collection sets are carried whole
  * (PD-W11): a legacy pebble with several of either keeps them until the user
  * touches that field.
  */
-export function enrichDraftFrom(pebble: MomentPebble): CompleteDraft {
+export function enrichDraftFrom(pebble: MomentPebble): SentenceDraft {
   return {
     intensity: pebble.intensity,
     positiveness: pebble.positiveness,
-    valenceConfirmed: true,
     emotionId: pebble.emotion_id,
     domainIds: [...pebble.domain_ids],
     pendingSoulIds: [],
@@ -113,14 +116,11 @@ export function enrichDraftFrom(pebble: MomentPebble): CompleteDraft {
 }
 
 /**
- * A pick in a single-select field (PD-W11, R13 "exactly one domain, zero or
- * one collection"). Any pick collapses the set to that one id, legacy
- * multi-sets included. Picking the one selected id clears it when the field may
- * be empty (collection), and keeps it when not (domain).
+ * A pick of the pebble's one collection, if any (PD-W11, R13): it collapses a
+ * legacy set to that id, and picking the only one there clears it.
  */
-export function singleSelect(current: readonly string[], id: string, allowEmpty: boolean): string[] {
-  if (allowEmpty && current.length === 1 && current[0] === id) return []
-  return [id]
+export function singleSelect(current: readonly string[], id: string): string[] {
+  return current.length === 1 && current[0] === id ? [] : [id]
 }
 
 function sameSet(a: readonly string[], b: readonly string[]): boolean {
@@ -129,7 +129,7 @@ function sameSet(a: readonly string[], b: readonly string[]): boolean {
   return b.every((id) => set.has(id))
 }
 
-export function isEnrichDraftDirty(original: CompleteDraft, draft: CompleteDraft): boolean {
+export function isEnrichDraftDirty(original: SentenceDraft, draft: SentenceDraft): boolean {
   return (
     original.intensity !== draft.intensity ||
     original.positiveness !== draft.positiveness ||
@@ -140,14 +140,9 @@ export function isEnrichDraftDirty(original: CompleteDraft, draft: CompleteDraft
 }
 
 /**
- * Save on Edit pebble: something changed and the pebble is still whole. Unlike
- * the Complete flow, an untouched legacy multi-domain set counts (PD-W11).
+ * Save on Edit pebble: something changed and the pebble is still whole. An
+ * untouched legacy multi-domain set counts (PD-W11).
  */
-export function canSaveEnrich(original: CompleteDraft, draft: CompleteDraft): boolean {
-  return (
-    isEnrichDraftDirty(original, draft) &&
-    draft.valenceConfirmed &&
-    draft.emotionId !== null &&
-    draft.domainIds.length >= 1
-  )
+export function canSaveEnrich(original: SentenceDraft, draft: SentenceDraft): boolean {
+  return isEnrichDraftDirty(original, draft) && isSentenceComplete(draft)
 }

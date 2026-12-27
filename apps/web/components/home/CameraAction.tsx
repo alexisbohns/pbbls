@@ -1,110 +1,177 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
-import { toast } from "sonner"
+import { toast, type ExternalToast } from "sonner"
 import { Camera } from "@pbbls/icons"
-import { captureSavePayload } from "@/lib/data/moment-payloads"
-import { momentErrorKey } from "@/lib/data/moment-write-error"
 import { useMoments } from "@/lib/data/useMoments"
 import { useCapturePhoto } from "@/lib/hooks/useCapturePhoto"
-import type { PebbleSnap } from "@/lib/types"
+import { createCameraShot, type CameraNotice, type CameraPhase, type CameraSteps } from "@/lib/record/camera-shot"
+import { discardSnap, saveOnce } from "@/lib/record/keep-photo"
+import { keptHref } from "@/lib/record/kept"
+import { createTimedUpload } from "@/lib/record/timed-upload"
+import { cn } from "@/lib/utils"
 import { quickActionCell } from "./quick-action-cell"
 
+/** A stalled upload must not hold the camera: past this, Retry and Discard. */
+const UPLOAD_TIMEOUT_MS = 60_000
+
+/** An updated toast keeps what the new one does not name, so each names everything. */
+const PLAIN: ExternalToast = {
+  action: undefined,
+  cancel: undefined,
+  classNames: undefined,
+  duration: undefined,
+  onDismiss: undefined,
+}
+
+/** Full-size buttons, on a line of their own under the words. */
+const DECISION: ExternalToast["classNames"] = {
+  toast: "flex-wrap",
+  content: "min-w-[calc(100%-2rem)]!",
+  // Beside Discard, which holds both to the right.
+  actionButton: "ml-0! h-11! px-4!",
+  cancelButton: "h-11! px-4!",
+}
+
 /**
- * Camera (#1384, spec D11; iOS D12): the browser's camera or photo picker
+ * Camera (#1384, spec D11; #1516, F5): the browser's camera or photo picker
  * behind the cell, then one bare moment with the photo, dated by its EXIF date
- * or now. The toast says it was saved and offers to name it. The photo's
- * upload, EXIF and cleanup rules are `useCapturePhoto`'s: a failed upload or
- * save says so and keeps nothing.
+ * or now, opened on its kept page. The photo's upload, EXIF and cleanup rules
+ * are `useCapturePhoto`'s, the shot's are `lib/record/camera-shot.ts`'s. The
+ * cell waits while a shot is on its way or its failure is undecided.
  */
 export function CameraAction() {
   const t = useTranslations("home.actions")
+  const tCapture = useTranslations("record.capture")
+  const tFlow = useTranslations("record.flow")
+  const tCommon = useTranslations("common")
   const tErrors = useTranslations("moment.errors")
   const router = useRouter()
-  const { saveMoment, uploadSnap, removeSnapFiles } = useMoments()
-  const [saving, setSaving] = useState(false)
-  const snapRef = useRef<PebbleSnap | null>(null)
-  /** undefined while the photo's EXIF date is still being read. */
-  const dateRef = useRef<string | null | undefined>(undefined)
+  const { saveMoment, uploadSnap, findMomentBySnap, removeSnapFiles } = useMoments()
+  const [phase, setPhase] = useState<CameraPhase>("idle")
+
+  // Made by the first event that needs it; its steps are read as they are then.
+  const shotRef = useRef<ReturnType<typeof createCameraShot> | null>(null)
+  const stepsRef = useRef<CameraSteps | null>(null)
+  const uploadRef = useRef<ReturnType<typeof createTimedUpload> | null>(null)
   const toastRef = useRef<string | number | null>(null)
-  const savingRef = useRef(false)
-  const photoRef = useRef<ReturnType<typeof useCapturePhoto> | null>(null)
 
-  const reset = useCallback(() => {
-    snapRef.current = null
-    dateRef.current = undefined
-    toastRef.current = null
-    savingRef.current = false
-    setSaving(false)
-  }, [])
-
-  const fail = useCallback(
-    (message: string) => {
-      toast.error(message, { id: toastRef.current ?? undefined })
-      reset()
-    },
-    [reset],
-  )
-
-  const saveWhenReady = useCallback(async () => {
-    const snap = snapRef.current
-    if (!snap || dateRef.current === undefined || savingRef.current) return
-    savingRef.current = true
-    setSaving(true)
-    let id: string
-    try {
-      id = await saveMoment(captureSavePayload({ name: "", happenedAt: dateRef.current ?? new Date().toISOString(), snap }))
-    } catch (err) {
-      console.error("[home] camera save_moment failed", err)
-      photoRef.current?.discard()
-      fail(tErrors(momentErrorKey(err)))
-      return
-    }
-    photoRef.current?.commit()
-    const momentId = id.toLowerCase()
-    toast.success(t("cameraSaved"), {
-      id: toastRef.current ?? undefined,
-      action: { label: t("nameIt"), onClick: () => router.push(`/pebble/${momentId}`) },
+  const shot = () => {
+    shotRef.current ??= createCameraShot(() => {
+      if (!stepsRef.current) throw new Error("The camera has not been rendered")
+      return stepsRef.current
     })
-    reset()
-  }, [saveMoment, fail, reset, router, t, tErrors])
+    return shotRef.current
+  }
 
   const photo = useCapturePhoto({
-    uploadSnap,
+    uploadSnap: (file, snapId) => {
+      uploadRef.current ??= createTimedUpload(UPLOAD_TIMEOUT_MS)
+      return uploadRef.current.run(
+        snapId,
+        () => uploadSnap(file, snapId),
+        (snap) => void discardSnap({ findMomentBySnap, removeSnapFiles }, snap),
+      )
+    },
+    findMomentBySnap,
     removeSnapFiles,
-    locked: saving,
-    onCaptureDate: (iso) => {
-      dateRef.current = iso
-      void saveWhenReady()
-    },
-    onPhoto: (action) => {
-      if (action.state === "uploaded") {
-        snapRef.current = action.snap
-        void saveWhenReady()
-      } else if (action.state === "failed") {
-        fail(t("cameraFailed"))
-      }
-    },
-  })
-  useEffect(() => {
-    photoRef.current = photo
+    locked: phase === "saving",
+    onCaptureDate: (iso) => shot().dated(iso),
+    onPhoto: (action) => shot().photo(action),
   })
 
+  const tell = (notice: CameraNotice | null) => {
+    const id = toastRef.current ?? undefined
+    // The last word on a shot: the next one starts its own toast.
+    if (notice === null || notice.kind === "kept" || notice.kind === "lost") toastRef.current = null
+    if (notice === null) {
+      if (id !== undefined) toast.dismiss(id)
+      return
+    }
+    switch (notice.kind) {
+      case "saving":
+        toastRef.current = toast.loading(t("cameraSaving"), { ...PLAIN, id })
+        return
+      case "failed": {
+        const shown = toast.error(notice.reason === "upload" ? t("cameraFailed") : tErrors(notice.reason), {
+          ...PLAIN,
+          id,
+          duration: Infinity,
+          classNames: DECISION,
+          action: {
+            label: tCommon("retry"),
+            onClick: (event) => {
+              // Sonner closes the toast on a press; this one goes on to say "saving".
+              event.preventDefault()
+              shot().retry()
+            },
+          },
+          cancel: {
+            label: tFlow("discard"),
+            onClick: () => {
+              // Sonner closes this toast itself: anything left to say needs another.
+              toastRef.current = null
+              shot().discard()
+            },
+          },
+          onDismiss: () => {
+            if (toastRef.current !== shown) return
+            toastRef.current = null
+            shot().swept()
+          },
+        })
+        toastRef.current = shown
+        return
+      }
+      case "kept":
+        toast.success(t("cameraSaved"), {
+          ...PLAIN,
+          id,
+          action: { label: t("nameIt"), onClick: () => router.push(keptHref(notice.momentId, "camera")) },
+        })
+        return
+      case "lost":
+        toast.error(tCapture(notice.notice), { ...PLAIN, id })
+    }
+  }
+
+  useEffect(() => {
+    stepsRef.current = {
+      save: (payload) => saveOnce({ saveMoment, findMomentBySnap }, payload),
+      retryUpload: photo.retry,
+      commit: photo.commit,
+      discard: () => {
+        photo.discard()
+        uploadRef.current?.letGo()
+      },
+      open: (momentId) => router.push(keptHref(momentId, "camera")),
+      tell,
+      onPhase: (next) => setPhase(next),
+    }
+  })
+
+  useEffect(() => {
+    shotRef.current?.arrived()
+    return () => shotRef.current?.left()
+  }, [])
+
+  const busy = phase !== "idle"
+
   return (
-    <label className={`${quickActionCell(0)} cursor-pointer`}>
+    <label className={cn(quickActionCell(0), busy ? "opacity-60" : "cursor-pointer")}>
       <input
         type="file"
         accept="image/*"
         capture="environment"
         className="sr-only"
-        disabled={saving}
+        disabled={busy}
         onChange={(e) => {
           const file = e.target.files?.[0]
           e.target.value = ""
           if (!file) return
-          toastRef.current = toast.loading(t("cameraSaving"))
+          shot().picked(new Date())
           photo.pick(file)
         }}
       />

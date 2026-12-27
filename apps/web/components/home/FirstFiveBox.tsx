@@ -17,9 +17,8 @@ const TASK_KEY: Record<FirstFiveTask, "moment" | "pebble" | "collection" | "soul
 
 type FirstFiveBoxProps = {
   state: FirstFive
-  /** Where an open task's row goes; the moment task opens the Quick moment dialog instead. */
+  /** Where an open task's row goes. */
   hrefFor: (task: FirstFiveTask) => string
-  onQuickMoment: () => void
   onClaim: () => void
   claiming?: boolean
   claimFailed?: boolean
@@ -32,7 +31,7 @@ const ROW = "flex w-full items-center gap-3 py-[13px] text-left"
  * five tasks in Home's order and, once all are done, the claim. Done rows are
  * plain text with their tick; open rows lead straight to the action.
  */
-export function FirstFiveBox({ state, hrefFor, onQuickMoment, onClaim, claiming = false, claimFailed = false }: FirstFiveBoxProps) {
+export function FirstFiveBox({ state, hrefFor, onClaim, claiming = false, claimFailed = false }: FirstFiveBoxProps) {
   const t = useTranslations("home.firstFive")
   const titleId = "home-first-five-title"
   return (
@@ -71,12 +70,6 @@ export function FirstFiveBox({ state, hrefFor, onQuickMoment, onClaim, claiming 
                   <TaskMark done />
                   {words}
                 </div>
-              ) : task === "first-moment" ? (
-                <button type="button" onClick={onQuickMoment} className={`${ROW} ${open}`}>
-                  <TaskMark done={false} />
-                  {words}
-                  {chevron}
-                </button>
               ) : (
                 <Link href={hrefFor(task)} className={`${ROW} ${open}`}>
                   <TaskMark done={false} />

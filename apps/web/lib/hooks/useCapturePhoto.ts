@@ -2,17 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { PebbleSnap } from "@/lib/types"
-import type { CaptureAction } from "@/lib/record/capture"
 import { exifCaptureDate } from "@/lib/record/exif-capture-date"
+import type { PhotoAction } from "@/lib/record/keep-flow"
+import { discardSnap, type KeepDeps } from "@/lib/record/keep-photo"
 import { createLatestRequest } from "@/lib/utils/latest-request"
 
-type PhotoAction = Extract<CaptureAction, { type: "photo" }>
-
-type UseCapturePhotoOptions = {
-  uploadSnap: (file: File) => Promise<PebbleSnap>
-  /** Best-effort removal of uploaded files; never throws. */
-  removeSnapFiles: (storagePaths: string[]) => Promise<void>
-  /** Mirrors the photo's state into the capture reducer. */
+type UseCapturePhotoOptions = Pick<KeepDeps, "uploadSnap" | "findMomentBySnap" | "removeSnapFiles"> & {
+  /** Mirrors the photo's state into the caller's state. */
   onPhoto: (action: PhotoAction) => void
   /** The picked photo's EXIF date, or null when it has none. */
   onCaptureDate: (iso: string | null) => void
@@ -24,18 +20,20 @@ type UseCapturePhotoOptions = {
 }
 
 /**
- * Capture's photo (#1050): pick → preview → EXIF date → upload, with Retry,
+ * The photo of a moment not kept yet (#1050): pick → preview → EXIF date → upload, with Retry,
  * Remove and the close dialog's Discard. Ported from the M58 record flow, with
  * iOS `SnapUploadCoordinator`'s cleanup rules:
  *
  * - One token per pick (`createLatestRequest`), so a quick re-pick can't stage
  *   the earlier photo: a stale upload deletes its own files instead.
- * - A photo replaced, removed or discarded before any save has its files
- *   deleted (best-effort; the orphan sweep is the backstop).
+ * - One snap id per picked file, reused by every retry.
+ * - A photo replaced, removed or discarded has its files deleted only once a
+ *   read shows no moment uses them (`discardSnap`), since a save whose answer
+ *   was lost may have gone through.
  * - A failed save keeps the upload for the retry. A successful one hands the
  *   files to the moment (`commit`), and nothing here touches them again.
  * - Leaving the flow any other way (browser Back past the first step) is a
- *   discard: there is no Capture autosave to come back to (PD-W7).
+ *   discard: there is no autosave to come back to (PD-W7).
  */
 export function useCapturePhoto(options: UseCapturePhotoOptions) {
   const [previewUrl, setPreviewUrl] = useState<string | undefined>(undefined)
@@ -52,13 +50,17 @@ export function useCapturePhoto(options: UseCapturePhotoOptions) {
   /** The uploaded snap no saved moment holds yet: the files a discard deletes. */
   const stagedRef = useRef<PebbleSnap | null>(null)
   const fileRef = useRef<File | null>(null)
+  /** The picked file's snap id; null once the file is let go of. */
+  const snapIdRef = useRef<string | null>(null)
   const previewRef = useRef<string | undefined>(undefined)
 
   const removeFiles = useCallback((snap: PebbleSnap) => {
-    void optionsRef.current.removeSnapFiles([snap.storage_path])
+    void discardSnap(optionsRef.current, snap)
   }, [])
 
+  /** Lets go of the picked file: its upload, staged or still in flight, goes. */
   const discardStaged = useCallback(() => {
+    snapIdRef.current = null
     const staged = stagedRef.current
     stagedRef.current = null
     if (staged) removeFiles(staged)
@@ -81,14 +83,15 @@ export function useCapturePhoto(options: UseCapturePhotoOptions) {
   }, [discardStaged])
 
   const upload = useCallback(
-    async (file: File, token: number) => {
+    async (file: File, snapId: string, token: number) => {
       const { onPhoto, uploadSnap } = optionsRef.current
       onPhoto({ type: "photo", state: "uploading" })
       try {
-        const snap = await uploadSnap(file)
+        const snap = await uploadSnap(file, snapId)
         if (!requestsRef.current.isLatest(token)) {
           // A newer pick, a Remove, a Discard or leaving superseded this one.
-          removeFiles(snap)
+          // A newer retry of the same file writes the same paths: those stay.
+          if (snap.id !== snapIdRef.current) removeFiles(snap)
           return
         }
         stagedRef.current = snap
@@ -110,10 +113,12 @@ export function useCapturePhoto(options: UseCapturePhotoOptions) {
       const token = requestsRef.current.begin()
       discardStaged()
       fileRef.current = file
+      const snapId = crypto.randomUUID()
+      snapIdRef.current = snapId
       replacePreview(URL.createObjectURL(file))
 
       // Read the capture date before the upload pipeline strips it, so the
-      // when step is already right by the time the user gets there.
+      // date on screen is already right when the person reads it.
       void (async () => {
         try {
           const captured = exifCaptureDate(await file.arrayBuffer())
@@ -127,14 +132,14 @@ export function useCapturePhoto(options: UseCapturePhotoOptions) {
         }
       })()
 
-      void upload(file, token)
+      void upload(file, snapId, token)
     },
     [discardStaged, replacePreview, upload],
   )
 
   const retry = useCallback(() => {
-    if (optionsRef.current.locked || !fileRef.current) return
-    void upload(fileRef.current, requestsRef.current.begin())
+    if (optionsRef.current.locked || !fileRef.current || !snapIdRef.current) return
+    void upload(fileRef.current, snapIdRef.current, requestsRef.current.begin())
   }, [upload])
 
   const remove = useCallback(() => {
@@ -146,7 +151,7 @@ export function useCapturePhoto(options: UseCapturePhotoOptions) {
     optionsRef.current.onPhoto({ type: "photo", state: "none" })
   }, [discardStaged, replacePreview])
 
-  /** The close dialog's Discard: deletes whatever this capture uploaded. */
+  /** The close dialog's Discard: deletes whatever this flow uploaded and no moment holds. */
   const discard = useCallback(() => {
     requestsRef.current.invalidate()
     discardStaged()

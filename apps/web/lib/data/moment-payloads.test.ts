@@ -3,7 +3,8 @@ import {
   captureSavePayload,
   completePebblePayload,
   editMomentSavePayload,
-  type CompleteDraft,
+  removeVoicePayload,
+  type SentenceDraft,
 } from "./moment-payloads"
 
 // The exact serialized JSON is the contract: key order, lowercase ids, whole
@@ -15,10 +16,9 @@ const SNAP = {
   sort_order: 0,
 }
 
-const DRAFT: CompleteDraft = {
+const DRAFT: SentenceDraft = {
   intensity: 2,
   positiveness: 1,
-  valenceConfirmed: true,
   emotionId: "332CABE9-C76D-D737-BBA6-F2D7024DE808",
   domainIds: ["5B0C3D3E-1111-4C6A-9A3A-0D6C2F1E2A10"],
   pendingSoulIds: [],
@@ -36,6 +36,14 @@ describe("captureSavePayload", () => {
     expect(JSON.stringify(payload)).toBe(
       `{"happened_at":"2026-10-11T19:04:51Z","snaps":[{"id":"d49168b5-b97a-4888-a787-43ec65bb416a","storage_path":"907e7d76-00d3-4e53-82a3-4849bf0a9614/d49168b5-b97a-4888-a787-43ec65bb416a","sort_order":0}]}`,
     )
+  })
+
+  it("sends the words trimmed, and omits blank ones", () => {
+    const input = { name: "Swim", happenedAt: "2026-10-12T08:30:00.000Z", snap: undefined }
+    expect(JSON.stringify(captureSavePayload({ ...input, description: "  By the canal\n" }))).toBe(
+      `{"name":"Swim","description":"By the canal","happened_at":"2026-10-12T08:30:00Z"}`,
+    )
+    expect(captureSavePayload({ ...input, description: " \n " })).not.toHaveProperty("description")
   })
 
   it("truncates to the second, never rounds", () => {
@@ -83,7 +91,16 @@ describe("completePebblePayload", () => {
   it("is null until the draft is complete", () => {
     expect(completePebblePayload("m", { ...DRAFT, emotionId: null })).toBeNull()
     expect(completePebblePayload("m", { ...DRAFT, domainIds: [] })).toBeNull()
-    expect(completePebblePayload("m", { ...DRAFT, valenceConfirmed: false })).toBeNull()
+    expect(completePebblePayload("m", { ...DRAFT, intensity: null })).toBeNull()
+    expect(completePebblePayload("m", { ...DRAFT, positiveness: null })).toBeNull()
+  })
+})
+
+describe("removeVoicePayload", () => {
+  it("sends the lowercased id and the flag, nothing else", () => {
+    expect(JSON.stringify(removeVoicePayload("DAA2A992-16D1-459A-90D0-E3D42FB863A9"))).toBe(
+      `{"id":"daa2a992-16d1-459a-90d0-e3d42fb863a9","remove_voice":true}`,
+    )
   })
 })
 

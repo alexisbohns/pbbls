@@ -14,15 +14,16 @@ import { momentErrorKey } from "@/lib/data/moment-write-error"
 import { useConnections } from "@/lib/data/useConnections"
 import { useMoments } from "@/lib/data/useMoments"
 import { usePhotoAnswer } from "@/lib/data/usePhotoAnswer"
+import { afterPersonTap } from "@/lib/sharing/faces"
 import type { Moment, MomentAudience } from "@/lib/types"
 
 /**
- * Who sees `moment`, while the person is choosing (#1850): the sharing sheet
- * and the Complete flow's last step each hold one. It starts on the moment's
- * own sharing, which may arrive after the first render, and writes nothing
- * before `save`.
+ * Who sees `moment`, while the person is choosing (#1850): the sharing sheet,
+ * the keep flow and the moment page's bar each hold one. It starts on the
+ * moment's own sharing, which may arrive after the first render, and writes
+ * nothing before `save`. `content` stands in for a moment not saved yet.
  */
-export function useSharingChoice(moment: Moment | undefined) {
+export function useSharingChoice(moment: Moment | undefined, content?: { hasPhoto: boolean; hasText: boolean }) {
   const saved = moment?.sharing ?? ONLY_ME
   const { connections, loading, error, reload } = useConnections()
   const { setMomentAudience } = useMoments()
@@ -38,8 +39,8 @@ export function useSharingChoice(moment: Moment | undefined) {
   }, [pickedIds, saved.connectionIds, peopleKnown, connections])
 
   const choice: SharingChoice = {
-    hasPhoto: (moment?.snaps.length ?? 0) > 0,
-    hasText: Boolean(moment?.name?.trim() || moment?.description?.trim()),
+    hasPhoto: content ? content.hasPhoto : (moment?.snaps.length ?? 0) > 0,
+    hasText: content ? content.hasText : Boolean(moment?.name?.trim() || moment?.description?.trim()),
     level: level ?? saved.level,
     connectionIds,
     photo: photo.answer,
@@ -52,6 +53,13 @@ export function useSharingChoice(moment: Moment | undefined) {
       setPickedIds(connectionIds.includes(id) ? connectionIds.filter((c) => c !== id) : [...connectionIds, id]),
     [connectionIds],
   )
+
+  /** A tap on a person's face in the row: picks or drops them, and sets the level to match. */
+  const tapPerson = (id: string) => {
+    const next = afterPersonTap(choice.level, connectionIds, id)
+    setLevel(next.level)
+    setPickedIds(next.connectionIds)
+  }
 
   /** Throws a `MomentWriteError`; the choice stays as it was, so saving again tries again. */
   const save = async (momentId: string): Promise<void> => {
@@ -73,6 +81,7 @@ export function useSharingChoice(moment: Moment | undefined) {
     people: { connections, loading, failed: error !== null, retry: reload },
     choose: setLevel,
     toggle,
+    tapPerson,
     answerPhoto: photo.pick,
     save,
   }

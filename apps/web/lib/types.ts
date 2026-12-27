@@ -61,6 +61,8 @@ export type MomentPebble = {
   intensity: Intensity
   positiveness: Positiveness
   emotion_id: string
+  /** A second emotion, felt less (#1876). Null for one. */
+  secondary_emotion_id: string | null
   soul_ids: string[]
   domain_ids: string[]
   collection_ids: string[]
@@ -69,6 +71,16 @@ export type MomentPebble = {
   glyph: PebbleGlyph | null
   created_at: string
   updated_at: string
+}
+
+/**
+ * A moment's recording (#1727): at most one, and only ever the author's to see.
+ * `storage_path` is the whole object path in the private `pebbles-voice` bucket.
+ */
+export type VoiceNote = {
+  id: string
+  storage_path: string
+  duration_ms: number
 }
 
 /**
@@ -87,6 +99,8 @@ export type Moment = {
   instants: string[]
   /** The first snap, original and thumb signed. */
   cover: PebbleCover | null
+  /** Null = no recording. Its file is signed on Play, not at load. */
+  voice: VoiceNote | null
   /** Null when the server sent no level this build knows. */
   sharing: MomentSharing | null
   /** Who was there (#1871), pebble or not. A pebble's `soul_ids` is its copy. */
@@ -97,19 +111,6 @@ export type Moment = {
 }
 
 export type CompletedMoment = Moment & { pebble: MomentPebble }
-
-/**
- * What a stone is drawn from (#1050): the pebble's look, never a whole entity,
- * so success, the read page, lists and the sandbox share one input. Where a
- * stone takes `StoneLook | null`, null is a bare moment: the blank stone (R4).
- */
-export type StoneLook = Pick<MomentPebble, "intensity" | "positiveness" | "emotion_id" | "glyph"> & {
-  /** With `created_at`, whether the engine draws the retro fossil (recorded 28+ days later). */
-  happened_at: string
-  created_at?: string
-  /** For the stone's accessible label; null = untitled. */
-  name: string | null
-}
 
 export type Soul = {
   id: string

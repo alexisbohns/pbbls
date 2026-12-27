@@ -9,6 +9,7 @@ import { signupConsentMetadata } from "@/lib/auth/signup-metadata"
 import { isRecentSignIn, REAUTH_REQUIRED } from "@/lib/auth/recent-auth"
 import { clearAllCompleteDrafts } from "@/lib/record/complete-draft-store"
 import { clearAchievementsCaches } from "@/lib/data/achievements-cache"
+import { forgetStonePictures } from "@/lib/stones/pictures"
 
 import type {
   Account,
@@ -120,6 +121,9 @@ export function useSupabaseAuth(): AuthContextValue {
         } catch (err) {
           console.warn("[auth] could not clear the achievements cache", err)
         }
+        // The kept stones say how someone felt (#1887). Not awaited: this
+        // callback must stay synchronous, and it touches no Supabase call.
+        forgetStonePictures().catch((err) => console.warn("[auth] could not erase the stone pictures", err))
         setUser(null)
         setProfile(null)
         setIsLoading(false)

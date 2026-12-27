@@ -18,12 +18,11 @@ type BlankStoneProps = {
  * A moment that is not a pebble yet (R4, PD-W9): the medium neutral silhouette
  * in outline only, nothing carved inside: no glyph, no veins, no fossil. Its
  * colours are fixed, not theme roles, so it reads the same in light and dark.
- * The Spine draws its own blank through `LitStone`; this one is for the read
- * page, the success screen and lists.
+ * Drawn everywhere a stone would be: the Path, lists, the read page, success.
  */
 export function BlankStone({ className }: BlankStoneProps) {
   const t = useTranslations("moment")
-  // Fit the silhouette's ratio inside the caller's box, as PebbleFramed does.
+  // Fit the silhouette's ratio inside the caller's box.
   const ar = outlineAspectRatio("medium")
   const fit: CSSProperties = ar <= 1 ? { height: "100%", aspectRatio: ar } : { width: "100%", aspectRatio: ar }
 

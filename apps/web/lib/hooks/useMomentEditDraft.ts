@@ -40,6 +40,6 @@ export function useMomentEditDraft(moment: Moment) {
     setHappenedAt,
     setSnap,
     isDirty,
-    hasContent: momentEditHasContent(draft),
+    hasContent: momentEditHasContent(draft, moment.voice !== null),
   }
 }

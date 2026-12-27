@@ -19,6 +19,8 @@ export type SaveMomentPayload = {
   description?: string
   happened_at?: string
   snaps?: SnapPayload[]
+  /** Drops the moment's voice note; absent leaves it alone. */
+  remove_voice?: true
 }
 
 export type CompletePebblePayload = {
@@ -31,21 +33,17 @@ export type CompletePebblePayload = {
 }
 
 /**
- * What the Complete flow holds (Part 2 re-exports it from
- * `lib/record/complete.ts`). `domainIds` and `collectionIds` are arrays only so
- * Edit pebble can carry an untouched legacy multi-set back; Complete holds at
- * most one of each. `valenceConfirmed` is set by a valence pick or Continue.
- * People are not part of a pebble (#1871): `pendingSoulIds` are those an older
- * draft still holds, saved on the moment by `set_moment_souls`, never here.
+ * What the sentence holds (re-exported by `lib/record/sentence.ts`). Null is a
+ * question not answered. `domainIds` keeps the order picked, three at most,
+ * though an untouched legacy pebble may carry more.
  */
-export type CompleteDraft = {
-  intensity: Intensity
-  positiveness: Positiveness
-  valenceConfirmed: boolean
+export type SentenceDraft = {
+  intensity: Intensity | null
+  positiveness: Positiveness | null
   emotionId: string | null
   domainIds: string[]
-  pendingSoulIds: string[]
   collectionIds: string[]
+  pendingSoulIds: string[]
 }
 
 function snapPayload(snap: PebbleSnap, sortOrder: number): SnapPayload {
@@ -58,15 +56,18 @@ function whenPayload(happenedAt: string): string {
   return wholeSecondIso(new Date(happenedAt))
 }
 
-/** Capture create: no id, no description; the name omitted when blank, snaps omitted without a photo. */
+/** Create: no id; the name and the words omitted when blank, snaps omitted without a photo. */
 export function captureSavePayload(input: {
   name: string
+  description?: string
   happenedAt: string
   snap: PebbleSnap | undefined
 }): SaveMomentPayload {
   const name = input.name.trim()
+  const description = input.description?.trim() ?? ""
   return {
     ...(name !== "" && { name }),
+    ...(description !== "" && { description }),
     happened_at: whenPayload(input.happenedAt),
     ...(input.snap && { snaps: [snapPayload(input.snap, 0)] }),
   }
@@ -89,9 +90,15 @@ export function editMomentSavePayload(
   }
 }
 
-/** Null unless the draft is complete. Every key is always sent (R13); never the people (#1871). */
-export function completePebblePayload(momentId: string, draft: CompleteDraft): CompletePebblePayload | null {
-  if (!draft.valenceConfirmed || draft.emotionId === null || draft.domainIds.length === 0) return null
+/** Only the flag: every absent key leaves the rest of the moment as it is. */
+export function removeVoicePayload(momentId: string): SaveMomentPayload {
+  return { id: momentId.toLowerCase(), remove_voice: true }
+}
+
+/** Null unless the four answers are there. Every key is always sent (R13); never the people (#1871). */
+export function completePebblePayload(momentId: string, draft: SentenceDraft): CompletePebblePayload | null {
+  if (draft.intensity === null || draft.positiveness === null) return null
+  if (draft.emotionId === null || draft.domainIds.length === 0) return null
   return {
     moment_id: momentId.toLowerCase(),
     emotion_id: draft.emotionId.toLowerCase(),

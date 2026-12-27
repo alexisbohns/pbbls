@@ -216,7 +216,12 @@ export interface DataProvider {
   setMomentAudience(momentId: string, sharing: MomentSharing): Promise<void>
   /** The moment's sharing read afresh from the server; null when it is gone or unknown. */
   readMomentSharing(momentId: string): Promise<MomentSharing | null>
-  /** Deletes the moment, its pebbles and snaps, then removes the snap files best-effort. */
+  /**
+   * `sharing_suggestions`: the caller's connection ids, best guess first. A null
+   * `momentId` is a moment not saved yet. Throws when the call fails.
+   */
+  sharingSuggestions(momentId: string | null): Promise<string[]>
+  /** Deletes the moment, its pebbles, snaps and voice note, then removes their files best-effort. */
   deleteMoment(momentId: string): Promise<void>
   /** Deletes the pebble only, keyed by the PEBBLE id; the moment stays, bare. */
   deletePebble(pebbleId: string): Promise<void>
@@ -231,7 +236,21 @@ export interface DataProvider {
   // returned `PebbleSnap` is what a `save_moment` payload carries in `snaps`.
   // A photo is detached by saving the moment without it (R6), never by a
   // separate call.
-  uploadSnap(file: File): Promise<PebbleSnap>
+  // `snapId` is reused by a retry, and a file that is already there counts as
+  // uploaded (`lib/record/keep-photo.ts`).
+  uploadSnap(file: File, snapId?: string): Promise<PebbleSnap>
+  /** The moment that holds this snap, or null. Throws when the read fails. */
+  findMomentBySnap(snapId: string): Promise<string | null>
+
+  // Voice notes (#1727): owner-only files in the private `pebbles-voice` bucket.
+  /** A short-lived URL for the recording, asked for on Play rather than at load. */
+  signVoice(storagePath: string): Promise<string>
+  /**
+   * Drops the moment's voice note, then removes its file best-effort. The row
+   * goes first: the bucket silently keeps a file a row still names. A refused
+   * save throws a `MomentWriteError` and keeps the file.
+   */
+  removeVoice(moment: Moment): Promise<void>
 
   // Connections (M49): definer-RPC-only — every write is multi-table validated
   // logic (accept touches invites, blocks and connections), so there are no

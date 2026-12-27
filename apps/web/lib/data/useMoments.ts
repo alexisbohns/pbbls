@@ -6,7 +6,8 @@ import { useDataProvider } from "@/lib/data/provider-context"
 import type { CompletePebblePayload, SaveMomentPayload } from "@/lib/data/moment-payloads"
 import { canCarryPhoto } from "@/lib/data/moment-sharing"
 import { clearCompleteDraft } from "@/lib/record/complete-draft-store"
-import type { MomentSharing, PebbleSnap } from "@/lib/types"
+import { pendingShares } from "@/lib/record/pending-share"
+import type { Moment, MomentSharing, PebbleSnap } from "@/lib/types"
 import { karmaDelta } from "@/lib/data/moment-karma"
 
 type CompleteOptions = {
@@ -20,7 +21,7 @@ type CompleteOptions = {
 }
 
 /**
- * The caller's moments (newest first) and the moment writes (#1050).
+ * The caller's moments (newest first) and their writes (#1050).
  * Writers throw on a refused RPC (`MomentWriteError` for save, complete and people,
  * map it with `momentErrorKey`); a stale store after a failed reload is not an
  * error.
@@ -75,9 +76,11 @@ export function useMoments() {
     fireAchievementCheck(provider)
   }
 
+  /** Every sharing choice goes through here: one that succeeds settles a share still pending. */
   const setMomentAudience = async (momentId: string, sharing: MomentSharing): Promise<void> => {
     if (!provider) throw new Error("Not authenticated")
     await provider.setMomentAudience(momentId, sharing)
+    pendingShares.clear(momentId)
     setStore(provider.getStore())
   }
 
@@ -110,15 +113,32 @@ export function useMoments() {
     setStore(provider.getStore())
   }
 
-  const uploadSnap = async (file: File): Promise<PebbleSnap> => {
+  const uploadSnap = async (file: File, snapId?: string): Promise<PebbleSnap> => {
     if (!provider) throw new Error("Not authenticated")
-    return provider.uploadSnap(file)
+    return provider.uploadSnap(file, snapId)
+  }
+
+  const findMomentBySnap = async (snapId: string): Promise<string | null> => {
+    if (!provider) throw new Error("Not authenticated")
+    return provider.findMomentBySnap(snapId)
   }
 
   /** Best-effort; never throws (see `DataProvider.removeSnapFiles`). */
   const removeSnapFiles = async (storagePaths: string[]): Promise<void> => {
     if (!provider) return
     await provider.removeSnapFiles(storagePaths)
+  }
+
+  /** A URL to play the recording from; ask on Play, not at load. */
+  const signVoice = async (storagePath: string): Promise<string> => {
+    if (!provider) throw new Error("Not authenticated")
+    return provider.signVoice(storagePath)
+  }
+
+  const removeVoice = async (moment: Moment): Promise<void> => {
+    if (!provider) throw new Error("Not authenticated")
+    await provider.removeVoice(moment)
+    setStore(provider.getStore())
   }
 
   return {
@@ -132,6 +152,9 @@ export function useMoments() {
     deleteMoment,
     deletePebble,
     uploadSnap,
+    findMomentBySnap,
     removeSnapFiles,
+    signVoice,
+    removeVoice,
   }
 }

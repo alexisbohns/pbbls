@@ -8,7 +8,9 @@ import { firstFiveState } from "@/lib/home/first-five"
 import type { FirstFiveTask } from "@/lib/types"
 import { FirstFiveBox } from "./FirstFiveBox"
 
-const LINKS: Record<Exclude<FirstFiveTask, "first-moment" | "first-pebble">, string> = {
+const LINKS: Record<Exclude<FirstFiveTask, "first-pebble">, string> = {
+  // Writing is enough for a first moment: straight to the moment page.
+  "first-moment": "/record?start=write",
   "first-collection": "/collections",
   "first-soul": "/souls",
   "first-glyph": "/carve",
@@ -19,7 +21,7 @@ const LINKS: Record<Exclude<FirstFiveTask, "first-moment" | "first-pebble">, str
  * runs the check first (Home's "check on appear"). Shown while in progress or
  * claimable; a granted claim ends it, at once here and on every later read.
  */
-export function FirstFive({ onQuickMoment }: { onQuickMoment: () => void }) {
+export function FirstFive() {
   const { achievements, unlockedAt, loading } = useAchievements()
   const { moments } = useMoments()
   const { claim } = useClaimBluePebble()
@@ -42,7 +44,7 @@ export function FirstFive({ onQuickMoment }: { onQuickMoment: () => void }) {
   if (loading || claimed || (state.state !== "inProgress" && state.state !== "claimable")) return null
 
   const hrefFor = (task: FirstFiveTask) =>
-    task === "first-pebble" ? (bare ? `/record/complete/${bare.id.toLowerCase()}` : "/record") : task === "first-moment" ? "/record" : LINKS[task]
+    task === "first-pebble" ? (bare ? `/record/complete/${bare.id.toLowerCase()}` : "/record") : LINKS[task]
 
   const onClaim = async () => {
     setClaiming(true)
@@ -62,7 +64,6 @@ export function FirstFive({ onQuickMoment }: { onQuickMoment: () => void }) {
     <FirstFiveBox
       state={state}
       hrefFor={hrefFor}
-      onQuickMoment={onQuickMoment}
       onClaim={() => void onClaim()}
       claiming={claiming}
       claimFailed={claimFailed}

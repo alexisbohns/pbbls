@@ -13,7 +13,7 @@ import { quickActionCell } from "./quick-action-cell"
  * one rock split in three, each piece a control the size of its piece. The
  * stone is decoration; the labels are the names.
  */
-export function QuickActions({ onQuickMoment }: { onQuickMoment: () => void }) {
+export function QuickActions() {
   const t = useTranslations("home.actions")
   return (
     <SplitStone
@@ -22,10 +22,10 @@ export function QuickActions({ onQuickMoment }: { onQuickMoment: () => void }) {
       fill={PRIMARY_CONTAINER_FILL}
       cells={[
         <CameraAction key="camera" />,
-        <button key="quick" type="button" onClick={onQuickMoment} className={quickActionCell(1)}>
+        <Link key="quick" href="/record?start=write" className={quickActionCell(1)}>
           <PebbleFlat className="size-7" />
           <span>{t("quick")}</span>
-        </button>,
+        </Link>,
         <Link key="pebble" href="/record" className={quickActionCell(2)}>
           <PlusCircle className="size-7" />
           <span>{t("pebble")}</span>

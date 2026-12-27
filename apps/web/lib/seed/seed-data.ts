@@ -11,7 +11,7 @@ import { DEFAULT_GLYPH_ID } from "@/lib/config/glyphs"
 
 type SeedSoul = Omit<Soul, "created_at" | "updated_at">
 // A completed moment, flattened: the moment's fields beside its pebble's.
-type SeedPebble = Omit<MomentPebble, "created_at" | "updated_at" | "glyph"> &
+type SeedPebble = Omit<MomentPebble, "created_at" | "updated_at" | "glyph" | "secondary_emotion_id"> &
   Pick<Moment, "happened_at" | "instants" | "snaps"> & {
     name: string
     description?: string

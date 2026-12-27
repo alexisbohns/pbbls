@@ -260,11 +260,11 @@ function data(input: LayoutContext): Vec4[] {
 const EDGE = `
 // unsigned distance to the crack (x), arc position 0..1 (y), side +1 above / -1 below (z), local width factor (w)
 vec4 fisD(vec2 p){int n=int(uData[16].x);float best=9.,at=0.,side=1.,wk=1.;
- for(int i=0;i<15;i++){if(i>=n-1)break;vec4 A=uData[17+i/2],B=uData[17+(i+1)/2];vec2 a=(i&1)==0?A.xy:A.zw,b=((i+1)&1)==0?B.xy:B.zw;
+ for(int i=uFrom;i<15;i++){if(i>=n-1)break;vec4 A=uData[17+i/2],B=uData[17+(i+1)/2];vec2 a=(i&1)==0?A.xy:A.zw,b=((i+1)&1)==0?B.xy:B.zw;
   vec2 v=b-a,w=p-a;float k=clamp(dot(w,v)/dot(v,v),0.,1.);vec2 q=w-v*k;float d=length(q);
   if(d<best){best=d;at=(float(i)+k)/float(n-1);side=v.x*q.y-v.y*q.x<0.?-1.:1.;if(v.x<0.)side=-side;}}
  int nb=int(uData[16].z);
- for(int i=0;i<3;i++){if(i>=nb-1)break;vec4 A=uData[23+i/2],B=uData[23+(i+1)/2];vec2 a=(i&1)==0?A.xy:A.zw,b=((i+1)&1)==0?B.xy:B.zw;
+ for(int i=uFrom;i<3;i++){if(i>=nb-1)break;vec4 A=uData[23+i/2],B=uData[23+(i+1)/2];vec2 a=(i&1)==0?A.xy:A.zw,b=((i+1)&1)==0?B.xy:B.zw;
   vec2 v=b-a,w=p-a;float k=clamp(dot(w,v)/dot(v,v),0.,1.);vec2 q=w-v*k;
   float u=(float(i)+k)/float(nb-1);float k2=(uSize==1?1.05:.68)-(uSize==1?.55:.44)*u;float d=length(q)/k2;
   if(d*k2<best&&d<max(best/wk,.001)){best=d*k2;wk=k2;at=.60+.25*u;side=v.x*q.y-v.y*q.x<0.?-1.:1.;}}
@@ -294,7 +294,7 @@ vec3 famOf(){vec3 k=toLab(PRI(0));if(length(k.yz)<.025)return vec3(.33,.010,1.13
  f.z*=.0174533;return f;}
 // a cleaved population: offset from the cell centre (xy), distance to the border (z), id (w)
 vec4 cells(vec2 x){vec2 n=floor(x),f=fract(x),mr=vec2(0),mg=vec2(0);float m1=8.,m2=8.;
- for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=vec2(i,j),r=g+h22(n+g)-f;float d=dot(r,r);if(d<m1){m2=m1;m1=d;mr=r;mg=g;}else if(d<m2)m2=d;}
+ for(int j=-1+uFrom;j<=1;j++)for(int i=-1+uFrom;i<=1;i++){vec2 g=vec2(i,j),r=g+h22(n+g)-f;float d=dot(r,r);if(d<m1){m2=m1;m1=d;mr=r;mg=g;}else if(d<m2)m2=d;}
  return vec4(-mr,sqrt(m2)-sqrt(m1),h21(n+mg+17.));}
 // height of a plane broken out of one cell, faded at its borders so the joints stay as creases
 float facet(vec4 c,float bev){vec2 g=vec2(fract(c.w*13.7),fract(c.w*71.3))-.5;return dot(g,c.xy)*smoothstep(0.,bev,c.z);}
@@ -353,10 +353,10 @@ const BAKE = `void bake(vec2 p,float d,float dome,inout Bake b){
   // inside the mouth the source is the floor's middle
   if(open_>0.){float toC=u>.18?-1.:1.;dir*=-toC*ss;}
   ang=atan(dir.y,dir.x);
-  if(open_<.5){float dist=max(abs(s)-w,0.)+.02;for(int i=1;i<=3;i++)between[i-1]=.40*pow(sat(dome),.66)+crustH(p+dir*dist*(float(i)/3.)*.9,dome);}}
+  if(open_<.5){float dist=max(abs(s)-w,0.)+.02;for(int i=1+uFrom;i<=3;i++)between[i-1]=.40*pow(sat(dome),.66)+crustH(p+dir*dist*(float(i)/3.)*.9,dome);}}
  h+=(s>0.?.040:.030)*exp(-sq(lipD/.55))*onW*(1.-open_);
  // gas pores, few and of uneven outline
- float pits=0.;for(int i=0;i<2;i++){float fr=8.+float(i)*10.;vec4 v=voro(warpR(p*1.7)*fr*.62+uSeed+float(i)*7.);float r=(.14+.27*v.z)*step(i==0?.72:.62,v.w);if(r>0.){float k=sat(1.-(v.x+(noise(p*34.+uSeed)-.5)*.16)/r);k=sqrt(sat(1.-sq(1.-k)));float a_=k*(1.-calm)*(1.-sm)*(1.-open_);h-=a_*r/fr*.70;pits=max(pits,a_);}}
+ float pits=0.;for(int i=uFrom;i<2;i++){float fr=8.+float(i)*10.;vec4 v=voro(warpR(p*1.7)*fr*.62+uSeed+float(i)*7.);float r=(.14+.27*v.z)*step(i==0?.72:.62,v.w);if(r>0.){float k=sat(1.-(v.x+(noise(p*34.+uSeed)-.5)*.16)/r);k=sqrt(sat(1.-sq(1.-k)));float a_=k*(1.-calm)*(1.-sm)*(1.-open_);h-=a_*r/fr*.70;pits=max(pits,a_);}}
  float D=deep()*onW;
  h-=D*chasm(u,uE)*step(.006,w);
  // fresh fracture planes on the walls, each with its own lean
@@ -431,7 +431,7 @@ const BAKE = `void bake(vec2 p,float d,float dome,inout Bake b){
    h+=crust*(.024*knob+.011*sqrt(sat(1.-sq(v2.x*1.3))))*(1.-.4*sm);grain2=mix(sat(knob*.30+v.z*.30+v2.z*.65-.12),.62,sm);}}
  if(uEmo>2){vec4 K=uData[26];float best=-1.;float R=K.z*(1.+.14*sm);
   float surfH=.40*pow(sat(dome),.66);vec2 tg=vec2(cos(K.w),sin(K.w)),nm=vec2(-tg.y,tg.x);
-  for(int i=0;i<3;i++){float fi=float(i);float ang=K.w+1.5707963+(1.-fi)*.56+(h11(uSeed+fi)-.5)*.46;vec2 ax=vec2(cos(ang),sin(ang)),ay=vec2(-ax.y,ax.x);
+  for(int i=uFrom;i<3;i++){float fi=float(i);float ang=K.w+1.5707963+(1.-fi)*.56+(h11(uSeed+fi)-.5)*.46;vec2 ax=vec2(cos(ang),sin(ang)),ay=vec2(-ax.y,ax.x);
    float len=R*(i==1?.76+.30*h11(uSeed+17.):.46+.34*h11(uSeed+fi*3.)),wd=R*(i==1?.185:.135+.025*h11(uSeed+fi*9.))*(1.+.35*sm);
    vec2 r=p-(K.xy+tg*(fi-1.)*R*.33-nm*R*.10);float x=dot(r,ax),y=dot(r,ay);
    float tipd=(len-x)*.62-abs(y-wd*.10)*.80;float inside_=min(min(wd-abs(y),x+.03),tipd);
@@ -499,7 +499,7 @@ const BAKE = `void bake(vec2 p,float d,float dome,inout Bake b){
  if(lit_){
   float fall=exp(-lipD/.55)*(1.-smoothstep(.9,1.3,lipD));
   float occ=1.;
-  if(open_<.5)for(int i=1;i<=3;i++){float ray=h-.012*(float(i)/3.);occ*=1.-.6*smoothstep(.002,.016,between[i-1]-ray);}
+  if(open_<.5)for(int i=1+uFrom;i<=3;i++){float ray=h-.012*(float(i)/3.);occ*=1.-.6*smoothstep(.002,.016,between[i-1]-ray);}
   float wallK=lower>0.?.55+.9*fw.w*fw.w:upper>0.?.75:1.;
   spill=fall*occ*power*wallK*onW*(1.-.75*pits)*(1.-crys*.6);
   // the lowest of the walls stands right over the melt
@@ -507,7 +507,7 @@ const BAKE = `void bake(vec2 p,float d,float dome,inout Bake b){
    spill*=(lower>0.?1.0*exp(-far_/.20):upper>0.?.55*exp(-far_/.16):1.)*(upper+lower>0.?.12+.88*chips:1.);}}
  if(open_<.5&&s>0.)spill*=.12+.55*smoothstep(.10,.45,lipD);
  // ── the glyph: a V cut through the weathered skin into fresh rock ──
- float ed=9.;for(int i=1;i<16;i++){ed=min(ed,min(length(p-uData[i].xy),length(p-uData[i].zw)));}
+ float ed=9.;for(int i=1+uFrom;i<16;i++){ed=min(ed,min(length(p-uData[i].xy),length(p-uData[i].zw)));}
  float gw=uGw*1.48*mix(.50,1.,smoothstep(0.,.13,ed))*(.86+.28*noise(vec2(g.y*17.,uSeed)));
  gw=mix(gw,uGw*1.40,sm);
  float dd=g.x+(noise(p*48.+uSeed)-.5)*gw*.10*(1.-sm);
@@ -522,7 +522,7 @@ const BAKE = `void bake(vec2 p,float d,float dome,inout Bake b){
 
 const LIGHT = `
 // short relief shadow, three reads: the upper lip shades the floor and its own wall
-float shade4(vec2 p,float h,vec3 L){vec2 dir=L.xy/max(L.z,.15);float o=0.;for(int i=1;i<=3;i++){float t=.135*float(i)/3.-.022;o=max(o,(H(p+dir*t)-(h+t)-.0012)/(t+.006));}return 1.-sat(o*2.4);}
+float shade4(vec2 p,float h,vec3 L){vec2 dir=L.xy/max(L.z,.15);float o=0.;for(int i=1+uFrom;i<=3;i++){float t=.135*float(i)/3.-.022;o=max(o,(H(p+dir*t)-(h+t)-.0012)/(t+.006));}return 1.-sat(o*2.4);}
 // incandescent rock. Hot = the same for every feeling (white-gold, orange); only the dying crust leans to it.
 vec3 heat(float t){vec3 lab=toLab(PRI(0));float grey=1.-smoothstep(.015,.04,length(lab.yz));
  vec3 dull=mix(vec3(.085,.006,.002),mix(tone(PRI(0),.34,1.3),vec3(.070,.030,.025),grey),.30);
@@ -548,7 +548,7 @@ vec3 light(Surf s){float sm=1.-smoothstep(56.,120.,uPx);vec3 L=keyDir(),N=s.n,V=
  // the sign says the second feeling, or the only one. Anger's own light is the ember itself
  vec3 M=metalOf(uEmo>1?1:0);bool ember=abs(M.z-.700)<.01;
  if(uGlyph>.5&&s.g.x<uGw*3.){
-  float ed=9.;for(int i=1;i<16;i++){ed=min(ed,min(length(s.p-uData[i].xy),length(s.p-uData[i].zw)));}
+  float ed=9.;for(int i=1+uFrom;i<16;i++){ed=min(ed,min(length(s.p-uData[i].xy),length(s.p-uData[i].zw)));}
   float gw=uGw*1.48*mix(.50,1.,smoothstep(0.,.15,ed))*(.84+.32*swell(s.p,vec2(s.g.y*17.,uSeed)));
   gw=mix(gw,uGw*1.36,sm);
   float chip=((noise(s.p*26.+uSeed)-.5)*.30+(noise(s.p*70.+uSeed)-.5)*.18)*smoothstep(90.,200.,uPx);

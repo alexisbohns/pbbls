@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl"
 import { sharedNames } from "@/lib/data/moment-sharing"
 import type { Connection, MomentSharing } from "@/lib/types"
 
-/** "Only me", "Léa and Tom", "My connections"… Until the names are known, "Some people". */
+/** "Only you", "Léa and Tom", "My connections"… Until the names are known, "Some people". */
 export function useSharingSummary() {
   const t = useTranslations("sharing")
 

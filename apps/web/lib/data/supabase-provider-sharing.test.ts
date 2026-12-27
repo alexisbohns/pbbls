@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { momentSharing } from "./moment-sharing"
-import { momentErrorKey } from "./moment-write-error"
+import { momentErrorKey, shareFailureOf } from "./moment-write-error"
 import { SupabaseProvider } from "./supabase-provider"
 
 // Who sees a moment, against a real supabase-js client whose fetch records the
@@ -12,7 +12,9 @@ const MOMENT = "daa2a992-16d1-459a-90d0-e3d42fb863a9"
 const LEA = "57d15e67-afef-43f7-b467-e823aa2e8084"
 const ROW = `{"id":"${MOMENT}","name":"Coffee","happened_at":"2026-10-12T08:30:00+00:00","snaps":[],"pebble":null,"audience":"connections","audience_connection_ids":[],"photos_shared":false}`
 
-function providerAnswering(answer: (url: string) => { status: number; body: string }) {
+type Answer = { status: number; body: string }
+
+function providerAnswering(answer: (url: string) => Answer | Promise<Answer>) {
   const seen: Seen[] = []
   const client = createClient("http://localhost:54321", "anon-key", {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -20,7 +22,7 @@ function providerAnswering(answer: (url: string) => { status: number; body: stri
       fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = decodeURIComponent(String(input))
         seen.push({ url, body: typeof init?.body === "string" ? JSON.parse(init.body) : null })
-        const { status, body } = answer(url)
+        const { status, body } = await answer(url)
         return new Response(status === 204 ? null : body, { status, headers: { "Content-Type": "application/json" } })
       },
     },
@@ -72,10 +74,89 @@ describe("who sees a moment", () => {
     expect(momentErrorKey(missing)).toBe("momentNotFound")
   })
 
+  // fetch throwing is a lost answer: supabase-js reports it with no server code.
+  const lostAnswer = (read: () => Answer | Promise<Answer>) =>
+    providerAnswering((url) => {
+      if (url.includes("/rpc/")) throw new TypeError("fetch failed")
+      return url.includes("eq.") && url.includes("select=id,audience,") ? read() : loadThen({ status: 204, body: "" })(url)
+    })
+  const reading = (audience: string) => () => ({ status: 200, body: `[${ROW.replace('"connections"', `"${audience}"`)}]` })
+
+  async function shareWith(read: () => Answer | Promise<Answer>) {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    const { provider, seen } = lostAnswer(read)
+    await provider.loadFromSupabase()
+    const result = await provider.setMomentAudience(MOMENT, momentSharing("public")).catch((e: unknown) => e)
+    return { provider, seen, result }
+  }
+
+  it("takes a refusal for what it is, without reading back", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    const { provider, seen } = providerAnswering(
+      loadThen({ status: 400, body: JSON.stringify({ code: "P0002", message: "moment_not_found" }) }),
+    )
+    await provider.loadFromSupabase()
+    const before = seen.length
+    const err = await provider.setMomentAudience(MOMENT, momentSharing("public")).catch((e: unknown) => e)
+    expect(shareFailureOf(err)).toBe("refused")
+    expect(seen).toHaveLength(before + 1)
+  })
+
+  it("succeeds when the answer was lost but the share went through", async () => {
+    const { provider, result } = await shareWith(reading("public"))
+    expect(result).toBeUndefined()
+    expect(provider.getStore().moments[0].sharing).toEqual(momentSharing("public"))
+  })
+
+  it("stays unsure when the read shows another sharing: the write may still land", async () => {
+    const { provider, result } = await shareWith(reading("secret"))
+    expect(shareFailureOf(result)).toBe("unconfirmed")
+    expect(provider.getStore().moments[0].sharing).toEqual(momentSharing("secret"))
+  })
+
+  it("says it could not check when the read fails too, and leaves the store alone", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    const { provider, result } = await shareWith(() => ({ status: 500, body: `{"message":"boom"}` }))
+    expect(shareFailureOf(result)).toBe("unconfirmed")
+    expect(momentErrorKey(result)).toBe("generic")
+    expect(provider.getStore().moments[0].sharing).toEqual(momentSharing("connections"))
+  })
+
+  it("stops waiting for the read after 10 seconds, and stays unsure", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    const { provider } = lostAnswer(() => new Promise<Answer>(() => {}))
+    await provider.loadFromSupabase()
+    vi.useFakeTimers()
+    const result = provider.setMomentAudience(MOMENT, momentSharing("public")).catch((e: unknown) => e)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(shareFailureOf(await result)).toBe("unconfirmed")
+    vi.useRealTimers()
+  })
+
   it("reads one moment's audience afresh", async () => {
     const { provider, seen } = providerAnswering(() => ({ status: 200, body: `[${ROW}]` }))
     expect(await provider.readMomentSharing(MOMENT)).toEqual(momentSharing("connections"))
     expect(seen[0].url).toContain(`id=eq.${MOMENT}`)
     expect(seen[0].url).toContain("user_id=eq.alice")
+  })
+})
+
+describe("who to share with", () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it("asks for a moment, and leaves the id out for one not saved yet", async () => {
+    const { provider, seen } = providerAnswering(() => ({ status: 200, body: `["${LEA}"]` }))
+    expect(await provider.sharingSuggestions(MOMENT)).toEqual([LEA])
+    await provider.sharingSuggestions(null)
+    expect(seen).toEqual([
+      { url: expect.stringContaining("/rest/v1/rpc/sharing_suggestions"), body: { p_moment_id: MOMENT } },
+      { url: expect.stringContaining("/rest/v1/rpc/sharing_suggestions"), body: {} },
+    ])
+  })
+
+  it("throws when the call fails, for the caller to fall back", async () => {
+    const { provider } = providerAnswering(() => ({ status: 500, body: `{"message":"boom"}` }))
+    await expect(provider.sharingSuggestions(null)).rejects.toThrow("boom")
   })
 })

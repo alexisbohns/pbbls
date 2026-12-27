@@ -57,17 +57,24 @@ import {
   deleteMomentPaths,
   momentFromViewRow,
 } from "@/lib/data/moment-row"
-import { momentAudienceParams, momentSharingFromRow } from "@/lib/data/moment-sharing"
+import { deleteMomentVoicePaths } from "@/lib/data/voice-row"
+import {
+  momentAudienceParams,
+  momentSharingFromRow,
+  sameSharing,
+} from "@/lib/data/moment-sharing"
 import { connectionMomentFromRpc } from "@/lib/data/shared-moment-row"
 import { collectionFromRow, collectionInsertRow, collectionUpdateRow } from "@/lib/data/collection-row"
 import { processPebbleImage } from "@/lib/utils/process-pebble-image"
-import { MomentWriteError } from "@/lib/data/moment-write-error"
+import { MomentWriteError, SharingUnconfirmedError, isRefusal } from "@/lib/data/moment-write-error"
 import { decodeProfileEngagement } from "@/lib/data/profile-engagement"
-import type { CompletePebblePayload, SaveMomentPayload } from "@/lib/data/moment-payloads"
+import { removeVoicePayload, type CompletePebblePayload, type SaveMomentPayload } from "@/lib/data/moment-payloads"
 
 const PEBBLE_MEDIA_BUCKET = "pebbles-media"
 const SNAP_URL_TTL_SECONDS = 3600
 const SHARED_PHOTO_URL_TTL_SECONDS = 300
+const VOICE_BUCKET = "pebbles-voice"
+const VOICE_URL_TTL_SECONDS = 3600
 const SHARED_MOMENTS_PAGE = 30
 
 export class SupabaseProvider implements DataProvider {
@@ -116,7 +123,7 @@ export class SupabaseProvider implements DataProvider {
       // connections' moments, which are not this user's path.
       this.supabase
         .from("v_moments_full")
-        .select("id, user_id, name, description, happened_at, created_at, updated_at, snaps, pebble, audience, audience_connection_ids, photos_shared, souls")
+        .select("id, user_id, name, description, happened_at, created_at, updated_at, snaps, pebble, voice, audience, audience_connection_ids, photos_shared, souls")
         .eq("user_id", this.userId),
       this.supabase.from("souls").select("*").eq("user_id", this.userId),
       this.supabase.from("collections").select("*").eq("user_id", this.userId),
@@ -496,9 +503,9 @@ export class SupabaseProvider implements DataProvider {
   // Snap media — mirror of iOS PebbleSnapRepository.uploadProcessed.
   // ---------------------------------------------------------------------------
 
-  async uploadSnap(file: File): Promise<PebbleSnap> {
+  async uploadSnap(file: File, id: string = crypto.randomUUID()): Promise<PebbleSnap> {
     const processed = await processPebbleImage(file)
-    const snapId = crypto.randomUUID()
+    const snapId = id.toLowerCase()
     const storagePath = `${this.userId}/${snapId}`
     const bucket = this.supabase.storage.from(PEBBLE_MEDIA_BUCKET)
     const options = { contentType: "image/jpeg", upsert: false }
@@ -506,9 +513,49 @@ export class SupabaseProvider implements DataProvider {
       bucket.upload(`${storagePath}/original.jpg`, processed.original, options),
       bucket.upload(`${storagePath}/thumb.jpg`, processed.thumb, options),
     ])
-    if (originalRes.error) throw new Error(`Snap original upload failed: ${originalRes.error.message}`)
-    if (thumbRes.error) throw new Error(`Snap thumb upload failed: ${thumbRes.error.message}`)
+    // "409" means an earlier attempt already wrote this file.
+    if (originalRes.error && originalRes.error.statusCode !== "409") {
+      throw new Error(`Snap original upload failed: ${originalRes.error.message}`)
+    }
+    if (thumbRes.error && thumbRes.error.statusCode !== "409") {
+      throw new Error(`Snap thumb upload failed: ${thumbRes.error.message}`)
+    }
     return { id: snapId, storage_path: storagePath, sort_order: 0 }
+  }
+
+  async findMomentBySnap(snapId: string): Promise<string | null> {
+    const { data, error } = await this.supabase.from("snaps").select("moment_id").eq("id", snapId).maybeSingle()
+    if (error) throw new Error(`snaps read failed: ${error.message}`)
+    return (data as { moment_id: string } | null)?.moment_id ?? null
+  }
+
+  // ---------------------------------------------------------------------------
+  // Voice notes (#1727). Signed one at a time, when someone presses Play.
+  // ---------------------------------------------------------------------------
+
+  async signVoice(storagePath: string): Promise<string> {
+    const { data, error } = await withTimeout(
+      this.supabase.storage.from(VOICE_BUCKET).createSignedUrl(storagePath, VOICE_URL_TTL_SECONDS),
+      10000,
+      "sign voice URL",
+    )
+    if (error) {
+      console.warn("[moments] failed to sign the voice URL", error)
+      throw new Error(`Voice signing failed: ${error.message}`)
+    }
+    return data.signedUrl
+  }
+
+  async removeVoice(moment: Moment): Promise<void> {
+    await this.saveMoment(removeVoicePayload(moment.id))
+    if (moment.voice) await this.removeVoiceFiles([moment.voice.storage_path])
+  }
+
+  /** Only once no row names them: the bucket silently keeps a file a row still does. */
+  private async removeVoiceFiles(paths: string[]): Promise<void> {
+    if (paths.length === 0) return
+    const { error } = await this.supabase.storage.from(VOICE_BUCKET).remove(paths)
+    if (error) console.warn("[moments] voice file cleanup failed (orphan sweep is the backstop)", error)
   }
 
   // ---------------------------------------------------------------------------
@@ -668,8 +715,23 @@ export class SupabaseProvider implements DataProvider {
     const { error } = await this.supabase.rpc("set_moment_audience", momentAudienceParams(momentId, sharing))
     if (error) {
       console.error("[moments] set_moment_audience failed", error)
-      throw new MomentWriteError("set_moment_audience", error)
+      const failure = new MomentWriteError("set_moment_audience", error)
+      if (isRefusal(failure)) throw failure
+      // The answer was lost: the share may have gone through, so ask what is there now.
+      const now = await withTimeout(this.readMomentSharing(momentId), 10000, "read sharing back").catch((err: unknown) => {
+        console.warn("[moments] could not read the sharing back", err)
+        return null
+      })
+      if (!now) throw new SharingUnconfirmedError()
+      this.patchMomentSharing(momentId, now)
+      // Anything else there is no proof of a no: the write may still land.
+      if (!sameSharing(now, sharing)) throw new SharingUnconfirmedError()
+      return
     }
+    this.patchMomentSharing(momentId, sharing)
+  }
+
+  private patchMomentSharing(momentId: string, sharing: MomentSharing): void {
     // Patched rather than reloaded: nothing else changed, and a failed reload
     // would leave the page saying someone else can still see it.
     this.mutate({
@@ -687,6 +749,14 @@ export class SupabaseProvider implements DataProvider {
       .maybeSingle()
     if (error) throw new MomentWriteError("set_moment_audience", error)
     return data ? momentSharingFromRow(data) : null
+  }
+
+  async sharingSuggestions(momentId: string | null): Promise<string[]> {
+    const { data, error } = await this.supabase.rpc("sharing_suggestions", {
+      ...(momentId !== null && { p_moment_id: momentId.toLowerCase() }),
+    })
+    if (error) throw new Error(`sharing_suggestions failed: ${error.message}`)
+    return data ?? []
   }
 
   async pebbleKarma(pebbleId: string): Promise<number | null> {
@@ -715,6 +785,7 @@ export class SupabaseProvider implements DataProvider {
         .remove(paths.flatMap((p) => [`${p}/original.jpg`, `${p}/thumb.jpg`]))
       if (rmErr) console.warn("[moments] snap file cleanup failed (orphan sweep is the backstop)", rmErr)
     }
+    await this.removeVoiceFiles(deleteMomentVoicePaths(data))
     await this.reloadAfter("delete_moment")
   }
 

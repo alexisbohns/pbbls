@@ -1,30 +1,6 @@
-/**
- * The Complete flow's screens (#1050): a moment becomes the caller's pebble.
- * Ported from `apps/ios/Pebbles/Features/Complete/CompleteStep.swift`. The
- * moment's photo, date and name were captured already, so the flow starts at
- * valence, which still precedes emotion for the category ordering. No glyph
- * step (D5). `success` is terminal.
- */
-export const COMPLETE_STEPS = [
-  "valence",
-  "emotion",
-  "domain",
-  "collection",
-  "privacy",
-  "success",
-] as const
-
-export type CompleteStep = (typeof COMPLETE_STEPS)[number]
-
-/** The Complete steps the progress dots represent — everything but `success`. */
-export const COMPLETE_COUNTED_STEPS: readonly CompleteStep[] = COMPLETE_STEPS.filter(
-  (step) => step !== "success",
-)
-
 // ---------------------------------------------------------------------------
-// Order helpers over any step list, so the Capture and Complete flows share one
-// chrome and one history hook. Capture's list lives with its reducer
-// (`lib/record/capture.ts`).
+// Order helpers over any step list: the sentence's, and the two pages of
+// `lib/record/keep-flow.ts`, which share the history hook.
 // ---------------------------------------------------------------------------
 
 export function stepIndexIn<S extends string>(steps: readonly S[], step: S): number {
@@ -38,4 +14,14 @@ export function nextIn<S extends string>(steps: readonly S[], step: S): S | null
 export function previousIn<S extends string>(steps: readonly S[], step: S): S | null {
   const index = stepIndexIn(steps, step)
   return index <= 0 ? null : steps[index - 1]
+}
+
+/**
+ * How a flow held on step `held` undoes a history move that landed on `popped`:
+ * the entries a Back popped are pushed again, one per step, and a Forward is
+ * walked back, which lands on `held` itself and asks for nothing more.
+ */
+export function heldMove(popped: number, held: number): { push: number[]; go: number } {
+  if (popped > held) return { push: [], go: held - popped }
+  return { push: Array.from({ length: held - popped }, (_, i) => popped + 1 + i), go: 0 }
 }

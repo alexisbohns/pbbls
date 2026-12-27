@@ -33,6 +33,7 @@ function moment(overrides: Partial<Moment> = {}): Moment {
     snaps: [],
     instants: [],
     cover: null,
+    voice: null,
     sharing: null,
     created_at: "2026-10-12T08:30:00Z",
     updated_at: "2026-10-12T08:30:00Z",
@@ -47,6 +48,7 @@ const LEGACY_PEBBLE: MomentPebble = {
   intensity: 3,
   positiveness: -1,
   emotion_id: "332cabe9-c76d-d737-bba6-f2d7024de808",
+  secondary_emotion_id: null,
   soul_ids: [],
   domain_ids: [DOMAIN_1, DOMAIN_2],
   collection_ids: [COLL_1, COLL_2],
@@ -107,27 +109,29 @@ describe("isMomentEditDirty", () => {
 describe("momentEditHasContent", () => {
   it("needs a name or a photo (R6)", () => {
     const draft = momentEditDraftFrom(moment())
-    expect(momentEditHasContent(draft)).toBe(false)
-    expect(momentEditHasContent({ ...draft, name: "  " })).toBe(false)
-    expect(momentEditHasContent({ ...draft, name: "Coffee" })).toBe(true)
-    expect(momentEditHasContent({ ...draft, snap: A })).toBe(true)
+    expect(momentEditHasContent(draft, false)).toBe(false)
+    expect(momentEditHasContent({ ...draft, name: "  " }, false)).toBe(false)
+    expect(momentEditHasContent({ ...draft, name: "Coffee" }, false)).toBe(true)
+    expect(momentEditHasContent({ ...draft, snap: A }, false)).toBe(true)
+  })
+
+  it("counts a voice as content, as the server does", () => {
+    expect(momentEditHasContent(momentEditDraftFrom(moment()), true)).toBe(true)
   })
 })
 
 describe("singleSelect", () => {
   it("collapses a legacy multi-set to the picked id", () => {
-    expect(singleSelect([DOMAIN_1, DOMAIN_2], DOMAIN_1, false)).toEqual([DOMAIN_1])
-    expect(singleSelect([COLL_1, COLL_2], COLL_2, true)).toEqual([COLL_2])
+    expect(singleSelect([COLL_1, COLL_2], COLL_2)).toEqual([COLL_2])
   })
 
-  it("clears the one selected collection, never the one domain", () => {
-    expect(singleSelect([COLL_1], COLL_1, true)).toEqual([])
-    expect(singleSelect([DOMAIN_1], DOMAIN_1, false)).toEqual([DOMAIN_1])
+  it("clears the only one selected", () => {
+    expect(singleSelect([COLL_1], COLL_1)).toEqual([])
   })
 
   it("replaces a different selection", () => {
-    expect(singleSelect([DOMAIN_1], DOMAIN_2, false)).toEqual([DOMAIN_2])
-    expect(singleSelect([], COLL_1, true)).toEqual([COLL_1])
+    expect(singleSelect([COLL_1], COLL_2)).toEqual([COLL_2])
+    expect(singleSelect([], COLL_1)).toEqual([COLL_1])
   })
 })
 
@@ -144,9 +148,13 @@ describe("editAsksPhoto", () => {
 })
 
 describe("Edit pebble (PD-W11)", () => {
-  it("seeds a confirmed valence and the whole legacy sets", () => {
+  it("seeds the pebble's answers and the whole legacy sets", () => {
     const draft = enrichDraftFrom(LEGACY_PEBBLE)
-    expect(draft.valenceConfirmed).toBe(true)
+    expect(draft).toMatchObject({
+      intensity: LEGACY_PEBBLE.intensity,
+      positiveness: LEGACY_PEBBLE.positiveness,
+      emotionId: LEGACY_PEBBLE.emotion_id,
+    })
     expect(draft.domainIds).toEqual([DOMAIN_1, DOMAIN_2])
     expect(draft.collectionIds).toEqual([COLL_1, COLL_2])
   })
@@ -160,10 +168,10 @@ describe("Edit pebble (PD-W11)", () => {
     expect(payload?.collection_ids).toEqual([COLL_1, COLL_2])
   })
 
-  it("collapses a touched field to one", () => {
-    const original = enrichDraftFrom(LEGACY_PEBBLE)
-    const draft = { ...original, domainIds: singleSelect(original.domainIds, DOMAIN_2, false) }
-    expect(completePebblePayload("daa2a992-16d1-459a-90d0-e3d42fb863a9", draft)?.domain_ids).toEqual([DOMAIN_2])
+  it("sends all four domains of an untouched legacy pebble", () => {
+    const domains = [DOMAIN_1, DOMAIN_2, "d3", "d4"]
+    const draft = enrichDraftFrom({ ...LEGACY_PEBBLE, domain_ids: domains })
+    expect(completePebblePayload("daa2a992-16d1-459a-90d0-e3d42fb863a9", draft)?.domain_ids).toEqual(domains)
   })
 
   it("is not dirty when untouched, and leaves the people to the moment", () => {

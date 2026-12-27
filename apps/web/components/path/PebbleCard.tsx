@@ -3,9 +3,9 @@
 import { useTranslations } from "next-intl"
 import type { CompletedMoment, Emotion } from "@/lib/types"
 import { useFormatTime } from "@/lib/i18n"
-import { PebbleFramed } from "@/components/pebble/PebbleFramed"
+import { MomentStone } from "@/components/pebble/stone/MomentStone"
 import { MomentName } from "@/components/pebble/MomentName"
-import { momentDisplayName, stoneLookOf } from "@/lib/data/moment-row"
+import { momentDisplayName } from "@/lib/data/moment-row"
 import { IntensityDots, PositivenessIndicator } from "@/components/pebble/PebbleIndicators"
 import { EmotionBadge } from "@/components/ui/EmotionBadge"
 
@@ -42,7 +42,6 @@ export function PebbleCard({ moment, emotion, soulNames, onSelect }: PebbleCardP
   const isLarge = moment.pebble.intensity === 3
   const firstInstant = moment.instants[0] ?? null
   const label = momentDisplayName(moment.name) ?? tMoment("untitled")
-  const look = stoneLookOf(moment)
 
   return (
     <article>
@@ -58,7 +57,7 @@ export function PebbleCard({ moment, emotion, soulNames, onSelect }: PebbleCardP
       >
         {isLarge ? (
           <>
-            <PebbleFramed look={look} className="size-16 shrink-0" />
+            <MomentStone moment={moment} displayed={64} />
 
             <MomentName
               as="h3"
@@ -93,7 +92,7 @@ export function PebbleCard({ moment, emotion, soulNames, onSelect }: PebbleCardP
           </>
         ) : (
           <>
-            <PebbleFramed look={look} className="size-10 shrink-0" />
+            <MomentStone moment={moment} displayed={56} />
 
             <div className="min-w-0 flex-1">
               <MomentName as="h3" name={moment.name} className="font-heading text-sm font-medium" />

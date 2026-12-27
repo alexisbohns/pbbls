@@ -1,10 +1,11 @@
 "use client"
 
-import { useCallback, useEffect, useRef } from "react"
-import type { CompleteDraft } from "@/lib/data/moment-payloads"
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react"
+import type { SentenceDraft } from "@/lib/data/moment-payloads"
 import {
   clearCompleteDraft,
   dropDraftPeople,
+  hasCompleteDraft,
   readCompleteDraft,
   snapshotFromDraft,
   withoutPendingPeople,
@@ -49,6 +50,20 @@ export function forgetStoredPeople(momentId: string, handled?: readonly string[]
   guarded("drop people", (store) => dropDraftPeople(store, momentId, handled))
 }
 
+function onOtherTab(callback: () => void): () => void {
+  window.addEventListener("storage", callback)
+  return () => window.removeEventListener("storage", callback)
+}
+
+/** Whether this account left a sentence unfinished on the moment, on this device. */
+export function useHasCompleteDraft(ownerId: string | null, momentId: string): boolean {
+  return useSyncExternalStore(
+    onOtherTab,
+    () => ownerId !== null && (guarded("look", (store) => hasCompleteDraft(store, ownerId, momentId)) ?? false),
+    () => false,
+  )
+}
+
 /** What a flush writes: a snapshot, or null to clear an emptied draft. */
 type Pending = { ownerId: string; snapshot: CompleteDraftSnapshot | null }
 
@@ -56,7 +71,8 @@ type Options = {
   /** The signed-in account. Null while signed out: nothing is read or written. */
   ownerId: string | null
   momentId: string
-  draft: CompleteDraft
+  /** Must keep its identity between changes: each new one restarts the debounce. */
+  draft: SentenceDraft
   /**
    * Restore and writes wait for this: the store must be loaded so the
    * restored souls and collections can be sanitized, and nothing is written
@@ -68,7 +84,7 @@ type Options = {
 }
 
 /**
- * Per-moment autosave for the Complete flow (#1050, PD-W7; iOS
+ * Per-moment autosave for the sentence (#1050, PD-W7; iOS
  * `CompleteAutosave`): writes debounced by 800 ms, flushed when the tab is
  * hidden and on unmount, and a silent restore once the flow is ready.
  *

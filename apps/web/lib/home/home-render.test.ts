@@ -133,12 +133,12 @@ describe("the greeting", () => {
 })
 
 describe("the quick actions", () => {
-  const markup = html(createElement(QuickActions, { onQuickMoment: () => {} }))
+  const markup = html(createElement(QuickActions))
 
   it("are three controls named by their visible labels", () => {
     expect(markup).toMatch(/<label[^>]*>.*<input type="file" accept="image\/\*" capture="environment" class="sr-only"/)
     expect(markup).toContain("<span>Camera</span>")
-    expect(markup).toMatch(/<button type="button"[^>]*>.*<span>Quick moment<\/span><\/button>/)
+    expect(markup).toMatch(/<a [^>]*href="\/record\?start=write"[^>]*>.*<span>Quick moment<\/span><\/a>/)
     expect(markup).toMatch(/<a [^>]*href="\/record"[^>]*>.*<span>New pebble<\/span><\/a>/)
   })
 
@@ -149,7 +149,7 @@ describe("the quick actions", () => {
 
 describe("the first five", () => {
   const catalog = new Set([...FIRST_FIVE_ORDER, BLUE_PEBBLE])
-  const props = { hrefFor: () => "/collections", onQuickMoment: () => {}, onClaim: () => {} }
+  const props = { hrefFor: () => "/collections", onClaim: () => {} }
 
   it("reads 2 of 5, done rows as plain text and open rows as links with a chevron", () => {
     const state = firstFiveState(catalog, new Set(["first-moment", "first-pebble"]))
@@ -168,9 +168,9 @@ describe("the first five", () => {
     expect(count(markup, "lucide-chevron-right")).toBe(0)
   })
 
-  it("opens the quick moment for an open first-moment task", () => {
+  it("links an open first-moment task like the others", () => {
     const markup = html(createElement(FirstFiveBox, { ...props, state: firstFiveState(catalog, new Set()) }))
-    expect(markup).toMatch(/<li><button type="button"[^>]*>.*Record your first moment/)
+    expect(markup).toMatch(/<li><a [^>]*href="\/collections"[^>]*>.*Record your first moment/)
   })
 })
 
