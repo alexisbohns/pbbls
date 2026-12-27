@@ -33,6 +33,7 @@ import {
   retryPendingShare,
   shareAfterSaving,
   showMoment,
+  showOneMore,
   showsPending,
   unsentFailure,
   type PendingShare,
@@ -41,7 +42,6 @@ import {
 import { sentenceDoor } from "@/lib/record/sentence-door"
 import { singleFlight } from "@/lib/record/single-flight"
 import { faceNames } from "@/lib/sharing/faces"
-import { acceptShow } from "@/lib/sharing/proposals"
 import { cn } from "@/lib/utils"
 import type { Connection, Moment } from "@/lib/types"
 
@@ -72,7 +72,7 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
   const router = useRouter()
   const tellNotShared = useTellNotShared()
   const { open: keyboardOpen } = useKeyboardOpen()
-  const { currentMoment, setMomentAudience } = useMoments()
+  const { setMomentAudience, showMomentTo } = useMoments()
   const momentId = moment.id
 
   const mountedRef = useRef(true)
@@ -178,13 +178,15 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
         return
       }
       onSent?.()
-      if (outcome.kind === "shared" && outcome.fewer) toast(tSharing("someoneGone"))
+      if ((outcome.kind === "shared" && outcome.fewer) || outcome.kind === "notConnected") toast(tSharing("someoneGone"))
       if (outcome.kind === "onlyMe") toast(tSharing("staysWithYou"))
       if (outcome.kind === "gone") leaveGone()
       if (!mountedRef.current) {
         if (outcome.kind === "failed") tellNotShared(outcome.failure, adds?.name)
+        if (outcome.kind === "sheet") tellNotShared("refused", adds?.name)
         return
       }
+      if (outcome.kind === "sheet") openSharing(adds?.connectionId)
       if (outcome.kind === "failed") {
         // The people read again drop the one who is gone.
         if (outcome.personGone) {
@@ -214,28 +216,14 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
     share("show", () => showMoment(momentId, sharing, () => save(momentId), names))
   }
 
-  /** One more person, from the moment as it is once the typed fields are saved. */
+  /** One more person, once the typed fields are saved. */
   const showToOne = (
-    person: NonNullable<PendingShare["adds"]>,
+    adds: NonNullable<PendingShare["adds"]>,
     by: "line" | "retry",
     list: readonly Connection[] | null,
     onSent?: () => void,
-  ) => {
-    // Others see it already: a failure concerns them alone.
-    const adds = moment.sharing?.level === "people" ? person : undefined
-    const send = async (): Promise<RetryOutcome> => {
-      const now = currentMoment(momentId)
-      const answer = now ? acceptShow(now, person.connectionId, list) : null
-      if (answer?.kind === "share") {
-        return showMoment(momentId, answer.sharing, (sharing) => setMomentAudience(momentId, sharing), [person.name], adds)
-      }
-      // Seen already, no longer a connection, or a photo to ask about first.
-      pendingShares.clear(momentId)
-      if (answer?.kind === "sheet" && mountedRef.current) openSharing(answer.connectionId)
-      return { kind: "none" }
-    }
-    share(by, send, { adds, onSent })
-  }
+  ) =>
+    share(by, () => showOneMore(momentId, adds, () => showMomentTo(momentId, adds.connectionId, list)), { adds, onSent })
 
   const showNext = () => {
     const { next, connections: list, settle } = proposals
@@ -309,7 +297,11 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
   const shareNotice = words && <KeptNotice words={words} retrying={sharingBy !== null} onRetry={retryShare} />
   const sharingRow = moment.sharing && (
     <div ref={sharingRef}>
-      <SharingRow sharing={moment.sharing} onOpen={() => afterSaving(() => openSharing())} />
+      <SharingRow
+        sharing={moment.sharing}
+        // Two choices sent at once could land in either order.
+        onOpen={() => sharingBy !== "line" && afterSaving(() => openSharing())}
+      />
     </div>
   )
   const peopleAndDoors = (

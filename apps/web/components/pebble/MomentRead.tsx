@@ -89,6 +89,10 @@ export function MomentRead({
   const { open: keyboardOpen } = useKeyboardOpen()
   const proposals = useShowProposals(moment)
   const showTo = useShowTo(moment, proposals, openSharing)
+  // Two choices sent at once could land in either order.
+  const askSharing = () => {
+    if (!showTo.busy) openSharing()
+  }
   const inTheWay = keyboardOpen || sharingOpen || peopleOpen || deleteOpen
   const sharingRef = useRef<HTMLDivElement>(null)
   const sharingButton = () => sharingRef.current?.querySelector<HTMLElement>("button")
@@ -109,7 +113,7 @@ export function MomentRead({
             busy={deleting}
             onEditMoment={() => onNavigate(`/pebble/${moment.id}/edit`)}
             onEditPebble={() => onNavigate(`/pebble/${moment.id}/edit-pebble`)}
-            onSharing={() => openSharing()}
+            onSharing={askSharing}
             onDelete={() => setDeleteOpen(true)}
           />
         }
@@ -167,7 +171,7 @@ export function MomentRead({
 
       {sharing && (
         <div ref={sharingRef} className="mt-6">
-          <SharingRow sharing={sharing} onOpen={() => openSharing()} />
+          <SharingRow sharing={sharing} onOpen={askSharing} />
         </div>
       )}
 

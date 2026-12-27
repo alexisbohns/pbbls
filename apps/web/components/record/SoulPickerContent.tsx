@@ -117,7 +117,8 @@ export function SoulPickerContent({
       console.warn("[soul-picker] adding a soul failed", err)
       return
     }
-    setQuery("")
+    // The link can take a while: a name typed meanwhile stays.
+    setQuery((now) => (now.trim() === trimmed ? "" : now))
   }
 
   const handleMatch = (link: boolean) => {

@@ -104,6 +104,22 @@ export function suggestAgain(
   return order
 }
 
+/**
+ * The server's newer answer, to keep whole: it may come before the connections
+ * are read, and `orderSuggestions` leaves out strangers when the row is drawn.
+ */
+export function serverAnswerAgain(
+  shown: readonly string[] | null,
+  serverIds: readonly string[],
+  connections: readonly Connection[],
+  pickedIds: readonly string[],
+): string[] {
+  // Nobody is drawn yet: no one to keep in place.
+  if (connections.length === 0) return [...serverIds]
+  const row = suggestAgain(orderSuggestions(shown, connections), orderSuggestions(serverIds, connections), pickedIds)
+  return [...row, ...serverIds.filter((id) => !row.includes(id))]
+}
+
 /** The people in the folded pill over the keyboard (F11). */
 export function foldedFaces(level: MomentAudience, pickedIds: readonly string[]): { ids: string[]; more: number } {
   const picked = level === "people" ? pickedIds : []

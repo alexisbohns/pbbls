@@ -1,4 +1,6 @@
 import { momentErrorKey, type ShareFailure } from "@/lib/data/moment-write-error"
+import { momentSharing } from "@/lib/data/moment-sharing"
+import type { ShowOutcome } from "@/lib/sharing/show-to-one"
 import { saveWords, type SaveWords } from "@/lib/sharing/save-words"
 import type { Moment, MomentSharing } from "@/lib/types"
 import { afterLostAnswer, shareAgain } from "./keep-flow"
@@ -12,7 +14,7 @@ export type PendingShare = {
   failure: ShareFailure
   /** Whom it was asked for, for when the connections cannot be read again. */
   names?: readonly string[]
-  /** The one person it was to add, when others already saw the moment: only they are concerned. */
+  /** The one person it was to add, whoever else sees the moment: only they are concerned. */
   adds?: { connectionId: string; name: string }
 }
 
@@ -55,12 +57,12 @@ export function shareWithout(sharing: MomentSharing, knownIds: readonly string[]
   return connectionIds.length > 0 ? { ...sharing, connectionIds } : null
 }
 
-/** The line shows only while the moment is still at Me, or without the one person to add. */
+/** The line shows only while the moment is still at Me, or while the one person to add is left out. */
 export function showsPending(pending: PendingShare | undefined, moment: Moment): pending is PendingShare {
   if (!pending) return false
   const { sharing } = moment
-  if (pending.adds) return sharing?.level === "people" && !sharing.connectionIds.includes(pending.adds.connectionId)
-  return sharing === null || sharing.level === "secret"
+  if (sharing === null || sharing.level === "secret") return true
+  return pending.adds !== undefined && sharing.level === "people" && !sharing.connectionIds.includes(pending.adds.connectionId)
 }
 
 /** What the line says: who cannot see it yet, or that we could not check. */
@@ -81,6 +83,8 @@ export function pendingWords({ sharing, failure, names = [], adds }: PendingShar
 
 export type RetryOutcome =
   | { kind: "none" | "onlyMe" | "gone" }
+  /** One more person who was not added: no longer a connection, or to be chosen in the sharing sheet. */
+  | { kind: "notConnected" | "sheet" }
   | { kind: "shared"; fewer: boolean }
   | { kind: "failed"; failure: ShareFailure; personGone: boolean }
 
@@ -127,19 +131,33 @@ export async function retryPendingShare(
   const pending = pendingShares.get(momentId)
   if (!pending) return { kind: "none" }
   const sharing = steps.knownIds ? shareWithout(pending.sharing, steps.knownIds) : pending.sharing
-  const { names, adds } = pending
-  return sendShare(momentId, { sharing: pending.sharing, names, ...(adds && { adds }) }, sharing, steps.share)
+  return sendShare(momentId, { sharing: pending.sharing, names: pending.names }, sharing, steps.share)
 }
 
-/** Show on the kept page: a moment already kept, shown for the first time, or to one more person (`adds`). */
+/** The camera's Show: a moment already kept, shown for the first time. */
 export function showMoment(
   momentId: string,
   sharing: MomentSharing,
   share: (sharing: MomentSharing) => Promise<void>,
   names?: readonly string[],
-  adds?: PendingShare["adds"],
 ): Promise<RetryOutcome> {
-  return sendShare(momentId, { sharing, names, ...(adds && { adds }) }, sharing, share)
+  return sendShare(momentId, { sharing, names }, sharing, share)
+}
+
+/** Show to one more person, and its Retry: `show` reads who sees the moment now, then adds them or says why not. */
+export async function showOneMore(
+  momentId: string,
+  adds: NonNullable<PendingShare["adds"]>,
+  show: () => Promise<ShowOutcome>,
+): Promise<RetryOutcome> {
+  const sharing = momentSharing("people", [adds.connectionId])
+  const answers: ShowOutcome[] = []
+  const outcome = await sendShare(momentId, { sharing, names: [adds.name], adds }, sharing, async () => {
+    answers.push(await show())
+  })
+  const [answer] = answers
+  if (!answer || answer === "shared") return outcome
+  return { kind: answer === "seen" ? "none" : answer }
 }
 
 /** They are shown what is on screen, never an older text: no save, no share. */

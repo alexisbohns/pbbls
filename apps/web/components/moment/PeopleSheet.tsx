@@ -194,10 +194,11 @@ export function PeopleSheet({ moment, open, onOpenChange, onSaved, finalFocus }:
       closeLabel={tSouls("close")}
       footer={
         <div
+          // One box with or without a question: Done must not move under a finger.
           className={cn(
-            "flex flex-col gap-2",
+            "-mx-4 -mb-4 flex flex-col gap-3 rounded-t-3xl px-5 pb-[calc(1.75rem+var(--safe-area-bottom))] md:-mx-6 md:-mb-6",
             question &&
-              "-mx-4 -mb-4 gap-3 rounded-t-3xl bg-card px-5 pt-4 pb-[calc(1.75rem+var(--safe-area-bottom))] shadow-[0_-4px_24px_rgb(0_0_0/0.08)] md:-mx-6 md:-mb-6 m3:bg-m3-surface-container-lowest dark:m3:bg-m3-surface-container",
+              "bg-card pt-4 shadow-[0_-4px_24px_rgb(0_0_0/0.08)] m3:bg-m3-surface-container-lowest dark:m3:bg-m3-surface-container",
           )}
         >
           <AskCard
@@ -235,7 +236,7 @@ export function PeopleSheet({ moment, open, onOpenChange, onSaved, finalFocus }:
           <Button
             ref={doneRef}
             size="lg"
-            className={cn("h-11 w-full", question && "h-13 rounded-full text-base font-semibold")}
+            className="h-13 w-full rounded-full text-base font-semibold"
             onClick={() => void handleDone()}
             disabled={saving || adding || linking !== null}
           >

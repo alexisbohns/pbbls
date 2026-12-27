@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { momentSharing, ONLY_ME } from "@/lib/data/moment-sharing"
 import { MomentWriteError, SharingUnconfirmedError } from "@/lib/data/moment-write-error"
 import type { Moment, MomentSharing } from "@/lib/types"
 import {
@@ -8,6 +9,7 @@ import {
   shareAfterSaving,
   shareWithout,
   showMoment,
+  showOneMore,
   showsPending,
   unsentFailure,
 } from "./pending-share"
@@ -80,11 +82,12 @@ describe("showsPending", () => {
     expect(showsPending(undefined, at(null))).toBe(false)
   })
 
-  it("for one more person, shows while others see it and they do not", () => {
-    const pending = { sharing: people("lea", "tom"), failure: "failed" as const, adds: { connectionId: "tom", name: "Tom" } }
-    expect(showsPending(pending, at(people("lea")))).toBe(true)
-    expect(showsPending(pending, at(people("lea", "tom")))).toBe(false)
-    expect(showsPending(pending, at(null))).toBe(false)
+  it("for one more person, shows at every level that leaves them out", () => {
+    const pending = { sharing: people("tom"), failure: "failed" as const, adds: { connectionId: "tom", name: "Tom" } }
+    for (const sharing of [null, ONLY_ME, people("lea")]) expect(showsPending(pending, at(sharing))).toBe(true)
+    for (const sharing of [people("lea", "tom"), momentSharing("connections"), momentSharing("public")]) {
+      expect(showsPending(pending, at(sharing))).toBe(false)
+    }
   })
 })
 
@@ -125,12 +128,41 @@ describe("one more person", () => {
     expect(pendingWords({ ...pending, failure: "unconfirmed" }, null)).toEqual({ key: "unchecked" })
   })
 
-  it("remembers whom a failed Show was to add", async () => {
-    const share = vi.fn(async () => {
-      throw refusal("no")
+  it("remembers whom a failed Show was to add, through a failed Retry too", async () => {
+    for (let press = 0; press < 2; press++) {
+      const outcome = await showOneMore("m1", adds, async () => {
+        throw refusal("no")
+      })
+      expect(outcome).toEqual({ kind: "failed", failure: "refused", personGone: false })
+      expect(pendingShares.get("m1")).toMatchObject({ adds, failure: "refused" })
+    }
+  })
+
+  it("is not unsure when only the read failed, unless an earlier answer was lost", async () => {
+    const offline = async () => {
+      throw new Error("timed out")
+    }
+    expect(await showOneMore("m1", adds, offline)).toMatchObject({ failure: "failed" })
+    await showOneMore("m1", adds, async () => {
+      throw new SharingUnconfirmedError()
     })
-    await showMoment("m1", people("lea", "tom"), share, ["Tom"], adds)
-    expect(pendingShares.get("m1")).toEqual({ sharing: people("lea", "tom"), names: ["Tom"], adds, failure: "refused" })
+    expect(await showOneMore("m1", adds, offline)).toMatchObject({ failure: "unconfirmed" })
+  })
+
+  it("forgets the failure once answered, and says how", async () => {
+    for (const [kind, told] of [["shared", "shared"], ["seen", "none"], ["notConnected", "notConnected"], ["sheet", "sheet"]] as const) {
+      pendingShares.set("m1", { sharing: people("tom"), failure: "failed", adds })
+      expect((await showOneMore("m1", adds, async () => kind)).kind).toBe(told)
+      expect(pendingShares.get("m1")).toBeUndefined()
+    }
+  })
+
+  it("has nothing to retry on a moment that is gone", async () => {
+    const outcome = await showOneMore("m1", adds, async () => {
+      throw refusal("moment_not_found")
+    })
+    expect(outcome).toEqual({ kind: "gone" })
+    expect(pendingShares.get("m1")).toBeUndefined()
   })
 })
 

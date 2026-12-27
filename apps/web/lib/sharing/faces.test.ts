@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Connection, MomentAudience } from "@/lib/types"
-import { afterPersonTap, faceNames, facesFor, stackLabel, foldedFaces, orderSuggestions, suggestAgain, type Face } from "./faces"
+import { afterPersonTap, faceNames, facesFor, stackLabel, foldedFaces, orderSuggestions, serverAnswerAgain, suggestAgain, type Face } from "./faces"
 
 const ALL = ["lea", "tom", "ines", "max", "noa", "sam", "zoe", "eli"]
 
@@ -177,5 +177,21 @@ describe("suggestAgain", () => {
   it("never picks anyone, and drops nobody from the answer", () => {
     expect(suggestAgain(shown, ["ines", "tom"], [])).toEqual(["ines", "tom"])
     expect([...suggestAgain(shown, ["ines", "tom", "lea"], ["tom"])].sort()).toEqual(["ines", "lea", "tom"])
+  })
+})
+
+describe("serverAnswerAgain", () => {
+  const people = (...ids: string[]): Connection[] =>
+    ids.map((id) => ({ id, connectedAt: "", peer: { displayName: id, glyph: null } }))
+
+  it("keeps the whole answer while the connections are not read, for when they are", () => {
+    const ids = serverAnswerAgain(["lea"], ["tom", "lea"], [], [])
+    expect(orderSuggestions(ids, people("lea", "tom"))).toEqual(["tom", "lea"])
+  })
+
+  it("keeps someone picked in their place, and those not known yet after them", () => {
+    expect(serverAnswerAgain(["gone", "lea", "tom"], ["gone", "ines", "tom", "lea"], people("lea", "tom", "ines"), ["lea"])).toEqual([
+      "lea", "ines", "tom", "gone",
+    ])
   })
 })

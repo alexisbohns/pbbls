@@ -752,6 +752,20 @@ export class SupabaseProvider implements DataProvider {
   }
 
   async readMomentSharing(momentId: string): Promise<MomentSharing | null> {
+    const row = await this.readSharingRow(momentId)
+    return row ? momentSharingFromRow(row) : null
+  }
+
+  async refreshMomentSharing(momentId: string): Promise<MomentSharing> {
+    const row = await withTimeout(this.readSharingRow(momentId), 10000, "read sharing")
+    if (!row) throw new MomentWriteError("set_moment_audience", { message: "moment_not_found", code: "P0002" })
+    const sharing = momentSharingFromRow(row)
+    if (!sharing) throw new MomentWriteError("set_moment_audience", { message: "unknown audience" })
+    this.patchMomentSharing(momentId, sharing)
+    return sharing
+  }
+
+  private async readSharingRow(momentId: string) {
     const { data, error } = await this.supabase
       .from("v_moments_full")
       .select("id, audience, audience_connection_ids, photos_shared")
@@ -759,7 +773,7 @@ export class SupabaseProvider implements DataProvider {
       .eq("user_id", this.userId)
       .maybeSingle()
     if (error) throw new MomentWriteError("set_moment_audience", error)
-    return data ? momentSharingFromRow(data) : null
+    return data
   }
 
   async sharingSuggestions(momentId: string | null): Promise<string[]> {

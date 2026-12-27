@@ -184,7 +184,10 @@ describe("showProposals", () => {
 
 describe("acceptShow", () => {
   const ALL = [INES, TOM, LEA]
-  const accept = (over: Partial<Moment> = {}, connections = ALL) => acceptShow(moment(over), "c-tom", connections)
+  const accept = (over: Partial<Moment> = {}, connections = ALL) => {
+    const { sharing, ...rest } = moment(over)
+    return acceptShow({ ...rest, sharing: sharing ?? ONLY_ME }, "c-tom", connections)
+  }
 
   it("shares with them alone at Me, with no photo", () => {
     expect(accept()).toEqual({ kind: "share", sharing: momentSharing("people", ["c-tom"], false) })
@@ -212,19 +215,30 @@ describe("acceptShow", () => {
 
   it("leaves nobody out while the connections are not known", () => {
     const sharing = momentSharing("people", ["c-lea", "c-old"])
-    expect(acceptShow(moment({ sharing }), "c-tom", null)).toEqual({
+    expect(acceptShow({ ...moment(), sharing }, "c-tom", null)).toEqual({
       kind: "share",
       sharing: momentSharing("people", ["c-lea", "c-old", "c-tom"]),
     })
   })
 
   // Sharing with "people" from here would take it away from everyone else.
-  it("does nothing once they can see it, or when it is not known who can", () => {
-    for (const sharing of [momentSharing("connections"), momentSharing("public"), momentSharing("people", ["c-tom"]), null]) {
-      expect(accept({ sharing })).toEqual({ kind: "none" })
+  it("sends nothing once they can see it", () => {
+    for (const sharing of [momentSharing("connections"), momentSharing("public"), momentSharing("people", ["c-tom"])]) {
+      expect(accept({ sharing })).toEqual({ kind: "seen" })
     }
-    expect(accept({}, [LEA])).toEqual({ kind: "none" })
-    expect(accept({ name: null })).toEqual({ kind: "none" })
+    // Anyone with the link, connected or not.
+    expect(accept({ sharing: momentSharing("public") }, [LEA])).toEqual({ kind: "seen" })
+  })
+
+  it("tells someone no longer a connection from someone who sees it", () => {
+    for (const sharing of [ONLY_ME, momentSharing("connections"), momentSharing("people", ["c-tom"])]) {
+      expect(accept({ sharing }, [LEA])).toEqual({ kind: "notConnected" })
+    }
+  })
+
+  it("leaves a photo made private meanwhile, with nothing else to see, to the sharing sheet", () => {
+    const sharing = momentSharing("people", ["c-lea"], false)
+    expect(accept({ ...PHOTO, name: null, sharing })).toEqual({ kind: "sheet", connectionId: "c-tom" })
   })
 })
 

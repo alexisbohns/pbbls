@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useDataProvider } from "@/lib/data/provider-context"
-import { orderSuggestions, suggestAgain } from "@/lib/sharing/faces"
+import { orderSuggestions, serverAnswerAgain } from "@/lib/sharing/faces"
 import type { Connection } from "@/lib/types"
 
 type Answer = { momentId: string | null; serverIds: string[] | null }
@@ -42,8 +42,7 @@ export function useSharingSuggestions(
       setAnswer((shown) => {
         if (!shown || shown.momentId !== momentId) return { momentId, serverIds }
         if (serverIds === null) return shown
-        const next = orderSuggestions(serverIds, row.connections)
-        return { momentId, serverIds: suggestAgain(orderSuggestions(shown.serverIds, row.connections), next, row.pickedIds) }
+        return { momentId, serverIds: serverAnswerAgain(shown.serverIds, serverIds, row.connections, row.pickedIds) }
       })
     })()
     return () => {

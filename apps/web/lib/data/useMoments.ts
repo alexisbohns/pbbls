@@ -8,7 +8,8 @@ import type { CompletePebblePayload, SaveMomentPayload } from "@/lib/data/moment
 import { canCarryPhoto } from "@/lib/data/moment-sharing"
 import { clearCompleteDraft } from "@/lib/record/complete-draft-store"
 import { pendingShares } from "@/lib/record/pending-share"
-import type { Moment, MomentSharing, PebbleSnap } from "@/lib/types"
+import { showToOne, type ShowOutcome } from "@/lib/sharing/show-to-one"
+import type { Connection, Moment, MomentSharing, PebbleSnap } from "@/lib/types"
 import { karmaDelta } from "@/lib/data/moment-karma"
 
 type CompleteOptions = {
@@ -36,10 +37,6 @@ export function useMoments() {
     setStore(provider.getStore())
     return id
   }
-
-  /** The moment as the store holds it now, for a press that must not act on what was drawn. */
-  const currentMoment = (momentId: string): Moment | undefined =>
-    provider?.getStore().moments.find((m) => m.id === momentId)
 
   /** After saves made with `reload: false`. */
   const reload = async (): Promise<void> => {
@@ -99,6 +96,20 @@ export function useMoments() {
     await provider.setMomentAudience(momentId, sharing)
     pendingShares.clear(momentId)
     setStore(provider.getStore())
+  }
+
+  /** "Show it to Tom too": from who sees the moment on the server now, which the store then follows. */
+  const showMomentTo = async (
+    momentId: string,
+    connectionId: string,
+    connections: readonly Connection[] | null,
+  ): Promise<ShowOutcome> => {
+    if (!provider) throw new Error("Not authenticated")
+    try {
+      return await showToOne(provider, momentId, connectionId, connections)
+    } finally {
+      setStore(provider.getStore())
+    }
   }
 
   /**
@@ -161,13 +172,13 @@ export function useMoments() {
   return {
     moments: store.moments,
     loading,
-    currentMoment,
     saveMoment,
     reload,
     checkAchievements,
     completePebble,
     setMomentSouls,
     setMomentAudience,
+    showMomentTo,
     shareMomentPhoto,
     deleteMoment,
     deletePebble,

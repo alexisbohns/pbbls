@@ -109,19 +109,23 @@ export type ShowAnswer =
   | { kind: "share"; sharing: MomentSharing }
   /** The photo must be asked about first. */
   | { kind: "sheet"; connectionId: string }
-  /** They see it already, or it is not known who does. */
-  | { kind: "none" }
+  /** Nothing to send: they can see it already, or are no longer a connection. */
+  | { kind: "seen" | "notConnected" }
 
 /** What Show does, from the moment as it is at the press. `connections` is null while they are not known. */
 export function acceptShow(
-  moment: Moment,
+  moment: Moment & { sharing: MomentSharing },
   connectionId: string,
   connections: readonly Connection[] | null,
 ): ShowAnswer {
   const { sharing } = moment
   const known = (id: string) => !connections || connections.some((c) => c.id === id)
-  if (!sharing || !known(connectionId) || !canShowTo(moment, connectionId)) return { kind: "none" }
-  if (sharing.level === "secret" && moment.snaps.length > 0) return { kind: "sheet", connectionId }
+  if (sharing.level === "public") return { kind: "seen" }
+  if (!known(connectionId)) return { kind: "notConnected" }
+  if (sharing.level === "connections" || sharing.connectionIds.includes(connectionId)) return { kind: "seen" }
+  const mustAsk = sharing.level === "secret" && moment.snaps.length > 0
+  // The photo made private meanwhile, with nothing else to see: theirs to decide too.
+  if (mustAsk || !canShowTo(moment, connectionId)) return { kind: "sheet", connectionId }
   // Someone removed since: the server would refuse the whole choice.
   const others = sharing.connectionIds.filter(known)
   return { kind: "share", sharing: momentSharing("people", [...others, connectionId], sharing.photosShared) }

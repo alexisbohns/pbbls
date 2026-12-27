@@ -50,7 +50,7 @@ export function AskCard({ ask }: { ask: Ask | null }) {
   )
 }
 
-/** A second tap meant for what was there before must not answer Yes to a question nobody has read. */
+/** A second tap meant for what was there before must not answer a question nobody has read. */
 const SETTLE_MS = 500
 
 function AskButtons({ yes, no, busy, onYes, onNo }: Ask) {
@@ -59,6 +59,10 @@ function AskButtons({ yes, no, busy, onYes, onNo }: Ask) {
     shownAt.current = performance.now()
   }, [])
 
+  const answer = (run: () => void) => {
+    if (!busy && performance.now() - shownAt.current >= SETTLE_MS) run()
+  }
+
   // Not `disabled` while it runs: that would drop the focus.
   const locked = "h-12 rounded-full text-base font-semibold aria-disabled:cursor-default aria-disabled:opacity-60"
   return (
@@ -66,7 +70,7 @@ function AskButtons({ yes, no, busy, onYes, onNo }: Ask) {
       <Button
         type="button"
         aria-disabled={busy || undefined}
-        onClick={() => !busy && performance.now() - shownAt.current >= SETTLE_MS && onYes()}
+        onClick={() => answer(onYes)}
         className={cn(
           locked,
           "min-w-0 flex-1 bg-accent px-4 text-accent-foreground m3:bg-m3-primary-container m3:text-m3-on-primary-container",
@@ -79,7 +83,7 @@ function AskButtons({ yes, no, busy, onYes, onNo }: Ask) {
         type="button"
         variant="ghost"
         aria-disabled={busy || undefined}
-        onClick={() => !busy && onNo()}
+        onClick={() => answer(onNo)}
         className={cn(locked, "min-w-20 px-4 text-primary hover:text-primary")}
       >
         {no}

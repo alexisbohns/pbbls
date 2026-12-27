@@ -6,8 +6,8 @@ import { toast } from "sonner"
 import { momentErrorKey } from "@/lib/data/moment-write-error"
 import { useMoments } from "@/lib/data/useMoments"
 import type { ShowProposals } from "@/lib/data/useShowProposals"
+import { useTellNotShared } from "@/lib/hooks/useTellNotShared"
 import { singleFlight } from "@/lib/record/single-flight"
-import { acceptShow } from "@/lib/sharing/proposals"
 import { showFailureOf } from "@/lib/sharing/show-failure"
 import type { Moment } from "@/lib/types"
 
@@ -19,7 +19,8 @@ import type { Moment } from "@/lib/types"
 export function useShowTo(moment: Moment, proposals: ShowProposals, onSheet: (connectionId: string) => void) {
   const t = useTranslations("sharing")
   const tErrors = useTranslations("moment.errors")
-  const { currentMoment, setMomentAudience } = useMoments()
+  const { showMomentTo } = useMoments()
+  const tellNotShared = useTellNotShared()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<{ soulId: string; message: string } | null>(null)
   const lostAnswer = useRef(false)
@@ -38,20 +39,17 @@ export function useShowTo(moment: Moment, proposals: ShowProposals, onSheet: (co
 
   const show = () =>
     void once(async () => {
-      const now = currentMoment(moment.id)
-      if (!next || !now) return
-      const answer = acceptShow(now, next.connection.id, connections)
-      if (answer.kind !== "share") {
-        settle(next.soulId)
-        if (answer.kind === "sheet") onSheet(answer.connectionId)
-        return
-      }
+      if (!next) return
       setBusy(true)
       setFailed(null)
       try {
-        await setMomentAudience(now.id, answer.sharing)
-        lostAnswer.current = false
+        const outcome = await showMomentTo(moment.id, next.connection.id, connections)
+        if (outcome === "shared" || outcome === "seen") lostAnswer.current = false
         settle(next.soulId)
+        if (outcome === "notConnected") toast(t("someoneGone"))
+        if (outcome !== "sheet") return
+        if (mounted.current) onSheet(next.connection.id)
+        else tellNotShared("refused", next.connection.peer.displayName.trim() || t("someone"))
       } catch (err) {
         console.error("[show-to] sharing failed", err)
         // The connections read again drop whoever is gone, and the line with them.

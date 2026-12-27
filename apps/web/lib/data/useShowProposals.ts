@@ -18,7 +18,10 @@ export function useShowProposals(moment: Moment) {
   const [asked, setAsked] = useState<{ momentId: string; soulIds: readonly string[] }>({ momentId: "", soulIds: [] })
   // Those added to one moment are never asked about on another.
   const soulIds = asked.momentId === moment.id ? asked.soulIds : []
-  const { connections, loaded, error, reload } = useConnections(soulIds.length > 0)
+  // Someone with no link is never asked about: nothing to read for them.
+  const { connections, loaded, error, reload } = useConnections(
+    souls.some((s) => s.connection_id !== null && soulIds.includes(s.id)),
+  )
   const known = loaded && !error
 
   const [first] = known ? showProposals(soulIds, souls, connections, moment) : []

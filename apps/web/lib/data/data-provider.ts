@@ -224,6 +224,8 @@ export interface DataProvider {
   setMomentAudience(momentId: string, sharing: MomentSharing): Promise<void>
   /** The moment's sharing read afresh from the server; null when it is gone or unknown. */
   readMomentSharing(momentId: string): Promise<MomentSharing | null>
+  /** The same read, bounded, and the store follows. Throws when it fails, or when the moment is gone. */
+  refreshMomentSharing(momentId: string): Promise<MomentSharing>
   /**
    * `sharing_suggestions`: the caller's connection ids, best guess first. A null
    * `momentId` is a moment not saved yet. Throws when the call fails.
