@@ -65,7 +65,7 @@ export function PebbleEnrich({ moment }: PebbleEnrichProps) {
 
   const readPage = `/pebble/${moment.id}`
   const onLeave = useCallback(() => router.replace(readPage), [router, readPage])
-  const over = useEditSentence({ state: form.sentence, dispatch: form.dispatch, saving, onLeave })
+  const over = useEditSentence({ momentId: moment.id, state: form.sentence, dispatch: form.dispatch, saving, onLeave })
   const busy = saving || over.leaving
   const linesRef = useRef<HTMLDivElement>(null)
 

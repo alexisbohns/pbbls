@@ -122,16 +122,7 @@ describe("emotions and domains", () => {
 })
 
 describe("moving back and around", () => {
-  it("back closes a list first, then goes to the previous question, and erases nothing", () => {
-    const closed = run(at("domain", answered(), "domain"), { type: "back" })
-    expect(closed).toEqual(at("domain"))
-    expect(run(closed, { type: "back" })).toEqual(at("emotion"))
-    expect(run(closed, { type: "back" }, { type: "back" }, { type: "back" })).toEqual(at("duration"))
-    const first = at("duration")
-    expect(run(first, { type: "back" })).toBe(first)
-  })
-
-  it("goes to a question, closing any list", () => {
+  it("goes to a question, closing any list and erasing nothing", () => {
     expect(run(at("domain", answered(), "domain"), { type: "goTo", step: "duration" })).toEqual(at("duration"))
   })
 
@@ -158,7 +149,6 @@ describe("moving back and around", () => {
     const done = run(at("domain", answered(), "domain"), { type: "completed" })
     expect(done).toEqual(at("success"))
     const actions: SentenceAction[] = [
-      { type: "back" },
       { type: "goTo", step: "duration" },
       { type: "swipeUp" },
       { type: "validate" },

@@ -144,7 +144,7 @@ export function SentenceFlow({ momentId, from }: SentenceFlowProps) {
     [completion, exitToPath],
   )
   const closeList = useCallback(() => dispatch({ type: "closeList" }), [])
-  const { goBack, pushed } = useRecordFlowHistory(SENTENCE_STEPS, flow.step, goTo, {
+  const { goBack, pushed } = useRecordFlowHistory(`sentence:${momentId}`, SENTENCE_STEPS, flow.step, goTo, {
     locked: flow.list !== null || submitting,
     onHeldBack: closeList,
   })

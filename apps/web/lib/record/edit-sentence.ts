@@ -17,3 +17,17 @@ const STEPS: Record<SentenceQuestion, readonly EditStep[]> = {
 export function editSteps(openedAt: SentenceQuestion): readonly EditStep[] {
   return STEPS[openedAt]
 }
+
+/**
+ * How many entries the sentence goes back over, down to the page's own. At 0 a
+ * `close` does nothing (going by zero would load the page again), and a `leave`,
+ * once saved, goes on to the read page.
+ */
+export function editExit(
+  by: "close" | "leave",
+  { pushed, saving, leaving, moving }: { pushed: number; saving: boolean; leaving: boolean; moving: boolean },
+): number {
+  // A move already on its way: a second one would leave the page.
+  if (by === "close" && (saving || leaving || moving)) return 0
+  return Math.max(0, pushed)
+}

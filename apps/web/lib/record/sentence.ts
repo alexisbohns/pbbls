@@ -1,6 +1,6 @@
 import type { SentenceDraft } from "@/lib/data/moment-payloads"
 import type { Intensity, Positiveness } from "@/lib/types"
-import { nextIn, previousIn } from "./steps"
+import { nextIn } from "./steps"
 
 /**
  * The sentence's state machine (spec F17 to F21): four questions that turn a
@@ -28,7 +28,6 @@ export type SentenceAction =
   | { type: "toggleEmotion"; id: string }
   | { type: "toggleDomain"; id: string }
   | { type: "swipeUp" }
-  | { type: "back" }
   | { type: "goTo"; step: SentenceStep }
   | { type: "openList" }
   | { type: "closeList" }
@@ -120,12 +119,6 @@ export function sentenceReducer(state: SentenceState, action: SentenceAction): S
       if (state.step === "duration") return forward(state, { ...draft, intensity: draft.intensity ?? 1 })
       if (state.step === "polarity") return forward(state, { ...draft, positiveness: draft.positiveness ?? 0 })
       return withList(state)
-
-    case "back": {
-      if (state.list !== null) return { ...state, list: null }
-      const previous = previousIn(SENTENCE_STEPS, state.step)
-      return previous ? { ...state, step: previous } : state
-    }
 
     case "goTo":
       return action.step === "success" ? state : { ...state, step: action.step, list: null }

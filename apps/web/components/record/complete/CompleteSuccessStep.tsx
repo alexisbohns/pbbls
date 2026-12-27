@@ -15,6 +15,9 @@ import { Button } from "@/components/ui/button"
 import { OpenedStone } from "@/components/pebble/stone/OpenedStone"
 import { SuccessRows } from "@/components/record/complete/SuccessRows"
 
+/** The longest the way out waits for the collection: a failure after that is said in a toast. */
+const HOLD_MS = 4000
+
 type CompleteSuccessStepProps = {
   /** The moment as the store holds it now, after the reload. */
   moment: Moment | undefined
@@ -52,6 +55,16 @@ export function CompleteSuccessStep({
   const karma = reloaded && !quiet ? karmaDelta : 0
 
   const [saving, setSaving] = useState(false)
+  const [waited, setWaited] = useState(false)
+  useEffect(() => {
+    if (!saving) return
+    const timer = window.setTimeout(() => setWaited(true), HOLD_MS)
+    return () => {
+      window.clearTimeout(timer)
+      setWaited(false)
+    }
+  }, [saving])
+  const held = saving && !waited
 
   // The button that led here is gone.
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -94,11 +107,11 @@ export function CompleteSuccessStep({
 
       <Button
         // Not `disabled`: that would drop the focus while it is held.
-        aria-disabled={saving || undefined}
-        onClick={saving ? undefined : onExit}
+        aria-disabled={held || undefined}
+        onClick={held ? undefined : onExit}
         className="h-auto min-h-13 w-full rounded-full py-2 text-base font-semibold whitespace-normal aria-disabled:cursor-default aria-disabled:opacity-60"
       >
-        {saving && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />}
+        {held && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />}
         {t("exit")}
       </Button>
     </div>

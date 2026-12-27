@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState, type Dispatch } from "react"
 import { useRecordFlowHistory } from "@/lib/hooks/useRecordFlowHistory"
-import { editSteps, type EditStep } from "@/lib/record/edit-sentence"
+import { editExit, editSteps, type EditStep } from "@/lib/record/edit-sentence"
 import { SETTLE_MS, type SentenceAction, type SentenceQuestion, type SentenceState } from "@/lib/record/sentence"
 
 type EditSentenceOptions = {
+  momentId: string
   state: SentenceState
   dispatch: Dispatch<SentenceAction>
   /** Holds the sentence where it is. */
@@ -19,11 +20,11 @@ type EditSentenceOptions = {
  * reached is an entry above the page's own, and every way out goes back over
  * them, so the history ends as it was before opening.
  */
-export function useEditSentence({ state, dispatch, saving, onLeave }: EditSentenceOptions) {
+export function useEditSentence({ momentId, state, dispatch, saving, onLeave }: EditSentenceOptions) {
   const [open, setOpen] = useState(false)
   const [openedAt, setOpenedAt] = useState<SentenceQuestion>("duration")
   const [leaving, setLeaving] = useState(false)
-  // A move of ours is on its way: a second one would leave the page.
+  /** A move of ours is on its way. */
   const movingRef = useRef(false)
   const closedAtRef = useRef(-Infinity)
 
@@ -48,15 +49,16 @@ export function useEditSentence({ state, dispatch, saving, onLeave }: EditSenten
     movingRef.current = false
     dispatch({ type: "closeList" })
   }, [dispatch])
-  const { goBack, pushed } = useRecordFlowHistory(editSteps(openedAt), step, goTo, {
+  const { goBack, pushed } = useRecordFlowHistory(`edit:${momentId}`, editSteps(openedAt), step, goTo, {
     locked: !leaving && (saving || state.list !== null),
     onHeldBack,
+    fromFirst: true,
   })
 
   // Once the history is unlocked: down to the page's own entry first.
   useEffect(() => {
     if (!leaving) return
-    const above = pushed()
+    const above = editExit("leave", { pushed: pushed(), saving: false, leaving, moving: false })
     if (above > 0) window.history.go(-above)
     else onLeave()
   }, [leaving, pushed, onLeave])
@@ -65,10 +67,11 @@ export function useEditSentence({ state, dispatch, saving, onLeave }: EditSenten
     setOpenedAt(question)
     goTo(question)
   }
-  const move = (go: () => void) => {
-    if (movingRef.current || saving || leaving) return
+  const move = (go: (above: number) => void) => {
+    const above = editExit("close", { pushed: pushed(), saving, leaving, moving: movingRef.current })
+    if (above === 0) return
     movingRef.current = true
-    go()
+    go(above)
   }
 
   return {
@@ -77,7 +80,7 @@ export function useEditSentence({ state, dispatch, saving, onLeave }: EditSenten
     leaving,
     openAt,
     back: () => move(goBack),
-    close: () => move(() => window.history.go(-pushed())),
+    close: () => move((above) => window.history.go(-above)),
     /** The end of a double press on the way out: Cancel and Save stand where back and ✕ were. */
     justClosed: () => Date.now() - closedAtRef.current < SETTLE_MS,
     leave: useCallback(() => setLeaving(true), []),
