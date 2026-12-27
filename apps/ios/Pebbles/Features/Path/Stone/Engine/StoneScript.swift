@@ -96,6 +96,11 @@ final class StoneScript {
 
     /// A copy of an `ArrayBuffer`'s bytes.
     private func bytes(of value: JSValue) throws -> Data {
+        // The pointer is the value's own memory: the value must outlive the copy.
+        try withExtendedLifetime(value) { try copy(of: value) }
+    }
+
+    private func copy(of value: JSValue) throws -> Data {
         var exception: JSValueRef?
         let reference = context.jsGlobalContextRef
         guard JSValueGetTypedArrayType(reference, value.jsValueRef, &exception) == kJSTypedArrayTypeArrayBuffer,

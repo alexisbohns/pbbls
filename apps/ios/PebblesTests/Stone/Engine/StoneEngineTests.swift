@@ -4,6 +4,13 @@ import Metal
 import Testing
 @testable import Pebbles
 
+private extension StoneEngine {
+    /// Returns once `count` calls have been handed to the queue since `holdQueue`.
+    func waitForAsks(_ count: Int) async {
+        while asks < count { await Task.yield() }
+    }
+}
+
 private let hasMetal = MTLCreateSystemDefaultDevice() != nil
 
 private struct Pixel {
@@ -153,6 +160,96 @@ struct StoneEngineTests {
         }
         await #expect(throws: CancellationError.self) { try await task.value }
         _ = try await engine.paint(asked)
+    }
+
+    @Test("a task cancelled while it waits behind another stone does not draw")
+    func cancelledInTheQueue() async throws {
+        let engine = try await StoneEngine.open()
+        defer { engine.close() }
+        let asked = job(try StoneGolden.inputs(of: "onyx"))
+        let release = engine.holdQueue()
+        let first = Task { try await engine.paint(asked) }
+        await engine.waitForAsks(1)
+        let second = Task { try await engine.paint(asked) }
+        await engine.waitForAsks(2)
+        second.cancel()
+        release.signal()
+        _ = try await first.value
+        await #expect(throws: CancellationError.self) { try await second.value }
+    }
+
+    @Test("closing finishes what was already asked, and refuses what comes after")
+    func closedWithWorkQueued() async throws {
+        let engine = try await StoneEngine.open()
+        let asked = job(try StoneGolden.inputs(of: "onyx"))
+        let release = engine.holdQueue()
+        let before = Task { try await engine.paint(asked) }
+        await engine.waitForAsks(1)
+        engine.close()
+        let after = Task { try await engine.paint(asked) }
+        await engine.waitForAsks(2)
+        release.signal()
+        #expect(try await before.value.width == 432)
+        await #expect(throws: StoneEngineError.self) { try await after.value }
+    }
+
+    @Test("closing frees the script and the painter")
+    func closeFrees() async throws {
+        let engine = try await StoneEngine.open()
+        let asked = job(try StoneGolden.inputs(of: "onyx"))
+        _ = try await engine.paint(asked)
+        let held = try await engine.watchCore()
+        #expect(held.script != nil && held.painter != nil)
+        engine.close()
+        // Queued behind the close, so it has run once this is refused.
+        await #expect(throws: StoneEngineError.self) { try await engine.material(asked.inputs) }
+        #expect(held.script == nil && held.painter == nil)
+    }
+
+    /// The means of the web's golden pictures of these rows, drawn at density 2: inside
+    /// the stone, and over its half-transparent pixels. A red and blue swap moves the
+    /// first, an alpha multiplied twice (on the GPU or by a wrong `CGImage`) the second.
+    private static let webColours: [String: (opaque: [Double], half: [Double])] = [
+        "starry-opal": ([181.4, 64.4, 142.6], [53.6, 16.1, 42.7]),
+        "onyx": ([96.9, 80.0, 120.6], [65.8, 51.1, 69.2]),
+        "malachite": ([73.8, 91.3, 134.8], [47.1, 49.5, 60.3]),
+        "veined-pebble": ([88.1, 106.1, 91.5], [49.1, 49.6, 39.8]),
+        "nicolo": ([74.9, 90.5, 112.8], [14.2, 17.5, 21.3]),
+        "night-opal": ([78.4, 45.6, 33.4], [48.7, 37.2, 24.8]),
+        "mended-basalt": ([46.4, 69.9, 62.4], [20.9, 42.1, 29.0]),
+        "labradorite": ([63.0, 57.2, 69.2], [25.1, 19.9, 29.0]),
+        "hot-crack": ([66.1, 39.6, 51.7], [4.9, 3.3, 6.2])
+    ]
+
+    @Test("the colours are the web's", arguments: materials)
+    func colours(material: String) async throws {
+        let engine = try await StoneEngine.open()
+        defer { engine.close() }
+        let row = try #require(StoneGolden.materialRows[material])
+        let stone = try StoneGolden.stones()[row]
+        let image = try await engine.paint(StoneJob(inputs: stone.inputs, density: 2, night: stone.night))
+        // Drawn as a screen would, so that what the picture says of its alpha counts too.
+        let side = image.width
+        var bytes = [UInt8](repeating: 0, count: side * side * 4)
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        bytes.withUnsafeMutableBytes { target in
+            CGContext(
+                data: target.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )?.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+        }
+        func mean(_ alphas: ClosedRange<UInt8>) -> [Double] {
+            var sum = [0.0, 0.0, 0.0], count = 0.0
+            for at in stride(from: 0, to: bytes.count, by: 4) where alphas.contains(bytes[at + 3]) {
+                count += 1
+                for channel in 0..<3 { sum[channel] += Double(bytes[at + channel]) }
+            }
+            return sum.map { $0 / max(count, 1) }
+        }
+        let want = try #require(Self.webColours[material])
+        for (found, expected) in [(mean(255...255), want.opaque), (mean(128...254), want.half)] {
+            #expect(zip(found, expected).allSatisfy { abs($0 - $1) <= 4 }, "\(found) ≠ \(expected)")
+        }
     }
 
     @Test("a closed engine refuses every call")

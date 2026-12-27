@@ -75,10 +75,11 @@ targets:
         ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: NO
         ENABLE_PREVIEWS: YES
         TARGETED_DEVICE_FAMILY: "1"
-        # The simulator's GPU compiler crashes on the largest stone shaders
-        # (XPC_ERROR_CONNECTION_INTERRUPTED) at the default level, fast math or
-        # not. Phones keep the default.
-        "MTL_COMPILER_FLAGS[sdk=iphonesimulator*]": "-Os"
+        # A compiler crash seen with Xcode 26.6: the simulator's GPU compiler dies
+        # on three of the stone shaders (XPC_ERROR_CONNECTION_INTERRUPTED) at the
+        # default level, fast math or not. Try without after an Xcode update.
+        # Phones keep the default.
+        "MTL_OPTIMIZATION_LEVEL[sdk=iphonesimulator*]": s
         SWIFT_EMIT_LOC_STRINGS: YES
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES
     dependencies:

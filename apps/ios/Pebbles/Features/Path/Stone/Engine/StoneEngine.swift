@@ -26,6 +26,7 @@ final class StoneEngine: @unchecked Sendable {
     }
 
     private let queue: DispatchQueue
+    private let asked = OSAllocatedUnfairLock(initialState: 0)
     /// Nil once closed. Only touched on `queue`.
     private var core: Core?
 
@@ -36,7 +37,8 @@ final class StoneEngine: @unchecked Sendable {
 
     /// Throws `.unavailable` without Metal or without the resources in `bundle`.
     static func open(bundle: Bundle = .main) async throws -> StoneEngine {
-        let queue = DispatchQueue(label: "app.pbbls.stones", qos: .utility)
+        // Each block drains its own pool, so a stone's textures and a closed core go at once.
+        let queue = DispatchQueue(label: "app.pbbls.stones", qos: .utility, autoreleaseFrequency: .workItem)
         return try await withCheckedThrowingContinuation { continuation in
             queue.async {
                 continuation.resume(with: Result {
@@ -104,13 +106,35 @@ final class StoneEngine: @unchecked Sendable {
                     continuation.resume(with: Result {
                         if cancelled.withLock({ $0 }) { throw CancellationError() }
                         guard let core = self.core else { throw StoneEngineError.unavailable }
-                        // The queue's threads drain late by themselves: each stone's textures go now.
-                        return try autoreleasepool { try work(core) }
+                        return try work(core)
                     })
                 }
+                asked.withLock { $0 += 1 }
             }
         } onCancel: {
             cancelled.withLock { $0 = true }
         }
+    }
+}
+
+/// What the tests look through.
+extension StoneEngine {
+    struct Watch: @unchecked Sendable {
+        weak var script: StoneScript?
+        weak var painter: StonePainter?
+    }
+
+    /// Calls handed to the queue so far, `open` apart.
+    var asks: Int { asked.withLock { $0 } }
+
+    /// Stops the queue until the semaphore is signalled.
+    func holdQueue() -> DispatchSemaphore {
+        let semaphore = DispatchSemaphore(value: 0)
+        queue.async { semaphore.wait() }
+        return semaphore
+    }
+
+    func watchCore() async throws -> Watch {
+        try await onQueue { Watch(script: $0.script, painter: $0.painter) }
     }
 }
