@@ -27,7 +27,7 @@ Every merge to `main` touching `apps/ios/` ships to TestFlight. Parts 1 to 3 may
 
 - Tried 2026-12-27 on today's shaders: all nine materials and the shared geometry pass translate and compile for iOS 17. The library is 0.7 MB. The bench's generator needed three additions (Task 2). The working copy is `~/Documents/project/pbbls/stone-atelier-2026-12-24/phones/ios/gen/glsl2msl-2026-12-27.mjs`; the bench engine is beside it, in `app/Sources/Engine.swift`.
 - iPhone 15, before the shaders were lightened: preparing nine materials 10 to 13 s, a 44 pt stone 3 to 25 ms, peak 89 MB. Not measured since. Preparing them a second time was never measured.
-- The layout script in JavaScriptCore without its compiler, on the Mac: 189 ms on average over the golden stones, about 60 ms without the four slowest. The slowest are 4.8 s (malachite, `endless`), 2.0 s (malachite, `hatched`), 1.3 s (hot crack, `scribble`) and 0.7 s (malachite, `scribble`). This, not the drawing, may be the cost on the phone.
+- The layout script in JavaScriptCore without its compiler, on the Mac: 189 ms on average over the golden stones, about 60 ms without the four slowest. The slowest are 4.8 s (malachite, `endless`), 2.0 s (malachite, `hatched`), 1.3 s (hot crack, `scribble`) and 0.7 s (malachite, `scribble`). This, not the drawing, may be the cost on the phone. Those figures are from before Task 1. After it, on the Mac at rest: about 50 ms on average, under 0.7 s at worst.
 - The new outlines have the same proportions as today's frames (337×270, 350×350, 335×400), so no layout moves.
 
 ## Decisions this plan takes
@@ -70,11 +70,11 @@ Every merge to `main` touching `apps/ios/` ships to TestFlight. Parts 1 to 3 may
 
 **Produces:** the same numbers, sooner. No signature changes.
 
-- [ ] **Step 1:** Make `golden:jsc` fail when a layout takes over 1000 ms. Allow a budget from the environment (`STONES_LAYOUT_BUDGET_MS`) for slower machines. Run it. Expected: FAIL, naming `malachite endless`, `malachite hatched`, `hot-crack scribble`.
-- [ ] **Step 2:** Time each function of those two layouts, one at a time. Expect a nearest-segment search repeated for every ring point.
-- [ ] **Step 3:** Skip what cannot win (a grid or bounding boxes over the segments), keeping exact results. Never sample or round: that would move approved stones.
-- [ ] **Step 4:** Run `npm run golden:jsc --workspace=@pbbls/stones`. Expected: `66 stones agree`, all under 1000 ms. Run `npm run test --workspace=@pbbls/stones` and `git diff --exit-code packages/stones/golden`. Expected: green, no diff.
-- [ ] **Step 5:** Commit `fix(core): lay out dense signs in under a second`.
+- [x] **Step 1:** Make `golden:jsc` fail when a layout takes over 1000 ms. Allow a budget from the environment (`STONES_LAYOUT_BUDGET_MS`) for slower machines. Run it. Expected: FAIL, naming `malachite endless`, `malachite hatched`, `hot-crack scribble`.
+- [x] **Step 2:** Time each function of those two layouts, one at a time. Expect a nearest-segment search repeated for every ring point.
+- [x] **Step 3:** Skip what cannot win (a grid or bounding boxes over the segments), keeping exact results. Never sample or round: that would move approved stones.
+- [x] **Step 4:** Run `npm run golden:jsc --workspace=@pbbls/stones`. Expected: `66 stones agree`, all under 1000 ms. Run `npm run test --workspace=@pbbls/stones` and `git diff --exit-code packages/stones/golden`. Expected: green, no diff.
+- [x] **Step 5:** Commit `fix(core): lay out dense signs in under a second`.
 
 If the limit cannot be reached with identical numbers, stop and report.
 
@@ -90,7 +90,7 @@ If the limit cannot be reached with identical numbers, stop and report.
 - `metalFiles(): ReadonlyMap<string, string>`
 - Shader functions: `stone_vertex`, `stone_glyph`, `geometry_shared`, `stone_reduce`, and `<material>_bake`, `<material>_light` with dashes as underscores
 
-- [ ] **Step 1:** Write the failing tests in `metal.test.ts`:
+- [x] **Step 1:** Write the failing tests in `metal.test.ts`:
 
 ```ts
 it("translates every material, without a GLSL word left", () => {
@@ -106,11 +106,11 @@ it("refuses a uniform the table does not know", () => {
 })
 ```
 
-- [ ] **Step 2:** Run `npm run test --workspace=@pbbls/stones`. Expected: FAIL, module not found.
-- [ ] **Step 3:** Port the working copy to TypeScript. Its three additions to the bench's version: `uProbe` and `uFrom` (always 0) with the four probe textures; `gl_FragCoord` as the vertex's position; constant tables lifted out of the struct to `constant T NAME[n] = {…};` (malachite's `MAL`). Add `stone_reduce`, one bilinear tap.
-- [ ] **Step 4:** Add the files to `outputs.ts`. Run `generate`, then `check`. Expected: `outputs are fresh`.
-- [ ] **Step 5:** Compile each file with `xcrun -sdk iphoneos metal -std=metal3.0 -mios-version-min=17.0 -c`, in parallel. Expected: 11 files, no error. Then build the app once.
-- [ ] **Step 6:** Commit `feat(core): write the stones' metal shaders`.
+- [x] **Step 2:** Run `npm run test --workspace=@pbbls/stones`. Expected: FAIL, module not found.
+- [x] **Step 3:** Port the working copy to TypeScript. Its three additions to the bench's version: `uProbe` and `uFrom` (always 0) with the four probe textures; `gl_FragCoord` as the vertex's position; constant tables lifted out of the struct to `constant T NAME[n] = {…};` (malachite's `MAL`). Add `stone_reduce`, one bilinear tap.
+- [x] **Step 4:** Add the files to `outputs.ts`. Run `generate`, then `check`. Expected: `outputs are fresh`.
+- [x] **Step 5:** Compile each file with `xcrun -sdk iphoneos metal -std=metal3.0 -mios-version-min=17.0 -c`, in parallel. Expected: 11 files, no error. Then build the app once.
+- [x] **Step 6:** Commit `feat(core): write the stones' metal shaders`.
 
 ### Task 3: The layout script and its bytes
 
@@ -127,19 +127,22 @@ it("refuses a uniform the table does not know", () => {
 |---|---|
 | `stonesOpen(fields: ArrayBuffer)` | nothing; throws on a wrong length |
 | `stonesMaterial(inputs: string)` | the material's id |
-| `stonesPlan(job: string)` | `{ material, outline, sign, bake: {width, height}, light: {width, height}, picture, leanOffset }`; `job` is `{ inputs: PebbleInputs, density, night }` |
-| `stonesPass(name)` | `ArrayBuffer` of the last plan: `matter`, `right`, `left`, `up`, `down`, `geometry`, `light` |
+| `stonesPlan(job: string)` | `{ material, outline, sign, signSide, bake: {width, height}, light: {width, height}, picture, leanOffset }`; `job` is `{ inputs: PebbleInputs, density, night }`; throws unless `density` and `inputs.displayed` are above 0 |
+| `stonesPass(name)` | `ArrayBuffer` of the last plan: `sign`, `matter`, `right`, `left`, `up`, `down`, `geometry`, `light` |
 | `stonesField(outline)` | `ArrayBuffer`, 256² pairs of floats |
 | `stonesSign(key)` | `ArrayBuffer`, 8 floats a segment: ends, along, two unused |
 | `stonesOutline(inputs: string)` | `{ points, colour }` for the flat outline |
 
+- The script keeps the buffer given to `stonesOpen`: its bytes must live as long as the context.
+- Only the last plan answers `stonesPass`: copy its passes, its field and its sign before the next plan.
 - `version.json`: `{ "engine": ENGINE_VERSION }`, read without opening the engine.
 
-- [ ] **Step 1:** Write the failing tests: `stoneFrame` gives the sizes the renderer gives today for `displayed` 34, 56, 96, 240 at density 3; every packed field sits at the offset of the Metal struct (a `float3` takes 16 bytes); every golden stone's packed `uSeed`, `uGs`, `uGbox`, `uData` equal `golden/stones.json` within `1e-5`.
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement. `layout.js` is bundled with esbuild-wasm: `iife`, minified, target `safari17`, no reveals.
-- [ ] **Step 4:** Draw the golden pictures before and after (`golden:pictures`). Expected: byte-identical. Run the web's stone tests and `npm run build --workspace=@pbbls/web`. Expected: green.
-- [ ] **Step 5:** Run `generate`, `check`, commit `feat(core): write the stones' layout script for ios`. Open the draft PR of part 1.
+- [x] **Step 1:** Write the failing tests: `stoneFrame` gives the sizes the renderer gives today for `displayed` 34, 56, 96, 240 at density 3; every packed field sits at the offset of the Metal struct (a `float3` takes 16 bytes); every golden stone's packed `uSeed`, `uGs`, `uGbox`, `uData` equal `golden/stones.json` within `1e-5`.
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3:** Implement. `layout.js` is bundled with esbuild-wasm: `iife`, minified, target `safari17`, no reveals.
+- [x] **Step 4:** Draw the golden pictures before and after (`golden:pictures`). Expected: byte-identical. Run the web's stone tests and `npm run build --workspace=@pbbls/web`. Expected: green.
+- [x] **Step 5:** Run `generate`, `check`, commit `feat(core): write the stones' layout script for ios`.
+- [ ] **Step 6:** Open the draft PR of part 1.
 
 ---
 
@@ -174,6 +177,20 @@ final class StoneEngine: @unchecked Sendable {      // one serial queue, .utilit
 ```
 
 `.interrupted` is the background refusal (`MTLCommandBufferError.notPermitted`); the caller draws again.
+
+**Outside the bytes.** What Swift decides or binds itself:
+
+- `stone_vertex` takes `StoneUniforms` at vertex buffer 0 and `flip` (a float) at vertex buffer 1. `flip` is -1 for `sign`, `matter`, the four probes and `geometry`; +1 for `light` and `stone_reduce`.
+- `stone_reduce` needs `StoneUniforms` at vertex buffer 0 too, and the target's size in pixels (`float2`) at fragment buffer 0.
+- The translated passes take `StoneUniforms` at fragment buffer 0. A texture's index is its place in `TEXTURES` (`scripts/ios/uniform-table.ts`).
+- The outline's field makes two textures: `rg32Float` for the bake, read cell by cell; `rg16Float` for the light, filtered.
+- Relief, matter and geometry are `rgba16Float`; the probes are `rg16Float`.
+- `stone_glyph` takes the segment count (bytes / 32) as an `int` at fragment buffer 0, and the segments at buffer 1.
+- Without a sign, skip the `sign` pass but still bind a texture as `tGlyph`: the web binds the filtered field.
+- The three resources sit at the root of the app bundle.
+- The serial queue covers the whole sequence: the plan and every copy from it.
+- `goldenNumbers` compares with `Float(expected)`: seeds reach 991, where a 32-bit float is good to about 6e-5.
+- `golden:jsc` runs on a Mac only and is not in CI: `goldenNumbers` is what runs `layout.js` there.
 
 - [ ] **Step 1:** Write the failing tests: `goldenNumbers` (the bundled script against `packages/stones/golden/`, read through `#filePath`, within `1e-5`; the three drawings made by code, `rain`, `endless` and `longwinded`, stay with `golden:jsc`, so 63 stones); `fieldsHaveTheirLength`; `versionMatches`; `paintsAStone` for each material (right size, opaque in the middle, transparent in the corner), skipped when `MTLCreateSystemDefaultDevice()` is nil.
 - [ ] **Step 2:** Run with `-only-testing:PebblesTests/StoneScriptTests -only-testing:PebblesTests/StoneEngineTests`. Expected: compile failure.
@@ -232,6 +249,7 @@ enum StonePicture { case waiting, failed, ready(CGImage) }
 
 - Store: `Caches/stones/<engine version>.1/<SHA-256 of the key>.heic`, quality 0.95 with alpha, atomic writes, an epoch as in `WrapDiskCache`. The key is every field of `StoneJob`, the strokes included.
 - Memory: `NSCache`, 48 MB, counted in decoded bytes.
+- The engine version does not count `scripts/`: a change there that moves a picture raises the `.1` suffix. Say so beside the constant in Swift.
 
 - [ ] **Step 1:** Write the failing tests. Key: changes with each input, not with the letter case of the id. Store: round trip keeps transparency within 2 levels; another version's folder is deleted at the first write. Queue, with the fake: `nearestFirst`, `oneAtATime`, `sameJobIsDrawnOnce`, `keptPictureIsNotDrawn`, `cancelledIsNotDrawn`, `backgroundIsNotAFailure`, `scriptErrorFailsThatStoneOnly`, `threeGpuErrorsInARowStopDrawing`, `signOutDropsWhatIsUnderWay`, `engineClosesAfterTwentySecondsOfRest`. Purge: `forget()` runs and the folder is gone.
 - [ ] **Step 2:** Run them. Expected: FAIL.
