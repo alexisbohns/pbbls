@@ -5,7 +5,7 @@
 import golden from "../../golden/stones.json"
 import { DRAWINGS, GOLDEN_INPUTS } from "../golden-set"
 import type * as Entry from "./entry"
-import { offsetOf } from "./pack"
+import { offsetOf, STRUCT_BYTES } from "./pack"
 
 declare const readFile: (path: string, mode: "binary") => Uint8Array
 declare const print: (line: string) => void
@@ -46,7 +46,7 @@ const times = GOLDEN_INPUTS.map(({ sign, night, ...inputs }, i) => {
     })
   }
   if (plan.material !== want.material) wrong.push(`stone ${i}: ${want.material} became ${plan.material}`)
-  if (passes.some((bytes) => bytes.byteLength !== 2240)) wrong.push(`stone ${i}: a pass of the wrong length`)
+  if (passes.some((bytes) => bytes.byteLength !== STRUCT_BYTES)) wrong.push(`stone ${i}: a pass of the wrong length`)
   return { planned, handed, what: `stone ${i} (${plan.material} ${sign})` }
 }).sort((a, b) => b.planned - a.planned)
 

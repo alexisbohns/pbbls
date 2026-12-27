@@ -4,7 +4,8 @@
  * which copies the bytes to Metal and overwrites only the lean.
  *
  * Call `stonesOpen` once, then `stonesPlan` for a stone; `stonesPass` answers for
- * the last plan.
+ * the last plan. The script keeps the buffer `stonesOpen` is given: its bytes must
+ * live as long as the context.
  */
 import { remember } from "../../src/cache"
 import { CONCEPTS } from "../../src/concepts"
@@ -57,10 +58,15 @@ function needOpen(): void {
   if (!opened) throw new Error("stones: stonesOpen has not been called")
 }
 
-/** The nine fields, already inflated. */
+/** The nine fields, already inflated. The buffer is kept, not copied: its bytes must live as long as the context. */
 export function stonesOpen(fields: ArrayBuffer): void {
   decodeFields(fields)
   opened = true
+}
+
+/** A size of 0 or none would give empty textures or numbers that are not numbers, far from the cause. */
+function needSize(name: string, value: number): void {
+  if (!(Number.isFinite(value) && value > 0)) throw new Error(`stones: ${name} must be a number above 0, not ${value}`)
 }
 
 export function stonesMaterial(inputs: string): string {
@@ -73,6 +79,8 @@ export function stonesPlan(job: string): Plan {
   // Before anything that can fail: the passes of the stone before must not be drawn for this one.
   passes = null
   const { inputs, density, night } = JSON.parse(job) as Job
+  needSize("density", density)
+  needSize("inputs.displayed", inputs.displayed)
   const { material, spec, view } = stoneFor(inputs)
   const { px, displayed } = view
   const concept = CONCEPTS[material]

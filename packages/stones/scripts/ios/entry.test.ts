@@ -143,6 +143,23 @@ describe("the phone's layout script", () => {
     expect(() => stonesPass("matter")).toThrow("stonesPlan")
   })
 
+  it("refuses a job without a size, and leaves no stone behind", () => {
+    const input = GOLDEN_INPUTS[0]
+    const job = { inputs: inputsOf(input), density: 3, night: false }
+    // JSON writes NaN as null; 1e999 is how an infinite number would arrive.
+    for (const size of [undefined, NaN, 0, -1, "3"]) {
+      for (const [name, bad] of [
+        ["density", { ...job, density: size }],
+        ["inputs.displayed", { ...job, inputs: { ...job.inputs, displayed: size } }],
+      ] as const) {
+        stonesPlan(jobOf(input))
+        expect(() => stonesPlan(JSON.stringify(bad)), `${name} ${String(size)}`).toThrow(`${name} must be a number above 0`)
+        expect(() => stonesPass("matter")).toThrow("stonesPlan")
+      }
+    }
+    expect(() => stonesPlan(jobOf(input).replace('"density":3', '"density":1e999'))).toThrow("density")
+  })
+
   it("refuses to work before it is opened, and fields of another length", async () => {
     vi.resetModules()
     const fresh = await import("./entry")

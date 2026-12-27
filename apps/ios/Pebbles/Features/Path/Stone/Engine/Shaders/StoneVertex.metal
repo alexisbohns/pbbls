@@ -1,6 +1,9 @@
 // Written by `npm run generate --workspace=@pbbls/stones`. Never edit it.
 #include "StoneShared.h"
 
+// `flip` (vertex buffer 1) is -1 for the passes that keep row 0 at the lowest y,
+// as WebGL does: sign, matter, the four probes and geometry. It is +1 for those
+// that draw a picture, whose row 0 is at the top: light and reduce.
 vertex StoneVertex stone_vertex(uint i [[vertex_id]], constant StoneUniforms& U_ [[buffer(0)]], constant float& flip [[buffer(1)]]) {
   float2 a = float2(i == 1 ? 3.0 : -1.0, i == 2 ? 3.0 : -1.0);
   StoneVertex o;

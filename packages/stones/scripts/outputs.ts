@@ -62,7 +62,10 @@ const read = (path: string): Buffer | null => {
 
 const stale = outputs.filter(([path, make]) => !read(join(REPO, path))?.equals(make()))
 
-/** Shader files written by an earlier generate that nothing writes any more: the app would still compile them. */
+/**
+ * Shader files written by an earlier generate that nothing writes any more: the app would still compile them.
+ * Leftovers are looked for among the shaders only.
+ */
 const leftover = readdirSync(join(REPO, IOS_SHADERS))
   .map((name) => `${IOS_SHADERS}/${name}`)
   .filter((path) => !outputs.some(([made]) => made === path) && read(join(REPO, path))?.toString().startsWith(WRITTEN))
