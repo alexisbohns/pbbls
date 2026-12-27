@@ -9,6 +9,7 @@ import signs from "../golden/signs.json"
 import { signFrom, signSegments, type GlyphStroke } from "../src/sign"
 import { fnv1a, stoneFor, type PebbleInputs } from "../src/stone-for"
 import { layoutOf, stoneUniforms } from "../src/stone-layout"
+import type { MaterialId, StoneSpec } from "../src/types"
 
 /** How far a port may be from a golden number. A thousandth of a pixel on the largest stone. */
 export const TOLERANCE = 1e-5
@@ -134,15 +135,14 @@ export const GOLDEN_INPUTS: readonly GoldenInput[] = ROWS.map(([positiveness, in
 const round = (value: number) => Math.round(value * 1e7) / 1e7
 const roundAll = (values: readonly number[]) => values.map(round)
 
-/** The numbers of one stone. `glyph` is the sign's key: see `goldenSign`. */
-export function goldenStone({ sign, night: _, ...inputs }: GoldenInput) {
-  const { material, spec, view } = stoneFor({ ...inputs, strokes: sign === null ? null : DRAWINGS[sign] })
-  const layout = layoutOf(CONCEPTS[material], spec, view.px)
+/** The numbers of one stone. */
+export function stoneNumbers(material: MaterialId, spec: StoneSpec, px: number) {
+  const layout = layoutOf(CONCEPTS[material], spec, px)
   const { uSeed, uGw, uGs, uGbox, uHalf, uWeight, uEmo, uSize, uPol } = stoneUniforms(spec, layout)
   return {
     material,
     seed: spec.seed,
-    px: view.px,
+    px,
     emotions: spec.emotions,
     uSeed: round(uSeed),
     uSize,
@@ -156,6 +156,12 @@ export function goldenStone({ sign, night: _, ...inputs }: GoldenInput) {
     planes: layout.planes.map(roundAll),
     data: layout.data.map(roundAll),
   }
+}
+
+/** The sign's own numbers are apart: see `goldenSign`. */
+export function goldenStone({ sign, night: _, ...inputs }: GoldenInput) {
+  const { material, spec, view } = stoneFor({ ...inputs, strokes: sign === null ? null : DRAWINGS[sign] })
+  return stoneNumbers(material, spec, view.px)
 }
 
 /** What flattening must give. The key sums up every point; the points themselves are written for the small drawings. */

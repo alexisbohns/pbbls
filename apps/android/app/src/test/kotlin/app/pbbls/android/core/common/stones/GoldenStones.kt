@@ -93,17 +93,29 @@ object GoldenStones {
     val signs: Map<String, Sign> get() = golden.signs
     val stones: List<Stone> get() = golden.stones
 
+    /** The eighteen domains' signs. */
+    private val domains: Map<String, List<SignStroke>> by lazy {
+        json.decodeFromString<Map<String, List<String>>>(read("signs.json")).mapValues { (_, paths) ->
+            paths.map { SignStroke(it, PEN) }
+        }
+    }
+
     /** The drawings the signs are read from, by name: `DRAWINGS` in `packages/stones/scripts/golden-set.ts`. */
     val drawings: Map<String, List<SignStroke>> by lazy {
-        val domains =
-            json.decodeFromString<Map<String, List<String>>>(read("signs.json")).mapValues { (_, paths) ->
-                paths.map { SignStroke(it, PEN) }
-            }
         val people =
             json.decodeFromString<Map<String, List<Stroke>>>(read("drawings.json")).mapValues { (_, strokes) ->
                 strokes.map { SignStroke(it.d, it.width) }
             }
         domains + people + madeInCode()
+    }
+
+    /** The signs of `sign-floor.test.ts`, in its order: the domains', a face and three that fill their box. */
+    val floorDrawings: Map<String, StoneSign> by lazy {
+        val filling =
+            mapOf("square" to "M0 0H100V100H0Z", "cross" to "M0 0L99 99M99 0L0 99", "peak" to "M0 0L50 90L100 0Z")
+                .mapValues { (_, d) -> listOf(SignStroke(d, PEN)) }
+        (domains + mapOf("face" to drawings.getValue("face")) + filling)
+            .mapValues { (name, strokes) -> requireNotNull(signFrom(strokes)) { name } }
     }
 
     /** Too long to be kept as files: more strokes than segments, more points than are read, more letters than are read. */

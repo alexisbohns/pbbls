@@ -52,6 +52,33 @@ class StoneLayoutGoldenTest {
     }
 
     @Test
+    fun `an emotion's tones are its family's, the last one repeated`() {
+        for (golden in GoldenStones.stones) {
+            val stone = stoneFor(golden.input.toStoneInputs())
+            val emotions = golden.expect.emotions
+            val expected =
+                List(3) { slot -> StoneData.FAMILIES.indexOf(emotions[minOf(slot, emotions.size - 1)]) }
+                    .flatMap { family -> GoldenStones.uFam.subList(family * TONES, (family + 1) * TONES) }
+            val found = stoneUniforms(stone, layouts.of(stone))
+            assertEquals(emptyList<String>(), differences("/uPal", expected, found.uPal.toList()))
+            assertEquals("$emotions", if (golden.input.sign == null) 0.0 else 1.0, found.uGlyph, 0.0)
+        }
+    }
+
+    /** The branches the reference stones miss, on stones and signs chosen to reach them. */
+    @Test
+    fun `the seats and planes no reference stone reaches`() {
+        assertEquals(25, EngineNumbers.layouts.size)
+        val wrong =
+            EngineNumbers.layouts.flatMap { engine ->
+                val stone = engine.toStone()
+                val layout = layouts.of(stone)
+                differences(engine.reaches, engine.expect, stoneUniforms(stone, layout), layout)
+            }
+        assertEquals("", wrong.joinToString("\n"))
+    }
+
+    @Test
     fun `a memory lets go of what was used the longest ago`() {
         val memory = Memory<Int, String>(2)
         memory.remember(1) { "one" }
@@ -111,4 +138,9 @@ class StoneLayoutGoldenTest {
                 }
             else -> listOf("$path: $expected became $found")
         }
+
+    private companion object {
+        /** Five tones of three numbers per family. */
+        const val TONES = 15
+    }
 }
