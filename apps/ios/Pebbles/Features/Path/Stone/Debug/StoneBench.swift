@@ -91,6 +91,7 @@ final class StoneBench {
                 start = clock.now
                 let painted = try await engine.paintMeasured(job(stone))
                 material.firstStoneMs = milliseconds(since: start)
+                material.totalMs = material.pipelinesMs + material.firstStoneMs
                 if index == 0 { figures.sharedPipelinesMs = milliseconds(painted.timings.pipelines) }
             } catch {
                 material.error = Self.describe(error)
@@ -134,67 +135,26 @@ final class StoneBench {
 
     // MARK: - Layout
 
-    /// A script of its own, at the engine's priority, with nothing cached for what it times.
+    /// Scripts of their own, at the engine's priority, with nothing cached for what they time.
     private func measureLayout() async {
         let inputs = inputs
         guard !inputs.signs.isEmpty else { return }
-        let found: Result<([(String, Double)], [String: Double]), Error> = await withCheckedContinuation { done in
+        let found: Result<StoneBenchLayout, Error> = await withCheckedContinuation { done in
             DispatchQueue(label: "app.pbbls.stones.bench.layout", qos: .utility).async {
-                done.resume(returning: Result { try Self.layoutTimes(inputs) })
+                done.resume(returning: Result { try StoneBenchLayout.measure(inputs) })
             }
         }
         do {
-            let (signs, dense) = try found.get()
-            figures.layoutOfSigns = StoneBenchFigures.Spread(signs.map { (name: $0.0, ms: $0.1) })
-            figures.layoutOfDenseDrawings = dense
+            let layout = try found.get()
+            let all = layout.signs.flatMap { material, samples in
+                samples.map { (name: "\($0.name) on \(material)", ms: $0.ms) }
+            }
+            figures.layoutOfSigns = StoneBenchFigures.Spread(all)
+            figures.layoutOfSignsByMaterial = layout.signs.compactMapValues(StoneBenchFigures.Spread.init)
+            figures.layoutOfDenseDrawings = layout.dense
         } catch {
             note("layout", error)
         }
-    }
-
-    private static func layoutTimes(_ inputs: StoneBenchInputs) throws -> ([(String, Double)], [String: Double]) {
-        let script = try StoneScript(bundle: .main)
-        let clock = ContinuousClock()
-        var made = 0
-
-        /// Laid out and copied out, as the engine does before it draws.
-        func time(_ stone: StoneInputs, strokes: [GlyphStroke]?) throws -> (material: String, ms: Double) {
-            made += 1
-            // A width of its own per sample, too small to be seen: the script reads the drawing anew.
-            let unseen = strokes?.map { GlyphStroke(d: $0.d, width: $0.width + Double(made) * 1e-6) }
-            let fresh = StoneInputs(
-                positiveness: stone.positiveness, intensity: stone.intensity, families: stone.families,
-                strokes: unseen, pebbleId: UUID(), displayed: stone.displayed)
-            let start = clock.now
-            let plan = try script.plan(StoneJob(inputs: fresh, density: 3, night: false))
-            for pass in ["matter", "right", "left", "up", "down", "geometry", "light"] { _ = try script.pass(pass) }
-            if let key = plan.sign {
-                _ = try script.pass("sign")
-                _ = try script.sign(key)
-            }
-            return (plan.material, Self.milliseconds(clock.now - start))
-        }
-
-        let five = inputs.fiveOutlines()
-        // The outlines' fields are unpacked, and the code read once, before anything is timed.
-        for stone in five {
-            _ = try time(stone, strokes: nil)
-            _ = try time(stone, strokes: StoneBenchInputs.tree)
-        }
-        var signs: [(String, Double)] = []
-        for sign in inputs.signs {
-            for stone in five {
-                let found = try time(stone, strokes: sign.strokes)
-                signs.append(("\(sign.name) on \(found.material)", found.ms))
-            }
-        }
-        var dense: [String: Double] = [:]
-        for golden in inputs.golden where ["hatched", "scribble"].contains(golden.sign ?? "") {
-            _ = try time(golden.inputs, strokes: nil)
-            let found = try time(golden.inputs, strokes: golden.inputs.strokes)
-            dense["\(golden.sign ?? "") on \(found.material), row \(golden.row)"] = found.ms
-        }
-        return (signs, dense)
     }
 
     // MARK: - Golden pictures
@@ -286,7 +246,7 @@ final class StoneBench {
 
     private func milliseconds(_ duration: Duration) -> Double { Self.milliseconds(duration) }
 
-    private static func milliseconds(_ duration: Duration) -> Double {
+    static func milliseconds(_ duration: Duration) -> Double {
         let (seconds, attoseconds) = duration.components
         return Double(seconds) * 1000 + Double(attoseconds) / 1e15
     }

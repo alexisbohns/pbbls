@@ -8,6 +8,9 @@ struct StoneBenchFigures: Codable {
         var pipelinesMs = 0.0
         /// Its first stone at 56 pt after that, layout included.
         var firstStoneMs = 0.0
+        /// The two together, the gate's figure in any launch. The first material's
+        /// first stone also builds the shared pipelines, so they are in it.
+        var totalMs = 0.0
         var error: String?
     }
 
@@ -51,8 +54,9 @@ struct StoneBenchFigures: Codable {
     /// The glyph, geometry and reduction pipelines, built by the first stone.
     var sharedPipelinesMs = 0.0
     var materials: [String: Material] = [:]
-    /// The eighteen domains' drawings, each on five materials, nothing cached.
+    /// The eighteen domains' drawings, each on the nine materials, nothing cached.
     var layoutOfSigns: Spread?
+    var layoutOfSignsByMaterial: [String: Spread] = [:]
     var layoutOfDenseDrawings: [String: Double] = [:]
     /// A 56 pt stone without its layout: the passes and the copy out.
     var paintAt56: Spread?

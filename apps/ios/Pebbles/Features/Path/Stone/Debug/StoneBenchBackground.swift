@@ -8,6 +8,8 @@ import UIKit
 @MainActor
 enum StoneBenchBackground {
     private struct Record: Codable {
+        /// The token of the launch, so that an earlier file is not taken for this one.
+        var run = ""
         var painted: [String: Int] = [:]
         /// By the app's state, then the error.
         var errors: [String: Int] = [:]
@@ -16,10 +18,10 @@ enum StoneBenchBackground {
     private static let logger = Logger(subsystem: "app.pbbls.stones.bench", category: "background")
 
     /// Runs until the task is cancelled, ten minutes at most.
-    static func run(progress: (String) -> Void) async {
+    static func run(token: String, progress: (String) -> Void) async {
         let url = StoneBench.documents.appendingPathComponent("background.json")
         let application = UIApplication.shared
-        var record = Record()
+        var record = Record(run: token)
         var task = UIBackgroundTaskIdentifier.invalid
         defer { if task != .invalid { application.endBackgroundTask(task) } }
         do {

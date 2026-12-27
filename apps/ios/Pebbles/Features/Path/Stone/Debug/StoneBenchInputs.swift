@@ -35,6 +35,8 @@ struct StoneBenchInputs {
 
     /// Empty without the files.
     private(set) var golden: [Golden] = []
+    /// The golden stone whose drawing is made by code, with that drawing: timed, never pictured.
+    private(set) var endless: (row: Int, inputs: StoneInputs)?
     /// The eighteen domains' drawings, by name, in the file's order made stable.
     private(set) var signs: [(name: String, strokes: [GlyphStroke])] = []
 
@@ -48,15 +50,6 @@ struct StoneBenchInputs {
         Moment(positiveness: -1, intensity: 2, families: ["joy", "pride"]),
         Moment(positiveness: -1, intensity: 2, families: ["peace", "fear"]),
         Moment(positiveness: -1, intensity: 2, families: ["fear", "shame"]),
-        Moment(positiveness: -1, intensity: 3, families: ["fear", "anger"])
-    ]
-
-    /// Five outlines, each of another material: what the layout finds for one serves no other.
-    private static let outlines: [Moment] = [
-        Moment(positiveness: 1, intensity: 1, families: ["anger"]),
-        Moment(positiveness: 1, intensity: 3, families: ["peace", "joy"]),
-        Moment(positiveness: 0, intensity: 2, families: ["peace", "pride"]),
-        Moment(positiveness: -1, intensity: 1, families: ["sadness"]),
         Moment(positiveness: -1, intensity: 3, families: ["fear", "anger"])
     ]
 
@@ -80,15 +73,6 @@ struct StoneBenchInputs {
         }
     }
 
-    /// One stone on each of five outlines, bare.
-    func fiveOutlines() -> [StoneInputs] {
-        Self.outlines.map { moment in
-            StoneInputs(
-                positiveness: moment.positiveness, intensity: moment.intensity, families: moment.families,
-                strokes: nil, pebbleId: UUID(), displayed: 56)
-        }
-    }
-
     /// Stone `index` of an endless list, each with a new id, so that no cache answers for it.
     func fresh(_ index: Int, displayed: Int) -> StoneInputs {
         let stone = nine(displayed: displayed)[index % Self.moments.count]
@@ -98,7 +82,13 @@ struct StoneBenchInputs {
             strokes: strokes, pebbleId: UUID(), displayed: displayed)
     }
 
-    /// Nil when the folder has no golden files; throws when they cannot be read.
+    /// The `endless` drawing, as `golden-set.ts` makes it: 30,000 points in one stroke.
+    private static func endlessStroke() -> GlyphStroke {
+        let points = (0..<30_000).map { "L\($0 % 200) \(($0 * 7) % 173)" }.joined()
+        return GlyphStroke(d: "M0 0" + points, width: 6)
+    }
+
+    /// Empty when the folder has no golden files; throws when they cannot be read.
     static func load(from folder: URL) throws -> StoneBenchInputs {
         var inputs = StoneBenchInputs()
         let stonesURL = folder.appendingPathComponent("stones.json")
@@ -114,14 +104,19 @@ struct StoneBenchInputs {
         drawings.merge(signs) { drawing, _ in drawing }
 
         let entries = try read(StoneBenchGoldenFile.self, "stones.json").stones
-        inputs.golden = entries.enumerated().compactMap { row, entry in
+        for (row, entry) in entries.enumerated() {
             let input = entry.input
+            func stone(_ strokes: [GlyphStroke]?) -> StoneInputs {
+                StoneInputs(
+                    positiveness: input.positiveness, intensity: input.intensity, families: input.families,
+                    strokes: strokes, pebbleId: input.pebbleId, displayed: input.displayed)
+            }
+            if input.sign == "endless" { inputs.endless = (row, stone([endlessStroke()])) }
             // A drawing made by code has no file: `golden:jsc` covers those stones.
-            if let sign = input.sign, drawings[sign] == nil { return nil }
-            return Golden(row: row, sign: input.sign, night: input.night, inputs: StoneInputs(
-                positiveness: input.positiveness, intensity: input.intensity, families: input.families,
-                strokes: input.sign.flatMap { drawings[$0] }, pebbleId: input.pebbleId,
-                displayed: input.displayed))
+            if let sign = input.sign, drawings[sign] == nil { continue }
+            inputs.golden.append(Golden(
+                row: row, sign: input.sign, night: input.night,
+                inputs: stone(input.sign.flatMap { drawings[$0] })))
         }
         return inputs
     }

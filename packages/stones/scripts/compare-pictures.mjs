@@ -1,19 +1,21 @@
 /**
- * How far a port's pictures are from the web's, inside the stone, in levels of 255.
+ * How far a port's pictures are from the web's, in levels of 255.
  *
- *   node packages/stones/scripts/compare-pictures.mjs <web folder> <port folder>
+ *   node packages/stones/scripts/compare-pictures.mjs <web folder> <port folder> [--except rain,endless,longwinded]
  *
  * The web's pictures come from `golden:pictures`, at the same density as the
- * port's. Each PNG of the port is compared with the web's of the same name, over
- * the pixels the web draws fully opaque. Ends with 1 past the limits of the gate
- * (mean 0.3, 99 % within 3 levels), or when sizes differ or a picture is alone.
+ * port's. Every one must have its picture of the same name in the port's folder,
+ * and no other may be there; `--except` names the drawings a port does not draw.
+ * `sheet.png` is left out. Each picture is held to the limits on its own: colour
+ * over the pixels the web draws fully opaque, alpha over all of them. Prints the
+ * five worst, then PASS or FAIL, and exits with 0 or 1.
  */
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { inflateSync } from "node:zlib"
 
-const MEAN_LIMIT = 0.3
-const P99_LIMIT = 3
+const COLOUR = { mean: 0.3, p99: 3 }
+const ALPHA = { mean: 0.5, p99: 3 }
 
 /** The pixels of an 8-bit RGB or RGBA PNG without interlacing, as RGBA. */
 function decode(file) {
@@ -63,6 +65,8 @@ function decode(file) {
 /** Mean and 99th percentile of a histogram of differences. */
 function summary(histogram) {
   const count = histogram.reduce((a, b) => a + b, 0)
+  // Nothing to judge is not a pass.
+  if (!count) return { mean: Infinity, p99: 255 }
   const mean = histogram.reduce((sum, n, level) => sum + n * level, 0) / count
   let seen = 0
   let p99 = 0
@@ -70,46 +74,55 @@ function summary(histogram) {
   return { mean, p99 }
 }
 
-const [web, port] = process.argv.slice(2)
-if (!web || !port) throw new Error("name the web's folder, then the port's")
-const names = (folder) => readdirSync(folder).filter((name) => name.endsWith(".png") && name !== "sheet.png")
-const theirs = new Set(names(web))
-const ours = names(port).sort()
-const all = new Array(256).fill(0)
-const problems = []
-let worst = { mean: -1 }
+const folders = []
+const except = new Set()
+const given = process.argv.slice(2)
+for (let i = 0; i < given.length; i++) {
+  if (given[i] === "--except") for (const name of (given[++i] ?? "").split(",")) except.add(name)
+  else folders.push(given[i])
+}
+if (folders.length !== 2) throw new Error("name the web's folder, then the port's")
+const [web, port] = folders
 
-for (const name of ours) {
-  if (!theirs.has(name)) {
-    problems.push(`${name}: not among the web's`)
-    continue
-  }
+const names = (folder) => readdirSync(folder).filter((name) => name.endsWith(".png") && name !== "sheet.png")
+/** `<row>-<material>-<drawing>-<size>.png`: a material has dashes, a drawing has none. */
+const drawingOf = (name) => name.split("-").at(-2)
+const theirs = new Set(names(web))
+const ours = new Set(names(port))
+const problems = []
+for (const name of theirs) if (!ours.has(name) && !except.has(drawingOf(name))) problems.push(`${name}: missing from the port's`)
+for (const name of ours) if (!theirs.has(name)) problems.push(`${name}: not among the web's`)
+
+const found = []
+for (const name of [...ours].filter((name) => theirs.has(name)).sort()) {
   const a = decode(join(web, name))
   const b = decode(join(port, name))
   if (a.width !== b.width || a.height !== b.height) {
     problems.push(`${name}: ${b.width}×${b.height}, the web's is ${a.width}×${a.height}`)
     continue
   }
-  const histogram = new Array(256).fill(0)
-  let alpha = 0
+  const colours = new Array(256).fill(0)
+  const alphas = new Array(256).fill(0)
   for (let at = 0; at < a.pixels.length; at += 4) {
-    alpha = Math.max(alpha, Math.abs(a.pixels[at + 3] - b.pixels[at + 3]))
+    alphas[Math.abs(a.pixels[at + 3] - b.pixels[at + 3])]++
     if (a.pixels[at + 3] !== 255) continue
-    for (let k = 0; k < 3; k++) histogram[Math.abs(a.pixels[at + k] - b.pixels[at + k])]++
+    for (let k = 0; k < 3; k++) colours[Math.abs(a.pixels[at + k] - b.pixels[at + k])]++
   }
-  histogram.forEach((n, level) => (all[level] += n))
-  const found = summary(histogram)
-  if (found.mean > worst.mean) worst = { name, ...found }
-  console.log(`${name}  mean ${found.mean.toFixed(3)}  p99 ${found.p99}  alpha max ${alpha}`)
+  const colour = summary(colours)
+  const alpha = summary(alphas)
+  const over = (value, limits) => Math.max(value.mean / limits.mean, value.p99 / limits.p99)
+  // How much of its limit the picture takes: past 1, it fails.
+  found.push({ name, colour, alpha, score: Math.max(over(colour, COLOUR), over(alpha, ALPHA)) })
 }
+if (!found.length) problems.push("no picture to compare")
 
-if (!ours.length) problems.push("no picture to compare")
+const line = ({ name, colour, alpha }) =>
+  `${name}  colour mean ${colour.mean.toFixed(3)} p99 ${colour.p99}  alpha mean ${alpha.mean.toFixed(3)} p99 ${alpha.p99}`
+const failed = found.filter(({ score }) => score > 1)
+console.log("worst five:")
+for (const picture of [...found].sort((a, b) => b.score - a.score).slice(0, 5)) console.log(`  ${line(picture)}`)
+for (const picture of failed) console.log(`past the limits: ${line(picture)}`)
 for (const problem of problems) console.log(problem)
-if (worst.mean >= 0) {
-  const overall = summary(all)
-  const passed = !problems.length && overall.mean <= MEAN_LIMIT && overall.p99 <= P99_LIMIT
-  console.log(`worst: ${worst.name}, mean ${worst.mean.toFixed(3)}, p99 ${worst.p99}`)
-  console.log(`${ours.length} pictures, overall mean ${overall.mean.toFixed(3)}, p99 ${overall.p99}: ${passed ? "PASS" : "FAIL"}`)
-  process.exit(passed ? 0 : 1)
-}
-process.exit(1)
+const passed = !problems.length && !failed.length
+console.log(`${found.length} pictures compared, ${failed.length} past the limits, ${problems.length} other problems: ${passed ? "PASS" : "FAIL"}`)
+process.exitCode = passed ? 0 : 1

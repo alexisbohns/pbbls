@@ -26,7 +26,9 @@ final class StoneEngine: @unchecked Sendable {
     }
 
     private let queue: DispatchQueue
+    #if DEBUG
     private let asked = OSAllocatedUnfairLock(initialState: 0)
+    #endif
     /// Nil once closed. Only touched on `queue`.
     private var core: Core?
 
@@ -109,7 +111,9 @@ final class StoneEngine: @unchecked Sendable {
                         return try work(core)
                     })
                 }
+                #if DEBUG
                 asked.withLock { $0 += 1 }
+                #endif
             }
         } onCancel: {
             cancelled.withLock { $0 = true }
@@ -117,6 +121,7 @@ final class StoneEngine: @unchecked Sendable {
     }
 }
 
+#if DEBUG
 /// What the tests look through.
 extension StoneEngine {
     struct Watch: @unchecked Sendable {
@@ -138,3 +143,4 @@ extension StoneEngine {
         try await onQueue { Watch(script: $0.script, painter: $0.painter) }
     }
 }
+#endif

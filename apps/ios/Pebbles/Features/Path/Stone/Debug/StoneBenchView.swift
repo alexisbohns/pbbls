@@ -7,19 +7,24 @@ import UIKit
 /// small app outside the repo compiles it with the engine alone, so it uses no
 /// design token. `--run` starts the measures, `--background` the loop that
 /// records what iOS answers off the screen. Verbatim text throughout.
+///
+/// Figures taken after the gallery are warm (pipelines, fields, memory): the
+/// gate reads those of a launch with `--run`.
 struct StoneBenchView: View {
     private enum Mode { case gallery, measuring, background }
 
     @State private var mode: Mode
     @State private var line = ""
+    /// The gallery's engine, held here so that a measure can close it and wait.
+    @State private var gallery: StoneEngine?
     private let token: String
 
     init() {
         let arguments = ProcessInfo.processInfo.arguments
         let run = arguments.firstIndex(of: "--run")
-        token = run.flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil } ?? ""
-        _mode = State(initialValue: run != nil ? .measuring
-            : arguments.contains("--background") ? .background : .gallery)
+        let background = arguments.firstIndex(of: "--background")
+        token = (run ?? background).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil } ?? ""
+        _mode = State(initialValue: run != nil ? .measuring : background != nil ? .background : .gallery)
     }
 
     var body: some View {
@@ -34,7 +39,9 @@ struct StoneBenchView: View {
             .disabled(mode == .measuring)
             Text(verbatim: line).font(.footnote).lineLimit(4)
             if mode == .gallery {
-                StoneBenchGallery()
+                Text(verbatim: "Figures taken after this gallery are warm: launch with --run for the gate.")
+                    .font(.caption2)
+                StoneBenchGallery(engine: $gallery)
             } else {
                 Spacer()
             }
@@ -50,8 +57,9 @@ struct StoneBenchView: View {
         // A screen that locks would stop the graphics work.
         UIApplication.shared.isIdleTimerDisabled = true
         defer { UIApplication.shared.isIdleTimerDisabled = false }
+        await closeGallery()
         if mode == .background {
-            await StoneBenchBackground.run { line = $0 }
+            await StoneBenchBackground.run(token: token) { line = $0 }
             return
         }
         let (lines, progress) = AsyncStream<String>.makeStream()
@@ -69,6 +77,15 @@ struct StoneBenchView: View {
         mode = .gallery
     }
 
+    /// Returns once the gallery's paints are over: those still waiting were
+    /// cancelled with their views, and the call below is queued behind the close.
+    private func closeGallery() async {
+        guard let engine = gallery else { return }
+        gallery = nil
+        engine.close()
+        _ = try? await engine.material(StoneBenchInputs().nine(displayed: 56)[0])
+    }
+
     /// The model's identifier, such as `iPhone15,4`.
     private static var machine: String {
         var name = utsname()
@@ -81,7 +98,7 @@ struct StoneBenchView: View {
 
 /// The nine materials, painted as they scroll into sight.
 private struct StoneBenchGallery: View {
-    @State private var engine: StoneEngine?
+    @Binding var engine: StoneEngine?
     @State private var failure = ""
 
     /// With the domains' signs when the golden files are there, a drawn tree without.
@@ -104,13 +121,15 @@ private struct StoneBenchGallery: View {
             }
         }
         .task {
+            guard engine == nil else { return }
             do {
-                engine = try await StoneEngine.open()
+                let opened = try await StoneEngine.open()
+                // A measure was asked for while it opened: it must not stay.
+                if Task.isCancelled { opened.close() } else { engine = opened }
             } catch {
                 failure = StoneBench.describe(error)
             }
         }
-        .onDisappear { engine?.close() }
     }
 
     private func panel(_ engine: StoneEngine, _ index: Int, night: Bool) -> some View {
