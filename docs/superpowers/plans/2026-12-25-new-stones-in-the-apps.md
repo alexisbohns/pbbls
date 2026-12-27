@@ -80,10 +80,32 @@ Parts 1 and 5 touch nothing the others need. Parts 2 → 3 → 4 go in a row.
    - Kept on purpose (N11): the engraved seals (`StoneSeal`), the Path's rings, dip and glint, the grey outline, the valence figures. `StoneSprite` holds only what these draw from.
    - The glyph safety gate (#829) moved to `lib/stones/glyph-xss.test.ts`. It now covers the two places that still write a glyph's strokes into the page: the seals, and the silhouette of a stone that cannot be drawn.
 
+**Shipped 2026-12-27 (#1890, #1892, #1894), then checked in production on sandbox data, service worker on:**
+
+| Browser | An opened pebble's stone | Its light | Scrolling |
+|---|---|---|---|
+| Chrome, Pixel 8 | 0.9 s | works, 0.8 s after the touch | 660 frames, no jolt |
+| Safari, iPhone 15 | 0.65 s | works | 361 frames, none slow |
+| Safari 26.5, Mac | 0.4 to 1 s | works | not measured |
+| Firefox 162, Mac | 1.6 to 2.2 s, about 7 s on a new profile's first visit | works | not measured |
+
+On the iPhone, lists at 56 points show in about 0.5 s; 16 to 21 new stones take 3.3 to 4.3 s, no frame over 24 ms. Not checked: how the light feels under a real finger, and reduced motion on screen.
+
+Lessons learned at the end of the stack:
+- Time the production build only. The development server showed the Path's stones after 15 s, the production build showed seven in 1.3 s.
+- A hidden window draws nothing, by design. It looked like a fault twice, in the browser pane and in Safari on the Mac. Check `document.hidden` first, and bring the window to the front before each page.
+- When a check fails, suspect the check too. On the last day every alarm came from the scripts: a hidden window, the wrong element scrolled, stones counted as waiting while they were outside the clip of their scrolling table. Count only the stones a person can see.
+- Try the light on real phones, with the service worker on, before production. This time it was only done after.
+- Remove the old code last, in a PR of its own: about 2,500 lines went with no change on screen.
+- Removed code can take a safety test with it. The glyph gate (#829) tested the old components and had to move first. Read the tests a removal deletes, and ask what each one still protects.
+- No Git conflict does not mean the whole still works. `main` had moved (#1891) just before the merge: rebase, then run every check again.
+
 The second emotion's question (N8) belongs to Part 6 of the creation flows plan (`2026-12-24-web-moment-to-pebble-flows.md`, Tasks 10 to 12). It is not built yet: amend that plan before it starts.
 
 ## Stacks 3 and 4, in outline
 Each: engine and golden set on the real phone → pictures and preparation → screens → light → removal of the old stone. Android starts with the layout port. The bench apps are in the atelier, `phones/`. The pickers of the current apps keep one emotion until the phones get the new creation flow; the second survives an edit (N7).
+
+From the web: start on the real phone, by timing the first stone of each matter, since preparing a matter costs far more than drawing a stone. Always keep a step to fall back on: flat shape, then picture, then light. Judge each matter at the size of a list.
 
 ## Checks that close a stack
 - Golden numbers and pictures on the platform.
