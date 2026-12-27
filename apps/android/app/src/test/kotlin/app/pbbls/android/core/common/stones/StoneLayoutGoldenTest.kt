@@ -24,6 +24,26 @@ class StoneLayoutGoldenTest {
     fun `night opal`() = assertStones(StoneMaterial.NIGHT_OPAL, 6)
 
     @Test
+    fun `veined pebble`() = assertStones(StoneMaterial.VEINED_PEBBLE, 10)
+
+    @Test
+    fun `mended basalt`() = assertStones(StoneMaterial.MENDED_BASALT, 5)
+
+    @Test
+    fun labradorite() = assertStones(StoneMaterial.LABRADORITE, 7)
+
+    @Test
+    fun `hot crack`() = assertStones(StoneMaterial.HOT_CRACK, 9)
+
+    @Test
+    fun `every material is held at the three sizes of layout`() {
+        assertEquals(66, GoldenStones.stones.size)
+        val seen = GoldenStones.stones.map { it.expect.material to it.expect.px }.toSet()
+        val wanted = StoneMaterial.entries.flatMap { material -> listOf(44, 96, 240).map { material.id to it } }.toSet()
+        assertEquals(wanted, seen)
+    }
+
+    @Test
     fun `the tones of every family`() {
         val golden = GoldenStones.stones.first { it.expect.material == StoneMaterial.NICOLO.id }
         val stone = stoneFor(golden.input.toStoneInputs())

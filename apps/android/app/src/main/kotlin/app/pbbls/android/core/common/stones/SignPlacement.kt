@@ -65,7 +65,7 @@ private const val LEAST_MARGIN = 0.08
  * The largest scale at which every point of the drawing keeps the margin from the rim, searched on a small grid around
  * the optical centre. A sign that would be smaller than the floor goes nearer the rim instead.
  *
- * The engine remembers its placements; here each call searches again, and finds the same.
+ * This is the search itself, and it is slow. [StoneLayouts] keeps what it found, as the engine does: ask it instead.
  */
 fun placeSign(
     field: StoneField,

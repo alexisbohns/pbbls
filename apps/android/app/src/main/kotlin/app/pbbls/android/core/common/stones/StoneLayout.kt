@@ -1,10 +1,14 @@
 package app.pbbls.android.core.common.stones
 
+import app.pbbls.android.core.common.stones.layouts.HotCrack
+import app.pbbls.android.core.common.stones.layouts.Labradorite
 import app.pbbls.android.core.common.stones.layouts.Malachite
+import app.pbbls.android.core.common.stones.layouts.MendedBasalt
 import app.pbbls.android.core.common.stones.layouts.Nicolo
 import app.pbbls.android.core.common.stones.layouts.NightOpal
 import app.pbbls.android.core.common.stones.layouts.Onyx
 import app.pbbls.android.core.common.stones.layouts.StarryOpal
+import app.pbbls.android.core.common.stones.layouts.VeinedPebble
 
 /*
  * Everything about a stone that is decided before any shader runs: where the sign sits, the matter's data, and the
@@ -67,6 +71,17 @@ internal class Memory<K : Any, V : Any>(
     ): V = entries.getOrPut(key, make)
 }
 
+/** What a plan is remembered by, for a matter whose plan is the same at every size of layout. */
+internal data class PlanKey(
+    val sign: String?,
+    val size: StoneIntensity,
+    val polarity: StonePolarity,
+    val several: Boolean,
+    val seed: Int,
+)
+
+internal fun planKey(input: LayoutInput) = input.spec.run { PlanKey(sign?.key, size, polarity, emotions.size > 1, seed) }
+
 private data class PlacementKey(
     val sign: String,
     val size: StoneIntensity,
@@ -81,7 +96,8 @@ private const val MAX_PLACEMENTS = 400
 private const val MAX_DATA = 32
 
 /**
- * Lays stones out. It remembers the last placements it searched, which are slow to find, and lets them go with itself.
+ * Lays stones out. It remembers the last placements and plans it searched, which are slow to find, and lets them go with
+ * itself.
  *
  * Not thread safe: one instance belongs to one background thread.
  */
@@ -89,6 +105,12 @@ class StoneLayouts(
     private val fields: StoneFields,
 ) {
     private val placements = Memory<PlacementKey, Placement>(MAX_PLACEMENTS)
+
+    // These keep the plans they made, so they are this instance's own.
+    private val mendedBasalt = MendedBasalt()
+    private val labradorite = Labradorite()
+    private val hotCrack = HotCrack()
+    private val veinedPebble = VeinedPebble()
 
     fun of(stone: EngineStone): StoneLayout {
         val spec = stone.spec
@@ -126,7 +148,10 @@ class StoneLayouts(
             StoneMaterial.MALACHITE -> Malachite
             StoneMaterial.NICOLO -> Nicolo
             StoneMaterial.NIGHT_OPAL -> NightOpal
-            else -> throw UnsupportedOperationException("stones: ${material.id} has no layout yet")
+            StoneMaterial.MENDED_BASALT -> mendedBasalt
+            StoneMaterial.LABRADORITE -> labradorite
+            StoneMaterial.HOT_CRACK -> hotCrack
+            StoneMaterial.VEINED_PEBBLE -> veinedPebble
         }
 }
 
