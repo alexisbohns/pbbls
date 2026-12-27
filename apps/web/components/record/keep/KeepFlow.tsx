@@ -4,6 +4,7 @@ import { useCallback, useEffect, useReducer, useRef, useState, type MouseEvent }
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
+import { BatchFlow } from "@/components/record/batch/BatchFlow"
 import { MomentPage } from "@/components/record/keep/MomentPage"
 import { MOMENT_SCREEN, MOMENT_SCREEN_PINNED } from "@/components/record/keep/MomentScreen"
 import { StartPage } from "@/components/record/keep/StartPage"
@@ -49,7 +50,36 @@ import { cn } from "@/lib/utils"
 const BACK = Symbol("back")
 
 /**
- * `/record` (#1516): the start page, then the moment page, kept with one
+ * `/record` (#1516): one moment, or the batch in its place once several photos
+ * are picked. Back from the board is the start page again, with nothing on it.
+ */
+export function KeepFlow({ start }: { start: KeepStep }) {
+  const [files, setFiles] = useState<readonly File[] | null>(null)
+  const [cameBack, setCameBack] = useState(false)
+
+  if (files) {
+    return (
+      <BatchFlow
+        files={files}
+        onBack={() => {
+          setCameBack(true)
+          setFiles(null)
+        }}
+      />
+    )
+  }
+  return <OneMomentFlow start={start} cameBack={cameBack} onPickSeveral={setFiles} />
+}
+
+type OneMomentFlowProps = {
+  start: KeepStep
+  /** From the board: its focused element is gone. */
+  cameBack: boolean
+  onPickSeveral: (files: readonly File[]) => void
+}
+
+/**
+ * The start page, then the moment page, kept with one
  * `save_moment` and then, when someone else is to see it, one
  * `set_moment_audience` (F12). `start` is where the flow opened: opened on the
  * moment page, it has no start page to go back to.
@@ -60,7 +90,7 @@ const BACK = Symbol("back")
  * and Back is held while a save runs or the page is on its way out. Rules live
  * in `lib/record/keep-flow.ts`.
  */
-export function KeepFlow({ start }: { start: KeepStep }) {
+function OneMomentFlow({ start, cameBack, onPickSeveral }: OneMomentFlowProps) {
   const t = useTranslations("record.capture")
   const tFlow = useTranslations("record.flow")
   const tSharing = useTranslations("sharing")
@@ -97,7 +127,7 @@ export function KeepFlow({ start }: { start: KeepStep }) {
   // The other page's focused element is gone: its heading takes over, with no
   // keyboard and no scroll. Not on arrival, nor where the name is focused.
   const sectionRef = useRef<HTMLElement>(null)
-  const shownStepRef = useRef(state.step)
+  const shownStepRef = useRef(cameBack ? null : state.step)
   useEffect(() => {
     if (shownStepRef.current === state.step) return
     shownStepRef.current = state.step
@@ -228,6 +258,7 @@ export function KeepFlow({ start }: { start: KeepStep }) {
               setFocusName(false)
               pickPhoto(saving, file, { dispatch, pick: photo.pick, clearAnswer })
             }}
+            onPickSeveral={onPickSeveral}
             onRetryPhoto={photo.retry}
             onRemovePhoto={() => removePhoto(saving, { remove: photo.remove, clearAnswer })}
             onWrite={() => {

@@ -75,7 +75,11 @@ export function useRecordFlowHistory<S extends string>(
         // Next's own popstate listener may run after this one.
         if (then) window.setTimeout(then, 0)
         if (ask) onAsk?.()
-        if (show !== undefined && steps[show]) onPopTo(steps[show])
+        if (show === undefined) return
+        if (steps[show]) onPopTo(steps[show])
+        // A Forward onto a step this list does not have (left by the flow this one
+        // took over from) is walked back.
+        else window.history.back()
         return
       }
       const index = ownStep(event.state, flow, steps)
