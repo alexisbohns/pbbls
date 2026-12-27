@@ -9,6 +9,7 @@ import android.opengl.GLES30
 import android.os.Build
 import android.os.Debug
 import android.os.Process
+import android.util.Log
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.createBitmap
 import app.pbbls.android.core.common.stones.EngineStone
@@ -34,11 +35,20 @@ import java.io.InputStream
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
+/** Every line the lab leaves in the log. */
+internal const val STONE_LAB_TAG = "stones-lab"
+
 /** Density of the golden pictures, the web's. */
 private const val GOLDEN_DENSITY = 2f
 
 /** The size a stone has in a list. */
 internal const val LIST_SIZE = 56
+
+/** The plan's limit for the graphics memory nine materials add, megabytes. */
+private const val MEMORY_LIMIT = 65
+
+/** Long enough to read `dumpsys meminfo` from outside, milliseconds. */
+private const val MEMORY_PAUSE = 6000L
 
 /** The size whose graphics memory was measured in December, for the same comparison. */
 private const val MEMORY_SIZE = 88
@@ -80,8 +90,6 @@ internal fun List<Double>.summary(): JSONObject {
 
 /** How a run is asked to be done. */
 internal class StoneLabOptions(
-    /** Forgets the kept programs, and the driver's own cache, before anything is drawn. */
-    val clear: Boolean,
     /** Times each thing is measured once warm. */
     val times: Int,
     /** The material whose dense stone is laid out while nothing is warm. */
@@ -107,8 +115,23 @@ internal class StoneLab(
 
     private val programs = File(context.noBackupFilesDir, "stone-lab-programs")
 
+    /** Where Android has the driver keep the programs it built (`ActivityThread.setupGraphicsSupport`). */
+    private val driverCaches = context.createDeviceProtectedStorageContext().run { listOf(cacheDir, codeCacheDir) }
+
+    /** Read before this process draws anything. When it is not empty, a program may come back without being built. */
+    val driverCacheAtStart: JSONObject = driverCache()
+    val isDriverCold: Boolean = driverCacheAtStart.getLong("bytes") == 0L
+
+    private fun driverCache(): JSONObject {
+        val files = driverCaches.flatMap { folder -> folder.walk().filter { it.isFile } }
+        return JSONObject()
+            .put("bytes", files.sumOf { it.length() })
+            .put("files", JSONObject(files.groupBy({ it.parentFile?.name.orEmpty() }, { it.length() }).mapValues { it.value.sum() }))
+    }
+
     val runs: Map<String, (StoneLabOptions) -> JSONObject> =
         linkedMapOf(
+            CLEAR to { _ -> clear() },
             "timings" to ::timings,
             "pictures" to { _ -> pictures() },
             "numbers" to { _ -> numbers() },
@@ -119,11 +142,18 @@ internal class StoneLab(
 
     fun asset(name: String): InputStream = context.assets.open("stones/$name")
 
-    fun prepareThread(options: StoneLabOptions) {
+    fun prepareThread(options: StoneLabOptions) =
         Process.setThreadPriority(if (options.urgent) Process.THREAD_PRIORITY_DEFAULT else Process.THREAD_PRIORITY_BACKGROUND)
-        if (!options.clear) return
+
+    /** Forgets the lab's kept programs and the driver's. This process may hold them still: only the next one is cold. */
+    private fun clear(): JSONObject {
+        val report = JSONObject().put("before", driverCache())
         programs.deleteRecursively()
-        context.codeCacheDir.listFiles()?.forEach { it.deleteRecursively() }
+        driverCaches.forEach { folder -> folder.listFiles()?.forEach { it.deleteRecursively() } }
+        val after = driverCache()
+        report.put("after", after)
+        if (after.getLong("bytes") > 0 || programs.exists()) report.put(FAILED, "something is left in a cache")
+        return report
     }
 
     /** One golden stone of each material, the plain layout of a list's. Its sign is read already. */
@@ -150,13 +180,7 @@ internal class StoneLab(
             .put("debuggable", BuildConfig.DEBUG)
             .put("gl", listOf(GLES30.GL_RENDERER, GLES30.GL_VERSION).joinToString { GLES30.glGetString(it).orEmpty() })
             .put("contextPriority", PRIORITIES[priority[0]] ?: "not said, 0x${priority[0].toString(16)}")
-            .put(
-                "driverCacheBytes",
-                context.codeCacheDir
-                    .walk()
-                    .filter { it.isFile }
-                    .sumOf { it.length() },
-            )
+            .put("driverCacheAtStart", driverCacheAtStart)
     }
 
     private fun <T> withRenderer(
@@ -167,7 +191,15 @@ internal class StoneLab(
     /** The first stone of each material, programs and all, then the same ones once everything is warm. */
     private fun timings(options: StoneLabOptions): JSONObject {
         val store = StoneLabPrograms(programs)
-        val report = JSONObject().put("programsAtStart", if (store.isEmpty) "none" else "kept")
+        val start =
+            if (!store.isEmpty) {
+                "kept"
+            } else if (isDriverCold) {
+                "none"
+            } else {
+                "driver-warm"
+            }
+        val report = JSONObject().put("programsAtStart", start)
         val stones = stonesAt(LIST_SIZE)
         lateinit var renderer: StoneRenderer
         report.put("open", rounded(millis { renderer = StoneRenderer(::asset, store) }))
@@ -277,11 +309,13 @@ internal class StoneLab(
             ).mapValues { (_, input) -> stoneFor(input.toStoneInputs()) }
         require(options.first in rain) { "no dense stone of ${options.first}" }
         for ((name, stone) in rain.entries.sortedByDescending { it.key == options.first }) {
+            // Only the first one meets code that has never run.
+            val once = if (name == options.first) "cold" else "first"
             check(stone.material.id == name) { "$name is ${stone.material.id}" }
             say("rain on $name")
             report.put(
                 "rain on $name",
-                JSONObject().put("cold", rounded(layout(stone))).put("warm", List(options.times) { layout(stone) }.summary()),
+                JSONObject().put(once, rounded(layout(stone))).put("warm", List(options.times) { layout(stone) }.summary()),
             )
         }
         val firsts = mutableListOf<Double>()
@@ -309,38 +343,57 @@ internal class StoneLab(
             .put("coldFirst", options.first)
     }
 
-    /** The process's memory at each step, in megabytes. Graphics is what the driver and the screen hold together. */
+    /**
+     * The process's memory at each step, in megabytes. Graphics is what the driver and the screen hold together, so the
+     * limit is on its rise, and nothing on the screen changes during the run. Each step says its name in the log, then
+     * waits for whoever reads `dumpsys meminfo`: its GL mtrack is the driver's part alone.
+     */
     private fun memory(): JSONObject {
         val steps = JSONObject()
 
-        fun note(step: String) {
-            say(step)
+        fun note(step: String): Double {
             // The driver gives memory back a little later.
-            Thread.sleep(500)
+            Thread.sleep(1500)
             val info = Debug.MemoryInfo().also(Debug::getMemoryInfo)
             val graphics = info.getMemoryStat("summary.graphics").toDouble() / 1024
             val total = info.getMemoryStat("summary.total-pss").toDouble() / 1024
             steps.put(step, JSONObject().put("graphics", rounded(graphics)).put("totalPss", rounded(total)))
+            Log.i(STONE_LAB_TAG, "memory step, $step: graphics ${rounded(graphics)} MB")
+            Thread.sleep(MEMORY_PAUSE)
+            return graphics
         }
 
         val store = StoneLabPrograms(programs)
         val report = JSONObject()
         val stones = stonesAt(MEMORY_SIZE)
         val large = stonesAt(240)
-        note("1 before")
+        say("memory, leave the screen as it is")
+        // The screen gives back the buffers of its last changes.
+        Thread.sleep(3000)
+        val read = mutableListOf(note("1 before"))
         withRenderer(store) { renderer ->
             report.put("phone", phone())
-            note("2 open")
+            val open = note("2 open, no material")
             for (stone in stones.values) renderer.draw(stone, MEMORY_SIZE).recycle()
-            note("3 nine materials at $MEMORY_SIZE dp")
+            val nine = note("3 nine materials at $MEMORY_SIZE dp")
+            report.put(
+                "judged",
+                JSONObject()
+                    .put("figure", "rise of graphics from step 2 to step 3")
+                    .put("megabytes", rounded(nine - open))
+                    .put("limit", MEMORY_LIMIT)
+                    .put("within", nine - open <= MEMORY_LIMIT),
+            )
             repeat(4) { for (stone in stones.values) renderer.draw(stone, MEMORY_SIZE).recycle() }
-            note("4 the same, five times")
+            read += listOf(open, nine, note("4 the same, five times"))
             for (stone in large.values) renderer.draw(stone, 240).recycle()
             note("5 nine materials at 240 dp")
         }
         note("6 closed")
-        Thread.sleep(5000)
-        note("7 closed for five seconds")
+        if (read.any { it == 0.0 }) {
+            report.remove("judged")
+            report.put(FAILED, "this device does not tell its graphics memory, it reads 0")
+        }
         return report.put("megabytes", steps).put("programs", store.report())
     }
 
@@ -393,6 +446,9 @@ internal class StoneLab(
     companion object {
         /** The key a run puts in its report when it finished but found something wrong. */
         const val FAILED = "failed"
+
+        /** The run that must be the last of its process. */
+        const val CLEAR = "clear"
 
         /** `EGL_CONTEXT_PRIORITY_LEVEL_IMG` and its values. */
         private const val PRIORITY_LEVEL = 0x3100

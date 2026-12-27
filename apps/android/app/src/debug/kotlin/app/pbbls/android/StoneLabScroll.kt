@@ -77,7 +77,7 @@ private class FrameTimes(
 
 /**
  * A long list that scrolls by itself, three times: while the programs are built and the stones drawn, while the stones
- * are drawn, and with the stones already there. The renderer lives on [thread], which must have one thread.
+ * are drawn, and with every stone already there. The renderer lives on [thread], which must have one thread.
  */
 internal class StoneScroll(
     private val lab: StoneLab,
@@ -124,6 +124,8 @@ internal class StoneScroll(
                 renderer = StoneRenderer(lab::asset, NoPrograms)
                 report.put("phone", lab.phone())
             }
+            // Built from nothing, or found again by the driver in its own cache.
+            report.put("programs", if (lab.isDriverCold) "built from nothing" else "driver warm, run clear first")
             report.put(
                 "screenHz",
                 window.decorView.display.refreshRate
@@ -131,9 +133,11 @@ internal class StoneScroll(
             )
             for ((i, phase) in listOf("building and drawing", "drawing", "not drawing").withIndex()) {
                 say(phase)
-                if (i < 2) pictures.clear()
+                round = 0
+                if (i < 2) pictures.clear() else repeat(ROWS) { draw(it) }
+                failure?.let { throw it }
                 list.scrollToItem(0)
-                round = if (i < 2) i + 1 else 0
+                if (i < 2) round = i + 1
                 report.put(phase, scroll(window))
                 failure?.let { throw it }
             }
@@ -175,6 +179,8 @@ internal class StoneScroll(
             .put("framesNotReported", times.unseen)
             .put("betweenFrames", gaps.summary())
             .put("draw", drawn.summary())
+            .put("picturesPresent", pictures.size)
+            .put("rows", ROWS)
             .put("lastRow", list.firstVisibleItemIndex)
     }
 }

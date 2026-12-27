@@ -2,6 +2,7 @@ package app.pbbls.android
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.Process
 import android.util.Log
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -45,19 +46,19 @@ import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
 
-private const val TAG = "stones-lab"
+private const val TAG = STONE_LAB_TAG
 private const val SCROLL = "scroll"
 
 /**
  * The stone lab (#1899): a debug-only launcher entry that draws and times the new stones on a real phone. No services, no
  * network, no account. Each run is a button, or `am start -S -n <app>/app.pbbls.android.StoneLabActivity --es run <name>`:
- * `timings`, `pictures`, `numbers`, `dense`, `memory`, `scroll`, `look`. It writes `<name>.json` and its pictures in the
+ * `clear`, `timings`, `pictures`, `numbers`, `dense`, `memory`, `scroll`, `look`. It writes `<name>.json` and its pictures in the
  * app's external files (`stone-lab/`), and ends with one log line, tag `stones-lab`: `<name> done` or
  * `<name> failed: <why>`.
  *
- * `-S` starts a fresh process. Extras: `--ez clear true` forgets the kept programs first, `--ei times 5` is how often a
- * warm thing is measured, `--es first mended-basalt` picks the stone `dense` lays out cold, `--ez urgent true` leaves the
- * drawing thread at the screen's priority.
+ * `-S` starts a fresh process. `clear` forgets every kept program, the lab's and the driver's, and ends its process: the
+ * next run builds from nothing. Extras: `--ei times 5` is how often a warm thing is measured, `--es first mended-basalt`
+ * picks the stone `dense` lays out cold, `--ez urgent true` leaves the drawing thread at the screen's priority.
  *
  * Built with `-PlabApp` it is an app of its own, beside the real one.
  */
@@ -105,7 +106,6 @@ class StoneLabActivity : ComponentActivity() {
         val name = intent.getStringExtra("run") ?: return
         val options =
             StoneLabOptions(
-                clear = intent.getBooleanExtra("clear", false),
                 times = intent.getIntExtra("times", 7),
                 first = intent.getStringExtra("first") ?: "labradorite",
                 urgent = intent.getBooleanExtra("urgent", false),
@@ -139,6 +139,11 @@ class StoneLabActivity : ComponentActivity() {
                 .onSuccess { Log.i(TAG, "$name done") }
                 .onFailure { say("$name failed: $it") }
                 .onFailure { Log.e(TAG, "$name failed: ${it.causes()}") }
+            if (name == StoneLab.CLEAR) {
+                // What this process holds must not be written back.
+                finishAndRemoveTask()
+                Process.killProcess(Process.myPid())
+            }
         }
     }
 
@@ -161,7 +166,7 @@ class StoneLabActivity : ComponentActivity() {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
                 for (name in lab.runs.keys + SCROLL) {
-                    val options = StoneLabOptions(clear = false, times = 7, first = "labradorite", urgent = false)
+                    val options = StoneLabOptions(times = 7, first = "labradorite", urgent = false)
                     Button(onClick = { run(name, options) }, enabled = running == null) { Text(name) }
                 }
             }
