@@ -24,6 +24,11 @@ import org.junit.Test
  * and You and ported from iOS (spec 2026-10-31 Android Home and You, D5), so
  * it stays free of Pebbles types and of the rest of the app.
  *
+ * Likewise **the stone engine's layout (`core/common/stones`) imports only
+ * `kotlin`, `kotlinx.serialization`, `java` and `core/common`** (#1899): it is
+ * pure arithmetic held to the numbers of `packages/stones`, and runs on the
+ * JVM with no Android.
+ *
  * Scoped to `main` deliberately. A test that exercises one package's logic from
  * another package's fixtures is not an architecture violation, and making the
  * test sources obey the production graph would mean splitting test files to no
@@ -85,6 +90,26 @@ class ArchitectureBoundaryTest {
         )
     }
 
+    @Test
+    fun `the stone layout imports no Android`() {
+        val allowed = listOf("kotlin.", "kotlinx.serialization.", "java.", "$CORE.common.")
+        val offenders =
+            productionFiles()
+                .filter { it.packageName == STONES }
+                .flatMap { file ->
+                    file.imports
+                        .filterNot { name -> allowed.any { name.startsWith(it) } }
+                        .map { "${file.packageName} -> $it" }
+                }.distinct()
+                .sorted()
+
+        assertTrue(
+            "core/common/stones imports only kotlin, kotlinx.serialization, java and core/common, found:\n" +
+                offenders.joinToString("\n") { "  $it" },
+            offenders.isEmpty(),
+        )
+    }
+
     private fun productionFiles() =
         Konsist
             .scopeFromProject(sourceSetName = "main")
@@ -108,6 +133,7 @@ class ArchitectureBoundaryTest {
         const val CORE = "$ROOT.core"
         const val FEATURES = "$ROOT.features"
         const val STONE = "$CORE.designsystem.stone"
+        const val STONES = "$CORE.common.stones"
 
         /** `app.pbbls.android.features.path.create.X` -> `path`. */
         fun String.featureOf() = removePrefix("$FEATURES.").substringBefore('.')
