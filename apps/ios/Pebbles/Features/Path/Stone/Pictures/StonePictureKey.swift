@@ -24,14 +24,13 @@ enum StonePictureKey {
         }
     }
 
-    /// SHA-256 of every field of the job, the strokes included. Not for the main
-    /// thread: a dense drawing is long.
-    static func name(_ job: StoneJob) -> String {
+    /// SHA-256 of every field of the job, the strokes included. Nil for a job that does
+    /// not encode (a number that is not finite): its picture is not kept. Not for the
+    /// main thread: a dense drawing is long.
+    static func name(_ job: StoneJob) -> String? {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
-        guard let data = try? encoder.encode(job) else {
-            preconditionFailure("a job of whole numbers, text and a screen's scale always encodes")
-        }
+        guard let data = try? encoder.encode(job) else { return nil }
         return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 }
@@ -60,6 +59,21 @@ final class StoneMemoryKey: NSObject {
     }
 
     override func isEqual(_ object: Any?) -> Bool {
-        (object as? StoneMemoryKey)?.job == job
+        guard let other = (object as? StoneMemoryKey)?.job else { return false }
+        let (mine, theirs) = (job.inputs, other.inputs)
+        // Numbers by their bits: a key with a NaN must still find itself.
+        return mine.pebbleId == theirs.pebbleId
+            && mine.positiveness == theirs.positiveness
+            && mine.intensity == theirs.intensity
+            && mine.families == theirs.families
+            && mine.displayed == theirs.displayed
+            && job.density.bitPattern == other.density.bitPattern
+            && job.night == other.night
+            && Self.same(mine.strokes, theirs.strokes)
+    }
+
+    private static func same(_ mine: [GlyphStroke]?, _ theirs: [GlyphStroke]?) -> Bool {
+        guard let mine, let theirs else { return mine == nil && theirs == nil }
+        return mine.elementsEqual(theirs) { $0.width.bitPattern == $1.width.bitPattern && $0.d == $1.d }
     }
 }

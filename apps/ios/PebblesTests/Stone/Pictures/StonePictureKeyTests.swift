@@ -37,7 +37,8 @@ struct StonePictureKeyTests {
             return StoneJob(inputs: inputs, density: 3, night: false)
         }
         let id = "9a3f0c1e-7b2d-4e8a-b0f1-23456789abcd"
-        let name = try StonePictureKey.name(job(id))
+        let lower = try job(id)
+        let name = try #require(StonePictureKey.name(lower))
         let upper = try job(id.uppercased())
         #expect(StonePictureKey.name(upper) == name)
         #expect(name.count == 64)

@@ -1,0 +1,42 @@
+import CoreGraphics
+import Foundation
+import Testing
+@testable import Pebbles
+
+extension StonePicture {
+    var isWaiting: Bool { if case .waiting = self { true } else { false } }
+    var isFailed: Bool { if case .failed = self { true } else { false } }
+    var isReady: Bool { if case .ready = self { true } else { false } }
+}
+
+@MainActor
+struct PicturesBench {
+    let painter = FakeStonePainter()
+    let sleeper = ManualSleep()
+    let store = StonePictureStore(root: StoneSamples.folder(), version: "test.1")
+    let pictures: StonePictures
+
+    init() {
+        let (painter, sleeper) = (painter, sleeper)
+        pictures = StonePictures(
+            open: { try await painter.open() }, store: store, sleep: { try await sleeper.sleep($0) })
+    }
+
+    /// Nothing is being read, drawn or written.
+    func idle() async throws {
+        try await until { pictures.isIdle }
+    }
+
+    func ready(_ job: StoneJob) async throws {
+        try await until { pictures.look(job).isReady }
+    }
+
+    func kept(_ job: StoneJob) -> Bool {
+        store.file(for: job).map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+    }
+}
+
+/// A stone named by its size, so that the painter's record reads as the order.
+func stone(_ displayed: Int) -> StoneJob {
+    StoneSamples.job(displayed, displayed: displayed)
+}

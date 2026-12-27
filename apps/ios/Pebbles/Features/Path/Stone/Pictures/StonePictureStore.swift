@@ -24,8 +24,8 @@ final class StonePictureStore: @unchecked Sendable {
 
     let root: URL
     private let version: String
-    private let reading = DispatchQueue(
-        label: "app.pbbls.stones.read", qos: .userInitiated, autoreleaseFrequency: .workItem)
+    fileprivate let reading = DispatchQueue(
+        label: "app.pbbls.stones.read", qos: .userInitiated, attributes: .concurrent, autoreleaseFrequency: .workItem)
     private let writing = DispatchQueue(
         label: "app.pbbls.stones.write", qos: .utility, autoreleaseFrequency: .workItem)
     private let files = NSLock()
@@ -41,9 +41,11 @@ final class StonePictureStore: @unchecked Sendable {
     /// The purge count: take it when a write is asked for.
     var epoch: Int { clears.withLock { $0 } }
 
-    func file(for job: StoneJob) -> URL {
-        root.appendingPathComponent(version, isDirectory: true)
-            .appendingPathComponent(StonePictureKey.name(job) + ".heic")
+    /// Nil for a job that has no name.
+    func file(for job: StoneJob) -> URL? {
+        StonePictureKey.name(job).map {
+            root.appendingPathComponent(version, isDirectory: true).appendingPathComponent($0 + ".heic")
+        }
     }
 
     /// The kept picture, decoded in full.
@@ -77,11 +79,14 @@ final class StonePictureStore: @unchecked Sendable {
     }
 
     private func picture(of job: StoneJob) -> CGImage? {
-        let url = file(for: job)
-        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        guard let url = file(for: job), FileManager.default.fileExists(atPath: url.path) else { return nil }
         do {
             let picture = Self.decode(try Data(contentsOf: url))
-            if picture == nil { Self.logger.error("a kept stone is no picture") }
+            if picture == nil {
+                // Gone, so that the picture drawn anew takes its place.
+                Self.logger.error("a kept stone is no picture")
+                try files.withLock { try FileManager.default.removeItem(at: url) }
+            }
             return picture
         } catch {
             Self.logger.error("kept stone unreadable: \(error.localizedDescription, privacy: .private)")
@@ -90,11 +95,14 @@ final class StonePictureStore: @unchecked Sendable {
     }
 
     private func keep(_ image: CGImage, for job: StoneJob, epoch: Int) {
+        guard let url = file(for: job) else {
+            Self.logger.error("a stone has no name: not kept")
+            return
+        }
         guard let data = Self.encode(image) else {
             Self.logger.error("a stone did not encode")
             return
         }
-        let url = file(for: job)
         files.withLock {
             guard epoch == self.epoch else { return }
             pruneOldVersionsOnce()
@@ -129,7 +137,8 @@ final class StonePictureStore: @unchecked Sendable {
     }
 
     /// Drawn into a bitmap of the engine's format, so that nothing is left to decode
-    /// at the first draw on screen.
+    /// at the first draw on screen. Nil when no pixel is covered: a HEIC cut short
+    /// decodes at its full size, all clear.
     static func decode(_ data: Data) -> CGImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let lazy = CGImageSourceCreateImageAtIndex(source, 0, nil),
@@ -140,6 +149,30 @@ final class StonePictureStore: @unchecked Sendable {
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         else { return nil }
         context.draw(lazy, in: CGRect(x: 0, y: 0, width: lazy.width, height: lazy.height))
-        return context.makeImage()
+        return covers(context) ? context.makeImage() : nil
+    }
+
+    /// Stops at the first covered pixel, from the middle rows out, where a stone is.
+    private static func covers(_ context: CGContext) -> Bool {
+        guard let bytes = context.data?.assumingMemoryBound(to: UInt8.self) else { return false }
+        let (width, height, row) = (context.width, context.height, context.bytesPerRow)
+        for step in 0...height / 2 {
+            for y in [height / 2 + step, height / 2 - step - 1] where y >= 0 && y < height {
+                for x in 0..<width where bytes[y * row + x * 4 + 3] != 0 { return true }
+            }
+        }
+        return false
     }
 }
+
+#if DEBUG
+/// What the tests look through.
+extension StonePictureStore {
+    /// Stops the reads until the semaphore is signalled.
+    func holdReads() -> DispatchSemaphore {
+        let semaphore = DispatchSemaphore(value: 0)
+        reading.async(flags: .barrier) { semaphore.wait() }
+        return semaphore
+    }
+}
+#endif

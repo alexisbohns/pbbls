@@ -26,6 +26,12 @@ struct StonePictureStoreTests {
         try #require(was.count == now.count)
         let alphaOff = stride(from: 3, to: was.count, by: 4).map { abs(Int(was[$0]) - Int(now[$0])) }.max() ?? 0
         #expect(alphaOff <= 2)
+        // Well inside each flat patch: an edge is where a lossy format blurs.
+        for (column, row) in [(8, 8), (24, 8)] {
+            let at = (row * picture.width + column) * 4
+            let colourOff = (0..<3).map { abs(Int(was[at + $0]) - Int(now[at + $0])) }.max() ?? 0
+            #expect(colourOff <= 4)
+        }
         #expect(await store.read(StoneSamples.job(2)) == nil)
     }
 
@@ -58,10 +64,34 @@ struct StonePictureStoreTests {
     func unreadable() async throws {
         let store = StonePictureStore(root: StoneSamples.folder(), version: "a.1")
         defer { store.clear() }
-        let file = store.file(for: StoneSamples.job())
+        let file = try #require(store.file(for: StoneSamples.job()))
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("not a picture".utf8).write(to: file)
 
         #expect(await store.read(StoneSamples.job()) == nil)
+    }
+
+    @Test("a picture cut short is a miss, and its file goes", arguments: [70, 90, 99])
+    func truncated(percent: Int) async throws {
+        let store = StonePictureStore(root: StoneSamples.folder(), version: "a.1")
+        defer { store.clear() }
+        await store.write(try StoneSamples.picture(side: 200), for: StoneSamples.job(), epoch: store.epoch)
+        let file = try #require(store.file(for: StoneSamples.job()))
+        let whole = try Data(contentsOf: file)
+        try whole.prefix(whole.count * percent / 100).write(to: file)
+
+        #expect(await store.read(StoneSamples.job()) == nil)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test("a job that will not encode is not kept, and nothing falls", arguments: [Double.nan, .infinity])
+    func unencodable(width: Double) async throws {
+        let store = StonePictureStore(root: StoneSamples.folder(), version: "a.1")
+        defer { store.clear() }
+        let job = StoneSamples.job(strokes: [GlyphStroke(d: "M0,0 L10,10", width: width)])
+
+        await store.write(try StoneSamples.picture(), for: job, epoch: store.epoch)
+
+        #expect(await store.read(job) == nil)
     }
 }

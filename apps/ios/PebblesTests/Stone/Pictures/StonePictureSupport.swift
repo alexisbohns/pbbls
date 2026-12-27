@@ -9,7 +9,7 @@ enum StoneSamples {
         _ number: Int = 1, positiveness: Int = 1, intensity: Int = 2, families: [String] = ["joy"],
         strokes: [GlyphStroke]? = nil, displayed: Int = 56, density: Double = 3, night: Bool = false
     ) -> StoneJob {
-        let id = UUID(uuid: (0, 0, 0, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, UInt8(number)))
+        let id = UUID(uuid: (0, 0, 0, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, UInt8(number >> 8), UInt8(number & 0xff)))
         return StoneJob(
             inputs: StoneInputs(
                 positiveness: positiveness, intensity: intensity, families: families,
@@ -54,6 +54,9 @@ final class FakeStonePainter: StonePainting, @unchecked Sendable {
         var openGate: [CheckedContinuation<Void, Never>] = []
         var paintGate: [CheckedContinuation<Void, Never>] = []
         var prepareGate: [CheckedContinuation<Void, Never>] = []
+        /// Releases that came before their wait did.
+        var paintCredits = 0
+        var prepareCredits = 0
     }
 
     private let state = OSAllocatedUnfairLock(uncheckedState: State())
@@ -80,7 +83,15 @@ final class FakeStonePainter: StonePainting, @unchecked Sendable {
     }
 
     /// The paint under way ends, the next one is still held.
-    func releasePaint() { resume { $0.paintGate.isEmpty ? [] : [$0.paintGate.removeFirst()] } }
+    func releasePaint() {
+        resume { state in
+            if state.paintGate.isEmpty {
+                state.paintCredits += 1
+                return []
+            }
+            return [state.paintGate.removeFirst()]
+        }
+    }
 
     func releaseAllPaints() {
         resume { state in
@@ -89,7 +100,15 @@ final class FakeStonePainter: StonePainting, @unchecked Sendable {
         }
     }
 
-    func releasePrepare() { resume { $0.prepareGate.isEmpty ? [] : [$0.prepareGate.removeFirst()] } }
+    func releasePrepare() {
+        resume { state in
+            if state.prepareGate.isEmpty {
+                state.prepareCredits += 1
+                return []
+            }
+            return [state.prepareGate.removeFirst()]
+        }
+    }
 
     func releaseAllPrepares() {
         resume { state in
@@ -132,6 +151,10 @@ final class FakeStonePainter: StonePainting, @unchecked Sendable {
         state.withLockUnchecked { $0.log.append("prepare \(material)") }
         await wait { state, continuation in
             guard state.holdingPrepares else { return false }
+            if state.prepareCredits > 0 {
+                state.prepareCredits -= 1
+                return false
+            }
             state.prepareGate.append(continuation)
             return true
         }
@@ -147,6 +170,10 @@ final class FakeStonePainter: StonePainting, @unchecked Sendable {
         defer { state.withLockUnchecked { $0.running -= 1 } }
         await wait { state, continuation in
             guard state.holdingPaints else { return false }
+            if state.paintCredits > 0 {
+                state.paintCredits -= 1
+                return false
+            }
             state.paintGate.append(continuation)
             return true
         }
