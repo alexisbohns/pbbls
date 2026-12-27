@@ -15,6 +15,8 @@ private const val CONTEXT_PRIORITY_LOW = 0x3103
 /**
  * An OpenGL ES 3 context with no screen, current on the thread that made it until [close]. Throws [StoneGlException] when
  * the phone has none to give.
+ *
+ * It wants a thread of its own: it takes the place of any EGL context current there, and [close] leaves none.
  */
 internal class StoneEgl : AutoCloseable {
     private val display: EGLDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
@@ -41,7 +43,7 @@ internal class StoneEgl : AutoCloseable {
         val onePixel = intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE)
         surface = EGL14.eglCreatePbufferSurface(display, config, onePixel, 0)
         if (surface == EGL14.EGL_NO_SURFACE) throw failure("no pbuffer")
-        if (!makeCurrent()) throw failure("the context does not become current")
+        if (!bind()) throw failure("the context does not become current")
     }
 
     private fun chooseConfig(): EGLConfig {
@@ -75,8 +77,13 @@ internal class StoneEgl : AutoCloseable {
         return intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3) + priority + EGL14.EGL_NONE
     }
 
-    /** False when the context is gone. */
-    fun makeCurrent(): Boolean = EGL14.eglMakeCurrent(display, surface, surface, context)
+    private fun bind(): Boolean = EGL14.eglMakeCurrent(display, surface, surface, context)
+
+    /** Makes the context current again. Null when it is, and what to throw when it is gone. */
+    fun makeCurrent(): StoneGlException? {
+        if (bind()) return null
+        return StoneGlException("stones: the context is gone, EGL 0x${EGL14.eglGetError().toString(16)}", lost = true)
+    }
 
     /** A refusal for want of memory may pass; any other means that this phone cannot draw stones. */
     private fun failure(what: String): StoneGlException {

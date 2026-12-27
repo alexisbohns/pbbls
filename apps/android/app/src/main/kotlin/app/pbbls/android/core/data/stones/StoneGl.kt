@@ -304,9 +304,10 @@ internal class StoneGl : AutoCloseable {
         val log = if (linked) "" else shaders.joinToString("\n") { GLES30.glGetShaderInfoLog(it) } + GLES30.glGetProgramInfoLog(id)
         // A linked program keeps what it needs of them.
         for (shader in shaders) GLES30.glDeleteShader(shader)
-        check("the program $key")
-        if (linked) return StoneProgram(id)
+        val errors = errors()
+        if (linked && errors.isEmpty()) return StoneProgram(id)
         GLES30.glDeleteProgram(id)
+        if (errors.isNotEmpty()) throw failure("the program $key", errors)
         throw StoneGlException("stones: the program $key was refused\n$log", lost = false)
     }
 

@@ -92,7 +92,7 @@ class StonePictureSize(
  * them, and is the only part that depends on the lean.
  *
  * It belongs to the thread that made it, and calling it from another is a mistake in the code. Every other failure is a
- * [StoneGlException], from the constructor as well. After one that says `lost`, only [close] is left to call. [open]
+ * [StoneGlException], from the constructor as well, a lack of memory included. After one that says `lost`, only [close] is left to call. [open]
  * reads a file of `assets/stones/`.
  */
 internal class StoneRenderer(
@@ -100,6 +100,7 @@ internal class StoneRenderer(
     private val programs: ProgramStore,
 ) : AutoCloseable {
     private class ShapeTextures(
+        val textures: StoneTextures,
         /** Full precision, read cell by cell by the bake's bicubic filter. */
         val exact: Int,
         /** Half precision with hardware filtering, for the light pass. */
@@ -133,8 +134,6 @@ internal class StoneRenderer(
     private val built = mutableMapOf<String, StoneProgram>()
     private val shapes = mutableMapOf<Pair<StoneIntensity, StonePolarity>, ShapeTextures>()
 
-    /** The fields' textures. */
-    private val lasting = StoneTextures()
     private var lost = false
     private var closed = false
 
@@ -173,17 +172,28 @@ internal class StoneRenderer(
         block: () -> T,
     ): T {
         check(Thread.currentThread() === owner) { "stones: the renderer belongs to ${owner.name}" }
-        if (closed || lost || !egl.makeCurrent()) {
-            lost = true
-            throw StoneGlException("stones: could not $what, the context is gone", lost = true)
-        }
-        return runCatchingCancellable(block).getOrElse { cause ->
-            // A context that dies mid-draw fails in odd ways.
-            lost = (cause is StoneGlException && cause.lost) || !egl.makeCurrent()
+        if (closed || lost) throw StoneGlException("stones: could not $what, the renderer is finished", lost = true)
+        return try {
+            runCatchingCancellable {
+                egl.makeCurrent()?.let { throw it }
+                // GL may say nothing of a context that dies mid-draw: the picture is then blank, so ask before it goes.
+                block().also { egl.makeCurrent()?.let { throw it } }
+            }.getOrElse { throw failure(what, it) }
+        } catch (e: OutOfMemoryError) {
+            throw failure(what, e)
+        } finally {
             // The next stone must not be blamed for this one.
             gl.errors()
-            throw StoneGlException("stones: could not $what", lost, cause)
         }
+    }
+
+    private fun failure(
+        what: String,
+        cause: Throwable,
+    ): StoneGlException {
+        // A context that dies mid-draw also fails in odd ways.
+        lost = cause is OutOfMemoryError || (cause is StoneGlException && cause.lost) || egl.makeCurrent() != null
+        return StoneGlException("stones: could not $what", lost, cause)
     }
 
     private fun bake(
@@ -342,10 +352,21 @@ internal class StoneRenderer(
             texels[i * 2] = field.distance[i]
             texels[i * 2 + 1] = field.membrane[i]
         }
-        return ShapeTextures(
-            exact = lasting.make(FIELD_SIDE, FIELD_SIDE, StoneFormat.RG32F, GLES30.GL_NEAREST, texels),
-            smooth = lasting.make(FIELD_SIDE, FIELD_SIDE, StoneFormat.RG16F, GLES30.GL_LINEAR, texels),
-        ).also { gl.check("the fields of an outline") }
+        val textures = StoneTextures()
+        val shape =
+            ShapeTextures(
+                textures,
+                exact = textures.make(FIELD_SIDE, FIELD_SIDE, StoneFormat.RG32F, GLES30.GL_NEAREST, texels),
+                smooth = textures.make(FIELD_SIDE, FIELD_SIDE, StoneFormat.RG16F, GLES30.GL_LINEAR, texels),
+            )
+        try {
+            gl.check("the fields of an outline")
+        } catch (e: StoneGlException) {
+            // Not kept, so asked for again: they must not pile up.
+            textures.close()
+            throw e
+        }
+        return shape
     }
 
     /** The rectangle the current pass draws: half extents and centre, stone units. */
@@ -431,9 +452,9 @@ internal class StoneRenderer(
         check(Thread.currentThread() === owner) { "stones: the renderer belongs to ${owner.name}" }
         if (closed) return
         closed = true
-        if (egl.makeCurrent()) {
+        if (egl.makeCurrent() == null) {
             for (program in built.values) GLES30.glDeleteProgram(program.id)
-            lasting.close()
+            for (shape in shapes.values) shape.textures.close()
             gl.close()
         }
         built.clear()
