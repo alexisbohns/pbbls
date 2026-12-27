@@ -257,11 +257,11 @@ enum StonePicture { case waiting, failed, ready(CGImage) }
 - Memory: `NSCache`, 48 MB, counted in decoded bytes.
 - The engine version does not count `scripts/`: a change there that moves a picture raises the `.1` suffix. Say so beside the constant in Swift.
 
-- [ ] **Step 1:** Write the failing tests. Key: changes with each input, not with the letter case of the id. Store: round trip keeps transparency within 2 levels; another version's folder is deleted at the first write. Queue, with the fake: `nearestFirst`, `oneAtATime`, `sameJobIsDrawnOnce`, `keptPictureIsNotDrawn`, `cancelledIsNotDrawn`, `backgroundIsNotAFailure`, `scriptErrorFailsThatStoneOnly`, `threeGpuErrorsInARowStopDrawing`, `signOutDropsWhatIsUnderWay`, `engineClosesAfterTwentySecondsOfRest`. Purge: `forget()` runs and the folder is gone.
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement, using the web's `apps/web/lib/stones/pictures/stone-pictures.ts` as the reference for the rules. Not ported: the pause while scrolling and the storage's patience, which answer browser faults. Pause whenever the scene is not `.active`.
+- [x] **Step 1:** Write the failing tests. Key: changes with each input, not with the letter case of the id. Store: round trip keeps transparency within 2 levels; another version's folder is deleted at the first write. Queue, with the fake: `nearestFirst`, `oneAtATime`, `sameJobIsDrawnOnce`, `keptPictureIsNotDrawn`, `cancelledIsNotDrawn`, `backgroundIsNotAFailure`, `scriptErrorFailsThatStoneOnly`, `threeGpuErrorsInARowStopDrawing`, `signOutDropsWhatIsUnderWay`, `engineClosesAfterTwentySecondsOfRest`. Purge: `forget()` runs and the folder is gone.
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3:** Implement, using the web's `apps/web/lib/stones/pictures/stone-pictures.ts` as the reference for the rules. Not ported: the pause while scrolling and the storage's patience, which answer browser faults. Pause whenever the scene is not `.active`.
 - [ ] **Step 4:** On the phone, compare HEIC with PNG at 56 and 150 pt on both themes. Keep HEIC unless a halo shows or decoding takes over 3 ms.
-- [ ] **Step 5:** Run the tests. Expected: PASS. Commit `feat(ios): keep the pictures of the stones`.
+- [x] **Step 5:** Run the tests. Expected: PASS. Commit `feat(ios): keep the pictures of the stones`.
 
 ### Task 7: `StonePictureView`
 

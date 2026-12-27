@@ -17,6 +17,7 @@ struct PebblesApp: App {
     @State private var connections: ConnectionsService
     @State private var karmaOverlay = KarmaOverlayWindowController()
     @State private var momentsRevision = MomentsRevision()
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         GlyphCatalog.shared.prewarm()
@@ -62,6 +63,10 @@ struct PebblesApp: App {
                 .environment(connections)
                 .environment(momentsRevision)
                 .onAppear { karmaOverlay.attachIfNeeded(service: karma, achievements: achievementNotify) }
+                // iOS refuses graphics work off the screen: nothing is drawn there.
+                .onChange(of: scenePhase, initial: true) { _, phase in
+                    StonePictures.shared.setPaused(phase != .active)
+                }
         }
     }
 

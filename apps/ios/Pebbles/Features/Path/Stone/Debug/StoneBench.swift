@@ -11,11 +11,11 @@ final class StoneBench {
     static let documents = URL.documentsDirectory
 
     private let logger = Logger(subsystem: "app.pbbls.stones.bench", category: "bench")
-    private let clock = ContinuousClock()
-    private var figures = StoneBenchFigures()
-    private var inputs = StoneBenchInputs()
-    private let density: Double
-    private let qos: DispatchQoS
+    let clock = ContinuousClock()
+    var figures = StoneBenchFigures()
+    var inputs = StoneBenchInputs()
+    let density: Double
+    let qos: DispatchQoS
     private let progress: @Sendable (String) -> Void
     private let figuresURL = documents.appendingPathComponent("figures.json")
 
@@ -49,6 +49,8 @@ final class StoneBench {
         await measureLayout()
         step("golden pictures")
         await drawGolden()
+        step("kept pictures")
+        await measureKept()
         figures.state = "done"
         step("done")
     }
@@ -198,7 +200,7 @@ final class StoneBench {
         }
     }
 
-    private static func write(_ image: CGImage, to url: URL) throws {
+    static func write(_ image: CGImage, to url: URL) throws {
         guard let out = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else {
             throw CocoaError(.fileWriteUnknown)
         }
@@ -222,14 +224,14 @@ final class StoneBench {
         StoneJob(inputs: stone, density: density, night: false)
     }
 
-    private func note(_ what: String, _ error: Error) {
+    func note(_ what: String, _ error: Error) {
         let message = "\(what): \(Self.describe(error))"
         logger.error("\(message, privacy: .public)")
         figures.errors.append(message)
     }
 
     /// Says where the run is, and keeps what it has found so far.
-    private func step(_ name: String) {
+    func step(_ name: String) {
         logger.notice("\(name, privacy: .public)")
         progress(name)
         do {

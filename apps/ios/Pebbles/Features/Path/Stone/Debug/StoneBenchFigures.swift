@@ -41,6 +41,33 @@ struct StoneBenchFigures: Codable {
         var afterClose = 0.0
     }
 
+    /// Levels of 255 between a picture and its HEIC, on the pixels either one covers.
+    struct Difference: Codable {
+        var mean = 0.0
+        var p99 = 0
+        var max = 0
+
+        init(_ levels: [Int] = []) {
+            let sorted = levels.sorted()
+            guard let last = sorted.last else { return }
+            mean = Double(sorted.reduce(0, +)) / Double(sorted.count)
+            p99 = sorted[(sorted.count - 1) * 99 / 100]
+            max = last
+        }
+    }
+
+    /// One picture as the store would keep it, against PNG.
+    struct Kept: Codable {
+        var encodeMs = 0.0
+        /// Full, ready to draw. The first of a launch also loads the codec.
+        var decodeMs = 0.0
+        var heicBytes = 0
+        var pngBytes = 0
+        /// Both pictures over the theme's list background.
+        var colour = Difference()
+        var alpha = Difference()
+    }
+
     /// `running`, then `done` as the last thing written.
     var state = "running"
     /// The token of the launch, so that an earlier file is not taken for this one.
@@ -69,6 +96,8 @@ struct StoneBenchFigures: Codable {
     var twelveStonesMs = 0.0
     var memoryMB = Memory()
     var goldenPictures = 0
+    /// By material, size and theme.
+    var kept: [String: Kept] = [:]
     var errors: [String] = []
 
     func write(to url: URL) throws {

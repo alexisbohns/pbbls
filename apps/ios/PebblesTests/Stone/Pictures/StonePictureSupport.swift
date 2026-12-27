@@ -1,0 +1,226 @@
+import CoreGraphics
+import Foundation
+import os
+import Testing
+@testable import Pebbles
+
+enum StoneSamples {
+    static func job(
+        _ number: Int = 1, positiveness: Int = 1, intensity: Int = 2, families: [String] = ["joy"],
+        strokes: [GlyphStroke]? = nil, displayed: Int = 56, density: Double = 3, night: Bool = false
+    ) -> StoneJob {
+        let id = UUID(uuid: (0, 0, 0, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, UInt8(number)))
+        return StoneJob(
+            inputs: StoneInputs(
+                positiveness: positiveness, intensity: intensity, families: families,
+                strokes: strokes, pebbleId: id, displayed: displayed),
+            density: density, night: night)
+    }
+
+    /// Flat colour on the left, half transparent on the right, clear below.
+    static func picture(side: Int = 32) throws -> CGImage {
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try #require(CGContext(
+            data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+            space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(red: 0.8, green: 0.3, blue: 0.2, alpha: 1)
+        context.fill(CGRect(x: 0, y: side / 2, width: side / 2, height: side / 2))
+        context.setFillColor(red: 0.2, green: 0.5, blue: 0.7, alpha: 0.5)
+        context.fill(CGRect(x: side / 2, y: side / 2, width: side / 2, height: side / 2))
+        return try #require(context.makeImage())
+    }
+
+    static func folder() -> URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("stones-\(UUID().uuidString)")
+    }
+}
+
+/// An engine that draws what the test says, when the test says.
+final class FakeStonePainter: StonePainting, @unchecked Sendable {
+    private struct State {
+        var painted: [StoneJob] = []
+        /// Materials prepared and stones painted, in the order they were asked.
+        var log: [String] = []
+        var opens = 0
+        var closes = 0
+        var running = 0
+        var mostAtOnce = 0
+        var openErrors: [any Error] = []
+        var paintErrors: [any Error] = []
+        var badIds: [UUID: any Error] = [:]
+        var holdingOpen = false
+        var holdingPaints = false
+        var holdingPrepares = false
+        var openGate: [CheckedContinuation<Void, Never>] = []
+        var paintGate: [CheckedContinuation<Void, Never>] = []
+        var prepareGate: [CheckedContinuation<Void, Never>] = []
+    }
+
+    private let state = OSAllocatedUnfairLock(uncheckedState: State())
+
+    var painted: [StoneJob] { state.withLockUnchecked { $0.painted } }
+    var paintedDisplayed: [Int] { painted.map(\.inputs.displayed) }
+    var log: [String] { state.withLockUnchecked { $0.log } }
+    var opens: Int { state.withLockUnchecked { $0.opens } }
+    var closes: Int { state.withLockUnchecked { $0.closes } }
+    var mostAtOnce: Int { state.withLockUnchecked { $0.mostAtOnce } }
+
+    func failOpening(_ errors: [any Error]) { state.withLockUnchecked { $0.openErrors = errors } }
+    func failPaints(_ errors: [any Error]) { state.withLockUnchecked { $0.paintErrors = errors } }
+    func fail(_ id: UUID, with error: any Error) { state.withLockUnchecked { $0.badIds[id] = error } }
+    func holdOpen() { state.withLockUnchecked { $0.holdingOpen = true } }
+    func holdPaints() { state.withLockUnchecked { $0.holdingPaints = true } }
+    func holdPrepares() { state.withLockUnchecked { $0.holdingPrepares = true } }
+
+    func releaseOpen() {
+        resume { state in
+            state.holdingOpen = false
+            return Self.drain(&state.openGate)
+        }
+    }
+
+    /// The paint under way ends, the next one is still held.
+    func releasePaint() { resume { $0.paintGate.isEmpty ? [] : [$0.paintGate.removeFirst()] } }
+
+    func releaseAllPaints() {
+        resume { state in
+            state.holdingPaints = false
+            return Self.drain(&state.paintGate)
+        }
+    }
+
+    func releasePrepare() { resume { $0.prepareGate.isEmpty ? [] : [$0.prepareGate.removeFirst()] } }
+
+    func releaseAllPrepares() {
+        resume { state in
+            state.holdingPrepares = false
+            return Self.drain(&state.prepareGate)
+        }
+    }
+
+    private static func drain(_ gate: inout [CheckedContinuation<Void, Never>]) -> [CheckedContinuation<Void, Never>] {
+        defer { gate = [] }
+        return gate
+    }
+
+    private func resume(_ take: (inout State) -> [CheckedContinuation<Void, Never>]) {
+        for continuation in state.withLockUnchecked(take) { continuation.resume() }
+    }
+
+    private func wait(_ gate: @escaping (inout State, CheckedContinuation<Void, Never>) -> Bool) async {
+        await withCheckedContinuation { continuation in
+            if !state.withLockUnchecked({ gate(&$0, continuation) }) { continuation.resume() }
+        }
+    }
+
+    func open() async throws -> any StonePainting {
+        state.withLockUnchecked { $0.opens += 1 }
+        await wait { state, continuation in
+            guard state.holdingOpen else { return false }
+            state.openGate.append(continuation)
+            return true
+        }
+        if let error = state.withLockUnchecked({ $0.openErrors.isEmpty ? nil : $0.openErrors.removeFirst() }) {
+            throw error
+        }
+        return self
+    }
+
+    func material(_ inputs: StoneInputs) async throws -> String { "material-\(inputs.positiveness)" }
+
+    func prepare(material: String) async throws {
+        state.withLockUnchecked { $0.log.append("prepare \(material)") }
+        await wait { state, continuation in
+            guard state.holdingPrepares else { return false }
+            state.prepareGate.append(continuation)
+            return true
+        }
+    }
+
+    func paint(_ job: StoneJob) async throws -> CGImage {
+        state.withLockUnchecked {
+            $0.painted.append(job)
+            $0.log.append("paint \(job.inputs.displayed)")
+            $0.running += 1
+            $0.mostAtOnce = max($0.mostAtOnce, $0.running)
+        }
+        defer { state.withLockUnchecked { $0.running -= 1 } }
+        await wait { state, continuation in
+            guard state.holdingPaints else { return false }
+            state.paintGate.append(continuation)
+            return true
+        }
+        let error = state.withLockUnchecked { state -> (any Error)? in
+            if let error = state.badIds[job.inputs.pebbleId] { return error }
+            return state.paintErrors.isEmpty ? nil : state.paintErrors.removeFirst()
+        }
+        if let error { throw error }
+        return try StoneSamples.picture()
+    }
+
+    func close() { state.withLockUnchecked { $0.closes += 1 } }
+}
+
+/// Time that passes only when the test says.
+final class ManualSleep: Sendable {
+    private struct Sleeper {
+        let id: Int
+        let duration: Duration
+        let continuation: CheckedContinuation<Void, any Error>
+    }
+
+    private struct State {
+        var next = 0
+        var sleepers: [Sleeper] = []
+        var cancelled: Set<Int> = []
+    }
+
+    private let state = OSAllocatedUnfairLock(uncheckedState: State())
+
+    /// The durations being slept, the oldest first.
+    var pending: [Duration] { state.withLockUnchecked { $0.sleepers.map(\.duration) } }
+
+    func sleep(_ duration: Duration) async throws {
+        let id = state.withLockUnchecked { state in
+            state.next += 1
+            return state.next
+        }
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                let gone = state.withLockUnchecked { state in
+                    if state.cancelled.contains(id) { return true }
+                    state.sleepers.append(Sleeper(id: id, duration: duration, continuation: continuation))
+                    return false
+                }
+                if gone { continuation.resume(throwing: CancellationError()) }
+            }
+        } onCancel: {
+            let sleeper = state.withLockUnchecked { state -> Sleeper? in
+                state.cancelled.insert(id)
+                guard let index = state.sleepers.firstIndex(where: { $0.id == id }) else { return nil }
+                return state.sleepers.remove(at: index)
+            }
+            sleeper?.continuation.resume(throwing: CancellationError())
+        }
+    }
+
+    /// Ends every sleep of that length.
+    func fire(_ duration: Duration) {
+        let due = state.withLockUnchecked { state in
+            let due = state.sleepers.filter { $0.duration == duration }
+            state.sleepers.removeAll { $0.duration == duration }
+            return due
+        }
+        for sleeper in due { sleeper.continuation.resume() }
+    }
+}
+
+/// Gives the queue and the store their turns until `condition` holds. The suite's
+/// time limit is what ends a wait that never does.
+@MainActor
+func until(_ condition: () -> Bool) async throws {
+    while !condition() {
+        try Task.checkCancellation()
+        await Task.yield()
+    }
+}
