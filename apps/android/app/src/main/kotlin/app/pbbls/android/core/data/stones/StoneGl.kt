@@ -232,9 +232,22 @@ internal class StoneGl : AutoCloseable {
     /** Throws when a call since the last check failed. */
     fun check(what: String) {
         val errors = errors()
-        if (errors.isEmpty()) return
-        val lost = GLES30.GL_OUT_OF_MEMORY in errors || CONTEXT_LOST in errors
-        throw StoneGlException("stones: $what, GL ${errors.joinToString { "0x${it.toString(16)}" }}", lost)
+        if (errors.isNotEmpty()) throw failure(what, errors)
+    }
+
+    private fun failure(
+        what: String,
+        errors: List<Int>,
+    ) = StoneGlException("stones: $what, GL ${errors.joinToString { "0x${it.toString(16)}" }}", isLost(errors))
+
+    /** After either of these nothing the context holds can be trusted. */
+    private fun isLost(errors: List<Int>) = GLES30.GL_OUT_OF_MEMORY in errors || CONTEXT_LOST in errors
+
+    /** Whether the calls since the last check went well. They may be refused, but a lost context still throws. */
+    private fun allowed(what: String): Boolean {
+        val errors = errors()
+        if (isLost(errors)) throw failure(what, errors)
+        return errors.isEmpty()
     }
 
     /** Takes the errors of a call that may fail, so that the next check does not find them. */
@@ -249,10 +262,13 @@ internal class StoneGl : AutoCloseable {
         store: ProgramStore,
         sources: () -> Pair<String, String>,
     ): StoneProgram {
+        // What is asked for below may be refused: an error from before must not pass for one of its own.
+        check("before the program $key")
         kept(key, store)?.let { return it }
         val (vertex, fragment) = sources()
         val program = build(key, vertex, fragment)
-        runCatchingCancellable { binaryOf(program)?.let { store.write(key, it) } }
+        val binary = binaryOf(key, program) ?: return program
+        runCatchingCancellable { store.write(key, binary) }
             .onFailure { Log.w(TAG, "the program $key was not kept", it) }
         return program
     }
@@ -267,8 +283,7 @@ internal class StoneGl : AutoCloseable {
                 .getOrNull() ?: return null
         val id = GLES30.glCreateProgram()
         GLES30.glProgramBinary(id, binary.format, ByteBuffer.wrap(binary.bytes), binary.bytes.size)
-        val errors = errors()
-        if (errors.isEmpty() && isLinked(id)) return StoneProgram(id)
+        if (allowed("the kept program $key") && isLinked(id)) return StoneProgram(id)
         GLES30.glDeleteProgram(id)
         Log.w(TAG, "the driver refuses the kept program $key, building it again")
         return null
@@ -289,9 +304,9 @@ internal class StoneGl : AutoCloseable {
         val log = if (linked) "" else shaders.joinToString("\n") { GLES30.glGetShaderInfoLog(it) } + GLES30.glGetProgramInfoLog(id)
         // A linked program keeps what it needs of them.
         for (shader in shaders) GLES30.glDeleteShader(shader)
+        check("the program $key")
         if (linked) return StoneProgram(id)
         GLES30.glDeleteProgram(id)
-        check("the program $key")
         throw StoneGlException("stones: the program $key was refused\n$log", lost = false)
     }
 
@@ -312,7 +327,10 @@ internal class StoneGl : AutoCloseable {
     }
 
     /** Null when the driver gives none. */
-    private fun binaryOf(program: StoneProgram): ProgramBinary? {
+    private fun binaryOf(
+        key: String,
+        program: StoneProgram,
+    ): ProgramBinary? {
         val size = IntArray(1)
         GLES30.glGetProgramiv(program.id, GLES30.GL_PROGRAM_BINARY_LENGTH, size, 0)
         if (size[0] == 0) return null
@@ -320,7 +338,7 @@ internal class StoneGl : AutoCloseable {
         val length = IntArray(1)
         val format = IntArray(1)
         GLES30.glGetProgramBinary(program.id, size[0], length, 0, format, 0, bytes)
-        if (errors().isNotEmpty() || length[0] == 0) return null
+        if (!allowed("the binary of $key") || length[0] == 0) return null
         return ProgramBinary(format[0], ByteArray(length[0]).also(bytes::get))
     }
 

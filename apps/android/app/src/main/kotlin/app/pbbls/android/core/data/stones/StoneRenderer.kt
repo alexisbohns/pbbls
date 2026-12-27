@@ -345,7 +345,7 @@ internal class StoneRenderer(
         return ShapeTextures(
             exact = lasting.make(FIELD_SIDE, FIELD_SIDE, StoneFormat.RG32F, GLES30.GL_NEAREST, texels),
             smooth = lasting.make(FIELD_SIDE, FIELD_SIDE, StoneFormat.RG16F, GLES30.GL_LINEAR, texels),
-        )
+        ).also { gl.check("the fields of an outline") }
     }
 
     /** The rectangle the current pass draws: half extents and centre, stone units. */
