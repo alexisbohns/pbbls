@@ -34,7 +34,8 @@ final class StonePainter {
            error?.code == Int(MTLCommandBufferError.Code.notPermitted.rawValue) {
             return .interrupted
         }
-        return .gpu(error?.localizedDescription ?? "stones: the graphics work did not finish")
+        guard let error else { return .gpu("stones: the graphics work did not finish") }
+        return .gpu("\(error.localizedDescription) [\(error.domain) \(error.code)]")
     }
 
     func holdsShape(_ outline: String) -> Bool { resources.shapes[outline] != nil }

@@ -4,7 +4,9 @@ import { stoneFor } from "../src/stone-for"
 import { DRAWINGS, GOLDEN_INPUTS } from "./golden-set"
 import { run, send } from "./page-kit"
 
-const DPR = 2
+/** Set by `render-golden.ts`. */
+declare const GOLDEN_DENSITY: number
+const DPR = GOLDEN_DENSITY
 const COLUMNS = 10
 const CELL = 220
 
