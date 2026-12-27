@@ -6,7 +6,7 @@ export const SENTENCE_BUTTON =
   "h-auto min-h-13 rounded-full px-[20px] py-2 text-base font-semibold whitespace-normal disabled:bg-muted disabled:text-muted-foreground"
 /** Alone on its line where large text leaves too little beside the quiet one. */
 export const SENTENCE_MAIN_BUTTON = "min-w-0 flex-[1_1_150px]"
-export const SENTENCE_QUIET_BUTTON = "bg-primary/20 text-foreground hover:bg-primary/30"
+export const SENTENCE_QUIET_BUTTON = "bg-m3-primary-container text-m3-on-primary-container hover:bg-m3-primary-container/80"
 
 type SentenceBarProps = {
   /** A line above, over content that scrolls. */

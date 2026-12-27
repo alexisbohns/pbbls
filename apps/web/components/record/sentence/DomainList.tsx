@@ -3,7 +3,6 @@
 import type { ReactNode } from "react"
 import { useTranslations } from "next-intl"
 import { DomainGlyph } from "@/components/record/DomainGlyph"
-import { DOMAIN_PICKED, DOMAIN_PICKED_SIGN } from "@/components/record/sentence/domain-ink"
 import { SENTENCE_BUTTON, SENTENCE_MAIN_BUTTON, SentenceBar } from "@/components/record/sentence/SentenceBar"
 import { SentenceHeader } from "@/components/record/sentence/SentenceHeader"
 import type { SentenceWords } from "@/components/record/sentence/useSentenceWords"
@@ -72,7 +71,7 @@ export function DomainList({ heading, rows, withPeople, picked, words, onToggle,
                       onClick={idle ? undefined : () => onToggle(row.id)}
                       className={cn(
                         "flex min-h-15 w-full scroll-mb-24 cursor-pointer items-center gap-4 rounded-2xl px-4 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring aria-disabled:cursor-default aria-disabled:opacity-40",
-                        pressed ? DOMAIN_PICKED : "bg-surface text-foreground",
+                        pressed ? "bg-primary text-primary-foreground" : "bg-card text-foreground",
                       )}
                     >
                       {row.glyph && (
@@ -80,7 +79,7 @@ export function DomainList({ heading, rows, withPeople, picked, words, onToggle,
                           strokes={row.glyph.strokes}
                           viewBox={row.glyph.viewBox}
                           className="size-6 shrink-0"
-                          strokeClassName={pressed ? DOMAIN_PICKED_SIGN : "text-primary"}
+                          strokeClassName={pressed ? "text-primary-foreground" : "text-primary"}
                         />
                       )}
                       <span className="flex min-w-0 flex-col break-words hyphens-auto">

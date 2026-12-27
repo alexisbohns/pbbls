@@ -25,7 +25,7 @@ export function SentenceHeader({ onBack, onClose, children }: SentenceHeaderProp
         type="button"
         onClick={onBack}
         aria-label={t("back")}
-        className={cn(BUTTON, "bg-card text-foreground shadow-md ring-1 ring-foreground/5 hover:bg-muted")}
+        className={cn(BUTTON, "bg-m3-surface-container-lowest text-foreground shadow-md ring-1 ring-foreground/5 hover:bg-muted dark:bg-card dark:hover:bg-muted")}
       >
         <ChevronLeft className="size-[20px]" aria-hidden />
       </button>

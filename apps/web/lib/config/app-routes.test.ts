@@ -10,9 +10,11 @@ describe("routeShell", () => {
     }
   })
 
-  it("puts the tabs, Settings and the guides on the M3 ground, and keeps deeper pages on the colour world", () => {
-    for (const p of [...TAB_ROOTS, "/settings", "/guides/stones"]) expect(routeShell(p).m3, p).toBe(true)
-    for (const p of ["/record", "/carve"]) {
+  it("puts the tabs, their details, recording and Edit pebble on the M3 ground, and keeps the rest on the colour world", () => {
+    for (const p of [...TAB_ROOTS, "/settings", "/guides/stones", "/record", "/record/kept/1", "/record/complete/1", "/pebble/1/edit-pebble"]) {
+      expect(routeShell(p).m3, p).toBe(true)
+    }
+    for (const p of ["/carve", "/recording", "/pebble/1/edit", "/pebble/1/edit-pebble/x", "/onboarding", "/login"]) {
       expect(routeShell(p).m3, p).toBe(false)
     }
   })

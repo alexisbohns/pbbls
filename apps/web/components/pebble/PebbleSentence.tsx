@@ -56,7 +56,7 @@ export function PebbleSentence({
           onKeyDown={(event) => {
             if (event.key === "Escape" && state.list === null) onBack()
           }}
-          className={cn(mainClass(routeShell("/record"), false), "fixed inset-0 z-[60] bg-background outline-none")}
+          className={cn(mainClass(routeShell("/record"), false), "fixed inset-0 z-[60] bg-background font-sans outline-none")}
         >
           <div className={cn(MOMENT_SCREEN, MOMENT_SCREEN_PINNED)}>
             <Sentence

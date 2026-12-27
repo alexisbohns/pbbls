@@ -15,8 +15,9 @@ export function emotionInk(row: EmotionWithPalette): CSSProperties {
 export const EMOTION_WORD = "text-(--p) dark:text-(--s)"
 
 /** Small words: no lighter than what reads on the family's tint (shame's grey is, peace's green just is). */
-export const EMOTION_LABEL = "text-[oklch(from_var(--p)_min(l,0.53)_c_h)] dark:text-(--s)"
+export const EMOTION_LABEL = "text-[oklch(from_var(--p)_min(l,0.52)_c_h)] dark:text-(--s)"
 
-export const EMOTION_CELL = `bg-(--f) ${EMOTION_LABEL}`
+/** The tint is opaque on paper: the see-through one would take the cream. */
+export const EMOTION_CELL = `bg-(--l) dark:bg-(--f) ${EMOTION_LABEL}`
 
 export const EMOTION_CELL_PRESSED = "bg-[oklch(from_var(--p)_min(l,0.53)_c_h)] text-(--l)"
