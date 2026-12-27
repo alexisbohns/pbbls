@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect, useRef, useState } from "react"
 import { Loader2 } from "lucide-react"
 import { Lock } from "@pbbls/icons"
 import { useTranslations } from "next-intl"
@@ -11,6 +12,7 @@ import { momentDisplayName } from "@/lib/data/moment-row"
 import type { BatchPreviews } from "@/lib/hooks/useBatchPhotos"
 import { PBBLS_ICON_SIZE } from "@/lib/icons/pbbls-icon"
 import { batchCounts, type BatchView } from "@/lib/record/batch-run"
+import { focusIfLost } from "@/lib/record/lost-focus"
 import { cn } from "@/lib/utils"
 
 type BatchSummaryProps = {
@@ -32,6 +34,18 @@ export function BatchSummary({ view, previews, leaving, onRetry, onNameOthers, o
   const when = useBatchWhen()
   const { kept, failed, unnamed, unsaved } = batchCounts(view)
   const { retrying } = view
+  const trouble = failed > 0 || unsaved > 0
+
+  // The box goes with the last failure, and Retry's focus with it.
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const hadTrouble = useRef(trouble)
+  useEffect(() => {
+    if (hadTrouble.current && !trouble) focusIfLost(document, headingRef.current)
+    hadTrouble.current = trouble
+  }, [trouble])
+
+  const [retried, setRetried] = useState(false)
+  const retryStatus = retrying ? t("retrying") : trouble ? t("retryFailed") : t("retryDone")
 
   return (
     <>
@@ -49,7 +63,7 @@ export function BatchSummary({ view, previews, leaving, onRetry, onNameOthers, o
 
       <div className="flex flex-col gap-4 pt-3 pb-6">
         <div className="flex flex-col gap-3">
-          <h1 tabIndex={-1} className="font-heading text-3xl font-semibold lining-nums outline-none">
+          <h1 ref={headingRef} tabIndex={-1} className="font-heading text-3xl font-semibold lining-nums outline-none">
             {t("keptTitle", { count: kept })}
           </h1>
           {kept > 0 && (
@@ -99,7 +113,10 @@ export function BatchSummary({ view, previews, leaving, onRetry, onNameOthers, o
           })}
         </ul>
 
-        {(failed > 0 || unsaved > 0) && (
+        <p role="status" className="sr-only">
+          {retried && retryStatus}
+        </p>
+        {trouble && (
           <div
             role="alert"
             className="flex items-center gap-3 rounded-xl bg-m3-error-container p-3.5 font-semibold text-m3-on-error-container"
@@ -112,7 +129,10 @@ export function BatchSummary({ view, previews, leaving, onRetry, onNameOthers, o
               variant="ghost"
               // Not `disabled`: that would drop the focus while it runs.
               aria-disabled={retrying || undefined}
-              onClick={onRetry}
+              onClick={() => {
+                setRetried(true)
+                onRetry()
+              }}
               className="h-11 rounded-full bg-m3-surface-container-lowest px-4 text-[0.9375rem] font-semibold text-m3-error hover:text-m3-error aria-disabled:cursor-default aria-disabled:opacity-60"
             >
               {retrying && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />}

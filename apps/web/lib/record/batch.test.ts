@@ -87,6 +87,7 @@ describe("reading the photos", () => {
       },
       onDates: () => seen.push("dated"),
       onPreview: () => {},
+      idle: async () => {},
       stopped: () => false,
     })
     expect(seen).toEqual(["date p0", "date p1", "date p2", "dated", "preview p0", "preview p1", "preview p2"])
@@ -107,6 +108,7 @@ describe("reading the photos", () => {
       previewOf: async (file) => (broken(file), blob),
       onDates,
       onPreview,
+      idle: async () => {},
       stopped: () => false,
     })
     expect([...onDates.mock.calls[0][0].values()]).toEqual([null, NOW])
@@ -114,12 +116,33 @@ describe("reading the photos", () => {
     vi.restoreAllMocks()
   })
 
+  it("holds the next preview while photos upload", async () => {
+    let resume: () => void = () => {}
+    const previewOf = vi.fn(async () => new Blob())
+    const reading = readPhotos(items(2), {
+      dateOf: async () => null,
+      previewOf,
+      onDates: () => {},
+      onPreview: () => {},
+      idle: () => new Promise((resolve) => (resume = resolve)),
+      stopped: () => false,
+    })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(previewOf).not.toHaveBeenCalled()
+    resume()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(previewOf).toHaveBeenCalledTimes(1)
+    resume()
+    await reading
+    expect(previewOf).toHaveBeenCalledTimes(2)
+  })
+
   it("stops once the page is left", async () => {
     let left = false
     const previewOf = vi.fn(async () => ((left = true), new Blob()))
     const onPreview = vi.fn()
     const list = items(3)
-    await readPhotos(list, { dateOf: async () => null, previewOf, onDates: () => {}, onPreview, stopped: () => left })
+    await readPhotos(list, { dateOf: async () => null, previewOf, onDates: () => {}, onPreview, idle: async () => {}, stopped: () => left })
     expect(previewOf).toHaveBeenCalledTimes(1)
     expect(onPreview).not.toHaveBeenCalled()
   })

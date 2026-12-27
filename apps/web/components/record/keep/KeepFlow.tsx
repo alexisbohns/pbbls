@@ -45,6 +45,7 @@ import { singleFlight } from "@/lib/record/single-flight"
 import { faceNames } from "@/lib/sharing/faces"
 import { saveWords } from "@/lib/sharing/save-words"
 import { cn } from "@/lib/utils"
+import { inAppLinkHref } from "@/lib/utils/in-app-link"
 
 /** Leaving by the browser's Back, which goes wherever it was going. */
 const BACK = Symbol("back")
@@ -219,10 +220,8 @@ function OneMomentFlow({ start, cameBack, onPickSeveral }: OneMomentFlowProps) {
 
   // The faces row links to Connections when there is no one to pick.
   const askBeforeLink = (event: MouseEvent) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return
-    const link = event.target instanceof Element ? event.target.closest("a[href]") : null
-    const href = link?.getAttribute("href")
-    if (!href?.startsWith("/")) return
+    const href = inAppLinkHref(event)
+    if (!href) return
     event.preventDefault()
     leaveFor(href)
   }

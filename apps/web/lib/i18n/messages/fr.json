@@ -1366,6 +1366,9 @@
       "failed": "{count, plural, one {Une photo n’est pas partie.} other {# photos ne sont pas parties.}} {kept, plural, one {L’autre est en sécurité.} other {Les # autres sont en sécurité.}}",
       "allFailed": "Tes photos ne sont pas parties.",
       "unsaved": "{count, plural, one {Ce que tu as écrit sur un moment n’est pas enregistré.} other {Ce que tu as écrit sur # moments n’est pas enregistré.}}",
+      "retrying": "Nouvel essai en cours.",
+      "retryDone": "Tout est enregistré.",
+      "retryFailed": "Tout n’est pas encore passé.",
       "unnamed": "{count, plural, one {Un est encore sans nom. Tu le retrouveras à sa date, sur ton chemin.} other {# sont encore sans nom. Tu les retrouveras à leur date, sur ton chemin.}}",
       "nameOthers": "{count, plural, one {Nommer l’autre} other {Nommer les # autres}}",
       "nameAll": "{count, plural, one {Le nommer} other {Nommer les #}}"

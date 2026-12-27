@@ -25,6 +25,7 @@ import { useWarnBeforeUnload } from "@/lib/hooks/useWarnBeforeUnload"
 import { batchDoneHref } from "@/lib/record/batch"
 import { backFrom } from "@/lib/record/batch-run"
 import { cn } from "@/lib/utils"
+import { inAppLinkHref } from "@/lib/utils/in-app-link"
 import { withTimeout } from "@/lib/utils/with-timeout"
 
 /** One entry for the whole batch: its pages are phases, and Back is always asked. */
@@ -110,6 +111,24 @@ export function BatchFlow({ files, onBack }: BatchFlowProps) {
   useEffect(() => {
     backRef.current = back
   })
+
+  // The sidebar's links are outside this page, and would drop the photos still
+  // to go. A link to this same page leaves nothing.
+  const linkRef = useRef<(event: MouseEvent) => void>(stay)
+  useEffect(() => {
+    linkRef.current = (event) => {
+      const href = inAppLinkHref(event)
+      if (!href || !batch.view().uploading) return
+      if (new URL(href, location.href).pathname === location.pathname) return
+      event.preventDefault()
+      if (!leavingRef.current) leaveFor(href)
+    }
+  })
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => linkRef.current(event)
+    document.addEventListener("click", onClick, true)
+    return () => document.removeEventListener("click", onClick, true)
+  }, [])
 
   // The other page's focused element is gone: its heading takes over, with no
   // keyboard. The board keeps its button while the photos go.

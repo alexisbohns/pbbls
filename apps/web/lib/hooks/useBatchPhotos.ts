@@ -28,6 +28,7 @@ export function useBatchPhotos(batch: Batch): BatchPreviews {
         if (url) urls.push(url)
         setPreviews((current) => ({ ...current, [snapId]: url }))
       },
+      idle: batch.whenIdle,
       stopped: () => stopped,
     })
     return () => {

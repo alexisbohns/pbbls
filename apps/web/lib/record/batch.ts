@@ -75,6 +75,8 @@ type PhotoReader = {
   onDates: (dates: Map<string, Date | null>) => void
   /** Null for a file that cannot be drawn. */
   onPreview: (snapId: string, preview: Blob | null) => void
+  /** Resolves when no photo uploads: an upload decodes its photo too. */
+  idle: () => Promise<void>
   stopped: () => boolean
 }
 
@@ -99,6 +101,8 @@ export async function readPhotos(items: readonly BatchItem[], reader: PhotoReade
   }
   reader.onDates(dates)
   for (const { snapId, file } of items) {
+    await reader.idle()
+    if (reader.stopped()) return
     const preview = await read("preview", () => reader.previewOf(file))
     if (reader.stopped()) return
     reader.onPreview(snapId, preview)

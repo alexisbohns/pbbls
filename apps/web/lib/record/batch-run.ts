@@ -1,4 +1,5 @@
 import { momentDisplayName } from "@/lib/data/moment-row"
+import { withTimeout } from "@/lib/utils/with-timeout"
 import { dateBatch, keepBatch, startBatch, takeBatch, type BatchItem } from "./batch"
 import { createPhotoKeeper } from "./batch-keeper"
 import type { KeepDeps } from "./keep-photo"
@@ -152,9 +153,17 @@ export function createBatch(files: readonly File[], now: Date) {
     if (!view.savingTexts) void reload()
   }
 
+  /** What the photo on screen had when it came: Skip goes back to it. */
+  let before = NO_TEXT
+
+  const showPhoto = (snapIds: readonly string[], at: number) => {
+    before = textOf(snapIds[at])
+    show({ phase: "naming", naming: { snapIds, at }, draft: before })
+  }
+
   const nameThese = (items: readonly BatchItem[]) => {
     if (items.length === 0) return sumUp()
-    show({ phase: "naming", naming: { snapIds: items.map((item) => item.snapId), at: 0 }, draft: textOf(items[0].snapId) })
+    showPhoto(items.map((item) => item.snapId), 0)
   }
 
   const textOf = (snapId: string) => view.texts[snapId] ?? NO_TEXT
@@ -163,6 +172,8 @@ export function createBatch(files: readonly File[], now: Date) {
 
   const queues = new Map<string, SaveQueue<KeptFieldsDraft>>()
   let saving = 0
+  /** A text failed after the page was left: said once, however many. */
+  let lost = false
 
   const queueOf = ({ snapId, momentId, happenedAt }: BatchItem & { momentId: string }) => {
     const known = queues.get(snapId)
@@ -170,8 +181,10 @@ export function createBatch(files: readonly File[], now: Date) {
     const save = keptFieldsSaver(
       { id: momentId, snaps: [snapId], name: null, description: null, happened_at: happenedAt },
       async (payload) => {
-        await deps().saveMoment(payload)
-        stale = true
+        const sending = deps().saveMoment(payload).then(() => {
+          stale = true
+        })
+        await withTimeout(sending, UPLOAD_TIMEOUT_MS, "save_moment")
       },
     )
     const queue = createSaveQueue<KeptFieldsDraft>(async (draft) => {
@@ -195,7 +208,11 @@ export function createBatch(files: readonly File[], now: Date) {
     saving--
     const others = view.unsaved.filter((id) => id !== snapId)
     show({ unsaved: saved ? others : [...others, snapId], savingTexts: saving > 0 })
-    if (!saved && gone) deps().onTextsLost()
+    if (!saved && gone) lost = true
+    if (saving === 0 && lost) {
+      lost = false
+      deps().onTextsLost()
+    }
     if (saving === 0 && !view.retrying && (gone || view.phase === "summary")) void reload()
   }
 
@@ -217,7 +234,7 @@ export function createBatch(files: readonly File[], now: Date) {
     if (!view.naming) return
     const { snapIds, at } = view.naming
     if (at + 1 >= snapIds.length) return sumUp()
-    show({ naming: { snapIds, at: at + 1 }, draft: textOf(snapIds[at + 1]) })
+    showPhoto(snapIds, at + 1)
   }
 
   return {
@@ -261,8 +278,14 @@ export function createBatch(files: readonly File[], now: Date) {
       validate()
       advance()
     },
-    /** Leaves the photo as it was, whatever was typed. */
-    skip: advance,
+    /** Leaves the photo as it was, whatever was typed, even if the page was hidden meanwhile. */
+    skip: () => {
+      show({ draft: before })
+      validate()
+      advance()
+    },
+    /** The page is hidden, and may not come back: the text is saved, and stays on screen. */
+    saveDraft: validate,
     finishLater: () => {
       if (!view.naming) return
       validate()
@@ -284,13 +307,32 @@ export function createBatch(files: readonly File[], now: Date) {
       })
     },
 
+    /** Resolves when no photo uploads. */
+    whenIdle: (): Promise<void> =>
+      new Promise((resolve) => {
+        const check = () => {
+          if (view.uploading) return
+          listeners.delete(check)
+          resolve()
+        }
+        listeners.add(check)
+        check()
+      }),
+
     /**
-     * Starts nothing more; what is under way finishes on its own. Resolves once
+     * Saves the text on screen, and those that failed before a summary could
+     * say so. Starts nothing more; what is under way finishes on its own. Resolves once
      * the store has read what was kept so far.
      */
     leave: (): Promise<void> => {
+      const first = !gone
       gone = true
       keeper.leave()
+      if (view.naming) {
+        const failed = view.unsaved
+        validate()
+        if (first) failed.forEach((snapId) => void flush(snapId))
+      }
       return reload()
     },
   }

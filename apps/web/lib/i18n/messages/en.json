@@ -1366,6 +1366,9 @@
       "failed": "{count, plural, one {One photo didn’t go through.} other {# photos didn’t go through.}} {kept, plural, one {The other one is safe.} other {The other # are safe.}}",
       "allFailed": "Your photos didn’t go through.",
       "unsaved": "{count, plural, one {What you wrote on one moment isn’t saved.} other {What you wrote on # moments isn’t saved.}}",
+      "retrying": "Trying again.",
+      "retryDone": "Everything is saved.",
+      "retryFailed": "Some of it still didn’t go through.",
       "unnamed": "{count, plural, one {One still has no name. You’ll find it at its date, on your path.} other {# still have no name. You’ll find them at their dates, on your path.}}",
       "nameOthers": "{count, plural, one {Name the other one} other {Name the other #}}",
       "nameAll": "{count, plural, one {Name it} other {Name all #}}"

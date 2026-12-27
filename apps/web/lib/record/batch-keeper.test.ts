@@ -76,8 +76,26 @@ describe("keeping one photo of a batch", () => {
     online = true
     await expect(keeper.keep(item)).resolves.toBe("m1")
     expect(moments.size).toBe(1)
-    // The photo was there already.
+    // The photo was there already, and nothing was written over the moment.
     expect(deps.uploadSnap).toHaveBeenCalledTimes(1)
+    expect(deps.saveMoment.mock.calls.every(([payload]) => payload.id === undefined)).toBe(true)
+  })
+
+  it("writes nothing more when a save given up on is refused after Retry kept the photo", async () => {
+    let refuseFirst: () => void = () => {}
+    const saveMoment = vi
+      .fn<KeepDeps["saveMoment"]>(async () => "m1")
+      .mockImplementationOnce(() => new Promise((_, reject) => (refuseFirst = () => reject(refused("23505")))))
+    const { deps, item, keeper } = setUp({ saveMoment })
+    const first = keeper.keep(item).catch(() => {})
+    await vi.advanceTimersByTimeAsync(MS)
+    await first
+    await expect(keeper.keep(item)).resolves.toBe("m1")
+    // The photo has a name by now: an empty one must not land over it.
+    deps.findMomentBySnap.mockResolvedValue("m1")
+    refuseFirst()
+    await vi.runAllTimersAsync()
+    expect(saveMoment).toHaveBeenCalledTimes(2)
   })
 
   it("gives up on a stalled upload, and on a stalled save", async () => {
@@ -129,6 +147,51 @@ describe("the files of a photo that was not kept", () => {
       await vi.runAllTimersAsync()
       expect(deps.removeSnapFiles).toHaveBeenCalledTimes(kept ? 0 : 1)
     }
+  })
+
+  it("stay when a save given up on lands after leaving", async () => {
+    let land: () => void = () => {}
+    const { deps, item, keeper } = setUp({ saveMoment: vi.fn(() => new Promise<string>((resolve) => (land = () => resolve("m1")))) })
+    const going = keeper.keep(item).catch(() => {})
+    await vi.advanceTimersByTimeAsync(MS)
+    await going
+    keeper.leave()
+    await vi.runAllTimersAsync()
+    land()
+    await vi.runAllTimersAsync()
+    expect(deps.removeSnapFiles).not.toHaveBeenCalled()
+  })
+
+  it("stay too when that photo's first upload was given up on, and landed", async () => {
+    const lands: ((snap: PebbleSnap) => void)[] = []
+    const { deps, item, keeper } = setUp({
+      uploadSnap: vi.fn(() => new Promise<PebbleSnap>((resolve) => lands.push(resolve))),
+      saveMoment: vi.fn(() => new Promise<string>(() => {})),
+    })
+    const first = keeper.keep(item).catch(() => {})
+    await vi.advanceTimersByTimeAsync(MS)
+    await first
+    lands[0](snapOf(item.snapId))
+    const second = keeper.keep(item).catch(() => {})
+    lands[1](snapOf(item.snapId))
+    await vi.advanceTimersByTimeAsync(MS)
+    await second
+    keeper.leave()
+    await vi.runAllTimersAsync()
+    expect(deps.removeSnapFiles).not.toHaveBeenCalled()
+  })
+
+  it("go when that save has been refused since, and no moment has them", async () => {
+    let refuse: () => void = () => {}
+    const { deps, item, keeper } = setUp({ saveMoment: vi.fn(() => new Promise<string>((_, reject) => (refuse = () => reject(refused())))) })
+    const going = keeper.keep(item).catch(() => {})
+    await vi.advanceTimersByTimeAsync(MS)
+    await going
+    refuse()
+    await vi.advanceTimersByTimeAsync(0)
+    keeper.leave()
+    await vi.runAllTimersAsync()
+    expect(deps.removeSnapFiles).toHaveBeenCalledExactlyOnceWith([`u/${item.snapId}`])
   })
 
   it("go when the upload lands after both its time and the person", async () => {

@@ -250,6 +250,98 @@ describe("Retry on the summary", () => {
   })
 })
 
+describe("a text on screen when the page goes", () => {
+  it("is saved when the page is left while naming", async () => {
+    const { batch, edits, deps, settle, kept } = setUp()
+    await kept()
+    batch.edit({ name: "Le canal" })
+    void batch.leave()
+    void batch.leave()
+    await settle()
+    expect(edits).toEqual([{ id: "m1", name: "Le canal" }])
+    expect(deps.onTextsLost).not.toHaveBeenCalled()
+    expect(deps.reload).toHaveBeenCalledTimes(2)
+  })
+
+  it("is saved while the page is hidden, without moving on, and only once", async () => {
+    const { batch, edits, settle, kept } = setUp()
+    await kept()
+    batch.edit({ name: "Le canal" })
+    batch.saveDraft()
+    batch.saveDraft()
+    await settle()
+    expect(batch.view()).toMatchObject({ phase: "naming", naming: { at: 0 }, draft: { name: "Le canal" } })
+    batch.next()
+    await settle()
+    expect(edits).toEqual([{ id: "m1", name: "Le canal" }])
+  })
+
+  it("is taken back by Skip", async () => {
+    const { batch, edits, settle, kept } = setUp()
+    await kept()
+    batch.edit({ name: "Le canal" })
+    batch.saveDraft()
+    batch.skip()
+    await settle()
+    expect(edits).toEqual([{ id: "m1", name: "Le canal" }, { id: "m1", name: "" }])
+    expect(batch.view().naming?.at).toBe(1)
+    expect(batchCounts(batch.view()).unnamed).toBe(3)
+  })
+
+  it("goes with an earlier one that failed and that no page has told", async () => {
+    const { batch, world, edits, deps, settle, kept } = setUp()
+    await kept()
+    world.textsFail = true
+    batch.edit({ name: "Un" })
+    batch.next()
+    await settle()
+    batch.edit({ name: "Deux" })
+    void batch.leave()
+    await settle()
+    expect(edits.map((edit) => edit.name)).toEqual(["Un", "Deux", "Un"])
+    expect(deps.onTextsLost).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("a text save that stalls", () => {
+  it("is unsaved after a minute, and Retry sends it again even if it landed since", async () => {
+    const { batch, deps, settle, kept } = setUp()
+    await kept()
+    let land: () => void = () => {}
+    deps.saveMoment.mockImplementationOnce(() => new Promise((resolve) => (land = () => resolve("m1"))))
+    batch.edit({ name: "Un" })
+    batch.finishLater()
+    await vi.advanceTimersByTimeAsync(59_000)
+    expect(batch.view()).toMatchObject({ savingTexts: true, unsaved: [] })
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(batch.view().savingTexts).toBe(false)
+    expect(batchCounts(batch.view())).toMatchObject({ unsaved: 1, unnamed: 2 })
+    land()
+    await settle()
+    deps.saveMoment.mockClear()
+    batch.retry()
+    await settle()
+    expect(deps.saveMoment.mock.calls).toEqual([[{ id: "m1", name: "Un" }]])
+    expect(batchCounts(batch.view()).unsaved).toBe(0)
+  })
+})
+
+describe("previews and uploads", () => {
+  it("lets previews go on only while no photo uploads", async () => {
+    const { batch, settle } = setUp()
+    const idle = vi.fn()
+    void batch.whenIdle().then(idle)
+    await settle()
+    expect(idle).toHaveBeenCalledTimes(1)
+    batch.dated(new Map())
+    batch.keepAll()
+    void batch.whenIdle().then(() => idle(batch.view().uploading))
+    await vi.advanceTimersByTimeAsync(0)
+    await settle()
+    expect(idle.mock.calls[1]).toEqual([false])
+  })
+})
+
 describe("leaving", () => {
   it("starts no other photo, lets those under way finish, and reads the store again", async () => {
     const { batch, world, deps, settle } = setUp(6)

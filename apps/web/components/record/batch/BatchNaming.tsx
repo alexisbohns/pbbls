@@ -61,6 +61,13 @@ export function BatchNaming({ item, at, count, preview, draft, onEdit, onNext, o
     if (bodyRef.current) bodyRef.current.scrollTop = 0
   }, [at])
 
+  /** A key held down would run through the photos, by the field or by a button. */
+  const ignoreHeldEnter = (event: KeyboardEvent) => {
+    if (event.key !== "Enter" || !event.repeat || event.target instanceof HTMLTextAreaElement) return
+    event.preventDefault()
+    event.stopPropagation()
+  }
+
   const nextOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
     // Enter that confirms an IME composition is not a press; Safari reports it as keyCode 229.
     if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return
@@ -81,6 +88,7 @@ export function BatchNaming({ item, at, count, preview, draft, onEdit, onNext, o
 
   return (
     <div
+      onKeyDownCapture={ignoreHeldEnter}
       className="flex min-h-0 flex-1 flex-col min-[375px]:px-1"
       style={{ paddingBottom: inset, "--keyboard": `${inset}px` } as CSSProperties}
     >
