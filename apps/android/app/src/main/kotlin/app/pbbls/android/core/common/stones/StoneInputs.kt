@@ -64,6 +64,10 @@ fun sizeOf(intensity: Int): StoneIntensity =
         else -> StoneIntensity.SMALL
     }
 
+/**
+ * The stone of a pebble. It reads the sign's drawing again at every call, which can be slow on a dense one: call it off
+ * the main thread and keep the result.
+ */
 fun stoneFor(inputs: StoneInputs): EngineStone {
     val polarity = polarityOf(inputs.positiveness)
     val size = sizeOf(inputs.intensity)

@@ -21,6 +21,7 @@ private typealias Polyline = List<Pt>
 /** A stroke as `glyphs.strokes` holds it: path data and the width of the pen. */
 class SignStroke(
     val d: String,
+    /** Not known when it is 0, negative, NaN or above a million: read as 6. */
     val width: Double,
 )
 
@@ -770,7 +771,10 @@ private fun finish(
     dots: Set<Int>,
 ): StoneSign = measure(lines.mapIndexed { i, line -> if (i in dots) disc(line[0]) else line }, lines)
 
-/** The sign of a drawing, or null when there is nothing in it to engrave. Never throws. */
+/**
+ * The sign of a drawing, or null when there is nothing in it to engrave. Never throws. It reads the drawing again at
+ * every call, which can be slow on a dense one: call it off the main thread and keep the result.
+ */
 fun signFrom(strokes: List<SignStroke>): StoneSign? = read(written(strokes))
 
 /**
