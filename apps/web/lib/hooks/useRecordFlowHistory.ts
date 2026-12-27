@@ -59,7 +59,12 @@ export function useRecordFlowHistory<S extends string>(
   /** The step of the entry an unguarded flow opened on. */
   const claimedRef = useRef(0)
   const lockedRef = useRef(locked)
-  const [backGuard] = useState(() => createBackGuard(() => window.history))
+  const [backGuard] = useState(() =>
+    createBackGuard(
+      () => window.history,
+      () => navigator.userActivation?.isActive ?? true,
+    ),
+  )
   const guarded = guard !== undefined
   const hold = guard?.hold ?? false
   const onAsk = guard?.onAsk
@@ -105,6 +110,13 @@ export function useRecordFlowHistory<S extends string>(
     window.addEventListener("popstate", onPopState)
     return () => window.removeEventListener("popstate", onPopState)
   }, [flow, steps, onPopTo, guarded, onAsk, backGuard, onHeldBack])
+
+  // Captured, so that a press is known before what it does.
+  useEffect(() => {
+    if (!guarded) return
+    document.addEventListener("click", backGuard.pressed, true)
+    return () => document.removeEventListener("click", backGuard.pressed, true)
+  }, [guarded, backGuard])
 
   useEffect(() => {
     const index = stepIndexIn(steps, step)
