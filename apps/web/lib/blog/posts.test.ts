@@ -29,8 +29,26 @@ describe("blog posts", () => {
     expect(post && formatPublishedOn(post.publishedOn)).toBe("23 October 2026")
   })
 
-  it("serves what-a-day-is-made-of, newest first, an exhibition with a cover of its own", () => {
-    expect(BLOG_POSTS[0]?.slug).toBe("what-a-day-is-made-of")
+  it("serves one-stone-at-a-time, newest first, every figure a raster in the repo", () => {
+    expect(BLOG_POSTS[0]?.slug).toBe("one-stone-at-a-time")
+    const figures = bodyOf(getBlogPost("one-stone-at-a-time")).filter((block): block is BlogFigure => block.kind === "figure")
+    expect(figures.length).toBe(8)
+    for (const figure of figures) expect(figure.file).toMatch(/\.jpg$/)
+  })
+
+  it("links only to posts that exist", () => {
+    for (const post of BLOG_POSTS) {
+      for (const block of bodyOf(post)) {
+        if (block.kind !== "paragraph" || typeof block.text === "string") continue
+        for (const run of block.text) {
+          if (typeof run === "string" || !("href" in run)) continue
+          expect(BLOG_POSTS.map(({ slug }) => blogPostPath(slug)), run.text).toContain(run.href)
+        }
+      }
+    }
+  })
+
+  it("serves what-a-day-is-made-of, an exhibition with a cover of its own", () => {
     const post = getBlogPost("what-a-day-is-made-of")
     expect(post && formatPublishedOn(post.publishedOn)).toBe("24 December 2026")
     expect(post?.documentTitle).toBe("What a Day Is Made Of")

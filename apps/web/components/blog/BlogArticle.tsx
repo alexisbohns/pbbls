@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import Link from "next/link"
 import { cn } from "@/lib/utils"
 import type { BlogArticlePost, BlogBlock, BlogRichText } from "@/lib/blog/types"
 import { BlogFigure } from "@/components/blog/BlogFigure"
@@ -7,9 +8,11 @@ import styles from "./blog.module.css"
 
 function renderRichText(text: BlogRichText): ReactNode {
   if (typeof text === "string") return text
-  return text.map((run, i) =>
-    typeof run === "string" ? run : <em key={i} className={styles.em}>{run.em}</em>,
-  )
+  return text.map((run, i) => {
+    if (typeof run === "string") return run
+    if ("href" in run) return <Link key={i} className={styles.link} href={run.href}>{run.text}</Link>
+    return <em key={i} className={styles.em}>{run.em}</em>
+  })
 }
 
 function renderBlock(slug: string, block: BlogBlock, index: number): ReactNode {

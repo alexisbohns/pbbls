@@ -3,8 +3,8 @@
  * modules under `lib/blog/posts/`, rendered by `components/blog/`. No CMS.
  */
 
-/** A run of text inside a paragraph: plain, or set in italics. */
-export type BlogInline = string | { em: string }
+/** A run of text inside a paragraph: plain, set in italics, or a link to a page of this site. */
+export type BlogInline = string | { em: string } | { text: string; href: `/${string}` }
 
 /** A paragraph's text. A plain string covers the common case. */
 export type BlogRichText = string | readonly BlogInline[]
