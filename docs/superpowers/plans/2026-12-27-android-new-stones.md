@@ -165,6 +165,7 @@ fun stoneUniforms(stone: EngineStone, layout: StoneLayout): StoneUniforms
 **Files:** create `Basalt.kt`, `MendedBasalt.kt`, `Labradorite.kt`, `HotCrack.kt`, `VeinedPebble.kt` in `layouts/`.
 
 - [ ] The golden test now runs all 66 stones, and checks that the nine matters at the three classes are all seen.
+- [ ] `sign-floor.test.ts` through every material's own layout, its seeds and hot crack's seats included: no sign under `0.32`. Task 3 could only check the placement alone.
 - [ ] Layout caches hold at most 400 placements and go with the studio (Task 6); nothing global.
 - [ ] Commit: `feat(android): lay out the basalts, labradorite, hot crack and veined pebble`.
 
