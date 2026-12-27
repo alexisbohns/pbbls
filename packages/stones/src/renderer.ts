@@ -12,7 +12,7 @@ import { bindTexture, createTexture, linkProgram, setTarget, type Program } from
 import { GEOMETRY_FRAGMENT, PROBE_REACH, PROBES } from "./glsl/bake"
 import { GLYPH_FRAGMENT, VERTEX } from "./glsl/programs"
 import { shaderSources, type ShaderSources } from "./shader-source"
-import { signSegments, type Sign } from "./sign"
+import { SIGN_FIELD_REACH, SIGN_FIELD_SIDE, SIGNS_KEPT, signSegments, type Sign } from "./sign"
 import { layoutOf, signOfSpec, type StoneLayout } from "./stone-layout"
 import type { Intensity, Polarity, StoneConcept, StoneCrop, StoneSpec, StoneView } from "./types"
 import type { BakeWindow } from "./bake-window"
@@ -48,10 +48,6 @@ export interface StoneRendererOptions {
 }
 
 const GRID = 256
-/** Resolution of the distance-to-the-drawing texture. */
-const GLYPH_SIDE = 512
-/** Drawings kept as textures, 1 MB each. */
-const MAX_SIGNS = 12
 /** Three RGBA16F textures. */
 const BYTES_PER_TEXEL = 24
 /** A worker has no `HTMLCanvasElement`: there, stones are drawn from and into these. */
@@ -386,11 +382,11 @@ export class StoneRenderer {
       for (let i = 0; i < count; i++) pairs.set([along[i * 2], along[i * 2 + 1]], i * 4)
       const segmentTexture = createTexture(gl, count, 1, gl.RGBA32F, gl.FLOAT, new Float32Array(segments), gl.NEAREST)
       const alongTexture = createTexture(gl, count, 1, gl.RGBA32F, gl.FLOAT, pairs, gl.NEAREST)
-      const texture = createTexture(gl, GLYPH_SIDE, GLYPH_SIDE, gl.RG16F, gl.HALF_FLOAT, null, gl.LINEAR, gl.RG)
+      const texture = createTexture(gl, SIGN_FIELD_SIDE, SIGN_FIELD_SIDE, gl.RG16F, gl.HALF_FLOAT, null, gl.LINEAR, gl.RG)
       const program = this.program("glyph", GLYPH_FRAGMENT)
       gl.useProgram(program.program)
-      setTarget(gl, this.framebuffer, [texture], GLYPH_SIDE, GLYPH_SIDE)
-      setView(gl, program, 1.18, 1.18, 0, 0)
+      setTarget(gl, this.framebuffer, [texture], SIGN_FIELD_SIDE, SIGN_FIELD_SIDE)
+      setView(gl, program, SIGN_FIELD_REACH, SIGN_FIELD_REACH, 0, 0)
       gl.uniform1i(program.uniforms.get("uN") ?? null, count)
       bindTexture(gl, program, "tSeg", segmentTexture, 0)
       bindTexture(gl, program, "tPar", alongTexture, 1)
@@ -400,6 +396,6 @@ export class StoneRenderer {
       gl.deleteTexture(alongTexture)
       return texture
     }
-    return remember(this.glyphTextures, sign.key, MAX_SIGNS, make, (old) => gl.deleteTexture(old))
+    return remember(this.glyphTextures, sign.key, SIGNS_KEPT, make, (old) => gl.deleteTexture(old))
   }
 }

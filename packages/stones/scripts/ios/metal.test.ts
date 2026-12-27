@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto"
 import { describe, expect, it } from "vitest"
 import { CONCEPTS } from "../../src/concepts"
+import { GLYPH_FRAGMENT, VERTEX } from "../../src/glsl/programs"
 import { metalFiles, toMetal } from "./metal"
 import { UNIFORMS } from "./uniform-table"
 
@@ -52,5 +54,22 @@ describe("the iphone's shaders", () => {
     const shared = files.get("StoneVertex.metal") ?? ""
     for (const name of ["stone_vertex", "stone_glyph", "stone_reduce"]) expect(shared).toContain(` ${name}(`)
     expect([...files.keys()]).toHaveLength(Object.keys(CONCEPTS).length + 3)
+  })
+
+  it("refuses a preprocessor conditional it has not settled", () => {
+    for (const line of ["#if 1", "  #ifndef BAKE", "#elif 0", "#else", "\t#endif"]) {
+      expect(() => toMetal(`void main(){}\n${line}\n`, "x", "light"), line).toThrow(/conditional/)
+    }
+  })
+
+  it("refuses gl_FragCoord in a light pass, where Metal's rows run the other way", () => {
+    expect(() => toMetal("void main(){float a=gl_FragCoord.x;}", "x", "light")).toThrow(/gl_FragCoord/)
+  })
+
+  // `stone_vertex` and `stone_glyph` in `metal-runtime.ts` are these two, written again
+  // by hand. When this fails, carry the change over to the Metal, then take the new digest.
+  it("notices a change of the GLSL whose Metal is written by hand", () => {
+    const digest = createHash("sha256").update(VERTEX).update(GLYPH_FRAGMENT).digest("hex").slice(0, 16)
+    expect(digest).toBe("ee70afd27f57d81b")
   })
 })

@@ -18,7 +18,7 @@ declare const stonesField: typeof Entry.stonesField
 declare const stonesSign: typeof Entry.stonesSign
 declare const stonesOutline: typeof Entry.stonesOutline
 
-const PASSES = ["matter", "right", "left", "up", "down", "geometry", "light"] as const
+const PASSES = ["sign", "matter", "right", "left", "up", "down", "geometry", "light"] as const
 
 stonesOpen(new Uint8Array(readFile("fields.bin", "binary")).buffer)
 
@@ -37,7 +37,7 @@ const times = GOLDEN_INPUTS.map(({ sign, night, ...inputs }, i) => {
   const handed = Date.now() - start
 
   const want = golden.stones[i].expect
-  const view = new DataView(passes[0])
+  const view = new DataView(passes[1])
   const numbers: Array<[string, number[]]> = [["uSeed", [want.uSeed]], ["uGs", [want.uGs]], ["uGbox", want.uGbox], ["uData", want.data.flat()]]
   for (const [name, values] of numbers) {
     values.forEach((value, k) => {
@@ -47,7 +47,7 @@ const times = GOLDEN_INPUTS.map(({ sign, night, ...inputs }, i) => {
   }
   if (plan.material !== want.material) wrong.push(`stone ${i}: ${want.material} became ${plan.material}`)
   if (passes.some((bytes) => bytes.byteLength !== 2240)) wrong.push(`stone ${i}: a pass of the wrong length`)
-  return { planned, handed, what: `${plan.material} ${sign}` }
+  return { planned, handed, what: `stone ${i} (${plan.material} ${sign})` }
 }).sort((a, b) => b.planned - a.planned)
 
 const mean = (of: "planned" | "handed") => (times.reduce((sum, time) => sum + time[of], 0) / times.length).toFixed(0)

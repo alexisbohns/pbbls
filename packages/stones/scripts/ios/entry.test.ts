@@ -34,6 +34,8 @@ function read(bytes: ArrayBuffer, name: string): number[] {
 /** The members of a pass that differ from what the web gave its program. */
 function unlike(bytes: ArrayBuffer, web: RecordedPass): string[] {
   return [...web.uniforms].flatMap(([name, values]) => {
+    // Swift passes the number of segments beside the struct.
+    if (name === "uN") return []
     const found = read(bytes, name)
     const integer = UNIFORMS.find((u) => u.name === name)?.type === "int"
     const same = found.every((value, i) => value === (integer ? (values[i] ?? 0) : Math.fround(values[i] ?? 0)))
@@ -42,7 +44,7 @@ function unlike(bytes: ArrayBuffer, web: RecordedPass): string[] {
 }
 
 /** The web's passes, under the names the phone asks for them. */
-function byName(passes: RecordedPass[]): Record<PassName, RecordedPass> {
+function byName(passes: RecordedPass[]): Record<Exclude<PassName, "sign">, RecordedPass> {
   const [matter, right, left, up, down, geometry, light] = passes.filter((pass) => pass.program !== "glyph")
   return { matter, right, left, up, down, geometry, light }
 }
@@ -71,13 +73,14 @@ describe("the phone's layout script", () => {
       for (const [name, values] of Object.entries(numbers)) {
         const found = read(bytes, name)
         // A float holds a seed of 700 to four decimals only.
-        values.forEach((value, k) => expect(Math.abs(found[k] - Math.fround(value)), `stone ${i} ${name}[${k}]`).toBeLessThanOrEqual(1e-5))
+        values.forEach((value, k) => expect(Math.abs(found[k] - Math.fround(value)), `stone ${i} ${name}[${k}]`).toBeLessThanOrEqual(golden.tolerance))
         expect(found.slice(values.length).every((value) => value === 0)).toBe(true)
       }
     }
   })
 
   it("packs for every pass what the web's renderer sets", () => {
+    const captured = new Set<string>()
     for (const [i, input] of GOLDEN_INPUTS.entries()) {
       const density = i % 3 === 0 ? 2 : 3
       const { material, spec, view } = stoneFor(inputsOf(input))
@@ -95,8 +98,27 @@ describe("the phone's layout script", () => {
       expect(plan.leanOffset).toBe(offsetOf("uTilt"))
       for (const [name, pass] of Object.entries(passes) as [PassName, RecordedPass][]) {
         expect(unlike(stonesPass(name), pass), `stone ${i} ${name}`).toEqual([])
+        pass.set.forEach((uniform) => captured.add(uniform))
+      }
+
+      // The web measures a drawing only when there is one.
+      const drawn = web.passes.find((pass) => pass.program === "glyph")
+      expect(drawn !== undefined).toBe(plan.sign !== null)
+      if (drawn) {
+        expect(unlike(stonesPass("sign"), drawn), `stone ${i} sign`).toEqual([])
+        expect([drawn.width, drawn.height]).toEqual([plan.signSide, plan.signSide])
+        expect(drawn.uniforms.get("uN")).toEqual([stonesSign(plan.sign!).byteLength / 32])
+        drawn.set.forEach((uniform) => captured.add(uniform))
       }
     }
+    // Or the comparison above would hold for want of anything to compare.
+    const never = [
+      // Zero by design: it only hides a constant from the shader compiler.
+      "uFrom",
+      // None of the nine matters is a cut gem, and the web sends no empty list. `uPlaneN` says 0.
+      "uPlanes",
+    ]
+    expect(UNIFORMS.map(({ name }) => name).filter((name) => !captured.has(name))).toEqual(never)
   }, 60_000)
 
   it("gives the fields and the drawing as textures and a buffer want them", () => {

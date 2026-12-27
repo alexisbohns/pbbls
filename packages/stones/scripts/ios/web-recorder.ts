@@ -16,6 +16,8 @@ export interface RecordedPass extends Size {
   program: string
   /** Every uniform the program declares, samplers apart. One never set is zero, as in GL. */
   uniforms: Map<string, number[]>
+  /** Those the renderer did set. */
+  set: Set<string>
 }
 
 interface FakeProgram {
@@ -71,7 +73,7 @@ function fakeContext(passes: RecordedPass[]) {
       const program = source.includes("uProbe") ? "bake" : source.includes("tSeg") ? "glyph" : source.includes("tRight") ? "geometry" : "light"
       const samplers = new Set([...current.sources.join().matchAll(/uniform\s+sampler2D\s+([^;]+);/g)].flatMap(([, list]) => list.split(",").map((name) => name.trim())))
       const uniforms = new Map(current.names.filter((name) => !samplers.has(name)).map((name) => [name, [...(current?.values.get(name) ?? [0])]]))
-      passes.push({ program, ...size, uniforms })
+      passes.push({ program, ...size, uniforms, set: new Set(current.values.keys()) })
     },
   }
   // Constants answer their own name, every other call does nothing.

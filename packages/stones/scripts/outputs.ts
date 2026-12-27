@@ -6,11 +6,12 @@
  *   npm run check --workspace=@pbbls/stones       fails when one is stale (CI)
  */
 import { createHash } from "node:crypto"
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { layoutScript } from "./ios/bundle"
 import { metalFiles } from "./ios/metal"
+import { WRITTEN } from "./ios/metal-runtime"
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url))
 const REPO = join(PACKAGE, "../..")
@@ -61,9 +62,15 @@ const read = (path: string): Buffer | null => {
 
 const stale = outputs.filter(([path, make]) => !read(join(REPO, path))?.equals(make()))
 
+/** Shader files written by an earlier generate that nothing writes any more: the app would still compile them. */
+const leftover = readdirSync(join(REPO, IOS_SHADERS))
+  .map((name) => `${IOS_SHADERS}/${name}`)
+  .filter((path) => !outputs.some(([made]) => made === path) && read(join(REPO, path))?.toString().startsWith(WRITTEN))
+
 if (process.argv.includes("--check")) {
   for (const [path] of stale) console.error(`stale: ${path}`)
-  if (stale.length) {
+  for (const path of leftover) console.error(`no longer generated: ${path}`)
+  if (stale.length || leftover.length) {
     console.error("Run: npm run generate --workspace=@pbbls/stones")
     process.exit(1)
   }
@@ -73,5 +80,9 @@ if (process.argv.includes("--check")) {
     mkdirSync(dirname(join(REPO, path)), { recursive: true })
     writeFileSync(join(REPO, path), make())
     console.log(`wrote ${path}`)
+  }
+  for (const path of leftover) {
+    rmSync(join(REPO, path))
+    console.log(`removed ${path}`)
   }
 }

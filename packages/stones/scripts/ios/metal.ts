@@ -48,6 +48,9 @@ function preprocess(source: string): Source {
     .replace(/#ifdef (\w+)\n([\s\S]*?)(?:#else\n([\s\S]*?))?#endif/g, (_, flag: string, yes: string, no?: string) => (on.has(flag) ? yes : (no ?? "")))
     // The vertex's output and the two targets: the Metal struct holds them.
     .replace(/^in vec2 vP;.*$/m, "")
+  // Only the plain `#ifdef` blocks above are settled. Any other would reach Metal undecided.
+  const left = /^[ \t]*#[ \t]*(if|ifdef|ifndef|elif|else|endif)\b.*$/m.exec(code)
+  if (left) throw new Error(`stones: a preprocessor conditional is not settled: ${left[0].trim()}`)
   const defines: string[] = []
   code = code.replace(/^\s*#define[^\n]*$/gm, (line) => {
     defines.push(line.trim())
@@ -157,6 +160,8 @@ ${undefine.join("\n")}
 /** One GLSL fragment shader as the Metal function `<material>_<pass>`. Only `bake` writes two targets. */
 export function toMetal(source: string, material: string, pass: string): string {
   const glsl = preprocess(source)
+  // A picture is drawn with row 0 at the top: there, Metal's position is not gl_FragCoord.
+  if (pass === "light" && /\bgl_FragCoord\b/.test(glsl.code + glsl.defines.join())) throw new Error(`stones: ${material}.light reads gl_FragCoord`)
   const shape = pass === "light" ? "SAMPLE" : "NEAREST"
   let code = references(dropUniforms(glsl.code, `${material}.${pass}`))
   // The engine's one vector comparison; the Metal compiler catches any new one.
