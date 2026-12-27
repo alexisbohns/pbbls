@@ -11,6 +11,7 @@ import {
   emotionSections,
   otherDomains,
   searchEmotions,
+  shownCells,
   tenDomains,
   tenEmotions,
 } from "./sentence-choices"
@@ -106,6 +107,32 @@ describe("cellsWith", () => {
   })
 })
 
+describe("shownCells", () => {
+  const ten = "a b c d e f g h i j".split(" ")
+  const cellsOf = (shown: { cells: readonly string[] }) => shown.cells.join(" ")
+
+  it("starts from the ten, with the picks a draft brings", () => {
+    expect(cellsOf(shownCells(null, ten, []))).toBe("a b c d e f g h i j")
+    expect(cellsOf(shownCells(null, ten, ["x"]))).toBe("a b c d e f g h i x")
+  })
+
+  it("keeps every cell in place when a pick from the list is cleared", () => {
+    const shown = shownCells(null, ten, ["x"])
+    expect(shownCells(shown, ten, [])).toBe(shown)
+  })
+
+  it("does not move a pick from the list when another cell is tapped", () => {
+    const two = shownCells(shownCells(null, ten, ["x"]), ten, ["x", "y"])
+    expect(cellsOf(two)).toBe("a b c d e f g h y x")
+    expect(shownCells(two, [...ten], ["y", "a"])).toBe(two)
+  })
+
+  it("starts again only when the ten change", () => {
+    const other = "k l m n o p q r s t".split(" ")
+    expect(cellsOf(shownCells(shownCells(null, ten, ["x"]), other, ["x"]))).toBe("k l m n o p q r s x")
+  })
+})
+
 const row = (slug: string, category_slug: string, name = slug) => ({ slug, category_slug, category_name: category_slug, name })
 const nameOf = (r: { name: string }) => r.name
 
@@ -167,8 +194,8 @@ describe("the sentence's forms", () => {
     })
     const e = en.record.sentence
     expect({ stem: e.stem, stemOpen: e.stemOpen, hint: e.hint, duration: e.duration, polarity: e.polarity, group: e.group }).toEqual({
-      stem: { duration: "This moment marked", polarity: "It was", emotion: "I felt", domain: "It’s about" },
-      stemOpen: { emotion: "I felt…", domain: "It’s about…" },
+      stem: { duration: "This moment marked", polarity: "It was", emotion: "I felt", domain: "It's about" },
+      stemOpen: { emotion: "I felt…", domain: "It's about…" },
       hint: "up to three",
       duration: { "1": "my day", "2": "my week", "3": "my month" },
       polarity: { "-1": "negative", "0": "neutral", "1": "positive" },

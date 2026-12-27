@@ -45,10 +45,9 @@ export type SentenceDraft = {
 }
 
 /**
- * What the Complete flow holds (Part 2 re-exports it from
- * `lib/record/complete.ts`). `domainIds` and `collectionIds` are arrays only so
- * Edit pebble can carry an untouched legacy multi-set back; Complete holds at
- * most one of each. `valenceConfirmed` is set by a valence pick or Continue.
+ * What Edit pebble and the drafts of the flow before the sentence hold.
+ * `domainIds` and `collectionIds` are arrays only so Edit pebble can carry an
+ * untouched legacy multi-set back. `valenceConfirmed` is set by a valence pick.
  * People are not part of a pebble (#1871): `pendingSoulIds` are those an older
  * draft still holds, saved on the moment by `set_moment_souls`, never here.
  */

@@ -12,7 +12,7 @@
 // one place — the same posture iOS's `WobbleFlags` takes. Turning it off is
 // this line; deleting the experiment is removing `lib/wobble/` and reverting
 // the flag-gated call sites (`StoneGlyph`, `StrokeRenderer`,
-// `PebbleOutlineBackdrop`, `lib/valence/stone-art`).
+// `PebbleOutlineBackdrop`).
 //
 // A build-time constant, so the value is identical on the server and the client
 // (no hydration mismatch) and dead branches fold away.

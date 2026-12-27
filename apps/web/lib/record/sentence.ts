@@ -12,7 +12,11 @@ import { nextIn, previousIn } from "./steps"
  */
 export type { SentenceDraft }
 
-export const SENTENCE_STEPS = ["duration", "polarity", "emotion", "domain", "success"] as const
+export const SENTENCE_QUESTIONS = ["duration", "polarity", "emotion", "domain"] as const
+
+export type SentenceQuestion = (typeof SENTENCE_QUESTIONS)[number]
+
+export const SENTENCE_STEPS = [...SENTENCE_QUESTIONS, "success"] as const
 
 export type SentenceStep = (typeof SENTENCE_STEPS)[number]
 
@@ -33,7 +37,8 @@ export type SentenceAction =
   | { type: "hydrate"; draft: SentenceDraft }
   | { type: "completed" }
 
-const MAX_DOMAINS = 3
+/** At three, a fourth does nothing (F19). */
+export const MAX_DOMAINS = 3
 
 /** Nothing answered: the pale "1" and "neutral" on screen are not stored (F17). */
 export function emptySentence(): SentenceDraft {
@@ -85,10 +90,13 @@ export function sentenceReducer(state: SentenceState, action: SentenceAction): S
   const { draft } = state
 
   switch (action.type) {
+    // Of their own question only: a double tap must not answer the next one.
     case "pickDuration":
+      if (state.step !== "duration") return state
       return forward(state, { ...draft, intensity: action.value })
 
     case "pickPolarity":
+      if (state.step !== "polarity") return state
       return forward(state, { ...draft, positiveness: action.value })
 
     case "toggleEmotion":
@@ -132,6 +140,7 @@ export function sentenceReducer(state: SentenceState, action: SentenceAction): S
 
     // The moment holds them now: nothing left for the draft to keep.
     case "peopleSaved":
+      if (draft.pendingSoulIds.length === 0) return state
       return { ...state, draft: { ...draft, pendingSoulIds: [] } }
 
     case "hydrate":

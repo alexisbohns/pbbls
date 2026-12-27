@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { withTimeout } from "@/lib/utils/with-timeout"
 import type { MarkStroke } from "@/lib/types"
@@ -60,7 +60,8 @@ function loadOnce(): Promise<DomainRow[]> {
   if (inflight) return inflight
   inflight = fetchDomains()
     .then((rows) => {
-      cached = rows
+      // None at all is not an answer: the next load asks again.
+      if (rows.length > 0) cached = rows
       return rows
     })
     .finally(() => {
@@ -71,13 +72,22 @@ function loadOnce(): Promise<DomainRow[]> {
 
 /**
  * Returns all domains (id, slug, name, label, glyph) fetched from
- * `v_domains_with_glyph`, or an empty array until loaded. This is the source
- * of truth for domain id/slug — do not join against a hand-maintained slug
- * list, since it can drift from the DB (see issue behind this hook).
+ * `v_domains_with_glyph`, or an empty array until loaded or when `failed`. This
+ * is the source of truth for domain id/slug — do not join against a
+ * hand-maintained slug list, since it can drift from the DB (see issue behind
+ * this hook).
  */
-export function useDomains(): { rows: DomainRow[]; loading: boolean } {
+export function useDomains(): {
+  rows: DomainRow[]
+  loading: boolean
+  /** The load failed, or brought nothing. */
+  failed: boolean
+  retry: () => void
+} {
   const [rows, setRows] = useState<DomainRow[]>(() => cached ?? [])
   const [loading, setLoading] = useState<boolean>(() => cached === null)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -85,17 +95,25 @@ export function useDomains(): { rows: DomainRow[]; loading: boolean } {
       .then((next) => {
         if (cancelled) return
         setRows(next)
+        setFailed(next.length === 0)
         setLoading(false)
       })
       .catch((err) => {
         if (cancelled) return
         console.error("[useDomains]", err)
+        setFailed(true)
         setLoading(false)
       })
     return () => {
       cancelled = true
     }
+  }, [attempt])
+
+  const retry = useCallback(() => {
+    setFailed(false)
+    setLoading(true)
+    setAttempt((n) => n + 1)
   }, [])
 
-  return { rows, loading }
+  return { rows, loading, failed, retry }
 }

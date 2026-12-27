@@ -61,6 +61,14 @@ describe("questions 1 and 2", () => {
     expect(run(at("duration", d), { type: "swipeUp" }, { type: "swipeUp" })).toEqual(at("emotion", d))
   })
 
+  it("a second tap of the same gesture answers nothing else", () => {
+    const first = run(initialSentenceState(), { type: "pickDuration", value: 3 })
+    expect(run(first, { type: "pickDuration", value: 3 })).toBe(first)
+    const second = run(first, { type: "pickPolarity", value: 1 })
+    expect(run(second, { type: "pickPolarity", value: 1 })).toBe(second)
+    expect(run(at("duration"), { type: "pickPolarity", value: 1 })).toEqual(at("duration"))
+  })
+
   it("changing the duration or the polarity keeps the emotion", () => {
     expect(run(at("duration"), { type: "pickDuration", value: 1 }).draft.emotionId).toBe("e1")
     expect(run(at("polarity"), { type: "pickPolarity", value: -1 }).draft.emotionId).toBe("e1")
@@ -129,6 +137,8 @@ describe("moving back and around", () => {
 
   it("forgets the people once they are saved", () => {
     expect(run(at("emotion", answered({ pendingSoulIds: ["s1"] })), { type: "peopleSaved" })).toEqual(at("emotion"))
+    const nobody = at("emotion")
+    expect(run(nobody, { type: "peopleSaved" })).toBe(nobody)
   })
 
   it("hydrate opens the first question with no answer, or the domains", () => {

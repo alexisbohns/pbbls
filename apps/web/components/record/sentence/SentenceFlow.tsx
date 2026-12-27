@@ -1,72 +1,58 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react"
+import { useCallback, useEffect, useReducer, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import type { Moment } from "@/lib/types"
 import { useAuth } from "@/lib/data/auth-context"
 import { useMoment } from "@/lib/data/useMoment"
 import { useMoments } from "@/lib/data/useMoments"
-import { useSharingChoice } from "@/lib/data/useSharingChoice"
 import { useSouls } from "@/lib/data/useSouls"
 import { useCollections } from "@/lib/data/useCollections"
 import { mergePeople } from "@/lib/data/moment-people"
-import { completeDraftOf, completePebblePayload, sentenceDraftOf } from "@/lib/data/moment-payloads"
-import { momentErrorKey, shareFailureOf } from "@/lib/data/moment-write-error"
+import { completePebblePayload, type CompletePebblePayload } from "@/lib/data/moment-payloads"
+import { momentDisplayName } from "@/lib/data/moment-row"
+import { momentErrorKey } from "@/lib/data/moment-write-error"
 import { useCompleteAutosave } from "@/lib/hooks/useCompleteAutosave"
 import { useRecordFlowHistory } from "@/lib/hooks/useRecordFlowHistory"
 import { draftFromSnapshot, type CompleteDraftSnapshot } from "@/lib/record/complete-draft-store"
-import {
-  completeFlowReducer,
-  initialCompleteState,
-  isDraftComplete,
-  optionalButtonIsSkip,
-  quietSuccess,
-} from "@/lib/record/complete"
 import { closeSentence, type KeptFrom } from "@/lib/record/kept"
 import { createPendingPeopleSaver } from "@/lib/record/pending-people"
+import { initialSentenceState, SENTENCE_STEPS, sentenceReducer, type SentenceStep } from "@/lib/record/sentence"
 import { sentenceDoor } from "@/lib/record/sentence-door"
-import { COMPLETE_COUNTED_STEPS, COMPLETE_STEPS, type CompleteStep } from "@/lib/record/steps"
-import { prewarmValenceArt } from "@/lib/valence/stone-art"
 import { PebbleNotFound } from "@/components/pebble/PebbleNotFound"
-import { RecordFlowChrome } from "@/components/record/flow/RecordFlowChrome"
-import {
-  RecordStepScaffold,
-  type RecordStepAction,
-} from "@/components/record/flow/RecordStepScaffold"
-import { SharingFailedDialog } from "@/components/sharing/SharingFailedDialog"
-import { CompleteStepContent } from "./CompleteStepContent"
-import { CompleteSuccessStep } from "./CompleteSuccessStep"
-import { useCompleteStepCopy } from "./complete-step-copy"
+import { CompleteSuccessStep } from "@/components/record/complete/CompleteSuccessStep"
+import { MOMENT_SCREEN, MOMENT_SCREEN_PINNED } from "@/components/record/keep/MomentScreen"
+import { Sentence } from "@/components/record/sentence/Sentence"
+import { cn } from "@/lib/utils"
 
-type CompleteFlowProps = {
+type SentenceFlowProps = {
   /** The moment to complete, lowercased. */
   momentId: string
   /** Set when opened from the kept page: ✕ then returns there. */
   from: KeptFrom | null
 }
 
-type Completion = { karmaDelta: number; before: Moment }
+type Completion = { karmaDelta: number; before: Moment; sent: CompletePebblePayload }
 
 /**
- * The Complete flow (#1050): valence · emotion · domain · collection ·
- * privacy → success, turning a moment into the caller's pebble through one
- * `complete_pebble` write. Ported from iOS `CompleteFlowView`. The choice of
- * who sees it is a second write, `set_moment_audience`, after the pebble: a
- * failure leaves the moment seen by no one new, and is offered again.
+ * Makes a moment the caller's pebble by completing a sentence (#1516, spec F17
+ * to F23): four questions, then one `complete_pebble`, then the stone. Its
+ * collection and who sees it are asked on the last screen.
  *
  * Who was there belongs to the moment (#1871), so it is not asked here. An
  * older draft's people are saved on the moment when restored.
  *
- * Orchestration only — gating, back, Skip / Done and resume live in the pure
- * reducer (`lib/record/complete.ts`), the autosave in `useCompleteAutosave`.
- * ✕ never asks (PD-W6): the answers are already saved on this device.
+ * Orchestration only: the rules live in the pure reducer
+ * (`lib/record/sentence.ts`), the questions in `Sentence`, the autosave in
+ * `useCompleteAutosave`. ✕ never asks (PD-W6): the answers are already saved on
+ * this device.
  */
-export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
+export function SentenceFlow({ momentId, from }: SentenceFlowProps) {
   const t = useTranslations("record.flow")
+  const tSentence = useTranslations("record.sentence")
   const tComplete = useTranslations("record.complete")
   const tErrors = useTranslations("moment.errors")
-  const tSharing = useTranslations("sharing")
   const router = useRouter()
 
   const { user } = useAuth()
@@ -75,14 +61,10 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
   const { souls } = useSouls()
   const { collections } = useCollections()
 
-  const [flow, dispatch] = useReducer(completeFlowReducer, undefined, () => initialCompleteState())
+  const [flow, dispatch] = useReducer(sentenceReducer, undefined, () => initialSentenceState())
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [completion, setCompletion] = useState<Completion | null>(null)
-  const [shareFailure, setShareFailure] = useState<"idle" | "failed" | "retrying">("idle")
-  /** The pebble may be shared: the dialog must not say nothing changed. */
-  const [shareUnchecked, setShareUnchecked] = useState(false)
-  const sharing = useSharingChoice(moment)
 
   const alreadyCompleted = !loading && moment?.pebble != null && completion === null && !submitting
 
@@ -92,9 +74,6 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
   useEffect(() => {
     if (completedMomentId) router.replace(`/pebble/${completedMomentId}/edit-pebble`)
   }, [completedMomentId, router])
-
-  // The valence fan wobbles nine artworks on first sight.
-  useEffect(() => prewarmValenceArt(), [])
 
   // ---------------------------------------------------------------------------
   // Autosave (PD-W7): restored once the store has loaded, never after success.
@@ -106,13 +85,11 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
         soulIds: new Set(souls.map((s) => s.id)),
         collectionIds: new Set(collections.map((c) => c.id)),
       })
-      // This flow holds one domain (R13).
-      dispatch({ type: "hydrate", draft: completeDraftOf({ ...draft, domainIds: draft.domainIds.slice(0, 1) }) })
+      dispatch({ type: "hydrate", draft })
     },
     [souls, collections],
   )
 
-  const sentenceDraft = useMemo(() => sentenceDraftOf(flow.draft), [flow.draft])
   const {
     flush: flushAutosave,
     clear: clearAutosave,
@@ -120,7 +97,7 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
   } = useCompleteAutosave({
     ownerId: user?.id ?? null,
     momentId,
-    draft: sentenceDraft,
+    draft: flow.draft,
     ready: !loading && moment !== undefined && moment.pebble === null && completion === null,
     onRestore: handleRestore,
   })
@@ -143,7 +120,7 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
       .saveOnRestore(writePendingPeople)
       ?.then(() => dispatch({ type: "peopleSaved" }))
       // They stay in the draft: `handleSubmit` tries again.
-      .catch((err: unknown) => console.warn("[complete-flow] saving the draft's people failed", err))
+      .catch((err: unknown) => console.warn("[sentence-flow] saving the draft's people failed", err))
   })
 
   // ---------------------------------------------------------------------------
@@ -155,9 +132,8 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
   }, [router, momentId])
 
   const goTo = useCallback(
-    (step: CompleteStep) => {
-      // Back out of the success screen leaves the flow: the pebble exists, and
-      // the privacy step again would offer a second write.
+    (step: SentenceStep) => {
+      // Back out of the success screen leaves the flow: the pebble exists.
       if (completion) {
         exitToPath()
         return
@@ -166,7 +142,11 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
     },
     [completion, exitToPath],
   )
-  const { goBack, pushed } = useRecordFlowHistory(COMPLETE_STEPS, flow.step, goTo)
+  const closeList = useCallback(() => dispatch({ type: "closeList" }), [])
+  const { goBack, pushed } = useRecordFlowHistory(SENTENCE_STEPS, flow.step, goTo, {
+    locked: flow.list !== null || submitting,
+    onHeldBack: closeList,
+  })
 
   // Taken on arrival, so a sentence left by the browser's Back leaves no marker.
   const byDoorRef = useRef(false)
@@ -186,36 +166,24 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
     else router.push(exit.push)
   }, [flushAutosave, router, from, momentId, pushed])
 
+  const handleBack = (by: "button" | "swipe") => {
+    if (flow.step !== "duration") goBack()
+    // The first question has none before it: only its button leaves.
+    else if (by === "button") handleClose()
+  }
+
   // ---------------------------------------------------------------------------
   // Completing
   // ---------------------------------------------------------------------------
 
-  const canSubmit = isDraftComplete(flow.draft) && sharing.complete
-  const { save: saveSharing, changed: sharingChanged } = sharing
-
-  const shareMoment = async () => {
-    try {
-      await saveSharing(momentId)
-      setShareFailure("idle")
-    } catch (err) {
-      console.error("[complete-flow] set_moment_audience failed", err)
-      // Kept across retries: a later failure does not prove the first write was lost.
-      setShareUnchecked((unchecked) => unchecked || shareFailureOf(err) === "unconfirmed")
-      setShareFailure("failed")
-    }
-  }
-
-  const handleRetryShare = () => {
-    setShareFailure("retrying")
-    void shareMoment()
-  }
-
+  // Two presses in the same tick come before the button locks: one runs.
+  const submittingRef = useRef(false)
   const handleSubmit = async () => {
-    if (submitting || !moment) return
-    const payload = completePebblePayload(momentId, sentenceDraft)
+    if (submittingRef.current || !moment) return
+    const payload = completePebblePayload(momentId, flow.draft)
     if (!payload) return
+    submittingRef.current = true
     setSubmitting(true)
-    setSubmitError(null)
     const before = moment
     try {
       // First: a first completion takes the people the moment holds.
@@ -232,14 +200,16 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
         },
       })
       clearAutosave()
-      if (sharingChanged) await shareMoment()
-      setCompletion({ karmaDelta, before })
+      setSubmitError(null)
+      setCompletion({ karmaDelta, before, sent: payload })
       dispatch({ type: "completed" })
     } catch (err) {
-      // The flow stays put with its answers and its autosave.
-      console.error("[complete-flow] completing failed", err)
+      // The sentence stays put with its answers and its autosave. If only the
+      // answer was lost, the next press updates the pebble that was made.
+      console.error("[sentence-flow] completing failed", err)
       setSubmitError(tErrors(momentErrorKey(err)))
     } finally {
+      submittingRef.current = false
       setSubmitting(false)
     }
   }
@@ -247,38 +217,6 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
   // ---------------------------------------------------------------------------
   // Render
   // ---------------------------------------------------------------------------
-
-  const copy = useCompleteStepCopy(flow.step)
-
-  const actionFor = (): RecordStepAction | undefined => {
-    switch (flow.step) {
-      case "emotion":
-      case "domain":
-      case "success":
-        return undefined
-      case "valence":
-        return {
-          kind: "primary",
-          label: t("continue"),
-          enabled: true,
-          onPress: () => dispatch({ type: "advance" }),
-        }
-      case "collection":
-        return {
-          kind: "text",
-          label: optionalButtonIsSkip(flow) ? t("skip") : t("done"),
-          onPress: () => dispatch({ type: "advance" }),
-        }
-      case "privacy":
-        return {
-          kind: "primary",
-          label: tComplete("submit"),
-          enabled: canSubmit,
-          loading: submitting,
-          onPress: () => void handleSubmit(),
-        }
-    }
-  }
 
   if (loading || alreadyCompleted) {
     return <p className="py-12 text-center text-sm text-muted-foreground">{t("loading")}</p>
@@ -288,54 +226,33 @@ export function CompleteFlow({ momentId, from }: CompleteFlowProps) {
     return <PebbleNotFound description={tErrors("momentNotFound")} />
   }
 
-  return (
-    <section
-      aria-label={tComplete("aria")}
-      className="mx-auto flex min-h-[calc(100dvh-4rem-var(--safe-area-top)-var(--safe-area-bottom))] w-full max-w-lg flex-col gap-4"
-    >
-      {flow.step !== "success" && (
-        <RecordFlowChrome
-          steps={COMPLETE_STEPS}
-          counted={COMPLETE_COUNTED_STEPS}
-          step={flow.step}
-          onBack={goBack}
-          onClose={handleClose}
-        />
-      )}
-
-      {flow.step === "success" && completion ? (
+  if (completion) {
+    return (
+      <section
+        aria-label={tComplete("aria")}
+        className="mx-auto flex min-h-[calc(100dvh-4rem-var(--safe-area-top)-var(--safe-area-bottom))] w-full max-w-lg flex-col"
+      >
         <CompleteSuccessStep
           moment={moment}
           before={completion.before}
-          draft={flow.draft}
+          sent={completion.sent}
           karmaDelta={completion.karmaDelta}
-          quiet={quietSuccess(flow.draft)}
           onExit={exitToPath}
         />
-      ) : (
-        <RecordStepScaffold title={copy.title} subtitle={copy.subtitle} action={actionFor()}>
-          <CompleteStepContent
-            state={flow}
-            sharing={sharing}
-            submitting={submitting}
-            submitError={submitError}
-            onSelectValence={(intensity, positiveness) =>
-              dispatch({ type: "selectValence", intensity, positiveness })
-            }
-            onSelectEmotion={(id) => dispatch({ type: "selectEmotion", id })}
-            onSelectDomain={(id) => dispatch({ type: "selectDomain", id })}
-            onSelectCollection={(id) => dispatch({ type: "selectCollection", id })}
-          />
-        </RecordStepScaffold>
-      )}
+      </section>
+    )
+  }
 
-      <SharingFailedDialog
-        open={shareFailure !== "idle"}
-        title={tSharing(shareUnchecked ? "title" : "failedTitle")}
-        message={tSharing(shareUnchecked ? "keptUnchecked" : "failedMessage")}
-        retrying={shareFailure === "retrying"}
-        onRetry={handleRetryShare}
-        onSkip={() => setShareFailure("idle")}
+  return (
+    <section aria-label={tComplete("aria")} className={cn(MOMENT_SCREEN, MOMENT_SCREEN_PINNED)}>
+      <Sentence
+        state={flow}
+        dispatch={dispatch}
+        withPeople={(moment?.soul_ids.length ?? 0) > 0 || pendingSoulIds.length > 0}
+        name={momentDisplayName(moment?.name ?? null)}
+        onBack={handleBack}
+        onClose={handleClose}
+        end={{ label: tSentence("seeMyPebble"), busy: submitting, error: submitError, onPress: () => void handleSubmit() }}
       />
     </section>
   )

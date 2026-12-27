@@ -75,6 +75,21 @@ export function cellsWith(ten: readonly string[], picked: readonly string[]): st
   return cells
 }
 
+/** The cells on screen, with the ten they started from. */
+export type ShownCells = { ten: readonly string[]; cells: readonly string[] }
+
+const sameCells = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((slug, i) => slug === b[i])
+
+/**
+ * The cells to show next: those on screen stay where they are, one just cleared
+ * included, until the ten themselves change. The same object when nothing moves.
+ */
+export function shownCells(shown: ShownCells | null, ten: readonly string[], picked: readonly string[]): ShownCells {
+  const held = shown && sameCells(shown.ten, ten) ? shown : null
+  const cells = cellsWith(held?.cells ?? ten, picked)
+  return held && sameCells(held.cells, cells) ? held : { ten, cells }
+}
+
 type EmotionRow = { slug: string; category_slug: string; category_name: string }
 
 export type EmotionSection<T> = { family: string; rows: T[] }

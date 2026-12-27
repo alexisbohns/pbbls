@@ -1076,6 +1076,7 @@
     },
     "read": {
       "makeItAPebble": "Make it a pebble",
+      "started": "You started this",
       "photoAlt": "Moment photo",
       "more": "More",
       "editMoment": "Edit moment",
@@ -1232,22 +1233,10 @@
     "flow": {
       "back": "Back",
       "close": "Close",
-      "stepOf": "Step {current} of {total}",
-      "stepDone": "Done",
       "loading": "Loading…",
       "continue": "Continue",
-      "skip": "Skip",
       "done": "Done",
       "discard": "Discard",
-      "step": {
-        "valenceTitle": "How did it land?",
-        "valenceSubtitle": "How much of your life did this take up?",
-        "emotionTitle": "What did you feel?",
-        "domainTitle": "What part of life?",
-        "collectionTitle": "Add it to a collection?",
-        "privacyTitle": "Who can see it?",
-        "successTitle": "Your pebble"
-      },
       "photo": {
         "add": "Add a photo",
         "alt": "The photo you picked",
@@ -1268,15 +1257,12 @@
     },
     "complete": {
       "aria": "Make it a pebble, one question at a time",
-      "submit": "Make it a pebble",
-      "noCollections": "You don't have any collections yet.",
-      "noCollection": "None",
       "karmaAria": "Earned {count} karma"
     },
     "kept": {
       "more": "If you like",
       "peopleDetail": "Just for you, nobody is told",
-      "pebbleDetail": "A few questions, and your stone appears",
+      "pebbleDetail": "A sentence to complete, and your stone appears",
       "photoTitle": "Your photo",
       "changesUnchecked": "We couldn't check that your last changes were saved. Look at the moment's page."
     },
@@ -1327,7 +1313,6 @@
       "pickAria": "Pick collections",
       "selectedAria": "Collections: {names}",
       "tilePickAria": "Add to collection",
-      "tileSelectedAria": "{count, plural, one {# collection selected} other {# collections selected}}",
       "empty": "No collections yet",
       "title": "Collections",
       "close": "Close"
@@ -1392,30 +1377,35 @@
         "description": "This moment impacted my whole month."
       }
     },
-    "valenceFan": {
-      "word": {
-        "lowlight": "Lowlight",
-        "neutral": "Moment",
-        "highlight": "Highlight"
-      },
-      "span": {
-        "small": "OF MY DAY",
-        "medium": "OF MY WEEK",
-        "large": "OF MY MONTH"
-      }
-    },
     "sentence": {
       "stem": {
         "duration": "This moment marked",
         "polarity": "It was",
         "emotion": "I felt",
-        "domain": "It’s about"
+        "domain": "It's about"
       },
       "stemOpen": {
         "emotion": "I felt…",
-        "domain": "It’s about…"
+        "domain": "It's about…"
       },
       "hint": "up to three",
+      "all": {
+        "emotion": "All",
+        "domain": "All"
+      },
+      "validate": "Validate",
+      "seeMyPebble": "See my pebble",
+      "previous": "Previous question",
+      "families": "Families",
+      "otherGroup": "Others",
+      "search": "Search emotions",
+      "clearSearch": "Clear the search",
+      "closeSearch": "Close the search",
+      "noMatch": "No emotion matches.",
+      "failed": {
+        "emotion": "The emotions couldn't be loaded.",
+        "domain": "The domains couldn't be loaded."
+      },
       "duration": {
         "1": "my day",
         "2": "my week",

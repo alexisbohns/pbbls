@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { createBackGuard } from "@/lib/record/back-guard"
-import { stepIndexIn } from "@/lib/record/steps"
+import { heldMove, stepIndexIn } from "@/lib/record/steps"
 
 /** Marker on `history.state` identifying an entry this flow pushed. */
 const STEP_KEY = "pbblsRecordStep"
@@ -22,24 +22,29 @@ const STEP_KEY = "pbblsRecordStep"
  * bar would be stale the moment the page is reloaded, since the draft itself
  * lives in the autosave snapshot rather than in the URL.
  *
- * Generic over the step list so the keep and Complete flows share it.
+ * Generic over the step list so the keep flow and the sentence share it.
  * `steps` must be a stable (module-level) array: an entry stores an index
  * into it.
  *
- * `locked` (e.g. a save in flight) holds the flow on its step: a Back that
- * pops one of the flow's own entries is undone by pushing the current step's
- * entry again. A Back past the flow's first entry is a route change and is
- * not held, unless the flow passes `guard`: then `lib/record/back-guard.ts`
- * keeps the entries, holds Back while `locked`, and while `hold` is true asks
- * through `onAsk` (a stable function) instead of leaving. A guarded page leaves
- * through `depart`, which survives a Back while its navigation is pending, and
- * `leave` is for the answer that drops everything after a Back.
+ * `locked` (a save in flight, a list open over the step) holds the flow on its
+ * step: a Back or a Forward within the flow's own entries is undone, and a Back
+ * calls `onHeldBack` (a stable function). A Back past the flow's first entry is
+ * a route change and is not held, unless the flow passes `guard`: then
+ * `lib/record/back-guard.ts` keeps the entries, holds Back while `locked`, and
+ * while `hold` is true asks through `onAsk` (a stable function) instead of
+ * leaving. A guarded page leaves through `depart`, which survives a Back while
+ * its navigation is pending, and `leave` is for the answer that drops
+ * everything after a Back.
  */
 export function useRecordFlowHistory<S extends string>(
   steps: readonly S[],
   step: S,
   onPopTo: (step: S) => void,
-  { locked = false, guard }: { locked?: boolean; guard?: { hold: boolean; onAsk: () => void } } = {},
+  {
+    locked = false,
+    onHeldBack,
+    guard,
+  }: { locked?: boolean; onHeldBack?: () => void; guard?: { hold: boolean; onAsk: () => void } } = {},
 ) {
   const syncedRef = useRef<number | null>(null)
   /** The step of the entry an unguarded flow opened on. */
@@ -72,10 +77,10 @@ export function useRecordFlowHistory<S extends string>(
       const popped = steps[index]
       if (!popped) return
       if (lockedRef.current && syncedRef.current !== null) {
-        window.history.pushState(
-          { ...window.history.state, [STEP_KEY]: syncedRef.current },
-          "",
-        )
+        const { push, go } = heldMove(index, syncedRef.current)
+        for (const held of push) window.history.pushState({ ...window.history.state, [STEP_KEY]: held }, "")
+        if (go !== 0) window.history.go(go)
+        if (push.length > 0) onHeldBack?.()
         return
       }
       syncedRef.current = index
@@ -83,7 +88,7 @@ export function useRecordFlowHistory<S extends string>(
     }
     window.addEventListener("popstate", onPopState)
     return () => window.removeEventListener("popstate", onPopState)
-  }, [steps, onPopTo, guarded, onAsk, backGuard])
+  }, [steps, onPopTo, guarded, onAsk, backGuard, onHeldBack])
 
   useEffect(() => {
     const index = stepIndexIn(steps, step)

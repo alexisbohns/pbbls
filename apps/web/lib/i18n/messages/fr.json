@@ -1076,6 +1076,7 @@
     },
     "read": {
       "makeItAPebble": "En faire un galet",
+      "started": "Tu as commencé",
       "photoAlt": "Photo du moment",
       "more": "Plus",
       "editMoment": "Modifier le moment",
@@ -1232,22 +1233,10 @@
     "flow": {
       "back": "Retour",
       "close": "Fermer",
-      "stepOf": "Étape {current} sur {total}",
-      "stepDone": "Terminé",
       "loading": "Chargement…",
       "continue": "Continuer",
-      "skip": "Passer",
       "done": "Terminé",
       "discard": "Abandonner",
-      "step": {
-        "valenceTitle": "Ça t'a fait quoi ?",
-        "valenceSubtitle": "Quelle place ça a pris dans ta vie ?",
-        "emotionTitle": "Tu as ressenti quoi ?",
-        "domainTitle": "Quel pan de ta vie ?",
-        "collectionTitle": "Dans une collection ?",
-        "privacyTitle": "Qui peut le voir ?",
-        "successTitle": "Ton galet"
-      },
       "photo": {
         "add": "Ajouter une photo",
         "alt": "La photo que tu as choisie",
@@ -1268,15 +1257,12 @@
     },
     "complete": {
       "aria": "En faire un galet, une question à la fois",
-      "submit": "En faire un galet",
-      "noCollections": "Tu n'as pas encore de collection.",
-      "noCollection": "Aucune",
       "karmaAria": "{count} karma gagnés"
     },
     "kept": {
       "more": "Et si tu veux",
       "peopleDetail": "Pour toi seulement, personne n'est prévenu",
-      "pebbleDetail": "Quelques questions, et ta pierre apparaît",
+      "pebbleDetail": "Une phrase à compléter, et ta pierre apparaît",
       "photoTitle": "Ta photo",
       "changesUnchecked": "On n'a pas pu vérifier que tes derniers changements ont été enregistrés. Regarde la page du moment."
     },
@@ -1327,7 +1313,6 @@
       "pickAria": "Choisir des collections",
       "selectedAria": "Collections : {names}",
       "tilePickAria": "Ajouter à une collection",
-      "tileSelectedAria": "{count, plural, one {# collection sélectionnée} other {# collections sélectionnées}}",
       "empty": "Aucune collection pour l'instant",
       "title": "Collections",
       "close": "Fermer"
@@ -1392,18 +1377,6 @@
         "description": "Ce moment a marqué tout mon mois."
       }
     },
-    "valenceFan": {
-      "word": {
-        "lowlight": "Creux",
-        "neutral": "Moment",
-        "highlight": "Temps fort"
-      },
-      "span": {
-        "small": "DE MA JOURNÉE",
-        "medium": "DE MA SEMAINE",
-        "large": "DE MON MOIS"
-      }
-    },
     "sentence": {
       "stem": {
         "duration": "Ce moment a marqué",
@@ -1416,6 +1389,23 @@
         "domain": "Ça touche…"
       },
       "hint": "jusqu’à trois",
+      "all": {
+        "emotion": "Toutes",
+        "domain": "Tous"
+      },
+      "validate": "Valider",
+      "seeMyPebble": "Voir mon galet",
+      "previous": "Question précédente",
+      "families": "Familles",
+      "otherGroup": "Autres",
+      "search": "Chercher une émotion",
+      "clearSearch": "Effacer la recherche",
+      "closeSearch": "Fermer la recherche",
+      "noMatch": "Aucune émotion ne correspond.",
+      "failed": {
+        "emotion": "Les émotions n’ont pas pu être chargées.",
+        "domain": "Les domaines n’ont pas pu être chargés."
+      },
       "duration": {
         "1": "ma journée",
         "2": "ma semaine",
@@ -1561,22 +1551,22 @@
     "shame":   { "name": "Honte" }
   },
   "domain": {
-    "health": { "name": "Santé", "label": "Votre corps, votre énergie et votre bien-être physique" },
+    "health": { "name": "Santé", "label": "Ton corps, ton énergie et ton bien-être" },
     "money": { "name": "Finances", "label": "Argent, stabilité et sécurité matérielle" },
-    "friends": { "name": "Amis", "label": "Les personnes que vous choisissez d'avoir à vos côtés" },
-    "work": { "name": "Travail", "label": "Votre emploi, votre carrière et votre vie professionnelle" },
-    "hobbies": { "name": "Passions", "label": "Activités créatives et choses que vous aimez faire" },
-    "selfcare": { "name": "Bien-être", "label": "Rituels et habitudes qui vous ressourcent" },
-    "currentevents": { "name": "Actualité", "label": "Ce qui se passe dans le monde qui vous entoure" },
-    "tasks": { "name": "Tâches", "label": "Les choses que vous devez accomplir" },
+    "friends": { "name": "Amis", "label": "Ceux que tu choisis d’avoir à tes côtés" },
+    "work": { "name": "Travail", "label": "Ton emploi, ta carrière et ta vie professionnelle" },
+    "hobbies": { "name": "Passions", "label": "Activités créatives et choses que tu aimes faire" },
+    "selfcare": { "name": "Bien-être", "label": "Rituels et habitudes qui te ressourcent" },
+    "currentevents": { "name": "Actualité", "label": "Ce qui se passe dans le monde qui t’entoure" },
+    "tasks": { "name": "Tâches", "label": "Les choses que tu dois accomplir" },
     "weather": { "name": "Météo", "label": "Soleil ou pluie, saisons et ciels" },
-    "identity": { "name": "Identité", "label": "Qui vous êtes et qui vous devenez" },
+    "identity": { "name": "Identité", "label": "Qui tu es et qui tu deviens" },
     "spirituality": { "name": "Spiritualité", "label": "Foi, sens et vie intérieure" },
     "travel": { "name": "Voyage", "label": "Explorer de nouveaux lieux et horizons" },
-    "community": { "name": "Communauté", "label": "Celles et ceux qui partagent vos valeurs, votre culture ou vos croyances" },
-    "dating": { "name": "Rencontres", "label": "Relations amoureuses et nouvelles connexions" },
-    "family": { "name": "Famille", "label": "Celles et ceux qui vous sont liés par le sang ou par le cœur" },
-    "partner": { "name": "Partenaire", "label": "Votre moitié ou relation amoureuse" },
+    "community": { "name": "Communauté", "label": "Les gens qui partagent tes valeurs" },
+    "dating": { "name": "Rencontres", "label": "Amours et nouvelles rencontres" },
+    "family": { "name": "Famille", "label": "Liés à toi par le sang ou par le cœur" },
+    "partner": { "name": "Partenaire", "label": "Ta moitié ou ta relation amoureuse" },
     "education": { "name": "Éducation", "label": "Apprentissage, croissance et quête intellectuelle" },
     "fitness": { "name": "Sport", "label": "Activité physique, jeux et compétition" }
   }
