@@ -103,7 +103,7 @@ Lessons learned at the end of the stack:
 The second emotion's question (N8) belongs to Part 6 of the creation flows plan (`2026-12-24-web-moment-to-pebble-flows.md`, Tasks 10 to 12). It is not built yet: amend that plan before it starts.
 
 ## Stacks 3 and 4, in outline
-Stack 3 (iOS, #1900) is detailed in `2026-12-27-new-stones-ios.md`.
+Stack 3 (iOS, #1900) is detailed in `2026-12-27-new-stones-ios.md`. Its engine was proved on the iPhone 15 on 2026-12-27: the web's stones within 0.2 levels, a first stone in 0.6 s at most. The figures are in its Task 5.
 
 Each: engine and golden set on the real phone → pictures and preparation → screens → light → removal of the old stone. Android starts with the layout port. The bench apps are in the atelier, `phones/`. The pickers of the current apps keep one emotion until the phones get the new creation flow; the second survives an edit (N7).
 

@@ -204,17 +204,23 @@ final class StoneEngine: @unchecked Sendable {      // one serial queue, .userIn
 
 It draws those 63 golden stones on the phone (their files copied to the app's Documents with `devicectl`, never bundled), writes PNGs and timings to Documents, and shows the nine materials at 34, 44, 56, 96 and 240 pt, light and dark.
 
-- [ ] **Step 1:** Run it on a Release build with the phone unlocked: first launch, second launch, and after a reboot.
-- [ ] **Step 2:** Draw the same ones with `golden:pictures` at the phone's density and compare inside the stone.
+- [ ] **Step 1:** Run it on a Release build with the phone unlocked: first launch, second launch, and after a reboot. (Launches done 2026-12-27, in a separate bench app: the view is not in a Release build of Pebbles. The reboot is left.)
+- [x] **Step 2:** Draw the same ones with `golden:pictures` at the phone's density and compare inside the stone.
 
-| Measure | Goes on if |
-|---|---|
-| Difference from the web | mean ≤ 0.3, 99 % ≤ 3 levels of 255 |
-| Layout, the 18 real signs | median ≤ 150 ms, none over 1 s |
-| First stone of a material | ≤ 1.5 s |
-| The same, second launch | ≤ 100 ms; otherwise save the pipelines with `MTLBinaryArchive` |
-| One 56 pt stone, layout apart | ≤ 30 ms |
-| Peak added memory, nine materials | ≤ 60 MB |
+| Measure | Goes on if | iPhone 15, 2026-12-27 |
+|---|---|---|
+| Difference from the web, 63 stones | mean ≤ 0.3, 99 % ≤ 3 levels of 255 | worst mean 0.19, 99 % ≤ 2 |
+| Layout, the 18 real signs | median ≤ 150 ms, none over 1 s | 14 ms, 0.36 s at worst |
+| First stone of a material | ≤ 1.5 s | 0.22 to 0.57 s |
+| The same, second launch | pipelines ≤ 100 ms; otherwise save them with `MTLBinaryArchive` | 1 to 3 ms |
+| One 56 pt stone, layout apart | ≤ 30 ms | **32 ms**, nearly all on the GPU |
+| Peak added memory, nine materials | ≤ 60 MB | 38 MB at 56 pt, **110 MB** at 240 pt |
+
+- Priority: `.userInitiated`. At `.utility` a sign's layout took 106 ms (1.0 s at worst) and a first stone up to 1.6 s. Check in Part 4 that scrolling stays smooth.
+- The densest drawing (`endless`) is laid out in 0.9 s, 2.4 s at `.utility`.
+- In the background iOS refuses the work with `notPermitted`, every time (35 of 35).
+- Freeing the probes before the light saved 5 MB: not kept.
+- The memory at 240 pt is the maintainer's call. Under 60 MB, the picture is no longer the web's.
 
 - [ ] **Step 3:** Put the figures in the parent plan and the PR. Send the maintainer one sheet: each material at list size on the dark theme, beside its larger self and the web's. **Wait for their word before Part 4.** Part 3 may go on.
 - [ ] **Step 4:** Commit `feat(ios): a bench for the new stones`. Open the draft PR.
