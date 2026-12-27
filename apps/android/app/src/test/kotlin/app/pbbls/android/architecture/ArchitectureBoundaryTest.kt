@@ -93,9 +93,12 @@ class ArchitectureBoundaryTest {
     @Test
     fun `the stone layout imports no Android`() {
         val allowed = listOf("kotlin.", "kotlinx.serialization.", "java.", "$CORE.common.")
+        val files = productionFiles().filter { it.packageName == STONES || it.packageName.startsWith("$STONES.") }
+        // A renamed or moved package would leave nothing to check.
+        assertTrue("no file found in $STONES", files.isNotEmpty())
+
         val offenders =
-            productionFiles()
-                .filter { it.packageName == STONES }
+            files
                 .flatMap { file ->
                     file.imports
                         .filterNot { name -> allowed.any { name.startsWith(it) } }
