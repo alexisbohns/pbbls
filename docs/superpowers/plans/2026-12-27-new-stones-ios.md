@@ -269,9 +269,9 @@ enum StonePicture { case waiting, failed, ready(CGImage) }
 
 **Produces:** `StonePictureView(inputs: StoneInputs, size: CGSize)`: laid out at `size`, the picture centred at 1.5 × its longest side, unclipped, always left to right, hidden from VoiceOver. `inputs.displayed` is the longest side of `size`, rounded.
 
-- [ ] **Step 1:** Write the failing tests: `frameIsTheStones` (picture rect for 34×27.2, 44×44, 54×64.5), `silhouetteColourIsTheMainFamily`, `keepsTheLastPictureWhileTheNextIsDrawn`, `failedShowsTheSign`.
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement. `look` in `body`; `ask` on appear, cancelled on disappear; distance from the middle of the screen reported only while waiting. The picture replaces the outline without animation.
+- [x] **Step 1:** Write the failing tests: `frameIsTheStones` (picture rect for 34×27.2, 44×44, 54×64.5), `silhouetteColourIsTheMainFamily`, `keepsTheLastPictureWhileTheNextIsDrawn`, `failedShowsTheSign`.
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3:** Implement. `look` in `body`; `ask` on appear, cancelled on disappear; distance from the middle of the screen reported only while waiting. The picture replaces the outline without animation.
 - [ ] **Step 4:** Scroll the 800 stones on the phone in Release with nothing kept, with Instruments' hitches. Expected: no hitch over 33 ms. If one shows, split a stone's passes into separate command buffers, then measure again.
 - [ ] **Step 5:** Commit `feat(ios): show a kept stone`. Open the draft PR.
 

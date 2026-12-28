@@ -1,0 +1,156 @@
+import CoreGraphics
+import SwiftUI
+
+/// A pebble as its kept stone (the web's `StonePicture`), laid out at `size`. The picture
+/// overflows it by the shadow's room. The flat shape stands in until the picture is
+/// there, and stays, with its sign, if it cannot be drawn. `inputs.displayed` is the
+/// longest side of `size`, rounded.
+struct StonePictureView: View {
+    let inputs: StoneInputs
+    let size: CGSize
+    private let own: StonePictures?
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.displayScale) private var displayScale
+    @State private var hold = StoneHold()
+
+    init(inputs: StoneInputs, size: CGSize, pictures: StonePictures? = nil) {
+        self.inputs = inputs
+        self.size = size
+        own = pictures
+    }
+
+    /// The picture's square: one and a half times the stone, on its centre.
+    static func pictureRect(in size: CGSize) -> CGRect {
+        let side = max(size.width, size.height) * 1.5
+        return CGRect(x: (size.width - side) / 2, y: (size.height - side) / 2, width: side, height: side)
+    }
+
+    private var pictures: StonePictures {
+        @MainActor get { own ?? .shared }
+    }
+
+    private enum Showing: Equatable {
+        case picture(ObjectIdentifier)
+        case outline
+        case signed
+    }
+
+    var body: some View {
+        let pictures = pictures
+        let job = StoneJob(inputs: inputs, density: Double(min(displayScale, 3)), night: colorScheme == .dark)
+        let found = pictures.look(job)
+        var fresh: CGImage?
+        var waiting = false
+        var failed = false
+        switch found {
+        case .ready(let picture): fresh = picture
+        case .waiting: waiting = true
+        case .failed: failed = true
+        }
+        // The last picture of this pebble stays while the next one is drawn.
+        let shown = fresh ?? (waiting ? hold.picture(of: inputs.pebbleId) : nil)
+        let showing: Showing = shown.map { .picture(ObjectIdentifier($0)) } ?? (failed ? .signed : .outline)
+        let rect = Self.pictureRect(in: size)
+
+        return Color.clear
+            .frame(width: size.width, height: size.height)
+            // The stone is hit over its frame: what overflows it is not.
+            .contentShape(Rectangle())
+            .overlay {
+                content(shown, signed: failed, side: rect.width)
+                    .transaction(value: showing) { $0.animation = nil }
+                    .allowsHitTesting(false)
+            }
+            .background {
+                // Only a stone that waits tells where it is.
+                if waiting { StonePosition { hold.move(away: $0) } }
+            }
+            .environment(\.layoutDirection, .leftToRight)
+            .accessibilityHidden(true)
+            .onAppear {
+                hold.ask(job, of: pictures)
+                hold.remember(fresh, of: inputs.pebbleId)
+            }
+            .onChange(of: job) { _, job in
+                if hold.isAsking { hold.ask(job, of: pictures) }
+            }
+            .onChange(of: fresh.map(ObjectIdentifier.init)) { _, _ in
+                hold.remember(fresh, of: inputs.pebbleId)
+            }
+            .onDisappear { hold.leave() }
+    }
+
+    @ViewBuilder
+    private func content(_ picture: CGImage?, signed: Bool, side: CGFloat) -> some View {
+        if let picture {
+            Image(decorative: picture, scale: 1)
+                .resizable()
+                .frame(width: side, height: side)
+                .transition(.identity)
+        } else {
+            StoneSilhouette(inputs: inputs, signed: signed)
+                .frame(width: side / 1.5, height: side / 1.5)
+                .transition(.identity)
+        }
+    }
+}
+
+/// What a view keeps between its bodies. Not observed: writing here draws nothing again.
+private final class StoneHold {
+    private var asked: StoneAsk?
+    private var last: (pebble: UUID, picture: CGImage)?
+    /// From the middle of the screen, as last told.
+    private var away: CGFloat = 0
+
+    var isAsking: Bool { asked != nil }
+
+    /// The new ask is made before the former is let go, so that the stone stays held.
+    @MainActor
+    func ask(_ job: StoneJob, of pictures: StonePictures) {
+        let next = pictures.ask(job, away: away)
+        asked?.cancel()
+        asked = next
+    }
+
+    @MainActor
+    func move(away: CGFloat) {
+        self.away = away
+        asked?.move(away: away)
+    }
+
+    func remember(_ picture: CGImage?, of pebble: UUID) {
+        if isAsking, let picture { last = (pebble, picture) }
+    }
+
+    func picture(of pebble: UUID) -> CGImage? {
+        last?.pebble == pebble ? last?.picture : nil
+    }
+
+    /// Off screen nothing is held: a long list would keep every picture it showed.
+    @MainActor
+    func leave() {
+        asked?.cancel()
+        asked = nil
+        last = nil
+    }
+}
+
+/// How far from the middle of the screen, told as it moves: the nearest stone is drawn first.
+private struct StonePosition: View {
+    /// More than any screen: what is on it always comes before what is not.
+    private static let offScreen: CGFloat = 100_000
+
+    let report: @MainActor (CGFloat) -> Void
+
+    var body: some View {
+        GeometryReader { proxy in
+            Color.clear
+                .onChange(of: proxy.frame(in: .global), initial: true) { _, frame in
+                    let screen = UIScreen.main.bounds
+                    let away = hypot(frame.midX - screen.midX, frame.midY - screen.midY)
+                    report(frame.intersects(screen) ? away : Self.offScreen + away)
+                }
+        }
+    }
+}

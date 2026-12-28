@@ -6,13 +6,15 @@ import UIKit
 /// sizes screens use, light and dark, and the measures of the phone gate. A
 /// small app outside the repo compiles it with the engine alone, so it uses no
 /// design token. `--run` starts the measures, `--background` the loop that
-/// records what iOS answers off the screen. `--qos utility|userInitiated` sets the
-/// priority the measures run at, the engine's default without it. Verbatim text throughout.
+/// records what iOS answers off the screen. `--scroll <token>` scrolls the list
+/// of 800 stones by itself and records its frames. `--qos utility|userInitiated`
+/// sets the priority the measures run at, the engine's default without it.
+/// Verbatim text throughout.
 ///
 /// Figures taken after the gallery are warm (pipelines, fields, memory): the
 /// gate reads those of a launch with `--run`.
 struct StoneBenchView: View {
-    private enum Mode { case gallery, measuring, background }
+    private enum Mode { case gallery, measuring, background, list, scrolling }
 
     @State private var mode: Mode
     @State private var line = ""
@@ -26,9 +28,12 @@ struct StoneBenchView: View {
         let run = arguments.firstIndex(of: "--run")
         let background = arguments.firstIndex(of: "--background")
         let priority = arguments.firstIndex(of: "--qos")
-        token = (run ?? background).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil } ?? ""
-        qos = priority.flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil } ?? "userInitiated"
-        _mode = State(initialValue: run != nil ? .measuring : background != nil ? .background : .gallery)
+        let scroll = arguments.firstIndex(of: "--scroll")
+        let follows = { (at: Int) in arguments.indices.contains(at + 1) ? arguments[at + 1] : nil }
+        token = (run ?? background ?? scroll).flatMap(follows) ?? ""
+        qos = priority.flatMap(follows) ?? "userInitiated"
+        let asked: Mode = run != nil ? .measuring : background != nil ? .background : .gallery
+        _mode = State(initialValue: scroll != nil ? .scrolling : asked)
     }
 
     var body: some View {
@@ -36,16 +41,19 @@ struct StoneBenchView: View {
             HStack {
                 Button { start(.measuring) } label: { Text(verbatim: "Measure") }
                 Button { start(.background) } label: { Text(verbatim: "Background loop") }
+                Button { start(.list) } label: { Text(verbatim: "List") }
                 Button { start(.gallery) } label: { Text(verbatim: "Stop") }
-                    .disabled(mode != .background)
+                    .disabled(mode == .gallery)
             }
             .buttonStyle(.bordered)
-            .disabled(mode == .measuring)
+            .disabled(mode == .measuring || mode == .scrolling)
             Text(verbatim: line).font(.footnote).lineLimit(4)
             if mode == .gallery {
                 Text(verbatim: "Figures taken after this gallery are warm: launch with --run for the gate.")
                     .font(.caption2)
                 StoneBenchGallery(engine: $gallery)
+            } else if mode == .list || mode == .scrolling {
+                StoneBenchScroll(token: mode == .scrolling ? token : nil) { line = $0 }
             } else {
                 Spacer()
             }
@@ -62,6 +70,8 @@ struct StoneBenchView: View {
         UIApplication.shared.isIdleTimerDisabled = true
         defer { UIApplication.shared.isIdleTimerDisabled = false }
         await closeGallery()
+        // The list runs itself.
+        if mode == .list || mode == .scrolling { return }
         if mode == .background {
             await StoneBenchBackground.run(token: token) { line = $0 }
             return
