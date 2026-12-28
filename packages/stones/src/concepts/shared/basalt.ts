@@ -307,7 +307,7 @@ float edgeOf(vec2 p,float d){float tiny=1.-smoothstep(46.,66.,uPx);
   if(tn>.01&&dot(q,u)<len*.62)d=min(d,abs(dot(q,vec2(-u.y,u.x))-jg)-w);}
  return d;}`
 
-export const BASALT_GROUND = `vec4 ground(vec2 p,float d){vec2 o=-normalize(keyDir().xy)*.045+vec2(0.,-.012);
+export const BASALT_GROUND = `vec4 ground(vec2 p,float d){vec2 o=-normalize(keyDir().xy)*.0225+vec2(0.,-.006);
  float con=smoothstep(-.045,.030,inside(p-o*.55)),soft=smoothstep(-.19,.13,inside(p-o*2.3));
  float low=mix(.40,1.,smoothstep(.55,-.65,p.y/uHalf.y));
- float a=sat((con*.24+soft*.17)*low)*mix(1.,1.8,uNight);vec3 t=mix(vec3(.022,.018,.016),vec3(0),uNight);return vec4(t*a,a);}`
+ float a=sat((con*.24+soft*.17)*low)*mix(1.,1.8,uNight);vec3 t=mix(vec3(.022,.018,.016),vec3(0),uNight);return vec4(t*a,a)*.6;}`

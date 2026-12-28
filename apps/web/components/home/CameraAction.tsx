@@ -10,12 +10,9 @@ import { useCapturePhoto } from "@/lib/hooks/useCapturePhoto"
 import { createCameraShot, type CameraNotice, type CameraPhase, type CameraSteps } from "@/lib/record/camera-shot"
 import { discardSnap, saveOnce } from "@/lib/record/keep-photo"
 import { keptHref } from "@/lib/record/kept"
-import { createTimedUpload } from "@/lib/record/timed-upload"
+import { createTimedUpload, UPLOAD_TIMEOUT_MS } from "@/lib/record/timed-upload"
 import { cn } from "@/lib/utils"
 import { quickActionCell } from "./quick-action-cell"
-
-/** A stalled upload must not hold the camera: past this, Retry and Discard. */
-const UPLOAD_TIMEOUT_MS = 60_000
 
 /** An updated toast keeps what the new one does not name, so each names everything. */
 const PLAIN: ExternalToast = {

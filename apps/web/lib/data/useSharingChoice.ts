@@ -8,6 +8,7 @@ import {
   ONLY_ME,
   sameSharing,
   sharingOf,
+  type SharedContent,
   type SharingChoice,
 } from "@/lib/data/moment-sharing"
 import { momentErrorKey } from "@/lib/data/moment-write-error"
@@ -15,6 +16,7 @@ import { useConnections } from "@/lib/data/useConnections"
 import { useMoments } from "@/lib/data/useMoments"
 import { usePhotoAnswer } from "@/lib/data/usePhotoAnswer"
 import { afterPersonTap } from "@/lib/sharing/faces"
+import { pickToStart } from "@/lib/sharing/proposals"
 import type { Moment, MomentAudience } from "@/lib/types"
 
 /**
@@ -22,14 +24,20 @@ import type { Moment, MomentAudience } from "@/lib/types"
  * the keep flow and the moment page's bar each hold one. It starts on the
  * moment's own sharing, which may arrive after the first render, and writes
  * nothing before `save`. `content` stands in for a moment not saved yet.
+ * `initialPick` starts with that person picked beside those already chosen.
  */
-export function useSharingChoice(moment: Moment | undefined, content?: { hasPhoto: boolean; hasText: boolean }) {
+export function useSharingChoice(
+  moment: Moment | undefined,
+  content?: SharedContent,
+  initialPick?: string,
+) {
   const saved = moment?.sharing ?? ONLY_ME
   const { connections, loading, error, reload } = useConnections()
   const { setMomentAudience } = useMoments()
   const photo = usePhotoAnswer(canCarryPhoto(saved.level) ? saved.photosShared : null)
-  const [level, setLevel] = useState<MomentAudience | null>(null)
-  const [pickedIds, setPickedIds] = useState<readonly string[] | null>(null)
+  const [start] = useState(() => pickToStart(saved, initialPick))
+  const [level, setLevel] = useState<MomentAudience | null>(start?.level ?? null)
+  const [pickedIds, setPickedIds] = useState<readonly string[] | null>(start?.connectionIds ?? null)
 
   const peopleKnown = !loading && !error
   const connectionIds = useMemo(() => {
@@ -41,6 +49,7 @@ export function useSharingChoice(moment: Moment | undefined, content?: { hasPhot
   const choice: SharingChoice = {
     hasPhoto: content ? content.hasPhoto : (moment?.snaps.length ?? 0) > 0,
     hasText: content ? content.hasText : Boolean(moment?.name?.trim() || moment?.description?.trim()),
+    hasVoice: content ? content.hasVoice : Boolean(moment?.voice),
     level: level ?? saved.level,
     connectionIds,
     photo: photo.answer,

@@ -26,6 +26,17 @@ export function voiceFromRow(raw: unknown): VoiceNote | null {
   return null
 }
 
+const isBlank = (raw: unknown) => raw === null || (typeof raw === "string" && raw.trim() === "")
+const isEmptyList = (raw: unknown) => Array.isArray(raw) && raw.length === 0
+
+/**
+ * The voice is all the moment holds, so the moment can go with it. Read from the
+ * row itself: whatever is unreadable or absent there counts as something held.
+ */
+export function rowHoldsOnlyVoice(row: Record<string, unknown>): boolean {
+  return isBlank(row.name) && isBlank(row.description) && isEmptyList(row.snaps) && isEmptyList(row.souls) && row.pebble === null
+}
+
 /** The files `delete_moment` returns under `voice_storage_paths`, each a whole object path. */
 export function deleteMomentVoicePaths(raw: unknown): string[] {
   if (typeof raw !== "object" || raw === null) return []

@@ -10,7 +10,8 @@ import type { Intensity, Positiveness } from "@/lib/types"
 //
 // Body: `complete_pebble`'s key names with absent keys omitted, plus the owner
 // and the moment. The duration and the polarity are two answers, each kept on
-// its own. `soul_ids` dates from when a pebble held the people (#1871):
+// its own. `emotion_id` is how a draft kept its one emotion before it could
+// hold two: read, never written. `soul_ids` dates from when a pebble held the people (#1871):
 // an older draft's are restored as pending and saved on the moment. Who can see
 // it is never kept: that is the moment's own sharing, asked once the pebble is
 // made. An entry with another owner, a mismatched moment, nothing in it, or
@@ -26,7 +27,7 @@ export type CompleteDraftSnapshot = {
   moment_id: string
   intensity?: Intensity
   positiveness?: Positiveness
-  emotion_id?: string
+  emotion_ids?: string[]
   domain_ids?: string[]
   soul_ids?: string[]
   collection_ids?: string[]
@@ -53,7 +54,7 @@ function isEmptySnapshot(s: CompleteDraftSnapshot): boolean {
   return (
     s.intensity === undefined &&
     s.positiveness === undefined &&
-    s.emotion_id === undefined &&
+    (s.emotion_ids?.length ?? 0) === 0 &&
     (s.domain_ids?.length ?? 0) === 0 &&
     (s.soul_ids?.length ?? 0) === 0 &&
     (s.collection_ids?.length ?? 0) === 0
@@ -74,7 +75,7 @@ export function snapshotFromDraft(
     moment_id: momentId.toLowerCase(),
     ...(d.intensity !== null && { intensity: d.intensity }),
     ...(d.positiveness !== null && { positiveness: d.positiveness }),
-    ...(d.emotionId !== null && { emotion_id: d.emotionId.toLowerCase() }),
+    ...(d.emotionIds.length > 0 && { emotion_ids: lower(d.emotionIds) }),
     ...(d.domainIds.length > 0 && { domain_ids: lower(d.domainIds) }),
     // Pending people are written back until the moment holds them.
     ...(d.pendingSoulIds.length > 0 && { soul_ids: lower(d.pendingSoulIds) }),
@@ -86,7 +87,8 @@ export function snapshotFromDraft(
 /**
  * Back to a draft, sanitized: souls and collections are deletable and a draft
  * can outlive them, so an unknown one costs a chip rather than a
- * `soul_not_owned` at the write. Three domains and one collection at most.
+ * `soul_not_owned` at the write. Two emotions, three domains and one collection
+ * at most.
  */
 export function draftFromSnapshot(
   s: CompleteDraftSnapshot,
@@ -95,7 +97,7 @@ export function draftFromSnapshot(
   return {
     intensity: s.intensity ?? null,
     positiveness: s.positiveness ?? null,
-    emotionId: s.emotion_id ?? null,
+    emotionIds: [...new Set(s.emotion_ids)].slice(0, 2),
     domainIds: (s.domain_ids ?? []).slice(0, 3),
     pendingSoulIds: (s.soul_ids ?? []).filter((id) => known.soulIds.has(id)),
     collectionIds: (s.collection_ids ?? []).filter((id) => known.collectionIds.has(id)).slice(0, 1),
@@ -112,6 +114,7 @@ function parseSnapshot(raw: unknown): CompleteDraftSnapshot | null {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null
   const o = raw as Record<string, unknown>
   if (typeof o.owner_id !== "string" || typeof o.moment_id !== "string") return null
+  const emotionIds = stringArray(o.emotion_ids) ?? (typeof o.emotion_id === "string" ? [o.emotion_id] : undefined)
   const domainIds = stringArray(o.domain_ids)
   const soulIds = stringArray(o.soul_ids)
   const collectionIds = stringArray(o.collection_ids)
@@ -120,7 +123,7 @@ function parseSnapshot(raw: unknown): CompleteDraftSnapshot | null {
     moment_id: o.moment_id,
     ...(isIntensity(o.intensity) && { intensity: o.intensity }),
     ...(isPositiveness(o.positiveness) && { positiveness: o.positiveness }),
-    ...(typeof o.emotion_id === "string" && { emotion_id: o.emotion_id }),
+    ...(emotionIds && { emotion_ids: emotionIds }),
     ...(domainIds && { domain_ids: domainIds }),
     ...(soulIds && { soul_ids: soulIds }),
     ...(collectionIds && { collection_ids: collectionIds }),

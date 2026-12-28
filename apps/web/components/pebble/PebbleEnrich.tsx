@@ -41,9 +41,8 @@ function FormSection({ title, children }: { title: string; children: ReactNode }
 /**
  * Edit pebble (R5, spec F24): the sentence written out, each answer opening it
  * at its question, and the collection. One `complete_pebble` saves both,
- * always with every key but the people (#1871) and the second emotion, which
- * the server keeps. What the edit earned shows in the karma pill
- * (`pebble_enriched`), then achievements are checked once.
+ * always with every key but the people (#1871). What the edit earned shows in
+ * the karma pill (`pebble_enriched`), then achievements are checked once.
  *
  * An untouched legacy set of domains or collections goes back verbatim
  * (PD-W11).

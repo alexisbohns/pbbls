@@ -187,13 +187,14 @@ vec3 gemTrace(vec3 o,vec3 n,vec3 sigma,float ior,float edge){vec3 d=refract(vec3
 // Dispersion: three traces at slightly different indices.
 vec3 gemFire(vec3 o,vec3 n,vec3 sigma,float ior,float disp){return vec3(gemTrace(o,n,sigma,ior-disp,0.).r,gemTrace(o,n,sigma,ior,0.).g,gemTrace(o,n,sigma,ior+disp,0.).b);}
 // ── default ground: contact + cast shadow on the paper. rgb premultiplied (linear), a = opacity ──
+// Light and close on purpose: a dark shadow thrown far makes the stone look like a flat plate. Every matter follows it.
 // through, glow: light that crossed a translucent stone and pools on the paper, tinted (0 = opaque stone).
 vec4 groundShadow(vec2 p,float thick,vec3 through,float glow){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.45)*thick;
  float far=smoothstep(-.24,.20,inside(p-off)),near=smoothstep(-.07,.07,inside(p-off*.40)),con=smoothstep(-.016,.018,inside(p-off*.07));
  float a=sat(far*.15+near*.20+con*.44)*mix(1.,1.7,uNight);
  vec3 tint=mix(vec3(.060,.040,.022),vec3(0),uNight);
  float pool=smoothstep(-.02,.40,inside(p-off*1.15))*glow;
- return vec4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10));}
+ return vec4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10))*.6;}
 float edgeOf(vec2 p,float d){return d;}
 #define ZS 0.55
 vec3 tc(vec3 c,float L,float k){vec3 a=toLab(c);float C=length(a.yz);return fromLab(vec3(L,a.yz*min(k,.135/max(C,.001))));}
@@ -207,7 +208,7 @@ float stoneL(vec3 c){vec3 k=toLab(c);float h=atan(k.z,k.y);
  if(h<-1.35)return .66;                // blue quartz
  if(h<-.75)return .57;                 // amethyst
  return .70;}                          // rose quartz
-vec4 ground(vec2 p,float d){if(d>uAA*2.)return vec4(0);return groundShadow(p,.24,vec3(0),0.);}vec4 above(vec2 p,float d){return vec4(0);}
+vec4 ground(vec2 p,float d){if(d>uAA*2.)return vec4(0);return groundShadow(p,.12,vec3(0),0.);}vec4 above(vec2 p,float d){return vec4(0);}
 float softShadow(vec2 p,float h,vec3 L){vec2 dir=L.xy/max(L.z,.15);float o=0.;for(int i=1+uFrom;i<=7;i++){float t=.085*float(i)/7.;o=max(o,(H(p+dir*t)-(h+t)-.0012)/(t+.006));}return 1.-sat(o*2.0);}
 vec3 pbrFlat(Surf s,Pbr q){vec3 L=keyDir(),N=s.n,Hh=normalize(L+s.v);float nl=dot(N,L),nv=max(N.z,.03);
  vec3 key=vec3(1.,.95,.875)*1.18;vec3 amb=mix(mix(paper()*.26,vec3(.05,.047,.05),uNight),mix(vec3(.40,.42,.47),vec3(.15,.16,.20),uNight),N.y*.35+.5+.15*N.z);

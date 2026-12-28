@@ -1,7 +1,7 @@
 "use client"
 
 import { ChevronRight } from "lucide-react"
-import { People, Sparkles } from "@pbbls/icons"
+import { Microphone, People, Sparkles } from "@pbbls/icons"
 import { useTranslations } from "next-intl"
 import { PBBLS_ICON_SIZE } from "@/lib/icons/pbbls-icon"
 import type { KeptDoor } from "@/lib/record/kept"
@@ -17,11 +17,13 @@ export function KeptDoors({ doors, onPick }: KeptDoorsProps) {
   const t = useTranslations("record.kept")
   const tPeople = useTranslations("moment.people")
   const tRead = useTranslations("moment.read")
+  const tVoice = useTranslations("voice.recorder")
   if (doors.length === 0) return null
 
   const copy = {
     people: { Icon: People, title: tPeople("ask"), detail: t("peopleDetail") },
     pebble: { Icon: Sparkles, title: tRead("makeItAPebble"), detail: t("pebbleDetail") },
+    voice: { Icon: Microphone, title: tVoice("add"), detail: t("voiceDetail") },
   }
 
   return (

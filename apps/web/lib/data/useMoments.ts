@@ -3,11 +3,14 @@
 import { notifyKarma } from "@/lib/activity/karma-activity"
 import { fireAchievementCheck } from "@/lib/activity/fire-achievement-check"
 import { useDataProvider } from "@/lib/data/provider-context"
+import type { SaveMomentOptions } from "@/lib/data/data-provider"
 import type { CompletePebblePayload, SaveMomentPayload } from "@/lib/data/moment-payloads"
 import { canCarryPhoto } from "@/lib/data/moment-sharing"
 import { clearCompleteDraft } from "@/lib/record/complete-draft-store"
 import { pendingShares } from "@/lib/record/pending-share"
-import type { Moment, MomentSharing, PebbleSnap } from "@/lib/types"
+import { showToOne, type ShowOutcome } from "@/lib/sharing/show-to-one"
+import type { VoiceHolder } from "@/lib/voice/lost-save"
+import type { Connection, Moment, MomentSharing, PebbleSnap } from "@/lib/types"
 import { karmaDelta } from "@/lib/data/moment-karma"
 
 type CompleteOptions = {
@@ -29,11 +32,23 @@ type CompleteOptions = {
 export function useMoments() {
   const { provider, store, setStore, loading } = useDataProvider()
 
-  const saveMoment = async (payload: SaveMomentPayload): Promise<string> => {
+  const saveMoment = async (payload: SaveMomentPayload, options?: SaveMomentOptions): Promise<string> => {
     if (!provider) throw new Error("Not authenticated")
-    const id = await provider.saveMoment(payload)
+    const id = await provider.saveMoment(payload, options)
     setStore(provider.getStore())
     return id
+  }
+
+  /** After saves made with `reload: false`. */
+  const reload = async (): Promise<void> => {
+    if (!provider) return
+    await provider.reload()
+    setStore(provider.getStore())
+  }
+
+  /** For several photos kept at once: a single save checks nothing. */
+  const checkAchievements = (): void => {
+    if (provider) fireAchievementCheck(provider)
   }
 
   /**
@@ -84,6 +99,20 @@ export function useMoments() {
     setStore(provider.getStore())
   }
 
+  /** "Show it to Tom too": from who sees the moment on the server now, which the store then follows. */
+  const showMomentTo = async (
+    momentId: string,
+    connectionId: string,
+    connections: readonly Connection[] | null,
+  ): Promise<ShowOutcome> => {
+    if (!provider) throw new Error("Not authenticated")
+    try {
+      return await showToOne(provider, momentId, connectionId, connections)
+    } finally {
+      setStore(provider.getStore())
+    }
+  }
+
   /**
    * Shares a moment's new photo with the audience the moment has NOW, read
    * afresh: a share withdrawn on another device meanwhile stays withdrawn.
@@ -129,6 +158,27 @@ export function useMoments() {
     await provider.removeSnapFiles(storagePaths)
   }
 
+  const uploadVoice = async (blob: Blob, voiceId: string): Promise<{ id: string; storage_path: string }> => {
+    if (!provider) throw new Error("Not authenticated")
+    return provider.uploadVoice(blob, voiceId)
+  }
+
+  const findMomentByVoice = async (voiceId: string): Promise<string | null> => {
+    if (!provider) throw new Error("Not authenticated")
+    return provider.findMomentByVoice(voiceId)
+  }
+
+  const findVoiceHolder = async (voiceId: string): Promise<VoiceHolder | null> => {
+    if (!provider) throw new Error("Not authenticated")
+    return provider.findVoiceHolder(voiceId)
+  }
+
+  /** Best-effort; never throws (see `DataProvider.removeVoiceFile`). */
+  const removeVoiceFile = async (voiceId: string): Promise<void> => {
+    if (!provider) return
+    await provider.removeVoiceFile(voiceId)
+  }
+
   /** A URL to play the recording from; ask on Play, not at load. */
   const signVoice = async (storagePath: string): Promise<string> => {
     if (!provider) throw new Error("Not authenticated")
@@ -145,15 +195,22 @@ export function useMoments() {
     moments: store.moments,
     loading,
     saveMoment,
+    reload,
+    checkAchievements,
     completePebble,
     setMomentSouls,
     setMomentAudience,
+    showMomentTo,
     shareMomentPhoto,
     deleteMoment,
     deletePebble,
     uploadSnap,
     findMomentBySnap,
     removeSnapFiles,
+    uploadVoice,
+    findMomentByVoice,
+    findVoiceHolder,
+    removeVoiceFile,
     signVoice,
     removeVoice,
   }

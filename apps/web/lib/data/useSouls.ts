@@ -32,11 +32,19 @@ export function useSouls() {
     setStore(provider.getStore())
   }
 
+  /** Null undoes the link. Throws a `MomentWriteError` when it is refused. */
+  const linkSoul = async (soulId: string, connectionId: string | null): Promise<void> => {
+    if (!provider) throw new Error("Not authenticated")
+    await provider.linkSoul(soulId, connectionId)
+    setStore(provider.getStore())
+  }
+
   return {
     souls: store.souls,
     loading,
     addSoul,
     updateSoul,
     removeSoul,
+    linkSoul,
   }
 }

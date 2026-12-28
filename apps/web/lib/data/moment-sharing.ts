@@ -129,10 +129,16 @@ export function photoAnswerToRemember(answer: PhotoAnswer): boolean | null {
 // The choice on screen
 // ---------------------------------------------------------------------------
 
-export type SharingChoice = {
+/** What the moment holds, as far as showing it goes. */
+export type SharedContent = {
   hasPhoto: boolean
   /** The moment has a name or a description: something to show without its photo. */
   hasText: boolean
+  /** Never shown to anyone: it only changes what is said. */
+  hasVoice: boolean
+}
+
+export type SharingChoice = SharedContent & {
   level: MomentAudience
   connectionIds: readonly string[]
   photo: PhotoAnswer

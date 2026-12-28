@@ -18,6 +18,7 @@ import { useSwipe } from "@/lib/hooks/useSwipe"
 import {
   isSentenceComplete,
   MAX_DOMAINS,
+  MAX_EMOTIONS,
   SENTENCE_QUESTIONS,
   SETTLE_MS,
   type SentenceAction,
@@ -75,11 +76,14 @@ export function Sentence({ state, dispatch, withPeople, name, faces, openedAt, o
   const { draft, list } = state
   const step: SentenceQuestion = state.step === "success" ? "domain" : state.step
   const previous = step === openedAt ? null : previousIn(SENTENCE_QUESTIONS, step)
-  const { words, emotions, domains, emotion, pickedDomains, answerOf, stemOf } = useSentenceLines(draft)
+  const { words, emotions, domains, pickedEmotions, pickedDomains, answerOf, stemOf } = useSentenceLines(draft)
 
   const intensity = draft.intensity ?? 1
   const positiveness = draft.positiveness ?? 0
-  const emotionCells = useShownCells(tenEmotions(intensity, positiveness), emotion ? [emotion.slug] : [])
+  const emotionCells = useShownCells(
+    tenEmotions(intensity, positiveness),
+    pickedEmotions.map((row) => row.slug),
+  )
   const domainCells = useShownCells(
     tenDomains(withPeople),
     pickedDomains.map((row) => row.slug),
@@ -148,7 +152,7 @@ export function Sentence({ state, dispatch, withPeople, name, faces, openedAt, o
         rows={emotions.rows}
         intensity={intensity}
         positiveness={positiveness}
-        picked={draft.emotionId}
+        picked={draft.emotionIds}
         words={words}
         onToggle={(id) => send({ type: "toggleEmotion", id })}
         onValidate={() => send({ type: "validate" })}
@@ -234,7 +238,9 @@ export function Sentence({ state, dispatch, withPeople, name, faces, openedAt, o
           <SentenceLine stem={stemOf(step)} answer={answerOf(step)} className="text-[2.125rem]" />
         </h2>
         <div className="flex-1 pb-2">
-          {step === "domain" && draft.domainIds.length === 0 && <p className="text-foreground/80">{t("hint")}</p>}
+          {/* Until the second: the first alone would not say that another tap adds one. */}
+          {step === "emotion" && draft.emotionIds.length < MAX_EMOTIONS && <p className="text-foreground/80">{t("hint.emotion")}</p>}
+          {step === "domain" && draft.domainIds.length === 0 && <p className="text-foreground/80">{t("hint.domain")}</p>}
         </div>
       </div>
 
@@ -268,7 +274,8 @@ export function Sentence({ state, dispatch, withPeople, name, faces, openedAt, o
                   <AnswerCells
                     words={words}
                     emotions={rowsOf(emotions.rows, emotionCells)}
-                    picked={draft.emotionId ? [draft.emotionId] : []}
+                    full={draft.emotionIds.length >= MAX_EMOTIONS}
+                    picked={draft.emotionIds}
                     onToggle={(id) => send({ type: "toggleEmotion", id })}
                   />,
                 )
@@ -301,7 +308,7 @@ export function Sentence({ state, dispatch, withPeople, name, faces, openedAt, o
             {step === "emotion" ? (
               <Button
                 key="validate"
-                disabled={draft.emotionId === null}
+                disabled={draft.emotionIds.length === 0}
                 onClick={() => send({ type: "validate" })}
                 className={cn(SENTENCE_BUTTON, SENTENCE_MAIN_BUTTON)}
               >

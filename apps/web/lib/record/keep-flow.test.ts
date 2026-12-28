@@ -14,6 +14,7 @@ import {
   keepMoment,
   keepReducer,
   keepStart,
+  leaveHow,
   pickPhoto,
   readyToKeep,
   removePhoto,
@@ -53,6 +54,7 @@ describe("keep steps", () => {
       seededFromPhoto: false,
       photo: "none",
       snap: undefined,
+      voice: null,
     })
   })
 
@@ -199,6 +201,42 @@ describe("canKeep", () => {
   })
 })
 
+describe("a voice", () => {
+  const voice = { blob: new Blob(), durationMs: 4000, voiceId: "v1", upload: vi.fn(), discard: vi.fn() }
+  const spoken = (...more: KeepAction[]) => run(initial(), { type: "setVoice", voice }, ...more)
+
+  it("alone is something to keep, and enough to keep it", () => {
+    expect(hasAnythingToKeep(spoken())).toBe(true)
+    expect(canKeep(spoken(), false)).toBe(true)
+    expect(keepContent(spoken())).toEqual({ hasPhoto: false, hasText: false, hasVoice: true })
+  })
+
+  it("lets words go without a name", () => {
+    const state = spoken({ type: "setDescription", value: "By the canal" })
+    expect(keepBlocker(state)).toBeNull()
+    expect(canKeep(state, false)).toBe(true)
+  })
+
+  it("waits for the photo as well", () => {
+    expect(canKeep(spoken({ type: "photo", state: "uploading" }), false)).toBe(false)
+  })
+
+  it("is nothing any more once removed", () => {
+    expect(hasAnythingToKeep(spoken({ type: "setVoice", voice: null }))).toBe(false)
+  })
+})
+
+describe("leaveHow", () => {
+  it("asks about what is on the page, whatever became of a save", () => {
+    for (const lost of [false, true]) expect(leaveHow(run(initial(), { type: "setName", value: "Swim" }), lost)).toBe("ask")
+  })
+
+  it("gives up without a word a voice removed after a lost save, and just goes otherwise", () => {
+    expect(leaveHow(initial(), true)).toBe("giveUp")
+    expect(leaveHow(initial(), false)).toBe("go")
+  })
+})
+
 describe("hasAnythingToKeep", () => {
   it("is false initially", () => {
     expect(hasAnythingToKeep(initial())).toBe(false)
@@ -231,6 +269,7 @@ describe("hasAnythingToKeep", () => {
 const choice = (over: Partial<SharingChoice> = {}): SharingChoice => ({
   hasPhoto: false,
   hasText: true,
+  hasVoice: false,
   level: "secret",
   connectionIds: [],
   photo: { current: null, usual: { status: "known", answer: null }, picked: null },
@@ -253,9 +292,9 @@ describe("words alone", () => {
 
   it("count as something to keep, and as text for sharing", () => {
     expect(hasAnythingToKeep(words())).toBe(true)
-    expect(keepContent(words())).toEqual({ hasPhoto: false, hasText: true })
-    expect(keepContent(initial())).toEqual({ hasPhoto: false, hasText: false })
-    expect(keepContent(run(initial(), { type: "pick" }))).toEqual({ hasPhoto: true, hasText: false })
+    expect(keepContent(words())).toEqual({ hasPhoto: false, hasText: true, hasVoice: false })
+    expect(keepContent(initial())).toEqual({ hasPhoto: false, hasText: false, hasVoice: false })
+    expect(keepContent(run(initial(), { type: "pick" }))).toEqual({ hasPhoto: true, hasText: false, hasVoice: false })
   })
 })
 
