@@ -40,7 +40,7 @@ import java.util.concurrent.CountDownLatch
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "en-rUS-w390dp-h1200dp-xhdpi", sdk = [PIXEL_TEST_SDK])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class LitStoneFirstFrameTest {
+class PaintedLitStoneFirstFrameTest {
     @get:Rule
     val compose = createComposeRule()
 
@@ -66,15 +66,13 @@ class LitStoneFirstFrameTest {
         compose.setContent {
             PebblesTestHarness {
                 PebblesTheme {
-                    LitStone(
+                    PaintedLitStone(
                         valence = Valence.HIGHLIGHT_MEDIUM,
                         palette = palette,
                         glyph = null,
                         seed = 7L,
-                        press = rememberStonePressState(),
                         modifier = Modifier.testTag(STONE),
                         width = width,
-                        rings = 0f,
                     )
                 }
             }

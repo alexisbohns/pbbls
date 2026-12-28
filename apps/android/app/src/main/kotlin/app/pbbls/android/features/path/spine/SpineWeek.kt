@@ -120,7 +120,7 @@ import java.time.ZoneId
  * @param aspect the session's photo-ratio cache; null in previews and the lab.
  * @param wrap the week's wrap from the server (#1207): the line's summary, the tiles and the sheet;
  *   null until it first loads, when the line shows the week number alone.
- * @param lookups what the wrap's ids point at.
+ * @param lookups what the wrap's ids point at, and the stones' families.
  * @param nextWeek the week the mouth reaches, named by its own number; absent on the last.
  * @param listState hoisted so a preview can open the page at a row.
  * @param zone the zone the days are cut in and the times print in; the device's by default.
@@ -345,6 +345,7 @@ internal fun SpineWeek(
                                 SpinePebble(
                                     moment = row.moment,
                                     palette = paletteFor(row.moment),
+                                    families = lookups.familiesFor(row.moment),
                                     soulsById = slotSoulsById,
                                     personsOrder = personsOrder,
                                     aspect = aspect,

@@ -143,6 +143,7 @@ internal fun FixturePebble(
     SpinePebble(
         moment = moment,
         palette = SpineFixtureWeek.palettes(moment),
+        families = SpineFixtureWeek.stoneFamilies(moment),
         soulsById = SpineFixtureWeek.soulsById,
         personsOrder = SpineFixtureWeek.personsOrder,
         aspect = null,

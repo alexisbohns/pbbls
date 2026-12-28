@@ -20,9 +20,8 @@ import app.pbbls.android.core.designsystem.SpineTypography
 import app.pbbls.android.core.designsystem.objects.PulpPalette
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.MomentPebble
-import app.pbbls.android.core.ui.render.stone.LitStone
+import app.pbbls.android.core.ui.render.stone.PaintedLitStone
 import app.pbbls.android.core.ui.render.stone.prepareLitStone
-import app.pbbls.android.core.ui.render.stone.rememberStonePressState
 import app.pbbls.android.features.path.card.block.logic.PebbleBlockContent
 import app.pbbls.android.features.path.card.block.logic.PebbleBlockLayout
 import app.pbbls.android.features.path.card.block.logic.PebbleBlockWords
@@ -49,14 +48,12 @@ internal fun StoneCell(
             if (pebble != null && valence != null) {
                 // A stone is a drawing: it is never mirrored.
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    LitStone(
+                    PaintedLitStone(
                         valence = valence,
                         palette = palette,
                         glyph = pebble.glyph,
                         seed = blockStoneSeed(pebble),
-                        press = rememberStonePressState(),
                         width = PebbleBlockLayout.stoneSize(valence.sizeGroup, column).width,
-                        rings = 0f,
                     )
                 }
             } else {

@@ -24,12 +24,10 @@ import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import app.pbbls.android.R
-import app.pbbls.android.core.common.UuidHash
 import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.RevealMotion
 import app.pbbls.android.core.designsystem.rememberReduceMotion
-import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.ValenceSizeGroup
@@ -63,6 +61,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.ZoneId
 import kotlin.math.floor
+import kotlin.math.roundToInt
 
 /** The stone column past the largest stone: room for its rings (iOS `ringRoom`). */
 private const val RING_ROOM = 1.3f
@@ -103,7 +102,7 @@ internal fun MilestonesSection(
     val density = LocalDensity.current
     val rowHeight = if (room == null) size.height else with(density) { floor(size.height.toPx()).toInt().toDp() }
     // The stone column: past the largest stone, room for its rings.
-    val column = (StoneGeometry.STONE_WIDTH_DP.getValue(ValenceSizeGroup.LARGE) * size.stone * RING_ROOM).dp
+    val column = MilestonesSection.stoneWidth(ValenceSizeGroup.LARGE, size.stone) * RING_ROOM
     Column {
         if (!onCard) MonthSectionHead(MonthSections.head(MonthSection.MILESTONES, wrap, lookups, copy))
         Column(Modifier.padding(horizontal = SECTION_PAD_X)) {
@@ -123,7 +122,7 @@ internal fun MilestonesSection(
                         minHeight = rowHeight,
                         markWidth = column,
                         description = "$date, $name",
-                        leading = { MilestoneStone(moment, lookups.paletteFor(moment), row, size.stone, column) },
+                        leading = { MilestoneStone(moment, lookups.familiesFor(moment), row, size.stone, column) },
                         trailing = {
                             val prefix = moment.firstSnapPath
                             if (prefix != null) {
@@ -167,15 +166,14 @@ internal fun MilestonesSection(
 @Composable
 private fun MilestoneStone(
     moment: PathMoment,
-    palette: EmotionPalette?,
+    families: List<String>?,
     row: Int?,
     scale: Float,
     column: Dp,
 ) {
     val valence = moment.valence
-    val seed = remember(moment.pebble?.id, moment.id) { UuidHash.fnv1a(moment.pebble?.id ?: moment.id) }
     val press = rememberStonePressState()
-    val width = (StoneGeometry.STONE_WIDTH_DP.getValue(valence.sizeGroup) * scale).dp
+    val width = MilestonesSection.stoneWidth(valence.sizeGroup, scale)
     val stage = LocalIntroStage.current
     // The press runs in the stone's own scope, not the strike's: the strike restarts with a new stage (a
     // Replay's clock) or a row shifted by a refresh, and a press cut short would leave the rings swollen.
@@ -193,7 +191,7 @@ private fun MilestoneStone(
         press.rippleToken?.let { token ->
             StoneRipple(
                 valence = valence,
-                blank = palette == null,
+                blank = moment.pebble == null,
                 token = token,
                 onDone = press::rippleDone,
                 modifier = QUIETER,
@@ -202,9 +200,9 @@ private fun MilestoneStone(
         }
         LitStone(
             valence = valence,
-            palette = palette,
+            pebbleId = moment.pebble?.id,
+            families = families,
             glyph = moment.pebble?.glyph,
-            seed = seed,
             press = press,
             modifier = stamp,
             width = width,
@@ -287,6 +285,15 @@ internal object MilestonesSection {
         val snap: Dp,
         val soul: Dp,
     )
+
+    /** A [size] stone's width at [scale] of the Spine's, its longest side brought to a whole dp: a picture is asked for at one. */
+    fun stoneWidth(
+        size: ValenceSizeGroup,
+        scale: Float,
+    ): Dp {
+        val side = StoneGeometry.longestSide(size, StoneGeometry.STONE_WIDTH_DP.getValue(size).dp) * scale
+        return StoneGeometry.widthFor(size, side.value.roundToInt().dp)
+    }
 
     /** A milestone's souls the row draws: those the device knows, in the server's order, at most [SOUL_LIMIT]. */
     fun souls(

@@ -48,9 +48,8 @@ import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.PebbleGlyph
 import app.pbbls.android.core.model.Valence
 import app.pbbls.android.core.ui.MomentNameText
-import app.pbbls.android.core.ui.render.stone.LitStone
+import app.pbbls.android.core.ui.render.stone.PaintedLitStone
 import app.pbbls.android.core.ui.render.stone.StoneGeometry
-import app.pbbls.android.core.ui.render.stone.rememberStonePressState
 import java.time.LocalDate
 
 /** The lit stone's height: large enough to be the page's subject (record-flow D12). */
@@ -196,19 +195,14 @@ private fun StoneBlock(
     palette: EmotionPalette?,
 ) {
     val box = StoneGeometry.outlineBox(valence.sizeGroup)
-    val press = rememberStonePressState()
     // Decorative: the name and karma line below say what it is.
     Box(Modifier.clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-        LitStone(
+        PaintedLitStone(
             valence = valence,
             palette = palette,
             glyph = glyph,
             seed = remember(pebbleId) { UuidHash.fnv1a(pebbleId) },
-            press = press,
             width = StoneHeight * (box.width / box.height),
-            // The Spine's halo and rings overhang their row; here they would run under the name. The
-            // iOS render has none either.
-            rings = 0f,
         )
     }
 }

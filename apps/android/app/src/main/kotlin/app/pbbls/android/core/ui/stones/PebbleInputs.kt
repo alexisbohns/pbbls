@@ -1,6 +1,13 @@
 package app.pbbls.android.core.ui.stones
 
+import app.pbbls.android.core.common.stones.StoneMaterial
+import app.pbbls.android.core.common.stones.emotionsOf
+import app.pbbls.android.core.common.stones.materialFor
+import app.pbbls.android.core.common.stones.polarityOf
+import app.pbbls.android.core.common.stones.sizeOf
+import app.pbbls.android.core.data.EmotionPaletteService
 import app.pbbls.android.core.model.EmotionWithPalette
+import app.pbbls.android.core.model.PathMoment
 
 /**
  * The families of a pebble's emotions, main one first, as the web's `pebbleInputs` hands them to the engine. An emotion
@@ -11,3 +18,22 @@ fun familiesOf(
     second: String?,
     byEmotionId: Map<String, EmotionWithPalette>,
 ): List<String> = listOfNotNull(main, second).mapNotNull { byEmotionId[it]?.categorySlug }
+
+/**
+ * The families of a moment's pebble, or null until the emotions have loaded, a failed load included: its stone would be
+ * a grey one, kept for nothing.
+ */
+fun EmotionPaletteService.familiesOf(moment: PathMoment): List<String>? =
+    if (hasLoaded) familiesOf(moment.pebble?.emotion?.id, moment.pebble?.secondaryEmotion?.id, byEmotionId) else null
+
+/** What the stones of these moments' pebbles are made of. */
+fun materialsOf(
+    moments: List<PathMoment>,
+    byEmotionId: Map<String, EmotionWithPalette>,
+): Set<StoneMaterial> =
+    moments
+        .mapNotNull { it.pebble }
+        .mapTo(mutableSetOf()) { pebble ->
+            val emotions = emotionsOf(familiesOf(pebble.emotion?.id, pebble.secondaryEmotion?.id, byEmotionId))
+            materialFor(polarityOf(pebble.valence.positiveness), sizeOf(pebble.valence.intensity), emotions)
+        }

@@ -74,7 +74,7 @@ internal object PebbleBlockLayout {
 
     /** A stone's shape at the held card's size: a large one [CardLayout.HELD_STONE_WIDTH] wide, the others in the Spine's proportions. */
     fun heldStoneSize(size: ValenceSizeGroup): DpSize {
-        val widths = StoneGeometry.STONE_WIDTH_DP
+        val widths = StoneGeometry.FIGURE_WIDTH_DP
         val width = CardLayout.HELD_STONE_WIDTH * (widths.getValue(size) / widths.getValue(ValenceSizeGroup.LARGE))
         return DpSize(width, width / PebbleOutlineGeometry.aspectRatio(size))
     }

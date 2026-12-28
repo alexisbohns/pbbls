@@ -3,7 +3,9 @@ package app.pbbls.android.features.path.wrap.month
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.SpineFixtureWeek
+import app.pbbls.android.core.model.ValenceSizeGroup
 import app.pbbls.android.core.model.wrap.MonthSection
+import app.pbbls.android.core.ui.render.stone.StoneGeometry
 import app.pbbls.android.features.path.wrap.intro.IntroClock
 import app.pbbls.android.features.path.wrap.intro.IntroKey
 import app.pbbls.android.features.path.wrap.intro.IntroLedger
@@ -23,6 +25,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.roundToInt
 
 /**
  * iOS `MonthCardsTests.milestonesIntro` and `.milestonesFill` (#1241 D10, D13, D16), and the gate on a stone's
@@ -211,5 +214,20 @@ class MilestonesSectionTest {
         assertEquals(MilestonesSection.LIST_ROW.value, MilestonesSection.rowSize(room = 100.dp, rows = 5).height.value, 0f)
         // No rows divides the room by one, never by zero.
         assertEquals(MilestonesSection.ROW_CAP.value, MilestonesSection.rowSize(room = 300.dp, rows = 0).height.value, 0f)
+    }
+
+    @Test
+    fun `a milestone's stone is near its share of the Spine's, its longest side a whole number of dp`() {
+        ValenceSizeGroup.entries.forEach { size ->
+            val whole = StoneGeometry.STONE_WIDTH_DP.getValue(size).dp
+            for (percent in 62..100) {
+                val scale = percent / 100f
+                val width = MilestonesSection.stoneWidth(size, scale)
+                val side = StoneGeometry.longestSide(size, width).value
+                assertEquals("$size at $scale", side.roundToInt().toFloat(), side, 1e-3f)
+                assertEquals("$size at $scale", StoneGeometry.longestSide(size, whole).value * scale, side, 0.501f)
+            }
+            assertEquals(whole.value, MilestonesSection.stoneWidth(size, 1f).value, 1e-3f)
+        }
     }
 }

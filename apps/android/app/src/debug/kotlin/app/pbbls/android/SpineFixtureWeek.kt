@@ -40,6 +40,7 @@ import app.pbbls.android.core.model.wrap.ToneVerdict
 import app.pbbls.android.core.model.wrap.WeekTile
 import app.pbbls.android.core.model.wrap.WeekWrap
 import app.pbbls.android.core.model.wrap.WeightGrid
+import app.pbbls.android.core.ui.stones.familiesOf
 import app.pbbls.android.features.path.WeekRollBuilder
 import app.pbbls.android.features.path.wrap.WrapLookups
 import java.time.DayOfWeek
@@ -326,6 +327,11 @@ internal object SpineFixtureWeek {
             ?.emotion
             ?.slug
             ?.let { slug -> categoryBySlug[slug]?.let(categories::get) }
+    }
+
+    /** The families of the pebble's emotions, as the Path reads them once the emotions have loaded. */
+    val stoneFamilies: (PathMoment) -> List<String>? = { moment ->
+        familiesOf(moment.pebble?.emotion?.id, moment.pebble?.secondaryEmotion?.id, emotionsById)
     }
 
     private class PebbleSpec(
@@ -722,6 +728,7 @@ internal object SpineFixtureWeek {
             family = families::get,
             domain = domainsById::get,
             paletteFor = palettes,
+            familiesFor = stoneFamilies,
             emotion = emotionsById::get,
         )
 }

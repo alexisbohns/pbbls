@@ -45,6 +45,7 @@ import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.ValencePolarity
 import app.pbbls.android.core.model.ValenceSizeGroup
 import app.pbbls.android.core.ui.render.stone.StoneGeometry
+import app.pbbls.android.core.ui.render.stone.StoneOutline
 import app.pbbls.android.core.ui.render.stone.rememberStoneOutline
 import app.pbbls.android.core.ui.render.stone.stoneBox
 import kotlin.math.abs
@@ -104,10 +105,7 @@ fun StonePictureImage(
         modifier
             .stoneBox(size, width)
             .onPlaced { place.coordinates = it }
-            .graphicsLayer {
-                scaleX = scale()
-                scaleY = scale()
-            },
+            .scaledBy(scale),
     ) {
         val pxPerUnit = this.size.width / box.width
         val middle = Offset(box.width, box.height) * (pxPerUnit / 2)
@@ -115,12 +113,43 @@ fun StonePictureImage(
         when (val shown = picture) {
             is StonePicture.Ready -> drawPicture(shown.image, middle, longestSide)
             StonePicture.Waiting, StonePicture.Failed -> {
-                scale(pxPerUnit, Offset.Zero) { drawPath(outline.path, colour) }
+                drawSilhouette(outline, colour, pxPerUnit)
                 if (shown == StonePicture.Failed) drawSign(sign.value, middle, longestSide)
             }
         }
     }
 }
+
+/**
+ * The flat silhouette [StonePictureImage] shows while it waits, alone and grey: a pebble whose emotions are not known
+ * yet. It asks for no picture, which would be of another stone, and kept. Same box, same [scale].
+ */
+@Composable
+internal fun GreySilhouette(
+    size: ValenceSizeGroup,
+    polarity: ValencePolarity,
+    width: Dp,
+    modifier: Modifier = Modifier,
+    scale: () -> Float = { 1f },
+) {
+    val outline = rememberStoneOutline(size, polarity)
+    val colour = remember { silhouetteColour(emptyList()) }
+    val box = StoneGeometry.outlineBox(size)
+    Canvas(modifier.stoneBox(size, width).scaledBy(scale)) { drawSilhouette(outline, colour, this.size.width / box.width) }
+}
+
+/** Read when the layer is drawn: a press changes it at every frame. */
+internal fun Modifier.scaledBy(scale: () -> Float): Modifier =
+    graphicsLayer {
+        scaleX = scale()
+        scaleY = scale()
+    }
+
+private fun DrawScope.drawSilhouette(
+    outline: StoneOutline,
+    colour: Color,
+    pxPerUnit: Float,
+) = scale(pxPerUnit, Offset.Zero) { drawPath(outline.path, colour) }
 
 /**
  * The engine draws the outline's box in the middle of the picture, whose side is [EXTENT] times the box's longest. Not

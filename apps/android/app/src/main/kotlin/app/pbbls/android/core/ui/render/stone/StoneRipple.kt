@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
  * while `StonePressState.rippleToken` is set and let it overflow; it calls
  * [onDone] with [token] after the last wave, and a still week holds none of
  * it. Under reduced motion the press sets no token, so this never mounts.
- * [blank] is the stone's own rule (no palette): the waves take the river
+ * [blank] is the stone's own rule (no pebble): the waves take the river
  * pebble's silhouette, as the stone did. [width] is the stone's, when it is drawn at
  * another than its size's: the waves travel in stone widths.
  */

@@ -23,6 +23,7 @@ import io.github.jan.supabase.auth.MemoryCodeVerifierCache
 import io.github.jan.supabase.auth.MemorySessionManager
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
+import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.test.TestScope
@@ -64,16 +65,18 @@ class FakeServices(
  * the same recipe `ServiceFakesTest.servicesConstructWithoutSecrets` uses,
  * because [EmotionPaletteService] is concrete with no extracted interface
  * (nothing calls `load()` through this harness, so `createSupabaseClient`'s
- * client never leaves the JVM — see `di/SupabaseModule`'s KDoc). The `@OptIn`
+ * client never leaves the JVM — see `di/SupabaseModule`'s KDoc). A test that does call it
+ * gives the [engine] that answers. The `@OptIn`
  * is `autoSetupPlatform`'s, documented there as "For testing."
  */
 @OptIn(SupabaseInternal::class)
-internal fun fakeEmotionPaletteService(): EmotionPaletteService {
+internal fun fakeEmotionPaletteService(engine: HttpClientEngine? = null): EmotionPaletteService {
     val client =
         createSupabaseClient(
             supabaseUrl = "https://example.supabase.co",
             supabaseKey = "not-a-real-key",
         ) {
+            engine?.let { httpEngine = it }
             install(Auth) {
                 sessionManager = MemorySessionManager()
                 codeVerifierCache = MemoryCodeVerifierCache()

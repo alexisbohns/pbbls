@@ -285,6 +285,7 @@ class SpineWeekTest {
                         SpinePebble(
                             moment = moment,
                             palette = null,
+                            families = null,
                             soulsById = emptyMap(),
                             personsOrder = emptyList(),
                             aspect = null,
@@ -315,6 +316,7 @@ class SpineWeekTest {
                     SpinePebble(
                         moment = text,
                         palette = null,
+                        families = null,
                         soulsById = emptyMap(),
                         personsOrder = emptyList(),
                         aspect = null,

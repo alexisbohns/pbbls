@@ -1,6 +1,5 @@
 package app.pbbls.android.core.ui.render.stone
 
-import android.content.res.Resources
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.Easing
@@ -9,7 +8,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,17 +26,9 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.designsystem.PebblesTheme
-import app.pbbls.android.core.designsystem.SpineColors
-import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.PebbleGlyph
 import app.pbbls.android.core.model.Valence
 import app.pbbls.android.core.model.ValencePolarity
@@ -47,12 +37,10 @@ import app.pbbls.android.core.ui.render.stone.StoneMotion.Dip
 import app.pbbls.android.core.ui.render.stone.StoneMotion.Rings
 import app.pbbls.android.core.ui.render.stone.StoneMotion.Spark
 import app.pbbls.android.core.ui.render.stone.StoneMotion.Sweep
-import kotlinx.coroutines.Dispatchers
+import app.pbbls.android.core.ui.stones.MomentStone
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
 /**
  * One stone's press, as the web's `useStonePress` plays it (#1122, spec §Press,
@@ -182,122 +170,41 @@ class StonePressState internal constructor(
 @Composable
 fun rememberStonePressState(): StonePressState = remember { StonePressState() }
 
-/** What [LitStone] asks the painter for. */
-private fun litStoneSpec(
-    valence: Valence,
-    palette: EmotionPalette?,
-    glyph: PebbleGlyph?,
-    seed: Long,
-    colors: SpineColors,
-) = StoneSpec(
-    size = valence.sizeGroup,
-    polarity = valence.polarity,
-    palette = palette?.toStonePalette(),
-    glyph = glyph,
-    seed = seed,
-    shadow = colors.shadow,
-    shadowAlpha = colors.shadowAlpha,
-    night = colors.isNight,
-)
-
-private fun litStoneHeightPx(
-    size: ValenceSizeGroup,
-    widthPx: Int,
-): Int {
-    val box = StoneGeometry.outlineBox(size)
-    return (widthPx * box.height / box.width).roundToInt()
-}
-
-/**
- * Paints into [StoneBitmapCache] the stone a [LitStone] of these arguments will ask for, so that its first frame finds
- * it. CPU-bound: call it off the main thread.
- */
-internal fun prepareLitStone(
-    valence: Valence,
-    palette: EmotionPalette?,
-    glyph: PebbleGlyph?,
-    seed: Long,
-    colors: SpineColors,
-    width: Dp,
-    density: Density,
-    resources: Resources,
-) {
-    val widthPx = with(density) { width.roundToPx() }
-    val heightPx = litStoneHeightPx(valence.sizeGroup, widthPx)
-    StoneBitmapCache.get(litStoneSpec(valence, palette, glyph, seed, colors), widthPx, heightPx, density.density, resources)
-}
-
 /**
  * The pressable stone on the margin line (#1122, spec §The lit stone in
- * Compose): the rings and halo, the painted stone from [StoneBitmapCache],
- * and the live glint, three layers over one box so a press can dip the stone
- * and swell the rings without repainting. Nothing animates on its own.
- * Decorative: the caller's hit box carries the label and the click.
+ * Compose): the rings and halo, the pebble's stone ([MomentStone]), and the
+ * live glint, three layers over one box so a press can dip the stone and swell
+ * the rings without redrawing it. Nothing animates on its own. Decorative: the
+ * caller's hit box carries the label and the click.
  *
- * A null [palette] is a moment with no emotion yet: a blank river pebble in
- * grey, uncarved, whatever its polarity. [seed] is `UuidHash.fnv1a(pebble.id)`.
- * [width] defaults to the phone width for the stone's size; the pebble block paints
- * it larger. The rings and halo scale with the box, their strokes stay hairlines;
- * the carved glyph line scales with [width], so a larger stone carves heavier.
- * A stone at another [width] mounts its `StoneRipple` at the same width. [rings] scales the halo's and the
- * rings' strength as one group (1 draws them in full); a caller that mounts a `StoneRipple` beside
- * a quieter stone dims it by the same strength.
+ * A null [pebbleId] is a moment that is not a pebble yet: a blank stone on a
+ * neutral outline, whatever its valence. A null [families] is a pebble whose
+ * emotions are not loaded: its grey silhouette. [width] defaults to the phone
+ * width for the stone's size; its longest side has to be a whole dp
+ * (`StoneGeometry.widthFor`), or its picture is stretched. The rings and halo
+ * scale with the box, their strokes stay hairlines. A stone at another [width]
+ * mounts its `StoneRipple` at the same width. The stone's shadow falls past
+ * the box: no parent may clip it.
  */
 @Composable
 fun LitStone(
     valence: Valence,
-    palette: EmotionPalette?,
+    pebbleId: String?,
+    families: List<String>?,
     glyph: PebbleGlyph?,
-    seed: Long,
     press: StonePressState,
     modifier: Modifier = Modifier,
     width: Dp = StoneGeometry.STONE_WIDTH_DP.getValue(valence.sizeGroup).dp,
-    /** The halo's and the rings' strength, 0…1: the Spine's 1, a month's milestone 0.45 (#1242 / iOS D16). */
+    /**
+     * The halo's and the rings' strength as one group, 0…1: the Spine's 1, a month's milestone 0.45 (#1242 / iOS D16).
+     * A caller that mounts a `StoneRipple` beside a quieter stone dims it by the same strength.
+     */
     rings: Float = 1f,
 ) {
     val colors = PebblesTheme.spine.colors
     val size = valence.sizeGroup
-    val polarity = stonePolarity(valence.polarity, blank = palette == null)
+    val polarity = stonePolarity(valence.polarity, blank = pebbleId == null)
     val outline = rememberStoneOutline(size, polarity)
-    val density = LocalDensity.current
-    val resources = LocalResources.current
-
-    // The box is a fixed dp width, so its pixel size follows from the density
-    // alone: the bitmap is ready on the first frame, with no layout round trip.
-    val widthPx = with(density) { width.roundToPx() }
-    val heightPx = litStoneHeightPx(size, widthPx)
-    val spec = remember(size, valence.polarity, palette, glyph, seed, colors) { litStoneSpec(valence, palette, glyph, seed, colors) }
-    val key = remember(spec, widthPx, heightPx, density.density) { StoneBitmapCache.key(spec, widthPx, heightPx, density.density) }
-    // A preview has one frame: paint it there and then. On a device the first
-    // paint leaves the main thread, and the frames until it lands draw the same
-    // stone painted at another size if there is one (the Path's, when its page
-    // opens), scaled, and the flat placeholder only when there is none. The
-    // state is keyed, so a new key starts from its own cache hit or that
-    // stand-in, never from the previous stone.
-    val inspection = LocalInspectionMode.current
-    val shown =
-        remember(key) {
-            mutableStateOf(
-                StoneBitmapCache.peek(key)?.let { StoneFrame(it, exact = true) }
-                    ?: if (inspection) {
-                        StoneFrame(StoneBitmapCache.get(spec, widthPx, heightPx, density.density, resources), exact = true)
-                    } else {
-                        StoneBitmapCache.largest(spec, density.density)?.let { StoneFrame(it, exact = false) }
-                    },
-            )
-        }
-    LaunchedEffect(key) {
-        if (shown.value?.exact != true) {
-            // CPU-bound rasterisation with nothing injectable in a composable: one of the
-            // two call-site dispatchers DispatchersModule's KDoc allows.
-            val exact = withContext(Dispatchers.Default) { StoneBitmapCache.get(spec, widthPx, heightPx, density.density, resources) }
-            shown.value = StoneFrame(exact, exact = true)
-        }
-    }
-    val placeholder =
-        remember(polarity, palette) {
-            StoneTones.bodyRamp(polarity, palette?.toStonePalette() ?: BLANK_STONE_PALETTE)[1].color
-        }
 
     Box(modifier.stoneBox(size, width)) {
         StoneRings(
@@ -310,17 +217,14 @@ fun LitStone(
             strength = rings,
             modifier = Modifier.fillMaxSize(),
         )
-        val stoneLayer =
-            Modifier.fillMaxSize().graphicsLayer {
-                scaleX = press.dipScale
-                scaleY = press.dipScale
-            }
-        val frame = shown.value
-        if (frame != null) {
-            PaintedStoneImage(frame.painted, stoneLayer)
-        } else {
-            StonePlaceholder(outline = outline, size = size, color = placeholder, modifier = stoneLayer)
-        }
+        MomentStone(
+            valence = valence,
+            pebbleId = pebbleId,
+            families = families,
+            glyph = glyph,
+            width = width,
+            scale = { press.dipScale },
+        )
         StoneGlint(
             outline = outline,
             size = size,
@@ -328,73 +232,6 @@ fun LitStone(
             press = press,
             modifier = Modifier.fillMaxSize(),
         )
-    }
-}
-
-/** What a stone draws: its painted bitmap, and whether it was painted at this stone's own size or is another size's. */
-private class StoneFrame(
-    val painted: PaintedStone,
-    val exact: Boolean,
-)
-
-/**
- * The painted bitmap drawn with its box on this one, so its margin (the
- * shadow) paints past the box on every side. Not an `Image`: that clips to its
- * bounds, the hard edge the margin exists to remove. The bitmap knows the box
- * it was painted for (itself less its margin), and the whole bitmap is scaled
- * from that box to the layout box: nothing for the stone's own size, the
- * stone with its own margin for a stand-in painted at another.
- */
-@Composable
-private fun PaintedStoneImage(
-    painted: PaintedStone,
-    modifier: Modifier,
-) {
-    Canvas(modifier) {
-        val destination = paintedDestination(painted, size.width, size.height)
-        drawImage(image = painted.image, dstOffset = destination.offset, dstSize = destination.size)
-    }
-}
-
-/** Where a painted bitmap is drawn: its top-left, relative to the layout box's, and its size, both in px. */
-internal class PaintedDestination(
-    val offset: IntOffset,
-    val size: IntSize,
-)
-
-/**
- * The rectangle that draws [painted] so the box it was painted for (the bitmap less its margin) lands exactly on a
- * layout box of [boxWidth] x [boxHeight] px, its margin scaled by the same factors: the identity for the stone's
- * own size, and for a stand-in painted at another size the stone grown or shrunk with its own shadow.
- */
-internal fun paintedDestination(
-    painted: PaintedStone,
-    boxWidth: Float,
-    boxHeight: Float,
-): PaintedDestination {
-    val margin = painted.margin
-    val sx = boxWidth / (painted.image.width - margin.left - margin.right)
-    val sy = boxHeight / (painted.image.height - margin.top - margin.bottom)
-    return PaintedDestination(
-        offset = IntOffset((-margin.left * sx).roundToInt(), (-margin.top * sy).roundToInt()),
-        size = IntSize((painted.image.width * sx).roundToInt(), (painted.image.height * sy).roundToInt()),
-    )
-}
-
-/** The body filled flat in the ramp's middle tone, until the painted bitmap arrives. */
-@Composable
-private fun StonePlaceholder(
-    outline: StoneOutline,
-    size: ValenceSizeGroup,
-    color: Color,
-    modifier: Modifier,
-) {
-    val box = StoneGeometry.outlineBox(size)
-    Canvas(modifier) {
-        val pxPerUnit = this.size.width / box.width
-        withTransform({ scale(pxPerUnit, pxPerUnit, Offset.Zero) }) {
-            drawPath(outline.path, color)
-        }
     }
 }
 

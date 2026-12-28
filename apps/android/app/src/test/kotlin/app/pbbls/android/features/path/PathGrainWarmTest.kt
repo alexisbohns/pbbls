@@ -23,9 +23,11 @@ import app.pbbls.android.testing.FakeMomentWriteService
 import app.pbbls.android.testing.FakePathStatsService
 import app.pbbls.android.testing.FakePathWrapService
 import app.pbbls.android.testing.FakeSoulsService
+import app.pbbls.android.testing.FakeStonePictures
 import app.pbbls.android.testing.MainDispatcherRule
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.UiFixtures
+import app.pbbls.android.testing.fakeEmotionPaletteService
 import app.pbbls.android.testing.inMemorySettings
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -80,6 +82,8 @@ class PathGrainWarmTest {
         defaultDispatcher,
         snapAspect(),
         PathSeeds(),
+        fakeEmotionPaletteService(),
+        FakeStonePictures(),
     )
 
     private fun snapAspect(): SnapAspectCache {

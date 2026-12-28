@@ -1,0 +1,37 @@
+package app.pbbls.android.testing
+
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+
+/** Answers `v_emotions_with_palette` with an emotion `emotion-<family>` for each family, once [isUp]; an error until then. */
+class EmotionRows(
+    private vararg val families: String,
+) {
+    @Volatile
+    var isUp = true
+
+    val engine =
+        MockEngine {
+            if (isUp) {
+                respond(json(), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+            } else {
+                respond(
+                    """{"message":"down"}""",
+                    HttpStatusCode.InternalServerError,
+                    headersOf(HttpHeaders.ContentType, "application/json"),
+                )
+            }
+        }
+
+    private fun json() =
+        families.joinToString(prefix = "[", postfix = "]") {
+            """
+            {"id":"emotion-$it","slug":"$it","name":"$it","emoji":"🙂","category_id":"cat-$it","category_slug":"$it",
+             "category_name":"$it","primary_color":"#6B8F71FF","secondary_color":"#A3C4A8FF","light_color":"#E4F0E6FF",
+             "surface_color":"#F3F8F4FF","dark_color":"#2F4A34FF","shaded_color":"#4F6B54FF"}
+            """.trimIndent()
+        }
+}

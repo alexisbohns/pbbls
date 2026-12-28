@@ -36,16 +36,13 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.R
-import app.pbbls.android.core.common.UuidHash
 import app.pbbls.android.core.designsystem.PbblsGlyph
 import app.pbbls.android.core.designsystem.PbblsGlyphImage
 import app.pbbls.android.core.designsystem.PbblsGlyphSize
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.SharedMoment
 import app.pbbls.android.core.model.SharedPhoto
-import app.pbbls.android.core.model.Valence
-import app.pbbls.android.core.ui.render.stone.LitStone
-import app.pbbls.android.core.ui.render.stone.rememberStonePressState
+import app.pbbls.android.core.ui.render.BlankStone
 import coil3.compose.AsyncImage
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
@@ -80,7 +77,7 @@ internal fun SharedMomentRow(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(PebblesTheme.spacing.md),
     ) {
-        photos.firstOrNull()?.let { figure(it) } ?: NeutralStone(moment.id)
+        photos.firstOrNull()?.let { figure(it) } ?: NeutralStone()
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PebblesTheme.spacing.sm)) {
             Words(moment)
             photos.drop(1).forEach { figure(it) }
@@ -91,16 +88,9 @@ internal fun SharedMomentRow(
 
 /** Silent: the stone's own label says the moment is not a pebble yet, which a reader must not learn. */
 @Composable
-private fun NeutralStone(momentId: String) {
+private fun NeutralStone() {
     Box(modifier = Modifier.size(TILE_SIDE).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-        LitStone(
-            valence = Valence.NEUTRAL_MEDIUM,
-            palette = null,
-            glyph = null,
-            seed = UuidHash.fnv1a(momentId),
-            press = rememberStonePressState(),
-            width = STONE_WIDTH,
-        )
+        BlankStone(Modifier.size(STONE_WIDTH))
     }
 }
 

@@ -1,6 +1,7 @@
 package app.pbbls.android.core.ui.render.stone
 
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.unit.Dp
 import app.pbbls.android.core.model.ValencePolarity
 import app.pbbls.android.core.model.ValenceSizeGroup
 import app.pbbls.android.core.ui.render.Affine
@@ -33,7 +34,9 @@ internal object StoneGeometry {
     data class Box(
         val width: Float,
         val height: Float,
-    )
+    ) {
+        val longest: Float get() = max(width, height)
+    }
 
     data class GlyphZone(
         val x: Float,
@@ -65,13 +68,19 @@ internal object StoneGeometry {
         const val GLOW = 4f
     }
 
-    /** Stone width on a phone; the height follows the silhouette's aspect ratio. */
-    val STONE_WIDTH_DP: Map<ValenceSizeGroup, Float> =
+    /** The phone stones the pixel constants were measured on, the web's: what [unitsPerPx] converts by. Not a size to draw at. */
+    val FIGURE_WIDTH_DP: Map<ValenceSizeGroup, Float> =
         mapOf(
             ValenceSizeGroup.SMALL to 34f,
             ValenceSizeGroup.MEDIUM to 44f,
             ValenceSizeGroup.LARGE to 54f,
         )
+
+    /**
+     * Stone width on the Path; the height follows the silhouette's aspect ratio. The longest side is a whole dp, as the
+     * size a picture is asked for: 53.6 wide, a large stone is 64 tall.
+     */
+    val STONE_WIDTH_DP: Map<ValenceSizeGroup, Float> = FIGURE_WIDTH_DP + (ValenceSizeGroup.LARGE to 53.6f)
 
     /** iOS `StoneLook.carvingScale`: the carving's inset relative to the engine's. */
     const val CARVE_SCALE = 1.22f
@@ -119,8 +128,20 @@ internal object StoneGeometry {
 
     fun outlineBox(size: ValenceSizeGroup): Box = PebbleOutlineGeometry.outlineDimensions(size).let { Box(it.width, it.height) }
 
+    /** The longest side of a stone [width] wide. */
+    fun longestSide(
+        size: ValenceSizeGroup,
+        width: Dp,
+    ): Dp = width * (outlineBox(size).longest / outlineBox(size).width)
+
+    /** The width of a stone whose longest side is [longestSide]: a whole dp, for its picture to be drawn at its own size. */
+    fun widthFor(
+        size: ValenceSizeGroup,
+        longestSide: Dp,
+    ): Dp = longestSide * (outlineBox(size).width / outlineBox(size).longest)
+
     /** Outline units per on-screen px on a phone. */
-    fun unitsPerPx(size: ValenceSizeGroup): Float = outlineBox(size).width / STONE_WIDTH_DP.getValue(size)
+    fun unitsPerPx(size: ValenceSizeGroup): Float = outlineBox(size).width / FIGURE_WIDTH_DP.getValue(size)
 
     /** Canvas units → outline units: the mock's stone, fitted to the silhouette box. */
     fun canvasScale(size: ValenceSizeGroup): Float {

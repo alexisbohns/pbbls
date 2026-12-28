@@ -1,7 +1,10 @@
 package app.pbbls.android.core.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,13 +31,16 @@ import app.pbbls.android.R
 import app.pbbls.android.core.designsystem.PbblsGlyph
 import app.pbbls.android.core.designsystem.PbblsGlyphImage
 import app.pbbls.android.core.designsystem.PbblsGlyphSize
-import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.PathMoment
-import app.pbbls.android.core.ui.render.PebbleThumbnail
+import app.pbbls.android.core.ui.render.stone.StoneGeometry
+import app.pbbls.android.core.ui.stones.MomentStone
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+
+/** A stone's longest side. Under 41 dp it would get the simple drawing (`detailClass`). */
+private val STONE_SIDE = 56.dp
 
 /**
  * Shared list row for a moment — ports iOS `Components/PebbleRow.swift`, the
@@ -45,17 +51,17 @@ import java.util.Locale
  * it gets the affordance for free; the parent owns the destructive flow —
  * confirmation dialog, error alert, the `delete_moment` RPC, and the reload.
  *
- * [palette] is a parameter (not a service read) so screenshot previews can
- * drive the row. The thumbnail is the outline silhouette for the pebble's
- * valence; a null name reads "Untitled" (R3). [hapticsOn] is Pebbles' haptics
- * switch (#1242 D23), from the host's ViewModel: off, the long press opens the
- * menu without its buzz (iOS `pebblesContextMenu`).
+ * [families] (null while the emotions are not loaded) is a parameter, not a
+ * service read, so screenshot previews can drive the row. The stone is the
+ * pebble's own ([MomentStone]), silent; a null name reads "Untitled" (R3).
+ * [hapticsOn] is Pebbles' haptics switch (#1242 D23), from the host's ViewModel:
+ * off, the long press opens the menu without its buzz (iOS `pebblesContextMenu`).
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PebbleRow(
     moment: PathMoment,
-    palette: EmotionPalette?,
+    families: List<String>?,
     onTap: () -> Unit,
     onDelete: () -> Unit,
     hapticsOn: Boolean,
@@ -71,23 +77,32 @@ fun PebbleRow(
                 .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
         }
 
+    val presses = remember { MutableInteractionSource() }
+
     Box(modifier = modifier) {
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.medium)
-                    .combinedClickable(onClick = onTap, onLongClick = { menuExpanded = true }, hapticFeedbackEnabled = hapticsOn)
-                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                    .combinedClickable(
+                        interactionSource = presses,
+                        indication = null,
+                        onClick = onTap,
+                        onLongClick = { menuExpanded = true },
+                        hapticFeedbackEnabled = hapticsOn,
+                    ).padding(vertical = 8.dp, horizontal = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PebbleThumbnail(
-                valence = moment.valence,
-                glyph = moment.pebble?.glyph,
-                palette = palette,
-                modifier = Modifier.size(40.dp),
-            )
+            Box(Modifier.size(STONE_SIDE), contentAlignment = Alignment.Center) {
+                MomentStone(
+                    valence = moment.valence,
+                    pebbleId = moment.pebble?.id,
+                    families = families,
+                    glyph = moment.pebble?.glyph,
+                    width = StoneGeometry.widthFor(moment.valence.sizeGroup, STONE_SIDE),
+                )
+            }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 MomentNameText(
                     name = moment.name,
@@ -102,6 +117,8 @@ fun PebbleRow(
                 )
             }
         }
+        // The press, rounded, over the row and not around it: clipping the row would cut the stone's shadow.
+        Box(Modifier.matchParentSize().clip(MaterialTheme.shapes.medium).indication(presses, LocalIndication.current))
         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
             DropdownMenuItem(
                 text = {
