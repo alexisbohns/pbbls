@@ -78,6 +78,8 @@ struct PathView: View {
             // a card scrolls in; none for a Path of today's cards.
             .task(id: objectGrains) { ObjectGrain.prewarm(objectGrains) }
             .task(id: references.souls) { syncSouls() }
+            // Stones told of before the palettes came are of other kinds than theirs.
+            .onChange(of: palettes.hasLoaded) { model.readyStones() }
             // A held card closed: VoiceOver returns to its slot (stack D3's focus state).
             .onChange(of: heldCard.returnFocus) { _, id in
                 if let id { model.returnFocus = id }

@@ -5,7 +5,15 @@ extension EmotionPaletteService {
     /// The families a stone wears, the main emotion's first. An emotion without
     /// a palette is left out, as the web does: with none left the stone is grey.
     func families(main: EmotionRef?, second: EmotionRef?) -> [String] {
-        [main, second].compactMap { emotion in emotion.flatMap { family(for: $0.id) } }
+        families(ids: [main?.id, second?.id])
+    }
+
+    /// As `families(main:second:)`, from the ids. Before the palettes have loaded, an
+    /// emotion's family is not known: `unloadedFamily` says so, where "none" would not.
+    func families(ids: [UUID?]) -> [String] {
+        let ids = ids.compactMap { $0 }
+        guard hasLoaded else { return ids.isEmpty ? [] : [StoneInputs.unloadedFamily] }
+        return ids.compactMap { family(for: $0) }
     }
 
     func families(of pebble: MomentSummary.PebbleSummary) -> [String] {

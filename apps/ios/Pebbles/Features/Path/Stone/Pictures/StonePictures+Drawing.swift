@@ -103,7 +103,7 @@ extension StonePictures {
             // again by a new session, the stone has left `passing` and is kept.
             if !former || slots[slot.key] != nil {
                 deliver(picture, for: slot.key)
-                if !passing.contains(slot.key) { write(picture, for: job) }
+                if !passing.contains(slot.key), !job.inputs.isProvisional { write(picture, for: job) }
             }
         } catch {
             guard era == self.era else { return }
@@ -123,11 +123,18 @@ extension StonePictures {
         let inputs = toPrepare.removeFirst()
         do {
             let material = try await painter.material(inputs)
-            guard era == self.era, !prepared.contains(material) else { return }
+            guard era == self.era else { return }
+            if prepared.contains(material) {
+                readied.insert(inputs)
+                return
+            }
             // A stone asked for meanwhile goes first.
             if aStoneIsAwaited || paused { return toPrepare.insert(inputs, at: 0) }
             try await painter.prepare(material: material)
-            if era == self.era, self.painter != nil { prepared.insert(material) }
+            if era == self.era, self.painter != nil {
+                prepared.insert(material)
+                readied.insert(inputs)
+            }
         } catch {
             guard era == self.era else { return }
             if engineFailed(error, offScreen: paused || pauses != self.pauses) {

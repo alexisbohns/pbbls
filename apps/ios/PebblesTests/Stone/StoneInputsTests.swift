@@ -63,6 +63,14 @@ struct StoneInputsTests {
         #expect(palettes.families(main: joy, second: nil) == ["joy"])
     }
 
+    @Test("before the palettes, an emotion's family is not known, which is not the same as none")
+    func notLoadedYet() {
+        let palettes = EmotionPaletteService(client: SupabaseService().client)
+        #expect(palettes.families(of: summary(joy, calm)) == [StoneInputs.unloadedFamily])
+        #expect(palettes.families(ids: [joy.id]) == [StoneInputs.unloadedFamily])
+        #expect(palettes.families(of: summary(nil, nil)) == [])
+    }
+
     @Test("a summary pebble gives its id, valence, sign and shown size")
     func fromSummary() {
         let pebble = summary(joy, calm)

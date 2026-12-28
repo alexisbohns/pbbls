@@ -1,23 +1,18 @@
-/// What readies the materials of the stones the Path loaded: each pebble at its
-/// size on the Spine, told only when the set of them changed.
+/// What readies the materials of the stones the Path loaded. One pebble stands for
+/// each kind, so the history is not handed over, and no sign is hashed.
+/// `StonePictures` remembers which kinds it has readied, across every return to the tab.
 struct PathStones {
     let families: (MomentSummary.PebbleSummary) -> [String]
     let prepare: ([StoneInputs]) -> Void
-    private var prepared: Set<StoneInputs> = []
-
-    init(families: @escaping (MomentSummary.PebbleSummary) -> [String], prepare: @escaping ([StoneInputs]) -> Void) {
-        self.families = families
-        self.prepare = prepare
-    }
 
     @MainActor
-    mutating func ready(_ moments: [MomentSummary]) {
-        let inputs = moments.compactMap(\.pebble).map {
-            StoneInputs(pebble: $0, families: families($0), size: SpineLayout.stoneSize($0.valence.sizeGroup))
+    func ready(_ moments: [MomentSummary]) {
+        var kinds: [StoneInputs] = []
+        for pebble in moments.compactMap(\.pebble) {
+            let kind = StoneInputs.kind(positiveness: pebble.positiveness, intensity: pebble.intensity,
+                                        families: families(pebble))
+            if !kinds.contains(kind) { kinds.append(kind) }
         }
-        let set = Set(inputs)
-        guard set != prepared else { return }
-        prepared = set
-        prepare(inputs)
+        prepare(kinds)
     }
 }

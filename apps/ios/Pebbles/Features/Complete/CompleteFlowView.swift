@@ -401,7 +401,7 @@ extension CompleteFlowView {
     /// The picker's context: the draft's emotion and the reference cache's souls.
     private var cardContext: MomentObjectContext {
         let palette = model.draft.emotionId.flatMap { palettes.palette(for: $0) }
-        let families = [model.draft.emotionId.flatMap { palettes.family(for: $0) }].compactMap { $0 }
+        let families = palettes.families(ids: [model.draft.emotionId])
         let names = Dictionary(refs.souls.map { ($0.id.uuidString.lowercased(), $0.name) },
                                uniquingKeysWith: { first, _ in first })
         let glyphs = Dictionary(refs.souls.map { ($0.id.uuidString.lowercased(), $0.glyph.strokes) },

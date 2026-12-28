@@ -47,6 +47,8 @@ final class StonePictures {
     @ObservationIgnored private var sizes: Set<Int> = []
     @ObservationIgnored var failures: Set<StoneMemoryKey> = []
     @ObservationIgnored var toPrepare: [StoneInputs] = []
+    /// The kinds of stone whose material was made ready, whether or not the engine still is.
+    @ObservationIgnored var readied: Set<StoneInputs> = []
     /// The materials the open engine has ready.
     @ObservationIgnored var prepared: Set<String> = []
     @ObservationIgnored var painter: (any StonePainting)?
@@ -97,7 +99,8 @@ final class StonePictures {
     }
 
     /// The same stone's picture at another size, to show while this one waits: the nearest
-    /// larger, else the largest smaller. Memory only, and it stays where it is.
+    /// larger, else the largest smaller. Memory only, and it stays where it is. Nothing
+    /// here is observed: a stand-in that comes after a view's body is not noticed.
     func standIn(for job: StoneJob) -> CGImage? {
         let wanted = job.inputs.displayed
         let others = sizes.subtracting([wanted]).sorted {
@@ -135,9 +138,10 @@ final class StonePictures {
         return StoneAsk(pictures: self, key: slot.key, id: id)
     }
 
-    /// Has the materials of these stones ready, once the asked stones are done.
+    /// Has the materials of these stones ready, once the asked stones are done. Those made
+    /// ready before are left out: they open no resting engine.
     func prepare(for inputs: [StoneInputs]) {
-        toPrepare = inputs
+        toPrepare = inputs.filter { !readied.contains($0) }
         pump()
     }
 
@@ -189,6 +193,7 @@ final class StonePictures {
         closePainter()
         failures = []
         toPrepare = []
+        readied = []
         cache.removeAllObjects()
         store.clear()
         for slot in slots.values {
