@@ -2450,3 +2450,20 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** Until the phones follow, the three clients differ on purpose: the fan, people asked in the pebble flow, and no sharing at the save are the old behaviour, not bugs.
 - **Supersedes / Superseded-by:** none.
 - **Refs:** #1516, #1914, #1915.
+
+## 2026-12-28 — Android draws its stones with OpenGL ES 3, off screen, and keeps their pictures (#1899)
+
+- **Status:** taken
+- **Scope:** android
+- **Context:** The new stones are shaders over a layout, described once in `packages/stones`. A screen shows many of them, and Android composed its old ones by hand on a canvas.
+- **Decision:**
+  - One background thread owns an off-screen OpenGL ES 3 context and draws one stone at a time into a bitmap. Screens show the picture, or the flat silhouette until it is there.
+  - Pictures are kept in memory and on disk, named by the engine's version and the port's own number, and cleared at sign-out.
+  - `LocalStonePictures` is a fourth permanent CompositionLocal: every stone reads it where it is drawn.
+  - The package is the only source. Its generator writes the shaders and data into the app; only the layout is written again, in Kotlin, held to the golden stones. The painted and carved stones are removed.
+- **Why:** A surface per stone would not scale to a week of them, and a bitmap composes like any other picture. A second description of a stone would drift.
+- **Consequences:**
+  - A new or changed stone is made in `packages/stones`, never in the app.
+  - A phone that cannot draw shows silhouettes; there is no painted stone to fall back on.
+- **Supersedes / Superseded-by:** Supersedes "three CompositionLocals" of 2026-09-20 and 2026-09-21.
+- **Refs:** #1899, #1920, `docs/superpowers/specs/2026-12-25-new-stones-in-the-apps-design.md`, `apps/android/app/src/main/kotlin/app/pbbls/android/core/data/stones/`.
