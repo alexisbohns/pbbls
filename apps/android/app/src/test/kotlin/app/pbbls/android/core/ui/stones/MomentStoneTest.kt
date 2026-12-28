@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.common.stones.SignStroke
 import app.pbbls.android.core.common.stones.StoneInputs
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.core.model.GlyphStroke
+import app.pbbls.android.core.model.PebbleGlyph
 import app.pbbls.android.core.model.Valence
 import app.pbbls.android.core.model.ValenceSizeGroup
 import app.pbbls.android.core.ui.render.stone.StoneGeometry
@@ -49,6 +51,7 @@ class MomentStoneTest {
     private var valence by mutableStateOf(Valence.HIGHLIGHT_MEDIUM)
     private var pebbleId by mutableStateOf<String?>(ID)
     private var families by mutableStateOf<List<String>?>(listOf("joy", "fear"))
+    private var glyph by mutableStateOf<PebbleGlyph?>(UiFixtures.pebbleGlyph())
     private var width by mutableStateOf(44.dp)
     private var scale by mutableFloatStateOf(1f)
 
@@ -61,7 +64,7 @@ class MomentStoneTest {
                             valence = valence,
                             pebbleId = pebbleId,
                             families = families,
-                            glyph = UiFixtures.pebbleGlyph(),
+                            glyph = glyph,
                             width = width,
                             modifier = Modifier.testTag(STONE),
                             scale = { scale },
@@ -123,6 +126,34 @@ class MomentStoneTest {
     }
 
     @Test
+    fun `a bare moment that becomes a pebble in place asks for its stone`() {
+        pebbleId = null
+        show()
+        assertEquals(emptyList<Any>(), stones.asked)
+
+        pebbleId = ID
+        compose.waitForIdle()
+
+        assertEquals(listOf(ID), stones.asked.map { it.inputs.pebbleId })
+        assertColour(JOY, middle())
+    }
+
+    @Test
+    fun `a glyph changed in place asks for the stone that carries it`() {
+        show()
+        glyph = UiFixtures.pebbleGlyph().copy(strokes = listOf(GlyphStroke("M 10 10 L 90 90", 4.0)))
+        compose.waitForIdle()
+        glyph = null
+        compose.waitForIdle()
+
+        val before = UiFixtures.pebbleGlyph().strokes.map { SignStroke(it.d, it.width) }
+        assertEquals(
+            listOf(before, listOf(SignStroke("M 10 10 L 90 90", 4.0)), emptyList()),
+            stones.asked.map { it.inputs.strokes },
+        )
+    }
+
+    @Test
     fun `it says nothing, whatever it shows`() {
         show()
         for (id in listOf(ID, null)) {
@@ -180,6 +211,7 @@ class MomentStoneTest {
         const val STONE = "stone"
         const val ID = "421bf91a-431b-4aad-801b-f5f4411bf787"
         val GREY = Color(0xFF868686)
+        val JOY = Color(0xFFA15C08)
 
         /** At two pixels a dp. */
         const val HALF_A_PIXEL = 0.26f

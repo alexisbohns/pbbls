@@ -13,8 +13,14 @@ class EmotionRows(
     @Volatile
     var isUp = true
 
+    /** How many times they were asked for. */
+    @Volatile
+    var requests = 0
+        private set
+
     val engine =
         MockEngine {
+            requests++
             if (isUp) {
                 respond(json(), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
             } else {

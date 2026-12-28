@@ -44,6 +44,7 @@ import app.pbbls.android.core.model.Visibility
 import app.pbbls.android.core.ui.MomentDeleteDialog
 import app.pbbls.android.core.ui.PebbleRow
 import app.pbbls.android.core.ui.stones.familiesOf
+import app.pbbls.android.core.ui.stones.rememberFamilies
 import app.pbbls.android.features.profile.components.CollectionModeBadge
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -239,7 +240,7 @@ fun CollectionDetailContent(
                                         {
                                             PebbleRow(
                                                 moment = moment,
-                                                families = familiesFor(moment),
+                                                families = rememberFamilies(moment, familiesFor),
                                                 onTap = { onOpenMoment(moment.id) },
                                                 onDelete = { onDeletePebble(moment) },
                                                 hapticsOn = hapticsOn,

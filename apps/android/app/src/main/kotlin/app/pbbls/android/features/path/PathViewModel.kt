@@ -357,6 +357,7 @@ class PathViewModel
             _uiState.value = PathUiState.Loading
             isLoaded = false
             loadJob = viewModelScope.launch { fetch() }
+            loadMissingEmotions()
         }
 
         /**
@@ -371,6 +372,16 @@ class PathViewModel
             loadJob?.cancel()
             loadJob = viewModelScope.launch { fetch() }
             if (refreshStats) viewModelScope.launch { stats.refresh() }
+            loadMissingEmotions()
+        }
+
+        /**
+         * The launch's own load of the emotions may have failed, offline: without them every stone stays grey, so each load of
+         * the Path tries again until one succeeds. Beside the moments, which neither wait for it nor fail with it; one already
+         * under way is left to it.
+         */
+        private fun loadMissingEmotions() {
+            if (!palettes.hasLoaded) viewModelScope.launch { palettes.load() }
         }
 
         private suspend fun fetch() {

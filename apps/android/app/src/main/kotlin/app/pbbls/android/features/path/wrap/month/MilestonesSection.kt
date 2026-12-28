@@ -39,6 +39,7 @@ import app.pbbls.android.core.ui.render.stone.LitStone
 import app.pbbls.android.core.ui.render.stone.StoneGeometry
 import app.pbbls.android.core.ui.render.stone.StoneRipple
 import app.pbbls.android.core.ui.render.stone.rememberStonePressState
+import app.pbbls.android.core.ui.stones.rememberFamilies
 import app.pbbls.android.features.path.spine.logic.EntryTypes
 import app.pbbls.android.features.path.wrap.WrapLookups
 import app.pbbls.android.features.path.wrap.intro.IntroBeat
@@ -122,7 +123,7 @@ internal fun MilestonesSection(
                         minHeight = rowHeight,
                         markWidth = column,
                         description = "$date, $name",
-                        leading = { MilestoneStone(moment, lookups.familiesFor(moment), row, size.stone, column) },
+                        leading = { MilestoneStone(moment, rememberFamilies(moment, lookups.familiesFor), row, size.stone, column) },
                         trailing = {
                             val prefix = moment.firstSnapPath
                             if (prefix != null) {

@@ -1,5 +1,7 @@
 package app.pbbls.android.core.ui.stones
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import app.pbbls.android.core.common.stones.StoneMaterial
 import app.pbbls.android.core.common.stones.emotionsOf
 import app.pbbls.android.core.common.stones.materialFor
@@ -25,6 +27,20 @@ fun familiesOf(
  */
 fun EmotionPaletteService.familiesOf(moment: PathMoment): List<String>? =
     if (hasLoaded) familiesOf(moment.pebble?.emotion?.id, moment.pebble?.secondaryEmotion?.id, byEmotionId) else null
+
+/**
+ * [familiesFor] this [moment], as the list it gave before while it says the same: a new one, though equal, would have the
+ * stone and its row composed again each time their screen is. Asked at each composition, so that it follows whatever
+ * [familiesFor] reads: the emotions, and whether they have loaded.
+ */
+@Composable
+fun rememberFamilies(
+    moment: PathMoment,
+    familiesFor: (PathMoment) -> List<String>?,
+): List<String>? {
+    val families = familiesFor(moment)
+    return remember(families) { families }
+}
 
 /** What the stones of these moments' pebbles are made of. */
 fun materialsOf(

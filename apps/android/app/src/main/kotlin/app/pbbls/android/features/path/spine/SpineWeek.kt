@@ -52,6 +52,7 @@ import app.pbbls.android.core.model.wrap.WeekWrap
 import app.pbbls.android.core.ui.ReferenceStrings
 import app.pbbls.android.core.ui.ReferenceType
 import app.pbbls.android.core.ui.render.stone.StoneMotion
+import app.pbbls.android.core.ui.stones.rememberFamilies
 import app.pbbls.android.features.path.WeekRollBuilder
 import app.pbbls.android.features.path.spine.SpineLayout.COL_X
 import app.pbbls.android.features.path.spine.SpineLayout.DAY_PAD_BOTTOM
@@ -345,7 +346,7 @@ internal fun SpineWeek(
                                 SpinePebble(
                                     moment = row.moment,
                                     palette = paletteFor(row.moment),
-                                    families = lookups.familiesFor(row.moment),
+                                    families = rememberFamilies(row.moment, lookups.familiesFor),
                                     soulsById = slotSoulsById,
                                     personsOrder = personsOrder,
                                     aspect = aspect,

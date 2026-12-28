@@ -2,9 +2,11 @@ package app.pbbls.android.core.ui.stones
 
 import android.app.Application
 import android.content.res.Configuration
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
@@ -12,6 +14,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -29,10 +34,12 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -154,6 +161,7 @@ class StonePictureImageTest {
     private var isThere by mutableStateOf(true)
     private var scale by mutableFloatStateOf(1f)
     private var place by mutableStateOf(IntOffset.Zero)
+    private var isPlaced by mutableStateOf(true)
     private var modifier: Modifier = Modifier
     private var window = IntSize.Zero
     private var compositions = 0
@@ -577,6 +585,161 @@ class StonePictureImageTest {
                 }
             assertEquals(expected.keys.sorted(), pictures.asking.map { it.first.inputs.pebbleId }.sorted())
             for ((job, away) in pictures.asking) assertEquals(expected.getValue(job.inputs.pebbleId), away(), 1f)
+        }
+    }
+
+    private val rows = List(100) { inputs.copy(pebbleId = "pebble-$it") }
+    private val scroll = ScrollState(0)
+
+    /** Rows of 100 dp all composed at once, as in a soul's or a collection's list, in a window of 900 dp. */
+    private fun showColumn() {
+        compose.setContent {
+            PebblesTheme {
+                window = LocalWindowInfo.current.containerSize
+                CompositionLocalProvider(LocalStonePictures provides pictures) {
+                    Column(
+                        Modifier
+                            .testTag(FRAME)
+                            .background(GROUND)
+                            .fillMaxSize()
+                            .verticalScroll(scroll),
+                    ) {
+                        rows.forEach { StonePictureImage(it, size, polarity, 100.dp, CountingModifier(Modifier)) }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        assertEquals(IntSize(1200, 1800), window)
+    }
+
+    private fun scrollTo(dp: Int) {
+        compose.runOnIdle { runBlocking { scroll.scrollTo(dp * 2) } }
+        compose.waitForIdle()
+        assertEquals(dp * 2, scroll.value)
+    }
+
+    private fun askingRows() =
+        pictures.asking
+            .map {
+                it.first.inputs.pebbleId
+                    .removePrefix("pebble-")
+                    .toInt()
+            }.sorted()
+
+    @Test
+    fun `in a column that composes all its rows, only those within 800 dp of the window ask`() {
+        showColumn()
+        assertEquals((0..16).toList(), askingRows())
+
+        scrollTo(950)
+        assertEquals((1..26).toList(), askingRows())
+
+        scrollTo(5000)
+        assertEquals((42..66).toList(), askingRows())
+        assertEquals("those that left have stopped", (0..26).toList(), pictures.left.map { rows.indexOf(it.inputs) }.sorted())
+
+        scrollTo(0)
+        assertEquals((0..16).toList(), askingRows())
+        assertEquals("scrolling composes nothing", rows.size, compositions)
+    }
+
+    @Test
+    fun `a stone that comes back shows the picture kept in memory, from its first frame`() {
+        val job = StonePictureJob(rows[0], 2f, false)
+        pictures.show(job, ready(flat(Color.Red, side = 300)))
+        showColumn()
+        assertColour(Color.Red, pixels()[100, 100])
+        scrollTo(5000)
+
+        // Whatever the queue says comes too late: only what is in memory can be there.
+        pictures.isSilent = true
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { scroll.dispatchRawDelta(-10_000f) }
+        compose.mainClock.advanceTimeByFrame()
+        assertColour(Color.Red, compose.onNodeWithTag(FRAME).captureToImage().toPixelMap()[100, 100])
+    }
+
+    @Test
+    fun `a stone that leaves lets go of its picture`() {
+        val job = StonePictureJob(rows[0], 2f, false)
+        pictures.show(job, ready(flat(Color.Red, side = 300)))
+        showColumn()
+        scrollTo(5000)
+
+        pictures.isSilent = true
+        pictures.shown.value = emptyMap()
+        scrollTo(0)
+        assertColour(PEACE, pixels()[100, 100])
+    }
+
+    @Test
+    fun `a pager's next page asks before it is seen`() {
+        compose.setContent {
+            PebblesTheme {
+                CompositionLocalProvider(LocalStonePictures provides pictures) {
+                    HorizontalPager(rememberPagerState { 5 }, beyondViewportPageCount = 1) {
+                        Box(Modifier.fillMaxSize()) { StonePictureImage(rows[it], size, polarity, 100.dp) }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        assertEquals(listOf(0, 1), askingRows())
+    }
+
+    /** Beside the window, above it and below: the margin is the same on every side. */
+    @Test
+    fun `it asks within 800 dp on every side, and never before it is placed`() {
+        isPlaced = false
+        modifier =
+            Modifier.layout { measurable, constraints ->
+                val stone = measurable.measure(constraints)
+                layout(stone.width, stone.height) { if (isPlaced) stone.place(0, 0) }
+            }
+        show()
+        assertEquals(emptyList<Any>(), pictures.asked)
+        isPlaced = true
+        compose.waitForIdle()
+        assertEquals(1, pictures.asking.size)
+
+        // Its box is 112 px wide and starts at 56; the margin is 1600.
+        val sides =
+            listOf(
+                IntOffset(-1600 - 112 - 56, 0) to IntOffset(-1, 0),
+                IntOffset(window.width + 1600 - 56, 0) to IntOffset(1, 0),
+                IntOffset(0, -1600 - 112 - 56) to IntOffset(0, -1),
+                IntOffset(0, window.height + 1600 - 56) to IntOffset(0, 1),
+            )
+        for ((edge, out) in sides) {
+            place = edge
+            compose.waitForIdle()
+            assertEquals("$edge", 0, pictures.asking.size)
+            place = edge - out
+            compose.waitForIdle()
+            assertEquals("just inside $edge", 1, pictures.asking.size)
+        }
+    }
+
+    @Test
+    fun `it waits for a window with a size, and looks again when the window grows`() {
+        var room by mutableStateOf(IntSize.Zero)
+        val given =
+            object : WindowInfo {
+                override val isWindowFocused = true
+                override val containerSize get() = room
+            }
+        compose.setContent {
+            PebblesTheme {
+                CompositionLocalProvider(LocalStonePictures provides pictures, LocalWindowInfo provides given) {
+                    Box(Modifier.offset { IntOffset(0, 1700) }) { StonePictureImage(inputs, size, polarity, 56.dp) }
+                }
+            }
+        }
+        for ((height, askers) in listOf(0 to 0, 100 to 0, 101 to 1, 0 to 1, 100 to 0)) {
+            room = IntSize(if (height == 0) 0 else 1200, height)
+            compose.waitForIdle()
+            assertEquals("a window $height high", askers, pictures.asking.size)
         }
     }
 

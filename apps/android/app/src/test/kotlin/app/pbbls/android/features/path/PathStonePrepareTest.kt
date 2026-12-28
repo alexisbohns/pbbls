@@ -30,10 +30,14 @@ import app.pbbls.android.testing.fakeEmotionPaletteService
 import app.pbbls.android.testing.inMemorySettings
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -99,8 +103,8 @@ class PathStonePrepareTest {
 
     private suspend fun TestScope.loadEmotions() {
         palettes.load()
-        Snapshot.sendApplyNotifications()
-        advanceUntilIdle()
+        // The Path may be the one loading them.
+        settle { !palettes.isLoading }
     }
 
     private val path =
@@ -115,10 +119,12 @@ class PathStonePrepareTest {
     @Test
     fun `the moments first, then the emotions`() =
         runTest {
+            rows.isUp = false
             viewModel(FakeMomentReadService(path = path))
-            advanceUntilIdle()
+            settle { rows.requests == 1 && !palettes.isLoading }
             assertEquals(emptyList<Set<StoneMaterial>>(), stones.prepared)
 
+            rows.isUp = true
             loadEmotions()
 
             assertEquals(listOf(setOf(STARRY_OPAL, ONYX)), stones.prepared)
@@ -146,6 +152,36 @@ class PathStonePrepareTest {
             loadEmotions()
 
             assertEquals(listOf(setOf(STARRY_OPAL, ONYX)), stones.prepared)
+        }
+
+    /** The queue of the main thread runs while the load is waited for. */
+    private suspend fun TestScope.settle(isSettled: () -> Boolean) {
+        withContext(Dispatchers.Default) { withTimeout(10_000) { while (!isSettled()) delay(5) } }
+        Snapshot.sendApplyNotifications()
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `a refresh of the Path loads the emotions that never loaded, without waiting for them`() =
+        runTest {
+            rows.isUp = false
+            palettes.load()
+            val read = FakeMomentReadService(path = path)
+            val viewModel = viewModel(read)
+            settle { rows.requests == 2 && !palettes.isLoading }
+            assertTrue("their failure is not the Path's", viewModel.uiState.value is PathUiState.Content)
+            assertTrue(palettes.loadFailed)
+
+            rows.isUp = true
+            viewModel.onResumed()
+            assertEquals("the first resume loads nothing", 2, rows.requests)
+            viewModel.onResumed()
+            settle { palettes.hasLoaded && !palettes.isLoading }
+            assertEquals(listOf(setOf(STARRY_OPAL, ONYX)), stones.prepared)
+
+            viewModel.reload()
+            advanceUntilIdle()
+            assertEquals("once loaded, they are left alone", 3, rows.requests)
         }
 
     @Test

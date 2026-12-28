@@ -45,6 +45,7 @@ import app.pbbls.android.core.ui.GlyphViewCase
 import app.pbbls.android.core.ui.MomentDeleteDialog
 import app.pbbls.android.core.ui.PebbleRow
 import app.pbbls.android.core.ui.stones.familiesOf
+import app.pbbls.android.core.ui.stones.rememberFamilies
 
 /**
  * Pushed detail for one soul — ports iOS `SoulDetailView.swift`: compact
@@ -213,7 +214,7 @@ fun SoulDetailContent(
                                         {
                                             PebbleRow(
                                                 moment = moment,
-                                                families = familiesFor(moment),
+                                                families = rememberFamilies(moment, familiesFor),
                                                 onTap = { onOpenMoment(moment.id) },
                                                 onDelete = { onDeletePebble(moment) },
                                                 hapticsOn = hapticsOn,
