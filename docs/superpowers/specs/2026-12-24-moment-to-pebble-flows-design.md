@@ -329,7 +329,7 @@ Added on 2026-12-28. Where it differs from the text above, this is what the phon
 - **F15 waits for the page.** After Home's camera, "Show this moment to Tom too?" is not asked while the page's own "Show to…" bar is on screen.
 - **Closing the sentence.** Questions 2 to 4 have a ✕ beside Back.
 - **Back asks first** when something is typed, by the browser's button and by the phone's gesture too.
-- **After a lost answer,** the kept page says it does not know whether the share happened, and offers Retry.
+- **After a lost answer,** the web says the moment is kept but it could not check who can see it, and asks to reload. Retry is for a share known to have failed.
 - **The ground.** `/record` and the edit page are on the cream and burgundy theme of the canvas.
 
 Drawn on the canvas and not built: the page showing what the other person will see, the large header of a person's page, and "A photo" on the kept voice.
