@@ -332,6 +332,8 @@ Behaviour of `stone-pictures.ts`, without its browser half (tabs, silent storage
 - [ ] Device check in the lab app over the fixture week: rail and open Path, light and dark, text at 200 %, French.
 - [ ] Commit: `feat(android): the new stones on objects, the opened pebble, edit and success`.
 
+**On the Pixel 8, 2026-12-28 (lab app, light theme, fixture week):** rail, open Path, month, objects, block, edit, success and blank moments look right; a tag opens and closes with its stone in place. 300 rows of a list, not lazy: worst frame 30 ms from empty storage and 20 to 25 ms after, p95 12.5 to 13.5 ms, 107 pictures and 21 MB in memory. No kept program refused. Not seen on the phone: dark theme, large text, TalkBack, signed-in screens.
+
 ## Part 6
 
 ### Task 14: the light
