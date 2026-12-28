@@ -20,12 +20,10 @@ import app.pbbls.android.core.ui.render.OutlineAssets
 
 /**
  * The flat outline a stone's live Compose layers share (#1122): the asset's
- * text, its path data and the parsed path, all in outline units. The painter
- * keeps its own `android.graphics` copy of the body; this one is for `Canvas`
- * draws (rings, glint clip, ripple, seal).
+ * path data and the parsed path, both in outline units, for `Canvas` draws
+ * (rings, glint clip, ripple, seal).
  */
 internal data class StoneOutline(
-    val raw: String,
     val d: String,
     val path: Path,
 )
@@ -56,7 +54,7 @@ internal object StoneOutlines {
                 Path()
             }
         if (raw.contains("fill-rule=\"evenodd\"")) path.fillType = PathFillType.EvenOdd
-        return StoneOutline(raw, d, path)
+        return StoneOutline(d, path)
     }
 }
 
@@ -69,7 +67,7 @@ internal fun rememberStoneOutline(
     return remember(size, polarity) { StoneOutlines.of(size, polarity, resources) }
 }
 
-/** The web draws a blank moment (no palette) as a neutral river pebble whatever its polarity. */
+/** The web draws a blank moment (no pebble; for a seal, no palette) as a neutral river pebble whatever its polarity. */
 internal fun stonePolarity(
     polarity: ValencePolarity,
     blank: Boolean,

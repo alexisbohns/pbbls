@@ -147,6 +147,7 @@ class PebbleDetailPageTest {
         PebbleDetailContent(
             uiState = state,
             palette = null,
+            families = null,
             onEditMoment = {},
             onEditPebble = {},
             onDelete = {},

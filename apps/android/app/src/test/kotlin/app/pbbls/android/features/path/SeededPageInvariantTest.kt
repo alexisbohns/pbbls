@@ -13,21 +13,29 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.core.model.EmotionRef
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentPebble
 import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SoulRef
 import app.pbbls.android.core.model.VoiceNote
+import app.pbbls.android.core.ui.stones.familiesOf
+import app.pbbls.android.core.ui.stones.rememberFamilies
 import app.pbbls.android.features.path.objects.MomentObject
 import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.MomentObjectDrawings
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
 import app.pbbls.android.features.path.objects.logic.MomentObjects
+import app.pbbls.android.testing.EmotionRows
+import app.pbbls.android.testing.FakeStonePictures
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import app.pbbls.android.testing.UiFixtures
+import app.pbbls.android.testing.fakeEmotionPaletteService
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -136,6 +144,7 @@ class SeededPageInvariantTest {
                         positiveness = pebble.positiveness,
                         visibility = pebble.visibility,
                         emotion = requireNotNull(pebble.emotion),
+                        secondaryEmotion = pebble.secondaryEmotion,
                         glyph = pebble.glyph,
                         souls = pebble.souls.map { SoulRef(it.id, it.name) },
                         skin = pebble.skin,
@@ -159,6 +168,7 @@ class SeededPageInvariantTest {
                             PebbleDetailContent(
                                 uiState = ui,
                                 palette = null,
+                                families = null,
                                 onEditMoment = {},
                                 onEditPebble = {},
                                 onDelete = {},
@@ -211,5 +221,69 @@ class SeededPageInvariantTest {
             }
         }
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    /** The tag's stone and the block's, before and after the load: each may then stand in for the others. */
+    @Test
+    fun `the seeded page asks for the very stone the loaded page asks for`() {
+        val palettes = fakeEmotionPaletteService(EmotionRows("joy", "fear").engine).also { runBlocking { it.load() } }
+        val stones = FakeStonePictures()
+        val seed =
+            moment("two", skin = "tag").let {
+                it.copy(pebble = it.pebble?.copy(secondaryEmotion = EmotionRef("emotion-fear", "fear", "Fear")))
+            }
+        assertTrue(
+            "it has a glyph",
+            !seed.pebble
+                ?.glyph
+                ?.strokes
+                .isNullOrEmpty(),
+        )
+        compose.setContent {
+            PebblesTestHarness(palettes = palettes, stones = stones) {
+                PebblesTheme {
+                    Box(Modifier.size(390.dp, 800.dp)) {
+                        PebbleDetailContent(
+                            uiState = ui,
+                            palette = null,
+                            // As the screen gives them: the pebble's once it is loaded, the seed's until then.
+                            families = rememberFamilies((ui as? PebbleDetailUiState.Content)?.detail?.pebble?.let(palettes::familiesOf)),
+                            seedFamilies = rememberFamilies(palettes.familiesOf(seed)),
+                            onEditMoment = {},
+                            onEditPebble = {},
+                            onDelete = {},
+                            onRetry = {},
+                            ratio = null,
+                            soulsById = emptyMap(),
+                            domains = emptyList(),
+                            showBack = true,
+                            onBack = {},
+                            flightMomentId = seed.id,
+                            seed = seed,
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        assertEquals(listOf(listOf("joy", "fear")), stones.asked.map { it.inputs.families }.distinct())
+
+        ui = PebbleDetailUiState.Content(loaded(seed))
+        compose.waitForIdle()
+        assertTrue(
+            "the tag's and the block's, at their own sizes",
+            stones.asked
+                .map { it.inputs.displayed }
+                .distinct()
+                .size > 1,
+        )
+        assertEquals(
+            1,
+            stones.asked
+                .map { it.face }
+                .distinct()
+                .size,
+        )
+        assertEquals(listOf(listOf("joy", "fear")), stones.asked.map { it.inputs.families }.distinct())
     }
 }

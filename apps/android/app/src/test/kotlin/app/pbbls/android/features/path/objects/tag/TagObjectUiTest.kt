@@ -28,20 +28,18 @@ import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.OBJECT_HOST_TAG
 import app.pbbls.android.features.path.objects.SCRIPT_CASES
 import app.pbbls.android.features.path.objects.assertObjectStable
-import app.pbbls.android.features.path.objects.awaitLitStone
-import app.pbbls.android.features.path.objects.clearLitStones
 import app.pbbls.android.features.path.objects.forms.ObjectSpeech
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.ObjectSoul
 import app.pbbls.android.features.path.objects.renderLocales
 import app.pbbls.android.features.path.objects.renderOne
 import app.pbbls.android.features.path.objects.renderScripts
+import app.pbbls.android.features.path.objects.stonePictures
 import app.pbbls.android.features.path.objects.textBands
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,9 +60,7 @@ class TagObjectUiTest {
     @get:Rule
     val compose = createComposeRule()
 
-    /** Every pixel test paints its stone afresh, then waits for it: see [awaitLitStone]. */
-    @Before
-    fun noStonesYet() = clearLitStones()
+    private val stones = stonePictures()
 
     private val resources = ApplicationProvider.getApplicationContext<Application>().resources
 
@@ -124,7 +120,7 @@ class TagObjectUiTest {
         width: Dp,
     ) {
         compose.setContent {
-            PebblesTestHarness {
+            PebblesTestHarness(stones = stones) {
                 CompositionLocalProvider(LocalSnapURLCache provides null, LocalLayoutDirection provides direction()) {
                     PebblesTheme {
                         Box(Modifier.testTag(OBJECT_HOST_TAG)) {
@@ -135,7 +131,6 @@ class TagObjectUiTest {
             }
         }
         compose.waitForIdle()
-        if (snapshot.hasPebble) compose.awaitLitStone()
     }
 
     private fun capture(): PixelMap = compose.onNodeWithTag(OBJECT_HOST_TAG).captureToImage().toPixelMap()
@@ -225,7 +220,7 @@ class TagObjectUiTest {
     private fun sealedAndBare(snapshot: MomentObjectSnapshot): Pair<PixelMap, PixelMap> {
         var current by mutableStateOf(snapshot)
         compose.setContent {
-            PebblesTestHarness {
+            PebblesTestHarness(stones = stones) {
                 CompositionLocalProvider(LocalSnapURLCache provides null) {
                     PebblesTheme {
                         Box(Modifier.testTag(OBJECT_HOST_TAG)) {
@@ -236,7 +231,6 @@ class TagObjectUiTest {
             }
         }
         compose.waitForIdle()
-        if (snapshot.hasPebble) compose.awaitLitStone()
         val with = capture()
         current = snapshot.copy(pebbleId = null)
         compose.waitForIdle()

@@ -2,7 +2,6 @@ package app.pbbls.android.core.ui.render.wobble
 
 import androidx.compose.ui.graphics.vector.PathNode
 import androidx.compose.ui.graphics.vector.PathParser
-import app.pbbls.android.core.ui.render.Affine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -73,18 +72,5 @@ class WobblePathFlattenerTest {
         // The curve's apex (t = 0.5) passes through y = 5.
         val apexY = points.maxOf { it.y }
         assertTrue("apex $apexY too far from 5", abs(apexY - 5) < 1)
-    }
-
-    @Test
-    fun `a transform is baked in before subdivision`() {
-        // Android adaptation: iOS pre-transforms the CGPath in the model; here
-        // the affine rides into flatten(). scale(2) doubles the geometry, so
-        // the 10-unit line becomes 20 units → 11 points at step 2.
-        val transform = Affine(2f, 0f, 0f, 2f, 1f, 0f)
-        val polylines = WobblePathFlattener.flatten(nodes("M0,0 L10,0"), step = 2.0, transform = transform)
-        val points = polylines[0].points
-        assertEquals(11, points.size)
-        assertEquals(WobblePoint(1.0, 0.0), points.first())
-        assertEquals(WobblePoint(21.0, 0.0), points.last())
     }
 }

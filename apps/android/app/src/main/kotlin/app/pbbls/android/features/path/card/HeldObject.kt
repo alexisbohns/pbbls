@@ -33,7 +33,8 @@ import app.pbbls.android.features.path.spine.logic.PeopleLines
 import app.pbbls.android.features.path.spine.slotSouls
 
 /**
- * What the opened page hands a model besides its snapshot: the pebble's palette (always, so the mark is never blank), the souls'
+ * What the opened page hands a model besides its snapshot: the pebble's palette (always, so the mark is never blank), its emotions'
+ * families for its stone, the souls'
  * glyphs by lowercased id, the pebble's own souls in their own order (the page has no week to order them by), every soul named up
  * to the card's count, and how far the mark has landed. Only [markLanding] changes in a print.
  */
@@ -41,15 +42,17 @@ import app.pbbls.android.features.path.spine.slotSouls
 internal fun rememberOpenedContext(
     detail: MomentDetail,
     palette: EmotionPalette?,
+    families: List<String>?,
     soulsById: Map<String, SoulWithGlyph>,
     markLanding: Float,
 ): MomentObjectContext {
     val souls = detail.pebble?.souls
     // Apart from the landing, which changes every frame of a print.
     val glyphs = remember(soulsById) { slotSouls(soulsById) }
-    return remember(palette, glyphs, souls, markLanding) {
+    return remember(palette, families, glyphs, souls, markLanding) {
         MomentObjectContext(
             palette = palette,
+            families = families,
             soulsById = glyphs,
             soulOrder = souls.orEmpty().map { it.id.lowercase() },
             namedInFull = PeopleLines.NAMED_ON_CARD,

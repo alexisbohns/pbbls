@@ -1,7 +1,8 @@
 /**
  * Draws the still pictures and the link preview of "What a day is made of" with
  * the page's own stone library, into `public/blog/what-a-day-is-made-of/`.
- * Run it again whenever the manifest or `@pbbls/stones` changes.
+ * The library is the article's frozen copy (`lib/blog/exhibitions/first-look`):
+ * the pictures only change with the manifest, never with `@pbbls/stones`.
  *
  *   npx tsx scripts/render-blog-stills.ts          (from apps/web)
  *
@@ -21,6 +22,7 @@ import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import * as esbuild from "esbuild-wasm"
 import sharp from "sharp"
+import { DEFAULT_FIELDS_URL } from "../lib/blog/exhibitions/first-look/fields"
 import { WHAT_A_DAY_STILLS } from "../lib/blog/exhibitions/what-a-day-stills"
 import { whatADayIsMadeOf } from "../lib/blog/posts/what-a-day-is-made-of"
 
@@ -133,7 +135,7 @@ async function main(): Promise<void> {
         return send("text/html", '<!doctype html><meta charset="utf-8"><body><p id="log">Drawing…</p><script type="module" src="/page.js"></script>')
       }
       if (url.pathname === "/page.js") return send("text/javascript", script)
-      if (url.pathname === "/lit-stones/fields-v2.bin") {
+      if (url.pathname === DEFAULT_FIELDS_URL) {
         return send("application/octet-stream", readFileSync(join(WEB, "public", url.pathname)))
       }
       response.writeHead(404).end()

@@ -10,6 +10,8 @@ import app.pbbls.android.core.data.ProfileRow
 import app.pbbls.android.testing.FakeCompleteSnapshotStore
 import app.pbbls.android.testing.FakeProfileService
 import app.pbbls.android.testing.FakeRecordFlowMemory
+import app.pbbls.android.testing.FakeStonePictureStore
+import app.pbbls.android.testing.FakeStonePictures
 import app.pbbls.android.testing.FakeSupabaseService
 import app.pbbls.android.testing.FakeWrapDiskCache
 import app.pbbls.android.testing.MainDispatcherRule
@@ -17,6 +19,7 @@ import app.pbbls.android.testing.inMemorySettings
 import io.github.jan.supabase.auth.user.UserInfo
 import io.github.jan.supabase.auth.user.UserSession
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -74,6 +77,8 @@ class RootViewModelTest {
                     achievements(),
                     FakeCompleteSnapshotStore(),
                     FakeWrapDiskCache(),
+                    FakeStonePictures(),
+                    FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
                     SavedStateHandle(),
@@ -97,6 +102,8 @@ class RootViewModelTest {
                     achievements(),
                     FakeCompleteSnapshotStore(),
                     FakeWrapDiskCache(),
+                    FakeStonePictures(),
+                    FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
                     SavedStateHandle(),
@@ -120,6 +127,8 @@ class RootViewModelTest {
                     achievements(),
                     FakeCompleteSnapshotStore(),
                     FakeWrapDiskCache(),
+                    FakeStonePictures(),
+                    FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
                     SavedStateHandle(),
@@ -149,6 +158,8 @@ class RootViewModelTest {
                 achievements(),
                 FakeCompleteSnapshotStore(),
                 FakeWrapDiskCache(),
+                FakeStonePictures(),
+                FakeStonePictureStore(),
                 memory,
                 haptics(),
                 SavedStateHandle(),
@@ -177,6 +188,8 @@ class RootViewModelTest {
                 achievements(),
                 completeSnapshots,
                 FakeWrapDiskCache(),
+                FakeStonePictures(),
+                FakeStonePictureStore(),
                 FakeRecordFlowMemory(),
                 haptics(),
                 SavedStateHandle(),
@@ -204,6 +217,8 @@ class RootViewModelTest {
                 achievements(),
                 completeSnapshots,
                 FakeWrapDiskCache(),
+                FakeStonePictures(),
+                FakeStonePictureStore(),
                 FakeRecordFlowMemory(),
                 haptics(),
                 SavedStateHandle(),
@@ -227,6 +242,8 @@ class RootViewModelTest {
                 achievements(),
                 completeSnapshots,
                 FakeWrapDiskCache(),
+                FakeStonePictures(),
+                FakeStonePictureStore(),
                 FakeRecordFlowMemory(),
                 haptics(),
                 SavedStateHandle(),
@@ -250,6 +267,8 @@ class RootViewModelTest {
                     achievements(),
                     FakeCompleteSnapshotStore(),
                     FakeWrapDiskCache(),
+                    FakeStonePictures(),
+                    FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
                     SavedStateHandle(),
@@ -272,6 +291,8 @@ class RootViewModelTest {
                     achievements(),
                     FakeCompleteSnapshotStore(),
                     FakeWrapDiskCache(),
+                    FakeStonePictures(),
+                    FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
                     handle,
@@ -288,6 +309,8 @@ class RootViewModelTest {
                     achievements(),
                     FakeCompleteSnapshotStore(),
                     FakeWrapDiskCache(),
+                    FakeStonePictures(),
+                    FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
                     handle,
@@ -306,6 +329,8 @@ class RootViewModelTest {
                     achievements(),
                     FakeCompleteSnapshotStore(),
                     FakeWrapDiskCache(),
+                    FakeStonePictures(),
+                    FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
                     SavedStateHandle(),
@@ -331,6 +356,8 @@ class RootViewModelTest {
                     achievements(),
                     FakeCompleteSnapshotStore(),
                     FakeWrapDiskCache(),
+                    FakeStonePictures(),
+                    FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
                     SavedStateHandle(),
@@ -359,6 +386,8 @@ class RootViewModelTest {
                     achievements(),
                     FakeCompleteSnapshotStore(),
                     FakeWrapDiskCache(),
+                    FakeStonePictures(),
+                    FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
                     SavedStateHandle(),
@@ -389,6 +418,8 @@ class RootViewModelTest {
                     achievementNotify,
                     FakeCompleteSnapshotStore(),
                     FakeWrapDiskCache(),
+                    FakeStonePictures(),
+                    FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
                     SavedStateHandle(),
@@ -417,6 +448,8 @@ class RootViewModelTest {
                     achievementNotify,
                     FakeCompleteSnapshotStore(),
                     FakeWrapDiskCache(),
+                    FakeStonePictures(),
+                    FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
                     SavedStateHandle(),
@@ -448,6 +481,8 @@ class RootViewModelTest {
                     achievementNotify,
                     FakeCompleteSnapshotStore(),
                     FakeWrapDiskCache(),
+                    FakeStonePictures(),
+                    FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
                     SavedStateHandle(),
@@ -484,6 +519,8 @@ class RootViewModelTest {
                     achievements(),
                     FakeCompleteSnapshotStore(),
                     FakeWrapDiskCache(),
+                    FakeStonePictures(),
+                    FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
                     SavedStateHandle(),
@@ -513,6 +550,8 @@ class RootViewModelTest {
                     achievements(),
                     FakeCompleteSnapshotStore(),
                     FakeWrapDiskCache(),
+                    FakeStonePictures(),
+                    FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
                     SavedStateHandle(),
@@ -538,6 +577,8 @@ class RootViewModelTest {
                 achievements(),
                 FakeCompleteSnapshotStore(),
                 wraps,
+                FakeStonePictures(),
+                FakeStonePictureStore(),
                 FakeRecordFlowMemory(),
                 haptics(),
                 SavedStateHandle(),
@@ -551,5 +592,94 @@ class RootViewModelTest {
             advanceUntilIdle()
 
             assertEquals(1, wraps.clearAllCount)
+        }
+
+    @Test
+    fun `signing out forgets the stones' pictures before clearing the device's`() =
+        runTest(rule.dispatcher) {
+            val supabase = FakeSupabaseService()
+            val stones = FakeStonePictures()
+            val stoneStore = FakeStonePictureStore()
+            // The clearing cancels only the writes begun before it: nothing may still be drawing for the old session.
+            val clearingsAtForget = mutableListOf<Int>()
+            stones.onForget = { clearingsAtForget += stoneStore.clearAllCount }
+            RootViewModel(
+                supabase,
+                FakeProfileService(),
+                karma(),
+                achievements(),
+                FakeCompleteSnapshotStore(),
+                FakeWrapDiskCache(),
+                stones,
+                stoneStore,
+                FakeRecordFlowMemory(),
+                haptics(),
+                SavedStateHandle(),
+            )
+
+            supabase.emitResolved(session = session(userId = "u1"))
+            advanceUntilIdle()
+            assertEquals(emptyList<Int>(), clearingsAtForget)
+
+            supabase.emitResolved(session = null)
+            advanceUntilIdle()
+
+            assertEquals(listOf(0), clearingsAtForget)
+            assertEquals(1, stoneStore.clearAllCount)
+        }
+
+    /** How often the stones were cleared, once each of [users] was resolved in turn. Null is nobody. */
+    private suspend fun TestScope.stoneClearings(vararg users: String?): List<Int> {
+        val supabase = FakeSupabaseService()
+        val stones = FakeStonePictures()
+        val stoneStore = FakeStonePictureStore()
+        var forgotten = 0
+        stones.onForget = {
+            assertEquals("the queue first, then the device", forgotten, stoneStore.clearAllCount)
+            forgotten += 1
+        }
+        RootViewModel(
+            supabase,
+            FakeProfileService(),
+            karma(),
+            achievements(),
+            FakeCompleteSnapshotStore(),
+            FakeWrapDiskCache(),
+            stones,
+            stoneStore,
+            FakeRecordFlowMemory(),
+            haptics(),
+            SavedStateHandle(),
+        )
+        return users.map { user ->
+            supabase.emitResolved(session = user?.let(::session))
+            advanceUntilIdle()
+            assertEquals(forgotten, stoneStore.clearAllCount)
+            forgotten
+        }
+    }
+
+    @Test
+    fun `someone else signing in clears the stones drawn since the sign-out`() =
+        runTest(rule.dispatcher) {
+            assertEquals(listOf(0, 1, 2), stoneClearings("a", null, "b"))
+        }
+
+    @Test
+    fun `a session that goes from one person to another clears the stones`() =
+        runTest(rule.dispatcher) {
+            assertEquals(listOf(0, 1), stoneClearings("a", "b"))
+        }
+
+    @Test
+    fun `the first sign-in clears nothing more than the signed-out launch did`() =
+        runTest(rule.dispatcher) {
+            assertEquals(listOf(1, 1), stoneClearings(null, "a"))
+        }
+
+    @Test
+    fun `the same person coming back keeps their stones`() =
+        runTest(rule.dispatcher) {
+            assertEquals(listOf(0, 1, 1), stoneClearings("a", null, "a"))
         }
 }

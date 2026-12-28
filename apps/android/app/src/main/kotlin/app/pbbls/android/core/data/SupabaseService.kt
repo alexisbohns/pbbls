@@ -86,7 +86,7 @@ interface SupabaseServicing {
  * Wraps the supabase-kt client and exposes auth state to Compose. Injected as
  * [SupabaseServicing] wherever a screen or ViewModel needs [session] to decide
  * what to render — `LocalSupabaseService` is gone (#852: it is not one of the
- * three permanent ambient-data CompositionLocals, `apps/android/CLAUDE.md`).
+ * four permanent ambient CompositionLocals, `apps/android/CLAUDE.md`).
  * Actions (`signIn`, `signUp`, `signInWithGoogle`, `signOut`) are called from
  * the funnel that drives them. Ports
  * `apps/ios/Pebbles/Services/SupabaseService.swift`.

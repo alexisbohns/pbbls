@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
@@ -16,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -27,13 +27,17 @@ import app.pbbls.android.core.common.ObserveUiEffects
 import app.pbbls.android.core.data.LocalEmotionPaletteService
 import app.pbbls.android.core.data.LocalReferenceDataService
 import app.pbbls.android.core.designsystem.readableWidth
-import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.EmotionWithPalette
 import app.pbbls.android.core.model.PebbleDraft
 import app.pbbls.android.core.model.Valence
+import app.pbbls.android.core.model.ValenceSizeGroup
 import app.pbbls.android.core.model.renderHeightDp
-import app.pbbls.android.core.ui.render.PebbleThumbnail
+import app.pbbls.android.core.ui.render.stone.StoneGeometry
+import app.pbbls.android.core.ui.stones.MomentStone
+import app.pbbls.android.core.ui.stones.familiesOf
+import app.pbbls.android.core.ui.stones.rememberFamilies
 import app.pbbls.android.features.path.create.PebbleForm
+import kotlin.math.floor
 
 /**
  * Edit pebble (R5): the pebble half of a moment — emotion, domain, valence,
@@ -68,10 +72,12 @@ fun EditPebbleScreen(
     val backState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
     NavigationBackHandler(state = backState) { viewModel.dismiss() }
 
-    val emotionId = (uiState as? EditPebbleUiState.Content)?.draft?.emotionId
+    val content = uiState as? EditPebbleUiState.Content
+    val emotionId = content?.draft?.emotionId
+    val families = rememberFamilies(content?.let { palettes.familiesOf(emotionId, it.secondEmotionId) })
     EditPebbleContent(
         uiState = uiState,
-        palette = emotionId?.let(palettes::palette),
+        families = families,
         selectedEmotion = emotionId?.let { palettes.byEmotionId[it] },
         onDraftChange = viewModel::onDraftChange,
         onCancel = viewModel::dismiss,
@@ -85,15 +91,16 @@ fun EditPebbleScreen(
 
 /**
  * Edit pebble without its ViewModel: the bar, the stone and the three states.
- * [EditPebbleScreen] wires it; screenshots drive it. [palette] and
- * [selectedEmotion] are the draft emotion's, resolved by the caller.
+ * [EditPebbleScreen] wires it; screenshots drive it. [families] are
+ * those of the pebble the draft would make, null while the emotions are not loaded, and [selectedEmotion] is the draft's;
+ * the caller resolves both.
  * [hapticsOn] is Pebbles' haptics switch (#1242 D23), for the valence picker.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun EditPebbleContent(
     uiState: EditPebbleUiState,
-    palette: EmotionPalette?,
+    families: List<String>?,
     selectedEmotion: EmotionWithPalette?,
     onDraftChange: (PebbleDraft) -> Unit,
     onCancel: () -> Unit,
@@ -140,12 +147,15 @@ fun EditPebbleContent(
                     saveError = state.saveErrorRes?.let { stringResource(it) },
                     header = {
                         val valence = state.draft.valence ?: Valence.NEUTRAL_MEDIUM
-                        PebbleThumbnail(
-                            valence = valence,
-                            glyph = state.glyph,
-                            palette = palette,
-                            modifier = Modifier.fillMaxWidth().height(valence.sizeGroup.renderHeightDp.dp),
-                        )
+                        Box(Modifier.fillMaxWidth(), Alignment.Center) {
+                            MomentStone(
+                                valence = valence,
+                                pebbleId = state.pebbleId,
+                                families = families,
+                                glyph = state.glyph,
+                                width = previewStoneWidth(valence.sizeGroup),
+                            )
+                        }
                     },
                     showMomentFields = false,
                     showPebbleFields = true,
@@ -155,4 +165,11 @@ fun EditPebbleContent(
                 )
         }
     }
+}
+
+/** The width of the stone above the form: its size's own height, to the whole dp under it on the longest side. */
+private fun previewStoneWidth(size: ValenceSizeGroup): Dp {
+    val box = StoneGeometry.outlineBox(size)
+    val longest = floor(size.renderHeightDp * box.longest / box.height)
+    return StoneGeometry.widthFor(size, longest.dp)
 }

@@ -25,7 +25,7 @@ import androidx.navigation3.ui.LocalNavAnimatedContentScope
  *
  * This is UI plumbing, not a service: nothing calls it, and leaf modifiers read it where
  * they lay out, as `LocalSheetOverlaySlot` is read. The android CLAUDE.md rule of exactly
- * three locals governs services a screen calls, which still come through `hiltViewModel()`.
+ * four locals governs services a screen calls, which still come through `hiltViewModel()`.
  * Null by default, so previews, screenshot tests and the debug Spine Lab need no setup and
  * get no flight. (A decision-log entry records this in the card stack's last part.)
  */

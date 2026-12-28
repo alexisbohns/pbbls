@@ -128,34 +128,6 @@ class EmotionPaletteTest {
         assertEquals("#AE91CC", palette?.strokeHex(isDark = true))
     }
 
-    // pebbleFrameColors
-
-    @Test
-    fun `large pebbles frame with light stroke and opaque primary fill`() {
-        val colors = makePalette()?.pebbleFrameColors(intensity = 3)
-        assertEquals("#F2EFF5", colors?.strokeHex)
-        assertEquals("#7B5E99", colors?.fillHex)
-        assertEquals(1f, colors!!.fillOpacity, 0.001f)
-    }
-
-    @Test
-    fun `small and medium pebbles frame with secondary stroke and surface wash`() {
-        val palette = makePalette()
-        for (intensity in listOf(1, 2)) {
-            val colors = palette?.pebbleFrameColors(intensity = intensity)
-            assertEquals("#AE91CC", colors?.strokeHex)
-            assertEquals("#7B5E99", colors?.fillHex)
-            // Surface alpha 0x1A = 26/255 ≈ 0.102 — the faint wash.
-            assertEquals(0x1A / 255f, colors!!.fillOpacity, 0.001f)
-        }
-    }
-
-    @Test
-    fun `alphaComponent defaults to 1 for 6-digit or unparseable input`() {
-        assertEquals(1f, EmotionPalette.alphaComponent("#7B5E99"), 0f)
-        assertEquals(1f, EmotionPalette.alphaComponent("#7B5E99ZZ"), 0f)
-    }
-
     @Test
     fun `rgbHex passes 6-digit input through unchanged`() {
         assertEquals("#7B5E99", EmotionPalette.rgbHex("#7B5E99"))

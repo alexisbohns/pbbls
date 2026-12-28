@@ -33,9 +33,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.R
-import app.pbbls.android.core.common.UuidHash
+import app.pbbls.android.core.data.stones.StonePictureJob
 import app.pbbls.android.core.designsystem.ListGroup
 import app.pbbls.android.core.designsystem.ListGroupItemScope
 import app.pbbls.android.core.designsystem.PbblsGlyph
@@ -43,18 +44,17 @@ import app.pbbls.android.core.designsystem.PbblsGlyphImage
 import app.pbbls.android.core.designsystem.PbblsGlyphSize
 import app.pbbls.android.core.designsystem.PebblesPrimaryButton
 import app.pbbls.android.core.designsystem.Spacing
-import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.PebbleGlyph
 import app.pbbls.android.core.model.Valence
 import app.pbbls.android.core.ui.MomentNameText
-import app.pbbls.android.core.ui.render.stone.LitStone
 import app.pbbls.android.core.ui.render.stone.StoneGeometry
-import app.pbbls.android.core.ui.render.stone.rememberStonePressState
+import app.pbbls.android.core.ui.stones.OpenedStone
+import app.pbbls.android.core.ui.stones.stoneJob
 import java.time.LocalDate
 
-/** The lit stone's height: large enough to be the page's subject (record-flow D12). */
-private val StoneHeight = 240.dp
+/** The stone's longest side: large enough to be the page's subject (record-flow D12). */
+private val StoneSide = 240.dp
 
 private val ChevronSize = 16.dp
 
@@ -70,7 +70,7 @@ private val ValueWidth = 140.dp
  * A high-distress pebble ([quiet]) stays quiet: the calm sentence replaces the karma line and "Get
  * support" sits above Continue. The rows still show.
  *
- * Stateless: the palette, the collections and every value arrive as parameters, and each row reports its
+ * Stateless: the emotions' [families], the collections and every value arrive as parameters, and each row reports its
  * tap up ([onEditCollection] with null removes), so previews drive it without a client. [nameLoaded] is false
  * until the moment has been read, so a name that is still on its way is not drawn as "Untitled".
  */
@@ -84,7 +84,7 @@ fun RecordRicherStep(
     glyph: PebbleGlyph?,
     karmaDelta: Int?,
     valence: Valence,
-    palette: EmotionPalette?,
+    families: List<String>?,
     collections: List<PebbleCollection>,
     collectionId: String?,
     sharing: String?,
@@ -111,7 +111,7 @@ fun RecordRicherStep(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Spacing.xl),
     ) {
-        StoneBlock(pebbleId, glyph, valence, palette)
+        StoneBlock(pebbleId, glyph, valence, families)
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -187,31 +187,37 @@ fun RecordRicherStep(
     }
 }
 
-/** The stone at [StoneHeight], seeded as the Spine seeds it so the two draw the same pebble. */
+/** The pebble's own stone, [StoneSide] on its longest side: the one the Path will show. Its light follows the phone. */
 @Composable
 private fun StoneBlock(
     pebbleId: String,
     glyph: PebbleGlyph?,
     valence: Valence,
-    palette: EmotionPalette?,
+    families: List<String>?,
 ) {
-    val box = StoneGeometry.outlineBox(valence.sizeGroup)
-    val press = rememberStonePressState()
     // Decorative: the name and karma line below say what it is.
     Box(Modifier.clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-        LitStone(
+        OpenedStone(
             valence = valence,
-            palette = palette,
+            pebbleId = pebbleId,
+            families = families,
             glyph = glyph,
-            seed = remember(pebbleId) { UuidHash.fnv1a(pebbleId) },
-            press = press,
-            width = StoneHeight * (box.width / box.height),
-            // The Spine's halo and rings overhang their row; here they would run under the name. The
-            // iOS render has none either.
-            rings = 0f,
+            width = stoneWidth(valence),
         )
     }
 }
+
+private fun stoneWidth(valence: Valence) = StoneGeometry.widthFor(valence.sizeGroup, StoneSide)
+
+/** The picture that stone will ask for, to have it drawn ahead. Null while the [families] are not known. */
+internal fun richerStoneJob(
+    pebbleId: String,
+    glyph: PebbleGlyph?,
+    valence: Valence,
+    families: List<String>?,
+    night: Boolean,
+    density: Density,
+): StonePictureJob? = families?.let { stoneJob(valence, pebbleId, it, glyph, stoneWidth(valence), density, night) }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

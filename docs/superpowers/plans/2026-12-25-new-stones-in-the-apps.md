@@ -105,6 +105,8 @@ The second emotion's question (N8) belongs to Part 6 of the creation flows plan 
 ## Stacks 3 and 4, in outline
 Stack 3 (iOS, #1900) is detailed in `2026-12-27-new-stones-ios.md`. Its engine was proved on the iPhone 15 on 2026-12-27: the web's stones within 0.2 levels, a first stone in 0.6 s at most. The figures are in its Task 5.
 
+Stack 4 is detailed in `2026-12-27-android-new-stones.md` (#1899). Parts 1 to 6 are on the Play internal track since 2026-12-28; the Pixel 8 draws the web's stones within 0.3 levels. Part 7 removes the old ones; the lessons are at its end.
+
 Each: engine and golden set on the real phone → pictures and preparation → screens → light → removal of the old stone. Android starts with the layout port. The bench apps are in the atelier, `phones/`. The pickers of the current apps keep one emotion until the phones get the new creation flow; the second survives an edit (N7).
 
 From the web: start on the real phone, by timing the first stone of each matter, since preparing a matter costs far more than drawing a stone. Always keep a step to fall back on: flat shape, then picture, then light. Judge each matter at the size of a list.

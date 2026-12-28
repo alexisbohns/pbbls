@@ -4,9 +4,9 @@
  * at a time, again only when their light or their choice changes, and gives the
  * canvas back when they are far away. Nothing is drawn at rest.
  */
-import type * as Stones from "@pbbls/stones"
-import type { RevealId, StoneRenderer } from "@pbbls/stones"
-import type { MaterialId, Point, StoneCrop, StoneSpec, StoneView } from "@pbbls/stones/types"
+import type * as Stones from "@/lib/blog/exhibitions/first-look"
+import type { RevealId, StoneRenderer } from "@/lib/blog/exhibitions/first-look"
+import type { MaterialId, Point, StoneCrop, StoneSpec, StoneView } from "@/lib/blog/exhibitions/first-look/types"
 
 export type StageStatus = "loading" | "live" | "still"
 
@@ -118,7 +118,7 @@ export class StoneEngine {
 
     const load = async () => {
       try {
-        const stones = await import("@pbbls/stones")
+        const stones = await import("@/lib/blog/exhibitions/first-look")
         const loaded = await stones.loadStoneFields()
         if (run !== this.run) return
         this.stones = stones

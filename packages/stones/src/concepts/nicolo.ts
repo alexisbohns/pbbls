@@ -4,6 +4,10 @@
  * bed, the third one thin bed between them.
  */
 import type { StoneConcept } from "../types"
+import { leafCutData } from "./shared/leaf-cut"
+
+/** Where the sign sits, for the layout and for the ends of its strokes. */
+const PLACE = { margin: 0.29, max: 0.48 }
 
 const COMMON = `
  float isAmber(vec3 c){vec3 k=toLab(c);return exp(-sq((atan(k.z,k.y)-1.18)/.34))*smoothstep(.04,.08,length(k.yz));}
@@ -18,16 +22,14 @@ const COMMON = `
   return fromLab(k);}
  int i2(){return uEmo>1?1:0;}
  bool duo(){return uEmo>1;}
- // a joy bed under a colder skin is cut LIGHT into a deeper skin: dark amber would only be brown
- float goldUnder(){return uEmo>1?isAmber(PRI(1))*(1.-isAmber(PRI(0))):0.;}
+ // the skin is a grey chalcedony that leans toward the first feeling; the beds keep the colour
+ const float SKIN=.40;
  vec3 skinTone(){vec3 c=PRI(0);float a=isAmber(c),g=isGrey(c),pk=isPink(c),r=isRed(c);
-  float L=.565+.150*a+.035*pk-.020*r+.050*g+(uEmo>1?.015:0.);L=mix(L,.495,goldUnder());
-  return hue(0,L,1.22+.05*a-.24*pk+.12*r);}
- // the hidden bed, at the bottom of the cut
- vec3 floorTone(){int j=i2();vec3 c=PRI(j);float a=isAmber(c),g=isGrey(c);
-  if(!duo()) return hue(0,.225+.035*a-.025*g,1.0);
-  if(goldUnder()>.5) return hue(j,.795,1.65);
-  return hue(j,.285-.020*g-.02*a,1.30);}`
+  float L=.565+.150*a+.035*pk-.020*r+.050*g+(uEmo>1?.015:0.);
+  vec3 k=toLab(hue(0,L,(1.22+.05*a-.24*pk+.12*r)*SKIN));
+  k.yz=rot(-.42*pk)*k.yz;return fromLab(k);}   // pride: from mauve to pink sandstone
+ // the hidden bed, at the bottom of the cut: dark, whatever was felt
+ vec3 floorTone(){return mixLab(hue(0,.25,.75),vec3(.022,.019,.018),.20);}`
 
 const EDGE = `
  float relief(vec2 p,float dome){float u=sat(dome*1.06);return 1.-pow(1.-u,1.75);}       // 0 rim → 1 worn table
@@ -56,7 +58,10 @@ const BAKE = `void bake(vec2 p,float d,float dome,inout Bake b){
  // ── the V cut ──
  vec2 g=glyphAt(p);
  float w=uGw*(uPx<30.?1.08:uPx<40.?1.18:tiny?1.30:1.55)*(.76+.48*noise(p*3.6+uSeed*.7))*(1.+(noise(p*14.+uSeed)-.5)*.16*fade);
- float v=sat(1.-g.x/w);
+ {float ed=9.;for(int i=1+uFrom;i<32;i++){if(i>=uDataN)break;ed=min(ed,min(length(p-uData[i].xy),length(p-uData[i].zw)));}
+  w*=mix(mix(.46,.70,float(tiny)),1.,smoothstep(0.,.13,ed))*.96;}           // the graver enters and leaves by a point
+ float gx=g.x+((noise(p*52.+uSeed)-.5)*.13-smoothstep(.72,.90,noise(p*21.+uSeed*3.))*.20)*w*fade;
+ float v=sat(1.-gx/w);
  float inCut=smoothstep(0.,.10,v);
  float e=max(uAA*1.4,.004);
  // ── palette ──
@@ -152,19 +157,22 @@ const BAKE = `void bake(vec2 p,float d,float dome,inout Bake b){
 
  // ── the cut: the skin thins down the wall, the hidden bed comes through ──
  vec3 flo=floorTone();
- float lum0=goldUnder();
  // around the lip the skin is already thinner
  float halo=(1.-smoothstep(w,w*2.3,g.x))*(1.-inCut)*(1.-below)*(tiny?0.:1.);
- col=mix(col,mixLab(col,under,.55),halo*.38*(1.-lum0));
+ col=mix(col,mixLab(col,under,.55),halo*.38);
  // the freshly cut wall: skin paling as it thins at the lip, then smoky where the bed shows through, then the bed
  vec3 ks=toLab(skin);
  vec3 lipC=fromLab(vec3(min(.84,ks.x+.17),ks.yz*.95));
- vec3 midC=lum0>.5?fromLab(toLab(skin)*vec3(.66,.9,.9)):mixLab(skin,flo,.45);
+ vec3 midC=mixLab(skin,flo,.45);
  vec3 wallC=mixLab(col,lipC,smoothstep(.0,.14,v)*(1.-below)*(tiny?0.:.62));
  wallC=mixLab(wallC,midC,smoothstep(.14,tiny?.22:.38,v));
- vec3 cutC=mixLab(wallC,flo,tiny?smoothstep(mix(.34,uPx<30.?.22:.10,lum0),mix(.56,uPx<30.?.46:.34,lum0),v):smoothstep(mix(.34,.52,lum0),mix(.72,.66,lum0),v));
+ vec3 cutC=mixLab(wallC,flo,tiny?smoothstep(.34,.56,v):smoothstep(.34,.72,v));
  cutC*=1.+(noise(p*70.+uSeed)-.5)*.45*fade*smoothstep(.35,.6,v)+(noise(vec2(v*9.+noise(p*5.),uSeed))-.5)*.20*fade;
-   col=mix(col,cutC,inCut);
+ if(!tiny){vec2 eg=vec2(glyphAt(p+vec2(.006,0)).x-glyphAt(p-vec2(.006,0)).x,glyphAt(p+vec2(0,.006)).x-glyphAt(p-vec2(0,.006)).x);
+    float farW=smoothstep(-.05,.55,dot(eg/max(length(eg),1e-5),vec2(.55,-.83)));
+    vec3 w5=mix(mix(col*.50,flo,.45),col*(.62+.36*noise(p*44.+uSeed)),farW);
+    cutC=mix(w5,flo*(.80+.50*noise(p*60.+uSeed)),smoothstep(.34,.60,v));}
+ col=mix(col,cutC,inCut);
  // ── height ──
  float lumps=(fbm(p*2.1+uSeed,3)-.5)*.052+(noise(p*6.5+uSeed)-.5)*.010;
  float ledge=(hard*.010-(1.-hard)*below*.006)*(tiny?0.:1.);
@@ -178,7 +186,7 @@ const BAKE = `void bake(vec2 p,float d,float dome,inout Bake b){
 
 const LIGHT = `
  float shade3(vec2 p,float h,vec3 L){vec2 dir=L.xy/max(L.z,.2);float r=1.;for(int i=1+uFrom;i<=3;i++){float t=.027*float(i)-.012;float k=(H(p+dir*t)-(h+t*.9))/(t+.006);r=min(r,1.-sat(k*1.6));}return r;}
- vec3 light(Surf s){Pbr q=pbrDefaults();q.shadow=0.;s.rough=mix(max(s.rough,.60),s.rough,s.m.x);q.f0=.030;q.sss=.22*(.35+s.m.y);q.sssCol=tone(PRI(0),.80,1.3);q.envGain=.20;q.coat=.013*(1.-s.m.x);
+ vec3 light(Surf s){Pbr q=pbrDefaults();q.shadow=0.;s.rough=mix(max(s.rough,.60),s.rough,s.m.x);q.f0=.030;q.sss=.22*(.35+s.m.y);q.sssCol=tone(PRI(0),.80,1.3*SKIN);q.envGain=.20;q.coat=.013*(1.-s.m.x);
  vec3 L=keyDir();
  vec3 c=pbr(s,q);
  float cut=s.m.x;
@@ -202,23 +210,23 @@ const LIGHT = `
  float slope=dot(gd,Lx)*.62+dot(gd,uTilt)*.55+dot(s.n.xy,Lx)*.5;float band=pow(sat(.42+.58*slope),2.6);
  float show=smoothstep(40.,110.,uPx);
  c*=1.+skinM*(rings+fine*.6)*(.055+band*.62)*show;
- c+=tone(SEC(0),.82,1.0)*skinM*band*sat(rings*2.+fine)*.17*mix(1.,.65,uNight)*show;
+ c+=tone(SEC(0),.82,SKIN)*skinM*band*sat(rings*2.+fine)*.17*mix(1.,.65,uNight)*show;
  // translucency: light that entered up-left pools against the far wall, in the body colour
  float far=sat(.5-dot(s.p/uHalf,Lx)*.8);
- c+=tone(PRI(0),.66,1.5)*cabGlow(s)*(1.-cut)*(.10+.05*band)*mix(1.,.7,uNight);
- c+=tone(SEC(0),.80,1.0)*s.m.y*(far*.035+band*.10)*(1.-cut)*mix(1.,.55,uNight);
+ c+=tone(PRI(0),.66,1.5*SKIN)*cabGlow(s)*(1.-cut)*(.10+.05*band)*mix(1.,.7,uNight);
+ c+=tone(SEC(0),.80,SKIN)*s.m.y*(far*.035+band*.10)*(1.-cut)*mix(1.,.55,uNight);
  c=max(c,s.albedo*.62*(1.-cut)*smoothstep(.15,.55,s.dome)*mix(1.,.55,uNight));
  return c;}`
 
-const GROUND = `vec4 ground(vec2 p,float d){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.45);
+const GROUND = `vec4 ground(vec2 p,float d){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.45)*.5;
  float con=smoothstep(-.022,.012,inside(p-off*.022+vec2(0,.006))),near=smoothstep(-.07,.05,inside(p-off*.06)),far=smoothstep(-.20,.14,inside(p-off*.12));
  float a=sat(con*.52+near*.22+far*.12)*mix(1.,1.5,uNight);
- return vec4(mix(vec3(.055,.038,.022),vec3(0),uNight)*a,a);}`
+ return vec4(mix(vec3(.055,.038,.022),vec3(0),uNight)*a,a)*.6;}`
 
 export const nicolo: StoneConcept = {
   id: "nicolo",
-  stroke: 0.025,
   // One face: the sign keeps the place it has on the large stone, at every size.
-  glyph: { margin: 0.29, max: 0.48 },
+  glyph: PLACE,
+  data: (context) => leafCutData(context, () => PLACE),
   shaders: { common: COMMON, edge: EDGE, bake: BAKE, light: LIGHT, ground: GROUND },
 }

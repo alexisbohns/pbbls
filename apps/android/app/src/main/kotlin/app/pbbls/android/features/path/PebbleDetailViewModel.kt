@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -47,8 +48,8 @@ import javax.inject.Inject
 
 private const val TAG = "pebble-detail"
 
-/** How long a page waits for its grain tiles and seals, as the Path does for its first weeks' tiles. */
-private const val PAGE_WARM_WAIT_MS = 300L
+/** How long a page waits for its grain tiles, seals and stone, as the Path does for its first weeks' tiles. */
+internal const val PAGE_WARM_WAIT_MS = 300L
 
 sealed interface PebbleDetailUiState {
     data object Loading : PebbleDetailUiState
@@ -203,10 +204,10 @@ class PebbleDetailViewModel
             sealSidePx = sidePx
         }
 
-        private var prepareStone: (MomentDetail) -> Unit = {}
+        private var prepareStone: suspend (MomentDetail) -> Unit = {}
 
-        /** How the screen paints the block's stone ahead: only it knows the page's width, theme and palettes. */
-        fun dressStone(prepare: (MomentDetail) -> Unit) {
+        /** How the screen has the block's stone drawn ahead, on the main thread: only it knows the page's width, theme and emotions. */
+        fun dressStone(prepare: suspend (MomentDetail) -> Unit) {
             prepareStone = prepare
         }
 
@@ -352,9 +353,10 @@ class PebbleDetailViewModel
                     val model = MomentObjects.resolve(moment.pebble?.skin, { MomentObjectSnapshot.from(moment, null) })
                     ObjectGrainTiles.prewarm(if (moment.pebble == null) model.grains else model.grains + ObjectGrain.FIBRE)
                     pressSeals(moment, domains, sidePx)
-                    stone(moment)
                 }
-            withTimeoutOrNull(PAGE_WARM_WAIT_MS) { warmUp.join() }
+            // Asked for on the main thread, and drawn on its own: the two warm up side by side.
+            val stoneWarmUp = viewModelScope.launch { stone(moment) }
+            withTimeoutOrNull(PAGE_WARM_WAIT_MS) { joinAll(warmUp, stoneWarmUp) }
         }
 
         /** The block's own asks ([WaxSealImages] keeps them), so that it finds them made. */

@@ -8,6 +8,7 @@
 #define SHA(i) U_.uPal[(i)*5+3]
 #define DRK(i) U_.uPal[(i)*5+4]
 #define FAMP(f) fam(f,0)
+#define WHITE false
 #define SAMPLE(t,u) t.sample(stoneLinear,(u),level(0))
 #define NEAREST(t,u) t.sample(stoneNearest,(u),level(0))
 #define FETCH(t,u,l) t.read(uint2(u))
@@ -44,9 +45,10 @@ float4 shapeAt(float2 p){float2 q=(p/3.2+.5)*256.-.5,i=floor(q),f=q-i;float2 w0=
 float inside(float2 p){return shapeAt(p).r;}
 float dome(float2 p){return sqrt(max(shapeAt(p).g,0.));}              
 float gBlank=0.; 
-float2 glyphAt(float2 p){if(U_.uGlyph<.5)return float2(9.,0.);float2 q=(p-U_.uGbox.xy)/U_.uGs*.5+.5,e=clamp(q,.002,.998);float2 t=SAMPLE(tGlyph,e).rg;t.r*=U_.uGs/1.18;
+float2 signAt(float2 p){if(U_.uGlyph<.5)return float2(9.,0.);float2 q=(p-U_.uGbox.xy)/U_.uGs*.5+.5,e=clamp(q,.002,.998);float2 t=SAMPLE(tGlyph,e).rg;t.r*=U_.uGs/1.18;
  if(any(q!=e)){const float h=.004;float2 k=clamp(q,.008,.992);float2 g=float2(SAMPLE(tGlyph,k+float2(h,0)).r-SAMPLE(tGlyph,k-float2(h,0)).r,SAMPLE(tGlyph,k+float2(0,h)).r-SAMPLE(tGlyph,k-float2(0,h)).r);
   t.r=length((q-e)*2.*U_.uGs+g/max(length(g),1e-5)*t.r);}if(gBlank+U_.uBlank>.5)t.r=max(t.r,U_.uGw*3.6);return t;} 
+float2 glyphAt(float2 p){float2 t=signAt(p);if(U_.uPol<0)t.x=max(t.x,U_.uGw*4.8);return t;}
 float closeUp(){return smoothstep(280.,560.,U_.uPx);}
 float wallFace(float2 p,float d,float2 Ld){float e=U_.uAA*1.5;float2 g=float2(glyphAt(p+float2(e,0)).x,glyphAt(p+float2(0,e)).x)-d;float f=dot(g/max(length(g),1e-5),Ld);
  float z=closeUp();if(z>0.){float r=max(U_.uGw*.6,e);float2 w=float2(glyphAt(p+float2(r,0)).x-glyphAt(p-float2(r,0)).x,glyphAt(p+float2(0,r)).x-glyphAt(p-float2(0,r)).x)/(2.*r);
@@ -66,6 +68,7 @@ float3 toLab(float3 c){float l=.4122214708*c.r+.5363325363*c.g+.0514459929*c.b,m
 float3 fromLab(float3 c){float l=c.x+.3963377774*c.y+.2158037573*c.z,m=c.x-.1055613458*c.y-.0638541728*c.z,s=c.x-.0894841775*c.y-1.2914855480*c.z;l=l*l*l;m=m*m*m;s=s*s*s;
  return max(float3(4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,-.0041960863*l-.7034186147*m+1.7076147010*s),0.);}
 float3 mixLab(float3 a,float3 b,float t){return fromLab(mix(toLab(a),toLab(b),t));}
+float3 dulled(float3 c){float3 k=toLab(max(c,float3(0)));k.x-=max(k.x-.30,0.)*.46;k.yz*=.46;return fromLab(k);}
 float3 tone(float3 c,float L,float chroma){float3 k=toLab(c);k.x=L;k.yz*=chroma;return fromLab(k);}
 float3x3 tiltM(){float2 t=U_.uTilt*.42;float cx=cos(t.y),sx=sin(t.y),cy=cos(t.x),sy=sin(t.x);return float3x3(cy,sx*sy,-cx*sy,0.,cx,sx,sy,-sx*cy,cx*cy);}
 float3 keyDir(){return normalize(tiltM()*normalize(float3(-.52,.66,.72)));}
@@ -89,155 +92,87 @@ float3 spectrum(float t){return sat3(float3(1.-abs(t*4.-3.)*.9+ .55*sat(1.-abs(t
 float3 tonemap(float3 c){c=max(c,0.);return mix(c,.62+.38*(1.-exp(-(c-.62)/.38)),step(.62,c));} 
 float3 enc(float3 c){return mix(1.055*pow(max(c,0.),float3(1./2.4))-.055,12.92*c,step(c,float3(.0031308)));}
 struct Bake{float h;float3 m;float3 albedo;float rough;};
-float edgeOf(float2 p,float d){if(d>.09)return d;float so=U_.uSeed*.37;
- float nick=smoothstep(.66,.84,noise(p*4.6+so))*.034+smoothstep(.70,.82,noise(p*15.+so*2.))*.008;
- return d-nick-noise(p*41.+so)*.0025;}
-float3 tc(float3 c,float L,float k){float3 a=toLab(c);float C=length(a.yz);return fromLab(float3(L,a.yz*min(k,.14/max(C,.001))));}
-float greyness(float3 c){return 1.-smoothstep(.02,.055,length(toLab(c).yz));}
-float hueOf(float3 c){float3 k=toLab(c);return gatan(k.z,k.y);}
-float bodyL(float3 c){float h=hueOf(c);if(greyness(c)>.5)return .57;
- if(h>.9&&h<1.7)return .66; if(h>=.3&&h<=.9)return .48; if(h>1.7)return .53;
- if(h>-.4&&h<.3)return .50; if(h<-1.35)return .51; return .49;}
-float3 calc(float3 c,float L,float k){return mix(tc(c,L,k),fromLab(float3(L,.002,.007)),greyness(c));}
-float grooveW(float2 p){return U_.uGw*mix(mix(1.00,1.08,smoothstep(24.,34.,U_.uPx)),1.30,smoothstep(60.,130.,U_.uPx))*(1.+(noise(p*11.+U_.uSeed)-.5)*.28*smoothstep(40.,110.,U_.uPx));}
-float signD(float2 p){float2 r=float2(U_.uGs*.99),pc=clamp(p,U_.uGbox.xy-r,U_.uGbox.xy+r);return U_.uGlyph<.5?9.:glyphAt(pc).x+length(p-pc);}
-float4 grain(float2 x){float2 n=floor(x),f=fract(x),mg=float2(0),mr=float2(0);float md=8.;
- for(int j=-1+U_.uFrom;j<=1;j++)for(int i=-1+U_.uFrom;i<=1;i++){float2 g=float2(float(i),float(j)),r=g+h22(n+g)-f;float d=dot(r,r);if(d<md){md=d;mr=r;mg=g;}}
- float b=8.;for(int j=-2+U_.uFrom;j<=2;j++)for(int i=-2+U_.uFrom;i<=2;i++){float2 g=mg+float2(float(i),float(j)),r=g+h22(n+g)-f;if(dot(mr-r,mr-r)>1e-5)b=min(b,dot(.5*(mr+r),normalize(r-mr)));}
- return float4(mr,b,h21(n+mg+17.3));}
+float edgeOf(float2 p,float d){return d;}
+float smallness(){return 1.-smoothstep(48.,110.,U_.uPx);}
+float greyness(){return 1.-sat(length(toLab(PRI(0)).yz)*14.);}
+float warmness(){float3 k=toLab(PRI(0));return sat(k.z*11.)*sat(1.-abs(k.y)*9.);}   
+float side(){return h11(U_.uSeed+5.)>.5?1.:-1.;}
+float2 grainOf(float2 p,float sc){float2 x=p*sc,n=floor(x),f=fract(x),best=float2(0.);float md=9.;
+ for(int j=-1+U_.uFrom;j<=1;j++)for(int i=-1+U_.uFrom;i<=1;i++){float2 g=float2(i,j),q=g+h22(n+g);float d=dot(q-f,q-f);if(d<md){md=d;best=n+q;}}return best/sc;}
+float crank(float t,float k){float i=floor(t),f=fract(t);return mix(h11(i*1.7+k),h11((i+1.)*1.7+k),smoothstep(.12,.88,f))-.5;}
+float tiny(){return 1.-smoothstep(62.,96.,U_.uPx);}
+float4 seamRaw(float2 p){float4 best=float4(9.,0.,0.,0.);
+ for(int i=1+U_.uFrom;i<4;i++){if(i>=U_.uDataN)break;float4 V=U_.uData[i];if(V.w<=0.)continue;float fi=float(i),so=U_.uSeed*1.7+fi*13.;
+  float t=dot(p,float2(-V.y,V.x)),x=dot(p,V.xy)-V.z;
+  x+=crank(t*2.7+so,so)*.085+crank(t*7.3+so,so+3.)*.034+crank(t*17.+so,so+5.)*.013;
+  float a=crank(t*3.3+so*2.,so+7.)+.5,b=crank(t*9.+so*3.,so+9.)+.5;
+  float w=V.w*(.22+1.35*a*a+.55*b*a)+.25/U_.uPx;w=mix(w,max(w*1.05,V.w*.42)+.62/U_.uPx,tiny());
+  float e=abs(x)-w;if(e<best.x)best=float4(e,clamp(x/max(w,.004),-1.,1.),t+fi*3.7,fi);}
+ return best;}
+float4 veinAt(float2 p){float so=U_.uSeed;
+ float2 q=p+(float2(noise(p*9.+so),noise(p*9.+so+5.))-.5)*.030;
+ float2 g=mix(q,mix(grainOf(q,24.),grainOf(q,58.),.55),.84);                 
+ float4 V=seamRaw(g);
+ float4 is=voro(q*10.5+so*2.);float isle=is.y/10.5-.006;
+ if(tiny()<.5&&is.z>.70&&V.x<-.004)V.x=max(V.x,isle);
+ return V;}
+float3 marble(float2 p){float so=U_.uSeed*1.3,a=.55+(h11(so+2.)-.5)*1.3;
+ float2 q=rot(a)*p*float2(.60,1.55)+so;
+ float2 w=float2(fbm(q*1.1+3.,4),fbm(q*1.1+11.,4))-.47,w2=float2(fbm(q*2.6+w*2.+5.,4),fbm(q*2.6+w*2.+17.,4))-.47;
+ q+=w*1.05+w2*.34;
+ float f=noise(q*1.05+so*2.)+.22*(noise(q*2.3+so)-.5),f2=noise(q*1.9+so*4.+7.)+.22*(noise(q*4.+so)-.5);
+ float d=abs(f-.5),d2=abs(f2-.5),slow=noise(p*1.6+so*5.),wd=mix(.020,.105,slow*slow*1.4);
+ float one=exp(-sq(d/wd)),two=exp(-sq(d2/(wd*.50)))*smoothstep(.38,.66,noise(p*1.9+so*7.))*.85;
+ if(U_.uSize==0)two*=.4;
+ return float3(max(one,two),max(exp(-sq(d/(wd*.30))),two*exp(-sq(d2/(wd*.18)))),slow);}
+float2 seamAt(float2 p,float d){float2 q=p/U_.uHalf;float so=U_.uSeed*1.3;
+ float rag=(noise(p*13.+so)-.5)*.040+(noise(p*34.+so)-.5)*.020+(noise(p*80.+so)-.5)*.008;
+ if(!WHITE){float4 V=veinAt(p);return float2(V.x,sat(-V.x/.05));}
+ float2 r=q/max(length(q),1e-3);float slow=noise(r*1.5+so),mid=noise(r*3.6+so*2.);
+ float W; float2 n=normalize(float2(side()*.70,-.70));
+ W=.012+.150*pow(sat(.5+.5*dot(r,n)+(slow-.5)*.55),2.2)+.055*mid;   
+ if(tiny()>0.)W*=1.-.26*tiny();
+ float e=W-d+rag;return float2(e,sat(-e/.10));}
+float3 hostTint(thread float2& hu,thread float& ch){float3 k=toLab(PRI(0));hu=k.yz/max(length(k.yz),.001);ch=min(length(k.yz),.13)*(1.-greyness());
+ if(greyness()>.12&&U_.uEmo>1){float3 k1=toLab(PRI(1));hu=k1.yz/max(length(k1.yz),.001);ch=min(length(k1.yz),.13)*.55;}
+ return WHITE?float3(.735,mix(float2(.012,.038),hu*ch*.40,.45)):float3(.775,mix(float2(.010,.030),hu*ch*.40,.55));}
 void bake(float2 p,float d,float dome,thread Bake& b){
- float so=U_.uSeed*.173,aa=U_.uAA*.9+.0016;
- bool tiny=U_.uPx<60.;float lod=smoothstep(40.,120.,U_.uPx);
- float de=edgeOf(p,d);
- float n2=noise(p*34.+so),n3=noise(p*83.+so),n4=noise(p*157.+so);
- float2 n=U_.uData[0].xy,T=float2(-n.y,n.x),C=U_.uData[2].xy;float off=U_.uData[0].z,wd=U_.uData[0].w;
- float3 c1=PRI(0),c2=U_.uEmo>1?PRI(1):PRI(0);
- float L0=bodyL(c1);
- float2 jg=float2(noise(p*24.+so),noise(p*24.+so+9.))-.5,jf=float2(n3,noise(p*83.+so+5.))-.5;
- float SA=11.,SB=32.;
- float4 gA=grain(p*SA+so*3.+jg*.55+jf*.12),gB=grain(p*SB+so+jg*.9+jf*.35);
- float2 cA=gA.xy/SA,cB=gB.xy/SB;
- float hA=gA.w,hB=gB.w;
- float calm=U_.uGlyph>.5?1.-smoothstep(U_.uGw*1.8,U_.uGw*6.5,signD(p)):0.;
- float ev_=1.-.62*calm;
- float sp0=dot(p-C,n),tp=dot(p-C,T);
- float bend=(noise(float2(tp*1.5+so,.5))-.5)*.36+(noise(float2(tp*4.+so,3.5))-.5)*.05;
- float s=sp0+bend;
- float sG=s+(dot(cA,n)*.55+dot(cB,n)*.25)*ev_;
- float quiet=(U_.uSize==0?.48:U_.uSize==1?.80:1.05)*mix(.55,1.,smoothstep(.04,.24,signD(p)));
- float band=noise(float2(sG*2.7+so*1.7,.3))-.5,fine=noise(float2(sG*11.+so,7.7))-.5;
- float cloud=fbm(p*3.2+so*2.,4)-.5;
- float light_=smoothstep(.00,.14,band+cloud*.22),dark_=smoothstep(.02,-.14,band+cloud*.2);
- float L=L0+(light_*.19-dark_*.15+fine*.09)*quiet+cloud*.05;
- float K=1.55-light_*.75*quiet+dark_*.40*quiet;
- L=mix(L,max(L,L0+.06),1.-smoothstep(.04,.24,signD(p)));
- float gv=(hA-.5)*.052+(hB-.5)*.032;
- L+=gv*(.45+.55*lod)*ev_;K*=1.+(.5-hB)*.16*ev_;
- L+=(smoothstep(.07,.0,gA.z)*.035-smoothstep(.10,.0,gB.z)*.012)*lod*step(.45,noise(p*8.+so))*ev_;
- L+=((n3-.5)*.04+(n4-.5)*.04)*lod*ev_;
- float ang=hA*23.;float2 cd=float2(cos(ang),sin(ang));
- float has=step(.55,fract(hA*5.7))*smoothstep(.02,.10,gA.z)*lod;
- float x=dot(-gA.xy,cd)*4.2+.5,st=clamp(floor(x),-1.,1.),edgeK=smoothstep(.13,.0,abs(fract(x)-.08))*step(abs(x-.5),1.5);
- L+=(edgeK*has*.10-smoothstep(.10,.0,abs(fract(x)-.93))*has*.05)*ev_;
- float h=.46*dome+(noise(p*1.5+so)-.5)*.075*smoothstep(0.,.5,dome)+(noise(p*4.2+so)-.5)*.016*dome;
- h+=((hA-.5)*.0036+(hB-.5)*.0022+st*.0022*has-smoothstep(.05,.0,gA.z)*.0010+(n3-.5)*.0016+(n4-.5)*.0009)*lod*(1.-.5*calm);
- float facet=fract(hA*7.31+step(.6,hB)*hB*3.17),rough=.62+(hB-.5)*.22,thinT=1.+dark_*.3-light_*.3,trans=0.;
- float wl=wd*(1.05+.55*noise(float2(tp*2.6+so,2.)));
- float sB=s+dot(cB,n);
- float e=abs(sB-off)-wl+(hB-.5)*.075+(hA-.5)*.060;
- float sheet=smoothstep(.006,-.006,e);
- float u=sat(abs(s-off)/max(wl,.01));
- float L2=U_.uEmo>1?bodyL(c2)+(abs(hueOf(c2)-hueOf(c1))<.3?-.13:.03):L0-.10;
- float k2=U_.uEmo>1?1.8:1.8;
- float4 pr=grain(float2((tp+bend*.4)*17.,(s-off)*6.)+so*2.+jf*.4);
- float cl=noise(float2((s-off)*9.+so,tp*4.));
- float qL=L2+(pr.w-.5)*.24+gv*.6+(L-L0)*.20+smoothstep(.55,.82,cl)*.13-smoothstep(.45,.2,cl)*.07+smoothstep(.55,1.,u)*.09+((n3-.5)*.06+(n4-.5)*.05)*lod+edgeK*has*.06;
- float qK=k2*(1.-smoothstep(.20,1.1,u)*.55)*(1.-smoothstep(.55,.82,cl)*.3);
- float al=sheet*(U_.uSize==0&&U_.uEmo<2?.55:U_.uSize==0?.90:.95)*(1.-.25*smoothstep(.6,1.,u)*step(.5,fract(hB*3.3)));
- qL+=smoothstep(.055,.008,pr.z)*.17*lod-smoothstep(.10,.055,pr.z)*smoothstep(.0,.055,pr.z)*.07*lod-smoothstep(.55,.9,noise(float2(tp*23.,(s-off)*5.+so)))*.07;
- qL=mix(qL,mix(L2,L,.45),calm*.30);al*=1.-.15*calm;
- float3 a=mix(calc(c1,L,K),calc(c2,qL,qK),al);
- float skin=smoothstep(.022,.004,abs(e+(hB-.5)*.02))*smoothstep(.35,.62,noise(float2(tp*7.+so,sign(s-off)*2.)))*(U_.uSize==0?.3:1.);
- a=mix(a,mix(calc(c1,.86,.45),calc(c2,.86,.45),.5),skin*(.40+.30*hB)*(1.-.8*calm));
- rough=mix(rough,.34+.14*pr.w,al);thinT=mix(thinT,1.3,al);trans=al;
- facet=mix(facet,fract(.18+.37*step(.5,pr.w)+pr.w*.05),step(.5,al));   
- h+=((pr.w-.5)*.0030-smoothstep(.06,.0,pr.z)*.0012)*al*lod;
- float3 pale=calc(c1,min(L0+.20,.86),.9),cream=mix(calc(c1,.88,.45),float3(.78,.72,.60),.2);
- float fr=dot(p-C,float2(cos(so*3.),sin(so*3.)))-.22+(noise(p*4.+so)-.5)*.22+(noise(p*19.+so)-.5)*.045;
- float crack=smoothstep(.0050,.0,abs(fr))*smoothstep(.45,.66,noise(p*2.3+so*7.))*(U_.uSize==0?.4:.85)*lod;
- crack*=1.-calm;a=mix(a,cream,crack*.6);h-=crack*.0022;
- float pz=smoothstep(.56,.74,noise(p*2.4+so*4.));
- float4 pv=voro(p*21.+so*5.+jg*.5);
- float prad=.05+.22*sq(pv.w);
- float pit=step(.975-.20*pz,pv.z)*smoothstep(prad,prad*.4,pv.x+(n3-.5)*.12)*lod*(1.-calm);
- h-=pit*(.006+.010*pv.w);a=mix(a,a*.42,pit*.85);rough=mix(rough,.9,pit);
- float vug=0.,cry=0.;
- if(U_.uData[1].w>.5){
-  float R=max(U_.uData[1].z,5./U_.uPx);float2 r=p-U_.uData[1].xy;float2 rr=float2(dot(r,T)/1.30,dot(r,n)/.86);
-  float4 jag=grain(p*27.+so*9.+jf*.4);
-  float ev=length(rr)-R+(noise(p*6.+so)-.5)*R*.55+(noise(p*15.+so)-.5)*R*.22+(tiny?0.:(jag.w-.5)*.028);
-  ev=max(ev,.035-de+(noise(p*11.+so)-.5)*.03);
-  vug=smoothstep(aa,-aa,ev);
-  float lip=smoothstep(.004,-.004,ev-.035-fract(jag.w*5.3)*.065)*(1.-vug);
-  float3 lc=calc(c1,L0+.04+(fract(jag.w*7.7)-.4)*.32+(n3-.5)*.12,1.15);
-  a=mix(a,lc,lip);
-  h+=lip*((fract(jag.w*3.9)-.5)*.026+smoothstep(.0,.3,jag.z)*.012-.020*smoothstep(.045,0.,ev));
-  facet=mix(facet,fract(jag.w*11.),step(.5,lip));rough=mix(rough,.36,lip);
-  if(vug>0.){
-   float3 c3=U_.uEmo>2?PRI(2):c2;
-   float floorH=h-.030-.080*smoothstep(0.,.05,-ev);
-   float4 dr=grain(p*30.+so+jf*.3);
-   float hh=floorH+min(dr.z,.35)*.050+(dr.w-.5)*.018;
-   float3 col=calc(c1,L0-.20+(dr.w-.5)*.22+min(dr.z,.3)*.25+(n3-.5)*.10,1.6);
-   float fc=fract(dr.w*13.),shade=0.,rg=.45;
-   for(int i=3+U_.uFrom;i<19;i++){if(i>=U_.uDataN)break;float4 X=U_.uData[i];float2 q=p-X.xy;float2 ax=float2(cos(X.z),sin(X.z));
-    float Ln=max(X.w,4./U_.uPx),cu=dot(q,ax),v=dot(q,float2(-ax.y,ax.x));
-    float fi=float(i),W=Ln*(.25+.05*h11(fi+so))*min(1.,(1.-sat(cu/Ln))*1.25)*(.8+.2*sat(cu/Ln*4.));
-    if(cu<-.06||cu>Ln+.04||abs(v)>W+.05)continue;
-    float rv=(h11(fi*3.+so)-.5)*.7*W,H0=W*.95+.004;
-    float tipS=(Ln-cu)*.55,vk=v*(.55+.25*h11(fi*5.));
-    float f[6];f[0]=(W-v)*1.9;f[1]=(W+v)*1.9;f[2]=H0-(v-rv)*.55;f[3]=H0+(v-rv)*.20;f[4]=tipS-vk;f[5]=tipS+vk*.8;
-    float m=9.,m2=9.;int id=0;
-    for(int j=U_.uFrom;j<6;j++){if(f[j]<m){m2=m;m=f[j];id=j;}else m2=min(m2,f[j]);}
-    m=min(m,(cu+.035)*1.5);
-    float sm=min(min(W-abs(v-.012),cu+.03),Ln-cu);
-    shade=max(shade,smoothstep(-.040,.002,sm));
-    if(m<=0.)continue;
-    float z=floorH+.022+m+cu*(.08+.42*h11(fi+9.));
-    if(z>hh){hh=z;cry=1.;
-     float tu=sat(cu/Ln+(n2-.5)*.14);
-     float g3=greyness(c3);
-     float3 rootC=calc(c1,L0-.06,1.5),midC=calc(c1,min(L0+.14,.80),1.0);
-     float3 tipC=U_.uEmo<2?calc(c1,.86,.55):calc(c3,clamp(bodyL(c3)+.09,.58,.76),2.2);
-     if(g3>.5&&U_.uEmo>1)tipC=float3(.70,.70,.68);
-     col=mix(rootC,midC,smoothstep(.05,.45,tu));
-     col=mix(col,tipC,smoothstep(U_.uEmo>2?.24:.45,U_.uEmo>2?.55:.85,tu));
-     col*=.80+.40*h11(fi*7.+float(id)*1.7);
-     col*=1.+(n3-.5)*.14+(noise(float2(cu*55.+fi,v*9.))-.5)*.16*lod;
-     col=mix(col,rootC*.6,smoothstep(.62,.82,noise(p*24.+so+fi))*.40);      
-     col=mix(col,cream,smoothstep(.0055,.0,m2-m)*.45*lod*step(.008,m));     
-     col*=mix(.55,1.,smoothstep(0.,.016,m));
-     fc=fract(h11(fi*5.+float(id)*.61+so)*7.);rg=.20;shade=0.;}
-   }
-   col*=1.-.50*shade;
-   col*=mix(1.,.55,smoothstep(R*.45,0.,-ev)*(1.-cry*.6)*sat(.5+dot(r/R,float2(-.55,.83))));    
-   a=mix(a,col,vug);h=mix(h,hh,vug);rough=mix(rough,rg,vug);facet=mix(facet,fc,step(.5,vug));
-   thinT=mix(thinT,cry>.5?.8:.2,vug);
-  }
- }
- if(U_.uPx<60.){float3 la=toLab(a);float fl=U_.uNight>.5?.60:.53;if(la.x<fl)a=mix(a,fromLab(float3(fl,la.yz)),calm*(1.-vug));}
- float wear=smoothstep(.050,.004,de+(noise(p*23.+so)-.5)*.05)*(1.-vug);
- a=mix(a,pale*(.82+.36*hB),wear*smoothstep(.50,.72,noise(p*9.+so*3.))*.6);
- h+=wear*(hB-.5)*.014*lod;rough=mix(rough,.8,wear*.6);
- float3 base=calc(c1,L0,1.55);
- a=mix(a,base,(1.-smoothstep(48.,120.,U_.uPx))*.55*(1.-smoothstep(.06,.20,signD(p)))*(1.-vug));
- float W=grooveW(p),cd_=sat((W-glyphAt(p).x)/(W*.62));
- h-=W*1.5*cd_*(1.-vug);
- b.h=h;b.albedo=a;b.rough=rough;
- float rim=smoothstep(.105,.0,de+(hB-.5)*.05+(hA-.5)*.04);
- float thin=sat((rim*(.55+.9*hA)+sq(1.-sat(dome*1.3))*.35+.03)*thinT*(.75+.5*hB)+trans*.06);
- b.m=float3(thin,facet,vug>0.?-vug*(cry>.5?1.:.45):calm);
-}
+ float so=U_.uSeed*.173,lod=smoothstep(40.,110.,U_.uPx);
+ float n2=noise(p*31.+so),n3=noise(p*78.+so),n4=noise(p*150.+so);
+ float4 gB=voro(p*29.+so+float2(n3,n4)*.7),gC=voro(p*58.+so*2.);
+ float h=.50*dome+(noise(p*1.35+so)-.5)*.11*smoothstep(0.,.6,dome)+(noise(p*3.1+so*2.)-.5)*.024*dome,hs=h;
+ float2 hu;float ch;float3 host=hostTint(hu,ch);
+ float2 S=seamAt(p,d);float aa=U_.uAA+.002,in_=smoothstep(aa,-aa,S.x);
+ float ba=.35+(h11(U_.uSeed+3.)-.5)*.7;float2 bp=rot(ba)*p;
+ float bed=noise(float2(bp.x*1.3,bp.y*11.+fbm(p*2.4+so,3)*4.)+so),fine=noise(float2(bp.x*3.,bp.y*34.+fbm(p*2.4+so,3)*9.)+so);
+ if(WHITE){bed=noise(float2(S.x*26.+fbm(p*4.+so,3)*3.,so));fine=noise(float2(S.x*70.+fbm(p*5.+so,3)*6.,so+3.));}
+ float m=fbm(p*2.+so*3.,4);
+ float2 c2=host.yz*(1.+.9*(.5-bed));
+ float3 a=fromLab(float3(host.x+.10*(m-.47)+(WHITE?.17:.085)*(bed-.5)+(WHITE?.10:.045)*(fine-.5)*lod,c2));
+ float3 dark=fromLab(float3(host.x-.24,c2*1.5)),pale=fromLab(float3(host.x+.11,c2*.5));
+ float spD=step(.80,gB.z)*smoothstep(.38,.16,gB.x+(n3-.5)*.3),spL=step(.78,gB.w)*smoothstep(.36,.14,gB.x+(n4-.5)*.3)*(1.-spD);
+ a=mix(a,dark,spD*.30*lod*smoothstep(.35,.65,noise(p*3.+so*4.)));a=mix(a,pale,spL*.60*lod);
+ float silt=1.+((gC.z-.5)*.20*step(.4,gC.w)+(n2-.5)*.09+(n3-.5)*.18+(n4-.5)*.16)*lod;a*=silt;
+ float gh=((n3-.5)*.0042+(n4-.5)*.0026+(n2-.5)*.0030-spD*.0034+spL*.0024)*lod;
+ h+=gh;if(WHITE)h+=(noise(p*17.+so)-.5)*.016*lod+(fine-.5)*.004*lod;
+ float4 v3=voro(p*9.+so*5.);float pit=step(.95,v3.z)*smoothstep(.17,.03,v3.x)*lod;h-=pit*.010;a*=1.-pit*.35;
+ float rim=smoothstep(WHITE?.030:.060,.0,S.x)*(1.-in_);
+ a=mix(a,fromLab(float3(WHITE?.46:.40,mix(float2(.032,.045),hu*ch*.6,.35))),rim*(WHITE?1.:.72)*mix(.40,.85,smoothstep(.35,.65,noise(p*13.+so))));
+ float stand=WHITE?.034*smoothstep(-.004,.040,S.x)*(.7+.6*noise(p*7.+so)):-.012*smoothstep(0.,.05,S.x);
+ h=mix(h,hs,in_)+stand;
+ b.rough=mix(.90,.16,in_);
+ float2 gl=signAt(p);
+ float w=U_.uGw*mix(1.42,1.40,lod),bite=(noise(p*44.+so)-.5)*(WHITE?.10:.06)*lod-smoothstep(.74,.92,noise(p*22.+so*3.))*(in_>.5?.20:.05)*lod;
+ float u=gl.x/w+bite,ga=U_.uAA/w;
+ float cut=smoothstep(1.+ga,1.-ga,u),depth=smoothstep(1.,WHITE?.60:.30,u);
+ float floor_=smoothstep(.76,.60,u+(n2-.5)*.18);                       
+ h-=w*(WHITE?1.05:1.30)*depth;h+=cut*((n3-.5)*.006+(n2-.5)*.008)*lod*.18;
+ float3 bed_=fromLab(float3(.215,hu*min(ch,.045)))*(.85+.3*noise(p*24.+so*2.));
+ float3 wall=mix(a*.80,fromLab(float3(.80,hu*.026+float2(.004,.012)))*(.86+.28*n3),in_);
+ a=mix(a,mix(wall,bed_,floor_),cut);
+ if(U_.uPx<70.)a=mix(a,bed_*mix(.80,1.,lod),smoothstep(1.,.55,u)*(1.-lod));
+ b.rough=mix(b.rough,mix(.6,.50,floor_),cut);
+ b.h=h;b.albedo=a;b.m=float3(in_*(1.-cut),S.y,cut);}
 void main_(){float2 p=vP_;float4 s=shapeAt(p);Bake b;b.h=0.;b.m=float3(0);b.albedo=PRI(0);b.rough=.5;bake(p,s.r,sqrt(max(s.g,0.)),b);o0=float4(b.h,b.m);o1=float4(max(b.albedo,0.),b.rough);
  if(U_.uProbe>.5){float top=floor(b.h*256.+.5)/256.;o0=float4(top,b.h-top,0.,0.);}}
 }; }
@@ -251,6 +186,7 @@ fragment StoneTwo onyx_bake(StoneVertex v [[stage_in]], constant StoneUniforms& 
 #undef SHA
 #undef DRK
 #undef FAMP
+#undef WHITE
 #undef SAMPLE
 #undef NEAREST
 #undef FETCH
@@ -266,6 +202,7 @@ fragment StoneTwo onyx_bake(StoneVertex v [[stage_in]], constant StoneUniforms& 
 #define texR(u) SAMPLE(tRelief,u)
 #define texM(u) SAMPLE(tMat,u)
 #define texG(u) SAMPLE(tGeo,u)
+#define WHITE false
 #define SAMPLE(t,u) t.sample(stoneLinear,(u),level(0))
 #define NEAREST(t,u) t.sample(stoneNearest,(u),level(0))
 #define FETCH(t,u,l) t.read(uint2(u))
@@ -301,9 +238,10 @@ float4 shapeAt(float2 p){return SAMPLE(tShape,p/3.2+.5);}
 float inside(float2 p){return shapeAt(p).r;}
 float dome(float2 p){return sqrt(max(shapeAt(p).g,0.));}              
 float gBlank=0.; 
-float2 glyphAt(float2 p){if(U_.uGlyph<.5)return float2(9.,0.);float2 q=(p-U_.uGbox.xy)/U_.uGs*.5+.5,e=clamp(q,.002,.998);float2 t=SAMPLE(tGlyph,e).rg;t.r*=U_.uGs/1.18;
+float2 signAt(float2 p){if(U_.uGlyph<.5)return float2(9.,0.);float2 q=(p-U_.uGbox.xy)/U_.uGs*.5+.5,e=clamp(q,.002,.998);float2 t=SAMPLE(tGlyph,e).rg;t.r*=U_.uGs/1.18;
  if(any(q!=e)){const float h=.004;float2 k=clamp(q,.008,.992);float2 g=float2(SAMPLE(tGlyph,k+float2(h,0)).r-SAMPLE(tGlyph,k-float2(h,0)).r,SAMPLE(tGlyph,k+float2(0,h)).r-SAMPLE(tGlyph,k-float2(0,h)).r);
   t.r=length((q-e)*2.*U_.uGs+g/max(length(g),1e-5)*t.r);}if(gBlank+U_.uBlank>.5)t.r=max(t.r,U_.uGw*3.6);return t;} 
+float2 glyphAt(float2 p){float2 t=signAt(p);if(U_.uPol<0)t.x=max(t.x,U_.uGw*4.8);return t;}
 float closeUp(){return smoothstep(280.,560.,U_.uPx);}
 float wallFace(float2 p,float d,float2 Ld){float e=U_.uAA*1.5;float2 g=float2(glyphAt(p+float2(e,0)).x,glyphAt(p+float2(0,e)).x)-d;float f=dot(g/max(length(g),1e-5),Ld);
  float z=closeUp();if(z>0.){float r=max(U_.uGw*.6,e);float2 w=float2(glyphAt(p+float2(r,0)).x-glyphAt(p-float2(r,0)).x,glyphAt(p+float2(0,r)).x-glyphAt(p-float2(0,r)).x)/(2.*r);
@@ -323,6 +261,7 @@ float3 toLab(float3 c){float l=.4122214708*c.r+.5363325363*c.g+.0514459929*c.b,m
 float3 fromLab(float3 c){float l=c.x+.3963377774*c.y+.2158037573*c.z,m=c.x-.1055613458*c.y-.0638541728*c.z,s=c.x-.0894841775*c.y-1.2914855480*c.z;l=l*l*l;m=m*m*m;s=s*s*s;
  return max(float3(4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,-.0041960863*l-.7034186147*m+1.7076147010*s),0.);}
 float3 mixLab(float3 a,float3 b,float t){return fromLab(mix(toLab(a),toLab(b),t));}
+float3 dulled(float3 c){float3 k=toLab(max(c,float3(0)));k.x-=max(k.x-.30,0.)*.46;k.yz*=.46;return fromLab(k);}
 float3 tone(float3 c,float L,float chroma){float3 k=toLab(c);k.x=L;k.yz*=chroma;return fromLab(k);}
 float3x3 tiltM(){float2 t=U_.uTilt*.42;float cx=cos(t.y),sx=sin(t.y),cy=cos(t.x),sy=sin(t.x);return float3x3(cy,sx*sy,-cx*sy,0.,cx,sx,sy,-sx*cy,cx*cy);}
 float3 keyDir(){return normalize(tiltM()*normalize(float3(-.52,.66,.72)));}
@@ -346,6 +285,27 @@ float3 spectrum(float t){return sat3(float3(1.-abs(t*4.-3.)*.9+ .55*sat(1.-abs(t
 float3 tonemap(float3 c){c=max(c,0.);return mix(c,.62+.38*(1.-exp(-(c-.62)/.38)),step(.62,c));} 
 float3 enc(float3 c){return mix(1.055*pow(max(c,0.),float3(1./2.4))-.055,12.92*c,step(c,float3(.0031308)));}
 struct Surf{float2 p;float d;float dome;float h;float3 n;float3 v;float3 albedo;float rough;float3 m;float ao;float cav;float2 g;};
+float3 rawCut(float3 c,Surf s){
+ float2 p=s.p;if(U_.uGlyph<.5)return c;float d=signAt(p).x;if(d>U_.uGw*3.)return c;
+ float big=smoothstep(64.,130.,U_.uPx);
+ float w=U_.uGw*mix(1.62,1.40,big)*mix(.86,.80,big)*(1.+(noise(p*8.+U_.uSeed)-.5)*.30*big);
+ float4 v=voro(p*27.+U_.uSeed*3.);                                            
+ float bite=((noise(p*50.+U_.uSeed)-.5)*.16-step(.58,v.w)*smoothstep(.55,.15,v.x)*.14)*big;
+ float u=d/w+bite,aa=U_.uAA/w;if(u>1.7)return c;
+ float2 Ld=normalize(keyDir().xy);float e=max(U_.uAA*1.5,w*.22);
+ float2 g=float2(signAt(p+float2(e,0.)).x-signAt(p-float2(e,0.)).x,signAt(p+float2(0.,e)).x-signAt(p-float2(0.,e)).x);
+ float face=dot(g/max(length(g),1e-5),Ld);                               
+ float gr=(noise(p*mix(40.,88.,big)+U_.uSeed)-.5)*mix(1.3,1.,big),pl=(v.z-.5)*big;
+ float3 k=toLab(PRI(0));float2 own=k.yz*min(1.,.030/max(length(k.yz),1e-4));   
+ float in_=smoothstep(1.+aa,1.-aa,u);
+ float hid=smoothstep(.80-aa,.80+aa,signAt(p+Ld*w*mix(.68,.62,big)).x/w+bite);
+ float L_=mix(mix(.27,.33,big)+.20*(1.-big)*smoothstep(.42,.06,abs(face)),mix(.82,.70,big),smoothstep(mix(-.14,.10,big),mix(-.42,-.62,big),face*mix(u,smoothstep(0.,.55,u),big)));
+ L_+=gr*.13+pl*.12;L_-=.16*smoothstep(.62,.80,noise(p*15.+U_.uSeed*2.))*big;  
+ L_=mix(L_,mix(.08,.125,big)+gr*.04,hid);
+ float3 cut=fromLab(float3(L_,own))*mix(1.,.86,U_.uNight);
+ float lip=smoothstep(1.-aa,1.+aa,u)*(1.-smoothstep(1.10,1.42,u))*smoothstep(.25,.85,-face)*mix(.8,smoothstep(.35,.62,noise(p*31.+U_.uSeed)),big);
+ c+=fromLab(float3(.46,own))*lip*mix(.30,.70,big);
+ return mix(c,cut,in_);}
 float H(float2 p){return texR(p*U_.uBake.xy+U_.uBake.zw).r;}
 Surf surf(float2 p){Surf s;s.p=p;float4 sh=shapeAt(p);s.d=sh.r;s.dome=sqrt(max(sh.g,0.));float4 a=texR(p*U_.uBake.xy+U_.uBake.zw),b=texM(p*U_.uBake.xy+U_.uBake.zw),c=texG(p*U_.uBake.xy+U_.uBake.zw);
  s.h=a.r;s.m=a.gba;s.albedo=b.rgb;s.rough=b.a;s.n=float3(c.rg,sqrt(max(0.,1.-dot(c.rg,c.rg))));s.ao=c.b;s.cav=c.a;s.v=float3(0,0,1);s.g=glyphAt(p);return s;}
@@ -377,90 +337,135 @@ float4 groundShadow(float2 p,float thick,float3 through,float glow){float3 L=key
  float a=sat(far*.15+near*.20+con*.44)*mix(1.,1.7,U_.uNight);
  float3 tint=mix(float3(.060,.040,.022),float3(0),U_.uNight);
  float pool=smoothstep(-.02,.40,inside(p-off*1.15))*glow;
- return float4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10));}
-float edgeOf(float2 p,float d){if(d>.09)return d;float so=U_.uSeed*.37;
- float nick=smoothstep(.66,.84,noise(p*4.6+so))*.034+smoothstep(.70,.82,noise(p*15.+so*2.))*.008;
- return d-nick-noise(p*41.+so)*.0025;}
-float3 tc(float3 c,float L,float k){float3 a=toLab(c);float C=length(a.yz);return fromLab(float3(L,a.yz*min(k,.14/max(C,.001))));}
-float greyness(float3 c){return 1.-smoothstep(.02,.055,length(toLab(c).yz));}
-float hueOf(float3 c){float3 k=toLab(c);return gatan(k.z,k.y);}
-float bodyL(float3 c){float h=hueOf(c);if(greyness(c)>.5)return .57;
- if(h>.9&&h<1.7)return .66; if(h>=.3&&h<=.9)return .48; if(h>1.7)return .53;
- if(h>-.4&&h<.3)return .50; if(h<-1.35)return .51; return .49;}
-float3 calc(float3 c,float L,float k){return mix(tc(c,L,k),fromLab(float3(L,.002,.007)),greyness(c));}
-float grooveW(float2 p){return U_.uGw*mix(mix(1.00,1.08,smoothstep(24.,34.,U_.uPx)),1.30,smoothstep(60.,130.,U_.uPx))*(1.+(noise(p*11.+U_.uSeed)-.5)*.28*smoothstep(40.,110.,U_.uPx));}
-float signD(float2 p){float2 r=float2(U_.uGs*.99),pc=clamp(p,U_.uGbox.xy-r,U_.uGbox.xy+r);return U_.uGlyph<.5?9.:glyphAt(pc).x+length(p-pc);}
-float4 grain(float2 x){float2 n=floor(x),f=fract(x),mg=float2(0),mr=float2(0);float md=8.;
- for(int j=-1+U_.uFrom;j<=1;j++)for(int i=-1+U_.uFrom;i<=1;i++){float2 g=float2(float(i),float(j)),r=g+h22(n+g)-f;float d=dot(r,r);if(d<md){md=d;mr=r;mg=g;}}
- float b=8.;for(int j=-2+U_.uFrom;j<=2;j++)for(int i=-2+U_.uFrom;i<=2;i++){float2 g=mg+float2(float(i),float(j)),r=g+h22(n+g)-f;if(dot(mr-r,mr-r)>1e-5)b=min(b,dot(.5*(mr+r),normalize(r-mr)));}
- return float4(mr,b,h21(n+mg+17.3));}
-float4 ground(float2 p,float d){if(d>U_.uAA*2.)return float4(0);float3 t=tone(PRI(0),.70,1.6);return groundShadow(p,.25,t,.22);}float4 above(float2 p,float d){return float4(0);}
-float softShadow(float2 p,float h,float3 L){float2 dir=L.xy/max(L.z,.15);float o=0.;for(int i=1+U_.uFrom;i<=4;i++){float t=.09*float(i)/4.;o=max(o,(H(p+dir*t)-(h+t)-.0015)/(t+.008));}return 1.-sat(o*1.8);}
-float3 light(Surf s){float3 L=keyDir(),N=s.n,Hh=normalize(L+s.v);float nl=dot(N,L),nv=max(N.z,.03);
- float thin=sat(s.m.x),calm=sat(s.m.z),vug=sat(-s.m.z),f=s.m.y;
- float W=grooveW(s.p),aw=U_.uAA*.8,cut=U_.uGlyph>.5?smoothstep(W+aw,W-aw,s.g.x)*(1.-step(.5,vug)):0.;
- float lit=softShadow(s.p,s.h,L);
- float3 key=float3(1.,.955,.88)*1.16;float3 amb=mix(mix(paper()*.27,float3(.05,.047,.05),U_.uNight),mix(float3(.40,.42,.47),float3(.17,.18,.22),U_.uNight),N.y*.35+.5+.15*N.z);
- float dif=max((nl+.10)/1.10,0.)*1.04;                                  
- float3 c=s.albedo*(key*dif*mix(.45,1.,lit)*mix(1.,.76,U_.uNight)+amb*s.ao*.92);
- float a=max(s.rough,.06);
- c+=key*ggx(max(dot(N,Hh),0.),a)*fres(dot(s.v,Hh),.04)*max(nl,0.)*lit*.30*smoothstep(.10,.40,a);
- c+=env(reflect(-s.v,N),a)*fresR(nv,.045,sqrt(a))*s.ao*(1.-a*.75)*.45;
- c*=mix(1.,.66,sq(1.-s.dome)*(1.-thin*.6));
- c*=1.-.20*sat(-dot(s.p/U_.uHalf,float2(-.55,.83)))*(1.-cut);                       
- float3 lab=toLab(s.albedo);float3 warm=fromLab(float3(min(lab.x*1.14+.03,.88),lab.yz*1.45+float2(.006,.016)*smoothstep(.01,.05,length(lab.yz))));
- float through=.90+.36*dot(L.xy,float2(.62,-.78));
- c=mix(c,warm*through*mix(1.,.8,U_.uNight),thin*.62*(1.-vug*.7));
- float2 dir=float2(cos(f*39.7),sin(f*39.7))*(.12+.55*fract(f*13.7));
- float3 nf=normalize(N+float3(dir,0));float nh=max(dot(nf,Hh),0.);
- float big=smoothstep(36.,120.,U_.uPx);
- float deepFace=(1.-cut)*(1.-vug),stir=1.-.24*calm;          
- c*=1.+(pow(nh,7.)-.50)*1.15*deepFace*stir;
- c+=mix(float3(1.,.97,.92),warm,.4)*pow(nh,45.)*.36*deepFace*stir*step(.45,fract(f*5.3))*lit;
- c+=(warm*.7+.06)*pow(nh,14.)*.22*deepFace*stir*step(.35,fract(f*3.7))*mix(.5,1.,lit);        
- c+=float3(1.,.97,.93)*pow(nh,300.)*1.2*step(.75,fract(f*9.1))*deepFace*stir*stir*big*lit;
- if(vug>.6){float g=pow(nh,10.);
-  c*=.62+1.0*g;
-  c+=s.albedo*(.14+.12*step(.5,fract(f*3.1)));
-  c+=mix(float3(1.,.97,.93),warm,.35)*(pow(nh,55.)*.50+pow(nh,400.)*1.4*big)*lit;}
- if(U_.uGlyph>.5&&s.g.x<W*2.6&&vug<.5){
-  float2 L0=float2(-.62,.785);float e=W*.45;
-  float side=clamp((s.g.x-glyphAt(s.p+L0*e).x)/e,-1.,1.);            
-  float many=smoothstep(40.,110.,U_.uPx);
-  float turn=sat(.5+1.6*dot(L.xy-float2(-.46,.58),float2(.62,-.78)));
-  float3 c1=PRI(0);
-  float t=s.g.x/W,up=smoothstep(.12,.95,t);
-  float gn=noise(s.p*34.+U_.uSeed*2.),gf=noise(s.p*80.+U_.uSeed);
-  float4 cell=grain(s.p*30.+U_.uSeed);                                       
-  float farK=sat(.5+.5*side*t);
-  float flash=step(.72,fract(cell.w*7.))*smoothstep(.30,.75,turn+(fract(cell.w*3.)-.5)*.5);
-  float fL=.17+((cell.w-.5)*.16+.10*(farK-.5))*many;
-  fL=mix(fL,.33,flash*many);
-  fL*=1.-.40*sat(-side)*up;                                             
-  fL+=(smoothstep(.07,.0,cell.z)*.045+(gf-.5)*.08)*many*(1.-sat(-side)*up);
-  float3 floorC=calc(c1,fL,1.25);
-  float gk=noise(s.p*19.+U_.uSeed*5.);
-  float crease=mix(.34,.20,many)+(gk-.5)*.30*many;                                    
-  float fw=sat(side*1.9)*smoothstep(crease-.04,crease+.04,t);
-  float open_=smoothstep(W*.72,W*.96,glyphAt(s.p-L0*max(W*1.15-s.g.x,0.)*1.45).x);
-    float3 wallC=mix(calc(c1,.34,1.35),calc(c1,.62,1.3),smoothstep(.35,1.,t))*(.79+.44*turn)*(1.+((cell.w-.5)*(.55+.5*turn*step(.5,fract(cell.w*7.)))+(gf-.5)*.35)*many);
-  wallC=mix(wallC,calc(c1,.30,1.35),(1.-open_)*.55);
-  floorC=mix(floorC,wallC,fw*mix(.35,1.,many));
-  float bite=(smoothstep(.09,.0,cell.z)*.10+step(.6,fract(cell.w*11.))*.05)*sat(-side*1.5)*many;
-  float cutN=mix(cut,smoothstep(W*(1.+bite)+aw,W*(1.+bite)-aw,s.g.x),step(.001,bite));
-  c=mix(c,floorC,cutN);
-  float nl_=smoothstep(W-aw,W+aw,s.g.x)*(1.-smoothstep(W*1.12,W*1.45,s.g.x))*sat(-side*1.3)*many*(1.-cutN);
-  c*=1.-.30*nl_;
-  float lw=max(U_.uAA*1.4,W*mix(mix(.34,.58,smoothstep(26.,44.,U_.uPx)),.34,many))*mix(1.,.5+.9*smoothstep(.30,.70,noise(s.p*24.+U_.uSeed*3.)),many);
-  float band=smoothstep(W-aw,W+aw,s.g.x)*(1.-smoothstep(W+lw-aw,W+lw+aw,s.g.x));
-  float brk=mix(.85,.55+.45*step(.30,fract(cell.w*5.3))+.35*(gf-.5),many);
-  float on=smoothstep(.05,.8,side);
-  float3 lipC=calc(c1,mix(.93,.87,many),mix(.85,1.05,many))+float3(.09,.06,.015)*(1.-.4*many);
-  lipC*=1.+(cell.w-.5)*.35*many;
-  float halo=smoothstep(W+lw*.5,W+lw,s.g.x)*(1.-smoothstep(W+lw,W*2.5,s.g.x))*on;
-  c*=1.+halo*.13*many*step(.45,fract(cell.w*9.));
-  c=mix(c,lipC*(.82+.44*turn),sat(band*on*open_*brk*(.85+.15*turn)*mix(1.,.86,many)));
- }
+ return float4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10))*.6;}
+float edgeOf(float2 p,float d){return d;}
+float smallness(){return 1.-smoothstep(48.,110.,U_.uPx);}
+float greyness(){return 1.-sat(length(toLab(PRI(0)).yz)*14.);}
+float warmness(){float3 k=toLab(PRI(0));return sat(k.z*11.)*sat(1.-abs(k.y)*9.);}   
+float side(){return h11(U_.uSeed+5.)>.5?1.:-1.;}
+float2 grainOf(float2 p,float sc){float2 x=p*sc,n=floor(x),f=fract(x),best=float2(0.);float md=9.;
+ for(int j=-1+U_.uFrom;j<=1;j++)for(int i=-1+U_.uFrom;i<=1;i++){float2 g=float2(i,j),q=g+h22(n+g);float d=dot(q-f,q-f);if(d<md){md=d;best=n+q;}}return best/sc;}
+float crank(float t,float k){float i=floor(t),f=fract(t);return mix(h11(i*1.7+k),h11((i+1.)*1.7+k),smoothstep(.12,.88,f))-.5;}
+float tiny(){return 1.-smoothstep(62.,96.,U_.uPx);}
+float4 seamRaw(float2 p){float4 best=float4(9.,0.,0.,0.);
+ for(int i=1+U_.uFrom;i<4;i++){if(i>=U_.uDataN)break;float4 V=U_.uData[i];if(V.w<=0.)continue;float fi=float(i),so=U_.uSeed*1.7+fi*13.;
+  float t=dot(p,float2(-V.y,V.x)),x=dot(p,V.xy)-V.z;
+  x+=crank(t*2.7+so,so)*.085+crank(t*7.3+so,so+3.)*.034+crank(t*17.+so,so+5.)*.013;
+  float a=crank(t*3.3+so*2.,so+7.)+.5,b=crank(t*9.+so*3.,so+9.)+.5;
+  float w=V.w*(.22+1.35*a*a+.55*b*a)+.25/U_.uPx;w=mix(w,max(w*1.05,V.w*.42)+.62/U_.uPx,tiny());
+  float e=abs(x)-w;if(e<best.x)best=float4(e,clamp(x/max(w,.004),-1.,1.),t+fi*3.7,fi);}
+ return best;}
+float4 veinAt(float2 p){float so=U_.uSeed;
+ float2 q=p+(float2(noise(p*9.+so),noise(p*9.+so+5.))-.5)*.030;
+ float2 g=mix(q,mix(grainOf(q,24.),grainOf(q,58.),.55),.84);                 
+ float4 V=seamRaw(g);
+ float4 is=voro(q*10.5+so*2.);float isle=is.y/10.5-.006;
+ if(tiny()<.5&&is.z>.70&&V.x<-.004)V.x=max(V.x,isle);
+ return V;}
+float3 marble(float2 p){float so=U_.uSeed*1.3,a=.55+(h11(so+2.)-.5)*1.3;
+ float2 q=rot(a)*p*float2(.60,1.55)+so;
+ float2 w=float2(fbm(q*1.1+3.,4),fbm(q*1.1+11.,4))-.47,w2=float2(fbm(q*2.6+w*2.+5.,4),fbm(q*2.6+w*2.+17.,4))-.47;
+ q+=w*1.05+w2*.34;
+ float f=noise(q*1.05+so*2.)+.22*(noise(q*2.3+so)-.5),f2=noise(q*1.9+so*4.+7.)+.22*(noise(q*4.+so)-.5);
+ float d=abs(f-.5),d2=abs(f2-.5),slow=noise(p*1.6+so*5.),wd=mix(.020,.105,slow*slow*1.4);
+ float one=exp(-sq(d/wd)),two=exp(-sq(d2/(wd*.50)))*smoothstep(.38,.66,noise(p*1.9+so*7.))*.85;
+ if(U_.uSize==0)two*=.4;
+ return float3(max(one,two),max(exp(-sq(d/(wd*.30))),two*exp(-sq(d2/(wd*.18)))),slow);}
+float2 seamAt(float2 p,float d){float2 q=p/U_.uHalf;float so=U_.uSeed*1.3;
+ float rag=(noise(p*13.+so)-.5)*.040+(noise(p*34.+so)-.5)*.020+(noise(p*80.+so)-.5)*.008;
+ if(!WHITE){float4 V=veinAt(p);return float2(V.x,sat(-V.x/.05));}
+ float2 r=q/max(length(q),1e-3);float slow=noise(r*1.5+so),mid=noise(r*3.6+so*2.);
+ float W; float2 n=normalize(float2(side()*.70,-.70));
+ W=.012+.150*pow(sat(.5+.5*dot(r,n)+(slow-.5)*.55),2.2)+.055*mid;   
+ if(tiny()>0.)W*=1.-.26*tiny();
+ float e=W-d+rag;return float2(e,sat(-e/.10));}
+float3 hostTint(thread float2& hu,thread float& ch){float3 k=toLab(PRI(0));hu=k.yz/max(length(k.yz),.001);ch=min(length(k.yz),.13)*(1.-greyness());
+ if(greyness()>.12&&U_.uEmo>1){float3 k1=toLab(PRI(1));hu=k1.yz/max(length(k1.yz),.001);ch=min(length(k1.yz),.13)*.55;}
+ return WHITE?float3(.735,mix(float2(.012,.038),hu*ch*.40,.45)):float3(.775,mix(float2(.010,.030),hu*ch*.40,.55));}
+float4 ground(float2 p,float d){if(d>U_.uAA*2.)return float4(0);return groundShadow(p,.12,float3(0),0.);}float4 above(float2 p,float d){return float4(0);}
+float3 opal(Surf s,float deep,float sh){
+ float2 p=s.p;float3 N=s.n;float2 par=p-N.xy*.05+U_.uTilt*.016;float big=smoothstep(60.,130.,U_.uPx),g=greyness();
+ float a0=-.6+(h11(U_.uSeed)-.5)*1.2;float2 w=par+(float2(fbm(par*3.+U_.uSeed,3),fbm(par*3.+U_.uSeed+7.,3))-.47)*.22;
+ w+=((float2(noise(p*62.+U_.uSeed),noise(p*62.+U_.uSeed+4.))-.5)*.030+(float2(noise(p*140.+U_.uSeed),noise(p*140.+U_.uSeed+4.))-.5)*.016)*big;
+ float2 r=rot(a0)*w;float4 v=voro(r*float2(20.,36.)*mix(.60,1.,big)+U_.uSeed),v2=voro(r*float2(46.,58.)+U_.uSeed*2.);
+ float field=fbm(w*2.3+U_.uSeed*3.,3),pack=fbm(r*float2(3.2,5.6)+U_.uSeed*1.7,4);
+ float ang=clamp((field-.47)*5.2+(v.z-.5)*.55+dot(U_.uTilt,float2(.8,.6))*.55,-1.05,.95);
+ float3 base=PRI(0);if(U_.uEmo>1&&fbm(w*2.8+U_.uSeed*6.,3)+(v.w-.5)*.12>(WHITE?.47:.40))base=PRI(1);
+ float3 k0=toLab(PRI(0)),k=toLab(base);float h0=gatan(k.z,k.y);float2 hu=k0.yz/max(length(k0.yz),.001);
+ float cg=mix(1.,.45,1.-sat(length(k.yz)*14.));
+ float wake=.5+.5*cos(v.w*6.283+field*9.+dot(U_.uTilt,float2(cos(v.z*6.283),sin(v.z*6.283)))*3.6);
+ float gr=mix(.42+.62*v2.z+.55*noise(p*170.+U_.uSeed),1.,1.-big),lu=(.34+.66*wake*wake)*gr,gr1=.90+.20*noise(p*120.+U_.uSeed);
+ float3 col=fromLab(float3(mix(WHITE?.40:.50,WHITE?.82:.86,lu),mix(.115,.150,wake)*cg*float2(cos(h0+ang),sin(h0+ang))));
+ float milk=fbm(p*float2(2.2,3.4)+U_.uSeed*4.,4);
+ float3 gel=WHITE?fromLab(float3(.86+.16*(milk-.45),hu*.020+float2(.002,.006))):fromLab(float3(.47+.26*(milk-.45),hu*.030+float2(-.008,-.020)));
+ if(WHITE)gel=mix(fromLab(float3(.62+.14*noise(float2(deep*9.+fbm(p*5.+U_.uSeed,2)*2.,U_.uSeed)),hu*.018+float2(-.004,-.010))),gel,smoothstep(.0,.62,deep));
+ float cover=WHITE?smoothstep(.40,.62,pack+(v.z-.5)*.30)*(.55+.45*noise(p*90.+U_.uSeed))*smoothstep(.10,.55,deep):smoothstep(.34,.52,pack+(v.z-.5)*.26)*smoothstep(.0,.34,deep);
+ if(WHITE){float f=length((p-U_.uGbox.xy)/(U_.uGbox.zw+.10));cover*=1.-.62*U_.uGlyph*(1.-smoothstep(.55,1.10,f));}
+ if(WHITE){float3 M=marble(p-N.xy*.04+U_.uTilt*.010+(float2(noise(p*85.+U_.uSeed),noise(p*85.+U_.uSeed+4.))-.5)*.007*big)*smoothstep(.0,.34,deep);
+  if(U_.uSize==0)M*=.55;                                                                
+  float calm=mix(1.,smoothstep(U_.uGw*1.3,U_.uGw*5.,signAt(p).x),U_.uGlyph);                 
+  M.xy*=mix(.30,1.,calm);
+  float turn=dot(U_.uTilt,float2(.80,-.60))*1.25+(fbm(p*1.5+U_.uSeed*2.3,3)-.47)*2.1+(v.z-.5)*.45,k_=smoothstep(-.75,.85,turn);
+  float grain=(v.z-.5)*.20+(pack-.47)*.55,loose=cover*mix(1.,.46,k_*k_)*(1.-.55*M.x*k_*k_);
+  float full=smoothstep(.34,.66,M.x+grain);
+  cover=max(loose,full*mix(.22,1.,k_)*(.62+.38*noise(p*90.+U_.uSeed))*smoothstep(.10,.50,deep));
+  float2 hv=float2(cos(h0+ang*.8),sin(h0+ang*.8));
+  gel=mix(gel,fromLab(float3(.79,mix(.014,.060,cg)*hv)),smoothstep(.05,.75,M.x)*mix(.22,.84,k_));                      
+  gel=mix(gel,fromLab(float3(.60+.08*(gr1-1.),mix(.02,.105,cg)*hv)),M.y*mix(.42,.84,k_)*(1.-tiny()));                              
+  col=mix(col,fromLab(float3(mix(.36,.76,lu),.140*cg*float2(cos(h0+ang),sin(h0+ang)))),M.y*.6*k_);}
+ if(!WHITE){float y=tiny();cover=mix(cover,.55+.45*cover,y);col=mix(col,fromLab(float3(mix(.56,.80,lu),.150*cg*float2(cos(h0+ang),sin(h0+ang)))),y*.8);}
+ float fire=0.;
+ if(WHITE&&tiny()>0.){float y=tiny();
+  float2 fl=rot(a0)*(p+(float2(fbm(p*2.6+U_.uSeed,3),fbm(p*2.6+U_.uSeed+7.,3))-.47)*.55);
+  float calm=mix(1.,smoothstep(U_.uGw*1.2,U_.uGw*6.5,signAt(p).x),U_.uGlyph);                 
+  float run_=1.-abs(noise(fl*float2(1.15,2.5)+U_.uSeed*2.6)+.30*(noise(fl*float2(2.6,5.4)+U_.uSeed)-.5)-.5)*2.;
+  float spots=run_+(calm-1.)*.42+(v.z-.5)*.07;
+  fire=smoothstep(.735,.80,spots)*smoothstep(.02,.22,deep)*y;
+  gel=mix(gel,fromLab(float3(.80,.060*cg*float2(cos(h0+ang),sin(h0+ang)))),smoothstep(.52,.80,spots)*y*.75);   
+  float h=h0+clamp((field-.47)*6.0+(v.z-.5)*.30+dot(U_.uTilt,float2(.8,.6))*.55,-1.15,1.05);
+  float3 gem=fromLab(float3(mix(.67,.86,wake),mix(.142,.118,wake)*cg*float2(cos(h),sin(h))));
+  col=mix(col,gem,y);cover=mix(cover*mix(1.,.45,y),.90,fire);}
+ float nl=max(dot(N,keyDir()),0.),dif=WHITE?.74+.36*nl:.62+.55*nl;dif*=mix(.52,1.,sh);
+  float3 c=mix(gel*dif,col*(.62+.42*dif),cover*(WHITE?mix(.80,.96,fire):.94));
+ c+=col*cover*pow(wake,WHITE?5.:3.)*gr*(WHITE?.40:.55)*mix(.6,1.,sh);
+ if(fire>0.)c+=(col*.35+.27)*fire*smoothstep(.90,1.,wake)*smoothstep(.35,.65,v.z);                 
+ c=mix(c,fromLab(float3(.80,hu*.02))*dif,smoothstep(.60,.78,milk)*.30);
+ return c;}
+float3 inlay(float3 c,Surf s,float cut,float sh){
+ float2 p=s.p;float big=smoothstep(56.,120.,U_.uPx),w=U_.uGw*1.40,u=s.g.x/w,fl=smoothstep(.80,.56,u)*cut;if(fl<.01)return c;
+ float2 q=p+(float2(fbm(p*4.+U_.uSeed,3),fbm(p*4.+U_.uSeed+7.,3))-.47)*.22+(float2(noise(p*70.+U_.uSeed),noise(p*70.+U_.uSeed+4.))-.5)*.022*big;
+ float4 g=voro(rot(.6)*q*float2(24.,40.)+U_.uSeed);
+ float n1=noise(q*7.5+U_.uSeed*2.)+(g.z-.5)*.10,pick=fbm(p*2.6+U_.uSeed*4.,3)+(g.w-.5)*.05;
+ float v1=smoothstep(mix(.62,.46,big),mix(.10,.16,big),abs(n1-.5)*2.);
+ float3 A=toLab(PRI(0)),B=toLab(U_.uEmo>1?PRI(1):PRI(0));
+ float ha=gatan(A.z,A.y)+(U_.uEmo>1?(g.z-.5)*.5:(pick-.47)*3.4),hb=U_.uEmo>1?gatan(B.z,B.y)+(g.z-.5)*.5:ha;
+ float ca=mix(.045,.140,sat(length(A.yz)*14.)),cb=mix(.045,.140,sat(length(B.yz)*14.));
+ float wake=.5+.5*cos(g.w*6.283+dot(U_.uTilt,float2(cos(g.z*6.283),sin(g.z*6.283)))*3.6),Lv=mix(.44,.74,wake)*mix(.62,1.,big)*(1.+.22*(noise(p*170.+U_.uSeed)-.5)*big);
+ float3 a=fromLab(float3(Lv,ca*float2(cos(ha),sin(ha)))),b=fromLab(float3(Lv,cb*float2(cos(hb),sin(hb))));
+ float3 vein=mix(a,b,smoothstep(.44,.52,pick));
+ float lit=mix(.45,1.,sh),y=tiny();
+ if(y>0.){float st=noise(p*5.2+U_.uSeed*2.),hp=(st-.5)*1.5,sd=smoothstep(.42,.58,noise(p*3.6+U_.uSeed*5.));
+  float h1=gatan(A.z,A.y)+(U_.uEmo>1?hp*.4:hp),h2=U_.uEmo>1?gatan(B.z,B.y)+hp*.4:h1;
+  float3 s1=fromLab(float3(WHITE?.43:.47,ca*1.12*float2(cos(h1),sin(h1)))),s2=fromLab(float3(U_.uEmo>1?.47:.40,cb*1.12*float2(cos(h2),sin(h2))));
+  vein=mix(vein,mix(s1,s2,sd),y);lit=mix(lit,1.,y*.7);v1=mix(v1,1.,y);fl=mix(fl,smoothstep(1.05,.62,u)*cut,y);}
+ c=mix(c,vein*lit,fl*v1*mix(mix(.62,.92,y),.92,big));
+ float3 R=reflect(-s.v,s.n);c+=env(R,.34)*fres(s.n.z,.045)*.45*fl*sh;
+ c+=float3(1.,.97,.92)*pow(max(dot(s.n,normalize(keyDir()+s.v)),0.),120.)*.16*fl*sh;
+ return c;}
+float3 light(Surf s){
+ Pbr q=pbrDefaults();q.envGain=.55;q.f0=.032;float in_=sat(s.m.x),cut=sat(s.m.z);
+ float3 L=keyDir();float sh=reliefShadow(s.p,s.h,L,.10,2.2);
+ float3 c=pbr(s,q)*mix(1.,.93,sq(1.-s.dome));
+ c*=1.+cut*clamp(dot(s.n.xy,normalize(L.xy))*.95,-.60,.42);
+ c*=mix(1.,.62+.38*sh,cut);
+ if(in_>.001){float3 o=opal(s,s.m.y,sh);float3 R=reflect(-s.v,s.n);
+  o+=env(R,WHITE?.30:.14)*fres(s.n.z,.05)*.75*mix(.3,1.,sh);
+  o+=float3(1.,.96,.90)*pow(max(dot(s.n,normalize(L+s.v)),0.),160.)*.55*sh;
+  o*=mix(.72,1.,smoothstep(0.,.14,s.d));o*=mix(1.,.86,U_.uNight);
+  c=mix(c,o,in_);}
+ c=inlay(c,s,cut,sh);
+ float w=U_.uGw*1.40,u=s.g.x/w,far=smoothstep(.0,.6,-wallFace(s.p,s.g.x,normalize(L.xy)));
+ if(U_.uGlyph>.5)c+=float3(1.,.97,.92)*far*smoothstep(.96,1.04,u)*(1.-smoothstep(1.06,1.24,u))*mix(.10,.20,smoothstep(.35,.65,noise(s.p*31.+U_.uSeed)));
  return c;}
 void main_(){float2 p=vP_;float d=edgeOf(p,inside(p));float cov=smoothstep(-U_.uAA,U_.uAA,d);float4 g=ground(p,d);float3 c=enc(tonemap(g.a>0.?g.rgb/max(g.a,1e-4):float3(0)))*g.a;float4 under=float4(c,g.a);
  float4 col=under;if(cov>0.){Surf s=surf(p);float3 L=light(s);float3 e=enc(tonemap(L));col=float4(e*cov+under.rgb*(1.-cov),cov+under.a*(1.-cov));}
@@ -480,6 +485,7 @@ fragment float4 onyx_light(StoneVertex v [[stage_in]], constant StoneUniforms& U
 #undef texR
 #undef texM
 #undef texG
+#undef WHITE
 #undef SAMPLE
 #undef NEAREST
 #undef FETCH

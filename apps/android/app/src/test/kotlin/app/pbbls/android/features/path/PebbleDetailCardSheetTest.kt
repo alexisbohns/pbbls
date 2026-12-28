@@ -62,7 +62,7 @@ class PebbleDetailCardSheetTest {
                 PebblesTheme {
                     CardChoiceSheet(
                         state = state.value,
-                        context = MomentObjectContext(palette = null),
+                        context = MomentObjectContext(palette = null, families = null),
                         onSelect = {},
                         onStep = {},
                         onConfirm = {},

@@ -1,5 +1,6 @@
 package app.pbbls.android
 
+import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
@@ -29,6 +30,8 @@ import app.pbbls.android.core.data.SnapURLCache
 import app.pbbls.android.core.data.SupabaseService
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.parseInviteToken
+import app.pbbls.android.core.data.stones.LocalStonePictures
+import app.pbbls.android.core.data.stones.StonePicturing
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.glyph.GlyphCatalog
 import app.pbbls.android.di.IoApplicationScope
@@ -50,7 +53,7 @@ private const val SPLASH_CEILING_MILLIS = 8_000L
 
 /**
  * The single activity hosting the Compose tree and the auth gate (D5). Provides
- * the three permanent ambient-reference-data CompositionLocals — injected from
+ * the four permanent ambient CompositionLocals — injected from
  * the Hilt graph, not read off [PebblesApp] — and forwards OAuth deep-link
  * returns (`pebbles://auth-callback`) to supabase-kt so the session lands
  * (D15). `launchMode="singleTask"` (manifest) means the redirect reuses this
@@ -97,6 +100,10 @@ class MainActivity : ComponentActivity() {
     @Inject
     @IoApplicationScope
     internal lateinit var ioScope: CoroutineScope
+
+    /** Read by the stones on screen, and told when the app comes, goes, and must give memory back (#1899). */
+    @Inject
+    internal lateinit var stones: StonePicturing
 
     /**
      * The same instance `RootScreen` reads via `hiltViewModel()` (#852):
@@ -152,6 +159,7 @@ class MainActivity : ComponentActivity() {
                     LocalEmotionPaletteService provides palettes,
                     LocalReferenceDataService provides referenceData,
                     LocalSnapURLCache provides snapUrls,
+                    LocalStonePictures provides stones,
                 ) {
                     // Exposes every `testTag` to UiAutomator as a resource id, which
                     // is how the baseline-profile journey finds its way (#856,
@@ -163,6 +171,22 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        stones.setPaused(false)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // A rotation is not a departure.
+        if (!isChangingConfigurations) stones.setPaused(true)
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) stones.trimMemory()
     }
 
     override fun onNewIntent(intent: Intent) {

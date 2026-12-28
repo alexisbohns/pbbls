@@ -86,6 +86,7 @@ class PebbleDetailPrintObjectsTest {
         PebbleDetailContent(
             uiState = PebbleDetailUiState.Content(detail, completing = completing),
             palette = null,
+            families = null,
             onEditMoment = {},
             onEditPebble = {},
             onDelete = {},

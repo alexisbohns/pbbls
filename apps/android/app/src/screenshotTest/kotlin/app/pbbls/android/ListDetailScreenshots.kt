@@ -14,7 +14,6 @@ import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.readableWidth
 import app.pbbls.android.core.model.Collection
 import app.pbbls.android.core.model.CollectionMode
-import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.Glyph
 import app.pbbls.android.core.model.GlyphGridItem
 import app.pbbls.android.core.model.GlyphStroke
@@ -67,20 +66,10 @@ import java.time.ZoneId
  * layout (tabs at the bottom of the list pane) beside the production
  * [GlyphsPlaceholder], or beside the drawer body on the same page
  * `GlyphDetailScreen` draws, opened on [StoreScreenshots]' glyph.
+ *
+ * The strokes below are simple and in range (0..200), so each soul cell carves a
+ * distinct mark.
  */
-private val previewPalette: EmotionPalette =
-    requireNotNull(
-        EmotionPalette.fromHex(
-            primaryHex = "#7B5E99FF",
-            secondaryHex = "#AE91CCFF",
-            lightHex = "#F2EFF5FF",
-            surfaceHex = "#7B5E991A",
-            darkHex = "#19131FFF",
-            shadedHex = "#4A3A5CFF",
-        ),
-    )
-
-// Simple, in-range (0..200) glyph strokes so each soul cell carves a distinct mark.
 private val loopStroke =
     GlyphStroke(d = "M30,30 C60,10 140,10 170,30 S190,140 170,170 S60,190 30,170 S10,60 30,30", width = 6.0)
 private val waveStroke = GlyphStroke(d = "M 20 120 Q 100 40 180 120", width = 6.0)
@@ -205,7 +194,7 @@ fun SoulsListDetailOpen() {
                     onRetry = {},
                     onOpenMoment = {},
                     onDeletePebble = {},
-                    paletteFor = { previewPalette },
+                    familiesFor = { listOf("joy") },
                     showBack = false,
                 )
             },
@@ -241,7 +230,7 @@ fun SoulsListDetailOpenDark() {
                     onRetry = {},
                     onOpenMoment = {},
                     onDeletePebble = {},
-                    paletteFor = { previewPalette },
+                    familiesFor = { listOf("joy") },
                     showBack = false,
                 )
             },
@@ -311,7 +300,7 @@ fun CollectionsListDetailOpen() {
                     onRetry = {},
                     onOpenMoment = {},
                     onDeletePebble = {},
-                    paletteFor = { previewPalette },
+                    familiesFor = { listOf("joy") },
                     showBack = false,
                 )
             },
@@ -352,7 +341,7 @@ fun CollectionsListDetailOpenDark() {
                     onRetry = {},
                     onOpenMoment = {},
                     onDeletePebble = {},
-                    paletteFor = { previewPalette },
+                    familiesFor = { listOf("joy") },
                     showBack = false,
                 )
             },
@@ -392,6 +381,7 @@ private fun PathPebblePair() {
                 PebbleDetailContent(
                     uiState = PebbleDetailUiState.Content(PebbleCardFixtures.f1),
                     palette = PebbleCardFixtures.joyPalette,
+                    families = listOf("joy"),
                     onEditMoment = {},
                     onEditPebble = {},
                     onDelete = {},

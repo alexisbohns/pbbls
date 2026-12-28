@@ -10,6 +10,7 @@ import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.DayTagStyle
 import app.pbbls.android.core.data.DayView
 import app.pbbls.android.core.data.DisplayPreferences
+import app.pbbls.android.core.data.EmotionPaletteService
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
@@ -22,6 +23,7 @@ import app.pbbls.android.core.data.SoulsServicing
 import app.pbbls.android.core.data.TabIntent
 import app.pbbls.android.core.data.TabIntents
 import app.pbbls.android.core.data.delete
+import app.pbbls.android.core.data.stones.StonePicturing
 import app.pbbls.android.core.model.MomentDeleteChoice
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.RippleSummary
@@ -31,6 +33,7 @@ import app.pbbls.android.core.model.wrap.MonthWrap
 import app.pbbls.android.core.model.wrap.Strip
 import app.pbbls.android.core.model.wrap.StripItem
 import app.pbbls.android.core.model.wrap.WeekWrap
+import app.pbbls.android.core.ui.stones.materialsOf
 import app.pbbls.android.di.DefaultDispatcher
 import app.pbbls.android.features.path.objects.forms.ObjectGrainTiles
 import app.pbbls.android.features.path.objects.logic.MomentObjects
@@ -43,6 +46,7 @@ import app.pbbls.android.features.path.wrap.intro.IntroLedger
 import app.pbbls.android.features.path.wrap.shown
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -50,6 +54,11 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -164,6 +173,7 @@ data class PathCovers(
  * timeline that silently re-groups itself at midnight mid-session would be more
  * surprising than one that is stale until the next launch.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class PathViewModel
     @Inject
@@ -191,6 +201,9 @@ class PathViewModel
         val snapAspect: SnapAspectCache,
         /** The moment a press hands to the page it opens, so the object that flies lands on an object ([PathSeeds]). */
         private val seeds: PathSeeds,
+        /** The emotions' families, which with the loaded pebbles say what the stones are made of. */
+        private val palettes: EmotionPaletteService,
+        private val stones: StonePicturing,
     ) : ViewModel() {
         private val today = LocalDate.now()
 
@@ -219,6 +232,9 @@ class PathViewModel
         val dayTagStyle: DayTagStyle get() = pathPreferences.dayTagStyle
 
         private var entries: List<WeekRollEntry> = emptyList()
+
+        /** The moments of [entries], for the matters of their stones. */
+        private val stoneMoments = MutableStateFlow<List<PathMoment>>(emptyList())
 
         /**
          * The materials the loaded weeks' models draw (`MomentObjects.grains`, proposals included): empty for a Path of stored
@@ -249,6 +265,7 @@ class PathViewModel
         val covers: StateFlow<PathCovers> = _covers.asStateFlow()
 
         private var loadJob: Job? = null
+        private var lateEmotionsJob: Job? = null
         private var resumeCount = 0
 
         /** A week Home asked for before the timeline was in; the next successful load focuses it. */
@@ -273,6 +290,21 @@ class PathViewModel
                     withContext(defaultDispatcher) { ObjectGrainTiles.prewarm(kinds) }
                 }
             }
+            viewModelScope.launch { prepareStones() }
+        }
+
+        /**
+         * Has the matters of the person's stones made ready, so that the first of each comes sooner: once both the moments
+         * and the emotions are there, whichever is last, then only when the set changes. On its own, and worked out on
+         * [defaultDispatcher]: the Path waits for none of it.
+         */
+        private suspend fun prepareStones() {
+            val emotions = snapshotFlow { palettes.byEmotionId.takeIf { palettes.hasLoaded } }.filterNotNull()
+            combine(stoneMoments, emotions, ::Pair)
+                .mapLatest { (moments, byEmotionId) -> withContext(defaultDispatcher) { materialsOf(moments, byEmotionId) } }
+                .filter { it.isNotEmpty() }
+                .distinctUntilChanged()
+                .collect(stones::prepare)
         }
 
         /** The tiles the open Path's day tags draw ([DayTagGrains]); the rail wears no tag. */
@@ -326,6 +358,7 @@ class PathViewModel
             _uiState.value = PathUiState.Loading
             isLoaded = false
             loadJob = viewModelScope.launch { fetch() }
+            loadMissingEmotions()
         }
 
         /**
@@ -340,6 +373,26 @@ class PathViewModel
             loadJob?.cancel()
             loadJob = viewModelScope.launch { fetch() }
             if (refreshStats) viewModelScope.launch { stats.refresh() }
+            loadMissingEmotions()
+        }
+
+        /**
+         * The launch's own load of the emotions may have failed, offline: without them every stone stays grey, so each load of
+         * the Path tries again until one succeeds. Beside the moments, which neither wait for it nor fail with it; one already
+         * under way is left to it.
+         */
+        private fun loadMissingEmotions() {
+            if (!palettes.hasLoaded) viewModelScope.launch { palettes.load() }
+        }
+
+        /**
+         * Once more when the moments have arrived, which says that the network is there: the load that was under way when the
+         * Path started, `RootScreen`'s own, may have failed since, or be about to, so it is waited for. One try for each time
+         * the moments load, however it ends.
+         */
+        private fun loadEmotionsStillMissing() {
+            if (palettes.hasLoaded || lateEmotionsJob?.isActive == true) return
+            lateEmotionsJob = viewModelScope.launch { palettes.loadIfMissing() }
         }
 
         private suspend fun fetch() {
@@ -369,7 +422,7 @@ class PathViewModel
             }.fold(
                 onSuccess = { (built, loadedSouls, loadedStrip) ->
                     entries = built
-                    refreshGrains()
+                    refreshMaterials()
                     // First load only: with nothing on screen yet, the first rows find their tiles made. A warm-up that is
                     // slow or never ends holds nothing up past the cap. It must stay here, before `focusRequests` and
                     // `pendingWeek` are read: a Home week asked during it (`onResumed` parks it in `pendingWeek`, as `isLoaded`
@@ -399,6 +452,7 @@ class PathViewModel
                     focus = requested ?: posted ?: PathPages.refocused(pages, focus, today)
                     hasFailed = false
                     isLoaded = true
+                    loadEmotionsStillMissing()
                 },
                 onFailure = {
                     Log.e(TAG, "path_moments load failed", it)
@@ -435,7 +489,7 @@ class PathViewModel
                 }
             if (patched != entries) {
                 entries = patched
-                refreshGrains()
+                refreshMaterials()
                 if (isLoaded) publish()
             }
             // A card's model and an audience move no stat; a deletion can move karma and the ripple.
@@ -455,11 +509,12 @@ class PathViewModel
             }
 
         /**
-         * Reads the grains the loaded weeks draw, off the main thread, and makes the tiles still missing (idempotent). A newer
-         * read cancels an older one.
+         * What the loaded weeks draw has changed. Tells [prepareStones], then reads the grains, off the main thread, and makes
+         * the tiles still missing (idempotent). A newer read cancels an older one.
          */
-        private fun refreshGrains() {
+        private fun refreshMaterials() {
             val moments = entries.flatMap { it.moments }
+            stoneMoments.value = moments
             grainJob?.cancel()
             grainJob =
                 viewModelScope.launch(defaultDispatcher) {

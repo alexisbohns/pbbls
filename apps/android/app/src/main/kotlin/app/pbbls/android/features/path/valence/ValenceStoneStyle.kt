@@ -17,10 +17,9 @@ import app.pbbls.android.core.model.ValencePolarity
  * Backdrop wash and ink for one polarity of valence stone — ports iOS
  * `ValenceStoneStyle.swift`.
  *
- * Mirrors the roles `EmotionPalette.pebbleFrameColors` hands a real pebble: the
- * backdrop is a soft silhouette *behind* the artwork, and the ink is what the
- * artwork's lines are drawn in. Highlight is the interesting one: backdrop and
- * ink are the *same* gradient at two intensities, so the lines read as the
+ * The backdrop is a soft silhouette *behind* the artwork, and the ink is what
+ * the artwork's lines are drawn in. Highlight is the interesting one:
+ * backdrop and ink are the *same* gradient at two intensities, so the lines read as the
  * vivid edge of a soft wash rather than as a separate colour.
  *
  * [backdropAlpha] rides beside the brush because a `ShaderBrush` carries no
@@ -37,9 +36,7 @@ internal data class ValenceStoneStyle(
  *
  * Selection **inverts the two roles**: the wash becomes the solid and the ink
  * goes pale, so the chosen stone reads as filled in rather than merely less
- * faded than its neighbours. It is the same treatment
- * `EmotionPalette.pebbleFrameColors(intensity = 3)` gives a hero pebble on the
- * Path — a `light` stroke over an opaque `primary` fill.
+ * faded than its neighbours.
  */
 internal object ValenceStoneStyles {
     /**

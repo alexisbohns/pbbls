@@ -70,6 +70,6 @@ describe("the iphone's shaders", () => {
   // by hand. When this fails, carry the change over to the Metal, then take the new digest.
   it("notices a change of the GLSL whose Metal is written by hand", () => {
     const digest = createHash("sha256").update(VERTEX).update(GLYPH_FRAGMENT).digest("hex").slice(0, 16)
-    expect(digest).toBe("ee70afd27f57d81b")
+    expect(digest).toBe("d4cffdf056fa1c2a")
   })
 })

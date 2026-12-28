@@ -2450,3 +2450,47 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** Until the phones follow, the three clients differ on purpose: the fan, people asked in the pebble flow, and no sharing at the save are the old behaviour, not bugs.
 - **Supersedes / Superseded-by:** none.
 - **Refs:** #1516, #1914, #1915.
+
+## 2026-12-28 — Android draws its stones with OpenGL ES 3, off screen, and keeps their pictures (#1899)
+
+- **Status:** taken
+- **Scope:** android
+- **Context:** The new stones are shaders over a layout, described once in `packages/stones`. A screen shows many of them, and Android composed its old ones by hand on a canvas.
+- **Decision:**
+  - One background thread owns an off-screen OpenGL ES 3 context and draws one stone at a time into a bitmap. Screens show the picture, or the flat silhouette until it is there.
+  - Pictures are kept in memory and on disk, named by the engine's version and the port's own number, and cleared at sign-out.
+  - `LocalStonePictures` is a fourth permanent CompositionLocal: every stone reads it where it is drawn.
+  - The package is the only source. Its generator writes the shaders and data into the app; only the layout is written again, in Kotlin, held to the golden stones. The painted and carved stones are removed.
+- **Why:** A surface per stone would not scale to a week of them, and a bitmap composes like any other picture. A second description of a stone would drift.
+- **Consequences:**
+  - A new or changed stone is made in `packages/stones`, never in the app.
+  - A phone that cannot draw shows silhouettes; there is no painted stone to fall back on.
+- **Supersedes / Superseded-by:** Supersedes "three CompositionLocals" of 2026-09-20 and 2026-09-21.
+- **Refs:** #1899, #1920, `docs/superpowers/specs/2026-12-25-new-stones-in-the-apps-design.md`, `apps/android/app/src/main/kotlin/app/pbbls/android/core/data/stones/`.
+
+## 2026-12-28 — An article that shows live stones keeps its own engine (#1923)
+
+- **Status:** taken
+- **Scope:** webapp
+- **Context:** "What a day is made of" draws its stones live with `@pbbls/stones`. The stones are getting a second look, and the maintainer wants the article to stay as a trace of the first one.
+- **Decision:** The article has a frozen copy of the engine and its fields (`apps/web/lib/blog/exhibitions/first-look`, `public/lit-stones/first-look`). A test holds the copy still and keeps the article from importing the live engine. A new look gets a new article, never an edit of this one.
+- **Why:** Still pictures alone would lose the leaning light and the births, which are the point of the page.
+- **Consequences:** Some 8,000 lines exist twice, on purpose. A fix in the live engine does not reach the article.
+- **Supersedes / Superseded-by:** none.
+- **Refs:** #1923, #1869.
+
+## 2026-12-28 — One tool cuts every sign, and two stones keep ids older than their look (#1923)
+
+- **Status:** taken
+- **Scope:** monorepo
+- **Context:** On phones the signs had uneven sizes and a different cut on each matter, and the positive opals looked flat. The maintainer validated a second look of the nine stones on a phone.
+- **Decision:**
+  - Every sign is cut by one tool, square where it goes in and pointed where it comes out, at one apparent size. The width along a stroke is computed in `signSegments`, not in a matter's shader.
+  - The coloured cut belongs to the positive opals. A dark stone's sign is bare, freshly broken rock (`rawCut`): no gold, no glow.
+  - `starry-opal` is now a white opal and `onyx` a sandstone with seams of opal. Their ids do not change.
+- **Why:** The signs must read as one hand on every stone. The ids are in kept pictures, tests and three apps; renaming them would change nothing anyone sees.
+- **Consequences:**
+  - In a dark stone `glyphAt` keeps the matter away from the sign; a reveal that draws the sign reads `signAt`.
+  - Every kept picture is drawn again, since its name carries the engine's version.
+- **Supersedes / Superseded-by:** none.
+- **Refs:** #1923.

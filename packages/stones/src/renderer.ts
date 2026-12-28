@@ -372,16 +372,14 @@ export class StoneRenderer {
     return textures
   }
 
-  /** Distance to the drawing's centre line, and how far along the drawing it is. */
+  /** Distance to the drawing's centre line, in widths of the tool, and how far along the drawing it is. */
   private glyphTexture(sign: Sign): WebGLTexture {
     const { gl } = this
     const make = () => {
-      const { segments, along } = signSegments(sign)
+      const { segments, pens } = signSegments(sign)
       const count = segments.length / 4
-      const pairs = new Float32Array(count * 4)
-      for (let i = 0; i < count; i++) pairs.set([along[i * 2], along[i * 2 + 1]], i * 4)
       const segmentTexture = createTexture(gl, count, 1, gl.RGBA32F, gl.FLOAT, new Float32Array(segments), gl.NEAREST)
-      const alongTexture = createTexture(gl, count, 1, gl.RGBA32F, gl.FLOAT, pairs, gl.NEAREST)
+      const penTexture = createTexture(gl, count, 1, gl.RGBA32F, gl.FLOAT, new Float32Array(pens), gl.NEAREST)
       const texture = createTexture(gl, SIGN_FIELD_SIDE, SIGN_FIELD_SIDE, gl.RG16F, gl.HALF_FLOAT, null, gl.LINEAR, gl.RG)
       const program = this.program("glyph", GLYPH_FRAGMENT)
       gl.useProgram(program.program)
@@ -389,11 +387,11 @@ export class StoneRenderer {
       setView(gl, program, SIGN_FIELD_REACH, SIGN_FIELD_REACH, 0, 0)
       gl.uniform1i(program.uniforms.get("uN") ?? null, count)
       bindTexture(gl, program, "tSeg", segmentTexture, 0)
-      bindTexture(gl, program, "tPar", alongTexture, 1)
+      bindTexture(gl, program, "tPar", penTexture, 1)
       gl.disable(gl.BLEND)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       gl.deleteTexture(segmentTexture)
-      gl.deleteTexture(alongTexture)
+      gl.deleteTexture(penTexture)
       return texture
     }
     return remember(this.glyphTextures, sign.key, SIGNS_KEPT, make, (old) => gl.deleteTexture(old))

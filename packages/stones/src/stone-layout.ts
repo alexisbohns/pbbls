@@ -24,6 +24,9 @@ export interface StoneLayout {
   data: Vec4[]
 }
 
+/** Half width of the tool that cuts every sign, stone units. The stroke's own swell is in `signSegments`. */
+const TOOL = 0.0285
+
 export function signOfSpec({ glyph }: StoneSpec): Sign | null {
   return typeof glyph === "string" ? namedSign(glyph) : glyph
 }
@@ -39,8 +42,7 @@ export function layoutOf(concept: StoneConcept, spec: StoneSpec, px: number): St
   return {
     width: field.width,
     height: field.height,
-    // Never thinner than a list can show.
-    glyphHalfWidth: Math.max((concept.stroke || 0.021) * (0.72 + (0.28 * placement.s) / 0.45), 1.25 / px),
+    glyphHalfWidth: TOOL,
     glyphScale: placement.s * SIGN_FIELD_REACH,
     glyphBox: [placement.c[0], placement.c[1], placement.ex, placement.ey],
     planes: concept.planes?.(context).slice(0, 48) ?? [],

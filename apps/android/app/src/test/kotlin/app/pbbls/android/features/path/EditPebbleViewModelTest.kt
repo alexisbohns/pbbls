@@ -5,6 +5,7 @@ import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.KarmaEarnedContent
 import app.pbbls.android.core.data.KarmaNotificationService
 import app.pbbls.android.core.model.DomainRef
+import app.pbbls.android.core.model.EmotionRef
 import app.pbbls.android.core.model.KarmaReason
 import app.pbbls.android.core.model.PebbleCompletePayload
 import app.pbbls.android.testing.FakeAchievementsService
@@ -105,6 +106,31 @@ class EditPebbleViewModelTest {
             assertNull(sent.domainIds)
             assertNull(sent.collectionIds)
             assertEquals("e-other", sent.emotionId)
+        }
+
+    @Test
+    fun `the preview keeps the second emotion, unless the draft's main one is now the same`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            val second = EmotionRef(id = "emotion-fear", slug = "fear", name = "Fear")
+            h.read.moments =
+                mapOf("moment-1" to UiFixtures.momentDetail(pebble = UiFixtures.momentPebble().copy(secondaryEmotion = second)))
+            h.viewModel.start("moment-1")
+            advanceUntilIdle()
+
+            fun state() = h.viewModel.uiState.value as EditPebbleUiState.Content
+            assertEquals("pebble-1", state().pebbleId)
+            assertEquals(second.id, state().secondEmotionId)
+
+            h.viewModel.onDraftChange(state().draft.copy(emotionId = "emotion-other"))
+            assertEquals("kept under another main one", second.id, state().secondEmotionId)
+
+            h.viewModel.onDraftChange(state().draft.copy(emotionId = second.id))
+            assertNull("the same twice is once", state().secondEmotionId)
+
+            // Nothing is saved yet: going back brings it back.
+            h.viewModel.onDraftChange(state().draft.copy(emotionId = UiFixtures.joy.id))
+            assertEquals(second.id, state().secondEmotionId)
         }
 
     @Test

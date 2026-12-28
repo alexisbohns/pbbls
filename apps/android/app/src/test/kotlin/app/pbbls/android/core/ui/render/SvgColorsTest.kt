@@ -2,7 +2,6 @@ package app.pbbls.android.core.ui.render
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SvgColorsTest {
@@ -36,30 +35,5 @@ class SvgColorsTest {
         val svg = """<svg><path stroke="#000000"/></svg>"""
 
         assertEquals(svg, SvgColors.injectStrokeColor(svg, "#7B5E99"))
-    }
-
-    @Test
-    fun `injectOutlineFill replaces the sentinel fill`() {
-        val outline = """<svg><path fill="none"/><path fill="#FF00FF"/></svg>"""
-
-        val result = SvgColors.injectOutlineFill(outline, "#7B5E99")
-
-        assertFalse(result.contains(SvgColors.OUTLINE_FILL_SENTINEL))
-        assertTrue(result.contains("""fill="#7B5E99""""))
-        // The unrelated fill="none" survives.
-        assertTrue(result.contains("""fill="none""""))
-    }
-
-    @Test
-    fun `substitutions compose - stroke and fill land independently`() {
-        val svg = """<svg><path stroke="currentColor" fill="#FF00FF"/></svg>"""
-
-        val result =
-            SvgColors.injectOutlineFill(
-                SvgColors.injectStrokeColor(svg, "#AE91CC"),
-                "#F2EFF5",
-            )
-
-        assertEquals("""<svg><path stroke="#AE91CC" fill="#F2EFF5"/></svg>""", result)
     }
 }

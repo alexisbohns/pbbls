@@ -37,7 +37,6 @@ import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.PebblesTopBar
 import app.pbbls.android.core.designsystem.PebblesTopBarTextButton
 import app.pbbls.android.core.designsystem.ProfileEmptyState
-import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.Visibility
@@ -45,6 +44,8 @@ import app.pbbls.android.core.ui.GlyphView
 import app.pbbls.android.core.ui.GlyphViewCase
 import app.pbbls.android.core.ui.MomentDeleteDialog
 import app.pbbls.android.core.ui.PebbleRow
+import app.pbbls.android.core.ui.stones.familiesOf
+import app.pbbls.android.core.ui.stones.rememberFamilies
 
 /**
  * Pushed detail for one soul — ports iOS `SoulDetailView.swift`: compact
@@ -93,7 +94,7 @@ fun SoulDetailScreen(
         onRetry = viewModel::retry,
         onOpenMoment = onOpenMoment,
         onDeletePebble = viewModel::requestDelete,
-        paletteFor = { moment -> moment.pebble?.emotion?.let { palettes.palette(it.id) } },
+        familiesFor = palettes::familiesOf,
         modifier = modifier,
         hapticsOn = viewModel.hapticsOn,
     )
@@ -128,7 +129,7 @@ fun SoulDetailContent(
     onRetry: () -> Unit,
     onOpenMoment: (String) -> Unit,
     onDeletePebble: (PathMoment) -> Unit,
-    paletteFor: (PathMoment) -> EmotionPalette?,
+    familiesFor: (PathMoment) -> List<String>?,
     hapticsOn: Boolean,
     modifier: Modifier = Modifier,
     showBack: Boolean = true,
@@ -213,7 +214,7 @@ fun SoulDetailContent(
                                         {
                                             PebbleRow(
                                                 moment = moment,
-                                                palette = paletteFor(moment),
+                                                families = rememberFamilies(moment, familiesFor),
                                                 onTap = { onOpenMoment(moment.id) },
                                                 onDelete = { onDeletePebble(moment) },
                                                 hapticsOn = hapticsOn,

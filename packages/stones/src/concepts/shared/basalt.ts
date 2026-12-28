@@ -282,7 +282,10 @@ vec3 hueAt(vec3 base,float L,float C){vec3 k=toLab(base);float c=length(k.yz),h=
  return fromLab(vec3(L,c*C*cos(h),c*C*sin(h)));}
 float satOf(vec3 b){vec3 k=toLab(b);float h=atan(k.z,k.y);
  if(h>.75&&h<1.45)return 1.07;if(h>.2&&h<.75)return 1.80;if(h<.2&&h>-.6)return 1.36;if(h<=-.6&&h>-1.3)return 1.62;if(h<=-1.3&&h>-2.6)return 1.80;return 1.52;}
-vec3 stoneHue(float L,float C,float warm){float g=greyOf(PRI(0));vec3 a=hueAt(PRI(0),L,C*satOf(PRI(0))),n=fromLab(vec3(L*1.02,mix(.001,.008,warm),mix(.001,.022,warm)));return mix(a,n,g);}
+// a black rock, barely tinted: the colour is in the sign and in the mended seam
+vec3 stoneHue(float L,float C,float warm){L*=.86;C*=.30;float g=greyOf(PRI(0));vec3 b=toLab(PRI(0));float h=atan(b.z,b.y);
+ if(h>.75&&h<1.45)L*=.62;   // joy: hueAt lifts amber to gold, and this rock stays black
+ vec3 a=hueAt(PRI(0),L,C*satOf(PRI(0))),n=fromLab(vec3(L*1.02,mix(.001,.008,warm),mix(.001,.022,warm)));return mix(a,n,g);}
 // the mineral that fills the wound: each hue at the value its gem has
 vec3 gemHue(int i,float L,float C){vec3 base=PRI(i);vec3 k=toLab(base);float c=length(k.yz),h=atan(k.z,k.y);
  if(c<.04){return fromLab(vec3(L*1.12,-.006,-.008));}                                    // grey: silver chalcedony
@@ -307,7 +310,7 @@ float edgeOf(vec2 p,float d){float tiny=1.-smoothstep(46.,66.,uPx);
   if(tn>.01&&dot(q,u)<len*.62)d=min(d,abs(dot(q,vec2(-u.y,u.x))-jg)-w);}
  return d;}`
 
-export const BASALT_GROUND = `vec4 ground(vec2 p,float d){vec2 o=-normalize(keyDir().xy)*.045+vec2(0.,-.012);
+export const BASALT_GROUND = `vec4 ground(vec2 p,float d){vec2 o=-normalize(keyDir().xy)*.0225+vec2(0.,-.006);
  float con=smoothstep(-.045,.030,inside(p-o*.55)),soft=smoothstep(-.19,.13,inside(p-o*2.3));
  float low=mix(.40,1.,smoothstep(.55,-.65,p.y/uHalf.y));
- float a=sat((con*.24+soft*.17)*low)*mix(1.,1.8,uNight);vec3 t=mix(vec3(.022,.018,.016),vec3(0),uNight);return vec4(t*a,a);}`
+ float a=sat((con*.24+soft*.17)*low)*mix(1.,1.8,uNight);vec3 t=mix(vec3(.022,.018,.016),vec3(0),uNight);return vec4(t*a,a)*.6;}`

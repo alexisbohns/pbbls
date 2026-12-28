@@ -32,6 +32,7 @@ and none crosses a data contract:
 | The moment objects (instant, old print, tag, telegram, cassette, and `classic` through the same contract) are iOS's models hand-drawn in Compose, one composable per model at both sizes; controls around them stay stock | #1744 |
 | The object lab is a debug-only launcher activity (`ObjectLabActivity`), not a Settings row | #1744 |
 | "Sa carte" follows the Complete flow's success step, not a stone ceremony (Android has none, #1692) | #1744 |
+| The light of the opened pebble's stone (its block, the success step) leans with the phone; iOS has no such light yet | #1899 |
 
 Anything else that differs is drift, not design. Fix it rather than documenting
 it.
@@ -134,18 +135,18 @@ and the Complete autosaves stay in `SharedPreferences` (`pebbles_prefs`).
   - `ServiceModule`: two services assembled by hand, each for a reason written
     in its KDoc. Do not grow it. Needing a qualifier is not a reason; qualifiers
     on constructor parameters are inferred.
-  - `DispatchersModule`: `@IoDispatcher`, `@DefaultDispatcher`, `@MainDispatcher`
-    and `@ApplicationScope`. Inject a dispatcher; never write `Dispatchers.IO`
+  - `DispatchersModule`: `@IoDispatcher`, `@DefaultDispatcher`, `@MainDispatcher`,
+    `@StoneDispatcher` (the GPU's one thread) and `@ApplicationScope`. Inject a dispatcher; never write `Dispatchers.IO`
     outside this file. `@ApplicationScope` runs on the main thread and has no
     exception handler, so catch inside every `launch` on it (read its KDoc).
 - **Screens take dependencies through `hiltViewModel()`, never through a
-  CompositionLocal.** Exactly three locals exist and they are permanent:
-  `LocalEmotionPaletteService`, `LocalReferenceDataService` and
-  `LocalSnapURLCache`. They carry ambient reference data that *leaf* components
-  read where they render (`PebbleRow`, `ValenceGlyph`, `SpineWeek`, the
-  pickers), which is what a `CompositionLocal` is for. `MainActivity` provides
-  those three and nothing else. Do not add a `Local…Service` for anything a
-  screen *calls*. (Decision log 2026-09-20 and 2026-09-21.)
+  CompositionLocal.** Exactly four locals exist and they are permanent:
+  `LocalEmotionPaletteService`, `LocalReferenceDataService`, `LocalSnapURLCache`
+  and `LocalStonePictures`. They carry what *leaf* components read where they
+  render (`PebbleRow`, `ValenceGlyph`, `SpineWeek`, the pickers, every stone),
+  which is what a `CompositionLocal` is for. `MainActivity` provides those four
+  and nothing else. Do not add a `Local…Service` for anything a screen *calls*.
+  (Decision log 2026-09-20, 2026-09-21 and 2026-12-28.)
 - **Services own app-lifetime state, ViewModels own screen state.** A service
   may hold Compose state for what outlives every screen: the session
   (`SupabaseService`), caches (`EmotionPaletteService`, `SnapURLCache`), and
@@ -452,25 +453,30 @@ Do not bring it back for a single asset.
 - **An open day starts with `DayLine`**, the heading TalkBack reads. Its tag
   (`DayTag`, `spine/daytag/`; materials and type in
   `core/designsystem/objects/DayTag*`) is silent.
-- **The lit stone is composed on device** (`core/ui/render/stone/`): the iOS
-  outline silhouette (`res/raw/outline_{size}_{polarity}.svg`, byte-identical
-  copies of `apps/ios/Pebbles/Resources/Outlines/`) is the body, the engine
-  seed scaled by `pebbleScale × 1.22` is the carving with the seed's veins and
-  fossil, tones are the web's sRGB/OKLab mixes, blur is a native
-  `BlurMaskFilter`. `StonePainter` paints into a byte-sized `StoneBitmapCache`
-  off the main thread (the one recorded `Dispatchers.Default` exception, see
-  `DispatchersModule`); `LitStone` shows a mid-tone placeholder until then.
-  The press/ripple/glint timings are the web's WAAPI tables (`StoneMotion`),
-  one tween mapped through `piecewise()`, never per-segment easing.
-- **The flat stone is still composed on device** for the surfaces that are not
-  the Spine (`core/ui/render/StoneComposer.kt`, `PebbleStaticRender`): the shape
-  seed for the valence (`res/raw/shape_{size}_{polarity}.svg`, byte-identical
-  copies of `docs/seeds/shape-seeds/`, guarded by `StoneComposerTest`) plus the
-  derived glyph strokes traced at one weight. The outline backdrop
-  (`PebbleOutlineBackdrop`, the iOS `{size}-{polarity}.svg` renamed
-  `outline_{size}_{polarity}.svg` on copy) string-replaces its `#FF00FF`
-  sentinel fill with the palette hex; fill alpha rides as view alpha. There is
-  no `render_svg`.
+- **The stones are described by `packages/stones` alone** (read its
+  `CLAUDE.md`). Its `generate` writes the shaders and data into `assets/stones/`
+  and `core/common/stones/StoneData.kt`: never edit a copy. Only the layout is
+  written again, in Kotlin, held to the package's golden stones; never loosen
+  the tolerance or edit a golden number to pass.
+- **Three layers:** `core/common/stones` (the engine's pure half, no `android.*`
+  import), `core/data/stones` (OpenGL ES 3 off screen, one stone at a time on its
+  own thread; pictures in memory and under `cacheDir`, cleared on sign-out) and
+  `core/ui/stones` (the composables and the light). A change to the renderer
+  that moves a picture raises the number in `PICTURE_VERSION`.
+- **A stone on screen is a picture.** Draw it with `MomentStone`, or
+  `OpenedStone` for the one opened pebble of a page, whose light follows the
+  phone. A silhouette holds the place until the picture is there, and stays if
+  drawing fails. A stone's longest side is a whole dp (`StoneGeometry.widthFor`)
+  and no parent may clip its shadow. Nothing runs at rest.
+- **`LitStone` is a `MomentStone` with rings, dip and glint** (the Spine, the
+  month's milestones; `core/ui/render/stone/`). The press/ripple/glint timings
+  are the web's WAAPI tables (`StoneMotion`), one tween mapped through
+  `piecewise()`, never per-segment easing.
+- **The flat drawings are not engine stones:** seals and ink stamps
+  (`StoneSeal`), the blank stone of a moment that is no pebble yet
+  (`BlankStone`), rings and silhouettes. All are cut on the outlines
+  `res/raw/outline_{size}_{polarity}.svg`, byte-identical copies of
+  `apps/ios/Pebbles/Resources/Outlines/{size}-{polarity}.svg`.
 - **Tokens live in `core/designsystem`**: `SpineTypography` (every rank on
   `ysabeauAt(weight)`, because `YsabeauFamily` snaps weights to its four cuts;
   small caps and lining figures are Ysabeau's own `smcp`/`lnum`/`tnum`) and
@@ -534,6 +540,9 @@ Do not bring it back for a single asset.
   the machine, and a form that records for real and uploads nowhere. The **Object Lab**
   (`ObjectLabActivity`) draws every moment object over the reference
   fixtures, at both sizes, on paper and at night, at font scale 1 and 2.
+  The **Stone Lab** (`StoneLabActivity`) draws and times the stones; its
+  header gives the `adb` commands. `-PlabApp` builds the debug app under its own
+  id, without the app's links: use it on a phone that holds the real app.
 
 ## Behavior that mirrors iOS on purpose
 
@@ -590,7 +599,7 @@ Do not bring it back for a single asset.
   Robolectric" is superseded; decision log 2026-09-26):
   1. **Pure logic and ViewModels** on the plain JVM: `runTest` +
      `MainDispatcherRule`, fakes from `src/test/.../testing/` (`Fake…Service`,
-     one per `…Servicing` seam). `PebblesTestHarness` provides the three
+     one per `…Servicing` seam). `PebblesTestHarness` provides the four
      ambient locals for anything that composes.
   2. **Whole-app UI tests on Robolectric (#857).** A test under
      `src/test/.../ui/` extends `testing/AppUiTest`, carries

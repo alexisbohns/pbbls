@@ -52,6 +52,7 @@ import app.pbbls.android.core.model.wrap.MonthWrap
 import app.pbbls.android.core.model.wrap.StripItem
 import app.pbbls.android.core.model.wrap.WeekWrap
 import app.pbbls.android.core.ui.MomentDeleteDialog
+import app.pbbls.android.core.ui.stones.familiesOf
 import app.pbbls.android.features.path.components.NewPebbleFab
 import app.pbbls.android.features.path.spine.SpineWeek
 import app.pbbls.android.features.path.spine.WeekNeighbour
@@ -158,6 +159,7 @@ fun PathScreen(
                                 families::get,
                                 domains::get,
                                 paletteFor,
+                                palettes::familiesOf,
                                 palettes.byEmotionId::get,
                             )
                         }

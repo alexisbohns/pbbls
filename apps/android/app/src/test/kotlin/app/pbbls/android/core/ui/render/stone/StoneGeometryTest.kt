@@ -1,10 +1,10 @@
 package app.pbbls.android.core.ui.render.stone
 
+import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.model.ValencePolarity
 import app.pbbls.android.core.model.ValenceSizeGroup
 import app.pbbls.android.core.ui.render.Affine
 import app.pbbls.android.core.ui.render.PebbleOutlineGeometry
-import app.pbbls.android.core.ui.render.StoneComposer
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.File
@@ -38,14 +38,37 @@ class StoneGeometryTest {
     }
 
     @Test
-    fun `glyph zones are the composer's slots`() {
-        ValenceSizeGroup.entries.forEach { size ->
-            ValencePolarity.entries.forEach { polarity ->
-                val slot = StoneComposer.glyphSlot(size, polarity)
-                val zone = StoneGeometry.glyphZone(size, polarity)
-                assertEquals("$size $polarity", StoneGeometry.GlyphZone(slot.x, slot.y, slot.size), zone)
-            }
+    fun `on the Path each stone's longest side is a whole number of dp`() {
+        val sides = mapOf(ValenceSizeGroup.SMALL to 34f, ValenceSizeGroup.MEDIUM to 44f, ValenceSizeGroup.LARGE to 64f)
+        sides.forEach { (size, side) ->
+            assertEquals(side, StoneGeometry.longestSide(size, StoneGeometry.STONE_WIDTH_DP.getValue(size).dp).value, 1e-3f)
         }
+    }
+
+    @Test
+    fun `a width is found from the longest side`() {
+        val widths = mapOf(ValenceSizeGroup.SMALL to 56f, ValenceSizeGroup.MEDIUM to 56f, ValenceSizeGroup.LARGE to 46.9f)
+        widths.forEach { (size, width) ->
+            assertEquals(width, StoneGeometry.widthFor(size, 56.dp).value, 1e-3f)
+            assertEquals(56f, StoneGeometry.longestSide(size, StoneGeometry.widthFor(size, 56.dp)).value, 1e-3f)
+        }
+    }
+
+    @Test
+    fun `every size and polarity has the engine's glyph slot`() {
+        val slots =
+            mapOf(
+                (ValenceSizeGroup.SMALL to ValencePolarity.HIGHLIGHT) to StoneGeometry.GlyphZone(37.5f, 30f, 140f),
+                (ValenceSizeGroup.SMALL to ValencePolarity.NEUTRAL) to StoneGeometry.GlyphZone(25f, 30f, 140f),
+                (ValenceSizeGroup.SMALL to ValencePolarity.LOWLIGHT) to StoneGeometry.GlyphZone(30f, 30f, 140f),
+                (ValenceSizeGroup.MEDIUM to ValencePolarity.HIGHLIGHT) to StoneGeometry.GlyphZone(26f, 84f, 150f),
+                (ValenceSizeGroup.MEDIUM to ValencePolarity.NEUTRAL) to StoneGeometry.GlyphZone(26f, 55f, 150f),
+                (ValenceSizeGroup.MEDIUM to ValencePolarity.LOWLIGHT) to StoneGeometry.GlyphZone(39f, 26f, 150f),
+                (ValenceSizeGroup.LARGE to ValencePolarity.HIGHLIGHT) to StoneGeometry.GlyphZone(50f, 75f, 160f),
+                (ValenceSizeGroup.LARGE to ValencePolarity.NEUTRAL) to StoneGeometry.GlyphZone(26f, 88f, 160f),
+                (ValenceSizeGroup.LARGE to ValencePolarity.LOWLIGHT) to StoneGeometry.GlyphZone(26f, 75f, 160f),
+            )
+        slots.forEach { (key, slot) -> assertEquals("$key", slot, StoneGeometry.glyphZone(key.first, key.second)) }
     }
 
     @Test
@@ -174,22 +197,17 @@ class StoneGeometryTest {
 
     @Test
     fun `the constants are the mock's`() {
-        assertEquals(3.86f to 6.95f, StoneGeometry.SHADOW_FAR_PX)
-        assertEquals(0.93f to 2.01f, StoneGeometry.SHADOW_NEAR_PX)
-        assertEquals(0.32f to 0.54f, StoneGeometry.LIP_PX)
-        assertEquals(5f, StoneGeometry.Blur.NEAR)
-        assertEquals(15f, StoneGeometry.Blur.FAR)
-        assertEquals(7f, StoneGeometry.Blur.AO)
-        assertEquals(12f, StoneGeometry.Blur.SOFT)
-        assertEquals(4f, StoneGeometry.Blur.GLOW)
         assertEquals(
             mapOf(ValenceSizeGroup.SMALL to 1, ValenceSizeGroup.MEDIUM to 2, ValenceSizeGroup.LARGE to 3),
             StoneGeometry.RING_COUNT,
         )
         assertEquals(1.22f, StoneGeometry.CARVE_SCALE)
-        assertEquals(1.25f, StoneGeometry.CARVE_STROKE_PX)
         assertEquals(
             mapOf(ValenceSizeGroup.SMALL to 34f, ValenceSizeGroup.MEDIUM to 44f, ValenceSizeGroup.LARGE to 54f),
+            StoneGeometry.FIGURE_WIDTH_DP,
+        )
+        assertEquals(
+            mapOf(ValenceSizeGroup.SMALL to 34f, ValenceSizeGroup.MEDIUM to 44f, ValenceSizeGroup.LARGE to 53.6f),
             StoneGeometry.STONE_WIDTH_DP,
         )
         assertEquals(

@@ -137,6 +137,7 @@ class PebbleBlockUiTest {
                                         content = PebbleBlockContent.of(block.pebble),
                                         pebble = block.pebble,
                                         palette = if (block.pebble == null) null else joy,
+                                        families = listOf("joy"),
                                         domains = block.references ?: references,
                                         width = block.width,
                                         modifier = Modifier,
@@ -434,7 +435,7 @@ class PebbleBlockUiTest {
             CompositionLocalProvider(LocalInputModeManager provides inputMode) {
                 PebblesTestHarness {
                     PebblesTheme {
-                        PebbleBlock(PebbleBlockContent.of(null), null, null, references, 361.dp, stoneFocus = focus)
+                        PebbleBlock(PebbleBlockContent.of(null), null, null, null, references, 361.dp, stoneFocus = focus)
                     }
                 }
             }
@@ -530,7 +531,7 @@ class PebbleBlockUiTest {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
                 PebblesTestHarness {
                     PebblesTheme {
-                        PebbleBlock(PebbleBlockContent.of(pebble(longNames)), pebble(longNames), joy, references, 361.dp)
+                        PebbleBlock(PebbleBlockContent.of(pebble(longNames)), pebble(longNames), joy, listOf("joy"), references, 361.dp)
                     }
                 }
             }
@@ -611,6 +612,7 @@ class PebbleBlockUiTest {
                         content = PebbleBlockContent.of(pebble()),
                         pebble = pebble(),
                         palette = joy,
+                        families = listOf("joy"),
                         domains = references,
                         width = 361.dp,
                         stoneFocus = focus,

@@ -8,6 +8,7 @@ import app.pbbls.android.core.data.LocalEmotionPaletteService
 import app.pbbls.android.core.data.LocalReferenceDataService
 import app.pbbls.android.core.model.EmotionFamilies
 import app.pbbls.android.core.model.wrap.MonthWrap
+import app.pbbls.android.core.ui.stones.familiesOf
 import app.pbbls.android.features.path.wrap.WrapLookups
 import app.pbbls.android.features.path.wrap.intro.IntroLedger
 import app.pbbls.android.features.path.wrap.intro.rememberIntroVibrator
@@ -51,6 +52,7 @@ fun HomeWrapPage(
                 family = families::get,
                 domain = domains::get,
                 paletteFor = { moment -> moment.pebble?.emotion?.let { palettes.palette(it.id) } },
+                familiesFor = palettes::familiesOf,
                 emotion = palettes.byEmotionId::get,
             )
         }

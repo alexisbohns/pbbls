@@ -94,6 +94,7 @@ internal fun rememberSoulsOnly(context: MomentObjectContext): MomentObjectContex
     remember(context.soulsById, context.soulOrder, context.namedInFull, context.form) {
         MomentObjectContext(
             palette = null,
+            families = null,
             soulsById = context.soulsById,
             soulOrder = context.soulOrder,
             namedInFull = context.namedInFull,

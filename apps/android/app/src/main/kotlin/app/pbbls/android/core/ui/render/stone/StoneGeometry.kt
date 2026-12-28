@@ -1,39 +1,39 @@
 package app.pbbls.android.core.ui.render.stone
 
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.unit.Dp
 import app.pbbls.android.core.model.ValencePolarity
 import app.pbbls.android.core.model.ValenceSizeGroup
 import app.pbbls.android.core.ui.render.Affine
 import app.pbbls.android.core.ui.render.PebbleOutlineGeometry
-import app.pbbls.android.core.ui.render.StoneComposer
 import app.pbbls.android.core.ui.render.wobble.WobblePathFlattener
 import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Where each part of a lit stone sits — the web's `stone-geometry.ts`
+ * Where each part of a stone's flat drawing sits: the web's `stone-geometry.ts`
  * transcribed (#1122). Three spaces meet in one stone:
  *
  * - outline units: the backdrop silhouette's own viewBox (337 × 270 for
  *   small). The body, its clip and the rings are drawn in it.
  * - canvas units: the engine canvas (250 × 200 for small) fitted and centred
- *   into the outline box, through [canvasTransform]. The material constants
- *   lifted from the web mock (facets, specks, sheen, glint) are read verbatim
- *   inside it.
+ *   into the outline box, through [canvasTransform]. The glint and the seal's
+ *   hatch are read verbatim inside it.
  * - seed units: the engine canvas again, but placed with iOS's carving inset
- *   (`pebbleScale × 1.22`), through [carveTransform]. Veins, fossil and
- *   glyph live here.
+ *   (`pebbleScale × 1.22`), through [carveTransform]. A seal's glyph lives
+ *   here.
  *
  * Pixel constants are the mock's, measured on its phone stones; they convert
  * to outline units through [unitsPerPx]. Transforms are [Affine] values so
- * the math stays testable on the JVM; the painter converts them to a
- * `Matrix` at draw time.
+ * the math stays testable on the JVM.
  */
 internal object StoneGeometry {
     data class Box(
         val width: Float,
         val height: Float,
-    )
+    ) {
+        val longest: Float get() = max(width, height)
+    }
 
     data class GlyphZone(
         val x: Float,
@@ -56,28 +56,35 @@ internal object StoneGeometry {
         val frame: Frame,
     )
 
-    /** The sprite's blurs in canvas units, as the mock declared them. */
-    object Blur {
-        const val NEAR = 5f
-        const val FAR = 15f
-        const val AO = 7f
-        const val SOFT = 12f
-        const val GLOW = 4f
-    }
+    private val GLYPH_ZONES: Map<Pair<ValenceSizeGroup, ValencePolarity>, GlyphZone> =
+        mapOf(
+            (ValenceSizeGroup.SMALL to ValencePolarity.HIGHLIGHT) to GlyphZone(37.5f, 30f, 140f),
+            (ValenceSizeGroup.SMALL to ValencePolarity.NEUTRAL) to GlyphZone(25f, 30f, 140f),
+            (ValenceSizeGroup.SMALL to ValencePolarity.LOWLIGHT) to GlyphZone(30f, 30f, 140f),
+            (ValenceSizeGroup.MEDIUM to ValencePolarity.HIGHLIGHT) to GlyphZone(26f, 84f, 150f),
+            (ValenceSizeGroup.MEDIUM to ValencePolarity.NEUTRAL) to GlyphZone(26f, 55f, 150f),
+            (ValenceSizeGroup.MEDIUM to ValencePolarity.LOWLIGHT) to GlyphZone(39f, 26f, 150f),
+            (ValenceSizeGroup.LARGE to ValencePolarity.HIGHLIGHT) to GlyphZone(50f, 75f, 160f),
+            (ValenceSizeGroup.LARGE to ValencePolarity.NEUTRAL) to GlyphZone(26f, 88f, 160f),
+            (ValenceSizeGroup.LARGE to ValencePolarity.LOWLIGHT) to GlyphZone(26f, 75f, 160f),
+        )
 
-    /** Stone width on a phone; the height follows the silhouette's aspect ratio. */
-    val STONE_WIDTH_DP: Map<ValenceSizeGroup, Float> =
+    /** The phone stones the pixel constants were measured on, the web's: what [unitsPerPx] converts by. Not a size to draw at. */
+    val FIGURE_WIDTH_DP: Map<ValenceSizeGroup, Float> =
         mapOf(
             ValenceSizeGroup.SMALL to 34f,
             ValenceSizeGroup.MEDIUM to 44f,
             ValenceSizeGroup.LARGE to 54f,
         )
 
+    /**
+     * Stone width on the Path; the height follows the silhouette's aspect ratio. The longest side is a whole dp, as the
+     * size a picture is asked for: 53.6 wide, a large stone is 64 tall.
+     */
+    val STONE_WIDTH_DP: Map<ValenceSizeGroup, Float> = FIGURE_WIDTH_DP + (ValenceSizeGroup.LARGE to 53.6f)
+
     /** iOS `StoneLook.carvingScale`: the carving's inset relative to the engine's. */
     const val CARVE_SCALE = 1.22f
-
-    /** The glyph's carved line, whatever the stone's size. */
-    const val CARVE_STROKE_PX = 1.25f
 
     /** The engine canvas for a size (all three polarities share it). */
     val SEED_CANVAS: Map<ValenceSizeGroup, Box> =
@@ -86,13 +93,6 @@ internal object StoneGeometry {
             ValenceSizeGroup.MEDIUM to Box(260f, 260f),
             ValenceSizeGroup.LARGE to Box(260f, 310f),
         )
-
-    /** The two blurred copies under the stone, pushed away from the light. */
-    val SHADOW_FAR_PX: Pair<Float, Float> = 3.86f to 6.95f
-    val SHADOW_NEAR_PX: Pair<Float, Float> = 0.93f to 2.01f
-
-    /** The glyph's lit lip, drawn under the ink and pushed down-right. */
-    val LIP_PX: Pair<Float, Float> = 0.32f to 0.54f
 
     val RING_COUNT: Map<ValenceSizeGroup, Int> =
         mapOf(
@@ -119,8 +119,20 @@ internal object StoneGeometry {
 
     fun outlineBox(size: ValenceSizeGroup): Box = PebbleOutlineGeometry.outlineDimensions(size).let { Box(it.width, it.height) }
 
+    /** The longest side of a stone [width] wide. */
+    fun longestSide(
+        size: ValenceSizeGroup,
+        width: Dp,
+    ): Dp = width * (outlineBox(size).longest / outlineBox(size).width)
+
+    /** The width of a stone whose longest side is [longestSide]: a whole dp, for its picture to be drawn at its own size. */
+    fun widthFor(
+        size: ValenceSizeGroup,
+        longestSide: Dp,
+    ): Dp = longestSide * (outlineBox(size).width / outlineBox(size).longest)
+
     /** Outline units per on-screen px on a phone. */
-    fun unitsPerPx(size: ValenceSizeGroup): Float = outlineBox(size).width / STONE_WIDTH_DP.getValue(size)
+    fun unitsPerPx(size: ValenceSizeGroup): Float = outlineBox(size).width / FIGURE_WIDTH_DP.getValue(size)
 
     /** Canvas units → outline units: the mock's stone, fitted to the silhouette box. */
     fun canvasScale(size: ValenceSizeGroup): Float {
@@ -143,11 +155,11 @@ internal object StoneGeometry {
         polarity: ValencePolarity,
     ): Affine = centred(size, canvasScale(size) * PebbleOutlineGeometry.pebbleScale(size) * CARVE_SCALE)
 
-    /** The glyph's zone in seed units, top-left origin — the composer's table. */
+    /** The glyph's zone in seed units, top-left origin: the slots of the server engine that spec D6 deleted. */
     fun glyphZone(
         size: ValenceSizeGroup,
         polarity: ValencePolarity,
-    ): GlyphZone = StoneComposer.glyphSlot(size, polarity).let { GlyphZone(it.x, it.y, it.size) }
+    ): GlyphZone = GLYPH_ZONES.getValue(size to polarity)
 
     /** The glyph in its zone, in seed units. [viewBoxSide] is the glyph's own square side. */
     fun glyphTransform(

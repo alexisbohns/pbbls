@@ -373,9 +373,12 @@ void bake(vec2 p,float d,float dome,inout Bake b){
  float anger=(1.-smoothstep(.5,.72,hue))*smoothstep(.15,.3,hue)*(1.-g);
  L0+=joy*.135-anger*.03-g*.01;K+=joy*.14+anger*.50;
  if(tiny)L0+=.05*(1.-joy);
+ K*=.42;   // a grey rock that leans toward its feeling: sand, pink sandstone, green slate
  vec3 base=tc(PRI(0),L0+.095*(m1-.5),K),deep=tc(SHA(0),L0-.12,K),pale=tc(SEC(0),L0+.14,K*.7);
  if(g>.01){base=mix(base,fromLab(vec3(L0-.02+.09*(m1-.5),.006,.010)),g);deep=mix(deep,fromLab(vec3(L0-.15,.000,-.008)),g);pale=mix(pale,fromLab(vec3(L0+.15,.006,.018)),g);}
  if(joy>0.){vec3 k=toLab(base);k.yz=rot(-.10*joy)*k.yz;base=fromLab(k);k=toLab(deep);k.yz=rot(-.10*joy)*k.yz;deep=fromLab(k);k=toLab(pale);k.yz=rot(-.10*joy)*k.yz;pale=fromLab(k);}
+ float pink=smoothstep(-.75,-.45,hue)*(1.-smoothstep(-.05,.30,hue))*(1.-g);   // pride: from plum to pink sandstone
+ if(pink>0.){vec3 k=toLab(base);k.x+=.07*pink;k.yz=rot(-.62*pink)*k.yz;base=fromLab(k);k=toLab(deep);k.x+=.05*pink;k.yz=rot(-.62*pink)*k.yz;deep=fromLab(k);k=toLab(pale);k.x+=.04*pink;k.yz=rot(-.62*pink)*k.yz;pale=fromLab(k);}
  vec3 a=mixLab(base,deep,smoothstep(.44,.70,m2)*.75);
  vec3 ash=mixLab(tc(PRI(0),L0+.05,.25),fromLab(vec3(L0+.05,.004,.014)),(1.-joy)*.7);
  // large clasts, scattered in patches
@@ -544,11 +547,10 @@ vec3 light(Surf s){Pbr q=pbrDefaults();
   c*=1.-.55*few*cut;c=mixLab(c,sqrt(max(s.albedo,vec3(.02)))*mix(1.02,.86,uNight),lip*few*.72);}
  return c;}`
 
-const GROUND = `vec4 ground(vec2 p,float d){if(d>uAA*2.)return vec4(0);return groundShadow(p,.24,vec3(0),0.);}`
+const GROUND = `vec4 ground(vec2 p,float d){if(d>uAA*2.)return vec4(0);return groundShadow(p,.12,vec3(0),0.);}`
 
 export const veinedPebble: StoneConcept = {
   id: "veined-pebble",
-  stroke: 0.029,
   glyphFor: (input) => (input.glyph ? layout(input).options : {}),
   data,
   shaders: { common: COMMON, bake: BAKE, light: LIGHT, ground: GROUND },

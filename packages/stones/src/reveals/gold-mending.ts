@@ -1,6 +1,6 @@
 /**
  * Mended with gold: the basalt breaks, molten metal in the colour of the sign's
- * emotion pours along the crack and into the sign. The last frame is the stone
+ * emotion pours along the crack, and the sign is cut as it passes. The last frame is the stone
  * at rest.
  */
 import { mendedBasalt } from "../concepts/mended-basalt"
@@ -122,7 +122,7 @@ vec3 light(Surf s){float k=uK;if(k>=1.)return base_light(s);
  Surf f=s;float gold=0.,mend=0.;
  if(!mended){gBlank=1.;f=surf(s.p);gBlank=0.;}
  else{gold=sat(s.m.x);mend=sat(-s.m.x);f.m.x=gold*fillG-mend*fillC;}
- gRaw=1.;vec3 c=base_light(f);gRaw=0.;
+ gRaw=1.;gBlank=!mended&&gz>.5?1.:0.;vec3 c=base_light(f);gBlank=0.;gRaw=0.; // no sign before its turn
  if(mended&&gz<.5)c*=crust;
  vec3 L=keyDir();
  // ── the fresh break: a near-black core, a pale broken lip on the wall that faces the lamp

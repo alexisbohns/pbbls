@@ -11,6 +11,7 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { PALETTE_FAMILIES } from "../src/data/palettes"
 import { outlineOf } from "../src/outline"
+import { androidOutputs } from "./android-outputs"
 import { layoutScript } from "./ios/bundle"
 import { metalFiles } from "./ios/metal"
 import { WRITTEN } from "./ios/metal-runtime"
@@ -64,6 +65,7 @@ const outputs: ReadonlyArray<readonly [string, () => Buffer]> = [
   [`${IOS_RESOURCES}/version.json`, () => Buffer.from(`${JSON.stringify({ engine: version })}\n`)],
   [`${IOS_RESOURCES}/outlines.json`, outlinesFile],
   ...[...metalFiles()].map(([name, text]) => [`${IOS_SHADERS}/${name}`, () => Buffer.from(text)] as const),
+  ...androidOutputs(version),
 ]
 
 const read = (path: string): Buffer | null => {

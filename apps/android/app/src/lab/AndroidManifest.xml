@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+      Laid over the debug build by `-PlabApp` alone (app/build.gradle.kts): a copy that sits beside the real app on a
+      phone. It has another name, and leaves the launcher entry, the sign-in return and the invite links to the real one.
+    -->
+    <application
+        android:label="Pebbles Lab"
+        tools:replace="android:label">
+        <activity android:name=".MainActivity">
+            <intent-filter tools:node="removeAll" />
+        </activity>
+    </application>
+
+</manifest>

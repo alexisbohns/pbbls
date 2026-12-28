@@ -296,7 +296,7 @@ vec3 light(Surf s){vec3 L=keyDir(),N=s.n,V=s.v;float tiny=tinyF(),sm=max(smallne
   m*=1.-.66*smoothstep(.40,.95,glyphAt(s.p+normalize(vec2(-.52,.66))*uGw*.85).x/(uGw*1.45))*closeUp();
   m=mix(m,sgnTone(vec3(.66,.36,.040))*mix(.55,.775,sh)*(1.+.12*run)/sq(1.+.20*uNight*tiny),sm*.82);
   m*=mix(1.,.95,uNight)/(1.+.20*uNight*tiny*(1.-sm*.82));
-  c=mix(c,m,gold);}
+  c=mix(c,dulled(m),gold);}
  if(mend>0.){
   float t=dot(s.p-uData[10].xy,uData[10].zw)/max(uData[9].w,.1);
   float run=exp(-sq((t-head)/.09));
@@ -311,11 +311,10 @@ vec3 light(Surf s){vec3 L=keyDir(),N=s.n,V=s.v;float tiny=tinyF(),sm=max(smallne
  float up=sat(.55+.6*dot(normalize(s.p+1e-4),lx));
  c+=uNight*smoothstep(max(.020,uAA*1.6),.0,e)*hueAt(PRI(0),.72,.55)*(.02+.22*up*up)*mix(1.35,.55,smoothstep(.08,.30,lum(PRI(0))));
  c*=1.+uNight*tiny*.25;
- return c;}`
+ return rawCut(c,s);}`
 
 export const mendedBasalt: StoneConcept = {
   id: "mended-basalt",
-  stroke: 0.028,
   glyphFor: basaltGlyphFor,
   data: basaltData,
   shaders: { common: BASALT_COMMON + METAL, edge: EDGE, bake: BAKE, light: LIGHT, ground: BASALT_GROUND },

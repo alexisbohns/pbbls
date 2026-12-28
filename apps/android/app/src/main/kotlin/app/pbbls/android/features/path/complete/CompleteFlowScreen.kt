@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -51,17 +52,24 @@ import app.pbbls.android.core.data.Connection
 import app.pbbls.android.core.data.LocalEmotionPaletteService
 import app.pbbls.android.core.data.LocalReferenceDataService
 import app.pbbls.android.core.data.rememberTapHaptics
+import app.pbbls.android.core.data.stones.LocalStonePictures
+import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.readableWidth
 import app.pbbls.android.core.designsystem.rememberReduceMotion
 import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.EmotionPalette
+import app.pbbls.android.core.model.PebbleAnswers
 import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.Valence
+import app.pbbls.android.core.ui.stones.familiesOf
+import app.pbbls.android.core.ui.stones.rememberFamilies
+import app.pbbls.android.features.path.PAGE_WARM_WAIT_MS
 import app.pbbls.android.features.path.flow.RecordFlowChrome
 import app.pbbls.android.features.path.flow.RecordStepAction
 import app.pbbls.android.features.path.flow.RecordStepScaffold
 import app.pbbls.android.features.path.flow.steps.RecordRicherStep
+import app.pbbls.android.features.path.flow.steps.richerStoneJob
 import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.MomentObjectForm
 import app.pbbls.android.features.path.objects.choosing.CardChoicePhase
@@ -105,6 +113,16 @@ fun CompleteFlowScreen(
 
     val connections by sharing.connections.collectAsStateWithLifecycle()
 
+    val density = LocalDensity.current
+    val night = PebblesTheme.spine.colors.isNight
+    val stones = LocalStonePictures.current
+    LaunchedEffect(density, night, palettes, stones) {
+        viewModel.dressStone { result, answers ->
+            val families = palettes.familiesOf(answers.emotionId, second = null)
+            richerStoneJob(result.pebbleId, result.glyph, answers.shownValence, families, night, density)
+                ?.let { stones.warm(it, PAGE_WARM_WAIT_MS) }
+        }
+    }
     LaunchedEffect(momentId) { viewModel.start(momentId) }
     LaunchedEffect(uiState.sharing) { sharing.nameRow(uiState.sharing) }
 
@@ -137,6 +155,8 @@ fun CompleteFlowScreen(
         palette =
             uiState.flow.answers.emotionId
                 ?.let(palettes::palette),
+        // The flow gives a pebble one emotion.
+        families = rememberFamilies(palettes.familiesOf(uiState.flow.answers.emotionId, second = null)),
         onClose = viewModel::onClose,
         onComplete = viewModel::complete,
         onDone = viewModel::onDone,
@@ -175,6 +195,7 @@ fun CompleteFlowContent(
     souls: List<SoulWithGlyph>,
     isSoulsLoaded: Boolean,
     palette: EmotionPalette?,
+    families: List<String>?,
     onClose: () -> Unit,
     onComplete: () -> Unit,
     onDone: () -> Unit,
@@ -242,9 +263,10 @@ fun CompleteFlowContent(
             val completed = flow.completed
             if (step == CompleteStep.SUCCESS && completed != null) {
                 val cardContext =
-                    remember(palette, souls) {
+                    remember(palette, families, souls) {
                         MomentObjectContext(
                             palette = palette,
+                            families = families,
                             soulsById = souls.associateBy { it.id },
                             form = MomentObjectForm.OPENED,
                         )
@@ -288,8 +310,8 @@ fun CompleteFlowContent(
                                     happenedAt = uiState.happenedAt?.atZoneSameInstant(ZoneId.systemDefault())?.toLocalDate(),
                                     glyph = completed.glyph,
                                     karmaDelta = completed.karmaDelta,
-                                    valence = flow.answers.valence ?: Valence.NEUTRAL_MEDIUM,
-                                    palette = palette,
+                                    valence = flow.answers.shownValence,
+                                    families = families,
                                     collections = collections,
                                     collectionId = flow.answers.collectionId,
                                     sharing = uiState.sharing?.let { sharingSummary(it, connections) },
@@ -355,6 +377,9 @@ fun CompleteFlowContent(
         }
     }
 }
+
+/** The end screen's: a completed pebble has one, which nothing in the types says. */
+private val PebbleAnswers.shownValence get() = valence ?: Valence.NEUTRAL_MEDIUM
 
 /** A page on its way out: no touch reaches it and no screen reader finds it. */
 private fun Modifier.outOfReachWhile(leaving: Boolean): Modifier =

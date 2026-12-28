@@ -95,7 +95,7 @@ class ObjectPeopleTest {
                         Box(Modifier.width(240.dp).testTag("people")) {
                             ObjectPeopleLine(
                                 snapshot = ObjectSpeechFixtures.snapshot(name = "Le toit", souls = souls),
-                                context = MomentObjectContext(palette = null),
+                                context = MomentObjectContext(palette = null, families = null),
                                 namedInFull = 8,
                                 markSide = 14.dp,
                                 nameStyle = ObjectType.caps(11.sp, 0.12f),
@@ -145,7 +145,7 @@ class ObjectPeopleTest {
                             Box(Modifier.testTag("people")) {
                                 ObjectPeopleLine(
                                     snapshot = ObjectSpeechFixtures.snapshot(name = "Le toit", souls = 1),
-                                    context = MomentObjectContext(palette = null),
+                                    context = MomentObjectContext(palette = null, families = null),
                                     namedInFull = 8,
                                     markSide = side,
                                     nameStyle = style,
@@ -191,7 +191,7 @@ class ObjectPeopleTest {
                     Box(Modifier.width(50.dp)) {
                         ObjectPeopleLine(
                             snapshot = ObjectSpeechFixtures.snapshot(name = "Le toit", souls = 2),
-                            context = MomentObjectContext(palette = null),
+                            context = MomentObjectContext(palette = null, families = null),
                             namedInFull = 8,
                             markSide = 14.dp,
                             nameStyle = ObjectType.caps(11.sp, 0.12f),
@@ -220,7 +220,7 @@ class ObjectPeopleTest {
                         Box(Modifier.width(240.dp)) {
                             ObjectPeopleLine(
                                 snapshot = ObjectSpeechFixtures.snapshot(name = "Le toit", souls = 2),
-                                context = MomentObjectContext(palette = null),
+                                context = MomentObjectContext(palette = null, families = null),
                                 namedInFull = 8,
                                 markSide = 14.dp,
                                 nameStyle = ObjectType.caps(11.sp, 0.12f),
@@ -260,7 +260,7 @@ class ObjectPeopleTest {
                             trackings.forEach { tracking ->
                                 ObjectPeopleLine(
                                     snapshot = ObjectSpeechFixtures.snapshot(name = "Le toit", souls = 1),
-                                    context = MomentObjectContext(palette = null),
+                                    context = MomentObjectContext(palette = null, families = null),
                                     namedInFull = 8,
                                     markSide = side.dp,
                                     nameStyle = ObjectType.caps(em.sp, tracking),
@@ -307,7 +307,7 @@ class ObjectPeopleTest {
                     Box(Modifier.width(300.dp)) {
                         ObjectPeopleLine(
                             snapshot = ObjectSpeechFixtures.snapshot(name = "Le toit", souls = 8),
-                            context = MomentObjectContext(palette = null),
+                            context = MomentObjectContext(palette = null, families = null),
                             namedInFull = 3,
                             markSide = 14.dp,
                             nameStyle = ObjectType.caps(11.sp, 0.12f),

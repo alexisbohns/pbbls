@@ -8,7 +8,7 @@ import org.junit.Test
 class MomentObjectContractTest {
     @Test
     fun `a context built without a landing has its mark laid`() {
-        assertEquals(1f, MomentObjectContext(palette = null).markLanding, 0f)
+        assertEquals(1f, MomentObjectContext(palette = null, families = null).markLanding, 0f)
     }
 
     // Every drawn model is held to its slug, and the registry's spec for it must be the one it carries.

@@ -47,6 +47,7 @@ class CardFlightLoadingTest {
                             PebbleDetailContent(
                                 uiState = PebbleDetailUiState.Loading,
                                 palette = null,
+                                families = null,
                                 onEditMoment = {},
                                 onEditPebble = {},
                                 onDelete = {},
