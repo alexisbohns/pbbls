@@ -21,7 +21,7 @@ import java.io.InputStream
 import java.nio.ByteBuffer
 
 /** A picture is a square this many times the stone's longest side, so that its shadow fits. */
-private const val EXTENT = 1.5
+internal const val EXTENT = 1.5
 
 /** More is not seen on a phone, and costs its square. */
 private const val MAX_DENSITY = 3f

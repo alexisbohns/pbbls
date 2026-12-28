@@ -7,7 +7,7 @@ import app.pbbls.android.core.common.UuidHash
  * `packages/stones/src/stone-for.ts`: the same seven inputs on every platform, and nothing else (N3).
  */
 
-class StoneInputs(
+data class StoneInputs(
     /** `pebbles.positiveness`: -1, 0 or 1. */
     val positiveness: Int,
     /** `pebbles.intensity`: 1, 2 or 3. */
@@ -64,6 +64,10 @@ fun sizeOf(intensity: Int): StoneIntensity =
         else -> StoneIntensity.SMALL
     }
 
+/** What the stone of a pebble is made of. Cheap, unlike [stoneFor]. */
+fun materialOf(inputs: StoneInputs): StoneMaterial =
+    materialFor(polarityOf(inputs.positiveness), sizeOf(inputs.intensity), emotionsOf(inputs.families))
+
 /**
  * The stone of a pebble. It reads the sign's drawing again at every call, which can be slow on a dense one: call it off
  * the main thread and keep the result.
@@ -73,7 +77,7 @@ fun stoneFor(inputs: StoneInputs): EngineStone {
     val size = sizeOf(inputs.intensity)
     val emotions = emotionsOf(inputs.families)
     return EngineStone(
-        material = materialFor(polarity, size, emotions),
+        material = materialOf(inputs),
         spec =
             EngineSpec(
                 size = size,

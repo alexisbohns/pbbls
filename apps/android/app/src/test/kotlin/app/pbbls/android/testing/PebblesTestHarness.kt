@@ -15,6 +15,8 @@ import app.pbbls.android.core.data.SignedUrlProviding
 import app.pbbls.android.core.data.SnapURLCache
 import app.pbbls.android.core.data.SupabaseService
 import app.pbbls.android.core.data.SupabaseServicing
+import app.pbbls.android.core.data.stones.LocalStonePictures
+import app.pbbls.android.core.data.stones.StonePicturing
 import io.github.jan.supabase.annotations.SupabaseInternal
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.MemoryCodeVerifierCache
@@ -40,7 +42,7 @@ import kotlinx.coroutines.test.TestScope
  * (`apps/android/CLAUDE.md`: extract a seam when a test needs one, not before).
  * These fields back ViewModel constructors directly in most tests; only
  * [referenceData] is also handed to [PebblesTestHarness] below, since it is one
- * of the three permanent CompositionLocals.
+ * of the four permanent CompositionLocals.
  *
  * **Where the fakes live, and why.** Not one of them holds a `SupabaseClient` or
  * reads `BuildConfig` — that is the whole point: each screen's load, error and
@@ -96,16 +98,16 @@ private fun fakeSnapURLCache(): SnapURLCache =
     )
 
 /**
- * Provides the three permanent CompositionLocals in one place, so a screen
- * test is one wrap rather than three nested `CompositionLocalProvider`s.
+ * Provides the four permanent CompositionLocals in one place, so a screen
+ * test is one wrap rather than four nested `CompositionLocalProvider`s.
  *
  * Nothing composes this yet: driving a composable on the JVM needs Robolectric,
  * which is #857. It is written now because a harness that arrives with the
  * seams is one that gets used.
  *
- * This file COMPILING is itself the gate: if one of the three reverts to a
+ * This file COMPILING is itself the gate: if one of the four reverts to a
  * concrete type this fake cannot supply, or a screen re-acquires a dependency
- * through a fourth local, this stops compiling and `testDebugUnitTest` goes
+ * through a fifth local, this stops compiling and `testDebugUnitTest` goes
  * red (#852: `di/ServiceGraph` and every other `Local…Service` are gone —
  * `apps/android/CLAUDE.md`).
  */
@@ -114,12 +116,14 @@ fun PebblesTestHarness(
     graph: FakeServices = FakeServices(),
     palettes: EmotionPaletteService = fakeEmotionPaletteService(),
     snapUrls: SnapURLCache = fakeSnapURLCache(),
+    stones: StonePicturing = FakeStonePictures(),
     content: @Composable () -> Unit,
 ) {
     CompositionLocalProvider(
         LocalEmotionPaletteService provides palettes,
         LocalReferenceDataService provides graph.referenceData,
         LocalSnapURLCache provides snapUrls,
+        LocalStonePictures provides stones,
         content = content,
     )
 }

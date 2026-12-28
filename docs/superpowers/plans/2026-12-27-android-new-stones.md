@@ -315,6 +315,8 @@ Behaviour of `stone-pictures.ts`, without its browser half (tabs, silent storage
 
 - [ ] `LitStone` keeps its rings, dip and glint and takes a `MomentStone` in the middle, in place of its painted bitmap.
 - [ ] `PebbleRow`'s stone goes from 40 to 56 dp, as on the web: at 40 it would get the simple drawing.
+- [ ] The grey silhouette of families not loaded has to be drawn alone: `StonePictureImage` always asks for a picture. Share its silhouette, do not copy it.
+- [ ] Widths are chosen so that the stone's longest side is a whole dp, or every picture is stretched a little (54 dp for the large stone gives 64.48: 53.6 gives 64). No parent of a stone clips it or fades it as a layer: its shadow goes past its box.
 - [ ] `SharedMomentRow` shows `BlankStone`: a neutral stone that says nothing of the person's pebble.
 - [ ] After a load, `PathViewModel` calls `prepare` with the materials (`materialFor`, not `stoneFor`) of the person's pebbles; a test with a fake checks the set. TalkBack's descriptions do not change here (#1142 is its own issue).
 - [ ] Commit: `feat(android): the new stones on the path, in lists and in the month`.
@@ -323,7 +325,7 @@ Behaviour of `stone-pictures.ts`, without its browser half (tabs, silent storage
 
 **Files:** modify `LaidStone.kt`, `TagCard.kt`, `StoneCell.kt`, `PebbleDetailScreen.kt`, `PebbleDetailViewModel.kt`, `EditPebbleScreen.kt`, `EditPebbleViewModel.kt`, `RecordRicherStep.kt`; tests of these.
 
-- [ ] The page's `dressStone` calls `warm` for the block's stone, 300 ms of patience: the page never waits for a first build.
+- [ ] The page's `dressStone` calls `warm` for the block's stone, 300 ms of patience: the page never waits for a first build. It must warm the very job `StonePictureImage` will ask for (displayed size, density, night, strokes), so both take it from one shared builder; a test compares the two.
 - [ ] A tag that opens shows its Path stone scaled until its own is ready, never a silhouette (Review Focus 5).
 - [ ] The edit preview keeps the second emotion, unless the draft's main one is now the same, as `complete_pebble` does. Test both.
 - [ ] The success step keeps its 240 dp; #1692 will change it.
@@ -339,6 +341,7 @@ Behaviour of `stone-pictures.ts`, without its browser half (tabs, silent storage
 **Produces:** `class StoneLight(open: suspend () -> LightSession?, show: (ImageBitmap) -> Unit)` with `fun lean(to: Pair<Float, Float>)` and `fun close()`; `interface LightSession { suspend fun draw(lean: Pair<Float, Float>): ImageBitmap; fun close() }`.
 
 - [ ] Tests on virtual time, from `stone-light.test.ts`: 0.8 of the way left after one 60 Hz frame, by the clock; settled under 0.006; one image at a time; no session before the first lean; closed after 20 s of stillness; a lean after closing starts again.
+- [ ] The studio belongs to the queue, which closes it at rest, on pause, on trim and at sign-out. `StonePicturing` gets one way to open a light session: it holds off the 20 s rest while it lives, waits for the stone being drawn, and ends with `forget()`, a pause or a lost studio, without an error for the page.
 - [ ] Lean: gravity sensor, `x` and `y` over its length, minus the first reading, a full lean at 25° and nothing under 1°. Gravity points at the raised edge, so the light behaves like a lamp fixed in the room. No permission is needed.
 - [ ] The session draws on the studio's thread, before the queue, and keeps one bake. Frames come through an `ImageReader` as hardware bitmaps, without a copy (`BufferTarget` in the atelier's bench).
 - [ ] The sensor is heard only while the stone is on screen, the app is in front, motion is not reduced and battery saver is off; each has a test. The tag's own stone on the same page stays a picture.
