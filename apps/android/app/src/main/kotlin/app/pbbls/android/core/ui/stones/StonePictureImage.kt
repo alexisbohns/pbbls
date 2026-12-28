@@ -23,13 +23,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.center
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toOffset
 import androidx.compose.ui.unit.toSize
 import app.pbbls.android.core.common.stones.SignStroke
@@ -45,8 +46,11 @@ import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.ValencePolarity
 import app.pbbls.android.core.model.ValenceSizeGroup
 import app.pbbls.android.core.ui.render.stone.StoneGeometry
+import app.pbbls.android.core.ui.render.stone.StoneOutline
 import app.pbbls.android.core.ui.render.stone.rememberStoneOutline
 import app.pbbls.android.core.ui.render.stone.stoneBox
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -62,6 +66,9 @@ private const val SIGN_SHARE = 0.42f
 /** More than any screen: what is on it always comes before what is not, like the next week's page. As on the web. */
 private const val OFF_SCREEN = 100_000f
 
+/** How far out of the window a stone is still asked for, on every side. As on the web. */
+private val NEAR = 800.dp
+
 /**
  * A pebble as its stone: the flat silhouette until the picture is there, then the picture, at once, as on the web. The
  * silhouette stays, with the pebble's sign, when the stone cannot be drawn.
@@ -69,6 +76,9 @@ private const val OFF_SCREEN = 100_000f
  * The layout box is the outline's, [width] wide, and never changes. The picture is larger, for the stone's shadow, and
  * is drawn past the box: no parent may clip it. [width] alone says how large the stone is; `inputs.displayed` only says
  * which picture to ask for, so a caller may animate the width without having a stone drawn at every step.
+ *
+ * The picture is asked for, and held, only while the box is within [NEAR] of the window: a list may compose all its rows.
+ * A picture still in memory is there from the first frame, and as soon as the stone comes back.
  *
  * [scale] is read when the layer is drawn, never in composition. Decorative: the caller's [modifier] carries the label
  * and the click.
@@ -85,6 +95,7 @@ fun StonePictureImage(
     val pictures = LocalStonePictures.current
     val window = LocalWindowInfo.current
     val density = LocalDensity.current.density
+    val margin = with(LocalDensity.current) { NEAR.toPx() }
     val night = PebblesTheme.spine.colors.isNight
     val outline = rememberStoneOutline(size, polarity)
     val colour = remember(inputs.families) { silhouetteColour(inputs.families) }
@@ -96,18 +107,31 @@ fun StonePictureImage(
     var picture by remember(pictures, job) { mutableStateOf(pictures.peek(job)) }
     val place = remember { StonePlace() }
     LaunchedEffect(pictures, job) {
-        pictures.ask(job) { place.awayFromMiddle(window.containerSize) }.collect { picture = it }
+        place.isNear.collectLatest { isNear ->
+            when (isNear) {
+                true -> pictures.ask(job) { place.awayFromMiddle(window.containerSize) }.collect { picture = it }
+                false -> picture = StonePicture.Waiting
+                null -> Unit
+            }
+        }
     }
+
+    // On the spot: what is in memory is drawn in the frame that brings the stone back, before the queue answers.
+    fun look() {
+        if (place.look(window.containerSize, margin)) picture = if (place.isNear.value == true) pictures.peek(job) else StonePicture.Waiting
+    }
+    // A window that grows brings stones near that have not moved.
+    val room = window.containerSize
+    LaunchedEffect(room, margin) { look() }
 
     val box = StoneGeometry.outlineBox(size)
     Canvas(
         modifier
             .stoneBox(size, width)
-            .onPlaced { place.coordinates = it }
-            .graphicsLayer {
-                scaleX = scale()
-                scaleY = scale()
-            },
+            .onGloballyPositioned {
+                place.coordinates = it
+                look()
+            }.scaledBy(scale),
     ) {
         val pxPerUnit = this.size.width / box.width
         val middle = Offset(box.width, box.height) * (pxPerUnit / 2)
@@ -115,12 +139,43 @@ fun StonePictureImage(
         when (val shown = picture) {
             is StonePicture.Ready -> drawPicture(shown.image, middle, longestSide)
             StonePicture.Waiting, StonePicture.Failed -> {
-                scale(pxPerUnit, Offset.Zero) { drawPath(outline.path, colour) }
+                drawSilhouette(outline, colour, pxPerUnit)
                 if (shown == StonePicture.Failed) drawSign(sign.value, middle, longestSide)
             }
         }
     }
 }
+
+/**
+ * The flat silhouette [StonePictureImage] shows while it waits, alone and grey: a pebble whose emotions are not known
+ * yet. It asks for no picture, which would be of another stone, and kept. Same box, same [scale].
+ */
+@Composable
+internal fun GreySilhouette(
+    size: ValenceSizeGroup,
+    polarity: ValencePolarity,
+    width: Dp,
+    modifier: Modifier = Modifier,
+    scale: () -> Float = { 1f },
+) {
+    val outline = rememberStoneOutline(size, polarity)
+    val colour = remember { silhouetteColour(emptyList()) }
+    val box = StoneGeometry.outlineBox(size)
+    Canvas(modifier.stoneBox(size, width).scaledBy(scale)) { drawSilhouette(outline, colour, this.size.width / box.width) }
+}
+
+/** Read when the layer is drawn: a press changes it at every frame. */
+internal fun Modifier.scaledBy(scale: () -> Float): Modifier =
+    graphicsLayer {
+        scaleX = scale()
+        scaleY = scale()
+    }
+
+private fun DrawScope.drawSilhouette(
+    outline: StoneOutline,
+    colour: Color,
+    pxPerUnit: Float,
+) = scale(pxPerUnit, Offset.Zero) { drawPath(outline.path, colour) }
 
 /**
  * The engine draws the outline's box in the middle of the picture, whose side is [EXTENT] times the box's longest. Not
@@ -173,9 +228,25 @@ private fun signPaths(strokes: List<SignStroke>): List<Path> =
         }
     }
 
-/** Where a stone is on screen. Not a state: it changes at every step of a scroll, and only the queue asks. */
+/** Where a stone is on screen. Not a Compose state: it changes at every step of a scroll, and nothing is composed for it. */
 private class StonePlace {
     var coordinates: LayoutCoordinates? = null
+
+    /** Within reach of the window, where its picture is wanted. Null until it is placed. */
+    val isNear = MutableStateFlow<Boolean?>(null)
+
+    /** Looks again, and says whether [isNear] changed. Nothing changes while the stone, or the window, is nowhere. */
+    fun look(
+        window: IntSize,
+        margin: Float,
+    ): Boolean {
+        val stone = coordinates?.takeIf { it.isAttached } ?: return false
+        if (window.width == 0 || window.height == 0) return false
+        val now = stone.boundsInWindow(clipBounds = false).overlaps(window.toSize().toRect().inflate(margin))
+        if (now == isNear.value) return false
+        isNear.value = now
+        return true
+    }
 
     /** In pixels, from middle to middle; [OFF_SCREEN] more when none of its box is in the window. Not a number while the stone is nowhere: the queue then takes it last. */
     fun awayFromMiddle(window: IntSize): Float {

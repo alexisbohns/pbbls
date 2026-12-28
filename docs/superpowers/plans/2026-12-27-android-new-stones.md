@@ -332,6 +332,8 @@ Behaviour of `stone-pictures.ts`, without its browser half (tabs, silent storage
 - [ ] Device check in the lab app over the fixture week: rail and open Path, light and dark, text at 200 %, French.
 - [ ] Commit: `feat(android): the new stones on objects, the opened pebble, edit and success`.
 
+**On the Pixel 8, 2026-12-28 (lab app, light theme, fixture week):** rail, open Path, month, objects, block, edit, success and blank moments look right; a tag opens and closes with its stone in place. 300 rows of a list, not lazy: worst frame 30 ms from empty storage and 20 to 25 ms after, p95 12.5 to 13.5 ms, 107 pictures and 21 MB in memory. No kept program refused. Not seen on the phone: dark theme, large text, TalkBack, signed-in screens.
+
 ## Part 6
 
 ### Task 14: the light
@@ -346,6 +348,7 @@ Behaviour of `stone-pictures.ts`, without its browser half (tabs, silent storage
 - [ ] The session draws on the studio's thread, before the queue, and keeps one bake. Frames come through an `ImageReader` as hardware bitmaps, without a copy (`BufferTarget` in the atelier's bench).
 - [ ] The sensor is heard only while the stone is on screen, the app is in front, motion is not reduced and battery saver is off; each has a test. The tag's own stone on the same page stays a picture.
 - [ ] On the phone: at 240 dp, 95 % of frames under 16.6 ms on every matter. If not, one sample per pixel while moving and a last frame at 1.5. One minute of leaning, thermal status unchanged. The maintainer judges the feel, direction included.
+- [ ] The success step warms its 240 dp picture before it shows (300 ms at most, the same job builder as the block's): the first stone of a matter takes about a second.
 - [ ] Commit: `feat(android): lean the light of the opened stone`.
 
 ## Part 7
@@ -356,6 +359,7 @@ Behaviour of `stone-pictures.ts`, without its browser half (tabs, silent storage
 - [ ] Move first what others still read: `StonePainter.glyphLine` and `StoneComposer.glyphSlot` (the seals), `StoneTones.spot`, `deep`, `edge`, `mixOklab`, `mixSrgb` (cards, figures, gem), `StoneRecipes.glint`. `BlankStone` and `PebbleOutlineGeometry` stay.
 - [ ] Read every test the removal deletes and say in the PR what each protected and what protects it now.
 - [ ] `apps/android/CLAUDE.md`: the lit stone's paragraphs, the four locals, the lab, the light among the divergences until iOS has it. Decision log: Android's stones and the fourth local. The light needs no new decision: 2026-12-25 already reopened it for these two places.
+- [ ] Also, found while building part 5: `PebbleThumbnail` (named in the baseline profiles), `EmotionPalette.pebbleFrameColors` with `BlankPaletteTest`, the "painted stone" half of `stonePolarity`'s KDoc, `TagStoneWeightTest`, `StoneScreenshots.kt`; in `apps/android/CLAUDE.md`, "Exactly three locals exist", the `Dispatchers.Default` exception and `LitStone` as a painted bitmap.
 - [ ] Commit: `chore(android): remove the old stones`.
 
 ### Task 16: closing checks

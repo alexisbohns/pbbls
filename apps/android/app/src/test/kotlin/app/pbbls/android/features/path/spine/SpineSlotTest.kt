@@ -93,6 +93,7 @@ class SpineSlotTest {
                         SpineSlot(
                             moment = moment,
                             palette = null,
+                            families = null,
                             soulsById = emptyMap(),
                             personsOrder = emptyList(),
                             aspect = null,

@@ -56,6 +56,8 @@ data class MomentObjectSnapshot(
     /** 0 for a moment with no pebble. */
     val positiveness: Int,
     val emotion: EmotionRef?,
+    /** The second emotion, for the stone; null with none. */
+    val secondaryEmotion: EmotionRef?,
     val glyph: PebbleGlyph?,
     /** Server order. */
     val souls: List<ObjectSoul>,
@@ -94,6 +96,7 @@ data class MomentObjectSnapshot(
                 intensity = pebble?.intensity ?: BARE_INTENSITY,
                 positiveness = pebble?.positiveness ?: BARE_POSITIVENESS,
                 emotion = pebble?.emotion,
+                secondaryEmotion = pebble?.secondaryEmotion,
                 glyph = pebble?.glyph,
                 souls = pebble?.souls.orEmpty().map { ObjectSoul(it.id, it.name) },
             )
@@ -116,6 +119,7 @@ data class MomentObjectSnapshot(
                 intensity = pebble?.intensity ?: BARE_INTENSITY,
                 positiveness = pebble?.positiveness ?: BARE_POSITIVENESS,
                 emotion = pebble?.emotion,
+                secondaryEmotion = pebble?.secondaryEmotion,
                 glyph = pebble?.glyph,
                 souls = pebble?.souls.orEmpty().map { ObjectSoul(it.id, it.name) },
             )

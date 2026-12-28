@@ -164,6 +164,7 @@ internal object ObjectFixtures {
     ): MomentObjectContext =
         MomentObjectContext(
             palette = SpineFixtureWeek.palettes(card(snapshot)),
+            families = SpineFixtureWeek.stoneFamilies(card(snapshot)),
             soulsById = SpineFixtureWeek.soulsById,
             form = form,
             markLanding = markLanding,
@@ -175,7 +176,13 @@ internal object ObjectFixtures {
 
     private fun pebbleOf(snapshot: MomentObjectSnapshot): PathPebble? =
         snapshot.pebbleId?.let {
-            PathPebble(id = it, intensity = snapshot.intensity, positiveness = snapshot.positiveness, emotion = snapshot.emotion)
+            PathPebble(
+                id = it,
+                intensity = snapshot.intensity,
+                positiveness = snapshot.positiveness,
+                emotion = snapshot.emotion,
+                secondaryEmotion = snapshot.secondaryEmotion,
+            )
         }
 
     private fun emotion(slug: String): EmotionRef =

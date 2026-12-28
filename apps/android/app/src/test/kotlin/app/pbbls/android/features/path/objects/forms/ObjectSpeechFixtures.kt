@@ -33,6 +33,7 @@ internal object ObjectSpeechFixtures {
             intensity = 2,
             positiveness = 1,
             emotion = if (emotion) EmotionRef(UUID.randomUUID().toString(), slug, "Joy") else null,
+            secondaryEmotion = null,
             glyph = null,
             souls = soulNames.take(souls).map { ObjectSoul(UUID.randomUUID().toString(), it) },
         )

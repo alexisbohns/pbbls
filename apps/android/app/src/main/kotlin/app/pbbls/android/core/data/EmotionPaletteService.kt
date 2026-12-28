@@ -10,6 +10,8 @@ import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.EmotionWithPalette
 import app.pbbls.android.core.model.EmotionWithPaletteRow
 import io.github.jan.supabase.postgrest.from
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -46,14 +48,29 @@ class EmotionPaletteService
         var isLoading: Boolean by mutableStateOf(false)
             private set
 
+        /** Held by the load in flight. */
+        private val loading = Mutex()
+
         /**
          * Fetches the view; safe to call again, which is what Retry does. Malformed rows (null column or unparseable hex —
          * the palette columns are hand-entered) are logged and skipped rather than
          * failing the whole load. A failed load logs, sets [loadFailed] and leaves the cache as it
-         * was; there is no retry loop, the picker offers one button (mirrors iOS).
+         * was; there is no retry loop: the picker offers one button (mirrors iOS), and the Path asks again
+         * each time it loads.
          */
         suspend fun load() {
-            if (isLoading) return
+            if (!loading.tryLock()) return
+            try {
+                attempt()
+            } finally {
+                loading.unlock()
+            }
+        }
+
+        /** Waits for the [load] in flight, if there is one, then loads once if nothing has loaded. */
+        suspend fun loadIfMissing() = loading.withLock { if (!hasLoaded) attempt() }
+
+        private suspend fun attempt() {
             isLoading = true
             try {
                 fetch()
@@ -83,7 +100,7 @@ class EmotionPaletteService
                 Log.i(TAG, "loaded ${valid.size} palette rows")
             }.onFailure {
                 loadFailed = true
-                Log.e(TAG, "palette load failed — pebbles fall back to accent until a retry or the next launch", it)
+                Log.e(TAG, "palette load failed — pebbles fall back to accent until a retry, the Path's next load or the next launch", it)
             }
         }
 

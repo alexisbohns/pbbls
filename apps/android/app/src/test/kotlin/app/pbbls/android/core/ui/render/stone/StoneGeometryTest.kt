@@ -1,5 +1,6 @@
 package app.pbbls.android.core.ui.render.stone
 
+import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.model.ValencePolarity
 import app.pbbls.android.core.model.ValenceSizeGroup
 import app.pbbls.android.core.ui.render.Affine
@@ -35,6 +36,23 @@ class StoneGeometryTest {
         assertEquals("$label d", d, actual.d.toDouble(), tolerance)
         assertEquals("$label e", e, actual.e.toDouble(), tolerance)
         assertEquals("$label f", f, actual.f.toDouble(), tolerance)
+    }
+
+    @Test
+    fun `on the Path each stone's longest side is a whole number of dp`() {
+        val sides = mapOf(ValenceSizeGroup.SMALL to 34f, ValenceSizeGroup.MEDIUM to 44f, ValenceSizeGroup.LARGE to 64f)
+        sides.forEach { (size, side) ->
+            assertEquals(side, StoneGeometry.longestSide(size, StoneGeometry.STONE_WIDTH_DP.getValue(size).dp).value, 1e-3f)
+        }
+    }
+
+    @Test
+    fun `a width is found from the longest side`() {
+        val widths = mapOf(ValenceSizeGroup.SMALL to 56f, ValenceSizeGroup.MEDIUM to 56f, ValenceSizeGroup.LARGE to 46.9f)
+        widths.forEach { (size, width) ->
+            assertEquals(width, StoneGeometry.widthFor(size, 56.dp).value, 1e-3f)
+            assertEquals(56f, StoneGeometry.longestSide(size, StoneGeometry.widthFor(size, 56.dp)).value, 1e-3f)
+        }
     }
 
     @Test
@@ -190,6 +208,10 @@ class StoneGeometryTest {
         assertEquals(1.25f, StoneGeometry.CARVE_STROKE_PX)
         assertEquals(
             mapOf(ValenceSizeGroup.SMALL to 34f, ValenceSizeGroup.MEDIUM to 44f, ValenceSizeGroup.LARGE to 54f),
+            StoneGeometry.FIGURE_WIDTH_DP,
+        )
+        assertEquals(
+            mapOf(ValenceSizeGroup.SMALL to 34f, ValenceSizeGroup.MEDIUM to 44f, ValenceSizeGroup.LARGE to 53.6f),
             StoneGeometry.STONE_WIDTH_DP,
         )
         assertEquals(

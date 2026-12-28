@@ -228,7 +228,7 @@ internal object StoneRecipes {
         val canvas = StoneGeometry.SEED_CANVAS.getValue(size)
         val w = canvas.width.toDouble()
         val h = canvas.height.toDouble()
-        val unitsPerPx = w / StoneGeometry.STONE_WIDTH_DP.getValue(size)
+        val unitsPerPx = w / StoneGeometry.FIGURE_WIDTH_DP.getValue(size)
         val rand = random(seed)
 
         val rule = DOTS.getValue(polarity)

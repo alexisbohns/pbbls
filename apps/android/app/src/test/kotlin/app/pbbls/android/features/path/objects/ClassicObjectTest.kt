@@ -1,6 +1,7 @@
 package app.pbbls.android.features.path.objects
 
 import androidx.compose.ui.unit.dp
+import app.pbbls.android.core.model.EmotionRef
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.PebbleSkinFixtures
@@ -92,6 +93,14 @@ class ClassicObjectTest {
         assertEquals(bare.photoPath, moment.firstSnapPath)
         assertTrue(moment.hasVoice)
         assertEquals(bare.happenedAt, moment.happenedAt.toInstant())
+    }
+
+    @Test
+    fun `the card moment keeps the second emotion`() {
+        val second = EmotionRef(id = "e-2", slug = "disgusted", name = "Disgust")
+        val s = ObjectSnapshots.snapshot(photo = false, words = false, voice = false).copy(secondaryEmotion = second)
+
+        assertEquals(second, s.toCardMoment().pebble?.secondaryEmotion)
     }
 
     @Test

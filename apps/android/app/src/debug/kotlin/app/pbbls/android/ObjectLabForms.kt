@@ -45,7 +45,7 @@ private val polarities: List<List<Valence>> = Valence.entries.chunked(3)
 internal fun ObjectLabForms(modifier: Modifier = Modifier) {
     val night = PebblesTheme.spine.colors.isNight
     val snapshot = remember { ObjectFixtures.photo(ObjectFixtures.Photo.SQUARE) }
-    val palette = remember(snapshot) { ObjectFixtures.context(snapshot).palette }
+    val (palette, families) = remember(snapshot) { ObjectFixtures.context(snapshot) }
     val hobbies =
         remember {
             SpineFixtureWeek.glyphs
@@ -103,7 +103,7 @@ internal fun ObjectLabForms(modifier: Modifier = Modifier) {
         }
         Swatch(kraft, ObjectGrain.KRAFT, night) {
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                polarities.forEach { sizes -> LaidStone(sizes[1], snapshot.glyph, palette, snapshot.stoneSeed, STONE_WIDTH) }
+                polarities.forEach { sizes -> LaidStone(sizes[1], snapshot.pebbleId, families, snapshot.glyph, STONE_WIDTH) }
             }
         }
     }

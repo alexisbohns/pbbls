@@ -40,6 +40,7 @@ import app.pbbls.android.core.model.wrap.ToneVerdict
 import app.pbbls.android.core.model.wrap.WeekTile
 import app.pbbls.android.core.model.wrap.WeekWrap
 import app.pbbls.android.core.model.wrap.WeightGrid
+import app.pbbls.android.core.ui.stones.familiesOf
 import app.pbbls.android.features.path.WeekRollBuilder
 import app.pbbls.android.features.path.wrap.WrapLookups
 import java.time.DayOfWeek
@@ -55,6 +56,7 @@ import java.time.ZoneId
  *
  * - Friday is left empty: a *still* day;
  * - Bruno's Sunday pebble has no glyph: an uncarved stone;
+ * - Tuesday's forest walk has two emotions;
  * - a fourteen-person picnic on Thursday: the people line's overflow;
  * - an untitled photo on Saturday: a moment from the split with no name;
  * - two moments that are not pebbles yet (#1050): a named one on Wednesday, set
@@ -328,6 +330,11 @@ internal object SpineFixtureWeek {
             ?.let { slug -> categoryBySlug[slug]?.let(categories::get) }
     }
 
+    /** The families of the pebble's emotions, as the Path reads them once the emotions have loaded. */
+    val stoneFamilies: (PathMoment) -> List<String>? = { moment ->
+        familiesOf(moment.pebble?.emotion?.id, moment.pebble?.secondaryEmotion?.id, emotionsById)
+    }
+
     private class PebbleSpec(
         val intensity: Int,
         val positiveness: Int,
@@ -335,6 +342,8 @@ internal object SpineFixtureWeek {
         val souls: List<String>,
         /** Null for Bruno's uncarved stone. */
         val glyph: String?,
+        /** The second emotion, for the one pebble that has two. */
+        val second: String? = null,
     )
 
     private fun moment(
@@ -356,11 +365,12 @@ internal object SpineFixtureWeek {
             pebble =
                 pebble?.let { p ->
                     PathPebble(
-                        // The backfilled shape (D9): the pebble keeps its moment's id.
-                        id = id,
+                        // Shaped as a real one: the stone's own veins and flecks are drawn from it.
+                        id = "5b1e0c7a-3f42-4d86-9c1b-" + n.toString().padStart(12, '0'),
                         intensity = p.intensity,
                         positiveness = p.positiveness,
                         emotion = emotions.getValue(p.emotion),
+                        secondaryEmotion = p.second?.let(emotions::getValue),
                         glyph = glyph?.let { PebbleGlyph(id = it.id, name = it.name, strokes = it.strokes, viewBox = it.viewBox) },
                         souls = p.souls.map { key -> soulsById.getValue("soul-$key").let { PathSoul(it.id, it.name, it.glyphId) } },
                     )
@@ -388,7 +398,7 @@ internal object SpineFixtureWeek {
                         "Forest walk, all of us",
                         "06T16:30",
                         "forest-crew.jpg",
-                        PebbleSpec(3, 1, "peaceful", listOf("mara", "elio", "bruno"), "travel"),
+                        PebbleSpec(3, 1, "peaceful", listOf("mara", "elio", "bruno"), "travel", second = "joyful"),
                     ),
                     moment(5, "Couldn’t sleep", "07T03:10", pebble = PebbleSpec(1, -1, "scared", emptyList(), "identity")),
                     moment(
@@ -722,6 +732,7 @@ internal object SpineFixtureWeek {
             family = families::get,
             domain = domainsById::get,
             paletteFor = palettes,
+            familiesFor = stoneFamilies,
             emotion = emotionsById::get,
         )
 }

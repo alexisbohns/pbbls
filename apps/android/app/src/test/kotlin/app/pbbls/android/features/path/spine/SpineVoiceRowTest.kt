@@ -48,6 +48,7 @@ class SpineVoiceRowTest {
                     SpinePebble(
                         moment = moment,
                         palette = null,
+                        families = null,
                         soulsById = emptyMap(),
                         personsOrder = emptyList(),
                         aspect = null,

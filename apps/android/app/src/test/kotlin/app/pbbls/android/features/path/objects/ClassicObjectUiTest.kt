@@ -46,6 +46,7 @@ class ClassicObjectUiTest {
             intensity = 2,
             positiveness = 1,
             emotion = null,
+            secondaryEmotion = null,
             glyph = null,
             souls = emptyList(),
         )
@@ -57,7 +58,7 @@ class ClassicObjectUiTest {
         compose.setContent {
             PebblesTestHarness {
                 PebblesTheme {
-                    ClassicObject.Draw(snapshot, 300.dp, MomentObjectContext(palette = null, form = form), Modifier)
+                    ClassicObject.Draw(snapshot, 300.dp, MomentObjectContext(palette = null, families = null, form = form), Modifier)
                 }
             }
         }
@@ -94,7 +95,7 @@ class ClassicObjectUiTest {
             ClassicObject,
             snapshot(photo = false),
             expectsLabel = "Le toit",
-            context = MomentObjectContext(palette = null, form = MomentObjectForm.OPENED),
+            context = MomentObjectContext(palette = null, families = null, form = MomentObjectForm.OPENED),
             oneNode = false,
         )
     }

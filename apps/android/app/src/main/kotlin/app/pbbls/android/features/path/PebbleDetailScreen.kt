@@ -59,7 +59,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -86,6 +85,7 @@ import app.pbbls.android.core.data.LocalEmotionPaletteService
 import app.pbbls.android.core.data.LocalReferenceDataService
 import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.data.rememberTapHaptics
+import app.pbbls.android.core.data.stones.LocalStonePictures
 import app.pbbls.android.core.designsystem.DeleteErrorDialog
 import app.pbbls.android.core.designsystem.PbblsGlyph
 import app.pbbls.android.core.designsystem.PbblsGlyphImage
@@ -104,14 +104,16 @@ import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.ui.MomentDeleteDialog
 import app.pbbls.android.core.ui.sharedCardBounds
+import app.pbbls.android.core.ui.stones.familiesOf
+import app.pbbls.android.core.ui.stones.rememberFamilies
 import app.pbbls.android.features.path.card.CardLayout
 import app.pbbls.android.features.path.card.CardPlaceholder
 import app.pbbls.android.features.path.card.MarkPrintState
 import app.pbbls.android.features.path.card.OpenedPage
 import app.pbbls.android.features.path.card.PebbleCard
 import app.pbbls.android.features.path.card.PebblePageBlocks
+import app.pbbls.android.features.path.card.block.blockStoneJob
 import app.pbbls.android.features.path.card.block.logic.PebbleBlockLayout
-import app.pbbls.android.features.path.card.block.prepareBlockStone
 import app.pbbls.android.features.path.card.logic.CardFlight
 import app.pbbls.android.features.path.card.logic.CardHeaderDate
 import app.pbbls.android.features.path.card.logic.MarkPrintMotion
@@ -200,17 +202,16 @@ fun PebbleDetailScreen(
     // Before the load, so the page's seals are pressed at the size the block asks them at.
     val sealSidePx = with(LocalDensity.current) { PebbleBlockLayout.SEAL.roundToPx() }
     LaunchedEffect(sealSidePx) { viewModel.sizeSeals(sealSidePx) }
-    // And how its stone is painted, at the block's size: the page's width is read when the moment lands.
+    // And which picture its stone will ask for, at the block's size: the page's width is read when the moment lands.
     var pageWidthPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
-    val resources = LocalResources.current
-    val stoneColors = PebblesTheme.spine.colors
-    LaunchedEffect(density, resources, stoneColors, palettes) {
+    val night = PebblesTheme.spine.colors.isNight
+    val stones = LocalStonePictures.current
+    LaunchedEffect(density, night, palettes, stones) {
         viewModel.dressStone { moment ->
-            moment.pebble?.let {
-                val palette = it.emotion?.id?.let(palettes::palette)
-                prepareBlockStone(it, palette, stoneColors, pageWidthPx, density, resources)
-            }
+            moment.pebble
+                ?.let { blockStoneJob(it, palettes.familiesOf(it), night, pageWidthPx, density) }
+                ?.let { stones.warm(it, PAGE_WARM_WAIT_MS) }
         }
     }
     LaunchedEffect(momentId) { viewModel.start(momentId) }
@@ -261,6 +262,7 @@ fun PebbleDetailScreen(
     val detail = (uiState as? PebbleDetailUiState.Content)?.detail
     val pebble = detail?.pebble
     val palette = pebble?.emotion?.id?.let(palettes::palette)
+    val families = rememberFamilies(pebble?.let { palettes.familiesOf(it) })
     LaunchedEffect(detail?.sharing) { sharing.nameRow(detail?.sharing) }
 
     // The cover photo's ratio, from the same process-wide probe as the Path's; the object signs the photo itself.
@@ -359,6 +361,7 @@ fun PebbleDetailScreen(
     PebbleDetailContent(
         uiState = uiState,
         palette = palette,
+        families = families,
         onEditMoment = editMoment,
         onEditPebble = editPebble,
         onChangeCard = { viewModel.openCardChoice(ratio) },
@@ -386,6 +389,7 @@ fun PebbleDetailScreen(
                     ?.id
                     ?.let(palettes::palette)
             },
+        seedFamilies = rememberFamilies(seed?.let { palettes.familiesOf(it) }),
         leaving = leaving,
         deleting = isDeleting,
         connections = connections,
@@ -405,7 +409,9 @@ fun PebbleDetailScreen(
 
     // The picker draws with the card's own palette and souls, at the opened form.
     val cardContext =
-        remember(palette, soulsById) { MomentObjectContext(palette = palette, soulsById = soulsById, form = MomentObjectForm.OPENED) }
+        remember(palette, families, soulsById) {
+            MomentObjectContext(palette = palette, families = families, soulsById = soulsById, form = MomentObjectForm.OPENED)
+        }
     CardChoiceSheet(
         state = cardChoice,
         context = cardContext,
@@ -438,7 +444,8 @@ fun PebbleDetailScreen(
  * pebble shows as the held [PebbleCard] and a bare moment as the
  * [OpenedPage]; both cap their own width, so the page column is not
  * `readableWidth`.
- * [palette] is the emotion's, null while loading or on a palette-cache miss.
+ * [palette] is the emotion's, null while loading or on a palette-cache miss. [families] are the pebble's emotions', for its
+ * stone; null while they or the moment are not loaded.
  *
  * @param ratio the cover's width / height; null until probed. The object signs the photo itself.
  * @param soulsById the souls cache, for the object's marks.
@@ -455,6 +462,7 @@ fun PebbleDetailScreen(
  * @param seed the moment the Path pressed to open this page, drawn as its object where the blank card would stand
  *   ([CardPlaceholder]); null for any other way in.
  * @param seedPalette the seed's emotion palette.
+ * @param seedFamilies the seed's emotions' families.
  * @param leaving the moment has been deleted and the page is closing: the card does not fly.
  * @param voice draws the moment's voice machine, under the words on either page. Null draws none (previews that are not
  *   about the voice).
@@ -464,6 +472,7 @@ fun PebbleDetailScreen(
 internal fun PebbleDetailContent(
     uiState: PebbleDetailUiState,
     palette: EmotionPalette?,
+    families: List<String>?,
     onEditMoment: () -> Unit,
     onEditPebble: () -> Unit,
     onDelete: () -> Unit,
@@ -489,6 +498,7 @@ internal fun PebbleDetailContent(
     flightMomentId: String? = null,
     seed: PathMoment? = null,
     seedPalette: EmotionPalette? = null,
+    seedFamilies: List<String>? = null,
     leaving: Boolean = false,
     /** A delete is on its way: the menu rests. */
     deleting: Boolean = false,
@@ -588,6 +598,7 @@ internal fun PebbleDetailContent(
                 }
             val showsBare = !hasPebble || running != null
             val shownPalette = palette ?: seedPalette
+            val shownFamilies = families ?: seedFamilies
             // `classic` is a card under a shell of its own and takes no mark; every other model is a bare object.
             val classic =
                 remember(shown, ratio) {
@@ -673,6 +684,7 @@ internal fun PebbleDetailContent(
                                         PebbleCard(
                                             detail = shown,
                                             palette = shownPalette,
+                                            families = shownFamilies,
                                             ratio = ratio,
                                             soulsById = soulsById,
                                             printing = running != null,
@@ -693,6 +705,7 @@ internal fun PebbleDetailContent(
                                         PebblePageBlocks(
                                             detail = shown,
                                             palette = shownPalette,
+                                            families = shownFamilies,
                                             domains = domains,
                                             voice = voice,
                                             sharing = line(shown),

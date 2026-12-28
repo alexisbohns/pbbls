@@ -29,7 +29,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.common.JourneyTags
-import app.pbbls.android.core.common.UuidHash
 import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.data.rememberTapHaptics
@@ -73,9 +72,10 @@ internal fun stoneAnchor(
  *
  * A moment that is not a pebble yet (`pebble == null`) is a blank stone at
  * medium size and is announced as "not a pebble yet". Every id here is the
- * moment's; the stone's grain is seeded by the pebble's id when there is one.
+ * moment's, but the stone's, which is drawn from the pebble's.
  *
- * @param palette the pebble's emotion palette; null for a blank stone.
+ * @param palette the pebble's emotion palette, for its slot; null for a moment that is not a pebble.
+ * @param families the pebble's emotion families, for its stone; null while the emotions are not loaded.
  * @param soulsById the souls by lowercased id (see [slotSouls]; the week does it once).
  * @param personsOrder soul ids in persons-of-the-week order, lowercased ([slotOrder]), for the people line.
  * @param aspect the session's ratio cache; null in previews.
@@ -92,6 +92,7 @@ internal fun stoneAnchor(
 internal fun SpinePebble(
     moment: PathMoment,
     palette: EmotionPalette?,
+    families: List<String>?,
     soulsById: Map<String, SoulWithGlyph>,
     personsOrder: List<String>,
     aspect: SnapAspectCache?,
@@ -119,7 +120,6 @@ internal fun SpinePebble(
     val anchor = remember(moment, hasCard) { stoneAnchor(moment, drawsObject = hasCard) }
     val stoneWidth = StoneGeometry.STONE_WIDTH_DP.getValue(size).dp
     val stoneHeight = StoneGeometry.outlineBox(size).let { stoneWidth * (it.height / it.width) }
-    val seed = remember(pebble?.id, moment.id) { UuidHash.fnv1a(pebble?.id ?: moment.id) }
 
     // The stone says what its slot says.
     val description = rememberSlotDescription(moment, zone)
@@ -168,6 +168,7 @@ internal fun SpinePebble(
         SpineSlot(
             moment = moment,
             palette = palette,
+            families = families,
             soulsById = soulsById,
             personsOrder = personsOrder,
             aspect = aspect,
@@ -194,9 +195,9 @@ internal fun SpinePebble(
         }
         LitStone(
             valence = valence,
-            palette = palette,
+            pebbleId = pebble?.id,
+            families = families,
             glyph = pebble?.glyph,
-            seed = seed,
             press = press,
             modifier = Modifier.offset(geometry.stoneLeft, geometry.stoneTop),
         )

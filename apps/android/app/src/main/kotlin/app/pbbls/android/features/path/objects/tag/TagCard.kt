@@ -44,6 +44,7 @@ import app.pbbls.android.core.designsystem.objects.ObjectMaterials.dimmed
 import app.pbbls.android.core.designsystem.objects.ObjectType
 import app.pbbls.android.core.designsystem.objects.TagPalette
 import app.pbbls.android.core.model.Valence
+import app.pbbls.android.core.ui.render.stone.StoneGeometry
 import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.forms.LaidStone
 import app.pbbls.android.features.path.objects.forms.ObjectPeopleLine
@@ -145,8 +146,8 @@ internal object TagCard {
 
     /**
      * The stone's width: [TagAssembly.STONE_WIDTH] tag units, narrowed so a tall stone stays above the words
-     * ([TagAssembly.STONE_HEIGHT]), rounded down to an even number of dp (at least 2), so the lit stone's cache holds one
-     * picture per size step, not one per width. [t] is one tag unit in dp.
+     * ([TagAssembly.STONE_HEIGHT]), its longest side taken down to a whole dp (at least 2), the sizes pictures are asked for
+     * at. [t] is one tag unit in dp.
      */
     fun stoneWidth(
         t: Float,
@@ -154,8 +155,10 @@ internal object TagCard {
     ): Float {
         val frame = PebbleMarkGeometry.frame(Dp(1f), valence)
         val aspect = frame.width.value / frame.height.value
-        val fitted = min(TagAssembly.STONE_WIDTH, TagAssembly.STONE_HEIGHT * aspect) * t
-        return max(2f, floor(fitted / 2f) * 2f)
+        // Its longest side in the room it has: worked out as such, or a rounding takes a whole dp from it.
+        val fitted = min(TagAssembly.STONE_WIDTH * max(1f, 1f / aspect), TagAssembly.STONE_HEIGHT * max(1f, aspect))
+        val longest = max(2f, floor(fitted * t))
+        return StoneGeometry.widthFor(valence.sizeGroup, Dp(longest)).value
     }
 
     /**
@@ -203,7 +206,7 @@ internal object TagCard {
                 landing = context.markLanding,
                 modifier = Modifier.align(Alignment.TopCenter).offset(y = t * TagAssembly.STONE_TOP),
             ) {
-                LaidStone(snapshot.valence, snapshot.glyph, context.palette, snapshot.stoneSeed, Dp(width))
+                LaidStone(snapshot.valence, snapshot.pebbleId, context.families, snapshot.glyph, Dp(width))
             }
             // The words read only the souls: the landing changes the context every frame, and must not reach them.
             Words(snapshot, rememberSoulsOnly(context), title, emotion, stamp, t, direction)

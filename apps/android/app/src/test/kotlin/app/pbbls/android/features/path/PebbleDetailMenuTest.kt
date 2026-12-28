@@ -43,6 +43,7 @@ class PebbleDetailMenuTest {
                     PebbleDetailContent(
                         uiState = PebbleDetailUiState.Content(detail),
                         palette = null,
+                        families = null,
                         onEditMoment = {},
                         onEditPebble = {},
                         onDelete = {},

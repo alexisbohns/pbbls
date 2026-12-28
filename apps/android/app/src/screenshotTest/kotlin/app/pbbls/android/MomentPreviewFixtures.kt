@@ -47,7 +47,7 @@ internal object MomentPreviewFixtures {
         emotion: EmotionRef? = joy,
         glyph: PebbleGlyph? = pebbleGlyph(),
         souls: List<PathSoul> = emptyList(),
-    ) = PathPebble(id, valence.intensity, valence.positiveness, visibility, emotion, glyph, souls)
+    ) = PathPebble(id, valence.intensity, valence.positiveness, visibility, emotion, glyph = glyph, souls = souls)
 
     fun pathMoment(
         id: String = "moment-1",

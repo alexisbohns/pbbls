@@ -23,7 +23,13 @@ import io.github.jan.supabase.auth.MemoryCodeVerifierCache
 import io.github.jan.supabase.auth.MemorySessionManager
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
+import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockEngineConfig
+import io.ktor.client.engine.mock.respondError
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.test.TestScope
 
@@ -59,21 +65,31 @@ class FakeServices(
     val pathStats: PathStatsServicing = FakePathStatsService(),
 )
 
+/** Answers on the spot, on the caller's thread: a load a test does not wait for cannot outlive it. */
+private fun noServer() =
+    MockEngine(
+        MockEngineConfig().apply {
+            dispatcher = Dispatchers.Unconfined
+            addHandler { respondError(HttpStatusCode.ServiceUnavailable) }
+        },
+    )
+
 /**
  * A real [EmotionPaletteService] over a syntactically valid but fake project —
  * the same recipe `ServiceFakesTest.servicesConstructWithoutSecrets` uses,
  * because [EmotionPaletteService] is concrete with no extracted interface
- * (nothing calls `load()` through this harness, so `createSupabaseClient`'s
- * client never leaves the JVM — see `di/SupabaseModule`'s KDoc). The `@OptIn`
+ * (its client never leaves the JVM — see `di/SupabaseModule`'s KDoc). [engine] answers its
+ * `load()`, which the Path calls too: an error unless a test gives one. The `@OptIn`
  * is `autoSetupPlatform`'s, documented there as "For testing."
  */
 @OptIn(SupabaseInternal::class)
-internal fun fakeEmotionPaletteService(): EmotionPaletteService {
+internal fun fakeEmotionPaletteService(engine: HttpClientEngine = noServer()): EmotionPaletteService {
     val client =
         createSupabaseClient(
             supabaseUrl = "https://example.supabase.co",
             supabaseKey = "not-a-real-key",
         ) {
+            httpEngine = engine
             install(Auth) {
                 sessionManager = MemorySessionManager()
                 codeVerifierCache = MemoryCodeVerifierCache()

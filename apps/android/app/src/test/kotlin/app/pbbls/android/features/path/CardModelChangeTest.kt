@@ -115,6 +115,7 @@ class CardModelChangeTest {
             PebbleDetailContent(
                 uiState = PebbleDetailUiState.Content(loaded.copy(pebble = loaded.pebble?.copy(skin = skin))),
                 palette = null,
+                families = null,
                 onEditMoment = {},
                 onEditPebble = {},
                 onDelete = {},

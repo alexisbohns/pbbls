@@ -1,5 +1,6 @@
 package app.pbbls.android.features.path
 
+import app.pbbls.android.core.model.EmotionRef
 import app.pbbls.android.testing.UiFixtures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -16,6 +17,14 @@ class PathSeedsTest {
 
         assertEquals(moment, seeds.take("m-1"))
         assertNull("read once", seeds.take("m-1"))
+    }
+
+    @Test
+    fun `the seeded detail keeps the second emotion`() {
+        val second = EmotionRef(id = "e-2", slug = "disgusted", name = "Disgust")
+        val moment = UiFixtures.pathMoment(id = "m-1", pebble = UiFixtures.pathPebble().copy(secondaryEmotion = second))
+
+        assertEquals(second, moment.toSeedDetail()?.pebble?.secondaryEmotion)
     }
 
     @Test

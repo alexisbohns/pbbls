@@ -79,7 +79,7 @@ class MomentCardPickerTest {
                 PebblesTheme {
                     MomentCardPicker(
                         state = state,
-                        context = MomentObjectContext(palette = null),
+                        context = MomentObjectContext(palette = null, families = null),
                         onSelect = { selected += it },
                         onStep = { steps += it },
                         onConfirm = { confirms++ },
@@ -192,7 +192,7 @@ class MomentCardPickerTest {
         compose.setContent {
             PebblesTestHarness {
                 PebblesTheme {
-                    MomentCardPicker(state.value, MomentObjectContext(palette = null), {}, {}, {})
+                    MomentCardPicker(state.value, MomentObjectContext(palette = null, families = null), {}, {}, {})
                 }
             }
         }
@@ -211,7 +211,7 @@ class MomentCardPickerTest {
             PebblesTestHarness {
                 PebblesTheme {
                     CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)) {
-                        MomentCardPicker(state(), MomentObjectContext(palette = null), {}, {}, { confirms++ })
+                        MomentCardPicker(state(), MomentObjectContext(palette = null, families = null), {}, {}, { confirms++ })
                     }
                 }
             }

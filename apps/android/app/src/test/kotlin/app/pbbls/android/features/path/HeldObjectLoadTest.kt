@@ -131,6 +131,7 @@ class HeldObjectLoadTest {
                         PebbleDetailContent(
                             uiState = ui,
                             palette = null,
+                            families = null,
                             onEditMoment = {},
                             onEditPebble = {},
                             onDelete = {},
@@ -198,6 +199,7 @@ class HeldObjectLoadTest {
                                     PebbleDetailContent(
                                         uiState = ui,
                                         palette = null,
+                                        families = null,
                                         onEditMoment = {},
                                         onEditPebble = {},
                                         onDelete = {},
@@ -391,6 +393,7 @@ class HeldObjectLoadTest {
                         PebbleDetailContent(
                             uiState = ui,
                             palette = null,
+                            families = null,
                             onEditMoment = {},
                             onEditPebble = {},
                             onDelete = {},
@@ -431,6 +434,7 @@ class HeldObjectLoadTest {
                         PebbleDetailContent(
                             uiState = ui,
                             palette = null,
+                            families = null,
                             onEditMoment = {},
                             onEditPebble = {},
                             onDelete = {},

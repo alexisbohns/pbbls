@@ -3,9 +3,11 @@ package app.pbbls.android.features.path.objects.tag
 import android.app.Application
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.unit.dp
 import app.pbbls.android.ObjectFixtures
 import app.pbbls.android.ObjectFixtures.Photo
 import app.pbbls.android.core.model.Valence
+import app.pbbls.android.core.ui.render.stone.StoneGeometry
 import app.pbbls.android.features.path.objects.MomentObjectDrawings
 import app.pbbls.android.features.path.objects.logic.MomentObjectNeeds
 import app.pbbls.android.features.path.objects.logic.MomentObjects
@@ -23,6 +25,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * Port of iOS `TagAssemblyTests` (the bounds test) and the tag's own: what it needs, its grains, its aspect, the struck
@@ -68,15 +71,18 @@ class TagObjectTest {
     }
 
     @Test
-    fun `the stone is narrowed to stay above the words, and snapped to an even number of dp`() {
+    fun `the stone is narrowed to stay above the words, and its longest side a whole number of dp`() {
         for (valence in Valence.entries) {
             for (t in listOf(0.7f, 1.37f, 2f, 3.1f)) {
                 val width = TagCard.stoneWidth(t, valence)
-                assertTrue("$valence at $t: $width is even", width >= 2f && width % 2f == 0f)
-                assertTrue("$valence at $t: $width fits the 44 tag units", width <= TagAssembly.STONE_WIDTH * t)
+                val longest = StoneGeometry.longestSide(valence.sizeGroup, width.dp).value
+                assertEquals("$valence at $t", longest.roundToInt().toFloat(), longest, 0.001f)
+                assertTrue("$valence at $t: $longest fits the 44 tag units", longest >= 2f && longest <= TagAssembly.STONE_WIDTH * t)
+                assertTrue("$valence at $t: $longest gives up less than a dp", longest > TagAssembly.STONE_WIDTH * t - 1f)
             }
         }
-        assertEquals(2f, TagCard.stoneWidth(0.01f, Valence.NEUTRAL_MEDIUM), 0f)
+        val least = TagCard.stoneWidth(0.01f, Valence.NEUTRAL_MEDIUM)
+        assertEquals(2f, StoneGeometry.longestSide(Valence.NEUTRAL_MEDIUM.sizeGroup, least.dp).value, 0.001f)
     }
 
     // ---- Nothing is cut ----

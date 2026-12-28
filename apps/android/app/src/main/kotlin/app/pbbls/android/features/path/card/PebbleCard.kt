@@ -34,6 +34,7 @@ internal const val PEBBLE_CARD_TAG = "pebble_card"
  * drawing the Path made, so the flight runs object to object).
  *
  * @param detail a moment with a pebble: only a pebble has a card.
+ * @param families the pebble's emotions', for the stone an object may lay; null while they are not loaded.
  * @param ratio the photo's width / height; null until probed.
  * @param soulsById the souls cache, for the card's marks.
  * @param printing the mark is printing onto this object ([MarkPrint]): it holds no shared bounds (the bare object under
@@ -55,6 +56,7 @@ internal const val PEBBLE_CARD_TAG = "pebble_card"
 internal fun PebbleCard(
     detail: MomentDetail,
     palette: EmotionPalette?,
+    families: List<String>?,
     ratio: Float?,
     soulsById: Map<String, SoulWithGlyph>,
     modifier: Modifier = Modifier,
@@ -67,7 +69,7 @@ internal fun PebbleCard(
     val pebble = requireNotNull(detail.pebble) { "only a pebble has a card" }
     val reduceMotion = rememberReduceMotion()
     val (spec, snapshot) = rememberHeldLook(detail, seed, ratio, pebble.skin, reduceMotion)
-    val objectContext = rememberOpenedContext(detail, palette, soulsById, markLanding)
+    val objectContext = rememberOpenedContext(detail, palette, families, soulsById, markLanding)
 
     // A card changed elsewhere (or picked on this page) brings another model: the whole card cross-fades to it, whether it wears
     // the classic shell or not, its height easing with the fade so the words below never jump. One model, the usual case: one card.

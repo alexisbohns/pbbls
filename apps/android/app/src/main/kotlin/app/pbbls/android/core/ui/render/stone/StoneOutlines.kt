@@ -69,7 +69,7 @@ internal fun rememberStoneOutline(
     return remember(size, polarity) { StoneOutlines.of(size, polarity, resources) }
 }
 
-/** The web draws a blank moment (no palette) as a neutral river pebble whatever its polarity. */
+/** The web draws a blank moment (no pebble; for the painted stone, no palette) as a neutral river pebble whatever its polarity. */
 internal fun stonePolarity(
     polarity: ValencePolarity,
     blank: Boolean,

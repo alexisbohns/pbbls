@@ -658,7 +658,7 @@ internal object StonePainter {
                 widthPx: Int,
                 density: Float,
             ): Float {
-                val defaultWidthPx = (StoneGeometry.STONE_WIDTH_DP.getValue(size) * density).roundToInt()
+                val defaultWidthPx = (StoneGeometry.FIGURE_WIDTH_DP.getValue(size) * density).roundToInt()
                 return if (defaultWidthPx > 0) widthPx.toFloat() / defaultWidthPx else 1f
             }
 

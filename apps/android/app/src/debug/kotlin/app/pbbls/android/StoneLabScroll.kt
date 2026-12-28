@@ -49,10 +49,10 @@ private val ROW = 72.dp
 private const val SECONDS = 10
 
 /** The limit of the plan, milliseconds. */
-private const val LONG_FRAME = 34.0
+internal const val LONG_FRAME = 34.0
 
 /** What the system says of each frame of [window], from the vsync it was meant for to the end of its drawing. */
-private class FrameTimes(
+internal class FrameTimes(
     private val window: Window,
 ) : Window.OnFrameMetricsAvailableListener {
     val frames = mutableListOf<Double>()

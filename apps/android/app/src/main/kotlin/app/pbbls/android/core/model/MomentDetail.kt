@@ -66,6 +66,7 @@ data class MomentDetail(
                         positiveness = it.positiveness,
                         visibility = it.visibility,
                         emotion = it.emotion,
+                        secondaryEmotion = it.secondaryEmotion,
                         glyph = it.glyph,
                         skin = it.skin,
                     )
@@ -91,6 +92,9 @@ data class MomentPebble(
     val positiveness: Int,
     val visibility: Visibility,
     val emotion: EmotionRef,
+    /** The second emotion, as [PathPebble.secondaryEmotion]. */
+    @SerialName("secondary_emotion")
+    val secondaryEmotion: EmotionRef? = null,
     val glyph: PebbleGlyph? = null,
     val souls: List<SoulRef> = emptyList(),
     val domains: List<DomainRef> = emptyList(),

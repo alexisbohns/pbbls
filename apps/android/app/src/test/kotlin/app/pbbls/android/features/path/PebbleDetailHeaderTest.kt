@@ -77,6 +77,7 @@ class PebbleDetailHeaderTest {
                         PebbleDetailContent(
                             uiState = current(),
                             palette = null,
+                            families = null,
                             onEditMoment = {},
                             onEditPebble = {},
                             onDelete = {},

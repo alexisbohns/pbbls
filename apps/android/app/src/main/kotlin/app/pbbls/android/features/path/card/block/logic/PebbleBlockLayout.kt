@@ -7,6 +7,8 @@ import app.pbbls.android.core.model.ValenceSizeGroup
 import app.pbbls.android.core.ui.render.PebbleOutlineGeometry
 import app.pbbls.android.core.ui.render.stone.StoneGeometry
 import app.pbbls.android.features.path.card.CardLayout
+import kotlin.math.floor
+import kotlin.math.max
 
 /**
  * The pebble block's geometry, in dp (port of iOS `PebbleBlockLayout`). The box takes the page column's width, so it
@@ -74,14 +76,15 @@ internal object PebbleBlockLayout {
 
     /** A stone's shape at the held card's size: a large one [CardLayout.HELD_STONE_WIDTH] wide, the others in the Spine's proportions. */
     fun heldStoneSize(size: ValenceSizeGroup): DpSize {
-        val widths = StoneGeometry.STONE_WIDTH_DP
+        val widths = StoneGeometry.FIGURE_WIDTH_DP
         val width = CardLayout.HELD_STONE_WIDTH * (widths.getValue(size) / widths.getValue(ValenceSizeGroup.LARGE))
         return DpSize(width, width / PebbleOutlineGeometry.aspectRatio(size))
     }
 
     /**
      * The stone in its oval, bare: each shape fitted to the oval's rest box ([STONE_IN_OVAL] of its height,
-     * [LARGE_STONE_SHARE] of the column wide), then taken down to its size's [sizeShare], so no stone runs out of its hollow.
+     * [LARGE_STONE_SHARE] of the column wide), then taken down to its size's [sizeShare], so no stone runs out of its hollow,
+     * then to a whole dp on its longest side, as its picture is asked for.
      */
     fun stoneSize(
         size: ValenceSizeGroup,
@@ -91,6 +94,8 @@ internal object PebbleBlockLayout {
         val widthFit = column * LARGE_STONE_SHARE / shape.width
         val heightFit = oval(column).height * STONE_IN_OVAL / shape.height
         val fit = minOf(widthFit, heightFit) * sizeShare(size)
-        return DpSize(shape.width * fit, shape.height * fit)
+        val longest = floor(max(shape.width.value, shape.height.value) * fit).coerceAtLeast(1f)
+        val width = StoneGeometry.widthFor(size, longest.dp)
+        return DpSize(width, width / PebbleOutlineGeometry.aspectRatio(size))
     }
 }

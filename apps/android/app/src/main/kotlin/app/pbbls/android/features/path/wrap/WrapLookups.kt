@@ -21,6 +21,8 @@ class WrapLookups(
     val family: (String) -> EmotionFamily?,
     val domain: (String) -> Domain?,
     val paletteFor: (PathMoment) -> EmotionPalette?,
+    /** The emotion families of a moment's stone; null while the emotions are not loaded (`EmotionPaletteService.familiesOf`). */
+    val familiesFor: (PathMoment) -> List<String>?,
     /** An emotion by id (the month's cover pebbles and fine emotions name emotions, not moments). */
     val emotion: (String) -> EmotionWithPalette? = { null },
 )

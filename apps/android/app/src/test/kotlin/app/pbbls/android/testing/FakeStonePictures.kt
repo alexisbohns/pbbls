@@ -4,11 +4,28 @@ import app.pbbls.android.core.common.stones.StoneMaterial
 import app.pbbls.android.core.data.stones.StonePicture
 import app.pbbls.android.core.data.stones.StonePictureJob
 import app.pbbls.android.core.data.stones.StonePicturing
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.withTimeoutOrNull
 
-/** A [StonePicturing] that never has a picture, and says what the app told it. */
+/** A [StonePicturing] with no picture unless [picture] is set, that says what the app told it. */
 class FakeStonePictures : StonePicturing {
+    /** What every stone gets. */
+    var picture: StonePicture = StonePicture.Waiting
+
+    /** The pictures asked for, in order. */
+    val asked = mutableListOf<StonePictureJob>()
+
+    /** The pictures warmed, with the patience given, in order. */
+    val warmed = mutableListOf<Pair<StonePictureJob, Long>>()
+
+    /** Holds every [warm] until it completes; as the real one, never past the patience. */
+    var warmGate: CompletableDeferred<Unit>? = null
+
+    /** The matters to have ready, a set for each time the app said so. */
+    val prepared = mutableListOf<Set<StoneMaterial>>()
+
     /** The pauses asked for, in order. */
     val pauses = mutableListOf<Boolean>()
 
@@ -18,19 +35,27 @@ class FakeStonePictures : StonePicturing {
     /** Runs at each [forget], so that a test can see what came before it. */
     var onForget: () -> Unit = {}
 
-    override fun peek(job: StonePictureJob): StonePicture = StonePicture.Waiting
+    override fun peek(job: StonePictureJob): StonePicture = picture
 
     override fun ask(
         job: StonePictureJob,
         away: () -> Float,
-    ): Flow<StonePicture> = flowOf(StonePicture.Waiting)
+    ): Flow<StonePicture> {
+        asked += job
+        return flowOf(picture)
+    }
 
     override suspend fun warm(
         job: StonePictureJob,
         patienceMs: Long,
-    ) = Unit
+    ) {
+        warmed += job to patienceMs
+        withTimeoutOrNull(patienceMs) { warmGate?.await() }
+    }
 
-    override fun prepare(materials: Set<StoneMaterial>) = Unit
+    override fun prepare(materials: Set<StoneMaterial>) {
+        prepared += materials
+    }
 
     override fun forget() = onForget()
 

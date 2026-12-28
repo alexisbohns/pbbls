@@ -28,6 +28,8 @@ fun interface ObjectPhotoOverride {
 data class MomentObjectContext(
     /** The emotion's palette; null for a bare moment or an unknown emotion. */
     val palette: EmotionPalette?,
+    /** The pebble's emotions' families, for its stone (`EmotionPaletteService.familiesOf`); null while they are not loaded. */
+    val families: List<String>?,
     /** Names (they win over the snapshot's) and glyphs, by soul id. */
     val soulsById: Map<String, SoulWithGlyph> = emptyMap(),
     /** The persons-of-the-week order, so the strip names people as the page does. */

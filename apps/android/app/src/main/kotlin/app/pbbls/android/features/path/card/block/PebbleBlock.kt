@@ -93,6 +93,8 @@ private data class Shell(
  * hollow, and the cell's reading) sized after its contents, and the contents, silent. That gives equal heights without
  * measuring anything twice or asking intrinsics of the stone.
  *
+ * [families] are the pebble's emotions', for its stone; null while they are not loaded.
+ *
  * [stoneFocus] and [announce] are the stone cell's, for a completion that lands; [onEmptyTap] answers a tap on an empty
  * block only, and is no action for TalkBack, whose route is the button under the box.
  */
@@ -101,6 +103,7 @@ internal fun PebbleBlock(
     content: PebbleBlockContent,
     pebble: MomentPebble?,
     palette: EmotionPalette?,
+    families: List<String>?,
     domains: List<Domain>,
     width: Dp,
     modifier: Modifier = Modifier,
@@ -153,7 +156,7 @@ internal fun PebbleBlock(
                     }
                 CellShell(cell, content, pulp, announce && cell == PebbleBlockCell.STONE, Modifier.layoutId(Shell(cell)).then(focus))
             }
-            StoneCell(content, pebble, palette, pulp, column, Modifier.silent(Part.STONE))
+            StoneCell(content, pebble, families, pulp, column, Modifier.silent(Part.STONE))
             EmotionCell(content, ink, pulp, inside, Modifier.silent(Part.EMOTION))
             DomainsCell(content, pulp, domains, inside, Modifier.silent(Part.DOMAINS))
             BlockCellText(
