@@ -29,17 +29,22 @@ extension StonePictures {
         nextToDraw() != nil || (!toPrepare.isEmpty && !aStoneIsAwaited)
     }
 
-    /// Drawing is quicker than saving: the next stone waits for a write to end.
-    var waitsForWrites: Bool {
-        writes >= Self.maxUnsaved && nextToDraw() != nil
-    }
+    /// A picture's decoded bytes.
+    static func weight(_ picture: CGImage) -> Int { picture.bytesPerRow * picture.height }
+
+    /// Drawing is quicker than saving, and a picture stays in memory until it is saved.
+    private var isBackedUp: Bool { unsaved >= unsavedLimit }
+
+    /// The next stone waits for a write to end.
+    var waitsForWrites: Bool { isBackedUp && nextToDraw() != nil }
 
     /// However it ended: written, failed, or dropped by a sign-out.
-    func writeEnded() {
+    func writeEnded(_ weight: Int) {
         // A full queue may have stopped the draws and the rest timer, and the stone that
         // waited may be gone since.
-        let full = writes == Self.maxUnsaved
+        let full = isBackedUp
         writes -= 1
+        unsaved -= weight
         guard full else { return }
         pump()
         if !busy { restSoon() }
@@ -80,7 +85,7 @@ extension StonePictures {
         failedOpenings = 0
         // Chosen once the engine is ready: the person may have scrolled since.
         if let slot = nextToDraw() {
-            if writes < Self.maxUnsaved { await draw(slot, with: painter) }
+            if !isBackedUp { await draw(slot, with: painter) }
         } else if !aStoneIsAwaited, !toPrepare.isEmpty {
             await prepareNext(with: painter)
         }

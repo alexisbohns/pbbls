@@ -23,13 +23,14 @@ final class StonePictures {
     static let longestWait = 300
     static let memoryLimit = 48 * 1024 * 1024
     private static let readsAtOnce = 3
-    /// Pictures that may wait to be saved.
-    static let maxUnsaved = 12
+    /// Decoded bytes of pictures that may wait to be saved: some sixty of a list's stones.
+    static let unsavedLimit = 16 * 1024 * 1024
     static let logger = Logger(subsystem: "app.pbbls.ios", category: "stones")
 
     @ObservationIgnored let open: Open
     @ObservationIgnored private let store: StonePictureStore
     @ObservationIgnored let sleep: Sleep
+    @ObservationIgnored let unsavedLimit: Int
 
     /// The stones asked for now.
     @ObservationIgnored var slots: [StoneMemoryKey: StoneSlot] = [:]
@@ -68,6 +69,8 @@ final class StonePictures {
     @ObservationIgnored private var lastId = 0
     @ObservationIgnored private var reads = 0
     @ObservationIgnored var writes = 0
+    /// The pictures waiting to be saved, in decoded bytes.
+    @ObservationIgnored var unsaved = 0
     #if DEBUG
     @ObservationIgnored private var readLog: [Int] = []
     /// Stones asked for, drawn and read since the start: how the scroll bench proves its run.
@@ -80,10 +83,14 @@ final class StonePictures {
     @ObservationIgnored var missed: Set<StoneJob>?
     #endif
 
-    init(open: @escaping Open, store: StonePictureStore, sleep: @escaping Sleep = { try await Task.sleep(for: $0) }) {
+    init(
+        open: @escaping Open, store: StonePictureStore, unsavedLimit: Int = StonePictures.unsavedLimit,
+        sleep: @escaping Sleep = { try await Task.sleep(for: $0) }
+    ) {
         self.open = open
         self.store = store
         self.sleep = sleep
+        self.unsavedLimit = unsavedLimit
         cache.totalCostLimit = Self.memoryLimit
     }
 
@@ -258,7 +265,7 @@ final class StonePictures {
 
     private func keepInMemory(_ picture: CGImage, for key: StoneMemoryKey) {
         guard !passing.contains(key) else { return }
-        cache.setObject(picture, forKey: key, cost: picture.bytesPerRow * picture.height)
+        cache.setObject(picture, forKey: key, cost: Self.weight(picture))
     }
 
     /// Gives a picture to whoever asks for it now, or keeps it for later.
@@ -313,11 +320,13 @@ final class StonePictures {
     }
 
     func write(_ picture: CGImage, for job: StoneJob) {
+        let weight = Self.weight(picture)
         writes += 1
+        unsaved += weight
         let epoch = store.epoch
         Task {
             await store.write(picture, for: job, epoch: epoch)
-            writeEnded()
+            writeEnded(weight)
         }
     }
 }

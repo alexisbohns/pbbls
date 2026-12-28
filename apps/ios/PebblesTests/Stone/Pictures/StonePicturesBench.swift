@@ -20,10 +20,11 @@ struct PicturesBench {
     let store = StonePictureStore(root: StoneSamples.folder(), version: "test.1")
     let pictures: StonePictures
 
-    init() {
+    init(unsavedLimit: Int = StonePictures.unsavedLimit) {
         let (painter, sleeper) = (painter, sleeper)
         pictures = StonePictures(
-            open: { try await painter.open() }, store: store, sleep: { try await sleeper.sleep($0) })
+            open: { try await painter.open() }, store: store, unsavedLimit: unsavedLimit,
+            sleep: { try await sleeper.sleep($0) })
     }
 
     @discardableResult
