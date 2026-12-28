@@ -42,16 +42,36 @@ struct StoneBenchScrollTests {
         #expect(await StoneBenchScrollCheck.onDevice(jobs, in: store) == 2)
     }
 
-    @Test("a pass fails for rows not kept, a failed stone, drawing given up or nothing drawn")
+    @Test("a pass fails for rows not kept, a failed stone, drawing given up or too few pictures")
     func verdicts() {
-        func reason(missing: Int = 0, failed: Int = 0, gaveUp: Bool = false, arrived: Int = 5) -> String? {
-            StoneBenchScrollCheck.reason(missing: missing, failed: failed, gaveUp: gaveUp, arrived: arrived)
+        func reason(
+            missing: Int = 0, failed: Int = 0, gaveUp: Bool = false, unseen: Bool = false,
+            arrived: Int = 5, expected: Int = 1
+        ) -> String? {
+            StoneBenchScrollCheck.reason(StoneBenchScrollCheck.Found(
+                missingRows: missing, failed: failed, gaveUp: gaveUp, stonesNeverCame: unseen,
+                arrived: arrived, expected: expected))
         }
         #expect(reason() == nil)
         #expect(reason(missing: 3) == "3 rows not on the device")
         #expect(reason(failed: 1) == "1 stones failed")
         #expect(reason(gaveUp: true) == "drawing was given up")
+        #expect(reason(unseen: true) == "stones on screen never came")
         #expect(reason(arrived: 0) == "no picture arrived")
+        #expect(reason(arrived: 799, expected: 800) == "799 pictures arrived of 800")
+        #expect(reason(arrived: 0, expected: 0) == nil)
         #expect(reason(missing: 1, failed: 2) == "2 stones failed, 1 rows not on the device")
+    }
+
+    @Test("late frames are counted by the frames missed at 60 Hz", arguments: [
+        (16.7, 0), (24.9, 0), (33.3, 1), (41.0, 1), (50.0, 2), (66.7, 3)
+    ])
+    func lateFrames(gap: Double, missed: Int) {
+        var pass = StoneBenchScrollFigures.Pass()
+        pass.count(gap: gap)
+        #expect(pass.frames == 1)
+        #expect(pass.missedOneOrMore == (missed >= 1 ? 1 : 0))
+        #expect(pass.missedTwoOrMore == (missed >= 2 ? 1 : 0))
+        #expect(pass.missedThreeOrMore == (missed >= 3 ? 1 : 0))
     }
 }

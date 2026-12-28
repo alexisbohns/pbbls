@@ -3,22 +3,24 @@ import Foundation
 
 /// What `scroll.json` holds.
 ///
-/// How to read the late frames on a 60 Hz screen, where a frame is 16.7 ms: `over20`
-/// counts every missed one, `over33` two missed or more (33.3 ms is one missed frame,
-/// just over the line), `over50` three or more (50 ms is two).
+/// Late frames: at 60 Hz a frame is 16.7 ms, so a gap of 33.3 ms is one frame missed.
+/// The thresholds lie halfway between frames (25, 42 and 58 ms): `missedOneOrMore`,
+/// `missedTwoOrMore` and `missedThreeOrMore` count gaps over them. On a faster screen
+/// they still count frames of 60 Hz.
 struct StoneBenchScrollFigures: Encodable {
     struct Pass: Encodable {
         var name = ""
-        /// "cold": the first pass of the first bench launch since install. "warm": the engine
-        /// had drawn the nine materials. "system cache": a new engine, after some drawing.
-        var pipelines = ""
+        /// What is known of the pipelines: whether anything was drawn before this pass in this
+        /// launch (`earlierLaunches` says how many bench launches there were before it). The
+        /// state of the system's shader cache is not known.
+        var drawnBefore = ""
         /// Points a second, and points down before turning back.
         var speed = 0.0
         var distance = 0.0
         var frames = 0
-        var over20 = 0
-        var over33 = 0
-        var over50 = 0
+        var missedOneOrMore = 0
+        var missedTwoOrMore = 0
+        var missedThreeOrMore = 0
         var longestMs = 0.0
         /// Where the longest gap was.
         var longestAtRow = 0
@@ -43,12 +45,22 @@ struct StoneBenchScrollFigures: Encodable {
         var rowsOnDevice: Int?
         var failed = false
         var reason: String?
+
+        mutating func count(gap: Double) {
+            frames += 1
+            if gap > 25 { missedOneOrMore += 1 }
+            if gap > 42 { missedTwoOrMore += 1 }
+            if gap > 58 { missedThreeOrMore += 1 }
+        }
     }
 
     /// Every row once, a screen at a time, not timed: whether pictures leave with their rows.
     struct Memory: Encodable {
         var rows = 0
         var arrived = 0
+        /// Stones still asked for once the last row is reached: a screen's worth, unless
+        /// rows left behind keep their ask.
+        var stillAsked = 0
         var beforeMB = 0.0
         var peakMB = 0.0
         /// Some seconds after the last row, the list still there.
@@ -60,7 +72,7 @@ struct StoneBenchScrollFigures: Encodable {
     var run = ""
     var state = "running"
     var framesPerSecond = 0
-    /// Bench launches before this one since install.
+    /// Bench launches (`--run`, `--scroll`) before this one since install.
     var earlierLaunches = 0
     /// Signs from the golden files; 0 means they are missing and the run does not count.
     var signs = 0
@@ -70,12 +82,28 @@ struct StoneBenchScrollFigures: Encodable {
 
 /// What decides whether a pass can be believed.
 enum StoneBenchScrollCheck {
-    static func reason(missing: Int, failed: Int, gaveUp: Bool, arrived: Int) -> String? {
+    /// What a pass saw go wrong, and the pictures it had against those it needed.
+    struct Found {
+        var missingRows = 0
+        var failed = 0
+        var gaveUp = false
+        /// Some stone on screen at the end never came.
+        var stonesNeverCame = false
+        var arrived = 0
+        var expected = 1
+    }
+
+    static func reason(_ found: Found) -> String? {
         var reasons: [String] = []
-        if gaveUp { reasons.append("drawing was given up") }
-        if failed > 0 { reasons.append("\(failed) stones failed") }
-        if missing > 0 { reasons.append("\(missing) rows not on the device") }
-        if reasons.isEmpty, arrived == 0 { reasons.append("no picture arrived") }
+        if found.gaveUp { reasons.append("drawing was given up") }
+        if found.failed > 0 { reasons.append("\(found.failed) stones failed") }
+        if found.missingRows > 0 { reasons.append("\(found.missingRows) rows not on the device") }
+        if found.stonesNeverCame { reasons.append("stones on screen never came") }
+        // Only when nothing above says why.
+        if reasons.isEmpty, found.arrived < found.expected {
+            reasons.append(found.arrived == 0
+                ? "no picture arrived" : "\(found.arrived) pictures arrived of \(found.expected)")
+        }
         return reasons.isEmpty ? nil : reasons.joined(separator: ", ")
     }
 

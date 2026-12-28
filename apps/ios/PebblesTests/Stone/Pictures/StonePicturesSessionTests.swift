@@ -101,4 +101,50 @@ struct StonePicturesSessionTests {
         #expect(!bench.kept(stone(10)))
         #expect(bench.pictures.look(stone(10)).isWaiting)
     }
+
+    @Test("a stone first asked for between the sessions is shown and kept nowhere")
+    func askedBetweenSessions() async throws {
+        let bench = PicturesBench()
+        bench.pictures.forget()
+        let ask = bench.ask(stone(10), away: 0)
+        try await bench.idle()
+        #expect(bench.pictures.look(stone(10)).isReady)
+        ask.cancel()
+
+        #expect(bench.pictures.look(stone(10)).isWaiting)
+        #expect(!bench.kept(stone(10)))
+    }
+
+    @Test("a stone asked for once the session started is kept")
+    func askedAfterTheSessionStarted() async throws {
+        let bench = PicturesBench()
+        bench.pictures.forget()
+        bench.pictures.sessionStarted()
+        let ask = bench.ask(stone(10), away: 0)
+        try await bench.idle()
+        ask.cancel()
+
+        #expect(bench.kept(stone(10)))
+        #expect(bench.pictures.look(stone(10)).isReady)
+    }
+
+    @Test("a new session asking for a stone while a former draw of it runs gets it, and keeps it")
+    func askedDuringAFormerDraw() async throws {
+        let bench = PicturesBench()
+        bench.painter.holdPaints()
+        bench.pictures.forget()
+        let former = bench.ask(stone(10), away: 0)
+        try await until { bench.painter.painted.count == 1 }
+        former.cancel()
+        bench.pictures.sessionStarted()
+
+        let new = bench.ask(stone(10), away: 0)
+        bench.painter.releaseAllPaints()
+        try await bench.idle()
+        #expect(bench.pictures.look(stone(10)).isReady)
+        new.cancel()
+
+        #expect(bench.kept(stone(10)))
+        #expect(bench.pictures.look(stone(10)).isReady)
+    }
 }

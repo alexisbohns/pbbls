@@ -36,6 +36,9 @@ final class StonePictures {
     /// The stones that outlived a sign-out on screen: shown, never kept, until a new
     /// session finds them gone from the screen.
     @ObservationIgnored var passing: Set<StoneMemoryKey> = []
+    /// From a sign-out to the next sign-in: whatever is asked for then is passing too,
+    /// as a sheet still closing may ask for a new row.
+    @ObservationIgnored private var betweenSessions = false
     /// The pictures nobody shows, counted in decoded bytes.
     @ObservationIgnored private let cache = NSCache<StoneMemoryKey, CGImage>()
     @ObservationIgnored var failures: Set<StoneMemoryKey> = []
@@ -85,6 +88,7 @@ final class StonePictures {
     /// Wants a picture until the ask is cancelled.
     func ask(_ job: StoneJob, away: CGFloat) -> StoneAsk {
         let slot = slot(StoneMemoryKey(job))
+        if betweenSessions { passing.insert(slot.key) }
         let id = nextId()
         if slot.askers.isEmpty {
             slot.order = id
@@ -153,6 +157,7 @@ final class StonePictures {
     /// Sign-out: drops what is kept and what is under way. A stone still on screen
     /// is drawn anew, shown, and not written.
     func forget() {
+        betweenSessions = true
         era += 1
         stopWaiting()
         closePainter()
@@ -173,9 +178,9 @@ final class StonePictures {
     }
 
     /// Somebody signed in. The former account's screens are gone, so only the stones
-    /// still asked for are its own: the others are forgotten, and kept again. A draw
-    /// begun for one of them is still never kept (`draw`).
+    /// still asked for are its own: the others are forgotten, and kept again.
     func sessionStarted() {
+        betweenSessions = false
         passing = passing.filter { slots[$0] != nil }
     }
 

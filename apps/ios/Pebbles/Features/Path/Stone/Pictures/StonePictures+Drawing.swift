@@ -71,7 +71,7 @@ extension StonePictures {
     func draw(_ slot: StoneSlot, with painter: any StonePainting) async {
         let (era, pauses) = (era, pauses)
         let job = slot.key.job
-        // Begun for a former account's screen: never written, whatever `passing` says later.
+        // Begun for a stone that may be a former account's.
         let former = passing.contains(slot.key)
         do {
             let picture = try await painter.paint(job)
@@ -81,9 +81,12 @@ extension StonePictures {
             #if DEBUG
             tally.drawn += 1
             #endif
-            // Gone from that screen, it is not kept in memory either.
-            if !former || slots[slot.key] != nil { deliver(picture, for: slot.key) }
-            if !former { write(picture, for: job) }
+            // Such a draw is only for who asks now: with nobody, it goes nowhere. Asked
+            // again by a new session, the stone has left `passing` and is kept.
+            if !former || slots[slot.key] != nil {
+                deliver(picture, for: slot.key)
+                if !passing.contains(slot.key) { write(picture, for: job) }
+            }
         } catch {
             guard era == self.era else { return }
             if engineFailed(error, offScreen: paused || pauses != self.pauses) { return }

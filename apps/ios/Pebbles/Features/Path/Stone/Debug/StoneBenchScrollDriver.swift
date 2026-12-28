@@ -10,6 +10,7 @@ final class StoneBenchScrollDriver {
 
     static let rowHeight: CGFloat = 72
     private static let count = 800
+    private static let warm = "the nine materials, just before, by the same engine"
     /// Down and back over this much, so that the whole run holds in about a minute:
     /// the flick sees 180 rows, the reading 45.
     private static let flick = Speed(name: "flick", speed: 3000, distance: 12_000)
@@ -81,22 +82,22 @@ final class StoneBenchScrollDriver {
     }
 
     private func run(_ progress: (String) -> Void) async throws {
-        let cold = figures.earlierLaunches == 0 ? "cold" : "system cache"
-        // Flick: nothing kept with the worst pipelines, all kept, then nothing kept again, warm.
+        let (first, later) = ("nothing drawn before in this launch", "drawn before in this launch")
+        // Flick: nothing kept at the launch's first drawing, all kept, then nothing kept again, warm.
         progress("flick, nothing kept")
-        try await pass("flick, nothing kept", Self.flick, folder: "flick", pipelines: cold)
+        try await pass("flick, nothing kept", Self.flick, folder: "flick", drawnBefore: first)
         progress("keeping what it saw")
         let kept = try await keep(Self.flick, folder: "flick")
         progress("flick, all kept")
-        try await pass("flick, all kept", Self.flick, folder: "flick", pipelines: "system cache", kept: kept)
+        try await pass("flick, all kept", Self.flick, folder: "flick", drawnBefore: later, kept: kept)
         progress("flick, nothing kept, warm")
-        try await pass("flick, nothing kept, warm", Self.flick, folder: "warm", pipelines: "warm")
+        try await pass("flick, nothing kept, warm", Self.flick, folder: "warm", drawnBefore: Self.warm)
         progress("reading, nothing kept")
-        try await pass("reading, nothing kept", Self.reading, folder: "reading", pipelines: "system cache")
+        try await pass("reading, nothing kept", Self.reading, folder: "reading", drawnBefore: later)
         progress("keeping what it saw")
         let read = try await keep(Self.reading, folder: "reading")
         progress("reading, all kept")
-        try await pass("reading, all kept", Self.reading, folder: "reading", pipelines: "system cache", kept: read)
+        try await pass("reading, all kept", Self.reading, folder: "reading", drawnBefore: later, kept: read)
         progress("memory, every row")
         try await walk()
     }
@@ -133,24 +134,25 @@ final class StoneBenchScrollDriver {
         while !pictures.isIdle { try await Task.sleep(for: .milliseconds(50)) }
         let store = StonePictureStore(root: root.appendingPathComponent(folder))
         let onDevice = await StoneBenchScrollCheck.onDevice(jobs, in: store)
-        let reason = StoneBenchScrollCheck.reason(
-            missing: jobs.count - onDevice, failed: pictures.failedCount, gaveUp: pictures.gaveUp, arrived: onDevice)
+        let reason = StoneBenchScrollCheck.reason(StoneBenchScrollCheck.Found(
+            missingRows: jobs.count - onDevice, failed: pictures.failedCount, gaveUp: pictures.gaveUp,
+            arrived: onDevice))
         return Kept(toKeep: jobs.count, onDevice: onDevice, reason: reason)
     }
 
     // MARK: - Timed passes
 
     private func pass(
-        _ name: String, _ speed: Speed, folder: String, pipelines: String, kept: Kept? = nil
+        _ name: String, _ speed: Speed, folder: String, drawnBefore: String, kept: Kept? = nil
     ) async throws {
         try await drop()
-        var found = Pass(name: name, pipelines: pipelines, speed: speed.speed, distance: speed.distance)
+        var found = Pass(name: name, drawnBefore: drawnBefore, speed: speed.speed, distance: speed.distance)
         (found.rowsToKeep, found.rowsOnDevice) = (kept?.toKeep, kept?.onDevice)
         let before = StoneBenchMemory.footprint()
         var arrived = 0
         let peak = try await StoneBenchMemory.peak {
             let next = self.pictures(over: root.appendingPathComponent(folder))
-            if pipelines == "warm" { try await warm(next) }
+            if drawnBefore == Self.warm { try await warm(next) }
             let start = next.tally
             let failedBefore = next.failedCount
             show(next)
@@ -159,18 +161,21 @@ final class StoneBenchScrollDriver {
             guard let scrollView else { throw CocoaError(.featureUnsupported) }
             let atStart = next.tally
             await scroll(scrollView, speed, into: &found)
-            arrived = next.tally.drawn + next.tally.read - atStart.drawn - atStart.read
-            found.arrived = arrived
+            found.arrived = next.tally.drawn + next.tally.read - atStart.drawn - atStart.read
             found.drawn = next.tally.drawn - atStart.drawn
             try await arrive(scrollView, into: &found)
             found.asked = next.tally.asked - start.asked
             found.failedStones = next.failedCount - failedBefore
-            // A pass that needed no picture while it scrolled still had its first screen's.
+            // With all kept, the first screen's pictures may be all a pass needs.
             arrived = next.tally.drawn + next.tally.read - start.drawn - start.read
         }
         found.addedPeakMB = peak - before
-        found.reason = kept?.reason ?? StoneBenchScrollCheck.reason(
-            missing: 0, failed: found.failedStones, gaveUp: pictures?.gaveUp ?? false, arrived: arrived)
+        // With nothing kept, the scroll itself must have brought pictures.
+        let seen = StoneBenchScrollCheck.reason(StoneBenchScrollCheck.Found(
+            failed: found.failedStones, gaveUp: pictures?.gaveUp ?? false,
+            stonesNeverCame: found.msUntilAllReady == nil, arrived: kept == nil ? found.arrived : arrived))
+        let reasons = [kept?.reason, seen].compactMap { $0 }
+        found.reason = reasons.isEmpty ? nil : reasons.joined(separator: ", ")
         found.failed = found.reason != nil
         figures.passes.append(found)
         write()
@@ -197,10 +202,7 @@ final class StoneBenchScrollDriver {
             }
             let gap = (now - last) * 1000
             last = now
-            pass.frames += 1
-            if gap > 20 { pass.over20 += 1 }
-            if gap > 33 { pass.over33 += 1 }
-            if gap > 50 { pass.over50 += 1 }
+            pass.count(gap: gap)
             // By the clock, so that a long frame leaves the list where a finger would have.
             let gone = min((now - start) * speed.speed, speed.distance * 2)
             let offset = gone <= speed.distance ? gone : speed.distance * 2 - gone
@@ -255,6 +257,7 @@ extension StoneBenchScrollDriver {
             let top = -scrollView.adjustedContentInset.top
             let end = Self.rowHeight * CGFloat(Self.count) - scrollView.bounds.height
             var offset: CGFloat = 0
+            var unseen = false
             while true {
                 scrollView.contentOffset.y = top + offset
                 // Long enough for the rows to be there, then for their pictures.
@@ -265,14 +268,17 @@ extension StoneBenchScrollDriver {
                 while ready(shown) < shown.count, clock.now - start < .seconds(2) {
                     try await Task.sleep(for: .milliseconds(8))
                 }
+                if ready(shown) < shown.count { unseen = true }
                 if offset >= end { break }
                 offset = min(end, offset + scrollView.bounds.height)
             }
             try await Task.sleep(for: .seconds(3))
             found.afterMB = StoneBenchMemory.footprint()
             found.arrived = next.tally.drawn + next.tally.read
-            found.reason = StoneBenchScrollCheck.reason(
-                missing: 0, failed: next.failedCount, gaveUp: next.gaveUp, arrived: found.arrived)
+            found.stillAsked = next.slotCount
+            found.reason = StoneBenchScrollCheck.reason(StoneBenchScrollCheck.Found(
+                failed: next.failedCount, gaveUp: next.gaveUp,
+                stonesNeverCame: unseen, arrived: found.arrived, expected: Self.count))
             found.failed = found.reason != nil
         }
         figures.memory = found
