@@ -138,6 +138,50 @@ class MomentProductionPayloadTest {
     }
 
     @Test
+    fun `path_moments carries the second emotion`() {
+        val pebble = requireNotNull(json.decodeFromString<List<PathMoment>>(pathWithSecond(PATH_SECOND))[0].pebble)
+        assertEquals(SECOND_EMOTION, pebble.secondaryEmotion)
+        assertEquals("amazed", pebble.emotion?.slug)
+    }
+
+    @Test
+    fun `v_moments_full carries the second emotion, and the Path row made of it`() {
+        val moment = json.decodeFromString<List<MomentDetail>>(viewWithSecond(VIEW_SECOND)).single()
+        assertEquals(SECOND_EMOTION, moment.pebble?.secondaryEmotion)
+        assertEquals("amazed", moment.pebble?.emotion?.slug)
+        assertEquals(SECOND_EMOTION, moment.toPathMoment().pebble?.secondaryEmotion)
+    }
+
+    @Test
+    fun `an explicit null second emotion and a body without the key both read as none`() {
+        val rows = listOf(pathWithSecond("\"secondary_emotion\": null"), PATH_MOMENTS)
+        for (body in rows) {
+            val pebble = requireNotNull(json.decodeFromString<List<PathMoment>>(body)[0].pebble)
+            assertNull(pebble.secondaryEmotion)
+        }
+        val details = listOf(viewWithSecond("\"secondary_emotion\": null, \"secondary_emotion_id\": null"), V_MOMENTS_FULL_COMPLETED)
+        for (body in details) {
+            val moment = json.decodeFromString<List<MomentDetail>>(body).single()
+            assertNull(requireNotNull(moment.pebble).secondaryEmotion)
+            assertNull(moment.toPathMoment().pebble?.secondaryEmotion)
+        }
+    }
+
+    // The captures predate the second emotion (#1876). Its keys go in where `jsonb` puts them (shortest key first,
+    // so last in the pebble), written as `path_moments` and `v_moments_full` build them (20261230090000).
+    private fun pathWithSecond(keys: String): String = append(PATH_MOMENTS, keys)
+
+    private fun viewWithSecond(keys: String): String = append(V_MOMENTS_FULL_COMPLETED, keys)
+
+    private fun append(
+        body: String,
+        keys: String,
+    ): String {
+        assertEquals(1, body.split(PEBBLE_END).size - 1)
+        return body.replace(PEBBLE_END, "\"positiveness\": 0, $keys}")
+    }
+
+    @Test
     fun `v_moments_full emotion carries a colour the model leaves to the palette service`() {
         val emotion =
             json
@@ -285,6 +329,15 @@ class MomentProductionPayloadTest {
         const val EMOTION_ID = "50a68890-f6bb-e67a-6655-e84ff0b71f49"
         const val SNAP_ID = "65f7be7f-d9ff-44c9-afea-d7848f82e089"
         const val SNAP_PREFIX = "40d05913-a631-489c-a04f-08ef063b9507/65f7be7f-d9ff-44c9-afea-d7848f82e089"
+
+        /** The captured pebble's last key, where the pebble object closes. */
+        const val PEBBLE_END = "\"positiveness\": 0}"
+        const val SECOND_ID = "332cabe9-c76d-d737-bba6-f2d7024de808"
+        val SECOND_EMOTION = EmotionRef(id = SECOND_ID, slug = "disgusted", name = "Disgust")
+        const val PATH_SECOND =
+            """"secondary_emotion": {"id": "332cabe9-c76d-d737-bba6-f2d7024de808", "name": "Disgust", "slug": "disgusted"}"""
+        const val VIEW_SECOND =
+            """"secondary_emotion": {"id": "332cabe9-c76d-d737-bba6-f2d7024de808", "name": "Disgust", "slug": "disgusted", "color": "#8E4242"}, "secondary_emotion_id": "332cabe9-c76d-d737-bba6-f2d7024de808""""
 
         // POST rpc/path_moments {} — HTTP 200.
         const val PATH_MOMENTS =

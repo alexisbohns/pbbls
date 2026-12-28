@@ -46,6 +46,7 @@ class ClassicObjectUiTest {
             intensity = 2,
             positiveness = 1,
             emotion = null,
+            secondaryEmotion = null,
             glyph = null,
             souls = emptyList(),
         )

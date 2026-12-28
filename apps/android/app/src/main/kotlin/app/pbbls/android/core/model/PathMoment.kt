@@ -49,6 +49,9 @@ data class PathPebble(
     val positiveness: Int,
     val visibility: Visibility = Visibility.SECRET,
     val emotion: EmotionRef? = null,
+    /** The second emotion (#1876); null when there is none, and in pre-key payloads. It only changes the stone. */
+    @SerialName("secondary_emotion")
+    val secondaryEmotion: EmotionRef? = null,
     val glyph: PebbleGlyph? = null,
     val souls: List<PathSoul> = emptyList(),
     /**

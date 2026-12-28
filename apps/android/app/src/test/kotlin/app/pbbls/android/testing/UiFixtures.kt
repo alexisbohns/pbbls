@@ -127,7 +127,7 @@ object UiFixtures {
         valence: Valence = Valence.HIGHLIGHT_MEDIUM,
         visibility: Visibility = Visibility.SECRET,
         glyph: PebbleGlyph? = pebbleGlyph(),
-    ) = PathPebble(id, valence.intensity, valence.positiveness, visibility, joy, glyph)
+    ) = PathPebble(id, valence.intensity, valence.positiveness, visibility, joy, glyph = glyph)
 
     fun momentDetail(
         id: String = "moment-1",

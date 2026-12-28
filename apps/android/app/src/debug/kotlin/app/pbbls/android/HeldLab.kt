@@ -148,6 +148,7 @@ internal fun PathMoment.toDetail(
                     positiveness = it.positiveness,
                     visibility = Visibility.PRIVATE,
                     emotion = requireNotNull(it.emotion),
+                    secondaryEmotion = it.secondaryEmotion,
                     glyph = it.glyph,
                     souls = it.souls.map { soul -> SoulRef(soul.id, soul.name) },
                     skin = it.skin,

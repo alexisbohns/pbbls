@@ -69,6 +69,7 @@ internal fun PathMoment.toSeedDetail(): MomentDetail? {
                 positiveness = pebble.positiveness,
                 visibility = pebble.visibility,
                 emotion = pebble.emotion ?: return null,
+                secondaryEmotion = pebble.secondaryEmotion,
                 glyph = pebble.glyph,
                 souls = pebble.souls.map { SoulRef(it.id, it.name) },
                 skin = pebble.skin,

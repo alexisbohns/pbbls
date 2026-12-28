@@ -200,7 +200,7 @@ private const val PEOPLE_LAST = 1f
 
 /**
  * The snapshot as the Spine's card takes a moment: ids, name, the instant at UTC,
- * the photo's path and the voice, and the pebble's valence, emotion and glyph when
+ * the photo's path and the voice, and the pebble's valence, emotions and glyph when
  * there is one. The souls stay empty: the people strip is passed in, from the
  * snapshot's ids.
  */
@@ -214,7 +214,14 @@ internal fun MomentObjectSnapshot.toCardMoment(): PathMoment {
         firstSnapPath = photoPath,
         pebble =
             pebbleId?.let {
-                PathPebble(id = it, intensity = intensity, positiveness = positiveness, emotion = emotion, glyph = glyph)
+                PathPebble(
+                    id = it,
+                    intensity = intensity,
+                    positiveness = positiveness,
+                    emotion = emotion,
+                    secondaryEmotion = secondaryEmotion,
+                    glyph = glyph,
+                )
             },
         hasVoice = hasVoice,
         excerpt = excerpt,

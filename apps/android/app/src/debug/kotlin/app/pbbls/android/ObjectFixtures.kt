@@ -175,7 +175,13 @@ internal object ObjectFixtures {
 
     private fun pebbleOf(snapshot: MomentObjectSnapshot): PathPebble? =
         snapshot.pebbleId?.let {
-            PathPebble(id = it, intensity = snapshot.intensity, positiveness = snapshot.positiveness, emotion = snapshot.emotion)
+            PathPebble(
+                id = it,
+                intensity = snapshot.intensity,
+                positiveness = snapshot.positiveness,
+                emotion = snapshot.emotion,
+                secondaryEmotion = snapshot.secondaryEmotion,
+            )
         }
 
     private fun emotion(slug: String): EmotionRef =

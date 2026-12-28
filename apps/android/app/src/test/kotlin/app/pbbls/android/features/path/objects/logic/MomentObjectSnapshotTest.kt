@@ -1,6 +1,7 @@
 package app.pbbls.android.features.path.objects.logic
 
 import app.pbbls.android.core.common.UuidHash
+import app.pbbls.android.core.model.EmotionRef
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.PebbleSkinFixtures
@@ -40,6 +41,21 @@ class MomentObjectSnapshotTest {
             MomentObjectSnapshot.from(pathRow("null")[0], null),
             MomentObjectSnapshot.from(detailRow("null"), null),
         )
+    }
+
+    @Test
+    fun `a second emotion reaches the snapshot from a row and from a detail`() {
+        val second = EmotionRef(id = "332cabe9-c76d-d737-bba6-f2d7024de808", slug = "disgusted", name = "Disgust")
+        val row = pathRow("null").single()
+        val detail = detailRow("null")
+        val withSecond = row.copy(pebble = row.pebble?.copy(secondaryEmotion = second))
+        val detailWithSecond = detail.copy(pebble = detail.pebble?.copy(secondaryEmotion = second))
+
+        val fromPath = MomentObjectSnapshot.from(withSecond, null)
+
+        assertEquals(second, fromPath.secondaryEmotion)
+        assertEquals(fromPath, MomentObjectSnapshot.from(detailWithSecond, null))
+        assertNull(MomentObjectSnapshot.from(row, null).secondaryEmotion)
     }
 
     private val detailStamp = "\"happened_at\":\"2026-10-12T08:30:00+00:00\""

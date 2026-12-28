@@ -35,6 +35,7 @@ internal object ObjectSnapshots {
             intensity = if (pebble) intensity else 2,
             positiveness = if (pebble) positiveness else 0,
             emotion = null,
+            secondaryEmotion = null,
             glyph = null,
             souls = emptyList(),
         )
