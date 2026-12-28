@@ -7,6 +7,7 @@ import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.stones.LightSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -29,6 +30,9 @@ private const val MOST_FRAMES = 6f
 /** Stillness before the session is closed. */
 private const val IDLE_MS = 20_000L
 
+/** Between two tries when no light is given, or one fails: the sensor's readings go on, fifty a second. */
+private const val RETRY_MS = 5_000L
+
 /**
  * The light over one stone. It opens its session at the first lean, draws only while the light is moving, one image at a
  * time, and closes the session after a while of stillness: at rest nothing runs. A port of the web's `stone-light.ts`.
@@ -50,9 +54,12 @@ class StoneLight(
     private var running: Job? = null
     private var session: LightSession? = null
 
+    /** Runs while there is no light to ask for. [close] leaves it: a stone that comes and goes must not ask each time. */
+    private var waiting: Job? = null
+
     fun lean(to: Pair<Float, Float>) {
         this.to.value = to
-        if (running != null || isSettled(to)) return
+        if (running != null || waiting?.isActive == true || isSettled(to)) return
         running = scope.launch { run() }
     }
 
@@ -77,7 +84,8 @@ class StoneLight(
         session = opened
         try {
             // Whoever gave the session has logged why it ends. The picture on screen stays, and a later lean tries again.
-            if (opened != null) runCatchingCancellable { follow(opened) }
+            val isGivenUp = opened == null || runCatchingCancellable { follow(opened) }.isFailure
+            if (isGivenUp) waiting = scope.launch { delay(RETRY_MS) }
         } finally {
             if (running === me) close()
         }

@@ -4,7 +4,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
+import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -17,7 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -26,7 +32,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import app.pbbls.android.core.data.stones.GravityTilt
 import app.pbbls.android.core.data.stones.LocalStonePictures
 import app.pbbls.android.core.data.stones.StoneTilt
-import app.pbbls.android.core.designsystem.rememberReduceMotion
 import app.pbbls.android.core.model.PebbleGlyph
 import app.pbbls.android.core.model.Valence
 
@@ -35,7 +40,7 @@ import app.pbbls.android.core.model.Valence
  * place, until the phone leans. Its light is then drawn over it, and stays where it leans once the phone is still.
  *
  * It listens to [tilt] only while the light can be seen and is wanted: its own picture is there, some of its box is on
- * screen, the app is in front, motion is not reduced and battery saver is off. Whenever it stops listening it gives its
+ * screen, the app is in front with no sheet or dialog over it, motion is not reduced and battery saver is off. Whenever it stops listening it gives its
  * light back, and the image on screen stays. Only for one stone at a time on a page: each light holds its stone's bake.
  */
 @Composable
@@ -61,9 +66,11 @@ fun OpenedStone(
     val light = remember(stones, job) { StoneLight(scope, open = { stones.openLight(job) }, show = { lit.image = it }) }
 
     var isOnScreen by remember { mutableStateOf(false) }
-    val isStill = rememberReduceMotion()
+    val isStill = rememberLiveReduceMotion()
     val isSaving = rememberBatterySaver()
-    val mayLean = lit.isOverItsPicture && isOnScreen && !isStill && !isSaving
+    // A sheet or a dialog is a window of its own, over a page that stays resumed.
+    val isInFront = LocalWindowInfo.current.isWindowFocused
+    val mayLean = lit.isOverItsPicture && isOnScreen && isInFront && !isStill && !isSaving
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(light, tilt, lifecycle, mayLean) {
         if (!mayLean) return@LaunchedEffect
@@ -91,6 +98,32 @@ private fun rememberGravityTilt(): StoneTilt {
     val context = LocalContext.current
     val view = LocalView.current
     return remember(context, view) { GravityTilt(context) { view.display?.rotation ?: 0 } }
+}
+
+/**
+ * [app.pbbls.android.core.designsystem.rememberReduceMotion], followed as it changes: a pebble may stay open while the
+ * setting is turned on. An animation there reads it once, as it starts; this light would go on.
+ */
+@Composable
+private fun rememberLiveReduceMotion(): Boolean {
+    if (LocalInspectionMode.current) return true
+    val resolver = LocalContext.current.contentResolver
+
+    fun read() = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    var isReduced by remember(resolver) { mutableStateOf(read()) }
+    DisposableEffect(resolver) {
+        val observer =
+            object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    isReduced = read()
+                }
+            }
+        resolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observer)
+        // It may have changed since it was first read.
+        isReduced = read()
+        onDispose { resolver.unregisterContentObserver(observer) }
+    }
+    return isReduced
 }
 
 /** Whether the phone saves its battery, followed as it changes. */

@@ -25,6 +25,9 @@ import org.junit.Test
 
 private const val IDLE = 20_000L
 
+/** Between two tries, when no light is given. */
+private const val RETRY = 5_000L
+
 /** What a 60 Hz screen gives, to the whole millisecond. */
 private const val FRAME = 16L
 
@@ -292,7 +295,7 @@ class StoneLightTest {
         }
 
     @Test
-    fun `it starts again after a failure, at the next lean`() =
+    fun `it starts again after a failure, at the first lean once it has waited`() =
         world { w ->
             w.next = { Session().apply { failure = IllegalStateException("over") } }
             w.light.lean(1f to 0f)
@@ -301,6 +304,7 @@ class StoneLightTest {
             assertEquals("not by itself", 1, w.opens)
 
             w.next = { Session() }
+            advanceTimeBy(RETRY)
             w.light.lean(0f to 1f)
             advanceTimeBy(100)
             assertEquals(2, w.opens)
@@ -328,14 +332,42 @@ class StoneLightTest {
         }
 
     @Test
-    fun `without a light it stays quiet, and may ask again`() =
+    fun `a sensor that never stops asks for a light every 5 s, not at every reading, whether none is given or it fails`() {
+        for (given in listOf({ null }, { Session().apply { failure = IllegalStateException("over") } })) {
+            world { w ->
+                w.next = given
+                var turned = 0
+                // 50 readings a second, for 11 s.
+                repeat(550) {
+                    w.light.lean((if (turned++ % 2 == 0) 1f else 0.5f) to 0f)
+                    advanceTimeBy(20)
+                }
+                assertEquals(emptyList<ImageBitmap>(), w.shown)
+                assertEquals(3, w.opens)
+            }
+        }
+    }
+
+    @Test
+    fun `stopping to listen does not shorten the wait`() =
         world { w ->
             w.next = { null }
             w.light.lean(1f to 0f)
+            advanceTimeBy(100)
+            w.light.close()
+            w.light.lean(1f to 0f)
+            advanceTimeBy(100)
+            assertEquals(1, w.opens)
+        }
+
+    @Test
+    fun `after 20 s of stillness a lean starts again at once`() =
+        world { w ->
+            w.light.lean(1f to 0f)
             advanceUntilIdle()
-            assertEquals(emptyList<ImageBitmap>(), w.shown)
-            w.light.lean(1f to 0.5f)
-            advanceUntilIdle()
+            assertEquals(1, w.sessions.single().closes)
+            w.light.lean(0f to 0f)
+            runCurrent()
             assertEquals(2, w.opens)
         }
 }
