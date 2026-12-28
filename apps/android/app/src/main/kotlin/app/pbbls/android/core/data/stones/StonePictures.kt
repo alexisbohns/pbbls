@@ -170,7 +170,7 @@ class StonePictures
         /** This phone has nothing to draw with. */
         private var cannotDraw = false
 
-        /** Too many studios were lost. Until the app comes back. */
+        /** Too many studios were lost. Until the app comes back, or someone signs out. */
         private var hasGivenUp = false
 
         /** The stones, and matters to prepare, that lost a studio since something was last drawn. */
@@ -226,6 +226,8 @@ class StonePictures
             stopWaiting()
             closeStudio()
             toPrepare.clear()
+            // One person's losses say nothing of the next one's stones.
+            forgetLosses()
             val shown = entries.values.filter { it.askers.isNotEmpty() }
             entries.clear()
             for (entry in shown) {
@@ -251,9 +253,7 @@ class StonePictures
                 return
             }
             // Coming back is a good moment to try again.
-            hasGivenUp = false
-            lostUnder.clear()
-            preparingLosses.clear()
+            forgetLosses()
             for (entry in entries.values.toList()) {
                 if (entry.stage == Stage.FAILED && entry.losses > 0) {
                     entry.stage = Stage.TO_DRAW
@@ -495,7 +495,9 @@ class StonePictures
             studio: StoneStudio,
             material: StoneMaterial,
         ) {
+            val began = era.value
             val error = runCatchingCancellable { studio.prepare(material) }.exceptionOrNull()
+            if (began != era.value) return
             if (error is StoneGlException && error.lost) {
                 val losses = (preparingLosses[material] ?: 0) + 1
                 preparingLosses[material] = losses
@@ -535,6 +537,13 @@ class StonePictures
                     delay(REST_MS)
                     closeStudio()
                 }
+        }
+
+        /** Drawing may start again, for as many studios as the first time: only for what a person does, never for a timer. */
+        private fun forgetLosses() {
+            hasGivenUp = false
+            lostUnder.clear()
+            preparingLosses.clear()
         }
 
         private fun stopWaiting() {

@@ -1118,4 +1118,81 @@ class StonePicturesTest(
             runCurrent()
             assertEquals("they have not been lost", listOf("a", "b", "prepare onyx"), w.studio.asked)
         }
+
+    @Test
+    fun `one person's losses do not count against the next`() =
+        world { w ->
+            val first = listOf("a", "b").mapIndexed { i, id -> w.ask(job(id)) { i.toFloat() } }
+            runCurrent()
+            lose(w, times = 4)
+            first.forEach { it.cancel() }
+            runCurrent()
+            w.pictures.forget()
+
+            w.ask(job("c"))
+            w.ask(job("d")) { 1f }
+            runCurrent()
+            lose(w, times = 2)
+            assertSame("three in a row, but not hers", StonePicture.Waiting, w.pictures.peek(job("d")))
+            assertEquals(listOf("a", "a", "b", "b", "c", "c", "d"), w.studio.asked)
+        }
+
+    @Test
+    fun `a sign-out after giving up tries again, and gives up again after five studios`() =
+        world { w ->
+            val ids = listOf("a", "b", "c", "d")
+            ids.forEachIndexed { i, id -> w.ask(job(id)) { i.toFloat() } }
+            runCurrent()
+            lose(w, times = 5)
+            assertTrue(ids.all { w.pictures.peek(job(it)) === StonePicture.Failed })
+
+            w.pictures.forget()
+            assertSame(StonePicture.Waiting, w.pictures.peek(job("a")))
+            runCurrent()
+            lose(w, times = 5)
+            advanceUntilIdle()
+            assertEquals(10, w.studio.opened)
+            assertTrue(ids.all { w.pictures.peek(job(it)) === StonePicture.Failed })
+        }
+
+    /** The onyx loses its studio once around a sign-out and once after it: that is not twice for the next person. */
+    private suspend fun TestScope.loseTheOnyxAround(
+        w: World,
+        signOut: TestScope.() -> Unit,
+    ) {
+        suspend fun drawOne(id: String) {
+            val asked = w.ask(job(id))
+            // Asking again would hide that it was left there.
+            if (id != "c") w.pictures.prepare(setOf(StoneMaterial.ONYX))
+            runCurrent()
+            w.studio.answer()
+            runCurrent()
+            asked.cancel()
+            runCurrent()
+        }
+        drawOne("a")
+        signOut()
+        drawOne("b")
+        lose(w, times = 1)
+        drawOne("c")
+        assertEquals(listOf("a", "prepare onyx", "b", "prepare onyx", "c", "prepare onyx"), w.studio.asked)
+    }
+
+    @Test
+    fun `a matter's losses are forgotten at a sign-out`() =
+        world { w ->
+            loseTheOnyxAround(w) {
+                lose(w, times = 1)
+                w.pictures.forget()
+            }
+        }
+
+    @Test
+    fun `a matter that loses its studio after a sign-out does not count for the next person`() =
+        world { w ->
+            loseTheOnyxAround(w) {
+                w.pictures.forget()
+                lose(w, times = 1)
+            }
+        }
 }
