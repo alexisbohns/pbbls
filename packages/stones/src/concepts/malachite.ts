@@ -65,6 +65,51 @@ function spread(points: readonly Point[], count: number): Point[] {
   return out
 }
 
+/** Side of the squares the drawing's points are filed in. */
+const TILE = 0.04
+
+/** A square's points, and the box that holds them. */
+interface Tile {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+  points: Point[]
+}
+
+/**
+ * How far a place is from the drawing, at most 2, as exact as asking every point:
+ * a square that cannot hold a nearer one is skipped. It stops under `enough`,
+ * for a caller that only needs to know it is closer than that. A dense sign has
+ * tens of thousands of points, too many to ask each seat.
+ */
+function distanceTo(drawing: readonly Point[]): (x: number, y: number, enough: number) => number {
+  const tiles = new Map<string, Tile>()
+  for (const q of drawing) {
+    const key = `${Math.floor(q[0] / TILE)},${Math.floor(q[1] / TILE)}`
+    const tile = tiles.get(key)
+    if (!tile) {
+      tiles.set(key, { x0: q[0], y0: q[1], x1: q[0], y1: q[1], points: [q] })
+      continue
+    }
+    tile.x0 = Math.min(tile.x0, q[0])
+    tile.y0 = Math.min(tile.y0, q[1])
+    tile.x1 = Math.max(tile.x1, q[0])
+    tile.y1 = Math.max(tile.y1, q[1])
+    tile.points.push(q)
+  }
+  const list = [...tiles.values()]
+  return (x, y, enough) => {
+    let nearest = 2
+    for (const { x0, y0, x1, y1, points } of list) {
+      if (hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1)) >= nearest) continue
+      for (const q of points) nearest = Math.min(nearest, hypot(q[0] - x, q[1] - y))
+      if (nearest < enough) break
+    }
+    return nearest
+  }
+}
+
 interface Seat {
   x: number
   y: number
@@ -78,13 +123,13 @@ interface Seat {
 function eyes({ field, size, seed }: LayoutContext, drawing: readonly Point[]): Eye[] {
   const { centre } = field
   const start = eyeAngle(seed)
-  const clearOf = (x: number, y: number) => drawing.reduce((m, q) => Math.min(m, hypot(q[0] - x, q[1] - y)), 2)
+  const clearOf = distanceTo(drawing)
   const seats: Seat[] = []
   for (let x = -1; x <= 1.001; x += 0.04) {
     for (let y = -1; y <= 1.001; y += 0.04) {
       const rim = field.at(x, y)
       if (rim < 0.03) continue
-      const clear = clearOf(x, y)
+      const clear = clearOf(x, y, 0.2)
       if (clear < 0.2) continue
       seats.push({ x, y, rim, clear, angle: Math.atan2(y - centre[1], x - centre[0]) })
     }
@@ -140,6 +185,20 @@ function eyes({ field, size, seed }: LayoutContext, drawing: readonly Point[]): 
   return out
 }
 
+/** How far the nearest of the sorted values is from `value`, at most 9. */
+function gapTo(sorted: Float64Array, value: number): number {
+  let low = 0
+  let high = sorted.length
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if (sorted[middle] < value) low = middle + 1
+    else high = middle
+  }
+  const after = low < sorted.length ? sorted[low] - value : 9
+  const before = low > 0 ? value - sorted[low - 1] : 9
+  return Math.min(after, before, 9)
+}
+
 /** One healed fracture: a chord that misses the drawing. Returns its normal and offset. */
 function fracture({ field, seed }: LayoutContext, drawing: readonly Point[]): [number, number, number] {
   const { centre } = field
@@ -147,9 +206,11 @@ function fracture({ field, seed }: LayoutContext, drawing: readonly Point[]): [n
   for (let k = 0; k < 16; k++) {
     const angle = (k / 16) * 6.2831853 + hash(seed, 11) * 0.4
     const n: Point = [Math.cos(angle), Math.sin(angle)]
+    // Where the drawing's points fall across this direction, sorted once for every shift.
+    const across = Float64Array.from(drawing, (q) => q[0] * n[0] + q[1] * n[1]).sort()
     for (let shift = 0.22; shift <= 0.62; shift += 0.04) {
       const offset = n[0] * centre[0] + n[1] * centre[1] + shift
-      const clearance = drawing.reduce((m, q) => Math.min(m, Math.abs(q[0] * n[0] + q[1] * n[1] - offset)), 9)
+      const clearance = gapTo(across, offset)
       const score = Math.min(clearance, 0.2) * 3 - Math.abs(shift - 0.4) + 0.22 * hash(seed + k, 13)
       if (!best || score > best.score) best = { score, n, offset }
     }
