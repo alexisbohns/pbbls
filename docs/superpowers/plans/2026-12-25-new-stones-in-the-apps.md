@@ -100,7 +100,7 @@ Lessons learned at the end of the stack:
 - Removed code can take a safety test with it. The glyph gate (#829) tested the old components and had to move first. Read the tests a removal deletes, and ask what each one still protects.
 - No Git conflict does not mean the whole still works. `main` had moved (#1891) just before the merge: rebase, then run every check again.
 
-The second emotion's question (N8) belongs to Part 6 of the creation flows plan (`2026-12-24-web-moment-to-pebble-flows.md`, Tasks 10 to 12). It is not built yet: amend that plan before it starts.
+The second emotion's question (N8) belongs to Part 6 of the creation flows plan (`2026-12-24-web-moment-to-pebble-flows.md`, Tasks 10 to 12). That part shipped asking for one emotion; the second was added after it.
 
 ## Stacks 3 and 4, in outline
 Each: engine and golden set on the real phone → pictures and preparation → screens → light → removal of the old stone. Android starts with the layout port. The bench apps are in the atelier, `phones/`. The pickers of the current apps keep one emotion until the phones get the new creation flow; the second survives an edit (N7).

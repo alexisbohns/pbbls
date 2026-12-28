@@ -32,7 +32,7 @@ describe("successStone", () => {
     created_at: "2026-10-14T00:00:00+00:00",
     updated_at: "2026-10-14T00:00:00+00:00",
   }
-  const sent = { intensity: 1, positiveness: -1, emotion_id: "e-sent" } as const
+  const sent: Parameters<typeof successStone>[2] = { intensity: 1, positiveness: -1, emotion_ids: ["e-sent"] }
 
   it("draws the reloaded pebble as the store holds it", () => {
     expect(successStone({ ...bare, pebble }, bare, sent)).toEqual({ pebble, reloaded: true })
@@ -47,12 +47,17 @@ describe("successStone", () => {
       pebble: { id: bare.id, intensity: 1, positiveness: -1, emotion_id: "e-sent", secondary_emotion_id: null, glyph: null },
     })
   })
+
+  it("draws the second emotion as sent too", () => {
+    const { pebble: drawn } = successStone(undefined, bare, { ...sent, emotion_ids: ["e-sent", "e-second"] })
+    expect(drawn).toMatchObject({ emotion_id: "e-sent", secondary_emotion_id: "e-second" })
+  })
 })
 
 describe("collectionPayload", () => {
   const sent = {
     moment_id: "m",
-    emotion_id: "e",
+    emotion_ids: ["e", "f"],
     intensity: 2,
     positiveness: 1,
     domain_ids: ["d1", "d2"],
@@ -60,10 +65,9 @@ describe("collectionPayload", () => {
   } as const satisfies Record<string, unknown>
 
   it("is the first payload whole, with only the collections changed", () => {
-    const first = { ...sent, domain_ids: [...sent.domain_ids], collection_ids: [...sent.collection_ids] }
+    const first = { ...sent, emotion_ids: [...sent.emotion_ids], domain_ids: [...sent.domain_ids], collection_ids: [...sent.collection_ids] }
     const second = collectionPayload(first, ["C2"])
     expect(second).toEqual({ ...first, collection_ids: ["c2"] })
-    expect(second).not.toHaveProperty("emotion_ids")
     expect(first.collection_ids).toEqual(["c1"])
     expect(collectionPayload(first, []).collection_ids).toEqual([])
   })

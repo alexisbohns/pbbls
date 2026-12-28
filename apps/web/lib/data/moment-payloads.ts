@@ -27,7 +27,8 @@ export type SaveMomentPayload = {
 
 export type CompletePebblePayload = {
   moment_id: string
-  emotion_id: string
+  /** One or two, the main one first (#1876): the whole answer, so a second left out is cleared. */
+  emotion_ids: string[]
   intensity: Intensity
   positiveness: Positiveness
   domain_ids: string[]
@@ -36,13 +37,14 @@ export type CompletePebblePayload = {
 
 /**
  * What the sentence holds (re-exported by `lib/record/sentence.ts`). Null is a
- * question not answered. `domainIds` keeps the order picked, three at most,
- * though an untouched legacy pebble may carry more.
+ * question not answered. `emotionIds` is the main emotion, then the second if
+ * any. `domainIds` keeps the order picked, three at most, though an untouched
+ * legacy pebble may carry more.
  */
 export type SentenceDraft = {
   intensity: Intensity | null
   positiveness: Positiveness | null
-  emotionId: string | null
+  emotionIds: string[]
   domainIds: string[]
   collectionIds: string[]
   pendingSoulIds: string[]
@@ -112,10 +114,10 @@ export function voiceSavePayload(momentId: string, voice: VoiceNote): SaveMoment
 /** Null unless the four answers are there. Every key is always sent (R13); never the people (#1871). */
 export function completePebblePayload(momentId: string, draft: SentenceDraft): CompletePebblePayload | null {
   if (draft.intensity === null || draft.positiveness === null) return null
-  if (draft.emotionId === null || draft.domainIds.length === 0) return null
+  if (draft.emotionIds.length === 0 || draft.domainIds.length === 0) return null
   return {
     moment_id: momentId.toLowerCase(),
-    emotion_id: draft.emotionId.toLowerCase(),
+    emotion_ids: draft.emotionIds.map((id) => id.toLowerCase()),
     intensity: draft.intensity,
     positiveness: draft.positiveness,
     domain_ids: draft.domainIds.map((id) => id.toLowerCase()),
