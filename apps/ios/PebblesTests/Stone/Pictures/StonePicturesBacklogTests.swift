@@ -129,4 +129,19 @@ struct StonePicturesBacklogTests {
         #expect(bench.painter.painted.count == 3)
         #expect(bench.pictures.unsaved == 0)
     }
+
+    @Test("the engine is told of the next six stones, the nearest first, and no more of those gone")
+    func tellsWhatComesNext() async throws {
+        let bench = PicturesBench()
+        bench.painter.holdPaints()
+        let asks = (1...9).map { bench.ask(stone($0), away: CGFloat($0)) }
+        try await until { bench.painter.painted.count == 1 }
+        asks[2].cancel()
+        bench.painter.releaseAllPaints()
+        try await bench.idle()
+
+        #expect(bench.painter.paintedDisplayed == [1, 2, 4, 5, 6, 7, 8, 9])
+        #expect(bench.painter.expected[1] == [4, 5, 6, 7, 8, 9])
+        #expect(bench.painter.expected.last == [])
+    }
 }

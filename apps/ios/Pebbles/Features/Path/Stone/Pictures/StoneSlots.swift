@@ -7,6 +7,8 @@ protocol StonePainting: Sendable {
     func material(_ inputs: StoneInputs) async throws -> String
     func prepare(material: String) async throws
     func paint(_ job: StoneJob) async throws -> CGImage
+    /// The stones to be painted next, the soonest first, in place of those said before.
+    func expect(_ jobs: [StoneJob])
     func close()
 }
 

@@ -23,6 +23,8 @@ final class StonePictures {
     static let longestWait = 300
     static let memoryLimit = 48 * 1024 * 1024
     private static let readsAtOnce = 3
+    /// Stones the engine is told of ahead.
+    static let expectedAtOnce = 6
     /// Decoded bytes of pictures that may wait to be saved: some sixty of a list's stones.
     static let unsavedLimit = 16 * 1024 * 1024
     static let logger = Logger(subsystem: "app.pbbls.ios", category: "stones")

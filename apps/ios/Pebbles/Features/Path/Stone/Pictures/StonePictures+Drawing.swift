@@ -21,6 +21,16 @@ extension StonePictures {
         nearest { $0.absent && $0.picture == nil }
     }
 
+    /// The stones drawn after this one, were nobody to scroll.
+    private func following(_ slot: StoneSlot) -> [StoneJob] {
+        slots.values
+            .filter { $0 !== slot && $0.absent && $0.picture == nil && !failures.contains($0.key) }
+            .compactMap { next in next.askers.values.min().map { (next, $0) } }
+            .sorted { ($0.1, $0.0.order) < ($1.1, $1.0.order) }
+            .prefix(Self.expectedAtOnce)
+            .map(\.0.key.job)
+    }
+
     var aStoneIsAwaited: Bool {
         slots.values.contains { !$0.askers.isEmpty && $0.picture == nil && !failures.contains($0.key) }
     }
@@ -85,7 +95,9 @@ extension StonePictures {
         failedOpenings = 0
         // Chosen once the engine is ready: the person may have scrolled since.
         if let slot = nextToDraw() {
-            if !isBackedUp { await draw(slot, with: painter) }
+            guard !isBackedUp else { return }
+            painter.expect(following(slot))
+            await draw(slot, with: painter)
         } else if !aStoneIsAwaited, !toPrepare.isEmpty {
             await prepareNext(with: painter)
         }

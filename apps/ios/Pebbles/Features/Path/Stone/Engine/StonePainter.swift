@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 import Metal
 
-/// The bytes one stone is drawn from. `field` and `sign` are nil when the painter holds their texture.
+/// The bytes one stone is drawn from. `field` and `sign` may be nil when the painter holds their texture.
 struct StoneSheet {
     struct Sign {
         let uniforms: Data
@@ -68,8 +68,10 @@ final class StonePainter {
     func draw(_ sheet: StoneSheet, timings: inout StonePaintTimings) throws -> CGImage {
         let plan = sheet.plan
         let clock = ContinuousClock()
+        // A sheet laid out ahead brings its drawing, held or not.
+        let held = plan.sign.map(holdsSign) ?? false
         let before = resources.buildTime
-        let pipelines = try pipelines(material: plan.material, signed: sheet.sign != nil)
+        let pipelines = try pipelines(material: plan.material, signed: sheet.sign != nil && !held)
         timings.pipelines = resources.buildTime - before
 
         let start = clock.now
@@ -92,7 +94,7 @@ final class StonePainter {
         guard buffer.status == .completed else { throw Self.failure(buffer.error) }
         timings.gpu = .seconds(buffer.gpuEndTime - buffer.gpuStartTime)
         // Only a drawn texture is kept: a refused one holds nothing.
-        if let key = plan.sign, sheet.sign != nil, let sign { resources.keep(sign, for: key) }
+        if let key = plan.sign, !held, sheet.sign != nil, let sign { resources.keep(sign, for: key) }
         let image = try Self.image(from: picture)
         timings.drawing = clock.now - start
         timings.cpu = timings.drawing - waited

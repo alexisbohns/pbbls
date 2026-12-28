@@ -50,6 +50,8 @@ final class FakeStonePainter: StonePainting, @unchecked Sendable {
         var painted: [StoneJob] = []
         /// Materials prepared and stones painted, in the order they were asked.
         var log: [String] = []
+        /// What was said to come next, by size, at each paint.
+        var expected: [[Int]] = []
         var opens = 0
         var closes = 0
         var running = 0
@@ -75,6 +77,7 @@ final class FakeStonePainter: StonePainting, @unchecked Sendable {
     var painted: [StoneJob] { state.withLockUnchecked { $0.painted } }
     var paintedDisplayed: [Int] { painted.map(\.inputs.displayed) }
     var log: [String] { state.withLockUnchecked { $0.log } }
+    var expected: [[Int]] { state.withLockUnchecked { $0.expected } }
     var opens: Int { state.withLockUnchecked { $0.opens } }
     var closes: Int { state.withLockUnchecked { $0.closes } }
     var mostAtOnce: Int { state.withLockUnchecked { $0.mostAtOnce } }
@@ -171,6 +174,10 @@ final class FakeStonePainter: StonePainting, @unchecked Sendable {
             state.prepareGate.append(continuation)
             return true
         }
+    }
+
+    func expect(_ jobs: [StoneJob]) {
+        state.withLockUnchecked { $0.expected.append(jobs.map(\.inputs.displayed)) }
     }
 
     func paint(_ job: StoneJob) async throws -> CGImage {
