@@ -98,6 +98,9 @@ private val STEPS =
         Step(dx, dy, 0.9 * hypot(dx, dy), order)
     }.sortedWith(compareBy<Step> { it.off }.thenBy { it.order })
 
+/** Two points read from their nearest cells: their distances to the rim differ by this much more than they are apart. */
+private const val CELL_SLACK = 0.02
+
 /** [margin] and [max] are given apart from [options]: the floor lowers one and sets the other. */
 private fun place(
     field: StoneField,
@@ -107,9 +110,14 @@ private fun place(
     options: PlacementOptions,
 ): Placement {
     val distance = field.distance
-    val samples = samplesOf(sign, 4)
-    val xs = DoubleArray(samples.size) { (samples[it].x - sign.mx) / sign.half }
-    val ys = DoubleArray(samples.size) { -(samples[it].y - sign.my) / sign.half }
+    // The furthest from the drawing's middle first: they are the ones a rim refuses, and the rest often need no look.
+    val samples =
+        samplesOf(sign, 4)
+            .map { Pt((it.x - sign.mx) / sign.half, -(it.y - sign.my) / sign.half) }
+            .sortedByDescending { hypot(it.x, it.y) }
+    val xs = DoubleArray(samples.size) { samples[it].x }
+    val ys = DoubleArray(samples.size) { samples[it].y }
+    val reaches = DoubleArray(samples.size) { hypot(xs[it], ys[it]) }
     val centre = options.centre ?: field.centre
     // 0 is no limit, as in the engine.
     val radius = options.radius?.takeIf { it != 0.0 }
@@ -121,8 +129,11 @@ private fun place(
         cy: Double,
         scale: Double,
     ): Boolean {
+        // A point is at most its reach nearer the rim than the middle is: under this reach, every point keeps the margin.
+        val safe = field.at(cx, cy) - margin - CELL_SLACK
         for (k in -1 until xs.size) {
             val i = if (k < 0) suspect else k
+            if (k >= 0 && radius == null && reaches[i] * scale <= safe) return true
             val x = cx + xs[i] * scale
             val y = cy + ys[i] * scale
             if (distance[cellOf(y) * FIELD_SIDE + cellOf(x)] < margin ||

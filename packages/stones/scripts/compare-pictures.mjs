@@ -7,12 +7,13 @@
  * port's. Every one must have its picture of the same name in the port's folder,
  * and no other may be there; `--except` names the drawings a port does not draw.
  * `--count` fails a run that compared any other number of pictures, so that two
- * folders short of the same ones do not pass. `sheet.png` is left out. Each picture is held to the limits on its own: colour
+ * folders short of the same ones do not pass. `sheet.png` is left out, and a picture
+ * whose name does not start with a number is measured, not judged. Each picture is held to the limits on its own: colour
  * over the pixels the web draws fully opaque, alpha over all of them. Prints the
  * five worst, then PASS or FAIL, and exits with 0 or 1.
  */
 import { readdirSync, readFileSync } from "node:fs"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { inflateSync } from "node:zlib"
 
 const COLOUR = { mean: 0.3, p99: 3 }
@@ -87,23 +88,26 @@ for (let i = 0; i < given.length; i++) {
   } else folders.push(given[i])
 }
 if (folders.length !== 2) throw new Error("name the web's folder, then the port's")
-const [web, port] = folders
+// npm runs a script from its package, not from where it was typed.
+const [web, port] = folders.map((folder) => resolve(process.env.INIT_CWD ?? ".", folder))
 
 const names = (folder) => readdirSync(folder).filter((name) => name.endsWith(".png") && name !== "sheet.png")
 /** `<row>-<material>-<drawing>-<size>.png`: a material has dashes, a drawing has none. */
 const drawingOf = (name) => name.split("-").at(-2)
+const isJudged = (name) => /^\d/.test(name)
 const theirs = new Set(names(web))
 const ours = new Set(names(port))
 const problems = []
-for (const name of theirs) if (!ours.has(name) && !except.has(drawingOf(name))) problems.push(`${name}: missing from the port's`)
-for (const name of ours) if (!theirs.has(name)) problems.push(`${name}: not among the web's`)
+for (const name of theirs) if (isJudged(name) && !ours.has(name) && !except.has(drawingOf(name))) problems.push(`${name}: missing from the port's`)
+for (const name of ours) if (isJudged(name) && !theirs.has(name)) problems.push(`${name}: not among the web's`)
 
 const found = []
+const measured = []
 for (const name of [...ours].filter((name) => theirs.has(name)).sort()) {
   const a = decode(join(web, name))
   const b = decode(join(port, name))
   if (a.width !== b.width || a.height !== b.height) {
-    problems.push(`${name}: ${b.width}×${b.height}, the web's is ${a.width}×${a.height}`)
+    if (isJudged(name)) problems.push(`${name}: ${b.width}×${b.height}, the web's is ${a.width}×${a.height}`)
     continue
   }
   const colours = new Array(256).fill(0)
@@ -117,7 +121,8 @@ for (const name of [...ours].filter((name) => theirs.has(name)).sort()) {
   const alpha = summary(alphas)
   const over = (value, limits) => Math.max(value.mean / limits.mean, value.p99 / limits.p99)
   // How much of its limit the picture takes: past 1, it fails.
-  found.push({ name, colour, alpha, score: Math.max(over(colour, COLOUR), over(alpha, ALPHA)) })
+  const list = isJudged(name) ? found : measured
+  list.push({ name, colour, alpha, score: Math.max(over(colour, COLOUR), over(alpha, ALPHA)) })
 }
 if (!found.length) problems.push("no picture to compare")
 if (expected !== undefined && found.length !== expected) problems.push(`${found.length} pictures compared, not ${expected}`)
@@ -128,6 +133,7 @@ const failed = found.filter(({ score }) => score > 1)
 console.log("worst five:")
 for (const picture of [...found].sort((a, b) => b.score - a.score).slice(0, 5)) console.log(`  ${line(picture)}`)
 for (const picture of failed) console.log(`past the limits: ${line(picture)}`)
+for (const picture of measured) console.log(`not judged: ${line(picture)}`)
 for (const problem of problems) console.log(problem)
 const passed = !problems.length && !failed.length
 console.log(`${found.length} pictures compared, ${failed.length} past the limits, ${problems.length} other problems: ${passed ? "PASS" : "FAIL"}`)

@@ -132,6 +132,20 @@ export const GOLDEN_INPUTS: readonly GoldenInput[] = ROWS.map(([positiveness, in
   night: i % 4 === 1,
 }))
 
+/**
+ * A malachite two of whose samples of the drawing are equally far, so that the last bit of a sine decides between them
+ * and engines differ. No golden number, only a picture to look at beside a port's.
+ */
+export const TIED: GoldenInput = {
+  positiveness: 1,
+  intensity: 2,
+  families: ["anger"],
+  sign: "dotted",
+  pebbleId: "bed1a458-3207-4574-874b-1a72658e88e7",
+  displayed: 240,
+  night: false,
+}
+
 const round = (value: number) => Math.round(value * 1e7) / 1e7
 const roundAll = (values: readonly number[]) => values.map(round)
 

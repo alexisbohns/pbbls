@@ -225,6 +225,8 @@ Reference: `renderer.ts`, `uniforms.ts`, `gl.ts`, `bake-window.ts`. Not ported: 
 | Slowest layout | ≤ 150 ms | not measured |
 | Longest frame of a list scrolled while stones are drawn | ≤ 34 ms | not measured natively |
 
+**On the Pixel 8, 2026-12-28:** worst picture 0.279, p99 2; 66 of 66 numbers; memory 56 MB; first stone 1.4 s, then 0.11 s from kept programs, all accepted; longest frame 27 ms while building. Missed: slowest layout, 238 ms on the made-up `endless` malachite and 164 on `rain`; a normal sign stays under 25. A draw takes 21 to 71 ms at 56 dp and 179 to 514 at 240, malachite 115 and 632.
+
 - [ ] If only the last one fails: the queue takes `hold(scrolling: Boolean)` in Task 9, called by the Path and the lists, as the web does. If another fails, stop and report.
 - [ ] Look at one malachite whose sample points tie (they already differ between JavaScript engines) beside the web's: if the eye sees no difference, leave it.
 - [ ] Look at every matter at 56 dp beside its 240 dp self, on the dark theme.
@@ -277,6 +279,7 @@ interface StonePicturing {
 Behaviour of `stone-pictures.ts`, without its browser half (tabs, silent storage, blobs).
 
 - [ ] Tests on virtual time: memory, then disk, then studio; nearest first, chosen when the studio is ready; one at a time; a job nobody collects any more is not drawn; same `face` at another size answers `Ready(exact = false)`; memory held to 20 MB; the studio closes after 20 s of rest and on pause; three losses in a row give up, and coming back to the app tries again; one stone that fails does not stop the others.
+- [ ] Closing the studio gives back only 13 MB of its 56: the driver keeps the rest until the process ends. Close it all the same, and also on `onTrimMemory`; do not count on it. No `hold(scrolling)`: scrolling stayed at 27 ms.
 - [ ] `forget()` during a draw: the picture is neither shown nor written (Review Focus 2).
 - [ ] `StoneBuildMarks`: a mark on disk before a matter's first build, removed after. Two marks left for a matter on this driver and engine: `Failed` at once, logged (Review Focus 1). Both counts have a test.
 - [ ] `RootViewModel` calls `forget()` and the store's `clearAll()` beside `wrapCache.clearAll()` on a signed-out state; extend its test. `MainActivity` pauses on stop.

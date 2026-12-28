@@ -534,6 +534,9 @@ Do not bring it back for a single asset.
   the machine, and a form that records for real and uploads nowhere. The **Object Lab**
   (`ObjectLabActivity`) draws every moment object over the reference
   fixtures, at both sizes, on paper and at night, at font scale 1 and 2.
+  The **Stone Lab** (`StoneLabActivity`) draws and times the new stones; its
+  header gives the `adb` commands. `-PlabApp` builds the debug app under its own
+  id, without the app's links: use it on a phone that holds the real app.
 
 ## Behavior that mirrors iOS on purpose
 

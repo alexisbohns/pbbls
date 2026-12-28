@@ -27,6 +27,7 @@
     "golden": "tsx scripts/write-golden.ts",
     "golden:jsc": "tsx scripts/check-golden-jsc.ts",
     "golden:pictures": "tsx scripts/render-golden.ts",
+    "compare:pictures": "node scripts/compare-pictures.mjs",
     "android:numbers": "tsx scripts/write-android-numbers.ts",
     "check": "tsx scripts/outputs.ts --check"
   },

@@ -2,10 +2,13 @@ package app.pbbls.android.core.common.stones
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlin.math.abs
 
 /**
  * The reference stones every port is checked against: what goes in, and the numbers `packages/stones` finds.
  * The files are the package's own (`packages/stones/golden/`), never a copy. `npm run golden` writes them.
+ *
+ * In the debug source set, because both the unit tests and the stone lab hold the engine to them.
  */
 object GoldenStones {
     private val json = Json { ignoreUnknownKeys = true }
@@ -39,8 +42,13 @@ object GoldenStones {
         val sign: String?,
         val pebbleId: String,
         val displayed: Int,
+        /** Only the picture reads it. */
+        val night: Boolean = false,
     ) {
-        fun toStoneInputs(): StoneInputs =
+        fun toStoneInputs(
+            displayed: Int = this.displayed,
+            pebbleId: String = this.pebbleId,
+        ): StoneInputs =
             StoneInputs(
                 positiveness = positiveness,
                 intensity = intensity,
@@ -131,5 +139,43 @@ object GoldenStones {
                 listOf(SignStroke("M0 0L100.${"0".repeat(199999 - 31)} 0L100 100L0 100L50 160", PEN)),
         )
 
-    private fun read(name: String): String = requireNotNull(javaClass.classLoader?.getResource(name)) { name }.readText()
+    /** What is wrong with a stone, one line per number. Empty when it is the engine's. */
+    fun differences(
+        path: String,
+        expected: Expected,
+        found: StoneUniforms,
+        layout: StoneLayout,
+    ): List<String> =
+        differences("$path/uSeed", expected.uSeed, found.uSeed) +
+            differences("$path/uSize", expected.uSize.toDouble(), found.uSize.toDouble()) +
+            differences("$path/uPol", expected.uPol.toDouble(), found.uPol.toDouble()) +
+            differences("$path/uEmo", expected.uEmo.toDouble(), found.uEmo.toDouble()) +
+            differences("$path/uWeight", expected.uWeight, found.uWeight.toList()) +
+            differences("$path/uHalf", expected.uHalf, found.uHalf.toList()) +
+            differences("$path/uGw", expected.uGw, found.uGw) +
+            differences("$path/uGs", expected.uGs, found.uGs) +
+            differences("$path/uGbox", expected.uGbox, found.uGbox.toList()) +
+            differences("$path/planes", expected.planes, layout.planes.map { it.toList() }) +
+            differences("$path/data", expected.data, layout.data.map { it.toList() })
+
+    /** Every number apart by more than the tolerance, and everything missing or too much, with its path. */
+    fun differences(
+        path: String,
+        expected: Any?,
+        found: Any?,
+    ): List<String> =
+        when {
+            expected is Double && found is Double ->
+                // Written this way round, so that a NaN is a difference.
+                if (abs(expected - found) <= tolerance) emptyList() else listOf("$path: $expected became $found")
+            expected is List<*> && found is List<*> ->
+                (0 until maxOf(expected.size, found.size)).flatMap {
+                    differences("$path/$it", expected.getOrNull(it), found.getOrNull(it))
+                }
+            else -> listOf("$path: $expected became $found")
+        }
+
+    /** A test resource on the JVM, an asset in the debug app, whose own loader sees the assets' folder. */
+    private fun read(name: String): String =
+        requireNotNull(javaClass.classLoader?.run { getResource(name) ?: getResource("assets/$name") }) { name }.readText()
 }
