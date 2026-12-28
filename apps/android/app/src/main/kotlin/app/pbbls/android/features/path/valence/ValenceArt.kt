@@ -64,9 +64,9 @@ internal class ValenceArtwork(
  *
  * - **Stroked** paths are centerlines carrying the width the PDF drew them
  *   with, inked through [WobbleRenderer.glyphInk] — the leaky-outline pass a
- *   carved glyph goes through. Their own widths rather than the uniform
- *   `PebbleStroke.OUTLINE_WIDTH` a real pebble uses: the box is ~190 units and
- *   the detail is fine, so the pebble weight merges it.
+ *   carved glyph goes through. Their own widths rather than one uniform
+ *   weight: the box is ~190 units and the detail is fine, so a heavier line
+ *   merges it.
  * - **Filled** paths (one per artwork: the fossil's spiral) go through
  *   [WobbleRenderer.backdropArt], which displaces a region's contours instead
  *   of inking a line. Tracing a filled spiral as a centerline fills it in

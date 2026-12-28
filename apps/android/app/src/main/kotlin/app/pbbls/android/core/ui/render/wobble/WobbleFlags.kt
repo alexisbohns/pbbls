@@ -17,11 +17,9 @@ import app.pbbls.android.BuildConfig
  * constant, so R8 strips the dormant branch.
  *
  * Deleting the experiment means removing this folder and reverting the
- * flag-gated call sites ([app.pbbls.android.core.ui.render
- * .PebbleStaticRender], [app.pbbls.android.core.ui.render
- * .PebbleOutlineBackdrop], [app.pbbls.android.core.ui.render
- * .GlyphImage]) plus the `WOBBLE_ENABLED` plumbing in `build.gradle.kts` /
- * `android-release.yml`.
+ * flag-gated call sites ([app.pbbls.android.core.ui.render.GlyphImage] and
+ * the valence fan's stones) plus the `WOBBLE_ENABLED` plumbing in
+ * `build.gradle.kts` / `android-release.yml`.
  */
 internal object WobbleFlags {
     val isEnabled: Boolean = BuildConfig.WOBBLE_ENABLED

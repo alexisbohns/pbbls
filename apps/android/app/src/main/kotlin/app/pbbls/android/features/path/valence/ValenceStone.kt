@@ -191,7 +191,7 @@ internal fun readRawText(
 /**
  * Aspect-fits [viewBox] into a [boxWidth] × [boxHeight] rectangle centred in a
  * [containerWidth] × [containerHeight] one — the same fit + centring
- * `SvgCanvas` and `PebbleOutlineBackdrop` apply on the canvas. Defaults make
+ * `SvgCanvas` applies on the canvas. Defaults make
  * the box the container, which is the plain fit.
  */
 private fun fitTransform(

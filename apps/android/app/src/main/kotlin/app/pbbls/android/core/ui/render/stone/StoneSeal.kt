@@ -172,7 +172,7 @@ fun rememberSealPrint(
 }
 
 /**
- * Where a seal's glyph sits. [STONE] is the lit stone's own slot (the carving's zone, at the seal's stroke weights);
+ * Where a seal's glyph sits. [STONE] is the slot of the seal's own engine canvas ([StoneGeometry.glyphZone], at the seal's stroke weights);
  * [OUTLINE_BOX] is iOS's ink stamp's: the strokes merged, 56 % of the outline box's shorter side, centred in it, stroked
  * at exactly the carve of [SealInkWeights]. Use it with those weights.
  */

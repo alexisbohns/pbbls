@@ -2,16 +2,7 @@ package app.pbbls.android.core.ui.render.wobble
 
 import androidx.compose.ui.graphics.vector.PathNode
 import androidx.compose.ui.graphics.vector.PathParser
-import app.pbbls.android.core.ui.render.PebbleStroke
 import app.pbbls.android.core.ui.render.PebbleSvgModel
-
-/**
- * Per-layer wobbled artwork for a composed pebble SVG, index-aligned with
- * [PebbleSvgModel.layers].
- */
-internal class WobblePebbleArt(
-    val layers: List<WobbleArt>,
-)
 
 /**
  * Wobbled backdrop silhouette, in its asset's viewBox space. [contours] are
@@ -43,50 +34,10 @@ internal object WobbleRenderer {
     /** One noise field for the whole app: the static look is seed 3 (§1). */
     private val noise = SVGTurbulence(WobbleParams.SEED)
 
-    // Pebble keys are `StoneComposer.cacheKey`s (size, polarity, glyph id);
-    // glyph keys are content strings. Count-bounded LRU — the NSCache analog
+    // Glyph keys are content strings. Count-bounded LRU — the NSCache analog
     // minus the memory-pressure hook.
-    private val pebbleCache = LruCache<WobblePebbleArt>(maxSize = 128)
     private val glyphCache = LruCache<WobbleArt>(maxSize = 512)
     private val backdropCache = LruCache<WobbleBackdropArt>(maxSize = 16) // 9 assets exist
-
-    // ── Pebble render (layer:shape / layer:fossil / layer:glyph) ──
-
-    fun pebbleArt(
-        key: String,
-        model: PebbleSvgModel,
-    ): WobblePebbleArt {
-        pebbleCache.get(key)?.let { return it }
-        val canvasParams = WobbleParams.scaled(model.viewBox.width.toDouble(), model.viewBox.height.toDouble())
-        val layers =
-            model.layers.map { layer ->
-                val params: WobbleParams
-                val halfWidth: Double
-                if (layer.kind == PebbleSvgModel.Layer.Kind.GLYPH && layer.transform.a > 0.01f) {
-                    // Glyph paths live in the engine's 200-box slot space; the
-                    // layer transform scales them onto the canvas. Wobble in the
-                    // raw box with canonical params, and pre-divide the half-width
-                    // so the ink lands at the outline's weight after the
-                    // transform (#509 uniform-weight rule).
-                    params = WobbleParams.CANONICAL
-                    halfWidth = PebbleStroke.OUTLINE_WIDTH.toDouble() / layer.transform.a.toDouble() / 2
-                } else {
-                    // Shape and fossil are authored in canvas space. A glyph layer
-                    // with a degenerate transform (never emitted by the engine)
-                    // also degrades to this treatment rather than dividing by ~0.
-                    params = canvasParams
-                    halfWidth = PebbleStroke.OUTLINE_WIDTH.toDouble() / 2
-                }
-                val polylines =
-                    layer.paths.flatMap { spec ->
-                        WobblePathFlattener.flatten(parseNodes(spec.d), params.flattenStep, spec.transform)
-                    }
-                WobbleOutlineBuilder.art(polylines, halfWidth, params, noise)
-            }
-        val art = WobblePebbleArt(layers)
-        pebbleCache.put(key, art)
-        return art
-    }
 
     // ── Backdrop silhouettes (bundled res/raw assets) ──────────
 

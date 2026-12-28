@@ -11,23 +11,21 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Where each part of a lit stone sits — the web's `stone-geometry.ts`
+ * Where each part of a stone's flat drawing sits: the web's `stone-geometry.ts`
  * transcribed (#1122). Three spaces meet in one stone:
  *
  * - outline units: the backdrop silhouette's own viewBox (337 × 270 for
  *   small). The body, its clip and the rings are drawn in it.
  * - canvas units: the engine canvas (250 × 200 for small) fitted and centred
- *   into the outline box, through [canvasTransform]. The material constants
- *   lifted from the web mock (facets, specks, sheen, glint) are read verbatim
- *   inside it.
+ *   into the outline box, through [canvasTransform]. The glint and the seal's
+ *   hatch are read verbatim inside it.
  * - seed units: the engine canvas again, but placed with iOS's carving inset
- *   (`pebbleScale × 1.22`), through [carveTransform]. Veins, fossil and
- *   glyph live here.
+ *   (`pebbleScale × 1.22`), through [carveTransform]. A seal's glyph lives
+ *   here.
  *
  * Pixel constants are the mock's, measured on its phone stones; they convert
  * to outline units through [unitsPerPx]. Transforms are [Affine] values so
- * the math stays testable on the JVM; the painter converts them to a
- * `Matrix` at draw time.
+ * the math stays testable on the JVM.
  */
 internal object StoneGeometry {
     data class Box(
@@ -71,15 +69,6 @@ internal object StoneGeometry {
             (ValenceSizeGroup.LARGE to ValencePolarity.LOWLIGHT) to GlyphZone(26f, 75f, 160f),
         )
 
-    /** The sprite's blurs in canvas units, as the mock declared them. */
-    object Blur {
-        const val NEAR = 5f
-        const val FAR = 15f
-        const val AO = 7f
-        const val SOFT = 12f
-        const val GLOW = 4f
-    }
-
     /** The phone stones the pixel constants were measured on, the web's: what [unitsPerPx] converts by. Not a size to draw at. */
     val FIGURE_WIDTH_DP: Map<ValenceSizeGroup, Float> =
         mapOf(
@@ -97,9 +86,6 @@ internal object StoneGeometry {
     /** iOS `StoneLook.carvingScale`: the carving's inset relative to the engine's. */
     const val CARVE_SCALE = 1.22f
 
-    /** The glyph's carved line, whatever the stone's size. */
-    const val CARVE_STROKE_PX = 1.25f
-
     /** The engine canvas for a size (all three polarities share it). */
     val SEED_CANVAS: Map<ValenceSizeGroup, Box> =
         mapOf(
@@ -107,13 +93,6 @@ internal object StoneGeometry {
             ValenceSizeGroup.MEDIUM to Box(260f, 260f),
             ValenceSizeGroup.LARGE to Box(260f, 310f),
         )
-
-    /** The two blurred copies under the stone, pushed away from the light. */
-    val SHADOW_FAR_PX: Pair<Float, Float> = 3.86f to 6.95f
-    val SHADOW_NEAR_PX: Pair<Float, Float> = 0.93f to 2.01f
-
-    /** The glyph's lit lip, drawn under the ink and pushed down-right. */
-    val LIP_PX: Pair<Float, Float> = 0.32f to 0.54f
 
     val RING_COUNT: Map<ValenceSizeGroup, Int> =
         mapOf(
