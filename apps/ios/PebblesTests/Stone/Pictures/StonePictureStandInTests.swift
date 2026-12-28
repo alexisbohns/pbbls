@@ -133,6 +133,19 @@ struct StonePictureStandInTests {
         painter.releaseAllPaints()
     }
 
+    @Test("a stone that cannot be drawn keeps its stand-in on screen")
+    func keptWhenTheDrawingFails() async throws {
+        let painter = FakeStonePainter()
+        let pictures = pictures(painter)
+        try await draw(StoneSamples.job(displayed: 34), in: pictures)
+        painter.fail(StoneSamples.job().inputs.pebbleId, with: StoneEngineError.script("no"))
+        let screen = try StoneScreen(stone(pictures))
+        try await until { pictures.failedCount == 1 && pictures.isIdle }
+        // The body that follows the failure has run.
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(screen.pixel(inside).isNear(red))
+    }
+
     private func stone(_ pictures: StonePictures) -> some View {
         StonePictureView(
             inputs: StoneSamples.job(displayed: 56).inputs, size: CGSize(width: 56, height: 56), pictures: pictures)

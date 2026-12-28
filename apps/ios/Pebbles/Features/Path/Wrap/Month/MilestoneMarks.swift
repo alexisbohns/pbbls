@@ -21,12 +21,20 @@ struct MilestoneStone: View {
     /// The halo, the rings and the ripple, quieter than the Spine's.
     static let rings = 0.45
 
+    /// `scale`, taken down so that the stone's longest side is an even number of points,
+    /// as `TagCard`'s: its picture then falls on whole pixels. The row keeps `scale`'s room.
+    static func shownScale(_ scale: CGFloat, of stone: CGSize) -> CGFloat {
+        let side = max(stone.width, stone.height)
+        return (side * scale / 2).rounded(.down) * 2 / side
+    }
+
     var body: some View {
         let stone = SpineLayout.stoneSize(moment.pebble?.valence.sizeGroup ?? .medium)
+        let shown = Self.shownScale(scale, of: stone)
         IntroReader { stage in
             let stamped = stage(.stamp(row))
-            SpineStone(moment: moment, families: families, press: press, rings: Self.rings, shownScale: scale)
-                .scaleEffect(scale * IntroMotion.stampScale(stamped))
+            SpineStone(moment: moment, families: families, press: press, rings: Self.rings, shownScale: shown)
+                .scaleEffect(shown * IntroMotion.stampScale(stamped))
                 .opacity(IntroMotion.stampOpacity(stamped))
                 .frame(width: stone.width * scale, height: stone.height * scale)
                 // Struck while the milestones play: a skip, or a throw away, lands every stone at once.
