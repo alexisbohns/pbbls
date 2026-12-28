@@ -13,6 +13,8 @@ type VoiceRowProps = {
   moment: Moment
   /** On one line, over an on-screen keyboard. What is playing goes on. */
   small?: boolean
+  /** The page asks for the name itself: "Remove voice" comes with it, and nothing stands in its place. */
+  asksName?: boolean
   onRemoved?: () => void
 }
 
@@ -20,7 +22,7 @@ type VoiceRowProps = {
  * A moment's voice note on its owner's page (#1730): listen, seek, remove. The
  * link is signed when Play is pressed, never at load.
  */
-export function VoiceRow({ moment, small, onRemoved }: VoiceRowProps) {
+export function VoiceRow({ moment, small, asksName, onRemoved }: VoiceRowProps) {
   const t = useTranslations("voice")
   const { signVoice, removeVoice } = useMoments()
   const { voice } = moment
@@ -54,7 +56,7 @@ export function VoiceRow({ moment, small, onRemoved }: VoiceRowProps) {
         recordedAt={small ? moment.happened_at : undefined}
       />
       {!small && isShared && <p className="text-xs text-muted-foreground">{t("onlyYou")}</p>}
-      {!small && <VoiceRemove needsName={voiceIsAllItHolds(moment)} onOpen={interrupt} onRemove={remove} />}
+      {!small && <VoiceRemove needsName={voiceIsAllItHolds(moment)} asksName={asksName} onOpen={interrupt} onRemove={remove} />}
     </section>
   )
 }

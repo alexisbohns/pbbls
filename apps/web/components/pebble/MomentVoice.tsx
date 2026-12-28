@@ -11,12 +11,13 @@ import type { Moment } from "@/lib/types"
 /** The opened moment's voice: to listen to, or to add when there is none and the browser can record. */
 export function MomentVoice({ moment }: { moment: Moment }) {
   const canRecord = useCanRecordVoice()
-  const capture = useVoiceOnMoment(moment.id)
+  const capture = useVoiceOnMoment(moment)
+  const canAdd = canRecord && !capture.kept
   const place = useRef<HTMLDivElement>(null)
 
   return (
     <>
-      {(moment.voice || canRecord) && (
+      {(moment.voice || canAdd) && (
         <div ref={place} className="mt-6">
           {/* Keyed by the recording: its player never carries over to another. */}
           {moment.voice ? <VoiceRow key={moment.voice.id} moment={moment} /> : <AddVoiceButton onPress={capture.open} />}

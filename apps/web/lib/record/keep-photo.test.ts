@@ -126,6 +126,14 @@ describe("saveOnce, with a voice", () => {
     expect(d.saveMoment.mock.calls[1][0]).toMatchObject({ id: MOMENT, remove_voice: true })
   })
 
+  it("saves onto the moment an earlier save made, and creates no other", async () => {
+    const d = deps()
+    await expect(saveOnce(d, { name: "Swim", happened_at: WHEN, remove_voice: true }, MOMENT)).resolves.toBe(MOMENT)
+    expect(d.saveMoment.mock.calls).toStrictEqual([
+      [{ id: MOMENT, name: "Swim", description: "", happened_at: WHEN, snaps: [], remove_voice: true }],
+    ])
+  })
+
   it("rethrows a voice that is on no moment", async () => {
     const duplicate = taken()
     const d = deps({ saveMoment: vi.fn(async () => Promise.reject(duplicate)) })

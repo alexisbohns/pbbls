@@ -58,7 +58,8 @@ import {
   deleteMomentPaths,
   momentFromViewRow,
 } from "@/lib/data/moment-row"
-import { deleteMomentVoicePaths } from "@/lib/data/voice-row"
+import { deleteMomentVoicePaths, rowHoldsOnlyVoice } from "@/lib/data/voice-row"
+import type { VoiceHolder } from "@/lib/voice/lost-save"
 import { VOICE_FILE_TYPE } from "@/lib/voice/repackage"
 import {
   momentAudienceParams,
@@ -77,6 +78,7 @@ const SNAP_URL_TTL_SECONDS = 3600
 const SHARED_PHOTO_URL_TTL_SECONDS = 300
 const VOICE_BUCKET = "pebbles-voice"
 const VOICE_URL_TTL_SECONDS = 3600
+const VOICE_SAVE_TIMEOUT_MS = 10000
 const SHARED_MOMENTS_PAGE = 30
 
 export class SupabaseProvider implements DataProvider {
@@ -536,10 +538,14 @@ export class SupabaseProvider implements DataProvider {
   // Voice notes (#1727). Signed one at a time, when someone presses Play.
   // ---------------------------------------------------------------------------
 
+  /** The server takes this path only, in lowercase. */
+  private voicePath(voiceId: string): string {
+    return `${this.userId}/${voiceId}/voice.m4a`.toLowerCase()
+  }
+
   async uploadVoice(blob: Blob, voiceId: string): Promise<{ id: string; storage_path: string }> {
     const id = voiceId.toLowerCase()
-    // The server takes this path only, in lowercase.
-    const storagePath = `${this.userId}/${id}/voice.m4a`.toLowerCase()
+    const storagePath = this.voicePath(id)
     // The bucket refuses the type with its codec. The client sends the blob's own type, not the option's.
     const file = new Blob([blob], { type: VOICE_FILE_TYPE })
     const { error } = await this.supabase.storage
@@ -551,13 +557,33 @@ export class SupabaseProvider implements DataProvider {
   }
 
   async findMomentByVoice(voiceId: string): Promise<string | null> {
-    const { data, error } = await this.supabase
-      .from("voice_notes")
-      .select("moment_id")
-      .eq("id", voiceId.toLowerCase())
-      .maybeSingle()
+    const { data, error } = await withTimeout(
+      this.supabase.from("voice_notes").select("moment_id").eq("id", voiceId.toLowerCase()).maybeSingle(),
+      10000,
+      "find a voice's moment",
+    )
     if (error) throw new Error(`voice_notes read failed: ${error.message}`)
     return (data as { moment_id: string } | null)?.moment_id ?? null
+  }
+
+  async findVoiceHolder(voiceId: string): Promise<VoiceHolder | null> {
+    const momentId = await this.findMomentByVoice(voiceId)
+    if (!momentId) return null
+    const { data, error } = await withTimeout(
+      this.supabase
+        .from("v_moments_full")
+        .select("name, description, snaps, pebble, voice, souls")
+        .eq("id", momentId)
+        .eq("user_id", this.userId)
+        .maybeSingle(),
+      10000,
+      "read a voice's moment",
+    )
+    if (error) throw new Error(`v_moments_full read failed: ${error.message}`)
+    const row = data as Record<string, unknown> | null
+    // Replaced between the two reads.
+    if (!row || (row.voice as { id?: unknown } | null)?.id !== voiceId.toLowerCase()) return null
+    return { momentId, onlyVoice: rowHoldsOnlyVoice(row) }
   }
 
   async signVoice(storagePath: string): Promise<string> {
@@ -578,8 +604,16 @@ export class SupabaseProvider implements DataProvider {
     if (moment.voice) await this.removeVoiceFiles([moment.voice.storage_path])
   }
 
+  async removeVoiceFile(voiceId: string): Promise<void> {
+    try {
+      await this.removeVoiceFiles([this.voicePath(voiceId)])
+    } catch (err) {
+      console.warn("[moments] voice file cleanup failed (orphan sweep is the backstop)", err)
+    }
+  }
+
   /** Only once no row names them: the bucket silently keeps a file a row still does. */
-  async removeVoiceFiles(paths: string[]): Promise<void> {
+  private async removeVoiceFiles(paths: string[]): Promise<void> {
     if (paths.length === 0) return
     const { error } = await this.supabase.storage.from(VOICE_BUCKET).remove(paths)
     if (error) console.warn("[moments] voice file cleanup failed (orphan sweep is the backstop)", error)
@@ -706,13 +740,30 @@ export class SupabaseProvider implements DataProvider {
   // ---------------------------------------------------------------------------
 
   async saveMoment(payload: SaveMomentPayload, { reload = true }: SaveMomentOptions = {}): Promise<string> {
-    const { data, error } = await this.supabase.rpc("save_moment", { payload })
+    const withVoice = payload.voice !== undefined || payload.remove_voice !== undefined
+    const { data, error } = await (withVoice ? this.sendVoiceSave(payload) : this.supabase.rpc("save_moment", { payload }))
     if (error || typeof data !== "string") {
       console.error("[moments] save_moment failed", error ?? data)
       throw new MomentWriteError("save_moment", error)
     }
-    if (reload) await this.reloadAfter("save_moment")
+    if (reload) await this.reloadAfter("save_moment", withVoice ? VOICE_SAVE_TIMEOUT_MS : undefined)
     return data
+  }
+
+  /**
+   * A save that changes a voice can be sent again without a second moment, so it
+   * is not waited for without end. Past the limit its answer is lost, as when
+   * the network drops: it may have landed.
+   */
+  private async sendVoiceSave(payload: SaveMomentPayload) {
+    const cut = new AbortController()
+    const call = this.supabase.rpc("save_moment", { payload }).abortSignal(cut.signal)
+    try {
+      return await withTimeout(call, VOICE_SAVE_TIMEOUT_MS, "save_moment")
+    } catch (err) {
+      cut.abort()
+      return { data: null, error: { message: err instanceof Error ? err.message : "answer lost" } }
+    }
   }
 
   async reload(): Promise<void> {
@@ -858,9 +909,10 @@ export class SupabaseProvider implements DataProvider {
    * store stays stale; it never turns the write into an error, because the
    * caller would retry it (and a `save_moment` create is not idempotent).
    */
-  private async reloadAfter(fn: string): Promise<void> {
+  private async reloadAfter(fn: string, limitMs?: number): Promise<void> {
     try {
-      await this.loadFromSupabase()
+      const load = this.loadFromSupabase()
+      await (limitMs === undefined ? load : withTimeout(load, limitMs, `reload after ${fn}`))
     } catch (err) {
       console.warn(`[moments] reload after ${fn} failed`, err)
     }

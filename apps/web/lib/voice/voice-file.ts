@@ -7,8 +7,8 @@ const VOICE_UPLOAD_TIMEOUT_MS = 60_000
 export type VoiceFileDeps = {
   /** A file that is already there counts as uploaded. */
   uploadVoice(blob: Blob, voiceId: string): Promise<{ id: string; storage_path: string }>
-  /** Best-effort. The bucket keeps a file that a voice note uses. */
-  removeVoiceFiles(storagePaths: string[]): Promise<void>
+  /** Best-effort: never throws. The bucket keeps a file that a voice note uses. */
+  removeVoiceFile(voiceId: string): Promise<void>
 }
 
 export type RecordedVoice = { blob: Blob; durationMs: number; voiceId: string; startedAt: string }
@@ -20,15 +20,21 @@ export type RecordedVoice = { blob: Blob; durationMs: number; voiceId: string; s
 export function createVoiceFile(voice: RecordedVoice, deps: () => VoiceFileDeps) {
   let note: VoiceNote | null = null
   let landing: Promise<VoiceNote> | null = null
+  /** Its file may be there from the first try on, whatever the answer. */
+  let tried = false
   let letGo = false
 
-  const remove = (landed: VoiceNote) => void deps().removeVoiceFiles([landed.storage_path])
+  const remove = () => void deps().removeVoiceFile(voice.voiceId)
 
   const send = async (): Promise<VoiceNote> => {
-    const { id, storage_path } = await deps().uploadVoice(voice.blob, voice.voiceId)
-    note = { id, storage_path, duration_ms: voice.durationMs }
-    if (letGo) remove(note)
-    return note
+    tried = true
+    try {
+      const { id, storage_path } = await deps().uploadVoice(voice.blob, voice.voiceId)
+      note = { id, storage_path, duration_ms: voice.durationMs }
+      return note
+    } finally {
+      if (letGo) remove()
+    }
   }
 
   return {
@@ -51,7 +57,7 @@ export function createVoiceFile(voice: RecordedVoice, deps: () => VoiceFileDeps)
     /** Not wanted any more: its file goes, even one that lands later. */
     discard: () => {
       letGo = true
-      if (note) remove(note)
+      if (tried) remove()
     },
   }
 }

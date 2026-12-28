@@ -9,6 +9,7 @@ import { canCarryPhoto } from "@/lib/data/moment-sharing"
 import { clearCompleteDraft } from "@/lib/record/complete-draft-store"
 import { pendingShares } from "@/lib/record/pending-share"
 import { showToOne, type ShowOutcome } from "@/lib/sharing/show-to-one"
+import type { VoiceHolder } from "@/lib/voice/lost-save"
 import type { Connection, Moment, MomentSharing, PebbleSnap } from "@/lib/types"
 import { karmaDelta } from "@/lib/data/moment-karma"
 
@@ -167,10 +168,15 @@ export function useMoments() {
     return provider.findMomentByVoice(voiceId)
   }
 
-  /** Best-effort; never throws (see `DataProvider.removeVoiceFiles`). */
-  const removeVoiceFiles = async (storagePaths: string[]): Promise<void> => {
+  const findVoiceHolder = async (voiceId: string): Promise<VoiceHolder | null> => {
+    if (!provider) throw new Error("Not authenticated")
+    return provider.findVoiceHolder(voiceId)
+  }
+
+  /** Best-effort; never throws (see `DataProvider.removeVoiceFile`). */
+  const removeVoiceFile = async (voiceId: string): Promise<void> => {
     if (!provider) return
-    await provider.removeVoiceFiles(storagePaths)
+    await provider.removeVoiceFile(voiceId)
   }
 
   /** A URL to play the recording from; ask on Play, not at load. */
@@ -203,7 +209,8 @@ export function useMoments() {
     removeSnapFiles,
     uploadVoice,
     findMomentByVoice,
-    removeVoiceFiles,
+    findVoiceHolder,
+    removeVoiceFile,
     signVoice,
     removeVoice,
   }

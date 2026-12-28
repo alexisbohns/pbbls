@@ -16,8 +16,10 @@ export type CaptureHandlers = {
   keep: (file: VoiceFile, to: string | null) => Promise<void>
   /** Closed with nothing kept. */
   onLeave: (to: string | null) => void
+  /** Not wanted: the voice goes, and all that a try to keep it may have left. */
+  discard: (file: VoiceFile) => void
   /** The voice could not be kept, and there is no page left to say so. */
-  onLost: () => void
+  onLost: (file: VoiceFile) => void
 }
 
 /**
@@ -43,7 +45,7 @@ export function createVoiceCapture(recorder: Recorder) {
 
   const leave = () => {
     const to = leaveTo
-    file?.discard()
+    if (file) page?.discard(file)
     file = null
     closing = false
     leaveTo = null
@@ -63,7 +65,7 @@ export function createVoiceCapture(recorder: Recorder) {
     } catch (err) {
       console.error("[voice] not kept", err)
       if (attached) enter("failed")
-      else page.onLost()
+      else page.onLost(file)
       return
     }
     file = null
@@ -79,6 +81,10 @@ export function createVoiceCapture(recorder: Recorder) {
       file = page.makeFile({ blob, durationMs, startedAt })
       if (closing) enter("question")
       else void keep()
+    } else if (closing && recording.status === "failed") {
+      // Something was said, and nothing came of it: that is said, not hidden.
+      closing = false
+      leaveTo = null
     } else if (closing && recording.status !== "recording") leave()
   }
 
@@ -101,14 +107,20 @@ export function createVoiceCapture(recorder: Recorder) {
       return () => {
         attached = false
         stopListening()
-        if (phase === "question" || phase === "failed") file?.discard()
+        if ((phase === "question" || phase === "failed") && file) page?.onLost(file)
       }
     },
-    /** The microphone's tap, the first one or another try. */
-    start: () => {
-      if (phase === "closed") enter("open")
+    /** The tap on the page's microphone. */
+    open: () => {
+      if (phase !== "closed") return
+      enter("open")
+      recorder.start()
+    },
+    /** The recorder's own button. A late press, on a recorder that is closing, opens nothing. */
+    again: () => {
       if (phase === "open") recorder.start()
     },
+    isOpen: () => phase !== "closed",
     /** Stops and keeps. */
     stop: () => recorder.stop(),
     /** ✕, Escape, Back, or a link to `to`. Answers whether the recorder is still there. */

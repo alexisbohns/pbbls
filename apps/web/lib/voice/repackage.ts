@@ -135,6 +135,10 @@ function read(bytes: Uint8Array): Recording {
       .flatMap((traf) => readFragment(view, moof, traf, defaults)),
   )
   if (samples.length === 0) throw new Error("no samples")
+  const sound = top.filter((box) => box.type === "mdat")
+  if (samples.some(({ at, size }) => !sound.some((mdat) => at >= mdat.body && at + size <= mdat.end))) {
+    throw new Error("a sample outside the sound")
+  }
 
   return {
     timescale: view.getUint32(mdhd.body + (version(view, mdhd) === 1 ? 20 : 12)),

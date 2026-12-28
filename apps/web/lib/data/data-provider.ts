@@ -25,6 +25,7 @@ import type {
   MomentSharing,
 } from "@/lib/types"
 import type { CompletePebblePayload, SaveMomentPayload } from "@/lib/data/moment-payloads"
+import type { VoiceHolder } from "@/lib/voice/lost-save"
 
 // ---------------------------------------------------------------------------
 // Store snapshot — the in-memory representation of all persisted data.
@@ -261,10 +262,15 @@ export interface DataProvider {
   /** The moment that holds this voice, or null. Throws when the read fails. */
   findMomentByVoice(voiceId: string): Promise<string | null>
   /**
-   * Removes recordings no moment took, best-effort: a failure is logged, never
-   * thrown. The bucket keeps a file a voice note uses, so nothing is read first.
+   * The moment that holds this voice now, read afresh, and whether it holds
+   * nothing else; null when none does. Throws when the read fails.
    */
-  removeVoiceFiles(storagePaths: string[]): Promise<void>
+  findVoiceHolder(voiceId: string): Promise<VoiceHolder | null>
+  /**
+   * Removes the recording sent under this id, best-effort: a failure is logged,
+   * never thrown. The bucket keeps a file a voice note uses, so nothing is read first.
+   */
+  removeVoiceFile(voiceId: string): Promise<void>
   /** A short-lived URL for the recording, asked for on Play rather than at load. */
   signVoice(storagePath: string): Promise<string>
   /**

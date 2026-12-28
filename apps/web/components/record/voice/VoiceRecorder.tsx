@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, type ReactNode } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
 import { Loader2 } from "lucide-react"
 import { Lock, Microphone, StopCircle } from "@pbbls/icons"
 import { useTranslations } from "next-intl"
@@ -19,19 +19,26 @@ import { cn } from "@/lib/utils"
 import { voiceTime } from "@/lib/voice/player"
 import { secondsLeft, VOICE_MAX_MS } from "@/lib/voice/recording"
 
-type VoiceRecorderProps = Omit<VoiceCaptureControls, "close">
+type VoiceRecorderProps = Omit<VoiceCaptureControls, "open" | "close" | "isOpen">
 
 /**
  * The recorder (#1910): one line that follows the voice, the time left, one
  * button. It takes the start page's whole screen, and a sheet everywhere else
  * (`VoiceSheet`). Its frame closes it, and this asks what becomes of the voice.
  */
-export function VoiceRecorder({ phase, recording, level, start, stop, keep, discard }: VoiceRecorderProps) {
+export function VoiceRecorder({ phase, recording, level, again, stop, keep, discard }: VoiceRecorderProps) {
   const t = useTranslations("voice.recorder")
   const tCommon = useTranslations("common")
   const tFlow = useTranslations("record.flow")
 
   const keepRef = useRef<HTMLButtonElement>(null)
+  const roundRef = useRef<HTMLButtonElement>(null)
+  const retryRef = useRef<HTMLButtonElement>(null)
+  // The round button and Retry take each other's place: the focus follows.
+  useEffect(() => {
+    if (phase === "failed") retryRef.current?.focus({ preventScroll: true })
+    if (phase === "keeping") roundRef.current?.focus({ preventScroll: true })
+  }, [phase])
 
   const { status } = recording
   const live = phase === "open" && status === "recording"
@@ -80,7 +87,7 @@ export function VoiceRecorder({ phase, recording, level, start, stop, keep, disc
             <Button variant="outline" onClick={discard} className="h-13 flex-1 rounded-full text-base font-semibold">
               {tFlow("discard")}
             </Button>
-            <Button onClick={keep} className="h-13 flex-1 rounded-full text-base font-semibold">
+            <Button ref={retryRef} onClick={keep} className="h-13 flex-1 rounded-full text-base font-semibold">
               {tCommon("retry")}
             </Button>
           </div>
@@ -88,9 +95,10 @@ export function VoiceRecorder({ phase, recording, level, start, stop, keep, disc
       ) : (
         // One element throughout, so that the focus never drops.
         <Button
+          ref={roundRef}
           aria-label={live ? t("stop") : busy ? t("keeping") : t("record")}
           aria-disabled={asking || busy || undefined}
-          onClick={live ? stop : start}
+          onClick={live ? stop : again}
           className="size-21 rounded-full aria-disabled:opacity-60"
         >
           {busy ? (
@@ -105,7 +113,13 @@ export function VoiceRecorder({ phase, recording, level, start, stop, keep, disc
 
       {/* Escape answers nothing: the voice is kept, or thrown away on purpose. */}
       <AlertDialog open={phase === "question"}>
-        <AlertDialogContent size="sm" initialFocus={keepRef} className="z-[70]">
+        <AlertDialogContent
+          size="sm"
+          initialFocus={keepRef}
+          // What had the focus before may have given its place.
+          finalFocus={() => roundRef.current ?? retryRef.current ?? true}
+          className="z-[70]"
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>{t("question")}</AlertDialogTitle>
           </AlertDialogHeader>

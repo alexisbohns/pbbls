@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { momentErrorKey } from "./moment-write-error"
+import { isRefusal, momentErrorKey, MomentWriteError } from "./moment-write-error"
 import { SupabaseProvider } from "./supabase-provider"
 import {
   IOS_ERR_MOMENT_EMPTY,
@@ -131,6 +131,62 @@ describe("a voice note", () => {
     await expect(none.provider.findMomentByVoice(VOICE_ID)).resolves.toBeNull()
     const down = providerAnswering(() => ({ status: 500, body: '{"message":"down"}' }))
     await expect(down.provider.findMomentByVoice(VOICE_ID)).rejects.toThrow("down")
+  })
+
+  it("tells what else its moment holds now, and nothing once it is on no moment", async () => {
+    const bare = { name: null, description: "", snaps: [], souls: [], pebble: null, voice: { id: VOICE_ID } }
+    const holder = async (row: unknown) =>
+      providerAnswering((url) => ({
+        status: 200,
+        body: JSON.stringify(url.includes("voice_notes") ? [{ moment_id: MOMENT }] : row ? [row] : []),
+      })).provider.findVoiceHolder(VOICE_ID)
+    await expect(holder(bare)).resolves.toEqual({ momentId: MOMENT, onlyVoice: true })
+    const more = [{ name: "A" }, { description: "b" }, { snaps: [{}] }, { souls: [{}] }, { pebble: {} }, { souls: undefined }]
+    for (const over of more) {
+      await expect(holder({ ...bare, ...over })).resolves.toEqual({ momentId: MOMENT, onlyVoice: false })
+    }
+    await expect(holder({ ...bare, voice: { id: "another" } })).resolves.toBeNull()
+    await expect(holder(null)).resolves.toBeNull()
+  })
+
+  it("loses the file sent under its id, and a failure to do so is not thrown", async () => {
+    const { provider, seen } = providerAnswering()
+    await provider.removeVoiceFile(VOICE_ID.toUpperCase())
+    expect(seen.filter(isRemove).map((s) => s.body)).toEqual([JSON.stringify({ prefixes: [`alice/${VOICE_ID}/voice.m4a`] })])
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    const down = providerAnswering(() => {
+      throw new Error("offline")
+    })
+    await expect(down.provider.removeVoiceFile(VOICE_ID)).resolves.toBeUndefined()
+  })
+
+  it("is not waited for without end: a save with no answer is a lost one, and a slow reload is let go", async () => {
+    vi.useFakeTimers()
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    const waiting = (slow: string) => {
+      const client = createClient("http://localhost:54321", "anon-key", {
+        auth: { persistSession: false, autoRefreshToken: false },
+        global: {
+          fetch: async (input: RequestInfo | URL) =>
+            String(input).includes(slow)
+              ? new Promise<Response>(() => {})
+              : new Response(JSON.stringify(MOMENT), { headers: { "Content-Type": "application/json" } }),
+        },
+      })
+      return new SupabaseProvider("alice", client)
+    }
+    const voice = { id: VOICE_ID, storage_path: PATH, duration_ms: 42000 }
+    const lost = waiting("/rpc/save_moment").saveMoment({ id: MOMENT, voice }).catch((err: unknown) => err)
+    await vi.advanceTimersByTimeAsync(10_000)
+    const err = await lost
+    expect(err).toBeInstanceOf(MomentWriteError)
+    expect(isRefusal(err)).toBe(false)
+
+    const saved = waiting("v_moments_full").saveMoment({ id: MOMENT, voice })
+    await vi.advanceTimersByTimeAsync(10_000)
+    await expect(saved).resolves.toBe(MOMENT)
+    vi.useRealTimers()
   })
 
   it("is removed row first, then file", async () => {

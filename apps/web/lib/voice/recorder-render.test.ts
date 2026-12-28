@@ -13,7 +13,7 @@ function render(locale: "en" | "fr", over: Partial<Recorder>): string {
     phase: "open",
     recording: { status: "asking" },
     level: () => 0,
-    start: vi.fn(),
+    again: vi.fn(),
     stop: vi.fn(),
     keep: vi.fn(),
     discard: vi.fn(),

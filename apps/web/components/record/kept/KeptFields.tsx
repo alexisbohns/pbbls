@@ -37,7 +37,7 @@ export function KeptFields({ moment, fields, locked, onVoiceRemoved, notice, chi
           <PhotoFrame {...frame} src={photo} alt={t("photoAlt")} />
         ) : (
           moment.voice && (
-            <VoiceRow key={moment.voice.id} moment={moment} small={frame.small} onRemoved={onVoiceRemoved} />
+            <VoiceRow key={moment.voice.id} moment={moment} asksName small={frame.small} onRemoved={onVoiceRemoved} />
           )
         )
       }
@@ -53,7 +53,7 @@ export function KeptFields({ moment, fields, locked, onVoiceRemoved, notice, chi
       notice={notice}
     >
       {/* The voice takes the photo's place, or its own under the words. */}
-      {photo && moment.voice && <VoiceRow key={moment.voice.id} moment={moment} onRemoved={onVoiceRemoved} />}
+      {photo && moment.voice && <VoiceRow key={moment.voice.id} moment={moment} asksName onRemoved={onVoiceRemoved} />}
       {children}
     </MomentFields>
   )

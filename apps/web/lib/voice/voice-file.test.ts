@@ -6,7 +6,7 @@ const PATH = "alice/v1/voice.m4a"
 const NOTE = { id: "v1", storage_path: PATH, duration_ms: 4905 }
 
 function setup(uploadVoice: VoiceFileDeps["uploadVoice"] = async (_, id) => ({ id, storage_path: PATH })) {
-  const deps = { uploadVoice: vi.fn(uploadVoice), removeVoiceFiles: vi.fn(async () => {}) }
+  const deps = { uploadVoice: vi.fn(uploadVoice), removeVoiceFile: vi.fn(async () => {}) }
   const file = createVoiceFile({ blob, durationMs: 4905, voiceId: "v1", startedAt: "2026-12-28T09:00:00.000Z" }, () => deps)
   return { deps, file }
 }
@@ -44,19 +44,26 @@ describe("a recording on its way", () => {
     const sent = setup()
     await sent.file.upload()
     sent.file.discard()
-    expect(sent.deps.removeVoiceFiles).toHaveBeenCalledWith([PATH])
+    expect(sent.deps.removeVoiceFile).toHaveBeenCalledWith("v1")
 
     let land = () => {}
     const late = setup((_, id) => new Promise((resolve) => (land = () => resolve({ id, storage_path: PATH }))))
     void late.file.upload()
     late.file.discard()
-    expect(late.deps.removeVoiceFiles).not.toHaveBeenCalled()
+    expect(late.deps.removeVoiceFile).toHaveBeenCalledTimes(1)
     land()
     await vi.advanceTimersByTimeAsync(0)
-    expect(late.deps.removeVoiceFiles).toHaveBeenCalledWith([PATH])
+    expect(late.deps.removeVoiceFile).toHaveBeenCalledTimes(2)
 
     const never = setup()
     never.file.discard()
-    expect(never.deps.removeVoiceFiles).not.toHaveBeenCalled()
+    expect(never.deps.removeVoiceFile).not.toHaveBeenCalled()
+  })
+
+  it("takes its file away even when the upload's answer was lost", async () => {
+    const { deps, file } = setup(async () => Promise.reject(new Error("offline")))
+    await expect(file.upload()).rejects.toThrow("offline")
+    file.discard()
+    expect(deps.removeVoiceFile).toHaveBeenCalledWith("v1")
   })
 })

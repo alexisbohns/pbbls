@@ -28,6 +28,7 @@ import { useCapturePhoto } from "@/lib/hooks/useCapturePhoto"
 import { useRecordFlowHistory } from "@/lib/hooks/useRecordFlowHistory"
 import { useRetiredComposerDraftCleanup } from "@/lib/hooks/useRetiredComposerDraftCleanup"
 import { useTellNotShared } from "@/lib/hooks/useTellNotShared"
+import { useLostSave } from "@/lib/hooks/useLostSave"
 import { useVoiceCapture } from "@/lib/hooks/useVoiceCapture"
 import { useCanRecordVoice } from "@/lib/hooks/useVoiceRecorder"
 import { useWarnBeforeUnload } from "@/lib/hooks/useWarnBeforeUnload"
@@ -111,6 +112,8 @@ function OneMomentFlow({ start, cameBack, onPickSeveral }: OneMomentFlowProps) {
   const router = useRouter()
 
   const { saveMoment, uploadSnap, findMomentBySnap, findMomentByVoice, removeSnapFiles } = useMoments()
+  /** The voices sent by a save whose answer was lost. */
+  const saves = useLostSave()
 
   const [state, dispatch] = useReducer(keepReducer, undefined, () => initialKeepState(new Date(), start))
   const [saving, setSaving] = useState(false)
@@ -120,8 +123,6 @@ function OneMomentFlow({ start, cameBack, onPickSeveral }: OneMomentFlowProps) {
   const [leaveTo, setLeaveTo] = useState<string | typeof BACK | null>(null)
   // Once an answer is lost, no later refusal proves what was written.
   const lostSaveRef = useRef(false)
-  /** A save was sent with a voice: it may be there, whatever the answer. */
-  const sentVoiceRef = useRef(false)
   // Two presses in the same tick come before the buttons lock: one runs.
   const [once] = useState(() => singleFlight((job: () => Promise<void>) => job()))
 
@@ -142,15 +143,20 @@ function OneMomentFlow({ start, cameBack, onPickSeveral }: OneMomentFlowProps) {
   const goTo = useCallback((step: KeepStep) => dispatch({ type: "goTo", step }), [])
 
   const voice = useVoiceCapture({
+    saves,
+    madeMoment: true,
     keep: async (file, to) => {
       if (state.step === "moment") {
         dispatch({ type: "setVoice", voice: file })
         return
       }
       const note = await file.upload()
-      const id = await saveOnce(
-        { saveMoment, findMomentBySnap, findMomentByVoice },
-        captureSavePayload({ name: "", happenedAt: file.startedAt, snap: undefined, voice: note }),
+      const id = await saves.send(note.id, (earlier) =>
+        saveOnce(
+          { saveMoment, findMomentBySnap, findMomentByVoice },
+          captureSavePayload({ name: "", happenedAt: file.startedAt, snap: undefined, voice: note }),
+          earlier,
+        ),
       )
       if (!mountedRef.current) return
       if (to) depart(() => router.push(to))
@@ -238,24 +244,26 @@ function OneMomentFlow({ start, cameBack, onPickSeveral }: OneMomentFlowProps) {
         return
       }
       // Taken away since a save whose answer was lost: that moment may hold it.
-      const voiceGone = sentVoiceRef.current && !note
-      sentVoiceRef.current ||= note !== undefined
+      const voiceGone = saves.has() && !note
       let kept: { id: string; failure: ShareFailure | null }
       try {
         kept = await keepMoment({
           save: () =>
-            saveOnce(
-              { saveMoment, findMomentBySnap, findMomentByVoice },
-              {
-                ...captureSavePayload({
-                  name: state.name,
-                  description: state.description,
-                  happenedAt: state.happenedAt,
-                  snap: state.snap,
-                  voice: note,
-                }),
-                ...(voiceGone && { remove_voice: true }),
-              },
+            saves.send(note?.id, (earlier) =>
+              saveOnce(
+                { saveMoment, findMomentBySnap, findMomentByVoice },
+                {
+                  ...captureSavePayload({
+                    name: state.name,
+                    description: state.description,
+                    happenedAt: state.happenedAt,
+                    snap: state.snap,
+                    voice: note,
+                  }),
+                  ...(voiceGone && { remove_voice: true }),
+                },
+                earlier,
+              ),
             ),
           commit: photo.commit,
           share: controls.sharing.level === "secret" ? undefined : controls.save,
@@ -310,7 +318,13 @@ function OneMomentFlow({ start, cameBack, onPickSeveral }: OneMomentFlowProps) {
   const discard = (to: string | typeof BACK) => {
     setLeaveTo(null)
     photo.discard()
-    state.voice?.discard()
+    if (state.voice && !saves.has(state.voice.voiceId)) state.voice.discard()
+    if (saves.has()) {
+      // The moment itself may stay, with its name or its photo: the path tells.
+      void saves.undo(false).then((undone) => {
+        if (undone !== "gone") toast.error(t("unchecked"))
+      })
+    }
     if (to === BACK) leaveByBack(() => depart(() => router.push("/path")))
     else depart(() => router.push(to))
   }
@@ -352,7 +366,7 @@ function OneMomentFlow({ start, cameBack, onPickSeveral }: OneMomentFlowProps) {
               setFocusName(state.photo === "none")
               goTo("moment")
             }}
-            onRecord={canRecord ? voice.start : undefined}
+            onRecord={canRecord ? voice.open : undefined}
             onClose={close}
           />
         ) : (
@@ -366,7 +380,7 @@ function OneMomentFlow({ start, cameBack, onPickSeveral }: OneMomentFlowProps) {
             dispatch={dispatch}
             onRetryPhoto={photo.retry}
             onRemovePhoto={() => removePhoto(saving, { remove: photo.remove, clearAnswer })}
-            onAddVoice={canRecord ? voice.start : undefined}
+            onAddVoice={canRecord ? voice.open : undefined}
             onRemoveVoice={() => {
               state.voice?.discard()
               dispatch({ type: "setVoice", voice: null })

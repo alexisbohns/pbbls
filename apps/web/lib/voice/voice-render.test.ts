@@ -121,6 +121,12 @@ describe("the voice row", () => {
     expect(row("fr", { name: null })).toContain("Donne d'abord un nom")
   })
 
+  it("offers nothing, and says nothing, where the page asks for the name itself, until it has one", () => {
+    const asking = (name: string | null) => render("fr", createElement(VoiceRow, { moment: moment({ name }), asksName: true }))
+    expect(asking(null)).not.toMatch(/Donne d'abord un nom|Retirer la voix/)
+    expect(asking("Le rêve")).toContain("Retirer la voix")
+  })
+
   it("says the voice stays with its owner on a shared moment only", () => {
     const sharing = (level: MomentSharing["level"]): MomentSharing => ({ level, connectionIds: [], photosShared: false })
     expect(row("en", { sharing: sharing("connections") })).toContain("Only you")

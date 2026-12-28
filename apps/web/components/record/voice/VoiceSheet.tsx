@@ -17,10 +17,10 @@ type VoiceSheetProps = {
 export function VoiceSheet({ capture, finalFocus }: VoiceSheetProps) {
   const t = useTranslations("voice.recorder")
   const tFlow = useTranslations("record.flow")
-  const { close, ...recorder } = capture
+  const { close, phase } = capture
 
   return (
-    <Sheet open={capture.phase !== "closed"} onOpenChange={(open) => !open && close()} disablePointerDismissal>
+    <Sheet open={phase !== "closed"} onOpenChange={(open) => !open && close()} disablePointerDismissal>
       <SheetContent finalFocus={finalFocus} className="flex h-[92dvh] flex-col pb-[calc(1.5rem+var(--safe-area-bottom))] md:h-full">
         <SheetHeader className="relative mb-0 shrink-0">
           <SheetTitle>{t("title")}</SheetTitle>
@@ -33,7 +33,7 @@ export function VoiceSheet({ capture, finalFocus }: VoiceSheetProps) {
             <X aria-hidden />
           </SheetClose>
         </SheetHeader>
-        <VoiceRecorder {...recorder} />
+        <VoiceRecorder {...capture} />
       </SheetContent>
     </Sheet>
   )

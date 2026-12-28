@@ -30,13 +30,14 @@ function setup(keep: CaptureHandlers["keep"] = async () => {}) {
     }),
     keep: vi.fn(keep),
     onLeave: vi.fn(),
+    discard: vi.fn<CaptureHandlers["discard"]>(),
     onLost: vi.fn(),
   }
   const capture = createVoiceCapture(recorder)
   capture.use(deps)
   const detach = capture.attach()
   const record = () => {
-    capture.start()
+    capture.open()
     become({ status: "recording", elapsedMs: 2000 })
   }
   const settle = () => new Promise((resolve) => setTimeout(resolve))
@@ -59,7 +60,7 @@ describe("a voice, from the tap", () => {
     await settle()
     expect(capture.phase()).toBe("closed")
     expect(recorder.reset).toHaveBeenCalled()
-    expect(files[0].discard).not.toHaveBeenCalled()
+    expect(deps.discard).not.toHaveBeenCalled()
     expect(deps.onLeave).not.toHaveBeenCalled()
   })
 
@@ -88,20 +89,34 @@ describe("a voice, from the tap", () => {
     become(said)
     await settle()
     capture.discard()
-    expect(files[0].discard).toHaveBeenCalledOnce()
+    expect(deps.discard.mock.calls).toEqual([[files[0]]])
     expect(capture.phase()).toBe("closed")
     expect(deps.onLeave).toHaveBeenCalledWith(null)
   })
 
   it("can be tried again after a refusal, or a word too short", () => {
     const { capture, recorder, become } = setup()
-    capture.start()
+    capture.open()
     become({ status: "denied" })
     expect(capture.phase()).toBe("open")
-    capture.start()
+    capture.again()
     become({ status: "tooShort" })
-    capture.start()
+    capture.again()
     expect(recorder.start).toHaveBeenCalledTimes(3)
+  })
+})
+
+describe("the recorder's own button", () => {
+  it("never opens a recorder that is closing: a second Enter keeps the first voice", async () => {
+    const { capture, deps, recorder, become, said, record, settle } = setup()
+    record()
+    capture.stop()
+    become(said)
+    await settle()
+    capture.again()
+    expect(capture.phase()).toBe("closed")
+    expect(recorder.start).toHaveBeenCalledOnce()
+    expect(deps.keep).toHaveBeenCalledOnce()
   })
 })
 
@@ -127,14 +142,14 @@ describe("closing the recorder", () => {
     capture.close("/souls")
     become(said)
     capture.discard()
-    expect(files[0].discard).toHaveBeenCalledOnce()
+    expect(deps.discard.mock.calls).toEqual([[files[0]]])
     expect(deps.onLeave).toHaveBeenCalledWith("/souls")
   })
 
   it("just closes when nothing was said: too short, asking, refused", () => {
     for (const status of ["asking", "denied", "failed", "tooShort"] as const) {
       const { capture, deps, become } = setup()
-      capture.start()
+      capture.open()
       become({ status })
       expect(capture.close()).toBe(false)
       expect(capture.phase()).toBe("closed")
@@ -145,6 +160,17 @@ describe("closing the recorder", () => {
     capture.close()
     become({ status: "tooShort" })
     expect(capture.phase()).toBe("closed")
+  })
+
+  it("says so when what was said while closing gives nothing, and then lets go", () => {
+    const { capture, deps, become, record } = setup()
+    record()
+    capture.close("/souls")
+    become({ status: "failed" })
+    expect(capture.phase()).toBe("open")
+    expect(deps.onLeave).not.toHaveBeenCalled()
+    expect(capture.close()).toBe(false)
+    expect(deps.onLeave).toHaveBeenCalledWith(null)
   })
 
   it("asks again about a voice that could not be kept, and waits for one being kept", async () => {
@@ -165,21 +191,28 @@ describe("closing the recorder", () => {
 describe("a page that goes away", () => {
   it("says so when a voice being kept then fails", async () => {
     quiet()
-    const { deps, detach, become, said, record, settle } = setup(async () => Promise.reject(new Error("offline")))
+    const { deps, files, detach, become, said, record, settle } = setup(async () => Promise.reject(new Error("offline")))
     record()
     become(said)
     detach()
     await settle()
-    expect(deps.onLost).toHaveBeenCalledOnce()
+    expect(deps.onLost).toHaveBeenCalledWith(files[0])
   })
 
-  it("does not leave behind the file of a voice nobody kept", async () => {
+  it("hands over a voice nobody kept, or answered about", async () => {
     quiet()
-    const { files, detach, become, said, record, settle } = setup(async () => Promise.reject(new Error("offline")))
+    const asked = setup()
+    asked.record()
+    asked.capture.close()
+    asked.become(asked.said)
+    asked.detach()
+    expect(asked.deps.onLost).toHaveBeenCalledWith(asked.files[0])
+
+    const { deps, files, detach, become, said, record, settle } = setup(async () => Promise.reject(new Error("offline")))
     record()
     become(said)
     await settle()
     detach()
-    expect(files[0].discard).toHaveBeenCalledOnce()
+    expect(deps.onLost).toHaveBeenCalledWith(files[0])
   })
 })

@@ -111,6 +111,20 @@ describe("repackage", () => {
     expect(() => repackage(new TextEncoder().encode("this is no recording at all"))).toThrow()
   })
 
+  it("throws when the samples are said to be outside the sound", () => {
+    const at = (bytes: Uint8Array) => inside(bytes, ["moof", "traf", "trun"]).body
+    for (const name of ["chrome-5s", "safari-5s"]) {
+      const good = fixture(name)
+      const view = new DataView(good.buffer)
+      expect(view.getUint32(at(good)) & 0x1).toBe(1)
+      for (const offset of [-200, 0, view.getInt32(at(good) + 8) - 1]) {
+        const bad = good.slice()
+        new DataView(bad.buffer).setInt32(at(bad) + 8, offset)
+        expect(() => repackage(bad), `${name} ${offset}`).toThrow("outside the sound")
+      }
+    }
+  })
+
   it("reads a view into a larger buffer", () => {
     const bytes = fixture("safari-5s")
     const padded = new Uint8Array(bytes.length + 20)

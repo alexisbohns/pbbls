@@ -44,6 +44,7 @@ import {
   type RetryOutcome,
 } from "@/lib/record/pending-share"
 import { sentenceDoor } from "@/lib/record/sentence-door"
+import { recorderGate } from "@/lib/record/recorder-gate"
 import { sharingTurn } from "@/lib/record/sharing-turn"
 import { singleFlight } from "@/lib/record/single-flight"
 import { faceNames } from "@/lib/sharing/faces"
@@ -111,7 +112,7 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
 
   const proposals = useShowProposals(moment)
   const canRecord = useCanRecordVoice()
-  const voice = useVoiceOnMoment(momentId)
+  const voice = useVoiceOnMoment(moment)
 
   const [sharingOpen, setSharingOpen] = useState(false)
   /** The connection the sharing sheet opens with, when the line at the bottom opened it. */
@@ -124,8 +125,7 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
   const [sharingBy, setSharingBy] = useState<"retry" | "show" | "line" | null>(null)
   const [savingAgain, setSavingAgain] = useState(false)
   const [leaving, setLeaving] = useState(false)
-  /** Any way out was taken, and its route change may already be sent. */
-  const leavingRef = useRef(false)
+  const [gate] = useState(() => recorderGate(voice.isOpen))
   /** Counts the presses a failure answered: each brings the failure into view. */
   const [refused, setRefused] = useState(0)
   // Two presses in the same tick come before the buttons lock: one runs.
@@ -144,12 +144,12 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
     const onPageShow = (event: PageTransitionEvent) => {
       if (!event.persisted) return
       releaseRef.current?.()
-      leavingRef.current = false
+      gate.stay()
       setLeaving(false)
     }
     window.addEventListener("pageshow", onPageShow)
     return () => window.removeEventListener("pageshow", onPageShow)
-  }, [])
+  }, [gate])
 
   const headingId = useId()
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -193,9 +193,9 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
         setRefused((n) => n + 1)
         return
       }
-      const left = !mountedRef.current || leavingRef.current
+      const left = !mountedRef.current || gate.leaving()
       // Never over another sheet: nothing was sent, so what asked stays for another press.
-      const inTheWay = outcome.kind === "sheet" && !left && isDialogOpen()
+      const inTheWay = outcome.kind === "sheet" && !left && (isDialogOpen() || !gate.mayMove())
       if (inTheWay && by === "retry" && pending) pendingShares.set(momentId, pending)
       if (!inTheWay) onSent?.()
       if ((outcome.kind === "shared" && outcome.fewer) || outcome.kind === "notConnected") toast(tSharing("someoneGone"))
@@ -264,16 +264,17 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
   /** Every way on: what was typed is saved first, or the page stays. */
   const afterSaving = (move: () => void | Promise<void>, out?: "done" | "complete") =>
     moveOnce(async () => {
-      leavingRef.current = out !== undefined
+      if (out ? !gate.leave() : !gate.mayMove()) return
       setLeaving(out === "done")
       leaveTextField()
       const saved = await fields.flush()
       // Left meanwhile: they are not pulled back.
       if (!mountedRef.current) return
-      if (saved) return move()
-      leavingRef.current = false
+      // The recorder came first: its page stays, and no sheet opens over it.
+      if (saved && gate.mayMove()) return move()
+      gate.stay()
       setLeaving(false)
-      setRefused((n) => n + 1)
+      if (!saved) setRefused((n) => n + 1)
     })
 
   const askSharing = async () => {
@@ -295,6 +296,7 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
   const pick = (door: KeptDoor) => {
     if (door === "voice") {
       // The microphone is asked for in this very tap: nothing is waited for.
+      if (!gate.mayRecord()) return
       void fields.flush()
       voice.open()
       return
@@ -353,7 +355,7 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
           <PeopleRow moment={moment} onOpen={() => pick("people")} />
         </div>
       )}
-      <KeptDoors doors={keptDoors(moment, canRecord)} onPick={pick} />
+      <KeptDoors doors={keptDoors(moment, canRecord && !voice.kept)} onPick={pick} />
     </>
   )
   const doneButton = (

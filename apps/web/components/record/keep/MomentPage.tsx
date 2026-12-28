@@ -9,6 +9,7 @@ import { AddVoiceButton } from "@/components/record/voice/AddVoiceButton"
 import { StagedVoice } from "@/components/record/voice/StagedVoice"
 import { KeepBar } from "@/components/sharing/KeepBar"
 import type { SharingChoiceControls } from "@/lib/data/useSharingChoice"
+import { useKeyboardOpen } from "@/lib/hooks/useKeyboardOpen"
 import { onlyNamed } from "@/lib/record/kept"
 import { canKeep, keepBlocker, readyToKeep, type KeepAction, type KeepState } from "@/lib/record/keep-flow"
 
@@ -40,6 +41,7 @@ export function MomentPage(props: MomentPageProps) {
   const tPhoto = useTranslations("record.flow.photo")
   const tErrors = useTranslations("moment.errors")
 
+  const { open: keyboardOpen } = useKeyboardOpen()
   const locked = saving
   const ready = readyToKeep(state, controls.choice, locked)
 
@@ -88,7 +90,12 @@ export function MomentPage(props: MomentPageProps) {
           {state.voice ? (
             <StagedVoice key={state.voice.voiceId} voice={state.voice} locked={locked} onRemove={props.onRemoveVoice} />
           ) : (
-            props.onAddVoice && <AddVoiceButton disabled={locked} onPress={props.onAddVoice} />
+            props.onAddVoice && (
+              // Over the keyboard, keeps the field focused: closing it first would move the row from under the finger.
+              <div onMouseDown={(event) => keyboardOpen && event.preventDefault()} className="flex flex-col">
+                <AddVoiceButton disabled={locked} onPress={props.onAddVoice} />
+              </div>
+            )
           )}
         </div>
       </MomentFields>

@@ -2,29 +2,14 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { hushVoices } from "@/lib/voice/hush"
+import { createLevelMeter } from "@/lib/voice/level-meter"
 import { hasRecorder, VOICE_MIME } from "@/lib/voice/record-support"
-import { createVoiceRecorder, type LevelMeter, type RecorderDeps } from "@/lib/voice/recorder"
-import { loudness, NO_RECORDING } from "@/lib/voice/recording"
+import { createVoiceRecorder, type RecorderDeps } from "@/lib/voice/recorder"
+import { NO_RECORDING } from "@/lib/voice/recording"
 import { prepareVoice } from "@/lib/voice/repackage"
 
 /** A full minute stays under the bucket's 1 MB, and Windows' own AAC encoder goes no lower. */
 const BITS_PER_SECOND = 96_000
-
-function createMeter(stream: MediaStream): LevelMeter {
-  const context = new AudioContext()
-  if (context.state === "suspended") context.resume().catch((err: unknown) => console.warn("[voice] no level to draw", err))
-  const analyser = context.createAnalyser()
-  analyser.fftSize = 512
-  context.createMediaStreamSource(stream).connect(analyser)
-  const samples = new Float32Array(analyser.fftSize)
-  return {
-    read: () => {
-      analyser.getFloatTimeDomainData(samples)
-      return loudness(samples)
-    },
-    close: () => void context.close().catch((err: unknown) => console.warn("[voice] could not close the level meter", err)),
-  }
-}
 
 function onPageLeft(listener: () => void): () => void {
   const onVisibility = () => {
@@ -41,7 +26,7 @@ function onPageLeft(listener: () => void): () => void {
 const browser: RecorderDeps = {
   getUserMedia: () => navigator.mediaDevices.getUserMedia({ audio: true }),
   createRecorder: (stream) => new MediaRecorder(stream, { mimeType: VOICE_MIME, audioBitsPerSecond: BITS_PER_SECOND }),
-  createMeter,
+  createMeter: createLevelMeter,
   now: () => performance.now(),
   after: (ms, run) => {
     const timer = window.setTimeout(run, ms)
