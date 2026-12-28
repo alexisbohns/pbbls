@@ -17,6 +17,8 @@ struct StoneSheet {
     let probes: [Data]
     let geometry: Data
     let light: Data
+    /// What laying it out took, the copies of the bytes apart.
+    let planTime: Duration
 }
 
 /// The passes of a stone, in the order of the web's `renderer.ts`. Not

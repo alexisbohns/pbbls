@@ -63,7 +63,10 @@ final class StoneScript {
     func sheet(
         _ job: StoneJob, holdsShape: (String) -> Bool = { _ in false }, holdsSign: (String) -> Bool = { _ in false }
     ) throws -> StoneSheet {
+        let clock = ContinuousClock()
+        let start = clock.now
         let plan = try plan(job)
+        let planTime = clock.now - start
         var drawing: StoneSheet.Sign?
         if let key = plan.sign, !holdsSign(key) {
             drawing = StoneSheet.Sign(uniforms: try pass("sign"), segments: try sign(key))
@@ -75,7 +78,8 @@ final class StoneScript {
             matter: try pass("matter"),
             probes: try ["right", "left", "up", "down"].map { try pass($0) },
             geometry: try pass("geometry"),
-            light: try pass("light"))
+            light: try pass("light"),
+            planTime: planTime)
     }
 
     private func json(_ value: some Encodable) throws -> String {

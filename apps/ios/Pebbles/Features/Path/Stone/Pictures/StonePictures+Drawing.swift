@@ -96,8 +96,8 @@ extension StonePictures {
         // Chosen once the engine is ready: the person may have scrolled since.
         if let slot = nextToDraw() {
             guard !isBackedUp else { return }
-            painter.expect(following(slot))
             await draw(slot, with: painter)
+            if nextToDraw() == nil { painter.expectNothing() }
         } else if !aStoneIsAwaited, !toPrepare.isEmpty {
             await prepareNext(with: painter)
         }
@@ -109,7 +109,7 @@ extension StonePictures {
         // Begun for a stone that may be a former account's.
         let former = passing.contains(slot.key)
         do {
-            let picture = try await painter.paint(job)
+            let picture = try await painter.paint(job, next: following(slot))
             guard era == self.era else { return }
             losses = 0
             interruptions = 0

@@ -16,7 +16,7 @@ struct StonePicturesEdgeTests {
         painter.releasePaint()
         painter.releasePrepare()
 
-        _ = try await painter.paint(stone(10))
+        _ = try await painter.paint(stone(10), next: [])
         try await painter.prepare(material: "one")
 
         #expect(painter.painted.count == 1)

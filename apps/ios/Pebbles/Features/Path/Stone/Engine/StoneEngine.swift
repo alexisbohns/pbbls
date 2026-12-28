@@ -4,7 +4,7 @@ import os
 
 /// What one painting cost, for the bench.
 struct StonePaintTimings: Sendable {
-    /// The script: the layout and the copies of its bytes.
+    /// The script: the layout and the copies of its bytes, or the wait for a helper's.
     var layout: Duration = .zero
     /// Pipelines that had to be built. Zero once a material is prepared.
     var pipelines: Duration = .zero
@@ -67,29 +67,35 @@ final class StoneEngine: @unchecked Sendable {
         try await onQueue { try $0.painter.prepare(material: material) }
     }
 
-    /// The stones that will be asked for next, the soonest first: laid out ahead if slow.
-    func expect(_ jobs: [StoneJob]) { layouts.expect(jobs) }
-
-    func paint(_ job: StoneJob) async throws -> CGImage {
-        try await paintMeasured(job).picture
+    /// `next` are the stones that will be asked for after it, the soonest first: laid out
+    /// ahead if some prove slow.
+    func paint(_ job: StoneJob, next: [StoneJob] = []) async throws -> CGImage {
+        try await paintMeasured(job, next: next).picture
     }
 
-    func paintMeasured(_ job: StoneJob) async throws -> (picture: CGImage, timings: StonePaintTimings) {
-        let ahead = await layouts.take(job)
+    /// No stone is asked for any more.
+    func expectNothing() { layouts.expectNothing() }
+
+    func paintMeasured(_ job: StoneJob, next: [StoneJob] = []) async throws -> (picture: CGImage, timings: StonePaintTimings) {
+        let clock = ContinuousClock()
+        let asked = clock.now
+        let ahead = await layouts.take(job, next: next)
+        let waited = clock.now - asked
         return try await onQueue { [layouts] core in
             var timings = StonePaintTimings()
-            let clock = ContinuousClock()
             let start = clock.now
             let sheet = try ahead ?? core.script.sheet(
                 job, holdsShape: core.painter.holdsShape, holdsSign: core.painter.holdsSign)
-            timings.layout = clock.now - start
-            layouts.took(timings.layout)
+            timings.layout = waited + (clock.now - start)
+            if ahead == nil { layouts.took(sheet.planTime) }
             let picture = try core.painter.draw(sheet, timings: &timings)
+            layouts.holds(sheet.plan.outline)
             return (picture, timings)
         }
     }
 
-    /// Frees the context, the pipelines and the textures, after the work already asked for.
+    /// Frees the contexts, the pipelines and the textures, after the work already on the queue.
+    /// A stone that waits for a helper is refused.
     func close() {
         layouts.close()
         queue.async { self.core = nil }

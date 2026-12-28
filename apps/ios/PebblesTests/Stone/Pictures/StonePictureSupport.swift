@@ -176,12 +176,11 @@ final class FakeStonePainter: StonePainting, @unchecked Sendable {
         }
     }
 
-    func expect(_ jobs: [StoneJob]) {
-        state.withLockUnchecked { $0.expected.append(jobs.map(\.inputs.displayed)) }
-    }
+    func expectNothing() { state.withLockUnchecked { $0.expected.append([]) } }
 
-    func paint(_ job: StoneJob) async throws -> CGImage {
+    func paint(_ job: StoneJob, next: [StoneJob]) async throws -> CGImage {
         state.withLockUnchecked {
+            $0.expected.append(next.map(\.inputs.displayed))
             $0.painted.append(job)
             $0.log.append("paint \(job.inputs.displayed)")
             $0.running += 1

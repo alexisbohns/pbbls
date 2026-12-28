@@ -136,12 +136,28 @@ struct StonePicturesBacklogTests {
         bench.painter.holdPaints()
         let asks = (1...9).map { bench.ask(stone($0), away: CGFloat($0)) }
         try await until { bench.painter.painted.count == 1 }
+        // The device has no picture of any: they may all be drawn.
+        try await until { bench.pictures.pendingReads == 0 }
         asks[2].cancel()
         bench.painter.releaseAllPaints()
         try await bench.idle()
 
         #expect(bench.painter.paintedDisplayed == [1, 2, 4, 5, 6, 7, 8, 9])
         #expect(bench.painter.expected[1] == [4, 5, 6, 7, 8, 9])
+        #expect(bench.painter.expected.last == [])
+    }
+
+    @Test("once the stones that waited are gone, the engine is told that nothing comes")
+    func tellsThatNothingComes() async throws {
+        let bench = PicturesBench()
+        bench.painter.holdPaints()
+        let asks = (1...4).map { bench.ask(stone($0), away: CGFloat($0)) }
+        try await until { bench.painter.painted.count == 1 && bench.pictures.pendingReads == 0 }
+        asks.dropFirst().forEach { $0.cancel() }
+        bench.painter.releaseAllPaints()
+        try await bench.idle()
+
+        #expect(bench.painter.paintedDisplayed == [1])
         #expect(bench.painter.expected.last == [])
     }
 }
