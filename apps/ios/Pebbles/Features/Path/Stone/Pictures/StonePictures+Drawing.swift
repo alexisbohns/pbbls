@@ -76,6 +76,9 @@ extension StonePictures {
             guard era == self.era else { return }
             losses = 0
             interruptions = 0
+            #if DEBUG
+            tally.drawn += 1
+            #endif
             deliver(picture, for: slot.key)
             if !passing.contains(slot.key) { write(picture, for: job) }
         } catch {

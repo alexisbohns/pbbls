@@ -36,7 +36,11 @@ final class StoneBench {
 
     func run() async {
         figures.memoryMB.beforeOpening = StoneBenchMemory.footprint()
-        figures.earlierLaunches = countLaunch()
+        do {
+            figures.earlierLaunches = try Self.countLaunch()
+        } catch {
+            note("launch counter", error)
+        }
         do {
             inputs = try StoneBenchInputs.load(from: Self.documents.appendingPathComponent("golden"))
         } catch {
@@ -242,14 +246,10 @@ final class StoneBench {
     }
 
     /// A file, not `UserDefaults`, which the privacy manifest would have to declare.
-    private func countLaunch() -> Int {
-        let url = Self.documents.appendingPathComponent("launches.txt")
+    static func countLaunch() throws -> Int {
+        let url = documents.appendingPathComponent("launches.txt")
         let earlier = (try? String(contentsOf: url, encoding: .utf8)).flatMap { Int($0) } ?? 0
-        do {
-            try String(earlier + 1).write(to: url, atomically: true, encoding: .utf8)
-        } catch {
-            note("launch counter", error)
-        }
+        try String(earlier + 1).write(to: url, atomically: true, encoding: .utf8)
         return earlier
     }
 

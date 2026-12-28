@@ -61,6 +61,8 @@ final class StonePictures {
     @ObservationIgnored private var writes = 0
     #if DEBUG
     @ObservationIgnored private var readLog: [Int] = []
+    /// Stones asked for, drawn and read since the start: how the scroll bench proves its run.
+    @ObservationIgnored var tally = (asked: 0, drawn: 0, read: 0)
     #endif
 
     init(open: @escaping Open, store: StonePictureStore, sleep: @escaping Sleep = { try await Task.sleep(for: $0) }) {
@@ -82,7 +84,12 @@ final class StonePictures {
     func ask(_ job: StoneJob, away: CGFloat) -> StoneAsk {
         let slot = slot(StoneMemoryKey(job))
         let id = nextId()
-        if slot.askers.isEmpty { slot.order = id }
+        if slot.askers.isEmpty {
+            slot.order = id
+            #if DEBUG
+            tally.asked += 1
+            #endif
+        }
         slot.askers[id] = away
         if slot.picture == nil, let kept = cache.object(forKey: slot.key) {
             slot.picture = kept
@@ -239,6 +246,9 @@ final class StonePictures {
             slots[key]?.reading = false
             slots[key]?.absent = true
             if let picture {
+                #if DEBUG
+                tally.read += 1
+                #endif
                 deliver(picture, for: key)
             } else if unable, let slot = slots[key] {
                 settle(slot)
@@ -262,6 +272,8 @@ final class StonePictures {
 /// What the tests look through.
 extension StonePictures {
     var pendingReads: Int { reads }
+    var failedCount: Int { failures.count }
+    var gaveUp: Bool { unable }
     /// Stones held for somebody.
     var slotCount: Int { slots.count }
     /// The sizes of the stones read from the device, in the order the reads began.

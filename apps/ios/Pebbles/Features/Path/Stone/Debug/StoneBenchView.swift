@@ -66,12 +66,12 @@ struct StoneBenchView: View {
 
     private func work() async {
         guard mode != .gallery else { return }
+        // The list runs itself, and holds the screen awake for itself: nothing here may let it sleep.
+        if mode == .list || mode == .scrolling { return await closeGallery() }
         // A screen that locks would stop the graphics work.
         UIApplication.shared.isIdleTimerDisabled = true
         defer { UIApplication.shared.isIdleTimerDisabled = false }
         await closeGallery()
-        // The list runs itself.
-        if mode == .list || mode == .scrolling { return }
         if mode == .background {
             await StoneBenchBackground.run(token: token) { line = $0 }
             return
