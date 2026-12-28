@@ -26,6 +26,7 @@ import app.pbbls.android.core.data.stones.StonePictures
 import app.pbbls.android.core.data.stones.StonePicturing
 import app.pbbls.android.core.data.stones.StoneStudio
 import app.pbbls.android.core.data.stones.StoneStudios
+import app.pbbls.android.core.data.stones.StudioLight
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.Valence
 import app.pbbls.android.core.ui.render.stone.StoneGeometry
@@ -101,6 +102,8 @@ class TagStoneTest {
             if (drawn.size > 1) awaitCancellation()
             return createBitmap(60, 60).apply { eraseColor(RED.toArgb()) }
         }
+
+        override suspend fun light(job: StonePictureJob): StudioLight? = null
 
         override suspend fun prepare(material: StoneMaterial) = Unit
 

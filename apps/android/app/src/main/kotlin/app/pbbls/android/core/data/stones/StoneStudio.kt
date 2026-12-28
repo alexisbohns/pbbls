@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.opengl.GLES30
 import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.core.common.stones.EngineStone
 import app.pbbls.android.core.common.stones.StoneMaterial
 import app.pbbls.android.core.common.stones.stoneFor
 import app.pbbls.android.di.StoneDispatcher
@@ -27,7 +28,25 @@ interface StoneStudio {
     /** Builds what the first stone of a matter waits for. */
     suspend fun prepare(material: StoneMaterial)
 
-    /** Waits for what is being drawn. */
+    /**
+     * Keeps a stone ready to draw its light again and again. Null as for [paint]. A [StoneGlException] that is not `lost`
+     * says that this phone has no light to give, and nothing of the pictures.
+     */
+    suspend fun light(job: StonePictureJob): StudioLight?
+
+    /** Waits for what is being drawn. The lights go with it. */
+    suspend fun close()
+}
+
+/** One stone lit in a [StoneStudio], with the same threads and failures. */
+interface StudioLight {
+    /**
+     * The stone as `paint` draws it, but for the light's lean, -1 to 1 each way. One at a time, each shown before the
+     * next is asked for: a picture is drawn over once three others have followed it. The last one lasts.
+     */
+    suspend fun draw(lean: Pair<Float, Float>): Bitmap
+
+    /** Does nothing once the studio is closed. */
     suspend fun close()
 }
 
@@ -66,15 +85,34 @@ class GlStoneStudios
             override suspend fun paint(job: StonePictureJob): Bitmap? =
                 onThread {
                     val stone = stoneFor(job.inputs)
-                    val size = StonePictureSize(stone.px, job.inputs.displayed, job.density)
-                    marks.building(stone.material, drawn = true) { renderer.draw(stone, size, job.night) }
+                    marks.building(stone.material, drawn = true) { renderer.draw(stone, sizeOf(stone, job), job.night) }
                 }
 
             override suspend fun prepare(material: StoneMaterial) {
                 onThread { marks.building(material, drawn = false) { renderer.prepare(material) } }
             }
 
+            /** Marked as a picture is: it may be the first of its matter this process draws, the picture having been kept. */
+            override suspend fun light(job: StonePictureJob): StudioLight? =
+                onThread {
+                    val stone = stoneFor(job.inputs)
+                    marks.building(stone.material, drawn = true) { renderer.light(stone, sizeOf(stone, job), job.night) }
+                }?.let(::GlStudioLight)
+
             override suspend fun close() = onThread { renderer.close() }
+
+            private fun sizeOf(
+                stone: EngineStone,
+                job: StonePictureJob,
+            ) = StonePictureSize(stone.px, job.inputs.displayed, job.density)
+
+            private inner class GlStudioLight(
+                private val stone: LitStone,
+            ) : StudioLight {
+                override suspend fun draw(lean: Pair<Float, Float>): Bitmap = onThread { stone.draw(lean) }
+
+                override suspend fun close() = onThread { stone.close() }
+            }
         }
 
         /** Runs on the stones' thread. A lack of memory is a lost studio there, wherever it shows. */

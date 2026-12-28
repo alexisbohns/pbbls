@@ -53,17 +53,18 @@ import javax.inject.Inject
 private const val TAG = STONE_LAB_TAG
 private const val SCROLL = "scroll"
 private const val LIST = "list"
+private const val LIGHT = "light"
 
 /**
  * The stone lab (#1899): a debug-only launcher entry that draws and times the new stones on a real phone. No network,
- * no account; only `list` uses the app's own pictures. Each run is a button, or `am start -S -n
+ * no account; only `list` and `light` use the app's own pictures. Each run is a button, or `am start -S -n
  * <app>/app.pbbls.android.StoneLabActivity --es run <name>`: `clear`, `timings`, `pictures`, `numbers`, `dense`,
- * `memory`, `scroll`, `list`, `look`. It writes `<name>.json` and its pictures in the app's external files
+ * `memory`, `scroll`, `list`, `light`, `look`. It writes `<name>.json` and its pictures in the app's external files
  * (`stone-lab/`), and ends with one log line, tag `stones-lab`: `<name> done` or `<name> failed: <why>`.
  *
  * `-S` starts a fresh process. `clear` forgets every kept program, the lab's and the driver's, and ends its process: the
  * next run builds from nothing. Extras: `--ei times 5` is how often a warm thing is measured, `--es first mended-basalt`
- * picks the stone `dense` lays out cold, `--ez urgent true` leaves the drawing thread at the screen's priority.
+ * picks the stone `dense` lays out cold, `--ei seconds 60` has `light` lean that one matter for so long, `--ez urgent true` leaves the drawing thread at the screen's priority.
  *
  * Built with `-PlabApp` it is an app of its own, beside the real one.
  */
@@ -79,6 +80,7 @@ class StoneLabActivity : ComponentActivity() {
     private var report by mutableStateOf("")
     private var scroll by mutableStateOf<StoneScroll?>(null)
     private var list by mutableStateOf<StoneList?>(null)
+    private var light by mutableStateOf<StoneLeaning?>(null)
 
     private lateinit var lab: StoneLab
 
@@ -120,6 +122,7 @@ class StoneLabActivity : ComponentActivity() {
                 times = intent.getIntExtra("times", 7),
                 first = intent.getStringExtra("first") ?: "labradorite",
                 urgent = intent.getBooleanExtra("urgent", false),
+                seconds = intent.getIntExtra("seconds", 0),
             )
         run(name, options)
     }
@@ -136,6 +139,7 @@ class StoneLabActivity : ComponentActivity() {
         report = ""
         scroll = null
         list = null
+        light = null
         lifecycleScope.launch {
             val result =
                 runCatchingCancellable {
@@ -144,6 +148,7 @@ class StoneLabActivity : ComponentActivity() {
                         when (name) {
                             SCROLL -> scroll()
                             LIST -> list()
+                            LIGHT -> light(options)
                             else -> withContext(thread) { lab.runs.getValue(name)(options) }
                         }
                     report = found.toString(1)
@@ -184,19 +189,27 @@ class StoneLabActivity : ComponentActivity() {
         return withContext(AndroidUiDispatcher.Main) { run.run(window) }
     }
 
+    private suspend fun light(options: StoneLabOptions): JSONObject {
+        val run = StoneLeaning(applicationContext, pictures.get(), lab.density, ::say)
+        light = run
+        return withContext(AndroidUiDispatcher.Main) { run.run(window, options) }
+    }
+
     @Composable
     private fun Lab() {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
-                for (name in lab.runs.keys + SCROLL + LIST) {
-                    val options = StoneLabOptions(times = 7, first = "labradorite", urgent = false)
+                for (name in lab.runs.keys + SCROLL + LIST + LIGHT) {
+                    val options = StoneLabOptions(times = 7, first = "labradorite", urgent = false, seconds = 0)
                     Button(onClick = { run(name, options) }, enabled = running == null) { Text(name) }
                 }
             }
             Text(said, Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
             val scroll = scroll
             val list = list
+            val light = light
             when {
+                light != null && running != null -> LeaningStone(light)
                 list != null && running != null -> StoneListRows(list)
                 scroll != null && running != null -> StoneScrollList(scroll)
                 running == null && said.startsWith("look") ->

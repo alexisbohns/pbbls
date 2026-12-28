@@ -24,6 +24,8 @@ private object NoStonePictures : StonePicturing {
         patienceMs: Long,
     ) = Unit
 
+    override suspend fun openLight(job: StonePictureJob): LightSession? = null
+
     override fun prepare(materials: Set<StoneMaterial>) = Unit
 
     override fun forget() = Unit

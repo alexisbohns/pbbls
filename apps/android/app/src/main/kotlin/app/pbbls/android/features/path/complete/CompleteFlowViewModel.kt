@@ -32,6 +32,7 @@ import app.pbbls.android.core.model.PebbleCompletePayload
 import app.pbbls.android.core.ui.momentWriteErrorRes
 import app.pbbls.android.core.ui.momentWriteKnownErrorRes
 import app.pbbls.android.features.path.ComposerMedia
+import app.pbbls.android.features.path.PAGE_WARM_WAIT_MS
 import app.pbbls.android.features.path.PathFocusRequests
 import app.pbbls.android.features.path.objects.choosing.CardChoiceModel
 import app.pbbls.android.features.path.objects.choosing.CardChoicePhase
@@ -194,6 +195,13 @@ class CompleteFlowViewModel
 
         /** Every tap goes through the machine (M58 D4). */
         fun machine(): CompleteFlowModel = model
+
+        private var prepareStone: suspend (CompleteResult, PebbleAnswers) -> Unit = { _, _ -> }
+
+        /** How the screen has the end screen's stone drawn ahead, on the main thread: only it knows the theme and the emotions. */
+        fun dressStone(prepare: suspend (CompleteResult, PebbleAnswers) -> Unit) {
+            prepareStone = prepare
+        }
 
         fun onAchievementCheck() = achievements.fireCheck()
 
@@ -608,6 +616,9 @@ class CompleteFlowViewModel
                                     runCatchingCancellable { memory.recordDomains(answers.domainIds, owner) }
                                         .onFailure { Log.w(TAG, "recording recent domains failed", it) }
                                 }
+                                // The pebble is made: whatever becomes of its picture, its end screen shows.
+                                runCatchingCancellable { withTimeoutOrNull(PAGE_WARM_WAIT_MS) { prepareStone(result, answers) } }
+                                    .onFailure { Log.w(TAG, "the stone was not made ahead", it) }
                                 model.succeed(result, quiet)
                             },
                             onFailure = {

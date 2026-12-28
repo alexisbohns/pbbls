@@ -73,7 +73,7 @@ internal inline fun millis(block: () -> Unit): Double {
     return (System.nanoTime() - start) / 1e6
 }
 
-private fun rounded(value: Double) = (value * 100).roundToInt() / 100.0
+internal fun rounded(value: Double) = (value * 100).roundToInt() / 100.0
 
 /** What a run says of a list of durations, milliseconds. */
 internal fun List<Double>.summary(): JSONObject {
@@ -96,6 +96,8 @@ internal class StoneLabOptions(
     val first: String,
     /** At the screen's own priority, not at the one the app gives its stones. */
     val urgent: Boolean,
+    /** How long the light leans the one matter [first]; 0, all nine for a few seconds each. */
+    val seconds: Int,
 )
 
 /**

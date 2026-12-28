@@ -1,6 +1,7 @@
 package app.pbbls.android.testing
 
 import app.pbbls.android.core.common.stones.StoneMaterial
+import app.pbbls.android.core.data.stones.LightSession
 import app.pbbls.android.core.data.stones.StonePicture
 import app.pbbls.android.core.data.stones.StonePictureJob
 import app.pbbls.android.core.data.stones.StonePicturing
@@ -51,6 +52,17 @@ class FakeStonePictures : StonePicturing {
     ) {
         warmed += job to patienceMs
         withTimeoutOrNull(patienceMs) { warmGate?.await() }
+    }
+
+    /** The lights opened, in order. */
+    val lit = mutableListOf<StonePictureJob>()
+
+    /** What every light gives; without one the stones stay still. */
+    var light: () -> LightSession? = { null }
+
+    override suspend fun openLight(job: StonePictureJob): LightSession? {
+        lit += job
+        return light()
     }
 
     override fun prepare(materials: Set<StoneMaterial>) {

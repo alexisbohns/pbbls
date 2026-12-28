@@ -84,9 +84,18 @@ class StonePictureSize(
     internal val supersample: Double get() = if (px < 130) 2.0 else 1.5
 }
 
+/** A stone kept baked, whose light alone is drawn again: [StoneRenderer.light]. Its renderer's thread and failures. */
+internal interface LitStone : AutoCloseable {
+    /** The same pixels as [StoneRenderer.draw]'s, in a buffer the screen reads as it is. [StoneFrames] says how long it lasts. */
+    fun draw(lean: Pair<Float, Float>): Bitmap
+
+    /** Does nothing when it is closed already, or its renderer is. */
+    override fun close()
+}
+
 /**
  * Draws stones into bitmaps, off screen. A port of `packages/stones/src/renderer.ts`, for a stone at rest: no crop, no
- * reveal, and nothing kept from one stone to the next but the programs and the outlines' fields.
+ * reveal, and nothing kept from one stone to the next but the programs and the outlines' fields, unless [light] is asked to.
  *
  * A stone is drawn in two times. The bake computes its matter and geometry into three textures; the light pass reads
  * them, and is the only part that depends on the lean.
@@ -121,6 +130,41 @@ internal class StoneRenderer(
         val geometry: Int,
     )
 
+    private inner class KeptStone(
+        private val textures: StoneTextures,
+        private val bake: Bake,
+        private val size: StonePictureSize,
+        private val night: Boolean,
+        private val frames: StoneFrames,
+    ) : LitStone {
+        private val side = lightSide(size)
+        private val samples = textures.make(side, side, StoneFormat.RGBA8, GLES30.GL_LINEAR)
+
+        override fun draw(lean: Pair<Float, Float>): Bitmap = guarded("draw a light") { frame(lean) }
+
+        fun frame(lean: Pair<Float, Float>): Bitmap {
+            light(bake, size, night, lean, samples, side)
+            return frames.frame {
+                gl.targetWindow(size.side, size.side)
+                // A window's first row is the one at the top already.
+                shrink(samples, turned = false)
+                checkCentre(size.side)
+            }
+        }
+
+        override fun close() {
+            check(Thread.currentThread() === owner) { "stones: the renderer belongs to ${owner.name}" }
+            if (!lit.remove(this)) return
+            egl.makeCurrent()
+            free()
+        }
+
+        fun free() {
+            frames.close()
+            textures.close()
+        }
+    }
+
     private val owner = Thread.currentThread()
     private val egl = StoneEgl()
     private val gl =
@@ -134,6 +178,9 @@ internal class StoneRenderer(
     private val layouts = StoneLayouts(layoutFields)
     private val built = mutableMapOf<String, StoneProgram>()
     private val shapes = mutableMapOf<Pair<StoneIntensity, StonePolarity>, ShapeTextures>()
+
+    /** Their bakes are kept until they, or the renderer, are closed. */
+    private val lit = mutableSetOf<KeptStone>()
 
     private var lost = false
     private var closed = false
@@ -164,6 +211,34 @@ internal class StoneRenderer(
                 val light = textures.make(side, side, StoneFormat.RGBA8, GLES30.GL_LINEAR)
                 light(bake, size, night, lean, light, side)
                 picture(light, size.side, textures)
+            }
+        }
+
+    /**
+     * Bakes a stone and keeps it, to draw its light again and again. A first frame, at rest, is drawn and dropped: a phone
+     * that cannot give one says so here.
+     */
+    fun light(
+        stone: EngineStone,
+        size: StonePictureSize,
+        night: Boolean,
+    ): LitStone =
+        guarded("light a ${stone.material.id} of ${size.side} pixels") {
+            require(stone.px == size.px) { "a stone laid out at ${stone.px} cannot be drawn at ${size.px}" }
+            val textures = StoneTextures()
+            var frames: StoneFrames? = null
+            try {
+                // First, as the cheapest to be refused.
+                val made = StoneFrames(egl, size.side).also { frames = it }
+                KeptStone(textures, bake(stone, size, night, textures), size, night, made).also {
+                    it.frame(0f to 0f)
+                    lit += it
+                }
+            } catch (e: Throwable) {
+                egl.makeCurrent()
+                frames?.close()
+                textures.close()
+                throw e
             }
         }
 
@@ -302,21 +377,40 @@ internal class StoneRenderer(
         side: Int,
         textures: StoneTextures,
     ): Bitmap {
-        val program = shrinkProgram()
-        program.use()
         gl.target(side, side, textures.make(side, side, StoneFormat.RGBA8, GLES30.GL_NEAREST))
-        setView(program, 0.5, -0.5, 0.5, 0.5)
-        program.texture("tLight", light, 0)
-        gl.cover("shrink")
+        shrink(light, turned = true)
         val pixels = ByteBuffer.allocateDirect(side * side * 4)
         GLES30.glPixelStorei(GLES30.GL_PACK_ALIGNMENT, 1)
         GLES30.glReadPixels(0, 0, side, side, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, pixels)
         gl.check("read the picture")
-        // Every stone covers its centre: a clear one was drawn by a context that is gone and says nothing of it.
         val centre = side / 2 * side + side / 2
-        if (pixels.get(centre * 4 + 3) == 0.toByte()) throw StoneGlException("stones: the picture is blank", lost = true)
+        checkDrawn(alpha = pixels.get(centre * 4 + 3))
         // Copied as it is: both are premultiplied, red first.
         return createBitmap(side, side).apply { copyPixelsFromBuffer(pixels) }
+    }
+
+    /** Draws the light into the current target, at its size. [turned], the first row written is the top one. */
+    private fun shrink(
+        light: Int,
+        turned: Boolean,
+    ) {
+        val program = shrinkProgram()
+        program.use()
+        setView(program, 0.5, if (turned) -0.5 else 0.5, 0.5, 0.5)
+        program.texture("tLight", light, 0)
+        gl.cover("shrink")
+    }
+
+    /** Every stone covers its centre: a clear one was drawn by a context that is gone and says nothing of it. */
+    private fun checkDrawn(alpha: Byte) {
+        if (alpha == 0.toByte()) throw StoneGlException("stones: the picture is blank", lost = true)
+    }
+
+    private fun checkCentre(side: Int) {
+        val pixel = ByteBuffer.allocateDirect(4)
+        GLES30.glReadPixels(side / 2, side / 2, 1, 1, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, pixel)
+        gl.check("read the centre")
+        checkDrawn(alpha = pixel.get(3))
     }
 
     /** Distance to the drawing's centre line, and how far along the drawing it is. Far everywhere without a drawing. */
@@ -456,6 +550,10 @@ internal class StoneRenderer(
         check(Thread.currentThread() === owner) { "stones: the renderer belongs to ${owner.name}" }
         if (closed) return
         closed = true
+        // Their readers are not the context's: they go whatever became of it.
+        egl.makeCurrent()
+        for (stone in lit) stone.free()
+        lit.clear()
         if (egl.makeCurrent() == null) {
             for (program in built.values) GLES30.glDeleteProgram(program.id)
             for (shape in shapes.values) shape.textures.close()

@@ -6,9 +6,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import app.pbbls.android.core.common.stones.SignStroke
 import app.pbbls.android.core.common.stones.StoneInputs
+import app.pbbls.android.core.data.stones.StonePictureJob
 import app.pbbls.android.core.model.PebbleGlyph
 import app.pbbls.android.core.model.Valence
 import app.pbbls.android.core.ui.render.BlankStone
@@ -35,6 +37,17 @@ fun stoneInputs(
         pebbleId = pebbleId,
         displayed = StoneGeometry.longestSide(valence.sizeGroup, width).value.roundToInt(),
     )
+
+/** The picture that stone asks for: the same, but for the screen's density and theme. For whoever has it drawn ahead. */
+fun stoneJob(
+    valence: Valence,
+    pebbleId: String,
+    families: List<String>,
+    glyph: PebbleGlyph?,
+    width: Dp,
+    density: Density,
+    night: Boolean,
+) = StonePictureJob(stoneInputs(valence, pebbleId, families, glyph, width), density.density, night)
 
 /**
  * A moment's stone (#1899), as the web's `MomentStone`: its pebble's, or the blank stone while it is not a pebble yet

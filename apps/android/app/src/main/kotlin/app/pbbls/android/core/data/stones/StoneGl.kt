@@ -226,6 +226,15 @@ internal class StoneGl : AutoCloseable {
         }
     }
 
+    /** Draws into the window that is current. */
+    fun targetWindow(
+        width: Int,
+        height: Int,
+    ) {
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glViewport(0, 0, width, height)
+    }
+
     /** Draws the pass that is set up. [pass] names it in an error. */
     fun cover(pass: String) {
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
