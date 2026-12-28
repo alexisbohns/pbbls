@@ -32,6 +32,10 @@ final class StonePictureStore: @unchecked Sendable {
     private let clears = OSAllocatedUnfairLock(initialState: 0)
     /// Under `files`.
     private var prunedOldVersions = false
+    #if DEBUG
+    /// A test's hold on the writes, set before the first: each waits for one signal.
+    fileprivate var writeGate: DispatchSemaphore?
+    #endif
 
     init(root: URL, version: String = StonePictureKey.version) {
         self.root = root
@@ -59,6 +63,9 @@ final class StonePictureStore: @unchecked Sendable {
     func write(_ image: CGImage, for job: StoneJob, epoch: Int) async {
         await withCheckedContinuation { continuation in
             writing.async {
+                #if DEBUG
+                self.writeGate?.wait()
+                #endif
                 self.keep(image, for: job, epoch: epoch)
                 continuation.resume()
             }
@@ -168,6 +175,13 @@ final class StonePictureStore: @unchecked Sendable {
 #if DEBUG
 /// What the tests look through.
 extension StonePictureStore {
+    /// Lets the writes through one `signal` at a time.
+    func holdEachWrite() -> DispatchSemaphore {
+        let semaphore = DispatchSemaphore(value: 0)
+        writeGate = semaphore
+        return semaphore
+    }
+
     /// Stops the reads until the semaphore is signalled.
     func holdReads() -> DispatchSemaphore {
         let semaphore = DispatchSemaphore(value: 0)

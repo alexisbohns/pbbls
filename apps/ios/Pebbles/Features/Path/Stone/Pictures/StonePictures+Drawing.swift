@@ -29,10 +29,28 @@ extension StonePictures {
         nextToDraw() != nil || (!toPrepare.isEmpty && !aStoneIsAwaited)
     }
 
+    /// Drawing is quicker than saving: the next stone waits for a write to end.
+    var waitsForWrites: Bool {
+        writes >= Self.maxUnsaved && nextToDraw() != nil
+    }
+
+    /// However it ended: written, failed, or dropped by a sign-out.
+    func writeEnded() {
+        // A full queue may have stopped the draws and the rest timer, and the stone that
+        // waited may be gone since.
+        let full = writes == Self.maxUnsaved
+        writes -= 1
+        guard full else { return }
+        pump()
+        if !busy { restSoon() }
+    }
+
     /// Starts the next piece of work, if one may start.
     func pump() {
         guard !busy, !paused, !unable, retry == nil, hasWork else { return }
+        // Waiting for a write is not rest.
         resting?.cancel()
+        guard !waitsForWrites else { return }
         busy = true
         Task {
             await step()
@@ -62,7 +80,7 @@ extension StonePictures {
         failedOpenings = 0
         // Chosen once the engine is ready: the person may have scrolled since.
         if let slot = nextToDraw() {
-            await draw(slot, with: painter)
+            if writes < Self.maxUnsaved { await draw(slot, with: painter) }
         } else if !aStoneIsAwaited, !toPrepare.isEmpty {
             await prepareNext(with: painter)
         }
@@ -189,7 +207,7 @@ extension StonePictures {
 
     func restSoon() {
         resting?.cancel()
-        guard painter != nil else { return }
+        guard painter != nil, !waitsForWrites else { return }
         resting = Task { [sleep] in
             do { try await sleep(Self.rest) } catch { return }
             guard !Task.isCancelled else { return }

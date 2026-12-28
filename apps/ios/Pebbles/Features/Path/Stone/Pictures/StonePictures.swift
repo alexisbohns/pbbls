@@ -23,6 +23,8 @@ final class StonePictures {
     static let longestWait = 300
     static let memoryLimit = 48 * 1024 * 1024
     private static let readsAtOnce = 3
+    /// Pictures that may wait to be saved.
+    static let maxUnsaved = 12
     static let logger = Logger(subsystem: "app.pbbls.ios", category: "stones")
 
     @ObservationIgnored let open: Open
@@ -61,7 +63,7 @@ final class StonePictures {
     @ObservationIgnored var pauses = 0
     @ObservationIgnored private var lastId = 0
     @ObservationIgnored private var reads = 0
-    @ObservationIgnored private var writes = 0
+    @ObservationIgnored var writes = 0
     #if DEBUG
     @ObservationIgnored private var readLog: [Int] = []
     /// Stones asked for, drawn and read since the start: how the scroll bench proves its run.
@@ -287,7 +289,7 @@ final class StonePictures {
         let epoch = store.epoch
         Task {
             await store.write(picture, for: job, epoch: epoch)
-            writes -= 1
+            writeEnded()
         }
     }
 }
