@@ -157,6 +157,22 @@ export function useMoments() {
     await provider.removeSnapFiles(storagePaths)
   }
 
+  const uploadVoice = async (blob: Blob, voiceId: string): Promise<{ id: string; storage_path: string }> => {
+    if (!provider) throw new Error("Not authenticated")
+    return provider.uploadVoice(blob, voiceId)
+  }
+
+  const findMomentByVoice = async (voiceId: string): Promise<string | null> => {
+    if (!provider) throw new Error("Not authenticated")
+    return provider.findMomentByVoice(voiceId)
+  }
+
+  /** Best-effort; never throws (see `DataProvider.removeVoiceFiles`). */
+  const removeVoiceFiles = async (storagePaths: string[]): Promise<void> => {
+    if (!provider) return
+    await provider.removeVoiceFiles(storagePaths)
+  }
+
   /** A URL to play the recording from; ask on Play, not at load. */
   const signVoice = async (storagePath: string): Promise<string> => {
     if (!provider) throw new Error("Not authenticated")
@@ -185,6 +201,9 @@ export function useMoments() {
     uploadSnap,
     findMomentBySnap,
     removeSnapFiles,
+    uploadVoice,
+    findMomentByVoice,
+    removeVoiceFiles,
     signVoice,
     removeVoice,
   }

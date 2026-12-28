@@ -253,6 +253,18 @@ export interface DataProvider {
   findMomentBySnap(snapId: string): Promise<string | null>
 
   // Voice notes (#1727): owner-only files in the private `pebbles-voice` bucket.
+  /**
+   * Uploads a prepared recording. `voiceId` is reused by a retry, and a file that
+   * is already there counts as uploaded, as for a snap.
+   */
+  uploadVoice(blob: Blob, voiceId: string): Promise<{ id: string; storage_path: string }>
+  /** The moment that holds this voice, or null. Throws when the read fails. */
+  findMomentByVoice(voiceId: string): Promise<string | null>
+  /**
+   * Removes recordings no moment took, best-effort: a failure is logged, never
+   * thrown. The bucket keeps a file a voice note uses, so nothing is read first.
+   */
+  removeVoiceFiles(storagePaths: string[]): Promise<void>
   /** A short-lived URL for the recording, asked for on Play rather than at load. */
   signVoice(storagePath: string): Promise<string>
   /**

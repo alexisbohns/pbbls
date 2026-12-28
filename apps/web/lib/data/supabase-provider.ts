@@ -59,6 +59,7 @@ import {
   momentFromViewRow,
 } from "@/lib/data/moment-row"
 import { deleteMomentVoicePaths } from "@/lib/data/voice-row"
+import { VOICE_FILE_TYPE } from "@/lib/voice/repackage"
 import {
   momentAudienceParams,
   momentSharingFromRow,
@@ -535,6 +536,30 @@ export class SupabaseProvider implements DataProvider {
   // Voice notes (#1727). Signed one at a time, when someone presses Play.
   // ---------------------------------------------------------------------------
 
+  async uploadVoice(blob: Blob, voiceId: string): Promise<{ id: string; storage_path: string }> {
+    const id = voiceId.toLowerCase()
+    // The server takes this path only, in lowercase.
+    const storagePath = `${this.userId}/${id}/voice.m4a`.toLowerCase()
+    // The bucket refuses the type with its codec. The client sends the blob's own type, not the option's.
+    const file = new Blob([blob], { type: VOICE_FILE_TYPE })
+    const { error } = await this.supabase.storage
+      .from(VOICE_BUCKET)
+      .upload(storagePath, file, { contentType: VOICE_FILE_TYPE, upsert: false })
+    // "409" means an earlier attempt already wrote this file.
+    if (error && error.statusCode !== "409") throw new Error(`Voice upload failed: ${error.message}`)
+    return { id, storage_path: storagePath }
+  }
+
+  async findMomentByVoice(voiceId: string): Promise<string | null> {
+    const { data, error } = await this.supabase
+      .from("voice_notes")
+      .select("moment_id")
+      .eq("id", voiceId.toLowerCase())
+      .maybeSingle()
+    if (error) throw new Error(`voice_notes read failed: ${error.message}`)
+    return (data as { moment_id: string } | null)?.moment_id ?? null
+  }
+
   async signVoice(storagePath: string): Promise<string> {
     const { data, error } = await withTimeout(
       this.supabase.storage.from(VOICE_BUCKET).createSignedUrl(storagePath, VOICE_URL_TTL_SECONDS),
@@ -554,7 +579,7 @@ export class SupabaseProvider implements DataProvider {
   }
 
   /** Only once no row names them: the bucket silently keeps a file a row still does. */
-  private async removeVoiceFiles(paths: string[]): Promise<void> {
+  async removeVoiceFiles(paths: string[]): Promise<void> {
     if (paths.length === 0) return
     const { error } = await this.supabase.storage.from(VOICE_BUCKET).remove(paths)
     if (error) console.warn("[moments] voice file cleanup failed (orphan sweep is the backstop)", error)

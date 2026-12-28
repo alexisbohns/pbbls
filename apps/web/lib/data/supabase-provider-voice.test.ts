@@ -83,6 +83,56 @@ describe("a voice note", () => {
     expect(warn).toHaveBeenCalledOnce()
   })
 
+  /** The upload's one file, as the client puts it in the form. */
+  const uploads = () => {
+    const files: { url: string; type: string; size: number }[] = []
+    const answering = (answer: Answer) => {
+      const client = createClient("http://localhost:54321", "anon-key", {
+        auth: { persistSession: false, autoRefreshToken: false },
+        global: {
+          fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+            const file = init?.body instanceof FormData ? init.body.get("") : null
+            if (file instanceof Blob) files.push({ url: decodeURIComponent(String(input)), type: file.type, size: file.size })
+            return new Response(answer.body, { status: answer.status, headers: { "Content-Type": "application/json" } })
+          },
+        },
+      })
+      return new SupabaseProvider("Alice", client)
+    }
+    return { files, answering }
+  }
+  const VOICE_ID = "02886352-41ed-44fd-85d9-4211eefaffa3"
+  const recorded = new Blob(["sound"], { type: "audio/mp4;codecs=mp4a.40.2" })
+
+  it("uploads as audio/mp4 to {user}/{voice}/voice.m4a, lowercased", async () => {
+    const { files, answering } = uploads()
+    const provider = answering({ status: 200, body: '{"Key":"pebbles-voice/x"}' })
+    const path = `alice/${VOICE_ID}/voice.m4a`
+    await expect(provider.uploadVoice(recorded, VOICE_ID.toUpperCase())).resolves.toEqual({ id: VOICE_ID, storage_path: path })
+    expect(files).toEqual([
+      { url: `http://localhost:54321/storage/v1/object/pebbles-voice/${path}`, type: "audio/mp4", size: 5 },
+    ])
+  })
+
+  it("counts a voice file that already exists as uploaded", async () => {
+    // Storage answers HTTP 400 and puts the real status in the body.
+    const { answering } = uploads()
+    const exists = { status: 400, body: '{"statusCode":"409","error":"Duplicate","message":"The resource already exists"}' }
+    await expect(answering(exists).uploadVoice(recorded, VOICE_ID)).resolves.toMatchObject({ id: VOICE_ID })
+    const refused = { status: 400, body: '{"statusCode":"415","error":"invalid_mime_type","message":"mime type not supported"}' }
+    await expect(answering(refused).uploadVoice(recorded, VOICE_ID)).rejects.toThrow("mime type not supported")
+  })
+
+  it("leads to the moment that holds it", async () => {
+    const { provider, seen } = providerAnswering(() => ({ status: 200, body: `[{"moment_id":"${MOMENT}"}]` }))
+    await expect(provider.findMomentByVoice(VOICE_ID.toUpperCase())).resolves.toBe(MOMENT)
+    expect(seen[0].url).toContain(`/rest/v1/voice_notes?select=moment_id&id=eq.${VOICE_ID}`)
+    const none = providerAnswering(() => ({ status: 200, body: "[]" }))
+    await expect(none.provider.findMomentByVoice(VOICE_ID)).resolves.toBeNull()
+    const down = providerAnswering(() => ({ status: 500, body: '{"message":"down"}' }))
+    await expect(down.provider.findMomentByVoice(VOICE_ID)).rejects.toThrow("down")
+  })
+
   it("is removed row first, then file", async () => {
     const { provider, moment, after } = await loaded((url) => (url.includes("/rpc/") ? SAVED : undefined))
     await provider.removeVoice(moment)
