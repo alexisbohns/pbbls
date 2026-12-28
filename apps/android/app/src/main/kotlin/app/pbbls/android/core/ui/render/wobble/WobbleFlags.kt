@@ -16,9 +16,10 @@ import app.pbbls.android.BuildConfig
  * stay wobble-free by default. Either way the value is a compile-time
  * constant, so R8 strips the dormant branch.
  *
- * Deleting the experiment means removing this folder and reverting the
- * flag-gated call sites ([app.pbbls.android.core.ui.render.GlyphImage] and
- * the valence fan's stones) plus the `WOBBLE_ENABLED` plumbing in
+ * [app.pbbls.android.core.ui.render.GlyphImage] is the only gated site. The
+ * seals, the rings and the valence fan use this folder whatever the flag says,
+ * so the folder stays when the experiment ends: ending it means this flag,
+ * `GlyphImage`'s branch and the `WOBBLE_ENABLED` plumbing in
  * `build.gradle.kts` / `android-release.yml`.
  */
 internal object WobbleFlags {

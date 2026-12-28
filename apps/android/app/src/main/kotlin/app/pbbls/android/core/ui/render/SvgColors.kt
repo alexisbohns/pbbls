@@ -7,9 +7,9 @@ package app.pbbls.android.core.ui.render
  * from a glyph's strokes or a bundled asset (the valence art).
  *
  * Injected hex values must be 6-digit `#RRGGBB` — SVG engines misparse the
- * 8-digit `#RRGGBBAA` form stored on `emotion_categories`, which is why
- * `EmotionPalette` truncates before anything reaches this function (same
- * contract as iOS `EmotionPalette.rgbHex`).
+ * 8-digit `#RRGGBBAA` form stored on `emotion_categories`. The callers
+ * ([GlyphImage], [ValenceGlyph]) format it from a Compose colour, which drops
+ * the alpha.
  */
 object SvgColors {
     /**

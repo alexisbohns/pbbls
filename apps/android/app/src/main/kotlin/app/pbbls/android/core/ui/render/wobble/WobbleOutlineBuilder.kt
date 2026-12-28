@@ -7,8 +7,8 @@ import kotlin.math.sin
 
 /**
  * The wobbled render of one artwork piece, as pure geometry (no Compose or
- * `android.graphics` types, so the whole pipeline is JVM unit-testable —
- * same rule as `PebbleSvgModel`). `WobbleShapes.kt` converts it to a Compose
+ * `android.graphics` types, so the whole pipeline is JVM unit-testable).
+ * `WobbleShapes.kt` converts it to a Compose
  * [androidx.compose.ui.graphics.Path] at the view layer.
  *
  * [ink] is the leaky filled outline: closed contours, filled together under

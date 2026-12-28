@@ -518,7 +518,7 @@ private val wobbleNoise by lazy { SVGTurbulence(WobbleParams.SEED) }
  * own box and every point displaced by the canonical noise. The straight
  * path stands in when the displacement has nothing to work on.
  */
-internal fun glyphLine(
+private fun glyphLine(
     d: String,
     side: Float,
 ): AndroidPath? {

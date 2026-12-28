@@ -56,12 +56,12 @@ private const val SELECTION_FADE_MS = 220
  * interpolate between those two, so each layer here keeps one brush for its
  * whole life and only its alpha moves.
  *
- * Deliberately **not** gated on `WobbleFlags`: unlike the Path row or the form
- * glyph there is no smooth variant of this to fall back to — a stone *is* a
- * wobbled silhouette with wobbled ink inside it, and the flag's AndroidSVG
- * branch draws a single-tint shape that cannot carry the two roles. Every
- * shipped build has the flag on anyway (`android-release.yml` sets it), so the
- * only builds where the fan and the Path rows disagree are local release ones.
+ * Deliberately **not** gated on `WobbleFlags`: unlike the form glyph there is
+ * no smooth variant of this to fall back to — a stone *is* a wobbled
+ * silhouette with wobbled ink inside it, and the flag's AndroidSVG branch draws
+ * a single-tint shape that cannot carry the two roles. Every shipped build has
+ * the flag on anyway (`android-release.yml` sets it), so the only builds where
+ * the fan and the form glyph disagree are local release ones.
  *
  * Knows nothing about selection order or placement: the fan owns both.
  */

@@ -468,10 +468,10 @@ Do not bring it back for a single asset.
   phone. A silhouette holds the place until the picture is there, and stays if
   drawing fails. A stone's longest side is a whole dp (`StoneGeometry.widthFor`)
   and no parent may clip its shadow. Nothing runs at rest.
-- **`LitStone` is the Spine's `MomentStone`** with its rings, dip and glint
-  (`core/ui/render/stone/`). The press/ripple/glint timings are the web's WAAPI
-  tables (`StoneMotion`), one tween mapped through `piecewise()`, never
-  per-segment easing.
+- **`LitStone` is a `MomentStone` with rings, dip and glint** (the Spine, the
+  month's milestones; `core/ui/render/stone/`). The press/ripple/glint timings
+  are the web's WAAPI tables (`StoneMotion`), one tween mapped through
+  `piecewise()`, never per-segment easing.
 - **The flat drawings are not engine stones:** seals and ink stamps
   (`StoneSeal`), the blank stone of a moment that is no pebble yet
   (`BlankStone`), rings and silhouettes. All are cut on the outlines
