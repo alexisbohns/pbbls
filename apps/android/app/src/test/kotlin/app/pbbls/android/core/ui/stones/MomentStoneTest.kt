@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
@@ -22,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.common.stones.SignStroke
 import app.pbbls.android.core.common.stones.StoneInputs
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.core.model.BlankPalette
 import app.pbbls.android.core.model.GlyphStroke
 import app.pbbls.android.core.model.PebbleGlyph
 import app.pbbls.android.core.model.Valence
@@ -54,12 +56,13 @@ class MomentStoneTest {
     private var glyph by mutableStateOf<PebbleGlyph?>(UiFixtures.pebbleGlyph())
     private var width by mutableStateOf(44.dp)
     private var scale by mutableFloatStateOf(1f)
+    private var ground = Color.White
 
     private fun show() {
         compose.setContent {
             PebblesTheme {
                 PebblesTestHarness(stones = stones) {
-                    Box(Modifier.background(Color.White)) {
+                    Box(Modifier.background(ground)) {
                         MomentStone(
                             valence = valence,
                             pebbleId = pebbleId,
@@ -79,6 +82,9 @@ class MomentStoneTest {
     private fun pixels() = compose.onNodeWithTag(STONE).captureToImage().toPixelMap()
 
     private fun middle() = pixels().let { it[it.width / 2, it.height / 2] }
+
+    /** The first quarter of the stone's middle row, from the left: its outline is in it. */
+    private fun edge() = pixels().let { map -> (0 until map.width / 4).map { map[it, map.height / 2] } }
 
     /** On the stone's edge side at its middle height: covered at full size, bare at half. */
     private fun nearTheEdge() = pixels().let { it[it.width / 8, it.height / 2] }
@@ -123,6 +129,30 @@ class MomentStoneTest {
             assertTrue("something is drawn", middle() != Color.White)
             assertEquals(emptyList<Any>(), stones.asked)
         }
+    }
+
+    @Test
+    fun `the blank stone is a wash inside an opaque outline, on paper`() = assertBlankOn(Color.White)
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun `the blank stone is a wash inside an opaque outline, at night`() = assertBlankOn(Color.Black)
+
+    /** The same greys on both grounds, and a line as thick on a large stone as on a small one, as on the web. */
+    private fun assertBlankOn(paper: Color) {
+        ground = paper
+        pebbleId = null
+        show()
+        val wash = BlankPalette.surface.compositeOver(paper)
+        for (wide in listOf(44.dp, 132.dp)) {
+            width = wide
+            compose.waitForIdle()
+            assertColour(wash, middle())
+            // 1.5 dp at two pixels a dp, less what falls between two pixels.
+            val opaque = edge().count { it.toArgb() == GREY.toArgb() }
+            assertTrue("$opaque opaque pixels at $wide", opaque in 2..3)
+        }
+        assertEquals(emptyList<Any>(), stones.asked)
     }
 
     @Test

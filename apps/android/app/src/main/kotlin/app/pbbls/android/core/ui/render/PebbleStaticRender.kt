@@ -36,7 +36,7 @@ import app.pbbls.android.core.ui.render.wobble.wobbleInkPath
  * in-place row updates) and in [WobbleRenderer]'s cross-composable cache.
  *
  * A model whose path data can't be traced, or an unreadable [strokeHex], logs
- * and draws nothing. Used by [PebbleStone] and [BlankStone].
+ * and draws nothing. Used by [PebbleStone].
  */
 @Composable
 internal fun PebbleStaticRender(
