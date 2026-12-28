@@ -19,7 +19,7 @@ import kotlin.math.sqrt
 private typealias Polyline = List<Pt>
 
 /** A stroke as `glyphs.strokes` holds it: path data and the width of the pen. */
-class SignStroke(
+data class SignStroke(
     val d: String,
     /** Not known when it is 0, negative, NaN or above a million: read as 6. */
     val width: Double,

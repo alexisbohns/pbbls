@@ -7,7 +7,7 @@ import app.pbbls.android.core.common.UuidHash
  * `packages/stones/src/stone-for.ts`: the same seven inputs on every platform, and nothing else (N3).
  */
 
-class StoneInputs(
+data class StoneInputs(
     /** `pebbles.positiveness`: -1, 0 or 1. */
     val positiveness: Int,
     /** `pebbles.intensity`: 1, 2 or 3. */
