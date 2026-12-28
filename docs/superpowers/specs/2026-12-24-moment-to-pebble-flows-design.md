@@ -1,8 +1,8 @@
 # From moment to pebble: the creation flows — design
 
 **Date:** 2026-12-24
-**Status:** draft, awaiting the maintainer's approval. Nothing is built.
-**Issues:** none yet. One back-end issue plus one per client; the web one is #1516, rewritten.
+**Status:** built and live on the web, 2026-12-28 (see "What the web shipped"). iOS and Android are to come.
+**Issues:** back-end #1871, web #1516, iOS #1914, Android #1915.
 **Design:** canvas "Du moment au galet, flows canoniques", https://claude.ai/artifact/Vjsxo4sSyuWH2yMYjsyVJT (private). Pages 1 to 7 are the design; the two pages named "Écarté" are not.
 **Builds on:** moment audiences (`2026-12-22-moment-audiences-design.md`), the record flow (`2026-11-04-record-flow-redesign-design.md`), the souls picker (`2026-11-05-souls-picker-and-people-design.md`).
 
@@ -319,6 +319,20 @@ B. **Web: recording a voice**, after part 5.
 Parts 1 to 6 make a useful first release. Parts 7 and 8 do not depend on one another. The web plan covers parts 1 to 8, A and B; the phones get their own plans once the web has been used.
 
 **Decision log, when built:** people belong to the moment and `pebble_souls` is a copy; sharing is chosen at the save (reverses "Capture asks nothing about sharing"); the pale defaults (reverses D7); the stone is never shown before the end; a soul's link to a connection suggests and never shares; the web records voices (reverses "No recording on web", voice notes spec, 2026-12-08).
+
+## What the web shipped
+
+Added on 2026-12-28. Where it differs from the text above, this is what the phones should start from.
+
+- **One emotion, not two.** The sentence asks for one (F18 says one or two). Editing keeps a second one the pebble already has.
+- **Undo.** After "Link", the line offers to undo. A share is taken back from the sharing sheet.
+- **F15 waits for the page.** After Home's camera, "Show this moment to Tom too?" is not asked while the page's own "Show to…" bar is on screen.
+- **Closing the sentence.** Questions 2 to 4 have a ✕ beside Back.
+- **Back asks first** when something is typed, by the browser's button and by the phone's gesture too.
+- **After a lost answer,** the kept page says it does not know whether the share happened, and offers Retry.
+- **The ground.** `/record` and the edit page are on the cream and burgundy theme of the canvas.
+
+Drawn on the canvas and not built: the page showing what the other person will see, the large header of a person's page, and "A photo" on the kept voice.
 
 ## Calls made while writing, to check
 
