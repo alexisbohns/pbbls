@@ -85,7 +85,7 @@ class StonePictureSize(
 }
 
 /** A stone kept baked, whose light alone is drawn again: [StoneRenderer.light]. Its renderer's thread and failures. */
-internal interface LitStone : AutoCloseable {
+internal interface BakedStone : AutoCloseable {
     /** The same pixels as [StoneRenderer.draw]'s, in a buffer the screen reads as it is. [StoneFrames] says how long it lasts. */
     fun draw(lean: Pair<Float, Float>): Bitmap
 
@@ -136,7 +136,7 @@ internal class StoneRenderer(
         private val size: StonePictureSize,
         private val night: Boolean,
         private val frames: StoneFrames,
-    ) : LitStone {
+    ) : BakedStone {
         private val side = lightSide(size)
         private val samples = textures.make(side, side, StoneFormat.RGBA8, GLES30.GL_LINEAR)
 
@@ -222,7 +222,7 @@ internal class StoneRenderer(
         stone: EngineStone,
         size: StonePictureSize,
         night: Boolean,
-    ): LitStone =
+    ): BakedStone =
         guarded("light a ${stone.material.id} of ${size.side} pixels") {
             require(stone.px == size.px) { "a stone laid out at ${stone.px} cannot be drawn at ${size.px}" }
             val textures = StoneTextures()

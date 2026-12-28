@@ -107,7 +107,7 @@ class GlStoneStudios
             ) = StonePictureSize(stone.px, job.inputs.displayed, job.density)
 
             private inner class GlStudioLight(
-                private val stone: LitStone,
+                private val stone: BakedStone,
             ) : StudioLight {
                 override suspend fun draw(lean: Pair<Float, Float>): Bitmap = onThread { stone.draw(lean) }
 
