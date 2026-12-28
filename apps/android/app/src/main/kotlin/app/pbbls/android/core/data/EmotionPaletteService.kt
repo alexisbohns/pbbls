@@ -10,6 +10,8 @@ import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.EmotionWithPalette
 import app.pbbls.android.core.model.EmotionWithPaletteRow
 import io.github.jan.supabase.postgrest.from
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -46,6 +48,9 @@ class EmotionPaletteService
         var isLoading: Boolean by mutableStateOf(false)
             private set
 
+        /** Held by the load in flight. */
+        private val loading = Mutex()
+
         /**
          * Fetches the view; safe to call again, which is what Retry does. Malformed rows (null column or unparseable hex —
          * the palette columns are hand-entered) are logged and skipped rather than
@@ -54,7 +59,18 @@ class EmotionPaletteService
          * each time it loads.
          */
         suspend fun load() {
-            if (isLoading) return
+            if (!loading.tryLock()) return
+            try {
+                attempt()
+            } finally {
+                loading.unlock()
+            }
+        }
+
+        /** Waits for the [load] in flight, if there is one, then loads once if nothing has loaded. */
+        suspend fun loadIfMissing() = loading.withLock { if (!hasLoaded) attempt() }
+
+        private suspend fun attempt() {
             isLoading = true
             try {
                 fetch()

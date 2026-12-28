@@ -5,6 +5,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
 
 /** Answers `v_emotions_with_palette` with an emotion `emotion-<family>` for each family, once [isUp]; an error until then. */
 class EmotionRows(
@@ -12,6 +13,10 @@ class EmotionRows(
 ) {
     @Volatile
     var isUp = true
+
+    /** Holds the answers to what is asked while it is set, until it says whether they are the rows or an error. */
+    @Volatile
+    var gate: CompletableDeferred<Boolean>? = null
 
     /** How many times they were asked for. */
     @Volatile
@@ -21,7 +26,7 @@ class EmotionRows(
     val engine =
         MockEngine {
             requests++
-            if (isUp) {
+            if (gate?.await() ?: isUp) {
                 respond(json(), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
             } else {
                 respond(

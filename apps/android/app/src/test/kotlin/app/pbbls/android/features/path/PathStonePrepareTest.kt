@@ -28,11 +28,14 @@ import app.pbbls.android.testing.MainDispatcherRule
 import app.pbbls.android.testing.UiFixtures
 import app.pbbls.android.testing.fakeEmotionPaletteService
 import app.pbbls.android.testing.inMemorySettings
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -42,6 +45,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.io.IOException
 import java.time.OffsetDateTime
 import kotlin.coroutines.CoroutineContext
 
@@ -121,7 +125,7 @@ class PathStonePrepareTest {
         runTest {
             rows.isUp = false
             viewModel(FakeMomentReadService(path = path))
-            settle { rows.requests == 1 && !palettes.isLoading }
+            settle { rows.requests == 2 && !palettes.isLoading }
             assertEquals(emptyList<Set<StoneMaterial>>(), stones.prepared)
 
             rows.isUp = true
@@ -145,6 +149,8 @@ class PathStonePrepareTest {
             rows.isUp = false
             viewModel(FakeMomentReadService(path = path))
             loadEmotions()
+            // The Path's own second try is over too.
+            settle { rows.requests == 2 && !palettes.isLoading }
             assertTrue(palettes.loadFailed)
             assertEquals(emptyList<Set<StoneMaterial>>(), stones.prepared)
 
@@ -168,21 +174,97 @@ class PathStonePrepareTest {
             palettes.load()
             val read = FakeMomentReadService(path = path)
             val viewModel = viewModel(read)
-            settle { rows.requests == 2 && !palettes.isLoading }
+            // As it starts, and once its moments are there.
+            settle { rows.requests == 3 && !palettes.isLoading }
             assertTrue("their failure is not the Path's", viewModel.uiState.value is PathUiState.Content)
             assertTrue(palettes.loadFailed)
 
             rows.isUp = true
             viewModel.onResumed()
-            assertEquals("the first resume loads nothing", 2, rows.requests)
+            assertEquals("the first resume loads nothing", 3, rows.requests)
             viewModel.onResumed()
             settle { palettes.hasLoaded && !palettes.isLoading }
             assertEquals(listOf(setOf(STARRY_OPAL, ONYX)), stones.prepared)
 
             viewModel.reload()
             advanceUntilIdle()
-            assertEquals("once loaded, they are left alone", 3, rows.requests)
+            assertEquals("once loaded, they are left alone", 4, rows.requests)
         }
+
+    /** `RootScreen`'s own load, not over when the Path starts: the Path leaves it be, and must not count on it. */
+    private suspend fun TestScope.launchLoadPending(): Job {
+        rows.gate = CompletableDeferred()
+        val launched = launch { palettes.load() }
+        settle { rows.requests == 1 }
+        return launched
+    }
+
+    private suspend fun TestScope.failLaunchLoad(launched: Job) {
+        // That one alone: whoever asks next is answered.
+        val held = checkNotNull(rows.gate)
+        rows.gate = null
+        held.complete(false)
+        settle { launched.isCompleted }
+    }
+
+    @Test
+    fun `the launch's load fails after the moments have arrived, and the Path asks again`() =
+        runTest {
+            val launched = launchLoadPending()
+            val viewModel = viewModel(FakeMomentReadService(path = path))
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value is PathUiState.Content)
+            assertEquals("one is under way", 1, rows.requests)
+
+            failLaunchLoad(launched)
+            settle { palettes.hasLoaded }
+
+            assertEquals(2, rows.requests)
+            assertEquals(listOf(setOf(STARRY_OPAL, ONYX)), stones.prepared)
+        }
+
+    @Test
+    fun `the launch's load fails before the moments arrive, and the Path asks again`() =
+        runTest {
+            val launched = launchLoadPending()
+            val read = FakeMomentReadService(path = path).apply { pathGate = CompletableDeferred() }
+            viewModel(read)
+            advanceUntilIdle()
+
+            failLaunchLoad(launched)
+            assertEquals("the moments are not there", 1, rows.requests)
+            read.pathGate?.complete(Unit)
+            settle { palettes.hasLoaded }
+
+            assertEquals(2, rows.requests)
+            assertEquals(listOf(setOf(STARRY_OPAL, ONYX)), stones.prepared)
+        }
+
+    @Test
+    fun `offline, the Path does not ask for the emotions for ever`() =
+        runTest {
+            rows.isUp = false
+            viewModel(FakeMomentReadService().apply { failPath = IOException("offline") })
+            settle { rows.requests == 1 && !palettes.isLoading }
+            assertStill(1)
+        }
+
+    @Test
+    fun `the moments there and the emotions down, the Path asks once more and stops`() =
+        runTest {
+            rows.isUp = false
+            viewModel(FakeMomentReadService(path = path))
+            settle { rows.requests == 2 && !palettes.isLoading }
+            assertStill(2)
+        }
+
+    /** Long enough for another request to leave, on the client's own threads. */
+    private suspend fun TestScope.assertStill(requests: Int) {
+        withContext(Dispatchers.Default) { delay(300) }
+        settle { !palettes.isLoading }
+        assertEquals(requests, rows.requests)
+        assertTrue(palettes.loadFailed)
+    }
 
     @Test
     fun `a refresh with the same matters says nothing, one that brings another does`() =

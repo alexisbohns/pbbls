@@ -265,6 +265,7 @@ class PathViewModel
         val covers: StateFlow<PathCovers> = _covers.asStateFlow()
 
         private var loadJob: Job? = null
+        private var lateEmotionsJob: Job? = null
         private var resumeCount = 0
 
         /** A week Home asked for before the timeline was in; the next successful load focuses it. */
@@ -384,6 +385,16 @@ class PathViewModel
             if (!palettes.hasLoaded) viewModelScope.launch { palettes.load() }
         }
 
+        /**
+         * Once more when the moments have arrived, which says that the network is there: the load that was under way when the
+         * Path started, `RootScreen`'s own, may have failed since, or be about to, so it is waited for. One try for each time
+         * the moments load, however it ends.
+         */
+        private fun loadEmotionsStillMissing() {
+            if (palettes.hasLoaded || lateEmotionsJob?.isActive == true) return
+            lateEmotionsJob = viewModelScope.launch { palettes.loadIfMissing() }
+        }
+
         private suspend fun fetch() {
             runCatchingCancellable {
                 coroutineScope {
@@ -441,6 +452,7 @@ class PathViewModel
                     focus = requested ?: posted ?: PathPages.refocused(pages, focus, today)
                     hasFailed = false
                     isLoaded = true
+                    loadEmotionsStillMissing()
                 },
                 onFailure = {
                     Log.e(TAG, "path_moments load failed", it)
