@@ -28,7 +28,8 @@ final class StoneCeremonyGate {
         round += 1
         let mine = round
         let hero = StoneJob(inputs: stone.hero, density: density, night: night)
-        // The hero first: of two stones as near, the one asked first is drawn first.
+        // The hero first: of two stones as near and read, the one asked first is drawn first.
+        // The landing goes before it only if its read ends sooner: one small stone's wait.
         asks = [hero, StoneJob(inputs: stone.landing, density: density, night: night)]
             .map { pictures.ask($0, away: 0) }
         await withTaskCancellationHandler {

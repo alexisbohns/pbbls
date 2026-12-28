@@ -29,8 +29,13 @@ struct StoneCeremonyGateTests {
         let gate = StoneCeremonyGate()
         let (_, answer) = open(gate, bench)
         try await until { bench.painter.painted.count == 1 }
+        // Both are read at once: the landing is drawn first if its read ends first.
+        if bench.painter.painted.first == job(stone.landing) {
+            bench.painter.releasePaint()
+            try await until { bench.painter.painted.count == 2 }
+        }
         #expect(answer.value == nil)
-        #expect(bench.painter.painted.first == job(stone.hero))
+        #expect(bench.painter.painted.last == job(stone.hero))
 
         bench.painter.releasePaint()
         try await until { answer.value != nil }

@@ -20,6 +20,16 @@ struct StonePicturesBacklogTests {
         return writes
     }
 
+    /// Stone 1 at the painter, and the others read and waiting. Asked for together, the
+    /// first drawn would be the first whose read ends, whichever it is.
+    private func firstDrawing(_ bench: PicturesBench, then sizes: ClosedRange<Int>) async throws -> [StoneAsk] {
+        bench.ask(stone(1), away: 1)
+        try await until { bench.painter.painted.count == 1 }
+        let asks = sizes.map { bench.ask(stone($0), away: CGFloat($0)) }
+        try await until { bench.pictures.pendingReads == 0 }
+        return asks
+    }
+
     private func letThrough(_ writes: DispatchSemaphore) {
         for _ in 0..<100 { writes.signal() }
     }
@@ -80,8 +90,8 @@ struct StonePicturesBacklogTests {
         let bench = PicturesBench(unsavedLimit: Self.twelve)
         let writes = bench.store.holdEachWrite()
         for size in 1...12 { bench.ask(stone(size), away: 0) }
-        let last = bench.ask(stone(13), away: 1)
         try await until { bench.painter.painted.count == 12 }
+        let last = bench.ask(stone(13), away: 1)
         try await Task.sleep(for: .milliseconds(200))
 
         last.cancel()
@@ -134,11 +144,8 @@ struct StonePicturesBacklogTests {
     func tellsWhatComesNext() async throws {
         let bench = PicturesBench()
         bench.painter.holdPaints()
-        let asks = (1...9).map { bench.ask(stone($0), away: CGFloat($0)) }
-        try await until { bench.painter.painted.count == 1 }
-        // The device has no picture of any: they may all be drawn.
-        try await until { bench.pictures.pendingReads == 0 }
-        asks[2].cancel()
+        let asks = try await firstDrawing(bench, then: 2...9)
+        asks[1].cancel()
         bench.painter.releaseAllPaints()
         try await bench.idle()
 
@@ -151,9 +158,7 @@ struct StonePicturesBacklogTests {
     func tellsThatNothingComes() async throws {
         let bench = PicturesBench()
         bench.painter.holdPaints()
-        let asks = (1...4).map { bench.ask(stone($0), away: CGFloat($0)) }
-        try await until { bench.painter.painted.count == 1 && bench.pictures.pendingReads == 0 }
-        asks.dropFirst().forEach { $0.cancel() }
+        try await firstDrawing(bench, then: 2...4).forEach { $0.cancel() }
         bench.painter.releaseAllPaints()
         try await bench.idle()
 
