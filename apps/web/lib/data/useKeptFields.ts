@@ -26,9 +26,10 @@ export function useKeptFields(moment: Moment, events: KeptFieldsEvents) {
   const [failure, setFailure] = useState<MomentErrorKey | null>(null)
 
   // Read when a save runs or ends, which may be after the page is left.
-  const latest = useRef({ saveMoment, events })
+  const { voice } = moment
+  const latest = useRef({ saveMoment, events, voice })
   useEffect(() => {
-    latest.current = { saveMoment, events }
+    latest.current = { saveMoment, events, voice }
   })
   const lastError = useRef<MomentErrorKey>("generic")
   const gone = useRef(false)
@@ -38,7 +39,11 @@ export function useKeptFields(moment: Moment, events: KeptFieldsEvents) {
   const queueRef = useRef<SaveQueue<KeptFieldsDraft> | null>(null)
   const queue = useCallback(() => {
     if (queueRef.current) return queueRef.current
-    const save = keptFieldsSaver(opened, (payload) => latest.current.saveMoment(payload))
+    const save = keptFieldsSaver(
+      opened,
+      (payload) => latest.current.saveMoment(payload),
+      () => latest.current.voice,
+    )
     queueRef.current = createSaveQueue(async (next) => {
       try {
         await save(next)

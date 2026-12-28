@@ -111,7 +111,8 @@ function place(
     const cy = centre[1] + dy
     let low = 0
     let high = max
-    for (let step = 0; step < 9; step++) {
+    // The scale stays between `low` and `high`: a seat that can no longer win is left there.
+    for (let step = 0; step < 9 && Math.max(low, high) - off >= best.q; step++) {
       const middle = (low + high) / 2
       if (fits(cx, cy, middle)) low = middle
       else high = middle

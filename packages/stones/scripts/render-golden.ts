@@ -5,6 +5,7 @@
  *   CHROME=/path/to/chrome npm run golden:pictures --workspace=@pbbls/stones -- <folder>
  *
  * Add `signs` after the folder for the contact sheets: the eighteen domains on the nine materials.
+ * Add `density=3` to draw the golden stones at another density than 2, to compare a phone's.
  * Without CHROME, open the printed address in a browser with WebGL2.
  */
 import { spawn, type ChildProcess } from "node:child_process"
@@ -19,10 +20,20 @@ const here = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 const folder = process.argv[2]
 if (!folder) throw new Error("name the folder to write the pictures in")
 const out = resolve(folder)
-const page = process.argv[3] === "signs" ? "./signs-page.ts" : "./golden-page.ts"
+const options = process.argv.slice(3)
+const page = options.includes("signs") ? "./signs-page.ts" : "./golden-page.ts"
+const density = Number(options.find((option) => option.startsWith("density="))?.slice(8) ?? 2)
+if (!(density > 0)) throw new Error("density must be a number above 0")
 mkdirSync(out, { recursive: true })
 
-const bundle = await esbuild.build({ entryPoints: [here(page)], bundle: true, write: false, format: "esm", logLevel: "error" })
+const bundle = await esbuild.build({
+  entryPoints: [here(page)],
+  define: { GOLDEN_DENSITY: String(density) },
+  bundle: true,
+  write: false,
+  format: "esm",
+  logLevel: "error",
+})
 const script = bundle.outputFiles[0].text
 const profile = mkdtempSync(join(tmpdir(), "golden-pictures-"))
 let browser: ChildProcess | null = null

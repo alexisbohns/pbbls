@@ -30,6 +30,7 @@ function render(locale: "en" | "fr", over: Partial<SharingChoice>, options: Opti
   const choice: SharingChoice = {
     hasPhoto: false,
     hasText: true,
+    hasVoice: false,
     level: "secret",
     connectionIds: [],
     photo: { current: null, usual: { status: "known", answer: null }, picked: null },

@@ -8,6 +8,7 @@ function choice(over: Partial<SharingChoice>): SharingChoice {
   return {
     hasPhoto: false,
     hasText: true,
+    hasVoice: false,
     level: "secret",
     connectionIds: [],
     photo: { current: null, usual: { status: "known", answer: null }, picked: null },

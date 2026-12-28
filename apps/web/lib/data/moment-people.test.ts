@@ -3,7 +3,7 @@ import type { Moment, Soul } from "@/lib/types"
 import { doneRetries, inOrder, mergePeople, peopleNames, peopleOf, peopleSave, soulsByUse } from "./moment-people"
 
 function soul(id: string, name: string): Soul {
-  return { id, name, glyph_id: "g", created_at: "2026-10-01T09:00:00Z", updated_at: "2026-10-01T09:00:00Z" }
+  return { id, name, glyph_id: "g", connection_id: null, created_at: "2026-10-01T09:00:00Z", updated_at: "2026-10-01T09:00:00Z" }
 }
 
 function moment(id: string, soul_ids: string[]): Moment {

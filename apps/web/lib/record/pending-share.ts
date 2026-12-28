@@ -1,4 +1,6 @@
 import { momentErrorKey, type ShareFailure } from "@/lib/data/moment-write-error"
+import { momentSharing } from "@/lib/data/moment-sharing"
+import type { ShowOutcome } from "@/lib/sharing/show-to-one"
 import { saveWords, type SaveWords } from "@/lib/sharing/save-words"
 import type { Moment, MomentSharing } from "@/lib/types"
 import { afterLostAnswer, shareAgain } from "./keep-flow"
@@ -12,6 +14,8 @@ export type PendingShare = {
   failure: ShareFailure
   /** Whom it was asked for, for when the connections cannot be read again. */
   names?: readonly string[]
+  /** The one person it was to add, whoever else sees the moment: only they are concerned. */
+  adds?: { connectionId: string; name: string }
 }
 
 const held = new Map<string, PendingShare>()
@@ -53,19 +57,24 @@ export function shareWithout(sharing: MomentSharing, knownIds: readonly string[]
   return connectionIds.length > 0 ? { ...sharing, connectionIds } : null
 }
 
-/** The line shows only while the moment is still at Me. */
+/** The line shows only while the moment is still at Me, or while the one person to add is left out. */
 export function showsPending(pending: PendingShare | undefined, moment: Moment): pending is PendingShare {
-  return pending !== undefined && (moment.sharing === null || moment.sharing.level === "secret")
+  if (!pending) return false
+  const { sharing } = moment
+  if (sharing === null || sharing.level === "secret") return true
+  return pending.adds !== undefined && sharing.level === "people" && !sharing.connectionIds.includes(pending.adds.connectionId)
 }
 
 /** What the line says: who cannot see it yet, or that we could not check. */
 export type PendingWords =
   | Extract<SaveWords, { key: "one" | "two" | "many" }>
   | { key: "connections" | "public" | "unchecked" }
+  | { key: "added"; values: { name: string } }
 
 /** `known` is null while the connections are not known. */
-export function pendingWords({ sharing, failure, names = [] }: PendingShare, known: readonly string[] | null): PendingWords {
+export function pendingWords({ sharing, failure, names = [], adds }: PendingShare, known: readonly string[] | null): PendingWords {
   if (failure === "unconfirmed") return { key: "unchecked" }
+  if (adds) return { key: "added", values: { name: adds.name } }
   const words = saveWords(sharing, known ?? names)
   if (words.key === "one" || words.key === "two" || words.key === "many") return words
   // Me is never pending: there was no second call to fail.
@@ -74,6 +83,8 @@ export function pendingWords({ sharing, failure, names = [] }: PendingShare, kno
 
 export type RetryOutcome =
   | { kind: "none" | "onlyMe" | "gone" }
+  /** One more person who was not added: no longer a connection, or to be chosen in the sharing sheet. */
+  | { kind: "notConnected" | "sheet" }
   | { kind: "shared"; fewer: boolean }
   | { kind: "failed"; failure: ShareFailure; personGone: boolean }
 
@@ -85,7 +96,7 @@ export type RetryOutcome =
  */
 async function sendShare(
   momentId: string,
-  asked: Pick<PendingShare, "sharing" | "names">,
+  asked: Omit<PendingShare, "failure">,
   sharing: MomentSharing | null,
   share: (sharing: MomentSharing) => Promise<void>,
 ): Promise<RetryOutcome> {
@@ -131,6 +142,22 @@ export function showMoment(
   names?: readonly string[],
 ): Promise<RetryOutcome> {
   return sendShare(momentId, { sharing, names }, sharing, share)
+}
+
+/** Show to one more person, and its Retry: `show` reads who sees the moment now, then adds them or says why not. */
+export async function showOneMore(
+  momentId: string,
+  adds: NonNullable<PendingShare["adds"]>,
+  show: () => Promise<ShowOutcome>,
+): Promise<RetryOutcome> {
+  const sharing = momentSharing("people", [adds.connectionId])
+  const answers: ShowOutcome[] = []
+  const outcome = await sendShare(momentId, { sharing, names: [adds.name], adds }, sharing, async () => {
+    answers.push(await show())
+  })
+  const [answer] = answers
+  if (!answer || answer === "shared") return outcome
+  return { kind: answer === "seen" ? "none" : answer }
 }
 
 /** They are shown what is on screen, never an older text: no save, no share. */

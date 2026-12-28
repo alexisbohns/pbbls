@@ -1,6 +1,9 @@
 import type { PebbleSnap } from "@/lib/types"
 import { withTimeout } from "@/lib/utils/with-timeout"
 
+/** A stalled photo must not hold the page: past this, it has failed and can be tried again. */
+export const UPLOAD_TIMEOUT_MS = 60_000
+
 /**
  * Uploads that are given up on after `ms`, so that a stalled one can be tried
  * again or discarded. The request itself cannot be stopped: one that lands
