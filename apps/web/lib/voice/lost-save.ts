@@ -4,6 +4,8 @@ import { withTimeout } from "@/lib/utils/with-timeout"
 
 /** Past this, a read or a write that takes a voice back is not waited for. */
 const UNDO_TIMEOUT_MS = 10_000
+/** A save given up on may still land: when nobody holds a voice, it is looked for again after this. */
+const LOOK_AGAIN_MS = 3000
 
 /** The moment a voice is on. `onlyVoice`: no name, words, photo, pebble or people. */
 export type VoiceHolder = { momentId: string; onlyVoice: boolean }
@@ -44,25 +46,39 @@ export function createLostSave() {
     momentId = null
   }
 
+  /** Whoever holds one of these voices, now or a little later. Each read goes through `limited`. */
+  const findHolder = async (
+    voiceIds: readonly string[],
+    limited: (read: Promise<VoiceHolder | null>) => Promise<VoiceHolder | null>,
+  ): Promise<VoiceHolder | null> => {
+    for (const again of [false, true]) {
+      if (again) await new Promise((resolve) => setTimeout(resolve, LOOK_AGAIN_MS))
+      for (const id of voiceIds) {
+        const holder = await limited(deps().findVoiceHolder(id))
+        if (holder) return holder
+      }
+    }
+    return null
+  }
+
   /** The moment made by a lost save that this save, with its own voice, would not lead to. */
   const madeEarlier = async (voiceId: string | undefined): Promise<string | null> => {
-    for (const id of sent) {
-      if (momentId) break
-      if (id !== voiceId) momentId = (await deps().findVoiceHolder(id))?.momentId ?? null
-    }
+    const others = sent.filter((id) => id !== voiceId)
+    if (!momentId && others.length > 0) momentId = (await findHolder(others, (read) => read))?.momentId ?? null
     return momentId
   }
 
-  const takeBack = async (voiceId: string, canDelete: boolean): Promise<Undone> => {
+  /** `none`: no moment held it. */
+  const takeBack = async (voiceId: string, canDelete: boolean): Promise<"none" | "deleted" | "left" | "unknown"> => {
     const limited = <T>(work: Promise<T>) => withTimeout(work, UNDO_TIMEOUT_MS, "taking a voice back")
     try {
-      const holder = await limited(deps().findVoiceHolder(voiceId))
-      if (!holder) return "gone"
+      const holder = await findHolder([voiceId], limited)
+      if (!holder) return "none"
       const empties = canDelete && holder.onlyVoice
       await limited<unknown>(
         empties ? deps().deleteMoment(holder.momentId) : deps().saveMoment(removeVoicePayload(holder.momentId)),
       )
-      return empties ? "gone" : "left"
+      return empties ? "deleted" : "left"
     } catch (err) {
       console.error("[voice] could not take a voice back", err)
       return "unknown"
@@ -107,12 +123,16 @@ export function createLostSave() {
       const known = momentId !== null
       forget()
       const work = (async (): Promise<Undone> => {
-        const each: Undone[] = known ? ["left"] : []
+        const each = new Set<string>()
         for (const id of voices) {
-          each.push(await takeBack(id, canDelete))
-          await deps().removeVoiceFile(id)
+          const one = await takeBack(id, canDelete)
+          each.add(one)
+          // Not waited for, as the next save waits for this. Kept when a moment may have taken it.
+          if (one !== "unknown") void deps().removeVoiceFile(id)
         }
-        return each.find((one) => one === "unknown") ?? each.find((one) => one === "left") ?? "gone"
+        if (each.has("unknown")) return "unknown"
+        // The moment found earlier stays, unless it is the one deleted.
+        return each.has("left") || (known && !each.has("deleted")) ? "left" : "gone"
       })()
       undoing = work
       return work

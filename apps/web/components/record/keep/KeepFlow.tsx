@@ -320,8 +320,8 @@ function OneMomentFlow({ start, cameBack, onPickSeveral }: OneMomentFlowProps) {
     photo.discard()
     if (state.voice && !saves.has(state.voice.voiceId)) state.voice.discard()
     if (saves.has()) {
-      // The moment itself may stay, with its name or its photo: the path tells.
-      void saves.undo(false).then((undone) => {
+      // The moment stays when it holds a name, words or a photo: the path tells.
+      void saves.undo(true).then((undone) => {
         if (undone !== "gone") toast.error(t("unchecked"))
       })
     }
@@ -382,7 +382,8 @@ function OneMomentFlow({ start, cameBack, onPickSeveral }: OneMomentFlowProps) {
             onRemovePhoto={() => removePhoto(saving, { remove: photo.remove, clearAnswer })}
             onAddVoice={canRecord ? voice.open : undefined}
             onRemoveVoice={() => {
-              state.voice?.discard()
+              // One that a lost save may have taken keeps its file until the next save, or the discard.
+              if (state.voice && !saves.has(state.voice.voiceId)) state.voice.discard()
               dispatch({ type: "setVoice", voice: null })
             }}
             onKeep={() => keep()}

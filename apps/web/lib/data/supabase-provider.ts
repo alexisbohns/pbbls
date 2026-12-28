@@ -746,7 +746,9 @@ export class SupabaseProvider implements DataProvider {
       console.error("[moments] save_moment failed", error ?? data)
       throw new MomentWriteError("save_moment", error)
     }
-    if (reload) await this.reloadAfter("save_moment", withVoice ? VOICE_SAVE_TIMEOUT_MS : undefined)
+    // A moment the store lacks is waited for: its page has nothing to show without it.
+    const known = this.store.moments.some((m) => m.id === payload.id)
+    if (reload) await this.reloadAfter("save_moment", withVoice && known ? VOICE_SAVE_TIMEOUT_MS : undefined)
     return data
   }
 

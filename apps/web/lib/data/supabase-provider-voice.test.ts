@@ -12,6 +12,7 @@ import {
 // request and answers what PostgREST and Storage would: the seam is HTTP.
 type Seen = { method: string; url: string; body: string | null }
 type Answer = { status: number; body: string }
+type Answering = (url: string, method: string) => Answer | Promise<Answer> | undefined
 
 const MOMENT = "da733068-331e-4152-b382-551fe60f1328"
 const PATH = "6f7265ea-320e-4231-b94c-1f3f37bdf18c/02886352-41ed-44fd-85d9-4211eefaffa3/voice.m4a"
@@ -19,7 +20,7 @@ const SAVED: Answer = { status: 200, body: JSON.stringify(MOMENT) }
 
 const isRemove = (s: Seen) => s.method === "DELETE" && s.url.includes("/storage/v1/object/")
 
-function providerAnswering(overrides: (url: string, method: string) => Answer | undefined = () => undefined) {
+function providerAnswering(overrides: Answering = () => undefined) {
   const seen: Seen[] = []
   const client = createClient("http://localhost:54321", "anon-key", {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -28,7 +29,7 @@ function providerAnswering(overrides: (url: string, method: string) => Answer | 
         const url = decodeURIComponent(String(input))
         const method = init?.method ?? "GET"
         seen.push({ method, url, body: typeof init?.body === "string" ? init.body : null })
-        const { status, body } = overrides(url, method) ?? {
+        const { status, body } = (await overrides(url, method)) ?? {
           status: 200,
           body: url.includes("v_moments_full") ? WEB_DETAIL_VOICED : "[]",
         }
@@ -39,7 +40,7 @@ function providerAnswering(overrides: (url: string, method: string) => Answer | 
   return { provider: new SupabaseProvider("alice", client), seen }
 }
 
-async function loaded(overrides?: (url: string, method: string) => Answer | undefined) {
+async function loaded(overrides?: Answering) {
   const made = providerAnswering(overrides)
   const store = await made.provider.loadFromSupabase()
   const moment = store.moments[0]
@@ -183,9 +184,36 @@ describe("a voice note", () => {
     expect(err).toBeInstanceOf(MomentWriteError)
     expect(isRefusal(err)).toBe(false)
 
-    const saved = waiting("v_moments_full").saveMoment({ id: MOMENT, voice })
+    let stalls = false
+    const { provider } = await loaded((url) => {
+      if (url.includes("/rpc/")) return SAVED
+      return stalls && url.includes("v_moments_full") ? new Promise<Answer>(() => {}) : undefined
+    })
+    stalls = true
+    const saved = provider.saveMoment({ id: MOMENT, voice })
     await vi.advanceTimersByTimeAsync(10_000)
     await expect(saved).resolves.toBe(MOMENT)
+    vi.useRealTimers()
+  })
+
+  it("does not answer for a moment the store lacks before it is read back, however slow that is", async () => {
+    vi.useFakeTimers()
+    const voice = { id: VOICE_ID, storage_path: PATH, duration_ms: 42000 }
+    // Made just now, or by a save whose answer was lost.
+    for (const payload of [{ voice }, { id: MOMENT, voice }]) {
+      const { provider } = providerAnswering((url) => {
+        if (url.includes("/rpc/")) return SAVED
+        const read = { status: 200, body: WEB_DETAIL_VOICED }
+        return url.includes("v_moments_full") ? new Promise<Answer>((resolve) => setTimeout(() => resolve(read), 12_000)) : undefined
+      })
+      let answered = false
+      const saving = provider.saveMoment(payload).then(() => (answered = true))
+      await vi.advanceTimersByTimeAsync(11_000)
+      expect(answered).toBe(false)
+      await vi.advanceTimersByTimeAsync(2_000)
+      await saving
+      expect(provider.getStore().moments.map((m) => m.id)).toEqual([MOMENT])
+    }
     vi.useRealTimers()
   })
 
