@@ -8,6 +8,7 @@ import { isSafeRelativePath } from "@/lib/utils/safe-relative-path"
 import { signupConsentMetadata } from "@/lib/auth/signup-metadata"
 import { isRecentSignIn, REAUTH_REQUIRED } from "@/lib/auth/recent-auth"
 import { clearAllCompleteDrafts } from "@/lib/record/complete-draft-store"
+import { clearAllLinkDeclines } from "@/lib/sharing/link-declines"
 import { clearAchievementsCaches } from "@/lib/data/achievements-cache"
 import { forgetStonePictures } from "@/lib/stones/pictures"
 
@@ -29,8 +30,8 @@ function getSupabase() {
 }
 
 /**
- * Complete-flow autosaves (#1050) and the achievements page's kept payload
- * (#1308, private families) are per account; none outlives the session that
+ * Complete-flow autosaves (#1050), the links said no to (#1516) and the
+ * achievements page's kept payload (#1308, private families) are per account; none outlives the session that
  * wrote it. Best-effort: storage can be unavailable, and that must never fail
  * a sign-out.
  */
@@ -39,6 +40,11 @@ function clearDeviceDrafts() {
     clearAllCompleteDrafts(window.localStorage)
   } catch (err) {
     console.warn("[auth] could not clear complete drafts", err)
+  }
+  try {
+    clearAllLinkDeclines(window.localStorage)
+  } catch (err) {
+    console.warn("[auth] could not clear the declined links", err)
   }
   try {
     clearAchievementsCaches(window.localStorage)

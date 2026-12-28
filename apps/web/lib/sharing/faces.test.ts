@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Connection, MomentAudience } from "@/lib/types"
-import { afterPersonTap, faceNames, facesFor, stackLabel, foldedFaces, orderSuggestions, type Face } from "./faces"
+import { afterPersonTap, faceNames, facesFor, stackLabel, foldedFaces, orderSuggestions, serverAnswerAgain, suggestAgain, type Face } from "./faces"
 
 const ALL = ["lea", "tom", "ines", "max", "noa", "sam", "zoe", "eli"]
 
@@ -152,5 +152,46 @@ describe("orderSuggestions", () => {
 
   it("keeps the server's order, without anyone no longer connected", () => {
     expect(orderSuggestions(["tom", "gone", "lea"], connections)).toEqual(["tom", "lea"])
+  })
+})
+
+describe("suggestAgain", () => {
+  const shown = ["lea", "tom", "max"]
+  const again = (picked: string[], next: string[]) => {
+    const level = picked.length > 0 ? "people" : "secret"
+    return faces(level, picked, ALL, suggestAgain(shown, next, picked)).filter((name) => ALL.includes(name.replace("+", "")))
+  }
+
+  it("puts the new best guess first when nobody is picked", () => {
+    expect(again([], ["ines", "lea", "tom"])).toEqual(["ines", "lea"])
+  })
+
+  it("keeps whoever is picked, where they are", () => {
+    expect(again(["lea"], ["ines", "tom", "lea"])).toEqual(["lea+", "ines"])
+    expect(again(["tom"], ["ines", "tom", "lea"])).toEqual(["ines", "tom+"])
+    expect(again(["lea", "tom"], ["ines", "tom", "lea"])).toEqual(["lea+", "tom+"])
+    // Picked from the list, so drawn first though never suggested.
+    expect(again(["zoe"], ["ines", "zoe", "lea"])).toEqual(["zoe+", "ines"])
+  })
+
+  it("never picks anyone, and drops nobody from the answer", () => {
+    expect(suggestAgain(shown, ["ines", "tom"], [])).toEqual(["ines", "tom"])
+    expect([...suggestAgain(shown, ["ines", "tom", "lea"], ["tom"])].sort()).toEqual(["ines", "lea", "tom"])
+  })
+})
+
+describe("serverAnswerAgain", () => {
+  const people = (...ids: string[]): Connection[] =>
+    ids.map((id) => ({ id, connectedAt: "", peer: { displayName: id, glyph: null } }))
+
+  it("keeps the whole answer while the connections are not read, for when they are", () => {
+    const ids = serverAnswerAgain(["lea"], ["tom", "lea"], [], [])
+    expect(orderSuggestions(ids, people("lea", "tom"))).toEqual(["tom", "lea"])
+  })
+
+  it("keeps someone picked in their place, and those not known yet after them", () => {
+    expect(serverAnswerAgain(["gone", "lea", "tom"], ["gone", "ines", "tom", "lea"], people("lea", "tom", "ines"), ["lea"])).toEqual([
+      "lea", "ines", "tom", "gone",
+    ])
   })
 })

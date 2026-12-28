@@ -6,14 +6,14 @@ import { useTranslations } from "next-intl"
 import { KeptMoment } from "@/components/record/kept/KeptMoment"
 import { useMoment } from "@/lib/data/useMoment"
 import { useTellNotShared } from "@/lib/hooks/useTellNotShared"
-import { keptView } from "@/lib/record/kept"
+import { keptView, type KeptAtOnce } from "@/lib/record/kept"
 import { pendingShares } from "@/lib/record/pending-share"
 
 type KeptPageProps = {
   /** The kept moment, lowercased. */
   momentId: string
-  /** `camera` when the shot kept it: its fields are drawn, and Done returns Home. */
-  from: "camera" | null
+  /** `camera` or `voice` when that kept it: its fields are drawn. */
+  from: KeptAtOnce | null
 }
 
 /** `/record/kept/[id]`: the moment once the store has it. One that is gone leads to the Path. */

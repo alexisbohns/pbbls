@@ -1,5 +1,6 @@
 /** Feeds one stone's numbers to whichever of the three programs is current. */
 import type { Program } from "./gl"
+import { aaOf } from "./stone-frame"
 import { stoneUniforms, type StoneLayout } from "./stone-layout"
 import type { StoneConcept, StoneSpec, Vec4 } from "./types"
 
@@ -56,7 +57,7 @@ export function setUniforms(
 
   vec2("uTilt", frame.tilt[0], frame.tilt[1])
   float("uPx", frame.px)
-  float("uAA", (1 / (frame.px * frame.dpr * (frame.supersample || 1))) * 1.25)
+  float("uAA", aaOf(frame.px, frame.dpr, frame.supersample))
   float("uBlank", frame.blank ? 1 : 0)
   float("uNight", frame.night ? 1 : 0)
   float("uT", frame.time)

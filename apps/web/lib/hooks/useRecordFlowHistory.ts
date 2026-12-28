@@ -34,7 +34,7 @@ import { heldMove, stepIndexIn } from "@/lib/record/steps"
  * a route change and is not held, unless the flow passes `guard`: then
  * `lib/record/back-guard.ts` keeps the entries, holds Back while `locked`, and
  * while `hold` is true asks through `onAsk` (a stable function) instead of
- * leaving. A guarded page leaves through `depart`, which survives a Back while
+ * leaving; `covered` asks at any step. A guarded page leaves through `depart`, which survives a Back while
  * its navigation is pending, and `leave` is for the answer that drops
  * everything after a Back.
  */
@@ -51,7 +51,7 @@ export function useRecordFlowHistory<S extends string>(
   }: {
     locked?: boolean
     onHeldBack?: () => void
-    guard?: { hold: boolean; onAsk: () => void }
+    guard?: { hold: boolean; covered?: boolean; onAsk: () => void }
     fromFirst?: boolean
   } = {},
 ) {
@@ -59,9 +59,15 @@ export function useRecordFlowHistory<S extends string>(
   /** The step of the entry an unguarded flow opened on. */
   const claimedRef = useRef(0)
   const lockedRef = useRef(locked)
-  const [backGuard] = useState(() => createBackGuard(() => window.history))
+  const [backGuard] = useState(() =>
+    createBackGuard(
+      () => window.history,
+      () => navigator.userActivation?.isActive ?? true,
+    ),
+  )
   const guarded = guard !== undefined
   const hold = guard?.hold ?? false
+  const covered = guard?.covered ?? false
   const onAsk = guard?.onAsk
 
   useEffect(() => {
@@ -75,7 +81,11 @@ export function useRecordFlowHistory<S extends string>(
         // Next's own popstate listener may run after this one.
         if (then) window.setTimeout(then, 0)
         if (ask) onAsk?.()
-        if (show !== undefined && steps[show]) onPopTo(steps[show])
+        if (show === undefined) return
+        if (steps[show]) onPopTo(steps[show])
+        // A Forward onto a step this list does not have (left by the flow this one
+        // took over from) is walked back.
+        else window.history.back()
         return
       }
       const index = ownStep(event.state, flow, steps)
@@ -102,10 +112,17 @@ export function useRecordFlowHistory<S extends string>(
     return () => window.removeEventListener("popstate", onPopState)
   }, [flow, steps, onPopTo, guarded, onAsk, backGuard, onHeldBack])
 
+  // Captured, so that a press is known before what it does.
+  useEffect(() => {
+    if (!guarded) return
+    document.addEventListener("click", backGuard.pressed, true)
+    return () => document.removeEventListener("click", backGuard.pressed, true)
+  }, [guarded, backGuard])
+
   useEffect(() => {
     const index = stepIndexIn(steps, step)
     if (guarded) {
-      backGuard.sync({ step: index, hold, locked })
+      backGuard.sync({ step: index, hold, locked, covered })
       return
     }
 
@@ -129,7 +146,7 @@ export function useRecordFlowHistory<S extends string>(
       window.history.pushState(markEntry(window.history.state, flow, steps, next), "")
     }
     syncedRef.current = index
-  }, [flow, steps, step, guarded, hold, locked, backGuard, fromFirst])
+  }, [flow, steps, step, guarded, hold, locked, covered, backGuard, fromFirst])
 
   /**
    * The in-flow back gesture. Routed through history rather than straight into

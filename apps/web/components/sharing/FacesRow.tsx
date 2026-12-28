@@ -19,6 +19,8 @@ type FacesRowProps = {
   controls: SharingChoiceControls
   /** Null while the moment is not saved yet. */
   momentId: string | null
+  /** Who is noted on it, as one key: a change asks again who to suggest. */
+  noted?: string
   disabled?: boolean
 }
 
@@ -27,7 +29,7 @@ const FACE =
 const LIT = "font-semibold text-foreground"
 
 /** Who sees the moment, as a row of shapes from Me to Public (F7). */
-export function FacesRow({ controls, momentId, disabled }: FacesRowProps) {
+export function FacesRow({ controls, momentId, noted, disabled }: FacesRowProps) {
   const t = useTranslations("sharing")
   const tCommon = useTranslations("common")
   const labelId = useId()
@@ -39,7 +41,10 @@ export function FacesRow({ controls, momentId, disabled }: FacesRowProps) {
   }, [])
   const group = useRef<HTMLDivElement>(null)
   const { choice, people, choose, tapPerson } = controls
-  const suggestedIds = useSharingSuggestions(momentId, people.connections)
+  const suggestedIds = useSharingSuggestions(momentId, people.connections, {
+    noted,
+    pickedIds: choice.level === "people" ? choice.connectionIds : [],
+  })
   const known = !people.loading && !people.failed
 
   const faces = facesFor({

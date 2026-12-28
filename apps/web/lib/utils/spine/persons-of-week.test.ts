@@ -8,7 +8,7 @@ import { PERSONS_CAP, personsOfWeek, splitPersons } from "./persons-of-week"
 const DST_WEEK = isoWeekStart(new Date(2026, 9, 19))
 
 function soul(id: string, name = id): Soul {
-  return { id, name, glyph_id: "g", created_at: "", updated_at: "" }
+  return { id, name, glyph_id: "g", connection_id: null, created_at: "", updated_at: "" }
 }
 
 /** A completed moment naming `soul_ids`. */

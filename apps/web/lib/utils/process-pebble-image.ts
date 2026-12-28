@@ -13,6 +13,7 @@
 
 const ORIGINAL_MAX_EDGE = 1024
 const THUMB_MAX_EDGE = 420
+const PREVIEW_MAX_EDGE = 640
 const ORIGINAL_MAX_BYTES = 1_048_576
 const THUMB_MAX_BYTES = 307_200
 const ORIGINAL_START_QUALITY = 0.85
@@ -40,6 +41,16 @@ export async function processPebbleImage(file: File): Promise<ProcessedImage> {
       renderJpeg(bitmap, THUMB_MAX_EDGE, THUMB_START_QUALITY, THUMB_MAX_BYTES),
     ])
     return { original, thumb }
+  } finally {
+    bitmap.close()
+  }
+}
+
+/** A small copy to draw on screen, so that a page of photos never holds the originals. */
+export async function previewPebbleImage(file: File): Promise<Blob> {
+  const bitmap = await loadBitmap(file)
+  try {
+    return await renderJpeg(bitmap, PREVIEW_MAX_EDGE, THUMB_START_QUALITY, THUMB_MAX_BYTES)
   } finally {
     bitmap.close()
   }

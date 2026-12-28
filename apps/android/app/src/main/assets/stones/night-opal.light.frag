@@ -187,13 +187,14 @@ vec3 gemTrace(vec3 o,vec3 n,vec3 sigma,float ior,float edge){vec3 d=refract(vec3
 // Dispersion: three traces at slightly different indices.
 vec3 gemFire(vec3 o,vec3 n,vec3 sigma,float ior,float disp){return vec3(gemTrace(o,n,sigma,ior-disp,0.).r,gemTrace(o,n,sigma,ior,0.).g,gemTrace(o,n,sigma,ior+disp,0.).b);}
 // ── default ground: contact + cast shadow on the paper. rgb premultiplied (linear), a = opacity ──
+// Light and close on purpose: a dark shadow thrown far makes the stone look like a flat plate. Every matter follows it.
 // through, glow: light that crossed a translucent stone and pools on the paper, tinted (0 = opaque stone).
 vec4 groundShadow(vec2 p,float thick,vec3 through,float glow){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.45)*thick;
  float far=smoothstep(-.24,.20,inside(p-off)),near=smoothstep(-.07,.07,inside(p-off*.40)),con=smoothstep(-.016,.018,inside(p-off*.07));
  float a=sat(far*.15+near*.20+con*.44)*mix(1.,1.7,uNight);
  vec3 tint=mix(vec3(.060,.040,.022),vec3(0),uNight);
  float pool=smoothstep(-.02,.40,inside(p-off*1.15))*glow;
- return vec4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10));}
+ return vec4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10))*.6;}
 
 float edgeOf(vec2 p,float d){
  float fine=mix(.75,1.,smoothstep(40.,110.,uPx));
@@ -285,11 +286,11 @@ vec2 trailAt(vec2 p){
   float k=sat((u+.05)/.75);float v1=v0-.05-.34*k*k+(noise(vec2(u*9.,uSeed+2.))-.5)*.07;
   t=max(t,.85*sat((1.3-abs(s.y-v1)/(.040*(1.-k)+.010))/.7)*step(-.05,u)*step(u,.66)*(1.-tiny));}
  return vec2(t,u);}
-vec4 ground(vec2 p,float d){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.5)*.17;
+vec4 ground(vec2 p,float d){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.5)*.085;
  vec2 a=p-off*.85,b=p-off*.16;
  float cast_=smoothstep(-.08,.07,edgeOf(a,inside(a))),con=smoothstep(-.03,.010,edgeOf(b,inside(b)));
  float al=sat(cast_*.22+con*.46)*mix(1.,1.6,uNight);
- return vec4(mix(vec3(.050,.032,.018),vec3(0),uNight)*al,al);}vec4 above(vec2 p,float d){return vec4(0);}
+ return vec4(mix(vec3(.050,.032,.018),vec3(0),uNight)*al,al)*.6;}vec4 above(vec2 p,float d){return vec4(0);}
 // the leaf lies under the surface: shaded where it meets its walls, deepest under the lamp-side one, rubbed through in places
 vec3 seatLeaf(vec3 au,vec2 p,float u,float bed,float face,vec3 floor_,float sm,float tip){
  float big=1.-sm;
