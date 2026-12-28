@@ -1443,7 +1443,10 @@
         "emotion": "J’ai ressenti…",
         "domain": "Ça touche…"
       },
-      "hint": "jusqu’à trois",
+      "hint": {
+        "emotion": "une, ou deux si tu veux",
+        "domain": "jusqu’à trois"
+      },
       "all": {
         "emotion": "Toutes",
         "domain": "Tous"

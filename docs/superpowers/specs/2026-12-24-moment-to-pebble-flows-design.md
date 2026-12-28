@@ -324,7 +324,7 @@ Parts 1 to 6 make a useful first release. Parts 7 and 8 do not depend on one ano
 
 Added on 2026-12-28. Where it differs from the text above, this is what the phones should start from.
 
-- **One emotion, not two.** The sentence asks for one (F18 says one or two). Editing keeps a second one the pebble already has.
+- **The second emotion's hint** reads « une, ou deux si tu veux » / "one, or two if you like", and stays until the second is picked. The web asked for one emotion only until this was added.
 - **Undo.** After "Link", the line offers to undo. A share is taken back from the sharing sheet.
 - **F15 waits for the page.** After Home's camera, "Show this moment to Tom too?" is not asked while the page's own "Show to…" bar is on screen.
 - **Closing the sentence.** Questions 2 to 4 have a ✕ beside Back.

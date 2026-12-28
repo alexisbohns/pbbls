@@ -117,7 +117,7 @@ const named = (markup: string, label: string) => {
   return found
 }
 
-const answered: Draft = { intensity: 2, positiveness: 1, emotionId: "e-calm", domainIds: ["d-work", "d-travel"] }
+const answered: Draft = { intensity: 2, positiveness: 1, emotionIds: ["e-calm"], domainIds: ["d-work", "d-travel"] }
 
 describe("a question of the sentence", () => {
   it.each([
@@ -143,9 +143,10 @@ describe("a question of the sentence", () => {
   it("leaves three dots, a hint and a closed end while there is no answer", () => {
     expect(text(heading(sentence("fr", { step: "emotion" })))).toBe("J’ai ressenti…")
     expect(named(sentence("fr", { step: "emotion" }), "Valider")).toContain('disabled=""')
+    expect(sentence("fr", { step: "emotion" })).toContain(fr.record.sentence.hint.emotion)
 
-    const markup = sentence("fr", { step: "domain", draft: { emotionId: "e-calm" } })
-    expect(markup).toContain(fr.record.sentence.hint)
+    const markup = sentence("fr", { step: "domain", draft: { emotionIds: ["e-calm"] } })
+    expect(markup).toContain(fr.record.sentence.hint.domain)
     expect(named(markup, "END")).toContain('disabled=""')
   })
 
@@ -156,6 +157,29 @@ describe("a question of the sentence", () => {
     const markup = sentence(locale, { step: "domain", draft: answered })
     expect(text(heading(markup)).split("|")[1]).toBe(words)
     expect(named(markup, "END")).not.toContain('disabled=""')
+  })
+
+  it.each([
+    ["en", "I felt|fear| and |joy"],
+    ["fr", "J’ai ressenti|de la peur| et |de la joie"],
+  ] as const)("joins two emotions, the main one first, each in its family's colour (%s)", (locale, words) => {
+    source.emotions = loaded(EMOTIONS.map((row) => (row.slug === "scared" ? { ...row, primary_color: "#abcdef" } : row)))
+    const title = heading(sentence(locale, { step: "emotion", draft: { ...answered, emotionIds: ["e-scared", "e-joyful"] } }))
+    expect(text(title)).toBe(words)
+    expect(title.match(/--p:#\w+/g)).toEqual(["--p:#abcdef", "--p:#111111"])
+  })
+
+  it("says a second emotion is optional until it is there, then fades the others, in the list too", () => {
+    const one = sentence("en", { step: "emotion", draft: answered })
+    expect(one).toContain(en.record.sentence.hint.emotion)
+    expect(one).not.toContain('aria-disabled="true"')
+
+    const draft = { ...answered, emotionIds: ["e-calm", "e-joyful"] }
+    const two = sentence("en", { step: "emotion", draft })
+    expect(two).not.toContain(en.record.sentence.hint.emotion)
+    const faded = (markup: string) => answers(markup).filter((b) => b.includes('aria-disabled="true"'))
+    expect(faded(two)).toHaveLength(8)
+    expect(faded(sentence("en", { step: "emotion", list: "emotion", draft }))).toHaveLength(EMOTIONS.length - 2)
   })
 
   it("offers ten, starting with people when someone is noted, and fades the rest at three", () => {
@@ -176,7 +200,7 @@ describe("a question of the sentence", () => {
   })
 
   it("names an emotion or a domain this build has no words for", () => {
-    const state = { draft: { ...answered, emotionId: "e-dazzled", domainIds: ["d-gardening"] } }
+    const state = { draft: { ...answered, emotionIds: ["e-dazzled"], domainIds: ["d-gardening"] } }
     expect(text(heading(sentence("fr", { ...state, step: "emotion" })))).toContain("|Dazzled")
     expect(text(heading(sentence("fr", { ...state, step: "domain" })))).toContain("|Gardening")
   })
@@ -255,13 +279,13 @@ describe("a draft restored before the words are loaded", () => {
 })
 
 describe("the end", () => {
-  it.each([
+  it.each<[string, Draft]>([
     ["duration", { intensity: null }],
     ["polarity", { positiveness: null }],
-    ["emotion", { emotionId: null }],
+    ["emotion", { emotionIds: [] }],
     ["domain", { domainIds: [] }],
-  ] as const)("is closed while %s has no answer", (_, missing) => {
-    const markup = sentence("en", { step: "domain", draft: { ...answered, ...missing, domainIds: "domainIds" in missing ? [] : answered.domainIds } })
+  ])("is closed while %s has no answer", (_, missing) => {
+    const markup = sentence("en", { step: "domain", draft: { ...answered, ...missing } })
     expect(named(markup, "END")).toContain('disabled=""')
   })
 })
@@ -296,7 +320,7 @@ describe("the sentence written out", () => {
   })
 
   it("keeps a button for an answer that was cleared", () => {
-    expect(text(buttons(lines("en", { ...answered, emotionId: null }))[2])).toBe("I felt…")
+    expect(text(buttons(lines("en", { ...answered, emotionIds: [] }))[2])).toBe("I felt…")
   })
 })
 

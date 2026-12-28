@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button"
 import type { EmotionWithPalette } from "@/lib/data/useEmotionsWithPalette"
 import { useKeyboardOpen } from "@/lib/hooks/useKeyboardOpen"
 import { PBBLS_ICON_SIZE } from "@/lib/icons/pbbls-icon"
+import { MAX_EMOTIONS } from "@/lib/record/sentence"
 import { emotionSections, searchEmotions } from "@/lib/record/sentence-choices"
 import type { Intensity, Positiveness } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -27,7 +28,7 @@ type EmotionListProps = {
   rows: readonly EmotionWithPalette[]
   intensity: Intensity
   positiveness: Positiveness
-  picked: string | null
+  picked: readonly string[]
   words: SentenceWords
   onToggle: (id: string) => void
   onValidate: () => void
@@ -50,7 +51,7 @@ export function EmotionList({ heading, question, name, rows, intensity, positive
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `emotionName` is new on every render and follows `locale`
     [rows, intensity, positiveness, locale],
   )
-  const pickedIds = picked ? [picked] : []
+  const full = picked.length >= MAX_EMOTIONS
 
   const openSearch = () => {
     // In the press itself: a phone opens its keyboard for nothing else.
@@ -95,7 +96,8 @@ export function EmotionList({ heading, question, name, rows, intensity, positive
           <AnswerCells
             words={words}
             emotions={results}
-            picked={pickedIds}
+            picked={picked}
+            full={full}
             onToggle={(id) => {
               onToggle(id)
               closeSearch("validate")
@@ -186,7 +188,7 @@ export function EmotionList({ heading, question, name, rows, intensity, positive
             >
               {words.familyName(members[0])}
             </h3>
-            <AnswerCells words={words} emotions={members} picked={pickedIds} onToggle={onToggle} />
+            <AnswerCells words={words} emotions={members} picked={picked} full={full} onToggle={onToggle} />
           </section>
         ))}
       </div>
@@ -194,7 +196,7 @@ export function EmotionList({ heading, question, name, rows, intensity, positive
         <Button ref={searchRef} aria-label={t("search")} onClick={openSearch} className={cn(SENTENCE_BUTTON, SENTENCE_QUIET_BUTTON, "size-13 p-0")}>
           <MagnifyingMd className={PBBLS_ICON_SIZE.row} />
         </Button>
-        <Button ref={validateRef} disabled={picked === null} onClick={onValidate} className={cn(SENTENCE_BUTTON, SENTENCE_MAIN_BUTTON)}>
+        <Button ref={validateRef} disabled={picked.length === 0} onClick={onValidate} className={cn(SENTENCE_BUTTON, SENTENCE_MAIN_BUTTON)}>
           {t("validate")}
         </Button>
       </SentenceBar>

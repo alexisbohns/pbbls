@@ -1443,7 +1443,10 @@
         "emotion": "I felt…",
         "domain": "It's about…"
       },
-      "hint": "up to three",
+      "hint": {
+        "emotion": "one, or two if you like",
+        "domain": "up to three"
+      },
       "all": {
         "emotion": "All",
         "domain": "All"
