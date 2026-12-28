@@ -1,10 +1,21 @@
 package app.pbbls.android.core.data.stones
 
+import android.util.Log
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+
+/** What a write leaves behind when the process is killed in the middle of it. */
+internal const val PARTIAL_SUFFIX = ".partial"
+
+/** Removes a file or a whole tree, and says whether it is gone. */
+internal fun File.removeLogged(): Boolean {
+    val gone = deleteRecursively()
+    if (!gone) Log.w("stones", "could not remove $name")
+    return gone
+}
 
 /** SHA-256, in hex, of what [fields] writes. Texts and lists are written after their length: none runs into the next. */
 internal fun sha256Of(fields: DataOutputStream.() -> Unit): String {
@@ -23,7 +34,7 @@ internal fun DataOutputStream.writeText(text: String) {
 @Throws(IOException::class)
 internal fun File.writeWhole(bytes: ByteArray): Boolean {
     parentFile?.mkdirs()
-    val partial = File.createTempFile("$name.", ".partial", parentFile)
+    val partial = File.createTempFile("$name.", PARTIAL_SUFFIX, parentFile)
     try {
         partial.writeBytes(bytes)
         return partial.renameTo(this)

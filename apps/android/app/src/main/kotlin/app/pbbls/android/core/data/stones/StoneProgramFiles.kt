@@ -38,9 +38,8 @@ internal class StoneProgramFiles(
         folder = File(root, "${StoneData.ENGINE_VERSION}-${driver.take(DRIVER_LETTERS)}")
     }
 
-    private val pruned by lazy {
-        root.listFiles()?.filter { it.name != folder.name }?.forEach { it.deleteRecursively() }
-    }
+    /** False until everything stale is gone. */
+    private var cleaned = false
 
     override fun read(key: String): ProgramBinary? =
         logged("read the program $key") {
@@ -49,7 +48,7 @@ internal class StoneProgramFiles(
             val bytes = ByteBuffer.wrap(file.readBytes())
             if (bytes.remaining() <= Int.SIZE_BYTES) {
                 Log.w(TAG, "the kept program $key is cut short, removing it")
-                file.delete()
+                file.removeLogged()
                 return@logged null
             }
             ProgramBinary(bytes.getInt(), ByteArray(bytes.remaining()).also(bytes::get))
@@ -67,14 +66,22 @@ internal class StoneProgramFiles(
 
     override fun forget(key: String) {
         logged("forget the program $key") {
-            val file = file(key)
-            if (file.exists() && !file.delete()) Log.w(TAG, "the program $key could not be removed")
+            file(key).removeLogged()
         }
     }
 
     private fun file(key: String): File {
-        pruned
+        cleanUp()
         return File(folder, key)
+    }
+
+    /** Other engines' and drivers' folders, and the writes a killed process left half done. */
+    private fun cleanUp() {
+        if (cleaned) return
+        val others = root.listFiles().orEmpty().filter { it.name != folder.name }
+        val halves = folder.listFiles().orEmpty().filter { it.name.endsWith(PARTIAL_SUFFIX) }
+        // Every one is tried, whatever became of the one before.
+        cleaned = (others + halves).map { it.removeLogged() }.all { it }
     }
 
     private inline fun <T> logged(

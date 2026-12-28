@@ -72,6 +72,35 @@ class StoneProgramFilesTest {
     }
 
     @Test
+    fun `a write a killed process left half done is removed before any other`() {
+        files().write("opal.bake", binary)
+        val half = File(kept().single().parentFile, "onyx.bake.123.partial").apply { writeText("half") }
+
+        files().read("opal.bake")
+
+        assertFalse(half.exists())
+        assertEquals(listOf("opal.bake"), kept().map { it.name })
+    }
+
+    @Test
+    fun `a folder that would not go is tried again at the next use`() {
+        val old = File(root, "0000-abc").apply { mkdirs() }
+        old.resolve("opal.bake").writeText("old")
+        val files = files()
+        assertTrue(old.setWritable(false))
+        try {
+            files.read("opal.bake")
+            assertTrue(old.exists())
+        } finally {
+            old.setWritable(true)
+        }
+
+        files.read("opal.bake")
+
+        assertFalse(old.exists())
+    }
+
+    @Test
     fun `a forgotten program is gone`() {
         files().write("opal.bake", binary)
 

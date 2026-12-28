@@ -8,15 +8,20 @@ import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.di.IoDispatcher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val TAG = "stones"
 private const val DIRECTORY = "stone-pictures"
+private const val CLEARED = ".cleared-"
 private const val QUALITY = 95
 private const val MAX_BYTES = 80L * 1024 * 1024
 private const val KEPT_BYTES = 64L * 1024 * 1024
@@ -38,7 +43,8 @@ interface StonePictureStoring {
  * One WebP per picture under `cacheDir/stone-pictures/<PICTURE_VERSION>/`; other versions' folders are removed. A file's
  * time is when it was last written or read: past [maxBytes], the longest unseen go until [keptBytes] are left.
  *
- * The pictures are drawn from private moments, so [clearAll] is what a sign-out calls.
+ * The pictures are drawn from private moments, so [clearAll] is what a sign-out calls. It is quick enough for the main
+ * thread: the tree is renamed aside, then unlinked on [io].
  */
 @Singleton
 class StonePictureStore(
@@ -60,7 +66,11 @@ class StonePictureStore(
 
     private val clearings = AtomicInteger()
 
-    private var pruned = false
+    private val scope = CoroutineScope(SupervisorJob() + io)
+
+    /** False again when something would not go, so that the next use tries it again. */
+    @Volatile
+    private var cleaned = false
 
     /** What the folder holds, or a little more; null until counted. */
     private var bytes: Long? = null
@@ -68,13 +78,13 @@ class StonePictureStore(
     override suspend fun read(key: String): Bitmap? =
         withContext(io) {
             logged("read a picture") {
-                synchronized(lock) { pruneOtherVersions() }
+                synchronized(lock) { cleanUp() }
                 val file = file(key)
                 if (!file.isFile) return@logged null
                 val picture = BitmapFactory.decodeFile(file.path)
                 if (picture == null) {
                     Log.w(TAG, "a kept picture cannot be read, removing it")
-                    file.delete()
+                    file.removeLogged()
                 } else if (!file.setLastModified(System.currentTimeMillis())) {
                     Log.w(TAG, "a picture read could not be marked as seen")
                 }
@@ -97,7 +107,7 @@ class StonePictureStore(
                 }
                 synchronized(lock) {
                     if (clearings.get() != asOf) return@logged
-                    pruneOtherVersions()
+                    cleanUp()
                     if (file(key).writeWhole(encoded.toByteArray())) {
                         holdToLimit(added = encoded.size().toLong())
                     } else {
@@ -111,7 +121,11 @@ class StonePictureStore(
     override fun clearAll() {
         synchronized(lock) {
             logged("clear the pictures") {
-                if (root.exists() && !root.deleteRecursively()) Log.w(TAG, "could not clear every kept picture")
+                if (root.exists()) {
+                    val aside = File(root.parentFile, "${root.name}$CLEARED${UUID.randomUUID()}")
+                    if (!root.renameTo(aside)) root.removeLogged()
+                }
+                removeSetAside()
             }
             bytes = null
             // Last, so that it cancels the writes begun while the tree was going, too.
@@ -121,10 +135,23 @@ class StonePictureStore(
 
     private fun file(key: String) = File(folder, "$key.webp")
 
-    private fun pruneOtherVersions() {
-        if (pruned) return
-        pruned = true
-        root.listFiles()?.filter { it.name != PICTURE_VERSION }?.forEach { it.deleteRecursively() }
+    /** Other versions' folders, and the trees a killed process had set aside. */
+    private fun cleanUp() {
+        if (cleaned) return
+        val others = root.listFiles().orEmpty().filter { it.name != PICTURE_VERSION }
+        // Every one is tried, whatever became of the one before.
+        cleaned = others.map { it.removeLogged() }.all { it }
+        removeSetAside()
+    }
+
+    private fun removeSetAside() {
+        val trees = root.parentFile?.listFiles { file -> file.name.startsWith(root.name + CLEARED) }.orEmpty()
+        for (tree in trees) {
+            scope.launch {
+                // Two clearings in a row may both be at it: whichever is second finds it gone.
+                if (!tree.removeLogged()) cleaned = false
+            }
+        }
     }
 
     /** Lists the folder only when it was never counted or has grown past the limit. */
@@ -142,7 +169,7 @@ class StonePictureStore(
         for ((file, _) in files.map { it to it.lastModified() }.sortedBy { it.second }) {
             if (total <= keptBytes) break
             val length = file.length()
-            if (file.delete()) total -= length
+            if (file.removeLogged()) total -= length
         }
         return total
     }

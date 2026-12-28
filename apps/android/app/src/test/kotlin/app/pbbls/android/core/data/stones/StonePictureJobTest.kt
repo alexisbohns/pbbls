@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.lang.reflect.Modifier
 
 class StonePictureJobTest {
     private fun inputs(
@@ -92,6 +93,23 @@ class StonePictureJobTest {
         assertEquals(1f, job(density = Float.NaN).density, 0f)
         assertEquals(job(density = 2.6251f).key, job(density = 2.6299f).key)
         assertEquals(job(density = 3f).key, job(density = 4f).key)
+    }
+
+    @Test
+    fun `the key knows every field of what it names`() {
+        fun fields(type: Class<*>) =
+            type.declaredFields
+                .filterNot { Modifier.isStatic(it.modifiers) }
+                .map { it.name }
+                .toSet()
+        val message = "A field was added, removed or renamed: see that writeStone or key in StonePictureJob counts it."
+
+        assertEquals(
+            message,
+            setOf("positiveness", "intensity", "families", "strokes", "pebbleId", "displayed"),
+            fields(StoneInputs::class.java),
+        )
+        assertEquals(message, setOf("d", "width"), fields(SignStroke::class.java))
     }
 
     @Test

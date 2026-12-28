@@ -34,6 +34,10 @@ internal class StoneLabPrograms(
         File(folder, key).writeBytes(bytes.array())
     }
 
+    override fun forget(key: String) {
+        File(folder, key).delete()
+    }
+
     fun report() = JSONObject(fates as Map<*, *>)
 
     private companion object {
@@ -49,4 +53,6 @@ internal object NoPrograms : ProgramStore {
         key: String,
         binary: ProgramBinary,
     ) = Unit
+
+    override fun forget(key: String) = Unit
 }

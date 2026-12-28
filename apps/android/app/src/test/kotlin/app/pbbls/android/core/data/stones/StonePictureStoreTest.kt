@@ -29,6 +29,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLog
 import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -193,6 +194,78 @@ class StonePictureStoreTest {
 
             store.write("b", picture())
             assertNotNull(store.read("b"))
+        }
+
+    /** Everything beside and under the store's folder. */
+    private fun beside() = folder.root.list()!!.toList()
+
+    @Test
+    fun `a clearing takes the folder away at once and unlinks it on the disk thread`() =
+        runTest {
+            val store = store()
+            store.write("a", picture())
+
+            store.clearAll()
+
+            assertFalse(root.exists())
+            assertEquals("set aside, not yet unlinked", 1, beside().size)
+            advanceUntilIdle()
+            assertEquals(emptyList<String>(), beside())
+        }
+
+    @Test
+    fun `two clearings in a row leave nothing`() =
+        runTest {
+            val store = store()
+            store.write("a", picture())
+
+            store.clearAll()
+            store.clearAll()
+            advanceUntilIdle()
+
+            assertEquals(emptyList<String>(), beside())
+        }
+
+    @Test
+    fun `what an earlier process set aside goes at the first use`() =
+        runTest {
+            File(folder.root, "stone-pictures.cleared-earlier/v/a.webp").apply { parentFile!!.mkdirs() }.writeText("x")
+
+            store().read("a")
+            advanceUntilIdle()
+
+            assertEquals(listOf("stone-pictures"), beside())
+        }
+
+    @Test
+    fun `what an earlier process set aside goes at a clearing too`() =
+        runTest {
+            File(folder.root, "stone-pictures.cleared-earlier/v/a.webp").apply { parentFile!!.mkdirs() }.writeText("x")
+
+            store().clearAll()
+            advanceUntilIdle()
+
+            assertEquals(emptyList<String>(), beside())
+        }
+
+    @Test
+    fun `another version's folder that would not go is tried again at the next use`() =
+        runTest {
+            val old = File(root, "old.0").apply { mkdirs() }
+            old.resolve("a.webp").writeText("x")
+            val store = store()
+            assertTrue(old.setWritable(false))
+            try {
+                store.read("a")
+                assertTrue(old.exists())
+                assertTrue("logged", ShadowLog.getLogsForTag("stones").any { "old.0" in it.msg })
+            } finally {
+                old.setWritable(true)
+            }
+
+            store.read("a")
+
+            assertFalse(old.exists())
         }
 
     @Test

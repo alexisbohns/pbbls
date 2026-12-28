@@ -48,7 +48,7 @@ interface ProgramStore {
     )
 
     /** The driver refuses what was kept under [key]: it must not be read again. */
-    fun forget(key: String) = Unit
+    fun forget(key: String)
 }
 
 /** A linked program and its uniforms. A name the compiler left out is ignored, as in WebGL. Set them while it is in use. */
