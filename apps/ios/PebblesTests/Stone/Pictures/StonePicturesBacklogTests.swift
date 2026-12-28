@@ -158,6 +158,7 @@ struct StonePicturesBacklogTests {
         try await bench.idle()
 
         #expect(bench.painter.paintedDisplayed == [1])
+        #expect(bench.painter.expected.count == 2)
         #expect(bench.painter.expected.last == [])
     }
 }

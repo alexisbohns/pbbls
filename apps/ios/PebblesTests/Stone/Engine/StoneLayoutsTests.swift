@@ -4,22 +4,37 @@ import os
 import Testing
 @testable import Pebbles
 
-/// Layouts that end when the test says, made by a real script.
+private struct WeakScript {
+    struct Box {
+        weak var script: StoneScript?
+
+        init(_ script: StoneScript) { self.script = script }
+    }
+
+    var all: [Box] = []
+}
+
+/// Two helpers whose layouts, made by a real script, each end when the test says.
 private final class HeldLayouts: @unchecked Sendable {
     private struct Broken: Error {}
 
     let layouts: StoneLayouts
-    private let gate = DispatchSemaphore(value: 0)
+    /// One a stone, so that no helper takes what was meant for the other.
+    private let gates = (0..<10).map { _ in DispatchSemaphore(value: 0) }
+    private let made: OSAllocatedUnfairLock<WeakScript>
     private let begun = OSAllocatedUnfairLock(initialState: [UUID]())
 
     init(opens: Bool = true, broken: UUID? = nil) {
-        let (gate, begun) = (gate, begun)
-        layouts = StoneLayouts {
+        let (gates, begun) = (gates, begun)
+        let made = OSAllocatedUnfairLock<WeakScript>(uncheckedState: WeakScript())
+        self.made = made
+        layouts = StoneLayouts(helpers: 2) {
             guard opens else { throw Broken() }
             let script = try StoneScript(bundle: .main)
+            made.withLockUnchecked { $0.all.append(WeakScript.Box(script)) }
             return { job, holdsShape in
                 begun.withLock { $0.append(job.inputs.pebbleId) }
-                gate.wait()
+                gates[Int(job.inputs.pebbleId.uuid.15)].wait()
                 if job.inputs.pebbleId == broken { throw Broken() }
                 return try script.sheet(job, holdsShape: holdsShape)
             }
@@ -30,12 +45,17 @@ private final class HeldLayouts: @unchecked Sendable {
     /// The stones the helpers began, by number.
     var numbers: [Int] { begun.withLock { $0.map { Int($0.uuid.15) } } }
 
-    func release(_ count: Int = 1) { for _ in 0..<count { gate.signal() } }
+    func release(_ numbers: Int...) { numbers.forEach { gates[$0].signal() } }
+
+    func releaseAll() { for gate in gates { for _ in 0..<5 { gate.signal() } } }
+
+    /// The scripts of the helpers that something still holds.
+    var scripts: Int { made.withLockUnchecked { $0.all.filter { $0.script != nil }.count } }
 
     /// The helpers' threads must not stay held after the test.
     func end() {
         layouts.close()
-        release(20)
+        releaseAll()
     }
 }
 
@@ -84,12 +104,17 @@ struct StoneLayoutsTests {
         // Twice round, so that drawings and outlines are held the second time.
         let jobs = try golden() + golden()
         helped.layoutsAhead.took(StoneLayouts.slow)
+        var ahead = 0
         for (index, job) in jobs.enumerated() {
             let next = Array(jobs[(index + 1)...].prefix(6))
+            // Given time, the helpers have this one.
+            try await until { helped.layoutsAhead.isIdle }
+            ahead += helped.layoutsAhead.held > 0 ? 1 : 0
             let expected = try #require(try await plain.paint(job).dataProvider?.data) as Data
             let picture = try #require(try await helped.paint(job, next: next).dataProvider?.data) as Data
             #expect(picture == expected, "stone \(index)")
         }
+        #expect(ahead == jobs.count - 1)
     }
 
     // MARK: - The head start
@@ -99,8 +124,9 @@ struct StoneLayoutsTests {
         let held = HeldLayouts()
         defer { held.end() }
         _ = await held.layouts.take(StoneSamples.job(1), next: stones(2, 3, 4))
-        held.release(2)
-        try await until { held.layouts.held == 2 }
+        try await until { held.numbers.count == 2 }
+        held.release(2, 3)
+        try await until { held.layouts.held == 2 && held.numbers.count == 3 }
 
         #expect(await held.layouts.take(StoneSamples.job(2), next: stones(3, 4)) != nil)
         #expect(await held.layouts.take(StoneSamples.job(3), next: stones(4)) != nil)
@@ -117,7 +143,7 @@ struct StoneLayoutsTests {
         try await until { held.layouts.isAwaited }
 
         #expect(await held.layouts.take(StoneSamples.job(2), next: []) == nil)
-        held.release()
+        held.release(2)
         #expect(await sheet != nil)
     }
 
@@ -125,7 +151,7 @@ struct StoneLayoutsTests {
     func quickOnesStartNothing() async {
         let layouts = StoneLayouts(bundle: .main)
         defer { layouts.close() }
-        layouts.took(.milliseconds(19))
+        layouts.took(.milliseconds(49))
         #expect(await layouts.take(StoneSamples.job(1), next: stones(2)) == nil)
         #expect(!layouts.hasStarted)
         #expect(await layouts.take(StoneSamples.job(2), next: []) == nil)
@@ -136,6 +162,19 @@ struct StoneLayoutsTests {
 
     // MARK: - What goes
 
+    @Test("closing frees the scripts of the helpers at rest")
+    func closingFrees() async throws {
+        let held = HeldLayouts()
+        defer { held.end() }
+        _ = await held.layouts.take(StoneSamples.job(1), next: stones(2, 3))
+        held.release(2, 3)
+        try await until { held.layouts.isIdle }
+        #expect(held.scripts == 2)
+
+        held.layouts.close()
+        try await until { held.scripts == 0 }
+    }
+
     @Test("what is no longer to come is dropped, unless it is said again before it ends")
     func forgetsTheGone() async throws {
         let held = HeldLayouts()
@@ -144,7 +183,7 @@ struct StoneLayoutsTests {
         try await until { held.numbers.count == 2 }
         held.layouts.expectNothing()
         _ = await held.layouts.take(StoneSamples.job(1), next: stones(3))
-        held.release(2)
+        held.release(2, 3)
         try await until { held.layouts.isIdle }
 
         #expect(held.layouts.held == 1)
@@ -158,7 +197,7 @@ struct StoneLayoutsTests {
         let broken = StoneSamples.job(2)
         let held = HeldLayouts(broken: broken.inputs.pebbleId)
         defer { held.end() }
-        held.release(20)
+        held.releaseAll()
         _ = await held.layouts.take(StoneSamples.job(1), next: stones(2, 3))
         try await until { held.layouts.isIdle }
         _ = await held.layouts.take(StoneSamples.job(9), next: stones(2, 3))
@@ -191,7 +230,9 @@ struct StoneLayoutsTests {
 
         held.layouts.close()
         #expect(await waited == nil)
-        held.release(2)
+        held.release(2, 3)
+        // Each script goes with the layout it was at.
+        try await until { held.scripts == 0 }
         held.layouts.took(StoneLayouts.slow)
         #expect(await held.layouts.take(StoneSamples.job(3), next: stones(4)) == nil)
         try await Task.sleep(for: .milliseconds(100))

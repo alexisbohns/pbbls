@@ -56,6 +56,7 @@ extension StonePictures {
         writes -= 1
         unsaved -= weight
         guard full else { return }
+        if nextToDraw() == nil { painter?.expectNothing() }
         pump()
         if !busy { restSoon() }
     }

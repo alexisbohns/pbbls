@@ -14,9 +14,10 @@ final class StoneLayouts: @unchecked Sendable {
     /// Lays a stone out, without the field of an outline that is held.
     typealias LayOut = (StoneJob, _ holdsShape: (String) -> Bool) throws -> StoneSheet
 
-    /// From here on a layout is worth a helper.
-    static let slow = Duration.milliseconds(20)
-    static let helpers = 2
+    /// From here on a layout is worth a helper: above what a quick stone's first outline may
+    /// add, below what a slow material takes.
+    static let slow = Duration.milliseconds(50)
+    static let helpers = 3
 
     private final class Helper {
         let queue = DispatchQueue(
@@ -43,17 +44,19 @@ final class StoneLayouts: @unchecked Sendable {
     }
 
     private let open: () throws -> LayOut
+    private let helpers: Int
     private let state = OSAllocatedUnfairLock(uncheckedState: State())
 
-    init(open: @escaping () throws -> LayOut) {
+    init(helpers: Int = StoneLayouts.helpers, open: @escaping () throws -> LayOut) {
+        self.helpers = helpers
         self.open = open
     }
 
     convenience init(bundle: Bundle) {
-        self.init {
+        self.init(open: {
             let script = try StoneScript(bundle: bundle)
             return { try script.sheet($0, holdsShape: $1) }
-        }
+        })
     }
 
     /// The sheet of `job`, if a helper has it or is at it. Nil: lay it out yourself.
@@ -86,7 +89,7 @@ final class StoneLayouts: @unchecked Sendable {
         state.withLockUnchecked { state in
             guard !state.started, !state.closed else { return }
             state.started = true
-            state.idle = (0..<Self.helpers).map { _ in Helper() }
+            state.idle = (0..<helpers).map { _ in Helper() }
         }
         feed()
     }
@@ -134,8 +137,9 @@ final class StoneLayouts: @unchecked Sendable {
     }
 
     private func work(_ helper: Helper, _ key: StoneMemoryKey) {
+        // Nil once closed: nothing is opened for nobody.
+        guard let shapes = state.withLockUnchecked({ $0.closed ? nil : $0.shapes }) else { return }
         if helper.layOut == nil { helper.layOut = try? open() }
-        let shapes = state.withLockUnchecked { $0.shapes }
         let sheet = try? helper.layOut?(key.job, shapes.contains)
         // A helper that cannot open is not asked again.
         let works = helper.layOut != nil

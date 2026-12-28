@@ -76,7 +76,9 @@ final class StoneEngine: @unchecked Sendable {
     /// No stone is asked for any more.
     func expectNothing() { layouts.expectNothing() }
 
-    func paintMeasured(_ job: StoneJob, next: [StoneJob] = []) async throws -> (picture: CGImage, timings: StonePaintTimings) {
+    func paintMeasured(
+        _ job: StoneJob, next: [StoneJob] = []
+    ) async throws -> (picture: CGImage, timings: StonePaintTimings) {
         let clock = ContinuousClock()
         let asked = clock.now
         let ahead = await layouts.take(job, next: next)
