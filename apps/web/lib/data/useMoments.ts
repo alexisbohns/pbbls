@@ -9,6 +9,7 @@ import { canCarryPhoto } from "@/lib/data/moment-sharing"
 import { clearCompleteDraft } from "@/lib/record/complete-draft-store"
 import { pendingShares } from "@/lib/record/pending-share"
 import { showToOne, type ShowOutcome } from "@/lib/sharing/show-to-one"
+import type { VoiceHolder } from "@/lib/voice/lost-save"
 import type { Connection, Moment, MomentSharing, PebbleSnap } from "@/lib/types"
 import { karmaDelta } from "@/lib/data/moment-karma"
 
@@ -157,6 +158,27 @@ export function useMoments() {
     await provider.removeSnapFiles(storagePaths)
   }
 
+  const uploadVoice = async (blob: Blob, voiceId: string): Promise<{ id: string; storage_path: string }> => {
+    if (!provider) throw new Error("Not authenticated")
+    return provider.uploadVoice(blob, voiceId)
+  }
+
+  const findMomentByVoice = async (voiceId: string): Promise<string | null> => {
+    if (!provider) throw new Error("Not authenticated")
+    return provider.findMomentByVoice(voiceId)
+  }
+
+  const findVoiceHolder = async (voiceId: string): Promise<VoiceHolder | null> => {
+    if (!provider) throw new Error("Not authenticated")
+    return provider.findVoiceHolder(voiceId)
+  }
+
+  /** Best-effort; never throws (see `DataProvider.removeVoiceFile`). */
+  const removeVoiceFile = async (voiceId: string): Promise<void> => {
+    if (!provider) return
+    await provider.removeVoiceFile(voiceId)
+  }
+
   /** A URL to play the recording from; ask on Play, not at load. */
   const signVoice = async (storagePath: string): Promise<string> => {
     if (!provider) throw new Error("Not authenticated")
@@ -185,6 +207,10 @@ export function useMoments() {
     uploadSnap,
     findMomentBySnap,
     removeSnapFiles,
+    uploadVoice,
+    findMomentByVoice,
+    findVoiceHolder,
+    removeVoiceFile,
     signVoice,
     removeVoice,
   }

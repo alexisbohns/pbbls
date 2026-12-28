@@ -1,5 +1,5 @@
 import { wholeSecondIso } from "@/lib/auth/signup-metadata"
-import type { Intensity, PebbleSnap, Positiveness } from "@/lib/types"
+import type { Intensity, PebbleSnap, Positiveness, VoiceNote } from "@/lib/types"
 
 // ---------------------------------------------------------------------------
 // Wire payloads for `save_moment` and `complete_pebble` (#1050), pure so the
@@ -19,6 +19,8 @@ export type SaveMomentPayload = {
   description?: string
   happened_at?: string
   snaps?: SnapPayload[]
+  /** Replaces the moment's voice note; absent leaves it alone. */
+  voice?: VoiceNote
   /** Drops the moment's voice note; absent leaves it alone. */
   remove_voice?: true
 }
@@ -51,17 +53,23 @@ function snapPayload(snap: PebbleSnap, sortOrder: number): SnapPayload {
   return { id: snap.id.toLowerCase(), storage_path: snap.storage_path, sort_order: sortOrder }
 }
 
+/** Its length is `keptDuration`'s: the server refuses any other. */
+function voicePayload(voice: VoiceNote): VoiceNote {
+  return { id: voice.id.toLowerCase(), storage_path: voice.storage_path, duration_ms: voice.duration_ms }
+}
+
 /** `happenedAt` must parse as a date (an ISO string from a picker); an invalid one throws a RangeError. */
 function whenPayload(happenedAt: string): string {
   return wholeSecondIso(new Date(happenedAt))
 }
 
-/** Create: no id; the name and the words omitted when blank, snaps omitted without a photo. */
+/** Create: no id; the name and the words omitted when blank, snaps and voice omitted without them. */
 export function captureSavePayload(input: {
   name: string
   description?: string
   happenedAt: string
   snap: PebbleSnap | undefined
+  voice?: VoiceNote
 }): SaveMomentPayload {
   const name = input.name.trim()
   const description = input.description?.trim() ?? ""
@@ -70,6 +78,7 @@ export function captureSavePayload(input: {
     ...(description !== "" && { description }),
     happened_at: whenPayload(input.happenedAt),
     ...(input.snap && { snaps: [snapPayload(input.snap, 0)] }),
+    ...(input.voice && { voice: voicePayload(input.voice) }),
   }
 }
 
@@ -93,6 +102,11 @@ export function editMomentSavePayload(
 /** Only the flag: every absent key leaves the rest of the moment as it is. */
 export function removeVoicePayload(momentId: string): SaveMomentPayload {
   return { id: momentId.toLowerCase(), remove_voice: true }
+}
+
+/** Only the voice, on a moment already kept. Sent again after a lost answer, it replaces itself. */
+export function voiceSavePayload(momentId: string, voice: VoiceNote): SaveMomentPayload {
+  return { id: momentId.toLowerCase(), voice: voicePayload(voice) }
 }
 
 /** Null unless the four answers are there. Every key is always sent (R13); never the people (#1871). */

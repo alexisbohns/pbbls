@@ -7,8 +7,11 @@ import { PeoplePicker } from "@/components/sharing/PeoplePicker"
 import { PhotoQuestion } from "@/components/sharing/PhotoQuestion"
 import { SharingOption } from "@/components/sharing/SharingOption"
 import { useSharingSummary } from "@/components/sharing/useSharingSummary"
-import { asksPhoto, MOMENT_AUDIENCES, needsPeople, showsNothing } from "@/lib/data/moment-sharing"
+import { asksPhoto, MOMENT_AUDIENCES, needsPeople } from "@/lib/data/moment-sharing"
 import type { SharingChoiceControls } from "@/lib/data/useSharingChoice"
+import { faceNames } from "@/lib/sharing/faces"
+import { nothingWords } from "@/lib/sharing/nothing-words"
+import { saveWords } from "@/lib/sharing/save-words"
 
 type SharingChoicesProps = {
   controls: SharingChoiceControls
@@ -25,6 +28,8 @@ export function SharingChoices({ controls, disabled }: SharingChoicesProps) {
   const summary = useSharingSummary()
   const name = useId()
   const { choice, people } = controls
+  const picked = choice.level === "people" ? choice.connectionIds : []
+  const nothing = nothingWords(choice, saveWords(controls.sharing, faceNames(picked, people.connections, t("someone"))))
 
   return (
     <div className="flex flex-col gap-4">
@@ -62,7 +67,7 @@ export function SharingChoices({ controls, disabled }: SharingChoicesProps) {
 
       <div className="flex flex-col gap-1 text-sm text-muted-foreground" aria-live="polite">
         {needsPeople(choice) && <p>{t("pickSomeone")}</p>}
-        {showsNothing(choice) && <p>{t(choice.hasPhoto ? "showsNothingPhoto" : "showsNothing")}</p>}
+        {nothing && <p>{t(nothing.key, "values" in nothing ? nothing.values : undefined)}</p>}
         <p>{t("alwaysPrivate")}</p>
       </div>
     </div>

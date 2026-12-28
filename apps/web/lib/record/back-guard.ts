@@ -16,6 +16,9 @@
  * Back is then undone without asking, and the navigation issued again when the
  * way back has landed. Leaving by replace (the Complete flow) first steps down
  * to the floor, so that nothing of this flow stays behind what replaces it.
+ * Safari can lose the guard when the flow is a tab's first page and a text
+ * field its first press: that step down is then never answered, and the page
+ * leaves without it after a moment.
  *
  * Every entry carries its depth in the flow, which says which way a popstate
  * went and how far.
@@ -29,6 +32,9 @@ const KIND_KEY = "pbblsRecordKind"
 const BEFORE_KEY = "pbblsRecordBefore"
 const QUIET_KEY = "pbblsRecordQuiet"
 
+/** A step down is answered within a few milliseconds; past this, it never will be. */
+const UNANSWERED_MS = 1000
+
 type Mark = {
   step: number
   depth: number
@@ -39,7 +45,13 @@ type Mark = {
   quiet?: boolean
 }
 
-type Sync = { step: number; hold: boolean; locked: boolean }
+type Sync = {
+  step: number
+  hold: boolean
+  locked: boolean
+  /** Something is open over the page (the recorder): any Back asks, whatever the step. */
+  covered?: boolean
+}
 
 /**
  * What the page must do after a popstate: show a step, ask before leaving, or
@@ -70,9 +82,12 @@ export function createBackGuard(history: () => HistoryPort, active: () => boolea
   let opening = 0
   let hold = false
   let locked = false
+  let covered = false
   let departing: { navigate: () => void; replace: boolean } | null = null
   /** A traversal of ours is on its way: back to where a Back left from, or down to the floor. */
   let returning = false
+  /** Asked to leave before that way back landed. */
+  let leaving: (() => void) | null = null
   let stepping = false
 
   // The entry's other state is spread: the router keeps its tree there.
@@ -111,9 +126,19 @@ export function createBackGuard(history: () => HistoryPort, active: () => boolea
     if (departing.replace && depth > 0) {
       stepping = true
       history().go(-depth)
+      // Still `stepping`: an answer that comes later drops this navigation, and
+      // `pop` issues it again. Unmarked, the tab has gone elsewhere by itself.
+      setTimeout(() => {
+        if (stepping && readMark(history().state)) departing?.navigate()
+      }, UNANSWERED_MS)
       return
     }
     departing.navigate()
+  }
+
+  const goOut = (fallback: () => void) => {
+    if (at?.before) history().go(-(at.depth + 1))
+    else fallback()
   }
 
   const undo = (by: number) => {
@@ -126,6 +151,7 @@ export function createBackGuard(history: () => HistoryPort, active: () => boolea
     sync(next: Sync): void {
       hold = next.hold
       locked = next.locked
+      covered = next.covered ?? false
       // Nothing is guarded again on the way out.
       if (departing) return
       if (at === null) {
@@ -143,7 +169,7 @@ export function createBackGuard(history: () => HistoryPort, active: () => boolea
       }
       // Also on the way off the opening step: what is typed further on must be
       // asked about there, and the entry cannot be added while answering a Back.
-      if (hold || next.step > at.step) raise()
+      if (hold || covered || next.step > at.step) raise()
       for (let step = at.step + 1; step <= next.step; step++) {
         push({ step, depth: at.depth + 1, kind: "step", before: at.before })
       }
@@ -172,6 +198,11 @@ export function createBackGuard(history: () => HistoryPort, active: () => boolea
       if (landed.depth === at.depth) {
         if (!returning) return {}
         returning = false
+        if (leaving) {
+          const fallback = leaving
+          leaving = null
+          return { then: () => goOut(fallback) }
+        }
         return departing ? { then: setOff } : {}
       }
       const by = at.depth - landed.depth
@@ -179,7 +210,7 @@ export function createBackGuard(history: () => HistoryPort, active: () => boolea
         undo(by)
         return {}
       }
-      if (by > 0 && landed.kind === "floor" && hold) {
+      if (by > 0 && (covered || (landed.kind === "floor" && hold))) {
         undo(by)
         return { ask: true }
       }
@@ -205,8 +236,8 @@ export function createBackGuard(history: () => HistoryPort, active: () => boolea
 
     /** Leaves for the page before the flow, or calls `fallback` when the tab has none. */
     leave(fallback: () => void): void {
-      if (at?.before) history().go(-(at.depth + 1))
-      else fallback()
+      if (returning) leaving = fallback
+      else goOut(fallback)
     },
   }
 }

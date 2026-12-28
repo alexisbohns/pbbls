@@ -1095,7 +1095,27 @@
     "removeTitle": "Retirer cette voix ? Elle ne pourra pas être récupérée.",
     "removeConfirm": "Retirer",
     "needsName": "Donne d'abord un nom à ce moment, puis tu pourras retirer la voix.",
-    "removeFailed": "Impossible de retirer la voix. Réessaie."
+    "removeFailed": "Impossible de retirer la voix. Réessaie.",
+    "recorder": {
+      "title": "Une voix",
+      "prompt": "Parle, je garde.",
+      "upTo": "jusqu'à 1:00",
+      "asking": "Autorise le micro pour commencer.",
+      "stays": "Ta voix reste <b>à toi</b>, même si tu montres le moment.",
+      "record": "Enregistrer une voix",
+      "stop": "Arrêter et garder",
+      "started": "Enregistrement en cours.",
+      "stopped": "Enregistrement terminé.",
+      "keeping": "Enregistrement terminé. Je garde ta voix…",
+      "denied": "Le micro est bloqué. Autorise-le pour ce site dans les réglages de ton navigateur, puis réessaie.",
+      "failed": "Aucun micro ne répond. Vérifie qu'il est branché et qu'aucune autre app ne l'utilise, puis réessaie.",
+      "tooShort": "C'était trop court. Parle au moins une seconde.",
+      "notKept": "Ta voix n'est pas encore gardée.",
+      "lost": "Ta voix n'a pas été gardée.",
+      "question": "Tu gardes cette voix ?",
+      "keep": "Garder",
+      "add": "Ajouter une voix"
+    }
   },
   "moment": {
     "untitled": "Sans titre",
@@ -1248,6 +1268,9 @@
     "pickSomeone": "Choisis au moins une personne.",
     "showsNothing": "Rien ne serait visible : ce moment n'a ni nom ni description.",
     "showsNothingPhoto": "Rien ne serait visible : ce moment n'a ni nom ni description, et sa photo reste privée.",
+    "unheardOne": "{name} n'entendra pas ta voix. Sans nom ni mots, il n'y aurait rien à voir.",
+    "unheard": "Personne n'entendra ta voix. Sans nom ni mots, il n'y aurait rien à voir.",
+    "voiceSeenBy": "{name} verra le nom et la date. Pas ta voix.",
     "error": "Impossible de changer qui peut le voir. Rien n'a changé, réessaie.",
     "failedTitle": "Impossible de changer qui peut le voir",
     "keptNotShared": "Ton moment est gardé, pour toi seulement. Tu peux changer qui le voit depuis sa page.",
@@ -1307,7 +1330,9 @@
       "more": "Et si tu veux",
       "peopleDetail": "Pour toi seulement, personne n'est prévenu",
       "pebbleDetail": "Une phrase à compléter, et ta pierre apparaît",
+      "voiceDetail": "Elle reste à toi, toujours",
       "photoTitle": "Ta photo",
+      "voiceTitle": "Ta voix",
       "changesUnchecked": "On n'a pas pu vérifier que tes derniers changements ont été enregistrés. Regarde la page du moment."
     },
     "capture": {

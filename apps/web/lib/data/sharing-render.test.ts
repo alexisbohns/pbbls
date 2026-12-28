@@ -14,6 +14,7 @@ function render(locale: "en" | "fr", over: Partial<SharingChoice>): string {
   const choice: SharingChoice = {
     hasPhoto: true,
     hasText: true,
+    hasVoice: false,
     level: "secret",
     connectionIds: [],
     photo: { current: null, usual: { status: "known", answer: null }, picked: null },

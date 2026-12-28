@@ -10,7 +10,7 @@ const lost = () => new MomentWriteError("save_moment", { message: "TypeError: Fa
 const refused = (code = "P0001") => new MomentWriteError("save_moment", { message: "no", code })
 const snapOf = (id: string): PebbleSnap => ({ id, storage_path: `u/${id}`, sort_order: 0 })
 
-type Fakes = { [K in keyof KeepDeps]: Mock<KeepDeps[K]> }
+type Fakes = { [K in Exclude<keyof KeepDeps, "findMomentByVoice">]: Mock<KeepDeps[K]> }
 function setUp(over: Partial<Fakes> = {}) {
   const deps: Fakes = {
     uploadSnap: vi.fn<KeepDeps["uploadSnap"]>(async (_, id) => snapOf(id)),

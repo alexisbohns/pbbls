@@ -26,6 +26,7 @@ const NEVER_ASKED: PhotoAnswer = { current: null, usual: { status: "known", answ
 const choice = (over: Partial<SharingChoice>): SharingChoice => ({
   hasPhoto: true,
   hasText: true,
+  hasVoice: false,
   level: "connections",
   connectionIds: [],
   photo: NEVER_ASKED,
