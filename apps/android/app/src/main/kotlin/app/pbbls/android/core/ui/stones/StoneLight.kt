@@ -126,7 +126,8 @@ class StoneLight(
         try {
             // Whoever gave the session has logged why it ends. The picture on screen stays, and a later lean tries again:
             // at once if the light was leaving, as its end is then no failure but that of the app's turn on screen.
-            if (runCatchingCancellable { follow(lit) }.isFailure && !isLeaving) waitToAsk()
+            val isCutShort = runCatchingCancellable { follow(lit) }.isFailure || !isBest // The last image never came.
+            if (isCutShort && !isLeaving) waitToAsk()
         } finally {
             if (running === me) close()
         }

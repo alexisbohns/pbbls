@@ -58,8 +58,11 @@ fun interface StoneStudios {
     suspend fun open(): StoneStudio
 }
 
-/** Whether a light gives a [StoneHint]. */
-private const val HINTED = false
+/**
+ * Whether a light gives a [StoneHint]. On a Pixel 8 it takes the matters that ran at 30 to 52 images a second to 44 to 60
+ * (onyx, labradorite, hot-crack, mended-basalt), and leaves the two opals and malachite near 30.
+ */
+private const val HINTED = true
 
 /** Studios over the phone's GPU, all on the stones' one thread. */
 @Singleton
@@ -76,7 +79,7 @@ class GlStoneStudios
         @Volatile
         internal var movingScale = 1f
 
-        /** Whether a light tells the phone how fast it wants to be. For the lab too, until the phone says if it pays. */
+        /** Whether a light tells the phone how fast it wants to be. The lab measures without. */
         @Volatile
         internal var isHinted = HINTED
 

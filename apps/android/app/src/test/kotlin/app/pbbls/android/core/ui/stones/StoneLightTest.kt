@@ -415,6 +415,31 @@ class StoneLightTest {
     }
 
     @Test
+    fun `a last image that never comes is given up with the session, and asked for again only after the wait`() {
+        val settled = settledAt()
+        world { w ->
+            w.light.lean(1f to 0f)
+            advanceTimeBy(settled + 50)
+            val session = w.sessions.single()
+            session.gate = CompletableDeferred()
+            advanceTimeBy(IDLE)
+            assertEquals(1, session.closes)
+            // The sensor goes on.
+            repeat(200) {
+                w.light.lean(1f to 0f)
+                advanceTimeBy(20)
+            }
+            assertEquals("not at its next reading", 1, w.opens)
+            repeat(100) {
+                w.light.lean(1f to 0f)
+                advanceTimeBy(20)
+            }
+            assertEquals(2, w.opens)
+            assertEquals(listOf(0), w.sessions[1].still)
+        }
+    }
+
+    @Test
     fun `sent to rest once still, or before its session is there, it closes and draws nothing`() {
         world { w ->
             w.light.lean(1f to 0f)
