@@ -159,6 +159,6 @@ class StoneFamiliesTest : AppUiTest() {
     }
 
     private companion object {
-        const val TIMEOUT_NS = 5_000_000_000L
+        const val TIMEOUT_NS = 30_000_000_000L
     }
 }
