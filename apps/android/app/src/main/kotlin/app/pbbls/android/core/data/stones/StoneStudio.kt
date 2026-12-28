@@ -18,6 +18,9 @@ import javax.inject.Singleton
  * failure is an exception; after a [StoneGlException] that says `lost`, only [close] is left to call.
  */
 interface StoneStudio {
+    /** Matters to try after the others: they may crash the driver. As known when the studio was opened. */
+    val doubtful: Set<StoneMaterial>
+
     /** Null when this phone does not draw that matter, which the studio has logged. */
     suspend fun paint(job: StonePictureJob): Bitmap?
 
@@ -58,6 +61,8 @@ class GlStoneStudios
             private val renderer: StoneRenderer,
             private val marks: StoneBuildMarks,
         ) : StoneStudio {
+            override val doubtful = marks.doubtful
+
             override suspend fun paint(job: StonePictureJob): Bitmap? =
                 onThread {
                     val stone = stoneFor(job.inputs)

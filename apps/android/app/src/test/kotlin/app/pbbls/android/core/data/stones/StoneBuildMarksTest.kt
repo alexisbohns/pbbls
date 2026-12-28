@@ -16,6 +16,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.random.Random
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [PIXEL_TEST_SDK])
@@ -47,7 +48,15 @@ class StoneBuildMarksTest {
         )
     }
 
-    private fun files() = root.walk().filter { it.isFile }.toList()
+    private fun files() = root.walk().filter { it.isFile && it.name != DRAWN }.toList()
+
+    /** What is on the disk, for [restore] to put back once the process is meant to have ended. */
+    private fun snapshot(): Map<File, ByteArray> = root.walk().filter { it.isFile }.associateWith { it.readBytes() }
+
+    private fun restore(files: Map<File, ByteArray>) {
+        root.deleteRecursively()
+        files.forEach { (file, bytes) -> file.apply { parentFile!!.mkdirs() }.writeBytes(bytes) }
+    }
 
     /**
      * A process that ends while the driver builds: nothing after that instant runs, so the files are put back as they
@@ -60,9 +69,9 @@ class StoneBuildMarksTest {
         marks: StoneBuildMarks = marks(driver),
     ) {
         var left = emptyMap<File, ByteArray>()
-        marks.building(material, drawn = true) { left = files().associateWith { it.readBytes() } }
-        assertTrue("the mark is on disk while the driver builds", left.isNotEmpty())
-        left.forEach { (file, bytes) -> file.apply { parentFile!!.mkdirs() }.writeBytes(bytes) }
+        marks.building(material, drawn = true) { left = snapshot() }
+        assertTrue("the mark is on disk while the driver builds", left.any { it.key.name == material.id })
+        restore(left)
         crashed?.let { ends[lastPid] = it }
     }
 
@@ -264,5 +273,86 @@ class StoneBuildMarksTest {
 
         assertTrue(marks().tries(StoneMaterial.ONYX))
         assertFalse(partial.exists())
+    }
+
+    /** A phone whose driver crashes on [bad]. */
+    private inner class Phone(
+        private val bad: Set<StoneMaterial>,
+    ) {
+        var crashes = 0
+            private set
+
+        /** One launch, with a stone of each of [asked] on screen, the nearest first. Says which were drawn before it ended. */
+        fun launch(asked: List<StoneMaterial>): Set<StoneMaterial> {
+            val marks = marks()
+            val done = mutableSetOf<StoneMaterial>()
+            // As the queue does.
+            for (material in asked.sortedBy { it in marks.doubtful }) {
+                var atCrash: Map<File, ByteArray>? = null
+                val isDrawn =
+                    marks.building(material, drawn = true) {
+                        if (material in bad) atCrash = snapshot()
+                        true
+                    }
+                atCrash?.let {
+                    restore(it)
+                    ends[lastPid] = true
+                    crashes++
+                    return done
+                }
+                if (isDrawn == true) done += material
+            }
+            return done
+        }
+    }
+
+    @Test
+    fun `a driver that draws nothing crashes the app four times, whatever is asked`() {
+        val phone = Phone(bad = StoneMaterial.entries.toSet())
+
+        repeat(20) { phone.launch(StoneMaterial.entries.shuffled(Random(it))) }
+
+        assertEquals(4, phone.crashes)
+    }
+
+    @Test
+    fun `two matters that crash twice each leave the seven others, then and later`() {
+        val bad = setOf(StoneMaterial.LABRADORITE, StoneMaterial.HOT_CRACK)
+        val phone = Phone(bad)
+        val nearestFirst = bad + StoneMaterial.entries
+
+        repeat(4) { phone.launch(nearestFirst.toList()) }
+
+        assertEquals(4, phone.crashes)
+        repeat(3) { assertEquals(StoneMaterial.entries.toSet() - bad, phone.launch(nearestFirst.toList())) }
+        assertEquals(4, phone.crashes)
+    }
+
+    @Test
+    fun `a matter that crashed once is tried again when nothing else is asked`() {
+        crashedWhileBuilding(StoneMaterial.ONYX)
+
+        assertEquals(setOf(StoneMaterial.ONYX), Phone(bad = emptySet()).launch(listOf(StoneMaterial.ONYX)))
+    }
+
+    @Test
+    fun `no matter is doubtful once a stone was drawn on this driver`() {
+        crashedWhileBuilding(StoneMaterial.ONYX)
+        assertEquals(setOf(StoneMaterial.ONYX), marks().doubtful)
+        assertTrue(marks().tries(StoneMaterial.MALACHITE))
+        assertEquals(emptySet<StoneMaterial>(), marks().doubtful)
+
+        assertTrue("another driver knows nothing of it", marks("engine-other").tries(StoneMaterial.ONYX))
+    }
+
+    @Test
+    fun `a phone given up is said once`() {
+        for (material in StoneMaterial.entries.take(4)) crashedWhileBuilding(material)
+        ShadowLog.clear()
+
+        val marks = marks()
+        StoneMaterial.entries.forEach { assertNull(marks.building(it, drawn = true) { error("the driver must not be called") }) }
+
+        assertEquals(1, ShadowLog.getLogsForTag("stones").size)
     }
 }

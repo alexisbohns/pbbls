@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.common.stones.StoneMaterial
+import app.pbbls.android.core.common.stones.materialOf
 import app.pbbls.android.di.ApplicationScope
 import app.pbbls.android.di.DefaultDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
@@ -386,10 +387,17 @@ class StonePictures
             }
         }
 
-        private fun toDraw() = entries.values.filter { it.stage == Stage.TO_DRAW && it.askers.isNotEmpty() }
+        /** Doubtful matters wait until every asked stone was looked for: one of a safer matter may turn up. */
+        private fun toDraw(): List<Entry> {
+            val asked = entries.values.filter { it.stage == Stage.TO_DRAW && it.askers.isNotEmpty() }
+            return if (isReading()) asked.filterNot(::isDoubtful) else asked
+        }
+
+        private fun isDoubtful(entry: Entry) = studio?.doubtful.orEmpty().let { it.isNotEmpty() && materialOf(entry.job.inputs) in it }
 
         /** Only in a studio that is open, and once no asked stone may still need it. */
-        private fun nextToPrepare(): StoneMaterial? = if (studio == null || isReading()) null else toPrepare.firstOrNull()
+        private fun nextToPrepare(): StoneMaterial? =
+            studio?.takeUnless { isReading() }?.let { open -> toPrepare.minByOrNull { it in open.doubtful } }
 
         /** Whether an asked stone may still turn out to need the studio. */
         private fun isReading() = entries.values.any { it.stage == Stage.READING && it.askers.isNotEmpty() }
@@ -417,7 +425,8 @@ class StonePictures
             val studio = studio ?: openStudio() ?: return
             // Someone may have paused, or left, while it opened.
             if (!hasWork()) return
-            val nearest = toDraw().minByOrNull { entry -> entry.askers.minOf(::distance) }
+            val asked = toDraw()
+            val nearest = asked.filterNot(::isDoubtful).ifEmpty { asked }.minByOrNull { entry -> entry.askers.minOf(::distance) }
             if (nearest != null) draw(studio, nearest) else nextToPrepare()?.let { prepare(studio, it) }
         }
 

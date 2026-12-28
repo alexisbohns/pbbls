@@ -70,6 +70,9 @@ private class StudioByHand(
     val refusals = ArrayDeque<Exception>()
     var openGate: CompletableDeferred<Unit>? = null
 
+    /** What the next studio says of the matters to try last. */
+    var doubtful = emptySet<StoneMaterial>()
+
     /** Answers by itself when set. */
     var drawsAtOnce: (() -> Bitmap)? = null
 
@@ -82,6 +85,8 @@ private class StudioByHand(
             openGate?.await()
             refusals.removeFirstOrNull()?.let { throw it }
             object : StoneStudio {
+                override val doubtful = this@StudioByHand.doubtful
+
                 override suspend fun paint(job: StonePictureJob): Bitmap? {
                     densities += job.density
                     return work(job.inputs.pebbleId)
@@ -1219,5 +1224,49 @@ class StonePicturesTest(
             w.main.launch { a.cancel() }
             runCurrent()
             assertEquals(listOf(job("a").key), w.store.reads)
+        }
+
+    /** The others here are starry opals. */
+    private fun nightOpal(pebbleId: String) =
+        StonePictureJob(StoneInputs(-1, 2, listOf("joy"), emptyList(), pebbleId, 44), density = 2f, night = false)
+
+    @Test
+    fun `a doubtful matter comes after every other, those still being read too`() =
+        world { w ->
+            w.studio.doubtful = setOf(StoneMaterial.NIGHT_OPAL)
+            w.studio.openGate = CompletableDeferred()
+            w.ask(nightOpal("doubtful")) { 0f }
+            runCurrent()
+            w.store.readGate = CompletableDeferred()
+            w.ask(job("a")) { 900f }
+            w.studio.openGate!!.complete(Unit)
+            runCurrent()
+            assertEquals(emptyList<String>(), w.studio.asked)
+            w.store.readGate!!.complete(Unit)
+            runCurrent()
+            assertEquals(listOf("a"), w.studio.asked)
+            w.studio.answer()
+            runCurrent()
+            assertEquals(listOf("a", "doubtful"), w.studio.asked)
+        }
+
+    @Test
+    fun `a doubtful matter waits for no one when it is alone`() =
+        world { w ->
+            w.studio.doubtful = setOf(StoneMaterial.NIGHT_OPAL)
+            w.ask(nightOpal("doubtful"))
+            runCurrent()
+            assertEquals(listOf("doubtful"), w.studio.asked)
+        }
+
+    @Test
+    fun `a doubtful matter is prepared last`() =
+        world { w ->
+            w.studio.doubtful = setOf(StoneMaterial.ONYX)
+            w.studio.drawsAtOnce = ::bitmap
+            w.ask(job("a"))
+            w.pictures.prepare(linkedSetOf(StoneMaterial.ONYX, StoneMaterial.MALACHITE, StoneMaterial.NICOLO))
+            runCurrent()
+            assertEquals(listOf("a", "prepare malachite", "prepare nicolo", "prepare onyx"), w.studio.asked)
         }
 }

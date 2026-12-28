@@ -15,6 +15,12 @@ private const val DIRECTORY = "stone-builds"
 /** Crashes in a row, while a matter was built, after which it is given up. */
 private const val MAX_CRASHES = 2
 
+/** Crashes, all matters together, after which a phone that never drew a stone is given up. */
+private const val MAX_CRASHES_BEFORE_ANY = 4
+
+/** The file that says a stone was drawn on this driver, beside the marks. No matter has that name. */
+internal const val DRAWN = "drawn"
+
 /** How an earlier process of this app ended. */
 internal fun interface ProcessEnds {
     /** Whether [pid], alive at [aliveAt], crashed in native code. Null when the system does not know. */
@@ -54,8 +60,12 @@ internal class SystemProcessEnds(
  * for another reason counts for nothing; one the system knows nothing of counts as a crash. Only a stone drawn clears the
  * count: a driver may build without a fault and crash at the first draw.
  *
- * One file per matter: the crashes counted so far, then, while it is built, the process and the time. One instance per
- * process, on one thread. [driver] names the engine and the driver.
+ * A driver may also crash on what every matter shares. While no stone was ever drawn on this driver, four crashes in all
+ * give the phone up. A phone where two matters alone are bad must not end there: until a stone is drawn, those that
+ * crashed are [doubtful], to be tried after the others, so that a good one comes before the fourth crash if any is asked.
+ *
+ * One file per matter: the crashes counted so far, then, while it is built, the process and the time. One more, [DRAWN],
+ * once a stone was drawn. One instance per process, on one thread. [driver] names the engine and the driver.
  */
 internal class StoneBuildMarks(
     private val root: File,
@@ -68,10 +78,19 @@ internal class StoneBuildMarks(
         this(File(context.noBackupFilesDir, DIRECTORY), driverFolderName(renderer, version), SystemProcessEnds(context))
 
     private val folder = File(root, driver)
+    private val proof = File(folder, DRAWN)
+    private var hasEverDrawn = proof.exists()
 
     /** This process has drawn a stone of these: their programs are built for good. */
     private val drawn = mutableSetOf<StoneMaterial>()
     private val givenUp = mutableSetOf<StoneMaterial>()
+
+    /** The crashes in a row of each matter that has any. */
+    private val crashes = mutableMapOf<StoneMaterial, Int>()
+    private val isPhoneGivenUp: Boolean
+
+    /** The matters that crashed, while no stone was ever drawn. */
+    val doubtful: Set<StoneMaterial> get() = if (hasEverDrawn) emptySet() else crashes.keys.toSet()
 
     init {
         root
@@ -84,13 +103,20 @@ internal class StoneBuildMarks(
             .orEmpty()
             .filter { it.name.endsWith(PARTIAL_SUFFIX) }
             .forEach { it.removeLogged() }
+        for (material in StoneMaterial.entries) {
+            val counted = countCrashes(File(folder, material.id))
+            if (counted > 0) crashes[material] = counted
+        }
+        val total = crashes.values.sum()
+        isPhoneGivenUp = !hasEverDrawn && total >= MAX_CRASHES_BEFORE_ANY
+        if (isPhoneGivenUp) Log.e(TAG, "$total crashes and no stone ever drawn, none is drawn on this driver any more")
     }
 
     /**
      * Runs [build], which has the driver build a matter's programs, or load kept ones. Null, without running it, when the
-     * matter is given up. [drawn] says that it draws a stone too: a driver may put off its work until then, so the matter
-     * is marked until one is drawn. Null too when a matter that crashed cannot be marked: another crash would go uncounted,
-     * at every launch.
+     * matter or the phone is given up, or when a matter that crashed cannot be marked: another crash would go uncounted,
+     * at every launch. [drawn] says that it draws a stone too: a driver may put off its work until then, so the matter is
+     * marked until one is drawn.
      */
     fun <T : Any> building(
         material: StoneMaterial,
@@ -98,17 +124,15 @@ internal class StoneBuildMarks(
         build: () -> T,
     ): T? {
         if (material in this.drawn) return build()
-        if (material in givenUp) return null
+        if (isPhoneGivenUp || material in givenUp) return null
         val mark = File(folder, material.id)
-        val crashes = crashes(mark)
-        if (crashes >= MAX_CRASHES) {
-            Log.e(TAG, "building ${material.id} crashed $crashes times in a row, it is not drawn on this driver any more")
+        val before = crashes[material] ?: 0
+        if (before >= MAX_CRASHES) {
+            Log.e(TAG, "building ${material.id} crashed $before times in a row, it is not drawn on this driver any more")
             givenUp += material
-            // The system forgets how a process ended: what it said is kept.
-            write(mark, "$crashes")
             return null
         }
-        if (!write(mark, "$crashes $pid ${now()}") && crashes > 0) {
+        if (!write(mark, "$before $pid ${now()}") && before > 0) {
             Log.w(TAG, "${material.id} crashed before and cannot be marked, it is not drawn until the next launch")
             givenUp += material
             return null
@@ -117,12 +141,19 @@ internal class StoneBuildMarks(
         try {
             return build().also { isProven = drawn }
         } finally {
-            if (isProven) this.drawn += material
-            settle(mark, crashes = if (isProven) 0 else crashes)
+            if (isProven) prove(material)
+            settle(mark, crashes = if (isProven) 0 else before)
         }
     }
 
-    /** The build is over, and the process still there: only the crashes before it are left to tell. */
+    private fun prove(material: StoneMaterial) {
+        drawn += material
+        crashes -= material
+        hasEverDrawn = true
+        if (!proof.exists()) write(proof, "")
+    }
+
+    /** The build is over: only the crashes are left to tell. */
     private fun settle(
         mark: File,
         crashes: Int,
@@ -136,8 +167,11 @@ internal class StoneBuildMarks(
         }
     }
 
-    /** The crashes in a row so far, the one that may have left this mark included. */
-    private fun crashes(mark: File): Int {
+    /**
+     * The crashes in a row so far, the one that may have left this mark included. The system forgets how a process ended:
+     * what it says is kept.
+     */
+    private fun countCrashes(mark: File): Int {
         val fields =
             runCatchingCancellable { if (mark.exists()) mark.readText().split(' ') else emptyList() }
                 .onFailure { Log.w(TAG, "the mark of ${mark.name} cannot be read", it) }
@@ -145,7 +179,9 @@ internal class StoneBuildMarks(
         val counted = fields.getOrNull(0)?.toIntOrNull() ?: return 0
         val left = fields.getOrNull(1)?.toIntOrNull() ?: return counted
         val at = fields.getOrNull(2)?.toLongOrNull() ?: return counted
-        return if (processEnds.wasNativeCrash(left, at) == false) counted else counted + 1
+        val total = if (processEnds.wasNativeCrash(left, at) == false) counted else counted + 1
+        settle(mark, total)
+        return total
     }
 
     /** On the disk itself before it returns: a driver can take the whole phone down. False when it is not there. */
