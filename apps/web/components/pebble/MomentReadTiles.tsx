@@ -32,22 +32,32 @@ function DomainName({ domain }: { domain: DomainRow }) {
 }
 
 /**
- * The pebble's emotion, domains and collections, read-only (PD-W2): emotion
- * always, domains or a muted "No domain", collections only when it has any.
- * Editing them is Edit pebble's job.
+ * The pebble's emotions, domains and collections, read-only (PD-W2): emotions
+ * always, the main one first, domains or a muted "No domain", collections only
+ * when it has any. Editing them is Edit pebble's job.
  */
 export function MomentReadTiles({ pebble, collections }: MomentReadTilesProps) {
   const t = useTranslations("moment.read")
   const tEmotion = useTranslations("record.emotion")
-  const emotion = useSelectedEmotionDisplay(pebble.emotion_id)
+  const main = useSelectedEmotionDisplay(pebble.emotion_id)
+  const second = useSelectedEmotionDisplay(pebble.secondary_emotion_id ?? undefined)
+  const emotions = [main, second].filter((emotion) => emotion !== undefined)
   const { rows } = useDomains()
   const domains = rows.filter((d) => pebble.domain_ids.includes(d.id))
   const inCollections = collections.filter((c) => pebble.collection_ids.includes(c.id))
 
   return (
     <ul className={cn("grid gap-3", inCollections.length > 0 ? "grid-cols-3" : "grid-cols-2")}>
-      <ReadTile icon={emotion ? <span className="text-lg leading-none">{emotion.emoji}</span> : <Heart className={PBBLS_ICON_SIZE.row} />}>
-        {emotion ? emotion.name : tEmotion("label")}
+      <ReadTile
+        icon={
+          emotions.length > 0 ? (
+            <span className="text-lg leading-none">{emotions.map((emotion) => emotion.emoji).join(" ")}</span>
+          ) : (
+            <Heart className={PBBLS_ICON_SIZE.row} />
+          )
+        }
+      >
+        {emotions.length > 0 ? emotions.map((emotion) => emotion.name).join(", ") : tEmotion("label")}
       </ReadTile>
       <ReadTile icon={<Tag className="size-5" />}>
         {domains.length > 0 ? (

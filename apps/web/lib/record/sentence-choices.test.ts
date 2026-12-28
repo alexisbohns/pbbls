@@ -187,7 +187,7 @@ describe("the sentence's forms", () => {
     expect({ stem, stemOpen, hint, duration, polarity, group }).toEqual({
       stem: { duration: "Ce moment a marqué", polarity: "de façon", emotion: "J’ai ressenti", domain: "Ça touche" },
       stemOpen: { emotion: "J’ai ressenti…", domain: "Ça touche…" },
-      hint: "jusqu’à trois",
+      hint: { emotion: "une, ou deux si tu veux", domain: "jusqu’à trois" },
       duration: { "1": "ma journée", "2": "ma semaine", "3": "mon mois" },
       polarity: { "-1": "négative", "0": "neutre", "1": "positive" },
       group: { people: "Mes proches", me: "Moi", days: "Mes journées", world: "Le monde" },
@@ -196,7 +196,7 @@ describe("the sentence's forms", () => {
     expect({ stem: e.stem, stemOpen: e.stemOpen, hint: e.hint, duration: e.duration, polarity: e.polarity, group: e.group }).toEqual({
       stem: { duration: "This moment marked", polarity: "It was", emotion: "I felt", domain: "It's about" },
       stemOpen: { emotion: "I felt…", domain: "It's about…" },
-      hint: "up to three",
+      hint: { emotion: "one, or two if you like", domain: "up to three" },
       duration: { "1": "my day", "2": "my week", "3": "my month" },
       polarity: { "-1": "negative", "0": "neutral", "1": "positive" },
       group: { people: "My people", me: "Me", days: "My days", world: "The world" },

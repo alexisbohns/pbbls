@@ -16,7 +16,7 @@ function draft(overrides: Partial<SentenceDraft> = {}): SentenceDraft {
 }
 
 function answered(overrides: Partial<SentenceDraft> = {}): SentenceDraft {
-  return draft({ intensity: 2, positiveness: 1, emotionId: "e1", domainIds: ["d1"], ...overrides })
+  return draft({ intensity: 2, positiveness: 1, emotionIds: ["e1"], domainIds: ["d1"], ...overrides })
 }
 
 function at(step: SentenceState["step"], d: SentenceDraft = answered(), list: SentenceState["list"] = null): SentenceState {
@@ -30,7 +30,7 @@ function run(state: SentenceState, ...actions: SentenceAction[]): SentenceState 
 describe("initialSentenceState", () => {
   it("stores nothing before an answer is accepted", () => {
     expect(initialSentenceState()).toEqual({
-      draft: { intensity: null, positiveness: null, emotionId: null, domainIds: [], collectionIds: [], pendingSoulIds: [] },
+      draft: { intensity: null, positiveness: null, emotionIds: [], domainIds: [], collectionIds: [], pendingSoulIds: [] },
       step: "duration",
       list: null,
     })
@@ -69,9 +69,10 @@ describe("questions 1 and 2", () => {
     expect(run(at("duration"), { type: "pickPolarity", value: 1 })).toEqual(at("duration"))
   })
 
-  it("changing the duration or the polarity keeps the emotion", () => {
-    expect(run(at("duration"), { type: "pickDuration", value: 1 }).draft.emotionId).toBe("e1")
-    expect(run(at("polarity"), { type: "pickPolarity", value: -1 }).draft.emotionId).toBe("e1")
+  it("changing the duration or the polarity keeps the emotions", () => {
+    const two = answered({ emotionIds: ["e1", "e2"] })
+    expect(run(at("duration", two), { type: "pickDuration", value: 1 }).draft.emotionIds).toEqual(["e1", "e2"])
+    expect(run(at("polarity", two), { type: "pickPolarity", value: -1 }).draft.emotionIds).toEqual(["e1", "e2"])
   })
 })
 
@@ -88,9 +89,22 @@ describe("emotions and domains", () => {
   })
 
   it("tapping the chosen emotion clears it, and nothing advances", () => {
-    const picked = run(at("emotion", answered({ emotionId: null })), { type: "toggleEmotion", id: "e2" })
-    expect(picked).toEqual(at("emotion", answered({ emotionId: "e2" })))
-    expect(run(picked, { type: "toggleEmotion", id: "e2" })).toEqual(at("emotion", answered({ emotionId: null })))
+    const picked = run(at("emotion", answered({ emotionIds: [] })), { type: "toggleEmotion", id: "e2" })
+    expect(picked).toEqual(at("emotion", answered({ emotionIds: ["e2"] })))
+    expect(run(picked, { type: "toggleEmotion", id: "e2" })).toEqual(at("emotion", answered({ emotionIds: [] })))
+  })
+
+  it("keeps a second emotion after the first, and a third does nothing", () => {
+    const two = run(at("emotion"), { type: "toggleEmotion", id: "a" })
+    expect(two).toEqual(at("emotion", answered({ emotionIds: ["e1", "a"] })))
+    expect(run(two, { type: "toggleEmotion", id: "b" })).toBe(two)
+  })
+
+  it("clearing the main emotion promotes the second", () => {
+    const two = at("emotion", answered({ emotionIds: ["e1", "e2"] }))
+    const promoted = run(two, { type: "toggleEmotion", id: "e1" })
+    expect(promoted.draft.emotionIds).toEqual(["e2"])
+    expect(run(promoted, { type: "toggleEmotion", id: "e1" }).draft.emotionIds).toEqual(["e2", "e1"])
   })
 
   it("validate goes from emotions to domains, from the emotion list too", () => {
@@ -99,7 +113,7 @@ describe("emotions and domains", () => {
   })
 
   it("validate does nothing without an emotion", () => {
-    const state = at("emotion", answered({ emotionId: null }), "emotion")
+    const state = at("emotion", answered({ emotionIds: [] }), "emotion")
     expect(run(state, { type: "validate" })).toBe(state)
   })
 
@@ -135,7 +149,7 @@ describe("moving back and around", () => {
   it("hydrate opens the first question with no answer, or the domains", () => {
     const hydrate = (d: SentenceDraft) => run(at("domain", draft(), "domain"), { type: "hydrate", draft: d })
     expect(hydrate(draft())).toEqual(at("duration", draft()))
-    expect(hydrate(draft({ positiveness: 1, emotionId: "e1" }))).toMatchObject({ step: "duration", list: null })
+    expect(hydrate(draft({ positiveness: 1, emotionIds: ["e1"] }))).toMatchObject({ step: "duration", list: null })
     expect(hydrate(draft({ intensity: 1 })).step).toBe("polarity")
     expect(hydrate(draft({ intensity: 1, positiveness: 0 })).step).toBe("emotion")
     expect(hydrate(answered({ domainIds: [] })).step).toBe("domain")
@@ -168,7 +182,7 @@ describe("isSentenceComplete", () => {
     expect(isSentenceComplete(answered())).toBe(true)
     expect(isSentenceComplete(answered({ intensity: null }))).toBe(false)
     expect(isSentenceComplete(answered({ positiveness: null }))).toBe(false)
-    expect(isSentenceComplete(answered({ emotionId: null }))).toBe(false)
+    expect(isSentenceComplete(answered({ emotionIds: [] }))).toBe(false)
     expect(isSentenceComplete(answered({ domainIds: [] }))).toBe(false)
   })
 

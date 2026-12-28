@@ -647,6 +647,13 @@ function finish(lines: readonly Polyline[], dots: ReadonlySet<number>): Sign {
   return measure(dots.size ? lines.map((line, i) => (dots.has(i) ? disc(line[0]) : line)) : lines, SHORT, lines)
 }
 
+/** The side, in texels, of the texture that holds the distance to a drawing. */
+export const SIGN_FIELD_SIDE = 512
+/** How far that texture reaches from the drawing's middle, in half drawings. The shaders divide by it too. */
+export const SIGN_FIELD_REACH = 1.18
+/** Drawings kept as textures, 1 MB each. */
+export const SIGNS_KEPT = 12
+
 const drawings = new Map<string, { sign: Sign | null }>()
 
 /** The sign of a drawing, or null when there is nothing in it to engrave. Never throws. */

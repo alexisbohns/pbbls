@@ -51,7 +51,7 @@ function fullSnapshot(): CompleteDraftSnapshot {
     moment_id: MOMENT,
     intensity: 3,
     positiveness: -1,
-    emotion_id: EMOTION,
+    emotion_ids: [EMOTION],
     domain_ids: [DOMAIN],
     soul_ids: [SOUL],
     collection_ids: [COLLECTION],
@@ -77,7 +77,7 @@ describe("complete draft store", () => {
       moment_id: MOMENT,
       intensity: 2,
       positiveness: 0,
-      emotion_id: EMOTION,
+      emotion_ids: [EMOTION],
       domain_ids: [DOMAIN],
       collection_ids: [],
     })
@@ -126,7 +126,7 @@ describe("complete draft store", () => {
     expect(readCompleteDraft(store, OWNER, MOMENT)).toEqual({
       owner_id: OWNER,
       moment_id: MOMENT,
-      emotion_id: EMOTION,
+      emotion_ids: [EMOTION],
     })
   })
 
@@ -160,6 +160,7 @@ describe("snapshotFromDraft", () => {
   it.each<[string, Partial<SentenceDraft>, Partial<CompleteDraftSnapshot>]>([
     ["a duration alone", { intensity: 1 }, { intensity: 1 }],
     ["a polarity alone", { positiveness: -1 }, { positiveness: -1 }],
+    ["two emotions, in their order", { emotionIds: ["f", "e"] }, { emotion_ids: ["f", "e"] }],
     ["a neutral polarity alone", { positiveness: 0 }, { positiveness: 0 }],
   ])("keeps %s through a round trip", (_, answer, stored) => {
     const store = new FakeStorage()
@@ -176,7 +177,7 @@ describe("snapshotFromDraft", () => {
       ...emptySentence(),
       intensity: 2,
       positiveness: 0,
-      emotionId: EMOTION.toUpperCase(),
+      emotionIds: [EMOTION.toUpperCase()],
       domainIds: [DOMAIN.toUpperCase()],
     })
     expect(snap).toEqual({
@@ -184,7 +185,7 @@ describe("snapshotFromDraft", () => {
       moment_id: MOMENT,
       intensity: 2,
       positiveness: 0,
-      emotion_id: EMOTION,
+      emotion_ids: [EMOTION],
       domain_ids: [DOMAIN],
     })
   })
@@ -214,7 +215,7 @@ describe("draftFromSnapshot", () => {
     expect(snap && draftFromSnapshot(snap, known)).toEqual({
       intensity: 3,
       positiveness: -1,
-      emotionId: EMOTION,
+      emotionIds: [EMOTION],
       domainIds: [DOMAIN],
       pendingSoulIds: [SOUL],
       collectionIds: [COLLECTION],
@@ -222,8 +223,14 @@ describe("draftFromSnapshot", () => {
   })
 
   it("leaves an absent answer unanswered", () => {
-    const draft = draftFromSnapshot({ owner_id: OWNER, moment_id: MOMENT, emotion_id: EMOTION }, known)
-    expect(draft).toMatchObject({ intensity: null, positiveness: null, emotionId: EMOTION })
+    const draft = draftFromSnapshot({ owner_id: OWNER, moment_id: MOMENT, emotion_ids: [EMOTION] }, known)
+    expect(draft).toMatchObject({ intensity: null, positiveness: null, emotionIds: [EMOTION] })
+  })
+
+  it("holds two emotions at most, each once", () => {
+    const restore = (emotion_ids: string[]) => draftFromSnapshot({ owner_id: OWNER, moment_id: MOMENT, emotion_ids }, known).emotionIds
+    expect(restore(["a", "b", "c"])).toEqual(["a", "b"])
+    expect(restore(["a", "a"])).toEqual(["a"])
   })
 
   it("drops a soul or a collection that no longer exists", () => {
@@ -273,7 +280,7 @@ describe("once the moment holds the draft's people", () => {
     const rest = readCompleteDraft(store, OWNER, MOMENT)
     expect(rest).not.toHaveProperty("soul_ids")
     expect(rest).toEqual(withoutPendingPeople(fullSnapshot()))
-    expect(rest?.emotion_id).toBe(EMOTION)
+    expect(rest?.emotion_ids).toEqual([EMOTION])
     expect(rest?.collection_ids).toEqual([COLLECTION])
   })
 

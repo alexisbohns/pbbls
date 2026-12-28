@@ -1,4 +1,5 @@
-import type { SharingChoice } from "@/lib/data/moment-sharing"
+import type { SharedContent, SharingChoice } from "@/lib/data/moment-sharing"
+import type { VoiceFile } from "@/lib/voice/voice-file"
 import { momentDisplayName } from "@/lib/data/moment-row"
 import { isRefusal, shareFailureOf, type ShareFailure } from "@/lib/data/moment-write-error"
 import { isReadyToKeep } from "@/lib/sharing/ready"
@@ -39,7 +40,12 @@ export type KeepState = {
   seededFromPhoto: boolean
   photo: KeepPhoto
   snap: PebbleSnap | undefined
+  /** Recorded, and kept with the moment: nothing of it is sent before. */
+  voice: KeepVoice | null
 }
+
+/** What the page shows of it, and what the save needs: the same id and bytes at every try. */
+export type KeepVoice = Pick<VoiceFile, "blob" | "durationMs" | "voiceId" | "upload" | "discard">
 
 /** What `useCapturePhoto` reports. */
 export type PhotoAction =
@@ -54,6 +60,7 @@ export type KeepAction =
   | { type: "setDescription"; value: string }
   | { type: "setHappenedAt"; value: string }
   | { type: "applyCaptureDate"; value: string | null }
+  | { type: "setVoice"; voice: KeepVoice | null }
   | PhotoAction
 
 /** `?start=write` opens on the moment page. */
@@ -71,6 +78,7 @@ export function initialKeepState(now: Date = new Date(), start: KeepStep = "star
     seededFromPhoto: false,
     photo: "none",
     snap: undefined,
+    voice: null,
   }
 }
 
@@ -78,18 +86,19 @@ export function initialKeepState(now: Date = new Date(), start: KeepStep = "star
 export function keepBlocker(state: KeepState): "uploading" | "failed" | "needsName" | null {
   if (state.photo === "picking" || state.photo === "uploading") return "uploading"
   if (state.photo === "failed") return "failed"
-  // Words alone cannot be kept: the server wants a name or a photo.
-  const wordsAlone = state.photo === "none" && momentDisplayName(state.name) === null && state.description.trim() !== ""
+  // Words alone cannot be kept: the server wants a name, a photo or a voice.
+  const wordsAlone =
+    state.photo === "none" && !state.voice && momentDisplayName(state.name) === null && state.description.trim() !== ""
   return wordsAlone ? "needsName" : null
 }
 
 /**
- * A moment needs a name or a photo, and a picked photo must have landed: one
+ * A moment needs a name, a photo or a voice, and a picked photo must have landed: one
  * still on its way, or failed, holds the button rather than being left behind.
  */
 export function canKeep(state: KeepState, saving: boolean): boolean {
   if (saving || keepBlocker(state) !== null) return false
-  return momentDisplayName(state.name) !== null || state.photo === "uploaded"
+  return momentDisplayName(state.name) !== null || state.photo === "uploaded" || state.voice !== null
 }
 
 /** The one rule of the keep button, the Enter key and the close dialog. */
@@ -98,10 +107,11 @@ export function readyToKeep(state: KeepState, choice: SharingChoice, saving: boo
 }
 
 /** What the sharing choice knows about a moment not saved yet. */
-export function keepContent(state: KeepState): { hasPhoto: boolean; hasText: boolean } {
+export function keepContent(state: KeepState): SharedContent {
   return {
     hasPhoto: state.photo !== "none",
     hasText: momentDisplayName(state.name) !== null || state.description.trim() !== "",
+    hasVoice: state.voice !== null,
   }
 }
 
@@ -110,8 +120,18 @@ export function keepContent(state: KeepState): { hasPhoto: boolean; hasText: boo
  * doing; a date alone does not count.
  */
 export function hasAnythingToKeep(state: KeepState): boolean {
-  const { hasPhoto, hasText } = keepContent(state)
-  return hasPhoto || hasText
+  const { hasPhoto, hasText, hasVoice } = keepContent(state)
+  return hasPhoto || hasText || hasVoice
+}
+
+/**
+ * How leaving goes. `ask`: something on the page would be lost. `giveUp`:
+ * nothing is left on it, but a save whose answer was lost may have kept a voice
+ * removed since, which is taken back on the way. `go`: just leave.
+ */
+export function leaveHow(state: KeepState, lostVoice: boolean): "ask" | "giveUp" | "go" {
+  if (hasAnythingToKeep(state)) return "ask"
+  return lostVoice ? "giveUp" : "go"
 }
 
 type PhotoSteps = {
@@ -153,6 +173,9 @@ export function keepReducer(state: KeepState, action: KeepAction): KeepState {
 
     case "setDescription":
       return { ...state, description: action.value }
+
+    case "setVoice":
+      return { ...state, voice: action.voice }
 
     case "setHappenedAt":
       return { ...state, happenedAt: action.value, hasEditedDate: true, seededFromPhoto: false }

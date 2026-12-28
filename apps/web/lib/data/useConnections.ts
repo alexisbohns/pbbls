@@ -18,12 +18,14 @@ import type { Connection } from "@/lib/types"
  * karma-farmable, and none of the five connection RPCs emit events.
  */
 export function useConnections(enabled = true) {
-  const { provider } = useDataProvider()
+  const { provider, setStore } = useDataProvider()
   const [connections, setConnections] = useState<Connection[]>([])
   // Only "loading" when there is a provider to load from; unauthenticated has
   // nothing to fetch.
   const [loading, setLoading] = useState(() => provider !== null && enabled)
   const [error, setError] = useState<Error | null>(null)
+  /** The list was read at least once: until then, an empty one says nothing. */
+  const [loaded, setLoaded] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
   // Invite creation is a WRITE (it mints a token), so consumers must gate it
@@ -45,6 +47,7 @@ export function useConnections(enabled = true) {
         const rows = await provider.listConnections()
         if (cancelled) return
         setConnections(rows)
+        setLoaded(true)
         setLoading(false)
       } catch (err) {
         if (cancelled) return
@@ -94,6 +97,7 @@ export function useConnections(enabled = true) {
         // state honest: wait for the server before dropping the row.
         try {
           await provider.removeConnection(id, true)
+          setStore(provider.getStore())
         } catch (err) {
           console.error("[connections] remove-and-block failed", err)
           throw err instanceof Error ? err : new Error("Failed to block connection")
@@ -106,14 +110,15 @@ export function useConnections(enabled = true) {
       setConnections((prev) => prev.filter((c) => c.id !== id))
       try {
         await provider.removeConnection(id, false)
+        setStore(provider.getStore())
       } catch (err) {
         console.error("[connections] remove failed", err)
         setConnections(previous)
         throw err instanceof Error ? err : new Error("Failed to remove connection")
       }
     },
-    [provider, connections],
+    [provider, setStore, connections],
   )
 
-  return { connections, loading, error, ready, reload, createInvite, acceptInvite, removeConnection }
+  return { connections, loading, loaded, error, ready, reload, createInvite, acceptInvite, removeConnection }
 }

@@ -2364,3 +2364,89 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
   - With one emotion a pebble can be one of six matters; onyx, nicolo and mended basalt need two.
 - **Supersedes / Superseded-by:** Supersedes, in 2026-12-24 "A blog post may be an exhibition", the engine's place and "on the blog only". Reopens 2026-11-26 "the tilt light goes" for the opened pebble and the end of the ceremony.
 - **Refs:** `docs/superpowers/specs/2026-12-25-new-stones-in-the-apps-design.md`, `packages/stones/`.
+
+## 2026-12-28 — People belong to the moment; `pebble_souls` is a copy (#1871)
+
+- **Status:** taken
+- **Scope:** db, webapp, ios, android
+- **Context:** People were noted on a pebble, so "who was there" could not be answered on a moment that never becomes one.
+- **Decision:**
+  - `moment_souls` is the source. Only `set_moment_souls` and `complete_pebble` write it.
+  - `pebble_souls` stays as a copy, written by the same two functions.
+  - A client that has the new flows never sends `soul_ids` or `new_souls`: the pebble takes the moment's people. When an installed build sends them, a first completion unites both sets and a later edit replaces both.
+- **Why:** Installed phone builds, the Path, the wraps and the statistics read the copy. Dropping it would break them on the day of the migration.
+- **Consequences:**
+  - People on a bare moment do not count in the wraps and statistics yet, and a phone shows them only once the pebble is made.
+  - Deleting a pebble keeps the people on the moment.
+- **Supersedes / Superseded-by:** none.
+- **Refs:** #1871, `packages/supabase/supabase/migrations/20261228090000_moment_souls.sql`, `docs/superpowers/specs/2026-12-24-moment-to-pebble-flows-design.md`.
+
+## 2026-12-28 — Who sees a moment is chosen at the button that keeps it (#1516)
+
+- **Status:** taken
+- **Scope:** core, webapp, ios, android
+- **Context:** The audiences design (2026-12-22) said "Capture asks nothing about sharing". Sharing was found only by opening the moment afterwards.
+- **Decision:**
+  - A row of faces sits above the button, and the button says the result: "Keep for me", "Keep and show to Léa". It starts at Me every time.
+  - Photo, voice and several photos are kept for the person alone first; sharing them is a second gesture.
+  - Keeping and sharing stay two calls. If the second fails, the page says so and offers Retry.
+- **Why:** Nobody should share by accident, and nobody should have to look for sharing. One call for both would make a failed share lose the moment.
+- **Consequences:** After a lost answer the client cannot know whether the share happened. It says that, and never claims the moment is private.
+- **Supersedes / Superseded-by:** Supersedes "Capture asks nothing about sharing" in `docs/superpowers/specs/2026-12-22-moment-audiences-design.md`.
+- **Refs:** #1516, #1888, #1891.
+
+## 2026-12-28 — A pebble is one sentence, and its stone is seen only at the end (#1516)
+
+- **Status:** taken
+- **Scope:** core, webapp, ios, android
+- **Context:** The record flow showed nine stones at its first question, preselected nothing, and asked in steps.
+- **Decision:**
+  - Making and editing a pebble is one sentence of four questions, one at a time.
+  - "My day" and "neutral" are shown in a pale tone from the start, and count once the person moves on without changing them. Until then nothing is stored.
+  - No stone, glyph or result colour appears before "See my pebble". The valence fan leaves the flow.
+  - The ten emotions offered depend on the first two answers, by one table shared by the three clients.
+- **Why:** The stone is a reward. Shown first, it becomes a form control.
+- **Consequences:**
+  - The web has no fan any more; iOS and Android keep theirs until #1914 and #1915.
+  - The web's sentence asks for one emotion. An edit keeps a second one the pebble already has. The design says one or two (F18), so the web is behind it there.
+- **Supersedes / Superseded-by:** Supersedes D7 ("no preselection") of `docs/superpowers/specs/2026-11-04-record-flow-redesign-design.md`, and the fan as the web's valence step (#729).
+- **Refs:** #1516, #1895, `apps/web/lib/record/sentence-choices.ts`.
+
+## 2026-12-28 — A person's link to a connection suggests, and never shares (#1871)
+
+- **Status:** taken
+- **Scope:** core, db, webapp, ios, android
+- **Context:** The people someone writes about and the connections they share with were two unrelated lists, even for the same person.
+- **Decision:**
+  - A soul can carry one connection, set by `link_soul` only. The link is readable by its owner alone.
+  - It orders the sharing suggestions, and it makes the app ask "Show this moment to Tom too?". Only a yes shares.
+  - Unlinking withdraws nothing. Removing the connection removes the link.
+- **Why:** Noting that someone was there is private. If it shared anything, people would stop noting.
+- **Consequences:** No projection read by another user may carry `souls` or `connection_id`; the harnesses check it.
+- **Supersedes / Superseded-by:** none.
+- **Refs:** #1871, #1907, `packages/supabase/supabase/migrations/20261229090000_soul_links.sql`.
+
+## 2026-12-28 — The web records voices, as AAC in MP4 only, rewritten before the upload (#1910)
+
+- **Status:** taken
+- **Scope:** webapp
+- **Context:** Voice notes shipped without recording on web. The store takes MP4 only and both phones expect AAC. In a trial on real devices, Android could not rewind the file Safari writes, and could cut the end of a note longer than 60 s.
+- **Decision:**
+  - The microphone shows only in a browser that can record AAC in MP4. Elsewhere there is no microphone and no message.
+  - The browser rewrites the file as a plain MP4 before the upload, without touching the sound. If that fails, the raw file is sent.
+  - The recorder stops at 59.5 s. Hiding the page or losing the microphone stops it and keeps what was said.
+- **Why:** A second format would need a conversion on the server, or a player on each phone.
+- **Consequences:** Data safety does not change: voice notes and the microphone were already declared.
+- **Supersedes / Superseded-by:** Supersedes the "Recording on web" non-goal of `docs/superpowers/specs/2026-12-08-voice-notes-design.md`.
+- **Refs:** #1910, #1911, `docs/superpowers/plans/2026-12-24-voice-trial/`.
+
+## 2026-12-28 — The creation flows went to the web first; iOS then Android follow (#1914, #1915)
+
+- **Status:** taken
+- **Scope:** core, webapp, ios, android
+- **Context:** New flows usually start on iOS. These change the contract and nearly every step of making a moment.
+- **Decision:** The web was built first, to prove the contract and the behaviour. iOS comes next and is the reference for the two phones; Android mirrors it 1:1.
+- **Why:** The web is the easiest surface to test and the lightest to change.
+- **Consequences:** Until the phones follow, the three clients differ on purpose: the fan, people asked in the pebble flow, and no sharing at the save are the old behaviour, not bugs.
+- **Supersedes / Superseded-by:** none.
+- **Refs:** #1516, #1914, #1915.

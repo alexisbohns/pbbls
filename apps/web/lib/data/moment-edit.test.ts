@@ -153,7 +153,7 @@ describe("Edit pebble (PD-W11)", () => {
     expect(draft).toMatchObject({
       intensity: LEGACY_PEBBLE.intensity,
       positiveness: LEGACY_PEBBLE.positiveness,
-      emotionId: LEGACY_PEBBLE.emotion_id,
+      emotionIds: [LEGACY_PEBBLE.emotion_id],
     })
     expect(draft.domainIds).toEqual([DOMAIN_1, DOMAIN_2])
     expect(draft.collectionIds).toEqual([COLL_1, COLL_2])
@@ -179,6 +179,18 @@ describe("Edit pebble (PD-W11)", () => {
     expect(isEnrichDraftDirty(original, { ...original })).toBe(false)
     expect(original.pendingSoulIds).toEqual([])
     expect(canSaveEnrich(original, original)).toBe(false)
+  })
+
+  it("seeds the second emotion after the main one, and sees a swap or a removal", () => {
+    const original = enrichDraftFrom({ ...LEGACY_PEBBLE, secondary_emotion_id: "e2" })
+    const { emotion_id: main } = LEGACY_PEBBLE
+    expect(original.emotionIds).toEqual([main, "e2"])
+    expect(isEnrichDraftDirty(original, { ...original, emotionIds: [main, "e2"] })).toBe(false)
+    expect(isEnrichDraftDirty(original, { ...original, emotionIds: ["e2", main] })).toBe(true)
+    // Sent alone, the main one clears the second on the server.
+    const one = { ...original, emotionIds: [main] }
+    expect(canSaveEnrich(original, one)).toBe(true)
+    expect(completePebblePayload("m", one)?.emotion_ids).toEqual([main])
   })
 
   it("will not save without a domain", () => {

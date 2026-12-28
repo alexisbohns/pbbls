@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type ReactNode } from "react"
+import { useRef, useState, type ReactNode } from "react"
 import { Lock } from "@pbbls/icons"
 import { useTranslations } from "next-intl"
 import type { Collection, Mark, Moment, Soul } from "@/lib/types"
@@ -8,18 +8,22 @@ import { momentDisplayName } from "@/lib/data/moment-row"
 import { useFormatPeekDate } from "@/lib/i18n"
 import { useAuth } from "@/lib/data/auth-context"
 import { peopleOf } from "@/lib/data/moment-people"
+import { useShowProposals } from "@/lib/data/useShowProposals"
+import { useShowTo } from "@/lib/data/useShowTo"
 import { useHasCompleteDraft } from "@/lib/hooks/useCompleteAutosave"
+import { useKeyboardOpen } from "@/lib/hooks/useKeyboardOpen"
 import { PBBLS_ICON_SIZE } from "@/lib/icons/pbbls-icon"
 import { Button } from "@/components/ui/button"
 import { SharingRow } from "@/components/sharing/SharingRow"
 import { SharingSheet } from "@/components/sharing/SharingSheet"
 import { PeopleRow } from "@/components/moment/PeopleRow"
 import { PeopleSheet } from "@/components/moment/PeopleSheet"
+import { ShowToBanner } from "@/components/moment/ShowToBanner"
 import { MomentDeleteDialog } from "@/components/pebble/MomentDeleteDialog"
 import { MomentName } from "@/components/pebble/MomentName"
 import { MomentReadTiles } from "@/components/pebble/MomentReadTiles"
+import { MomentVoice } from "@/components/pebble/MomentVoice"
 import { MomentReadToolbar } from "@/components/pebble/MomentReadToolbar"
-import { VoiceRow } from "@/components/moment/VoiceRow"
 import { DetailTopBar } from "@/components/layout/DetailTopBar"
 import { PebbleDetailSoulsGrid } from "@/components/pebble/PebbleDetailSoulsGrid"
 import { OpenedStone } from "@/components/pebble/stone/OpenedStone"
@@ -48,6 +52,8 @@ type MomentReadProps = {
  * A moment carrying the caller's pebble shows its tiles; a bare one shows a
  * blank stone and "Make it a pebble". Both show who was there and say who can
  * see them, below the description, which is part of what is shared (#1850).
+ * Someone just added who is a connection may be shown the moment too: one line
+ * at the bottom asks (F15).
  */
 export function MomentRead({
   moment,
@@ -64,6 +70,12 @@ export function MomentRead({
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [sharingOpen, setSharingOpen] = useState(false)
+  /** The connection the sharing sheet opens with, when the line at the bottom opened it. */
+  const [sharingPick, setSharingPick] = useState<string>()
+  const openSharing = (pick?: string) => {
+    setSharingPick(pick)
+    setSharingOpen(true)
+  }
 
   const { user } = useAuth()
   const started = useHasCompleteDraft(user?.id ?? null, moment.id)
@@ -73,6 +85,17 @@ export function MomentRead({
   const description = moment.description?.trim()
   const [peopleOpen, setPeopleOpen] = useState(false)
   const matchedSouls = peopleOf(moment.soul_ids, souls)
+
+  const { open: keyboardOpen } = useKeyboardOpen()
+  const proposals = useShowProposals(moment)
+  const showTo = useShowTo(moment, proposals, openSharing)
+  // Two choices sent at once could land in either order.
+  const askSharing = () => {
+    if (!showTo.busy) openSharing()
+  }
+  const inTheWay = keyboardOpen || sharingOpen || peopleOpen || deleteOpen
+  const sharingRef = useRef<HTMLDivElement>(null)
+  const sharingButton = () => sharingRef.current?.querySelector<HTMLElement>("button")
 
   const stone = (className: string): ReactNode => <OpenedStone moment={moment} displayed={STONE_SIDE} className={className} />
 
@@ -90,7 +113,7 @@ export function MomentRead({
             busy={deleting}
             onEditMoment={() => onNavigate(`/pebble/${moment.id}/edit`)}
             onEditPebble={() => onNavigate(`/pebble/${moment.id}/edit-pebble`)}
-            onSharing={() => setSharingOpen(true)}
+            onSharing={askSharing}
             onDelete={() => setDeleteOpen(true)}
           />
         }
@@ -139,16 +162,12 @@ export function MomentRead({
         <p className="mt-6 whitespace-pre-wrap text-base leading-[1.4] text-foreground">{description}</p>
       )}
 
-      {moment.voice && (
-        <div className="mt-6">
-          {/* Keyed by the recording: its player never carries over to another. */}
-          <VoiceRow key={moment.voice.id} moment={moment} />
-        </div>
-      )}
+      {/* Keyed: a voice recorded for one moment is never saved on another. */}
+      <MomentVoice key={`voice-${moment.id}`} moment={moment} />
 
       {sharing && (
-        <div className="mt-6">
-          <SharingRow sharing={sharing} onOpen={() => setSharingOpen(true)} />
+        <div ref={sharingRef} className="mt-6">
+          <SharingRow sharing={sharing} onOpen={askSharing} />
         </div>
       )}
 
@@ -157,10 +176,23 @@ export function MomentRead({
         <PebbleDetailSoulsGrid souls={matchedSouls} marks={marks} />
       </div>
 
-      <SharingSheet moment={moment} open={sharingOpen} onOpenChange={setSharingOpen} />
+      <SharingSheet
+        moment={moment}
+        open={sharingOpen}
+        onOpenChange={setSharingOpen}
+        initialPick={sharingPick}
+        // The line that opened it is gone.
+        finalFocus={() => (sharingPick && sharingButton()) || true}
+      />
 
       {/* Keyed: a choice staged for one moment is never saved on another. */}
-      <PeopleSheet key={moment.id} moment={moment} open={peopleOpen} onOpenChange={setPeopleOpen} />
+      <PeopleSheet
+        key={moment.id}
+        moment={moment}
+        open={peopleOpen}
+        onOpenChange={setPeopleOpen}
+        onSaved={proposals.offer}
+      />
 
       <MomentDeleteDialog
         moment={moment}
@@ -170,6 +202,14 @@ export function MomentRead({
         onPendingChange={setDeleting}
       />
     </article>
+    <ShowToBanner
+      proposal={inTheWay ? null : proposals.next}
+      busy={showTo.busy}
+      error={showTo.error}
+      onShow={showTo.show}
+      onNo={showTo.refuse}
+      focusAfter={sharingButton}
+    />
     </>
   )
 }

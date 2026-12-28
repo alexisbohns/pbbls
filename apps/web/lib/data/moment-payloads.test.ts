@@ -4,6 +4,7 @@ import {
   completePebblePayload,
   editMomentSavePayload,
   removeVoicePayload,
+  voiceSavePayload,
   type SentenceDraft,
 } from "./moment-payloads"
 
@@ -19,7 +20,7 @@ const SNAP = {
 const DRAFT: SentenceDraft = {
   intensity: 2,
   positiveness: 1,
-  emotionId: "332CABE9-C76D-D737-BBA6-F2D7024DE808",
+  emotionIds: ["332CABE9-C76D-D737-BBA6-F2D7024DE808"],
   domainIds: ["5B0C3D3E-1111-4C6A-9A3A-0D6C2F1E2A10"],
   pendingSoulIds: [],
   collectionIds: [],
@@ -79,8 +80,12 @@ describe("editMomentSavePayload", () => {
 describe("completePebblePayload", () => {
   it("sends every key, ids lowercased, never visibility, never people", () => {
     expect(JSON.stringify(completePebblePayload("DAA2A992-16D1-459A-90D0-E3D42FB863A9", DRAFT))).toBe(
-      `{"moment_id":"daa2a992-16d1-459a-90d0-e3d42fb863a9","emotion_id":"332cabe9-c76d-d737-bba6-f2d7024de808","intensity":2,"positiveness":1,"domain_ids":["5b0c3d3e-1111-4c6a-9a3a-0d6c2f1e2a10"],"collection_ids":[]}`,
+      `{"moment_id":"daa2a992-16d1-459a-90d0-e3d42fb863a9","emotion_ids":["332cabe9-c76d-d737-bba6-f2d7024de808"],"intensity":2,"positiveness":1,"domain_ids":["5b0c3d3e-1111-4c6a-9a3a-0d6c2f1e2a10"],"collection_ids":[]}`,
     )
+  })
+
+  it("sends two emotions, the main one first", () => {
+    expect(completePebblePayload("m", { ...DRAFT, emotionIds: ["B", "A"] })?.emotion_ids).toEqual(["b", "a"])
   })
 
   it("leaves pending people out: set_moment_souls writes them", () => {
@@ -89,7 +94,7 @@ describe("completePebblePayload", () => {
   })
 
   it("is null until the draft is complete", () => {
-    expect(completePebblePayload("m", { ...DRAFT, emotionId: null })).toBeNull()
+    expect(completePebblePayload("m", { ...DRAFT, emotionIds: [] })).toBeNull()
     expect(completePebblePayload("m", { ...DRAFT, domainIds: [] })).toBeNull()
     expect(completePebblePayload("m", { ...DRAFT, intensity: null })).toBeNull()
     expect(completePebblePayload("m", { ...DRAFT, positiveness: null })).toBeNull()
@@ -101,6 +106,31 @@ describe("removeVoicePayload", () => {
     expect(JSON.stringify(removeVoicePayload("DAA2A992-16D1-459A-90D0-E3D42FB863A9"))).toBe(
       `{"id":"daa2a992-16d1-459a-90d0-e3d42fb863a9","remove_voice":true}`,
     )
+  })
+})
+
+const VOICE = {
+  id: "02886352-41ED-44FD-85D9-4211EEFAFFA3",
+  storage_path: "6f7265ea-320e-4231-b94c-1f3f37bdf18c/02886352-41ed-44fd-85d9-4211eefaffa3/voice.m4a",
+  duration_ms: 42000,
+}
+const VOICE_JSON = `{"id":"02886352-41ed-44fd-85d9-4211eefaffa3","storage_path":"${VOICE.storage_path}","duration_ms":42000}`
+
+describe("a voice", () => {
+  it("is added alone to a moment already kept", () => {
+    expect(JSON.stringify(voiceSavePayload("DAA2A992-16D1-459A-90D0-E3D42FB863A9", VOICE))).toBe(
+      `{"id":"daa2a992-16d1-459a-90d0-e3d42fb863a9","voice":${VOICE_JSON}}`,
+    )
+  })
+
+  it("is enough to make a moment, and goes with the rest of one", () => {
+    const input = { name: "", happenedAt: "2026-10-12T08:30:00.900Z", snap: undefined, voice: VOICE }
+    expect(JSON.stringify(captureSavePayload(input))).toBe(`{"happened_at":"2026-10-12T08:30:00Z","voice":${VOICE_JSON}}`)
+    expect(captureSavePayload({ ...input, name: "Coffee", snap: SNAP })).toMatchObject({
+      name: "Coffee",
+      snaps: [{ sort_order: 0 }],
+      voice: { duration_ms: 42000 },
+    })
   })
 })
 

@@ -187,13 +187,14 @@ vec3 gemTrace(vec3 o,vec3 n,vec3 sigma,float ior,float edge){vec3 d=refract(vec3
 // Dispersion: three traces at slightly different indices.
 vec3 gemFire(vec3 o,vec3 n,vec3 sigma,float ior,float disp){return vec3(gemTrace(o,n,sigma,ior-disp,0.).r,gemTrace(o,n,sigma,ior,0.).g,gemTrace(o,n,sigma,ior+disp,0.).b);}
 // ── default ground: contact + cast shadow on the paper. rgb premultiplied (linear), a = opacity ──
+// Light and close on purpose: a dark shadow thrown far makes the stone look like a flat plate. Every matter follows it.
 // through, glow: light that crossed a translucent stone and pools on the paper, tinted (0 = opaque stone).
 vec4 groundShadow(vec2 p,float thick,vec3 through,float glow){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.45)*thick;
  float far=smoothstep(-.24,.20,inside(p-off)),near=smoothstep(-.07,.07,inside(p-off*.40)),con=smoothstep(-.016,.018,inside(p-off*.07));
  float a=sat(far*.15+near*.20+con*.44)*mix(1.,1.7,uNight);
  vec3 tint=mix(vec3(.060,.040,.022),vec3(0),uNight);
  float pool=smoothstep(-.02,.40,inside(p-off*1.15))*glow;
- return vec4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10));}
+ return vec4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10))*.6;}
 
 // unsigned distance to the crack (x), arc position 0..1 (y), side +1 above / -1 below (z), local width factor (w)
 vec4 fisD(vec2 p){int n=int(uData[16].x);float best=9.,at=0.,side=1.,wk=1.;
@@ -260,7 +261,7 @@ vec3 metalOf(int e){vec3 k=toLab(e==1?PRI(1):PRI(0));float h=atan(k.z,k.y)*57.29
  return vec3(.670,.175,6.090);}                        // pride: rose magenta metal
 vec3 metalAt(vec3 m,float dL){return fromLab(vec3(m.x+dL,m.y*cos(m.z),m.y*sin(m.z)));}
 bool isJoy(vec3 m){return abs(m.z-1.501)<.01;}
-vec4 ground(vec2 p,float d){return groundShadow(p,.22,vec3(0),0.);}vec4 above(vec2 p,float d){return vec4(0);}
+vec4 ground(vec2 p,float d){return groundShadow(p,.11,vec3(0),0.);}vec4 above(vec2 p,float d){return vec4(0);}
 // short relief shadow, three reads: the upper lip shades the floor and its own wall
 float shade4(vec2 p,float h,vec3 L){vec2 dir=L.xy/max(L.z,.15);float o=0.;for(int i=1+uFrom;i<=3;i++){float t=.135*float(i)/3.-.022;o=max(o,(H(p+dir*t)-(h+t)-.0012)/(t+.006));}return 1.-sat(o*2.4);}
 // incandescent rock. Hot = the same for every feeling (white-gold, orange); only the dying crust leans to it.

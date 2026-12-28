@@ -19,16 +19,22 @@ import {
 
 const moment = (over: Partial<Moment> = {}) => ({ id: "abc", soul_ids: [], pebble: null, ...over }) as unknown as Moment
 const pebble = {} as MomentPebble
+const VOICE = { id: "v1", storage_path: "u/v1/voice.m4a", duration_ms: 42000 }
 
 describe("keptDoors", () => {
-  it("asks who was there, then offers the pebble", () => {
-    expect(keptDoors(moment())).toEqual(["people", "pebble"])
+  it("asks who was there, offers the pebble, then a voice", () => {
+    expect(keptDoors(moment(), true)).toEqual(["people", "pebble", "voice"])
   })
 
   it("drops a door whose answer exists", () => {
-    expect(keptDoors(moment({ soul_ids: ["s1"] }))).toEqual(["pebble"])
-    expect(keptDoors(moment({ pebble }))).toEqual(["people"])
-    expect(keptDoors(moment({ soul_ids: ["s1"], pebble }))).toEqual([])
+    expect(keptDoors(moment({ soul_ids: ["s1"] }), false)).toEqual(["pebble"])
+    expect(keptDoors(moment({ pebble }), false)).toEqual(["people"])
+    expect(keptDoors(moment({ soul_ids: ["s1"], pebble }), false)).toEqual([])
+  })
+
+  it("offers a voice only where one can be recorded, and only when there is none", () => {
+    expect(keptDoors(moment(), false)).toEqual(["people", "pebble"])
+    expect(keptDoors(moment({ voice: VOICE }), true)).toEqual(["people", "pebble"])
   })
 })
 
@@ -64,6 +70,16 @@ describe("where the kept page leads", () => {
   it("closes on the Path at this moment, or on Home after the camera", () => {
     expect(doneHref("abc", null)).toBe("/path?focus=abc")
     expect(doneHref("abc", "camera")).toBe("/home")
+  })
+
+  it("remembers the voice everywhere, and closes on the Path", () => {
+    expect(keptFrom("voice")).toBe("voice")
+    expect(completeFrom("voice")).toBe("voice")
+    expect(keptHref("abc", "voice")).toBe("/record/kept/abc?from=voice")
+    expect(completeHref("abc", "voice")).toBe("/record/complete/abc?from=voice")
+    expect(doneHref("abc", "voice")).toBe("/path?focus=abc")
+    expect(closeSentence("abc", "voice", { byDoor: false, pushed: 2 })).toEqual({ replace: "/record/kept/abc?from=voice" })
+    expect(closeSentence("abc", "voice", { byDoor: true, pushed: 2 })).toEqual({ go: -3 })
   })
 
 })
@@ -127,6 +143,26 @@ describe("keptFieldsSaver", () => {
     const save = keptFieldsSaver(shot(), send)
     await expect(save(fields({ name: "Le canal" }))).rejects.toThrow("offline")
     await save(fields())
+    expect(send).toHaveBeenLastCalledWith({ id: "abc", name: "" })
+  })
+
+  it("saves the words of a nameless voice, as long as the voice is there", async () => {
+    const send = vi.fn(async (payload: SaveMomentPayload) => void payload)
+    let voice: Moment["voice"] = VOICE
+    const save = keptFieldsSaver(shot({ snaps: [], voice }), send, () => voice)
+    await save(fields({ description: "Léa rit" }))
+    expect(send).toHaveBeenLastCalledWith({ id: "abc", description: "Léa rit" })
+    // Removed while the page is open.
+    voice = null
+    await expect(save(fields({ description: "Léa" }))).rejects.toBeInstanceOf(MomentWriteError)
+  })
+
+  it("lets the name go once a voice was added", async () => {
+    const send = vi.fn(async (payload: SaveMomentPayload) => void payload)
+    let voice: Moment["voice"] = null
+    const save = keptFieldsSaver(shot({ name: "Le canal", snaps: [], voice }), send, () => voice)
+    voice = VOICE
+    await save(fields({ name: "" }))
     expect(send).toHaveBeenLastCalledWith({ id: "abc", name: "" })
   })
 
