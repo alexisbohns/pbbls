@@ -2,6 +2,7 @@ import type { BlogPost } from "@/lib/blog/types"
 import { blogImagePath, blogPostPath } from "@/lib/blog/paths"
 import { beforeAnythingElse } from "@/lib/blog/posts/before-anything-else"
 import { countingInStone } from "@/lib/blog/posts/counting-in-stone"
+import { cutByOneHand } from "@/lib/blog/posts/cut-by-one-hand"
 import { cutFromOneStone } from "@/lib/blog/posts/cut-from-one-stone"
 import { inOneVoice } from "@/lib/blog/posts/in-one-voice"
 import { oneStoneAtATime } from "@/lib/blog/posts/one-stone-at-a-time"
@@ -13,6 +14,7 @@ export { blogImagePath, blogPostPath }
 
 /** Every published post, newest first. */
 export const BLOG_POSTS: readonly BlogPost[] = [
+  cutByOneHand,
   oneStoneAtATime,
   whatADayIsMadeOf,
   beforeAnythingElse,
