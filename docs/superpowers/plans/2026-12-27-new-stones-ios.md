@@ -142,7 +142,7 @@ it("refuses a uniform the table does not know", () => {
 - [x] **Step 3:** Implement. `layout.js` is bundled with esbuild-wasm: `iife`, minified, target `safari17`, no reveals.
 - [x] **Step 4:** Draw the golden pictures before and after (`golden:pictures`). Expected: byte-identical. Run the web's stone tests and `npm run build --workspace=@pbbls/web`. Expected: green.
 - [x] **Step 5:** Run `generate`, `check`, commit `feat(core): write the stones' layout script for ios`.
-- [ ] **Step 6:** Open the draft PR of part 1.
+- [x] **Step 6:** Open the draft PR of part 1 (#1903).
 
 ---
 
@@ -167,7 +167,7 @@ struct StoneInputs: Codable, Hashable, Sendable {
 }
 struct StoneJob: Hashable, Sendable { let inputs: StoneInputs; let density: Double; let night: Bool }
 enum StoneEngineError: Error { case unavailable, interrupted, script(String), gpu(String) }
-final class StoneEngine: @unchecked Sendable {      // one serial queue, .utility
+final class StoneEngine: @unchecked Sendable {      // one serial queue, .userInitiated
     static func open() async throws -> StoneEngine  // .unavailable without Metal
     func material(_ inputs: StoneInputs) async throws -> String
     func prepare(material: String) async throws     // builds its two pipelines
@@ -192,11 +192,11 @@ final class StoneEngine: @unchecked Sendable {      // one serial queue, .utilit
 - `goldenNumbers` compares with `Float(expected)`: seeds reach 991, where a 32-bit float is good to about 6e-5.
 - `golden:jsc` runs on a Mac only and is not in CI: `goldenNumbers` is what runs `layout.js` there.
 
-- [ ] **Step 1:** Write the failing tests: `goldenNumbers` (the bundled script against `packages/stones/golden/`, read through `#filePath`, within `1e-5`; the three drawings made by code, `rain`, `endless` and `longwinded`, stay with `golden:jsc`, so 63 stones); `fieldsHaveTheirLength`; `versionMatches`; `paintsAStone` for each material (right size, opaque in the middle, transparent in the corner), skipped when `MTLCreateSystemDefaultDevice()` is nil.
-- [ ] **Step 2:** Run with `-only-testing:PebblesTests/StoneScriptTests -only-testing:PebblesTests/StoneEngineTests`. Expected: compile failure.
-- [ ] **Step 3:** Implement from the bench engine. Differences: one shared geometry pass fed by four probe draws of the matter (`rg16Float`); the sign's distance drawn on the phone (512², `rg16Float`); reduction by `stone_reduce`; shared textures only for the final picture. The nine outlines are unpacked on demand. Keep 12 signs. Free the bake after each stone. A thrown JavaScript exception becomes `.script`.
-- [ ] **Step 4:** Run the tests, SwiftLint and `npm run verify:privacy --workspace=@pbbls/ios`. Expected: green.
-- [ ] **Step 5:** Commit `feat(ios): draw a new stone with metal`.
+- [x] **Step 1:** Write the failing tests: `goldenNumbers` (the bundled script against `packages/stones/golden/`, read through `#filePath`, within `1e-5`; the three drawings made by code, `rain`, `endless` and `longwinded`, stay with `golden:jsc`, so 63 stones); `fieldsHaveTheirLength`; `versionMatches`; `paintsAStone` for each material (right size, opaque in the middle, transparent in the corner), skipped when `MTLCreateSystemDefaultDevice()` is nil.
+- [x] **Step 2:** Run with `-only-testing:PebblesTests/StoneScriptTests -only-testing:PebblesTests/StoneEngineTests`. Expected: compile failure.
+- [x] **Step 3:** Implement from the bench engine. Differences: one shared geometry pass fed by four probe draws of the matter (`rg16Float`); the sign's distance drawn on the phone (512², `rg16Float`); reduction by `stone_reduce`; shared textures only for the final picture. The nine outlines are unpacked on demand. Keep 12 signs. Free the bake after each stone. A thrown JavaScript exception becomes `.script`.
+- [x] **Step 4:** Run the tests, SwiftLint and `npm run verify:privacy --workspace=@pbbls/ios`. Expected: green.
+- [x] **Step 5:** Commit `feat(ios): draw a new stone with metal`.
 
 ### Task 5: Prove it on the iPhone 15 (gate)
 
@@ -204,17 +204,23 @@ final class StoneEngine: @unchecked Sendable {      // one serial queue, .utilit
 
 It draws those 63 golden stones on the phone (their files copied to the app's Documents with `devicectl`, never bundled), writes PNGs and timings to Documents, and shows the nine materials at 34, 44, 56, 96 and 240 pt, light and dark.
 
-- [ ] **Step 1:** Run it on a Release build with the phone unlocked: first launch, second launch, and after a reboot.
-- [ ] **Step 2:** Draw the same ones with `golden:pictures` at the phone's density and compare inside the stone.
+- [ ] **Step 1:** Run it on a Release build with the phone unlocked: first launch, second launch, and after a reboot. (Launches done 2026-12-27, in a separate bench app: the view is not in a Release build of Pebbles. The reboot is left.)
+- [x] **Step 2:** Draw the same ones with `golden:pictures` at the phone's density and compare inside the stone.
 
-| Measure | Goes on if |
-|---|---|
-| Difference from the web | mean ≤ 0.3, 99 % ≤ 3 levels of 255 |
-| Layout, the 18 real signs | median ≤ 150 ms, none over 1 s |
-| First stone of a material | ≤ 1.5 s |
-| The same, second launch | ≤ 100 ms; otherwise save the pipelines with `MTLBinaryArchive` |
-| One 56 pt stone, layout apart | ≤ 30 ms |
-| Peak added memory, nine materials | ≤ 60 MB |
+| Measure | Goes on if | iPhone 15, 2026-12-27 |
+|---|---|---|
+| Difference from the web, 63 stones | mean ≤ 0.3, 99 % ≤ 3 levels of 255 | worst mean 0.19, 99 % ≤ 2 |
+| Layout, the 18 real signs | median ≤ 150 ms, none over 1 s | 14 ms, 0.36 s at worst |
+| First stone of a material | ≤ 1.5 s | 0.22 to 0.57 s |
+| The same, second launch | pipelines ≤ 100 ms; otherwise save them with `MTLBinaryArchive` | 1 to 3 ms |
+| One 56 pt stone, layout apart | ≤ 30 ms | **32 ms**, nearly all on the GPU |
+| Peak added memory, nine materials | ≤ 60 MB | 38 MB at 56 pt, **110 MB** at 240 pt |
+
+- Priority: `.userInitiated`. At `.utility` a sign's layout took 106 ms (1.0 s at worst) and a first stone up to 1.6 s. Check in Part 4 that scrolling stays smooth.
+- The densest drawing (`endless`) is laid out in 0.9 s, 2.4 s at `.utility`.
+- In the background iOS refuses the work with `notPermitted`, every time (35 of 35).
+- Freeing the probes before the light saved 5 MB: not kept.
+- The memory at 240 pt is the maintainer's call. Under 60 MB, the picture is no longer the web's.
 
 - [ ] **Step 3:** Put the figures in the parent plan and the PR. Send the maintainer one sheet: each material at list size on the dark theme, beside its larger self and the web's. **Wait for their word before Part 4.** Part 3 may go on.
 - [ ] **Step 4:** Commit `feat(ios): a bench for the new stones`. Open the draft PR.
