@@ -7,6 +7,18 @@ import type { StoneConcept } from "../types"
 import { COMMON } from "./common"
 import type { RevealKind, StoneReveal } from "./types"
 
+/**
+ * A dark stone's matter is told to keep away from the sign (`glyphAt`), but a
+ * reveal draws that sign: it reads the true distance, and hands the matter its own.
+ */
+const BASE_LIGHT = "\nvec3 base_light(Surf s){s.g=glyphAt(s.p);return matter_light(s);}\n"
+
+function trueSign(light: string): string {
+  return light
+    .replaceAll("glyphAt(", "signAt(")
+    .replace(/\bvec3\s+light\s*\(\s*Surf\s+s\s*\)\s*\{/, "$&s.g=signAt(s.p);")
+}
+
 function asBase(source: string, returnType: string, name: string): string {
   return source.replace(new RegExp(`${returnType}\\s+${name}\\s*\\(`), `${returnType} base_${name}(`)
 }
@@ -14,7 +26,7 @@ function asBase(source: string, returnType: string, name: string): string {
 export function wrapReveal(concept: StoneConcept, kind: RevealKind): StoneReveal {
   const { shaders } = concept
   const extra = kind.shaders
-  const light = asBase(shaders.light ?? DEFAULT_LIGHT, "vec3", "light")
+  const light = asBase(shaders.light ?? DEFAULT_LIGHT, "vec3", "light").replace(/\bbase_light\(/, "matter_light(") + BASE_LIGHT
   const ground = asBase(shaders.ground ?? DEFAULT_GROUND, "vec4", "ground")
   const above = asBase(shaders.above ?? DEFAULT_ABOVE, "vec4", "above")
   return {
@@ -27,7 +39,7 @@ export function wrapReveal(concept: StoneConcept, kind: RevealKind): StoneReveal
       common: extra.common ? (shaders.common ?? "") + extra.common : shaders.common,
       ground: ground + light + COMMON + (extra.ground ?? "vec4 ground(vec2 p,float d){return base_ground(p,d);}"),
       above: above + (extra.above ?? "vec4 above(vec2 p,float d){return base_above(p,d);}"),
-      light: extra.light,
+      light: extra.light && trueSign(extra.light),
     },
     film: { duration: kind.duration, room: kind.room, tilt: kind.tilt, sky: kind.sky },
   }

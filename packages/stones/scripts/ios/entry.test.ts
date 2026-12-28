@@ -128,10 +128,10 @@ describe("the phone's layout script", () => {
     expect([pairs[1000], pairs[1001]]).toEqual([field.distance[500], field.membrane[500]])
 
     const { sign } = stonesPlan(jobOf(GOLDEN_INPUTS[0]))
-    const { segments, along } = signSegments(signFrom(DRAWINGS.identity)!)
+    const { segments, pens } = signSegments(signFrom(DRAWINGS.identity)!)
     const floats = new Float32Array(stonesSign(sign!))
     expect(floats).toHaveLength((segments.length / 4) * 8)
-    expect([...floats.slice(8, 16)]).toEqual([...segments.slice(4, 8), along[2], along[3], 0, 0].map(Math.fround))
+    expect([...floats.slice(8, 16)]).toEqual([...segments.slice(4, 8), ...pens.slice(4, 8)].map(Math.fround))
   })
 
   it("says so when asked for what it does not have", () => {

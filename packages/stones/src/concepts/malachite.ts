@@ -55,7 +55,8 @@ function spread(points: readonly Point[], count: number): Point[] {
   while (out.length < count) {
     let furthest = 0
     for (let i = 1; i < points.length; i++) {
-      if (distances[i] > distances[furthest]) furthest = i
+      // The first of two that are equally far, whatever an engine's sine does to their last bits.
+      if (distances[i] > distances[furthest] + 1e-9) furthest = i
     }
     out.push(points[furthest])
     for (let i = 0; i < points.length; i++) {
@@ -281,9 +282,13 @@ function data(context: LayoutContext): Vec4[] {
 const COMMON = `
 // hue in degrees, chroma, shift in lightness, one row for each family. A table: this is called some forty times
 const vec3 MAL[7]=vec3[7](vec3(0,0,.02),vec3(345,.150,0),vec3(27,.155,-.035),vec3(305,.135,0),vec3(65,.012,.015),vec3(264,.105,-.01),vec3(158,.115,0));
+// in an ordinary moment the stone is grey and only leans toward its feeling
+float muted(){return uPol==0?.42:1.;}
+// the rings of another feeling keep their colour on the grey
+float ringGain(int f,int f0){return uPol==0&&f!=f0?1.9:1.;}
 vec3 mal(int f,float L,float ch){
  vec3 m=MAL[f];if(f==0)m.xy=vec2(L<.45?50.:L>.82?86.:L>.64?74.:64.,L>.82?.085:L<.40?.11:.152); // joy turns with its lightness
- float a=m.x*.0174533;return fromLab(vec3(clamp(L+m.z,0.,.97),vec2(cos(a),sin(a))*m.y*ch));}
+ float a=m.x*.0174533;return fromLab(vec3(clamp(L+m.z,0.,.97),vec2(cos(a),sin(a))*m.y*ch*muted()));}
 // crystals with their own centre: xy = offset from it, z = gap to the neighbour, w = id
 vec4 druse(vec2 x){vec2 n=floor(x),f=fract(x),mr=vec2(0),mg=vec2(0);float a=8.,b2=8.;
  for(int j=-1+uFrom;j<=1;j++)for(int i=-1+uFrom;i<=1;i++){vec2 g=vec2(i,j),r=g+h22(n+g)-f;float d=dot(r,r);if(d<a){b2=a;a=d;mr=r;mg=g;}else b2=min(b2,d);}
@@ -296,7 +301,7 @@ vec3 bedTone(float k,int f,int f0,float ev,float third,float ws,float R,float w,
  if(f!=f0)L=ev>.5?.40:.66+.10*hk;
  if(third>.5)L=mix(.46,.70,hk);
  L+=(ev>.5?-.03:.04)*small;
- vec3 c=mal(f,L,third>.5?.90:ev>.5?1.0:.90);
+ vec3 c=mal(f,L,(third>.5?.90:ev>.5?1.0:.90)*ringGain(f,f0));
  // the share of the bed under its chalk lip, which the small drawing no longer draws
  float wl=(.012+.075*sq(noise(dir*4.+k*5.+ws)))*step(.42,hk2)/max(w*R,.03)*.8;
  return mix(c,mal(f,mix(.90,.76,nearSign),.34),sat(wl*.8)*.4*(1.-mid));}
@@ -374,7 +379,7 @@ const BAKE = `void bake(vec2 p,float d,float dome,inout Bake b){
  if(f!=f0)L=even_>.5?.40:.66+.10*hk;
  if(third>.5)L=mix(.46,.70,hk);
  L+=(even_>.5?-.03:.04)*small;
- vec3 col=mal(f,L,third>.5?.90:even_>.5?1.0:.90);
+ vec3 col=mal(f,L,(third>.5?.90:even_>.5?1.0:.90)*ringGain(f,f0));
  // merged beds take the area-weighted tone of all they replace
  if(wmin>0.&&acc.a>1e-4)col=mix(col,fromLab(acc.rgb/acc.a-vec3(f0==4?.008:.028,0.,0.)),smoothstep(0.,.02,wmin));
  col*=mix(1.,mix(.80,1.20,even_>.5?t:1.-t),mid);
@@ -585,7 +590,6 @@ vec4 ground(vec2 p,float d){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.45)*.13;
 
 export const malachite: StoneConcept = {
   id: "malachite",
-  stroke: 0.021,
   glyph: { margin: MARGIN, max: 0.5 },
   glyphFor,
   data,

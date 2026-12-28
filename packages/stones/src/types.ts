@@ -148,8 +148,6 @@ export interface StoneConcept {
   bakeAs?: string
   /** Names of `uniforms` the bake does not read: changing them never bakes again. */
   lightUniforms?: readonly string[]
-  /** Half width of the engraved stroke, stone units. */
-  stroke?: number
   /** Base placement of the sign. */
   glyph?: GlyphPlacementOptions
   /** Placement that depends on the moment; wins over `glyph`. */

@@ -349,8 +349,6 @@ private const val MAX_LAYOUTS = 64
 internal class VeinedPebble : MaterialLayout {
     private val layouts = Memory<PlanKey, VeinedLayout>(MAX_LAYOUTS)
 
-    override val stroke = 0.029
-
     override fun placement(input: LayoutInput): PlacementOptions = layoutOf(input).options
 
     private fun layoutOf(input: LayoutInput) = layouts.remember(planKey(input)) { VeinSearch(input).find() }

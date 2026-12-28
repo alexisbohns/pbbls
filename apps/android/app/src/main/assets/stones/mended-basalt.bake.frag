@@ -77,9 +77,11 @@ float gBlank=0.; // 1 = read the stone as it was before the tool (ceremonies)
 uniform float uBlank; // same, for the bake
 // Past the edge of the drawing's texture the distance goes on: from the edge sample back to the point of the line
 // it measured (down its own slope), then from there to here. No step, so no rectangle shows around a sign up close.
-vec2 glyphAt(vec2 p){if(uGlyph<.5)return vec2(9.,0.);vec2 q=(p-uGbox.xy)/uGs*.5+.5,e=clamp(q,.002,.998);vec2 t=texture(tGlyph,e).rg;t.r*=uGs/1.18;
+vec2 signAt(vec2 p){if(uGlyph<.5)return vec2(9.,0.);vec2 q=(p-uGbox.xy)/uGs*.5+.5,e=clamp(q,.002,.998);vec2 t=texture(tGlyph,e).rg;t.r*=uGs/1.18;
  if(q!=e){const float h=.004;vec2 k=clamp(q,.008,.992);vec2 g=vec2(texture(tGlyph,k+vec2(h,0)).r-texture(tGlyph,k-vec2(h,0)).r,texture(tGlyph,k+vec2(0,h)).r-texture(tGlyph,k-vec2(0,h)).r);
   t.r=length((q-e)*2.*uGs+g/max(length(g),1e-5)*t.r);}if(gBlank+uBlank>.5)t.r=max(t.r,uGw*3.6);return t;} // blank keeps the calm field around the sign, only the groove is gone
+// The sign as a matter reads it. In a dark stone the matters keep away from it: rawCut alone breaks it open.
+vec2 glyphAt(vec2 p){vec2 t=signAt(p);if(uPol<0)t.x=max(t.x,uGw*4.8);return t;}
 // 0 at the sizes of a page, 1 in a close view: gates what only shows up close.
 float closeUp(){return smoothstep(280.,560.,uPx);}
 // Which wall of a cut p stands on: +1 next to the lamp, -1 across (Ld points to the lamp). d = glyphAt(p).x.
@@ -113,6 +115,8 @@ vec3 toLab(vec3 c){float l=.4122214708*c.r+.5363325363*c.g+.0514459929*c.b,m=.21
 vec3 fromLab(vec3 c){float l=c.x+.3963377774*c.y+.2158037573*c.z,m=c.x-.1055613458*c.y-.0638541728*c.z,s=c.x-.0894841775*c.y-1.2914855480*c.z;l=l*l*l;m=m*m*m;s=s*s*s;
  return max(vec3(4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,-.0041960863*l-.7034186147*m+1.7076147010*s),0.);}
 vec3 mixLab(vec3 a,vec3 b,float t){return fromLab(mix(toLab(a),toLab(b),t));}
+// What lies in the cut of a dark stone: a dull mineral of the feeling, never a metal nor a lamp.
+vec3 dulled(vec3 c){vec3 k=toLab(max(c,vec3(0)));k.x-=max(k.x-.30,0.)*.46;k.yz*=.46;return fromLab(k);}
 // The emotion's hue at a chosen OKLab lightness (0..1) and chroma gain. The way to get luminous or deep versions of a dull palette tone.
 vec3 tone(vec3 c,float L,float chroma){vec3 k=toLab(c);k.x=L;k.yz*=chroma;return fromLab(k);}
 // ── light ──
@@ -165,7 +169,10 @@ vec3 hueAt(vec3 base,float L,float C){vec3 k=toLab(base);float c=length(k.yz),h=
  return fromLab(vec3(L,c*C*cos(h),c*C*sin(h)));}
 float satOf(vec3 b){vec3 k=toLab(b);float h=atan(k.z,k.y);
  if(h>.75&&h<1.45)return 1.07;if(h>.2&&h<.75)return 1.80;if(h<.2&&h>-.6)return 1.36;if(h<=-.6&&h>-1.3)return 1.62;if(h<=-1.3&&h>-2.6)return 1.80;return 1.52;}
-vec3 stoneHue(float L,float C,float warm){float g=greyOf(PRI(0));vec3 a=hueAt(PRI(0),L,C*satOf(PRI(0))),n=fromLab(vec3(L*1.02,mix(.001,.008,warm),mix(.001,.022,warm)));return mix(a,n,g);}
+// a black rock, barely tinted: the colour is in the sign and in the mended seam
+vec3 stoneHue(float L,float C,float warm){L*=.86;C*=.30;float g=greyOf(PRI(0));vec3 b=toLab(PRI(0));float h=atan(b.z,b.y);
+ if(h>.75&&h<1.45)L*=.62;   // joy: hueAt lifts amber to gold, and this rock stays black
+ vec3 a=hueAt(PRI(0),L,C*satOf(PRI(0))),n=fromLab(vec3(L*1.02,mix(.001,.008,warm),mix(.001,.022,warm)));return mix(a,n,g);}
 // the mineral that fills the wound: each hue at the value its gem has
 vec3 gemHue(int i,float L,float C){vec3 base=PRI(i);vec3 k=toLab(base);float c=length(k.yz),h=atan(k.z,k.y);
  if(c<.04){return fromLab(vec3(L*1.12,-.006,-.008));}                                    // grey: silver chalcedony

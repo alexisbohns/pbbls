@@ -43,9 +43,6 @@ internal class LayoutInput(
 
 /** The part of a matter that is decided before its shaders. */
 internal interface MaterialLayout {
-    /** Half width of the engraved stroke, stone units. */
-    val stroke: Double
-
     /**
      * Where the sign may sit. Only asked when there is one. Margin and max are always written: the defaults of
      * [PlacementOptions] cannot tell "not given".
@@ -95,6 +92,9 @@ private data class PlacementKey(
 private const val MAX_PLACEMENTS = 400
 private const val MAX_DATA = 32
 
+/** Half width of the tool that cuts every sign, stone units. The stroke's own swell is in [signSegments]. */
+private const val TOOL = 0.0285
+
 /**
  * Lays stones out. It remembers the last placements and plans it searched, which are slow to find, and lets them go with
  * itself.
@@ -122,8 +122,7 @@ class StoneLayouts(
         return StoneLayout(
             halfWidth = field.width,
             halfHeight = field.height,
-            // Never thinner than a list can show.
-            signHalfWidth = maxOf(material.stroke * (0.72 + (0.28 * scale) / 0.45), 1.25 / stone.px),
+            signHalfWidth = TOOL,
             signScale = scale * 1.18,
             signBox = placement?.run { doubleArrayOf(c.x, c.y, ex, ey) } ?: DoubleArray(4),
             planes = emptyList(),

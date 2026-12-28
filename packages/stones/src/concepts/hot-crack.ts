@@ -291,7 +291,7 @@ vec3 lch(float L,float C,float h){return fromLab(vec3(L,C*cos(h),C*sin(h)));}
 vec3 famOf(){vec3 k=toLab(PRI(0));if(length(k.yz)<.025)return vec3(.33,.010,1.134);
  float h=atan(k.z,k.y)*57.29578;if(h<0.)h+=360.;
  vec3 f=h<45.?vec3(.33,.108,25.):h<112.?vec3(.54,.135,84.):h<210.?vec3(.33,.066,154.):h<286.?vec3(.34,.060,266.):h<322.?vec3(.33,.082,307.):vec3(.34,.104,345.);
- f.z*=.0174533;return f;}
+ f.z*=.0174533;f.x*=.86;f.y*=.38;return f;}   // burnt rock, barely tinted: the colour is in the lava
 // a cleaved population: offset from the cell centre (xy), distance to the border (z), id (w)
 vec4 cells(vec2 x){vec2 n=floor(x),f=fract(x),mr=vec2(0),mg=vec2(0);float m1=8.,m2=8.;
  for(int j=-1+uFrom;j<=1;j++)for(int i=-1+uFrom;i<=1;i++){vec2 g=vec2(i,j),r=g+h22(n+g)-f;float d=dot(r,r);if(d<m1){m2=m1;m1=d;mr=r;mg=g;}else if(d<m2)m2=d;}
@@ -587,11 +587,11 @@ vec3 light(Surf s){float sm=1.-smoothstep(56.,120.,uPx);vec3 L=keyDir(),N=s.n,V=
    cc*=mix(1.,mix(.66,1.10,smoothstep(.12,.82,u)),farW*(1.-sm));
    // the heat stays; the lamp's share of the cut comes and goes with the hand
    cc*=1.+clamp(dot(N.xy,uTilt)*1.6+dot(uTilt,vec2(.10,-.08)),-.24,.20)*(1.-.5*hot);
-   c=mix(c,cc,in_c);}
+   c=mix(c,dulled(cc),in_c);}
   // the lips: black on the near side, a thin broken arris on the far one
   if(u>.9){float out_=smoothstep(.9,1.05,u)*cold;
    float nl=(1.-smoothstep(1.14+.76*sm,1.38+1.07*sm,u))*smoothstep(-.1,.6,face)*out_;c=mix(c,lch(.06,.015,.6),nl*(.72+.23*sm));
-   float fl=exp(-sq((u-1.14)/.11))*smoothstep(.3,.9,-face)*(1.-sm)*cold;c=mixLab(c,ember?lch(.64,.085,mix(.95,.66,prox)):metalAt(M,-.06),fl*.42*smoothstep(.3,.7,noise(s.p*41.+uSeed)));}
+   float fl=exp(-sq((u-1.14)/.11))*smoothstep(.3,.9,-face)*(1.-sm)*cold;c=mixLab(c,ember?lch(.64,.085,mix(.95,.66,prox)):dulled(metalAt(M,-.06)),fl*.42*smoothstep(.3,.7,noise(s.p*41.+uSeed)));}
  }
  // the light of the split on the rock: only what turns toward it, coloured by the rock
  if(sp>.002){vec3 Lg=normalize(vec3(cos(s.m.z),sin(s.m.z),.06));
@@ -603,13 +603,12 @@ vec3 light(Surf s){float sm=1.-smoothstep(56.,120.,uPx);vec3 L=keyDir(),N=s.n,V=
  c=c*(1.-smoothstep(.22,.55,T))+heat(T+sm*.05)*on;
  // the roots of the crystals, warmed from the melt below them
  float un=max(-T,0.);c=mix(c,c*vec3(1.7,.66,.30)+vec3(.34,.070,.004)*(.25+.75*max(-N.y*1.6+.45,0.)),sat(un*.80));
- return c;}`
+ return rawCut(c,s);}`
 
 const GROUND = `vec4 ground(vec2 p,float d){return groundShadow(p,.11,vec3(0),0.);}`
 
 export const hotCrack: StoneConcept = {
   id: "hot-crack",
-  stroke: 0.028,
   glyphFor: (input) => (input.glyph ? plan(input).options : {}),
   data,
   shaders: { common: COMMON, edge: EDGE, bake: BAKE, light: LIGHT, ground: GROUND },

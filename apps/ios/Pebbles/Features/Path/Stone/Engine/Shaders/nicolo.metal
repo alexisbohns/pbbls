@@ -47,9 +47,10 @@ float4 shapeAt(float2 p){float2 q=(p/3.2+.5)*256.-.5,i=floor(q),f=q-i;float2 w0=
 float inside(float2 p){return shapeAt(p).r;}
 float dome(float2 p){return sqrt(max(shapeAt(p).g,0.));}              
 float gBlank=0.; 
-float2 glyphAt(float2 p){if(U_.uGlyph<.5)return float2(9.,0.);float2 q=(p-U_.uGbox.xy)/U_.uGs*.5+.5,e=clamp(q,.002,.998);float2 t=SAMPLE(tGlyph,e).rg;t.r*=U_.uGs/1.18;
+float2 signAt(float2 p){if(U_.uGlyph<.5)return float2(9.,0.);float2 q=(p-U_.uGbox.xy)/U_.uGs*.5+.5,e=clamp(q,.002,.998);float2 t=SAMPLE(tGlyph,e).rg;t.r*=U_.uGs/1.18;
  if(any(q!=e)){const float h=.004;float2 k=clamp(q,.008,.992);float2 g=float2(SAMPLE(tGlyph,k+float2(h,0)).r-SAMPLE(tGlyph,k-float2(h,0)).r,SAMPLE(tGlyph,k+float2(0,h)).r-SAMPLE(tGlyph,k-float2(0,h)).r);
   t.r=length((q-e)*2.*U_.uGs+g/max(length(g),1e-5)*t.r);}if(gBlank+U_.uBlank>.5)t.r=max(t.r,U_.uGw*3.6);return t;} 
+float2 glyphAt(float2 p){float2 t=signAt(p);if(U_.uPol<0)t.x=max(t.x,U_.uGw*4.8);return t;}
 float closeUp(){return smoothstep(280.,560.,U_.uPx);}
 float wallFace(float2 p,float d,float2 Ld){float e=U_.uAA*1.5;float2 g=float2(glyphAt(p+float2(e,0)).x,glyphAt(p+float2(0,e)).x)-d;float f=dot(g/max(length(g),1e-5),Ld);
  float z=closeUp();if(z>0.){float r=max(U_.uGw*.6,e);float2 w=float2(glyphAt(p+float2(r,0)).x-glyphAt(p-float2(r,0)).x,glyphAt(p+float2(0,r)).x-glyphAt(p-float2(0,r)).x)/(2.*r);
@@ -69,6 +70,7 @@ float3 toLab(float3 c){float l=.4122214708*c.r+.5363325363*c.g+.0514459929*c.b,m
 float3 fromLab(float3 c){float l=c.x+.3963377774*c.y+.2158037573*c.z,m=c.x-.1055613458*c.y-.0638541728*c.z,s=c.x-.0894841775*c.y-1.2914855480*c.z;l=l*l*l;m=m*m*m;s=s*s*s;
  return max(float3(4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,-.0041960863*l-.7034186147*m+1.7076147010*s),0.);}
 float3 mixLab(float3 a,float3 b,float t){return fromLab(mix(toLab(a),toLab(b),t));}
+float3 dulled(float3 c){float3 k=toLab(max(c,float3(0)));k.x-=max(k.x-.30,0.)*.46;k.yz*=.46;return fromLab(k);}
 float3 tone(float3 c,float L,float chroma){float3 k=toLab(c);k.x=L;k.yz*=chroma;return fromLab(k);}
 float3x3 tiltM(){float2 t=U_.uTilt*.42;float cx=cos(t.y),sx=sin(t.y),cy=cos(t.x),sy=sin(t.x);return float3x3(cy,sx*sy,-cx*sy,0.,cx,sx,sy,-sx*cy,cx*cy);}
 float3 keyDir(){return normalize(tiltM()*normalize(float3(-.52,.66,.72)));}
@@ -106,14 +108,12 @@ struct Bake{float h;float3 m;float3 albedo;float rough;};
   return fromLab(k);}
  int i2(){return U_.uEmo>1?1:0;}
  bool duo(){return U_.uEmo>1;}
- float goldUnder(){return U_.uEmo>1?isAmber(PRI(1))*(1.-isAmber(PRI(0))):0.;}
+ const float SKIN=.40;
  float3 skinTone(){float3 c=PRI(0);float a=isAmber(c),g=isGrey(c),pk=isPink(c),r=isRed(c);
-  float L=.565+.150*a+.035*pk-.020*r+.050*g+(U_.uEmo>1?.015:0.);L=mix(L,.495,goldUnder());
-  return hue(0,L,1.22+.05*a-.24*pk+.12*r);}
- float3 floorTone(){int j=i2();float3 c=PRI(j);float a=isAmber(c),g=isGrey(c);
-  if(!duo()) return hue(0,.225+.035*a-.025*g,1.0);
-  if(goldUnder()>.5) return hue(j,.795,1.65);
-  return hue(j,.285-.020*g-.02*a,1.30);}void bake(float2 p,float d,float dome,thread Bake& b){
+  float L=.565+.150*a+.035*pk-.020*r+.050*g+(U_.uEmo>1?.015:0.);
+  float3 k=toLab(hue(0,L,(1.22+.05*a-.24*pk+.12*r)*SKIN));
+  k.yz=rot(-.42*pk)*k.yz;return fromLab(k);}   
+ float3 floorTone(){return mixLab(hue(0,.25,.75),float3(.022,.019,.018),.20);}void bake(float2 p,float d,float dome,thread Bake& b){
  float k=relief(p,dome);
  float2 dir=dipDir(), tg=float2(-dir.y,dir.x);
  bool tiny=U_.uPx<60.; float fade=smoothstep(70.,170.,U_.uPx);
@@ -132,7 +132,10 @@ struct Bake{float h;float3 m;float3 albedo;float rough;};
  float th=z-s0, t=-th;                                     
  float2 g=glyphAt(p);
  float w=U_.uGw*(U_.uPx<30.?1.08:U_.uPx<40.?1.18:tiny?1.30:1.55)*(.76+.48*noise(p*3.6+U_.uSeed*.7))*(1.+(noise(p*14.+U_.uSeed)-.5)*.16*fade);
- float v=sat(1.-g.x/w);
+ {float ed=9.;for(int i=1+U_.uFrom;i<32;i++){if(i>=U_.uDataN)break;ed=min(ed,min(length(p-U_.uData[i].xy),length(p-U_.uData[i].zw)));}
+  w*=mix(mix(.46,.70,float(tiny)),1.,smoothstep(0.,.13,ed))*.96;}           
+ float gx=g.x+((noise(p*52.+U_.uSeed)-.5)*.13-smoothstep(.72,.90,noise(p*21.+U_.uSeed*3.))*.20)*w*fade;
+ float v=sat(1.-gx/w);
  float inCut=smoothstep(0.,.10,v);
  float e=max(U_.uAA*1.4,.004);
  float3 skin=skinTone();
@@ -209,17 +212,20 @@ struct Bake{float h;float3 m;float3 albedo;float rough;};
    marks=arc*step(.87,h21(id+1.))*smoothstep(.45,.7,noise(p*2.4+U_.uSeed+5.))*(1.-room)*smoothstep(.02,.2,th);}
  col=mix(col,hi,marks*.5);
  float3 flo=floorTone();
- float lum0=goldUnder();
  float halo=(1.-smoothstep(w,w*2.3,g.x))*(1.-inCut)*(1.-below)*(tiny?0.:1.);
- col=mix(col,mixLab(col,under,.55),halo*.38*(1.-lum0));
+ col=mix(col,mixLab(col,under,.55),halo*.38);
  float3 ks=toLab(skin);
  float3 lipC=fromLab(float3(min(.84,ks.x+.17),ks.yz*.95));
- float3 midC=lum0>.5?fromLab(toLab(skin)*float3(.66,.9,.9)):mixLab(skin,flo,.45);
+ float3 midC=mixLab(skin,flo,.45);
  float3 wallC=mixLab(col,lipC,smoothstep(.0,.14,v)*(1.-below)*(tiny?0.:.62));
  wallC=mixLab(wallC,midC,smoothstep(.14,tiny?.22:.38,v));
- float3 cutC=mixLab(wallC,flo,tiny?smoothstep(mix(.34,U_.uPx<30.?.22:.10,lum0),mix(.56,U_.uPx<30.?.46:.34,lum0),v):smoothstep(mix(.34,.52,lum0),mix(.72,.66,lum0),v));
+ float3 cutC=mixLab(wallC,flo,tiny?smoothstep(.34,.56,v):smoothstep(.34,.72,v));
  cutC*=1.+(noise(p*70.+U_.uSeed)-.5)*.45*fade*smoothstep(.35,.6,v)+(noise(float2(v*9.+noise(p*5.),U_.uSeed))-.5)*.20*fade;
-   col=mix(col,cutC,inCut);
+ if(!tiny){float2 eg=float2(glyphAt(p+float2(.006,0)).x-glyphAt(p-float2(.006,0)).x,glyphAt(p+float2(0,.006)).x-glyphAt(p-float2(0,.006)).x);
+    float farW=smoothstep(-.05,.55,dot(eg/max(length(eg),1e-5),float2(.55,-.83)));
+    float3 w5=mix(mix(col*.50,flo,.45),col*(.62+.36*noise(p*44.+U_.uSeed)),farW);
+    cutC=mix(w5,flo*(.80+.50*noise(p*60.+U_.uSeed)),smoothstep(.34,.60,v));}
+ col=mix(col,cutC,inCut);
  float lumps=(fbm(p*2.1+U_.uSeed,3)-.5)*.052+(noise(p*6.5+U_.uSeed)-.5)*.010;
  float ledge=(hard*.010-(1.-hard)*below*.006)*(tiny?0.:1.);
  b.h=.34*k+(lumps+ledge)*(1.-inCut)-v*w*(tiny?1.15:1.35)-marks*.003
@@ -294,9 +300,10 @@ float4 shapeAt(float2 p){return SAMPLE(tShape,p/3.2+.5);}
 float inside(float2 p){return shapeAt(p).r;}
 float dome(float2 p){return sqrt(max(shapeAt(p).g,0.));}              
 float gBlank=0.; 
-float2 glyphAt(float2 p){if(U_.uGlyph<.5)return float2(9.,0.);float2 q=(p-U_.uGbox.xy)/U_.uGs*.5+.5,e=clamp(q,.002,.998);float2 t=SAMPLE(tGlyph,e).rg;t.r*=U_.uGs/1.18;
+float2 signAt(float2 p){if(U_.uGlyph<.5)return float2(9.,0.);float2 q=(p-U_.uGbox.xy)/U_.uGs*.5+.5,e=clamp(q,.002,.998);float2 t=SAMPLE(tGlyph,e).rg;t.r*=U_.uGs/1.18;
  if(any(q!=e)){const float h=.004;float2 k=clamp(q,.008,.992);float2 g=float2(SAMPLE(tGlyph,k+float2(h,0)).r-SAMPLE(tGlyph,k-float2(h,0)).r,SAMPLE(tGlyph,k+float2(0,h)).r-SAMPLE(tGlyph,k-float2(0,h)).r);
   t.r=length((q-e)*2.*U_.uGs+g/max(length(g),1e-5)*t.r);}if(gBlank+U_.uBlank>.5)t.r=max(t.r,U_.uGw*3.6);return t;} 
+float2 glyphAt(float2 p){float2 t=signAt(p);if(U_.uPol<0)t.x=max(t.x,U_.uGw*4.8);return t;}
 float closeUp(){return smoothstep(280.,560.,U_.uPx);}
 float wallFace(float2 p,float d,float2 Ld){float e=U_.uAA*1.5;float2 g=float2(glyphAt(p+float2(e,0)).x,glyphAt(p+float2(0,e)).x)-d;float f=dot(g/max(length(g),1e-5),Ld);
  float z=closeUp();if(z>0.){float r=max(U_.uGw*.6,e);float2 w=float2(glyphAt(p+float2(r,0)).x-glyphAt(p-float2(r,0)).x,glyphAt(p+float2(0,r)).x-glyphAt(p-float2(0,r)).x)/(2.*r);
@@ -316,6 +323,7 @@ float3 toLab(float3 c){float l=.4122214708*c.r+.5363325363*c.g+.0514459929*c.b,m
 float3 fromLab(float3 c){float l=c.x+.3963377774*c.y+.2158037573*c.z,m=c.x-.1055613458*c.y-.0638541728*c.z,s=c.x-.0894841775*c.y-1.2914855480*c.z;l=l*l*l;m=m*m*m;s=s*s*s;
  return max(float3(4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,-.0041960863*l-.7034186147*m+1.7076147010*s),0.);}
 float3 mixLab(float3 a,float3 b,float t){return fromLab(mix(toLab(a),toLab(b),t));}
+float3 dulled(float3 c){float3 k=toLab(max(c,float3(0)));k.x-=max(k.x-.30,0.)*.46;k.yz*=.46;return fromLab(k);}
 float3 tone(float3 c,float L,float chroma){float3 k=toLab(c);k.x=L;k.yz*=chroma;return fromLab(k);}
 float3x3 tiltM(){float2 t=U_.uTilt*.42;float cx=cos(t.y),sx=sin(t.y),cy=cos(t.x),sy=sin(t.x);return float3x3(cy,sx*sy,-cx*sy,0.,cx,sx,sy,-sx*cy,cx*cy);}
 float3 keyDir(){return normalize(tiltM()*normalize(float3(-.52,.66,.72)));}
@@ -339,6 +347,27 @@ float3 spectrum(float t){return sat3(float3(1.-abs(t*4.-3.)*.9+ .55*sat(1.-abs(t
 float3 tonemap(float3 c){c=max(c,0.);return mix(c,.62+.38*(1.-exp(-(c-.62)/.38)),step(.62,c));} 
 float3 enc(float3 c){return mix(1.055*pow(max(c,0.),float3(1./2.4))-.055,12.92*c,step(c,float3(.0031308)));}
 struct Surf{float2 p;float d;float dome;float h;float3 n;float3 v;float3 albedo;float rough;float3 m;float ao;float cav;float2 g;};
+float3 rawCut(float3 c,Surf s){
+ float2 p=s.p;if(U_.uGlyph<.5)return c;float d=signAt(p).x;if(d>U_.uGw*3.)return c;
+ float big=smoothstep(64.,130.,U_.uPx);
+ float w=U_.uGw*mix(1.62,1.40,big)*mix(.86,.80,big)*(1.+(noise(p*8.+U_.uSeed)-.5)*.30*big);
+ float4 v=voro(p*27.+U_.uSeed*3.);                                            
+ float bite=((noise(p*50.+U_.uSeed)-.5)*.16-step(.58,v.w)*smoothstep(.55,.15,v.x)*.14)*big;
+ float u=d/w+bite,aa=U_.uAA/w;if(u>1.7)return c;
+ float2 Ld=normalize(keyDir().xy);float e=max(U_.uAA*1.5,w*.22);
+ float2 g=float2(signAt(p+float2(e,0.)).x-signAt(p-float2(e,0.)).x,signAt(p+float2(0.,e)).x-signAt(p-float2(0.,e)).x);
+ float face=dot(g/max(length(g),1e-5),Ld);                               
+ float gr=(noise(p*mix(40.,88.,big)+U_.uSeed)-.5)*mix(1.3,1.,big),pl=(v.z-.5)*big;
+ float3 k=toLab(PRI(0));float2 own=k.yz*min(1.,.030/max(length(k.yz),1e-4));   
+ float in_=smoothstep(1.+aa,1.-aa,u);
+ float hid=smoothstep(.80-aa,.80+aa,signAt(p+Ld*w*mix(.68,.62,big)).x/w+bite);
+ float L_=mix(mix(.27,.33,big)+.20*(1.-big)*smoothstep(.42,.06,abs(face)),mix(.82,.70,big),smoothstep(mix(-.14,.10,big),mix(-.42,-.62,big),face*mix(u,smoothstep(0.,.55,u),big)));
+ L_+=gr*.13+pl*.12;L_-=.16*smoothstep(.62,.80,noise(p*15.+U_.uSeed*2.))*big;  
+ L_=mix(L_,mix(.08,.125,big)+gr*.04,hid);
+ float3 cut=fromLab(float3(L_,own))*mix(1.,.86,U_.uNight);
+ float lip=smoothstep(1.-aa,1.+aa,u)*(1.-smoothstep(1.10,1.42,u))*smoothstep(.25,.85,-face)*mix(.8,smoothstep(.35,.62,noise(p*31.+U_.uSeed)),big);
+ c+=fromLab(float3(.46,own))*lip*mix(.30,.70,big);
+ return mix(c,cut,in_);}
 float H(float2 p){return texR(p*U_.uBake.xy+U_.uBake.zw).r;}
 Surf surf(float2 p){Surf s;s.p=p;float4 sh=shapeAt(p);s.d=sh.r;s.dome=sqrt(max(sh.g,0.));float4 a=texR(p*U_.uBake.xy+U_.uBake.zw),b=texM(p*U_.uBake.xy+U_.uBake.zw),c=texG(p*U_.uBake.xy+U_.uBake.zw);
  s.h=a.r;s.m=a.gba;s.albedo=b.rgb;s.rough=b.a;s.n=float3(c.rg,sqrt(max(0.,1.-dot(c.rg,c.rg))));s.ao=c.b;s.cav=c.a;s.v=float3(0,0,1);s.g=glyphAt(p);return s;}
@@ -385,19 +414,17 @@ float4 groundShadow(float2 p,float thick,float3 through,float glow){float3 L=key
   return fromLab(k);}
  int i2(){return U_.uEmo>1?1:0;}
  bool duo(){return U_.uEmo>1;}
- float goldUnder(){return U_.uEmo>1?isAmber(PRI(1))*(1.-isAmber(PRI(0))):0.;}
+ const float SKIN=.40;
  float3 skinTone(){float3 c=PRI(0);float a=isAmber(c),g=isGrey(c),pk=isPink(c),r=isRed(c);
-  float L=.565+.150*a+.035*pk-.020*r+.050*g+(U_.uEmo>1?.015:0.);L=mix(L,.495,goldUnder());
-  return hue(0,L,1.22+.05*a-.24*pk+.12*r);}
- float3 floorTone(){int j=i2();float3 c=PRI(j);float a=isAmber(c),g=isGrey(c);
-  if(!duo()) return hue(0,.225+.035*a-.025*g,1.0);
-  if(goldUnder()>.5) return hue(j,.795,1.65);
-  return hue(j,.285-.020*g-.02*a,1.30);}float4 ground(float2 p,float d){float3 L=keyDir();float2 off=-L.xy/max(L.z,.45)*.5;
+  float L=.565+.150*a+.035*pk-.020*r+.050*g+(U_.uEmo>1?.015:0.);
+  float3 k=toLab(hue(0,L,(1.22+.05*a-.24*pk+.12*r)*SKIN));
+  k.yz=rot(-.42*pk)*k.yz;return fromLab(k);}   
+ float3 floorTone(){return mixLab(hue(0,.25,.75),float3(.022,.019,.018),.20);}float4 ground(float2 p,float d){float3 L=keyDir();float2 off=-L.xy/max(L.z,.45)*.5;
  float con=smoothstep(-.022,.012,inside(p-off*.022+float2(0,.006))),near=smoothstep(-.07,.05,inside(p-off*.06)),far=smoothstep(-.20,.14,inside(p-off*.12));
  float a=sat(con*.52+near*.22+far*.12)*mix(1.,1.5,U_.uNight);
  return float4(mix(float3(.055,.038,.022),float3(0),U_.uNight)*a,a)*.6;}float4 above(float2 p,float d){return float4(0);}
  float shade3(float2 p,float h,float3 L){float2 dir=L.xy/max(L.z,.2);float r=1.;for(int i=1+U_.uFrom;i<=3;i++){float t=.027*float(i)-.012;float k=(H(p+dir*t)-(h+t*.9))/(t+.006);r=min(r,1.-sat(k*1.6));}return r;}
- float3 light(Surf s){Pbr q=pbrDefaults();q.shadow=0.;s.rough=mix(max(s.rough,.60),s.rough,s.m.x);q.f0=.030;q.sss=.22*(.35+s.m.y);q.sssCol=tone(PRI(0),.80,1.3);q.envGain=.20;q.coat=.013*(1.-s.m.x);
+ float3 light(Surf s){Pbr q=pbrDefaults();q.shadow=0.;s.rough=mix(max(s.rough,.60),s.rough,s.m.x);q.f0=.030;q.sss=.22*(.35+s.m.y);q.sssCol=tone(PRI(0),.80,1.3*SKIN);q.envGain=.20;q.coat=.013*(1.-s.m.x);
  float3 L=keyDir();
  float3 c=pbr(s,q);
  float cut=s.m.x;
@@ -419,10 +446,10 @@ float4 groundShadow(float2 p,float thick,float3 through,float glow){float3 L=key
  float slope=dot(gd,Lx)*.62+dot(gd,U_.uTilt)*.55+dot(s.n.xy,Lx)*.5;float band=pow(sat(.42+.58*slope),2.6);
  float show=smoothstep(40.,110.,U_.uPx);
  c*=1.+skinM*(rings+fine*.6)*(.055+band*.62)*show;
- c+=tone(SEC(0),.82,1.0)*skinM*band*sat(rings*2.+fine)*.17*mix(1.,.65,U_.uNight)*show;
+ c+=tone(SEC(0),.82,SKIN)*skinM*band*sat(rings*2.+fine)*.17*mix(1.,.65,U_.uNight)*show;
  float far=sat(.5-dot(s.p/U_.uHalf,Lx)*.8);
- c+=tone(PRI(0),.66,1.5)*cabGlow(s)*(1.-cut)*(.10+.05*band)*mix(1.,.7,U_.uNight);
- c+=tone(SEC(0),.80,1.0)*s.m.y*(far*.035+band*.10)*(1.-cut)*mix(1.,.55,U_.uNight);
+ c+=tone(PRI(0),.66,1.5*SKIN)*cabGlow(s)*(1.-cut)*(.10+.05*band)*mix(1.,.7,U_.uNight);
+ c+=tone(SEC(0),.80,SKIN)*s.m.y*(far*.035+band*.10)*(1.-cut)*mix(1.,.55,U_.uNight);
  c=max(c,s.albedo*.62*(1.-cut)*smoothstep(.15,.55,s.dome)*mix(1.,.55,U_.uNight));
  return c;}
 void main_(){float2 p=vP_;float d=edgeOf(p,inside(p));float cov=smoothstep(-U_.uAA,U_.uAA,d);float4 g=ground(p,d);float3 c=enc(tonemap(g.a>0.?g.rgb/max(g.a,1e-4):float3(0)))*g.a;float4 under=float4(c,g.a);

@@ -10,8 +10,6 @@ import app.pbbls.android.core.common.stones.MaterialLayout
 internal class MendedBasalt : MaterialLayout {
     private val basalt = Basalt()
 
-    override val stroke = 0.028
-
     override fun placement(input: LayoutInput) = basalt.placement(input)
 
     override fun data(input: LayoutInput) = basalt.data(input)

@@ -58,7 +58,8 @@ private fun spread(
     val distances = DoubleArray(points.size) { hypot(points[it].x - first.x, points[it].y - first.y) }
     while (out.size < count) {
         var furthest = 0
-        for (i in 1 until distances.size) if (distances[i] > distances[furthest]) furthest = i
+        // The first of two that are equally far, whatever a sine does to their last bits.
+        for (i in 1 until distances.size) if (distances[i] > distances[furthest] + 1e-9) furthest = i
         val next = points[furthest]
         out += next
         for (i in distances.indices) distances[i] = minOf(distances[i], hypot(points[i].x - next.x, points[i].y - next.y))
@@ -261,8 +262,6 @@ private fun heartOf(
  * `packages/stones/src/concepts/malachite.ts`.
  */
 internal object Malachite : MaterialLayout {
-    override val stroke = 0.021
-
     override fun placement(input: LayoutInput): PlacementOptions {
         val angle = eyeAngle(input.spec.seed)
         val push =

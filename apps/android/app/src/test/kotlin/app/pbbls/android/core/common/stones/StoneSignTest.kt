@@ -153,7 +153,7 @@ class StoneSignTest {
                     "${pick(i / 81)} ${pick(i / 729)}L${n(4)} ${n(5)}"
             val sign = one(d, if (i % 3 != 0) 6.0 else 1e-300) ?: continue
             val cut = signSegments(sign)
-            assertTrue(d, (cut.segments + cut.along).all(Float::isFinite))
+            assertTrue(d, (cut.segments + cut.pens).all(Float::isFinite))
             val measures = listOf(sign.mx, sign.my, sign.half, sign.width, sign.height, sign.density)
             assertTrue(d, (measures + sign.ends.flatMap { listOf(it.x, it.y) }).all(Double::isFinite))
         }
@@ -162,8 +162,22 @@ class StoneSignTest {
     @Test
     fun `segments are in half drawings, y up, with how far along they lie`() {
         val cut = signSegments(one("M0 0H100V50")!!)
-        assertArrayEquals(floatArrayOf(-1f, 0.5f, 1f, 0.5f, 1f, 0.5f, 1f, -0.5f), cut.segments, 1e-6f)
-        assertArrayEquals(floatArrayOf(0f, 2 / 3f, 2 / 3f, 1f), cut.along, 1e-6f)
+        // 160 then 80 long, cut every 9.
+        assertEquals((18 + 9) * 4, cut.segments.size)
+        assertArrayEquals(floatArrayOf(-1f, 0.5f), cut.segments.copyOf(2), 1e-6f)
+        assertArrayEquals(floatArrayOf(1f, -0.5f), cut.segments.takeLast(2).toFloatArray(), 1e-6f)
+        assertEquals(0f, cut.pens[0], 0f)
+        assertEquals(2 / 3f, cut.pens[18 * 4], 1e-6f)
+        assertEquals(1f, cut.pens[cut.pens.size - 3], 1e-6f)
+    }
+
+    @Test
+    fun `the tool goes in square and wide, and comes out in a point`() {
+        val pens = signSegments(one("M0 0H100V50")!!).pens
+        assertTrue(pens[2] < -1.5f)
+        assertEquals(1, pens.count { it < 0 })
+        assertTrue(pens.last() < 0.4f)
+        assertEquals(0, signSegments(one("M0 0H100V100H0Z")!!).pens.count { it < 0 })
     }
 
     @Test

@@ -6,7 +6,7 @@ import app.pbbls.android.core.common.stones.pairRows
 import app.pbbls.android.core.common.stones.placedPoint
 
 /**
- * The gilded V cut the two opals share. Row 0 is (density, sign scale, number of free ends, 0), then the free stroke
+ * What the V cut of the night opal and the nicolo reads. Row 0 is (density, sign scale, number of free ends, 0), then the free stroke
  * ends, two per row, in stone units. A port of `leafCutData` in `packages/stones/src/concepts/shared/leaf-cut.ts`.
  */
 internal fun leafCutData(

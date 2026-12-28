@@ -453,7 +453,7 @@ internal class StoneRenderer(
         checkDrawn(alpha = pixel.get(3))
     }
 
-    /** Distance to the drawing's centre line, and how far along the drawing it is. Far everywhere without a drawing. */
+    /** Distance to the drawing's centre line, in widths of the tool, and how far along the drawing it is. Far everywhere without a drawing. */
     private fun signTexture(
         sign: StoneSign?,
         textures: StoneTextures,
@@ -467,18 +467,16 @@ internal class StoneRenderer(
         }
         val drawing = signSegments(sign)
         val count = drawing.segments.size / 4
-        val pairs = FloatArray(count * 4)
-        for (i in 0 until count) drawing.along.copyInto(pairs, i * 4, i * 2, i * 2 + 2)
         StoneTextures().use { rows ->
             val segmentRow = rows.make(count, 1, StoneFormat.RGBA32F, GLES30.GL_NEAREST, drawing.segments)
-            val alongRow = rows.make(count, 1, StoneFormat.RGBA32F, GLES30.GL_NEAREST, pairs)
+            val penRow = rows.make(count, 1, StoneFormat.RGBA32F, GLES30.GL_NEAREST, drawing.pens)
             val program = program(StoneShaders.SIGN)
             program.use()
             gl.target(SIGN_SIDE, SIGN_SIDE, texture)
             setView(program, SIGN_REACH, SIGN_REACH, 0.0, 0.0)
             program.int("uN", count)
             program.texture("tSeg", segmentRow, 0)
-            program.texture("tPar", alongRow, 1)
+            program.texture("tPar", penRow, 1)
             gl.cover("sign")
         }
         return texture

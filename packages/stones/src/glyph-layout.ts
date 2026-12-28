@@ -38,6 +38,11 @@ function isCorner(stroke: Polyline, i: number): boolean {
 export const SIGN_FLOOR = 0.32
 /** What the floor may take from the calm between the sign and the rim, at worst. */
 const LEAST_MARGIN = 0.08
+/** The largest scale of any sign, and the scale of a drawing as wide as it is high. */
+const LARGEST = 0.56
+const EVEN_SIZE = 0.47
+/** The calm every matter keeps between the sign and the rim. */
+const CALM = 0.17
 
 const placements = new Map<string, GlyphPlacement>()
 
@@ -50,8 +55,13 @@ export function placeGlyph(
   sign: Sign,
   size: Intensity,
   polarity: Polarity,
-  { margin = 0.2, max = 0.56, zone }: GlyphPlacementOptions = {},
+  asked: GlyphPlacementOptions = {},
 ): GlyphPlacement {
+  // One size to the eye, whatever the matter: a long, thin drawing may be longer than a square one.
+  const fill = Math.sqrt(sign.width * sign.height) / (2 * sign.half)
+  const max = Math.min(asked.max ?? LARGEST, LARGEST, EVEN_SIZE / (0.55 + 0.45 * fill))
+  const margin = Math.max(asked.margin ?? 0.2, CALM)
+  const { zone } = asked
   const key = [sign.key, size, polarity, margin, max, zone?.c, zone?.r].join()
   return remember(placements, key, 400, () => {
     let placement = place(sign, size, polarity, { margin, max, zone })

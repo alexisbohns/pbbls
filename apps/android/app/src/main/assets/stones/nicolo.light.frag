@@ -76,9 +76,11 @@ float gBlank=0.; // 1 = read the stone as it was before the tool (ceremonies)
 uniform float uBlank; // same, for the bake
 // Past the edge of the drawing's texture the distance goes on: from the edge sample back to the point of the line
 // it measured (down its own slope), then from there to here. No step, so no rectangle shows around a sign up close.
-vec2 glyphAt(vec2 p){if(uGlyph<.5)return vec2(9.,0.);vec2 q=(p-uGbox.xy)/uGs*.5+.5,e=clamp(q,.002,.998);vec2 t=texture(tGlyph,e).rg;t.r*=uGs/1.18;
+vec2 signAt(vec2 p){if(uGlyph<.5)return vec2(9.,0.);vec2 q=(p-uGbox.xy)/uGs*.5+.5,e=clamp(q,.002,.998);vec2 t=texture(tGlyph,e).rg;t.r*=uGs/1.18;
  if(q!=e){const float h=.004;vec2 k=clamp(q,.008,.992);vec2 g=vec2(texture(tGlyph,k+vec2(h,0)).r-texture(tGlyph,k-vec2(h,0)).r,texture(tGlyph,k+vec2(0,h)).r-texture(tGlyph,k-vec2(0,h)).r);
   t.r=length((q-e)*2.*uGs+g/max(length(g),1e-5)*t.r);}if(gBlank+uBlank>.5)t.r=max(t.r,uGw*3.6);return t;} // blank keeps the calm field around the sign, only the groove is gone
+// The sign as a matter reads it. In a dark stone the matters keep away from it: rawCut alone breaks it open.
+vec2 glyphAt(vec2 p){vec2 t=signAt(p);if(uPol<0)t.x=max(t.x,uGw*4.8);return t;}
 // 0 at the sizes of a page, 1 in a close view: gates what only shows up close.
 float closeUp(){return smoothstep(280.,560.,uPx);}
 // Which wall of a cut p stands on: +1 next to the lamp, -1 across (Ld points to the lamp). d = glyphAt(p).x.
@@ -112,6 +114,8 @@ vec3 toLab(vec3 c){float l=.4122214708*c.r+.5363325363*c.g+.0514459929*c.b,m=.21
 vec3 fromLab(vec3 c){float l=c.x+.3963377774*c.y+.2158037573*c.z,m=c.x-.1055613458*c.y-.0638541728*c.z,s=c.x-.0894841775*c.y-1.2914855480*c.z;l=l*l*l;m=m*m*m;s=s*s*s;
  return max(vec3(4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,-.0041960863*l-.7034186147*m+1.7076147010*s),0.);}
 vec3 mixLab(vec3 a,vec3 b,float t){return fromLab(mix(toLab(a),toLab(b),t));}
+// What lies in the cut of a dark stone: a dull mineral of the feeling, never a metal nor a lamp.
+vec3 dulled(vec3 c){vec3 k=toLab(max(c,vec3(0)));k.x-=max(k.x-.30,0.)*.46;k.yz*=.46;return fromLab(k);}
 // The emotion's hue at a chosen OKLab lightness (0..1) and chroma gain. The way to get luminous or deep versions of a dull palette tone.
 vec3 tone(vec3 c,float L,float chroma){vec3 k=toLab(c);k.x=L;k.yz*=chroma;return fromLab(k);}
 // ── light ──
@@ -150,6 +154,30 @@ vec4 texG(vec2 u){if(gBlank>.5)return texture(tGeo0,u);return texture(tGeo,u);}
 #define texM(u) texture(tMat,u)
 #define texG(u) texture(tGeo,u)
 #endif
+// The cut of a dark stone. Nothing is laid in it: the rock itself, freshly broken, dull, in its own grey.
+vec3 rawCut(vec3 c,Surf s){
+ vec2 p=s.p;if(uGlyph<.5)return c;float d=signAt(p).x;if(d>uGw*3.)return c;
+ float big=smoothstep(64.,130.,uPx);
+ float w=uGw*mix(1.62,1.40,big)*mix(.86,.80,big)*(1.+(noise(p*8.+uSeed)-.5)*.30*big);
+ vec4 v=voro(p*27.+uSeed*3.);                                            // the planes the rock broke along
+ float bite=((noise(p*50.+uSeed)-.5)*.16-step(.58,v.w)*smoothstep(.55,.15,v.x)*.14)*big;
+ float u=d/w+bite,aa=uAA/w;if(u>1.7)return c;
+ vec2 Ld=normalize(keyDir().xy);float e=max(uAA*1.5,w*.22);
+ vec2 g=vec2(signAt(p+vec2(e,0.)).x-signAt(p-vec2(e,0.)).x,signAt(p+vec2(0.,e)).x-signAt(p-vec2(0.,e)).x);
+ float face=dot(g/max(length(g),1e-5),Ld);                               // +1 the wall by the lamp, -1 the far one
+ float gr=(noise(p*mix(40.,88.,big)+uSeed)-.5)*mix(1.3,1.,big),pl=(v.z-.5)*big;
+ vec3 k=toLab(PRI(0));vec2 own=k.yz*min(1.,.030/max(length(k.yz),1e-4));   // the rock's own tint, a step paler: its dust
+ float in_=smoothstep(1.+aa,1.-aa,u);
+ // what the wall by the lamp hides: a hard shadow, on that side only
+ float hid=smoothstep(.80-aa,.80+aa,signAt(p+Ld*w*mix(.68,.62,big)).x/w+bite);
+ float L_=mix(mix(.27,.33,big)+.20*(1.-big)*smoothstep(.42,.06,abs(face)),mix(.82,.70,big),smoothstep(mix(-.14,.10,big),mix(-.42,-.62,big),face*mix(u,smoothstep(0.,.55,u),big)));
+ L_+=gr*.13+pl*.12;L_-=.16*smoothstep(.62,.80,noise(p*15.+uSeed*2.))*big;  // unevenly struck
+ L_=mix(L_,mix(.08,.125,big)+gr*.04,hid);
+ vec3 cut=fromLab(vec3(L_,own))*mix(1.,.86,uNight);
+ // the far edge has crumbled a little and takes the lamp
+ float lip=smoothstep(1.-aa,1.+aa,u)*(1.-smoothstep(1.10,1.42,u))*smoothstep(.25,.85,-face)*mix(.8,smoothstep(.35,.62,noise(p*31.+uSeed)),big);
+ c+=fromLab(vec3(.46,own))*lip*mix(.30,.70,big);
+ return mix(c,cut,in_);}
 float H(vec2 p){return texR(p*uBake.xy+uBake.zw).r;}
 Surf surf(vec2 p){Surf s;s.p=p;vec4 sh=shapeAt(p);s.d=sh.r;s.dome=sqrt(max(sh.g,0.));vec4 a=texR(p*uBake.xy+uBake.zw),b=texM(p*uBake.xy+uBake.zw),c=texG(p*uBake.xy+uBake.zw);
  s.h=a.r;s.m=a.gba;s.albedo=b.rgb;s.rough=b.a;s.n=vec3(c.rg,sqrt(max(0.,1.-dot(c.rg,c.rg))));s.ao=c.b;s.cav=c.a;s.v=vec3(0,0,1);s.g=glyphAt(p);return s;}
@@ -212,21 +240,19 @@ vec4 groundShadow(vec2 p,float thick,vec3 through,float glow){vec3 L=keyDir();ve
   return fromLab(k);}
  int i2(){return uEmo>1?1:0;}
  bool duo(){return uEmo>1;}
- // a joy bed under a colder skin is cut LIGHT into a deeper skin: dark amber would only be brown
- float goldUnder(){return uEmo>1?isAmber(PRI(1))*(1.-isAmber(PRI(0))):0.;}
+ // the skin is a grey chalcedony that leans toward the first feeling; the beds keep the colour
+ const float SKIN=.40;
  vec3 skinTone(){vec3 c=PRI(0);float a=isAmber(c),g=isGrey(c),pk=isPink(c),r=isRed(c);
-  float L=.565+.150*a+.035*pk-.020*r+.050*g+(uEmo>1?.015:0.);L=mix(L,.495,goldUnder());
-  return hue(0,L,1.22+.05*a-.24*pk+.12*r);}
- // the hidden bed, at the bottom of the cut
- vec3 floorTone(){int j=i2();vec3 c=PRI(j);float a=isAmber(c),g=isGrey(c);
-  if(!duo()) return hue(0,.225+.035*a-.025*g,1.0);
-  if(goldUnder()>.5) return hue(j,.795,1.65);
-  return hue(j,.285-.020*g-.02*a,1.30);}vec4 ground(vec2 p,float d){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.45)*.5;
+  float L=.565+.150*a+.035*pk-.020*r+.050*g+(uEmo>1?.015:0.);
+  vec3 k=toLab(hue(0,L,(1.22+.05*a-.24*pk+.12*r)*SKIN));
+  k.yz=rot(-.42*pk)*k.yz;return fromLab(k);}   // pride: from mauve to pink sandstone
+ // the hidden bed, at the bottom of the cut: dark, whatever was felt
+ vec3 floorTone(){return mixLab(hue(0,.25,.75),vec3(.022,.019,.018),.20);}vec4 ground(vec2 p,float d){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.45)*.5;
  float con=smoothstep(-.022,.012,inside(p-off*.022+vec2(0,.006))),near=smoothstep(-.07,.05,inside(p-off*.06)),far=smoothstep(-.20,.14,inside(p-off*.12));
  float a=sat(con*.52+near*.22+far*.12)*mix(1.,1.5,uNight);
  return vec4(mix(vec3(.055,.038,.022),vec3(0),uNight)*a,a)*.6;}vec4 above(vec2 p,float d){return vec4(0);}
  float shade3(vec2 p,float h,vec3 L){vec2 dir=L.xy/max(L.z,.2);float r=1.;for(int i=1+uFrom;i<=3;i++){float t=.027*float(i)-.012;float k=(H(p+dir*t)-(h+t*.9))/(t+.006);r=min(r,1.-sat(k*1.6));}return r;}
- vec3 light(Surf s){Pbr q=pbrDefaults();q.shadow=0.;s.rough=mix(max(s.rough,.60),s.rough,s.m.x);q.f0=.030;q.sss=.22*(.35+s.m.y);q.sssCol=tone(PRI(0),.80,1.3);q.envGain=.20;q.coat=.013*(1.-s.m.x);
+ vec3 light(Surf s){Pbr q=pbrDefaults();q.shadow=0.;s.rough=mix(max(s.rough,.60),s.rough,s.m.x);q.f0=.030;q.sss=.22*(.35+s.m.y);q.sssCol=tone(PRI(0),.80,1.3*SKIN);q.envGain=.20;q.coat=.013*(1.-s.m.x);
  vec3 L=keyDir();
  vec3 c=pbr(s,q);
  float cut=s.m.x;
@@ -250,11 +276,11 @@ vec4 groundShadow(vec2 p,float thick,vec3 through,float glow){vec3 L=keyDir();ve
  float slope=dot(gd,Lx)*.62+dot(gd,uTilt)*.55+dot(s.n.xy,Lx)*.5;float band=pow(sat(.42+.58*slope),2.6);
  float show=smoothstep(40.,110.,uPx);
  c*=1.+skinM*(rings+fine*.6)*(.055+band*.62)*show;
- c+=tone(SEC(0),.82,1.0)*skinM*band*sat(rings*2.+fine)*.17*mix(1.,.65,uNight)*show;
+ c+=tone(SEC(0),.82,SKIN)*skinM*band*sat(rings*2.+fine)*.17*mix(1.,.65,uNight)*show;
  // translucency: light that entered up-left pools against the far wall, in the body colour
  float far=sat(.5-dot(s.p/uHalf,Lx)*.8);
- c+=tone(PRI(0),.66,1.5)*cabGlow(s)*(1.-cut)*(.10+.05*band)*mix(1.,.7,uNight);
- c+=tone(SEC(0),.80,1.0)*s.m.y*(far*.035+band*.10)*(1.-cut)*mix(1.,.55,uNight);
+ c+=tone(PRI(0),.66,1.5*SKIN)*cabGlow(s)*(1.-cut)*(.10+.05*band)*mix(1.,.7,uNight);
+ c+=tone(SEC(0),.80,SKIN)*s.m.y*(far*.035+band*.10)*(1.-cut)*mix(1.,.55,uNight);
  c=max(c,s.albedo*.62*(1.-cut)*smoothstep(.15,.55,s.dome)*mix(1.,.55,uNight));
  return c;}
 void main(){vec2 p=vP;float d=edgeOf(p,inside(p));float cov=smoothstep(-uAA,uAA,d);vec4 g=ground(p,d);vec3 c=enc(tonemap(g.a>0.?g.rgb/max(g.a,1e-4):vec3(0)))*g.a;vec4 under=vec4(c,g.a);

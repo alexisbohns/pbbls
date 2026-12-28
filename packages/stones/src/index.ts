@@ -4,7 +4,6 @@
  * `StoneRenderer.create`, `loadStoneFields` and `playReveal` need a browser.
  */
 export { CONCEPTS } from "./concepts"
-export { STARRY_OPAL_STAGES, starryOpalStages } from "./concepts/starry-opal-stages"
 export { GLYPHS } from "./data/glyphs"
 export { PALETTES } from "./data/palettes"
 export { DEFAULT_FIELDS_URL, loadStoneFields } from "./fields"

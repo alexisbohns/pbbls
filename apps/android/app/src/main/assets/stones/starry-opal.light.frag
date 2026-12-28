@@ -76,9 +76,11 @@ float gBlank=0.; // 1 = read the stone as it was before the tool (ceremonies)
 uniform float uBlank; // same, for the bake
 // Past the edge of the drawing's texture the distance goes on: from the edge sample back to the point of the line
 // it measured (down its own slope), then from there to here. No step, so no rectangle shows around a sign up close.
-vec2 glyphAt(vec2 p){if(uGlyph<.5)return vec2(9.,0.);vec2 q=(p-uGbox.xy)/uGs*.5+.5,e=clamp(q,.002,.998);vec2 t=texture(tGlyph,e).rg;t.r*=uGs/1.18;
+vec2 signAt(vec2 p){if(uGlyph<.5)return vec2(9.,0.);vec2 q=(p-uGbox.xy)/uGs*.5+.5,e=clamp(q,.002,.998);vec2 t=texture(tGlyph,e).rg;t.r*=uGs/1.18;
  if(q!=e){const float h=.004;vec2 k=clamp(q,.008,.992);vec2 g=vec2(texture(tGlyph,k+vec2(h,0)).r-texture(tGlyph,k-vec2(h,0)).r,texture(tGlyph,k+vec2(0,h)).r-texture(tGlyph,k-vec2(0,h)).r);
   t.r=length((q-e)*2.*uGs+g/max(length(g),1e-5)*t.r);}if(gBlank+uBlank>.5)t.r=max(t.r,uGw*3.6);return t;} // blank keeps the calm field around the sign, only the groove is gone
+// The sign as a matter reads it. In a dark stone the matters keep away from it: rawCut alone breaks it open.
+vec2 glyphAt(vec2 p){vec2 t=signAt(p);if(uPol<0)t.x=max(t.x,uGw*4.8);return t;}
 // 0 at the sizes of a page, 1 in a close view: gates what only shows up close.
 float closeUp(){return smoothstep(280.,560.,uPx);}
 // Which wall of a cut p stands on: +1 next to the lamp, -1 across (Ld points to the lamp). d = glyphAt(p).x.
@@ -112,6 +114,8 @@ vec3 toLab(vec3 c){float l=.4122214708*c.r+.5363325363*c.g+.0514459929*c.b,m=.21
 vec3 fromLab(vec3 c){float l=c.x+.3963377774*c.y+.2158037573*c.z,m=c.x-.1055613458*c.y-.0638541728*c.z,s=c.x-.0894841775*c.y-1.2914855480*c.z;l=l*l*l;m=m*m*m;s=s*s*s;
  return max(vec3(4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,-.0041960863*l-.7034186147*m+1.7076147010*s),0.);}
 vec3 mixLab(vec3 a,vec3 b,float t){return fromLab(mix(toLab(a),toLab(b),t));}
+// What lies in the cut of a dark stone: a dull mineral of the feeling, never a metal nor a lamp.
+vec3 dulled(vec3 c){vec3 k=toLab(max(c,vec3(0)));k.x-=max(k.x-.30,0.)*.46;k.yz*=.46;return fromLab(k);}
 // The emotion's hue at a chosen OKLab lightness (0..1) and chroma gain. The way to get luminous or deep versions of a dull palette tone.
 vec3 tone(vec3 c,float L,float chroma){vec3 k=toLab(c);k.x=L;k.yz*=chroma;return fromLab(k);}
 // ── light ──
@@ -150,6 +154,30 @@ vec4 texG(vec2 u){if(gBlank>.5)return texture(tGeo0,u);return texture(tGeo,u);}
 #define texM(u) texture(tMat,u)
 #define texG(u) texture(tGeo,u)
 #endif
+// The cut of a dark stone. Nothing is laid in it: the rock itself, freshly broken, dull, in its own grey.
+vec3 rawCut(vec3 c,Surf s){
+ vec2 p=s.p;if(uGlyph<.5)return c;float d=signAt(p).x;if(d>uGw*3.)return c;
+ float big=smoothstep(64.,130.,uPx);
+ float w=uGw*mix(1.62,1.40,big)*mix(.86,.80,big)*(1.+(noise(p*8.+uSeed)-.5)*.30*big);
+ vec4 v=voro(p*27.+uSeed*3.);                                            // the planes the rock broke along
+ float bite=((noise(p*50.+uSeed)-.5)*.16-step(.58,v.w)*smoothstep(.55,.15,v.x)*.14)*big;
+ float u=d/w+bite,aa=uAA/w;if(u>1.7)return c;
+ vec2 Ld=normalize(keyDir().xy);float e=max(uAA*1.5,w*.22);
+ vec2 g=vec2(signAt(p+vec2(e,0.)).x-signAt(p-vec2(e,0.)).x,signAt(p+vec2(0.,e)).x-signAt(p-vec2(0.,e)).x);
+ float face=dot(g/max(length(g),1e-5),Ld);                               // +1 the wall by the lamp, -1 the far one
+ float gr=(noise(p*mix(40.,88.,big)+uSeed)-.5)*mix(1.3,1.,big),pl=(v.z-.5)*big;
+ vec3 k=toLab(PRI(0));vec2 own=k.yz*min(1.,.030/max(length(k.yz),1e-4));   // the rock's own tint, a step paler: its dust
+ float in_=smoothstep(1.+aa,1.-aa,u);
+ // what the wall by the lamp hides: a hard shadow, on that side only
+ float hid=smoothstep(.80-aa,.80+aa,signAt(p+Ld*w*mix(.68,.62,big)).x/w+bite);
+ float L_=mix(mix(.27,.33,big)+.20*(1.-big)*smoothstep(.42,.06,abs(face)),mix(.82,.70,big),smoothstep(mix(-.14,.10,big),mix(-.42,-.62,big),face*mix(u,smoothstep(0.,.55,u),big)));
+ L_+=gr*.13+pl*.12;L_-=.16*smoothstep(.62,.80,noise(p*15.+uSeed*2.))*big;  // unevenly struck
+ L_=mix(L_,mix(.08,.125,big)+gr*.04,hid);
+ vec3 cut=fromLab(vec3(L_,own))*mix(1.,.86,uNight);
+ // the far edge has crumbled a little and takes the lamp
+ float lip=smoothstep(1.-aa,1.+aa,u)*(1.-smoothstep(1.10,1.42,u))*smoothstep(.25,.85,-face)*mix(.8,smoothstep(.35,.62,noise(p*31.+uSeed)),big);
+ c+=fromLab(vec3(.46,own))*lip*mix(.30,.70,big);
+ return mix(c,cut,in_);}
 float H(vec2 p){return texR(p*uBake.xy+uBake.zw).r;}
 Surf surf(vec2 p){Surf s;s.p=p;vec4 sh=shapeAt(p);s.d=sh.r;s.dome=sqrt(max(sh.g,0.));vec4 a=texR(p*uBake.xy+uBake.zw),b=texM(p*uBake.xy+uBake.zw),c=texG(p*uBake.xy+uBake.zw);
  s.h=a.r;s.m=a.gba;s.albedo=b.rgb;s.rough=b.a;s.n=vec3(c.rg,sqrt(max(0.,1.-dot(c.rg,c.rg))));s.ao=c.b;s.cav=c.a;s.v=vec3(0,0,1);s.g=glyphAt(p);return s;}
@@ -195,318 +223,154 @@ vec4 groundShadow(vec2 p,float thick,vec3 through,float glow){vec3 L=keyDir();ve
  vec3 tint=mix(vec3(.060,.040,.022),vec3(0),uNight);
  float pool=smoothstep(-.02,.40,inside(p-off*1.15))*glow;
  return vec4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10))*.6;}
-float edgeOf(vec2 p,float d){
- float a=noise(p*2.7+uSeed*1.9),b=noise(p*8.5+uSeed),f=noise(p*31.+uSeed*2.);
- return d-(smoothstep(.34,.74,a)*.017+smoothstep(.70,.88,b)*.005+f*.0015)*mix(.45,1.,smoothstep(40.,110.,uPx));}
+float edgeOf(vec2 p,float d){return d;}
+#define WHITE true
 
 float smallness(){return 1.-smoothstep(48.,110.,uPx);}
 float greyness(){return 1.-sat(length(toLab(PRI(0)).yz)*14.);}
 float warmness(){vec3 k=toLab(PRI(0));return sat(k.z*11.)*sat(1.-abs(k.y)*9.);}   // ambers: they must never go brown
 
-// cracks under the skin: one or two per stone, each starting at the rim and dying before the field
-float crazeLine(vec2 p,float k){
- float a=h11(uSeed+31.+k*7.)*6.283;vec2 rad=vec2(cos(a),sin(a));
- vec2 q=p-rad*uHalf*.90;
- float b=a+3.1416+(h11(uSeed+32.+k*7.)-.5)*2.0;vec2 dir=vec2(cos(b),sin(b));
- float t=dot(q,dir),x=dot(q,vec2(-dir.y,dir.x));
- x+=(noise(p*7.+uSeed+k*5.)-.5)*.085+(noise(p*27.+uSeed+k*9.)-.5)*.022;
- float run=smoothstep(.34,.08,abs(t-.04));
- float w=max(.0042*run,uAA*.35);
- return (1.-smoothstep(w*.4,w+uAA*.6,abs(x)))*run;}
-float crazeAt(vec2 p){if(uPx<90.)return 0.;
- float c=max(crazeLine(p,0.),crazeLine(p,1.)*.85);
- if(h11(uSeed+47.)>.45)c=max(c,crazeLine(p,2.)*.7);
+float side(){return h11(uSeed+5.)>.5?1.:-1.;}
+// the middle of the grain a point belongs to
+vec2 grainOf(vec2 p,float sc){vec2 x=p*sc,n=floor(x),f=fract(x),best=vec2(0.);float md=9.;
+ for(int j=-1+uFrom;j<=1;j++)for(int i=-1+uFrom;i<=1;i++){vec2 g=vec2(i,j),q=g+h22(n+g);float d=dot(q-f,q-f);if(d<md){md=d;best=n+q;}}return best/sc;}
+// a broken line, straight between its corners: rock cracks, it does not wave
+float crank(float t,float k){float i=floor(t),f=fract(t);return mix(h11(i*1.7+k),h11((i+1.)*1.7+k),smoothstep(.12,.88,f))-.5;}
+// 1 in a list, 0 as soon as a stone is looked at: there the seams must hold in a few pixels
+float tiny(){return 1.-smoothstep(62.,96.,uPx);}
+// one seam of opal in the sandstone. x: distance to its wall, y: across, z: along, w: number
+vec4 seamRaw(vec2 p){vec4 best=vec4(9.,0.,0.,0.);
+ for(int i=1+uFrom;i<4;i++){if(i>=uDataN)break;vec4 V=uData[i];if(V.w<=0.)continue;float fi=float(i),so=uSeed*1.7+fi*13.;
+  float t=dot(p,vec2(-V.y,V.x)),x=dot(p,V.xy)-V.z;
+  x+=crank(t*2.7+so,so)*.085+crank(t*7.3+so,so+3.)*.034+crank(t*17.+so,so+5.)*.013;
+  float a=crank(t*3.3+so*2.,so+7.)+.5,b=crank(t*9.+so*3.,so+9.)+.5;
+  float w=V.w*(.22+1.35*a*a+.55*b*a)+.25/uPx;w=mix(w,max(w*1.05,V.w*.42)+.62/uPx,tiny());
+  float e=abs(x)-w;if(e<best.x)best=vec4(e,clamp(x/max(w,.004),-1.,1.),t+fi*3.7,fi);}
+ return best;}
+vec4 veinAt(vec2 p){float so=uSeed;
+ vec2 q=p+(vec2(noise(p*9.+so),noise(p*9.+so+5.))-.5)*.030;
+ vec2 g=mix(q,mix(grainOf(q,24.),grainOf(q,58.),.55),.84);                 // the opal took the place of whole grains
+ vec4 V=seamRaw(g);
+ // pieces of the rock left standing inside the wide places
+ vec4 is=voro(q*10.5+so*2.);float isle=is.y/10.5-.006;
+ if(tiny()<.5&&is.z>.70&&V.x<-.004)V.x=max(V.x,isle);
+ return V;}
+// The veins of the white opal are its own fire: it ran through the milk while the gel was soft, all one way, as the
+// colour runs in marble. x: how much fire, y: the heart of the vein, z: a slow number
+vec3 marble(vec2 p){float so=uSeed*1.3,a=.55+(h11(so+2.)-.5)*1.3;
+ vec2 q=rot(a)*p*vec2(.60,1.55)+so;
+ vec2 w=vec2(fbm(q*1.1+3.,4),fbm(q*1.1+11.,4))-.47,w2=vec2(fbm(q*2.6+w*2.+5.,4),fbm(q*2.6+w*2.+17.,4))-.47;
+ q+=w*1.05+w2*.34;
+ float f=noise(q*1.05+so*2.)+.22*(noise(q*2.3+so)-.5),f2=noise(q*1.9+so*4.+7.)+.22*(noise(q*4.+so)-.5);
+ float d=abs(f-.5),d2=abs(f2-.5),slow=noise(p*1.6+so*5.),wd=mix(.020,.105,slow*slow*1.4);
+ float one=exp(-sq(d/wd)),two=exp(-sq(d2/(wd*.50)))*smoothstep(.38,.66,noise(p*1.9+so*7.))*.85;
+ if(uSize==0)two*=.4;
+ return vec3(max(one,two),max(exp(-sq(d/(wd*.30))),two*exp(-sq(d2/(wd*.18)))),slow);}
+// x: distance to the wall of the opal, below 0 inside it; y: 0 at the wall, 1 well inside
+vec2 seamAt(vec2 p,float d){vec2 q=p/uHalf;float so=uSeed*1.3;
+ float rag=(noise(p*13.+so)-.5)*.040+(noise(p*34.+so)-.5)*.020+(noise(p*80.+so)-.5)*.008;
+ if(!WHITE){vec4 V=veinAt(p);return vec2(V.x,sat(-V.x/.05));}
+ vec2 r=q/max(length(q),1e-3);float slow=noise(r*1.5+so),mid=noise(r*3.6+so*2.);
+ float W; vec2 n=normalize(vec2(side()*.70,-.70));
+ W=.012+.150*pow(sat(.5+.5*dot(r,n)+(slow-.5)*.55),2.2)+.055*mid;   // all the way round, heavy on one flank
+ if(tiny()>0.)W*=1.-.26*tiny();
+ float e=W-d+rag;return vec2(e,sat(-e/.10));}
+// the rock the opal grew in
+vec3 hostTint(out vec2 hu,out float ch){vec3 k=toLab(PRI(0));hu=k.yz/max(length(k.yz),.001);ch=min(length(k.yz),.13)*(1.-greyness());
+ if(greyness()>.12&&uEmo>1){vec3 k1=toLab(PRI(1));hu=k1.yz/max(length(k1.yz),.001);ch=min(length(k1.yz),.13)*.55;}
+ return WHITE?vec3(.735,mix(vec2(.012,.038),hu*ch*.40,.45)):vec3(.775,mix(vec2(.010,.030),hu*ch*.40,.55));}
+
+vec4 ground(vec2 p,float d){if(d>uAA*2.)return vec4(0);return groundShadow(p,.12,vec3(0),0.);}vec4 above(vec2 p,float d){return vec4(0);}
+// thousands of tight grains. The hue is a slow field, so neighbours agree; only the light jumps from grain to grain.
+vec3 opal(Surf s,float deep,float sh){
+ vec2 p=s.p;vec3 N=s.n;vec2 par=p-N.xy*.05+uTilt*.016;float big=smoothstep(60.,130.,uPx),g=greyness();
+ float a0=-.6+(h11(uSeed)-.5)*1.2;vec2 w=par+(vec2(fbm(par*3.+uSeed,3),fbm(par*3.+uSeed+7.,3))-.47)*.22;
+ w+=((vec2(noise(p*62.+uSeed),noise(p*62.+uSeed+4.))-.5)*.030+(vec2(noise(p*140.+uSeed),noise(p*140.+uSeed+4.))-.5)*.016)*big;
+ vec2 r=rot(a0)*w;vec4 v=voro(r*vec2(20.,36.)*mix(.60,1.,big)+uSeed),v2=voro(r*vec2(46.,58.)+uSeed*2.);
+ float field=fbm(w*2.3+uSeed*3.,3),pack=fbm(r*vec2(3.2,5.6)+uSeed*1.7,4);
+ float ang=clamp((field-.47)*5.2+(v.z-.5)*.55+dot(uTilt,vec2(.8,.6))*.55,-1.05,.95);
+ vec3 base=PRI(0);if(uEmo>1&&fbm(w*2.8+uSeed*6.,3)+(v.w-.5)*.12>(WHITE?.47:.40))base=PRI(1);
+ vec3 k0=toLab(PRI(0)),k=toLab(base);float h0=atan(k.z,k.y);vec2 hu=k0.yz/max(length(k0.yz),.001);
+ float cg=mix(1.,.45,1.-sat(length(k.yz)*14.));
+ float wake=.5+.5*cos(v.w*6.283+field*9.+dot(uTilt,vec2(cos(v.z*6.283),sin(v.z*6.283)))*3.6);
+ float gr=mix(.42+.62*v2.z+.55*noise(p*170.+uSeed),1.,1.-big),lu=(.34+.66*wake*wake)*gr,gr1=.90+.20*noise(p*120.+uSeed);
+ vec3 col=fromLab(vec3(mix(WHITE?.40:.50,WHITE?.82:.86,lu),mix(.115,.150,wake)*cg*vec2(cos(h0+ang),sin(h0+ang))));
+ float milk=fbm(p*vec2(2.2,3.4)+uSeed*4.,4);
+ vec3 gel=WHITE?fromLab(vec3(.86+.16*(milk-.45),hu*.020+vec2(.002,.006))):fromLab(vec3(.47+.26*(milk-.45),hu*.030+vec2(-.008,-.020)));
+ // toward its wall the opal loses its fire: a band of plain grey-blue jelly, in fine layers
+ if(WHITE)gel=mix(fromLab(vec3(.62+.14*noise(vec2(deep*9.+fbm(p*5.+uSeed,2)*2.,uSeed)),hu*.018+vec2(-.004,-.010))),gel,smoothstep(.0,.62,deep));
+ float cover=WHITE?smoothstep(.40,.62,pack+(v.z-.5)*.30)*(.55+.45*noise(p*90.+uSeed))*smoothstep(.10,.55,deep):smoothstep(.34,.52,pack+(v.z-.5)*.26)*smoothstep(.0,.34,deep);
+ if(WHITE){float f=length((p-uGbox.xy)/(uGbox.zw+.10));cover*=1.-.62*uGlyph*(1.-smoothstep(.55,1.10,f));}
+ if(WHITE){vec3 M=marble(p-N.xy*.04+uTilt*.010+(vec2(noise(p*85.+uSeed),noise(p*85.+uSeed+4.))-.5)*.007*big)*smoothstep(.0,.34,deep);
+  if(uSize==0)M*=.55;                                                                // a small one keeps its fire scattered
+  float calm=mix(1.,smoothstep(uGw*1.3,uGw*5.,signAt(p).x),uGlyph);                 // it thins out beside the sign
+  M.xy*=mix(.30,1.,calm);
+  // Two layers share the lamp. Lean the stone one way and the deep fire wakes; the other way, the veins do. The light
+  // passes from one to the other grain by grain, and sweeps across the face; at rest each holds its own places.
+  float turn=dot(uTilt,vec2(.80,-.60))*1.25+(fbm(p*1.5+uSeed*2.3,3)-.47)*2.1+(v.z-.5)*.45,k_=smoothstep(-.75,.85,turn);
+  float grain=(v.z-.5)*.20+(pack-.47)*.55,loose=cover*mix(1.,.46,k_*k_)*(1.-.55*M.x*k_*k_);
+  float full=smoothstep(.34,.66,M.x+grain);
+  cover=max(loose,full*mix(.22,1.,k_)*(.62+.38*noise(p*90.+uSeed))*smoothstep(.10,.50,deep));
+  vec2 hv=vec2(cos(h0+ang*.8),sin(h0+ang*.8));
+  gel=mix(gel,fromLab(vec3(.79,mix(.014,.060,cg)*hv)),smoothstep(.05,.75,M.x)*mix(.22,.84,k_));                      // the milk takes its colour round it
+  gel=mix(gel,fromLab(vec3(.60+.08*(gr1-1.),mix(.02,.105,cg)*hv)),M.y*mix(.42,.84,k_)*(1.-tiny()));                              // and the vein keeps a clear heart, even where it is a hair
+  col=mix(col,fromLab(vec3(mix(.36,.76,lu),.140*cg*vec2(cos(h0+ang),sin(h0+ang)))),M.y*.6*k_);}
+ if(!WHITE){float y=tiny();cover=mix(cover,.55+.45*cover,y);col=mix(col,fromLab(vec3(mix(.56,.80,lu),.150*cg*vec2(cos(h0+ang),sin(h0+ang)))),y*.8);}
+ // in a list: the milk stays as it is, and the fire burns in clean facets, deep ones beside bright ones
+ float fire=0.;
+ if(WHITE&&tiny()>0.){float y=tiny();
+  vec2 fl=rot(a0)*(p+(vec2(fbm(p*2.6+uSeed,3),fbm(p*2.6+uSeed+7.,3))-.47)*.55);
+  float calm=mix(1.,smoothstep(uGw*1.2,uGw*6.5,signAt(p).x),uGlyph);                 // it gathers round the sign and leaves it be
+  float run_=1.-abs(noise(fl*vec2(1.15,2.5)+uSeed*2.6)+.30*(noise(fl*vec2(2.6,5.4)+uSeed)-.5)-.5)*2.;
+  float spots=run_+(calm-1.)*.42+(v.z-.5)*.07;
+  fire=smoothstep(.735,.80,spots)*smoothstep(.02,.22,deep)*y;
+  gel=mix(gel,fromLab(vec3(.80,.060*cg*vec2(cos(h0+ang),sin(h0+ang)))),smoothstep(.52,.80,spots)*y*.75);   // its colour bleeds into the milk
+  float h=h0+clamp((field-.47)*6.0+(v.z-.5)*.30+dot(uTilt,vec2(.8,.6))*.55,-1.15,1.05);
+  vec3 gem=fromLab(vec3(mix(.67,.86,wake),mix(.142,.118,wake)*cg*vec2(cos(h),sin(h))));
+  col=mix(col,gem,y);cover=mix(cover*mix(1.,.45,y),.90,fire);}
+ float nl=max(dot(N,keyDir()),0.),dif=WHITE?.74+.36*nl:.62+.55*nl;dif*=mix(.52,1.,sh);
+  vec3 c=mix(gel*dif,col*(.62+.42*dif),cover*(WHITE?mix(.80,.96,fire):.94));
+ c+=col*cover*pow(wake,WHITE?5.:3.)*gr*(WHITE?.40:.55)*mix(.6,1.,sh);
+ if(fire>0.)c+=(col*.35+.27)*fire*smoothstep(.90,1.,wake)*smoothstep(.35,.65,v.z);                 // a few facets catch the lamp whole
+ c=mix(c,fromLab(vec3(.80,hu*.02))*dif,smoothstep(.60,.78,milk)*.30);
  return c;}
-
-// a colour of the fire: the body's hue turned by 'turn' radians, at full spectral saturation
-vec3 fireOf(vec3 base,float turn,float L){vec3 k=toLab(base);float a=atan(k.z,k.y)+turn;float C=.19;
- if(greyness()>.5){a=turn>2.?1.25:-1.9+turn*1.6;C=turn>2.?.12:.055;}
- return fromLab(vec3(L,C*cos(a),C*sin(a)));}
-vec3 fireHue(float turn,float L){return fireOf(PRI(0),turn,L);}
-
-vec4 ground(vec2 p,float d){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.5)*.085;
- float soft=smoothstep(150.,320.,uPx);
- float cast_=smoothstep(-.08-.06*soft,.07+.05*soft,inside(p-off*.85)),con=smoothstep(-.03-.06*soft,.010+.035*soft,inside(p-off*.16));
- float a=sat(cast_*.22+con*.46)*mix(1.,1.6,uNight);
- vec2 q=p-off*.95;float cau=smoothstep(-.02,.09,inside(q))*smoothstep(.26,.06,inside(q))*smoothstep(.35,1.0,dot(q/uHalf,-normalize(L.xy)));
- cau*=1.-.6*uNight;   // on a dark page the colour under the stone reads as a lamp
- vec3 tint=mix(vec3(.050,.032,.018),vec3(0),uNight),glow=tone(PRI(0),.74,1.7);
- return vec4(mix(tint,glow*.7,cau*.70)*a+glow*cau*.07,sat(a+cau*.07))*.6;}
-vec4 above(vec2 p,float d){return vec4(0);}
-// the leaf lies under the surface: shaded where it meets its walls, deepest under the lamp-side one, rubbed through in places
-vec3 seatLeaf(vec3 au,vec2 p,float u,float bed,float face,vec3 floor_,float sm,float tip){
- float big=1.-sm;
- au*=1.-big*(.00+.18*smoothstep(.50*bed,bed,u)+.27*smoothstep(.0,.8,face)*smoothstep(bed*.1,bed*.8,u));
- float chip=smoothstep(.67-.04*tip,.73-.04*tip,noise(p*17.+uSeed*7.)*.74+noise(p*71.+uSeed)*.26);
- float rub=smoothstep(.66,.86,noise(p*105.+uSeed*2.))*.22;
- return mix(au,floor_,sat(chip*.80+rub*.8)*big);}
-// the arris of the cut: a dark break where the surface drops on the lamp side
-void seatEdge(inout vec3 c,float u,float aa,float face,float sm){
- c*=1.-.55*exp(-sq((u-.94)/max(.11,aa)))*smoothstep(-.05,.70,face)*(1.-sm);}
-// a fixed cool lamp direction for what must not travel
-float farWall(Surf s){vec2 q=s.p/uHalf;return sat(.5-dot(q,normalize(vec2(-.52,.66)))*.75)*smoothstep(0.,.45,s.dome)*(1.-.35*smoothstep(.55,1.,s.dome));}
-void skin(inout vec3 c,Surf s){
- vec2 p=s.p;vec3 N=s.n;float big=smoothstep(60.,150.,uPx);
- float free_=smoothstep(uGw*1.2,uGw*2.4,s.g.x);
- // a crack is under the polish: a dark side, and a faint light of the body's own colour when it catches
- float rimOnly=free_*big*smoothstep(.80,.30,s.dome);
- float c0=crazeAt(p),c1=crazeAt(p+vec2(-.62,.78)*.007);
- float cz=c0*rimOnly;
- float own=pow(sat(.5+.5*cos(uSeed*2.3+dot(uTilt,vec2(2.8,-2.1)))),3.);
- c*=1.-cz*.46;
- c+=tone(PRI(0),.70,1.3)*max(c1-c0,0.)*rimOnly*(.16+.34*own);
- // pits left by the polish
- vec2 g=p*19.+uSeed;vec2 i=floor(g),f=fract(g)-.5-(h22(i+3.)-.5)*.6;float hh=h21(i*1.3+uSeed);
- float pit=step(.925,hh)*smoothstep(.08+.11*fract(hh*37.),.03,length(f))*big*free_;
- c*=1.-pit*.52;
- c+=vec3(.95,.97,1.)*pit*smoothstep(.02,.10,length(f-vec2(.05,-.05)))*(.02+.18*pow(sat(.5+.5*cos(hh*190.+dot(uTilt,vec2(3.,2.)))),3.));
- // the lamp on the polish: one small crisp image, broken up by the wear
- vec2 wear=(vec2(noise(p*31.+uSeed),noise(p*31.+uSeed+5.))-.5)*.012*big+(vec2(noise(p*11.+uSeed),noise(p*11.+uSeed+8.))-.5)*.016*big;
- vec3 Nw=normalize(N+vec3(wear,0.));vec3 R=reflect(-s.v,Nw);
- // the lamp jitters from stone to stone, so a list never repeats the same spot
- vec3 K=normalize(vec3(-.58+(h11(uSeed+11.)-.5)*.40,.70+(h11(uSeed+12.)-.5)*.30,.42));float k=max(dot(R,K),0.);
- // one slim reflection lying along the dome, broken by two old scratches into three unequal pieces
- vec2 rad=normalize(K.xy),dK=R.xy-K.xy;
- float du=dot(dK,vec2(-rad.y,rad.x)),dv=dot(dK,rad);
- du+=(noise(p*23.+uSeed)-.5)*.010*big;dv+=(noise(p*47.+uSeed+3.)-.5)*.012*big+du*du*1.6;
- float lu=.105+1.4/uPx,lv=.030+1.5/uPx;
- float sh=sq(du/lu)+sq(dv/lv);
- float b1=-.030+(h11(uSeed+13.)-.5)*.024,b2=.047+(h11(uSeed+14.)-.5)*.020,gw=.0045+1.0/uPx*.5;
- float slant=du+dv*(h11(uSeed+15.)-.5)*1.8;
- float gaps=mix(1.,smoothstep(gw*.6,gw*1.5,abs(slant-b1))*smoothstep(gw*.4,gw*1.1,abs(slant-b2)),big);
- float part=slant<b1?.78:(slant<b2?1.:.64);
- float peel=mix(1.,.80+.34*smoothstep(.25,.75,noise(p*70.+uSeed)),big);
- float scr=smoothstep(.55,.75,noise(vec2(dot(p,vec2(.8,.6))*9.,dot(p,vec2(-.6,.8))*95.)+uSeed));
- float core=(.82+.18*cos(dot(uTilt,vec2(2.2,1.6))))*smoothstep(1.25,.60,sh)*gaps*mix(1.,part,big)*peel*(1.-.30*scr*big)*(1.-.7*pit)*step(0.,dot(R,K)-.9);
- float cutFree=smoothstep(uGw*1.2,uGw*2.2,s.g.x);
- vec3 hi=mix(vec3(1.,.975,.93),tone(PRI(0),.82,1.5),.25);
- c=mix(c,hi,sat(core*.90)*mix(.5,1.,cutFree));
- c+=hi*(pow(k,900.)*.10*(.4+1.2*noise(p*55.+uSeed))+pow(k,240.)*.03*(.5+noise(p*60.)))*mix(.5,1.,cutFree);
-}
-// two places where handling has taken the polish off: matt, a little pale, finely scratched
-float dullZone(vec2 p,float a,vec2 r){vec2 rad=vec2(cos(a),sin(a));vec2 q=p-rad*uHalf*.80;
- vec2 e=vec2(dot(q,vec2(-rad.y,rad.x)),dot(q,rad))/r;
- e+=(vec2(noise(p*7.+uSeed+a),noise(p*7.+uSeed+9.))-.5)*1.1+(noise(p*24.+uSeed)-.5)*.45;
- return smoothstep(1.15,.35,length(e));}
-void dull(inout vec3 c,Surf s){
- float big=smoothstep(90.,190.,uPx);if(big<=0.)return;
- vec2 p=s.p;float a=4.0+(h11(uSeed+61.)-.5)*1.1;
- float z=max(dullZone(p,a,vec2(.36,.17)),.75*dullZone(p,.35+(h11(uSeed+62.)-.5)*.9,vec2(.24,.13)));
- z*=big*smoothstep(uGw*1.4,uGw*2.8,s.g.x);
- float grain=noise(p*120.+uSeed);
- vec3 matt=mix(c,vec3(lum(c)),.20)*.90+vec3(.018,.020,.023);
- c=mix(c,matt*(.82+.36*grain),z*mix(.62,.26,warmness()));
- vec2 bend=p+vec2(noise(p*5.+uSeed),noise(p*5.+uSeed+2.))*.16;
- float sc=smoothstep(.74,.86,noise(vec2(dot(bend,vec2(.87,.49))*9.,dot(bend,vec2(-.49,.87))*105.)+uSeed+3.));
- c+=vec3(.055,.060,.068)*(1.-.6*warmness())*sc*z*(.4+.6*grain);
-}
-// the girdle is not flawless: small nicks catch or lose the light
-void girdle(inout vec3 c,Surf s){
- dull(c,s);
- float band=smoothstep(.040,.006,s.d)*smoothstep(60.,140.,uPx);
- float n=noise(s.p*27.+uSeed*3.);
- c*=1.-band*smoothstep(.66,.84,n)*.26;
- c+=vec3(.85,.88,.95)*band*smoothstep(.28,.16,n)*(.02+.05*sat(.5+.5*cos(h21(floor(s.p*14.))*60.+dot(uTilt,vec2(3.,2.)))));
-}
-
-float endDist(vec2 p){float m=9.;for(int i=1+uFrom;i<32;i++){if(i>=uDataN)break;m=min(m,min(length(p-uData[i].xy),length(p-uData[i].zw)));}return m;}
-void gildCut(inout vec3 c,Surf s){
- if(uGlyph<.5||s.g.x>uGw*3.4)return;
- float sm=smallness();vec2 p=s.p;vec3 L=keyDir();vec2 Ld=normalize(L.xy);
- // the hand: width swells and thins along the stroke, ends run out to a point
- float w=uGw*(1.50-.22*uData[0].x)*(1.+.30*(swell(p,vec2(s.g.y*26.,uSeed*.37))-.5))*mix(mix(.66,.42,sm),1.,smoothstep(0.,.13,endDist(p)));
- w=mix(w,uGw*1.16,sm);
- float tip=1.-smoothstep(.02,.15,endDist(p));   // short shapes: the groove stays open, the leaf draws in
- float u=s.g.x/w,aa=uAA/w*1.1;
- float face=wallFace(p,s.g.x,Ld);                     // +1: the wall next to the lamp, -1: the far wall
- float cut=smoothstep(1.+aa,1.-aa,u);
- // the stone around: a soft dark bevel so the drawing holds on the busiest fire or star
- c*=1.-mix(.68,.50,sm)*smoothstep(mix(2.9,2.1,sm),1.,max(softDist(p,s.g.x)/w,min(u,1.)))*mix(1.,smoothstep(uGw*3.4,uGw*2.,s.g.x),closeUp())*(1.-cut)*mix(.6+.4*face,1.,sm);
- // walls of the cut, in the stone's own body
- vec3 body=tone(PRI(0),.26,1.2);
- vec3 dark=body*.05+c*.08;
- vec3 lit=mix(c*1.12,tone(PRI(0),.64,1.1),.14)*(.62+.62*noise(p*26.+uSeed*4.));
- vec3 wall=mix(dark,lit,smoothstep(-.10,-.85,face));
- wall*=.84+.32*noise(p*70.+uSeed);
- // the leaf
- // up close the leaf's edge is cut clean: the waver that looks alive on a page reads as torn
- float bedW=mix(.43-.09*tip+(noise(p*46.+uSeed)-.5)*.16*(1.-.85*closeUp()),.52,sm);
- float leaf=noise(p*11.+uSeed*2.),crumple=noise(p*48.+uSeed);
- float sweep=exp(-sq((dot(p,vec2(.80,.60))+.05)/.30));
- // the leaf is crumpled: each crease has its own angle, and lights or dims where it lies
- float hk=h21(floor(rot(.7)*p*11.)+uSeed)*6.283;
- float flk=cos(hk+dot(uTilt,vec2(3.0,2.2)))-cos(hk);
- float m=sat(.52+.42*(leaf-.5)+.30*(crumple-.5)+.55*sweep+.34*flk-.12-.22*face*smoothstep(.2,.6,u));
- vec3 au=mix(vec3(.17,.082,.010),vec3(.78,.47,.085),smoothstep(.06,.55,m));
- au=mix(au,vec3(1.,.83,.40),smoothstep(.55,.96,m));
- au=mix(au,vec3(1.,.96,.78),smoothstep(.90,1.0,sweep)*smoothstep(.55,.75,crumple));
- // shadow of the near wall, thrown across the bed
- float sh=smoothstep(.26,.74,glyphAt(p+Ld*w*.42).x/w);
- au*=1.-mix(.84,.80,sm)*sh*sat(face*1.5+.6);
- au*=1.-.45*(1.-sm)*smoothstep(.25,bedW,u)*smoothstep(-.3,.6,face);
- // wear: the leaf has lifted in a few places and shows the dark of the cut
- float worn=smoothstep(.79,.87,noise(p*17.+uSeed*5.))*(1.-sm);
- au=mix(au,mix(body,vec3(.20,.10,.012),.6),worn*.65);
- au=mix(au,uPx<70.?vec3(.74,.43,.060)*(.90+.25*sweep):vec3(1.,.88,.50)*(.95+.15*sweep),sm*.35);
- au*=mix(1.,.94,uNight);
- au=seatLeaf(au,p,u,bedW,face,body*.30+vec3(.020,.010,.001),sm,tip);
- wall+=tone(PRI(0),.50,1.1)*.16*smoothstep(-.15,-.80,face)*(1.-sm);
- // up close the far wall is a face of its own, pale in the light, and the hairline is its top edge
- vec3 faceLit=tone(PRI(0),.76,.85)*(.84+.30*noise(p*40.+uSeed*4.));
- wall=mix(wall,faceLit,smoothstep(-.05,-.70,face)*smoothstep(bedW,bedW+.14,u)*closeUp()*.82);
- wall=mix(wall,body*.10,sm*smoothstep(-.35,.35,face));au*=1.-.30*sm*smoothstep(-.2,.8,face);   // in a list the wall by the lamp is one dark line: that is what says "cut"
- vec3 inner=mix(wall,au,smoothstep(bedW+aa,bedW-aa,u));
- c=mix(c,inner,cut);
- seatEdge(c,u,aa,face,sm);
- // one hairline of light on the far lip only
- float lip=exp(-sq((u-.99+.03*closeUp())/max(.052+.06*closeUp(),aa*.8)))*smoothstep(.10,.80,-face)*(1.-sm*.15);
- c+=mix(tone(PRI(0),.90,.6),vec3(1),.35)*lip*(.30+.22*sweep)*(1.-.5*closeUp())*mix(.20,1.,smoothstep(.32,.68,noise(p*34.+uSeed)));
-}
-// the number of the grain of fire at p, as the bake finds it (same warp, same mosaic)
-float grainAt(vec2 p){float a0=-.6+(h11(uSeed)-.5)*.6;vec2 wp=p+(vec2(fbm(p*2.1+uSeed,3),fbm(p*2.1+uSeed+7.,3))-.5)*.55;
- return voro(rot(a0)*wp*vec2(1.,1.35)*(uSize==0?5.2:(uSize==1?3.9:3.3))+uSeed).z;}
-// the star. One centre, six arms, the same at every size. The lamp's own small image (upper left) always falls midway
-// between two arms, so no arm ever ends on it.
-vec2 starC(){return uHalf*vec2(.07+(h11(uSeed+71.)-.5)*.10,.47);}
-float starA(){vec2 g=uHalf*vec2(-.49+(h11(uSeed+11.)-.5)*.26,.69+(h11(uSeed+12.)-.5)*.18)-starC();return atan(g.y,g.x)-.5236;}
-// x: light here, y: share of the second emotion's arms, z: how far out (0 heart, 1 end). jit: each flame shows it a little aside.
-vec3 starLight(vec2 p,vec2 jit,float wide){
- vec2 c0=starC(),q=p-c0;float r=length(q);
- float a0=starA()-.09*r*sin(uSeed+3.);
- q+=jit*mix(.30,1.,smoothstep(.03,.30,r));
- float top=uGbox.y+uGbox.w;
- float best=0.,W=0.,two=0.,far=0.;
- for(int i=uFrom;i<6;i++){float fi=float(i),a=a0+fi*1.0472;vec2 d=vec2(cos(a),sin(a));
-  float R=mix(.82,1.02,h11(fi*3.7+uSeed))*(uSize==0?.84:(uSize==1?.92:1.));
-  if(uGlyph>.5&&d.y<-.05)R=min(R,max((c0.y-top+.01)/(-d.y),.24));          // the lower arms end above the sign
-  float al=dot(q,d),pe=q.y*d.x-q.x*d.y,t=sat(al/R);
-  float w=max(mix(.034,.011,pow(t,.7))*wide,mix(1.05,1.35,smallness())/uPx);
-  float I=(exp(-sq(pe/w))+.20*exp(-sq(pe/(w*3.4))))*pow(1.-t,mix(.45,.48,smallness()))*smoothstep(1.,.70,t)*smoothstep(-.07,.03,al);
-  float k=sq(sq(I));W+=k;two+=k*mod(fi,2.);far+=k*t;best=max(best,I);}
- return vec3(best,two/max(W,1e-6),far/max(W,1e-6));}
-// the light of one arm: the emotion's colour made luminous, never white
-vec3 armTone(vec3 b,float hot){vec3 k=toLab(b);float h=atan(k.z,k.y);
- float joy=step(.85,h)*step(h,1.55)*step(.05,length(k.yz));
- return mix(mix(tone(b,.85,1.40),tone(b,.925,1.05),hot),mix(vec3(1.02,.74,.075),vec3(1.10,.93,.30),hot),joy);}
-// glitter: thin flakes held in the gel. Place, shape and angle never change; only the flash does.
-// x,y: light of the flakes and of the few that blaze; z: their own number, for the colour
-vec3 flakes(vec2 p,vec2 nxy,float sc,float keep,float k){
- vec2 g=rot(.4+k*1.3)*p*sc+uSeed*1.7+k*19.,i=floor(g),f=fract(g)-.5-(h22(i+k*5.+3.)-.5)*.56;
- float hh=h21(i*1.7+uSeed*.9+k*11.),own=h21(i*2.9+k*7.+4.)*6.283;
- if(hh>keep)return vec3(0.);
- float px=2./uPx*sc;                                                     // one CSS pixel, in cells
- vec2 q=rot(own)*f;q.y*=1.5;
- float rad=max(.085+.105*sq(fract(hh*91.)),.42*px);
- float chip=smoothstep(rad+max(uAA*sc,.02),rad-max(uAA*sc,.02),max(abs(q.x)+.42*abs(q.y),abs(q.y)));
- vec2 ax=vec2(cos(own*3.),sin(own*3.));
- float ang=fract(hh*47.3)*6.283+dot(nxy,ax)*1.1;
- float fl=.5+.5*cos(ang+dot(uTilt,ax)*5.2);
- float blaze=pow(fl,14.),glow=pow(fl,3.);
- chip*=mix(1.,.50+.62*smoothstep(-.8,.8,q.x/rad),smoothstep(1.5,3.,rad/px));   // a flake is tilted: one side brighter
- return vec3(chip*(.42+.55*glow+1.15*blaze),chip*blaze,fract(hh*13.7));}
-// a flash so strong that it leaves the flake: a tiny four-pointed glint, on a few of them only
-float glint(vec2 p,float sc,float keep){
- vec2 g=rot(.9)*p*sc+uSeed*2.3,i=floor(g),f=fract(g)-.5-(h22(i+21.)-.5)*.44;
- float hh=h21(i*2.1+uSeed*1.3+5.);if(hh>keep)return 0.;
- float own=h21(i+33.)*6.283;vec2 ax=vec2(cos(own),sin(own));
- float on=pow(.5+.5*cos(fract(hh*61.7)*6.283+dot(uTilt,ax)*4.6),7.);
- vec2 q=abs(rot(-.9+.5236)*f)/sc;float w=max(.0052,.62/uPx),l=max(.060,3.1/uPx);
- float arm=exp(-q.x/w)*smoothstep(l,0.,q.y)+exp(-q.y/w)*smoothstep(l,0.,q.x);
- return on*(arm+1.3*exp(-dot(f,f)/sc/sc/sq(w*1.7)));}
+// the floor of a polished cut: dark opal crossed by threads of the feelings' own colours
+vec3 inlay(vec3 c,Surf s,float cut,float sh){
+ vec2 p=s.p;float big=smoothstep(56.,120.,uPx),w=uGw*1.40,u=s.g.x/w,fl=smoothstep(.80,.56,u)*cut;if(fl<.01)return c;
+ vec2 q=p+(vec2(fbm(p*4.+uSeed,3),fbm(p*4.+uSeed+7.,3))-.47)*.22+(vec2(noise(p*70.+uSeed),noise(p*70.+uSeed+4.))-.5)*.022*big;
+ vec4 g=voro(rot(.6)*q*vec2(24.,40.)+uSeed);
+ float n1=noise(q*7.5+uSeed*2.)+(g.z-.5)*.10,pick=fbm(p*2.6+uSeed*4.,3)+(g.w-.5)*.05;
+ float v1=smoothstep(mix(.62,.46,big),mix(.10,.16,big),abs(n1-.5)*2.);
+ vec3 A=toLab(PRI(0)),B=toLab(uEmo>1?PRI(1):PRI(0));
+ float ha=atan(A.z,A.y)+(uEmo>1?(g.z-.5)*.5:(pick-.47)*3.4),hb=uEmo>1?atan(B.z,B.y)+(g.z-.5)*.5:ha;
+ float ca=mix(.045,.140,sat(length(A.yz)*14.)),cb=mix(.045,.140,sat(length(B.yz)*14.));
+ float wake=.5+.5*cos(g.w*6.283+dot(uTilt,vec2(cos(g.z*6.283),sin(g.z*6.283)))*3.6),Lv=mix(.44,.74,wake)*mix(.62,1.,big)*(1.+.22*(noise(p*170.+uSeed)-.5)*big);
+ vec3 a=fromLab(vec3(Lv,ca*vec2(cos(ha),sin(ha)))),b=fromLab(vec3(Lv,cb*vec2(cos(hb),sin(hb))));
+ vec3 vein=mix(a,b,smoothstep(.44,.52,pick));
+ float lit=mix(.45,1.,sh),y=tiny();
+ if(y>0.){float st=noise(p*5.2+uSeed*2.),hp=(st-.5)*1.5,sd=smoothstep(.42,.58,noise(p*3.6+uSeed*5.));
+  float h1=atan(A.z,A.y)+(uEmo>1?hp*.4:hp),h2=uEmo>1?atan(B.z,B.y)+hp*.4:h1;
+  vec3 s1=fromLab(vec3(WHITE?.43:.47,ca*1.12*vec2(cos(h1),sin(h1)))),s2=fromLab(vec3(uEmo>1?.47:.40,cb*1.12*vec2(cos(h2),sin(h2))));
+  vein=mix(vein,mix(s1,s2,sd),y);lit=mix(lit,1.,y*.7);v1=mix(v1,1.,y);fl=mix(fl,smoothstep(1.05,.62,u)*cut,y);}
+ c=mix(c,vein*lit,fl*v1*mix(mix(.62,.92,y),.92,big));
+ vec3 R=reflect(-s.v,s.n);c+=env(R,.34)*fres(s.n.z,.045)*.45*fl*sh;
+ c+=vec3(1.,.97,.92)*pow(max(dot(s.n,normalize(keyDir()+s.v)),0.),120.)*.16*fl*sh;
+ return c;}
 vec3 light(Surf s){
- vec3 L=keyDir(),N=s.n;vec2 p=s.p,Ld=normalize(L.xy);float sm=smallness(),grey=greyness();
- vec3 c=s.albedo*mix(1.,.9,uNight);
- // the fire lies under the polish: it slides against the outline when the stone leans
- vec2 par=-N.xy*.10;   // fixed: the fire is where it grew
- vec3 m=texture(tRelief,(p+par)*uBake.xy+uBake.zw).gba;
- float id=m.x,fl=m.y,tex=m.z;
- if(uPx>360.)id=grainAt(p+par);   // a number read between two grains is neither: a stair along their seam
- float gq=uPx<70.?min(uGw,.027*(.72+.28*uGs/(1.18*.45))):uGw;
- float quiet=mix(.20,1.,smoothstep(gq*1.6,gq*3.2,s.g.x))*mix(.50,1.,smoothstep(.75,1.45,length((p-uGbox.xy)/(uGbox.zw+.14))));   // a calm field under the drawing
- float calm=1.-smoothstep(.70,1.55,length((p-uGbox.xy)/(uGbox.zw+.14)));
- c*=mix(vec3(1.),mix(vec3(.73-.06*(uPx<70.?0.:smallness())),vec3(.86,.66,.52),warmness()),calm*uGlyph);
- float h1=fract(id*7.31),h2=fract(id*13.7),h3=fract(id*3.17);
- // each patch is a grating turned its own way
- vec2 ax=vec2(cos(h1*6.283),sin(h1*6.283));
- float lean=dot(uTilt,ax)*1.2+dot(N.xy,ax)*2.0;
- float al=.16+.84*pow(sat(.5+.5*cos(h2*6.283+dot(N.xy,ax)*2.8)),uSize==0?1.6:2.6);   // the rest look: tilt never enters it
- // each patch has its own angle: the whole patch lights or dims at once, no contour can cross it
- float turnOn=cos(id*6.283+dot(uTilt,vec2(cos(id*6.283+2.),sin(id*6.283+2.)))*2.0)-cos(id*6.283);
- // each grain on its own angle, plus one breath the whole fire shares (it holds the pattern together)
- float gain=clamp(exp((uSize==1?.16:.32)*turnOn+(uSize==1?.42:.46)*dot(uTilt,vec2(.82,.57))),mix(.48,.42,warmness()),mix(2.8,2.4,warmness()));
- // hue: a neighbour of the emotion's, drifting across the stone
- float turn=(h3-.5)*1.35+.45*sin(dot(p,vec2(1.7,1.2))+uSeed)+lean*.10;
- float pick=fract(id*17.31);
- vec3 base=PRI(0);float own=turn;
- if(uEmo>1&&pick<(uSize==2?.48:.60)){base=PRI(1);own=(h3-.5)*.34+lean*.05;}
- if(uEmo>2&&pick<.18){base=PRI(2);own=(h3-.5)*.30+lean*.05;}
- own=mix(own,clamp(own*.8+.04,-.46,.48),warmness());
- vec3 col=fireOf(base,own,.68+.17*al+.05*warmness());
- float rare=step(.84,fract(id*29.3));
- float wake=0.;
- if(rare>0.){wake=.7*pow(sat(.5+.5*cos(dot(uTilt,vec2(1.9,1.4))-h2*2.6-.9)),4.);float lit_=step(.5,cos(h2*2.6+.9));col=mix(col*mix(1.,.5,lit_),fireHue(3.14+(h3-.5),.70),smoothstep(.30,.55,wake)*lit_);al=mix(al*.6,1.,lit_);}
- float I=min(fl*quiet*(uSize==0?1.6:(uSize==1?1.2:1.)),1.);
- float tx=.20+1.6*tex*tex;
- // asleep: a deep ember of its colour; awake: it blazes past the body
- c=mix(c,col*mix(vec3(.46),vec3(.66,.43,.30),warmness()),sat(I*(.70+.12*warmness())));
- c=mix(c,col*(.62+.55*al*tx),sat(I*(al*1.35+.06)));
- if(uSize==2)c*=1.-.20*I*warmness()*(1.-al)*(1.-sm);
- c+=col*I*al*al*tx*(uSize==2?.95:.62)*(1.-.10*warmness());
- c+=mix(col,vec3(1),.6)*I*smoothstep(.50,.95,al)*smoothstep(.66,.98,tex)*mix(.85,.55,warmness());
- c*=mix(1.,gain,sat(I*1.6));
- c+=col*sat(I*1.6)*max(turnOn*.35+.28*dot(uTilt,vec2(.82,.57)),0.)*mix(.62,.40,warmness())*(.45+tex);
- // grains still asleep: the whole body is made of them, so no part of the dome is a smooth skin
- {float nap=fract(id*23.7)-.5;c*=1.+nap*(.30+.10*cos(id*40.+dot(uTilt,vec2(2.4,1.8))))*(1.-sat(I*1.5))*(1.-sm)*mix(.35,1.,quiet);}
- // pinfire: a dust of points between the patches, in the large stone only
- if(uPx>90.){vec2 g=(p+par*2.)*34.;vec2 i=floor(g),f=fract(g)-.5-(h22(i+uSeed)-.5)*.6;float hh=h21(i+uSeed*3.);
-  float on=step(uSize==2?.91:.945,hh)*mix(pow(sat(.5+.5*cos(hh*90.)),4.),pow(sat(.5+.5*cos(hh*90.+dot(uTilt,vec2(3.1,2.4)))),4.),.35);
-  c+=fireHue((h21(i)-.5)*1.8,.86)*on*smoothstep(.24,.05,length(f))*.6*quiet;}
- vec3 m2=texture(tRelief,(p*.86-par*2.2+vec2(.13,-.09))*uBake.xy+uBake.zw).gba;
- if(uPx>360.&&uSize==2)m2.x=grainAt(p*.86-par*2.2+vec2(.13,-.09));
- if(uSize==2){float a2=pow(sat(.5+.5*cos(m2.x*47.-dot(N.xy,ax)*2.-h2*2.)),2.);c+=fireHue((fract(m2.x*5.1)-.5)*1.3,.55)*m2.y*(1.-I)*a2*.16*quiet;}
- // the light that entered pools on the far wall, in the body's hue
- c+=tone(PRI(0),.55,1.9)*farWall(s)*.22*(1.-.5*I);
- // the star: light held in the silk of each flame, broken at the seams between them
- {vec3 S=starLight(p,(vec2(h2,h3)-.5)*.055,mix(.82,1.22,fract(id*53.7)));
-  float sm_=smallness();
-  float seam=mix(mix(.62,.70,sm_),1.,smoothstep(.0,.55,fl));
-  float silk=mix(.72+.56*smoothstep(.20,.86,tex),1.,sm_*.55);
-  float ray=S.x*mix(.86,1.18,fract(id*41.3))*seam*silk;
-  ray*=smoothstep(.02,.20,s.d);                                          // every arm dies inside the stone
-  ray*=1.-uGlyph*(1.-smoothstep(-.05,.07,p.y-uGbox.y-uGbox.w))*smoothstep(uGbox.z+.22,uGbox.z,abs(p.x-uGbox.x));
-  float L=sat(ray*1.25),hot=sat(L*1.7-.45)*(1.-.45*S.z);
-  float fib=noise(vec2(dot(p,vec2(cos(id*6.283),sin(id*6.283)))*120.,dot(p,vec2(-sin(id*6.283),cos(id*6.283)))*10.)+uSeed);
-  float two=uEmo>1?S.y:0.;
-  vec3 rc=mix(armTone(PRI(0),hot),armTone(PRI(1),hot),two);
-  // the arm breathes in brightness only: its shape never changes with the tilt
-  float ph=two*3.1416+id*2.;
-  float br=1.+.11*(cos(ph+dot(uTilt,vec2(2.0,1.5)))-cos(ph));
-  rc=mix(rc,vec3(1.10,1.06,.96),max(sq(hot)*.30,.55*sm_));
-  c*=1.-.22*sm_*(1.-L)*smoothstep(.62,.05,length(p-starC()));   // a dimmer sky round a small star
-  c=mix(c,rc*(.80+.34*tex)*br,L*mix(.62,.94,sm_));
-  c+=rc*L*(.12+.62*fib*(1.-.6*sm_))*(.5+.6*tex)*br;
-  float ht=exp(-dot(p-starC(),p-starC())/sq(max(.052,2.0/uPx)));c+=mix(rc,vec3(1.,.97,.90),.4)*ht*(.16+.34*fib);}
- // the glitter, thickest where the fire is and along the arms, never on the sign
- {float free_=smoothstep(uGw*1.5,uGw*2.8,s.g.x)*smoothstep(.015,.07,s.d);
-  float sm_=smallness();
-  float drift=smoothstep(.36,.62,noise(p*2.6+uSeed*3.));                 // it settled in drifts
-  float keep=mix(.10,.34,drift)*mix(.55,1.,sat(fl*1.3))*mix(1.,.50,calm*uGlyph);
-  vec3 a=flakes(p,N.xy,13.,keep*.9,0.);
-  vec3 b=uPx>70.?flakes(p,N.xy,25.,keep*1.1,1.):vec3(0.);
-  vec3 d=uPx>150.?flakes(p,N.xy,47.,keep*.85,2.)*.70:vec3(0.);
-  vec3 ca=mix(fireOf(PRI(0),(a.z-.5)*1.5,.88),vec3(1.10,1.07,1.),sat(.06+a.y));
-  vec3 cb=mix(fireOf(uEmo>1?PRI(1):PRI(0),(b.z-.5)*1.3,.88),vec3(1.10,1.07,1.),sat(.10+b.y));
-  vec3 cd=mix(fireOf(PRI(0),(d.z-.5)*1.7,.86),vec3(1.),sat(.12+d.y));
-  c+=(ca*a.x+cb*b.x+cd*d.x)*free_*mix(1.25,.80,sm_);
-  c+=vec3(1.10,1.06,.98)*glint(p,mix(4.6,3.4,sm_),mix(.34,.40,sm_))*free_*mix(1.,.12,smoothstep(.25,.8,calm)*uGlyph);}
- gildCut(c,s);
- skin(c,s);
- vec3 R=reflect(-s.v,N),Rl=R*tiltM();
- float F=fres(N.z,.05);
- c+=vec3(.60,.68,.80)*F*smoothstep(-.4,.9,Rl.y)*.50*mix(1.,.5,uNight);
- c+=paper()*F*smoothstep(-.2,-.9,Rl.y)*.30;
- c+=tone(SEC(0),.78,1.4)*smoothstep(.040,.004,s.d)*smoothstep(.2,.95,dot(normalize(N.xy+1e-4),vec2(.62,-.785)))*.35*smoothstep(.55,.78,noise(p*13.+uSeed));
- girdle(c,s);
+ Pbr q=pbrDefaults();q.envGain=.55;q.f0=.032;float in_=sat(s.m.x),cut=sat(s.m.z);
+ vec3 L=keyDir();float sh=reliefShadow(s.p,s.h,L,.10,2.2);
+ vec3 c=pbr(s,q)*mix(1.,.93,sq(1.-s.dome));
+ c*=1.+cut*clamp(dot(s.n.xy,normalize(L.xy))*.95,-.60,.42);
+ c*=mix(1.,.62+.38*sh,cut);
+ if(in_>.001){vec3 o=opal(s,s.m.y,sh);vec3 R=reflect(-s.v,s.n);
+  o+=env(R,WHITE?.30:.14)*fres(s.n.z,.05)*.75*mix(.3,1.,sh);
+  o+=vec3(1.,.96,.90)*pow(max(dot(s.n,normalize(L+s.v)),0.),160.)*.55*sh;
+  o*=mix(.72,1.,smoothstep(0.,.14,s.d));o*=mix(1.,.86,uNight);
+  c=mix(c,o,in_);}
+ c=inlay(c,s,cut,sh);
+ // the far lip of the cut takes the lamp
+ float w=uGw*1.40,u=s.g.x/w,far=smoothstep(.0,.6,-wallFace(s.p,s.g.x,normalize(L.xy)));
+ if(uGlyph>.5)c+=vec3(1.,.97,.92)*far*smoothstep(.96,1.04,u)*(1.-smoothstep(1.06,1.24,u))*mix(.10,.20,smoothstep(.35,.65,noise(s.p*31.+uSeed)));
  return c;}
 void main(){vec2 p=vP;float d=edgeOf(p,inside(p));float cov=smoothstep(-uAA,uAA,d);vec4 g=ground(p,d);vec3 c=enc(tonemap(g.a>0.?g.rgb/max(g.a,1e-4):vec3(0)))*g.a;vec4 under=vec4(c,g.a);
  vec4 col=under;if(cov>0.){Surf s=surf(p);vec3 L=light(s);vec3 e=enc(tonemap(L));col=vec4(e*cov+under.rgb*(1.-cov),cov+under.a*(1.-cov));}

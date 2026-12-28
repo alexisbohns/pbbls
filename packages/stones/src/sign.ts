@@ -675,23 +675,68 @@ export function namedSign(name: GlyphName): Sign {
   return sign
 }
 
+/** How far the tool's square entry and its long way out run into a stroke, in sign units. */
+const ENTRY = 26
+const EXIT = 70
+/** A segment is cut again at this length, so that the width follows the stroke smoothly. */
+const STEP = 9
+
+/** Sine of half a turn times `t`, `t` in 0..1, within 0.002 (Bhaskara): no engine's own sine. */
+const halfSine = (t: number) => (16 * t * (1 - t)) / (5 - 4 * t * (1 - t))
+
 /**
- * The drawing as the distance shader reads it: four numbers per segment (from,
- * to, in half drawings, y up) and how far along the drawing each one lies.
+ * The drawing as the distance shader reads it. `segments` holds four numbers for
+ * each: from, to, in half drawings, y up. `pens` holds four more: how far along
+ * the drawing its two ends lie, then how wide the tool cuts at each.
+ *
+ * Every sign is cut by one tool: it goes in square and wide, and comes out in a
+ * long point. The first width of a stroke is negative, which tells the shader to
+ * cut that end square. A closed stroke has no end: it only swells a little.
  */
-export function signSegments({ strokes, mx, my, half }: Sign): { segments: number[]; along: number[] } {
+export function signSegments({ strokes, mx, my, half, density }: Sign): { segments: number[]; pens: number[] } {
   const total = strokes.reduce((sum, stroke) => sum + lengthOf(stroke), 0) || 1
+  // A drawing near the shader's limit is cut in longer steps: none of its strokes may be left out.
+  const partsAt = (step: number) => (long: number) => Math.max(1, Math.ceil(long / step))
+  let step = STEP
+  const count = () =>
+    strokes.reduce((sum, stroke) => sum + stroke.slice(1).reduce((n, point, i) => n + partsAt(step)(distance(stroke[i], point)), 0), 0)
+  while (count() > MAX_SEGMENTS && step < SIGN_SIDE * 2) step *= 1.5
+
   const segments: number[] = []
-  const along: number[] = []
+  const pens: number[] = []
   let drawn = 0
   for (const stroke of strokes) {
+    const long = lengthOf(stroke)
+    const closed = stroke.length > 2 && distance(stroke[0], stroke[stroke.length - 1]) < 4
+    const entry = Math.min(ENTRY, long * 0.5)
+    const exit = Math.min(EXIT, long * 0.6)
+    const widthAt = (s: number) => {
+      // A touch of the pen: a dent as wide as the groove.
+      if (!long) return 1
+      if (closed) {
+        const swell = halfSine(Math.min(1, s / long))
+        return 1.15 - 0.4 * swell * swell
+      }
+      const near = Math.max(0, 1 - s / entry)
+      const far = Math.max(0, 1 - (long - s) / exit)
+      return (0.98 - 0.12 * density + (0.85 - 0.5 * density) * near * near) * (1 - 0.66 * far * far)
+    }
+    let s = 0
     for (let i = 1; i < stroke.length; i++) {
       const [a, b] = [stroke[i - 1], stroke[i]]
-      segments.push((a[0] - mx) / half, -(a[1] - my) / half, (b[0] - mx) / half, -(b[1] - my) / half)
-      const next = drawn + distance(a, b)
-      along.push(drawn / total, next / total)
-      drawn = next
+      const side = distance(a, b)
+      const parts = partsAt(step)(side)
+      const at = (t: number) => [(a[0] + (b[0] - a[0]) * t - mx) / half, -(a[1] + (b[1] - a[1]) * t - my) / half]
+      for (let k = 0; k < parts; k++) {
+        const from = s + (side * k) / parts
+        const to = s + (side * (k + 1)) / parts
+        const first = i === 1 && k === 0 && !closed && long > 0
+        segments.push(...at(k / parts), ...at((k + 1) / parts))
+        pens.push((drawn + from) / total, (drawn + to) / total, (first ? -1 : 1) * widthAt(from), widthAt(to))
+      }
+      s += side
     }
+    drawn += long
   }
-  return { segments, along }
+  return { segments, pens }
 }
