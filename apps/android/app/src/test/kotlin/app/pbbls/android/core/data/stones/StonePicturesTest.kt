@@ -365,6 +365,30 @@ class StonePicturesTest(
         }
 
     @Test
+    fun `a picture that stands in is not let go`() =
+        world { w ->
+            w.studio.drawsAtOnce = { bitmap(megabytes = 5) }
+            val small = w.ask(job("a", displayed = 56))
+            runCurrent()
+            small.cancel()
+            // The large one waits: nothing is drawn, and the rest comes from the device.
+            w.pictures.setPaused(true)
+            val large = w.ask(job("a", displayed = 240))
+            for (id in listOf("b", "c", "d", "e")) {
+                w.store.files[job(id).key] = bitmap(megabytes = 5)
+                w.ask(job(id))
+            }
+            runCurrent()
+            assertTrue(w.pictures.isReady(job("a", displayed = 56)))
+            w.pictures.trimMemory()
+            assertTrue(w.pictures.isReady(job("a", displayed = 56)))
+
+            large.cancel()
+            runCurrent()
+            assertSame(StonePicture.Waiting, w.pictures.peek(job("a", displayed = 56)))
+        }
+
+    @Test
     fun `what is shown stays, even over the limit`() =
         world { w ->
             w.studio.drawsAtOnce = { bitmap(megabytes = 12) }
@@ -473,51 +497,100 @@ class StonePicturesTest(
             assertEquals(emptyList<String>(), w.studio.asked)
         }
 
+    /** Loses the studio under each stone drawn, so many times. */
+    private fun TestScope.lose(
+        world: World,
+        times: Int,
+    ) = repeat(times) {
+        world.studio.fail(lost())
+        runCurrent()
+    }
+
     @Test
-    fun `three losses in a row give up, and coming back to the app tries again`() =
+    fun `three stones that lose the studio in a row give up, and coming back to the app tries again`() =
         world { w ->
-            w.ask(job("a"))
-            w.ask(job("b")) { 1f }
-            repeat(3) {
-                runCurrent()
-                assertSame(StonePicture.Waiting, w.pictures.peek(job("a")))
-                w.studio.fail(lost())
-            }
+            listOf("a", "b", "c", "d").forEachIndexed { i, id -> w.ask(job(id)) { i.toFloat() } }
             runCurrent()
-            assertEquals(3, w.studio.opened)
-            assertEquals(3, w.studio.closed)
-            assertSame(StonePicture.Failed, w.pictures.peek(job("a")))
-            assertSame(StonePicture.Failed, w.pictures.peek(job("b")))
-            w.ask(job("c")) { 2f }
+            lose(w, times = 4)
+            assertEquals(listOf("a", "a", "b", "b", "c"), w.studio.asked)
+            assertSame(StonePicture.Waiting, w.pictures.peek(job("c")))
+            assertSame(StonePicture.Waiting, w.pictures.peek(job("d")))
+            lose(w, times = 1)
+            assertEquals(5, w.studio.closed)
+            w.ask(job("e")) { 4f }
             advanceUntilIdle()
-            assertSame(StonePicture.Failed, w.pictures.peek(job("c")))
-            assertEquals(3, w.studio.opened)
+            assertTrue(listOf("a", "b", "c", "d", "e").all { w.pictures.peek(job(it)) === StonePicture.Failed })
+            assertEquals(5, w.studio.opened)
 
             w.pictures.setPaused(true)
             w.pictures.setPaused(false)
             assertSame(StonePicture.Waiting, w.pictures.peek(job("a")))
             w.studio.drawsAtOnce = ::bitmap
             runCurrent()
-            assertTrue(listOf("a", "b", "c").all { w.pictures.isReady(job(it)) })
+            assertTrue(listOf("a", "b", "c", "d", "e").all { w.pictures.isReady(job(it)) })
+        }
+
+    @Test
+    fun `a stone that loses the studio each time does not stop the others`() =
+        world { w ->
+            w.ask(job("a"))
+            w.ask(job("b")) { 1f }
+            w.ask(job("c")) { 2f }
+            runCurrent()
+            lose(w, times = 1)
+            assertSame(StonePicture.Waiting, w.pictures.peek(job("a")))
+            lose(w, times = 1)
+            assertSame(StonePicture.Failed, w.pictures.peek(job("a")))
+            w.studio.drawsAtOnce = ::bitmap
+            w.studio.answer()
+            runCurrent()
+            assertTrue(w.pictures.isReady(job("b")) && w.pictures.isReady(job("c")))
+            assertEquals(listOf("a", "a", "b", "c"), w.studio.asked)
+
+            w.pictures.setPaused(true)
+            w.pictures.setPaused(false)
+            runCurrent()
+            assertTrue("tried again", w.pictures.isReady(job("a")))
+        }
+
+    @Test
+    fun `a stone failed for its losses and let go is tried again once the app is back`() =
+        world { w ->
+            val a = w.ask(job("a"))
+            runCurrent()
+            lose(w, times = 2)
+            a.cancel()
+            runCurrent()
+            assertSame(StonePicture.Failed, w.pictures.peek(job("a")))
+            w.pictures.setPaused(true)
+            w.pictures.setPaused(false)
+            assertSame(StonePicture.Waiting, w.pictures.peek(job("a")))
+            w.studio.drawsAtOnce = ::bitmap
+            w.ask(job("a"))
+            runCurrent()
+            assertTrue(w.pictures.isReady(job("a")))
+        }
+
+    @Test
+    fun `a matter that loses the studio each time is left there`() =
+        world { w ->
+            w.pictures.prepare(linkedSetOf(StoneMaterial.ONYX, StoneMaterial.MALACHITE))
+            runCurrent()
+            lose(w, times = 2)
+            assertEquals(listOf("prepare onyx", "prepare onyx", "prepare malachite"), w.studio.asked)
         }
 
     @Test
     fun `a stone drawn in between starts the count of losses again`() =
         world { w ->
-            w.ask(job("a"))
-            w.ask(job("b")) { 1f }
+            listOf("a", "b", "c", "d", "e").forEachIndexed { i, id -> w.ask(job(id)) { i.toFloat() } }
             runCurrent()
-            repeat(2) {
-                w.studio.fail(lost())
-                runCurrent()
-            }
+            lose(w, times = 4)
             w.studio.answer()
             runCurrent()
-            repeat(2) {
-                w.studio.fail(lost())
-                runCurrent()
-            }
-            assertSame(StonePicture.Waiting, w.pictures.peek(job("b")))
+            lose(w, times = 2)
+            assertEquals(listOf("a", "a", "b", "b", "c", "d", "d", "e"), w.studio.asked)
+            assertSame(StonePicture.Waiting, w.pictures.peek(job("e")))
         }
 
     @Test
@@ -603,6 +676,36 @@ class StonePicturesTest(
             w.studio.answer()
             runCurrent()
             assertTrue(w.pictures.isReady(job("a")))
+        }
+
+    @Test
+    fun `a lack of memory while reading or writing only means drawing`() =
+        world { w ->
+            w.store.failure = OutOfMemoryError()
+            w.ask(job("a"))
+            runCurrent()
+            w.studio.answer()
+            runCurrent()
+            assertTrue(w.pictures.isReady(job("a")))
+        }
+
+    @Test
+    fun `signing out during a draw of a stone still shown, it is drawn again and never written`() =
+        world { w ->
+            val seen = mutableListOf<StonePicture>()
+            w.ask(job("a"), seen)
+            runCurrent()
+            w.pictures.forget()
+            w.store.clearAll()
+            w.studio.answer(bitmap())
+            runCurrent()
+            assertTrue("the late one is dropped", seen.all { it === StonePicture.Waiting })
+            assertEquals(listOf("a", "a"), w.studio.asked)
+            val anew = bitmap()
+            w.studio.answer(anew)
+            advanceUntilIdle()
+            assertSame(anew, (seen.last() as StonePicture.Ready).image.asAndroidBitmap())
+            assertEquals(emptySet<String>(), w.store.files.keys)
         }
 
     @Test
@@ -745,6 +848,41 @@ class StonePicturesTest(
         }
 
     @Test
+    fun `warm returns on a failure though another size stands in`() =
+        world { w ->
+            w.studio.drawsAtOnce = ::bitmap
+            w.ask(job("a", displayed = 56))
+            runCurrent()
+            w.studio.drawsAtOnce = null
+            val large = job("a", displayed = 240)
+            val during = w.main.launch { w.pictures.warm(large, patienceMs = 5000) }
+            runCurrent()
+            w.studio.fail(IllegalStateException("shader"))
+            runCurrent()
+            val after = w.main.launch { w.pictures.warm(large, patienceMs = 5000) }
+            runCurrent()
+            assertTrue(during.isCompleted)
+            assertTrue(after.isCompleted)
+            assertEquals(0, currentTime)
+        }
+
+    @Test
+    fun `warm returns when drawing is given up though another size stands in`() =
+        world { w ->
+            w.store.files[job("a", displayed = 56).key] = bitmap()
+            w.ask(job("a", displayed = 56))
+            runCurrent()
+            w.studio.refusals += StoneGlException("no ES 3", lost = false)
+            val during = w.main.launch { w.pictures.warm(job("a", displayed = 240), patienceMs = 5000) }
+            runCurrent()
+            val after = w.main.launch { w.pictures.warm(job("a", displayed = 240), patienceMs = 5000) }
+            runCurrent()
+            assertTrue(during.isCompleted)
+            assertTrue(after.isCompleted)
+            assertEquals(0, currentTime)
+        }
+
+    @Test
     fun `warm returns on a failure, and when patience is over`() =
         world { w ->
             val failed = w.main.launch { w.pictures.warm(job("a"), patienceMs = 5000) }
@@ -786,6 +924,44 @@ class StonePicturesTest(
             runCurrent()
             assertTrue(warm.isCompleted)
             assertEquals(0, currentTime)
+        }
+
+    @Test
+    fun `who waited for a warm picture finds nothing of it after a sign-out`() =
+        world { w ->
+            w.store.writeGate = CompletableDeferred()
+            var found: StonePicture? = null
+            w.main.launch {
+                w.pictures.warm(job("a"), patienceMs = 60_000)
+                found = w.pictures.peek(job("a"))
+            }
+            runCurrent()
+            w.studio.answer()
+            runCurrent()
+            assertTrue(w.pictures.isReady(job("a")))
+            // From the main thread, as the app does: who waits is resumed on the spot.
+            w.main.launch { w.pictures.forget() }
+            runCurrent()
+            assertSame(StonePicture.Waiting, found)
+            assertEquals(0, currentTime)
+        }
+
+    @Test
+    fun `who waited for another size finds nothing of it after a sign-out`() =
+        world { w ->
+            w.studio.drawsAtOnce = ::bitmap
+            w.ask(job("a", displayed = 56))
+            runCurrent()
+            w.studio.drawsAtOnce = null
+            var found: StonePicture? = null
+            w.main.launch {
+                w.pictures.warm(job("a", displayed = 240), patienceMs = 60_000)
+                found = w.pictures.peek(job("a", displayed = 240))
+            }
+            runCurrent()
+            w.main.launch { w.pictures.forget() }
+            runCurrent()
+            assertSame(StonePicture.Waiting, found)
         }
 
     @Test

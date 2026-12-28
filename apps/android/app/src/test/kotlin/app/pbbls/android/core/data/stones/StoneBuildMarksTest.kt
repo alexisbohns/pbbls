@@ -4,6 +4,7 @@ import android.app.Application
 import app.pbbls.android.core.common.stones.StoneMaterial
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -24,21 +25,50 @@ class StoneBuildMarksTest {
 
     private val root by lazy { File(folder.root, "stone-builds") }
 
-    /** Each one is a new process. */
-    private fun marks(driver: String = "engine-driver") = StoneBuildMarks(root, driver)
+    /** What the system knows of the processes that ended: whether each crashed in native code. */
+    private val ends = mutableMapOf<Int, Boolean>()
+
+    /** What was asked of the system: a process, and when it was alive. */
+    private val asked = mutableListOf<Pair<Int, Long>>()
+    private var lastPid = 100
+
+    /** Each one is a new process. The clock reads ten times its number. */
+    private fun marks(driver: String = "engine-driver"): StoneBuildMarks {
+        val pid = ++lastPid
+        return StoneBuildMarks(
+            root,
+            driver,
+            { ended, at ->
+                asked += ended to at
+                ends[ended]
+            },
+            pid,
+            { pid * 10L },
+        )
+    }
 
     private fun files() = root.walk().filter { it.isFile }.toList()
 
-    /** A process killed while the driver builds: nothing after that instant runs, so the files are put back as they were. */
-    private fun killedWhileBuilding(
+    /**
+     * A process that ends while the driver builds: nothing after that instant runs, so the files are put back as they
+     * were. [crashed] is what the system says of it later, null for nothing.
+     */
+    private fun endedWhileBuilding(
         material: StoneMaterial,
+        crashed: Boolean?,
         driver: String = "engine-driver",
     ) {
         var left = emptyMap<File, ByteArray>()
         marks(driver).building(material, drawn = true) { left = files().associateWith { it.readBytes() } }
         assertTrue("the mark is on disk while the driver builds", left.isNotEmpty())
         left.forEach { (file, bytes) -> file.apply { parentFile!!.mkdirs() }.writeBytes(bytes) }
+        crashed?.let { ends[lastPid] = it }
     }
+
+    private fun crashedWhileBuilding(
+        material: StoneMaterial,
+        driver: String = "engine-driver",
+    ) = endedWhileBuilding(material, crashed = true, driver)
 
     private fun StoneBuildMarks.tries(material: StoneMaterial): Boolean = building(material, drawn = true) { true } ?: false
 
@@ -50,9 +80,9 @@ class StoneBuildMarksTest {
     }
 
     @Test
-    fun `one unfinished build is tried again, two are not`() {
-        killedWhileBuilding(StoneMaterial.ONYX)
-        killedWhileBuilding(StoneMaterial.ONYX)
+    fun `one crash is tried again, two are not`() {
+        crashedWhileBuilding(StoneMaterial.ONYX)
+        crashedWhileBuilding(StoneMaterial.ONYX)
 
         assertNull(marks().building(StoneMaterial.ONYX, drawn = true) { error("the driver must not be called") })
         assertTrue("the others are not concerned", marks().tries(StoneMaterial.MALACHITE))
@@ -61,16 +91,71 @@ class StoneBuildMarksTest {
     }
 
     @Test
-    fun `a build that ends clears the one that did not`() {
-        killedWhileBuilding(StoneMaterial.ONYX)
-        assertTrue(marks().tries(StoneMaterial.ONYX))
-        killedWhileBuilding(StoneMaterial.ONYX)
+    fun `a process ended for any other reason counts for nothing`() {
+        repeat(5) { endedWhileBuilding(StoneMaterial.ONYX, crashed = false) }
 
         assertTrue(marks().tries(StoneMaterial.ONYX))
     }
 
     @Test
-    fun `a build that throws or is cancelled is not an unfinished one`() {
+    fun `an ordinary end between two crashes does not hide them`() {
+        crashedWhileBuilding(StoneMaterial.ONYX)
+        endedWhileBuilding(StoneMaterial.ONYX, crashed = false)
+        assertEquals(1, files().size)
+        crashedWhileBuilding(StoneMaterial.ONYX)
+
+        assertFalse(marks().tries(StoneMaterial.ONYX))
+    }
+
+    @Test
+    fun `an end the system knows nothing of counts as a crash`() {
+        repeat(2) { endedWhileBuilding(StoneMaterial.ONYX, crashed = null) }
+
+        assertFalse(marks().tries(StoneMaterial.ONYX))
+    }
+
+    @Test
+    fun `the system is asked only of a mark left over, once, with its process and time`() {
+        marks().building(StoneMaterial.ONYX, drawn = true) { }
+        marks().building(StoneMaterial.ONYX, drawn = true) { }
+        assertEquals(emptyList<Pair<Int, Long>>(), asked)
+
+        crashedWhileBuilding(StoneMaterial.ONYX)
+        val first = lastPid
+        crashedWhileBuilding(StoneMaterial.ONYX)
+        val second = lastPid
+        // The system forgets, the count does not.
+        repeat(3) { assertFalse(marks().tries(StoneMaterial.ONYX)) }
+
+        assertEquals(listOf(first to first * 10L, second to second * 10L), asked)
+    }
+
+    @Test
+    fun `a mark that cannot be removed is emptied, and an empty one is none`() {
+        repeat(3) {
+            val marks = marks()
+            try {
+                assertTrue(marks.building(StoneMaterial.ONYX, drawn = true) { files().single().parentFile!!.setWritable(false) }!!)
+            } finally {
+                root.listFiles()!!.forEach { it.setWritable(true) }
+            }
+            assertEquals(0L, files().single().length())
+        }
+        assertEquals(emptyList<Pair<Int, Long>>(), asked)
+        assertTrue(marks().tries(StoneMaterial.ONYX))
+    }
+
+    @Test
+    fun `a build that ends clears the one that did not`() {
+        crashedWhileBuilding(StoneMaterial.ONYX)
+        assertTrue(marks().tries(StoneMaterial.ONYX))
+        crashedWhileBuilding(StoneMaterial.ONYX)
+
+        assertTrue(marks().tries(StoneMaterial.ONYX))
+    }
+
+    @Test
+    fun `a build that throws or is cancelled is not a crash`() {
         for (end in listOf(StoneGlException("refused", lost = false), CancellationException("left"), OutOfMemoryError())) {
             repeat(3) {
                 val thrown = runCatching { marks().building(StoneMaterial.ONYX, drawn = true) { throw end } }.exceptionOrNull()
@@ -82,8 +167,8 @@ class StoneBuildMarksTest {
 
     @Test
     fun `another driver starts from nothing, and the old marks go`() {
-        killedWhileBuilding(StoneMaterial.ONYX)
-        killedWhileBuilding(StoneMaterial.ONYX)
+        crashedWhileBuilding(StoneMaterial.ONYX)
+        crashedWhileBuilding(StoneMaterial.ONYX)
 
         assertTrue(marks("engine-other").tries(StoneMaterial.ONYX))
 
@@ -105,8 +190,8 @@ class StoneBuildMarksTest {
 
     @Test
     fun `a matter given up is said once`() {
-        killedWhileBuilding(StoneMaterial.ONYX)
-        killedWhileBuilding(StoneMaterial.ONYX)
+        crashedWhileBuilding(StoneMaterial.ONYX)
+        crashedWhileBuilding(StoneMaterial.ONYX)
         ShadowLog.clear()
 
         val marks = marks()

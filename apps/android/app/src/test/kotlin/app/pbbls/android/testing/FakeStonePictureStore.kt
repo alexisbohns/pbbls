@@ -18,7 +18,7 @@ class FakeStonePictureStore(
     var writeGate: CompletableDeferred<Unit>? = null
 
     /** Thrown by every read and write. */
-    var failure: Exception? = null
+    var failure: Throwable? = null
 
     var clearAllCount = 0
         private set

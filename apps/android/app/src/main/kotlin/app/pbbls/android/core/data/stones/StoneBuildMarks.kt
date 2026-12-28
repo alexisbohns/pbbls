@@ -1,6 +1,9 @@
 package app.pbbls.android.core.data.stones
 
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.content.Context
+import android.os.Process
 import android.util.Log
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.common.stones.StoneMaterial
@@ -10,23 +13,59 @@ import java.io.FileOutputStream
 private const val TAG = "stones"
 private const val DIRECTORY = "stone-builds"
 
-/** Unfinished builds in a row after which a matter is given up. */
-private const val MAX_UNFINISHED = 2
+/** Crashes in a row, while a matter was built, after which it is given up. */
+private const val MAX_CRASHES = 2
+
+/** How an earlier process of this app ended. */
+internal fun interface ProcessEnds {
+    /** Whether [pid], alive at [aliveAt], crashed in native code. Null when the system does not know. */
+    fun wasNativeCrash(
+        pid: Int,
+        aliveAt: Long,
+    ): Boolean?
+}
+
+/** What Android remembers of them: the last few, for a while. It is a call to the system: keep it off the main thread. */
+internal class SystemProcessEnds(
+    private val context: Context,
+) : ProcessEnds {
+    override fun wasNativeCrash(
+        pid: Int,
+        aliveAt: Long,
+    ): Boolean? =
+        runCatchingCancellable {
+            context
+                .getSystemService(ActivityManager::class.java)
+                .getHistoricalProcessExitReasons(context.packageName, pid, 0)
+                // A number is used again: this process is the first of that number to end after it was seen alive.
+                .filter { it.timestamp >= aliveAt }
+                .minByOrNull { it.timestamp }
+                ?.let {
+                    Log.w(TAG, "process $pid ended while it built a stone's programs, reason ${it.reason}")
+                    it.reason == ApplicationExitInfo.REASON_CRASH_NATIVE
+                }
+        }.onFailure { Log.w(TAG, "the end of process $pid cannot be read", it) }
+            .getOrNull()
+}
 
 /**
  * A driver that crashes while it builds a matter's programs takes the app with it, at every launch. So a mark is on disk
- * while a matter is built, and only a killed process leaves one: after two in a row the matter is not tried again, until
- * the engine or the driver changes.
+ * while a matter is built, and is left there only when the process ends. The next build asks the system why: after two
+ * crashes in native code in a row the matter is not tried again, until the engine or the driver changes. A process ended
+ * for another reason counts for nothing; one the system knows nothing of counts as a crash.
  *
- * One file per matter, one byte per unfinished build. One instance per process, on one thread. [driver] names the engine
- * and the driver.
+ * One file per matter: the crashes counted so far, then, while it is built, the process and the time. One instance per
+ * process, on one thread. [driver] names the engine and the driver.
  */
 internal class StoneBuildMarks(
     private val root: File,
     private val driver: String,
+    private val processEnds: ProcessEnds,
+    private val pid: Int = Process.myPid(),
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
     constructor(context: Context, renderer: String, version: String) :
-        this(File(context.noBackupFilesDir, DIRECTORY), driverFolderName(renderer, version))
+        this(File(context.noBackupFilesDir, DIRECTORY), driverFolderName(renderer, version), SystemProcessEnds(context))
 
     private val folder = File(root, driver)
 
@@ -53,36 +92,51 @@ internal class StoneBuildMarks(
         build: () -> T,
     ): T? {
         if (material in this.drawn) return build()
-        if (isGivenUp(material)) return null
+        if (material in givenUp) return null
         val mark = File(folder, material.id)
-        add(mark)
+        val crashes = crashes(mark)
+        if (crashes >= MAX_CRASHES) {
+            Log.e(TAG, "building ${material.id} crashed $crashes times in a row, it is not drawn on this driver any more")
+            givenUp += material
+            // The system forgets how a process ended: what it said is kept.
+            write(mark, "$crashes")
+            return null
+        }
+        write(mark, "$crashes $pid ${now()}")
         val result =
             try {
                 build()
             } finally {
-                if (mark.exists()) mark.removeLogged()
+                // An empty one counts for nothing.
+                if (mark.exists() && !mark.removeLogged()) write(mark, "")
             }
         if (drawn) this.drawn += material
         return result
     }
 
-    private fun isGivenUp(material: StoneMaterial): Boolean {
-        if (material in givenUp) return true
-        val unfinished = File(folder, material.id).length()
-        if (unfinished < MAX_UNFINISHED) return false
-        givenUp += material
-        Log.e(TAG, "building ${material.id} ended the app $unfinished times in a row, it is not drawn on this driver any more")
-        return true
+    /** The crashes in a row so far, the one that may have left this mark included. */
+    private fun crashes(mark: File): Int {
+        val fields =
+            runCatchingCancellable { if (mark.exists()) mark.readText().split(' ') else emptyList() }
+                .onFailure { Log.w(TAG, "the mark of ${mark.name} cannot be read", it) }
+                .getOrDefault(emptyList())
+        val counted = fields.getOrNull(0)?.toIntOrNull() ?: return 0
+        val left = fields.getOrNull(1)?.toIntOrNull() ?: return counted
+        val at = fields.getOrNull(2)?.toLongOrNull() ?: return counted
+        return if (processEnds.wasNativeCrash(left, at) == false) counted else counted + 1
     }
 
     /** On the disk itself before it returns: a driver can take the whole phone down. */
-    private fun add(mark: File) {
+    private fun write(
+        mark: File,
+        text: String,
+    ) {
         runCatchingCancellable {
             folder.mkdirs()
-            FileOutputStream(mark, true).use {
-                it.write(1)
+            FileOutputStream(mark).use {
+                it.write(text.toByteArray())
                 it.fd.sync()
             }
-        }.onFailure { Log.w(TAG, "the build of ${mark.name} could not be marked", it) }
+        }.onFailure { Log.w(TAG, "the mark of ${mark.name} could not be written", it) }
     }
 }

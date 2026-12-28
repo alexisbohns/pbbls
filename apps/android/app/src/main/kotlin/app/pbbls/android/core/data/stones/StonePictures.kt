@@ -34,8 +34,11 @@ private const val MAX_BYTES = 20L * 1024 * 1024
 /** Rest before the studio is closed. */
 private const val REST_MS = 20_000L
 
-/** Studios lost in a row before drawing is given up. */
-private const val MAX_LOSSES = 3
+/** Stones that lost the studio in a row before drawing is given up. */
+private const val MAX_LOST_STONES = 3
+
+/** Studios one stone, or one matter, may lose before it is left there and the others go on. */
+private const val MAX_LOSSES_EACH = 2
 
 /** Wait before a studio that did not open is asked for again: this, then twice as long each time. */
 private const val FIRST_WAIT_MS = 3_000L
@@ -133,9 +136,15 @@ class StonePictures
             /** The same picture, for the other sizes. */
             var standIn: StonePicture.Ready? = null
                 private set
-            var writing: Job? = null
+            var isWriting = false
+
+            /** Studios lost under it. */
+            var losses = 0
 
             val shown = MutableStateFlow(pictureOf(job, this))
+
+            /** Nothing more is to come of it. What is shown does not say so: another size may stand in for a failure. */
+            val isDone = MutableStateFlow(isDone(this))
 
             fun set(picture: Bitmap?) {
                 val image = picture?.asImageBitmap()
@@ -160,7 +169,12 @@ class StonePictures
 
         /** Too many studios were lost. Until the app comes back. */
         private var hasGivenUp = false
-        private var losses = 0
+
+        /** The stones, and matters to prepare, that lost a studio since something was last drawn. */
+        private val lostUnder = mutableSetOf<Any>()
+
+        /** Studios lost under each matter to prepare. */
+        private val preparingLosses = mutableMapOf<StoneMaterial, Int>()
         private var failedOpenings = 0
         private var retry: Job? = null
         private var rest: Job? = null
@@ -193,10 +207,7 @@ class StonePictures
             val entry = enter(job, asker)
             try {
                 withTimeoutOrNull(patienceMs) {
-                    combine(entry.shown, era) { picture, now ->
-                        now != began || picture is StonePicture.Failed || (picture is StonePicture.Ready && picture.exact)
-                    }.first { it }
-                    entry.writing?.join()
+                    combine(entry.isDone, era) { isDone, now -> isDone || now != began }.first { it }
                 }
             } finally {
                 leave(entry, asker)
@@ -209,7 +220,6 @@ class StonePictures
         }
 
         override fun forget() {
-            era.value++
             stopWaiting()
             closeStudio()
             toPrepare.clear()
@@ -220,7 +230,11 @@ class StonePictures
                 entry.set(null)
                 entry.stage = Stage.TO_DRAW
                 entry.isPassing = true
+                entry.isWriting = false
+                entry.losses = 0
             }
+            // Nothing of the old era is left when those who wait on it are told, which may be on the spot.
+            era.value++
             shown.forEach(::show)
             work()
         }
@@ -234,17 +248,24 @@ class StonePictures
                 return
             }
             // Coming back is a good moment to try again.
-            losses = 0
-            if (hasGivenUp) {
-                hasGivenUp = false
-                entries.values.toList().forEach(::show)
+            hasGivenUp = false
+            lostUnder.clear()
+            preparingLosses.clear()
+            for (entry in entries.values.toList()) {
+                if (entry.stage == Stage.FAILED && entry.losses > 0) {
+                    entry.stage = Stage.TO_DRAW
+                    if (entry.askers.isEmpty()) entries.remove(entry.job)
+                }
+                entry.losses = 0
             }
+            entries.values.toList().forEach(::show)
             work()
         }
 
         override fun trimMemory() {
             closeStudio()
-            entries.values.removeAll { it.askers.isEmpty() && (it.stage == Stage.READY || it.stage == Stage.FAILED) }
+            val inUse = standingIn()
+            entries.values.removeAll { it.askers.isEmpty() && it !in inUse && (it.stage == Stage.READY || it.stage == Stage.FAILED) }
         }
 
         private fun enter(
@@ -279,18 +300,29 @@ class StonePictures
             entry: Entry?,
         ): StonePicture =
             entry?.ready
-                ?: standIn(job)
-                ?: if (entry?.stage == Stage.FAILED || cannotDraw || hasGivenUp) StonePicture.Failed else StonePicture.Waiting
+                ?: otherSize(job)?.standIn
+                ?: if (hasFailed(entry)) StonePicture.Failed else StonePicture.Waiting
 
-        /** The largest there is: a stone shrinks better than it grows. */
-        private fun standIn(job: StonePictureJob): StonePicture.Ready? =
+        private fun hasFailed(entry: Entry?) = entry?.stage == Stage.FAILED || cannotDraw || hasGivenUp
+
+        private fun isDone(entry: Entry) = if (entry.ready != null) !entry.isWriting else hasFailed(entry)
+
+        /** Who stands in for a stone without its picture. The largest there is: a stone shrinks better than it grows. */
+        private fun otherSize(job: StonePictureJob): Entry? =
             entries.values
                 .filter { it.ready != null && it.job.face == job.face }
                 .maxByOrNull { it.bytes }
-                ?.standIn
 
+        /** Those whose picture is shown for another size. */
+        private fun standingIn(): Set<Entry> =
+            entries.values
+                .filter { it.askers.isNotEmpty() && it.ready == null }
+                .mapNotNullTo(mutableSetOf()) { otherSize(it.job) }
+
+        /** Tells those who ask what became of it. To be called after every change. */
         private fun show(entry: Entry) {
             entry.shown.value = pictureOf(entry.job, entry)
+            entry.isDone.value = isDone(entry)
         }
 
         private fun read(entry: Entry) {
@@ -328,18 +360,22 @@ class StonePictures
             picture: Bitmap,
         ) {
             // On the spot up to the store, which cancels at a clearing only what had reached it.
-            entry.writing =
-                scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                    logged("keep a picture") { store.write(entry.job.key, picture) }
-                }
+            entry.isWriting = true
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                logged("keep a picture") { store.write(entry.job.key, picture) }
+                entry.isWriting = false
+                show(entry)
+            }
         }
 
         private fun trim() {
             var held = entries.values.sumOf { it.bytes }
+            if (held <= MAX_BYTES) return
+            val inUse = standingIn()
             val unasked = entries.values.iterator()
             while (held > MAX_BYTES && unasked.hasNext()) {
                 val entry = unasked.next()
-                if (entry.askers.isNotEmpty() || entry.ready == null) continue
+                if (entry.askers.isNotEmpty() || entry.ready == null || entry in inUse) continue
                 unasked.remove()
                 held -= entry.bytes
             }
@@ -429,7 +465,7 @@ class StonePictures
             if (began != era.value) return
             result
                 .onSuccess { picture ->
-                    losses = 0
+                    lostUnder.clear()
                     if (picture == null) {
                         fail(entry)
                     } else {
@@ -438,7 +474,9 @@ class StonePictures
                     }
                 }.onFailure { error ->
                     if (error is StoneGlException && error.lost) {
-                        lose(error)
+                        if (++entry.losses >= MAX_LOSSES_EACH) entry.stage = Stage.FAILED
+                        lose(error, under = entry.job)
+                        show(entry)
                     } else {
                         Log.e(TAG, "could not draw a stone", error)
                         fail(entry)
@@ -454,10 +492,13 @@ class StonePictures
         ) {
             val error = runCatchingCancellable { studio.prepare(material) }.exceptionOrNull()
             if (error is StoneGlException && error.lost) {
-                lose(error)
+                val losses = (preparingLosses[material] ?: 0) + 1
+                preparingLosses[material] = losses
+                if (losses >= MAX_LOSSES_EACH) toPrepare -= material
+                lose(error, under = material)
                 return
             }
-            losses = 0
+            lostUnder.clear()
             if (error != null) Log.w(TAG, "could not prepare ${material.id}", error)
             toPrepare -= material
             prepared += material
@@ -468,11 +509,16 @@ class StonePictures
             show(entry)
         }
 
-        private fun lose(error: StoneGlException) {
+        /** The three in a row are different stones: one that loses them all says nothing of the phone. */
+        private fun lose(
+            error: StoneGlException,
+            under: Any,
+        ) {
             Log.w(TAG, "a studio was lost", error)
             closeStudio()
-            if (++losses < MAX_LOSSES) return
-            Log.e(TAG, "$MAX_LOSSES studios were lost in a row, no stone is drawn until the app comes back")
+            lostUnder += under
+            if (lostUnder.size < MAX_LOST_STONES) return
+            Log.e(TAG, "$MAX_LOST_STONES stones in a row lost their studio, none is drawn until the app comes back")
             hasGivenUp = true
             entries.values.toList().forEach(::show)
         }
@@ -499,11 +545,17 @@ class StonePictures
             scope.launch(start = CoroutineStart.UNDISPATCHED) { logged("close the studio") { open.close() } }
         }
 
+        /** A lack of memory is caught too: a picture is only a convenience. */
         private suspend fun <T> logged(
             what: String,
             block: suspend () -> T,
         ): T? =
-            runCatchingCancellable { block() }
-                .onFailure { Log.w(TAG, "could not $what", it) }
-                .getOrNull()
+            try {
+                runCatchingCancellable { block() }
+                    .onFailure { Log.w(TAG, "could not $what", it) }
+                    .getOrNull()
+            } catch (e: OutOfMemoryError) {
+                Log.w(TAG, "could not $what", e)
+                null
+            }
     }
