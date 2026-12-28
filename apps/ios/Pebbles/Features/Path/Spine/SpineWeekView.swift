@@ -9,6 +9,7 @@ struct SpineWeekView: View {
     let page: SpinePage
     let model: PathModel
     let palette: (MomentSummary) -> EmotionPalette?
+    let families: (MomentSummary) -> [String]
     let ratio: (MomentSummary) -> CGFloat?
     let onOpen: (SpineOpen) -> Void
     let onDelete: (MomentSummary) -> Void
@@ -45,7 +46,7 @@ struct SpineWeekView: View {
     private var context: SpineFeedContext {
         SpineFeedContext(
             page: page, column: SpineLayout.column(width: viewport.width, layout: layout),
-            palette: palette, ratio: ratio,
+            palette: palette, families: families, ratio: ratio,
             pressRequests: model.pressRequests,
             onOpen: { moment in
                 onOpen(SpineOpen(momentId: moment.id, summary: moment,

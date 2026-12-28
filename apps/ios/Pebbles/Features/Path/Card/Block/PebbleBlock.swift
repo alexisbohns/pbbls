@@ -13,6 +13,8 @@ struct PebbleBlock: View {
     let content: PebbleBlockContent
     let pebble: MomentDetail.Pebble?
     let palette: EmotionPalette?
+    /// The emotions' families for the stone, the main one first.
+    let families: [String]
     let domains: [Domain]
     let width: CGFloat
     var focus: AccessibilityFocusState<CardFocus?>.Binding?
@@ -20,11 +22,13 @@ struct PebbleBlock: View {
 
     @Environment(\.colorScheme) private var scheme
 
-    init(content: PebbleBlockContent, pebble: MomentDetail.Pebble?, palette: EmotionPalette?, domains: [Domain],
-         width: CGFloat, focus: AccessibilityFocusState<CardFocus?>.Binding? = nil, onEmptyTap: (() -> Void)? = nil) {
+    init(content: PebbleBlockContent, pebble: MomentDetail.Pebble?, palette: EmotionPalette?, families: [String],
+         domains: [Domain], width: CGFloat, focus: AccessibilityFocusState<CardFocus?>.Binding? = nil,
+         onEmptyTap: (() -> Void)? = nil) {
         self.content = content
         self.pebble = pebble
         self.palette = palette
+        self.families = families
         self.domains = domains
         self.width = width
         self.focus = focus
@@ -39,7 +43,7 @@ struct PebbleBlock: View {
         let column = Metrics.column(boxWidth: width)
         VStack(spacing: Metrics.gap) {
             HStack(alignment: .top, spacing: Metrics.gap) {
-                StoneCell(content: content, ink: ink, pulp: pulp, pebble: pebble, palette: palette, column: column)
+                StoneCell(content: content, ink: ink, pulp: pulp, pebble: pebble, families: families, column: column)
                     .frame(width: column)
                     .frame(minHeight: Metrics.stoneCellHeight, maxHeight: .infinity)
                     .cardFocus(focus, .pebbleBlock)
@@ -137,6 +141,7 @@ extension View {
 enum PebbleBlockPreview {
     static let palette = EmotionPalette(primaryHex: "#E8A23AFF", secondaryHex: "#F2C46DFF", lightHex: "#FBE7C2FF",
                                         surfaceHex: "#E8A23A1A", darkHex: "#5C3A0EFF", shadedHex: "#A4691FFF")
+    static let families = ["joy"]
     static let friends = UUID(uuidString: "33333333-3333-4333-8333-333333333302") ?? UUID()
     static let work = UUID(uuidString: "33333333-3333-4333-8333-333333333301") ?? UUID()
 
@@ -175,12 +180,12 @@ enum PebbleBlockPreview {
 #Preview("Light") {
     PebbleBlockPreview.page(.light, PebbleBlock(
         content: PebbleBlockPreview.content, pebble: PebbleBlockPreview.pebble, palette: PebbleBlockPreview.palette,
-        domains: PebbleBlockPreview.domains, width: 342))
+        families: PebbleBlockPreview.families, domains: PebbleBlockPreview.domains, width: 342))
 }
 
 #Preview("Dark") {
     PebbleBlockPreview.page(.dark, PebbleBlock(
         content: PebbleBlockPreview.content, pebble: PebbleBlockPreview.pebble, palette: PebbleBlockPreview.palette,
-        domains: PebbleBlockPreview.domains, width: 342))
+        families: PebbleBlockPreview.families, domains: PebbleBlockPreview.domains, width: 342))
 }
 #endif

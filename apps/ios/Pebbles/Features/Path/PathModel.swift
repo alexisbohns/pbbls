@@ -76,6 +76,8 @@ final class PathModel {
     @ObservationIgnored let calendar: Calendar
     /// The wraps' RPCs (`PathWrapService`); set by the view before the first load.
     @ObservationIgnored var wraps: (any PathWrapServicing)?
+    /// Readies the stones' materials; set by the view before the first load.
+    @ObservationIgnored var stones: PathStones?
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let locale: () -> Locale
     @ObservationIgnored private let logger = Logger(subsystem: "app.pbbls.ios", category: "path")
@@ -163,6 +165,7 @@ final class PathModel {
         pages = PathPages.pages(stripItems, calendar: calendar)
         spinePages = [:]
         pagesRevision += 1
+        stones?.ready(moments)
         // Keep the focused page if it is still there, else the current week, else the closest.
         // A refocus is a page change, so it drops a pending press as `focus(_:)` does.
         guard let refocused = PathPages.refocused(pages, focused: focusedPage, today: today, calendar: calendar),

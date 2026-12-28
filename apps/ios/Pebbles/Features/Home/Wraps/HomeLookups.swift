@@ -18,6 +18,7 @@ enum HomeLookups {
             domain: { domains[$0.lowercased()] },
             emotion: { UUID(uuidString: $0).flatMap { emotions[$0] } },
             palette: { moment in moment.pebble?.emotion.flatMap { palettes.palette(for: $0.id) } },
+            families: { moment in moment.pebble.map(palettes.families(of:)) ?? [] },
             soulName: { souls[$0.lowercased()]?.name },
             soulGlyph: { souls[$0.lowercased()]?.glyph.strokes }
         )

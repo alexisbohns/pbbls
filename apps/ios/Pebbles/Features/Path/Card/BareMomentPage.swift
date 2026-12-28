@@ -78,7 +78,7 @@ struct BareMomentBlocks: View {
                 }
             }
             // A tap anywhere on the empty box asks to fill it; the button below is VoiceOver's route.
-            PebbleBlock(content: .empty, pebble: nil, palette: nil, domains: [], width: width,
+            PebbleBlock(content: .empty, pebble: nil, palette: nil, families: [], domains: [], width: width,
                         onEmptyTap: isCompleteDisabled ? nil : onComplete)
             BareCall(onComplete: onComplete, isDisabled: isCompleteDisabled,
                      hasDraft: hasDraft, onAddWords: onAddWords)

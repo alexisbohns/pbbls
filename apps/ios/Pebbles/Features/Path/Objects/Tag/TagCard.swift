@@ -101,14 +101,14 @@ struct TagCard: View {
         .colorMultiply(dim)
     }
 
-    /// The real stone, laid: its width snapped to whole points in pairs, so the
-    /// lit stone cache holds one picture per size step, not one per width. A
+    /// The real stone, laid: its width snapped to whole points in pairs, so there
+    /// is one kept picture per size step, not one per width. A
     /// moment with no pebble lays no stone and keeps its room (its snapshot's
     /// valence is `neutralMedium`), so the stone later lands in its place.
     private func stone(t: CGFloat) -> some View {
         let width = Self.stoneWidth(t: t, valence: snapshot.valence)
-        return LaidStone(valence: snapshot.valence, glyph: snapshot.glyph, palette: context.palette,
-                         seed: snapshot.stoneSeed, width: width)
+        return LaidStone(valence: snapshot.valence, glyph: snapshot.glyph, families: context.families,
+                         pebbleId: snapshot.stoneId, width: width)
             .pebbleMark(sealed: snapshot.hasPebble,
                         room: PebbleMarkGeometry.frame(width: width, valence: snapshot.valence),
                         landing: context.markLanding)

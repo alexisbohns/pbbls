@@ -401,11 +401,13 @@ extension CompleteFlowView {
     /// The picker's context: the draft's emotion and the reference cache's souls.
     private var cardContext: MomentObjectContext {
         let palette = model.draft.emotionId.flatMap { palettes.palette(for: $0) }
+        let families = [model.draft.emotionId.flatMap { palettes.family(for: $0) }].compactMap { $0 }
         let names = Dictionary(refs.souls.map { ($0.id.uuidString.lowercased(), $0.name) },
                                uniquingKeysWith: { first, _ in first })
         let glyphs = Dictionary(refs.souls.map { ($0.id.uuidString.lowercased(), $0.glyph.strokes) },
                                 uniquingKeysWith: { first, _ in first })
-        return MomentObjectContext(palette: palette, soulNames: names, soulGlyphs: glyphs, soulOrder: [])
+        return MomentObjectContext(palette: palette, families: families, soulNames: names,
+                                   soulGlyphs: glyphs, soulOrder: [])
     }
 
     /// "Looks good" saved or kept: leave, then land where the host asked. A save that finishes after ✕

@@ -13,23 +13,24 @@ extension References {
     @MainActor
     struct MomentCardPickerReferences {
         @Test(arguments: ReferenceScheme.allCases)
-        func pickerPhotoFamily(scheme: ReferenceScheme) {
+        func pickerPhotoFamily(scheme: ReferenceScheme) async {
             let snapshot = ObjectReferenceFixtures.photo(.portrait)
             let drawn = MomentObjectProposal.slug(for: snapshot, domainSlugs: ["family"])
-            render(model(snapshot, drawn: drawn), named: "picker-photo-family", config: ReferenceConfig(scheme: scheme))
+            await render(model(snapshot, drawn: drawn), named: "picker-photo-family",
+                         config: ReferenceConfig(scheme: scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
-        func pickerWords(scheme: ReferenceScheme) {
+        func pickerWords(scheme: ReferenceScheme) async {
             let snapshot = ObjectReferenceFixtures.noPhotoWords
-            render(model(snapshot, drawn: proposal(snapshot)), named: "picker-words",
+            await render(model(snapshot, drawn: proposal(snapshot)), named: "picker-words",
                    config: ReferenceConfig(scheme: scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
-        func pickerVoice(scheme: ReferenceScheme) {
+        func pickerVoice(scheme: ReferenceScheme) async {
             let snapshot = ObjectReferenceFixtures.noPhotoVoice
-            render(model(snapshot, drawn: proposal(snapshot)), named: "picker-voice",
+            await render(model(snapshot, drawn: proposal(snapshot)), named: "picker-voice",
                    config: ReferenceConfig(scheme: scheme))
         }
 
@@ -42,12 +43,12 @@ extension References {
             failing.select(TagObject.slug)
             _ = await failing.confirm()
             #expect(failing.phase == .failed)
-            render(failing, named: "picker-failed", config: ReferenceConfig(scheme: scheme))
+            await render(failing, named: "picker-failed", config: ReferenceConfig(scheme: scheme))
         }
 
-        @Test func pickerLargeType() {
+        @Test func pickerLargeType() async {
             let snapshot = ObjectReferenceFixtures.noPhotoWords
-            render(model(snapshot, drawn: proposal(snapshot)), named: "picker-words",
+            await render(model(snapshot, drawn: proposal(snapshot)), named: "picker-words",
                    config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
         }
 
@@ -62,14 +63,14 @@ extension References {
         }
 
         private func render(_ model: CardChoiceModel, named name: String, config: ReferenceConfig,
-                            sourceLocation: SourceLocation = #_sourceLocation) {
+                            sourceLocation: SourceLocation = #_sourceLocation) async {
             let context = ObjectReferenceFixtures.context(model.snapshot, form: .path)
             let view = MomentCardPickerContent(model: model, context: context, width: ReferenceConfig.phoneWidth,
                                                rowScrolls: false)
                 .background(Color.pebbles.surface)
                 .environment(\.spineSnapSource, SpineFixturePhotos.source)
                 .environment(\.objectDateLocale, ObjectReferenceFixtures.dateLocale)
-            ReferenceImage.renderAndSave(view, named: name, config: config, sourceLocation: sourceLocation)
+            await ReferenceImage.renderStonesAndSave(view, named: name, config: config, sourceLocation: sourceLocation)
         }
     }
 }

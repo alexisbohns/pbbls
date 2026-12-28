@@ -66,7 +66,8 @@ struct StoneInputsTests {
     @Test("a summary pebble gives its id, valence, sign and shown size")
     func fromSummary() {
         let pebble = summary(joy, calm)
-        let inputs = StoneInputs(pebble: pebble, families: ["joy", "peace"], displayed: 55.5)
+        let inputs = StoneInputs(pebble: pebble, families: ["joy", "peace"],
+                                 size: CGSize(width: 55.5, height: 45))
         #expect(inputs.pebbleId == pebble.id)
         #expect(inputs.positiveness == -1 && inputs.intensity == 3)
         #expect(inputs.families == ["joy", "peace"])
@@ -77,10 +78,56 @@ struct StoneInputsTests {
     @Test("a detail pebble without a sign has no strokes")
     func fromDetail() {
         let pebble = detail(joy, nil)
-        let inputs = StoneInputs(pebble: pebble, families: ["joy"], displayed: 40.4)
+        let inputs = StoneInputs(pebble: pebble, families: ["joy"], size: CGSize(width: 34, height: 40.4))
         #expect(inputs.pebbleId == pebble.id)
         #expect(inputs.positiveness == 1 && inputs.intensity == 1)
         #expect(inputs.strokes == nil)
         #expect(inputs.displayed == 40)
+    }
+
+    @Test("displayed is the longest side of the size shown, in whole points", arguments: [
+        (CGSize(width: 34, height: 27.2), 34), (CGSize(width: 54, height: 64.5), 65), (CGSize(width: 55.4, height: 9),
+                                                                                       55)
+    ])
+    func displayed(size: CGSize, points: Int) {
+        #expect(StoneInputs.displayed(in: size) == points)
+    }
+
+    @Test("a valence gives the same stone as the pebble it came from")
+    func fromValence() {
+        let pebble = summary(joy, calm)
+        let size = CGSize(width: 44, height: 40)
+        #expect(StoneInputs(pebbleId: pebble.id, valence: pebble.valence, glyph: pebble.glyph, families: ["joy"],
+                            size: size)
+            == StoneInputs(pebble: pebble, families: ["joy"], size: size))
+    }
+
+    @Test("the hosts' families are the main emotion's then the second's")
+    func hostLookups() throws {
+        let palettes = try palettes()
+        let pebble = summary(calm, joy)
+        let moment = MomentSummary(id: UUID(), name: "m", happenedAt: .now, createdAt: .now, firstSnapPath: nil,
+                                   pebble: pebble)
+        let bare = MomentSummary(id: UUID(), name: "b", happenedAt: .now, createdAt: .now, firstSnapPath: nil,
+                                 pebble: nil)
+        let lookups = HomeLookups.make(palettes: palettes, refs: ReferenceDataService(client: SupabaseService().client))
+        #expect(lookups.families(moment) == ["peace", "joy"])
+        #expect(lookups.families(bare) == [])
+    }
+
+    @Test("the fixture week's context carries families to the Spine")
+    func fixtureFamilies() async throws {
+        let model = await SpineFixtureWeek.model()
+        let page = try #require(model.page(for: SpineFixtureWeek.weekStart))
+        let context = SpineFixtureWeek.context(model, page: page)
+        let pebbles = SpineFixtureWeek.moments.filter { $0.pebble?.emotion != nil }
+        #expect(!pebbles.isEmpty)
+        for moment in pebbles { #expect(context.families(moment).count >= 1) }
+    }
+
+    @Test("a list row shows its stone at 56 points")
+    func rowSize() {
+        #expect(PebbleRow.stoneSize == CGSize(width: 56, height: 56))
+        #expect(StoneInputs.displayed(in: PebbleRow.stoneSize) == 56)
     }
 }

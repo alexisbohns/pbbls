@@ -25,20 +25,22 @@ extension References {
         }
 
         @Test(arguments: ReferenceScheme.allCases)
-        func sections(scheme: ReferenceScheme) throws {
+        func sections(scheme: ReferenceScheme) async throws {
             let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.renderAndSave(try Self.weeksAndMilestones(), named: "weeks-milestones",
-                                         config: ReferenceConfig(scheme: scheme, locales: locales))
-            ReferenceImage.renderAndSave(try Self.personsAndDomains(), named: "persons-domains",
-                                         config: ReferenceConfig(scheme: scheme, locales: locales))
+            await ReferenceImage.renderStonesAndSave(try Self.weeksAndMilestones(), named: "weeks-milestones",
+                                                     config: ReferenceConfig(scheme: scheme, locales: locales))
+            await ReferenceImage.renderStonesAndSave(try Self.personsAndDomains(), named: "persons-domains",
+                                                     config: ReferenceConfig(scheme: scheme, locales: locales))
         }
 
         /// Where Dynamic Type squeezes names beside the fixed 40 pt rings and bars.
         @Test
-        func sectionsAx2() throws {
+        func sectionsAx2() async throws {
             let config = ReferenceConfig(scheme: .paper, dynamicType: .accessibility2)
-            ReferenceImage.renderAndSave(try Self.weeksAndMilestones(), named: "weeks-milestones", config: config)
-            ReferenceImage.renderAndSave(try Self.personsAndDomains(), named: "persons-domains", config: config)
+            await ReferenceImage.renderStonesAndSave(try Self.weeksAndMilestones(), named: "weeks-milestones",
+                                                     config: config)
+            await ReferenceImage.renderStonesAndSave(try Self.personsAndDomains(), named: "persons-domains",
+                                                     config: config)
         }
 
         @Test(arguments: [MonthSection.persons, .gem, .domains])

@@ -74,6 +74,8 @@ final class StonePictures {
     @ObservationIgnored private(set) var askLog: [Int] = []
     /// Every picture given out, held weakly: how many something still keeps.
     @ObservationIgnored private var given: [() -> CGImage?] = []
+    /// The stones looked for and not found, while the reference renders collect them.
+    @ObservationIgnored var missed: Set<StoneJob>?
     #endif
 
     init(open: @escaping Open, store: StonePictureStore, sleep: @escaping Sleep = { try await Task.sleep(for: $0) }) {
@@ -88,6 +90,9 @@ final class StonePictures {
         let key = StoneMemoryKey(job)
         signals.observe(key)
         if let picture = slots[key]?.picture ?? cache.object(forKey: key) { return .ready(picture) }
+        #if DEBUG
+        missed?.insert(job)
+        #endif
         return hasFailed(key) ? .failed : .waiting
     }
 

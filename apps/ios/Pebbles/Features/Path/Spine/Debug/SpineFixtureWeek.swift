@@ -91,6 +91,15 @@ enum SpineFixtureWeek {
         moment.pebble?.emotion.flatMap { palettes[$0.id] }
     }
 
+    /// The stone's families, the main emotion's first, as the app resolves them.
+    static func families(for moment: MomentSummary) -> [String] {
+        [moment.pebble?.emotion, moment.pebble?.secondaryEmotion].compactMap { family(of: $0) }
+    }
+
+    static func family(of emotion: EmotionRef?) -> String? {
+        emotionTable.first { $0.slug == emotion?.slug }?.category
+    }
+
     // MARK: - Photos
 
     /// Snap path → the sandbox file and its ratio (1:1, 3:2, 3:2, 16:9, 2:3).
@@ -220,6 +229,7 @@ extension SpineFixtureWeek {
         SpineFeedContext(
             page: page, column: SpineLayout.column(width: width, layout: layout),
             palette: { palette(for: $0) },
+            families: { families(for: $0) },
             ratio: { $0.firstSnapPath.flatMap { photos[$0]?.ratio } },
             pressRequests: model.pressRequests,
             onOpen: { _ in }, onDelete: { _ in },
@@ -335,7 +345,8 @@ extension SpineFixtureWeek {
         let families = Dictionary(uniqueKeysWithValues: Self.families.map { ($0.slug, $0) })
         let domains = Dictionary(uniqueKeysWithValues: fixtureDomains.map { ($0.id.uuidString.lowercased(), $0) })
         return WrapLookups(moment: { byId[$0.lowercased()] }, family: { families[$0] },
-                           domain: { domains[$0.lowercased()] }, palette: { palette(for: $0) })
+                           domain: { domains[$0.lowercased()] }, palette: { palette(for: $0) },
+                           families: { Self.families(for: $0) })
     }
 }
 #endif

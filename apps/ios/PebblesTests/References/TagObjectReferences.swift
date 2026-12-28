@@ -12,36 +12,37 @@ extension References {
     @Suite("Tag object references")
     @MainActor
     struct TagObjectReferences {
-        @Test func tagNoPhoto() {
-            onPath(ObjectReferenceFixtures.noPhotoWords, named: "tag-no-photo-path", scheme: .paper)
+        @Test func tagNoPhoto() async {
+            await onPath(ObjectReferenceFixtures.noPhotoWords, named: "tag-no-photo-path", scheme: .paper)
         }
 
         @Test(arguments: ObjectReferenceFixtures.Photo.allCases)
-        func tagPath(photo: ObjectReferenceFixtures.Photo) {
-            onPath(ObjectReferenceFixtures.photo(photo), named: "tag-\(photo.rawValue)-path", scheme: .paper)
+        func tagPath(photo: ObjectReferenceFixtures.Photo) async {
+            await onPath(ObjectReferenceFixtures.photo(photo), named: "tag-\(photo.rawValue)-path", scheme: .paper)
         }
 
-        @Test func tagOpened() {
+        @Test func tagOpened() async {
             let view = ObjectReferenceFixtures.render(TagObject.self, ObjectReferenceFixtures.photo(.landscape),
                                                       width: ObjectReferenceFixtures.openedWidth, form: .opened,
                                                       padding: Self.room)
-            ReferenceImage.renderAndSave(view, named: "tag-landscape-opened", config: ReferenceConfig(scheme: .paper))
+            await ReferenceImage.renderStonesAndSave(view, named: "tag-landscape-opened",
+                                                     config: ReferenceConfig(scheme: .paper))
         }
 
-        @Test func tagNight() {
-            onPath(ObjectReferenceFixtures.noPhotoWords, named: "tag-no-photo-path", scheme: .night)
+        @Test func tagNight() async {
+            await onPath(ObjectReferenceFixtures.noPhotoWords, named: "tag-no-photo-path", scheme: .night)
         }
 
-        @Test func tagLongest() {
-            onPath(ObjectReferenceFixtures.longest(photo: nil), named: "tag-longest", scheme: .paper)
+        @Test func tagLongest() async {
+            await onPath(ObjectReferenceFixtures.longest(photo: nil), named: "tag-longest", scheme: .paper)
         }
 
-        @Test func tagRTL() {
+        @Test func tagRTL() async {
             let snapshot = ObjectReferenceFixtures.photo(.landscape)
             let width = ObjectReferenceFixtures.pathWidth(for: TagObject.self, snapshot)
             let view = ObjectReferenceFixtures.render(TagObject.self, snapshot, width: width, padding: Self.room)
                 .environment(\.layoutDirection, .rightToLeft)
-            ReferenceImage.renderAndSave(view, named: "tag-rtl", config: ReferenceConfig(scheme: .paper))
+            await ReferenceImage.renderStonesAndSave(view, named: "tag-rtl", config: ReferenceConfig(scheme: .paper))
         }
 
         /// The lone tag's deep shadow falls further than the fixtures' default room.
@@ -49,12 +50,12 @@ extension References {
 
         /// At the width `SpineCard` gives the tag on the Path.
         private func onPath(_ snapshot: MomentObjectSnapshot, named name: String, scheme: ReferenceScheme,
-                            sourceLocation: SourceLocation = #_sourceLocation) {
+                            sourceLocation: SourceLocation = #_sourceLocation) async {
             let width = ObjectReferenceFixtures.pathWidth(for: TagObject.self, snapshot)
             let view = ObjectReferenceFixtures.render(TagObject.self, snapshot, width: width, form: .path,
                                                       padding: Self.room)
-            ReferenceImage.renderAndSave(view, named: name, config: ReferenceConfig(scheme: scheme),
-                                         sourceLocation: sourceLocation)
+            await ReferenceImage.renderStonesAndSave(view, named: name, config: ReferenceConfig(scheme: scheme),
+                                                     sourceLocation: sourceLocation)
         }
     }
 }

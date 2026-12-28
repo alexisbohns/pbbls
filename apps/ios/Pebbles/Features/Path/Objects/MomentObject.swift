@@ -59,6 +59,8 @@ struct MomentObjectNeeds: Equatable {
 struct MomentObjectContext {
     /// The emotion's palette; nil for a bare moment or an unknown emotion.
     let palette: EmotionPalette?
+    /// The emotions' families for the pebble's stone, the main one first.
+    let families: [String]
     let soulNames: [String: String]
     let soulGlyphs: [String: [GlyphStroke]]
     /// The persons-of-the-week order, so the strip names people as the page does.

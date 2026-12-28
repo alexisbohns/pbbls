@@ -14,6 +14,8 @@ struct WrapLookups {
     var domain: (String) -> Domain? = { _ in nil }
     var emotion: (String) -> EmotionWithPalette? = { _ in nil }
     var palette: (MomentSummary) -> EmotionPalette? = { _ in nil }
+    /// The emotions' families a moment's stone is made of, the main one first.
+    var families: (MomentSummary) -> [String] = { _ in [] }
     /// A soul's name and glyph, by lowercase id: the reference cache, then the names the pebbles carry.
     var soulName: (String) -> String? = { _ in nil }
     var soulGlyph: (String) -> [GlyphStroke]? = { _ in nil }

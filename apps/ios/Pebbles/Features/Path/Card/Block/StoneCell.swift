@@ -9,7 +9,7 @@ struct StoneCell: View {
     let ink: Color
     let pulp: PulpPalette
     let pebble: MomentDetail.Pebble?
-    let palette: EmotionPalette?
+    let families: [String]
     let column: CGFloat
 
     private var locale: Locale { SpineStrings.appLocale }
@@ -18,7 +18,7 @@ struct StoneCell: View {
         let oval = PebbleBlockLayout.oval(column: column)
         ZStack {
             if let pebble, let valence = content.valence {
-                VersoStone(valence: valence, glyph: pebble.glyph, palette: palette, seed: StableHash.seed(pebble.id),
+                VersoStone(valence: valence, glyph: pebble.glyph, families: families, pebbleId: pebble.id,
                            size: PebbleBlockLayout.stoneSize(valence.sizeGroup, column: column))
             } else {
                 Text(PebbleBlockWords.stoneQuestion)
@@ -39,13 +39,13 @@ struct StoneCell: View {
 #if DEBUG
 #Preview("Light") {
     PebbleBlockPreview.page(.light, StoneCell(content: PebbleBlockPreview.content, ink: .clear, pulp: .light,
-                                              pebble: PebbleBlockPreview.pebble, palette: PebbleBlockPreview.palette,
+                                              pebble: PebbleBlockPreview.pebble, families: PebbleBlockPreview.families,
                                               column: 160).frame(width: 160, height: 179))
 }
 
 #Preview("Dark") {
     PebbleBlockPreview.page(.dark, StoneCell(content: PebbleBlockPreview.content, ink: .clear, pulp: .dark,
-                                             pebble: PebbleBlockPreview.pebble, palette: PebbleBlockPreview.palette,
+                                             pebble: PebbleBlockPreview.pebble, families: PebbleBlockPreview.families,
                                              column: 160).frame(width: 160, height: 179))
 }
 #endif

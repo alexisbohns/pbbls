@@ -13,24 +13,24 @@ extension References {
     @MainActor
     struct ObjectUnsealedReferences {
         @Test(arguments: UnsealedCase.allCases, [ReferenceScheme.paper, .night])
-        func unsealedPath(_ item: UnsealedCase, scheme: ReferenceScheme) {
+        func unsealedPath(_ item: UnsealedCase, scheme: ReferenceScheme) async {
             let snapshot = item.snapshot(pebble: false)
             let width = ObjectReferenceFixtures.pathWidth(for: item.model, snapshot)
-            save(item.model, snapshot, width: width, form: .path, named: "unsealed-\(item.rawValue)-path",
+            await save(item.model, snapshot, width: width, form: .path, named: "unsealed-\(item.rawValue)-path",
                  scheme: scheme)
         }
 
         @Test(arguments: UnsealedCase.allCases, [ReferenceScheme.paper, .night])
-        func unsealedOpened(_ item: UnsealedCase, scheme: ReferenceScheme) {
-            save(item.model, item.snapshot(pebble: false), width: ObjectReferenceFixtures.openedWidth,
+        func unsealedOpened(_ item: UnsealedCase, scheme: ReferenceScheme) async {
+            await save(item.model, item.snapshot(pebble: false), width: ObjectReferenceFixtures.openedWidth,
                  form: .opened, named: "unsealed-\(item.rawValue)-opened", scheme: scheme)
         }
 
         @Test(arguments: [UnsealedCase.instant, .tagPhoto], [0.3, 0.6])
-        func landing(_ item: UnsealedCase, progress: Double) {
+        func landing(_ item: UnsealedCase, progress: Double) async {
             let snapshot = item.snapshot(pebble: true)
             let width = ObjectReferenceFixtures.pathWidth(for: item.model, snapshot)
-            save(item.model, snapshot, width: width, form: .path,
+            await save(item.model, snapshot, width: width, form: .path,
                  named: "landing-\(item.rawValue)-\(Int(progress * 100))", scheme: .paper, markLanding: progress)
         }
 
@@ -40,12 +40,12 @@ extension References {
         // swiftlint:disable:next function_parameter_count
         private func save(_ model: any MomentObject.Type, _ snapshot: MomentObjectSnapshot, width: CGFloat,
                           form: MomentObjectForm, named name: String, scheme: ReferenceScheme,
-                          markLanding: Double = 1, sourceLocation: SourceLocation = #_sourceLocation) {
+                          markLanding: Double = 1, sourceLocation: SourceLocation = #_sourceLocation) async {
             let padding = ObjectIdentifier(model) == ObjectIdentifier(TagObject.self) ? Self.tagRoom : nil
             let view = ObjectReferenceFixtures.render(model, snapshot, width: width, form: form, padding: padding,
                                                       markLanding: markLanding)
-            ReferenceImage.renderAndSave(view, named: name, config: ReferenceConfig(scheme: scheme),
-                                         sourceLocation: sourceLocation)
+            await ReferenceImage.renderStonesAndSave(view, named: name, config: ReferenceConfig(scheme: scheme),
+                                                     sourceLocation: sourceLocation)
         }
     }
 }

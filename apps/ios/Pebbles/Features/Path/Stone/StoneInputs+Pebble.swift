@@ -18,21 +18,30 @@ extension EmotionPaletteService {
 }
 
 extension StoneInputs {
-    /// `displayed` is the longest side the stone is shown at, in points.
-    init(pebble: MomentSummary.PebbleSummary, families: [String], displayed: CGFloat) {
+    /// What `displayed` says of a stone shown at `size`: its longest side, in whole points.
+    static func displayed(in size: CGSize) -> Int { Int(max(size.width, size.height).rounded()) }
+
+    /// `size` is the size the stone is really shown at.
+    init(pebble: MomentSummary.PebbleSummary, families: [String], size: CGSize) {
         self.init(pebbleId: pebble.id, positiveness: pebble.positiveness, intensity: pebble.intensity,
-                  glyph: pebble.glyph, families: families, displayed: displayed)
+                  glyph: pebble.glyph, families: families, size: size)
     }
 
-    /// `displayed` is the longest side the stone is shown at, in points.
-    init(pebble: MomentDetail.Pebble, families: [String], displayed: CGFloat) {
+    /// `size` is the size the stone is really shown at.
+    init(pebble: MomentDetail.Pebble, families: [String], size: CGSize) {
         self.init(pebbleId: pebble.id, positiveness: pebble.positiveness, intensity: pebble.intensity,
-                  glyph: pebble.glyph, families: families, displayed: displayed)
+                  glyph: pebble.glyph, families: families, size: size)
+    }
+
+    /// For the views that carry a valence in place of the pebble.
+    init(pebbleId: UUID, valence: Valence, glyph: PebbleGlyph?, families: [String], size: CGSize) {
+        self.init(pebbleId: pebbleId, positiveness: valence.positiveness, intensity: valence.intensity,
+                  glyph: glyph, families: families, size: size)
     }
 
     private init(pebbleId: UUID, positiveness: Int, intensity: Int, glyph: PebbleGlyph?, families: [String],
-                 displayed: CGFloat) {
+                 size: CGSize) {
         self.init(positiveness: positiveness, intensity: intensity, families: families, strokes: glyph?.strokes,
-                  pebbleId: pebbleId, displayed: Int(displayed.rounded()))
+                  pebbleId: pebbleId, displayed: Self.displayed(in: size))
     }
 }

@@ -137,7 +137,13 @@ enum ReferenceImage {
         let locale = ReferenceLocale.current
         guard isRecording, config.runs(in: locale) else { return }
         let url = outputURL(file: config.fileName(name, locale: locale), filePath: filePath)
-        guard let image = render(view, config: config, locale: locale) else {
+        var image: CGImage?
+        let missing = missingStones { image = render(view, config: config, locale: locale) }
+        if !missing.isEmpty {
+            Issue.record("\(name): \(missing.count) stones drew as outlines; `await drawStones` first",
+                         sourceLocation: sourceLocation)
+        }
+        guard let image else {
             Issue.record("\(name): ImageRenderer produced no image", sourceLocation: sourceLocation)
             return
         }
@@ -217,7 +223,13 @@ extension ReferenceImage {
         let locale = ReferenceLocale.current
         guard isRecording, config.runs(in: locale) else { return }
         let url = outputURL(file: config.fileName(name, locale: locale), filePath: filePath)
-        guard let image = renderHosted(view, config: config, locale: locale, height: height) else {
+        var image: CGImage?
+        let missing = missingStones { image = renderHosted(view, config: config, locale: locale, height: height) }
+        if !missing.isEmpty {
+            Issue.record("\(name): \(missing.count) stones drew as outlines; `await drawHostedStones` first",
+                         sourceLocation: sourceLocation)
+        }
+        guard let image else {
             Issue.record("\(name): the hosted capture produced no image (no window scene?)",
                          sourceLocation: sourceLocation)
             return

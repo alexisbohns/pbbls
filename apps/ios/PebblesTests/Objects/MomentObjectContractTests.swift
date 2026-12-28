@@ -38,6 +38,17 @@ struct MomentObjectContractTests {
         #expect(MomentObjectSnapshot(summary: blank, ratio: 1).stoneSeed == StableHash.seed(blank.id))
     }
 
+    @Test("the snapshot keeps the pebble's id, for its stone, the moment's without a pebble")
+    func stoneId() throws {
+        let row = try #require(try JSONDecoder()
+            .decode([MomentSummary].self, from: PebbleSkinFixtures.pathRow(skinLiteral: "null")).first)
+        let detail = try JSONDecoder().decode(MomentDetail.self,
+                                              from: PebbleSkinFixtures.detailRow(skinLiteral: "null"))
+        let onPath = MomentObjectSnapshot(summary: row, ratio: nil)
+        #expect(onPath.stoneId == row.pebble?.id)
+        #expect(MomentObjectSnapshot(summary: MomentSummary(detail: detail), ratio: nil).stoneId == onPath.stoneId)
+    }
+
     /// The opened page builds its snapshot from `v_moments_full`'s detail; its
     /// stone must be the one the Path drew from the `path_moments` row.
     @Test("the seed from the detail is the seed from the Path")
@@ -80,7 +91,7 @@ struct MomentObjectContractTests {
 
     @Test("a context built without a landing has its mark laid")
     func contextDefaultsToLaid() {
-        let context = MomentObjectContext(palette: nil, soulNames: [:], soulGlyphs: [:], soulOrder: [])
+        let context = MomentObjectContext(palette: nil, families: [], soulNames: [:], soulGlyphs: [:], soulOrder: [])
         #expect(context.markLanding == 1)
     }
 

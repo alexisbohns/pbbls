@@ -68,6 +68,8 @@ struct PathView: View {
             .task {
                 model.wraps = PathWrapService(client: supabase.client, disk: .standard,
                                               owner: supabase.session?.user.id.uuidString.lowercased())
+                model.stones = PathStones(families: { [palettes] in palettes.families(of: $0) },
+                                          prepare: { StonePictures.shared.prepare(for: $0) })
                 await model.load { try await service.pathMoments() }
                 onFirstLoad()
             }
@@ -137,6 +139,7 @@ struct PathView: View {
                 SpinePager(
                     model: model,
                     palette: palette,
+                    families: stoneFamilies,
                     onOpen: open,
                     onDelete: { pendingDeletion = MomentDeleteTarget(summary: $0) },
                     onCreate: { isPresentingCapture = true },
@@ -176,6 +179,7 @@ struct PathView: View {
             domain: { domains[$0.lowercased()] },
             emotion: { UUID(uuidString: $0).flatMap { emotions[$0] } },
             palette: palette,
+            families: stoneFamilies,
             soulName: { souls[$0.lowercased()]?.name ?? pebbleSouls[$0.lowercased()] },
             soulGlyph: { souls[$0.lowercased()]?.glyph.strokes }
         )
@@ -183,6 +187,10 @@ struct PathView: View {
 
     private func palette(_ moment: MomentSummary) -> EmotionPalette? {
         moment.pebble?.emotion.flatMap { palettes.palette(for: $0.id) }
+    }
+
+    private func stoneFamilies(_ moment: MomentSummary) -> [String] {
+        moment.pebble.map(palettes.families(of:)) ?? []
     }
 
     /// A press, on the stone, the card or the entry, opens the held card (#1146).

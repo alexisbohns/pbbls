@@ -42,6 +42,11 @@ enum SpineFixtureMonth {
             domain: { domains[$0] },
             emotion: { emotions[$0] },
             palette: { moment in moment.pebble?.emotion.flatMap { emotions[$0.id.uuidString.lowercased()]?.palette } },
+            families: { moment in
+                [moment.pebble?.emotion, moment.pebble?.secondaryEmotion].compactMap { emotion in
+                    emotion.flatMap { emotions[$0.id.uuidString.lowercased()]?.categorySlug }
+                }
+            },
             soulName: { faces[$0].flatMap { F.soulNames[$0] } },
             soulGlyph: { faces[$0].flatMap { F.soulGlyphs[$0] } }
         )

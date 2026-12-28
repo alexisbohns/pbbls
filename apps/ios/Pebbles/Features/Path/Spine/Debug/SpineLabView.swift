@@ -217,6 +217,7 @@ struct SpineLabView: View {
                 SpinePager(
                     model: pagerModel,
                     palette: { SpineFixtureWeek.palette(for: $0) },
+                    families: { SpineFixtureWeek.families(for: $0) },
                     onOpen: { lastOpen = "open \($0.summary.name ?? "untitled")" },
                     onDelete: { lastOpen = "delete \($0.name ?? "untitled")" },
                     onCreate: { lastOpen = "create" },

@@ -2,13 +2,13 @@ import os
 import SwiftUI
 import UIKit
 
-/// A milestone's own stone (#1241 D16): the Spine's lit stone with its rings
+/// A milestone's own stone (#1241 D16): the Spine's stone with its rings
 /// drawn quieter, stamped in by the intro, and rippling once as the stamp
 /// meets the paper, at the stone's own pace whatever the intro's tempo. A
 /// card dealt settled, revisited or skipped does not ripple.
 struct MilestoneStone: View {
     let moment: MomentSummary
-    let palette: EmotionPalette?
+    let families: [String]
     /// Its row in the month's milestones, for the intro's keys.
     let row: Int
     let scale: CGFloat
@@ -25,7 +25,7 @@ struct MilestoneStone: View {
         let stone = SpineLayout.stoneSize(moment.pebble?.valence.sizeGroup ?? .medium)
         IntroReader { stage in
             let stamped = stage(.stamp(row))
-            SpineStone(moment: moment, palette: palette, press: press, rings: Self.rings)
+            SpineStone(moment: moment, families: families, press: press, rings: Self.rings, shownScale: scale)
                 .scaleEffect(scale * IntroMotion.stampScale(stamped))
                 .opacity(IntroMotion.stampOpacity(stamped))
                 .frame(width: stone.width * scale, height: stone.height * scale)

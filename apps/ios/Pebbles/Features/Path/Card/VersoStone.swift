@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// The lit stone the pebble block rests in its hollow, bare: stack D's
+/// The stone the pebble block rests in its hollow, bare: stack D's
 /// `SpineStone` layers at rest, without the rings or the ripple. Drawn at its own
-/// width: the vector stone is painted at the size it is shown, so a scale would blur it.
+/// width: its picture is made at the size it is shown, so a scale would blur it.
 struct VersoStone: View {
     let valence: Valence
     let glyph: PebbleGlyph?
-    let palette: EmotionPalette?
-    let seed: UInt32
+    let families: [String]
+    let pebbleId: UUID
     /// The stone's size; nil keeps the pebble block's (`CardLayout.versoStoneSize`).
     var size: CGSize?
 
@@ -19,8 +19,8 @@ struct VersoStone: View {
         // Fitted to the stone's size: the Spine's geometry is in its own points.
         let geometry = StoneRingGeometry.forStone(valence, in: stone)
         return ZStack {
-            PebbleStoneView(valence: valence, glyph: glyph, palette: palette, seed: seed)
-                .frame(width: stone.width, height: stone.height)
+            PebbleStoneView(inputs: StoneInputs(pebbleId: pebbleId, valence: valence, glyph: glyph, families: families,
+                                                size: stone), size: stone)
                 .scaleEffect(frame.dip)
             if let geometry {
                 StoneGlint(outline: geometry.outline, stone: stone, frame: frame,

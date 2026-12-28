@@ -11,22 +11,23 @@ extension References {
     @MainActor
     struct SpineStoneReferences {
         @Test(arguments: ReferenceScheme.allCases)
-        func gallery(scheme: ReferenceScheme) {
-            ReferenceImage.renderAndSave(SpineStoneGallery(), named: "gallery", config: ReferenceConfig(scheme: scheme))
+        func gallery(scheme: ReferenceScheme) async {
+            await ReferenceImage.renderStonesAndSave(SpineStoneGallery(), named: "gallery",
+                                                     config: ReferenceConfig(scheme: scheme))
         }
 
         /// Half a second in: the rings swollen, the sweep band crossing, the spark
         /// past its peak and two waves out; the dip is over (pinned in StoneMotionTests).
         @Test(arguments: ReferenceScheme.allCases)
-        func midPress(scheme: ReferenceScheme) {
-            ReferenceImage.renderAndSave(SpineStoneGallery(frozenAt: 0.5), named: "midPress",
-                                         config: ReferenceConfig(scheme: scheme))
+        func midPress(scheme: ReferenceScheme) async {
+            await ReferenceImage.renderStonesAndSave(SpineStoneGallery(frozenAt: 0.5), named: "midPress",
+                                                     config: ReferenceConfig(scheme: scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
-        func seeds(scheme: ReferenceScheme) {
-            ReferenceImage.renderAndSave(SpineStoneGallery(seeds: true), named: "seeds",
-                                         config: ReferenceConfig(scheme: scheme))
+        func seeds(scheme: ReferenceScheme) async {
+            await ReferenceImage.renderStonesAndSave(SpineStoneGallery(seeds: true), named: "seeds",
+                                                     config: ReferenceConfig(scheme: scheme))
         }
     }
 }
