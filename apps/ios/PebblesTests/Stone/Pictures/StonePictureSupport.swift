@@ -18,12 +18,13 @@ enum StoneSamples {
     }
 
     /// Flat colour on the left, half transparent on the right, clear below.
-    static func picture(side: Int = 32) throws -> CGImage {
+    static func picture(side: Int = 32, night: Bool = false) throws -> CGImage {
         let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
         let context = try #require(CGContext(
             data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
             space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-        context.setFillColor(red: 0.8, green: 0.3, blue: 0.2, alpha: 1)
+        // By night the left is blue, so that a new picture can be told from the old one.
+        context.setFillColor(red: night ? 0.2 : 0.8, green: 0.3, blue: night ? 0.8 : 0.2, alpha: 1)
         context.fill(CGRect(x: 0, y: side / 2, width: side / 2, height: side / 2))
         context.setFillColor(red: 0.2, green: 0.5, blue: 0.7, alpha: 0.5)
         context.fill(CGRect(x: side / 2, y: side / 2, width: side / 2, height: side / 2))
@@ -182,7 +183,7 @@ final class FakeStonePainter: StonePainting, @unchecked Sendable {
             return state.paintErrors.isEmpty ? nil : state.paintErrors.removeFirst()
         }
         if let error { throw error }
-        return try StoneSamples.picture()
+        return try StoneSamples.picture(night: job.night)
     }
 
     func close() { state.withLockUnchecked { $0.closes += 1 } }

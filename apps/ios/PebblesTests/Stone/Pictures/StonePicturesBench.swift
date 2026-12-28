@@ -11,6 +11,10 @@ extension StonePicture {
 
 @MainActor
 struct PicturesBench {
+    /// An ask that is dropped releases its stone: the bench holds them.
+    private final class Asks { var all: [StoneAsk] = [] }
+    private let asks = Asks()
+
     let painter = FakeStonePainter()
     let sleeper = ManualSleep()
     let store = StonePictureStore(root: StoneSamples.folder(), version: "test.1")
@@ -20,6 +24,13 @@ struct PicturesBench {
         let (painter, sleeper) = (painter, sleeper)
         pictures = StonePictures(
             open: { try await painter.open() }, store: store, sleep: { try await sleeper.sleep($0) })
+    }
+
+    @discardableResult
+    func ask(_ job: StoneJob, away: CGFloat) -> StoneAsk {
+        let ask = pictures.ask(job, away: away)
+        asks.all.append(ask)
+        return ask
     }
 
     /// Nothing is being read, drawn or written.

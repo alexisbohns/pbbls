@@ -43,17 +43,24 @@ struct StoneSilhouette: View {
     let inputs: StoneInputs
     /// With its sign: the stone cannot be drawn, and this is what stays.
     let signed: Bool
+    var outlines = StoneOutlines.shared
+    @State private var sign = StoneSignCache()
+
+    /// The colour of no known feeling, should the file be missing.
+    private static let grey = "#868686"
 
     var body: some View {
-        if let outlines = StoneOutlines.shared {
+        if let outlines {
             StoneOutlineShape(points: outlines.points(
                 positiveness: inputs.positiveness, intensity: inputs.intensity))
                 .fill(Self.colour(outlines.colour(of: inputs.families)))
                 .overlay {
                     if signed, let strokes = inputs.strokes {
-                        StoneSignShape(strokes: strokes)
+                        StoneSignShape(sign: sign.path(for: strokes))
                     }
                 }
+        } else {
+            Ellipse().fill(Self.colour(Self.grey))
         }
     }
 
@@ -77,9 +84,24 @@ private struct StoneOutlineShape: Shape {
     }
 }
 
+/// The sign's parsed strokes, in glyph space: parsed once, not at each body.
+final class StoneSignCache {
+    private var parsed: (strokes: [GlyphStroke], path: CGPath)?
+
+    func path(for strokes: [GlyphStroke]) -> CGPath {
+        if let parsed, parsed.strokes == strokes { return parsed.path }
+        let path = CGMutablePath()
+        for stroke in strokes {
+            if let one = SVGPathParser.parse(stroke.d) { path.addPath(one) }
+        }
+        parsed = (strokes, path)
+        return path
+    }
+}
+
 /// The sign's strokes in white, placed and weighted as the web's `StoneSilhouette` does.
 private struct StoneSignShape: View {
-    let strokes: [GlyphStroke]
+    let sign: CGPath
 
     var body: some View {
         GeometryReader { proxy in
@@ -87,13 +109,8 @@ private struct StoneSignShape: View {
             let half = proxy.size.width / 2
             let scale = 0.0042 * half
             let transform = CGAffineTransform(a: scale, b: 0, c: 0, d: scale, tx: 0.58 * half, ty: 0.58 * half)
-            Path { path in
-                for stroke in strokes {
-                    guard let parsed = SVGPathParser.parse(stroke.d) else { continue }
-                    path.addPath(Path(parsed), transform: transform)
-                }
-            }
-            .stroke(Color.white, style: StrokeStyle(lineWidth: 9 * scale, lineCap: .round, lineJoin: .round))
+            Path(sign).applying(transform)
+                .stroke(Color.white, style: StrokeStyle(lineWidth: 9 * scale, lineCap: .round, lineJoin: .round))
         }
     }
 }

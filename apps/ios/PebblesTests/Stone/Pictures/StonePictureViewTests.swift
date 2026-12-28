@@ -109,6 +109,8 @@ struct StonePictureViewTests {
         // The flat shape would cover this.
         #expect(screen.pixel(below).isNear(ground))
         painter.releaseAllPaints()
+        // And the new one takes its place.
+        try await until { screen.pixel(inside).isNear(ScreenPixel(51, 76, 204)) }
     }
 
     @Test("a view reused for another pebble never shows the former stone")
@@ -136,15 +138,20 @@ struct StonePictureViewTests {
         #expect(screen.pixel(inside).isNear(joy))
     }
 
-    @Test("a stone is asked for while it is on screen, and once")
+    @Test("a stone is asked for once while on screen, and anew before the former ask is let go")
     func asksWhileOnScreen() async throws {
         let painter = FakeStonePainter()
         painter.holdPaints()
         let rig = rig(painter)
         let screen = try StoneScreen(stone(1, pictures: rig.pictures))
-        try await until { rig.pictures.slotCount == 1 }
+        try await until { painter.painted.count == 1 }
+        // The same stone drawn again asks nothing.
+        screen.show(stone(1, pictures: rig.pictures))
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(rig.pictures.askLog == [1])
         screen.show(stone(1, night: true, pictures: rig.pictures))
-        try await until { painter.painted.count == 1 && rig.pictures.slotCount == 1 }
+        try await until { rig.pictures.askLog.count == 3 }
+        #expect(rig.pictures.askLog == [1, 2, -1])
         screen.show(Color.clear)
         try await until { rig.pictures.slotCount == 0 }
         painter.releaseAllPaints()
@@ -152,11 +159,11 @@ struct StonePictureViewTests {
 
     // MARK: - Support
 
-    private struct Rig {
+    struct Rig {
         let pictures: StonePictures
     }
 
-    private func rig(_ painter: FakeStonePainter) -> Rig {
+    func rig(_ painter: FakeStonePainter) -> Rig {
         let store = StonePictureStore(root: StoneSamples.folder(), version: "test")
         return Rig(pictures: StonePictures(open: { try await painter.open() }, store: store))
     }

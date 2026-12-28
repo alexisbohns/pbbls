@@ -13,9 +13,9 @@ struct StonePicturesTests {
     func nearestFirst() async throws {
         let bench = PicturesBench()
         bench.painter.holdOpen()
-        _ = bench.pictures.ask(stone(10), away: 300)
-        _ = bench.pictures.ask(stone(11), away: 10)
-        let third = bench.pictures.ask(stone(12), away: 500)
+        bench.ask(stone(10), away: 300)
+        bench.ask(stone(11), away: 10)
+        let third = bench.ask(stone(12), away: 500)
         third.move(away: 100)
         try await until { bench.pictures.pendingReads == 0 }
 
@@ -29,7 +29,7 @@ struct StonePicturesTests {
     func oneAtATime() async throws {
         let bench = PicturesBench()
         bench.painter.holdPaints()
-        for size in 10..<13 { _ = bench.pictures.ask(stone(size), away: 0) }
+        for size in 10..<13 { bench.ask(stone(size), away: 0) }
         try await until { bench.pictures.pendingReads == 0 && bench.painter.painted.count == 1 }
 
         bench.painter.releaseAllPaints()
@@ -44,8 +44,8 @@ struct StonePicturesTests {
     func sameJobIsDrawnOnce() async throws {
         let bench = PicturesBench()
         bench.painter.holdPaints()
-        let first = bench.pictures.ask(stone(10), away: 0)
-        _ = bench.pictures.ask(stone(10), away: 5)
+        let first = bench.ask(stone(10), away: 0)
+        bench.ask(stone(10), away: 5)
         try await until { bench.painter.painted.count == 1 }
         bench.painter.releaseAllPaints()
         try await bench.idle()
@@ -61,10 +61,10 @@ struct StonePicturesTests {
     func askedAgainWhileDrawn() async throws {
         let bench = PicturesBench()
         bench.painter.holdPaints()
-        let first = bench.pictures.ask(stone(10), away: 0)
+        let first = bench.ask(stone(10), away: 0)
         try await until { bench.painter.painted.count == 1 }
         first.cancel()
-        _ = bench.pictures.ask(stone(10), away: 0)
+        bench.ask(stone(10), away: 0)
 
         bench.painter.releaseAllPaints()
         try await bench.idle()
@@ -77,13 +77,13 @@ struct StonePicturesTests {
     func keptPictureIsNotDrawn() async throws {
         let bench = PicturesBench()
         await bench.store.write(try StoneSamples.picture(), for: stone(10), epoch: bench.store.epoch)
-        let ask = bench.pictures.ask(stone(10), away: 0)
+        let ask = bench.ask(stone(10), away: 0)
         try await bench.ready(stone(10))
         try await bench.idle()
         ask.cancel()
         bench.store.clear()
 
-        _ = bench.pictures.ask(stone(10), away: 0)
+        bench.ask(stone(10), away: 0)
 
         #expect(bench.pictures.look(stone(10)).isReady)
         try await bench.idle()
@@ -94,8 +94,8 @@ struct StonePicturesTests {
     func cancelledIsNotDrawn() async throws {
         let bench = PicturesBench()
         bench.painter.holdOpen()
-        let gone = bench.pictures.ask(stone(10), away: 0)
-        _ = bench.pictures.ask(stone(11), away: 100)
+        let gone = bench.ask(stone(10), away: 0)
+        bench.ask(stone(11), away: 100)
         try await until { bench.pictures.pendingReads == 0 }
 
         gone.cancel()
@@ -110,7 +110,7 @@ struct StonePicturesTests {
     func cancelledWhileDrawnIsKept() async throws {
         let bench = PicturesBench()
         bench.painter.holdPaints()
-        let ask = bench.pictures.ask(stone(10), away: 0)
+        let ask = bench.ask(stone(10), away: 0)
         try await until { bench.painter.painted.count == 1 }
 
         ask.cancel()
@@ -137,8 +137,8 @@ struct StonePicturesTests {
                 told.withLock { $0.append(size) }
             }
         }
-        _ = bench.pictures.ask(stone(10), away: 0)
-        _ = bench.pictures.ask(stone(other), away: 100)
+        bench.ask(stone(10), away: 0)
+        bench.ask(stone(other), away: 100)
         // Both read before the first is chosen: the nearest is painted first.
         try await until { bench.pictures.pendingReads == 0 }
         bench.painter.releaseOpen()
@@ -158,7 +158,7 @@ struct StonePicturesTests {
     func backgroundIsNotAFailure(error: StoneEngineError) async throws {
         let bench = PicturesBench()
         bench.painter.failPaints([error, error, error, error])
-        _ = bench.pictures.ask(stone(10), away: 0)
+        bench.ask(stone(10), away: 0)
         for round in 1...4 {
             bench.painter.holdPaints()
             bench.pictures.setPaused(false)
@@ -180,7 +180,7 @@ struct StonePicturesTests {
     func pausedAndBackDuringTheWork() async throws {
         let bench = PicturesBench()
         bench.painter.failPaints(Array(repeating: StoneEngineError.gpu("refused"), count: 4))
-        _ = bench.pictures.ask(stone(10), away: 0)
+        bench.ask(stone(10), away: 0)
         for round in 1...4 {
             bench.painter.holdPaints()
             try await until { bench.painter.painted.count == round }
@@ -197,7 +197,7 @@ struct StonePicturesTests {
     func interruptedWhileActive() async throws {
         let bench = PicturesBench()
         bench.painter.failPaints([StoneEngineError.interrupted])
-        _ = bench.pictures.ask(stone(10), away: 0)
+        bench.ask(stone(10), away: 0)
         try await until { bench.sleeper.pending == [.seconds(3)] }
         #expect(bench.painter.painted.count == 1)
 
@@ -210,14 +210,14 @@ struct StonePicturesTests {
     func scriptErrorFailsThatStoneOnly() async throws {
         let bench = PicturesBench()
         bench.painter.fail(stone(10).inputs.pebbleId, with: StoneEngineError.script("bad"))
-        let ask = bench.pictures.ask(stone(10), away: 0)
-        _ = bench.pictures.ask(stone(11), away: 100)
+        let ask = bench.ask(stone(10), away: 0)
+        bench.ask(stone(11), away: 100)
         try await bench.idle()
 
         #expect(bench.pictures.look(stone(10)).isFailed)
         #expect(bench.pictures.look(stone(11)).isReady)
         ask.cancel()
-        _ = bench.pictures.ask(stone(10), away: 0)
+        bench.ask(stone(10), away: 0)
         try await bench.idle()
         #expect(bench.pictures.look(stone(10)).isFailed)
         #expect(bench.painter.painted.count == 2)
@@ -228,16 +228,16 @@ struct StonePicturesTests {
         let bench = PicturesBench()
         await bench.store.write(try StoneSamples.picture(), for: stone(12), epoch: bench.store.epoch)
         bench.painter.failPaints(Array(repeating: StoneEngineError.gpu("no"), count: 3))
-        _ = bench.pictures.ask(stone(10), away: 0)
-        _ = bench.pictures.ask(stone(11), away: 100)
+        bench.ask(stone(10), away: 0)
+        bench.ask(stone(11), away: 100)
         try await bench.idle()
 
         #expect(bench.painter.painted.count == 3)
         #expect(bench.pictures.look(stone(10)).isFailed)
         #expect(bench.pictures.look(stone(11)).isFailed)
 
-        _ = bench.pictures.ask(stone(13), away: 0)
-        _ = bench.pictures.ask(stone(12), away: 0)
+        bench.ask(stone(13), away: 0)
+        bench.ask(stone(12), away: 0)
         bench.pictures.prepare(for: [stone(14).inputs])
         try await bench.idle()
         #expect(bench.pictures.look(stone(13)).isFailed)
@@ -252,7 +252,7 @@ struct StonePicturesTests {
         let error = StoneEngineError.gpu("no")
         for round in 0..<3 {
             bench.painter.failPaints([error, error])
-            _ = bench.pictures.ask(stone(10 + round), away: 0)
+            bench.ask(stone(10 + round), away: 0)
             try await bench.idle()
             #expect(bench.pictures.look(stone(10 + round)).isReady)
         }
@@ -262,7 +262,7 @@ struct StonePicturesTests {
     func openingIsRetried() async throws {
         let bench = PicturesBench()
         bench.painter.failOpening(Array(repeating: StoneEngineError.gpu("not yet"), count: 9))
-        _ = bench.pictures.ask(stone(10), away: 0)
+        bench.ask(stone(10), away: 0)
         for seconds in [3, 6, 12, 24, 48, 96, 192, 300, 300] {
             try await until { bench.sleeper.pending == [.seconds(seconds)] }
             bench.sleeper.fire(.seconds(seconds))
@@ -276,7 +276,7 @@ struct StonePicturesTests {
     func noMetalIsFinal() async throws {
         let bench = PicturesBench()
         bench.painter.failOpening([StoneEngineError.unavailable])
-        _ = bench.pictures.ask(stone(10), away: 0)
+        bench.ask(stone(10), away: 0)
         try await bench.idle()
 
         #expect(bench.pictures.look(stone(10)).isFailed)
@@ -287,12 +287,12 @@ struct StonePicturesTests {
     @Test("nothing is drawn while paused, and the engine is closed")
     func paused() async throws {
         let bench = PicturesBench()
-        _ = bench.pictures.ask(stone(10), away: 0)
+        bench.ask(stone(10), away: 0)
         try await bench.idle()
         bench.pictures.setPaused(true)
         #expect(bench.painter.closes == 1)
 
-        _ = bench.pictures.ask(stone(11), away: 0)
+        bench.ask(stone(11), away: 0)
         try await bench.idle()
         #expect(bench.painter.painted.count == 1)
 
@@ -303,11 +303,11 @@ struct StonePicturesTests {
     @Test("sign-out drops what is under way: nothing is written for the next account")
     func signOutDropsWhatIsUnderWay() async throws {
         let bench = PicturesBench()
-        _ = bench.pictures.ask(stone(9), away: 0)
+        bench.ask(stone(9), away: 0)
         try await bench.idle()
         bench.painter.holdPaints()
-        let offScreen = bench.pictures.ask(stone(8), away: 100)
-        _ = bench.pictures.ask(stone(10), away: 0)
+        let offScreen = bench.ask(stone(8), away: 100)
+        bench.ask(stone(10), away: 0)
         try await until { bench.painter.painted.count == 2 }
         offScreen.cancel()
 
@@ -326,7 +326,7 @@ struct StonePicturesTests {
     @Test("the engine closes after twenty seconds of rest")
     func engineClosesAfterTwentySecondsOfRest() async throws {
         let bench = PicturesBench()
-        _ = bench.pictures.ask(stone(10), away: 0)
+        bench.ask(stone(10), away: 0)
         try await bench.idle()
         try await until { bench.sleeper.pending == [.seconds(20)] }
         #expect(bench.painter.closes == 0)
@@ -334,7 +334,7 @@ struct StonePicturesTests {
         bench.sleeper.fire(.seconds(20))
         try await until { bench.painter.closes == 1 }
 
-        _ = bench.pictures.ask(stone(11), away: 0)
+        bench.ask(stone(11), away: 0)
         try await bench.ready(stone(11))
         #expect(bench.painter.opens == 2)
     }
@@ -348,7 +348,7 @@ struct StonePicturesTests {
         try await until { bench.painter.log == ["prepare material-1"] }
         #expect(bench.sleeper.pending.isEmpty)
 
-        _ = bench.pictures.ask(stone(10), away: 0)
+        bench.ask(stone(10), away: 0)
         try await until { bench.pictures.pendingReads == 0 }
         bench.painter.releasePrepare()
         try await until { bench.painter.log.count == 3 }

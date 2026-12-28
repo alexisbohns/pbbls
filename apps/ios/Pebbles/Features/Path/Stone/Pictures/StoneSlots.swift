@@ -19,12 +19,13 @@ enum StonePicture {
     case ready(CGImage)
 }
 
-/// Keeps a stone asked for until `cancel`.
+/// Keeps a stone asked for until `cancel`, or until it is dropped.
 @MainActor
 final class StoneAsk {
     private let pictures: StonePictures
     private let key: StoneMemoryKey
     private let id: Int
+    private var cancelled = false
 
     init(pictures: StonePictures, key: StoneMemoryKey, id: Int) {
         self.pictures = pictures
@@ -35,7 +36,16 @@ final class StoneAsk {
     /// How far from the middle of the screen the stone is now.
     func move(away: CGFloat) { pictures.move(id, of: key, away: away) }
 
-    func cancel() { pictures.release(id, of: key) }
+    func cancel() {
+        cancelled = true
+        pictures.release(id, of: key)
+    }
+
+    /// Dropped without `cancel`: released on the main actor, a turn later.
+    deinit {
+        guard !cancelled else { return }
+        Task { @MainActor [pictures, key, id] in pictures.release(id, of: key) }
+    }
 }
 
 /// One stone somebody asks for.
@@ -95,4 +105,8 @@ struct StoneSignals {
     }
 
     func changed(_ key: StoneMemoryKey) { signals[Self.bucket(key)]?.changed() }
+
+    func changedAll() {
+        for signal in signals.values { signal.changed() }
+    }
 }

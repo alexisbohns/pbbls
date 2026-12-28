@@ -48,8 +48,8 @@ struct StonePictureView: View {
         case .waiting: waiting = true
         case .failed: failed = true
         }
-        // The last picture of this pebble stays while the next one is drawn.
-        let shown = fresh ?? (waiting ? hold.picture(of: inputs.pebbleId) : nil)
+        // The former picture of this pebble stays while the next one is drawn, if memory has it.
+        let shown = fresh ?? (waiting ? hold.former(of: inputs.pebbleId, in: pictures) : nil)
         let showing: Showing = shown.map { .picture(ObjectIdentifier($0)) } ?? (failed ? .signed : .outline)
         let rect = Self.pictureRect(in: size)
 
@@ -70,13 +70,13 @@ struct StonePictureView: View {
             .accessibilityHidden(true)
             .onAppear {
                 hold.ask(job, of: pictures)
-                hold.remember(fresh, of: inputs.pebbleId)
+                if fresh != nil { hold.showed(job) }
             }
             .onChange(of: job) { _, job in
                 if hold.isAsking { hold.ask(job, of: pictures) }
             }
             .onChange(of: fresh.map(ObjectIdentifier.init)) { _, _ in
-                hold.remember(fresh, of: inputs.pebbleId)
+                if fresh != nil { hold.showed(job) }
             }
             .onDisappear { hold.leave() }
     }
@@ -99,7 +99,9 @@ struct StonePictureView: View {
 /// What a view keeps between its bodies. Not observed: writing here draws nothing again.
 private final class StoneHold {
     private var asked: StoneAsk?
-    private var last: (pebble: UUID, picture: CGImage)?
+    /// The last job whose picture this view showed. A job, not its picture: off screen
+    /// no picture is held here, and the memory's cache alone says how long one stays.
+    private var drawn: StoneJob?
     /// From the middle of the screen, as last told.
     private var away: CGFloat = 0
 
@@ -119,20 +121,22 @@ private final class StoneHold {
         asked?.move(away: away)
     }
 
-    func remember(_ picture: CGImage?, of pebble: UUID) {
-        if isAsking, let picture { last = (pebble, picture) }
+    func showed(_ job: StoneJob) {
+        drawn = job
     }
 
-    func picture(of pebble: UUID) -> CGImage? {
-        last?.pebble == pebble ? last?.picture : nil
+    /// Never another pebble's.
+    @MainActor
+    func former(of pebble: UUID, in pictures: StonePictures) -> CGImage? {
+        guard let drawn, drawn.inputs.pebbleId == pebble, case .ready(let picture) = pictures.look(drawn)
+        else { return nil }
+        return picture
     }
 
-    /// Off screen nothing is held: a long list would keep every picture it showed.
     @MainActor
     func leave() {
         asked?.cancel()
         asked = nil
-        last = nil
     }
 }
 

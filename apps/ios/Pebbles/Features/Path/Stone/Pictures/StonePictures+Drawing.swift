@@ -71,6 +71,8 @@ extension StonePictures {
     func draw(_ slot: StoneSlot, with painter: any StonePainting) async {
         let (era, pauses) = (era, pauses)
         let job = slot.key.job
+        // Begun for a former account's screen: never written, whatever `passing` says later.
+        let former = passing.contains(slot.key)
         do {
             let picture = try await painter.paint(job)
             guard era == self.era else { return }
@@ -79,8 +81,9 @@ extension StonePictures {
             #if DEBUG
             tally.drawn += 1
             #endif
-            deliver(picture, for: slot.key)
-            if !passing.contains(slot.key) { write(picture, for: job) }
+            // Gone from that screen, it is not kept in memory either.
+            if !former || slots[slot.key] != nil { deliver(picture, for: slot.key) }
+            if !former { write(picture, for: job) }
         } catch {
             guard era == self.era else { return }
             if engineFailed(error, offScreen: paused || pauses != self.pauses) { return }

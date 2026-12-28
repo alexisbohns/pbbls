@@ -33,8 +33,8 @@ final class StonePictures {
     @ObservationIgnored var slots: [StoneMemoryKey: StoneSlot] = [:]
     /// Looking makes one here, which is no observed change while a body runs.
     @ObservationIgnored var signals = StoneSignals()
-    /// The stones that outlived a sign-out on screen: shown, never kept, for as long
-    /// as the app runs.
+    /// The stones that outlived a sign-out on screen: shown, never kept, until a new
+    /// session finds them gone from the screen.
     @ObservationIgnored var passing: Set<StoneMemoryKey> = []
     /// The pictures nobody shows, counted in decoded bytes.
     @ObservationIgnored private let cache = NSCache<StoneMemoryKey, CGImage>()
@@ -63,6 +63,8 @@ final class StonePictures {
     @ObservationIgnored private var readLog: [Int] = []
     /// Stones asked for, drawn and read since the start: how the scroll bench proves its run.
     @ObservationIgnored var tally = (asked: 0, drawn: 0, read: 0)
+    /// Every ask and release, by id: a release is negative.
+    @ObservationIgnored private(set) var askLog: [Int] = []
     #endif
 
     init(open: @escaping Open, store: StonePictureStore, sleep: @escaping Sleep = { try await Task.sleep(for: $0) }) {
@@ -91,6 +93,9 @@ final class StonePictures {
             #endif
         }
         slot.askers[id] = away
+        #if DEBUG
+        askLog.append(id)
+        #endif
         if slot.picture == nil, let kept = cache.object(forKey: slot.key) {
             slot.picture = kept
             cache.removeObject(forKey: slot.key)
@@ -160,13 +165,18 @@ final class StonePictures {
             slot.picture = nil
             slot.reading = false
             slot.absent = true
-            if unable {
-                settle(slot)
-            } else {
-                signals.changed(slot.key)
-            }
+            if unable { settle(slot) }
         }
+        // Whoever looked, asked for or not: what they show may be the former account's.
+        signals.changedAll()
         pump()
+    }
+
+    /// Somebody signed in. The former account's screens are gone, so only the stones
+    /// still asked for are its own: the others are forgotten, and kept again. A draw
+    /// begun for one of them is still never kept (`draw`).
+    func sessionStarted() {
+        passing = passing.filter { slots[$0] != nil }
     }
 
     // MARK: - Asks
@@ -177,7 +187,11 @@ final class StonePictures {
     }
 
     func release(_ id: Int, of key: StoneMemoryKey) {
-        guard let slot = slots[key], slot.askers.removeValue(forKey: id) != nil, slot.askers.isEmpty else { return }
+        guard let slot = slots[key], slot.askers.removeValue(forKey: id) != nil else { return }
+        #if DEBUG
+        askLog.append(-id)
+        #endif
+        guard slot.askers.isEmpty else { return }
         if let picture = slot.picture { keepInMemory(picture, for: key) }
         slots[key] = nil
     }
@@ -274,6 +288,8 @@ extension StonePictures {
     var pendingReads: Int { reads }
     var failedCount: Int { failures.count }
     var gaveUp: Bool { unable }
+    /// What the asks of a stone last said of its distance from the middle of the screen.
+    func distances(_ job: StoneJob) -> [CGFloat] { Array(slots[StoneMemoryKey(job)]?.askers.values ?? [:].values) }
     /// Stones held for somebody.
     var slotCount: Int { slots.count }
     /// The sizes of the stones read from the device, in the order the reads began.
