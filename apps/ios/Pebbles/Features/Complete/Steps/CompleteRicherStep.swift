@@ -41,6 +41,7 @@ struct CompleteRicherStep: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var collectionId: UUID?
     /// How the sharing row reads; nil when it is not known.
@@ -137,10 +138,14 @@ struct CompleteRicherStep: View {
             default: break
             }
         }
-        .onChange(of: isClosing) { _, closing in
+        // `initial`: the flow may be closing already when the step is mounted.
+        .onChange(of: isClosing, initial: true) { _, closing in
             guard closing else { return }
             gate.close()
             driver?.close()
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            gate.setActive(phase == .active)
         }
         .onDisappear { driver?.close() }
         .sheet(isPresented: $showsCrisisResources) {

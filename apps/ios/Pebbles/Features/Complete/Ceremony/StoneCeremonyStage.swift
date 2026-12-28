@@ -80,10 +80,10 @@ struct StoneCeremonyStage: View {
 
     /// Both pictures stay in the tree from the first frame: the frame only scales and fades them.
     private func stones(in rect: CGRect) -> some View {
-        let landed = StoneCeremonyLayout.flightCrossfade(frame.flight)
+        let opacities = StoneCeremonyLayout.flightOpacities(frame.flight)
         return ZStack(alignment: .topLeading) {
-            picture(stone.hero, size: hero, in: rect, opacity: 1 - landed)
-            picture(stone.landing, size: landing, in: rect, opacity: landed)
+            picture(stone.hero, size: hero, in: rect, opacity: opacities.hero)
+            picture(stone.landing, size: landing, in: rect, opacity: opacities.landing)
         }
     }
 

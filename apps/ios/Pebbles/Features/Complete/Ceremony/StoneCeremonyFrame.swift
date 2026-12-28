@@ -147,7 +147,6 @@ extension StoneCeremonyTimeline {
 private enum Curves {
     static let fall = bezier(0.5, 0, 0.9, 0.6)
     static let out = bezier(0.2, 0.7, 0.2, 1)
-    static let inOut = bezier(0.37, 0, 0.63, 1)
 
     private static func bezier(_ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double) -> UnitCurve {
         .bezier(startControlPoint: UnitPoint(x: x1, y: y1), endControlPoint: UnitPoint(x: x2, y: y2))

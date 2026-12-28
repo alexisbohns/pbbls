@@ -119,5 +119,10 @@ struct StoneCeremonyTimelineTests {
         #expect(StoneCeremonyLayout.flightCrossfade(0.6) == 0)
         #expect(abs(StoneCeremonyLayout.flightCrossfade(0.8) - 0.5) < 0.0001)
         #expect(StoneCeremonyLayout.flightCrossfade(1) == 1)
+        // The hero stays whole under the fading landing picture, then goes.
+        #expect(StoneCeremonyLayout.flightOpacities(0) == (hero: 1, landing: 0))
+        let half = StoneCeremonyLayout.flightOpacities(0.8)
+        #expect(half.hero == 1 && abs(half.landing - 0.5) < 0.0001)
+        #expect(StoneCeremonyLayout.flightOpacities(1) == (hero: 0, landing: 1))
     }
 }

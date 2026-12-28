@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import Pebbles
 
@@ -98,6 +99,94 @@ struct StoneCeremonyGateTests {
         #expect(await gate.open(for: stone, pictures: bench.pictures, density: 3, night: false))
     }
 
+    @Test("an app that is not active starts nothing, and starts once on return")
+    func waitsForTheAppToBeActive() async throws {
+        let bench = PicturesBench()
+        let gate = StoneCeremonyGate()
+        gate.setActive(false)
+        let (_, answer) = open(gate, bench)
+        // The hero is drawn, and still nothing starts.
+        try await bench.ready(job(stone.hero))
+        #expect(answer.value == nil)
+        #expect(bench.sleeper.pending.contains(StoneCeremonyGate.limit) == false)
+
+        gate.setActive(true)
+        try await until { answer.value != nil }
+
+        #expect(answer.value == true)
+        gate.setActive(false)
+        gate.setActive(true)
+        #expect(await gate.open(for: stone, pictures: bench.pictures, density: 3, night: false) == false)
+    }
+
+    @Test("time away is not counted against the limit")
+    func theLimitStopsWhileAway() async throws {
+        let bench = PicturesBench()
+        bench.painter.holdPaints()
+        let gate = StoneCeremonyGate()
+        let (_, answer) = open(gate, bench)
+        try await until { bench.sleeper.pending.contains(StoneCeremonyGate.limit) }
+
+        gate.setActive(false)
+        try await until { !bench.sleeper.pending.contains(StoneCeremonyGate.limit) }
+        bench.sleeper.fire(StoneCeremonyGate.limit)
+        #expect(answer.value == nil)
+
+        gate.setActive(true)
+        try await until { bench.sleeper.pending.contains(StoneCeremonyGate.limit) }
+        #expect(answer.value == nil)
+        bench.sleeper.fire(StoneCeremonyGate.limit)
+        try await until { answer.value != nil }
+
+        #expect(answer.value == true)
+        bench.painter.releaseAllPaints()
+    }
+
+    @Test("a step left while the app is away starts nothing")
+    func leftWhileAway() async throws {
+        let bench = PicturesBench()
+        let gate = StoneCeremonyGate()
+        gate.setActive(false)
+        let (task, answer) = open(gate, bench)
+        try await bench.ready(job(stone.hero))
+
+        task.cancel()
+        try await until { answer.value != nil }
+
+        #expect(answer.value == false)
+        #expect(bench.pictures.slotCount == 0)
+    }
+
+    @Test("a step mounted while the flow is closing asks for no hero")
+    func mountedWhileClosing() async throws {
+        let pebble = UUID()
+        var draft = CompleteDraft()
+        draft.valence = .highlightMedium
+        func step(closing: Bool, pebble: UUID) -> some View {
+            let supabase = SupabaseService()
+            return CompleteRicherStep(
+                momentId: UUID(), name: nil, happenedAt: nil,
+                result: CompletionResult(pebbleId: pebble, karmaDelta: nil, glyph: nil, sharing: .onlyMe),
+                draft: draft, isClosing: closing, hasWords: false, onExit: {}, onRecordAnother: {}, onEdited: {})
+                .environment(supabase)
+                .environment(ReferenceDataService(client: supabase.client))
+                .environment(EmotionPaletteService(client: supabase.client))
+                .environment(ConnectionsService(supabase: supabase))
+        }
+        // The gate alone asks for the hero: the column shows the landing stone only.
+        let asked = { (pebble: UUID) in
+            StonePictures.shared.askedPebbles(at: StoneCeremonyLayout.heroSize(.medium)).contains(pebble)
+        }
+
+        let open = UUID()
+        let screen = try StoneScreen(step(closing: false, pebble: open))
+        try await until { asked(open) }
+        screen.show(step(closing: true, pebble: pebble).id(pebble))
+        try await Task.sleep(for: .milliseconds(500))
+
+        #expect(!asked(pebble))
+    }
+
     @Test("nothing starts once the flow is closing")
     func closingStartsNothing() async throws {
         let bench = PicturesBench()
@@ -113,5 +202,13 @@ struct StoneCeremonyGateTests {
 
         #expect(answer.value == false)
         #expect(bench.pictures.slotCount == 0)
+    }
+}
+
+extension StonePictures {
+    /// The pebbles asked for now at that size's longest side.
+    fileprivate func askedPebbles(at size: CGSize) -> Set<UUID> {
+        let displayed = StoneInputs.displayed(in: size)
+        return Set(slots.keys.filter { $0.job.inputs.displayed == displayed }.map(\.job.inputs.pebbleId))
     }
 }
