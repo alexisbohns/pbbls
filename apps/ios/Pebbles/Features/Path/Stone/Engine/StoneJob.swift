@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 /// What a stone is made from, as the package's `PebbleInputs`.
 struct StoneInputs: Codable, Hashable, Sendable {
@@ -53,6 +54,13 @@ struct StoneJob: Encodable, Hashable, Sendable {
     /// Device pixels per point.
     let density: Double
     let night: Bool
+}
+
+extension StoneJob {
+    /// The picture a view shows: the screen's own density, three at most.
+    init(inputs: StoneInputs, displayScale: CGFloat, colorScheme: ColorScheme) {
+        self.init(inputs: inputs, density: Double(min(displayScale, 3)), night: colorScheme == .dark)
+    }
 }
 
 enum StoneEngineError: Error {

@@ -54,6 +54,12 @@ final class FakeStonePainter: StonePainting, @unchecked Sendable {
         var expected: [[Int]] = []
         var opens = 0
         var closes = 0
+        var lit: [StoneJob] = []
+        var lightErrors: [any Error] = []
+        var drawErrors: [any Error] = []
+        var lightCloses = 0
+        var holdingLights = false
+        var lightGate: [CheckedContinuation<Void, Never>] = []
         var running = 0
         var mostAtOnce = 0
         var openErrors: [any Error] = []
@@ -81,6 +87,46 @@ final class FakeStonePainter: StonePainting, @unchecked Sendable {
     var opens: Int { state.withLockUnchecked { $0.opens } }
     var closes: Int { state.withLockUnchecked { $0.closes } }
     var mostAtOnce: Int { state.withLockUnchecked { $0.mostAtOnce } }
+
+    /// The lights asked for, and how many were closed.
+    var lit: [StoneJob] { state.withLockUnchecked { $0.lit } }
+    var lightCloses: Int { state.withLockUnchecked { $0.lightCloses } }
+    func failLights(_ errors: [any Error]) { state.withLockUnchecked { $0.lightErrors = errors } }
+    func failLightDraws(_ errors: [any Error]) { state.withLockUnchecked { $0.drawErrors = errors } }
+    func holdLights() { state.withLockUnchecked { $0.holdingLights = true } }
+
+    func releaseLights() {
+        resume { state in
+            state.holdingLights = false
+            return Self.drain(&state.lightGate)
+        }
+    }
+
+    func light(_ job: StoneJob) async throws -> any StoneLighting {
+        state.withLockUnchecked { $0.lit.append(job) }
+        await wait { state, continuation in
+            guard state.holdingLights else { return false }
+            state.lightGate.append(continuation)
+            return true
+        }
+        if let error = state.withLockUnchecked({ $0.lightErrors.isEmpty ? nil : $0.lightErrors.removeFirst() }) {
+            throw error
+        }
+        return Light(painter: self)
+    }
+
+    private struct Light: StoneLighting {
+        let painter: FakeStonePainter
+
+        func draw(lean: SIMD2<Float>, moving: Bool) async throws -> CGImage {
+            let error = painter.state.withLockUnchecked { $0.drawErrors.isEmpty ? nil : $0.drawErrors.removeFirst() }
+            if let error { throw error }
+            // Blue, to be told from the picture.
+            return try StoneSamples.picture(night: true)
+        }
+
+        func close() { painter.state.withLockUnchecked { $0.lightCloses += 1 } }
+    }
 
     func failOpening(_ errors: [any Error]) { state.withLockUnchecked { $0.openErrors = errors } }
     func failPaints(_ errors: [any Error]) { state.withLockUnchecked { $0.paintErrors = errors } }

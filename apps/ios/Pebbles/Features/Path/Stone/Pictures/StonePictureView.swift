@@ -10,6 +10,8 @@ struct StonePictureView: View {
     let inputs: StoneInputs
     let size: CGSize
     private let own: StonePictures?
+    /// The stone under a leaning light, which takes the picture's place.
+    private let lit: StoneLitImage?
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
@@ -19,10 +21,11 @@ struct StonePictureView: View {
     /// `ImageRenderer`.
     @State private var left = false
 
-    init(inputs: StoneInputs, size: CGSize, pictures: StonePictures? = nil) {
+    init(inputs: StoneInputs, size: CGSize, pictures: StonePictures? = nil, lit: StoneLitImage? = nil) {
         self.inputs = inputs
         self.size = size
         own = pictures
+        self.lit = lit
     }
 
     /// The picture's square: one and a half times the stone, on its centre.
@@ -37,13 +40,14 @@ struct StonePictureView: View {
 
     private enum Showing: Equatable {
         case picture(ObjectIdentifier)
+        case lit
         case outline
         case signed
     }
 
     var body: some View {
         let pictures = pictures
-        let job = StoneJob(inputs: inputs, density: Double(min(displayScale, 3)), night: colorScheme == .dark)
+        let job = StoneJob(inputs: inputs, displayScale: displayScale, colorScheme: colorScheme)
         let found = pictures.look(job)
         var fresh: CGImage?
         var waiting = false
@@ -59,7 +63,8 @@ struct StonePictureView: View {
             : pictures.standIn(for: job) ?? (waiting ? hold.former(of: inputs.pebbleId, in: pictures) : nil))
         // Gone from the screen for a moment: nothing below holds a picture any more.
         let drawn = left ? nil : shown
-        let showing: Showing = drawn.map { .picture(ObjectIdentifier($0)) } ?? (failed ? .signed : .outline)
+        let isLit = !left && lit?.job == job
+        let showing: Showing = isLit ? .lit : drawn.map { .picture(ObjectIdentifier($0)) } ?? (failed ? .signed : .outline)
         let rect = Self.pictureRect(in: size)
         // What the closures below take with them: SwiftUI keeps them for rows off screen.
         let ready = fresh != nil
@@ -70,7 +75,7 @@ struct StonePictureView: View {
             // The stone is hit over its frame: what overflows it is not.
             .contentShape(Rectangle())
             .overlay {
-                content(drawn, signed: failed, side: rect.width)
+                content(drawn, lit: isLit ? lit : nil, signed: failed, side: rect.width)
                     .transaction(value: showing) { $0.animation = nil }
                     .allowsHitTesting(false)
             }
@@ -98,8 +103,12 @@ struct StonePictureView: View {
     }
 
     @ViewBuilder
-    private func content(_ picture: CGImage?, signed: Bool, side: CGFloat) -> some View {
-        if let picture {
+    private func content(_ picture: CGImage?, lit: StoneLitImage?, signed: Bool, side: CGFloat) -> some View {
+        if let lit {
+            StoneLitPicture(lit: lit)
+                .frame(width: side, height: side)
+                .transition(.identity)
+        } else if let picture {
             Image(decorative: picture, scale: 1)
                 .resizable()
                 .frame(width: side, height: side)

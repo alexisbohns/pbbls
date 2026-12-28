@@ -70,6 +70,12 @@ struct HeldCardPage: View {
                                                    onChanged: request.onChanged))
     }
 
+    /// Something of the page's is presented over it.
+    private var isCovered: Bool {
+        isPresentingEditMoment || isPresentingEditPebble || isPresentingComplete
+            || cardChoice != nil || pendingDeletion != nil || sharing != nil || choosingAudience != nil
+    }
+
     private var service: MomentsService { MomentsService(client: supabase.client) }
     /// The loaded moment, or the seed's until it lands: one card, no swap.
     private var shownDetail: MomentDetail? { model.detail ?? seededDetail }
@@ -117,9 +123,10 @@ struct HeldCardPage: View {
         }
         .modifier(VoicePlaybackStops(
             playback: voicePlayback, voiceId: model.detail?.voice?.id,
-            isLeaving: isPresentingEditMoment || isPresentingEditPebble || isPresentingComplete
-                || cardChoice != nil || pendingDeletion != nil || sharing != nil || choosingAudience != nil,
+            isLeaving: isCovered,
             replace: { voicePlayback = VoicePlayback() }))
+        .environment(\.stoneLightAllowed,
+                     host.phase == .open && printStart == nil && !isCovered && deleteError == nil)
         .interactiveDismissDisabled(model.isDeleting)
         .sheet(isPresented: $isPresentingEditPebble) {
             if let detail = model.detail, let pebble = detail.pebble {

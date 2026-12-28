@@ -96,6 +96,36 @@ final class StoneEngine: @unchecked Sendable {
         }
     }
 
+    /// Bakes a stone and keeps it until the light is closed, to draw its light again as it leans.
+    func light(_ job: StoneJob) async throws -> any StoneLighting {
+        try await onQueue { core in
+            let sheet = try core.script.sheet(
+                job, holdsShape: core.painter.holdsShape, holdsSign: core.painter.holdsSign)
+            return Light(engine: self, baked: try core.painter.keepBaked(sheet))
+        }
+    }
+
+    /// `@unchecked Sendable`: `baked` is only read or written on the engine's queue.
+    private final class Light: StoneLighting, @unchecked Sendable {
+        private let engine: StoneEngine
+        /// Nil once closed.
+        private var baked: StonePainter.Baked?
+
+        init(engine: StoneEngine, baked: StonePainter.Baked) {
+            self.engine = engine
+            self.baked = baked
+        }
+
+        func draw(lean: SIMD2<Float>, moving: Bool) async throws -> CGImage {
+            try await engine.onQueue { core in
+                guard let baked = self.baked else { throw StoneEngineError.unavailable }
+                return try core.painter.relight(baked, lean: lean, moving: moving)
+            }
+        }
+
+        func close() { engine.queue.async { self.baked = nil } }
+    }
+
     /// Frees the contexts, the pipelines and the textures, after the work already on the queue.
     /// A stone that waits for a helper is refused.
     func close() {

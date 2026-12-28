@@ -70,6 +70,30 @@ struct StoneEngineTests {
         #expect(over.isEmpty)
     }
 
+    /// At rest the light gives the picture itself. While it moves, the same stone in the same place.
+    @Test("a light drawn at rest is the picture, and a lean changes it", arguments: materials)
+    func lights(material: String) async throws {
+        let engine = try await Self.drawer.value
+        let job = job(try StoneGolden.inputs(of: material))
+        let picture = try Pixels(try await engine.paint(job))
+        let light = try await engine.light(job)
+        let still = try Pixels(try await light.draw(lean: .zero, moving: false))
+        #expect(still.bytes == picture.bytes)
+        let moving = try Pixels(try await light.draw(lean: .zero, moving: true))
+        #expect(moving.side == picture.side)
+        #expect(Self.difference(moving, picture) < 6)
+        let leaning = try Pixels(try await light.draw(lean: SIMD2(1, 0), moving: false))
+        #expect(Self.difference(leaning, picture) > 0.5)
+        light.close()
+        await #expect(throws: StoneEngineError.self) { try await light.draw(lean: .zero, moving: false) }
+    }
+
+    /// The mean distance of a channel, 0 to 255.
+    private static func difference(_ one: Pixels, _ other: Pixels) -> Double {
+        let sum = zip(one.bytes, other.bytes).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }
+        return Double(sum) / Double(one.bytes.count)
+    }
+
     /// The opaque pixels are about the cells inside the outline's field, and not the field flipped.
     @Test("the stone stands the right way up", arguments: materials)
     func upright(material: String) async throws {

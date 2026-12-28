@@ -35,8 +35,11 @@ extension StonePictures {
         slots.values.contains { !$0.askers.isEmpty && $0.picture == nil && !failures.contains($0.key) }
     }
 
+    /// Building a material's pipelines would stop a light for a second.
+    private var mayPrepare: Bool { !toPrepare.isEmpty && !aStoneIsAwaited && lights.isEmpty }
+
     var hasWork: Bool {
-        nextToDraw() != nil || (!toPrepare.isEmpty && !aStoneIsAwaited)
+        nextToDraw() != nil || !lightAsks.isEmpty || mayPrepare
     }
 
     /// A picture's decoded bytes.
@@ -99,7 +102,9 @@ extension StonePictures {
             guard !isBackedUp else { return }
             await draw(slot, with: painter)
             if nextToDraw() == nil { painter.expectNothing() }
-        } else if !aStoneIsAwaited, !toPrepare.isEmpty {
+        } else if !lightAsks.isEmpty {
+            await turnOn(lightAsks.removeFirst(), with: painter)
+        } else if mayPrepare {
             await prepareNext(with: painter)
         }
     }
@@ -196,6 +201,7 @@ extension StonePictures {
             if !offScreen { giveUp() }
             return
         }
+        endLights()
         Self.logger.error("the engine did not open: \(String(describing: error), privacy: .public)")
         tryAgain(after: Self.wait(after: failedOpenings))
         failedOpenings += 1
@@ -232,7 +238,7 @@ extension StonePictures {
 
     func restSoon() {
         resting?.cancel()
-        guard painter != nil, !waitsForWrites else { return }
+        guard painter != nil, lights.isEmpty, !waitsForWrites else { return }
         resting = Task { [sleep] in
             do { try await sleep(Self.rest) } catch { return }
             guard !Task.isCancelled else { return }
@@ -241,6 +247,7 @@ extension StonePictures {
     }
 
     func closePainter() {
+        endLights()
         resting?.cancel()
         painter?.close()
         painter = nil

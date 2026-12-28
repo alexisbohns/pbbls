@@ -64,6 +64,11 @@ final class StonePictures {
     @ObservationIgnored var interruptions = 0
     @ObservationIgnored var retry: Task<Void, Never>?
     @ObservationIgnored var resting: Task<Void, Never>?
+    /// The lights asked for, the oldest first, and those that are on.
+    @ObservationIgnored var lightAsks: [StonePictureLight] = []
+    @ObservationIgnored var lights: [StonePictureLight] = []
+    /// Lights that failed since the app came back or someone signed out.
+    @ObservationIgnored var lightFailures = 0
     /// Changes when everything is forgotten, so that what was under way is not kept.
     @ObservationIgnored var era = 0
     /// Pauses so far, to know whether work was crossed by one.
@@ -187,9 +192,11 @@ final class StonePictures {
         stopWaiting()
         if !paused {
             interruptions = 0
+            lightFailures = 0
             pump()
-        } else if !busy {
-            closePainter()
+        } else {
+            endLights()
+            if !busy { closePainter() }
         }
     }
 
@@ -200,6 +207,7 @@ final class StonePictures {
         era += 1
         stopWaiting()
         closePainter()
+        lightFailures = 0
         failures = []
         toPrepare = []
         readied = []

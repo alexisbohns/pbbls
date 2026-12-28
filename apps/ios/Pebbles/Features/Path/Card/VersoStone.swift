@@ -19,8 +19,8 @@ struct VersoStone: View {
         // Fitted to the stone's size: the Spine's geometry is in its own points.
         let geometry = StoneRingGeometry.forStone(valence, in: stone)
         return ZStack {
-            PebbleStoneView(inputs: StoneInputs(pebbleId: pebbleId, valence: valence, glyph: glyph, families: families,
-                                                size: stone), size: stone)
+            PebbleStoneView.opened(inputs: StoneInputs(pebbleId: pebbleId, valence: valence, glyph: glyph,
+                                                       families: families, size: stone), size: stone)
                 .scaleEffect(frame.dip)
             if let geometry {
                 StoneGlint(outline: geometry.outline, stone: stone, frame: frame,
