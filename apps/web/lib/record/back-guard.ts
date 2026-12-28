@@ -16,6 +16,9 @@
  * Back is then undone without asking, and the navigation issued again when the
  * way back has landed. Leaving by replace (the Complete flow) first steps down
  * to the floor, so that nothing of this flow stays behind what replaces it.
+ * Safari can lose the guard when the flow is a tab's first page and a text
+ * field its first press: that step down is then never answered, and the page
+ * leaves without it after a moment.
  *
  * Every entry carries its depth in the flow, which says which way a popstate
  * went and how far.
@@ -28,6 +31,9 @@ const DEPTH_KEY = "pbblsRecordDepth"
 const KIND_KEY = "pbblsRecordKind"
 const BEFORE_KEY = "pbblsRecordBefore"
 const QUIET_KEY = "pbblsRecordQuiet"
+
+/** A step down is answered within a few milliseconds; past this, it never will be. */
+const UNANSWERED_MS = 1000
 
 type Mark = {
   step: number
@@ -120,6 +126,11 @@ export function createBackGuard(history: () => HistoryPort, active: () => boolea
     if (departing.replace && depth > 0) {
       stepping = true
       history().go(-depth)
+      // Still `stepping`: an answer that comes later drops this navigation, and
+      // `pop` issues it again. Unmarked, the tab has gone elsewhere by itself.
+      setTimeout(() => {
+        if (stepping && readMark(history().state)) departing?.navigate()
+      }, UNANSWERED_MS)
       return
     }
     departing.navigate()

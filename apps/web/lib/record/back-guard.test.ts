@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createBackGuard, type HistoryPort } from "./back-guard"
 
 /** A tab's entry stack. A traversal's popstate waits in a queue, as in a browser. */
@@ -471,6 +471,59 @@ describe("leaving for the Complete flow", () => {
     flow.arrive()
     expect(tab.at()).toBe(1)
     expect(tab.port.state).toMatchObject({ page: "complete" })
+  })
+})
+
+describe("Safari, which can lose the guard of a tab's first page", () => {
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => void vi.useRealTimers())
+
+  /** The state is the guard's, but nothing is under it: no traversal is answered. */
+  const lost = () => {
+    const tab = fakeHistory([RECORD])
+    const flow = open(tab, 1)
+    flow.set({ hold: true, locked: true })
+    const { go } = tab.port
+    tab.port.go = () => {}
+    return { tab, flow, restore: () => (tab.port.go = go) }
+  }
+
+  it("leaves all the same, once", () => {
+    const { tab, flow } = lost()
+    flow.depart("replace", "kept")
+    vi.advanceTimersByTime(999)
+    expect(flow.issued).toEqual([])
+    vi.advanceTimersByTime(1)
+    expect(flow.issued).toEqual(["replace kept"])
+    flow.arrive()
+    expect(tab.port.state).toMatchObject({ page: "kept" })
+  })
+
+  it("issues the navigation again when the way down lands after all, and drops it", () => {
+    const { tab, flow, restore } = lost()
+    flow.depart("replace", "kept")
+    vi.advanceTimersByTime(5000)
+    restore()
+    flow.back()
+    flow.arrive()
+    expect(tab.at()).toBe(0)
+    expect(tab.port.state).toMatchObject({ page: "kept" })
+  })
+
+  it("does not navigate twice when the way down is answered", () => {
+    const { flow } = fromHome(1)
+    flow.set({ hold: true, locked: true })
+    flow.depart("replace", "kept")
+    vi.advanceTimersByTime(5000)
+    expect(flow.issued).toEqual(["replace kept"])
+  })
+
+  it("does not call back a tab that has gone elsewhere meanwhile", () => {
+    const { tab, flow } = lost()
+    flow.depart("replace", "kept")
+    tab.port.pushState({ __NA: true, page: "elsewhere" }, "")
+    vi.advanceTimersByTime(5000)
+    expect(flow.issued).toEqual([])
   })
 })
 
