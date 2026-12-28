@@ -37,7 +37,10 @@ import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.core.data.stones.StonePicturing
 import app.pbbls.android.core.designsystem.PebblesTheme
+import dagger.Lazy
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
@@ -45,16 +48,18 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
+import javax.inject.Inject
 
 private const val TAG = STONE_LAB_TAG
 private const val SCROLL = "scroll"
+private const val LIST = "list"
 
 /**
- * The stone lab (#1899): a debug-only launcher entry that draws and times the new stones on a real phone. No services, no
- * network, no account. Each run is a button, or `am start -S -n <app>/app.pbbls.android.StoneLabActivity --es run <name>`:
- * `clear`, `timings`, `pictures`, `numbers`, `dense`, `memory`, `scroll`, `look`. It writes `<name>.json` and its pictures in the
- * app's external files (`stone-lab/`), and ends with one log line, tag `stones-lab`: `<name> done` or
- * `<name> failed: <why>`.
+ * The stone lab (#1899): a debug-only launcher entry that draws and times the new stones on a real phone. No network,
+ * no account; only `list` uses the app's own pictures. Each run is a button, or `am start -S -n
+ * <app>/app.pbbls.android.StoneLabActivity --es run <name>`: `clear`, `timings`, `pictures`, `numbers`, `dense`,
+ * `memory`, `scroll`, `list`, `look`. It writes `<name>.json` and its pictures in the app's external files
+ * (`stone-lab/`), and ends with one log line, tag `stones-lab`: `<name> done` or `<name> failed: <why>`.
  *
  * `-S` starts a fresh process. `clear` forgets every kept program, the lab's and the driver's, and ends its process: the
  * next run builds from nothing. Extras: `--ei times 5` is how often a warm thing is measured, `--es first mended-basalt`
@@ -62,12 +67,18 @@ private const val SCROLL = "scroll"
  *
  * Built with `-PlabApp` it is an app of its own, beside the real one.
  */
+@AndroidEntryPoint
 class StoneLabActivity : ComponentActivity() {
+    /** The app's own, made only if a run needs it: the others measure without. */
+    @Inject
+    lateinit var pictures: Lazy<StonePicturing>
+
     /** The run under way. */
     private var running by mutableStateOf<String?>(null)
     private var said by mutableStateOf("")
     private var report by mutableStateOf("")
     private var scroll by mutableStateOf<StoneScroll?>(null)
+    private var list by mutableStateOf<StoneList?>(null)
 
     private lateinit var lab: StoneLab
 
@@ -124,11 +135,17 @@ class StoneLabActivity : ComponentActivity() {
         running = name
         report = ""
         scroll = null
+        list = null
         lifecycleScope.launch {
             val result =
                 runCatchingCancellable {
                     withContext(thread) { lab.begin(name, options) }
-                    val found = if (name == SCROLL) scroll() else withContext(thread) { lab.runs.getValue(name)(options) }
+                    val found =
+                        when (name) {
+                            SCROLL -> scroll()
+                            LIST -> list()
+                            else -> withContext(thread) { lab.runs.getValue(name)(options) }
+                        }
                     report = found.toString(1)
                     withContext(thread) { File(lab.folder, "${fileName(name, found)}.json").writeText(report) }
                     check(!found.has(StoneLab.FAILED)) { found.getString(StoneLab.FAILED) }
@@ -161,18 +178,26 @@ class StoneLabActivity : ComponentActivity() {
         return withContext(AndroidUiDispatcher.Main) { run.run(window) }
     }
 
+    private suspend fun list(): JSONObject {
+        val run = StoneList(pictures.get(), lab.density, ::say)
+        list = run
+        return withContext(AndroidUiDispatcher.Main) { run.run(window) }
+    }
+
     @Composable
     private fun Lab() {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
-                for (name in lab.runs.keys + SCROLL) {
+                for (name in lab.runs.keys + SCROLL + LIST) {
                     val options = StoneLabOptions(times = 7, first = "labradorite", urgent = false)
                     Button(onClick = { run(name, options) }, enabled = running == null) { Text(name) }
                 }
             }
             Text(said, Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
             val scroll = scroll
+            val list = list
             when {
+                list != null && running != null -> StoneListRows(list)
                 scroll != null && running != null -> StoneScrollList(scroll)
                 running == null && said.startsWith("look") ->
                     LazyColumn {
