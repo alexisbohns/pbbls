@@ -17,6 +17,26 @@ import app.pbbls.android.core.ui.render.stone.stoneBox
 import kotlin.math.roundToInt
 
 /**
+ * What the stone of a pebble is drawn from, [width] wide. The one place that says so: what is on screen asks for its
+ * picture with it, and so does whoever has a picture drawn ahead, or the two would be two pictures.
+ */
+fun stoneInputs(
+    valence: Valence,
+    pebbleId: String,
+    families: List<String>,
+    glyph: PebbleGlyph?,
+    width: Dp,
+): StoneInputs =
+    StoneInputs(
+        positiveness = valence.positiveness,
+        intensity = valence.intensity,
+        families = families,
+        strokes = glyph?.strokes.orEmpty().map { SignStroke(it.d, it.width) },
+        pebbleId = pebbleId,
+        displayed = StoneGeometry.longestSide(valence.sizeGroup, width).value.roundToInt(),
+    )
+
+/**
  * A moment's stone (#1899), as the web's `MomentStone`: its pebble's, or the blank stone while it is not a pebble yet
  * (null [pebbleId], R4).
  *
@@ -24,7 +44,7 @@ import kotlin.math.roundToInt
  * them, so a grey silhouette holds the place and no picture is asked for. Empty, the pebble has none: a grey stone.
  *
  * [width] is the outline's, and its longest side should be a whole dp (`StoneGeometry.widthFor`): pictures are asked for
- * at whole sizes. The shadow falls past the box: no parent may clip it, or fade it in a layer of its own. [scale] is read
+ * at whole sizes. A stone whose width is animated gives as [askedWidth] the one its picture is for. The shadow falls past the box: no parent may clip it, or fade it in a layer of its own. [scale] is read
  * when the stone is drawn, never in composition.
  *
  * Silent, the blank stone's own label included: whoever shows it says what it is.
@@ -38,6 +58,7 @@ fun MomentStone(
     width: Dp,
     modifier: Modifier = Modifier,
     scale: () -> Float = { 1f },
+    askedWidth: Dp = width,
 ) {
     val size = valence.sizeGroup
     if (pebbleId == null) {
@@ -48,17 +69,7 @@ fun MomentStone(
         GreySilhouette(size, valence.polarity, width, modifier, scale)
         return
     }
-    val displayed = StoneGeometry.longestSide(size, width).value.roundToInt()
     val inputs =
-        remember(valence, pebbleId, families, glyph, displayed) {
-            StoneInputs(
-                positiveness = valence.positiveness,
-                intensity = valence.intensity,
-                families = families,
-                strokes = glyph?.strokes.orEmpty().map { SignStroke(it.d, it.width) },
-                pebbleId = pebbleId,
-                displayed = displayed,
-            )
-        }
+        remember(valence, pebbleId, families, glyph, askedWidth) { stoneInputs(valence, pebbleId, families, glyph, askedWidth) }
     StonePictureImage(inputs, size, valence.polarity, width, modifier, scale)
 }

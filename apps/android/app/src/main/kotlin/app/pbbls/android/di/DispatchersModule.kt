@@ -90,11 +90,9 @@ annotation class IoApplicationScope
  * grep -rn "Dispatchers\." app/src/main/kotlin | grep -v '^\S*: *\*'
  * ```
  *
- * should return this file's three providers and two composable call sites,
+ * should return this file's three providers and one composable call site,
  * nothing else: `RootScreen.kt` (`withContext(Dispatchers.IO)` around a disk
- * cache clear, pre-existing) and `PaintedLitStone.kt` (`Dispatchers.Default` for the
- * CPU-bound stone rasterisation inside a `LaunchedEffect`, where nothing is
- * injectable). Anything else is a regression. The `grep -v` strips comment
+ * cache clear, pre-existing). Anything else is a regression. The `grep -v` strips comment
  * lines and is not optional — [SnapProcessor]'s KDoc names `Dispatchers.IO`
  * in prose to record what it replaced, and prose is not policy.
  */

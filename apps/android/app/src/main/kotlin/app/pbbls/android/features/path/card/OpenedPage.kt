@@ -68,7 +68,7 @@ internal fun BareObject(
     val bare = remember(detail) { if (detail.pebble == null) detail else detail.copy(pebble = null) }
     val reduceMotion = rememberReduceMotion()
     val (spec, snapshot) = rememberHeldLook(bare, seed, ratio, skin = null, reduceMotion = reduceMotion)
-    val context = rememberOpenedContext(bare, palette = null, soulsById = soulsById, markLanding = 1f)
+    val context = rememberOpenedContext(bare, palette = null, families = null, soulsById = soulsById, markLanding = 1f)
     ModelCrossfade(target = spec, reduceMotion = reduceMotion || printing, modifier = Modifier.fillMaxWidth()) { shown, incoming ->
         BoxWithConstraints(
             Modifier.fillMaxWidth().then(if (incoming) Modifier else Modifier.clearAndSetSemantics {}),
@@ -124,6 +124,7 @@ internal fun BareMomentBlocks(
             content = PebbleBlockContent.EMPTY,
             pebble = null,
             palette = null,
+            families = null,
             domains = emptyList(),
             width = blockWidth,
             onEmptyTap = onComplete,

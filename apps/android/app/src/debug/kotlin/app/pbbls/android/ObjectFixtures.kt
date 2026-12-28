@@ -164,6 +164,7 @@ internal object ObjectFixtures {
     ): MomentObjectContext =
         MomentObjectContext(
             palette = SpineFixtureWeek.palettes(card(snapshot)),
+            families = SpineFixtureWeek.stoneFamilies(card(snapshot)),
             soulsById = SpineFixtureWeek.soulsById,
             form = form,
             markLanding = markLanding,

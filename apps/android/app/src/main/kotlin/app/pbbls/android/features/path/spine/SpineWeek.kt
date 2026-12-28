@@ -331,6 +331,7 @@ internal fun SpineWeek(
                                     lastOfDay = row.lastOfDay,
                                     lastDay = row.lastDay,
                                     palette = paletteFor(row.moment),
+                                    families = rememberFamilies(row.moment, lookups.familiesFor),
                                     soulsById = slotSoulsById,
                                     personsOrder = personsOrder,
                                     aspect = aspect,

@@ -42,7 +42,11 @@ class SpineStoneTest {
     private var moment by mutableStateOf(momentOf(Valence.HIGHLIGHT_MEDIUM))
     private var families by mutableStateOf<List<String>?>(listOf("joy", "fear"))
 
-    private fun momentOf(valence: Valence): PathMoment = UiFixtures.pathMoment(pebble = UiFixtures.pathPebble(valence = valence))
+    /** `classic` with no photo is a line of text: the only stone is the margin's. */
+    private fun momentOf(
+        valence: Valence,
+        skin: String = "classic",
+    ): PathMoment = UiFixtures.pathMoment(pebble = UiFixtures.pathPebble(valence = valence).copy(skin = skin))
 
     private fun show() {
         compose.setContent {
@@ -98,6 +102,28 @@ class SpineStoneTest {
             stones.asked
                 .single()
                 .inputs.families,
+        )
+    }
+
+    /** So that either picture can stand in for the other, and for the opened tag's. */
+    @Test
+    fun `the tag beside it lays the same stone at another size`() {
+        moment = momentOf(Valence.HIGHLIGHT_MEDIUM, skin = "tag")
+        show()
+        assertEquals(2, stones.asked.size)
+        assertEquals(
+            1,
+            stones.asked
+                .map { it.face }
+                .distinct()
+                .size,
+        )
+        assertEquals(
+            2,
+            stones.asked
+                .map { it.inputs.displayed }
+                .distinct()
+                .size,
         )
     }
 

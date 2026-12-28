@@ -168,6 +168,7 @@ internal fun SpinePebble(
         SpineSlot(
             moment = moment,
             palette = palette,
+            families = families,
             soulsById = soulsById,
             personsOrder = personsOrder,
             aspect = aspect,

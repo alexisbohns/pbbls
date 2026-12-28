@@ -1,6 +1,5 @@
 package app.pbbls.android.features.path.card.block
 
-import android.content.res.Resources
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
@@ -14,14 +13,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
-import app.pbbls.android.core.common.UuidHash
-import app.pbbls.android.core.designsystem.SpineColors
+import app.pbbls.android.core.data.stones.StonePictureJob
 import app.pbbls.android.core.designsystem.SpineTypography
 import app.pbbls.android.core.designsystem.objects.PulpPalette
-import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.MomentPebble
-import app.pbbls.android.core.ui.render.stone.PaintedLitStone
-import app.pbbls.android.core.ui.render.stone.prepareLitStone
+import app.pbbls.android.core.ui.stones.MomentStone
+import app.pbbls.android.core.ui.stones.stoneInputs
 import app.pbbls.android.features.path.card.block.logic.PebbleBlockContent
 import app.pbbls.android.features.path.card.block.logic.PebbleBlockLayout
 import app.pbbls.android.features.path.card.block.logic.PebbleBlockWords
@@ -34,7 +31,7 @@ import app.pbbls.android.features.path.card.block.logic.PebbleBlockWords
 internal fun StoneCell(
     content: PebbleBlockContent,
     pebble: MomentPebble?,
-    palette: EmotionPalette?,
+    families: List<String>?,
     pulp: PulpPalette,
     column: Dp,
     modifier: Modifier = Modifier,
@@ -48,11 +45,11 @@ internal fun StoneCell(
             if (pebble != null && valence != null) {
                 // A stone is a drawing: it is never mirrored.
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    PaintedLitStone(
+                    MomentStone(
                         valence = valence,
-                        palette = palette,
+                        pebbleId = pebble.id,
+                        families = families,
                         glyph = pebble.glyph,
-                        seed = blockStoneSeed(pebble),
                         width = PebbleBlockLayout.stoneSize(valence.sizeGroup, column).width,
                     )
                 }
@@ -68,27 +65,23 @@ internal fun StoneCell(
     }
 }
 
-private fun blockStoneSeed(pebble: MomentPebble): Long = UuidHash.fnv1a(pebble.id)
-
 /**
- * Paints ahead the stone [pebble]'s block will rest in its hollow on a page [pageWidthPx] wide; nothing while the width
- * is not known (0). CPU-bound: call it off the main thread.
+ * The picture [pebble]'s stone will ask for in its block, on a page [pageWidthPx] wide, to have it drawn ahead. Null when
+ * there is none to ask for: the width (0) or the [families] are not known, or the page is too narrow for a block.
  */
-internal fun prepareBlockStone(
+internal fun blockStoneJob(
     pebble: MomentPebble,
-    palette: EmotionPalette?,
-    colors: SpineColors,
+    families: List<String>?,
+    night: Boolean,
     pageWidthPx: Int,
     density: Density,
-    resources: Resources,
-) {
-    if (pageWidthPx <= 0) return
+): StonePictureJob? {
+    if (families == null || pageWidthPx <= 0) return null
     val pageWidth = with(density) { pageWidthPx.toDp() }
     val columnPx = density.blockColumnPx(PebbleBlockLayout.boxWidth(pageWidth))
     val column = with(density) { columnPx.toDp() }
     // The block draws nothing then.
-    if (column <= PebbleBlockLayout.CELL_PADDING * 2) return
-    val valence = pebble.valence
-    val width = PebbleBlockLayout.stoneSize(valence.sizeGroup, column).width
-    prepareLitStone(valence, palette, pebble.glyph, blockStoneSeed(pebble), colors, width, density, resources)
+    if (column <= PebbleBlockLayout.CELL_PADDING * 2) return null
+    val width = PebbleBlockLayout.stoneSize(pebble.valence.sizeGroup, column).width
+    return StonePictureJob(stoneInputs(pebble.valence, pebble.id, families, pebble.glyph, width), density.density, night)
 }

@@ -78,6 +78,7 @@ internal fun HeldLab(modifier: Modifier = Modifier) {
                 print = MarkPrintState()
             },
             palette = SpineFixtureWeek.palettes(moment),
+            families = SpineFixtureWeek.stoneFamilies(moment),
             onEditMoment = {},
             onEditPebble = {},
             onDelete = {},
@@ -91,6 +92,7 @@ internal fun HeldLab(modifier: Modifier = Modifier) {
             flightMomentId = if (loading) moment.id else null,
             seed = if (loading) moment else null,
             seedPalette = SpineFixtureWeek.palettes(moment),
+            seedFamilies = SpineFixtureWeek.stoneFamilies(moment),
             modifier = Modifier.fillMaxSize(),
         )
     }
@@ -205,6 +207,7 @@ internal fun FlyLab(modifier: Modifier = Modifier) {
                         PebbleDetailContent(
                             uiState = if (loaded) PebbleDetailUiState.Content(detail) else PebbleDetailUiState.Loading,
                             palette = SpineFixtureWeek.palettes(moment).takeIf { loaded },
+                            families = SpineFixtureWeek.stoneFamilies(moment).takeIf { loaded },
                             onEditMoment = {},
                             onEditPebble = {},
                             onDelete = {},
@@ -218,6 +221,7 @@ internal fun FlyLab(modifier: Modifier = Modifier) {
                             flightMomentId = id,
                             seed = moment,
                             seedPalette = SpineFixtureWeek.palettes(moment),
+                            seedFamilies = SpineFixtureWeek.stoneFamilies(moment),
                             modifier = Modifier.fillMaxSize(),
                         )
                     }

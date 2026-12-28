@@ -88,6 +88,19 @@ class PebbleInputsTest {
         }
 
     @Test
+    fun `a pebble read whole says the same as its row on the Path`() =
+        runTest {
+            val palettes = fakeEmotionPaletteService(EmotionRows("joy", "fear").engine)
+            val fear = EmotionRef("emotion-fear", "fear", "Fear")
+            val whole = UiFixtures.momentPebble().copy(secondaryEmotion = fear)
+            assertNull(palettes.familiesOf(whole))
+
+            palettes.load()
+            assertEquals(palettes.familiesOf(moment(fear.id)), palettes.familiesOf(whole))
+            assertEquals(listOf("joy"), palettes.familiesOf(UiFixtures.momentPebble()))
+        }
+
+    @Test
     fun `the matters of a Path's pebbles, both emotions counted, bare moments left out`() {
         val base = UiFixtures.pathMoment()
 

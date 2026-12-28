@@ -77,7 +77,7 @@ private fun Block(
             Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(vertical = 24.dp),
             contentAlignment = Alignment.Center,
         ) {
-            PebbleBlock(PebbleBlockContent.of(pebble), pebble, palette, domains, CardLayout.cardWidth(393.dp))
+            PebbleBlock(PebbleBlockContent.of(pebble), pebble, palette, listOf("joy"), domains, CardLayout.cardWidth(393.dp))
         }
     }
 }

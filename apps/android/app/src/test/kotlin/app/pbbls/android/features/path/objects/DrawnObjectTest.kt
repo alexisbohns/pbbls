@@ -67,7 +67,13 @@ class DrawnObjectTest {
         compose.setContent {
             PebblesTestHarness {
                 PebblesTheme {
-                    DrawnObject(MomentObjects.TELEGRAM, snapshot, 200.dp, MomentObjectContext(palette = null), drawing = drawing)
+                    DrawnObject(
+                        MomentObjects.TELEGRAM,
+                        snapshot,
+                        200.dp,
+                        MomentObjectContext(palette = null, families = null),
+                        drawing = drawing,
+                    )
                 }
             }
         }
@@ -95,7 +101,7 @@ class DrawnObjectTest {
                         spec,
                         snapshot,
                         200.dp,
-                        MomentObjectContext(palette = null),
+                        MomentObjectContext(palette = null, families = null),
                         button = Modifier.testTag("host-button").clickable { clicks++ },
                         drawing = { FakeObject(it) },
                     )
@@ -120,7 +126,7 @@ class DrawnObjectTest {
                         MomentObjects.CLASSIC,
                         snapshot,
                         200.dp,
-                        MomentObjectContext(palette = null),
+                        MomentObjectContext(palette = null, families = null),
                         button = Modifier.testTag("host-button").clickable { clicks++ },
                         label = "A card about rain",
                         drawing = { FakeObject(it) },

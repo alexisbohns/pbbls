@@ -108,6 +108,7 @@ internal fun MomentPageBlocks(
  * the card's [width], centred. It carries the gap under the card and the page's foot itself, so the page at rest and the
  * print ([MarkPrint]) put them in the same place.
  *
+ * @param families the pebble's emotions', for the block's stone; null while they are not loaded.
  * @param stoneFocus moves TalkBack to the block's stone when a completion lands; see [PebbleBlock].
  * @param announce the stone cell says that the pebble arrived.
  * @param rows goes on the area above the box, which is empty with no rows: the page eases its growth there, so the box is
@@ -117,6 +118,7 @@ internal fun MomentPageBlocks(
 internal fun PebblePageBlocks(
     detail: MomentDetail,
     palette: EmotionPalette?,
+    families: List<String>?,
     domains: List<Domain>,
     voice: (@Composable (VoiceNote) -> Unit)?,
     sharing: SharingLine?,
@@ -140,6 +142,7 @@ internal fun PebblePageBlocks(
             content = PebbleBlockContent.of(detail.pebble),
             pebble = detail.pebble,
             palette = palette,
+            families = families,
             domains = domains,
             width = width,
             stoneFocus = stoneFocus,

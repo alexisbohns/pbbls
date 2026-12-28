@@ -131,8 +131,14 @@ private fun EditPebblePreview(
     CompositionLocalProvider(LocalReferenceDataService provides editRefs) {
         EditPebbleContent(
             hapticsOn = { true },
-            uiState = EditPebbleUiState.Content(draft = draft, glyph = MomentPreviewFixtures.pebbleGlyph(), saveErrorRes = saveErrorRes),
-            palette = joyPalette,
+            uiState =
+                EditPebbleUiState.Content(
+                    draft = draft,
+                    glyph = MomentPreviewFixtures.pebbleGlyph(),
+                    pebbleId = "preview",
+                    saveErrorRes = saveErrorRes,
+                ),
+            families = listOf("joy"),
             selectedEmotion = joyEmotion,
             onDraftChange = {},
             onCancel = {},

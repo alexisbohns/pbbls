@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -32,12 +33,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.set
 import app.pbbls.android.ObjectFixtures
 import app.pbbls.android.core.data.LocalSnapURLCache
+import app.pbbls.android.core.data.stones.StonePicture
 import app.pbbls.android.core.designsystem.PebblesTheme
-import app.pbbls.android.core.ui.render.stone.StoneBitmapCache
 import app.pbbls.android.features.path.objects.forms.ObjectPeopleCompositions
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
+import app.pbbls.android.testing.FakeStonePictures
 import app.pbbls.android.testing.PebblesTestHarness
 import org.junit.Assert.assertEquals
 import java.util.Locale
@@ -67,7 +71,7 @@ internal fun ComposeContentTestRule.assertObjectStable(
     snapshot: MomentObjectSnapshot,
     expectsLabel: String,
     width: Dp = 300.dp,
-    context: MomentObjectContext = MomentObjectContext(palette = null),
+    context: MomentObjectContext = MomentObjectContext(palette = null, families = null),
     oneNode: Boolean = true,
 ) {
     var fontScale by mutableFloatStateOf(1f)
@@ -277,21 +281,13 @@ internal fun ComposeContentTestRule.renderOne(
 }
 
 /**
- * The lit stone is painted off the main thread (`LitStone` rasterises on `Dispatchers.Default` and swaps the picture
- * in), and a compose test's idle does not wait for it: a capture can show the flat placeholder on one side and the
- * lit stone on the other. Clear the cache before the object is drawn, then [awaitLitStone] before any capture that
- * compares stone pixels.
+ * A stone's picture as the queue would give it: nothing in the shadow's margin, and a body whose left half is not its right
+ * one, so that a mirrored stone shows.
  */
-internal fun clearLitStones() = StoneBitmapCache.clear()
-
-/** Waits, on the real condition (a painted stone is in the cache), then lets the frame that swaps it in settle. */
-internal fun ComposeContentTestRule.awaitLitStone(timeoutMillis: Long = 10_000L) {
-    waitUntil(timeoutMillis) { paintedStones() > 0 }
-    waitForIdle()
-}
-
-/** How many stones are painted: the cache has no accessor, and the tests are its only readers. */
-private fun paintedStones(): Int {
-    val field = StoneBitmapCache::class.java.getDeclaredField("lru").apply { isAccessible = true }
-    return (field.get(null) as android.util.LruCache<*, *>).size()
+internal fun stonePictures(): FakeStonePictures {
+    val side = 120
+    val body = side / 6 until side - side / 6
+    val image = createBitmap(side, side)
+    for (y in body) for (x in body) image[x, y] = if (x < side / 2) 0xFFCC2020.toInt() else 0xFF2040CC.toInt()
+    return FakeStonePictures().apply { picture = StonePicture.Ready(image.asImageBitmap(), exact = true) }
 }

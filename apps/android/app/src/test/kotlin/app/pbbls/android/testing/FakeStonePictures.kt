@@ -4,8 +4,10 @@ import app.pbbls.android.core.common.stones.StoneMaterial
 import app.pbbls.android.core.data.stones.StonePicture
 import app.pbbls.android.core.data.stones.StonePictureJob
 import app.pbbls.android.core.data.stones.StonePicturing
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** A [StonePicturing] with no picture unless [picture] is set, that says what the app told it. */
 class FakeStonePictures : StonePicturing {
@@ -14,6 +16,12 @@ class FakeStonePictures : StonePicturing {
 
     /** The pictures asked for, in order. */
     val asked = mutableListOf<StonePictureJob>()
+
+    /** The pictures warmed, with the patience given, in order. */
+    val warmed = mutableListOf<Pair<StonePictureJob, Long>>()
+
+    /** Holds every [warm] until it completes; as the real one, never past the patience. */
+    var warmGate: CompletableDeferred<Unit>? = null
 
     /** The matters to have ready, a set for each time the app said so. */
     val prepared = mutableListOf<Set<StoneMaterial>>()
@@ -40,7 +48,10 @@ class FakeStonePictures : StonePicturing {
     override suspend fun warm(
         job: StonePictureJob,
         patienceMs: Long,
-    ) = Unit
+    ) {
+        warmed += job to patienceMs
+        withTimeoutOrNull(patienceMs) { warmGate?.await() }
+    }
 
     override fun prepare(materials: Set<StoneMaterial>) {
         prepared += materials

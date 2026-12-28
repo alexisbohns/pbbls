@@ -72,6 +72,7 @@ private fun CardOnGround(
                     ?.emotion
                     ?.id
                     ?.let(PebbleCardFixtures.palettes::get),
+            families = listOf("joy"),
             ratio = ratio,
             soulsById = PebbleCardFixtures.soulsById,
         )

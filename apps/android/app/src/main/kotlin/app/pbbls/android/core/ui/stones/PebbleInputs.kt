@@ -9,6 +9,7 @@ import app.pbbls.android.core.common.stones.polarityOf
 import app.pbbls.android.core.common.stones.sizeOf
 import app.pbbls.android.core.data.EmotionPaletteService
 import app.pbbls.android.core.model.EmotionWithPalette
+import app.pbbls.android.core.model.MomentPebble
 import app.pbbls.android.core.model.PathMoment
 
 /**
@@ -26,7 +27,16 @@ fun familiesOf(
  * a grey one, kept for nothing.
  */
 fun EmotionPaletteService.familiesOf(moment: PathMoment): List<String>? =
-    if (hasLoaded) familiesOf(moment.pebble?.emotion?.id, moment.pebble?.secondaryEmotion?.id, byEmotionId) else null
+    familiesOf(moment.pebble?.emotion?.id, moment.pebble?.secondaryEmotion?.id)
+
+/** As above, for a pebble read whole. */
+fun EmotionPaletteService.familiesOf(pebble: MomentPebble): List<String>? = familiesOf(pebble.emotion.id, pebble.secondaryEmotion?.id)
+
+/** As above, for these emotions, by id. */
+fun EmotionPaletteService.familiesOf(
+    main: String?,
+    second: String?,
+): List<String>? = if (hasLoaded) familiesOf(main, second, byEmotionId) else null
 
 /**
  * [familiesFor] this [moment], as the list it gave before while it says the same: a new one, though equal, would have the
@@ -37,10 +47,11 @@ fun EmotionPaletteService.familiesOf(moment: PathMoment): List<String>? =
 fun rememberFamilies(
     moment: PathMoment,
     familiesFor: (PathMoment) -> List<String>?,
-): List<String>? {
-    val families = familiesFor(moment)
-    return remember(families) { families }
-}
+): List<String>? = rememberFamilies(familiesFor(moment))
+
+/** [families] as the list it was before while it says the same, for the same reason. */
+@Composable
+fun rememberFamilies(families: List<String>?): List<String>? = remember(families) { families }
 
 /** What the stones of these moments' pebbles are made of. */
 fun materialsOf(

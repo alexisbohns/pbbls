@@ -129,6 +129,7 @@ class PebbleCardObjectTest {
                     PebbleCard(
                         detail = detail,
                         palette = null,
+                        families = null,
                         ratio = null,
                         soulsById = emptyMap(),
                         markLanding = markLanding,
@@ -194,6 +195,7 @@ class PebbleCardObjectTest {
                     PebbleCard(
                         detail = detail("classic", photo = true),
                         palette = null,
+                        families = null,
                         ratio = ratio,
                         soulsById = emptyMap(),
                     )
@@ -261,6 +263,7 @@ class PebbleCardObjectTest {
                     PebbleCard(
                         detail = current,
                         palette = null,
+                        families = null,
                         ratio = null,
                         soulsById = emptyMap(),
                         drawing = { if (it == MomentObjects.TAG) tag else telegram },
@@ -385,6 +388,7 @@ class PebbleCardObjectTest {
                         PebbleCard(
                             detail = detail("tag"),
                             palette = null,
+                            families = null,
                             ratio = null,
                             soulsById = emptyMap(),
                             drawing = { if (it == MomentObjects.TAG) recording else null },

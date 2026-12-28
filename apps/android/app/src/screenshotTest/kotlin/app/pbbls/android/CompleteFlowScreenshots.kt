@@ -214,6 +214,7 @@ private fun CompletePreview(
             souls = completeSouls,
             isSoulsLoaded = true,
             palette = completePalette,
+            families = listOf("joy"),
             onClose = {},
             onComplete = {},
             onDone = {},

@@ -116,6 +116,7 @@ private fun PagePreview(
                     ?.emotion
                     ?.id
                     ?.let(PebbleCardFixtures.palettes::get),
+            families = listOf("joy"),
             onEditMoment = {},
             onEditPebble = {},
             onDelete = {},

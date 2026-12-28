@@ -386,6 +386,7 @@ class OpenSpineWeekTest {
                             lastOfDay = true,
                             lastDay = true,
                             palette = null,
+                            families = null,
                             soulsById = emptyMap(),
                             personsOrder = emptyList(),
                             aspect = null,

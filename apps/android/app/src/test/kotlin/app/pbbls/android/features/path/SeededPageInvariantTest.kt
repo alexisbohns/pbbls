@@ -159,6 +159,7 @@ class SeededPageInvariantTest {
                             PebbleDetailContent(
                                 uiState = ui,
                                 palette = null,
+                                families = null,
                                 onEditMoment = {},
                                 onEditPebble = {},
                                 onDelete = {},

@@ -41,11 +41,21 @@ sealed interface EditPebbleUiState {
         val draft: PebbleDraft,
         /** The derived glyph the header stone draws; it follows the saved pebble, not the draft. */
         val glyph: PebbleGlyph?,
+        /** The preview's stone is this pebble's. */
+        val pebbleId: String,
+        /** The second emotion the server holds; nothing on this page changes it. */
+        val storedSecondEmotionId: String? = null,
         val isSaving: Boolean = false,
         @StringRes val saveErrorRes: Int? = null,
     ) : EditPebbleUiState {
         /** A complete pebble (D2): valence, emotion, one domain. */
         val canSave: Boolean by lazy { !isSaving && draft.answers.isComplete }
+
+        /**
+         * The second emotion of the pebble the draft would make: the stored one, unless the draft's main one is now the
+         * same. `complete_pebble`'s own rule.
+         */
+        val secondEmotionId: String? get() = storedSecondEmotionId.takeIf { it != draft.emotionId }
     }
 }
 
@@ -111,7 +121,12 @@ class EditPebbleViewModel
                                     EditPebbleUiState.Error
                                 } else {
                                     loadedPebbleId = detail.pebble.id
-                                    EditPebbleUiState.Content(draft = PebbleDraft.from(detail), glyph = detail.pebble.glyph)
+                                    EditPebbleUiState.Content(
+                                        draft = PebbleDraft.from(detail),
+                                        glyph = detail.pebble.glyph,
+                                        pebbleId = detail.pebble.id,
+                                        storedSecondEmotionId = detail.pebble.secondaryEmotion?.id,
+                                    )
                                 }
                         },
                         onFailure = {

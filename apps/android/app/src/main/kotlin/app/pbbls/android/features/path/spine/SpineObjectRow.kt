@@ -46,6 +46,7 @@ private const val NUDGE_AT = 0.3f
  *   0.97 → 1 over the stone press's length; none under Reduce Motion). It never opens. The nudge is a layer effect: it moves
  *   no layout and no reported frame, and the animation is idle at rest.
  *
+ * @param families as in [SpineSlot].
  * @param width the week's width, measured once by the week: the object's column and its centring come from it.
  * @param lastOfDay the day's last moment: a day's gap follows it, not an object's.
  * @param lastDay the week's last day: the week's end follows it.
@@ -57,6 +58,7 @@ internal fun SpineObjectRow(
     lastOfDay: Boolean,
     lastDay: Boolean,
     palette: EmotionPalette?,
+    families: List<String>?,
     soulsById: Map<String, SoulWithGlyph>,
     personsOrder: List<String>,
     aspect: SnapAspectCache?,
@@ -108,6 +110,7 @@ internal fun SpineObjectRow(
         SpineSlot(
             moment = moment,
             palette = palette,
+            families = families,
             soulsById = soulsById,
             personsOrder = personsOrder,
             aspect = aspect,

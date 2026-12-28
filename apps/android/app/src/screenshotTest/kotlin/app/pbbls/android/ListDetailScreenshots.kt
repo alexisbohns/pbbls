@@ -381,6 +381,7 @@ private fun PathPebblePair() {
                 PebbleDetailContent(
                     uiState = PebbleDetailUiState.Content(PebbleCardFixtures.f1),
                     palette = PebbleCardFixtures.joyPalette,
+                    families = listOf("joy"),
                     onEditMoment = {},
                     onEditPebble = {},
                     onDelete = {},

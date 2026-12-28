@@ -99,6 +99,7 @@ class BareFlightTest {
         PebbleDetailContent(
             uiState = state,
             palette = null,
+            families = null,
             onEditMoment = {},
             onEditPebble = {},
             onDelete = {},
@@ -147,6 +148,7 @@ class BareFlightTest {
                                         SpineSlot(
                                             moment = moment,
                                             palette = null,
+                                            families = null,
                                             soulsById = emptyMap(),
                                             personsOrder = emptyList(),
                                             aspect = null,

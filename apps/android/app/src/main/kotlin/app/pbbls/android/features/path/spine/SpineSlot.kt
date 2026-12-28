@@ -93,6 +93,7 @@ private val FOCUS_OUTLINE_GAP = 3.dp
  * A moment with no pebble draws its proposal, unsealed. The photo is the model's to sign.
  *
  * @param palette the pebble's emotion palette, always handed to the model; null for a blank stone.
+ * @param families the pebble's emotions', for the stone an object may lay; null while they are not loaded.
  * @param soulsById the souls by lowercased id ([slotSouls], once per week): the snapshot's own ids are lowercased.
  * @param personsOrder soul ids in persons-of-the-week order, lowercased ([slotOrder]), for the people line.
  * @param aspect the session's ratio cache; null in previews.
@@ -108,6 +109,7 @@ private val FOCUS_OUTLINE_GAP = 3.dp
 internal fun SpineSlot(
     moment: PathMoment,
     palette: EmotionPalette?,
+    families: List<String>?,
     soulsById: Map<String, SoulWithGlyph>,
     personsOrder: List<String>,
     aspect: SnapAspectCache?,
@@ -141,8 +143,14 @@ internal fun SpineSlot(
     val width = resolveDrawing(spec).pathWidth(snapshot, column.value)
 
     val objectContext =
-        remember(palette, soulsById, personsOrder) {
-            MomentObjectContext(palette = palette, soulsById = soulsById, soulOrder = personsOrder, form = MomentObjectForm.PATH)
+        remember(palette, families, soulsById, personsOrder) {
+            MomentObjectContext(
+                palette = palette,
+                families = families,
+                soulsById = soulsById,
+                soulOrder = personsOrder,
+                form = MomentObjectForm.PATH,
+            )
         }
 
     val deleteLabel = stringResource(R.string.pebble_delete)

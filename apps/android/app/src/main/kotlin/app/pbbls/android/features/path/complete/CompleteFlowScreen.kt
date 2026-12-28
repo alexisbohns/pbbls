@@ -58,6 +58,8 @@ import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.Valence
+import app.pbbls.android.core.ui.stones.familiesOf
+import app.pbbls.android.core.ui.stones.rememberFamilies
 import app.pbbls.android.features.path.flow.RecordFlowChrome
 import app.pbbls.android.features.path.flow.RecordStepAction
 import app.pbbls.android.features.path.flow.RecordStepScaffold
@@ -137,6 +139,8 @@ fun CompleteFlowScreen(
         palette =
             uiState.flow.answers.emotionId
                 ?.let(palettes::palette),
+        // The flow gives a pebble one emotion.
+        families = rememberFamilies(palettes.familiesOf(uiState.flow.answers.emotionId, second = null)),
         onClose = viewModel::onClose,
         onComplete = viewModel::complete,
         onDone = viewModel::onDone,
@@ -175,6 +179,7 @@ fun CompleteFlowContent(
     souls: List<SoulWithGlyph>,
     isSoulsLoaded: Boolean,
     palette: EmotionPalette?,
+    families: List<String>?,
     onClose: () -> Unit,
     onComplete: () -> Unit,
     onDone: () -> Unit,
@@ -242,9 +247,10 @@ fun CompleteFlowContent(
             val completed = flow.completed
             if (step == CompleteStep.SUCCESS && completed != null) {
                 val cardContext =
-                    remember(palette, souls) {
+                    remember(palette, families, souls) {
                         MomentObjectContext(
                             palette = palette,
+                            families = families,
                             soulsById = souls.associateBy { it.id },
                             form = MomentObjectForm.OPENED,
                         )
@@ -289,7 +295,7 @@ fun CompleteFlowContent(
                                     glyph = completed.glyph,
                                     karmaDelta = completed.karmaDelta,
                                     valence = flow.answers.valence ?: Valence.NEUTRAL_MEDIUM,
-                                    palette = palette,
+                                    families = families,
                                     collections = collections,
                                     collectionId = flow.answers.collectionId,
                                     sharing = uiState.sharing?.let { sharingSummary(it, connections) },
