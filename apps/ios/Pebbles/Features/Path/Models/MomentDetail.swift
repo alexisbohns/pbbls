@@ -48,11 +48,15 @@ struct MomentDetail: Identifiable, Decodable, Hashable {
         /// `pebble.skin`, the card model's slug, raw: nil when absent or null;
         /// an unknown slug is kept as sent.
         let skin: String?
+        /// `pebble.secondary_emotion`: nil on a pebble with one emotion, and on
+        /// a payload from before the column (#1876). `emotion` stays the main one.
+        var secondaryEmotion: EmotionRef?
 
         var valence: Valence { Valence.resolved(positiveness: positiveness, intensity: intensity) }
 
         private enum CodingKeys: String, CodingKey {
             case id, intensity, positiveness, visibility, emotion, glyph, domains, souls, collections, skin
+            case secondaryEmotion = "secondary_emotion"
         }
 
         init(from decoder: Decoder) throws {
@@ -67,6 +71,7 @@ struct MomentDetail: Identifiable, Decodable, Hashable {
             souls = try container.decodeIfPresent([SoulRef].self, forKey: .souls) ?? []
             collections = try container.decodeIfPresent([CollectionRef].self, forKey: .collections) ?? []
             skin = try container.decodeIfPresent(String.self, forKey: .skin)
+            secondaryEmotion = try container.decodeIfPresent(EmotionRef.self, forKey: .secondaryEmotion)
         }
     }
 

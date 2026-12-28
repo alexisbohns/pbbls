@@ -78,3 +78,77 @@ struct PathMomentDecodingTests {
         #expect(row.isPebble)
     }
 }
+
+/// #1876: `secondary_emotion` inside `pebble`, from `path_moments` and `v_moments_full`. No row with
+/// two emotions has been captured, so these follow the keys and the jsonb key order of
+/// `20261230090000_second_emotion.sql`.
+@Suite("Second emotion decoding")
+struct SecondEmotionDecodingTests {
+    private static let joy = #"{"id": "50a68890-f6bb-e67a-6655-e84ff0b71f49", "name": "Joy", "slug": "joyful"}"#
+    private static let disgust =
+        #"{"id": "332cabe9-c76d-d737-bba6-f2d7024de808", "name": "Disgust", "slug": "disgusted"}"#
+
+    private static func pathRow(_ second: String) -> Data {
+        Data("""
+        [{"id":"3f1d2c4b-5a69-4788-9a0b-1c2d3e4f5a6b","name":"Picnic on the square",\
+        "happened_at":"2026-10-08T11:10:00+00:00","created_at":"2026-10-08T11:12:41.376669+00:00",\
+        "first_snap_path":null,"pebble":{"id": "3f1d2c4b-5a69-4788-9a0b-1c2d3e4f5a6b", "skin": null, \
+        "glyph": null, "souls": [], "emotion": \(joy), "intensity": 2, "visibility": "private", \
+        "positiveness": 1\(second)},"has_voice":false,"excerpt":null}]
+        """.utf8)
+    }
+
+    private static func detailRow(_ second: String) -> Data {
+        Data("""
+        {"id":"daa2a992-16d1-459a-90d0-e3d42fb863a9","user_id":"907e7d76-00d3-4e53-82a3-4849bf0a9614",\
+        "name":"Coffee","description":null,"happened_at":"2026-10-12T08:30:00+00:00","hidden_at":null,\
+        "created_at":"2026-10-13T00:12:41.376669+00:00","updated_at":"2026-10-13T00:12:41.376669+00:00",\
+        "snaps":[],"pebble":{"id": "bdbc0b70-f8db-46ef-873f-f93a1ccd72dc", "skin": null, "cards": [], \
+        "glyph": null, "souls": [], "domains": [], "emotion": {"id": "332cabe9-c76d-d737-bba6-f2d7024de808", \
+        "name": "Disgust", "slug": "disgusted", "color": "#8E4242"}, "intensity": 2, \
+        "emotion_id": "332cabe9-c76d-d737-bba6-f2d7024de808", "visibility": "private", "collections": [], \
+        "positiveness": 1\(second)}}
+        """.utf8)
+    }
+
+    private func pathPebble(_ second: String) throws -> MomentSummary.PebbleSummary {
+        let rows = try JSONDecoder().decode([MomentSummary].self, from: Self.pathRow(second))
+        return try #require(rows.first?.pebble)
+    }
+
+    private func detailPebble(_ second: String) throws -> MomentDetail.Pebble {
+        try #require(try JSONDecoder().decode(MomentDetail.self, from: Self.detailRow(second)).pebble)
+    }
+
+    @Test("path_moments: a second emotion is read, the main stays the main")
+    func pathSecond() throws {
+        let pebble = try pathPebble(#", "secondary_emotion": "# + Self.disgust)
+        #expect(pebble.emotion?.slug == "joyful")
+        #expect(pebble.secondaryEmotion?.slug == "disgusted")
+        #expect(pebble.secondaryEmotion?.id == UUID(uuidString: "332cabe9-c76d-d737-bba6-f2d7024de808"))
+    }
+
+    @Test("path_moments: an explicit null and a missing key are no second emotion")
+    func pathNone() throws {
+        #expect(try pathPebble(#", "secondary_emotion": null"#).secondaryEmotion == nil)
+        #expect(try pathPebble("").secondaryEmotion == nil)
+    }
+
+    @Test("v_moments_full: a second emotion is read, its colour and id key ignored")
+    func detailSecond() throws {
+        let pebble = try detailPebble(#"""
+        , "secondary_emotion": {"id": "50a68890-f6bb-e67a-6655-e84ff0b71f49",
+        "name": "Joy", "slug": "joyful", "color": "#F2C200"},
+        "secondary_emotion_id": "50a68890-f6bb-e67a-6655-e84ff0b71f49"
+        """#)
+        #expect(pebble.emotion.slug == "disgusted")
+        #expect(pebble.secondaryEmotion?.slug == "joyful")
+    }
+
+    @Test("v_moments_full: an explicit null and a missing key are no second emotion")
+    func detailNone() throws {
+        let null = #", "secondary_emotion": null, "secondary_emotion_id": null"#
+        #expect(try detailPebble(null).secondaryEmotion == nil)
+        #expect(try detailPebble("").secondaryEmotion == nil)
+    }
+}

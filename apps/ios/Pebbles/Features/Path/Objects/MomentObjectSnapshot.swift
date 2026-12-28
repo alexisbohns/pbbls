@@ -39,6 +39,8 @@ struct MomentObjectSnapshot: Hashable {
     let intensity: Int
     let positiveness: Int
     let emotion: EmotionRef?
+    /// The pebble's second emotion, for the stone; nil with only one.
+    let secondaryEmotion: EmotionRef?
     let glyph: PebbleGlyph?
     /// Ordered as the summary carries them.
     let souls: [Soul]
@@ -59,6 +61,7 @@ struct MomentObjectSnapshot: Hashable {
         intensity = summary.pebble?.intensity ?? 2
         positiveness = summary.pebble?.positiveness ?? 0
         emotion = summary.pebble?.emotion
+        secondaryEmotion = summary.pebble?.secondaryEmotion
         glyph = summary.pebble?.glyph
         souls = (summary.pebble?.souls ?? []).map { Soul(id: $0.id, name: $0.name) }
         stoneSeedId = summary.pebble?.id ?? summary.id
