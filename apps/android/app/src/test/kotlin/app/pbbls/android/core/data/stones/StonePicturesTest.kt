@@ -575,9 +575,15 @@ class StonePicturesTest(
     fun `a matter that loses the studio each time is left there`() =
         world { w ->
             w.pictures.prepare(linkedSetOf(StoneMaterial.ONYX, StoneMaterial.MALACHITE))
-            runCurrent()
-            lose(w, times = 2)
-            assertEquals(listOf("prepare onyx", "prepare onyx", "prepare malachite"), w.studio.asked)
+            for (id in listOf("a", "b", "c")) {
+                w.ask(job(id))
+                runCurrent()
+                w.studio.answer()
+                runCurrent()
+                // Under the matter that follows. The next stone opens the next studio.
+                if (id != "c") lose(w, times = 1)
+            }
+            assertEquals(listOf("a", "prepare onyx", "b", "prepare onyx", "c", "prepare malachite"), w.studio.asked)
         }
 
     @Test
@@ -993,24 +999,31 @@ class StonePicturesTest(
     @Test
     fun `no matter is prepared while an asked stone is being read`() =
         world { w ->
-            w.store.readGate = CompletableDeferred()
             w.ask(job("a"))
+            runCurrent()
+            w.studio.answer()
+            runCurrent()
+            w.store.readGate = CompletableDeferred()
+            w.ask(job("b"))
             w.pictures.prepare(setOf(StoneMaterial.ONYX))
             runCurrent()
-            assertEquals(emptyList<String>(), w.studio.asked)
+            assertEquals(listOf("a"), w.studio.asked)
             w.store.readGate!!.complete(Unit)
             runCurrent()
-            assertEquals(listOf("a"), w.studio.asked)
+            assertEquals(listOf("a", "b"), w.studio.asked)
         }
 
     @Test
     fun `a matter that cannot be prepared is left there`() =
         world { w ->
+            w.ask(job("a"))
             w.pictures.prepare(linkedSetOf(StoneMaterial.ONYX, StoneMaterial.MALACHITE))
+            runCurrent()
+            w.studio.answer()
             runCurrent()
             w.studio.fail(IllegalStateException("shader"))
             runCurrent()
-            assertEquals(listOf("prepare onyx", "prepare malachite"), w.studio.asked)
+            assertEquals(listOf("a", "prepare onyx", "prepare malachite"), w.studio.asked)
         }
 
     @Test
@@ -1039,5 +1052,70 @@ class StonePicturesTest(
             w.studio.answer(null)
             runCurrent()
             assertEquals(0, ShadowLog.getLogsForTag("stones").size)
+        }
+
+    @Test
+    fun `matters alone open no studio, whether every picture is kept or none is asked for`() =
+        world { w ->
+            w.pictures.prepare(setOf(StoneMaterial.ONYX))
+            advanceUntilIdle()
+            w.store.files[job("kept").key] = bitmap()
+            w.ask(job("kept"))
+            runCurrent()
+            assertTrue(w.pictures.isReady(job("kept")))
+            w.pictures.setPaused(true)
+            w.pictures.setPaused(false)
+            advanceUntilIdle()
+            assertEquals(emptyList<String>(), w.studio.life)
+            assertEquals("no timer either", 0, currentTime)
+        }
+
+    @Test
+    fun `matters that waited are prepared after the first stone that needs a studio`() =
+        world { w ->
+            w.pictures.prepare(setOf(StoneMaterial.ONYX))
+            advanceUntilIdle()
+            w.ask(job("a"))
+            runCurrent()
+            assertEquals(listOf("a"), w.studio.asked)
+            w.studio.answer()
+            runCurrent()
+            assertEquals(listOf("a", "prepare onyx"), w.studio.asked)
+            assertEquals(1, w.studio.opened)
+        }
+
+    @Test
+    fun `matters asked for while a studio rests are prepared there`() =
+        world { w ->
+            w.studio.drawsAtOnce = ::bitmap
+            w.ask(job("a"))
+            runCurrent()
+            w.pictures.prepare(setOf(StoneMaterial.ONYX))
+            runCurrent()
+            assertEquals(listOf("a", "prepare onyx"), w.studio.asked)
+            assertEquals(listOf("open"), w.studio.life)
+        }
+
+    @Test
+    fun `a studio that closes at rest with matters left is not opened again for them`() =
+        world { w ->
+            w.studio.drawsAtOnce = ::bitmap
+            w.ask(job("a"))
+            runCurrent()
+            // A slow read holds the matters back until the studio is closed.
+            w.store.readGate = CompletableDeferred()
+            w.store.files[job("kept").key] = bitmap()
+            w.ask(job("kept"))
+            w.pictures.prepare(setOf(StoneMaterial.ONYX))
+            advanceTimeBy(REST)
+            runCurrent()
+            assertEquals(1, w.studio.closed)
+            w.store.readGate!!.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(listOf("open", "close"), w.studio.life)
+
+            w.ask(job("b"))
+            runCurrent()
+            assertEquals("they have not been lost", listOf("a", "b", "prepare onyx"), w.studio.asked)
         }
 }

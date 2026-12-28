@@ -78,7 +78,10 @@ interface StonePicturing {
         patienceMs: Long,
     )
 
-    /** Has matters built once every asked stone is drawn, so that their first stone comes sooner. */
+    /**
+     * Has matters built once every asked stone is drawn, so that their first stone comes sooner. They wait for a studio
+     * opened for a stone: when every picture is kept, none is opened for them.
+     */
     fun prepare(materials: Set<StoneMaterial>)
 
     /** Someone signed out: drops every picture, and what is being drawn or read. Call it before clearing the store. */
@@ -383,9 +386,11 @@ class StonePictures
 
         private fun toDraw() = entries.values.filter { it.stage == Stage.TO_DRAW && it.askers.isNotEmpty() }
 
-        /** Only once no asked stone may still need the studio. */
-        private fun nextToPrepare(): StoneMaterial? =
-            toPrepare.firstOrNull().takeIf { entries.values.none { it.stage == Stage.READING && it.askers.isNotEmpty() } }
+        /** Only in a studio that is open, and once no asked stone may still need it. */
+        private fun nextToPrepare(): StoneMaterial? = if (studio == null || isReading()) null else toPrepare.firstOrNull()
+
+        /** Whether an asked stone may still turn out to need the studio. */
+        private fun isReading() = entries.values.any { it.stage == Stage.READING && it.askers.isNotEmpty() }
 
         private fun hasWork(): Boolean =
             !isPaused && !cannotDraw && !hasGivenUp && retry == null && (toDraw().isNotEmpty() || nextToPrepare() != null)
