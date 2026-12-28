@@ -29,8 +29,14 @@ describe("blog posts", () => {
     expect(post && formatPublishedOn(post.publishedOn)).toBe("23 October 2026")
   })
 
-  it("serves one-stone-at-a-time, newest first, every figure a raster in the repo", () => {
-    expect(BLOG_POSTS[0]?.slug).toBe("one-stone-at-a-time")
+  it("serves cut-by-one-hand, newest first, every figure a raster in the repo", () => {
+    expect(BLOG_POSTS[0]?.slug).toBe("cut-by-one-hand")
+    const figures = bodyOf(getBlogPost("cut-by-one-hand")).filter((block): block is BlogFigure => block.kind === "figure")
+    expect(figures.length).toBe(9)
+    for (const figure of figures) expect(figure.file).toMatch(/\.jpg$/)
+  })
+
+  it("serves one-stone-at-a-time, every figure a raster in the repo", () => {
     const figures = bodyOf(getBlogPost("one-stone-at-a-time")).filter((block): block is BlogFigure => block.kind === "figure")
     expect(figures.length).toBe(8)
     for (const figure of figures) expect(figure.file).toMatch(/\.jpg$/)
