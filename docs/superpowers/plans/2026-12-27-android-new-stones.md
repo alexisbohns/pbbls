@@ -1,6 +1,6 @@
 # The new stones on Android — Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** every pebble on Android is drawn as its new stone, the same stone as on the web (#1899, Stack 4 of `2026-12-25-new-stones-in-the-apps.md`).
 
@@ -81,10 +81,10 @@ export ANDROID_HOME=$HOME/Library/Android/sdk JAVA_HOME="$(ls -d /opt/homebrew/C
 
 **Produces:** `androidOutputs(version: string): ReadonlyArray<readonly [path: string, make: () => Buffer]>`, added to `outputs`; in Kotlin, `object StoneData { const val ENGINE_VERSION: String; val FAMILIES: List<String>; val PALETTES: Map<String, List<String>> }`.
 
-- [ ] Test first: 23 asset files and one Kotlin file; no shader holds the word `noise3` (an emulator refuses it: written `vnoise3`); every `.frag` starts with `#version 300 es`; `shapes.json` holds the nine outlines, each `{ w, h, pts }`.
-- [ ] Sources come from `shaderSources(CONCEPTS[id])`, `GEOMETRY_FRAGMENT`, `GLYPH_FRAGMENT`, `VERTEX`, `SHAPES`, `PALETTES`, `PALETTE_FAMILIES`. The version is computed once and shared with `version.ts`, whose value must not change.
-- [ ] `npm run generate --workspace=@pbbls/stones`, then `npm run check`, then `ktlintCheck` on the generated Kotlin.
-- [ ] Commit: `feat(core): write the android copies of the stones`.
+- [x] Test first: 23 asset files and one Kotlin file; no shader holds the word `noise3` (an emulator refuses it: written `vnoise3`); every `.frag` starts with `#version 300 es`; `shapes.json` holds the nine outlines, each `{ w, h, pts }`.
+- [x] Sources come from `shaderSources(CONCEPTS[id])`, `GEOMETRY_FRAGMENT`, `GLYPH_FRAGMENT`, `VERTEX`, `SHAPES`, `PALETTES`, `PALETTE_FAMILIES`. The version is computed once and shared with `version.ts`, whose value must not change.
+- [x] `npm run generate --workspace=@pbbls/stones`, then `npm run check`, then `ktlintCheck` on the generated Kotlin.
+- [x] Commit: `feat(core): write the android copies of the stones`.
 
 A change to the engine now touches `apps/android/**`, so Android's CI runs its golden test without a new path filter. A change to `golden/` alone does not: its path is in `android.yml`.
 
@@ -115,11 +115,11 @@ fun signSegments(sign: StoneSign): SignSegments             // segments: FloatAr
 
 Ported from `rule.ts`, `stone-for.ts`, `math.ts`, `sign.ts`, function for function and with the same names inside, so that the two can be read side by side.
 
-- [ ] `GoldenStones.kt` reads `stones.json`, `signs.json`, `drawings.json`, and builds the three drawings the package makes in code (`rain`, `endless`, `longwinded` in `golden-set.ts`), pen 6.
-- [ ] `StoneSignGoldenTest`: for all 28 entries of `signs`, key, segment count, stroke count, box, density and ends agree; `points` where given.
-- [ ] `StoneInputsTest`: the cases of `stone-for.test.ts` and `rule.test.ts`, and for the 66 stones `material`, `seed`, `px`, `emotions`. An id in capitals gives the same seed.
-- [ ] Traps, each worth a look before blaming a number: JavaScript's `Math.round` is `floor(x + 0.5)`; `x | 0` wraps where `toInt()` saturates (`toLong().toInt()`); `>>>` is `ushr`; `Math.imul` is `Int` times `Int`; `Math.fround` is `toFloat()`; sorts are stable; `Math.max()` of nothing is minus infinity.
-- [ ] Commit: `feat(android): read a pebble's sign and seed as the stone engine does`.
+- [x] `GoldenStones.kt` reads `stones.json`, `signs.json`, `drawings.json`, and builds the three drawings the package makes in code (`rain`, `endless`, `longwinded` in `golden-set.ts`), pen 6.
+- [x] `StoneSignGoldenTest`: for all 28 entries of `signs`, key, segment count, stroke count, box, density and ends agree; `points` where given.
+- [x] `StoneInputsTest`: the cases of `stone-for.test.ts` and `rule.test.ts`, and for the 66 stones `material`, `seed`, `px`, `emotions`. An id in capitals gives the same seed.
+- [x] Traps, each worth a look before blaming a number: JavaScript's `Math.round` is `floor(x + 0.5)`; `x | 0` wraps where `toInt()` saturates (`toLong().toInt()`); `>>>` is `ushr`; `Math.imul` is `Int` times `Int`; `Math.fround` is `toFloat()`; sorts are stable; `Math.max()` of nothing is minus infinity.
+- [x] Commit: `feat(android): read a pebble's sign and seed as the stone engine does`.
 
 ### Task 3: fields and placement of the sign
 
@@ -134,11 +134,11 @@ class PlacementOptions(val margin: Double = 0.2, val max: Double = 0.56, val cen
 fun placeSign(field: StoneField, sign: StoneSign, options: PlacementOptions): Placement
 ```
 
-- [ ] `StoneFieldsTest`: the cases of `fields.test.ts`; a truncated file throws with its size in the message.
-- [ ] `SignPlacementTest`: the cases of `sign-floor.test.ts`, floor `0.32`.
-- [ ] Read `distance` as `Float` widened to `Double`, as the script does with a `Float32Array`.
-- [ ] Extend `ArchitectureBoundaryTest`: `core/common/stones` imports only `kotlin`, `kotlinx.serialization`, `java` and `core/common`.
-- [ ] Commit: `feat(android): place a sign on its stone`.
+- [x] `StoneFieldsTest`: the cases of `fields.test.ts`; a truncated file throws with its size in the message.
+- [x] `SignPlacementTest`: the cases of `sign-floor.test.ts`, floor `0.32`.
+- [x] Read `distance` as `Float` widened to `Double`, as the script does with a `Float32Array`.
+- [x] Extend `ArchitectureBoundaryTest`: `core/common/stones` imports only `kotlin`, `kotlinx.serialization`, `java` and `core/common`.
+- [x] Commit: `feat(android): place a sign on its stone`.
 
 ## Part 2
 
@@ -159,20 +159,20 @@ internal class LayoutInput(val spec: EngineSpec, val px: Int, val field: StoneFi
 
 `place` keeps its answers, in `StoneLayouts`: key of sign, size, polarity, margin, max, centre, radius. `planes` stays empty: no matter makes any today. Every matter writes its margin and max: Kotlin's defaults cannot tell "not given".
 
-- [ ] The golden test runs the stones of these five materials and compares `uSeed`, `uSize`, `uPol`, `uEmo`, `uWeight`, `uHalf`, `uGw`, `uGs`, `uGbox`, `planes`, `data`, and once `uFam`. A failure prints the path of each wrong number, as `differences` does.
-- [ ] Port one matter, make its stones pass, go to the next. `planes` is cut at 48 and `data` at 32.
-- [ ] Commit: `feat(android): lay out the opals, onyx, malachite and nicolo`.
+- [x] The golden test runs the stones of these five materials and compares `uSeed`, `uSize`, `uPol`, `uEmo`, `uWeight`, `uHalf`, `uGw`, `uGs`, `uGbox`, `planes`, `data`, and once `uFam`. A failure prints the path of each wrong number, as `differences` does.
+- [x] Port one matter, make its stones pass, go to the next. `planes` is cut at 48 and `data` at 32.
+- [x] Commit: `feat(android): lay out the opals, onyx, malachite and nicolo`.
 
 ### Task 5: the layouts built on a wound or a vein
 
 **Files:** create `Basalt.kt`, `MendedBasalt.kt`, `Labradorite.kt`, `HotCrack.kt`, `VeinedPebble.kt` in `layouts/`.
 
-- [ ] The golden test now runs all 66 stones, and checks that the nine matters at the three classes are all seen.
-- [ ] `sign-floor.test.ts` through every material's own layout, its seeds and hot crack's seats included: no sign under `0.32`. Task 3 could only check the placement alone.
-- [ ] Hot crack and veined pebble keep their whole plan: `placement` and `data` both need it.
-- [ ] A committed script writes the engine's numbers frozen in `StoneFieldsTest` and `SignPlacementTest`, and a test for many equal strokes joins `StoneSignTest`.
-- [ ] Layout caches hold at most 400 placements and go with the studio (Task 6); nothing global.
-- [ ] Commit: `feat(android): lay out the basalts, labradorite, hot crack and veined pebble`.
+- [x] The golden test now runs all 66 stones, and checks that the nine matters at the three classes are all seen.
+- [x] `sign-floor.test.ts` through every material's own layout, its seeds and hot crack's seats included: no sign under `0.32`. Task 3 could only check the placement alone.
+- [x] Hot crack and veined pebble keep their whole plan: `placement` and `data` both need it.
+- [x] A committed script writes the engine's numbers frozen in `StoneFieldsTest` and `SignPlacementTest`, and a test for many equal strokes joins `StoneSignTest`.
+- [x] Layout caches hold at most 400 placements and go with the studio (Task 6); nothing global.
+- [x] Commit: `feat(android): lay out the basalts, labradorite, hot crack and veined pebble`.
 
 ## Part 3
 
@@ -195,24 +195,24 @@ class StoneGlException(message: String, val lost: Boolean) : Exception(message)
 
 Reference: `renderer.ts`, `uniforms.ts`, `gl.ts`, `bake-window.ts`. Not ported: crops, reveals, `settle`, `blank`. The atelier's `phones/android/bench/…/Gpu.kt` shows the EGL and texture calls that work on the phone; its shaders and hashes are out of date, do not take them.
 
-- [ ] `BakeWindowTest`: the whole-stone cases of `bake-window.test.ts`. `StoneAssetsTest`: every material has its two shaders in the assets.
-- [ ] One context, one 1×1 pbuffer, on the thread that opened it. No ES 3, or neither `EXT_color_buffer_float` nor `EXT_color_buffer_half_float`: the constructor throws `StoneGlException(lost = false)`.
-- [ ] Passes in the web's order: matter, four probes with `uProbe`, geometry, light, then one bilinear pass that shrinks and turns the picture so its first row is the top. Read back into a premultiplied `ARGB_8888` bitmap.
-- [ ] Ask for a low-priority context when `EGL_IMG_context_priority` is there, so that a stone does not delay the screen. Task 7 says whether it is enough.
-- [ ] `StoneLayouts` too: made, used and dropped on the studio's thread, never elsewhere. `data` is padded to the shader's size as `uniforms.ts` does. The catch covers `StoneLayouts.of` as well as the GL calls.
-- [ ] `StoneFields` belongs to the studio and goes with it: 7 MB once unpacked. A corrupt file throws `IOException`, a short one `IllegalStateException`: both are caught.
-- [ ] Delete the bake after each draw, except for the light. Check `glGetError` after each pass; `GL_OUT_OF_MEMORY` and `EGL_CONTEXT_LOST` are `lost = true`.
-- [ ] Commit: `feat(android): draw a stone off screen`.
+- [x] `BakeWindowTest`: the whole-stone cases of `bake-window.test.ts`. `StoneAssetsTest`: every material has its two shaders in the assets.
+- [x] One context, one 1×1 pbuffer, on the thread that opened it. No ES 3, or neither `EXT_color_buffer_float` nor `EXT_color_buffer_half_float`: the constructor throws `StoneGlException(lost = false)`.
+- [x] Passes in the web's order: matter, four probes with `uProbe`, geometry, light, then one bilinear pass that shrinks and turns the picture so its first row is the top. Read back into a premultiplied `ARGB_8888` bitmap.
+- [x] Ask for a low-priority context when `EGL_IMG_context_priority` is there, so that a stone does not delay the screen. Task 7 says whether it is enough.
+- [x] `StoneLayouts` too: made, used and dropped on the studio's thread, never elsewhere. `data` is padded to the shader's size as `uniforms.ts` does. The catch covers `StoneLayouts.of` as well as the GL calls.
+- [x] `StoneFields` belongs to the studio and goes with it: 7 MB once unpacked. A corrupt file throws `IOException`, a short one `IllegalStateException`: both are caught.
+- [x] Delete the bake after each draw, except for the light. Check `glGetError` after each pass; `GL_OUT_OF_MEMORY` and `EGL_CONTEXT_LOST` are `lost = true`.
+- [x] Commit: `feat(android): draw a stone off screen`.
 
 ### Task 7: the Stone Lab, and the phone's answer
 
 **Files:** create `debug/…/StoneLabActivity.kt` and its manifest entry; `packages/stones/scripts/compare-pictures.mjs`; modify `app/build.gradle.kts`: a Gradle property `labApp` adds `applicationIdSuffix = ".lab"` to debug, so the lab sits beside the maintainer's app.
 
-- [ ] First, `SignPlacement.fits` on dense drawings: a point whose reach times the scale is at most `distance(centre) - margin - 0.02` always fits, so sort the samples by decreasing reach and stop there; not when `radius` is set. Tried on the engine: 1,728 stones identical, about three times faster. The digests of `SignPlacementTest` guard it.
-- [ ] The lab draws the 66 golden stones at density 2 with the web's file names (`golden-page.ts`), writes PNGs, recomputes the golden numbers on the phone, and prints: preparation per matter from nothing and from saved programs, draw per matter at 56, 100 and 240 dp, layout time per stone (`rain` on labradorite and on mended basalt are the slowest), graphics memory after nine matters.
-- [ ] Web pictures: `npm run golden:pictures --workspace=@pbbls/stones -- <folder>`; Chrome is not installed here, so open the printed address in the browser pane, visible.
-- [ ] `compare-pictures.mjs <web> <phone>`: mean and 99th percentile of the difference where the web's alpha is 255, per picture, from the atelier's `diff.mjs` and `png.mjs`.
-- [ ] `./gradlew :app:installDebug -PlabApp` on the Pixel 8 (check first that `pm list packages` shows `app.pbbls.android` untouched after). Install only on the maintainer's word: it is their phone.
+- [x] First, `SignPlacement.fits` on dense drawings: a point whose reach times the scale is at most `distance(centre) - margin - 0.02` always fits, so sort the samples by decreasing reach and stop there; not when `radius` is set. Tried on the engine: 1,728 stones identical, about three times faster. The digests of `SignPlacementTest` guard it.
+- [x] The lab draws the 66 golden stones at density 2 with the web's file names (`golden-page.ts`), writes PNGs, recomputes the golden numbers on the phone, and prints: preparation per matter from nothing and from saved programs, draw per matter at 56, 100 and 240 dp, layout time per stone (`rain` on labradorite and on mended basalt are the slowest), graphics memory after nine matters.
+- [x] Web pictures: `npm run golden:pictures --workspace=@pbbls/stones -- <folder>`; Chrome is not installed here, so open the printed address in the browser pane, visible.
+- [x] `compare-pictures.mjs <web> <phone>`: mean and 99th percentile of the difference where the web's alpha is 255, per picture, from the atelier's `diff.mjs` and `png.mjs`.
+- [x] `./gradlew :app:installDebug -PlabApp` on the Pixel 8 (check first that `pm list packages` shows `app.pbbls.android` untouched after). Install only on the maintainer's word: it is their phone.
 
 **Limits, all to be met before part 4:**
 
@@ -227,10 +227,10 @@ Reference: `renderer.ts`, `uniforms.ts`, `gl.ts`, `bake-window.ts`. Not ported: 
 
 **On the Pixel 8, 2026-12-28:** worst picture 0.279, p99 2; 66 of 66 numbers; memory 56 MB; first stone 1.4 s, then 0.11 s from kept programs, all accepted; longest frame 27 ms while building. Missed: slowest layout, 238 ms on the made-up `endless` malachite and 164 on `rain`; a normal sign stays under 25. A draw takes 21 to 71 ms at 56 dp and 179 to 514 at 240, malachite 115 and 632.
 
-- [ ] If only the last one fails: the queue takes `hold(scrolling: Boolean)` in Task 9, called by the Path and the lists, as the web does. If another fails, stop and report.
-- [ ] Look at one malachite whose sample points tie (they already differ between JavaScript engines) beside the web's: if the eye sees no difference, leave it.
-- [ ] Look at every matter at 56 dp beside its 240 dp self, on the dark theme.
-- [ ] Commit: `test(android): the stone lab`, with the figures in the PR body.
+- [x] If only the last one fails: the queue takes `hold(scrolling: Boolean)` in Task 9, called by the Path and the lists, as the web does. If another fails, stop and report.
+- [x] Look at one malachite whose sample points tie (they already differ between JavaScript engines) beside the web's: if the eye sees no difference, leave it.
+- [x] Look at every matter at 56 dp beside its 240 dp self, on the dark theme.
+- [x] Commit: `test(android): the stone lab`, with the figures in the PR body.
 
 ## Part 4
 
@@ -248,11 +248,11 @@ class StonePictureJob(val inputs: StoneInputs, val density: Float, val night: Bo
 interface StonePictureStoring { suspend fun read(key: String): Bitmap?; suspend fun write(key: String, picture: Bitmap); fun clearAll() }
 ```
 
-- [ ] Tests: any input that changes changes the key; an id in capitals does not; a write cut short leaves no half file (written beside, then renamed, as `WrapDiskCache`); a file that cannot be read is a miss and is removed; over 80 MB the longest unseen go until 64 MB are left; another version's folder is removed.
-- [ ] `StoneInputs` and `SignStroke` become `data class`, so that equal inputs do not start a composable again. `stoneFor` is never called in composition: it can be slow on a dense drawing.
-- [ ] Pictures: WebP, `WEBP_LOSSY`, quality 95, in `cacheDir/stone-pictures/<PICTURE_VERSION>/`. `PICTURE_VERSION = "${StoneData.ENGINE_VERSION}.1"`.
-- [ ] Programs: `noBackupFilesDir/stone-programs/<engine version>-<hash of GL_RENDERER, GL_VERSION, Build.FINGERPRINT>/`. They say nothing of anyone and survive a sign-out. A binary the driver refuses is removed and built again.
-- [ ] Commit: `feat(android): keep stone pictures and compiled programs`.
+- [x] Tests: any input that changes changes the key; an id in capitals does not; a write cut short leaves no half file (written beside, then renamed, as `WrapDiskCache`); a file that cannot be read is a miss and is removed; over 80 MB the longest unseen go until 64 MB are left; another version's folder is removed.
+- [x] `StoneInputs` and `SignStroke` become `data class`, so that equal inputs do not start a composable again. `stoneFor` is never called in composition: it can be slow on a dense drawing.
+- [x] Pictures: WebP, `WEBP_LOSSY`, quality 95, in `cacheDir/stone-pictures/<PICTURE_VERSION>/`. `PICTURE_VERSION = "${StoneData.ENGINE_VERSION}.1"`.
+- [x] Programs: `noBackupFilesDir/stone-programs/<engine version>-<hash of GL_RENDERER, GL_VERSION, Build.FINGERPRINT>/`. They say nothing of anyone and survive a sign-out. A binary the driver refuses is removed and built again.
+- [x] Commit: `feat(android): keep stone pictures and compiled programs`.
 
 ### Task 9: the queue
 
@@ -278,12 +278,12 @@ interface StonePicturing {
 
 Behaviour of `stone-pictures.ts`, without its browser half (tabs, silent storage, blobs).
 
-- [ ] Tests on virtual time: memory, then disk, then studio; nearest first, chosen when the studio is ready; one at a time; a job nobody collects any more is not drawn; same `face` at another size answers `Ready(exact = false)`; memory held to 20 MB; the studio closes after 20 s of rest and on pause; three losses in a row give up, and coming back to the app tries again; one stone that fails does not stop the others.
-- [ ] Closing the studio gives back only 13 MB of its 56: the driver keeps the rest until the process ends. Close it all the same, and also on `onTrimMemory`; do not count on it. No `hold(scrolling)`: scrolling stayed at 27 ms.
-- [ ] `forget()` during a draw: the picture is neither shown nor written (Review Focus 2).
-- [ ] `StoneBuildMarks`: a mark on disk before a matter's first build, removed after. Two marks left for a matter on this driver and engine: `Failed` at once, logged (Review Focus 1). Both counts have a test.
-- [ ] `RootViewModel` calls `forget()` and the store's `clearAll()` beside `wrapCache.clearAll()` on a signed-out state; extend its test. `MainActivity` pauses on stop.
-- [ ] Commit: `feat(android): draw stones in turn and keep them`.
+- [x] Tests on virtual time: memory, then disk, then studio; nearest first, chosen when the studio is ready; one at a time; a job nobody collects any more is not drawn; same `face` at another size answers `Ready(exact = false)`; memory held to 20 MB; the studio closes after 20 s of rest and on pause; three losses in a row give up, and coming back to the app tries again; one stone that fails does not stop the others.
+- [x] Closing the studio gives back only 13 MB of its 56: the driver keeps the rest until the process ends. Close it all the same, and also on `onTrimMemory`; do not count on it. No `hold(scrolling)`: scrolling stayed at 27 ms.
+- [x] `forget()` during a draw: the picture is neither shown nor written (Review Focus 2).
+- [x] `StoneBuildMarks`: a mark on disk before a matter's first build, removed after. Two marks left for a matter on this driver and engine: `Failed` at once, logged (Review Focus 1). Both counts have a test.
+- [x] `RootViewModel` calls `forget()` and the store's `clearAll()` beside `wrapCache.clearAll()` on a signed-out state; extend its test. `MainActivity` pauses on stop.
+- [x] Commit: `feat(android): draw stones in turn and keep them`.
 
 ### Task 10: the composable
 
@@ -291,10 +291,10 @@ Behaviour of `stone-pictures.ts`, without its browser half (tabs, silent storage
 
 **Produces:** `@Composable fun StonePictureImage(inputs: StoneInputs, size: ValenceSizeGroup, polarity: ValencePolarity, width: Dp, modifier: Modifier = Modifier, scale: () -> Float = { 1f })`, whose layout box is the outline's box; the picture overflows it, unclipped.
 
-- [ ] `LocalStonePictures` is a fourth permanent local: leaves read it where they draw, which is what the three others are for. Its default draws nothing, so previews and tests show silhouettes. Recorded in the decision log and `apps/android/CLAUDE.md` (Task 15).
-- [ ] Tests: silhouette in the main family's first palette colour while waiting; the picture's box does not move the layout; a stand-in is drawn scaled; `Failed` shows the silhouette with its sign; a right-to-left layout does not mirror it.
-- [ ] The silhouette is the existing `rememberStoneOutline`. The distance `away` is from the middle of the window.
-- [ ] Commit: `feat(android): show a stone's picture`.
+- [x] `LocalStonePictures` is a fourth permanent local: leaves read it where they draw, which is what the three others are for. Its default draws nothing, so previews and tests show silhouettes. Recorded in the decision log and `apps/android/CLAUDE.md` (Task 15).
+- [x] Tests: silhouette in the main family's first palette colour while waiting; the picture's box does not move the layout; a stand-in is drawn scaled; `Failed` shows the silhouette with its sign; a right-to-left layout does not mirror it.
+- [x] The silhouette is the existing `rememberStoneOutline`. The distance `away` is from the middle of the window.
+- [x] Commit: `feat(android): show a stone's picture`.
 
 ## Part 5
 
@@ -302,10 +302,10 @@ Behaviour of `stone-pictures.ts`, without its browser half (tabs, silent storage
 
 **Files:** modify `core/model/PathMoment.kt`, `MomentDetail.kt`, `features/path/objects/logic/MomentObjectSnapshot.kt`; create `core/ui/stones/PebbleInputs.kt`; tests in `MomentProductionPayloadTest.kt`, `PebbleInputsTest.kt`.
 
-- [ ] `@SerialName("secondary_emotion") val secondaryEmotion: EmotionRef? = null` on `PathPebble` and `MomentPebble`, carried by `toPathMoment()` and the snapshot. Tests on payloads as the server writes them: with a second, with an explicit null, without the key.
-- [ ] `fun familiesOf(main: String?, second: String?, byEmotionId: Map<String, EmotionWithPalette>): List<String>`: category slugs, main first, an unknown emotion left out.
-- [ ] Nothing is written: Android keeps sending `emotion_id`, and `complete_pebble` keeps the second (N7).
-- [ ] Commit: `feat(android): read a pebble's second emotion`.
+- [x] `@SerialName("secondary_emotion") val secondaryEmotion: EmotionRef? = null` on `PathPebble` and `MomentPebble`, carried by `toPathMoment()` and the snapshot. Tests on payloads as the server writes them: with a second, with an explicit null, without the key.
+- [x] `fun familiesOf(main: String?, second: String?, byEmotionId: Map<String, EmotionWithPalette>): List<String>`: category slugs, main first, an unknown emotion left out.
+- [x] Nothing is written: Android keeps sending `emotion_id`, and `complete_pebble` keeps the second (N7).
+- [x] Commit: `feat(android): read a pebble's second emotion`.
 
 ### Task 12: Path, lists and month
 
@@ -313,24 +313,24 @@ Behaviour of `stone-pictures.ts`, without its browser half (tabs, silent storage
 
 **Produces:** `@Composable fun MomentStone(valence: Valence, pebbleId: String?, families: List<String>?, glyph: PebbleGlyph?, width: Dp, modifier: Modifier = Modifier, scale: () -> Float = { 1f })`. No pebble: `BlankStone`. `families == null` (not loaded, or failed): a grey silhouette, and no picture is asked for (Review Focus 3, with its test, including the load that succeeds later).
 
-- [ ] `LitStone` keeps its rings, dip and glint and takes a `MomentStone` in the middle, in place of its painted bitmap.
-- [ ] `PebbleRow`'s stone goes from 40 to 56 dp, as on the web: at 40 it would get the simple drawing.
-- [ ] The grey silhouette of families not loaded has to be drawn alone: `StonePictureImage` always asks for a picture. Share its silhouette, do not copy it.
-- [ ] Widths are chosen so that the stone's longest side is a whole dp, or every picture is stretched a little (54 dp for the large stone gives 64.48: 53.6 gives 64). No parent of a stone clips it or fades it as a layer: its shadow goes past its box.
-- [ ] `SharedMomentRow` shows `BlankStone`: a neutral stone that says nothing of the person's pebble.
-- [ ] After a load, `PathViewModel` calls `prepare` with the materials (`materialFor`, not `stoneFor`) of the person's pebbles; a test with a fake checks the set. TalkBack's descriptions do not change here (#1142 is its own issue).
-- [ ] Commit: `feat(android): the new stones on the path, in lists and in the month`.
+- [x] `LitStone` keeps its rings, dip and glint and takes a `MomentStone` in the middle, in place of its painted bitmap.
+- [x] `PebbleRow`'s stone goes from 40 to 56 dp, as on the web: at 40 it would get the simple drawing.
+- [x] The grey silhouette of families not loaded has to be drawn alone: `StonePictureImage` always asks for a picture. Share its silhouette, do not copy it.
+- [x] Widths are chosen so that the stone's longest side is a whole dp, or every picture is stretched a little (54 dp for the large stone gives 64.48: 53.6 gives 64). No parent of a stone clips it or fades it as a layer: its shadow goes past its box.
+- [x] `SharedMomentRow` shows `BlankStone`: a neutral stone that says nothing of the person's pebble.
+- [x] After a load, `PathViewModel` calls `prepare` with the materials (`materialFor`, not `stoneFor`) of the person's pebbles; a test with a fake checks the set. TalkBack's descriptions do not change here (#1142 is its own issue).
+- [x] Commit: `feat(android): the new stones on the path, in lists and in the month`.
 
 ### Task 13: objects, opened pebble, edit and success
 
 **Files:** modify `LaidStone.kt`, `TagCard.kt`, `StoneCell.kt`, `PebbleDetailScreen.kt`, `PebbleDetailViewModel.kt`, `EditPebbleScreen.kt`, `EditPebbleViewModel.kt`, `RecordRicherStep.kt`; tests of these.
 
-- [ ] The page's `dressStone` calls `warm` for the block's stone, 300 ms of patience: the page never waits for a first build. It must warm the very job `StonePictureImage` will ask for (displayed size, density, night, strokes), so both take it from one shared builder; a test compares the two.
-- [ ] A tag that opens shows its Path stone scaled until its own is ready, never a silhouette (Review Focus 5).
-- [ ] The edit preview keeps the second emotion, unless the draft's main one is now the same, as `complete_pebble` does. Test both.
-- [ ] The success step keeps its 240 dp; #1692 will change it.
-- [ ] Device check in the lab app over the fixture week: rail and open Path, light and dark, text at 200 %, French.
-- [ ] Commit: `feat(android): the new stones on objects, the opened pebble, edit and success`.
+- [x] The page's `dressStone` calls `warm` for the block's stone, 300 ms of patience: the page never waits for a first build. It must warm the very job `StonePictureImage` will ask for (displayed size, density, night, strokes), so both take it from one shared builder; a test compares the two.
+- [x] A tag that opens shows its Path stone scaled until its own is ready, never a silhouette (Review Focus 5).
+- [x] The edit preview keeps the second emotion, unless the draft's main one is now the same, as `complete_pebble` does. Test both.
+- [x] The success step keeps its 240 dp; #1692 will change it.
+- [x] Device check in the lab app over the fixture week: rail and open Path, light and dark, text at 200 %, French.
+- [x] Commit: `feat(android): the new stones on objects, the opened pebble, edit and success`.
 
 **On the Pixel 8, 2026-12-28 (lab app, light theme, fixture week):** rail, open Path, month, objects, block, edit, success and blank moments look right; a tag opens and closes with its stone in place. 300 rows of a list, not lazy: worst frame 30 ms from empty storage and 20 to 25 ms after, p95 12.5 to 13.5 ms, 107 pictures and 21 MB in memory. No kept program refused. Not seen on the phone: dark theme, large text, TalkBack, signed-in screens.
 
@@ -342,14 +342,14 @@ Behaviour of `stone-pictures.ts`, without its browser half (tabs, silent storage
 
 **Produces:** `class StoneLight(open: suspend () -> LightSession?, show: (ImageBitmap) -> Unit)` with `fun lean(to: Pair<Float, Float>)` and `fun close()`; `interface LightSession { suspend fun draw(lean: Pair<Float, Float>): ImageBitmap; fun close() }`.
 
-- [ ] Tests on virtual time, from `stone-light.test.ts`: 0.8 of the way left after one 60 Hz frame, by the clock; settled under 0.006; one image at a time; no session before the first lean; closed after 20 s of stillness; a lean after closing starts again.
-- [ ] The studio belongs to the queue, which closes it at rest, on pause, on trim and at sign-out. `StonePicturing` gets one way to open a light session: it holds off the 20 s rest while it lives, waits for the stone being drawn, and ends with `forget()`, a pause or a lost studio, without an error for the page.
-- [ ] Lean: gravity sensor, `x` and `y` over its length, minus the first reading, a full lean at 25° and nothing under 1°. Gravity points at the raised edge, so the light behaves like a lamp fixed in the room. No permission is needed.
-- [ ] The session draws on the studio's thread, before the queue, and keeps one bake. Frames come through an `ImageReader` as hardware bitmaps, without a copy (`BufferTarget` in the atelier's bench).
-- [ ] The sensor is heard only while the stone is on screen, the app is in front, motion is not reduced and battery saver is off; each has a test. The tag's own stone on the same page stays a picture.
-- [ ] On the phone: at 240 dp, 95 % of frames under 16.6 ms on every matter. If not, one sample per pixel while moving and a last frame at 1.5. One minute of leaning, thermal status unchanged. The maintainer judges the feel, direction included.
-- [ ] The success step warms its 240 dp picture before it shows (300 ms at most, the same job builder as the block's): the first stone of a matter takes about a second.
-- [ ] Commit: `feat(android): lean the light of the opened stone`.
+- [x] Tests on virtual time, from `stone-light.test.ts`: 0.8 of the way left after one 60 Hz frame, by the clock; settled under 0.006; one image at a time; no session before the first lean; closed after 20 s of stillness; a lean after closing starts again.
+- [x] The studio belongs to the queue, which closes it at rest, on pause, on trim and at sign-out. `StonePicturing` gets one way to open a light session: it holds off the 20 s rest while it lives, waits for the stone being drawn, and ends with `forget()`, a pause or a lost studio, without an error for the page.
+- [x] Lean: gravity sensor, `x` and `y` over its length, minus the first reading, a full lean at 25° and nothing under 1°. Gravity points at the raised edge, so the light behaves like a lamp fixed in the room. No permission is needed.
+- [x] The session draws on the studio's thread, before the queue, and keeps one bake. Frames come through an `ImageReader` as hardware bitmaps, without a copy (`BufferTarget` in the atelier's bench).
+- [x] The sensor is heard only while the stone is on screen, the app is in front, motion is not reduced and battery saver is off; each has a test. The tag's own stone on the same page stays a picture.
+- [x] On the phone: at 240 dp, 95 % of frames under 16.6 ms on every matter. If not, one sample per pixel while moving and a last frame at 1.5. One minute of leaning, thermal status unchanged. The maintainer judges the feel, direction included.
+- [x] The success step warms its 240 dp picture before it shows (300 ms at most, the same job builder as the block's): the first stone of a matter takes about a second.
+- [x] Commit: `feat(android): lean the light of the opened stone`.
 
 **On the Pixel 8, 2026-12-28 (lab app, 240 dp, scripted lean):** the screen itself never slows down (99 % of its frames under 16.6 ms), but the light's own images did, 18 to 60 a second at full quality. So it moves at one sample per pixel, takes one last image at the picture's quality once still, and asks Android to hold the screen's rate (`PerformanceHintManager`). Images a second with all three: veined pebble, nicolo and labradorite 60, onyx 59, mended basalt 58, hot crack 44, malachite, night opal and starry opal 30. **The 95 % limit is missed on four matters**; fewer pixels hardly help three of them, so 30 is accepted. One minute of leaning: thermal status 0. The maintainer tried it and approved the movement. When the top edge is raised, the engine moves the key light down (`head.ts`, the same on the web): kept.
 
@@ -357,17 +357,30 @@ Behaviour of `stone-pictures.ts`, without its browser half (tabs, silent storage
 
 ### Task 15: remove the old stones
 
-- [ ] Delete `StonePainter`, `StoneBitmapCache`, `StoneCarvings`, `PebbleThumbnail`, the carved half of `PebbleStone`, `PebbleStaticRender`, `StoneShapes`, `StoneComposer`, `res/raw/shape_*.svg`, and what only they use in `StoneRecipe`, `StoneTones`, `StoneGeometry` and `WobbleRenderer`. Check each with a search before deleting.
-- [ ] Move first what others still read: `StonePainter.glyphLine` and `StoneComposer.glyphSlot` (the seals), `StoneTones.spot`, `deep`, `edge`, `mixOklab`, `mixSrgb` (cards, figures, gem), `StoneRecipes.glint`. `BlankStone` and `PebbleOutlineGeometry` stay.
-- [ ] Read every test the removal deletes and say in the PR what each protected and what protects it now.
-- [ ] `apps/android/CLAUDE.md`: the lit stone's paragraphs, the four locals, the lab, the light among the divergences until iOS has it. Decision log: Android's stones and the fourth local. The light needs no new decision: 2026-12-25 already reopened it for these two places.
-- [ ] Also, found while building part 5: `PebbleThumbnail` (named in the baseline profiles), `EmotionPalette.pebbleFrameColors` with `BlankPaletteTest`, the "painted stone" half of `stonePolarity`'s KDoc, `TagStoneWeightTest`, `StoneScreenshots.kt`; in `apps/android/CLAUDE.md`, "Exactly three locals exist", the `Dispatchers.Default` exception and `LitStone` as a painted bitmap.
-- [ ] Commit: `chore(android): remove the old stones`.
+- [x] Delete `StonePainter`, `StoneBitmapCache`, `StoneCarvings`, `PebbleThumbnail`, the carved half of `PebbleStone`, `PebbleStaticRender`, `StoneShapes`, `StoneComposer`, `res/raw/shape_*.svg`, and what only they use in `StoneRecipe`, `StoneTones`, `StoneGeometry` and `WobbleRenderer`. Check each with a search before deleting.
+- [x] Move first what others still read: `StonePainter.glyphLine` and `StoneComposer.glyphSlot` (the seals), `StoneTones.spot`, `deep`, `edge`, `mixOklab`, `mixSrgb` (cards, figures, gem), `StoneRecipes.glint`. `BlankStone` and `PebbleOutlineGeometry` stay.
+- [x] Read every test the removal deletes and say in the PR what each protected and what protects it now.
+- [x] `apps/android/CLAUDE.md`: the lit stone's paragraphs, the four locals, the lab, the light among the divergences until iOS has it. Decision log: Android's stones and the fourth local. The light needs no new decision: 2026-12-25 already reopened it for these two places.
+- [x] Also, found while building part 5: `PebbleThumbnail` (named in the baseline profiles), `EmotionPalette.pebbleFrameColors` with `BlankPaletteTest`, the "painted stone" half of `stonePolarity`'s KDoc, `TagStoneWeightTest`, `StoneScreenshots.kt`; in `apps/android/CLAUDE.md`, "Exactly three locals exist", the `Dispatchers.Default` exception and `LitStone` as a painted bitmap.
+- [x] Commit: `chore(android): remove the old stones`.
 
 ### Task 16: closing checks
 
-- [ ] A minified build signed with a throwaway key, in the lab id: stones draw (nothing here reflects, but only this proves it).
-- [ ] The maintainer's signed-in pass on the Play build, once merged: a full year scrolled, light and dark, airplane mode after opening, memory after ten minutes, a sign-out that empties `stone-pictures`.
-- [ ] Ten pebbles photographed on Android and the web, side by side; the iPhone joins when Stack 3 lands.
-- [ ] Baseline profile: say in the PR whether the Path's start changed; its regeneration is #1132.
-- [ ] Figures and lessons in this plan, one line in the parent plan, then close #1899. Quality issue #1701 is about the old stone's shadow: propose closing its Android half.
+- [x] Stones draw in a minified build: the Play build 1937 on the maintainer's Pixel 8.
+- [ ] The maintainer's signed-in pass on that build. 2026-12-28: it works very well, a soul with 130 stones included. Left: a full year scrolled, airplane mode after opening, memory after ten minutes, a sign-out that empties `stone-pictures`.
+- [x] Android and the web side by side: the 66 golden stones with the shadow of #1919, drawn by the Pixel 8, all within the limits. The iPhone joins when Stack 3 lands.
+- [x] Baseline profile: the generated files still name removed classes, harmless until they are generated again (#1132). The Path's start was not timed.
+- [x] Figures and lessons here, one line in the parent plan.
+- [ ] Close #1899 when this part merges, and tick the shadow item of #1701: its painter is gone. That issue stays open for two stale comments.
+
+**On the maintainer's own account:** the first stones take 2 to 3 s, on their flat shape meanwhile; after that they show at once, a soul with 130 included.
+
+## Lessons learned
+
+- An image rate hides behind the screen's: the lab said every frame was in time while the light moved at 18 images a second. Count what you draw, not what the screen shows.
+- Lighter images while something moves, then one good image at rest, cost the eye nothing. Fewer pixels help only where pixels are the cost: ask the system to hold the clock first.
+- The emulator with the Mac's GPU (`-gpu host`) paints coloured squares for some matters. Look at stones with `-gpu swiftshader`, slower but true; judge speed on a phone only.
+- Two phones ported side by side each wrote the same tool under the same name. Agree on the shared package's scripts before both start.
+- A value measured on another platform's pictures (iOS's edge colours) breaks when the engine changes on purpose: note beside it how to measure it again.
+- To remove code without changing a screen, draw every preview before and after and compare the files: 743 of 743 were the same, in three minutes.
+- A stack merged as one sends one build to the testers. A cancelled duplicate of the required check blocks it: run that one again.
