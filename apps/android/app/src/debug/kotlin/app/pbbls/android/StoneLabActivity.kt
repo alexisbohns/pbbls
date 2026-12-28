@@ -66,7 +66,7 @@ private const val LIGHT = "light"
  * `-S` starts a fresh process. `clear` forgets every kept program, the lab's and the driver's, and ends its process: the
  * next run builds from nothing. Extras: `--ei times 5` is how often a warm thing is measured, `--es first mended-basalt`
  * picks the stone `dense` lays out cold, `--ei seconds 60` has `light` lean that one matter for so long,
- * `--ef scale 0.75` draws its moving light smaller, `--ez urgent true` leaves the drawing thread at the screen's priority.
+ * `--ef scale 0.75` draws its moving light smaller, `--ez hint true` gives the phone its performance hints, `--ez urgent true` leaves the drawing thread at the screen's priority.
  *
  * Built with `-PlabApp` it is an app of its own, beside the real one.
  */
@@ -129,6 +129,7 @@ class StoneLabActivity : ComponentActivity() {
                 urgent = intent.getBooleanExtra("urgent", false),
                 seconds = intent.getIntExtra("seconds", 0),
                 movingScale = intent.getFloatExtra("scale", 1f),
+                hint = intent.getBooleanExtra("hint", false),
             )
         run(name, options)
     }
@@ -206,7 +207,8 @@ class StoneLabActivity : ComponentActivity() {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
                 for (name in lab.runs.keys + SCROLL + LIST + LIGHT) {
-                    val options = StoneLabOptions(times = 7, first = "labradorite", urgent = false, seconds = 0, movingScale = 1f)
+                    val options =
+                        StoneLabOptions(times = 7, first = "labradorite", urgent = false, seconds = 0, movingScale = 1f, hint = false)
                     Button(onClick = { run(name, options) }, enabled = running == null) { Text(name) }
                 }
             }

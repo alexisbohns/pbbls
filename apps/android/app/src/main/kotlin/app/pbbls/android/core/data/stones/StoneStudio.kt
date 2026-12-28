@@ -58,6 +58,9 @@ fun interface StoneStudios {
     suspend fun open(): StoneStudio
 }
 
+/** Whether a light gives a [StoneHint]. */
+private const val HINTED = false
+
 /** Studios over the phone's GPU, all on the stones' one thread. */
 @Singleton
 class GlStoneStudios
@@ -72,6 +75,10 @@ class GlStoneStudios
         /** See [StoneRenderer.light]. For the lab, which measures others; a light keeps the one it was opened with. */
         @Volatile
         internal var movingScale = 1f
+
+        /** Whether a light tells the phone how fast it wants to be. For the lab too, until the phone says if it pays. */
+        @Volatile
+        internal var isHinted = HINTED
 
         override suspend fun open(): StoneStudio =
             onThread {
@@ -103,7 +110,14 @@ class GlStoneStudios
             override suspend fun light(job: StonePictureJob): StudioLight? =
                 onThread {
                     val stone = stoneFor(job.inputs)
-                    marks.building(stone.material, drawn = true) { renderer.light(stone, sizeOf(stone, job), job.night, movingScale) }
+                    marks.building(stone.material, drawn = true) {
+                        renderer.light(
+                            stone,
+                            sizeOf(stone, job),
+                            job.night,
+                            movingScale,
+                        ) { if (isHinted) StoneHint.open(context) else null }
+                    }
                 }?.let(::GlStudioLight)
 
             override suspend fun close() = onThread { renderer.close() }

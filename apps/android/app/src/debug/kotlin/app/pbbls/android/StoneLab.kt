@@ -100,6 +100,8 @@ internal class StoneLabOptions(
     val seconds: Int,
     /** Side of what a moving light is drawn in, for one of the picture. The app's own is 1. */
     val movingScale: Float,
+    /** Whether a light tells the phone how fast it wants to be. */
+    val hint: Boolean,
 )
 
 /**

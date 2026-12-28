@@ -144,6 +144,9 @@ internal class StoneRenderer(
         private val frames: StoneFrames,
         movingScale: Float,
     ) : BakedStone {
+        /** Told of each moving image. Closed with the stone. */
+        var hint: StoneHint? = null
+
         /** What the light is drawn in before it is brought to the picture's size. */
         private inner class Samples(
             val side: Int,
@@ -166,16 +169,21 @@ internal class StoneRenderer(
             isMoving: Boolean,
         ): Bitmap {
             val samples = if (isMoving) moving else still
+            val start = System.nanoTime()
+            var submitted = start
             if (samples != null) {
                 gl.target(samples.side, samples.side, samples.texture)
                 light(bake, size, night, lean)
             }
-            return frames.frame {
-                gl.targetWindow(size.side, size.side)
-                // A window's first row is the one at the top already.
-                if (samples != null) shrink(samples.texture, turned = false) else light(bake, size, night, lean)
-                checkCentre(size.side)
-            }
+            return frames
+                .frame {
+                    gl.targetWindow(size.side, size.side)
+                    // A window's first row is the one at the top already.
+                    if (samples != null) shrink(samples.texture, turned = false) else light(bake, size, night, lean)
+                    // Reading a pixel waits for the GPU.
+                    submitted = System.nanoTime()
+                    checkCentre(size.side)
+                }.also { if (isMoving) hint?.drawn(start, submitted, end = System.nanoTime()) }
         }
 
         override fun close() {
@@ -186,6 +194,7 @@ internal class StoneRenderer(
         }
 
         fun free() {
+            hint?.close()
             frames.close()
             textures.close()
         }
@@ -245,13 +254,15 @@ internal class StoneRenderer(
      * Bakes a stone and keeps it, to draw its light again and again. A first frame of each kind, at rest, is drawn and
      * dropped: a phone that cannot give one says so here, and the first the screen waits for is not the driver's first.
      *
-     * [movingScale] is the side of what a moving light is drawn in, for one of the picture.
+     * [movingScale] is the side of what a moving light is drawn in, for one of the picture. [hint] is opened once the stone
+     * is ready, and closed with it.
      */
     fun light(
         stone: EngineStone,
         size: StonePictureSize,
         night: Boolean,
         movingScale: Float,
+        hint: () -> StoneHint?,
     ): BakedStone =
         guarded("light a ${stone.material.id} of ${size.side} pixels") {
             require(stone.px == size.px) { "a stone laid out at ${stone.px} cannot be drawn at ${size.px}" }
@@ -262,6 +273,7 @@ internal class StoneRenderer(
                 val made = StoneFrames(egl, size.side).also { frames = it }
                 KeptStone(textures, bake(stone, size, night, textures), size, night, made, movingScale).also {
                     for (isMoving in listOf(true, false)) it.frame(0f to 0f, isMoving)
+                    it.hint = hint()
                     lit += it
                 }
             } catch (e: Throwable) {

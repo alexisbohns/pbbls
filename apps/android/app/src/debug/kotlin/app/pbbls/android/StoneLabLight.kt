@@ -2,7 +2,9 @@ package app.pbbls.android
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.PerformanceHintManager
 import android.os.PowerManager
+import android.os.Process
 import android.util.Log
 import android.view.ViewTreeObserver
 import android.view.Window
@@ -54,6 +56,9 @@ import kotlin.math.sin
 /** The success step's stone, the largest there is. */
 private val SIDE = 240.dp
 private const val SECONDS_EACH = 4
+
+/** Of a 120 Hz screen, to ask whether the phone takes hints. */
+private const val FRAME_NANOS = 8_333_333L
 
 /** One turn of the lean around the stone. */
 private const val TURN_NANOS = 3e9
@@ -146,6 +151,7 @@ internal class StoneLeaning(
     private val say: (String) -> Unit,
 ) {
     private val power = context.getSystemService(PowerManager::class.java)
+    private val hints = context.getSystemService(PerformanceHintManager::class.java)
     private val timed = TimedLights(pictures)
     val pictures: StonePicturing get() = timed
 
@@ -185,6 +191,9 @@ internal class StoneLeaning(
         val seconds = options.seconds.takeIf { it > 0 } ?: SECONDS_EACH
         report.put("movingScale", options.movingScale.toDouble())
         studios.movingScale = options.movingScale
+        val wasHinted = studios.isHinted
+        studios.isHinted = options.hint
+        report.put("hint", options.hint).put("hintSupported", isHintSupported())
         val each = JSONObject()
         val dark = mutableListOf<String>()
         try {
@@ -198,6 +207,7 @@ internal class StoneLeaning(
         } finally {
             shown = null
             studios.movingScale = 1f
+            studios.isHinted = wasHinted
         }
         // There is no display yet when a run starts with its screen.
         report.put(
@@ -206,6 +216,7 @@ internal class StoneLeaning(
                 .toDouble(),
         )
         report.put("matters", each).put("thermalAfter", power.currentThermalStatus)
+        Log.i(STONE_LAB_TAG, "light: scale ${options.movingScale}, hint ${options.hint}, supported ${report["hintSupported"]}")
         Log.i(STONE_LAB_TAG, "light: thermal status ${report["thermalBefore"]} before, ${report["thermalAfter"]} after")
         if (dark.isNotEmpty()) {
             report.put(
@@ -215,6 +226,9 @@ internal class StoneLeaning(
         }
         return report
     }
+
+    /** Whether this phone gives a hint session at all: without one, `hint` changes nothing. */
+    private fun isHintSupported(): Boolean = hints?.createHintSession(intArrayOf(Process.myTid()), FRAME_NANOS)?.apply { close() } != null
 
     private suspend fun lean(
         window: Window,
