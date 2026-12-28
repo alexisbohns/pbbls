@@ -232,4 +232,37 @@ class StoneBuildMarksTest {
 
         assertTrue(marks().tries(StoneMaterial.ONYX))
     }
+
+    /** Nothing can be written there, as on a full disk. What is there can be read. */
+    private fun <T> withNoRoom(block: () -> T): T {
+        root.listFiles()!!.forEach { it.setWritable(false) }
+        return try {
+            block()
+        } finally {
+            root.listFiles()!!.forEach { it.setWritable(true) }
+        }
+    }
+
+    @Test
+    fun `a matter that crashed is not built when it cannot be marked, and its count stays`() {
+        crashedWhileBuilding(StoneMaterial.ONYX)
+
+        withNoRoom {
+            val marks = marks()
+            repeat(2) { assertNull(marks.building(StoneMaterial.ONYX, drawn = true) { error("the driver must not be called") }) }
+        }
+
+        // The disk has room again: one more crash is enough.
+        crashedWhileBuilding(StoneMaterial.ONYX)
+        assertFalse(marks().tries(StoneMaterial.ONYX))
+    }
+
+    @Test
+    fun `half-written marks are removed and count for nothing`() {
+        val partial = File(root, "engine-driver/onyx.123$PARTIAL_SUFFIX").apply { parentFile!!.mkdirs() }
+        partial.writeText("2")
+
+        assertTrue(marks().tries(StoneMaterial.ONYX))
+        assertFalse(partial.exists())
+    }
 }

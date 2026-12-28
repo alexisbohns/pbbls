@@ -8,7 +8,6 @@ import android.util.Log
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.common.stones.StoneMaterial
 import java.io.File
-import java.io.FileOutputStream
 
 private const val TAG = "stones"
 private const val DIRECTORY = "stone-builds"
@@ -80,12 +79,18 @@ internal class StoneBuildMarks(
             .orEmpty()
             .filter { it.name != driver }
             .forEach { it.removeLogged() }
+        folder
+            .listFiles()
+            .orEmpty()
+            .filter { it.name.endsWith(PARTIAL_SUFFIX) }
+            .forEach { it.removeLogged() }
     }
 
     /**
      * Runs [build], which has the driver build a matter's programs, or load kept ones. Null, without running it, when the
      * matter is given up. [drawn] says that it draws a stone too: a driver may put off its work until then, so the matter
-     * is marked until one is drawn.
+     * is marked until one is drawn. Null too when a matter that crashed cannot be marked: another crash would go uncounted,
+     * at every launch.
      */
     fun <T : Any> building(
         material: StoneMaterial,
@@ -103,7 +108,11 @@ internal class StoneBuildMarks(
             write(mark, "$crashes")
             return null
         }
-        write(mark, "$crashes $pid ${now()}")
+        if (!write(mark, "$crashes $pid ${now()}") && crashes > 0) {
+            Log.w(TAG, "${material.id} crashed before and cannot be marked, it is not drawn until the next launch")
+            givenUp += material
+            return null
+        }
         var isProven = false
         try {
             return build().also { isProven = drawn }
@@ -121,8 +130,9 @@ internal class StoneBuildMarks(
         if (crashes > 0) {
             write(mark, "$crashes")
         } else if (mark.exists() && !mark.removeLogged()) {
-            // An empty one counts for nothing.
-            write(mark, "")
+            // An empty one counts for nothing. In place: where nothing can be removed, nothing can be renamed.
+            runCatchingCancellable { mark.writeText("") }
+                .onFailure { Log.w(TAG, "the mark of ${mark.name} could not be emptied", it) }
         }
     }
 
@@ -138,17 +148,12 @@ internal class StoneBuildMarks(
         return if (processEnds.wasNativeCrash(left, at) == false) counted else counted + 1
     }
 
-    /** On the disk itself before it returns: a driver can take the whole phone down. */
+    /** On the disk itself before it returns: a driver can take the whole phone down. False when it is not there. */
     private fun write(
         mark: File,
         text: String,
-    ) {
-        runCatchingCancellable {
-            folder.mkdirs()
-            FileOutputStream(mark).use {
-                it.write(text.toByteArray())
-                it.fd.sync()
-            }
-        }.onFailure { Log.w(TAG, "the mark of ${mark.name} could not be written", it) }
-    }
+    ): Boolean =
+        runCatchingCancellable { check(mark.writeWhole(text.toByteArray(), isSynced = true)) { "not renamed" } }
+            .onFailure { Log.w(TAG, "the mark of ${mark.name} could not be written", it) }
+            .isSuccess
 }

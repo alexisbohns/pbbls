@@ -6,6 +6,7 @@ import app.pbbls.android.core.common.stones.StoneData
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.security.MessageDigest
 
@@ -49,16 +50,28 @@ internal fun DataOutputStream.writeText(text: String) {
     writeChars(text)
 }
 
-/** Written beside, then renamed over, so a write cut short never leaves half a file. False when it was not kept. */
+/**
+ * Written beside, then renamed over, so a write cut short never leaves half a file. False when it was not kept. When
+ * [isSynced], it is on the disk itself before this returns.
+ */
 @Throws(IOException::class)
-internal fun File.writeWhole(bytes: ByteArray): Boolean {
+internal fun File.writeWhole(
+    bytes: ByteArray,
+    isSynced: Boolean = false,
+): Boolean {
     parentFile?.mkdirs()
     val partial = File.createTempFile("$name.", PARTIAL_SUFFIX, parentFile)
     try {
         partial.writeBytes(bytes)
-        return partial.renameTo(this)
+        if (isSynced) partial.sync()
+        val isKept = partial.renameTo(this)
+        // Once more, for its new name.
+        if (isKept && isSynced) sync()
+        return isKept
     } finally {
         // Gone already when it was renamed.
         partial.delete()
     }
 }
+
+private fun File.sync() = FileOutputStream(this, true).use { it.fd.sync() }
