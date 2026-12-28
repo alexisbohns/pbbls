@@ -95,7 +95,7 @@ class EmotionPaletteService
         }
     }
 
-/** CompositionLocal for [EmotionPaletteService] — one of three permanent ones (`apps/android/CLAUDE.md`). */
+/** CompositionLocal for [EmotionPaletteService] — one of four permanent ones (`apps/android/CLAUDE.md`). */
 val LocalEmotionPaletteService =
     staticCompositionLocalOf<EmotionPaletteService> {
         error("LocalEmotionPaletteService not provided — wrap the tree in MainActivity's CompositionLocalProvider")

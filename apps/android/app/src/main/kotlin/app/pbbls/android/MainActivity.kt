@@ -30,6 +30,7 @@ import app.pbbls.android.core.data.SnapURLCache
 import app.pbbls.android.core.data.SupabaseService
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.parseInviteToken
+import app.pbbls.android.core.data.stones.LocalStonePictures
 import app.pbbls.android.core.data.stones.StonePicturing
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.glyph.GlyphCatalog
@@ -52,7 +53,7 @@ private const val SPLASH_CEILING_MILLIS = 8_000L
 
 /**
  * The single activity hosting the Compose tree and the auth gate (D5). Provides
- * the three permanent ambient-reference-data CompositionLocals — injected from
+ * the four permanent ambient CompositionLocals — injected from
  * the Hilt graph, not read off [PebblesApp] — and forwards OAuth deep-link
  * returns (`pebbles://auth-callback`) to supabase-kt so the session lands
  * (D15). `launchMode="singleTask"` (manifest) means the redirect reuses this
@@ -100,7 +101,7 @@ class MainActivity : ComponentActivity() {
     @IoApplicationScope
     internal lateinit var ioScope: CoroutineScope
 
-    /** Told when the app comes, goes, and must give memory back (#1899). */
+    /** Read by the stones on screen, and told when the app comes, goes, and must give memory back (#1899). */
     @Inject
     internal lateinit var stones: StonePicturing
 
@@ -158,6 +159,7 @@ class MainActivity : ComponentActivity() {
                     LocalEmotionPaletteService provides palettes,
                     LocalReferenceDataService provides referenceData,
                     LocalSnapURLCache provides snapUrls,
+                    LocalStonePictures provides stones,
                 ) {
                     // Exposes every `testTag` to UiAutomator as a resource id, which
                     // is how the baseline-profile journey finds its way (#856,
