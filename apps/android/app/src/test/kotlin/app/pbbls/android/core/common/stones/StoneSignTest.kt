@@ -106,6 +106,14 @@ class StoneSignTest {
     }
 
     @Test
+    fun `thins many equal strokes alike`() {
+        val sign = signFrom(List(150) { SignStroke("M$it 0l1 60l1 -60l1 60l1 -60l1 60", 1.0) })!!
+        assertEquals(150, sign.strokes.size)
+        assertEquals(MAX_SEGMENTS, segments(sign))
+        assertTrue(sign.strokes.all { it.size / 2 > 2 })
+    }
+
+    @Test
     fun `keeps the drawing's extent when there are more strokes than segments`() {
         val rain = List(2000) { SignStroke("M${4 * (it % 50)} ${5 * (it / 50)}l1 3", 1.0) }
         val sign = signFrom(listOf(SignStroke("M0 0H200V200H0Z", 1.0)) + rain)!!

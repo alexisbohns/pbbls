@@ -199,6 +199,7 @@ Reference: `renderer.ts`, `uniforms.ts`, `gl.ts`, `bake-window.ts`. Not ported: 
 - [ ] One context, one 1×1 pbuffer, on the thread that opened it. No ES 3, or neither `EXT_color_buffer_float` nor `EXT_color_buffer_half_float`: the constructor throws `StoneGlException(lost = false)`.
 - [ ] Passes in the web's order: matter, four probes with `uProbe`, geometry, light, then one bilinear pass that shrinks and turns the picture so its first row is the top. Read back into a premultiplied `ARGB_8888` bitmap.
 - [ ] Ask for a low-priority context when `EGL_IMG_context_priority` is there, so that a stone does not delay the screen. Task 7 says whether it is enough.
+- [ ] `StoneLayouts` too: made, used and dropped on the studio's thread, never elsewhere. `data` is padded to the shader's size as `uniforms.ts` does. The catch covers `StoneLayouts.of` as well as the GL calls.
 - [ ] `StoneFields` belongs to the studio and goes with it: 7 MB once unpacked. A corrupt file throws `IOException`, a short one `IllegalStateException`: both are caught.
 - [ ] Delete the bake after each draw, except for the light. Check `glGetError` after each pass; `GL_OUT_OF_MEMORY` and `EGL_CONTEXT_LOST` are `lost = true`.
 - [ ] Commit: `feat(android): draw a stone off screen`.
@@ -207,7 +208,8 @@ Reference: `renderer.ts`, `uniforms.ts`, `gl.ts`, `bake-window.ts`. Not ported: 
 
 **Files:** create `debug/…/StoneLabActivity.kt` and its manifest entry; `packages/stones/scripts/compare-pictures.mjs`; modify `app/build.gradle.kts`: a Gradle property `labApp` adds `applicationIdSuffix = ".lab"` to debug, so the lab sits beside the maintainer's app.
 
-- [ ] The lab draws the 66 golden stones at density 2 with the web's file names (`golden-page.ts`), writes PNGs, recomputes the golden numbers on the phone, and prints: preparation per matter from nothing and from saved programs, draw per matter at 56, 100 and 240 dp, layout time per stone, graphics memory after nine matters.
+- [ ] First, `SignPlacement.fits` on dense drawings: a point whose reach times the scale is at most `distance(centre) - margin - 0.02` always fits, so sort the samples by decreasing reach and stop there; not when `radius` is set. Tried on the engine: 1,728 stones identical, about three times faster. The digests of `SignPlacementTest` guard it.
+- [ ] The lab draws the 66 golden stones at density 2 with the web's file names (`golden-page.ts`), writes PNGs, recomputes the golden numbers on the phone, and prints: preparation per matter from nothing and from saved programs, draw per matter at 56, 100 and 240 dp, layout time per stone (`rain` on labradorite and on mended basalt are the slowest), graphics memory after nine matters.
 - [ ] Web pictures: `npm run golden:pictures --workspace=@pbbls/stones -- <folder>`; Chrome is not installed here, so open the printed address in the browser pane, visible.
 - [ ] `compare-pictures.mjs <web> <phone>`: mean and 99th percentile of the difference where the web's alpha is 255, per picture, from the atelier's `diff.mjs` and `png.mjs`.
 - [ ] `./gradlew :app:installDebug -PlabApp` on the Pixel 8 (check first that `pm list packages` shows `app.pbbls.android` untouched after). Install only on the maintainer's word: it is their phone.
@@ -224,6 +226,7 @@ Reference: `renderer.ts`, `uniforms.ts`, `gl.ts`, `bake-window.ts`. Not ported: 
 | Longest frame of a list scrolled while stones are drawn | ≤ 34 ms | not measured natively |
 
 - [ ] If only the last one fails: the queue takes `hold(scrolling: Boolean)` in Task 9, called by the Path and the lists, as the web does. If another fails, stop and report.
+- [ ] Look at one malachite whose sample points tie (they already differ between JavaScript engines) beside the web's: if the eye sees no difference, leave it.
 - [ ] Look at every matter at 56 dp beside its 240 dp self, on the dark theme.
 - [ ] Commit: `test(android): the stone lab`, with the figures in the PR body.
 
