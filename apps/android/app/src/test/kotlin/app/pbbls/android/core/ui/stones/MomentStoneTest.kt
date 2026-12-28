@@ -126,7 +126,7 @@ class MomentStoneTest {
         for (known in listOf(null, listOf("joy"))) {
             families = known
             if (known == null) show() else compose.waitForIdle()
-            assertTrue("something is drawn", middle() != Color.White)
+            assertTrue("its outline is drawn", GREY in edge())
             assertEquals(emptyList<Any>(), stones.asked)
         }
     }
