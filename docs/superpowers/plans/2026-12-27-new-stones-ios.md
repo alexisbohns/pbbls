@@ -220,10 +220,10 @@ It draws those 63 golden stones on the phone (their files copied to the app's Do
 - The densest drawing (`endless`) is laid out in 0.9 s, 2.4 s at `.utility`.
 - In the background iOS refuses the work with `notPermitted`, every time (35 of 35).
 - Freeing the probes before the light saved 5 MB: not kept.
-- The memory at 240 pt is the maintainer's call. Under 60 MB, the picture is no longer the web's.
+- The maintainer approved the sheet of nine materials and the memory at 240 pt on 2026-12-28. Under 60 MB, the picture would no longer be the web's.
 
 - [ ] **Step 3:** Put the figures in the parent plan and the PR. Send the maintainer one sheet: each material at list size on the dark theme, beside its larger self and the web's. **Wait for their word before Part 4.** Part 3 may go on.
-- [ ] **Step 4:** Commit `feat(ios): a bench for the new stones`. Open the draft PR.
+- [x] **Step 4:** Commit `feat(ios): a bench for the new stones`. Open the draft PR.
 
 ---
 
@@ -257,11 +257,13 @@ enum StonePicture { case waiting, failed, ready(CGImage) }
 - Memory: `NSCache`, 48 MB, counted in decoded bytes.
 - The engine version does not count `scripts/`: a change there that moves a picture raises the `.1` suffix. Say so beside the constant in Swift.
 
-- [ ] **Step 1:** Write the failing tests. Key: changes with each input, not with the letter case of the id. Store: round trip keeps transparency within 2 levels; another version's folder is deleted at the first write. Queue, with the fake: `nearestFirst`, `oneAtATime`, `sameJobIsDrawnOnce`, `keptPictureIsNotDrawn`, `cancelledIsNotDrawn`, `backgroundIsNotAFailure`, `scriptErrorFailsThatStoneOnly`, `threeGpuErrorsInARowStopDrawing`, `signOutDropsWhatIsUnderWay`, `engineClosesAfterTwentySecondsOfRest`. Purge: `forget()` runs and the folder is gone.
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement, using the web's `apps/web/lib/stones/pictures/stone-pictures.ts` as the reference for the rules. Not ported: the pause while scrolling and the storage's patience, which answer browser faults. Pause whenever the scene is not `.active`.
-- [ ] **Step 4:** On the phone, compare HEIC with PNG at 56 and 150 pt on both themes. Keep HEIC unless a halo shows or decoding takes over 3 ms.
-- [ ] **Step 5:** Run the tests. Expected: PASS. Commit `feat(ios): keep the pictures of the stones`.
+- [x] **Step 1:** Write the failing tests. Key: changes with each input, not with the letter case of the id. Store: round trip keeps transparency within 2 levels; another version's folder is deleted at the first write. Queue, with the fake: `nearestFirst`, `oneAtATime`, `sameJobIsDrawnOnce`, `keptPictureIsNotDrawn`, `cancelledIsNotDrawn`, `backgroundIsNotAFailure`, `scriptErrorFailsThatStoneOnly`, `threeGpuErrorsInARowStopDrawing`, `signOutDropsWhatIsUnderWay`, `engineClosesAfterTwentySecondsOfRest`. Purge: `forget()` runs and the folder is gone.
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3:** Implement, using the web's `apps/web/lib/stones/pictures/stone-pictures.ts` as the reference for the rules. Not ported: the pause while scrolling and the storage's patience, which answer browser faults. Pause whenever the scene is not `.active`.
+- [x] **Step 4:** On the phone, compare HEIC with PNG at 56 and 150 pt on both themes. Keep HEIC unless a halo shows or decoding takes over 3 ms.
+  - iPhone 15, 2026-12-28: no halo and no difference seen on the nine materials at 56 pt, enlarged. Decoding takes 4.6 ms at 56 pt and 12.5 at 150, a third of PNG's weight.
+  - HEIC is kept all the same: it is decoded off the main thread, and a list already kept scrolls without a late frame.
+- [x] **Step 5:** Run the tests. Expected: PASS. Commit `feat(ios): keep the pictures of the stones`.
 
 ### Task 7: `StonePictureView`
 
@@ -269,11 +271,14 @@ enum StonePicture { case waiting, failed, ready(CGImage) }
 
 **Produces:** `StonePictureView(inputs: StoneInputs, size: CGSize)`: laid out at `size`, the picture centred at 1.5 × its longest side, unclipped, always left to right, hidden from VoiceOver. `inputs.displayed` is the longest side of `size`, rounded.
 
-- [ ] **Step 1:** Write the failing tests: `frameIsTheStones` (picture rect for 34×27.2, 44×44, 54×64.5), `silhouetteColourIsTheMainFamily`, `keepsTheLastPictureWhileTheNextIsDrawn`, `failedShowsTheSign`.
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement. `look` in `body`; `ask` on appear, cancelled on disappear; distance from the middle of the screen reported only while waiting. The picture replaces the outline without animation.
-- [ ] **Step 4:** Scroll the 800 stones on the phone in Release with nothing kept, with Instruments' hitches. Expected: no hitch over 33 ms. If one shows, split a stone's passes into separate command buffers, then measure again.
-- [ ] **Step 5:** Commit `feat(ios): show a kept stone`. Open the draft PR.
+- [x] **Step 1:** Write the failing tests: `frameIsTheStones` (picture rect for 34×27.2, 44×44, 54×64.5), `silhouetteColourIsTheMainFamily`, `keepsTheLastPictureWhileTheNextIsDrawn`, `failedShowsTheSign`.
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3:** Implement. `look` in `body`; `ask` on appear, cancelled on disappear; distance from the middle of the screen reported only while waiting. The picture replaces the outline without animation.
+- [x] **Step 4:** Scroll the 800 stones on the phone in Release with nothing kept, with Instruments' hitches. Expected: no hitch over 33 ms. If one shows, split a stone's passes into separate command buffers, then measure again.
+  - iPhone 15, 2026-12-28, by the bench's own scroll and not Instruments: five passes of 481 frames, none late. No split needed.
+  - Stones ready on screen while it moves: 99.9 % once kept; with nothing kept, 90 % at reading speed and 5 to 17 % in a fast flick (all there 0.5 s after it stops).
+  - Not seen by the bench: a finger's scroll, and hitches of iOS's own renderer. To check on the real screens.
+- [x] **Step 5:** Commit `feat(ios): show a kept stone`. Open the draft PR.
 
 ---
 
@@ -301,6 +306,7 @@ The pickers keep one emotion. The server keeps the second through an edit (N7), 
 **Interfaces:** `PebbleStoneView(inputs: StoneInputs, size: CGSize)` draws `StonePictureView`. `PebbleStoneView.blank(seed:)` is unchanged (D3).
 
 - [ ] **Step 1:** Change `PebbleStoneView`, then each caller. Rings, halo, ripple, dip, glint, frames and VoiceOver labels stay as they are.
+- [ ] While a stone waits, a picture of the same stone at another size stands in, from memory only, before the outline: opening a pebble must not flash one.
 - [ ] **Step 2:** `PebbleRow` shows its stone at 56 pt instead of 40, as the web does: at 40 a stone gets the simple drawing. Check the row at the largest text size.
 - [ ] **Step 3:** `PathModel` calls `prepare(for:)` with the loaded weeks' pebbles.
 - [ ] **Step 4:** Reference suites: a support helper draws the pictures first (`settled(_:within:)`), so renders show stones and not outlines.

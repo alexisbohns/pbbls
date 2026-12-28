@@ -18,6 +18,7 @@ struct SignedOutPurgeTests {
         let stats: PathStatsService
         let urlCache: URLCache
         let wrapCache: WrapDiskCache
+        let stones: StonePictureStore
     }
 
     private let owner = UUID()
@@ -35,6 +36,8 @@ struct SignedOutPurgeTests {
             .appendingPathComponent("signed-out-purge-wraps-\(UUID().uuidString)"))
         let captureDrafts = CaptureDraftStore(directory: FileManager.default.temporaryDirectory
             .appendingPathComponent("signed-out-purge-capture-\(UUID().uuidString)"))
+        let stones = StonePictureStore(root: StoneSamples.folder(), version: "test.1")
+        let stonePictures = StonePictures(open: { throw StoneEngineError.unavailable }, store: stones)
         let purge = SignedOutPurge(
             completeDrafts: completeDrafts,
             captureDrafts: captureDrafts,
@@ -42,13 +45,26 @@ struct SignedOutPurgeTests {
             stats: stats,
             snapURLs: SnapURLCache(provider: FakeSignedURLProvider(), now: { Date() }),
             urlCache: urlCache,
-            wrapCache: wrapCache
+            wrapCache: wrapCache,
+            stonePictures: stonePictures
         )
         return Fixture(
             purge: purge,
             completeDrafts: completeDrafts, completeDraftsDirectory: completeDraftsDirectory,
-            captureDrafts: captureDrafts, refs: refs, stats: stats, urlCache: urlCache, wrapCache: wrapCache
+            captureDrafts: captureDrafts, refs: refs, stats: stats, urlCache: urlCache, wrapCache: wrapCache,
+            stones: stones
         )
+    }
+
+    @Test("The kept stones are deleted from disk")
+    func clearsKeptStones() async throws {
+        let fixture = makeFixture()
+        await fixture.stones.write(try StoneSamples.picture(), for: StoneSamples.job(), epoch: fixture.stones.epoch)
+        #expect(FileManager.default.fileExists(atPath: fixture.stones.root.path))
+
+        fixture.purge.run()
+
+        #expect(!FileManager.default.fileExists(atPath: fixture.stones.root.path))
     }
 
     @Test("The Path's kept wraps are deleted from disk, for every owner")

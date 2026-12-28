@@ -1,0 +1,224 @@
+import CoreGraphics
+import Foundation
+
+/// One stone or material at a time, what its failures mean, and the two timers.
+extension StonePictures {
+    // MARK: - Drawing
+
+    /// Of the stones that match, the nearest to the middle of the screen. Failed ones never do.
+    func nearest(where matches: (StoneSlot) -> Bool) -> StoneSlot? {
+        var next: (slot: StoneSlot, away: CGFloat)?
+        for slot in slots.values where matches(slot) && !failures.contains(slot.key) {
+            guard let away = slot.askers.values.min() else { continue }
+            if let best = next, (best.away, best.slot.order) <= (away, slot.order) { continue }
+            next = (slot, away)
+        }
+        return next?.slot
+    }
+
+    /// The next stone to draw: asked for, and not on the device.
+    func nextToDraw() -> StoneSlot? {
+        nearest { $0.absent && $0.picture == nil }
+    }
+
+    var aStoneIsAwaited: Bool {
+        slots.values.contains { !$0.askers.isEmpty && $0.picture == nil && !failures.contains($0.key) }
+    }
+
+    var hasWork: Bool {
+        nextToDraw() != nil || (!toPrepare.isEmpty && !aStoneIsAwaited)
+    }
+
+    /// Drawing is quicker than saving: the next stone waits for a write to end.
+    var waitsForWrites: Bool {
+        writes >= Self.maxUnsaved && nextToDraw() != nil
+    }
+
+    /// However it ended: written, failed, or dropped by a sign-out.
+    func writeEnded() {
+        // A full queue may have stopped the draws and the rest timer, and the stone that
+        // waited may be gone since.
+        let full = writes == Self.maxUnsaved
+        writes -= 1
+        guard full else { return }
+        pump()
+        if !busy { restSoon() }
+    }
+
+    /// Starts the next piece of work, if one may start.
+    func pump() {
+        guard !busy, !paused, !unable, retry == nil, hasWork else { return }
+        // Waiting for a write is not rest.
+        resting?.cancel()
+        guard !waitsForWrites else { return }
+        busy = true
+        Task {
+            await step()
+            busy = false
+            if paused { closePainter() }
+            pump()
+            if !busy { restSoon() }
+        }
+    }
+
+    /// One stone, or one material.
+    func step() async {
+        let (era, pauses) = (era, pauses)
+        let painter: any StonePainting
+        if let open = self.painter {
+            painter = open
+        } else {
+            do {
+                painter = try await open()
+            } catch {
+                if era == self.era { openingFailed(error, offScreen: paused || pauses != self.pauses) }
+                return
+            }
+            guard era == self.era, !paused else { return painter.close() }
+            self.painter = painter
+        }
+        failedOpenings = 0
+        // Chosen once the engine is ready: the person may have scrolled since.
+        if let slot = nextToDraw() {
+            if writes < Self.maxUnsaved { await draw(slot, with: painter) }
+        } else if !aStoneIsAwaited, !toPrepare.isEmpty {
+            await prepareNext(with: painter)
+        }
+    }
+
+    func draw(_ slot: StoneSlot, with painter: any StonePainting) async {
+        let (era, pauses) = (era, pauses)
+        let job = slot.key.job
+        // Begun for a stone that may be a former account's.
+        let former = passing.contains(slot.key)
+        do {
+            let picture = try await painter.paint(job)
+            guard era == self.era else { return }
+            losses = 0
+            interruptions = 0
+            #if DEBUG
+            tally.drawn += 1
+            #endif
+            // Such a draw is only for who asks now: with nobody, it goes nowhere. Asked
+            // again by a new session, the stone has left `passing` and is kept.
+            if !former || slots[slot.key] != nil {
+                deliver(picture, for: slot.key)
+                if !passing.contains(slot.key) { write(picture, for: job) }
+            }
+        } catch {
+            guard era == self.era else { return }
+            if engineFailed(error, offScreen: paused || pauses != self.pauses) { return }
+            Self.logger.error("could not draw a stone: \(String(describing: error), privacy: .public)")
+            failures.insert(slot.key)
+            if let slot = slots[slot.key] {
+                settle(slot)
+            } else {
+                signals.changed(slot.key)
+            }
+        }
+    }
+
+    func prepareNext(with painter: any StonePainting) async {
+        let (era, pauses) = (era, pauses)
+        let inputs = toPrepare.removeFirst()
+        do {
+            let material = try await painter.material(inputs)
+            guard era == self.era, !prepared.contains(material) else { return }
+            // A stone asked for meanwhile goes first.
+            if aStoneIsAwaited || paused { return toPrepare.insert(inputs, at: 0) }
+            try await painter.prepare(material: material)
+            if era == self.era, self.painter != nil { prepared.insert(material) }
+        } catch {
+            guard era == self.era else { return }
+            if engineFailed(error, offScreen: paused || pauses != self.pauses) {
+                toPrepare.insert(inputs, at: 0)
+            } else {
+                Self.logger.error("could not prepare a material: \(String(describing: error), privacy: .public)")
+            }
+        }
+    }
+
+    // MARK: - Failures
+
+    /// True when the fault is not the stone's: the work is still to be done. Off the
+    /// screen, iOS refuses graphics work and that counts for nothing.
+    func engineFailed(_ error: any Error, offScreen: Bool) -> Bool {
+        if error is CancellationError { return true }
+        switch error as? StoneEngineError {
+        case .interrupted:
+            closePainter()
+            // Refused while the app looks active: not at once, or it would spin.
+            if !offScreen {
+                tryAgain(after: Self.wait(after: interruptions))
+                interruptions += 1
+            }
+        case .gpu, .unavailable:
+            closePainter()
+            if !offScreen {
+                Self.logger.error("graphics error: \(String(describing: error), privacy: .public)")
+                losses += 1
+                if losses >= Self.maxLosses { giveUp() }
+            }
+        case .script, nil:
+            return false
+        }
+        return true
+    }
+
+    func openingFailed(_ error: any Error, offScreen: Bool) {
+        // No Metal or no resources: final.
+        if case .unavailable = error as? StoneEngineError {
+            if !offScreen { giveUp() }
+            return
+        }
+        Self.logger.error("the engine did not open: \(String(describing: error), privacy: .public)")
+        tryAgain(after: Self.wait(after: failedOpenings))
+        failedOpenings += 1
+    }
+
+    /// Seconds before the next try: 3, then twice as long each time, 5 minutes at most.
+    static func wait(after tries: Int) -> Int {
+        min(longestWait, firstWait << min(tries, 10))
+    }
+
+    func giveUp() {
+        Self.logger.error("no more stones are drawn in this launch")
+        unable = true
+        closePainter()
+        for slot in slots.values where slot.absent && slot.picture == nil { settle(slot) }
+    }
+
+    // MARK: - Timers
+
+    func tryAgain(after seconds: Int) {
+        retry?.cancel()
+        retry = Task { [sleep] in
+            do { try await sleep(.seconds(seconds)) } catch { return }
+            guard !Task.isCancelled else { return }
+            retry = nil
+            pump()
+        }
+    }
+
+    func stopWaiting() {
+        retry?.cancel()
+        retry = nil
+    }
+
+    func restSoon() {
+        resting?.cancel()
+        guard painter != nil, !waitsForWrites else { return }
+        resting = Task { [sleep] in
+            do { try await sleep(Self.rest) } catch { return }
+            guard !Task.isCancelled else { return }
+            closePainter()
+        }
+    }
+
+    func closePainter() {
+        resting?.cancel()
+        painter?.close()
+        painter = nil
+        prepared = []
+    }
+}

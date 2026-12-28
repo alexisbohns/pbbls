@@ -9,6 +9,8 @@ import { createHash } from "node:crypto"
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { PALETTE_FAMILIES } from "../src/data/palettes"
+import { outlineOf } from "../src/outline"
 import { layoutScript } from "./ios/bundle"
 import { metalFiles } from "./ios/metal"
 import { WRITTEN } from "./ios/metal-runtime"
@@ -41,6 +43,17 @@ const versionFile = Buffer.from(
 )
 const layout = await layoutScript()
 
+/** The flat shapes the phone shows before its engine is open: `outlineOf`, written out. */
+function outlinesFile(): Buffer {
+  const byKey = <K extends string | number, V>(keys: readonly K[], make: (key: K) => V) => Object.fromEntries(keys.map((key) => [key, make(key)]))
+  const round = (value: number) => Math.round(value * 1000) / 1000
+  const colourOf = (families: readonly string[]) => outlineOf({ positiveness: 0, intensity: 1, families }).colour
+  const shapes = byKey([1, 2, 3], (intensity) =>
+    byKey([-1, 0, 1], (positiveness) => outlineOf({ positiveness, intensity, families: [] }).points.map(([x, y]) => [round(x), round(y)])),
+  )
+  return Buffer.from(`${JSON.stringify({ shapes, colours: byKey(PALETTE_FAMILIES, (family) => colourOf([family])), unknown: colourOf([]) })}\n`)
+}
+
 /** Path in the repository, and what it must hold. */
 const outputs: ReadonlyArray<readonly [string, () => Buffer]> = [
   ["apps/web/public/lit-stones/fields-v2.bin", () => readFileSync(join(PACKAGE, "fields/fields-v2.bin"))],
@@ -49,6 +62,7 @@ const outputs: ReadonlyArray<readonly [string, () => Buffer]> = [
   [`${IOS_RESOURCES}/fields-v2.bin`, () => readFileSync(join(PACKAGE, "fields/fields-v2.bin"))],
   // Read by the app without opening the engine.
   [`${IOS_RESOURCES}/version.json`, () => Buffer.from(`${JSON.stringify({ engine: version })}\n`)],
+  [`${IOS_RESOURCES}/outlines.json`, outlinesFile],
   ...[...metalFiles()].map(([name, text]) => [`${IOS_SHADERS}/${name}`, () => Buffer.from(text)] as const),
 ]
 
