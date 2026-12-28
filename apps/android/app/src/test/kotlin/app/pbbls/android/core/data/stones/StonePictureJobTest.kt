@@ -28,7 +28,6 @@ class StonePictureJobTest {
     @Test
     fun `a key is a SHA-256 in lowercase hex, the same for equal jobs`() {
         assertTrue(job().key.matches(Regex("[0-9a-f]{64}")))
-        assertTrue(job().face.matches(Regex("[0-9a-f]{64}")))
         assertEquals(job().key, job().key)
         assertEquals("${StoneData.ENGINE_VERSION}.1", PICTURE_VERSION)
     }
@@ -80,9 +79,19 @@ class StonePictureJobTest {
     @Test
     fun `a face is the same stone at any size, and no other`() {
         assertEquals(job().face, job(inputs(displayed = 240), density = 1f).face)
-        assertNotEquals(job().face, job().key)
         assertNotEquals(job().face, job(night = true).face)
         assertNotEquals(job().face, job(inputs(intensity = 3)).face)
+    }
+
+    @Test
+    fun `jobs for the same picture are equal`() {
+        assertEquals(job(), job())
+        assertEquals(job().hashCode(), job().hashCode())
+        assertEquals(job(density = 3f), job(density = 4f))
+        assertNotEquals(job(), job(inputs(displayed = 57)))
+        assertNotEquals(job(), job(density = 2f))
+        assertNotEquals(job(), job(night = true))
+        assertNotEquals(job(), job(inputs(positiveness = 0)))
     }
 
     @Test

@@ -6,6 +6,7 @@ import android.graphics.Color
 import androidx.core.graphics.createBitmap
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -50,7 +51,7 @@ class StonePictureStoreTest {
     private fun TestScope.store(
         maxBytes: Long = Long.MAX_VALUE,
         keptBytes: Long = Long.MAX_VALUE,
-    ) = StonePictureStore(root, StandardTestDispatcher(testScheduler), maxBytes, keptBytes)
+    ) = StandardTestDispatcher(testScheduler).let { StonePictureStore(root, it, CoroutineScope(it), maxBytes, keptBytes) }
 
     private fun picture(side: Int = 64): Bitmap =
         createBitmap(side, side).apply {
@@ -131,7 +132,8 @@ class StonePictureStoreTest {
     fun `a folder that cannot be made keeps nothing and throws nothing`() =
         runTest {
             val blocked = folder.newFile("a-file")
-            val store = StonePictureStore(blocked, StandardTestDispatcher(testScheduler), Long.MAX_VALUE, Long.MAX_VALUE)
+            root = blocked
+            val store = store()
 
             store.write("a", picture())
 
@@ -285,7 +287,7 @@ class StonePictureStoreTest {
     fun `writes racing a clearing on other threads leave no file`() =
         runBlocking {
             val disk: CoroutineDispatcher = Dispatchers.IO
-            val store = StonePictureStore(root, disk, Long.MAX_VALUE, Long.MAX_VALUE)
+            val store = StonePictureStore(root, disk, CoroutineScope(disk), Long.MAX_VALUE, Long.MAX_VALUE)
             val picture = picture()
             repeat(40) { round ->
                 val writes =

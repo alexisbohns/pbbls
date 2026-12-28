@@ -29,6 +29,8 @@ import app.pbbls.android.core.data.SnapWriteRepositing
 import app.pbbls.android.core.data.SoulsServicing
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.WrapDiskCaching
+import app.pbbls.android.core.data.stones.StonePictureStoring
+import app.pbbls.android.core.data.stones.StonePicturing
 import app.pbbls.android.core.data.voice.VoiceFileStore
 import app.pbbls.android.core.data.voice.VoiceMachineFactory
 import app.pbbls.android.core.data.voice.VoiceMicrophone
@@ -161,6 +163,12 @@ object FakeServicesModule {
     @Provides @Singleton
     fun fakeWrapDiskCache() = FakeWrapDiskCache()
 
+    @Provides @Singleton
+    fun fakeStonePictures() = FakeStonePictures()
+
+    @Provides @Singleton
+    fun fakeStonePictureStore() = FakeStonePictureStore()
+
     /**
      * Settings in memory (#1207): the real store is one DataStore file per process, which would
      * carry one test's onboarding and theme flags into the next.
@@ -258,6 +266,12 @@ object FakeServicesModule {
 
     @Provides
     fun wrapDiskCache(fake: FakeWrapDiskCache): WrapDiskCaching = fake
+
+    @Provides
+    fun stonePictures(fake: FakeStonePictures): StonePicturing = fake
+
+    @Provides
+    fun stonePictureStore(fake: FakeStonePictureStore): StonePictureStoring = fake
 
     @Provides
     fun composerMedia(fake: FakeComposerMedia): ComposerMedia = fake

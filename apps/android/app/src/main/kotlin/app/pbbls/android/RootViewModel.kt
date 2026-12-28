@@ -16,6 +16,8 @@ import app.pbbls.android.core.data.ProfileServicing
 import app.pbbls.android.core.data.RecordFlowMemorying
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.WrapDiskCaching
+import app.pbbls.android.core.data.stones.StonePictureStoring
+import app.pbbls.android.core.data.stones.StonePicturing
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -97,6 +99,8 @@ class RootViewModel
         private val achievementNotify: AchievementNotificationService,
         private val completeSnapshots: CompleteSnapshotStoring,
         private val wrapCache: WrapDiskCaching,
+        private val stones: StonePicturing,
+        private val stoneStore: StonePictureStoring,
         private val recordFlowMemory: RecordFlowMemorying,
         private val haptics: HapticsPreference,
         private val savedStateHandle: SavedStateHandle,
@@ -187,6 +191,10 @@ class RootViewModel
             if (!isInitializing && userId == null) {
                 completeSnapshots.clearAll()
                 wrapCache.clearAll()
+                // The stones are drawn from the same private moments (#1899). What is being drawn first: the clearing
+                // cancels only the writes begun before it.
+                stones.forget()
+                stoneStore.clearAll()
                 // Which domains someone tagged is private journal content at rest too; the help flag is harmless and stays.
                 recordFlowMemory.clearDomains()
             }

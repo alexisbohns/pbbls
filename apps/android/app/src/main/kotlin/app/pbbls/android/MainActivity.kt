@@ -1,5 +1,6 @@
 package app.pbbls.android
 
+import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
@@ -29,6 +30,7 @@ import app.pbbls.android.core.data.SnapURLCache
 import app.pbbls.android.core.data.SupabaseService
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.parseInviteToken
+import app.pbbls.android.core.data.stones.StonePicturing
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.glyph.GlyphCatalog
 import app.pbbls.android.di.IoApplicationScope
@@ -98,6 +100,10 @@ class MainActivity : ComponentActivity() {
     @IoApplicationScope
     internal lateinit var ioScope: CoroutineScope
 
+    /** Told when the app comes, goes, and must give memory back (#1899). */
+    @Inject
+    internal lateinit var stones: StonePicturing
+
     /**
      * The same instance `RootScreen` reads via `hiltViewModel()` (#852):
      * `RootScreen` calls it above `PebblesNavDisplay`, outside any `NavEntry`, so
@@ -163,6 +169,22 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        stones.setPaused(false)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // A rotation is not a departure.
+        if (!isChangingConfigurations) stones.setPaused(true)
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) stones.trimMemory()
     }
 
     override fun onNewIntent(intent: Intent) {

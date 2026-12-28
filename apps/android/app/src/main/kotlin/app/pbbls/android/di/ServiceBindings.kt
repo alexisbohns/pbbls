@@ -48,6 +48,12 @@ import app.pbbls.android.core.data.SupabaseService
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.WrapDiskCache
 import app.pbbls.android.core.data.WrapDiskCaching
+import app.pbbls.android.core.data.stones.GlStoneStudios
+import app.pbbls.android.core.data.stones.StonePictureStore
+import app.pbbls.android.core.data.stones.StonePictureStoring
+import app.pbbls.android.core.data.stones.StonePictures
+import app.pbbls.android.core.data.stones.StonePicturing
+import app.pbbls.android.core.data.stones.StoneStudios
 import app.pbbls.android.core.data.voice.PebbleVoiceRepository
 import app.pbbls.android.core.data.voice.SystemVoiceMachineFactory
 import app.pbbls.android.core.data.voice.SystemVoiceMicrophone
@@ -86,6 +92,18 @@ interface ServiceBindings {
     @Binds
     @Singleton
     fun bindWrapDiskCaching(impl: WrapDiskCache): WrapDiskCaching
+
+    @Binds
+    @Singleton
+    fun bindStonePicturing(impl: StonePictures): StonePicturing
+
+    @Binds
+    @Singleton
+    fun bindStonePictureStoring(impl: StonePictureStore): StonePictureStoring
+
+    @Binds
+    @Singleton
+    fun bindStoneStudios(impl: GlStoneStudios): StoneStudios
 
     @Binds
     @Singleton

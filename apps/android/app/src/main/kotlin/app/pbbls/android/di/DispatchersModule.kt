@@ -1,5 +1,6 @@
 package app.pbbls.android.di
 
+import android.os.Process
 import app.pbbls.android.core.data.SnapProcessor
 import app.pbbls.android.core.data.SnapURLCache
 import dagger.Module
@@ -10,6 +11,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import java.util.concurrent.Executors
 import javax.inject.Qualifier
 import javax.inject.Singleton
 
@@ -29,14 +32,22 @@ annotation class DefaultDispatcher
 annotation class MainDispatcher
 
 /**
+ * One thread of its own, at background priority, for the GPU that draws the stones: an OpenGL context belongs to the
+ * thread that made it. Nothing else goes there. The thread starts with the first stone.
+ */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class StoneDispatcher
+
+/**
  * Process-lifetime scope for work that must outlive any screen, **dispatched on
  * `Dispatchers.Main.immediate`**. Four things a consumer has to know:
  *
  * - **It runs on the UI thread.** Compose state writes are free; wrap anything
  *   CPU- or I/O-bound in `withContext`. The name says "application", not
  *   "background" — don't launch a query straight onto it.
- * - **`SupabaseService`, `KarmaNotificationService` and `AchievementsService`
- *   share this one instance** (the `@Singleton` on its provider is what makes
+ * - **`SupabaseService`, `KarmaNotificationService`, `AchievementsService` and
+ *   `StonePictures` share this one instance** (the `@Singleton` on its provider is what makes
  *   it one; drop that and each consumer silently gets its own).
  * - **`SupervisorJob` keeps their children independent** — a failed child never
  *   cancels its parent and so never reaches a sibling. That isolation was always
@@ -44,10 +55,10 @@ annotation class MainDispatcher
  *   into this one took nothing away.
  * - **There is no `CoroutineExceptionHandler`**, so an uncaught throw in any
  *   child reaches the thread's handler and kills the process. Catch inside every
- *   `launch`. All three current consumers do.
+ *   `launch`. All four current consumers do.
  *
  * **Never cancel it.** Nothing does today, and a consumer that did would now
- * stop all three at once. It is NOT for view-scoped async either — that stays
+ * stop all of them at once. It is NOT for view-scoped async either — that stays
  * `LaunchedEffect` / `rememberCoroutineScope` / `viewModelScope`, and
  * `GlobalScope` is still banned (`apps/android/CLAUDE.md`).
  */
@@ -61,8 +72,8 @@ annotation class ApplicationScope
  *
  * It lives here rather than at its use site so that "what long-lived scopes does
  * this app have?" has exactly one answer: this file. [SnapURLCache]'s
- * coalescing sign-and-cache and `SnapAspectCache`'s shared thumb probe are the
- * consumers today.
+ * coalescing sign-and-cache, `SnapAspectCache`'s shared thumb probe and
+ * `StonePictureStore`'s unlinking of cleared pictures are the consumers today.
  */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
@@ -101,6 +112,18 @@ object DispatchersModule {
     @Provides
     @MainDispatcher
     fun provideMainDispatcher(): CoroutineDispatcher = Dispatchers.Main.immediate
+
+    @Provides
+    @Singleton
+    @StoneDispatcher
+    fun provideStoneDispatcher(): CoroutineDispatcher =
+        Executors
+            .newSingleThreadExecutor { work ->
+                Thread({
+                    Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+                    work.run()
+                }, "stones")
+            }.asCoroutineDispatcher()
 
     @Provides
     @Singleton

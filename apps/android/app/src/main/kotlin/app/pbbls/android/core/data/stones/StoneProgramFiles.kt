@@ -4,13 +4,11 @@ import android.content.Context
 import android.os.Build
 import android.util.Log
 import app.pbbls.android.core.common.runCatchingCancellable
-import app.pbbls.android.core.common.stones.StoneData
 import java.io.File
 import java.nio.ByteBuffer
 
 private const val TAG = "stones"
 private const val DIRECTORY = "stone-programs"
-private const val DRIVER_LETTERS = 16
 
 /**
  * The compiled programs, one file each: the format, then the binary. Their folder is named after the engine and the
@@ -26,17 +24,7 @@ internal class StoneProgramFiles(
     constructor(context: Context, renderer: String, version: String) :
         this(File(context.noBackupFilesDir, DIRECTORY), renderer, version)
 
-    private val folder: File
-
-    init {
-        val driver =
-            sha256Of {
-                writeText(renderer)
-                writeText(version)
-                writeText(fingerprint)
-            }
-        folder = File(root, "${StoneData.ENGINE_VERSION}-${driver.take(DRIVER_LETTERS)}")
-    }
+    private val folder = File(root, driverFolderName(renderer, version, fingerprint))
 
     /** False until everything stale is gone. */
     private var cleaned = false

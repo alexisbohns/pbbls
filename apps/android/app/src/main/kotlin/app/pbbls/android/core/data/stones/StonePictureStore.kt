@@ -5,11 +5,11 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Log
 import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.di.IoApplicationScope
 import app.pbbls.android.di.IoDispatcher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -44,12 +44,14 @@ interface StonePictureStoring {
  * time is when it was last written or read: past [maxBytes], the longest unseen go until [keptBytes] are left.
  *
  * The pictures are drawn from private moments, so [clearAll] is what a sign-out calls. It is quick enough for the main
- * thread: the tree is renamed aside, then unlinked on [io].
+ * thread: the tree is renamed aside, then unlinked in [scope].
  */
 @Singleton
 class StonePictureStore(
     private val root: File,
     private val io: CoroutineDispatcher,
+    /** For the unlinking that nobody waits for. */
+    private val scope: CoroutineScope,
     private val maxBytes: Long,
     private val keptBytes: Long,
 ) : StonePictureStoring {
@@ -57,7 +59,8 @@ class StonePictureStore(
     constructor(
         @ApplicationContext context: Context,
         @IoDispatcher io: CoroutineDispatcher,
-    ) : this(File(context.cacheDir, DIRECTORY), io, MAX_BYTES, KEPT_BYTES)
+        @IoApplicationScope scope: CoroutineScope,
+    ) : this(File(context.cacheDir, DIRECTORY), io, scope, MAX_BYTES, KEPT_BYTES)
 
     private val folder = File(root, PICTURE_VERSION)
 
@@ -65,8 +68,6 @@ class StonePictureStore(
     private val lock = Any()
 
     private val clearings = AtomicInteger()
-
-    private val scope = CoroutineScope(SupervisorJob() + io)
 
     /** False again when something would not go, so that the next use tries it again. */
     @Volatile
@@ -148,8 +149,10 @@ class StonePictureStore(
         val trees = root.parentFile?.listFiles { file -> file.name.startsWith(root.name + CLEARED) }.orEmpty()
         for (tree in trees) {
             scope.launch {
-                // Two clearings in a row may both be at it: whichever is second finds it gone.
-                if (!tree.removeLogged()) cleaned = false
+                logged("unlink cleared pictures") {
+                    // Two clearings in a row may both be at it: whichever is second finds it gone.
+                    if (!tree.removeLogged()) cleaned = false
+                }
             }
         }
     }

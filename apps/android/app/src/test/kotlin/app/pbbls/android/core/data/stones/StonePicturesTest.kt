@@ -1,0 +1,867 @@
+package app.pbbls.android.core.data.stones
+
+import android.app.Application
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.core.graphics.createBitmap
+import app.pbbls.android.core.common.stones.StoneInputs
+import app.pbbls.android.core.common.stones.StoneMaterial
+import app.pbbls.android.testing.FakeStonePictureStore
+import app.pbbls.android.testing.PIXEL_TEST_SDK
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Delay
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.InternalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLog
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
+
+private const val MB = 1024 * 1024
+private const val REST = 20_000L
+
+private fun job(
+    pebbleId: String,
+    displayed: Int = 44,
+) = StonePictureJob(StoneInputs(1, 2, listOf("joy"), emptyList(), pebbleId, displayed), density = 2f, night = false)
+
+/** A picture of so many megabytes. */
+private fun bitmap(megabytes: Int = 1): Bitmap = createBitmap(512, 512 * megabytes)
+
+private fun lost() = StoneGlException("lost", lost = true)
+
+/** A studio that draws when told, so that a test can look in between. Its work is done on [thread], as the real one's. */
+private class StudioByHand(
+    private val thread: CoroutineDispatcher,
+) : StoneStudios {
+    /** What was asked of the studios, in order: pebbles, and `prepare <material>`. */
+    val asked = mutableListOf<String>()
+    val densities = mutableListOf<Float>()
+    private val answers = mutableListOf<CompletableDeferred<Bitmap?>>()
+
+    /** What happened to the studios, in order. */
+    val life = mutableListOf<String>()
+
+    /** What the next openings throw; none left, they succeed. */
+    val refusals = ArrayDeque<Exception>()
+    var openGate: CompletableDeferred<Unit>? = null
+
+    /** Answers by itself when set. */
+    var drawsAtOnce: (() -> Bitmap)? = null
+
+    val opened get() = life.count { it == "open" }
+    val closed get() = life.count { it == "close" }
+
+    override suspend fun open(): StoneStudio =
+        withContext(thread) {
+            life += "open"
+            openGate?.await()
+            refusals.removeFirstOrNull()?.let { throw it }
+            object : StoneStudio {
+                override suspend fun paint(job: StonePictureJob): Bitmap? {
+                    densities += job.density
+                    return work(job.inputs.pebbleId)
+                }
+
+                override suspend fun prepare(material: StoneMaterial) {
+                    work("prepare ${material.id}")
+                }
+
+                override suspend fun close() = withContext(thread) { life += "close" }.let {}
+            }
+        }
+
+    private suspend fun work(what: String): Bitmap? =
+        withContext(thread) {
+            asked += what
+            drawsAtOnce?.invoke() ?: CompletableDeferred<Bitmap?>().also { answers += it }.await()
+        }
+
+    fun answer(picture: Bitmap? = bitmap()) = answers.removeAt(0).complete(picture)
+
+    fun fail(error: Exception) = answers.removeAt(0).completeExceptionally(error)
+}
+
+/**
+ * `Dispatchers.Main.immediate` on virtual time: what is resumed from the main thread runs on the spot, what comes from
+ * another waits its turn. `UnconfinedTestDispatcher` would run both at once.
+ */
+@OptIn(InternalCoroutinesApi::class)
+private class ImmediateMain(
+    private val queue: TestDispatcher,
+) : CoroutineDispatcher(),
+    Delay by queue {
+    private var isRunning = false
+
+    override fun isDispatchNeeded(context: CoroutineContext) = !isRunning
+
+    override fun dispatch(
+        context: CoroutineContext,
+        block: Runnable,
+    ) = queue.dispatch(context) {
+        isRunning = true
+        try {
+            block.run()
+        } finally {
+            isRunning = false
+        }
+    }
+}
+
+/**
+ * Every test runs twice: on a main thread that queues what is launched, and on one that runs it on the spot when it is
+ * already there, as `Dispatchers.Main.immediate` does.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [PIXEL_TEST_SDK])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class StonePicturesTest(
+    private val immediate: Boolean,
+) {
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "immediate = {0}")
+        fun threads() = listOf(arrayOf<Any>(false), arrayOf<Any>(true))
+    }
+
+    private inner class World(
+        test: TestScope,
+    ) {
+        val other = StandardTestDispatcher(test.testScheduler)
+        val main =
+            CoroutineScope(
+                SupervisorJob() +
+                    StandardTestDispatcher(test.testScheduler).let { if (immediate) ImmediateMain(it) else it },
+            )
+        val studio = StudioByHand(other)
+        val store = FakeStonePictureStore(other)
+        val pictures = newLaunch()
+
+        /** The same phone, another process. */
+        fun newLaunch() = StonePictures(studio, store, main, other)
+
+        /** Collects a picture until the job is cancelled. What it saw goes in [seen]. */
+        fun ask(
+            job: StonePictureJob,
+            seen: MutableList<StonePicture> = mutableListOf(),
+            from: StonePictures = pictures,
+            away: () -> Float = { 0f },
+        ): Job = main.launch { from.ask(job, away).collect { seen += it } }
+    }
+
+    private fun world(test: suspend TestScope.(World) -> Unit) =
+        runTest {
+            val world = World(this)
+            try {
+                test(world)
+            } finally {
+                world.main.cancel()
+            }
+        }
+
+    private fun StonePictures.isReady(job: StonePictureJob) = (peek(job) as? StonePicture.Ready)?.exact == true
+
+    @Test
+    fun `memory, then the device, then the studio`() =
+        world { w ->
+            val seen = mutableListOf<StonePicture>()
+            val picture = bitmap()
+            assertSame(StonePicture.Waiting, w.pictures.peek(job("a")))
+            w.ask(job("a"), seen)
+            runCurrent()
+            assertEquals(listOf(job("a").key), w.store.reads)
+            assertEquals(listOf("a"), w.studio.asked)
+            w.studio.answer(picture)
+            runCurrent()
+            assertEquals(2, seen.size)
+            assertSame(StonePicture.Waiting, seen[0])
+            assertSame(picture, (seen[1] as StonePicture.Ready).image.asAndroidBitmap())
+            assertTrue(w.pictures.isReady(job("a")))
+            assertEquals(setOf(job("a").key), w.store.files.keys)
+
+            w.ask(job("a"))
+            runCurrent()
+            assertEquals("from memory", 1, w.store.reads.size)
+
+            val later = w.newLaunch()
+            w.ask(job("a"), from = later)
+            runCurrent()
+            assertTrue(later.isReady(job("a")))
+            assertEquals("from the device", listOf("a"), w.studio.asked)
+        }
+
+    @Test
+    fun `nothing is read nor opened before the first ask`() =
+        world { w ->
+            w.pictures.setPaused(false)
+            w.pictures.peek(job("a"))
+            w.pictures.forget()
+            w.pictures.trimMemory()
+            advanceUntilIdle()
+            assertEquals(emptyList<String>(), w.studio.life)
+            assertEquals(emptyList<String>(), w.store.reads)
+        }
+
+    @Test
+    fun `one at a time, the nearest first, by where they are now`() =
+        world { w ->
+            var far = 900f
+            w.ask(job("far")) { far }
+            w.ask(job("near")) { 10f }
+            w.ask(job("middle")) { 300f }
+            runCurrent()
+            assertEquals(listOf("near"), w.studio.asked)
+            // The person scrolls while it draws.
+            far = 0f
+            w.studio.answer()
+            runCurrent()
+            assertEquals(listOf("near", "far"), w.studio.asked)
+            w.studio.answer()
+            runCurrent()
+            assertEquals(listOf("near", "far", "middle"), w.studio.asked)
+        }
+
+    @Test
+    fun `the nearest is chosen once the studio is ready`() =
+        world { w ->
+            w.studio.openGate = CompletableDeferred()
+            var a = 0f
+            w.ask(job("a")) { a }
+            w.ask(job("b")) { 10f }
+            runCurrent()
+            a = 500f
+            w.studio.openGate!!.complete(Unit)
+            runCurrent()
+            assertEquals(listOf("b"), w.studio.asked)
+        }
+
+    @Test
+    fun `a place that cannot say where it is comes last and is drawn all the same`() =
+        world { w ->
+            w.ask(job("gone")) { error("not attached") }
+            w.ask(job("nowhere")) { Float.NaN }
+            w.ask(job("b")) { 10f }
+            runCurrent()
+            repeat(3) {
+                w.studio.answer()
+                runCurrent()
+            }
+            assertEquals("b", w.studio.asked.first())
+            assertEquals(setOf("b", "gone", "nowhere"), w.studio.asked.toSet())
+        }
+
+    @Test
+    fun `a stone shown in two places is drawn once, at the job's density`() =
+        world { w ->
+            w.ask(job("a"))
+            w.ask(job("a"))
+            runCurrent()
+            w.studio.answer()
+            runCurrent()
+            assertEquals(listOf("a"), w.studio.asked)
+            assertEquals(listOf(2f), w.studio.densities)
+        }
+
+    @Test
+    fun `what nobody waits for any more is not drawn`() =
+        world { w ->
+            w.ask(job("a"))
+            val b = w.ask(job("b")) { 1f }
+            runCurrent()
+            b.cancel()
+            runCurrent()
+            w.studio.answer()
+            runCurrent()
+            assertEquals(listOf("a"), w.studio.asked)
+        }
+
+    @Test
+    fun `a stone let go while it is drawn is kept`() =
+        world { w ->
+            val a = w.ask(job("a"))
+            runCurrent()
+            a.cancel()
+            runCurrent()
+            w.studio.answer()
+            runCurrent()
+            assertTrue(w.pictures.isReady(job("a")))
+            assertEquals(1, w.store.files.size)
+        }
+
+    @Test
+    fun `the same stone at another size stands in`() =
+        world { w ->
+            w.studio.drawsAtOnce = ::bitmap
+            w.ask(job("a", displayed = 56))
+            runCurrent()
+            w.studio.drawsAtOnce = null
+
+            val large = job("a", displayed = 240)
+            assertFalse((w.pictures.peek(large) as StonePicture.Ready).exact)
+            assertSame(StonePicture.Waiting, w.pictures.peek(job("b", displayed = 240)))
+            val seen = mutableListOf<StonePicture>()
+            w.ask(large, seen)
+            runCurrent()
+            assertEquals("drawn all the same", listOf("a", "a"), w.studio.asked)
+            w.studio.answer()
+            runCurrent()
+            assertEquals(listOf(false, true), seen.map { (it as StonePicture.Ready).exact })
+        }
+
+    @Test
+    fun `a size that arrives stands in for one that waits`() =
+        world { w ->
+            val seen = mutableListOf<StonePicture>()
+            w.ask(job("a", displayed = 56)) { 0f }
+            w.ask(job("a", displayed = 240), seen) { 1f }
+            runCurrent()
+            w.studio.answer()
+            runCurrent()
+            assertSame(StonePicture.Waiting, seen[0])
+            assertFalse((seen[1] as StonePicture.Ready).exact)
+        }
+
+    @Test
+    fun `memory is held to 20 MB, the longest unasked going first`() =
+        world { w ->
+            w.studio.drawsAtOnce = { bitmap(megabytes = 5) }
+            val asks = listOf("a", "b", "c", "d").associateWith { w.ask(job(it)) }
+            runCurrent()
+            // The first asked is the last let go.
+            for (id in listOf("b", "c", "a")) {
+                asks.getValue(id).cancel()
+                runCurrent()
+            }
+            assertTrue("at the limit, nothing goes", listOf("a", "b", "c", "d").all { w.pictures.isReady(job(it)) })
+
+            w.ask(job("e"))
+            runCurrent()
+            assertEquals(listOf("a", "c", "d", "e"), listOf("a", "b", "c", "d", "e").filter { w.pictures.isReady(job(it)) })
+        }
+
+    @Test
+    fun `what is shown stays, even over the limit`() =
+        world { w ->
+            w.studio.drawsAtOnce = { bitmap(megabytes = 12) }
+            val a = w.ask(job("a"))
+            w.ask(job("b"))
+            runCurrent()
+            assertTrue(w.pictures.isReady(job("a")) && w.pictures.isReady(job("b")))
+            a.cancel()
+            runCurrent()
+            assertFalse(w.pictures.isReady(job("a")))
+            assertTrue(w.pictures.isReady(job("b")))
+        }
+
+    @Test
+    fun `the studio closes after 20 s of rest, and nothing runs any more`() =
+        world { w ->
+            w.ask(job("a"))
+            runCurrent()
+            w.studio.answer()
+            runCurrent()
+            advanceTimeBy(REST - 1)
+            runCurrent()
+            assertEquals(0, w.studio.closed)
+            advanceTimeBy(1)
+            runCurrent()
+            assertEquals(1, w.studio.closed)
+            val now = currentTime
+            advanceUntilIdle()
+            assertEquals("no timer is left", now, currentTime)
+
+            w.ask(job("b"))
+            runCurrent()
+            assertEquals(2, w.studio.opened)
+        }
+
+    @Test
+    fun `a stone asked for during the rest puts it off`() =
+        world { w ->
+            w.studio.drawsAtOnce = ::bitmap
+            w.ask(job("a"))
+            runCurrent()
+            advanceTimeBy(REST - 1)
+            w.ask(job("b"))
+            runCurrent()
+            advanceTimeBy(REST - 1)
+            runCurrent()
+            assertEquals(listOf("open"), w.studio.life)
+        }
+
+    @Test
+    fun `a pause closes the studio, and nothing is drawn until the app is back`() =
+        world { w ->
+            w.ask(job("a"))
+            w.ask(job("b")) { 1f }
+            runCurrent()
+            w.pictures.setPaused(true)
+            w.studio.answer()
+            runCurrent()
+            assertTrue("what was under way is kept", w.pictures.isReady(job("a")))
+            assertEquals(1, w.studio.closed)
+            advanceUntilIdle()
+            assertEquals(listOf("a"), w.studio.asked)
+
+            w.pictures.setPaused(false)
+            runCurrent()
+            assertEquals(listOf("a", "b"), w.studio.asked)
+        }
+
+    @Test
+    fun `a pause closes a studio at rest at once`() =
+        world { w ->
+            w.studio.drawsAtOnce = ::bitmap
+            w.ask(job("a"))
+            runCurrent()
+            w.pictures.setPaused(true)
+            runCurrent()
+            assertEquals(1, w.studio.closed)
+            assertEquals(0, currentTime)
+        }
+
+    @Test
+    fun `a stone let go while its studio is lost is not drawn again`() =
+        world { w ->
+            val a = w.ask(job("a"))
+            runCurrent()
+            a.cancel()
+            runCurrent()
+            w.studio.fail(lost())
+            advanceUntilIdle()
+            assertEquals(listOf("a"), w.studio.asked)
+            w.ask(job("a"))
+            runCurrent()
+            assertEquals("read anew", 2, w.store.reads.size)
+        }
+
+    @Test
+    fun `a pause while the studio opens closes it`() =
+        world { w ->
+            w.studio.openGate = CompletableDeferred()
+            w.ask(job("a"))
+            runCurrent()
+            w.pictures.setPaused(true)
+            w.studio.openGate!!.complete(Unit)
+            runCurrent()
+            assertEquals(listOf("open", "close"), w.studio.life)
+            assertEquals(emptyList<String>(), w.studio.asked)
+        }
+
+    @Test
+    fun `three losses in a row give up, and coming back to the app tries again`() =
+        world { w ->
+            w.ask(job("a"))
+            w.ask(job("b")) { 1f }
+            repeat(3) {
+                runCurrent()
+                assertSame(StonePicture.Waiting, w.pictures.peek(job("a")))
+                w.studio.fail(lost())
+            }
+            runCurrent()
+            assertEquals(3, w.studio.opened)
+            assertEquals(3, w.studio.closed)
+            assertSame(StonePicture.Failed, w.pictures.peek(job("a")))
+            assertSame(StonePicture.Failed, w.pictures.peek(job("b")))
+            w.ask(job("c")) { 2f }
+            advanceUntilIdle()
+            assertSame(StonePicture.Failed, w.pictures.peek(job("c")))
+            assertEquals(3, w.studio.opened)
+
+            w.pictures.setPaused(true)
+            w.pictures.setPaused(false)
+            assertSame(StonePicture.Waiting, w.pictures.peek(job("a")))
+            w.studio.drawsAtOnce = ::bitmap
+            runCurrent()
+            assertTrue(listOf("a", "b", "c").all { w.pictures.isReady(job(it)) })
+        }
+
+    @Test
+    fun `a stone drawn in between starts the count of losses again`() =
+        world { w ->
+            w.ask(job("a"))
+            w.ask(job("b")) { 1f }
+            runCurrent()
+            repeat(2) {
+                w.studio.fail(lost())
+                runCurrent()
+            }
+            w.studio.answer()
+            runCurrent()
+            repeat(2) {
+                w.studio.fail(lost())
+                runCurrent()
+            }
+            assertSame(StonePicture.Waiting, w.pictures.peek(job("b")))
+        }
+
+    @Test
+    fun `a studio that has given up still shows kept pictures`() =
+        world { w ->
+            w.studio.refusals += StoneGlException("no ES 3", lost = false)
+            w.store.files[job("kept").key] = bitmap()
+            w.ask(job("new"))
+            runCurrent()
+            assertSame(StonePicture.Failed, w.pictures.peek(job("new")))
+            w.ask(job("kept"))
+            runCurrent()
+            assertTrue(w.pictures.isReady(job("kept")))
+        }
+
+    @Test
+    fun `a phone that cannot draw is not asked again`() =
+        world { w ->
+            w.studio.refusals += StoneGlException("no ES 3", lost = false)
+            w.ask(job("a"))
+            runCurrent()
+            w.pictures.setPaused(true)
+            w.pictures.setPaused(false)
+            advanceUntilIdle()
+            assertEquals(1, w.studio.opened)
+            assertSame(StonePicture.Failed, w.pictures.peek(job("a")))
+        }
+
+    @Test
+    fun `one stone that fails does not stop the others`() =
+        world { w ->
+            w.ask(job("a"))
+            w.ask(job("b")) { 1f }
+            w.ask(job("c")) { 2f }
+            runCurrent()
+            w.studio.fail(IllegalStateException("shader"))
+            runCurrent()
+            // A matter this phone does not draw.
+            w.studio.answer(null)
+            runCurrent()
+            w.studio.answer()
+            runCurrent()
+            assertSame(StonePicture.Failed, w.pictures.peek(job("a")))
+            assertSame(StonePicture.Failed, w.pictures.peek(job("b")))
+            assertTrue(w.pictures.isReady(job("c")))
+            assertEquals(1, w.studio.opened)
+        }
+
+    @Test
+    fun `a studio that does not open is asked again, later and later`() =
+        world { w ->
+            repeat(20) { w.studio.refusals += lost() }
+            w.ask(job("a"))
+            runCurrent()
+            val waits = mutableListOf<Long>()
+            repeat(9) { i ->
+                assertEquals(i + 1, w.studio.opened)
+                val before = currentTime
+                while (w.studio.opened == i + 1) {
+                    advanceTimeBy(1000)
+                    runCurrent()
+                }
+                waits += (currentTime - before) / 1000
+            }
+            assertEquals(listOf<Long>(3, 6, 12, 24, 48, 96, 192, 300, 300), waits)
+            assertSame(StonePicture.Waiting, w.pictures.peek(job("a")))
+
+            w.studio.refusals.clear()
+            w.pictures.setPaused(true)
+            advanceUntilIdle()
+            assertEquals("not while the app is away", 10, w.studio.opened)
+            w.pictures.setPaused(false)
+            runCurrent()
+            assertEquals("at once when it is back", listOf("a"), w.studio.asked)
+        }
+
+    @Test
+    fun `a device that keeps nothing only means drawing`() =
+        world { w ->
+            w.store.failure = IllegalStateException("full")
+            w.ask(job("a"))
+            runCurrent()
+            w.studio.answer()
+            runCurrent()
+            assertTrue(w.pictures.isReady(job("a")))
+        }
+
+    @Test
+    fun `signing out during a draw, the picture is neither shown nor written`() =
+        world { w ->
+            val seen = mutableListOf<StonePicture>()
+            val a = w.ask(job("a"), seen)
+            runCurrent()
+            a.cancel()
+            runCurrent()
+            w.pictures.forget()
+            w.store.clearAll()
+            w.studio.answer()
+            advanceUntilIdle()
+            assertSame(StonePicture.Waiting, w.pictures.peek(job("a")))
+            assertEquals(emptySet<String>(), w.store.files.keys)
+            assertEquals(listOf("open", "close"), w.studio.life)
+            assertTrue(seen.all { it === StonePicture.Waiting })
+        }
+
+    @Test
+    fun `signing out as a picture arrives, it is not written after the clearing`() =
+        world { w ->
+            w.store.writeGate = CompletableDeferred()
+            // In the same instant as the picture is shown.
+            w.main.launch {
+                w.pictures.ask(job("a")) { 0f }.first { it is StonePicture.Ready }
+                w.pictures.forget()
+                w.store.clearAll()
+            }
+            runCurrent()
+            w.studio.answer()
+            runCurrent()
+            w.store.writeGate!!.complete(Unit)
+            runCurrent()
+            assertEquals(1, w.store.clearAllCount)
+            assertEquals(emptySet<String>(), w.store.files.keys)
+        }
+
+    @Test
+    fun `signing out just after a picture arrives, it is not written after the clearing`() =
+        world { w ->
+            w.ask(job("a"))
+            runCurrent()
+            w.studio.answer()
+            // Queued behind the picture, ahead of anything the picture starts.
+            w.other.dispatch(EmptyCoroutineContext) {
+                w.main.launch {
+                    w.pictures.forget()
+                    w.store.clearAll()
+                }
+            }
+            runCurrent()
+            assertEquals(1, w.store.clearAllCount)
+            assertEquals(emptySet<String>(), w.store.files.keys)
+        }
+
+    @Test
+    fun `signing out during a read, the picture is dropped`() =
+        world { w ->
+            w.store.files[job("a").key] = bitmap()
+            w.store.readGate = CompletableDeferred()
+            w.store.files[job("b").key] = bitmap()
+            val seen = mutableListOf<StonePicture>()
+            w.ask(job("a"), seen)
+            val b = w.ask(job("b"))
+            runCurrent()
+            b.cancel()
+            runCurrent()
+            w.pictures.forget()
+            w.store.readGate!!.complete(Unit)
+            runCurrent()
+            assertEquals("drawn anew", listOf("a"), w.studio.asked)
+            assertTrue(seen.all { it === StonePicture.Waiting })
+            assertSame(StonePicture.Waiting, w.pictures.peek(job("b")))
+        }
+
+    @Test
+    fun `what is still shown after a sign-out is drawn again and never written`() =
+        world { w ->
+            val seen = mutableListOf<StonePicture>()
+            val a = w.ask(job("a"), seen)
+            // A stand-in must not outlive it either.
+            val large = w.ask(job("a", displayed = 240)) { 1f }
+            runCurrent()
+            w.studio.answer()
+            runCurrent()
+            w.studio.answer()
+            runCurrent()
+            large.cancel()
+            runCurrent()
+            w.pictures.forget()
+            w.store.clearAll()
+            assertSame(StonePicture.Waiting, w.pictures.peek(job("a")))
+            runCurrent()
+            assertSame(StonePicture.Waiting, seen.last())
+            w.studio.answer()
+            runCurrent()
+            assertTrue((seen.last() as StonePicture.Ready).exact)
+            assertEquals(emptySet<String>(), w.store.files.keys)
+
+            // Once off the screen it is gone, and the next one to ask has it kept.
+            a.cancel()
+            runCurrent()
+            assertSame(StonePicture.Waiting, w.pictures.peek(job("a")))
+            w.ask(job("a"))
+            runCurrent()
+            w.studio.answer()
+            runCurrent()
+            assertEquals(setOf(job("a").key), w.store.files.keys)
+        }
+
+    @Test
+    fun `warm returns once the picture is written`() =
+        world { w ->
+            w.store.writeGate = CompletableDeferred()
+            val warm = w.main.launch { w.pictures.warm(job("a"), patienceMs = 5000) }
+            w.ask(job("b")) { 1f }
+            runCurrent()
+            assertEquals("the nearest of all", listOf("a"), w.studio.asked)
+            w.studio.answer()
+            runCurrent()
+            assertTrue(w.pictures.isReady(job("a")))
+            assertFalse(warm.isCompleted)
+            w.store.writeGate!!.complete(Unit)
+            runCurrent()
+            assertTrue(warm.isCompleted)
+        }
+
+    @Test
+    fun `warm does not take a stand-in for the picture`() =
+        world { w ->
+            w.studio.drawsAtOnce = ::bitmap
+            w.ask(job("a", displayed = 56))
+            runCurrent()
+            w.studio.drawsAtOnce = null
+            val warm = w.main.launch { w.pictures.warm(job("a", displayed = 240), patienceMs = 5000) }
+            runCurrent()
+            assertFalse(warm.isCompleted)
+        }
+
+    @Test
+    fun `warm returns on a failure, and when patience is over`() =
+        world { w ->
+            val failed = w.main.launch { w.pictures.warm(job("a"), patienceMs = 5000) }
+            runCurrent()
+            val waiting = w.main.launch { w.pictures.warm(job("b"), patienceMs = 3000) }
+            w.studio.fail(IllegalStateException("shader"))
+            runCurrent()
+            assertTrue(failed.isCompleted)
+            assertEquals(listOf("a", "b"), w.studio.asked)
+            val late = w.main.launch { w.pictures.warm(job("c"), patienceMs = 3000) }
+            advanceTimeBy(3000)
+            runCurrent()
+            assertTrue(waiting.isCompleted && late.isCompleted)
+
+            w.studio.answer()
+            runCurrent()
+            assertTrue("a draw under way goes on", w.pictures.isReady(job("b")))
+            assertEquals("no longer asked for", listOf("a", "b"), w.studio.asked)
+        }
+
+    @Test
+    fun `a caller of warm that leaves does not stop the draw`() =
+        world { w ->
+            val warm = w.main.launch { w.pictures.warm(job("a"), patienceMs = 5000) }
+            runCurrent()
+            warm.cancel()
+            runCurrent()
+            w.studio.answer()
+            runCurrent()
+            assertEquals(1, w.store.files.size)
+        }
+
+    @Test
+    fun `signing out releases who waits for a warm picture`() =
+        world { w ->
+            val warm = w.main.launch { w.pictures.warm(job("a"), patienceMs = 60_000) }
+            runCurrent()
+            w.pictures.forget()
+            runCurrent()
+            assertTrue(warm.isCompleted)
+            assertEquals(0, currentTime)
+        }
+
+    @Test
+    fun `matters are prepared after every asked stone, one at a time, giving way in between`() =
+        world { w ->
+            w.ask(job("a"))
+            w.pictures.prepare(linkedSetOf(StoneMaterial.ONYX, StoneMaterial.MALACHITE))
+            runCurrent()
+            assertEquals(listOf("a"), w.studio.asked)
+            w.studio.answer()
+            runCurrent()
+            w.ask(job("b"))
+            runCurrent()
+            w.studio.answer()
+            runCurrent()
+            w.studio.answer()
+            runCurrent()
+            w.studio.answer()
+            runCurrent()
+            assertEquals(listOf("a", "prepare onyx", "b", "prepare malachite"), w.studio.asked)
+
+            w.pictures.prepare(setOf(StoneMaterial.ONYX))
+            advanceTimeBy(REST)
+            runCurrent()
+            assertEquals("once in a process", 4, w.studio.asked.size)
+            assertEquals(1, w.studio.closed)
+        }
+
+    @Test
+    fun `no matter is prepared while an asked stone is being read`() =
+        world { w ->
+            w.store.readGate = CompletableDeferred()
+            w.ask(job("a"))
+            w.pictures.prepare(setOf(StoneMaterial.ONYX))
+            runCurrent()
+            assertEquals(emptyList<String>(), w.studio.asked)
+            w.store.readGate!!.complete(Unit)
+            runCurrent()
+            assertEquals(listOf("a"), w.studio.asked)
+        }
+
+    @Test
+    fun `a matter that cannot be prepared is left there`() =
+        world { w ->
+            w.pictures.prepare(linkedSetOf(StoneMaterial.ONYX, StoneMaterial.MALACHITE))
+            runCurrent()
+            w.studio.fail(IllegalStateException("shader"))
+            runCurrent()
+            assertEquals(listOf("prepare onyx", "prepare malachite"), w.studio.asked)
+        }
+
+    @Test
+    fun `short of memory, the studio closes and only what is shown stays`() =
+        world { w ->
+            w.studio.drawsAtOnce = ::bitmap
+            w.ask(job("a"))
+            val b = w.ask(job("b"))
+            runCurrent()
+            b.cancel()
+            runCurrent()
+            w.pictures.trimMemory()
+            runCurrent()
+            assertTrue(w.pictures.isReady(job("a")))
+            assertSame(StonePicture.Waiting, w.pictures.peek(job("b")))
+            assertEquals(1, w.studio.closed)
+        }
+
+    @Test
+    fun `nothing about a stone is said twice in the log`() =
+        world { w ->
+            ShadowLog.clear()
+            w.ask(job("a"))
+            runCurrent()
+            // The studio says by itself why it does not draw a matter.
+            w.studio.answer(null)
+            runCurrent()
+            assertEquals(0, ShadowLog.getLogsForTag("stones").size)
+        }
+}

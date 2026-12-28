@@ -1,6 +1,8 @@
 package app.pbbls.android.core.data.stones
 
+import android.os.Build
 import android.util.Log
+import app.pbbls.android.core.common.stones.StoneData
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.io.File
@@ -9,6 +11,8 @@ import java.security.MessageDigest
 
 /** What a write leaves behind when the process is killed in the middle of it. */
 internal const val PARTIAL_SUFFIX = ".partial"
+
+private const val DRIVER_LETTERS = 16
 
 /** Removes a file or a whole tree, and says whether it is gone. */
 internal fun File.removeLogged(): Boolean {
@@ -22,6 +26,21 @@ internal fun sha256Of(fields: DataOutputStream.() -> Unit): String {
     val bytes = ByteArrayOutputStream()
     DataOutputStream(bytes).use(fields)
     return MessageDigest.getInstance("SHA-256").digest(bytes.toByteArray()).joinToString("") { "%02x".format(it) }
+}
+
+/** Names what only this engine, on this driver, may use. [renderer] and [version] are `GL_RENDERER` and `GL_VERSION`. */
+internal fun driverFolderName(
+    renderer: String,
+    version: String,
+    fingerprint: String = Build.FINGERPRINT,
+): String {
+    val driver =
+        sha256Of {
+            writeText(renderer)
+            writeText(version)
+            writeText(fingerprint)
+        }
+    return "${StoneData.ENGINE_VERSION}-${driver.take(DRIVER_LETTERS)}"
 }
 
 /** Unit by unit: an encoding would give two broken characters the same bytes. */
