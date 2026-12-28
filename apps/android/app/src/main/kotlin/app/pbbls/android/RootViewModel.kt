@@ -132,6 +132,9 @@ class RootViewModel
          */
         private var hasHadSession = false
 
+        /** Whose stones may still be here. Kept across a sign-out: a screen on its way out can have some drawn after it. */
+        private var lastSignedInUserId: String? = null
+
         init {
             // supabase.start() collects the auth-status stream for the app's
             // lifetime and suspends forever under normal operation (ported from
@@ -191,12 +194,14 @@ class RootViewModel
             if (!isInitializing && userId == null) {
                 completeSnapshots.clearAll()
                 wrapCache.clearAll()
-                // The stones are drawn from the same private moments (#1899). What is being drawn first: the clearing
-                // cancels only the writes begun before it.
-                stones.forget()
-                stoneStore.clearAll()
+                // The stones are drawn from the same private moments (#1899).
+                clearStones()
                 // Which domains someone tagged is private journal content at rest too; the help flag is harmless and stays.
                 recordFlowMemory.clearDomains()
+            }
+            if (!isInitializing && userId != null) {
+                if (lastSignedInUserId != null && lastSignedInUserId != userId) clearStones()
+                lastSignedInUserId = userId
             }
             // Only a resolved status updates hasHadSession — Unresolved must
             // never be mistaken for a session, real or absent.
@@ -212,6 +217,12 @@ class RootViewModel
                 )
             }
             if (userId != null && userChanged) readOnboardingCompleted(userId)
+        }
+
+        /** What is being drawn first: the clearing cancels only the writes begun before it. */
+        private fun clearStones() {
+            stones.forget()
+            stoneStore.clearAll()
         }
 
         private fun readOnboardingCompleted(userId: String) {
