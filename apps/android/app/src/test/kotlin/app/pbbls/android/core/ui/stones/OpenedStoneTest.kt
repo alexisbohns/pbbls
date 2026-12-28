@@ -85,6 +85,7 @@ class OpenedStoneTest {
 
     private class RedLight : LightSession {
         var draws = 0
+        var lasts = 0
         var closes = 0
 
         override suspend fun draw(
@@ -92,6 +93,7 @@ class OpenedStoneTest {
             isMoving: Boolean,
         ): ImageBitmap {
             draws++
+            if (!isMoving) lasts++
             return flat(if (isMoving) Color.Red else Color.Green)
         }
 
@@ -293,6 +295,19 @@ class OpenedStoneTest {
         pebble = "pebble-2"
         assertEquals(Color.Blue, middle())
         assertEquals(1, lights.single().closes)
+    }
+
+    @Test
+    fun `another pebble while the light moves closes it, with no last image for a stone that is gone`() {
+        compose.mainClock.autoAdvance = false
+        show(ToldTilt(1f to 0f))
+        compose.mainClock.advanceTimeBy(100)
+        assertEquals(Color.Red, middle())
+        compose.runOnUiThread { pebble = "pebble-2" }
+        compose.mainClock.advanceTimeBy(1000)
+        assertEquals(1, lights.first().closes)
+        assertEquals(0, lights.first().lasts)
+        assertEquals("the new one has its own", 1, lights.last().lasts)
     }
 
     @Test

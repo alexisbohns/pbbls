@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
@@ -88,9 +89,12 @@ class StoneLightTest {
         test: TestScope,
         frame: Long,
     ) {
+        /** False once the app is no longer on screen. */
+        var hasFrames = true
         private val clock =
             object : MonotonicFrameClock {
                 override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R {
+                    if (!hasFrames) awaitCancellation()
                     delay(frame)
                     return onFrame(test.currentTime * 1_000_000)
                 }
@@ -250,15 +254,18 @@ class StoneLightTest {
             session.gate = gate
             advanceTimeBy(200)
             assertEquals(1, session.still.size)
+            val before = session.leans.size
             repeat(20) {
                 w.light.lean(1f - it * 0.05f to 0f)
                 advanceTimeBy(20)
             }
-            val before = session.leans.size
+            assertEquals("nothing is asked for meanwhile", before, session.leans.size)
             gate.complete(Unit)
             advanceTimeBy(FRAME + 1)
             assertEquals("straight to where the phone is now", before + 1, session.leans.size)
             assertEquals(1, session.still.size)
+            advanceTimeBy(5000)
+            assertEquals("every image drawn is shown", session.leans.size, w.shown.size)
         }
     }
 
@@ -293,6 +300,119 @@ class StoneLightTest {
             assertEquals(session.leans.size, w.shown.size)
             assertEquals(1, session.closes)
         }
+
+    @Test
+    fun `sent to rest in the stillness before the last image, it draws that one and closes`() {
+        val settled = settledAt()
+        world { w ->
+            w.light.lean(1f to 0f)
+            advanceTimeBy(settled + 50)
+            w.light.rest()
+            advanceTimeBy(500)
+            val session = w.sessions.single()
+            assertEquals(listOf(session.leans.lastIndex), session.still)
+            assertEquals(session.leans.size, w.shown.size)
+            assertEquals(1, session.closes)
+        }
+    }
+
+    @Test
+    fun `sent to rest during the last image, it shows it, draws no other, and closes`() {
+        val settled = settledAt()
+        world { w ->
+            w.light.lean(1f to 0f)
+            advanceTimeBy(settled + 50)
+            val session = w.sessions.single()
+            val gate = CompletableDeferred<Unit>()
+            session.gate = gate
+            advanceTimeBy(200)
+            w.light.rest()
+            runCurrent()
+            assertEquals(0, session.closes)
+            gate.complete(Unit)
+            advanceTimeBy(500)
+            assertEquals(1, session.still.size)
+            assertEquals(session.leans.size, w.shown.size)
+            assertEquals(1, session.closes)
+        }
+    }
+
+    @Test
+    fun `sent to rest between two images, it draws none but the last`() =
+        world { w ->
+            w.light.lean(1f to 0f)
+            advanceTimeBy(FRAME * 3 + 1)
+            val session = w.sessions.single()
+            val before = session.leans.size
+            w.light.rest()
+            advanceTimeBy(500)
+            assertEquals(before + 1, session.leans.size)
+        }
+
+    @Test
+    fun `sent to rest when the screen gives no more frames, it still closes`() =
+        world { w ->
+            w.light.lean(1f to 0f)
+            advanceTimeBy(FRAME * 3 + 1)
+            w.hasFrames = false
+            advanceTimeBy(FRAME * 2)
+            w.light.rest()
+            advanceTimeBy(500)
+            assertEquals(1, w.sessions.single().closes)
+        }
+
+    @Test
+    fun `a light that goes out while it goes to rest is asked for again at the next lean`() {
+        // The app is left: its studio closes under a light that was having its last image, or an ordinary one.
+        for (isDrawing in listOf(true, false)) {
+            world { w ->
+                val gate = CompletableDeferred<Unit>()
+                w.light.lean(1f to 0f)
+                advanceTimeBy(FRAME * 3 + 1)
+                val session = w.sessions.single()
+                if (isDrawing) {
+                    session.gate = gate
+                    advanceTimeBy(FRAME)
+                }
+                w.light.rest()
+                session.failure = IllegalStateException("over")
+                gate.complete(Unit)
+                advanceTimeBy(500)
+                assertEquals(1, session.closes)
+
+                // Back, and the phone lies where the light stopped.
+                val at = session.leans.last()
+                w.light.lean(at)
+                advanceTimeBy(500)
+                assertEquals(2, w.opens)
+                assertEquals("the stone is not left as it was moving", listOf(at), w.sessions[1].leans)
+                assertEquals(listOf(0), w.sessions[1].still)
+            }
+        }
+    }
+
+    @Test
+    fun `a last image that fails is asked for again after the wait, though the phone is still`() {
+        val settled = settledAt()
+        world { w ->
+            w.light.lean(1f to 0f)
+            advanceTimeBy(settled + 50)
+            w.sessions.single().failure = IllegalStateException("over")
+            // The sensor goes on.
+            repeat(200) {
+                w.light.lean(1f to 0f)
+                advanceTimeBy(20)
+            }
+            assertEquals("not before", 1, w.opens)
+            repeat(100) {
+                w.light.lean(1f to 0f)
+                advanceTimeBy(20)
+            }
+            assertEquals(2, w.opens)
+            assertEquals(listOf(0), w.sessions[1].still)
+            assertEquals("then it is at its best, and rests", 1, w.sessions[1].leans.size)
+        }
+    }
 
     @Test
     fun `sent to rest once still, or before its session is there, it closes and draws nothing`() {

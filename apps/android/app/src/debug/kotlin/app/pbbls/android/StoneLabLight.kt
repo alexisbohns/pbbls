@@ -4,8 +4,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.os.PowerManager
 import android.util.Log
-import android.view.Choreographer
+import android.view.ViewTreeObserver
 import android.view.Window
+import android.view.animation.AnimationUtils
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -36,6 +37,7 @@ import app.pbbls.android.core.model.Valence
 import app.pbbls.android.core.ui.render.stone.StoneGeometry
 import app.pbbls.android.core.ui.stones.OpenedStone
 import app.pbbls.android.core.ui.stones.stoneJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -76,6 +78,16 @@ private class TimedLights(
     val shownAt = mutableListOf<Double>()
     val drawnOnce = MutableStateFlow(false)
 
+    /** A moving image was handed over, on the main thread, and no frame has shown it yet. */
+    private var isNew = false
+
+    /** For a window that is about to draw: the frame under way shows what was handed over before it, and says when it began. */
+    val onDraw =
+        ViewTreeObserver.OnDrawListener {
+            if (isNew) shownAt += AnimationUtils.currentAnimationTimeMillis().toDouble()
+            isNew = false
+        }
+
     override suspend fun openLight(job: StonePictureJob): LightSession? {
         val start = System.nanoTime()
         val session = real.openLight(job) ?: return null
@@ -89,8 +101,7 @@ private class TimedLights(
                 return session.draw(lean, isMoving).also {
                     (if (isMoving) draws else lasts) += (System.nanoTime() - before) / 1e6
                     drawnOnce.value = true
-                    // Handed over on the main thread: the next frame shows it.
-                    if (isMoving) Choreographer.getInstance().postFrameCallback { shownAt += it / 1e6 }
+                    isNew = isMoving
                 }
             }
         }
@@ -101,6 +112,7 @@ private class TimedLights(
         draws.clear()
         lasts.clear()
         shownAt.clear()
+        isNew = false
         drawnOnce.value = false
     }
 }
@@ -148,11 +160,12 @@ internal class StoneLeaning(
             flow {
                 isLeaning.first { it }
                 val start = withFrameNanos { it }
-                // Then it stays where it leans.
                 while (isLeaning.value) {
                     val turn = (withFrameNanos { it } - start) / TURN_NANOS * 2 * PI
                     emit(cos(turn).toFloat() to sin(turn).toFloat())
                 }
+                // The phone is held still: a flow that ended would send the light to rest at once.
+                awaitCancellation()
             }
         }
 
@@ -224,6 +237,8 @@ internal class StoneLeaning(
         repeat(SETTLE_FRAMES) { withFrameNanos { } }
 
         val frames = FrameTimes(window)
+        val observer = window.decorView.viewTreeObserver
+        observer.addOnDrawListener(timed.onDraw)
         val start = System.nanoTime()
         isLeaning.value = true
         val isLit = withTimeoutOrNull(PATIENCE_MS) { timed.drawnOnce.first { it } } == true
@@ -235,6 +250,7 @@ internal class StoneLeaning(
         val stopped = System.nanoTime()
         val isBest = withTimeoutOrNull(PATIENCE_MS) { while (timed.lasts.isEmpty()) withFrameNanos { } } != null
         val settled = (System.nanoTime() - stopped) / 1e6
+        if (observer.isAlive) observer.removeOnDrawListener(timed.onDraw)
         shown = null
         val every = timed.shownAt.zipWithNext { a, b -> b - a }
         val frame = 1000.0 / window.decorView.display.refreshRate

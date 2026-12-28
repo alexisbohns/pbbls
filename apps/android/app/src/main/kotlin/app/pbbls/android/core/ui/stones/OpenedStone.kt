@@ -65,6 +65,9 @@ fun OpenedStone(
     val lit = remember(stones, job) { LitImage() }
     val light = remember(stones, job) { StoneLight(scope, open = { stones.openLight(job) }, show = { lit.image = it }) }
 
+    // Another stone takes its place: nobody would see its last image.
+    DisposableEffect(light) { onDispose { light.close() } }
+
     var isOnScreen by remember { mutableStateOf(false) }
     val isStill = rememberLiveReduceMotion()
     val isSaving = rememberBatterySaver()

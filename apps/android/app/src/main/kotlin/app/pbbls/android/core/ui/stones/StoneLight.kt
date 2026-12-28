@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.stones.LightSession
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -65,13 +66,17 @@ class StoneLight(
     /** Told to [rest]: the session closes once the last image is drawn. */
     private var isLeaving = false
 
+    /** Suspended until the screen's next frame, which may never come: an app that is left has none. */
+    private var isAwaitingFrame = false
+
     /** Runs while there is no light to ask for. [close] leaves it: a stone that comes and goes must not ask each time. */
     private var waiting: Job? = null
 
     fun lean(to: Pair<Float, Float>) {
         isLeaving = false
         this.to.value = to
-        if (running != null || waiting?.isActive == true || isSettled(to)) return
+        // Still where it must be, but left as it was moving: it is owed its last image.
+        if (running != null || waiting?.isActive == true || (isSettled(to) && isBest)) return
         running = scope.launch { run() }
     }
 
@@ -85,9 +90,14 @@ class StoneLight(
 
     /** As [close], but a light that was moving stops where it is and has its last image first. */
     fun rest() {
-        if (session == null || isBest) return close()
+        val lit = session
+        if (lit == null || isBest) return close()
         to.value = at
         isLeaving = true
+        if (!isAwaitingFrame) return
+        // The last image needs no frame of the screen. It starts here even in a scope that ends, and so closes what it holds.
+        running?.cancel()
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { hold(lit) }
     }
 
     private fun isSettled(to: Pair<Float, Float>) = abs(to.first - at.first) < SETTLED && abs(to.second - at.second) < SETTLED
@@ -100,14 +110,30 @@ class StoneLight(
             opened?.close()
             return
         }
+        if (opened == null) {
+            running = null
+            waitToAsk()
+            return
+        }
         session = opened
+        hold(opened)
+    }
+
+    /** Draws on [lit] until it is over, and closes it, whatever ends this. */
+    private suspend fun hold(lit: LightSession) {
+        val me = coroutineContext[Job]
+        running = me
         try {
-            // Whoever gave the session has logged why it ends. The picture on screen stays, and a later lean tries again.
-            val isGivenUp = opened == null || runCatchingCancellable { follow(opened) }.isFailure
-            if (isGivenUp) waiting = scope.launch { delay(RETRY_MS) }
+            // Whoever gave the session has logged why it ends. The picture on screen stays, and a later lean tries again:
+            // at once if the light was leaving, as its end is then no failure but that of the app's turn on screen.
+            if (runCatchingCancellable { follow(lit) }.isFailure && !isLeaving) waitToAsk()
         } finally {
             if (running === me) close()
         }
+    }
+
+    private fun waitToAsk() {
+        waiting = scope.launch { delay(RETRY_MS) }
     }
 
     /** Returns after [IDLE_MS] of stillness, or once at rest. Throws when the session is over. */
@@ -129,7 +155,8 @@ class StoneLight(
     private suspend fun move(session: LightSession) {
         var last = 0L
         while (!isSettled(to.value)) {
-            val now = withFrameNanos { it }
+            val now = nextFrame()
+            if (isSettled(to.value)) return
             // By the clock, so that a slow phone leans as fast as a quick one.
             val frames = if (last == 0L) 1f else ((now - last) / FRAME_NANOS).coerceAtMost(MOST_FRAMES)
             last = now
@@ -137,6 +164,15 @@ class StoneLight(
             val (x, y) = to.value
             at = at.first + (x - at.first) * share to at.second + (y - at.second) * share
             draw(session, isMoving = true)
+        }
+    }
+
+    private suspend fun nextFrame(): Long {
+        isAwaitingFrame = true
+        try {
+            return withFrameNanos { it }
+        } finally {
+            isAwaitingFrame = false
         }
     }
 
