@@ -228,19 +228,37 @@ final class StoneScreen {
     }
 
     func pixel(_ point: CGPoint) -> ScreenPixel {
+        image().cgImage.map { ScreenPixel(of: $0, at: point, scale: 3) } ?? ScreenPixel(0, 0, 0)
+    }
+
+    /// The scroll view under the SwiftUI one, once it is there.
+    func scrollView() async -> UIScrollView? {
+        func find(_ view: UIView) -> UIScrollView? {
+            (view as? UIScrollView) ?? view.subviews.lazy.compactMap(find).first
+        }
+        for _ in 0..<100 {
+            if let found = find(host.view) { return found }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return nil
+    }
+}
+
+extension ScreenPixel {
+    /// The middle device pixel of a point of a rendered image.
+    init(of shot: CGImage, at point: CGPoint, scale: CGFloat) {
         var bytes = [UInt8](repeating: 0, count: 4)
-        let shot = image().cgImage
         bytes.withUnsafeMutableBytes { memory in
-            guard let shot, let space = CGColorSpace(name: CGColorSpace.sRGB),
+            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
                   let context = CGContext(
                     data: memory.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
                     space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
             else { return }
             let height = CGFloat(shot.height)
-            // The middle device pixel of the point.
             context.draw(shot, in: CGRect(
-                x: -(point.x * 3), y: point.y * 3 + 1 - height, width: CGFloat(shot.width), height: height))
+                x: -(point.x * scale), y: point.y * scale + 1 - height,
+                width: CGFloat(shot.width), height: height))
         }
-        return ScreenPixel(Int(bytes[0]), Int(bytes[1]), Int(bytes[2]))
+        self.init(Int(bytes[0]), Int(bytes[1]), Int(bytes[2]))
     }
 }

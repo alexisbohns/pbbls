@@ -272,6 +272,8 @@ extension StoneBenchScrollDriver {
                 if offset >= end { break }
                 offset = min(end, offset + scrollView.bounds.height)
             }
+            // Settled: nothing left to draw or to write, each write holding its picture.
+            while !next.isIdle { try await Task.sleep(for: .milliseconds(50)) }
             try await Task.sleep(for: .seconds(3))
             found.afterMB = StoneBenchMemory.footprint()
             found.arrived = next.tally.drawn + next.tally.read
@@ -279,6 +281,14 @@ extension StoneBenchScrollDriver {
             found.reason = StoneBenchScrollCheck.reason(StoneBenchScrollCheck.Found(
                 failed: next.failedCount, gaveUp: next.gaveUp,
                 stonesNeverCame: unseen, arrived: found.arrived, expected: Self.count))
+            let screen = onScreen(scrollView).count
+            found.alive = next.livingPictures
+            found.keptMB = found.afterMB - found.beforeMB
+            (found.aliveLimit, found.keptLimitMB) = StoneBenchScrollCheck.memoryLimits(onScreen: screen)
+            let memory = StoneBenchScrollCheck.memoryReason(
+                alive: found.alive, keptMB: found.keptMB, onScreen: screen)
+            let reasons = [found.reason, memory].compactMap { $0 }
+            found.reason = reasons.isEmpty ? nil : reasons.joined(separator: ", ")
             found.failed = found.reason != nil
         }
         figures.memory = found

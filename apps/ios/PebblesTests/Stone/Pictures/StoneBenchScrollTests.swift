@@ -63,6 +63,15 @@ struct StoneBenchScrollTests {
         #expect(reason(missing: 1, failed: 2) == "2 stones failed, 1 rows not on the device")
     }
 
+    @Test("the memory pass fails for more pictures, or more memory, than the cache and a screen")
+    func memoryVerdict() {
+        #expect(StoneBenchScrollCheck.memoryReason(alive: 209, keptMB: 90, onScreen: 11) == nil)
+        #expect(StoneBenchScrollCheck.memoryReason(alive: 210, keptMB: 90, onScreen: 11)
+            == "210 pictures alive, over 209")
+        #expect(StoneBenchScrollCheck.memoryReason(alive: 11, keptMB: 182, onScreen: 11)
+            == "182 MB kept, over 96")
+    }
+
     @Test("late frames are counted by the frames missed at 60 Hz", arguments: [
         (16.7, 0), (24.9, 0), (33.3, 1), (41.0, 1), (50.0, 2), (66.7, 3)
     ])

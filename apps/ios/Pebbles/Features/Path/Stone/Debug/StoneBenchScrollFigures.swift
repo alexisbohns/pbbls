@@ -61,6 +61,11 @@ struct StoneBenchScrollFigures: Encodable {
         /// Stones still asked for once the last row is reached: a screen's worth, unless
         /// rows left behind keep their ask.
         var stillAsked = 0
+        /// Pictures something still holds, and the most there should be (`memoryReason`).
+        var alive = 0
+        var aliveLimit = 0
+        var keptMB = 0.0
+        var keptLimitMB = 0.0
         var beforeMB = 0.0
         var peakMB = 0.0
         /// Some seconds after the last row, the list still there.
@@ -103,6 +108,26 @@ enum StoneBenchScrollCheck {
         if reasons.isEmpty, found.arrived < found.expected {
             reasons.append(found.arrived == 0
                 ? "no picture arrived" : "\(found.arrived) pictures arrived of \(found.expected)")
+        }
+        return reasons.isEmpty ? nil : reasons.joined(separator: ", ")
+    }
+
+    /// What a walk may leave: the cache's pictures (48 MB, 198 of 252 px a side) and a
+    /// screen's, in number; in memory, the cache, the open engine (about 45 MB) and the screen.
+    static func memoryLimits(onScreen: Int) -> (pictures: Int, megabytes: Double) {
+        let picture = 252 * 252 * 4
+        let megabyte = 1_048_576.0
+        return (
+            StonePictures.memoryLimit / picture + onScreen,
+            Double(StonePictures.memoryLimit) / megabyte + 45 + Double(onScreen * picture) / megabyte)
+    }
+
+    static func memoryReason(alive: Int, keptMB: Double, onScreen: Int) -> String? {
+        let limit = memoryLimits(onScreen: onScreen)
+        var reasons: [String] = []
+        if alive > limit.pictures { reasons.append("\(alive) pictures alive, over \(limit.pictures)") }
+        if keptMB > limit.megabytes {
+            reasons.append("\(Int(keptMB.rounded())) MB kept, over \(Int(limit.megabytes.rounded()))")
         }
         return reasons.isEmpty ? nil : reasons.joined(separator: ", ")
     }

@@ -13,6 +13,9 @@ struct StonePictureView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
     @State private var hold = StoneHold()
+    /// Off screen the drawing is empty: SwiftUI keeps it for a row scrolled past, and
+    /// with it any picture in it. False where nothing appears, as under `ImageRenderer`.
+    @State private var left = false
 
     init(inputs: StoneInputs, size: CGSize, pictures: StonePictures? = nil) {
         self.inputs = inputs
@@ -52,33 +55,42 @@ struct StonePictureView: View {
         let shown = fresh ?? (waiting ? hold.former(of: inputs.pebbleId, in: pictures) : nil)
         let showing: Showing = shown.map { .picture(ObjectIdentifier($0)) } ?? (failed ? .signed : .outline)
         let rect = Self.pictureRect(in: size)
+        // What the closures below take with them: SwiftUI keeps them for rows off screen.
+        let ready = fresh != nil
+        let arrived = fresh.map(ObjectIdentifier.init)
 
         return Color.clear
             .frame(width: size.width, height: size.height)
             // The stone is hit over its frame: what overflows it is not.
             .contentShape(Rectangle())
             .overlay {
-                content(shown, signed: failed, side: rect.width)
-                    .transaction(value: showing) { $0.animation = nil }
-                    .allowsHitTesting(false)
+                if !left {
+                    content(shown, signed: failed, side: rect.width)
+                        .transaction(value: showing) { $0.animation = nil }
+                        .allowsHitTesting(false)
+                }
             }
             .background {
                 // Only a stone that waits tells where it is.
-                if waiting { StonePosition { hold.move(away: $0) } }
+                if waiting && !left { StonePosition { hold.move(away: $0) } }
             }
             .environment(\.layoutDirection, .leftToRight)
             .accessibilityHidden(true)
             .onAppear {
+                left = false
                 hold.ask(job, of: pictures)
-                if fresh != nil { hold.showed(job) }
+                if ready { hold.showed(job) }
             }
             .onChange(of: job) { _, job in
                 if hold.isAsking { hold.ask(job, of: pictures) }
             }
-            .onChange(of: fresh.map(ObjectIdentifier.init)) { _, _ in
-                if fresh != nil { hold.showed(job) }
+            .onChange(of: arrived) { _, arrived in
+                if arrived != nil { hold.showed(job) }
             }
-            .onDisappear { hold.leave() }
+            .onDisappear {
+                hold.leave()
+                left = true
+            }
     }
 
     @ViewBuilder

@@ -21,7 +21,7 @@ final class StonePictures {
     /// Wait before an engine that did not open is asked again: then twice as long each time.
     static let firstWait = 3
     static let longestWait = 300
-    private static let memoryLimit = 48 * 1024 * 1024
+    static let memoryLimit = 48 * 1024 * 1024
     private static let readsAtOnce = 3
     static let logger = Logger(subsystem: "app.pbbls.ios", category: "stones")
 
@@ -68,6 +68,8 @@ final class StonePictures {
     @ObservationIgnored var tally = (asked: 0, drawn: 0, read: 0)
     /// Every ask and release, by id: a release is negative.
     @ObservationIgnored private(set) var askLog: [Int] = []
+    /// Every picture given out, held weakly: how many something still keeps.
+    @ObservationIgnored private var given: [() -> CGImage?] = []
     #endif
 
     init(open: @escaping Open, store: StonePictureStore, sleep: @escaping Sleep = { try await Task.sleep(for: $0) }) {
@@ -232,6 +234,9 @@ final class StonePictures {
 
     /// Gives a picture to whoever asks for it now, or keeps it for later.
     func deliver(_ picture: CGImage, for key: StoneMemoryKey) {
+        #if DEBUG
+        given.append { [weak picture] in picture }
+        #endif
         guard let slot = slots[key] else {
             keepInMemory(picture, for: key)
             return signals.changed(key)
@@ -293,6 +298,9 @@ extension StonePictures {
     var pendingReads: Int { reads }
     var failedCount: Int { failures.count }
     var gaveUp: Bool { unable }
+    /// As under memory pressure: the pictures nobody shows go.
+    func emptyMemory() { cache.removeAllObjects() }
+    var livingPictures: Int { given.filter { $0() != nil }.count }
     /// What the asks of a stone last said of its distance from the middle of the screen.
     func distances(_ job: StoneJob) -> [CGFloat] { Array(slots[StoneMemoryKey(job)]?.askers.values ?? [:].values) }
     /// Stones held for somebody.

@@ -36,6 +36,14 @@ enum StoneSamples {
     }
 }
 
+private struct WeakPicture {
+    weak var image: CGImage?
+
+    init(_ image: CGImage) {
+        self.image = image
+    }
+}
+
 /// An engine that draws what the test says, when the test says.
 final class FakeStonePainter: StonePainting, @unchecked Sendable {
     private struct State {
@@ -55,6 +63,7 @@ final class FakeStonePainter: StonePainting, @unchecked Sendable {
         var openGate: [CheckedContinuation<Void, Never>] = []
         var paintGate: [CheckedContinuation<Void, Never>] = []
         var prepareGate: [CheckedContinuation<Void, Never>] = []
+        var made: [WeakPicture] = []
         /// Releases that came before their wait did.
         var paintCredits = 0
         var prepareCredits = 0
@@ -183,8 +192,13 @@ final class FakeStonePainter: StonePainting, @unchecked Sendable {
             return state.paintErrors.isEmpty ? nil : state.paintErrors.removeFirst()
         }
         if let error { throw error }
-        return try StoneSamples.picture(night: job.night)
+        let picture = try StoneSamples.picture(night: job.night)
+        state.withLockUnchecked { $0.made.append(WeakPicture(picture)) }
+        return picture
     }
+
+    /// The pictures painted that something still holds.
+    var alive: Int { state.withLockUnchecked { $0.made.filter { $0.image != nil }.count } }
 
     func close() { state.withLockUnchecked { $0.closes += 1 } }
 }
