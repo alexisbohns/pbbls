@@ -3,10 +3,12 @@ package app.pbbls.android.core.ui.stones
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.toRect
@@ -81,7 +83,7 @@ private val NEAR = 800.dp
  * A picture still in memory is there from the first frame, and as soon as the stone comes back.
  *
  * [scale] is read when the layer is drawn, never in composition. Decorative: the caller's [modifier] carries the label
- * and the click.
+ * and the click. [lit], once it has an image, is drawn in place of the stone's own picture, and only while that one is there.
  */
 @Composable
 fun StonePictureImage(
@@ -91,18 +93,17 @@ fun StonePictureImage(
     width: Dp,
     modifier: Modifier = Modifier,
     scale: () -> Float = { 1f },
+    lit: LitImage? = null,
 ) {
     val pictures = LocalStonePictures.current
     val window = LocalWindowInfo.current
-    val density = LocalDensity.current.density
     val margin = with(LocalDensity.current) { NEAR.toPx() }
-    val night = PebblesTheme.spine.colors.isNight
     val outline = rememberStoneOutline(size, polarity)
     val colour = remember(inputs.families) { silhouetteColour(inputs.families) }
     // Read only if the stone fails, which most never do.
     val sign = remember(inputs.strokes) { lazy { signPaths(inputs.strokes) } }
 
-    val job = remember(inputs, density, night) { StonePictureJob(inputs, density, night) }
+    val job = rememberStoneJob(inputs)
     // A new job starts from its own picture, never from the one before.
     var picture by remember(pictures, job) { mutableStateOf(pictures.peek(job)) }
     val place = remember { StonePlace() }
@@ -113,6 +114,12 @@ fun StonePictureImage(
                 false -> picture = StonePicture.Waiting
                 null -> Unit
             }
+        }
+    }
+
+    if (lit != null) {
+        LaunchedEffect(lit, pictures, job) {
+            snapshotFlow { (picture as? StonePicture.Ready)?.exact == true }.collect { lit.isOverItsPicture = it }
         }
     }
 
@@ -137,13 +144,32 @@ fun StonePictureImage(
         val middle = Offset(box.width, box.height) * (pxPerUnit / 2)
         val longestSide = maxOf(box.width, box.height) * pxPerUnit
         when (val shown = picture) {
-            is StonePicture.Ready -> drawPicture(shown.image, middle, longestSide)
+            is StonePicture.Ready -> drawPicture(lit?.image?.takeIf { shown.exact } ?: shown.image, middle, longestSide)
             StonePicture.Waiting, StonePicture.Failed -> {
                 drawSilhouette(outline, colour, pxPerUnit)
                 if (shown == StonePicture.Failed) drawSign(sign.value, middle, longestSide)
             }
         }
     }
+}
+
+/** The picture [StonePictureImage] asks for. */
+@Composable
+internal fun rememberStoneJob(inputs: StoneInputs): StonePictureJob {
+    val density = LocalDensity.current.density
+    val night = PebblesTheme.spine.colors.isNight
+    return remember(inputs, density, night) { StonePictureJob(inputs, density, night) }
+}
+
+/** A stone's picture drawn again as its light leans, in the same square. */
+@Stable
+class LitImage {
+    /** Null until the light has leaned. Read when the stone is drawn: a new one composes nothing. */
+    var image: ImageBitmap? by mutableStateOf(null)
+
+    /** The stone's own picture is shown, not one that stands in: a light may take its place. */
+    var isOverItsPicture by mutableStateOf(false)
+        internal set
 }
 
 /**

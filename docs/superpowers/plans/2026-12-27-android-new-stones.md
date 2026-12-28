@@ -351,6 +351,8 @@ Behaviour of `stone-pictures.ts`, without its browser half (tabs, silent storage
 - [ ] The success step warms its 240 dp picture before it shows (300 ms at most, the same job builder as the block's): the first stone of a matter takes about a second.
 - [ ] Commit: `feat(android): lean the light of the opened stone`.
 
+**On the Pixel 8, 2026-12-28 (lab app, 240 dp, scripted lean):** the screen itself never slows down (99 % of its frames under 16.6 ms), but the light's own images did, 18 to 60 a second at full quality. So it moves at one sample per pixel, takes one last image at the picture's quality once still, and asks Android to hold the screen's rate (`PerformanceHintManager`). Images a second with all three: veined pebble, nicolo and labradorite 60, onyx 59, mended basalt 58, hot crack 44, malachite, night opal and starry opal 30. **The 95 % limit is missed on four matters**; fewer pixels hardly help three of them, so 30 is accepted. One minute of leaning: thermal status 0. The maintainer tried it and approved the movement. When the top edge is raised, the engine moves the key light down (`head.ts`, the same on the web): kept.
+
 ## Part 7
 
 ### Task 15: remove the old stones

@@ -33,8 +33,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.R
+import app.pbbls.android.core.data.stones.StonePictureJob
 import app.pbbls.android.core.designsystem.ListGroup
 import app.pbbls.android.core.designsystem.ListGroupItemScope
 import app.pbbls.android.core.designsystem.PbblsGlyph
@@ -47,7 +49,8 @@ import app.pbbls.android.core.model.PebbleGlyph
 import app.pbbls.android.core.model.Valence
 import app.pbbls.android.core.ui.MomentNameText
 import app.pbbls.android.core.ui.render.stone.StoneGeometry
-import app.pbbls.android.core.ui.stones.MomentStone
+import app.pbbls.android.core.ui.stones.OpenedStone
+import app.pbbls.android.core.ui.stones.stoneJob
 import java.time.LocalDate
 
 /** The stone's longest side: large enough to be the page's subject (record-flow D12). */
@@ -184,7 +187,7 @@ fun RecordRicherStep(
     }
 }
 
-/** The pebble's own stone, [StoneSide] on its longest side: the one the Path will show. */
+/** The pebble's own stone, [StoneSide] on its longest side: the one the Path will show. Its light follows the phone. */
 @Composable
 private fun StoneBlock(
     pebbleId: String,
@@ -194,15 +197,27 @@ private fun StoneBlock(
 ) {
     // Decorative: the name and karma line below say what it is.
     Box(Modifier.clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-        MomentStone(
+        OpenedStone(
             valence = valence,
             pebbleId = pebbleId,
             families = families,
             glyph = glyph,
-            width = StoneGeometry.widthFor(valence.sizeGroup, StoneSide),
+            width = stoneWidth(valence),
         )
     }
 }
+
+private fun stoneWidth(valence: Valence) = StoneGeometry.widthFor(valence.sizeGroup, StoneSide)
+
+/** The picture that stone will ask for, to have it drawn ahead. Null while the [families] are not known. */
+internal fun richerStoneJob(
+    pebbleId: String,
+    glyph: PebbleGlyph?,
+    valence: Valence,
+    families: List<String>?,
+    night: Boolean,
+    density: Density,
+): StonePictureJob? = families?.let { stoneJob(valence, pebbleId, it, glyph, stoneWidth(valence), density, night) }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

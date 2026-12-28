@@ -17,15 +17,15 @@ import app.pbbls.android.core.data.stones.StonePictureJob
 import app.pbbls.android.core.designsystem.SpineTypography
 import app.pbbls.android.core.designsystem.objects.PulpPalette
 import app.pbbls.android.core.model.MomentPebble
-import app.pbbls.android.core.ui.stones.MomentStone
-import app.pbbls.android.core.ui.stones.stoneInputs
+import app.pbbls.android.core.ui.stones.OpenedStone
+import app.pbbls.android.core.ui.stones.stoneJob
 import app.pbbls.android.features.path.card.block.logic.PebbleBlockContent
 import app.pbbls.android.features.path.card.block.logic.PebbleBlockLayout
 import app.pbbls.android.features.path.card.block.logic.PebbleBlockWords
 
 /**
  * The block's stone cell, two rows tall: a wide oval hollow centred in it, the pebble's real stone resting in it bare,
- * with no rings. No label. On a bare moment the hollow is empty and says « Une pierre » in the muted ink.
+ * with no rings, its light following the phone. No label. On a bare moment the hollow is empty and says « Une pierre » in the muted ink.
  */
 @Composable
 internal fun StoneCell(
@@ -45,7 +45,7 @@ internal fun StoneCell(
             if (pebble != null && valence != null) {
                 // A stone is a drawing: it is never mirrored.
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    MomentStone(
+                    OpenedStone(
                         valence = valence,
                         pebbleId = pebble.id,
                         families = families,
@@ -83,5 +83,5 @@ internal fun blockStoneJob(
     // The block draws nothing then.
     if (column <= PebbleBlockLayout.CELL_PADDING * 2) return null
     val width = PebbleBlockLayout.stoneSize(pebble.valence.sizeGroup, column).width
-    return StonePictureJob(stoneInputs(pebble.valence, pebble.id, families, pebble.glyph, width), density.density, night)
+    return stoneJob(pebble.valence, pebble.id, families, pebble.glyph, width, density, night)
 }

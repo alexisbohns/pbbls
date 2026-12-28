@@ -2,8 +2,10 @@ package app.pbbls.android.core.data.stones
 
 import android.app.Application
 import android.graphics.Bitmap
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.graphics.createBitmap
+import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.common.stones.StoneInputs
 import app.pbbls.android.core.common.stones.StoneMaterial
 import app.pbbls.android.testing.FakeStonePictureStore
@@ -96,9 +98,25 @@ private class StudioByHand(
                     work("prepare ${material.id}")
                 }
 
+                override suspend fun light(job: StonePictureJob): StudioLight? {
+                    val pebble = job.inputs.pebbleId
+                    return if (work("light $pebble") == null) null else Lit(pebble)
+                }
+
                 override suspend fun close() = withContext(thread) { life += "close" }.let {}
             }
         }
+
+    private inner class Lit(
+        private val pebble: String,
+    ) : StudioLight {
+        override suspend fun draw(
+            lean: Pair<Float, Float>,
+            isMoving: Boolean,
+        ): Bitmap = work("lean $pebble ${lean.first}" + if (isMoving) "" else " still")!!
+
+        override suspend fun close() = withContext(thread) { life += "dark $pebble" }.let {}
+    }
 
     private suspend fun work(what: String): Bitmap? =
         withContext(thread) {
@@ -1268,5 +1286,357 @@ class StonePicturesTest(
             w.pictures.prepare(linkedSetOf(StoneMaterial.ONYX, StoneMaterial.MALACHITE, StoneMaterial.NICOLO))
             runCurrent()
             assertEquals(listOf("a", "prepare malachite", "prepare nicolo", "prepare onyx"), w.studio.asked)
+        }
+
+    /** What someone who opened a light has: the session, and what became of its draws. */
+    private class Lamp {
+        var session: LightSession? = null
+        var isAnswered = false
+        val images = mutableListOf<ImageBitmap>()
+        val failures = mutableListOf<Throwable>()
+    }
+
+    private fun World.light(
+        job: StonePictureJob,
+        lamp: Lamp = Lamp(),
+    ): Pair<Lamp, Job> =
+        lamp to
+            main.launch {
+                lamp.session = pictures.openLight(job)
+                lamp.isAnswered = true
+            }
+
+    private fun World.lean(
+        lamp: Lamp,
+        x: Float,
+        isMoving: Boolean = true,
+    ): Job =
+        main.launch {
+            runCatchingCancellable { lamp.session!!.draw(x to 0f, isMoving) }
+                .onSuccess { lamp.images += it }
+                .onFailure { lamp.failures += it }
+        }
+
+    /** A light that is on, over a studio at rest. */
+    private fun TestScope.lit(
+        w: World,
+        pebble: String = "a",
+    ): Lamp {
+        val (lamp, _) = w.light(job(pebble))
+        runCurrent()
+        w.studio.answer()
+        runCurrent()
+        assertTrue(lamp.session != null)
+        return lamp
+    }
+
+    @Test
+    fun `the studio is told whether the light moves`() =
+        world { w ->
+            val lamp = lit(w)
+            for (isMoving in listOf(true, false)) {
+                w.lean(lamp, 1f, isMoving)
+                runCurrent()
+                w.studio.answer()
+                runCurrent()
+            }
+            assertEquals(listOf("lean a 1.0", "lean a 1.0 still"), w.studio.asked.takeLast(2))
+        }
+
+    @Test
+    fun `a light opens a studio by itself, and draws what it is asked`() =
+        world { w ->
+            val lamp = lit(w)
+            val picture = bitmap()
+            w.lean(lamp, 0.5f)
+            runCurrent()
+            assertEquals(listOf("light a", "lean a 0.5"), w.studio.asked)
+            w.studio.answer(picture)
+            runCurrent()
+            assertSame(picture, lamp.images.single().asAndroidBitmap())
+            assertEquals("nothing of a light is kept", emptySet<String>(), w.store.files.keys)
+        }
+
+    @Test
+    fun `the studio does not rest while a light is on, and rests 20 s after it`() =
+        world { w ->
+            val lamp = lit(w)
+            advanceTimeBy(5 * REST)
+            assertEquals(0, w.studio.closed)
+            // A stone drawn meanwhile starts no rest either.
+            w.studio.drawsAtOnce = ::bitmap
+            w.ask(job("b"))
+            advanceTimeBy(5 * REST)
+            assertEquals(listOf("open"), w.studio.life)
+
+            w.main.launch { lamp.session!!.close() }
+            runCurrent()
+            assertEquals(listOf("open", "dark a"), w.studio.life)
+            advanceTimeBy(REST - 1)
+            assertEquals(0, w.studio.closed)
+            advanceTimeBy(2)
+            assertEquals(1, w.studio.closed)
+            val now = currentTime
+            advanceUntilIdle()
+            assertEquals("no timer is left", now, currentTime)
+        }
+
+    @Test
+    fun `a light opened as the studio rests keeps it`() =
+        world { w ->
+            w.studio.drawsAtOnce = ::bitmap
+            w.ask(job("a"))
+            runCurrent()
+            advanceTimeBy(REST - 1)
+            w.light(job("a"))
+            advanceTimeBy(5 * REST)
+            assertEquals(listOf("open"), w.studio.life)
+        }
+
+    @Test
+    fun `two lights are on at once, and the studio rests after the last`() =
+        world { w ->
+            val a = lit(w, "a")
+            val b = lit(w, "b")
+            assertEquals(1, w.studio.opened)
+            w.main.launch { a.session!!.close() }
+            advanceTimeBy(2 * REST)
+            assertEquals(0, w.studio.closed)
+            w.lean(b, 1f)
+            runCurrent()
+            w.studio.answer()
+            runCurrent()
+            assertEquals(1, b.images.size)
+            w.main.launch { b.session!!.close() }
+            advanceTimeBy(REST + 1)
+            assertEquals(listOf("open", "dark a", "dark b", "close"), w.studio.life)
+        }
+
+    @Test
+    fun `a stone and a light that need a studio together open one`() =
+        world { w ->
+            w.studio.openGate = CompletableDeferred()
+            w.ask(job("b"))
+            val (lamp, _) = w.light(job("a"))
+            runCurrent()
+            w.studio.drawsAtOnce = ::bitmap
+            w.studio.openGate!!.complete(Unit)
+            runCurrent()
+            assertEquals(1, w.studio.opened)
+            assertTrue(w.pictures.isReady(job("b")))
+            assertTrue(lamp.session != null)
+        }
+
+    @Test
+    fun `a sign-out, a pause, or a want of memory during a draw ends the light, and another may be opened`() {
+        val ends =
+            listOf<Pair<String, (StonePictures) -> Unit>>(
+                "sign-out" to { it.forget() },
+                "pause" to {
+                    it.setPaused(true)
+                    it.setPaused(false)
+                },
+                "memory" to { it.trimMemory() },
+            )
+        for ((name, end) in ends) {
+            world { w ->
+                val lamp = lit(w)
+                w.lean(lamp, 0.5f)
+                runCurrent()
+                w.main.launch { end(w.pictures) }
+                runCurrent()
+                w.studio.answer()
+                runCurrent()
+                assertEquals(name, 1, lamp.failures.size)
+                assertEquals("$name: the late image goes to nobody", emptyList<Any>(), lamp.images)
+                assertEquals(name, listOf("open", "close"), w.studio.life)
+
+                w.lean(lamp, 0.6f)
+                runCurrent()
+                assertEquals("$name: it stays over", 2, lamp.failures.size)
+                // The studio took it along.
+                w.main.launch { lamp.session!!.close() }
+                runCurrent()
+                assertEquals(name, listOf("open", "close"), w.studio.life)
+
+                lit(w)
+                assertEquals(name, 2, w.studio.opened)
+            }
+        }
+    }
+
+    @Test
+    fun `nothing is lit while the app is away, and no studio opens for it`() =
+        world { w ->
+            w.pictures.setPaused(true)
+            val (lamp, _) = w.light(job("a"))
+            runCurrent()
+            assertTrue(lamp.isAnswered && lamp.session == null)
+            assertEquals(emptyList<String>(), w.studio.life)
+        }
+
+    @Test
+    fun `a sign-out or a pause while a light opens gives none, and leaves no studio behind`() {
+        for (isPause in listOf(false, true)) {
+            // While the studio opens, then while the stone is baked.
+            for (isStudioThere in listOf(false, true)) {
+                world { w ->
+                    val gate = CompletableDeferred<Unit>()
+                    if (!isStudioThere) w.studio.openGate = gate
+                    val (lamp, _) = w.light(job("a"))
+                    runCurrent()
+                    w.main.launch { if (isPause) w.pictures.setPaused(true) else w.pictures.forget() }
+                    runCurrent()
+                    if (isStudioThere) w.studio.answer() else gate.complete(Unit)
+                    advanceUntilIdle()
+                    val case = "pause $isPause, studio there $isStudioThere"
+                    assertTrue(case, lamp.isAnswered && lamp.session == null)
+                    assertEquals(case, w.studio.opened, w.studio.closed)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `who leaves while a light opens gets it closed`() {
+        for (isStudioThere in listOf(false, true)) {
+            world { w ->
+                val gate = CompletableDeferred<Unit>()
+                if (!isStudioThere) w.studio.openGate = gate
+                val (_, opening) = w.light(job("a"))
+                runCurrent()
+                opening.cancel()
+                runCurrent()
+                if (isStudioThere) w.studio.answer() else gate.complete(Unit)
+                advanceUntilIdle()
+                val expected = if (isStudioThere) listOf("open", "dark a", "close") else listOf("open", "close")
+                assertEquals("studio there $isStudioThere", expected, w.studio.life)
+            }
+        }
+    }
+
+    @Test
+    fun `closing a light during a draw gives its stone back after it`() =
+        world { w ->
+            val lamp = lit(w)
+            val draw = w.lean(lamp, 0.5f)
+            runCurrent()
+            w.main.launch {
+                draw.cancel()
+                lamp.session!!.close()
+                lamp.session!!.close()
+            }
+            runCurrent()
+            assertEquals(listOf("open", "dark a"), w.studio.life)
+            assertEquals(emptyList<Any>(), lamp.images)
+        }
+
+    @Test
+    fun `a draw asked for while a stone is drawn comes before the next stone`() =
+        world { w ->
+            val lamp = lit(w)
+            w.ask(job("b"))
+            w.ask(job("c")) { 1f }
+            runCurrent()
+            w.lean(lamp, 0.5f)
+            runCurrent()
+            w.studio.answer()
+            runCurrent()
+            val asked = w.studio.asked
+            assertTrue("$asked", asked.indexOf("lean a 0.5") < asked.indexOf("c"))
+        }
+
+    @Test
+    fun `no matter is prepared while a light is on, but the stones are drawn`() =
+        world { w ->
+            val lamp = lit(w)
+            w.studio.drawsAtOnce = ::bitmap
+            w.pictures.prepare(setOf(StoneMaterial.ONYX))
+            w.ask(job("b"))
+            runCurrent()
+            assertEquals(listOf("light a", "b"), w.studio.asked)
+            w.main.launch { lamp.session!!.close() }
+            runCurrent()
+            assertEquals("prepare onyx", w.studio.asked.last())
+        }
+
+    @Test
+    fun `a light that loses the studio closes it, and the stones go on in another`() =
+        world { w ->
+            val lamp = lit(w)
+            w.lean(lamp, 0.5f)
+            runCurrent()
+            w.studio.fail(lost())
+            runCurrent()
+            assertEquals(1, lamp.failures.size)
+            assertEquals(listOf("open", "close"), w.studio.life)
+            w.studio.drawsAtOnce = ::bitmap
+            w.ask(job("b"))
+            runCurrent()
+            assertTrue(w.pictures.isReady(job("b")))
+        }
+
+    @Test
+    fun `a stone that loses the studio ends the light over another`() =
+        world { w ->
+            val lamp = lit(w)
+            w.ask(job("b"))
+            runCurrent()
+            w.studio.fail(lost())
+            w.studio.drawsAtOnce = ::bitmap
+            runCurrent()
+            w.lean(lamp, 0.5f)
+            runCurrent()
+            assertEquals(1, lamp.failures.size)
+            assertTrue(w.pictures.isReady(job("b")))
+        }
+
+    @Test
+    fun `after three failures there is no light until the app comes back, and the stones are drawn all the same`() =
+        world { w ->
+            // Refused, not drawn on this phone, and stopped on its way.
+            w.light(job("a"))
+            runCurrent()
+            w.studio.fail(StoneGlException("no buffer", lost = false))
+            w.light(job("a"))
+            runCurrent()
+            w.studio.answer(null)
+            val lamp = lit(w)
+            w.lean(lamp, 1f)
+            runCurrent()
+            w.studio.fail(StoneGlException("no frame", lost = false))
+            runCurrent()
+            assertEquals(1, lamp.failures.size)
+
+            val asked = w.studio.asked.size
+            val (none, _) = w.light(job("a"))
+            runCurrent()
+            assertTrue(none.isAnswered && none.session == null)
+            assertEquals(asked, w.studio.asked.size)
+
+            w.ask(job("b"))
+            runCurrent()
+            w.studio.answer()
+            runCurrent()
+            assertTrue(w.pictures.isReady(job("b")))
+
+            w.main.launch {
+                w.pictures.setPaused(true)
+                w.pictures.setPaused(false)
+            }
+            runCurrent()
+            lit(w)
+        }
+
+    @Test
+    fun `a phone that cannot draw has no light, and is asked once`() =
+        world { w ->
+            w.studio.refusals += StoneGlException("no ES 3", lost = false)
+            repeat(3) {
+                val (lamp, _) = w.light(job("a"))
+                runCurrent()
+                assertTrue(lamp.isAnswered && lamp.session == null)
+            }
+            assertEquals(1, w.studio.opened)
         }
 }

@@ -6,6 +6,7 @@ import android.opengl.EGLContext
 import android.opengl.EGLDisplay
 import android.opengl.EGLExt
 import android.opengl.EGLSurface
+import android.view.Surface
 
 /** `EGL_IMG_context_priority`, which `EGL14` does not name. */
 private const val PRIORITY_EXTENSION = "EGL_IMG_context_priority"
@@ -19,8 +20,9 @@ private const val CONTEXT_PRIORITY_LOW = 0x3103
  * It wants a thread of its own: it takes the place of any EGL context current there, and [close] leaves none.
  */
 internal class StoneEgl : AutoCloseable {
-    private val display: EGLDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
+    val display: EGLDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
     private var context: EGLContext = EGL14.EGL_NO_CONTEXT
+    private lateinit var config: EGLConfig
 
     /** Never drawn on: a context needs a surface to be current everywhere. */
     private var surface: EGLSurface = EGL14.EGL_NO_SURFACE
@@ -37,7 +39,11 @@ internal class StoneEgl : AutoCloseable {
     }
 
     private fun open() {
-        val config = chooseConfig()
+        // A phone that draws into no window still draws pictures, without a light.
+        config =
+            chooseConfig(EGL14.EGL_PBUFFER_BIT or EGL14.EGL_WINDOW_BIT)
+                ?: chooseConfig(EGL14.EGL_PBUFFER_BIT)
+                ?: throw failure("no ES 3 configuration")
         context = EGL14.eglCreateContext(display, config, EGL14.EGL_NO_CONTEXT, contextAttributes(), 0)
         if (context == EGL14.EGL_NO_CONTEXT) throw failure("no ES 3 context")
         val onePixel = intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE)
@@ -46,13 +52,13 @@ internal class StoneEgl : AutoCloseable {
         if (!bind()) throw failure("the context does not become current")
     }
 
-    private fun chooseConfig(): EGLConfig {
+    private fun chooseConfig(surfaces: Int): EGLConfig? {
         val wanted =
             intArrayOf(
                 EGL14.EGL_RENDERABLE_TYPE,
                 EGLExt.EGL_OPENGL_ES3_BIT_KHR,
                 EGL14.EGL_SURFACE_TYPE,
-                EGL14.EGL_PBUFFER_BIT,
+                surfaces,
                 EGL14.EGL_RED_SIZE,
                 8,
                 EGL14.EGL_GREEN_SIZE,
@@ -66,7 +72,7 @@ internal class StoneEgl : AutoCloseable {
         val configs = arrayOfNulls<EGLConfig>(1)
         val count = IntArray(1)
         val found = EGL14.eglChooseConfig(display, wanted, 0, configs, 0, configs.size, count, 0)
-        return configs[0]?.takeIf { found && count[0] > 0 } ?: throw failure("no ES 3 configuration")
+        return configs[0]?.takeIf { found && count[0] > 0 }
     }
 
     /** Low priority where it can be asked for: a stone must not delay the screen. */
@@ -77,16 +83,27 @@ internal class StoneEgl : AutoCloseable {
         return intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3) + priority + EGL14.EGL_NONE
     }
 
-    private fun bind(): Boolean = EGL14.eglMakeCurrent(display, surface, surface, context)
+    private fun bind(target: EGLSurface = surface): Boolean = EGL14.eglMakeCurrent(display, target, target, context)
 
-    /** Makes the context current again. Null when it is, and what to throw when it is gone. */
-    fun makeCurrent(): StoneGlException? {
-        if (bind()) return null
+    /** A surface that draws into [window], to give back with [destroy]. */
+    fun window(window: Surface): EGLSurface {
+        val made = EGL14.eglCreateWindowSurface(display, config, window, intArrayOf(EGL14.EGL_NONE), 0)
+        if (made == null || made == EGL14.EGL_NO_SURFACE) throw failure("no window surface")
+        return made
+    }
+
+    fun destroy(window: EGLSurface) {
+        EGL14.eglDestroySurface(display, window)
+    }
+
+    /** Makes the context current again, on [target] or off screen. Null when it is, and what to throw when it is gone. */
+    fun makeCurrent(target: EGLSurface = surface): StoneGlException? {
+        if (bind(target)) return null
         return StoneGlException("stones: the context is gone, EGL 0x${EGL14.eglGetError().toString(16)}", lost = true)
     }
 
     /** A refusal for want of memory may pass; any other means that this phone cannot draw stones. */
-    private fun failure(what: String): StoneGlException {
+    fun failure(what: String): StoneGlException {
         val error = EGL14.eglGetError()
         val passing = error == EGL14.EGL_CONTEXT_LOST || error == EGL14.EGL_BAD_ALLOC
         return StoneGlException("stones: $what, EGL 0x${error.toString(16)}", lost = passing)

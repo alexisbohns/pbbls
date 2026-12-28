@@ -10,11 +10,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
+import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.core.data.EmotionPaletteService
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.SignedUrlProviding
@@ -22,6 +25,7 @@ import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.SnapBoundsDecoder
 import app.pbbls.android.core.data.SnapURLCache
 import app.pbbls.android.core.data.SnapUrls
+import app.pbbls.android.core.data.stones.StonePicture
 import app.pbbls.android.core.data.stones.StonePictureJob
 import app.pbbls.android.core.data.voice.VoiceFileStore
 import app.pbbls.android.core.designsystem.PebblesTheme
@@ -41,6 +45,7 @@ import app.pbbls.android.testing.FakeStonePictures
 import app.pbbls.android.testing.FakeSupabaseService
 import app.pbbls.android.testing.FakeVoiceMachineFactory
 import app.pbbls.android.testing.FakeVoiceRepository
+import app.pbbls.android.testing.GravityByHand
 import app.pbbls.android.testing.LooperTimeSource
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
@@ -157,6 +162,25 @@ class PebbleDetailStoneTest {
         assertEquals("the only stone of the page", stones.asked, atPublication)
         assertEquals(listOf(listOf("joy", "fear")), stones.asked.map { it.inputs.families })
         assertEquals("its patience", listOf(300L), stones.warmed.map { it.second })
+    }
+
+    @Test
+    fun `the block's stone alone follows the phone, the tag's own stays a picture`() {
+        val tagged = detail.copy(pebble = pebble.copy(skin = "tag"))
+        moments.moments = mapOf(detail.id to tagged)
+        stones.picture = StonePicture.Ready(ImageBitmap(300, 300), exact = true)
+        val gravity = GravityByHand(ApplicationProvider.getApplicationContext())
+        open(viewModel(), emotions())
+        land()
+        val block = stones.warmed.single().first
+        assertTrue("the tag has its own stone", stones.asked.any { it != block })
+
+        compose.onNode(hasTestTag(PEBBLE_BLOCK_TAG)).performScrollTo()
+        assertEquals(1, gravity.listeners)
+        gravity.raise(rightDegrees = 0.0)
+        gravity.raise(rightDegrees = 20.0)
+        compose.waitForIdle()
+        assertEquals(setOf(block), stones.lit.toSet())
     }
 
     @Test

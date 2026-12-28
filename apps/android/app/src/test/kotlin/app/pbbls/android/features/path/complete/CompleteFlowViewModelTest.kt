@@ -44,10 +44,12 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -635,6 +637,41 @@ class CompleteFlowViewModelTest {
             assertEquals(MomentSharing.ONLY_ME, h.viewModel.uiState.value.sharing)
             // The sheet did the writing.
             assertTrue(h.write.completed.isEmpty())
+        }
+
+    @Test
+    fun `the end screen's stone is made before it shows, from the pebble the server made`() =
+        runTest {
+            val h = harness()
+            h.read.glyph = UiFixtures.pebbleGlyph()
+            val asked = mutableListOf<Triple<String, String?, Valence?>>()
+            h.viewModel.dressStone { result, answers ->
+                asked += Triple(result.pebbleId, result.glyph?.id, answers.valence)
+                assertNull("the step does not show yet", h.viewModel.uiState.value.flow.completed)
+            }
+            finished(h)
+            val completed = h.viewModel.uiState.value.flow.completed!!
+            assertEquals(listOf(Triple(completed.pebbleId, completed.glyph?.id, Valence.LOWLIGHT_MEDIUM)), asked)
+        }
+
+    @Test
+    fun `a stone that takes its time holds the end screen for 300 ms, no more, and one that fails for nothing`() =
+        runTest {
+            for (isStuck in listOf(true, false)) {
+                val h = harness()
+                h.viewModel.start("m-1")
+                advanceUntilIdle()
+                h.answerEverything()
+                var began = -1L
+                h.viewModel.dressStone { _, _ ->
+                    began = currentTime
+                    if (isStuck) awaitCancellation() else error("no stone")
+                }
+                h.viewModel.complete()
+                while (h.viewModel.uiState.value.flow.completed == null && currentTime < 60_000) advanceTimeBy(10)
+                assertEquals(CompleteStep.SUCCESS, h.viewModel.uiState.value.flow.step)
+                assertEquals(if (isStuck) 300f else 0f, (currentTime - began).toFloat(), 20f)
+            }
         }
 
     @Test
