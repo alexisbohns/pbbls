@@ -50,7 +50,7 @@ function open(tab: ReturnType<typeof fakeHistory>, opening = 0, gesture = { rece
     () => tab.port,
     () => gesture.recent,
   )
-  const page = { step: opening, hold: false, locked: false, covered: false, asked: 0 }
+  const page = { step: opening, hold: false, locked: false, covered: false, asked: 0, onAsk: () => {} }
   // The router's navigation, pending until `arrive`. Any popstate drops it.
   let pendingNavigation: (() => void) | null = null
   const issued: string[] = []
@@ -63,7 +63,10 @@ function open(tab: ReturnType<typeof fakeHistory>, opening = 0, gesture = { rece
   const hear = () => {
     pendingNavigation = null
     const { show, ask, then } = guard.pop(tab.pending.shift())
-    if (ask) page.asked += 1
+    if (ask) {
+      page.asked += 1
+      page.onAsk()
+    }
     if (show !== undefined) {
       page.step = show
       sync()
@@ -113,12 +116,32 @@ function open(tab: ReturnType<typeof fakeHistory>, opening = 0, gesture = { rece
       tab.port.go(1)
       settle()
     },
+    leave: guard.leave,
     discard: (fallback: () => void) => {
       guard.leave(fallback)
       settle()
     },
   }
 }
+
+describe("leaving in answer to a Back, without a question", () => {
+  it("waits for the way back to land, then goes to the page before the flow", () => {
+    const { tab, flow } = fromHome()
+    const went: number[] = []
+    const { go } = tab.port
+    tab.port.go = (delta = 0) => {
+      // One traversal at a time: a browser may count the second from either end.
+      expect(tab.pending).toEqual([])
+      went.push(delta)
+      go(delta)
+    }
+    flow.set({ hold: true, onAsk: () => flow.leave(() => flow.issued.push("fallback")) })
+    flow.back()
+    expect(went).toEqual([-1, 1, -2])
+    expect(tab.port.state).toEqual(HOME)
+    expect(flow.issued).toEqual([])
+  })
+})
 
 /** Home, then /record, the flow opened on it. */
 const fromHome = (opening = 0) => {

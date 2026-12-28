@@ -14,6 +14,7 @@ import {
   keepMoment,
   keepReducer,
   keepStart,
+  leaveHow,
   pickPhoto,
   readyToKeep,
   removePhoto,
@@ -222,6 +223,17 @@ describe("a voice", () => {
 
   it("is nothing any more once removed", () => {
     expect(hasAnythingToKeep(spoken({ type: "setVoice", voice: null }))).toBe(false)
+  })
+})
+
+describe("leaveHow", () => {
+  it("asks about what is on the page, whatever became of a save", () => {
+    for (const lost of [false, true]) expect(leaveHow(run(initial(), { type: "setName", value: "Swim" }), lost)).toBe("ask")
+  })
+
+  it("gives up without a word a voice removed after a lost save, and just goes otherwise", () => {
+    expect(leaveHow(initial(), true)).toBe("giveUp")
+    expect(leaveHow(initial(), false)).toBe("go")
   })
 })
 

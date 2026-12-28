@@ -80,6 +80,8 @@ export function createBackGuard(history: () => HistoryPort, active: () => boolea
   let departing: { navigate: () => void; replace: boolean } | null = null
   /** A traversal of ours is on its way: back to where a Back left from, or down to the floor. */
   let returning = false
+  /** Asked to leave before that way back landed. */
+  let leaving: (() => void) | null = null
   let stepping = false
 
   // The entry's other state is spread: the router keeps its tree there.
@@ -121,6 +123,11 @@ export function createBackGuard(history: () => HistoryPort, active: () => boolea
       return
     }
     departing.navigate()
+  }
+
+  const goOut = (fallback: () => void) => {
+    if (at?.before) history().go(-(at.depth + 1))
+    else fallback()
   }
 
   const undo = (by: number) => {
@@ -180,6 +187,11 @@ export function createBackGuard(history: () => HistoryPort, active: () => boolea
       if (landed.depth === at.depth) {
         if (!returning) return {}
         returning = false
+        if (leaving) {
+          const fallback = leaving
+          leaving = null
+          return { then: () => goOut(fallback) }
+        }
         return departing ? { then: setOff } : {}
       }
       const by = at.depth - landed.depth
@@ -213,8 +225,8 @@ export function createBackGuard(history: () => HistoryPort, active: () => boolea
 
     /** Leaves for the page before the flow, or calls `fallback` when the tab has none. */
     leave(fallback: () => void): void {
-      if (at?.before) history().go(-(at.depth + 1))
-      else fallback()
+      if (returning) leaving = fallback
+      else goOut(fallback)
     },
   }
 }

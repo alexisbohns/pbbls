@@ -35,11 +35,11 @@ import { useWarnBeforeUnload } from "@/lib/hooks/useWarnBeforeUnload"
 import {
   KEEP_STEPS,
   afterKeepHref,
-  hasAnythingToKeep,
   initialKeepState,
   keepContent,
   keepMoment,
   keepReducer,
+  leaveHow,
   pickPhoto,
   readyToKeep,
   removePhoto,
@@ -205,18 +205,15 @@ function OneMomentFlow({ start, cameBack, onPickSeveral }: OneMomentFlowProps) {
     locked: saving,
   })
 
-  const askOnBack = useCallback(() => {
-    // Closing the recorder leads back to the page under it.
-    if (recorderOpen) closeRecorder()
-    else setLeaveTo(BACK)
-  }, [recorderOpen, closeRecorder])
+  const onBackRef = useRef(() => {})
+  const askOnBack = useCallback(() => onBackRef.current(), [])
   const {
     goBack,
     leave: leaveByBack,
     depart,
   } = useRecordFlowHistory("keep", KEEP_STEPS, state.step, goTo, {
     locked: saving || voice.phase === "keeping",
-    guard: { hold: hasAnythingToKeep(state), covered: recorderOpen, onAsk: askOnBack },
+    guard: { hold: leaveHow(state, saves.has()) !== "go", covered: recorderOpen, onAsk: askOnBack },
   })
 
   const clearAnswer = () => controls.answerPhoto(null)
@@ -296,12 +293,25 @@ function OneMomentFlow({ start, cameBack, onPickSeveral }: OneMomentFlowProps) {
       depart(() => (replace ? router.replace(href) : router.push(href)), { replace })
     })
 
+  const leaveOrAsk = (to: string | typeof BACK) => {
+    const how = leaveHow(state, saves.has())
+    if (how === "ask") setLeaveTo(to)
+    else if (how === "giveUp" || to === BACK) discard(to)
+    else router.push(to)
+  }
+  useEffect(() => {
+    onBackRef.current = () => {
+      // Closing the recorder leads back to the page under it.
+      if (recorderOpen) closeRecorder()
+      else leaveOrAsk(BACK)
+    }
+  })
+
   /** ✕ and every link out: ask only when there is something to keep, never mid-save. */
   const leaveFor = (href: string) => {
     if (saving) return
     if (recorderOpen) return void closeRecorder(href)
-    if (hasAnythingToKeep(state)) setLeaveTo(href)
-    else router.push(href)
+    leaveOrAsk(href)
   }
 
   // The faces row links to Connections when there is no one to pick.
@@ -314,17 +324,21 @@ function OneMomentFlow({ start, cameBack, onPickSeveral }: OneMomentFlowProps) {
 
   const close = () => leaveFor("/path")
 
+  /** Takes back what a save whose answer was lost may have kept. */
+  const undoLostSave = () => {
+    if (!saves.has()) return
+    // The moment stays when it holds a name, words or a photo: the path tells.
+    void saves.undo(true).then((undone) => {
+      if (undone !== "gone") toast.error(t("unchecked"))
+    })
+  }
+
   /** The only path that deletes the uploaded files on purpose. */
-  const discard = (to: string | typeof BACK) => {
+  function discard(to: string | typeof BACK) {
     setLeaveTo(null)
     photo.discard()
     if (state.voice && !saves.has(state.voice.voiceId)) state.voice.discard()
-    if (saves.has()) {
-      // The moment stays when it holds a name, words or a photo: the path tells.
-      void saves.undo(true).then((undone) => {
-        if (undone !== "gone") toast.error(t("unchecked"))
-      })
-    }
+    undoLostSave()
     if (to === BACK) leaveByBack(() => depart(() => router.push("/path")))
     else depart(() => router.push(to))
   }
@@ -359,7 +373,11 @@ function OneMomentFlow({ start, cameBack, onPickSeveral }: OneMomentFlowProps) {
               setFocusName(false)
               pickPhoto(saving, file, { dispatch, pick: photo.pick, clearAnswer })
             }}
-            onPickSeveral={onPickSeveral}
+            onPickSeveral={(files) => {
+              // The board takes the place of this page, and of what it knows.
+              undoLostSave()
+              onPickSeveral(files)
+            }}
             onRetryPhoto={photo.retry}
             onRemovePhoto={() => removePhoto(saving, { remove: photo.remove, clearAnswer })}
             onWrite={() => {

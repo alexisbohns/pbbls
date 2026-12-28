@@ -124,6 +124,16 @@ export function hasAnythingToKeep(state: KeepState): boolean {
   return hasPhoto || hasText || hasVoice
 }
 
+/**
+ * How leaving goes. `ask`: something on the page would be lost. `giveUp`:
+ * nothing is left on it, but a save whose answer was lost may have kept a voice
+ * removed since, which is taken back on the way. `go`: just leave.
+ */
+export function leaveHow(state: KeepState, lostVoice: boolean): "ask" | "giveUp" | "go" {
+  if (hasAnythingToKeep(state)) return "ask"
+  return lostVoice ? "giveUp" : "go"
+}
+
 type PhotoSteps = {
   /** The photo answer is the old photo's: a yes must not carry to another. */
   clearAnswer: () => void
