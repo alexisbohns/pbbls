@@ -146,6 +146,21 @@ struct StonePictureStandInTests {
         #expect(screen.pixel(inside).isNear(red))
     }
 
+    @Test("a failed stone that left keeps no picture either")
+    func nothingRetainedAfterAFailure() async throws {
+        let painter = FakeStonePainter()
+        let pictures = pictures(painter)
+        try await draw(StoneSamples.job(displayed: 34), in: pictures)
+        painter.fail(StoneSamples.job().inputs.pebbleId, with: StoneEngineError.script("no"))
+        let screen = try StoneScreen(stone(pictures))
+        try await until { pictures.failedCount == 1 && pictures.isIdle }
+        screen.show(Color.clear)
+        try await until { pictures.slotCount == 0 }
+        pictures.emptyMemory()
+        try await Task.sleep(for: StoneHold.grace + .milliseconds(500))
+        #expect(pictures.livingPictures == 0)
+    }
+
     private func stone(_ pictures: StonePictures) -> some View {
         StonePictureView(
             inputs: StoneSamples.job(displayed: 56).inputs, size: CGSize(width: 56, height: 56), pictures: pictures)
