@@ -39,10 +39,10 @@ import javax.inject.Inject
 /**
  * The Spine lab (#1122, plan Task 4.5): a debug-only launcher entry showing the
  * lit stones and the fixture week on a device before Part 6 wires the Spine into
- * the Path. No network: the brand scheme following the system's dark mode, nine tabs,
+ * the Path. No network: the brand scheme following the system's dark mode, ten tabs,
  * pressable stones. Hilt is here for the stones' pictures. The Objects tab is the fixture week dressed for the moment objects; the Held tab is the
  * opened page for each model, the Fly tab opens them from the week with the load delayed. Edit and Success show the stone
- * of those two pages.
+ * of those two pages, Blank the moments that have none.
  */
 @AndroidEntryPoint
 class SpineLabActivity : ComponentActivity() {
@@ -65,7 +65,7 @@ class SpineLabActivity : ComponentActivity() {
 /** The tabs that draw a week, and so the layout. */
 private val LAYOUT_TABS = setOf(1, 2, 6)
 
-private val TABS = listOf("Stones", "Week", "Objects", "Month", "Held", "Fly", "Dense", "Edit", "Success")
+private val TABS = listOf("Stones", "Week", "Objects", "Month", "Held", "Fly", "Dense", "Edit", "Success", "Blank")
 
 @Composable
 private fun SpineLab() {
@@ -98,6 +98,7 @@ private fun SpineLab() {
             5 -> FlyLab(Modifier.fillMaxSize())
             7 -> EditLab(Modifier.fillMaxSize())
             8 -> SuccessLab(Modifier.fillMaxSize())
+            9 -> BlankLab(Modifier.fillMaxSize())
             else -> SpineLabWeek(Modifier.fillMaxSize(), entry = SpineFixtureDense.entry, layout = layout)
         }
     }
