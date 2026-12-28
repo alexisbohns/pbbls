@@ -315,6 +315,8 @@ Behaviour of `stone-pictures.ts`, without its browser half (tabs, silent storage
 
 - [ ] `LitStone` keeps its rings, dip and glint and takes a `MomentStone` in the middle, in place of its painted bitmap.
 - [ ] `PebbleRow`'s stone goes from 40 to 56 dp, as on the web: at 40 it would get the simple drawing.
+- [ ] The grey silhouette of families not loaded has to be drawn alone: `StonePictureImage` always asks for a picture. Share its silhouette, do not copy it.
+- [ ] Widths are chosen so that the stone's longest side is a whole dp, or every picture is stretched a little (54 dp for the large stone gives 64.48: 53.6 gives 64). No parent of a stone clips it or fades it as a layer: its shadow goes past its box.
 - [ ] `SharedMomentRow` shows `BlankStone`: a neutral stone that says nothing of the person's pebble.
 - [ ] After a load, `PathViewModel` calls `prepare` with the materials (`materialFor`, not `stoneFor`) of the person's pebbles; a test with a fake checks the set. TalkBack's descriptions do not change here (#1142 is its own issue).
 - [ ] Commit: `feat(android): the new stones on the path, in lists and in the month`.
