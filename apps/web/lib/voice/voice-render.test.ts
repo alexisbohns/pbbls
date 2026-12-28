@@ -71,6 +71,20 @@ describe("the voice player", () => {
   })
 })
 
+describe("over a keyboard", () => {
+  it("is one line: play, when, how long", () => {
+    const small = render(
+      "fr",
+      createElement(VoiceRow, { moment: moment({ happened_at: "2026-12-23T17:52:00" }), small: true }),
+    )
+    expect(small).toContain('aria-label="Écouter"')
+    expect(small).toMatch(/<time[^>]*>mer\. 23 déc\. · 17:52<\/time>/)
+    expect(small).toContain("0:42")
+    expect(small).not.toContain('type="range"')
+    expect(small).not.toContain("Retirer la voix")
+  })
+})
+
 describe("the one button", () => {
   const phases = ["idle", "loading", "playing", "paused", "failed"] as const
 
@@ -105,6 +119,12 @@ describe("the voice row", () => {
     expect(english).toContain('role="status"')
     expect(english).not.toContain("Remove voice")
     expect(row("fr", { name: null })).toContain("Donne d'abord un nom")
+  })
+
+  it("offers nothing, and says nothing, where the page asks for the name itself, until it has one", () => {
+    const asking = (name: string | null) => render("fr", createElement(VoiceRow, { moment: moment({ name }), asksName: true }))
+    expect(asking(null)).not.toMatch(/Donne d'abord un nom|Retirer la voix/)
+    expect(asking("Le rêve")).toContain("Retirer la voix")
   })
 
   it("says the voice stays with its owner on a shared moment only", () => {

@@ -39,6 +39,9 @@ export type SentenceAction =
 /** One tap is one answer: a second one this soon after the screen changed is the same. */
 export const SETTLE_MS = 300
 
+/** The first is the main one; at two, a third does nothing (F18). */
+export const MAX_EMOTIONS = 2
+
 /** At three, a fourth does nothing (F19). */
 export const MAX_DOMAINS = 3
 
@@ -47,7 +50,7 @@ export function emptySentence(): SentenceDraft {
   return {
     intensity: null,
     positiveness: null,
-    emotionId: null,
+    emotionIds: [],
     domainIds: [],
     collectionIds: [],
     pendingSoulIds: [],
@@ -62,7 +65,7 @@ export function initialSentenceState(draft: SentenceDraft = emptySentence()): Se
 export function firstQuestion(draft: SentenceDraft): SentenceStep {
   if (draft.intensity === null) return "duration"
   if (draft.positiveness === null) return "polarity"
-  if (draft.emotionId === null) return "emotion"
+  if (draft.emotionIds.length === 0) return "emotion"
   return "domain"
 }
 
@@ -71,7 +74,7 @@ export function isSentenceComplete(draft: SentenceDraft): boolean {
   return (
     draft.intensity !== null &&
     draft.positiveness !== null &&
-    draft.emotionId !== null &&
+    draft.emotionIds.length > 0 &&
     draft.domainIds.length > 0
   )
 }
@@ -80,6 +83,12 @@ export function isSentenceComplete(draft: SentenceDraft): boolean {
 function forward(state: SentenceState, draft: SentenceDraft): SentenceState {
   const next = nextIn(SENTENCE_STEPS, state.step)
   return { draft, step: next === null || next === "success" ? state.step : next, list: null }
+}
+
+/** The ids after a tap: a picked one leaves, another joins the end. Null when they are full. */
+function toggled(ids: string[], id: string, max: number): string[] | null {
+  if (ids.includes(id)) return ids.filter((other) => other !== id)
+  return ids.length >= max ? null : [...ids, id]
 }
 
 function withList(state: SentenceState): SentenceState {
@@ -101,16 +110,15 @@ export function sentenceReducer(state: SentenceState, action: SentenceAction): S
       if (state.step !== "polarity") return state
       return forward(state, { ...draft, positiveness: action.value })
 
-    case "toggleEmotion":
-      return { ...state, draft: { ...draft, emotionId: draft.emotionId === action.id ? null : action.id } }
+    // Clearing the main one leaves the second in its place.
+    case "toggleEmotion": {
+      const emotionIds = toggled(draft.emotionIds, action.id, MAX_EMOTIONS)
+      return emotionIds ? { ...state, draft: { ...draft, emotionIds } } : state
+    }
 
     case "toggleDomain": {
-      const picked = draft.domainIds.includes(action.id)
-      if (!picked && draft.domainIds.length >= MAX_DOMAINS) return state
-      const domainIds = picked
-        ? draft.domainIds.filter((id) => id !== action.id)
-        : [...draft.domainIds, action.id]
-      return { ...state, draft: { ...draft, domainIds } }
+      const domainIds = toggled(draft.domainIds, action.id, MAX_DOMAINS)
+      return domainIds ? { ...state, draft: { ...draft, domainIds } } : state
     }
 
     // Accepts the answer shown on the first two questions, opens the list on the others.
@@ -131,7 +139,7 @@ export function sentenceReducer(state: SentenceState, action: SentenceAction): S
 
     // Emotions lead to the domains; the domain list only returns to the sentence.
     case "validate":
-      if (state.step === "emotion") return draft.emotionId === null ? state : forward(state, draft)
+      if (state.step === "emotion") return draft.emotionIds.length === 0 ? state : forward(state, draft)
       return { ...state, list: null }
 
     // The moment holds them now: nothing left for the draft to keep.

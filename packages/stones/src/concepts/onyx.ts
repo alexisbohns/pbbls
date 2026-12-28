@@ -414,7 +414,7 @@ vec3 light(Surf s){vec3 L=keyDir(),N=s.n,Hh=normalize(L+s.v);float nl=dot(N,L),n
  }
  return c;}`
 
-const GROUND = `vec4 ground(vec2 p,float d){if(d>uAA*2.)return vec4(0);vec3 t=tone(PRI(0),.70,1.6);return groundShadow(p,.25,t,.22);}`
+const GROUND = `vec4 ground(vec2 p,float d){if(d>uAA*2.)return vec4(0);vec3 t=tone(PRI(0),.70,1.6);return groundShadow(p,.125,t,.22);}`
 
 export const onyx: StoneConcept = {
   id: "onyx",

@@ -5,8 +5,12 @@ import { KeepHeader } from "@/components/record/keep/KeepHeader"
 import { KeepPhotoPreview } from "@/components/record/keep/KeepPhotoPreview"
 import { MomentFields } from "@/components/record/keep/MomentFields"
 import { MomentScreenBar } from "@/components/record/keep/MomentScreen"
+import { AddVoiceButton } from "@/components/record/voice/AddVoiceButton"
+import { StagedVoice } from "@/components/record/voice/StagedVoice"
 import { KeepBar } from "@/components/sharing/KeepBar"
 import type { SharingChoiceControls } from "@/lib/data/useSharingChoice"
+import { useKeyboardOpen } from "@/lib/hooks/useKeyboardOpen"
+import { onlyNamed } from "@/lib/record/kept"
 import { canKeep, keepBlocker, readyToKeep, type KeepAction, type KeepState } from "@/lib/record/keep-flow"
 
 type MomentPageProps = {
@@ -21,6 +25,9 @@ type MomentPageProps = {
   dispatch: (action: KeepAction) => void
   onRetryPhoto: () => void
   onRemovePhoto: () => void
+  /** Absent where the browser cannot record a voice. */
+  onAddVoice?: () => void
+  onRemoveVoice: () => void
   onKeep: () => void
   /** Absent when the flow opened on this page. */
   onBack?: () => void
@@ -34,6 +41,7 @@ export function MomentPage(props: MomentPageProps) {
   const tPhoto = useTranslations("record.flow.photo")
   const tErrors = useTranslations("moment.errors")
 
+  const { open: keyboardOpen } = useKeyboardOpen()
   const locked = saving
   const ready = readyToKeep(state, controls.choice, locked)
 
@@ -77,13 +85,27 @@ export function MomentPage(props: MomentPageProps) {
         }}
         onPickDate={(value) => dispatch({ type: "setHappenedAt", value })}
         onNameEnter={() => ready && props.onKeep()}
-      />
+      >
+        <div data-voice className="flex shrink-0 flex-col empty:hidden">
+          {state.voice ? (
+            <StagedVoice key={state.voice.voiceId} voice={state.voice} locked={locked} onRemove={props.onRemoveVoice} />
+          ) : (
+            props.onAddVoice && (
+              // Over the keyboard, keeps the field focused: closing it first would move the row from under the finger.
+              <div onMouseDown={(event) => keyboardOpen && event.preventDefault()} className="flex flex-col">
+                <AddVoiceButton disabled={locked} onPress={props.onAddVoice} />
+              </div>
+            )
+          )}
+        </div>
+      </MomentFields>
 
       <MomentScreenBar>
         <KeepBar
           controls={controls}
           momentId={null}
           verb="keep"
+          nameOnly={onlyNamed(state)}
           blocked={!canKeep(state, false)}
           note={note}
           busy={locked}

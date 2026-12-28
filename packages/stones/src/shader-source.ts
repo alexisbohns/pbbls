@@ -10,7 +10,7 @@ export interface ShaderSources {
 }
 
 const DEFAULT_EDGE = "float edgeOf(vec2 p,float d){return d;}"
-export const DEFAULT_GROUND = "vec4 ground(vec2 p,float d){return groundShadow(p,.34,vec3(0),0.);}"
+export const DEFAULT_GROUND = "vec4 ground(vec2 p,float d){return groundShadow(p,.17,vec3(0),0.);}"
 export const DEFAULT_ABOVE = "vec4 above(vec2 p,float d){return vec4(0);}"
 export const DEFAULT_LIGHT = "vec3 light(Surf s){return pbr(s,pbrDefaults());}"
 

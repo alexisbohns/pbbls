@@ -837,6 +837,24 @@
       "notFoundTitle": "Soul not found",
       "notFoundDescription": "This soul doesn't exist or may have been removed."
     },
+    "link": {
+      "ask": "Is {name} one of your connections?",
+      "askDetail": "Choose which one",
+      "linked": "Connection: <b>{name}</b>",
+      "undo": "Undo",
+      "undoAria": "Undo the link with {name}",
+      "explain": "When you add {name} to a moment, Pebbles asks if you want to show it to them. Nothing is shared without you.",
+      "title": "Link",
+      "heading": "Which connection is {name}?",
+      "since": "Connected since {date}",
+      "taken": "Already matched with {name}",
+      "invite": "Not on Pebbles yet",
+      "inviteDetail": "Send an invite, then link",
+      "note": "This link is yours. {name} will never know.",
+      "confirm": "Link",
+      "failed": "Couldn’t link. Try again.",
+      "undoFailed": "Couldn’t undo this link. Try again."
+    },
     "glyph": {
       "addAria": "Choose glyph",
       "changeAria": "Change glyph"
@@ -1077,7 +1095,27 @@
     "removeTitle": "Remove this voice? It can't be recovered.",
     "removeConfirm": "Remove",
     "needsName": "Give this moment a name first, then you can remove the voice.",
-    "removeFailed": "Couldn't remove the voice. Please try again."
+    "removeFailed": "Couldn't remove the voice. Please try again.",
+    "recorder": {
+      "title": "A voice",
+      "prompt": "Speak, I'll keep it.",
+      "upTo": "up to 1:00",
+      "asking": "Allow the microphone to start.",
+      "stays": "Your voice stays <b>yours</b>, even if you show the moment.",
+      "record": "Record a voice",
+      "stop": "Stop and keep",
+      "started": "Recording.",
+      "stopped": "Recording stopped.",
+      "keeping": "Recording stopped. Keeping your voice…",
+      "denied": "The microphone is blocked. Allow it for this site in your browser's settings, then try again.",
+      "failed": "No microphone answers. Check that one is connected and that no other app is using it, then try again.",
+      "tooShort": "That was too short. Speak for at least a second.",
+      "notKept": "Your voice isn't kept yet.",
+      "lost": "Your voice wasn't kept.",
+      "question": "Keep this voice?",
+      "keep": "Keep",
+      "add": "Add a voice"
+    }
   },
   "moment": {
     "untitled": "Untitled",
@@ -1086,7 +1124,12 @@
     "notFoundInline": "Moment not found.",
     "people": {
       "ask": "Who was there?",
-      "rowAria": "Who was there: {names}"
+      "rowAria": "Who was there: {names}",
+      "linkAsk": "Is {name} also your connection?",
+      "linkDetail": "One of your connections has the same name.",
+      "linkYes": "Yes, link",
+      "linkNo": "No",
+      "linkedAria": "{name}, one of your connections"
     },
     "read": {
       "makeItAPebble": "Make it a pebble",
@@ -1128,6 +1171,7 @@
       "soulNotOwned": "One of those souls is gone. Remove it and try again.",
       "collectionNotOwned": "That collection is gone. Pick another one.",
       "personGone": "You are no longer connected with someone you picked. Check the list and save again.",
+      "connectionLinked": "This connection is already matched with someone else.",
       "momentNotFound": "This moment no longer exists.",
       "notAuthenticated": "You must be signed in to save.",
       "generic": "Couldn't save. Please try again.",
@@ -1224,6 +1268,9 @@
     "pickSomeone": "Pick at least one person.",
     "showsNothing": "Nothing would show: this moment has no name or description.",
     "showsNothingPhoto": "Nothing would show: this moment has no name or description, and its photo stays private.",
+    "unheardOne": "{name} won't hear your voice. Without a name or words, there would be nothing to see.",
+    "unheard": "Nobody will hear your voice. Without a name or words, there would be nothing to see.",
+    "voiceSeenBy": "{name} will see the name and date. Not your voice.",
     "error": "Couldn't change who can see it. Nothing changed, try again.",
     "failedTitle": "Couldn't change who can see it",
     "keptNotShared": "Your moment is kept, only for you. You can change who sees it from its page.",
@@ -1234,9 +1281,15 @@
       "two": "Kept for you. {first} and {second} can't see it yet",
       "many": "Kept for you. {count, plural, one {# person} other {# people}} can't see it yet",
       "connections": "Kept for you. Your connections can't see it yet",
-      "public": "Kept for you. It isn't public yet"
+      "public": "Kept for you. It isn't public yet",
+      "added": "{name} can’t see this moment yet"
     },
     "keptUnchecked": "Your moment is kept, but we couldn't check who can see it. Reload the app, then look on its page.",
+    "showTo": {
+      "ask": "Show this moment to {name} too?",
+      "yes": "Show",
+      "no": "No"
+    },
     "photoFailedTitle": "The photo is still private",
     "photoFailedMessage": "Your moment is saved, but its photo couldn't be shared.",
     "tryAgain": "Try again",
@@ -1252,6 +1305,7 @@
       "discard": "Discard",
       "photo": {
         "add": "Add a photo",
+        "addSeveral": "Add one or more photos",
         "alt": "The photo you picked",
         "uploading": "Uploading…",
         "chooseAnother": "Choose another",
@@ -1276,7 +1330,9 @@
       "more": "If you like",
       "peopleDetail": "Just for you, nobody is told",
       "pebbleDetail": "A sentence to complete, and your stone appears",
+      "voiceDetail": "It stays yours, always",
       "photoTitle": "Your photo",
+      "voiceTitle": "Your voice",
       "changesUnchecked": "We couldn't check that your last changes were saved. Look at the moment's page."
     },
     "capture": {
@@ -1323,6 +1379,10 @@
       "searchOrAddLabel": "Search or add a soul",
       "empty": "No souls found",
       "addNew": "Add \"{name}\"",
+      "addLinked": "Add {name} and link",
+      "addLinkedDetail": "To your connection {name}, only you know",
+      "addApart": "Add {name} without linking",
+      "addApartDetail": "It’s someone else",
       "adding": "Adding…",
       "found": "{count, plural, one {# soul} other {# souls}} found",
       "addHint": ", type Enter to add \"{name}\"",
@@ -1338,6 +1398,40 @@
       "emptyOwned": "You haven't bought any glyphs yet.",
       "emptyCommunity": "No community glyphs available to buy right now."
     },
+    "batch": {
+      "aria": "Keep several photos",
+      "count": "{count} moments",
+      "leftOut": "20 photos at a time: {left, plural, one {one was} other {# were}} left out.",
+      "now": "now",
+      "secretForNow": "Secret by default at this step",
+      "keepAll": "Keep all {count} for me",
+      "progress": "{kept} of {count} kept",
+      "leaveTitle": "Some photos are still on their way",
+      "leaveDetail": "Those already kept stay kept. The others may not make it.",
+      "stay": "Stay",
+      "leave": "Leave",
+      "finishLater": "Finish later",
+      "nameThem": "Name your photos:",
+      "position": "{at} of {count}",
+      "photoAlt": "The photo to name",
+      "wordsPlaceholder": "Optional",
+      "alreadyKept": "Already kept, only for you",
+      "skip": "Skip",
+      "next": "Next",
+      "keptTitle": "{count, plural, =0 {No moment kept} one {# moment kept} other {# moments kept}}",
+      "keptDetail": "Only for you. Open a moment to show it.",
+      "open": "Open {name}",
+      "notSent": "Not sent",
+      "failed": "{count, plural, one {One photo didn’t go through.} other {# photos didn’t go through.}} {kept, plural, one {The other one is safe.} other {The other # are safe.}}",
+      "allFailed": "Your photos didn’t go through.",
+      "unsaved": "{count, plural, one {What you wrote on one moment isn’t saved.} other {What you wrote on # moments isn’t saved.}}",
+      "retrying": "Trying again.",
+      "retryDone": "Everything is saved.",
+      "retryFailed": "Some of it still didn’t go through.",
+      "unnamed": "{count, plural, one {One still has no name. You’ll find it at its date, on your path.} other {# still have no name. You’ll find them at their dates, on your path.}}",
+      "nameOthers": "{count, plural, one {Name the other one} other {Name the other #}}",
+      "nameAll": "{count, plural, one {Name it} other {Name all #}}"
+    },
     "sentence": {
       "stem": {
         "duration": "This moment marked",
@@ -1349,7 +1443,10 @@
         "emotion": "I felt…",
         "domain": "It's about…"
       },
-      "hint": "up to three",
+      "hint": {
+        "emotion": "one, or two if you like",
+        "domain": "up to three"
+      },
       "all": {
         "emotion": "All",
         "domain": "All"

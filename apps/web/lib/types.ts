@@ -116,6 +116,8 @@ export type Soul = {
   id: string
   name: string
   glyph_id: string
+  /** The owner's connection this person is (#1871), private to them. Written by `link_soul` only. */
+  connection_id: string | null
   created_at: string
   updated_at: string
 }

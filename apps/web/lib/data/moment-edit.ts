@@ -108,7 +108,7 @@ export function enrichDraftFrom(pebble: MomentPebble): SentenceDraft {
   return {
     intensity: pebble.intensity,
     positiveness: pebble.positiveness,
-    emotionId: pebble.emotion_id,
+    emotionIds: [pebble.emotion_id, ...(pebble.secondary_emotion_id ? [pebble.secondary_emotion_id] : [])],
     domainIds: [...pebble.domain_ids],
     pendingSoulIds: [],
     collectionIds: [...pebble.collection_ids],
@@ -129,11 +129,16 @@ function sameSet(a: readonly string[], b: readonly string[]): boolean {
   return b.every((id) => set.has(id))
 }
 
+/** The first emotion is the main one: swapping the two is a change. */
+function sameOrder(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((id, i) => id === b[i])
+}
+
 export function isEnrichDraftDirty(original: SentenceDraft, draft: SentenceDraft): boolean {
   return (
     original.intensity !== draft.intensity ||
     original.positiveness !== draft.positiveness ||
-    original.emotionId !== draft.emotionId ||
+    !sameOrder(original.emotionIds, draft.emotionIds) ||
     !sameSet(original.domainIds, draft.domainIds) ||
     !sameSet(original.collectionIds, draft.collectionIds)
   )
