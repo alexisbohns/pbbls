@@ -455,7 +455,7 @@ float4 groundShadow(float2 p,float thick,float3 through,float glow){float3 L=key
  float a=sat(far*.15+near*.20+con*.44)*mix(1.,1.7,U_.uNight);
  float3 tint=mix(float3(.060,.040,.022),float3(0),U_.uNight);
  float pool=smoothstep(-.02,.40,inside(p-off*1.15))*glow;
- return float4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10));}
+ return float4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10))*.6;}
 float chipD(float2 p){float m=9.;for(int i=29+U_.uFrom;i<32;i++){float4 C=U_.uData[i];m=min(m,length(p-C.xy)-C.z+(noise(p*11.+C.w)-.5)*.040+(noise(p*34.+C.w)-.5)*.013);}return m;}
 float edgeOf(float2 p,float d){d-=.011*noise(p*7.+U_.uSeed)+.006*noise(p*23.+U_.uSeed)+.030*smoothstep(.70,.90,noise(p*3.3+U_.uSeed*3.));return min(d,chipD(p));}
 float3 mal(int f,float L,float ch){
@@ -487,10 +487,10 @@ float eyeField(float2 p,thread int& id,thread float& own,thread float& s2){
   if(v<s){s2=s;s=v;id=i;}else s2=min(s2,v);}
  own=s;return s;}
 float cutIn(float2 q){return min(inside(q),chipD(q));}
-float4 ground(float2 p,float d){float3 L=keyDir();float2 off=-L.xy/max(L.z,.45)*.26;
+float4 ground(float2 p,float d){float3 L=keyDir();float2 off=-L.xy/max(L.z,.45)*.13;
  float far=smoothstep(-.24,.20,inside(p-off)),near=smoothstep(-.07,.07,cutIn(p-off*.40)),con=smoothstep(-.016,.018,cutIn(p-off*.07));
  float a=sat(far*.15+near*.20+con*.44)*mix(1.,1.7,U_.uNight);
- return float4(mix(float3(.060,.040,.022),float3(0),U_.uNight)*a,a);}float4 above(float2 p,float d){return float4(0);}float3 light(Surf s){
+ return float4(mix(float3(.060,.040,.022),float3(0),U_.uNight)*a,a)*.6;}float4 above(float2 p,float d){return float4(0);}float3 light(Surf s){
  float3 L=keyDir();
  Pbr q=pbrDefaults();q.f0=.035;q.coat=.02*(1.-smoothstep(.5,.8,s.rough));q.envGain=.14;
  float3 c=pbr(s,q);

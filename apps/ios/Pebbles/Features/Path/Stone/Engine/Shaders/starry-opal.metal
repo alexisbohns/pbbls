@@ -284,7 +284,7 @@ float4 groundShadow(float2 p,float thick,float3 through,float glow){float3 L=key
  float a=sat(far*.15+near*.20+con*.44)*mix(1.,1.7,U_.uNight);
  float3 tint=mix(float3(.060,.040,.022),float3(0),U_.uNight);
  float pool=smoothstep(-.02,.40,inside(p-off*1.15))*glow;
- return float4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10));}
+ return float4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10))*.6;}
 float edgeOf(float2 p,float d){
  float a=noise(p*2.7+U_.uSeed*1.9),b=noise(p*8.5+U_.uSeed),f=noise(p*31.+U_.uSeed*2.);
  return d-(smoothstep(.34,.74,a)*.017+smoothstep(.70,.88,b)*.005+f*.0015)*mix(.45,1.,smoothstep(40.,110.,U_.uPx));}
@@ -308,14 +308,14 @@ float3 fireOf(float3 base,float turn,float L){float3 k=toLab(base);float a=gatan
  if(greyness()>.5){a=turn>2.?1.25:-1.9+turn*1.6;C=turn>2.?.12:.055;}
  return fromLab(float3(L,C*cos(a),C*sin(a)));}
 float3 fireHue(float turn,float L){return fireOf(PRI(0),turn,L);}
-float4 ground(float2 p,float d){float3 L=keyDir();float2 off=-L.xy/max(L.z,.5)*.17;
+float4 ground(float2 p,float d){float3 L=keyDir();float2 off=-L.xy/max(L.z,.5)*.085;
  float soft=smoothstep(150.,320.,U_.uPx);
  float cast_=smoothstep(-.08-.06*soft,.07+.05*soft,inside(p-off*.85)),con=smoothstep(-.03-.06*soft,.010+.035*soft,inside(p-off*.16));
  float a=sat(cast_*.22+con*.46)*mix(1.,1.6,U_.uNight);
  float2 q=p-off*.95;float cau=smoothstep(-.02,.09,inside(q))*smoothstep(.26,.06,inside(q))*smoothstep(.35,1.0,dot(q/U_.uHalf,-normalize(L.xy)));
  cau*=1.-.6*U_.uNight;   
  float3 tint=mix(float3(.050,.032,.018),float3(0),U_.uNight),glow=tone(PRI(0),.74,1.7);
- return float4(mix(tint,glow*.7,cau*.70)*a+glow*cau*.07,sat(a+cau*.07));}
+ return float4(mix(tint,glow*.7,cau*.70)*a+glow*cau*.07,sat(a+cau*.07))*.6;}
 float4 above(float2 p,float d){return float4(0);}
 float3 seatLeaf(float3 au,float2 p,float u,float bed,float face,float3 floor_,float sm,float tip){
  float big=1.-sm;

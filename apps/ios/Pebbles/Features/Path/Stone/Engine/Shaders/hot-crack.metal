@@ -440,7 +440,7 @@ float4 groundShadow(float2 p,float thick,float3 through,float glow){float3 L=key
  float a=sat(far*.15+near*.20+con*.44)*mix(1.,1.7,U_.uNight);
  float3 tint=mix(float3(.060,.040,.022),float3(0),U_.uNight);
  float pool=smoothstep(-.02,.40,inside(p-off*1.15))*glow;
- return float4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10));}
+ return float4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10))*.6;}
 float4 fisD(float2 p){int n=int(U_.uData[16].x);float best=9.,at=0.,side=1.,wk=1.;
  for(int i=U_.uFrom;i<15;i++){if(i>=n-1)break;float4 A=U_.uData[17+i/2],B=U_.uData[17+(i+1)/2];float2 a=(i&1)==0?A.xy:A.zw,b=((i+1)&1)==0?B.xy:B.zw;
   float2 v=b-a,w=p-a;float k=clamp(dot(w,v)/dot(v,v),0.,1.);float2 q=w-v*k;float d=length(q);
@@ -492,7 +492,7 @@ float3 metalOf(int e){float3 k=toLab(e==1?PRI(1):PRI(0));float h=gatan(k.z,k.y)*
  return float3(.670,.175,6.090);}                        
 float3 metalAt(float3 m,float dL){return fromLab(float3(m.x+dL,m.y*cos(m.z),m.y*sin(m.z)));}
 bool isJoy(float3 m){return abs(m.z-1.501)<.01;}
-float4 ground(float2 p,float d){return groundShadow(p,.22,float3(0),0.);}float4 above(float2 p,float d){return float4(0);}
+float4 ground(float2 p,float d){return groundShadow(p,.11,float3(0),0.);}float4 above(float2 p,float d){return float4(0);}
 float shade4(float2 p,float h,float3 L){float2 dir=L.xy/max(L.z,.15);float o=0.;for(int i=1+U_.uFrom;i<=3;i++){float t=.135*float(i)/3.-.022;o=max(o,(H(p+dir*t)-(h+t)-.0012)/(t+.006));}return 1.-sat(o*2.4);}
 float3 heat(float t){float3 lab=toLab(PRI(0));float grey=1.-smoothstep(.015,.04,length(lab.yz));
  float3 dull=mix(float3(.085,.006,.002),mix(tone(PRI(0),.34,1.3),float3(.070,.030,.025),grey),.30);

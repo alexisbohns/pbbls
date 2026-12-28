@@ -377,7 +377,7 @@ float4 groundShadow(float2 p,float thick,float3 through,float glow){float3 L=key
  float a=sat(far*.15+near*.20+con*.44)*mix(1.,1.7,U_.uNight);
  float3 tint=mix(float3(.060,.040,.022),float3(0),U_.uNight);
  float pool=smoothstep(-.02,.40,inside(p-off*1.15))*glow;
- return float4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10));}
+ return float4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10))*.6;}
 float edgeOf(float2 p,float d){if(d>.09)return d;float so=U_.uSeed*.37;
  float nick=smoothstep(.66,.84,noise(p*4.6+so))*.034+smoothstep(.70,.82,noise(p*15.+so*2.))*.008;
  return d-nick-noise(p*41.+so)*.0025;}
@@ -394,7 +394,7 @@ float4 grain(float2 x){float2 n=floor(x),f=fract(x),mg=float2(0),mr=float2(0);fl
  for(int j=-1+U_.uFrom;j<=1;j++)for(int i=-1+U_.uFrom;i<=1;i++){float2 g=float2(float(i),float(j)),r=g+h22(n+g)-f;float d=dot(r,r);if(d<md){md=d;mr=r;mg=g;}}
  float b=8.;for(int j=-2+U_.uFrom;j<=2;j++)for(int i=-2+U_.uFrom;i<=2;i++){float2 g=mg+float2(float(i),float(j)),r=g+h22(n+g)-f;if(dot(mr-r,mr-r)>1e-5)b=min(b,dot(.5*(mr+r),normalize(r-mr)));}
  return float4(mr,b,h21(n+mg+17.3));}
-float4 ground(float2 p,float d){if(d>U_.uAA*2.)return float4(0);float3 t=tone(PRI(0),.70,1.6);return groundShadow(p,.25,t,.22);}float4 above(float2 p,float d){return float4(0);}
+float4 ground(float2 p,float d){if(d>U_.uAA*2.)return float4(0);float3 t=tone(PRI(0),.70,1.6);return groundShadow(p,.125,t,.22);}float4 above(float2 p,float d){return float4(0);}
 float softShadow(float2 p,float h,float3 L){float2 dir=L.xy/max(L.z,.15);float o=0.;for(int i=1+U_.uFrom;i<=4;i++){float t=.09*float(i)/4.;o=max(o,(H(p+dir*t)-(h+t)-.0015)/(t+.008));}return 1.-sat(o*1.8);}
 float3 light(Surf s){float3 L=keyDir(),N=s.n,Hh=normalize(L+s.v);float nl=dot(N,L),nv=max(N.z,.03);
  float thin=sat(s.m.x),calm=sat(s.m.z),vug=sat(-s.m.z),f=s.m.y;

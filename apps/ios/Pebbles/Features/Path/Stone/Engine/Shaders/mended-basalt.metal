@@ -471,7 +471,7 @@ float4 groundShadow(float2 p,float thick,float3 through,float glow){float3 L=key
  float a=sat(far*.15+near*.20+con*.44)*mix(1.,1.7,U_.uNight);
  float3 tint=mix(float3(.060,.040,.022),float3(0),U_.uNight);
  float pool=smoothstep(-.02,.40,inside(p-off*1.15))*glow;
- return float4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10));}
+ return float4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10))*.6;}
 float bite(float2 p,float2 a,float2 dir,float w){float2 q=p-a+(float2(noise(p*17.+U_.uSeed),noise(p*17.+U_.uSeed+3.))-.5)*w*.55;float L=w*1.25,k=clamp(dot(q,dir),0.,L);return length(q-dir*k)-w*(1.-k/L*.92);}
 float edgeOf(float2 p,float d){float tiny=1.-smoothstep(46.,66.,U_.uPx);
  d-=(noise(p*7.+U_.uSeed)*.030+noise(p*24.+U_.uSeed)*.012+sq(noise(p*3.+U_.uSeed*2.))*.022)*(1.-tiny*.7);
@@ -523,10 +523,10 @@ float3 sgnTone(float3 g){int f=sgnFam();if(f==0)return g;
  if(f==5)m=float2(.78,4.36);                      
  if(f==6)m=float2(.85,2.34);                      
  float3 k=toLab(g);float C=length(k.yz)*m.x;return max(fromLab(float3(k.x,C*cos(m.y),C*sin(m.y))),0.);}
-float4 ground(float2 p,float d){float2 o=-normalize(keyDir().xy)*.045+float2(0.,-.012);
+float4 ground(float2 p,float d){float2 o=-normalize(keyDir().xy)*.0225+float2(0.,-.006);
  float con=smoothstep(-.045,.030,inside(p-o*.55)),soft=smoothstep(-.19,.13,inside(p-o*2.3));
  float low=mix(.40,1.,smoothstep(.55,-.65,p.y/U_.uHalf.y));
- float a=sat((con*.24+soft*.17)*low)*mix(1.,1.8,U_.uNight);float3 t=mix(float3(.022,.018,.016),float3(0),U_.uNight);return float4(t*a,a);}float4 above(float2 p,float d){return float4(0);}
+ float a=sat((con*.24+soft*.17)*low)*mix(1.,1.8,U_.uNight);float3 t=mix(float3(.022,.018,.016),float3(0),U_.uNight);return float4(t*a,a)*.6;}float4 above(float2 p,float d){return float4(0);}
 float cutShadow(float2 p,float h,float3 L){float2 dir=L.xy/max(L.z,.15);float o=0.;for(int i=1+U_.uFrom;i<=4;i++){float t=.060*float(i)/4.-.007;o=max(o,(H(p+dir*t)-(h+t)-.0010)/(t+.005));}return 1.-sat(o*3.0);}
 float3 light(Surf s){float3 L=keyDir(),N=s.n,V=s.v;float tiny=tinyF(),sm=max(smallness(),tiny);
  Pbr q=pbrDefaults();q.shadow=0.;q.envGain=.32;q.f0=.035;float3 c=pbr(s,q);

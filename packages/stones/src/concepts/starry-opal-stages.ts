@@ -110,13 +110,13 @@ vec4 clayShadow(vec2 p,float height,float soft){vec3 L=keyDir();vec2 off=-L.xy/m
  float con=smoothstep(-.030,.012,inside(p-off*.16));
  float cast_=smoothstep(-.02-soft,.02+soft,inside(p-off*.85));
  float far=smoothstep(-.05-soft*2.2,.05+soft*2.2,inside(p-off*1.55));
- float a=sat(cast_*.20+con*.42+far*.10*step(.1,height))*mix(1.,1.6,uNight);
+ float a=sat(cast_*.20+con*.42+far*.10*step(.05,height))*mix(1.,1.6,uNight);
  vec3 tint=mix(vec3(.050,.032,.018),vec3(0),uNight);
- return vec4(tint*a,a);}
+ return vec4(tint*a,a)*.6;}
 vec4 ground(vec2 p,float d){
  float kD=sat(uStage),kB=sat(uStage-1.);
  if(kB>=1.)return groundOpal(p,d);
- vec4 g=mix(clayShadow(p,.065,.012),clayShadow(p,.20,.050),kD);
+ vec4 g=mix(clayShadow(p,.0325,.012),clayShadow(p,.10,.050),kD);
  return mix(g,groundOpal(p,d),kB);}`
 
 export const starryOpalStages: StoneConcept = {

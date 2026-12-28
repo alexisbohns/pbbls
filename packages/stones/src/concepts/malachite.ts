@@ -578,10 +578,10 @@ const LIGHT = `vec3 light(Surf s){
  return c;}`
 
 const GROUND = `float cutIn(vec2 q){return min(inside(q),chipD(q));}
-vec4 ground(vec2 p,float d){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.45)*.26;
+vec4 ground(vec2 p,float d){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.45)*.13;
  float far=smoothstep(-.24,.20,inside(p-off)),near=smoothstep(-.07,.07,cutIn(p-off*.40)),con=smoothstep(-.016,.018,cutIn(p-off*.07));
  float a=sat(far*.15+near*.20+con*.44)*mix(1.,1.7,uNight);
- return vec4(mix(vec3(.060,.040,.022),vec3(0),uNight)*a,a);}`
+ return vec4(mix(vec3(.060,.040,.022),vec3(0),uNight)*a,a)*.6;}`
 
 export const malachite: StoneConcept = {
   id: "malachite",
