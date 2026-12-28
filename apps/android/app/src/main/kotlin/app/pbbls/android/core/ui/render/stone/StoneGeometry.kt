@@ -6,7 +6,6 @@ import app.pbbls.android.core.model.ValencePolarity
 import app.pbbls.android.core.model.ValenceSizeGroup
 import app.pbbls.android.core.ui.render.Affine
 import app.pbbls.android.core.ui.render.PebbleOutlineGeometry
-import app.pbbls.android.core.ui.render.StoneComposer
 import app.pbbls.android.core.ui.render.wobble.WobblePathFlattener
 import kotlin.math.max
 import kotlin.math.min
@@ -58,6 +57,19 @@ internal object StoneGeometry {
         val halo: Affine,
         val frame: Frame,
     )
+
+    private val GLYPH_ZONES: Map<Pair<ValenceSizeGroup, ValencePolarity>, GlyphZone> =
+        mapOf(
+            (ValenceSizeGroup.SMALL to ValencePolarity.HIGHLIGHT) to GlyphZone(37.5f, 30f, 140f),
+            (ValenceSizeGroup.SMALL to ValencePolarity.NEUTRAL) to GlyphZone(25f, 30f, 140f),
+            (ValenceSizeGroup.SMALL to ValencePolarity.LOWLIGHT) to GlyphZone(30f, 30f, 140f),
+            (ValenceSizeGroup.MEDIUM to ValencePolarity.HIGHLIGHT) to GlyphZone(26f, 84f, 150f),
+            (ValenceSizeGroup.MEDIUM to ValencePolarity.NEUTRAL) to GlyphZone(26f, 55f, 150f),
+            (ValenceSizeGroup.MEDIUM to ValencePolarity.LOWLIGHT) to GlyphZone(39f, 26f, 150f),
+            (ValenceSizeGroup.LARGE to ValencePolarity.HIGHLIGHT) to GlyphZone(50f, 75f, 160f),
+            (ValenceSizeGroup.LARGE to ValencePolarity.NEUTRAL) to GlyphZone(26f, 88f, 160f),
+            (ValenceSizeGroup.LARGE to ValencePolarity.LOWLIGHT) to GlyphZone(26f, 75f, 160f),
+        )
 
     /** The sprite's blurs in canvas units, as the mock declared them. */
     object Blur {
@@ -164,11 +176,11 @@ internal object StoneGeometry {
         polarity: ValencePolarity,
     ): Affine = centred(size, canvasScale(size) * PebbleOutlineGeometry.pebbleScale(size) * CARVE_SCALE)
 
-    /** The glyph's zone in seed units, top-left origin — the composer's table. */
+    /** The glyph's zone in seed units, top-left origin: the slots of the server engine that spec D6 deleted. */
     fun glyphZone(
         size: ValenceSizeGroup,
         polarity: ValencePolarity,
-    ): GlyphZone = StoneComposer.glyphSlot(size, polarity).let { GlyphZone(it.x, it.y, it.size) }
+    ): GlyphZone = GLYPH_ZONES.getValue(size to polarity)
 
     /** The glyph in its zone, in seed units. [viewBoxSide] is the glyph's own square side. */
     fun glyphTransform(

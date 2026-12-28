@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -30,6 +31,10 @@ import app.pbbls.android.core.model.Valence
 import app.pbbls.android.core.model.ValencePolarity
 import app.pbbls.android.core.model.ValenceSizeGroup
 import app.pbbls.android.core.ui.render.Affine
+import app.pbbls.android.core.ui.render.wobble.SVGTurbulence
+import app.pbbls.android.core.ui.render.wobble.WobbleParams
+import app.pbbls.android.core.ui.render.wobble.WobblePathFlattener
+import android.graphics.Path as AndroidPath
 
 /**
  * `MINI` for the contents and the card index (20–30 dp); `PRINT` larger. `TINY` (under ~12 dp, #1207)
@@ -496,7 +501,7 @@ internal fun sealGlyphLines(
             .carveTransform(size, polarity)
             .concat(StoneGeometry.glyphTransform(size, polarity, side))
     return glyph.strokes.mapNotNull { stroke ->
-        StonePainter.glyphLine(stroke.d, side)?.let { line ->
+        glyphLine(stroke.d, side)?.let { line ->
             SealGlyphLine(
                 path = line.asComposePath().transformed(place),
                 weightScale = (stroke.width / ENGINE_STROKE_WIDTH).toFloat(),
@@ -504,6 +509,48 @@ internal fun sealGlyphLines(
         }
     }
 }
+
+/** The petroglyph wobble's one noise field, the static look's seed (as `WobbleRenderer`). */
+private val wobbleNoise by lazy { SVGTurbulence(WobbleParams.SEED) }
+
+/**
+ * A glyph stroke hand-cut as the web's `wobbleGlyphLine`: flattened in its
+ * own box and every point displaced by the canonical noise. The straight
+ * path stands in when the displacement has nothing to work on.
+ */
+internal fun glyphLine(
+    d: String,
+    side: Float,
+): AndroidPath? {
+    val nodes =
+        try {
+            PathParser().parsePathString(d).toNodes()
+        } catch (e: IllegalArgumentException) {
+            return null
+        }
+    val params = WobbleParams.scaled(side.toDouble(), side.toDouble())
+    val polylines = WobblePathFlattener.flatten(nodes, params.flattenStep)
+    if (polylines.isEmpty()) return pathOf(d)
+    val path = AndroidPath()
+    polylines.forEach { polyline ->
+        val points = polyline.points.map { params.displace(it, wobbleNoise) }
+        points.forEachIndexed { i, p ->
+            if (i == 0) path.moveTo(p.x.toFloat(), p.y.toFloat()) else path.lineTo(p.x.toFloat(), p.y.toFloat())
+        }
+        // A single tap is a dot: a zero-length segment the round cap fills.
+        if (points.size == 1) path.lineTo(points[0].x.toFloat(), points[0].y.toFloat())
+        if (polyline.isClosed) path.close()
+    }
+    return path
+}
+
+/** A malformed `d` is a data condition: the stroke is skipped, the seal still prints. */
+private fun pathOf(d: String): AndroidPath? =
+    try {
+        PathParser().parsePathString(d).toPath().asAndroidPath()
+    } catch (e: IllegalArgumentException) {
+        null
+    }
 
 /** 45° hatching across the canvas, [step] units apart (30 for the web's `StoneSprite.hatch`): the engraved seal's shading. */
 private fun hatchPath(

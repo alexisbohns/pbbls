@@ -3,6 +3,7 @@ package app.pbbls.android.core.ui.render
 import app.pbbls.android.core.model.PebbleGlyph
 import app.pbbls.android.core.model.ValencePolarity
 import app.pbbls.android.core.model.ValenceSizeGroup
+import app.pbbls.android.core.ui.render.stone.StoneGeometry
 import kotlin.math.min
 
 /** Top-left and side of the glyph's square slot in the stone canvas. */
@@ -23,26 +24,13 @@ internal data class GlyphSlot(
  * other glyph surface on Android draws a glyph.
  */
 internal object StoneComposer {
-    private val slots: Map<Pair<ValenceSizeGroup, ValencePolarity>, GlyphSlot> =
-        mapOf(
-            (ValenceSizeGroup.SMALL to ValencePolarity.HIGHLIGHT) to GlyphSlot(37.5f, 30f, 140f),
-            (ValenceSizeGroup.SMALL to ValencePolarity.NEUTRAL) to GlyphSlot(25f, 30f, 140f),
-            (ValenceSizeGroup.SMALL to ValencePolarity.LOWLIGHT) to GlyphSlot(30f, 30f, 140f),
-            (ValenceSizeGroup.MEDIUM to ValencePolarity.HIGHLIGHT) to GlyphSlot(26f, 84f, 150f),
-            (ValenceSizeGroup.MEDIUM to ValencePolarity.NEUTRAL) to GlyphSlot(26f, 55f, 150f),
-            (ValenceSizeGroup.MEDIUM to ValencePolarity.LOWLIGHT) to GlyphSlot(39f, 26f, 150f),
-            (ValenceSizeGroup.LARGE to ValencePolarity.HIGHLIGHT) to GlyphSlot(50f, 75f, 160f),
-            (ValenceSizeGroup.LARGE to ValencePolarity.NEUTRAL) to GlyphSlot(26f, 88f, 160f),
-            (ValenceSizeGroup.LARGE to ValencePolarity.LOWLIGHT) to GlyphSlot(26f, 75f, 160f),
-        )
-
     private val anyFill = Regex("fill=\"[^\"]*\"")
     private val svgOpen = Regex("<svg[^>]*>")
 
     fun glyphSlot(
         size: ValenceSizeGroup,
         polarity: ValencePolarity,
-    ): GlyphSlot = slots.getValue(size to polarity)
+    ): GlyphSlot = StoneGeometry.glyphZone(size, polarity).let { GlyphSlot(it.x, it.y, it.size) }
 
     /**
      * The seed as a single `layer:shape`. Every fill becomes `none`, as the

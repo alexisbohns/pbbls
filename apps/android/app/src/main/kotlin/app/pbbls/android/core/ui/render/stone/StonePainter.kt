@@ -27,8 +27,6 @@ import app.pbbls.android.core.model.ValenceSizeGroup
 import app.pbbls.android.core.ui.render.Affine
 import app.pbbls.android.core.ui.render.stone.StoneGeometry.Blur
 import app.pbbls.android.core.ui.render.wobble.SVGTurbulence
-import app.pbbls.android.core.ui.render.wobble.WobbleParams
-import app.pbbls.android.core.ui.render.wobble.WobblePathFlattener
 import app.pbbls.android.core.ui.render.wobble.WobblePoint
 import app.pbbls.android.core.ui.render.wobble.WobbleRenderer
 import kotlin.math.ceil
@@ -144,9 +142,6 @@ internal object StonePainter {
 
     private val grainNoise by lazy { SVGTurbulence(GRAIN_SEED) }
     private val grainTiles = HashMap<Pair<Float, Float>, Bitmap>()
-
-    /** The petroglyph wobble's one noise field, the static look's seed (as `WobbleRenderer`). */
-    private val wobbleNoise by lazy { SVGTurbulence(WobbleParams.SEED) }
 
     /**
      * The stone in a bitmap of its own, grown by the [StoneMargin] its shadows
@@ -462,38 +457,6 @@ internal object StonePainter {
     }
 
     // ── Geometry ────────────────────────────────────────────────
-
-    /**
-     * A glyph stroke hand-cut as the web's `wobbleGlyphLine`: flattened in its
-     * own box and every point displaced by the canonical noise. The straight
-     * path stands in when the displacement has nothing to work on. Shared with
-     * `StoneSeal`, which prints the same cut line flat.
-     */
-    internal fun glyphLine(
-        d: String,
-        side: Float,
-    ): Path? {
-        val nodes =
-            try {
-                PathParser().parsePathString(d).toNodes()
-            } catch (e: IllegalArgumentException) {
-                return null
-            }
-        val params = WobbleParams.scaled(side.toDouble(), side.toDouble())
-        val polylines = WobblePathFlattener.flatten(nodes, params.flattenStep)
-        if (polylines.isEmpty()) return pathOf(d)
-        val path = Path()
-        polylines.forEach { polyline ->
-            val points = polyline.points.map { params.displace(it, wobbleNoise) }
-            points.forEachIndexed { i, p ->
-                if (i == 0) path.moveTo(p.x.toFloat(), p.y.toFloat()) else path.lineTo(p.x.toFloat(), p.y.toFloat())
-            }
-            // A single tap is a dot: a zero-length segment the round cap fills.
-            if (points.size == 1) path.lineTo(points[0].x.toFloat(), points[0].y.toFloat())
-            if (polyline.isClosed) path.close()
-        }
-        return path
-    }
 
     /** The body in device px: the flat outline, or the wobbled one for lava (cut rough, as on web). */
     private fun bodyPath(
