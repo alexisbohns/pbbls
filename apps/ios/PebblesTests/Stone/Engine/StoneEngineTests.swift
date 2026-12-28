@@ -211,15 +211,15 @@ struct StoneEngineTests {
     /// the stone, and over its half-transparent pixels. A red and blue swap moves the
     /// first, an alpha multiplied twice (on the GPU or by a wrong `CGImage`) the second.
     private static let webColours: [String: (opaque: [Double], half: [Double])] = [
-        "starry-opal": ([181.4, 64.4, 142.6], [53.6, 16.1, 42.7]),
-        "onyx": ([96.9, 80.0, 120.6], [65.8, 51.1, 69.2]),
-        "malachite": ([73.8, 91.3, 134.8], [47.1, 49.5, 60.3]),
-        "veined-pebble": ([88.1, 106.1, 91.5], [49.1, 49.6, 39.8]),
-        "nicolo": ([74.9, 90.5, 112.8], [14.2, 17.5, 21.3]),
-        "night-opal": ([78.4, 45.6, 33.4], [48.7, 37.2, 24.8]),
-        "mended-basalt": ([46.4, 69.9, 62.4], [20.9, 42.1, 29.0]),
-        "labradorite": ([63.0, 57.2, 69.2], [25.1, 19.9, 29.0]),
-        "hot-crack": ([66.1, 39.6, 51.7], [4.9, 3.3, 6.2])
+        "starry-opal": ([184.2, 65.5, 144.8], [84.4, 30.6, 67.4]),
+        "onyx": ([96.9, 80.0, 120.6], [70.2, 55.1, 80.6]),
+        "malachite": ([73.8, 91.3, 134.9], [43.1, 51.7, 73.8]),
+        "veined-pebble": ([88.1, 106.1, 91.5], [49.6, 57.8, 49.0]),
+        "nicolo": ([77.3, 93.3, 116.3], [14.8, 19.0, 23.4]),
+        "night-opal": ([78.4, 45.6, 33.4], [56.9, 41.9, 24.9]),
+        "mended-basalt": ([46.4, 69.9, 62.4], [20.4, 42.9, 29.2]),
+        "labradorite": ([63.0, 57.2, 69.2], [24.9, 19.6, 29.3]),
+        "hot-crack": ([69.2, 41.5, 54.1], [8.7, 5.0, 8.5])
     ]
 
     @Test("the colours are the web's", arguments: materials)

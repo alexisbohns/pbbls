@@ -49,13 +49,14 @@ vec3 gemTrace(vec3 o,vec3 n,vec3 sigma,float ior,float edge){vec3 d=refract(vec3
 // Dispersion: three traces at slightly different indices.
 vec3 gemFire(vec3 o,vec3 n,vec3 sigma,float ior,float disp){return vec3(gemTrace(o,n,sigma,ior-disp,0.).r,gemTrace(o,n,sigma,ior,0.).g,gemTrace(o,n,sigma,ior+disp,0.).b);}
 // ── default ground: contact + cast shadow on the paper. rgb premultiplied (linear), a = opacity ──
+// Light and close on purpose: a dark shadow thrown far makes the stone look like a flat plate. Every matter follows it.
 // through, glow: light that crossed a translucent stone and pools on the paper, tinted (0 = opaque stone).
 vec4 groundShadow(vec2 p,float thick,vec3 through,float glow){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.45)*thick;
  float far=smoothstep(-.24,.20,inside(p-off)),near=smoothstep(-.07,.07,inside(p-off*.40)),con=smoothstep(-.016,.018,inside(p-off*.07));
  float a=sat(far*.15+near*.20+con*.44)*mix(1.,1.7,uNight);
  vec3 tint=mix(vec3(.060,.040,.022),vec3(0),uNight);
  float pool=smoothstep(-.02,.40,inside(p-off*1.15))*glow;
- return vec4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10));}
+ return vec4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10))*.6;}
 `
 
 export const LIGHT_TAIL = `

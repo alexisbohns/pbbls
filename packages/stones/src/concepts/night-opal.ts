@@ -399,11 +399,11 @@ const LIGHT = `vec3 light(Surf s){
  c+=potch(.72,.9)*edge_*(.30*smoothstep(-.1,.9,dot(normalize(p+1e-4),normalize(vec2(-.6,.75)))))*uNight;
  return c;}`
 
-const GROUND = `vec4 ground(vec2 p,float d){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.5)*.17;
+const GROUND = `vec4 ground(vec2 p,float d){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.5)*.085;
  vec2 a=p-off*.85,b=p-off*.16;
  float cast_=smoothstep(-.08,.07,edgeOf(a,inside(a))),con=smoothstep(-.03,.010,edgeOf(b,inside(b)));
  float al=sat(cast_*.22+con*.46)*mix(1.,1.6,uNight);
- return vec4(mix(vec3(.050,.032,.018),vec3(0),uNight)*al,al);}`
+ return vec4(mix(vec3(.050,.032,.018),vec3(0),uNight)*al,al)*.6;}`
 
 export const nightOpal: StoneConcept = {
   id: "night-opal",

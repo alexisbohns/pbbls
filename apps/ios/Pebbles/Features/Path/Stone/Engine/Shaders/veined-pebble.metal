@@ -400,7 +400,7 @@ float4 groundShadow(float2 p,float thick,float3 through,float glow){float3 L=key
  float a=sat(far*.15+near*.20+con*.44)*mix(1.,1.7,U_.uNight);
  float3 tint=mix(float3(.060,.040,.022),float3(0),U_.uNight);
  float pool=smoothstep(-.02,.40,inside(p-off*1.15))*glow;
- return float4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10));}
+ return float4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10))*.6;}
 float edgeOf(float2 p,float d){return d;}
 float3 tc(float3 c,float L,float k){float3 a=toLab(c);float C=length(a.yz);return fromLab(float3(L,a.yz*min(k,.135/max(C,.001))));}
 float greyness(float3 c){return 1.-smoothstep(.02,.055,length(toLab(c).yz));}
@@ -412,7 +412,7 @@ float stoneL(float3 c){float3 k=toLab(c);float h=gatan(k.z,k.y);
  if(h<-1.35)return .66;                
  if(h<-.75)return .57;                 
  return .70;}                          
-float4 ground(float2 p,float d){if(d>U_.uAA*2.)return float4(0);return groundShadow(p,.24,float3(0),0.);}float4 above(float2 p,float d){return float4(0);}
+float4 ground(float2 p,float d){if(d>U_.uAA*2.)return float4(0);return groundShadow(p,.12,float3(0),0.);}float4 above(float2 p,float d){return float4(0);}
 float softShadow(float2 p,float h,float3 L){float2 dir=L.xy/max(L.z,.15);float o=0.;for(int i=1+U_.uFrom;i<=7;i++){float t=.085*float(i)/7.;o=max(o,(H(p+dir*t)-(h+t)-.0012)/(t+.006));}return 1.-sat(o*2.0);}
 float3 pbrFlat(Surf s,Pbr q){float3 L=keyDir(),N=s.n,Hh=normalize(L+s.v);float nl=dot(N,L),nv=max(N.z,.03);
  float3 key=float3(1.,.95,.875)*1.18;float3 amb=mix(mix(paper()*.26,float3(.05,.047,.05),U_.uNight),mix(float3(.40,.42,.47),float3(.15,.16,.20),U_.uNight),N.y*.35+.5+.15*N.z);
