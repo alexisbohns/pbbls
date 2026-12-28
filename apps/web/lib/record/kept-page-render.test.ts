@@ -6,10 +6,11 @@ import en from "@/lib/i18n/messages/en.json"
 import fr from "@/lib/i18n/messages/fr.json"
 import { KeptPage } from "@/components/record/kept/KeptPage"
 import { EMPTY_STORE } from "@/lib/data/data-provider"
-import { ONLY_ME, sharingOf, type SharingChoice } from "@/lib/data/moment-sharing"
+import { ONLY_ME, sharingOf, type SharedContent, type SharingChoice } from "@/lib/data/moment-sharing"
 import { DataContext, type DataContextValue } from "@/lib/data/provider-context"
 import type { SharingChoiceControls } from "@/lib/data/useSharingChoice"
 import type { Moment, MomentSharing } from "@/lib/types"
+import type { KeptAtOnce } from "./kept"
 
 // Plain elements stand in for the packages that resolve the root workspace's
 // React (see lib/home/home-render.test.ts).
@@ -22,7 +23,7 @@ vi.mock("lucide-react", () => {
   const Icon = () => createElement("svg", { "aria-hidden": true })
   return {
     Calendar: Icon, ChevronDown: Icon, ChevronRight: Icon, Globe: Icon, Link2: Icon, Loader2: Icon,
-    Lock: Icon, Plus: Icon, User: Icon, UserRound: Icon, Users: Icon, UsersRound: Icon, X: Icon,
+    Lock: Icon, Pause: Icon, Play: Icon, Plus: Icon, User: Icon, UserRound: Icon, Users: Icon, UsersRound: Icon, X: Icon,
   }
 })
 vi.mock("@/components/ui/button", () => ({
@@ -37,12 +38,13 @@ vi.mock("@/components/ui/input", () => ({ Input: (props: Props) => createElement
 vi.mock("@/components/record/DatePickerDialog", () => ({ DatePickerDialog: () => null }))
 vi.mock("@/components/ui/PickerSheet", () => ({ PickerSheet: () => null }))
 vi.mock("@/components/moment/PeopleSheet", () => ({ PeopleSheet: () => null }))
+vi.mock("@/components/record/voice/VoiceSheet", () => ({ VoiceSheet: () => null }))
 vi.mock("@/components/sharing/SharingSheet", () => ({ SharingSheet: () => null }))
 vi.mock("@/lib/i18n", () => ({ useFormatPeekDate: () => () => "WED 23 DECEMBER · 17:52" }))
 
 const picked = vi.hoisted(() => ({ over: {} as Partial<SharingChoice> }))
 vi.mock("@/lib/data/useSharingChoice", () => ({
-  useSharingChoice: (_: Moment, content: { hasPhoto: boolean; hasText: boolean }): SharingChoiceControls => {
+  useSharingChoice: (_: Moment, content: SharedContent): SharingChoiceControls => {
     const choice: SharingChoice = {
       ...content,
       level: "secret",
@@ -80,7 +82,7 @@ const shot = {
   pebble: null,
 } as unknown as Moment
 
-function page(locale: "en" | "fr", over: Partial<Moment> = {}, from: "camera" | null = "camera") {
+function page(locale: "en" | "fr", over: Partial<Moment> = {}, from: KeptAtOnce | null = "camera") {
   const value = {
     provider: null,
     store: { ...EMPTY_STORE, moments: [{ ...shot, ...over }] },
@@ -105,6 +107,38 @@ const inOrder = (markup: string, texts: string[]) => {
   expect(at).not.toContain(-1)
   expect(at).toEqual([...at].sort((a, b) => a - b))
 }
+
+describe("the voice's kept page", () => {
+  const voice = { id: "v1", storage_path: "u/v1/voice.m4a", duration_ms: 42000 }
+  const spoken = { snaps: [], instants: [], voice }
+
+  it.each([
+    ["fr", ["Ta voix", "Terminé", "Écouter", "Nom", "Quand", "Quelques mots", "Qui était là ?", "En faire un galet", "Qui peut le voir", "Montrer à…"]],
+    ["en", ["Your voice", "Done", "Play", "Name", "When", "A few words", "Who was there?", "Make it a pebble", "Who can see it", "Show to…"]],
+  ] as const)("has the voice in the photo's place (%s)", (locale, texts) => {
+    const markup = page(locale, spoken, "voice")
+    inOrder(markup, [...texts])
+    expect(markup).not.toContain("<img")
+    expect(markup).not.toContain(locale === "fr" ? "Ajouter une voix" : "Add a voice")
+  })
+
+  it("is any moment once the voice is removed", () => {
+    expect(page("fr", { ...spoken, name: "Le canal", voice: null }, "voice")).toContain("Ton moment</h1>")
+  })
+
+  it("says that nobody would hear it, and holds the button", () => {
+    picked.over = { level: "connections" }
+    const markup = page("fr", spoken, "voice")
+    expect(markup).toContain("Personne n&#x27;entendra ta voix. Sans nom ni mots")
+    expect(button(markup, "Montrer à mes connexions")).toContain('disabled=""')
+    expect(button(page("fr", { ...spoken, name: "Un rêve" }, "voice"), "Montrer à mes connexions")).not.toContain('disabled=""')
+  })
+
+  it("plays a voice kept with a photo too, under the words", () => {
+    inOrder(page("fr", { voice }), ["Photo du moment", "Quelques mots", "Écouter"])
+    inOrder(page("fr", { voice }, null), ["Photo du moment", "Écouter", "Qui était là ?"])
+  })
+})
 
 describe("the camera's kept page", () => {
   it.each([

@@ -131,6 +131,7 @@ const soul = (id: string, name: string, glyph: string): Soul => ({
   id,
   name,
   glyph_id: `glyph-${glyph}`,
+  connection_id: null,
   created_at: STAMP,
   updated_at: STAMP,
 })

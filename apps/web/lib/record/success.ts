@@ -13,7 +13,7 @@ import type { Moment } from "@/lib/types"
 export function successStone(
   current: Moment | undefined,
   before: Moment,
-  sent: Pick<CompletePebblePayload, "intensity" | "positiveness" | "emotion_id">,
+  sent: Pick<CompletePebblePayload, "intensity" | "positiveness" | "emotion_ids">,
 ): { pebble: StonePebble; reloaded: boolean } {
   if (current && isCompleted(current)) {
     return { pebble: current.pebble, reloaded: true }
@@ -24,8 +24,8 @@ export function successStone(
       id: before.id,
       intensity: sent.intensity,
       positiveness: sent.positiveness,
-      emotion_id: sent.emotion_id,
-      secondary_emotion_id: null,
+      emotion_id: sent.emotion_ids[0],
+      secondary_emotion_id: sent.emotion_ids[1] ?? null,
       glyph: null,
     },
   }

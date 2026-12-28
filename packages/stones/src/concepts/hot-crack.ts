@@ -605,7 +605,7 @@ vec3 light(Surf s){float sm=1.-smoothstep(56.,120.,uPx);vec3 L=keyDir(),N=s.n,V=
  float un=max(-T,0.);c=mix(c,c*vec3(1.7,.66,.30)+vec3(.34,.070,.004)*(.25+.75*max(-N.y*1.6+.45,0.)),sat(un*.80));
  return c;}`
 
-const GROUND = `vec4 ground(vec2 p,float d){return groundShadow(p,.22,vec3(0),0.);}`
+const GROUND = `vec4 ground(vec2 p,float d){return groundShadow(p,.11,vec3(0),0.);}`
 
 export const hotCrack: StoneConcept = {
   id: "hot-crack",

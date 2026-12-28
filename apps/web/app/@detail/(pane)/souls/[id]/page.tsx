@@ -10,6 +10,7 @@ import { useMoments } from "@/lib/data/useMoments"
 import { momentsWithSoul } from "@/lib/data/moment-lists"
 import { useSouls } from "@/lib/data/useSouls"
 import { useUsableGlyphs } from "@/lib/data/useUsableGlyphs"
+import { SoulConnectionRow } from "@/components/souls/SoulConnectionRow"
 import { SoulDetailHeader } from "@/components/souls/SoulDetailHeader"
 import { SoulPebbleList } from "@/components/souls/SoulPebbleList"
 import { SoulNotFound } from "@/components/souls/SoulNotFound"
@@ -81,6 +82,8 @@ export default function SoulDetailPage({
               onUpdateName={handleUpdateName}
               onUpdateGlyph={handleUpdateGlyph}
             />
+            {/* Keyed: what is picked for one person is never linked to another. */}
+            <SoulConnectionRow key={soul.id} soul={soul} />
             {relatedMoments.length === 0 ? (
               <p className="m3-type-body-medium py-10 text-center text-m3-on-surface-variant">{t("noPebbles")}</p>
             ) : (

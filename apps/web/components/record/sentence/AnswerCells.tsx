@@ -12,21 +12,21 @@ type AnswerCellsProps = {
   picked: readonly string[]
   /** Takes the row's id. */
   onToggle: (id: string) => void
-} & (
-  | { emotions: readonly EmotionWithPalette[] }
-  | {
-      domains: readonly DomainRow[]
-      /** Three are picked: the others fade and do nothing. */
-      full: boolean
-    }
-)
+  /** As many are picked as can be: the others fade and do nothing. */
+  full: boolean
+} & ({ emotions: readonly EmotionWithPalette[] } | { domains: readonly DomainRow[] })
 
 const CELL =
-  "flex min-h-12 w-full scroll-mb-24 cursor-pointer items-center gap-1.5 rounded-[0.875rem] px-2 py-1.5 text-left text-[0.8125rem] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring min-[375px]:gap-2 min-[375px]:px-3 min-[375px]:text-[0.9375rem]"
+  "flex min-h-12 w-full scroll-mb-24 cursor-pointer items-center gap-1.5 rounded-[0.875rem] px-2 py-1.5 text-left text-[0.8125rem] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring min-[375px]:gap-2 min-[375px]:px-3 min-[375px]:text-[0.9375rem] aria-disabled:cursor-default aria-disabled:opacity-40"
 
 /** Emotions or domains in two columns; one where the reader's text is large. */
 export function AnswerCells(props: AnswerCellsProps) {
-  const { words, picked, onToggle } = props
+  const { words, picked, onToggle, full } = props
+  const press = (id: string) => {
+    const pressed = picked.includes(id)
+    const idle = full && !pressed
+    return { "aria-pressed": pressed, "aria-disabled": idle || undefined, onClick: idle ? undefined : () => onToggle(id) }
+  }
   return (
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,max(8rem,calc(50%-0.5rem))),1fr))] gap-2">
       {"emotions" in props
@@ -34,8 +34,7 @@ export function AnswerCells(props: AnswerCellsProps) {
             <li key={row.id}>
               <button
                 type="button"
-                aria-pressed={picked.includes(row.id)}
-                onClick={() => onToggle(row.id)}
+                {...press(row.id)}
                 style={emotionInk(row)}
                 className={cn(CELL, picked.includes(row.id) ? EMOTION_CELL_PRESSED : EMOTION_CELL)}
               >
@@ -48,19 +47,12 @@ export function AnswerCells(props: AnswerCellsProps) {
           ))
         : props.domains.map((row) => {
             const pressed = picked.includes(row.id)
-            const idle = props.full && !pressed
             return (
               <li key={row.id}>
                 <button
                   type="button"
-                  aria-pressed={pressed}
-                  aria-disabled={idle || undefined}
-                  onClick={idle ? undefined : () => onToggle(row.id)}
-                  className={cn(
-                    CELL,
-                    pressed ? "bg-primary text-primary-foreground" : "bg-card text-foreground",
-                    "aria-disabled:cursor-default aria-disabled:opacity-40",
-                  )}
+                  {...press(row.id)}
+                  className={cn(CELL, pressed ? "bg-primary text-primary-foreground" : "bg-card text-foreground")}
                 >
                   {row.glyph && (
                     <DomainGlyph

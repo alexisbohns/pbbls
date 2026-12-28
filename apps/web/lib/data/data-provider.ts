@@ -25,6 +25,7 @@ import type {
   MomentSharing,
 } from "@/lib/types"
 import type { CompletePebblePayload, SaveMomentPayload } from "@/lib/data/moment-payloads"
+import type { VoiceHolder } from "@/lib/voice/lost-save"
 
 // ---------------------------------------------------------------------------
 // Store snapshot — the in-memory representation of all persisted data.
@@ -64,10 +65,10 @@ export const EMPTY_STORE: Store = {
 
 // glyph_id is optional on create — providers default it to the system glyph
 // (matches the DB column default in `20260426000000_add_glyph_to_souls.sql`).
-export type CreateSoulInput = Omit<Soul, "id" | "glyph_id" | "created_at" | "updated_at"> & {
+export type CreateSoulInput = Omit<Soul, "id" | "glyph_id" | "connection_id" | "created_at" | "updated_at"> & {
   glyph_id?: string
 }
-export type UpdateSoulInput = Partial<Omit<Soul, "id" | "created_at" | "updated_at">>
+export type UpdateSoulInput = Partial<Omit<Soul, "id" | "connection_id" | "created_at" | "updated_at">>
 
 export type CreateCollectionInput = Omit<Collection, "id" | "created_at" | "updated_at">
 export type UpdateCollectionInput = Partial<Omit<Collection, "id" | "created_at" | "updated_at">>
@@ -127,6 +128,8 @@ export type AcceptConnectionInviteResult = {
   connectedAt: string
   peer: ConnectionPeer
 }
+
+export type SaveMomentOptions = { reload?: boolean }
 
 // ---------------------------------------------------------------------------
 // DataProvider interface — implemented by SupabaseProvider.
@@ -196,8 +199,14 @@ export interface DataProvider {
   // best-effort: a failed reload is logged and leaves the store stale, and the
   // write still counts (retrying a `save_moment` create would duplicate the
   // moment). A refused save or completion throws a `MomentWriteError`.
-  /** Creates (no id) or edits a moment; returns the moment id. */
-  saveMoment(payload: SaveMomentPayload): Promise<string>
+  /**
+   * Creates (no id) or edits a moment; returns the moment id. `reload: false`
+   * leaves the store as it is, for a caller that saves several and then calls
+   * `reload` once.
+   */
+  saveMoment(payload: SaveMomentPayload, options?: SaveMomentOptions): Promise<string>
+  /** Reads the store again. A failure is logged and leaves it stale. */
+  reload(): Promise<void>
   /** Creates or updates the caller's pebble on a moment; returns the pebble id. */
   completePebble(payload: CompletePebblePayload): Promise<string>
   /**
@@ -216,6 +225,8 @@ export interface DataProvider {
   setMomentAudience(momentId: string, sharing: MomentSharing): Promise<void>
   /** The moment's sharing read afresh from the server; null when it is gone or unknown. */
   readMomentSharing(momentId: string): Promise<MomentSharing | null>
+  /** The same read, bounded, and the store follows. Throws when it fails, or when the moment is gone. */
+  refreshMomentSharing(momentId: string): Promise<MomentSharing>
   /**
    * `sharing_suggestions`: the caller's connection ids, best guess first. A null
    * `momentId` is a moment not saved yet. Throws when the call fails.
@@ -243,6 +254,23 @@ export interface DataProvider {
   findMomentBySnap(snapId: string): Promise<string | null>
 
   // Voice notes (#1727): owner-only files in the private `pebbles-voice` bucket.
+  /**
+   * Uploads a prepared recording. `voiceId` is reused by a retry, and a file that
+   * is already there counts as uploaded, as for a snap.
+   */
+  uploadVoice(blob: Blob, voiceId: string): Promise<{ id: string; storage_path: string }>
+  /** The moment that holds this voice, or null. Throws when the read fails. */
+  findMomentByVoice(voiceId: string): Promise<string | null>
+  /**
+   * The moment that holds this voice now, read afresh, and whether it holds
+   * nothing else; null when none does. Throws when the read fails.
+   */
+  findVoiceHolder(voiceId: string): Promise<VoiceHolder | null>
+  /**
+   * Removes the recording sent under this id, best-effort: a failure is logged,
+   * never thrown. The bucket keeps a file a voice note uses, so nothing is read first.
+   */
+  removeVoiceFile(voiceId: string): Promise<void>
   /** A short-lived URL for the recording, asked for on Play rather than at load. */
   signVoice(storagePath: string): Promise<string>
   /**
@@ -272,7 +300,7 @@ export interface DataProvider {
   /** Returns the live invite; `rotate` revokes it and mints a fresh one. */
   createConnectionInvite(rotate?: boolean): Promise<ConnectionInvite>
   acceptConnectionInvite(token: string): Promise<AcceptConnectionInviteResult>
-  /** Severs for both sides; `block` additionally blocks the removed peer. */
+  /** Severs for both sides, and unlinks the person it was; `block` additionally blocks the removed peer. */
   removeConnection(id: string, block?: boolean): Promise<void>
   /** Files a report on what someone else shows (#840). */
   report(target: ReportTarget, reason: ReportReason, detail: string): Promise<void>
@@ -282,6 +310,11 @@ export interface DataProvider {
   createSoul(input: CreateSoulInput): Promise<Soul>
   updateSoul(id: string, input: UpdateSoulInput): Promise<Soul>
   deleteSoul(id: string): Promise<void>
+  /**
+   * `link_soul`: this person is this connection, or none with null. Shares
+   * nothing, withdraws nothing. A refusal throws a `MomentWriteError`.
+   */
+  linkSoul(soulId: string, connectionId: string | null): Promise<void>
 
   listCollections(): Promise<Collection[]>
   getCollection(id: string): Promise<Collection | undefined>

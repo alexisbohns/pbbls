@@ -23,12 +23,12 @@ float warmness(){vec3 k=toLab(PRI(0));return sat(k.z*11.)*sat(1.-abs(k.y)*9.);} 
 
 /** A tight contact shadow and a small coloured caustic inside it: light that crossed the stone. */
 export const GROUND = `
-vec4 ground(vec2 p,float d){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.5)*.17;
+vec4 ground(vec2 p,float d){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.5)*.085;
  float soft=smoothstep(150.,320.,uPx);
  float cast_=smoothstep(-.08-.06*soft,.07+.05*soft,inside(p-off*.85)),con=smoothstep(-.03-.06*soft,.010+.035*soft,inside(p-off*.16));
  float a=sat(cast_*.22+con*.46)*mix(1.,1.6,uNight);
  vec2 q=p-off*.95;float cau=smoothstep(-.02,.09,inside(q))*smoothstep(.26,.06,inside(q))*smoothstep(.35,1.0,dot(q/uHalf,-normalize(L.xy)));
  cau*=1.-.6*uNight;   // on a dark page the colour under the stone reads as a lamp
  vec3 tint=mix(vec3(.050,.032,.018),vec3(0),uNight),glow=tone(PRI(0),.74,1.7);
- return vec4(mix(tint,glow*.7,cau*.70)*a+glow*cau*.07,sat(a+cau*.07));}
+ return vec4(mix(tint,glow*.7,cau*.70)*a+glow*cau*.07,sat(a+cau*.07))*.6;}
 `

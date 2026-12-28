@@ -17,22 +17,24 @@ export function useSentenceLines(draft: SentenceDraft) {
   const words = useSentenceWords()
   const emotions = useEmotionsWithPalette()
   const domains = useDomains()
-  const emotion = emotions.rows.find((row) => row.id === draft.emotionId)
+  const pickedEmotions = draft.emotionIds.flatMap((id) => emotions.rows.find((row) => row.id === id) ?? [])
   const pickedDomains = draft.domainIds.flatMap((id) => domains.rows.find((row) => row.id === id) ?? [])
 
   const answerOf = (question: SentenceQuestion): SentenceAnswer | null => {
     switch (question) {
       case "duration":
-        return { text: t(`duration.${draft.intensity ?? 1}`), className: draft.intensity === null ? PALE : "font-semibold" }
+        return [{ text: t(`duration.${draft.intensity ?? 1}`), className: draft.intensity === null ? PALE : "font-semibold" }]
       case "polarity":
-        return { text: t(`polarity.${draft.positiveness ?? 0}`), className: draft.positiveness === null ? PALE : "font-semibold" }
+        return [{ text: t(`polarity.${draft.positiveness ?? 0}`), className: draft.positiveness === null ? PALE : "font-semibold" }]
       case "emotion":
-        return emotion
-          ? { text: words.emotionForm(emotion), className: cn("font-semibold", EMOTION_WORD), style: emotionInk(emotion) }
+        return pickedEmotions.length > 0
+          ? words
+              .emotionsForm(pickedEmotions)
+              .map(({ text, row }) => (row ? { text, className: cn("font-semibold", EMOTION_WORD), style: emotionInk(row) } : { text }))
           : null
       case "domain":
         return pickedDomains.length > 0
-          ? { text: words.domainsForm(pickedDomains), className: "font-semibold text-primary" }
+          ? [{ text: words.domainsForm(pickedDomains), className: "font-semibold text-primary" }]
           : null
     }
   }
@@ -42,5 +44,5 @@ export function useSentenceLines(draft: SentenceDraft) {
     return t(`stem.${question}`)
   }
 
-  return { words, emotions, domains, emotion, pickedDomains, answerOf, stemOf }
+  return { words, emotions, domains, pickedEmotions, pickedDomains, answerOf, stemOf }
 }

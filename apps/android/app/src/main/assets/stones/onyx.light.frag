@@ -187,13 +187,14 @@ vec3 gemTrace(vec3 o,vec3 n,vec3 sigma,float ior,float edge){vec3 d=refract(vec3
 // Dispersion: three traces at slightly different indices.
 vec3 gemFire(vec3 o,vec3 n,vec3 sigma,float ior,float disp){return vec3(gemTrace(o,n,sigma,ior-disp,0.).r,gemTrace(o,n,sigma,ior,0.).g,gemTrace(o,n,sigma,ior+disp,0.).b);}
 // ── default ground: contact + cast shadow on the paper. rgb premultiplied (linear), a = opacity ──
+// Light and close on purpose: a dark shadow thrown far makes the stone look like a flat plate. Every matter follows it.
 // through, glow: light that crossed a translucent stone and pools on the paper, tinted (0 = opaque stone).
 vec4 groundShadow(vec2 p,float thick,vec3 through,float glow){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.45)*thick;
  float far=smoothstep(-.24,.20,inside(p-off)),near=smoothstep(-.07,.07,inside(p-off*.40)),con=smoothstep(-.016,.018,inside(p-off*.07));
  float a=sat(far*.15+near*.20+con*.44)*mix(1.,1.7,uNight);
  vec3 tint=mix(vec3(.060,.040,.022),vec3(0),uNight);
  float pool=smoothstep(-.02,.40,inside(p-off*1.15))*glow;
- return vec4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10));}
+ return vec4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10))*.6;}
 float edgeOf(vec2 p,float d){if(d>.09)return d;float so=uSeed*.37;
  float nick=smoothstep(.66,.84,noise(p*4.6+so))*.034+smoothstep(.70,.82,noise(p*15.+so*2.))*.008;
  return d-nick-noise(p*41.+so)*.0025;}
@@ -215,7 +216,7 @@ vec4 grain(vec2 x){vec2 n=floor(x),f=fract(x),mg=vec2(0),mr=vec2(0);float md=8.;
  for(int j=-1+uFrom;j<=1;j++)for(int i=-1+uFrom;i<=1;i++){vec2 g=vec2(float(i),float(j)),r=g+h22(n+g)-f;float d=dot(r,r);if(d<md){md=d;mr=r;mg=g;}}
  float b=8.;for(int j=-2+uFrom;j<=2;j++)for(int i=-2+uFrom;i<=2;i++){vec2 g=mg+vec2(float(i),float(j)),r=g+h22(n+g)-f;if(dot(mr-r,mr-r)>1e-5)b=min(b,dot(.5*(mr+r),normalize(r-mr)));}
  return vec4(mr,b,h21(n+mg+17.3));}
-vec4 ground(vec2 p,float d){if(d>uAA*2.)return vec4(0);vec3 t=tone(PRI(0),.70,1.6);return groundShadow(p,.25,t,.22);}vec4 above(vec2 p,float d){return vec4(0);}
+vec4 ground(vec2 p,float d){if(d>uAA*2.)return vec4(0);vec3 t=tone(PRI(0),.70,1.6);return groundShadow(p,.125,t,.22);}vec4 above(vec2 p,float d){return vec4(0);}
 float softShadow(vec2 p,float h,vec3 L){vec2 dir=L.xy/max(L.z,.15);float o=0.;for(int i=1+uFrom;i<=4;i++){float t=.09*float(i)/4.;o=max(o,(H(p+dir*t)-(h+t)-.0015)/(t+.008));}return 1.-sat(o*1.8);}
 vec3 light(Surf s){vec3 L=keyDir(),N=s.n,Hh=normalize(L+s.v);float nl=dot(N,L),nv=max(N.z,.03);
  float thin=sat(s.m.x),calm=sat(s.m.z),vug=sat(-s.m.z),f=s.m.y;

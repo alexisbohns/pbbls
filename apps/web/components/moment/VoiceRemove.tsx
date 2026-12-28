@@ -19,6 +19,8 @@ import { momentErrorKey } from "@/lib/data/moment-write-error"
 type VoiceRemoveProps = {
   /** The voice is all the moment holds: it cannot go before the moment has a name. */
   needsName: boolean
+  /** The name is asked for already: nothing is said here until it is there. */
+  asksName?: boolean
   /** The dialog is opening: the player holds still. */
   onOpen: () => void
   /** Rejects with the server's error. */
@@ -26,7 +28,7 @@ type VoiceRemoveProps = {
 }
 
 /** "Remove voice", its confirmation, and why it could not happen. */
-export function VoiceRemove({ needsName, onOpen, onRemove }: VoiceRemoveProps) {
+export function VoiceRemove({ needsName, asksName, onOpen, onRemove }: VoiceRemoveProps) {
   const t = useTranslations("voice")
   const tCommon = useTranslations("common")
   const [open, setOpen] = useState(false)
@@ -39,6 +41,8 @@ export function VoiceRemove({ needsName, onOpen, onRemove }: VoiceRemoveProps) {
     setSeenNeedsName(needsName)
     setError(null)
   }
+
+  if (needsName && asksName) return null
 
   if (needsName || error === "needsName") {
     return (

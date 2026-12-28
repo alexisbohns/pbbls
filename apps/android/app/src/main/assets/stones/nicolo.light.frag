@@ -187,13 +187,14 @@ vec3 gemTrace(vec3 o,vec3 n,vec3 sigma,float ior,float edge){vec3 d=refract(vec3
 // Dispersion: three traces at slightly different indices.
 vec3 gemFire(vec3 o,vec3 n,vec3 sigma,float ior,float disp){return vec3(gemTrace(o,n,sigma,ior-disp,0.).r,gemTrace(o,n,sigma,ior,0.).g,gemTrace(o,n,sigma,ior+disp,0.).b);}
 // ── default ground: contact + cast shadow on the paper. rgb premultiplied (linear), a = opacity ──
+// Light and close on purpose: a dark shadow thrown far makes the stone look like a flat plate. Every matter follows it.
 // through, glow: light that crossed a translucent stone and pools on the paper, tinted (0 = opaque stone).
 vec4 groundShadow(vec2 p,float thick,vec3 through,float glow){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.45)*thick;
  float far=smoothstep(-.24,.20,inside(p-off)),near=smoothstep(-.07,.07,inside(p-off*.40)),con=smoothstep(-.016,.018,inside(p-off*.07));
  float a=sat(far*.15+near*.20+con*.44)*mix(1.,1.7,uNight);
  vec3 tint=mix(vec3(.060,.040,.022),vec3(0),uNight);
  float pool=smoothstep(-.02,.40,inside(p-off*1.15))*glow;
- return vec4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10));}
+ return vec4(mix(tint,through*.8,sat(pool*.8))*a+through*pool*.16*(1.-a),sat(a+pool*.10))*.6;}
 
  float relief(vec2 p,float dome){float u=sat(dome*1.06);return 1.-pow(1.-u,1.75);}       // 0 rim → 1 worn table
  vec2 dipDir(){float a=1.62+(h11(uSeed+2.3)-.5)*1.3;return vec2(cos(a),sin(a));}
@@ -220,10 +221,10 @@ vec4 groundShadow(vec2 p,float thick,vec3 through,float glow){vec3 L=keyDir();ve
  vec3 floorTone(){int j=i2();vec3 c=PRI(j);float a=isAmber(c),g=isGrey(c);
   if(!duo()) return hue(0,.225+.035*a-.025*g,1.0);
   if(goldUnder()>.5) return hue(j,.795,1.65);
-  return hue(j,.285-.020*g-.02*a,1.30);}vec4 ground(vec2 p,float d){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.45);
+  return hue(j,.285-.020*g-.02*a,1.30);}vec4 ground(vec2 p,float d){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.45)*.5;
  float con=smoothstep(-.022,.012,inside(p-off*.022+vec2(0,.006))),near=smoothstep(-.07,.05,inside(p-off*.06)),far=smoothstep(-.20,.14,inside(p-off*.12));
  float a=sat(con*.52+near*.22+far*.12)*mix(1.,1.5,uNight);
- return vec4(mix(vec3(.055,.038,.022),vec3(0),uNight)*a,a);}vec4 above(vec2 p,float d){return vec4(0);}
+ return vec4(mix(vec3(.055,.038,.022),vec3(0),uNight)*a,a)*.6;}vec4 above(vec2 p,float d){return vec4(0);}
  float shade3(vec2 p,float h,vec3 L){vec2 dir=L.xy/max(L.z,.2);float r=1.;for(int i=1+uFrom;i<=3;i++){float t=.027*float(i)-.012;float k=(H(p+dir*t)-(h+t*.9))/(t+.006);r=min(r,1.-sat(k*1.6));}return r;}
  vec3 light(Surf s){Pbr q=pbrDefaults();q.shadow=0.;s.rough=mix(max(s.rough,.60),s.rough,s.m.x);q.f0=.030;q.sss=.22*(.35+s.m.y);q.sssCol=tone(PRI(0),.80,1.3);q.envGain=.20;q.coat=.013*(1.-s.m.x);
  vec3 L=keyDir();

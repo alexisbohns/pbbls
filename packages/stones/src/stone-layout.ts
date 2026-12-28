@@ -7,7 +7,7 @@
 import { PALETTES, PALETTE_FAMILIES } from "./data/palettes"
 import { shapeField } from "./fields"
 import { placeGlyph, type GlyphPlacement } from "./glyph-layout"
-import { namedSign, type Sign } from "./sign"
+import { namedSign, SIGN_FIELD_REACH, type Sign } from "./sign"
 import type { Intensity, LayoutContext, Polarity, StoneConcept, StoneSpec, Vec4 } from "./types"
 
 const SIZE_INDEX: Record<Intensity, number> = { small: 0, medium: 1, large: 2 }
@@ -41,7 +41,7 @@ export function layoutOf(concept: StoneConcept, spec: StoneSpec, px: number): St
     height: field.height,
     // Never thinner than a list can show.
     glyphHalfWidth: Math.max((concept.stroke || 0.021) * (0.72 + (0.28 * placement.s) / 0.45), 1.25 / px),
-    glyphScale: placement.s * 1.18,
+    glyphScale: placement.s * SIGN_FIELD_REACH,
     glyphBox: [placement.c[0], placement.c[1], placement.ex, placement.ey],
     planes: concept.planes?.(context).slice(0, 48) ?? [],
     data: concept.data?.(context).slice(0, 32) ?? [],

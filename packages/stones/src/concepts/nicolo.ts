@@ -210,10 +210,10 @@ const LIGHT = `
  c=max(c,s.albedo*.62*(1.-cut)*smoothstep(.15,.55,s.dome)*mix(1.,.55,uNight));
  return c;}`
 
-const GROUND = `vec4 ground(vec2 p,float d){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.45);
+const GROUND = `vec4 ground(vec2 p,float d){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.45)*.5;
  float con=smoothstep(-.022,.012,inside(p-off*.022+vec2(0,.006))),near=smoothstep(-.07,.05,inside(p-off*.06)),far=smoothstep(-.20,.14,inside(p-off*.12));
  float a=sat(con*.52+near*.22+far*.12)*mix(1.,1.5,uNight);
- return vec4(mix(vec3(.055,.038,.022),vec3(0),uNight)*a,a);}`
+ return vec4(mix(vec3(.055,.038,.022),vec3(0),uNight)*a,a)*.6;}`
 
 export const nicolo: StoneConcept = {
   id: "nicolo",

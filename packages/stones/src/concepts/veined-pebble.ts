@@ -544,7 +544,7 @@ vec3 light(Surf s){Pbr q=pbrDefaults();
   c*=1.-.55*few*cut;c=mixLab(c,sqrt(max(s.albedo,vec3(.02)))*mix(1.02,.86,uNight),lip*few*.72);}
  return c;}`
 
-const GROUND = `vec4 ground(vec2 p,float d){if(d>uAA*2.)return vec4(0);return groundShadow(p,.24,vec3(0),0.);}`
+const GROUND = `vec4 ground(vec2 p,float d){if(d>uAA*2.)return vec4(0);return groundShadow(p,.12,vec3(0),0.);}`
 
 export const veinedPebble: StoneConcept = {
   id: "veined-pebble",
