@@ -1,7 +1,6 @@
 package app.pbbls.android.core.ui.render.wobble
 
 import androidx.compose.ui.graphics.vector.PathNode
-import app.pbbls.android.core.ui.render.Affine
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -29,14 +28,11 @@ internal data class WobblePolyline(
  * `WobblePathFlattener.swift`. Straight segments are subdivided too — a long
  * straight line needs interior vertices or it cannot bend.
  *
- * Two Android adaptations of the iOS `CGPath` walk:
+ * One Android adaptation of the iOS `CGPath` walk:
  * - Input is Compose's [PathNode] list (`PathParser().parsePathString(d)
  *   .toNodes()`), so relative/shorthand/arc commands are normalized here to
  *   the absolute move/line/quad/cubic/close primitives `CGPath` enumeration
  *   hands iOS.
- * - An optional [Affine] bakes an enclosing-group transform into the geometry
- *   before subdivision (chords are measured post-transform), standing in for
- *   iOS `PebbleSVGModel` pre-transforming its `combinedPath`.
  */
 internal object WobblePathFlattener {
     private const val DUPLICATE_EPSILON = 1e-6
@@ -44,9 +40,8 @@ internal object WobblePathFlattener {
     fun flatten(
         nodes: List<PathNode>,
         step: Double,
-        transform: Affine = Affine.IDENTITY,
     ): List<WobblePolyline> {
-        val walker = NodeWalker(step, transform)
+        val walker = NodeWalker(step)
         for (node in nodes) {
             walker.consume(node)
         }
@@ -54,15 +49,11 @@ internal object WobblePathFlattener {
     }
 
     /**
-     * Streaming node consumer. `cursor`/control-point state lives in the raw
-     * path space (relative and reflected commands compose there); every point
-     * appended to the output is mapped through [transform] first. Affine maps
-     * of Bézier control points transform the curve exactly, so subdividing
-     * post-transform matches iOS flattening a pre-transformed path.
+     * Streaming node consumer. `cursor`/control-point state is what relative
+     * and reflected commands compose against.
      */
     private class NodeWalker(
         private val step: Double,
-        private val transform: Affine,
     ) {
         private val polylines = mutableListOf<WobblePolyline>()
         private var current = mutableListOf<WobblePoint>()
@@ -153,7 +144,7 @@ internal object WobblePathFlattener {
             flush(closed = false)
             cursor = point
             subpathStart = point
-            current = mutableListOf(map(point))
+            current = mutableListOf(point)
             resetReflection()
         }
 
@@ -186,7 +177,7 @@ internal object WobblePathFlattener {
             // start point: rings are stored without repetition because the
             // outline builder wraps neighbors cyclically.
             appendLine(subpathStart)
-            val start = map(subpathStart)
+            val start = subpathStart
             val last = current.lastOrNull()
             if (last != null &&
                 current.size > 1 &&
@@ -203,8 +194,8 @@ internal object WobblePathFlattener {
         // ── Subdivision (identical chord math to iOS) ──────────────
 
         private fun appendLine(end: WobblePoint) {
-            val a = map(cursor)
-            val b = map(end)
+            val a = cursor
+            val b = end
             val distance = hypot(b.x - a.x, b.y - a.y)
             val count = max(1, ceil(distance / step).toInt())
             for (i in 1..count) {
@@ -220,9 +211,9 @@ internal object WobblePathFlattener {
         ) {
             // Control-polygon length over-estimates arc length, which only
             // makes chords denser than `step` — never sparser.
-            val start = map(cursor)
-            val c = map(control)
-            val e = map(end)
+            val start = cursor
+            val c = control
+            val e = end
             val approxLength = hypot(c.x - start.x, c.y - start.y) + hypot(e.x - c.x, e.y - c.y)
             val count = max(1, ceil(approxLength / step).toInt())
             for (i in 1..count) {
@@ -243,10 +234,10 @@ internal object WobblePathFlattener {
             control2: WobblePoint,
             end: WobblePoint,
         ) {
-            val start = map(cursor)
-            val c1 = map(control1)
-            val c2 = map(control2)
-            val e = map(end)
+            val start = cursor
+            val c1 = control1
+            val c2 = control2
+            val e = end
             val approxLength =
                 hypot(c1.x - start.x, c1.y - start.y) +
                     hypot(c2.x - c1.x, c2.y - c1.y) +
@@ -371,16 +362,6 @@ internal object WobblePathFlattener {
             }
             current.add(point)
         }
-
-        private fun map(point: WobblePoint): WobblePoint =
-            if (transform === Affine.IDENTITY) {
-                point
-            } else {
-                WobblePoint(
-                    transform.a * point.x + transform.c * point.y + transform.e,
-                    transform.b * point.x + transform.d * point.y + transform.f,
-                )
-            }
 
         private fun reflectedQuadControl(): WobblePoint {
             val last = lastQuadControl ?: return cursor

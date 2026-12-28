@@ -1,7 +1,6 @@
 package app.pbbls.android.core.ui.render.stone
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorMatrix
 import app.pbbls.android.core.model.BlankPalette
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.ValencePolarity
@@ -9,10 +8,10 @@ import kotlin.math.cbrt
 import kotlin.math.pow
 
 /**
- * The five tones a lit stone reads from its emotion palette: the web's
- * `stone-tones.ts` declares them as CSS variables (`--p --s --l --sh --d`) and
- * lets the browser mix; the painter draws with `android.graphics`, so every
- * tone is a concrete colour computed here per palette.
+ * The five tones a stone's seal, card and figures read from its emotion
+ * palette: the web's `stone-tones.ts` declares them as CSS variables
+ * (`--p --s --l --sh --d`) and lets the browser mix; here every tone is a
+ * concrete colour.
  */
 internal data class StonePalette(
     val primary: Color,
@@ -32,158 +31,24 @@ internal fun EmotionPalette.toStonePalette(): StonePalette =
     )
 
 /**
- * A moment with no emotion yet (the moments split): a blank river pebble in a
- * grey ramp. The greys are [BlankPalette]'s (the shame category's own), the
+ * A moment with no emotion yet (the moments split) prints in a grey ramp. The greys are [BlankPalette]'s (the shame category's own), the
  * one place the app writes them.
  */
 internal val BLANK_STONE_PALETTE: StonePalette = BlankPalette.toStonePalette()
 
 /**
- * One layer's paint, the web's `Paint`: [widthPx] is a stroke width in the
- * layer's own units (absent for a fill), [dx] and [dy] an offset for a lip or
- * a groove's far wall, [glow] a blurred stroke under the vein.
- */
-internal data class StonePaint(
-    val color: Color,
-    val opacity: Float,
-    val widthPx: Float? = null,
-    val dx: Float = 0f,
-    val dy: Float = 0f,
-    val glow: Boolean = false,
-)
-
-/** One stop of the body's radial ramp. */
-internal data class ToneStop(
-    val offset: Float,
-    val color: Color,
-)
-
-/**
- * The lit stone's tone slots over a palette (`stone-tones.ts` transcribed,
- * #1122), plus the palette-dependent Spine colours the brand-scheme spec lists
- * (`spot`, `deep`, `edge`: §The rule set) and the night filters the web applies
- * in `.dark` as `ColorMatrix`es. `SpineColors` stays palette-free; everything
- * that needs an emotion palette lives here.
+ * What reads a stone's tones: the glint's strength, the palette-dependent
+ * Spine colours the brand-scheme spec lists (`spot`, `deep`, `edge`: §The rule
+ * set) and the web's two `color-mix` spaces. `SpineColors` stays
+ * palette-free; everything that needs an emotion palette lives here.
  */
 internal object StoneTones {
-    /** The body's radial ramp, lit from the upper left. */
-    fun bodyRamp(
-        polarity: ValencePolarity,
-        p: StonePalette,
-    ): List<ToneStop> =
-        when (polarity) {
-            ValencePolarity.HIGHLIGHT ->
-                listOf(
-                    ToneStop(0f, mixSrgb(p.secondary, 0.66f, p.light)),
-                    ToneStop(0.4f, p.primary),
-                    ToneStop(1f, mixSrgb(p.shaded, 0.7f, p.dark)),
-                )
-            // Flatter than the mock's: a matte pebble has no hot spot.
-            ValencePolarity.NEUTRAL ->
-                listOf(
-                    ToneStop(0f, mixSrgb(p.secondary, 0.72f, p.light)),
-                    ToneStop(0.5f, p.secondary),
-                    ToneStop(1f, mixSrgb(p.primary, 0.72f, p.secondary)),
-                )
-            ValencePolarity.LOWLIGHT ->
-                listOf(
-                    ToneStop(0f, mixOklab(p.secondary, 0.31f, p.shaded)),
-                    ToneStop(0.5f, mixOklab(p.shaded, 0.53f, p.dark)),
-                    ToneStop(1f, p.dark),
-                )
-        }
-
-    /** The glyph: a lit lip under the ink, as (lip, ink). */
-    fun glyphTones(
-        polarity: ValencePolarity,
-        p: StonePalette,
-    ): Pair<StonePaint, StonePaint> =
-        when (polarity) {
-            ValencePolarity.HIGHLIGHT ->
-                StonePaint(p.light, 0.6f) to StonePaint(mixSrgb(p.shaded, 0.68f, Color.Black), 0.85f)
-            ValencePolarity.NEUTRAL ->
-                StonePaint(p.light, 0.75f) to StonePaint(p.shaded, 0.9f)
-            ValencePolarity.LOWLIGHT ->
-                StonePaint(p.secondary, 0.5f) to StonePaint(Color.Black, 0.66f)
-        }
-
-    /**
-     * The seed's veins, by material: a gem's light seams, a river pebble's
-     * groove (a lit bed and its shadowed far wall), lava's glowing crack.
-     */
-    fun veinTones(
-        polarity: ValencePolarity,
-        p: StonePalette,
-    ): List<StonePaint> =
-        when (polarity) {
-            ValencePolarity.HIGHLIGHT -> listOf(StonePaint(p.light, 0.3f, widthPx = 3f))
-            ValencePolarity.NEUTRAL ->
-                listOf(
-                    StonePaint(p.light, 0.14f, widthPx = 9f),
-                    StonePaint(p.shaded, 0.2f, widthPx = 2.4f, dx = 1.5f, dy = 3.5f),
-                )
-            ValencePolarity.LOWLIGHT ->
-                listOf(
-                    StonePaint(p.primary, 0.5f, widthPx = 12f, glow = true),
-                    StonePaint(mixSrgb(p.primary, 0.5f, p.secondary), 0.9f, widthPx = 4.18f),
-                )
-        }
-
-    /** The seed's fossil: a ghost in the gem, raised in the pebble, sunk in lava. */
-    fun fossilTones(
-        polarity: ValencePolarity,
-        p: StonePalette,
-    ): List<StonePaint> =
-        when (polarity) {
-            ValencePolarity.HIGHLIGHT -> listOf(StonePaint(p.light, 0.18f))
-            ValencePolarity.NEUTRAL ->
-                listOf(
-                    StonePaint(p.light, 0.35f, dx = -1.5f, dy = -2f),
-                    StonePaint(p.primary, 0.3f),
-                )
-            ValencePolarity.LOWLIGHT -> listOf(StonePaint(p.dark, 0.5f))
-        }
-
-    /** The inner shade along the edge (stroke width in px), blurred by `ao`. */
-    fun edgeShade(
-        polarity: ValencePolarity,
-        p: StonePalette,
-    ): StonePaint =
-        when (polarity) {
-            ValencePolarity.HIGHLIGHT -> StonePaint(p.dark, 0.5f, widthPx = 5f)
-            ValencePolarity.NEUTRAL -> StonePaint(p.dark, 0.26f, widthPx = 6f)
-            ValencePolarity.LOWLIGHT -> StonePaint(p.dark, 0.8f, widthPx = 6f)
-        }
-
     /** How strongly a press glints: gem, pebble, lava. A matte pebble barely does. */
     fun glintStrength(polarity: ValencePolarity): Float =
         when (polarity) {
             ValencePolarity.HIGHLIGHT -> 1f
             ValencePolarity.NEUTRAL -> 0.3f
             ValencePolarity.LOWLIGHT -> 0.34f
-        }
-
-    /**
-     * The surface's grain, by material: lava harsh and pitted, the river pebble
-     * a faint tooth that keeps it matte, the gem polished clean.
-     */
-    fun grainStrength(polarity: ValencePolarity): Float =
-        when (polarity) {
-            ValencePolarity.HIGHLIGHT -> 0f
-            ValencePolarity.NEUTRAL -> 0.14f
-            ValencePolarity.LOWLIGHT -> 0.32f
-        }
-
-    /** The palette slot a recipe dot or facet paints with. */
-    fun slotColor(
-        slot: StoneSlot,
-        p: StonePalette,
-    ): Color =
-        when (slot) {
-            StoneSlot.LIGHT -> p.light
-            StoneSlot.SHADED -> p.shaded
-            StoneSlot.DARK -> p.dark
-            StoneSlot.WHITE -> Color.White
         }
 
     /** The spot ink a pebble prints with: `primary` on Paper, `secondary` at Night. */
@@ -210,26 +75,6 @@ internal object StoneTones {
             ValencePolarity.NEUTRAL -> if (night) p.primary else p.secondary
             ValencePolarity.LOWLIGHT -> if (night) p.shaded else p.dark
         }
-
-    /**
-     * The web's Night filter on the stone (`--spine-stone-filter: brightness(.92)
-     * saturate(.96)`; lava `--spine-lava-filter: brightness(1.2) saturate(1.05)`).
-     * CSS applies a filter list left to right, brightness first, so the matrix
-     * is `saturation × brightness` (`timesAssign` right-multiplies: the operand
-     * applies first). The two commute anyway, brightness being a uniform scale,
-     * but the order is the CSS one on purpose. The painter applies it only when
-     * `SpineColors.isNight`.
-     */
-    fun nightMatrix(polarity: ValencePolarity): ColorMatrix {
-        val (brightness, saturation) =
-            when (polarity) {
-                ValencePolarity.LOWLIGHT -> 1.2f to 1.05f
-                ValencePolarity.HIGHLIGHT, ValencePolarity.NEUTRAL -> 0.92f to 0.96f
-            }
-        val matrix = ColorMatrix().apply { setToSaturation(saturation) }
-        matrix *= ColorMatrix().apply { setToScale(brightness, brightness, brightness, 1f) }
-        return matrix
-    }
 
     /**
      * CSS `color-mix(in srgb, a aWeight%, b)`: a per-channel linear

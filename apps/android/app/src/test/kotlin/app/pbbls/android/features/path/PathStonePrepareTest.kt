@@ -148,9 +148,10 @@ class PathStonePrepareTest {
         runTest {
             rows.isUp = false
             viewModel(FakeMomentReadService(path = path))
-            loadEmotions()
-            // The Path's own second try is over too.
+            // The Path's own two tries first: beside another load, how many it makes depends on who is faster.
             settle { rows.requests == 2 && !palettes.isLoading }
+            loadEmotions()
+            assertEquals(3, rows.requests)
             assertTrue(palettes.loadFailed)
             assertEquals(emptyList<Set<StoneMaterial>>(), stones.prepared)
 

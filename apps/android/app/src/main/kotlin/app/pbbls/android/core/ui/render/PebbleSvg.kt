@@ -13,14 +13,13 @@ import com.caverock.androidsvg.SVG
 private const val TAG = "pebble-svg"
 
 /**
- * Renders a server-composed pebble SVG string — the `PebbleRenderView` analog
- * (D10). The literal `currentColor` is string-replaced with [strokeHex]
- * (6-digit `#RRGGBB`) *before* AndroidSVG parses the markup, mirroring the iOS
+ * Renders a piece of SVG artwork — the `PebbleRenderView` analog (D10). The
+ * literal `currentColor` is string-replaced with [strokeHex] (6-digit
+ * `#RRGGBB`) *before* AndroidSVG parses the markup, mirroring the iOS
  * substitution exactly.
  *
- * A malformed SVG logs once and renders nothing — the outline backdrop behind
- * the render still gives the row a silhouette, so failure degrades gracefully
- * instead of crashing the timeline.
+ * A malformed SVG logs once and renders nothing, so failure degrades instead of
+ * crashing the screen.
  */
 @Composable
 fun PebbleSvg(
@@ -36,8 +35,7 @@ fun PebbleSvg(
  * replay the recorded picture scaled uniformly to fit the composable's bounds
  * and centered — the `.aspectRatio(contentMode: .fit)` analog. Callers control
  * sizing entirely through [modifier]. Shared by [PebbleSvg] (stroke-injected
- * glyph markup), [ValenceGlyph] and [PebbleOutlineBackdrop] (fill-injected
- * outline assets).
+ * glyph markup) and [ValenceGlyph].
  */
 @Composable
 internal fun SvgCanvas(

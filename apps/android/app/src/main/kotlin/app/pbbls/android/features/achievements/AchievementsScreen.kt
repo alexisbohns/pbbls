@@ -42,7 +42,7 @@ import app.pbbls.android.features.achievements.sheets.AchievementSheetHost
 import app.pbbls.android.features.achievements.sheets.isShownBy
 import kotlinx.coroutines.launch
 
-/** The page's lookups from the app's reference data: two of the three permanent locals, read where they render. */
+/** The page's lookups from the app's reference data: two of the four permanent locals, read where they render. */
 @Composable
 internal fun rememberAchievementLookups(): AchievementLookups {
     val palettes = LocalEmotionPaletteService.current

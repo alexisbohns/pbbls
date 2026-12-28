@@ -40,8 +40,7 @@ object ValenceAssets {
  * the iOS template-rendered `valence-*` asset analog. The bundled SVG authors
  * every stroke/fill as `currentColor` (ported + normalized from the web
  * `public/pebbles/<intensity>-<polarity>.svg` line art), so
- * [SvgColors.injectStrokeColor] paints the whole shape one color. Mirrors
- * [PebbleOutlineBackdrop].
+ * [SvgColors.injectStrokeColor] paints the whole shape one color.
  */
 @Composable
 fun ValenceGlyph(

@@ -3,11 +3,11 @@ package app.pbbls.android.core.ui.render
 import app.pbbls.android.core.model.ValenceSizeGroup
 
 /**
- * Layout constants for composing [PebbleOutlineBackdrop] underneath
- * [PebbleSvg] — ports iOS `PebbleOutlineGeometry.swift`. The outline viewBox
- * is intentionally ~1.35× the pebble's viewBox so the silhouette frames the
- * artwork with ~12–13% margin per edge; the pebble render is down-scaled
- * explicitly to land at the correct relative size inside the backdrop.
+ * The sizes of the outline silhouettes and of the engine canvas inside them —
+ * ports iOS `PebbleOutlineGeometry.swift`. The outline viewBox is
+ * intentionally ~1.35× the canvas so the silhouette frames the artwork with
+ * ~12–13% margin per edge; artwork on a silhouette is down-scaled explicitly
+ * to land at the correct relative size.
  */
 object PebbleOutlineGeometry {
     internal data class Dimensions(
@@ -38,12 +38,12 @@ object PebbleOutlineGeometry {
             ValenceSizeGroup.LARGE to Dimensions(260f, 310f),
         )
 
-    /** The outline viewBox for a size; the lit stone's `StoneGeometry` reads it as its outline box. */
+    /** The outline viewBox for a size; `StoneGeometry` reads it as its outline box. */
     internal fun outlineDimensions(size: ValenceSizeGroup): Dimensions = outlineSizes.getValue(size)
 
     /**
-     * Linear scale factor applied to the pebble render so it fits inside the
-     * larger backdrop viewBox. Width ratio only — the per-size aspect ratios
+     * Linear scale factor applied to artwork so it fits inside the larger
+     * outline viewBox. Width ratio only — the per-size aspect ratios
      * match, so the axes agree.
      */
     fun pebbleScale(size: ValenceSizeGroup): Float = pebbleSizes.getValue(size).width / outlineSizes.getValue(size).width

@@ -40,28 +40,6 @@ data class EmotionPalette(
      */
     fun strokeHex(isDark: Boolean): String = rgbHex(if (isDark) secondaryHex else primaryHex)
 
-    /**
-     * Single source of truth for the intensity → role mapping (mirrors iOS):
-     * - intensity 3 (large): `light` stroke + opaque `primary` fill.
-     * - intensity 1 / 2: `secondary` stroke + `surface` fill (surface is
-     *   seeded at ~10% alpha, so the silhouette reads as a faint wash).
-     */
-    fun pebbleFrameColors(intensity: Int): PebbleFrameColors =
-        when (intensity) {
-            3 ->
-                PebbleFrameColors(
-                    strokeHex = rgbHex(lightHex),
-                    fillHex = rgbHex(primaryHex),
-                    fillOpacity = alphaComponent(primaryHex),
-                )
-            else ->
-                PebbleFrameColors(
-                    strokeHex = rgbHex(secondaryHex),
-                    fillHex = rgbHex(surfaceHex),
-                    fillOpacity = alphaComponent(surfaceHex),
-                )
-        }
-
     companion object {
         /** Builds a palette from the DB hex columns; null if any fails. */
         fun fromHex(
@@ -116,24 +94,5 @@ data class EmotionPalette(
 
         /** `#RRGGBBAA` → `#RRGGBB`; 6-digit and unrecognized input pass through. */
         internal fun rgbHex(hex: String): String = if (hex.length == 9) hex.take(7) else hex
-
-        /** Alpha byte of `#RRGGBBAA` as 0..1; 1 for 6-digit or unparseable input. */
-        internal fun alphaComponent(hex: String): Float {
-            if (hex.length != 9) return 1f
-            val byte = hex.takeLast(2).toIntOrNull(16) ?: return 1f
-            return byte / 255f
-        }
     }
 }
-
-/**
- * Render-ready colors handed to the pebble render stack — all sanitized for
- * direct SVG injection: [strokeHex] and [fillHex] are 6-digit `#RRGGBB`, and
- * the fill alpha rides separately in [fillOpacity] because it cannot ride
- * along in a 6-digit hex.
- */
-data class PebbleFrameColors(
-    val strokeHex: String,
-    val fillHex: String,
-    val fillOpacity: Float,
-)

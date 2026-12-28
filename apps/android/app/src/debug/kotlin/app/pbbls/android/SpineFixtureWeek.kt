@@ -365,7 +365,7 @@ internal object SpineFixtureWeek {
             pebble =
                 pebble?.let { p ->
                     PathPebble(
-                        // Shaped as a real one: the stone's own veins and flecks are drawn from it.
+                        // Shaped as a real one: the stone's cut is drawn from it.
                         id = "5b1e0c7a-3f42-4d86-9c1b-" + n.toString().padStart(12, '0'),
                         intensity = p.intensity,
                         positiveness = p.positiveness,
