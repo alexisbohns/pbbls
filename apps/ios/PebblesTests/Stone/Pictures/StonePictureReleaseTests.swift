@@ -49,7 +49,8 @@ struct StonePictureReleaseTests {
         }
         #expect(painter.painted.count >= Self.count - 2)
         pictures.emptyMemory()
-        try await Task.sleep(for: .milliseconds(300))
+        // A row empties its drawing a moment after it left.
+        try await Task.sleep(for: StoneHold.grace + .milliseconds(500))
         // Two rows fit the window of 200 points, and one peeks at each end.
         #expect(painter.alive <= 4, "\(painter.alive) pictures alive")
 
@@ -78,9 +79,10 @@ struct StonePictureReleaseTests {
         try await until { screen.pixel(point).isNear(red) }
         scrollView.contentOffset.y = top + Self.row * 6
         try await until { pictures.isIdle }
-        try await Task.sleep(for: .milliseconds(100))
+        try await Task.sleep(for: StoneHold.grace + .milliseconds(500))
         scrollView.contentOffset.y = top
-        // The very first frame after the row is back.
+        // Rendered at once, with nothing else run on the main actor in between: no read
+        // and no draw could have brought it.
         #expect(screen.pixel(point).isNear(red))
     }
 

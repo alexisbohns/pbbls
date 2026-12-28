@@ -13,8 +13,9 @@ struct StonePictureView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
     @State private var hold = StoneHold()
-    /// Off screen the drawing is empty: SwiftUI keeps it for a row scrolled past, and
-    /// with it any picture in it. False where nothing appears, as under `ImageRenderer`.
+    /// Off screen the drawing is the flat shape: SwiftUI keeps it for a row scrolled
+    /// past, and with it any picture in it. False where nothing appears, as under
+    /// `ImageRenderer`.
     @State private var left = false
 
     init(inputs: StoneInputs, size: CGSize, pictures: StonePictures? = nil) {
@@ -53,7 +54,9 @@ struct StonePictureView: View {
         }
         // The former picture of this pebble stays while the next one is drawn, if memory has it.
         let shown = fresh ?? (waiting ? hold.former(of: inputs.pebbleId, in: pictures) : nil)
-        let showing: Showing = shown.map { .picture(ObjectIdentifier($0)) } ?? (failed ? .signed : .outline)
+        // Gone from the screen for a moment: nothing below holds a picture any more.
+        let drawn = left ? nil : shown
+        let showing: Showing = drawn.map { .picture(ObjectIdentifier($0)) } ?? (failed ? .signed : .outline)
         let rect = Self.pictureRect(in: size)
         // What the closures below take with them: SwiftUI keeps them for rows off screen.
         let ready = fresh != nil
@@ -64,11 +67,9 @@ struct StonePictureView: View {
             // The stone is hit over its frame: what overflows it is not.
             .contentShape(Rectangle())
             .overlay {
-                if !left {
-                    content(shown, signed: failed, side: rect.width)
-                        .transaction(value: showing) { $0.animation = nil }
-                        .allowsHitTesting(false)
-                }
+                content(drawn, signed: failed, side: rect.width)
+                    .transaction(value: showing) { $0.animation = nil }
+                    .allowsHitTesting(false)
             }
             .background {
                 // Only a stone that waits tells where it is.
@@ -77,6 +78,7 @@ struct StonePictureView: View {
             .environment(\.layoutDirection, .leftToRight)
             .accessibilityHidden(true)
             .onAppear {
+                hold.appear()
                 left = false
                 hold.ask(job, of: pictures)
                 if ready { hold.showed(job) }
@@ -88,8 +90,7 @@ struct StonePictureView: View {
                 if arrived != nil { hold.showed(job) }
             }
             .onDisappear {
-                hold.leave()
-                left = true
+                hold.leave { left = true }
             }
     }
 
@@ -109,13 +110,19 @@ struct StonePictureView: View {
 }
 
 /// What a view keeps between its bodies. Not observed: writing here draws nothing again.
-private final class StoneHold {
+final class StoneHold {
+    static let grace = Duration.seconds(1)
+
     private var asked: StoneAsk?
     /// The last job whose picture this view showed. A job, not its picture: off screen
     /// no picture is held here, and the memory's cache alone says how long one stays.
     private var drawn: StoneJob?
     /// From the middle of the screen, as last told.
     private var away: CGFloat = 0
+    /// Appearances less disappearances. SwiftUI may tell of the next appearance before
+    /// the disappearance it replaces: the view is then still on screen.
+    private var seen = 0
+    private var emptying: Task<Void, Never>?
 
     var isAsking: Bool { asked != nil }
 
@@ -146,9 +153,26 @@ private final class StoneHold {
     }
 
     @MainActor
-    func leave() {
+    func appear() {
+        seen += 1
+        emptying?.cancel()
+    }
+
+    /// The ask ends now. `empty` waits a moment: SwiftUI may say a view disappeared
+    /// while it is still seen, or that it came back after it shows again. The wait holds
+    /// no picture.
+    @MainActor
+    func leave(then empty: @escaping @MainActor () -> Void) {
+        seen = max(seen - 1, 0)
+        guard seen == 0 else { return }
         asked?.cancel()
         asked = nil
+        emptying?.cancel()
+        emptying = Task {
+            do { try await Task.sleep(for: Self.grace) } catch { return }
+            guard !Task.isCancelled else { return }
+            empty()
+        }
     }
 }
 

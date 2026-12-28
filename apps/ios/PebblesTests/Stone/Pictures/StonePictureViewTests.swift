@@ -218,17 +218,17 @@ final class StoneScreen {
         }.ignoresSafeArea())
     }
 
-    func image() -> UIImage {
+    func image(updated: Bool = true) -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 3
         format.preferredRange = .standard
         return UIGraphicsImageRenderer(size: window.bounds.size, format: format).image { _ in
-            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: updated)
         }
     }
 
-    func pixel(_ point: CGPoint) -> ScreenPixel {
-        image().cgImage.map { ScreenPixel(of: $0, at: point, scale: 3) } ?? ScreenPixel(0, 0, 0)
+    func pixel(_ point: CGPoint, updated: Bool = true) -> ScreenPixel {
+        image(updated: updated).cgImage.map { ScreenPixel(of: $0, at: point, scale: 3) } ?? ScreenPixel(0, 0, 0)
     }
 
     /// The scroll view under the SwiftUI one, once it is there.

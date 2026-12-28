@@ -272,7 +272,8 @@ extension StoneBenchScrollDriver {
                 if offset >= end { break }
                 offset = min(end, offset + scrollView.bounds.height)
             }
-            // Settled: nothing left to draw or to write, each write holding its picture.
+            // Settled: nothing left to draw or to write, each write holding its picture, and
+            // the rows that left have emptied their drawings (`StoneHold.grace`).
             while !next.isIdle { try await Task.sleep(for: .milliseconds(50)) }
             try await Task.sleep(for: .seconds(3))
             found.afterMB = StoneBenchMemory.footprint()
