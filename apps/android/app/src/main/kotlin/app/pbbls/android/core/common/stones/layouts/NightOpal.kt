@@ -32,8 +32,6 @@ private fun insideDistance(
  * `packages/stones/src/concepts/night-opal.ts`.
  */
 internal object NightOpal : MaterialLayout {
-    override val stroke = 0.028
-
     override fun placement(input: LayoutInput): PlacementOptions {
         val centre = input.field.centre
         return PlacementOptions(margin = 0.23, max = 0.48, centre = Pt(centre.x - 0.05, centre.y + 0.07))

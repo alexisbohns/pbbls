@@ -777,41 +777,109 @@ private fun finish(
  */
 fun signFrom(strokes: List<SignStroke>): StoneSign? = read(written(strokes))
 
+/** How far the tool's square entry and its long way out run into a stroke, in sign units. */
+private const val ENTRY = 26.0
+private const val EXIT = 70.0
+
+/** A segment is cut again at this length, so that the width follows the stroke smoothly. */
+private const val STEP = 9.0
+
+/** Sine of half a turn times [t], [t] in 0..1, within 0.002 (Bhaskara): no engine's own sine. */
+private fun halfSine(t: Double) = (16 * t * (1 - t)) / (5 - 4 * t * (1 - t))
+
+private fun sideLength(
+    stroke: DoubleArray,
+    i: Int,
+) = sqrt(length2(stroke[2 * i] - stroke[2 * i - 2], stroke[2 * i + 1] - stroke[2 * i - 1]))
+
+private fun strokeLength(stroke: DoubleArray): Double {
+    var length = 0.0
+    for (i in 1 until stroke.size / 2) length += sideLength(stroke, i)
+    return length
+}
+
+/** How wide the tool cuts along one stroke. */
+private class Tool(
+    stroke: DoubleArray,
+    private val density: Double,
+) {
+    val long = strokeLength(stroke)
+
+    /** A closed stroke has no end: it only swells a little. */
+    val closed =
+        stroke.size > 4 && sqrt(length2(stroke[0] - stroke[stroke.size - 2], stroke[1] - stroke[stroke.size - 1])) < 4
+    private val entry = minOf(ENTRY, long * 0.5)
+    private val exit = minOf(EXIT, long * 0.6)
+
+    fun widthAt(s: Double): Double {
+        // A touch of the pen: a dent as wide as the groove.
+        if (long == 0.0) return 1.0
+        if (closed) {
+            val swell = halfSine(minOf(1.0, s / long))
+            return 1.15 - 0.4 * swell * swell
+        }
+        val near = maxOf(0.0, 1 - s / entry)
+        val far = maxOf(0.0, 1 - (long - s) / exit)
+        return (0.98 - 0.12 * density + (0.85 - 0.5 * density) * near * near) * (1 - 0.66 * far * far)
+    }
+}
+
 /**
- * The drawing as the distance shader reads it: four numbers per segment (from, to, in half drawings, y up) and how far
- * along the drawing each one lies.
+ * The drawing as the distance shader reads it, four numbers a segment in each list. [SignSegments.segments] is from and
+ * to, in half drawings, y up; [SignSegments.pens] is how far along the drawing its two ends lie, then how wide the tool
+ * cuts at each.
+ *
+ * Every sign is cut by one tool: it goes in square and wide, and comes out in a long point. The first width of a stroke
+ * is negative, which tells the shader to cut that end square.
  */
 fun signSegments(sign: StoneSign): SignSegments {
     val strokes = sign.strokes
+    val total = strokes.fold(0.0) { sum, stroke -> sum + strokeLength(stroke) }.let { if (it == 0.0) 1.0 else it }
 
-    fun long(
-        stroke: DoubleArray,
-        i: Int,
-    ) = sqrt(length2(stroke[i] - stroke[i - 2], stroke[i + 1] - stroke[i - 1]))
+    fun parts(
+        long: Double,
+        step: Double,
+    ) = maxOf(1, ceil(long / step).toInt())
 
-    fun lengthOf(stroke: DoubleArray): Double {
-        var length = 0.0
-        for (i in 2 until stroke.size step 2) length += long(stroke, i)
-        return length
-    }
-    val total = strokes.fold(0.0) { sum, stroke -> sum + lengthOf(stroke) }.let { if (it == 0.0) 1.0 else it }
-    val count = strokes.sumOf { it.size / 2 - 1 }
+    fun countAt(step: Double) = strokes.sumOf { stroke -> (1 until stroke.size / 2).sumOf { parts(sideLength(stroke, it), step) } }
+    // A drawing near the shader's limit is cut in longer steps: none of its strokes may be left out.
+    var step = STEP
+    while (countAt(step) > MAX_SEGMENTS && step < SIGN_SIDE * 2) step *= 1.5
+
+    val count = countAt(step)
     val segments = FloatArray(count * 4)
-    val along = FloatArray(count * 2)
+    val pens = FloatArray(count * 4)
     var at = 0
     var drawn = 0.0
     for (stroke in strokes) {
-        for (i in 2 until stroke.size step 2) {
-            segments[at * 4] = ((stroke[i - 2] - sign.mx) / sign.half).toFloat()
-            segments[at * 4 + 1] = (-(stroke[i - 1] - sign.my) / sign.half).toFloat()
-            segments[at * 4 + 2] = ((stroke[i] - sign.mx) / sign.half).toFloat()
-            segments[at * 4 + 3] = (-(stroke[i + 1] - sign.my) / sign.half).toFloat()
-            val next = drawn + long(stroke, i)
-            along[at * 2] = (drawn / total).toFloat()
-            along[at * 2 + 1] = (next / total).toFloat()
-            drawn = next
-            at++
+        val tool = Tool(stroke, sign.density)
+        var s = 0.0
+        for (i in 1 until stroke.size / 2) {
+            val ax = stroke[2 * i - 2]
+            val ay = stroke[2 * i - 1]
+            val side = sideLength(stroke, i)
+            val pieces = parts(side, step)
+
+            fun x(t: Double) = ((ax + (stroke[2 * i] - ax) * t - sign.mx) / sign.half).toFloat()
+
+            fun y(t: Double) = (-(ay + (stroke[2 * i + 1] - ay) * t - sign.my) / sign.half).toFloat()
+            for (k in 0 until pieces) {
+                val from = s + side * k / pieces
+                val to = s + side * (k + 1) / pieces
+                val first = i == 1 && k == 0 && !tool.closed && tool.long > 0
+                floatArrayOf(x(k.toDouble() / pieces), y(k.toDouble() / pieces), x((k + 1.0) / pieces), y((k + 1.0) / pieces))
+                    .copyInto(segments, at)
+                floatArrayOf(
+                    ((drawn + from) / total).toFloat(),
+                    ((drawn + to) / total).toFloat(),
+                    ((if (first) -1 else 1) * tool.widthAt(from)).toFloat(),
+                    tool.widthAt(to).toFloat(),
+                ).copyInto(pens, at)
+                at += 4
+            }
+            s += side
         }
+        drawn += tool.long
     }
-    return SignSegments(segments, along)
+    return SignSegments(segments, pens)
 }

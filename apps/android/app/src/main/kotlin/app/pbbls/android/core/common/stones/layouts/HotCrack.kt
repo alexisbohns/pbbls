@@ -129,8 +129,6 @@ private class CrackSeat(
 internal class HotCrack : MaterialLayout {
     private val plans = Memory<CrackKey, CrackPlan>(MAX_PLANS)
 
-    override val stroke = 0.028
-
     override fun placement(input: LayoutInput): PlacementOptions = planOf(input).options
 
     private fun planOf(input: LayoutInput): CrackPlan {

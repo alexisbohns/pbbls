@@ -62,6 +62,6 @@ class EngineStone(
 class SignSegments(
     /** Four numbers per segment: from, to, in half drawings, y up. */
     val segments: FloatArray,
-    /** Two numbers per segment: how far along the drawing it starts and ends, 0 to 1. */
-    val along: FloatArray,
+    /** Four numbers per segment: how far along the drawing its two ends lie, then how wide the tool cuts at each. */
+    val pens: FloatArray,
 )

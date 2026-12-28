@@ -1,5 +1,7 @@
 package app.pbbls.android.core.common.stones
 
+import kotlin.math.sqrt
+
 /*
  * Where a sign sits on an outline, and the measures of a drawing the layouts share. A port of
  * `packages/stones/src/glyph-layout.ts`; `GlyphPlacement` is [Placement] and `placeGlyph` is [placeSign].
@@ -61,6 +63,13 @@ const val SIGN_FLOOR = 0.32
 /** What the floor may take from the calm between the sign and the rim, at worst. */
 private const val LEAST_MARGIN = 0.08
 
+/** The largest scale of any sign, and the scale of a drawing as wide as it is high. */
+private const val LARGEST = 0.56
+private const val EVEN_SIZE = 0.47
+
+/** The calm every matter keeps between the sign and the rim. */
+private const val CALM = 0.17
+
 /**
  * The largest scale at which every point of the drawing keeps the margin from the rim, searched on a small grid around
  * the optical centre. A sign that would be smaller than the floor goes nearer the rim instead.
@@ -72,10 +81,14 @@ fun placeSign(
     sign: StoneSign,
     options: PlacementOptions,
 ): Placement {
-    var placement = place(field, sign, options.margin, options.max, options)
+    // One size to the eye, whatever the matter: a long, thin drawing may be longer than a square one.
+    val fill = sqrt(sign.width * sign.height) / (2 * sign.half)
+    val max = minOf(options.max, LARGEST, EVEN_SIZE / (0.55 + 0.45 * fill))
+    val margin = maxOf(options.margin, CALM)
+    var placement = place(field, sign, margin, max, options)
     // A layout that asks for less than the floor is only trying: it decides itself.
-    if (options.max < SIGN_FLOOR) return placement
-    var less = options.margin - 0.02
+    if (max < SIGN_FLOOR) return placement
+    var less = margin - 0.02
     while (placement.s < SIGN_FLOOR * 0.99 && less >= LEAST_MARGIN) {
         placement = place(field, sign, less, SIGN_FLOOR, options)
         less -= 0.02

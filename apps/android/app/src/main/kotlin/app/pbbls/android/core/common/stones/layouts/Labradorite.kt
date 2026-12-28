@@ -22,8 +22,6 @@ internal class Labradorite : MaterialLayout {
     private val basalt = Basalt()
     private val seats = Memory<PlanKey, PlacementOptions>(MAX_SEATS)
 
-    override val stroke = 0.029
-
     /** On a large stone the sign gives up a little room and steps back from the break. */
     override fun placement(input: LayoutInput): PlacementOptions {
         val rock = basalt.placement(input)
