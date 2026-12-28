@@ -44,8 +44,9 @@ fun stoneInputs(
  * them, so a grey silhouette holds the place and no picture is asked for. Empty, the pebble has none: a grey stone.
  *
  * [width] is the outline's, and its longest side should be a whole dp (`StoneGeometry.widthFor`): pictures are asked for
- * at whole sizes. A stone whose width is animated gives as [askedWidth] the one its picture is for. The shadow falls past the box: no parent may clip it, or fade it in a layer of its own. [scale] is read
- * when the stone is drawn, never in composition.
+ * at whole sizes. A stone whose width is animated gives as [askedWidth] the one its picture is for. The shadow falls past
+ * the box: no parent may clip it, or fade it in a layer of its own. [scale] is read when the stone is drawn, never in
+ * composition.
  *
  * Silent, the blank stone's own label included: whoever shows it says what it is.
  */
