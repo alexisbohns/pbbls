@@ -77,9 +77,11 @@ float gBlank=0.; // 1 = read the stone as it was before the tool (ceremonies)
 uniform float uBlank; // same, for the bake
 // Past the edge of the drawing's texture the distance goes on: from the edge sample back to the point of the line
 // it measured (down its own slope), then from there to here. No step, so no rectangle shows around a sign up close.
-vec2 glyphAt(vec2 p){if(uGlyph<.5)return vec2(9.,0.);vec2 q=(p-uGbox.xy)/uGs*.5+.5,e=clamp(q,.002,.998);vec2 t=texture(tGlyph,e).rg;t.r*=uGs/1.18;
+vec2 signAt(vec2 p){if(uGlyph<.5)return vec2(9.,0.);vec2 q=(p-uGbox.xy)/uGs*.5+.5,e=clamp(q,.002,.998);vec2 t=texture(tGlyph,e).rg;t.r*=uGs/1.18;
  if(q!=e){const float h=.004;vec2 k=clamp(q,.008,.992);vec2 g=vec2(texture(tGlyph,k+vec2(h,0)).r-texture(tGlyph,k-vec2(h,0)).r,texture(tGlyph,k+vec2(0,h)).r-texture(tGlyph,k-vec2(0,h)).r);
   t.r=length((q-e)*2.*uGs+g/max(length(g),1e-5)*t.r);}if(gBlank+uBlank>.5)t.r=max(t.r,uGw*3.6);return t;} // blank keeps the calm field around the sign, only the groove is gone
+// The sign as a matter reads it. In a dark stone the matters keep away from it: rawCut alone breaks it open.
+vec2 glyphAt(vec2 p){vec2 t=signAt(p);if(uPol<0)t.x=max(t.x,uGw*4.8);return t;}
 // 0 at the sizes of a page, 1 in a close view: gates what only shows up close.
 float closeUp(){return smoothstep(280.,560.,uPx);}
 // Which wall of a cut p stands on: +1 next to the lamp, -1 across (Ld points to the lamp). d = glyphAt(p).x.
@@ -113,6 +115,8 @@ vec3 toLab(vec3 c){float l=.4122214708*c.r+.5363325363*c.g+.0514459929*c.b,m=.21
 vec3 fromLab(vec3 c){float l=c.x+.3963377774*c.y+.2158037573*c.z,m=c.x-.1055613458*c.y-.0638541728*c.z,s=c.x-.0894841775*c.y-1.2914855480*c.z;l=l*l*l;m=m*m*m;s=s*s*s;
  return max(vec3(4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,-.0041960863*l-.7034186147*m+1.7076147010*s),0.);}
 vec3 mixLab(vec3 a,vec3 b,float t){return fromLab(mix(toLab(a),toLab(b),t));}
+// What lies in the cut of a dark stone: a dull mineral of the feeling, never a metal nor a lamp.
+vec3 dulled(vec3 c){vec3 k=toLab(max(c,vec3(0)));k.x-=max(k.x-.30,0.)*.46;k.yz*=.46;return fromLab(k);}
 // The emotion's hue at a chosen OKLab lightness (0..1) and chroma gain. The way to get luminous or deep versions of a dull palette tone.
 vec3 tone(vec3 c,float L,float chroma){vec3 k=toLab(c);k.x=L;k.yz*=chroma;return fromLab(k);}
 // ── light ──
@@ -178,11 +182,12 @@ vec3 fireOf(int e,float turn,float L){vec3 base=PRI(0);if(e==1)base=PRI(1);if(e=
  if(grey>.5){a=1.25+turn*.6;C=.022;L+=.06;}                                  // shame: a silver fire
  else{float warm=sat(k.z*11.)*sat(1.-abs(k.y)*9.);if(warm>.3){L+=.07;C=.17;a+=.06;}}
  return fromLab(vec3(L,C*cos(a),C*sin(a)));}
-vec3 potch(float L,float C){vec3 k=toLab(PRI(0));return fromLab(vec3(L,k.y*C,k.z*C));}
+// the black body and its rind, barely tinted: the colour is in the fire and the sign
+vec3 potch(float L,float C){C*=.45;vec3 k=toLab(PRI(0));return fromLab(vec3(L,k.y*C,k.z*C));}
 // the colour the black body shows when light gets into it: honey, rose, green
 vec3 depthOf(float L){vec3 k=toLab(PRI(0));float c=length(k.yz);vec2 h=k.yz/max(c,1e-4);
  float warm=smoothstep(.3,.8,warmness()),on=sat(c*16.);h=normalize(h+vec2(-h.y,h.x)*.22*warm);
- return fromLab(vec3(L+.10*warm,h*on*L*(.31-.02*warm)));}
+ return fromLab(vec3(L+.10*warm,h*on*L*(.31-.02*warm)*.55));}
 // signed distance into the polished face (+ inside), with the scallops where it was broken back
 float faceAt(vec2 p,float e){
  float tiny=tinyF();
@@ -251,9 +256,9 @@ void bake(vec2 p,float d,float dome,inout Bake b){
  vec3 mx=potch(.355+.24*(band-.5)+.16*(noise(p*5.+uSeed+9.)-.5),mix(.30,.30,grey)-.15*warmness());
  mx=mix(mx,fromLab(vec3(.42,.010,.022)),smoothstep(.66,.84,noise(p*3.4+uSeed+11.))*.45);       // a little ironstone
  float gold=smoothstep(.3,.8,warmness());
- mx=mix(mx,fromLab(vec3(.495+.28*(band-.5)+.20*(noise(p*5.+uSeed+9.)-.5),.014,.106)),gold*.94);
+ mx=mix(mx,fromLab(vec3(.495+.28*(band-.5)+.20*(noise(p*5.+uSeed+9.)-.5),.006,.042)),gold*.94);
  mx*=mix(.72+.56*noise(p*31.+uSeed),1.,tiny*.5);
- mx=mix(mx,mix(potch(.50+.14*(band-.5),.34-.14*warmness()),fromLab(vec3(.60+.14*(band-.5),.016,.108)),gold),tiny*.22);
+ mx=mix(mx,mix(potch(.50+.14*(band-.5),.34-.14*warmness()),fromLab(vec3(.60+.14*(band-.5),.007,.045)),gold),tiny*.22);
  vec4 gv=voro(p*29.+uSeed);mx=mix(mx,potch(.62,.30),step(.93,gv.z)*smoothstep(.55*gv.w+.05,.06,gv.x)*.60*(1.-tiny));
  mx*=1.-pit*.55*(1.-tiny);
  b.albedo=mix(mx,blk,face);

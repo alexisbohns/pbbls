@@ -153,14 +153,14 @@ export function stonesField(outline: string): ArrayBuffer {
   return pairs.buffer
 }
 
-/** Eight floats a segment, as `GlyphSegment` in the shaders: ends, how far along each is, two unused. */
+/** Eight floats a segment, as `GlyphSegment` in the shaders: its ends, how far along each is, how wide the tool cuts there. */
 export function stonesSign(key: string): ArrayBuffer {
   const sign = signs.get(key)
   if (!sign) throw new Error(`stones: no sign ${key} among the last plans`)
-  const { segments, along } = signSegments(sign)
+  const { segments, pens } = signSegments(sign)
   const count = segments.length / 4
   const floats = new Float32Array(count * 8)
-  for (let i = 0; i < count; i++) floats.set([...segments.slice(i * 4, i * 4 + 4), along[i * 2], along[i * 2 + 1]], i * 8)
+  for (let i = 0; i < count; i++) floats.set([...segments.slice(i * 4, i * 4 + 4), ...pens.slice(i * 4, i * 4 + 4)], i * 8)
   return floats.buffer
 }
 

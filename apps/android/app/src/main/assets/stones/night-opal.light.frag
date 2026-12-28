@@ -76,9 +76,11 @@ float gBlank=0.; // 1 = read the stone as it was before the tool (ceremonies)
 uniform float uBlank; // same, for the bake
 // Past the edge of the drawing's texture the distance goes on: from the edge sample back to the point of the line
 // it measured (down its own slope), then from there to here. No step, so no rectangle shows around a sign up close.
-vec2 glyphAt(vec2 p){if(uGlyph<.5)return vec2(9.,0.);vec2 q=(p-uGbox.xy)/uGs*.5+.5,e=clamp(q,.002,.998);vec2 t=texture(tGlyph,e).rg;t.r*=uGs/1.18;
+vec2 signAt(vec2 p){if(uGlyph<.5)return vec2(9.,0.);vec2 q=(p-uGbox.xy)/uGs*.5+.5,e=clamp(q,.002,.998);vec2 t=texture(tGlyph,e).rg;t.r*=uGs/1.18;
  if(q!=e){const float h=.004;vec2 k=clamp(q,.008,.992);vec2 g=vec2(texture(tGlyph,k+vec2(h,0)).r-texture(tGlyph,k-vec2(h,0)).r,texture(tGlyph,k+vec2(0,h)).r-texture(tGlyph,k-vec2(0,h)).r);
   t.r=length((q-e)*2.*uGs+g/max(length(g),1e-5)*t.r);}if(gBlank+uBlank>.5)t.r=max(t.r,uGw*3.6);return t;} // blank keeps the calm field around the sign, only the groove is gone
+// The sign as a matter reads it. In a dark stone the matters keep away from it: rawCut alone breaks it open.
+vec2 glyphAt(vec2 p){vec2 t=signAt(p);if(uPol<0)t.x=max(t.x,uGw*4.8);return t;}
 // 0 at the sizes of a page, 1 in a close view: gates what only shows up close.
 float closeUp(){return smoothstep(280.,560.,uPx);}
 // Which wall of a cut p stands on: +1 next to the lamp, -1 across (Ld points to the lamp). d = glyphAt(p).x.
@@ -112,6 +114,8 @@ vec3 toLab(vec3 c){float l=.4122214708*c.r+.5363325363*c.g+.0514459929*c.b,m=.21
 vec3 fromLab(vec3 c){float l=c.x+.3963377774*c.y+.2158037573*c.z,m=c.x-.1055613458*c.y-.0638541728*c.z,s=c.x-.0894841775*c.y-1.2914855480*c.z;l=l*l*l;m=m*m*m;s=s*s*s;
  return max(vec3(4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,-.0041960863*l-.7034186147*m+1.7076147010*s),0.);}
 vec3 mixLab(vec3 a,vec3 b,float t){return fromLab(mix(toLab(a),toLab(b),t));}
+// What lies in the cut of a dark stone: a dull mineral of the feeling, never a metal nor a lamp.
+vec3 dulled(vec3 c){vec3 k=toLab(max(c,vec3(0)));k.x-=max(k.x-.30,0.)*.46;k.yz*=.46;return fromLab(k);}
 // The emotion's hue at a chosen OKLab lightness (0..1) and chroma gain. The way to get luminous or deep versions of a dull palette tone.
 vec3 tone(vec3 c,float L,float chroma){vec3 k=toLab(c);k.x=L;k.yz*=chroma;return fromLab(k);}
 // ── light ──
@@ -150,6 +154,30 @@ vec4 texG(vec2 u){if(gBlank>.5)return texture(tGeo0,u);return texture(tGeo,u);}
 #define texM(u) texture(tMat,u)
 #define texG(u) texture(tGeo,u)
 #endif
+// The cut of a dark stone. Nothing is laid in it: the rock itself, freshly broken, dull, in its own grey.
+vec3 rawCut(vec3 c,Surf s){
+ vec2 p=s.p;if(uGlyph<.5)return c;float d=signAt(p).x;if(d>uGw*3.)return c;
+ float big=smoothstep(64.,130.,uPx);
+ float w=uGw*mix(1.62,1.40,big)*mix(.86,.80,big)*(1.+(noise(p*8.+uSeed)-.5)*.30*big);
+ vec4 v=voro(p*27.+uSeed*3.);                                            // the planes the rock broke along
+ float bite=((noise(p*50.+uSeed)-.5)*.16-step(.58,v.w)*smoothstep(.55,.15,v.x)*.14)*big;
+ float u=d/w+bite,aa=uAA/w;if(u>1.7)return c;
+ vec2 Ld=normalize(keyDir().xy);float e=max(uAA*1.5,w*.22);
+ vec2 g=vec2(signAt(p+vec2(e,0.)).x-signAt(p-vec2(e,0.)).x,signAt(p+vec2(0.,e)).x-signAt(p-vec2(0.,e)).x);
+ float face=dot(g/max(length(g),1e-5),Ld);                               // +1 the wall by the lamp, -1 the far one
+ float gr=(noise(p*mix(40.,88.,big)+uSeed)-.5)*mix(1.3,1.,big),pl=(v.z-.5)*big;
+ vec3 k=toLab(PRI(0));vec2 own=k.yz*min(1.,.030/max(length(k.yz),1e-4));   // the rock's own tint, a step paler: its dust
+ float in_=smoothstep(1.+aa,1.-aa,u);
+ // what the wall by the lamp hides: a hard shadow, on that side only
+ float hid=smoothstep(.80-aa,.80+aa,signAt(p+Ld*w*mix(.68,.62,big)).x/w+bite);
+ float L_=mix(mix(.27,.33,big)+.20*(1.-big)*smoothstep(.42,.06,abs(face)),mix(.82,.70,big),smoothstep(mix(-.14,.10,big),mix(-.42,-.62,big),face*mix(u,smoothstep(0.,.55,u),big)));
+ L_+=gr*.13+pl*.12;L_-=.16*smoothstep(.62,.80,noise(p*15.+uSeed*2.))*big;  // unevenly struck
+ L_=mix(L_,mix(.08,.125,big)+gr*.04,hid);
+ vec3 cut=fromLab(vec3(L_,own))*mix(1.,.86,uNight);
+ // the far edge has crumbled a little and takes the lamp
+ float lip=smoothstep(1.-aa,1.+aa,u)*(1.-smoothstep(1.10,1.42,u))*smoothstep(.25,.85,-face)*mix(.8,smoothstep(.35,.62,noise(p*31.+uSeed)),big);
+ c+=fromLab(vec3(.46,own))*lip*mix(.30,.70,big);
+ return mix(c,cut,in_);}
 float H(vec2 p){return texR(p*uBake.xy+uBake.zw).r;}
 Surf surf(vec2 p){Surf s;s.p=p;vec4 sh=shapeAt(p);s.d=sh.r;s.dome=sqrt(max(sh.g,0.));vec4 a=texR(p*uBake.xy+uBake.zw),b=texM(p*uBake.xy+uBake.zw),c=texG(p*uBake.xy+uBake.zw);
  s.h=a.r;s.m=a.gba;s.albedo=b.rgb;s.rough=b.a;s.n=vec3(c.rg,sqrt(max(0.,1.-dot(c.rg,c.rg))));s.ao=c.b;s.cav=c.a;s.v=vec3(0,0,1);s.g=glyphAt(p);return s;}
@@ -232,11 +260,12 @@ vec3 fireOf(int e,float turn,float L){vec3 base=PRI(0);if(e==1)base=PRI(1);if(e=
  if(grey>.5){a=1.25+turn*.6;C=.022;L+=.06;}                                  // shame: a silver fire
  else{float warm=sat(k.z*11.)*sat(1.-abs(k.y)*9.);if(warm>.3){L+=.07;C=.17;a+=.06;}}
  return fromLab(vec3(L,C*cos(a),C*sin(a)));}
-vec3 potch(float L,float C){vec3 k=toLab(PRI(0));return fromLab(vec3(L,k.y*C,k.z*C));}
+// the black body and its rind, barely tinted: the colour is in the fire and the sign
+vec3 potch(float L,float C){C*=.45;vec3 k=toLab(PRI(0));return fromLab(vec3(L,k.y*C,k.z*C));}
 // the colour the black body shows when light gets into it: honey, rose, green
 vec3 depthOf(float L){vec3 k=toLab(PRI(0));float c=length(k.yz);vec2 h=k.yz/max(c,1e-4);
  float warm=smoothstep(.3,.8,warmness()),on=sat(c*16.);h=normalize(h+vec2(-h.y,h.x)*.22*warm);
- return fromLab(vec3(L+.10*warm,h*on*L*(.31-.02*warm)));}
+ return fromLab(vec3(L+.10*warm,h*on*L*(.31-.02*warm)*.55));}
 // signed distance into the polished face (+ inside), with the scallops where it was broken back
 float faceAt(vec2 p,float e){
  float tiny=tinyF();
@@ -389,6 +418,7 @@ void leafCut4(inout vec3 c,Surf s,vec3 body){
  if(uPx<70.){vec3 k=toLab(au);vec2 q=leafSmall(M);k.x-=q.x;k.yz*=q.y;au=fromLab(k);}
  float sh=smoothstep(.28,.72,glyphAt(p+Ld*w*.42).x/w);
  au*=1.-mix(.80,.50,sm)*sh*sat(face*1.5+.55);
+ au=dulled(au)*1.38;
  float bed=mix(.43-.09*tip+(noise(p*46.+uSeed)-.5)*.16,.54,sm);
  float worn=smoothstep(.80,.88,noise(p*19.+uSeed*5.))*(1.-sm);
  au=mix(au,shade*3.,worn*.7);
@@ -494,7 +524,7 @@ vec3 light(Surf s){
  c+=mix(vec3(.55,.66,.86),potch(.70,1.),.45)*Fr*smoothstep(-.4,.9,Rl.y)*.20;
  float edge_=smoothstep(max(.022,uAA*1.6),.004,edgeOf(p,s.d));
  c+=potch(.72,.9)*edge_*(.30*smoothstep(-.1,.9,dot(normalize(p+1e-4),normalize(vec2(-.6,.75)))))*uNight;
- return c;}
+ return rawCut(c,s);}
 void main(){vec2 p=vP;float d=edgeOf(p,inside(p));float cov=smoothstep(-uAA,uAA,d);vec4 g=ground(p,d);vec3 c=enc(tonemap(g.a>0.?g.rgb/max(g.a,1e-4):vec3(0)))*g.a;vec4 under=vec4(c,g.a);
  vec4 col=under;if(cov>0.){Surf s=surf(p);vec3 L=light(s);vec3 e=enc(tonemap(L));col=vec4(e*cov+under.rgb*(1.-cov),cov+under.a*(1.-cov));}
  vec4 a=above(p,d);col=vec4(col.rgb*(1.-a.a)+a.rgb,col.a*(1.-a.a)+a.a);

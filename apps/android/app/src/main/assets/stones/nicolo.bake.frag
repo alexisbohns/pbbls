@@ -77,9 +77,11 @@ float gBlank=0.; // 1 = read the stone as it was before the tool (ceremonies)
 uniform float uBlank; // same, for the bake
 // Past the edge of the drawing's texture the distance goes on: from the edge sample back to the point of the line
 // it measured (down its own slope), then from there to here. No step, so no rectangle shows around a sign up close.
-vec2 glyphAt(vec2 p){if(uGlyph<.5)return vec2(9.,0.);vec2 q=(p-uGbox.xy)/uGs*.5+.5,e=clamp(q,.002,.998);vec2 t=texture(tGlyph,e).rg;t.r*=uGs/1.18;
+vec2 signAt(vec2 p){if(uGlyph<.5)return vec2(9.,0.);vec2 q=(p-uGbox.xy)/uGs*.5+.5,e=clamp(q,.002,.998);vec2 t=texture(tGlyph,e).rg;t.r*=uGs/1.18;
  if(q!=e){const float h=.004;vec2 k=clamp(q,.008,.992);vec2 g=vec2(texture(tGlyph,k+vec2(h,0)).r-texture(tGlyph,k-vec2(h,0)).r,texture(tGlyph,k+vec2(0,h)).r-texture(tGlyph,k-vec2(0,h)).r);
   t.r=length((q-e)*2.*uGs+g/max(length(g),1e-5)*t.r);}if(gBlank+uBlank>.5)t.r=max(t.r,uGw*3.6);return t;} // blank keeps the calm field around the sign, only the groove is gone
+// The sign as a matter reads it. In a dark stone the matters keep away from it: rawCut alone breaks it open.
+vec2 glyphAt(vec2 p){vec2 t=signAt(p);if(uPol<0)t.x=max(t.x,uGw*4.8);return t;}
 // 0 at the sizes of a page, 1 in a close view: gates what only shows up close.
 float closeUp(){return smoothstep(280.,560.,uPx);}
 // Which wall of a cut p stands on: +1 next to the lamp, -1 across (Ld points to the lamp). d = glyphAt(p).x.
@@ -113,6 +115,8 @@ vec3 toLab(vec3 c){float l=.4122214708*c.r+.5363325363*c.g+.0514459929*c.b,m=.21
 vec3 fromLab(vec3 c){float l=c.x+.3963377774*c.y+.2158037573*c.z,m=c.x-.1055613458*c.y-.0638541728*c.z,s=c.x-.0894841775*c.y-1.2914855480*c.z;l=l*l*l;m=m*m*m;s=s*s*s;
  return max(vec3(4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,-.0041960863*l-.7034186147*m+1.7076147010*s),0.);}
 vec3 mixLab(vec3 a,vec3 b,float t){return fromLab(mix(toLab(a),toLab(b),t));}
+// What lies in the cut of a dark stone: a dull mineral of the feeling, never a metal nor a lamp.
+vec3 dulled(vec3 c){vec3 k=toLab(max(c,vec3(0)));k.x-=max(k.x-.30,0.)*.46;k.yz*=.46;return fromLab(k);}
 // The emotion's hue at a chosen OKLab lightness (0..1) and chroma gain. The way to get luminous or deep versions of a dull palette tone.
 vec3 tone(vec3 c,float L,float chroma){vec3 k=toLab(c);k.x=L;k.yz*=chroma;return fromLab(k);}
 // ── light ──
@@ -158,16 +162,14 @@ struct Bake{float h;vec3 m;vec3 albedo;float rough;};
   return fromLab(k);}
  int i2(){return uEmo>1?1:0;}
  bool duo(){return uEmo>1;}
- // a joy bed under a colder skin is cut LIGHT into a deeper skin: dark amber would only be brown
- float goldUnder(){return uEmo>1?isAmber(PRI(1))*(1.-isAmber(PRI(0))):0.;}
+ // the skin is a grey chalcedony that leans toward the first feeling; the beds keep the colour
+ const float SKIN=.40;
  vec3 skinTone(){vec3 c=PRI(0);float a=isAmber(c),g=isGrey(c),pk=isPink(c),r=isRed(c);
-  float L=.565+.150*a+.035*pk-.020*r+.050*g+(uEmo>1?.015:0.);L=mix(L,.495,goldUnder());
-  return hue(0,L,1.22+.05*a-.24*pk+.12*r);}
- // the hidden bed, at the bottom of the cut
- vec3 floorTone(){int j=i2();vec3 c=PRI(j);float a=isAmber(c),g=isGrey(c);
-  if(!duo()) return hue(0,.225+.035*a-.025*g,1.0);
-  if(goldUnder()>.5) return hue(j,.795,1.65);
-  return hue(j,.285-.020*g-.02*a,1.30);}void bake(vec2 p,float d,float dome,inout Bake b){
+  float L=.565+.150*a+.035*pk-.020*r+.050*g+(uEmo>1?.015:0.);
+  vec3 k=toLab(hue(0,L,(1.22+.05*a-.24*pk+.12*r)*SKIN));
+  k.yz=rot(-.42*pk)*k.yz;return fromLab(k);}   // pride: from mauve to pink sandstone
+ // the hidden bed, at the bottom of the cut: dark, whatever was felt
+ vec3 floorTone(){return mixLab(hue(0,.25,.75),vec3(.022,.019,.018),.20);}void bake(vec2 p,float d,float dome,inout Bake b){
  float k=relief(p,dome);
  vec2 dir=dipDir(), tg=vec2(-dir.y,dir.x);
  bool tiny=uPx<60.; float fade=smoothstep(70.,170.,uPx);
@@ -189,7 +191,10 @@ struct Bake{float h;vec3 m;vec3 albedo;float rough;};
  // ── the V cut ──
  vec2 g=glyphAt(p);
  float w=uGw*(uPx<30.?1.08:uPx<40.?1.18:tiny?1.30:1.55)*(.76+.48*noise(p*3.6+uSeed*.7))*(1.+(noise(p*14.+uSeed)-.5)*.16*fade);
- float v=sat(1.-g.x/w);
+ {float ed=9.;for(int i=1+uFrom;i<32;i++){if(i>=uDataN)break;ed=min(ed,min(length(p-uData[i].xy),length(p-uData[i].zw)));}
+  w*=mix(mix(.46,.70,float(tiny)),1.,smoothstep(0.,.13,ed))*.96;}           // the graver enters and leaves by a point
+ float gx=g.x+((noise(p*52.+uSeed)-.5)*.13-smoothstep(.72,.90,noise(p*21.+uSeed*3.))*.20)*w*fade;
+ float v=sat(1.-gx/w);
  float inCut=smoothstep(0.,.10,v);
  float e=max(uAA*1.4,.004);
  // ── palette ──
@@ -285,19 +290,22 @@ struct Bake{float h;vec3 m;vec3 albedo;float rough;};
 
  // ── the cut: the skin thins down the wall, the hidden bed comes through ──
  vec3 flo=floorTone();
- float lum0=goldUnder();
  // around the lip the skin is already thinner
  float halo=(1.-smoothstep(w,w*2.3,g.x))*(1.-inCut)*(1.-below)*(tiny?0.:1.);
- col=mix(col,mixLab(col,under,.55),halo*.38*(1.-lum0));
+ col=mix(col,mixLab(col,under,.55),halo*.38);
  // the freshly cut wall: skin paling as it thins at the lip, then smoky where the bed shows through, then the bed
  vec3 ks=toLab(skin);
  vec3 lipC=fromLab(vec3(min(.84,ks.x+.17),ks.yz*.95));
- vec3 midC=lum0>.5?fromLab(toLab(skin)*vec3(.66,.9,.9)):mixLab(skin,flo,.45);
+ vec3 midC=mixLab(skin,flo,.45);
  vec3 wallC=mixLab(col,lipC,smoothstep(.0,.14,v)*(1.-below)*(tiny?0.:.62));
  wallC=mixLab(wallC,midC,smoothstep(.14,tiny?.22:.38,v));
- vec3 cutC=mixLab(wallC,flo,tiny?smoothstep(mix(.34,uPx<30.?.22:.10,lum0),mix(.56,uPx<30.?.46:.34,lum0),v):smoothstep(mix(.34,.52,lum0),mix(.72,.66,lum0),v));
+ vec3 cutC=mixLab(wallC,flo,tiny?smoothstep(.34,.56,v):smoothstep(.34,.72,v));
  cutC*=1.+(noise(p*70.+uSeed)-.5)*.45*fade*smoothstep(.35,.6,v)+(noise(vec2(v*9.+noise(p*5.),uSeed))-.5)*.20*fade;
-   col=mix(col,cutC,inCut);
+ if(!tiny){vec2 eg=vec2(glyphAt(p+vec2(.006,0)).x-glyphAt(p-vec2(.006,0)).x,glyphAt(p+vec2(0,.006)).x-glyphAt(p-vec2(0,.006)).x);
+    float farW=smoothstep(-.05,.55,dot(eg/max(length(eg),1e-5),vec2(.55,-.83)));
+    vec3 w5=mix(mix(col*.50,flo,.45),col*(.62+.36*noise(p*44.+uSeed)),farW);
+    cutC=mix(w5,flo*(.80+.50*noise(p*60.+uSeed)),smoothstep(.34,.60,v));}
+ col=mix(col,cutC,inCut);
  // ── height ──
  float lumps=(fbm(p*2.1+uSeed,3)-.5)*.052+(noise(p*6.5+uSeed)-.5)*.010;
  float ledge=(hard*.010-(1.-hard)*below*.006)*(tiny?0.:1.);

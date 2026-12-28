@@ -12,15 +12,21 @@ vertex StoneVertex stone_vertex(uint i [[vertex_id]], constant StoneUniforms& U_
   return o;
 }
 
-// A segment of the drawing: its two ends, and how far along the drawing each is.
-struct GlyphSegment { float4 ends; float2 along; };
+// A segment of the drawing: its two ends, how far along the drawing each is, and how wide the tool cuts
+// there. A first width below 0 is a stroke's square entry.
+struct GlyphSegment { float4 ends; float2 along; float2 width; };
 
 fragment float2 stone_glyph(StoneVertex v [[stage_in]], constant int& n [[buffer(0)]], const device GlyphSegment* segments [[buffer(1)]]) {
   float m = 1e9, t = 0;
   for (int i = 0; i < n; i++) {
     float4 s = segments[i].ends;
-    float2 q = segments[i].along, d = s.zw - s.xy, w = v.p - s.xy;
+    float2 q = segments[i].along, z = segments[i].width, d = s.zw - s.xy, w = v.p - s.xy;
     float k = clamp(dot(w, d) / (dot(d, d) + 1e-9), 0., 1.), l = length(w - k * d);
+    if (z.x < 0.) {
+      float side = max(length(d), 1e-6), b = -dot(w, d) / side;
+      if (b > 0.) l = max(length(w + b * d / side), b * 2.2);
+    }
+    l /= mix(abs(z.x), z.y, k);
     if (l < m) { m = l; t = mix(q.x, q.y, k); }
   }
   return float2(m, t);

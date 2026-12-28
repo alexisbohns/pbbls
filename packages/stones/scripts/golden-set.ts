@@ -133,8 +133,8 @@ export const GOLDEN_INPUTS: readonly GoldenInput[] = ROWS.map(([positiveness, in
 }))
 
 /**
- * A malachite two of whose samples of the drawing are equally far, so that the last bit of a sine decides between them
- * and engines differ. No golden number, only a picture to look at beside a port's.
+ * A malachite two of whose samples of the drawing are equally far: the last bit of a sine once decided between them, and
+ * engines differed. A picture to look at beside a port's.
  */
 export const TIED: GoldenInput = {
   positiveness: 1,

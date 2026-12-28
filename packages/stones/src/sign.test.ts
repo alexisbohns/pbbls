@@ -155,8 +155,8 @@ describe("anything at all", () => {
       const d = `M${n(1)} ${n(2)}a${pick(i)} ${pick(Math.floor(i / 9))} ${n(3)} ${i & 1} ${(i >> 1) & 1} ${pick(Math.floor(i / 81))} ${pick(Math.floor(i / 729))}L${n(4)} ${n(5)}`
       const sign = signFrom([{ d, width: i % 3 ? 6 : 1e-300 }])
       if (!sign) continue
-      const { segments: numbers, along } = signSegments(sign)
-      const all = [...numbers, ...along, sign.mx, sign.my, sign.half, sign.width, sign.height, sign.density, ...sign.ends.flat()]
+      const { segments: numbers, pens } = signSegments(sign)
+      const all = [...numbers, ...pens, sign.mx, sign.my, sign.half, sign.width, sign.height, sign.density, ...sign.ends.flat()]
       expect(all.every(Number.isFinite), d).toBe(true)
     }
     const tiny = one("M0 0 a1e-300 1e-300 0 0 1 10 10 L 50 0")
@@ -177,6 +177,33 @@ describe("small marks", () => {
   it("does not taper a dot or a short dash to nothing", () => {
     // Only the two ends of the mouth are places where the tool lifts.
     expect(signFrom(drawings.face)?.ends).toHaveLength(2)
+  })
+})
+
+describe("the tool", () => {
+  it("goes in square and wide, and comes out in a point", () => {
+    const { pens } = signSegments(signFrom([{ d: "M0 0H100V50" }])!)
+    const widths = pens.flatMap((_, i) => (i % 4 === 0 ? [pens.slice(i + 2, i + 4)] : []))
+    expect(widths[0][0]).toBeLessThan(0)
+    expect(widths.slice(1).flat().every((width) => width > 0)).toBe(true)
+    expect(-widths[0][0]).toBeGreaterThan(1.5)
+    expect(widths[widths.length - 1][1]).toBeLessThan(0.4)
+  })
+
+  it("has no end on a closed stroke", () => {
+    const { pens } = signSegments(signFrom([{ d: "M0 0H100V100H0Z" }])!)
+    expect(pens.every((pen) => pen >= 0)).toBe(true)
+  })
+
+  it("cuts every drawing whole, within what the shader reads", () => {
+    for (const [name, strokes] of Object.entries(drawings)) {
+      const sign = signFrom(strokes as GlyphStroke[])
+      if (!sign) continue
+      const { segments: numbers, pens } = signSegments(sign)
+      expect(numbers.length / 4, name).toBeLessThanOrEqual(MAX_SEGMENTS)
+      // A lone touch of the pen has no length, and still a width.
+      expect(pens.every((pen, i) => Number.isFinite(pen) && (i % 4 < 2 || pen !== 0)), name).toBe(true)
+    }
   })
 })
 

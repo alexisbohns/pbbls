@@ -101,8 +101,8 @@ vec3 schHue(float L,float drift){vec3 base=uEmo>1?PRI(1):PRI(0);vec3 k=toLab(bas
  else if(h>2.){C=.14;L*=1.05;} else {C=.145;}
  h+=drift*.55;C*=1.-.35*smoothstep(.80,.96,L);
  return fromLab(vec3(L,C*cos(h),C*sin(h)));}
-// the dark feldspar, tinted by the first feeling
-vec3 rockHue(float L,float C){vec3 k=toLab(PRI(0));float c=length(k.yz),h=atan(k.z,k.y);
+// the dark feldspar, barely tinted by the first feeling: the colour is in its flashes and its sign
+vec3 rockHue(float L,float C){C*=.36;vec3 k=toLab(PRI(0));float c=length(k.yz),h=atan(k.z,k.y);
  if(c<.04)return fromLab(vec3(L*1.02,.0015,.004));
  float ch=.072;if(h>.75&&h<1.45){h=1.52-.26*smoothstep(.20,.55,L);ch=.150;L*=1.24;} else if(h>.2&&h<=.75){h=.48;ch=.105;} else if(h<=.2&&h>-.9){ch=.105;} else if(h>2.){ch=.075;}
  return fromLab(vec3(L,ch*C*cos(h),ch*C*sin(h)));}
@@ -355,7 +355,7 @@ vec3 light(Surf s){vec3 L=keyDir(),N=s.n;float tiny=tinyF(),sm=max(smallness(),t
   col=mix(col,vec3(lum(col)),sign_*step(length(toLab(uEmo>1?PRI(1):PRI(0)).yz),.04));
   // joy is gold: its hue a step from amber toward the metal
   {vec3 j=toLab(uEmo>1?PRI(1):PRI(0));float hj=atan(j.z,j.y);if(length(j.yz)>.04&&hj>.75&&hj<1.45){vec3 k=toLab(col);k.yz=rot(-.17*sign_)*k.yz;col=fromLab(k);}}
-  c=c*(1.-.6*sat(k*1.5))+col;}
+  col=mix(col,dulled(col),sign_);c=c*(1.-.6*sat(k*1.5))+col;}
  float e=edgeOf(s.p,s.d);
  float up=sat(.55+.6*dot(normalize(s.p+1e-4),lx));
  c+=uNight*smoothstep(max(.020,uAA*1.6),.0,e)*rockHue(.70,1.3)*(.015+.19*up*up);
@@ -363,11 +363,10 @@ vec3 light(Surf s){vec3 L=keyDir(),N=s.n;float tiny=tinyF(),sm=max(smallness(),t
  float inSign=uGlyph>.5?smoothstep(uGw*2.6,uGw*1.8,s.g.x):0.;
  c*=1.+uNight*tiny*.3*(1.-inSign);
  if(uNight*tiny*inSign>0.){vec3 k=toLab(c);float f=1.-.052*uNight*tiny*inSign;c=fromLab(k*vec3(f,mix(1.,f,.5),mix(1.,f,.5)));}
- return c;}`
+ return rawCut(c,s);}`
 
 export const labradorite: StoneConcept = {
   id: "labradorite",
-  stroke: 0.029,
   glyphFor,
   data,
   shaders: { common: BASALT_COMMON + COMMON, edge: BASALT_EDGE, bake: BAKE, light: LIGHT, ground: BASALT_GROUND },

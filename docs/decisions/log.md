@@ -2478,3 +2478,19 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** Some 8,000 lines exist twice, on purpose. A fix in the live engine does not reach the article.
 - **Supersedes / Superseded-by:** none.
 - **Refs:** #1923, #1869.
+
+## 2026-12-28 — One tool cuts every sign, and two stones keep ids older than their look (#1923)
+
+- **Status:** taken
+- **Scope:** monorepo
+- **Context:** On phones the signs had uneven sizes and a different cut on each matter, and the positive opals looked flat. The maintainer validated a second look of the nine stones on a phone.
+- **Decision:**
+  - Every sign is cut by one tool, square where it goes in and pointed where it comes out, at one apparent size. The width along a stroke is computed in `signSegments`, not in a matter's shader.
+  - The coloured cut belongs to the positive opals. A dark stone's sign is bare, freshly broken rock (`rawCut`): no gold, no glow.
+  - `starry-opal` is now a white opal and `onyx` a sandstone with seams of opal. Their ids do not change.
+- **Why:** The signs must read as one hand on every stone. The ids are in kept pictures, tests and three apps; renaming them would change nothing anyone sees.
+- **Consequences:**
+  - In a dark stone `glyphAt` keeps the matter away from the sign; a reveal that draws the sign reads `signAt`.
+  - Every kept picture is drawn again, since its name carries the engine's version.
+- **Supersedes / Superseded-by:** none.
+- **Refs:** #1923.

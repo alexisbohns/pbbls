@@ -180,6 +180,7 @@ void leafCut4(inout vec3 c,Surf s,vec3 body){
  if(uPx<70.){vec3 k=toLab(au);vec2 q=leafSmall(M);k.x-=q.x;k.yz*=q.y;au=fromLab(k);}
  float sh=smoothstep(.28,.72,glyphAt(p+Ld*w*.42).x/w);
  au*=1.-mix(.80,.50,sm)*sh*sat(face*1.5+.55);
+ au=dulled(au)*1.38;
  float bed=mix(.43-.09*tip+(noise(p*46.+uSeed)-.5)*.16,.54,sm);
  float worn=smoothstep(.80,.88,noise(p*19.+uSeed*5.))*(1.-sm);
  au=mix(au,shade*3.,worn*.7);
@@ -213,11 +214,12 @@ vec3 fireOf(int e,float turn,float L){vec3 base=PRI(0);if(e==1)base=PRI(1);if(e=
  if(grey>.5){a=1.25+turn*.6;C=.022;L+=.06;}                                  // shame: a silver fire
  else{float warm=sat(k.z*11.)*sat(1.-abs(k.y)*9.);if(warm>.3){L+=.07;C=.17;a+=.06;}}
  return fromLab(vec3(L,C*cos(a),C*sin(a)));}
-vec3 potch(float L,float C){vec3 k=toLab(PRI(0));return fromLab(vec3(L,k.y*C,k.z*C));}
+// the black body and its rind, barely tinted: the colour is in the fire and the sign
+vec3 potch(float L,float C){C*=.45;vec3 k=toLab(PRI(0));return fromLab(vec3(L,k.y*C,k.z*C));}
 // the colour the black body shows when light gets into it: honey, rose, green
 vec3 depthOf(float L){vec3 k=toLab(PRI(0));float c=length(k.yz);vec2 h=k.yz/max(c,1e-4);
  float warm=smoothstep(.3,.8,warmness()),on=sat(c*16.);h=normalize(h+vec2(-h.y,h.x)*.22*warm);
- return fromLab(vec3(L+.10*warm,h*on*L*(.31-.02*warm)));}
+ return fromLab(vec3(L+.10*warm,h*on*L*(.31-.02*warm)*.55));}
 // signed distance into the polished face (+ inside), with the scallops where it was broken back
 float faceAt(vec2 p,float e){
  float tiny=tinyF();
@@ -288,9 +290,9 @@ const BAKE = `void bake(vec2 p,float d,float dome,inout Bake b){
  vec3 mx=potch(.355+.24*(band-.5)+.16*(noise(p*5.+uSeed+9.)-.5),mix(.30,.30,grey)-.15*warmness());
  mx=mix(mx,fromLab(vec3(.42,.010,.022)),smoothstep(.66,.84,noise(p*3.4+uSeed+11.))*.45);       // a little ironstone
  float gold=smoothstep(.3,.8,warmness());
- mx=mix(mx,fromLab(vec3(.495+.28*(band-.5)+.20*(noise(p*5.+uSeed+9.)-.5),.014,.106)),gold*.94);
+ mx=mix(mx,fromLab(vec3(.495+.28*(band-.5)+.20*(noise(p*5.+uSeed+9.)-.5),.006,.042)),gold*.94);
  mx*=mix(.72+.56*noise(p*31.+uSeed),1.,tiny*.5);
- mx=mix(mx,mix(potch(.50+.14*(band-.5),.34-.14*warmness()),fromLab(vec3(.60+.14*(band-.5),.016,.108)),gold),tiny*.22);
+ mx=mix(mx,mix(potch(.50+.14*(band-.5),.34-.14*warmness()),fromLab(vec3(.60+.14*(band-.5),.007,.045)),gold),tiny*.22);
  vec4 gv=voro(p*29.+uSeed);mx=mix(mx,potch(.62,.30),step(.93,gv.z)*smoothstep(.55*gv.w+.05,.06,gv.x)*.60*(1.-tiny));
  mx*=1.-pit*.55*(1.-tiny);
  b.albedo=mix(mx,blk,face);
@@ -397,7 +399,7 @@ const LIGHT = `vec3 light(Surf s){
  c+=mix(vec3(.55,.66,.86),potch(.70,1.),.45)*Fr*smoothstep(-.4,.9,Rl.y)*.20;
  float edge_=smoothstep(max(.022,uAA*1.6),.004,edgeOf(p,s.d));
  c+=potch(.72,.9)*edge_*(.30*smoothstep(-.1,.9,dot(normalize(p+1e-4),normalize(vec2(-.6,.75)))))*uNight;
- return c;}`
+ return rawCut(c,s);}`
 
 const GROUND = `vec4 ground(vec2 p,float d){vec3 L=keyDir();vec2 off=-L.xy/max(L.z,.5)*.085;
  vec2 a=p-off*.85,b=p-off*.16;
@@ -407,7 +409,6 @@ const GROUND = `vec4 ground(vec2 p,float d){vec3 L=keyDir();vec2 off=-L.xy/max(L
 
 export const nightOpal: StoneConcept = {
   id: "night-opal",
-  stroke: 0.028,
   glyphFor,
   data,
   shaders: {

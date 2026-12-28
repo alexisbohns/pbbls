@@ -28,14 +28,14 @@ export interface Material {
 }
 
 export const MATERIALS: Record<MaterialId, Material> = {
-  "starry-opal": { name: "Starry opal", reason: "Its flames line up, a star appears, and the stone glitters." },
-  onyx: { name: "Onyx", reason: "Two feelings laid side by side." },
+  "starry-opal": { name: "White opal", reason: "A pale milk, full of small fires that move with the light." },
+  onyx: { name: "Seam opal", reason: "Plain sandstone, and a bright seam running through it." },
   malachite: { name: "Malachite", reason: "Rings that grew around what was tight." },
   "veined-pebble": { name: "Veined pebble", reason: "An everyday pebble, crossed by a vein." },
   nicolo: { name: "Nicolo", reason: "One layer under another: the cut shows what was beneath." },
   "night-opal": { name: "Night opal", reason: "Almost black, with some fire left inside." },
   "mended-basalt": { name: "Mended basalt", reason: "Broken, then repaired with metal." },
-  labradorite: { name: "Labradorite", reason: "Dark, but the engraving finds the light." },
+  labradorite: { name: "Labradorite", reason: "Dark, with a blue that wakes when the light finds it." },
   "hot-crack": { name: "Hot crack", reason: "What has not cooled down yet." },
 }
 
