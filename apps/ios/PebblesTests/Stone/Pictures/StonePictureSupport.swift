@@ -258,11 +258,12 @@ final class ManualSleep: Sendable {
 }
 
 /// Gives the queue and the store their turns until `condition` holds. The suite's
-/// time limit is what ends a wait that never does.
+/// time limit is what ends a wait that never does. It sleeps between two looks: a wait
+/// that spins keeps the pictures from being written on a machine with few cores.
 @MainActor
 func until(_ condition: () -> Bool) async throws {
     while !condition() {
         try Task.checkCancellation()
-        await Task.yield()
+        try await Task.sleep(for: .milliseconds(2))
     }
 }
