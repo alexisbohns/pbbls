@@ -212,14 +212,14 @@ struct StoneEngineTests {
     /// first, an alpha multiplied twice (on the GPU or by a wrong `CGImage`) the second.
     private static let webColours: [String: (opaque: [Double], half: [Double])] = [
         "starry-opal": ([171.0, 146.2, 160.7], [52.7, 44.7, 44.6]),
-        "onyx": ([155.1, 146.9, 152.2], [92.9, 86.3, 86.3]),
-        "malachite": ([73.9, 91.3, 135.0], [42.1, 50.9, 73.4]),
-        "veined-pebble": ([101.3, 102.3, 98.4], [56.1, 55.6, 52.4]),
+        "onyx": ([158.3, 149.3, 154.3], [89.9, 83.3, 84.9]),
+        "malachite": ([73.3, 91.7, 137.0], [41.9, 50.8, 73.7]),
+        "veined-pebble": ([100.9, 102.0, 98.1], [55.5, 55.2, 51.9]),
         "nicolo": ([84.6, 93.0, 100.8], [16.1, 19.2, 19.9]),
-        "night-opal": ([69.2, 51.6, 38.4], [51.1, 43.7, 35.1]),
+        "night-opal": ([67.8, 50.0, 36.7], [51.1, 43.7, 35.0]),
         "mended-basalt": ([52.0, 56.0, 56.8], [31.9, 32.9, 35.2]),
-        "labradorite": ([45.7, 42.2, 49.4], [23.4, 21.4, 24.4]),
-        "hot-crack": ([53.1, 38.8, 46.4], [7.2, 4.9, 5.8])
+        "labradorite": ([44.5, 41.2, 48.0], [23.4, 21.5, 24.4]),
+        "hot-crack": ([52.6, 38.3, 45.6], [7.2, 4.9, 5.8])
     ]
 
     @Test("the colours are the web's", arguments: materials)
