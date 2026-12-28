@@ -67,6 +67,9 @@ class StonePictureStore(
     /** Held to put a file in place and to remove the tree, so that the one never lands after the other. */
     private val lock = Any()
 
+    /** Held to unlink a tree set aside: two walks of one tree trip over each other. */
+    private val unlinking = Any()
+
     private val clearings = AtomicInteger()
 
     /** False again when something would not go, so that the next use tries it again. */
@@ -150,8 +153,8 @@ class StonePictureStore(
         for (tree in trees) {
             scope.launch {
                 logged("unlink cleared pictures") {
-                    // Two clearings in a row may both be at it: whichever is second finds it gone.
-                    if (!tree.removeLogged()) cleaned = false
+                    // Two clearings in a row may both ask for it: whichever is second finds it gone.
+                    synchronized(unlinking) { if (tree.exists() && !tree.removeLogged()) cleaned = false }
                 }
             }
         }
