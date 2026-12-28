@@ -20,11 +20,11 @@ struct StoneCeremonyDriverTests {
 
     private func driver(_ valence: Valence = .neutralMedium, frozen: StoneCeremonyFreeze? = nil, spy: SpyHaptics,
                         hapticsOn: Bool = true) -> StoneCeremonyDriver {
-        let timeline = StoneCeremonyTimeline(valence: valence, carves: true, mode: .full)
+        let timeline = StoneCeremonyTimeline(valence: valence, mode: .full)
         let ceremony = frozen.map {
             StoneCeremony(timeline: timeline, markedDay: 2, heroReach: [2.388, 2.245], frozen: $0)
         } ?? StoneCeremony(timeline: timeline, markedDay: 2, heroReach: [2.388, 2.245], start: t0)
-        return StoneCeremonyDriver(ceremony: ceremony, carveLength: 300, hapticsOn: hapticsOn, haptics: spy)
+        return StoneCeremonyDriver(ceremony: ceremony, hapticsOn: hapticsOn, haptics: spy)
     }
 
     @Test func startPlaysAct1() {

@@ -78,14 +78,22 @@ extension ReferenceImage {
     @MainActor
     private static func settle(_ jobs: Set<StoneJob>, sourceLocation: SourceLocation) async {
         for job in jobs {
-            // The test host is signed out, where stones are shown and never kept.
-            StonePictures.shared.sessionStarted()
-            let settled = await StonePictures.shared.settled(job, within: .seconds(120))
-            guard settled, case .ready = StonePictures.shared.look(job) else {
+            // Twice: the launch's signed-out purge can land on the first stone drawn, which is then not kept.
+            var kept = await keep(job)
+            if !kept { kept = await keep(job) }
+            if !kept {
                 Issue.record("a stone could not be drawn: \(job.inputs.pebbleId) at \(job.inputs.displayed)",
                              sourceLocation: sourceLocation)
-                continue
             }
         }
+    }
+
+    @MainActor
+    private static func keep(_ job: StoneJob) async -> Bool {
+        // The test host is signed out, where stones are shown and never kept.
+        StonePictures.shared.sessionStarted()
+        guard await StonePictures.shared.settled(job, within: .seconds(120)),
+              case .ready = StonePictures.shared.look(job) else { return false }
+        return true
     }
 }

@@ -65,6 +65,7 @@ extension References {
                 .environment(supabase)
                 .environment(refs)
                 .environment(AchievementsService(client: supabase.client))
+                .environment(ConnectionsService(supabase: supabase))
                 .environment(EmotionPaletteService(client: supabase.client))
                 // The sweep is clocked from .now: two recordings would differ.
                 .environment(\.stoneSweeps, false)
@@ -184,7 +185,7 @@ extension References {
             }
         }
 
-        /// The fixture glyph of the lit-stone tests: a bar and a curve, so the pause shows a carve.
+        /// The fixture glyph of the lit-stone tests: a bar and a curve, so the stone wears a sign.
         private static let glyph = PebbleGlyph(
             id: uuid(31), name: nil,
             strokes: [
@@ -274,47 +275,51 @@ extension References {
                                          config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
         }
 
-        /// The ceremony's pause: the carved hero stone, its name and karma, Continue.
+        /// The ceremony's pause: the hero stone, its name and karma, Continue.
         @Test(arguments: ReferenceScheme.allCases)
-        func richerPause(scheme: ReferenceScheme) {
-            ReferenceImage.renderAndSave(Self.richer(frozen: .pause, glyph: Self.glyph),
-                                         named: "richerPause", config: Self.config(scheme))
+        func richerPause(scheme: ReferenceScheme) async {
+            await ReferenceImage.renderStonesAndSave(
+                Self.richer(frozen: .pause, glyph: Self.glyph), named: "richerPause", config: Self.config(scheme))
         }
 
         /// A quiet pebble's pause: the calm sentence, and Get support under Continue.
         @Test
-        func richerPauseQuiet() {
-            ReferenceImage.renderAndSave(Self.richer(frozen: .pause, valence: .lowlightLarge, glyph: Self.glyph),
-                                         named: "richerPauseQuiet", config: ReferenceConfig(scheme: .paper))
+        func richerPauseQuiet() async {
+            await ReferenceImage.renderStonesAndSave(
+                Self.richer(frozen: .pause, valence: .lowlightLarge, glyph: Self.glyph),
+                named: "richerPauseQuiet", config: ReferenceConfig(scheme: .paper))
         }
 
         /// The name and the karma line under the hero stone never run under Continue.
         @Test
-        func richerPauseAx2() {
-            ReferenceImage.renderAndSave(Self.richer(frozen: .pause, glyph: Self.glyph), named: "richerPause",
-                                         config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
+        func richerPauseAx2() async {
+            await ReferenceImage.renderStonesAndSave(
+                Self.richer(frozen: .pause, glyph: Self.glyph), named: "richerPause",
+                config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
         }
 
         /// The worst case for the pause: the large stone, the calm sentence and both quiet links at
         /// accessibility2 on a short phone. The stone rises; the whole sentence stays above the bar.
         @Test
-        func richerPauseQuietAx2() {
-            ReferenceImage.renderAndSave(
+        func richerPauseQuietAx2() async {
+            await ReferenceImage.renderStonesAndSave(
                 Self.richer(frozen: .pause, valence: .lowlightLarge, glyph: Self.glyph, height: Self.shortPageHeight),
                 named: "richerPauseQuiet", config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
         }
 
         /// The settled page: the stone on its day, the rows, Done and Record another.
         @Test(arguments: ReferenceScheme.allCases)
-        func richer(scheme: ReferenceScheme) {
-            ReferenceImage.renderAndSave(Self.richer(frozen: .settled), named: "richer", config: Self.config(scheme))
+        func richer(scheme: ReferenceScheme) async {
+            await ReferenceImage.renderStonesAndSave(
+                Self.richer(frozen: .settled), named: "richer", config: Self.config(scheme))
         }
 
         /// No known day (D12): the stone lands in its own slot above the name.
         @Test
-        func richerNoDay() {
-            ReferenceImage.renderAndSave(Self.richer(frozen: .settled, happenedAt: nil), named: "richerNoDay",
-                                         config: ReferenceConfig(scheme: .paper))
+        func richerNoDay() async {
+            await ReferenceImage.renderStonesAndSave(
+                Self.richer(frozen: .settled, happenedAt: nil), named: "richerNoDay",
+                config: ReferenceConfig(scheme: .paper))
         }
     }
 }

@@ -2,8 +2,8 @@ import SwiftUI
 import os
 
 /// Make it richer (record-flow D12, Riverbed treatment), entered through the
-/// stone reveal ceremony (#1691): the stone is set down large at the centre and
-/// carved, held on Continue, then sent to its day in the week while the page
+/// stone reveal ceremony (#1691): the finished stone is set down large at the centre,
+/// held on Continue, then sent to its day in the week while the page
 /// comes in under it: the name, "+N karma", the week, then three rows that each
 /// edit the finished pebble: collection and visibility through `complete_pebble`
 /// (keyed on moment and caller, so a second call is an edit), words through
@@ -18,6 +18,10 @@ struct CompleteRicherStep: View {
     let happenedAt: Date?
     let result: CompletionResult
     let draft: CompleteDraft
+    /// The second emotion the pebble keeps, set on the web.
+    var secondEmotion: EmotionRef?
+    /// The flow is closing: a ceremony still waiting never starts.
+    var isClosing = false
     let onExit: () -> Void
     /// Fired once when the ceremony comes to rest, by the clock or by a skip.
     var onSettled: () -> Void = {}
@@ -36,6 +40,7 @@ struct CompleteRicherStep: View {
     @Environment(ConnectionsService.self) private var connections
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var collectionId: UUID?
     /// How the sharing row reads; nil when it is not known.
@@ -50,6 +55,7 @@ struct CompleteRicherStep: View {
     @State private var showsCrisisResources = false
     /// The ceremony: built on the step's first appearance, or frozen in `init` (references, D8).
     @State private var driver: StoneCeremonyDriver?
+    @State private var gate = StoneCeremonyGate()
     /// Act 1 plays once, from the stage's first appearance.
     @State private var hasStarted = false
     /// VoiceOver's focus, moved to Continue when the ceremony reaches the pause.
@@ -61,6 +67,7 @@ struct CompleteRicherStep: View {
     private let logger = Logger(subsystem: "app.pbbls.ios", category: "complete-richer")
 
     init(momentId: UUID, name: String?, happenedAt: Date?, result: CompletionResult, draft: CompleteDraft,
+         secondEmotion: EmotionRef? = nil, isClosing: Bool = false,
          hasWords: Bool, onExit: @escaping () -> Void, onSettled: @escaping () -> Void = {},
          onRecordAnother: (() -> Void)?, onEdited: @escaping () -> Void,
          onWordsAdded: @escaping () -> Void = {},
@@ -71,6 +78,8 @@ struct CompleteRicherStep: View {
         self.happenedAt = happenedAt
         self.result = result
         self.draft = draft
+        self.secondEmotion = secondEmotion
+        self.isClosing = isClosing
         self.onExit = onExit
         self.onSettled = onSettled
         self.onRecordAnother = onRecordAnother
@@ -81,33 +90,17 @@ struct CompleteRicherStep: View {
         _hasWords = State(initialValue: hasWords)
         if let frozen {
             // Never starts a clock or a haptic. Every wave has ended by the pause, so no reach is needed.
-            // The palette is the environment's, out of reach here; the carve does not depend on it.
-            let stone = Self.stoneSpec(draft: draft, result: result, palette: .brand)
-            let timeline = StoneCeremonyTimeline(valence: draft.valence ?? .neutralMedium,
-                                                 carves: Self.carveLength(stone, scale: 2) > 0, mode: .full)
+            let timeline = StoneCeremonyTimeline(valence: draft.valence ?? .neutralMedium, mode: .full)
             let ceremony = StoneCeremony(timeline: timeline, markedDay: Self.markedDay(happenedAt),
                                          heroReach: [], frozen: frozen)
-            _driver = State(initialValue: StoneCeremonyDriver(ceremony: ceremony, carveLength: 0, hapticsOn: false))
+            _driver = State(initialValue: StoneCeremonyDriver(ceremony: ceremony, hapticsOn: false))
         }
     }
 
-    /// The pebble's stone, built as `PebbleStoneView` builds it.
-    private var spec: LitStoneSpec {
-        Self.stoneSpec(draft: draft, result: result,
-                       palette: draft.emotionId.flatMap { palettes.palette(for: $0) }.map(StonePalette.init(emotion:))
-                        ?? .brand)
-    }
-
-    private static func stoneSpec(draft: CompleteDraft, result: CompletionResult,
-                                  palette: StonePalette) -> LitStoneSpec {
-        let valence = draft.valence ?? .neutralMedium
-        return LitStoneSpec(size: valence.sizeGroup, polarity: valence.polarity, palette: palette,
-                            glyph: result.glyph, seed: StableHash.seed(result.pebbleId), night: false, flat: false)
-    }
-
-    /// The ink's length at the hero size. One predicate on every path: a stone carves when it is above 0.
-    private static func carveLength(_ spec: LitStoneSpec, scale: CGFloat) -> CGFloat {
-        LitStonePainter.carveLength(spec, box: StoneCeremonyLayout.heroSize(spec.size), scale: scale)
+    /// The saved pebble's stone, as Path will draw it.
+    private var stone: SuccessStone {
+        SuccessStone(pebbleId: result.pebbleId, valence: valence, glyph: result.glyph,
+                     families: palettes.families(ids: [draft.emotionId, secondEmotion?.id]))
     }
 
     private static func markedDay(_ happenedAt: Date?) -> Int {
@@ -123,7 +116,7 @@ struct CompleteRicherStep: View {
             let accepts = ceremony?.acceptsRicherInput(at: context.date) ?? false
             GeometryReader { proxy in
                 page(frame: frame, accepts: accepts, region: proxy.size)
-                    .onAppear { buildDriver(width: proxy.size.width) }
+                    .task { await beginCeremony(width: proxy.size.width) }
             }
             .stoneCeremonyLandmarks { landmarks in
                 stage(frame: frame, landmarks: landmarks)
@@ -143,6 +136,11 @@ struct CompleteRicherStep: View {
             case .paused: continueFocused = true
             default: break
             }
+        }
+        .onChange(of: isClosing) { _, closing in
+            guard closing else { return }
+            gate.close()
+            driver?.close()
         }
         .onDisappear { driver?.close() }
         .sheet(isPresented: $showsCrisisResources) {
@@ -165,20 +163,27 @@ struct CompleteRicherStep: View {
 
     // MARK: Ceremony
 
-    /// Read once, here: the mode, the haptics switch, the carve's length at the hero size.
-    private func buildDriver(width: CGFloat) {
+    /// The clock starts once the hero can be seen (`StoneCeremonyGate`). Until then nothing of the
+    /// ceremony shows and only ✕ does anything.
+    private func beginCeremony(width: CGFloat) async {
         guard driver == nil else { return }
+        let opens = await gate.open(for: stone, pictures: .shared, density: Double(min(displayScale, 3)),
+                                    night: colorScheme == .dark)
+        if opens { buildDriver(width: width) }
+    }
+
+    /// Read once, here: the mode and the haptics switch.
+    private func buildDriver(width: CGFloat) {
         let mode = StoneCeremonyMode.resolve(reduceMotion: reduceMotion,
                                              lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled)
         let hero = StoneCeremonyLayout.heroSize(valence.sizeGroup)
-        let carveLength = Self.carveLength(spec, scale: displayScale)
-        let timeline = StoneCeremonyTimeline(valence: valence, carves: carveLength > 0, mode: mode)
+        let timeline = StoneCeremonyTimeline(valence: valence, mode: mode)
         let heroReach = (0..<timeline.heroWaveCount).map {
             StoneCeremonyLayout.heroWaveReach(screenWidth: width, heroWidth: hero.width, wave: $0)
         }
         let ceremony = StoneCeremony(timeline: timeline, markedDay: Self.markedDay(happenedAt),
                                      heroReach: heroReach, start: .now)
-        driver = StoneCeremonyDriver(ceremony: ceremony, carveLength: carveLength, hapticsOn: HapticsPreference.isOn())
+        driver = StoneCeremonyDriver(ceremony: ceremony, hapticsOn: HapticsPreference.isOn())
     }
 
     /// Sleeps until the running phase ends, then moves the ceremony on, which stops the clock.
@@ -201,7 +206,7 @@ struct CompleteRicherStep: View {
         GeometryReader { space in
             if let driver, let centre = landmarks.centre {
                 let centreRect = space[centre]
-                StoneCeremonyStage(spec: spec, valence: valence, frame: frame, centre: centreRect,
+                StoneCeremonyStage(stone: stone, valence: valence, frame: frame, centre: centreRect,
                                    cell: landmarks.cell.map { space[$0] } ?? centreRect, bounds: space.size)
                     .onAppear {
                         guard !hasStarted else { return }
@@ -238,8 +243,8 @@ struct CompleteRicherStep: View {
         return StoneCeremonyColumn(regionHeight: region.height, regionTop: Self.topInset, hero: hero,
                                    textDrop: frame.textDrop) {
             if happenedAt == nil {
-                LitStoneImage(spec: spec)
-                    .frame(width: landing.width, height: landing.height)
+                SuccessStonePicture(inputs: stone.landing, size: landing)
+                    .equatable()
                     .opacity(frame.cellStoneOpacity)
                     .anchorPreference(key: StoneCeremonyCellKey.self, value: .bounds) { $0 }
                     .ceremonyColumn()
@@ -253,7 +258,7 @@ struct CompleteRicherStep: View {
             }
             .ceremonyColumn(.text, gap: Spacing.sm)
             if let happenedAt {
-                RicherWeekRow(date: happenedAt, stone: spec, dayOpacity: frame.dayOpacity,
+                RicherWeekRow(date: happenedAt, stone: stone, dayOpacity: frame.dayOpacity,
                               stoneOpacity: frame.cellStoneOpacity)
                     .padding(.top, Spacing.sm)
                     .accessibilityHidden(!accepts)
@@ -512,11 +517,11 @@ struct RicherWeekRow: View {
     }
 
     let date: Date
-    var stone: LitStoneSpec?
+    var stone: SuccessStone?
     var dayOpacity: [Double]?
     var stoneOpacity: Double
 
-    init(date: Date, stone: LitStoneSpec? = nil, dayOpacity: [Double]? = nil, stoneOpacity: Double = 1) {
+    init(date: Date, stone: SuccessStone? = nil, dayOpacity: [Double]? = nil, stoneOpacity: Double = 1) {
         self.date = date
         self.stone = stone
         self.dayOpacity = dayOpacity
@@ -563,8 +568,8 @@ struct RicherWeekRow: View {
     private func slot(for day: Day, height: CGFloat) -> some View {
         if let stone, day.isMarked {
             let size = StoneCeremonyLayout.landingSize(stone.size)
-            LitStoneImage(spec: stone)
-                .frame(width: size.width, height: size.height)
+            SuccessStonePicture(inputs: stone.landing, size: size)
+                .equatable()
                 .opacity(stoneOpacity)
                 .anchorPreference(key: StoneCeremonyCellKey.self, value: .bounds) { $0 }
                 .frame(height: height)

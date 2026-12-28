@@ -4,7 +4,7 @@ import Testing
 
 @Suite("Stone ceremony state machine")
 struct StoneCeremonyTests {
-    private let timeline = StoneCeremonyTimeline(valence: .neutralMedium, carves: true, mode: .full)
+    private let timeline = StoneCeremonyTimeline(valence: .neutralMedium, mode: .full)
     private let reach = [2.388, 2.245]
     private let t0 = Date(timeIntervalSinceReferenceDate: 1_000)
 
@@ -40,11 +40,7 @@ struct StoneCeremonyTests {
         let started3 = c.tapContinue(at: tap)
         #expect(started3)
         #expect(c.phase == .toItsDay(since: tap))
-        let f = c.frame(at: tap)
-        #expect(f.lipTrim == 1)
-        #expect(f.inkTrim == 1)
-        #expect(f.inkOpacity == 1)
-        #expect(f == timeline.act2(at: 0, markedDay: 2))
+        #expect(c.frame(at: tap) == timeline.act2(at: 0, markedDay: 2))
     }
 
     @Test func continueFromThePause() {
@@ -77,9 +73,9 @@ struct StoneCeremonyTests {
 
     @Test func ticks() {
         var c = ceremony()
-        c.tick(at: t0.addingTimeInterval(1.9))
+        c.tick(at: t0.addingTimeInterval(1.3))
         #expect(c.phase == .setDown(since: t0))
-        c.tick(at: t0.addingTimeInterval(1.97))
+        c.tick(at: t0.addingTimeInterval(1.41))
         #expect(c.phase == .paused)
 
         let t1 = t0.addingTimeInterval(10)
@@ -124,8 +120,8 @@ struct StoneCeremonyTests {
 
     @Test func endsAt() {
         var c = ceremony()
-        #expect(c.endsAt() == t0.addingTimeInterval(timeline.pause))  // the pause, 1.96 s from the start
-        #expect(abs(timeline.pause - 1.96) < 1e-9)
+        #expect(c.endsAt() == t0.addingTimeInterval(timeline.pause))  // the pause, 1.40 s from the start
+        #expect(abs(timeline.pause - 1.40) < 1e-9)
         let t1 = t0.addingTimeInterval(10)
         let d = flying(since: t1)
         #expect(d.endsAt() == t1.addingTimeInterval(timeline.still))

@@ -6,18 +6,18 @@ import SwiftUI
 /// `bounds` its size. It takes no touch and says nothing to VoiceOver: the step does both.
 ///
 /// No rings at rest, ever: only the ripple waves (`StoneRipple`) and the glint (`StoneGlint`).
-/// Every resting stone is a native paint at its own size (D3); a bitmap is scaled only in flight.
+/// Every resting stone is a picture drawn for its own size; one is scaled only in flight.
 struct StoneCeremonyStage: View {
-    let spec: LitStoneSpec
+    let stone: SuccessStone
     let valence: Valence
     let frame: StoneCeremonyFrame
     let centre: CGRect
     let cell: CGRect
     let bounds: CGSize
 
-    init(spec: LitStoneSpec, valence: Valence, frame: StoneCeremonyFrame, centre: CGRect, cell: CGRect,
+    init(stone: SuccessStone, valence: Valence, frame: StoneCeremonyFrame, centre: CGRect, cell: CGRect,
          bounds: CGSize) {
-        self.spec = spec
+        self.stone = stone
         self.valence = valence
         self.frame = frame
         self.centre = centre
@@ -25,26 +25,23 @@ struct StoneCeremonyStage: View {
         self.bounds = bounds
     }
 
-    private var hero: CGSize { StoneCeremonyLayout.heroSize(spec.size) }
-    private var landing: CGSize { StoneCeremonyLayout.landingSize(spec.size) }
+    private var hero: CGSize { StoneCeremonyLayout.heroSize(stone.size) }
+    private var landing: CGSize { StoneCeremonyLayout.landingSize(stone.size) }
 
-    /// The press's waves, sweep and spark follow the stone: Act 1's are the hero's, at the centre;
+    /// The press's waves follow the stone: Act 1's are the hero's, at the centre;
     /// once the flight has begun they are the landing's, at the cell. The landing waves only start
     /// once the flight has ended, so none is drawn in between.
     private var atCell: Bool { frame.flight > 0 }
-
-    /// The live carve is drawn until the ink has fully set (D2); then the cached carved image.
-    private var carving: Bool { frame.lipTrim < 1 || frame.inkTrim < 1 || frame.inkOpacity < 1 }
 
     var body: some View {
         let rect = StoneCeremonyLayout.flightRect(from: centre, to: cell, progress: frame.flight)
         ZStack(alignment: .topLeading) {
             heroWaves
-            LitStoneLiftShadow(spec: spec, lift: frame.lift)
+            LitStoneLiftShadow(spec: stone.shadow, lift: frame.lift)
                 .frame(width: rect.width, height: rect.height)
                 .scaleEffect(frame.stoneScale)
                 .position(x: rect.midX, y: rect.midY)
-            stone(in: rect)
+            stones(in: rect)
             glint(in: rect)
             landingWaves
         }
@@ -76,46 +73,33 @@ struct StoneCeremonyStage: View {
     private var landingWaves: some View {
         if atCell, !frame.press.waves.isEmpty, let geometry = StoneRingGeometry.forStone(valence, in: landing) {
             StoneRipple(geometry: geometry, stone: landing, waves: frame.press.waves,
-                        reach: StoneMotion.Wave.reach[spec.size] ?? 5.6)
+                        reach: StoneMotion.Wave.reach[stone.size] ?? 5.6)
                 .position(x: cell.midX, y: cell.midY)
         }
     }
 
-    /// The hero image stays in the tree from the first frame, so the cache has painted it before
-    /// the carve hands over to it; the landing image is already painted by the week row.
-    private func stone(in rect: CGRect) -> some View {
+    /// Both pictures stay in the tree from the first frame: the frame only scales and fades them.
+    private func stones(in rect: CGRect) -> some View {
         let landed = StoneCeremonyLayout.flightCrossfade(frame.flight)
         return ZStack(alignment: .topLeading) {
-            if carving {
-                ZStack {
-                    LitStoneImage(spec: spec.uncarved)
-                    LitStoneCarve(spec: spec, lip: frame.lipTrim, ink: frame.inkTrim, inkOpacity: frame.inkOpacity)
-                }
-                .frame(width: hero.width, height: hero.height)
-                .scaleEffect(frame.stoneScale * rect.width / hero.width)
-                .position(x: rect.midX, y: rect.midY)
-            }
-            LitStoneImage(spec: spec)
-                .frame(width: hero.width, height: hero.height)
-                .scaleEffect(frame.stoneScale * rect.width / hero.width)
-                .opacity(carving ? 0 : 1 - landed)
-                .position(x: rect.midX, y: rect.midY)
-            if landed > 0 {
-                LitStoneImage(spec: spec)
-                    .frame(width: landing.width, height: landing.height)
-                    .scaleEffect(frame.stoneScale * rect.width / landing.width)
-                    .opacity(landed)
-                    .position(x: rect.midX, y: rect.midY)
-            }
+            picture(stone.hero, size: hero, in: rect, opacity: 1 - landed)
+            picture(stone.landing, size: landing, in: rect, opacity: landed)
         }
     }
 
-    /// At rest at either end only: the closure spark at the hero, the sweep and spark at the cell.
+    private func picture(_ inputs: StoneInputs, size: CGSize, in rect: CGRect, opacity: Double) -> some View {
+        SuccessStonePicture(inputs: inputs, size: size)
+            .equatable()
+            .scaleEffect(frame.stoneScale * rect.width / size.width)
+            .opacity(opacity)
+            .position(x: rect.midX, y: rect.midY)
+    }
+
+    /// The sweep and the gem's spark, at rest on the cell only.
     @ViewBuilder
     private func glint(in rect: CGRect) -> some View {
-        let size = atCell ? landing : hero
-        if frame.flight == 0 || frame.flight >= 1, let geometry = StoneRingGeometry.forStone(valence, in: size) {
-            StoneGlint(outline: geometry.outline, stone: size, frame: frame.press,
+        if frame.flight >= 1, let geometry = StoneRingGeometry.forStone(valence, in: landing) {
+            StoneGlint(outline: geometry.outline, stone: landing, frame: frame.press,
                        strength: StoneGlintInk.strength(valence.polarity))
                 .scaleEffect(frame.stoneScale)
                 .position(x: rect.midX, y: rect.midY)
