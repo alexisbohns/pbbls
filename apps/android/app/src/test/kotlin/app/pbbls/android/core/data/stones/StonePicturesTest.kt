@@ -1195,4 +1195,29 @@ class StonePicturesTest(
                 lose(w, times = 1)
             }
         }
+
+    @Test
+    fun `a row that left before its picture was looked for is not read`() =
+        world { w ->
+            val a = w.ask(job("a"))
+            w.ask(job("b"))
+            // Once it is asked for, before its key is known.
+            w.main.launch { a.cancel() }
+            runCurrent()
+            assertEquals(listOf(job("b").key), w.store.reads)
+
+            w.ask(job("a")) { 1f }
+            runCurrent()
+            assertEquals("back on screen", listOf(job("b").key, job("a").key), w.store.reads)
+        }
+
+    @Test
+    fun `a stone someone warms is read though its row has left`() =
+        world { w ->
+            val a = w.ask(job("a"))
+            w.main.launch { w.pictures.warm(job("a"), patienceMs = 5000) }
+            w.main.launch { a.cancel() }
+            runCurrent()
+            assertEquals(listOf(job("a").key), w.store.reads)
+        }
 }

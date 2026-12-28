@@ -334,7 +334,9 @@ class StonePictures
                 val kept =
                     logged("read a kept picture") {
                         // A dense drawing makes a long key.
-                        store.read(withContext(computing) { entry.job.key })
+                        val key = withContext(computing) { entry.job.key }
+                        // A fling crosses many rows, gone by now: none is decoded for nothing.
+                        if (entry.askers.isEmpty()) null else store.read(key)
                     }
                 if (began != era.value) return@launch
                 entry.stage = Stage.TO_DRAW
