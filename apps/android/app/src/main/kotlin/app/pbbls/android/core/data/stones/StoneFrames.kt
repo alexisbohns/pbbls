@@ -15,6 +15,28 @@ import java.time.Duration
  */
 private const val HELD = 4
 
+/**
+ * The frames made last, held back from being drawn over: a frame is given back when the [HELD]th after it is asked for,
+ * by whoever makes room before each.
+ */
+internal class LastFrames<T>(
+    private val giveBack: (T) -> Unit,
+) {
+    /** The oldest first. */
+    private val held = ArrayDeque<T>()
+
+    fun makeRoom() {
+        while (held.size >= HELD) giveBack(held.removeFirst())
+    }
+
+    fun keep(frame: T) {
+        held += frame
+    }
+
+    /** Lets go of them all and gives none back: one may still be on screen. */
+    fun forget() = held.clear()
+}
+
 /** A frame the GPU has not finished by then never will be. */
 private val PATIENCE: Duration = Duration.ofSeconds(2)
 
@@ -55,17 +77,15 @@ internal class StoneFrames(
             throw e
         }
 
-    /** The oldest first. */
-    private val held = ArrayDeque<Frame>()
+    private val last =
+        LastFrames<Frame> {
+            it.picture.recycle()
+            it.image.close()
+        }
 
     /** The picture [draw] leaves in the window, its first row on top. Its pixels are as they were drawn: nothing converts them. */
     fun frame(draw: () -> Unit): Bitmap {
-        while (held.size >= HELD) {
-            held.removeFirst().run {
-                picture.recycle()
-                image.close()
-            }
-        }
+        last.makeRoom()
         egl.makeCurrent(surface)?.let { throw it }
         draw()
         if (!EGL14.eglSwapBuffers(egl.display, surface)) throw egl.failure("a frame was not swapped")
@@ -76,7 +96,7 @@ internal class StoneFrames(
             val picture =
                 image.hardwareBuffer?.use { Bitmap.wrapHardwareBuffer(it, null) }
                     ?: throw StoneGlException("stones: a frame is not a hardware buffer", lost = false)
-            held += Frame(image, picture)
+            last.keep(Frame(image, picture))
             return picture
         } catch (e: Exception) {
             image.close()
@@ -96,7 +116,7 @@ internal class StoneFrames(
     /** The surface first: nothing may write once the reader has let its buffers go. */
     override fun close() {
         egl.destroy(surface)
-        held.clear()
+        last.forget()
         reader.close()
     }
 }
