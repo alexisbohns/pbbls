@@ -5,9 +5,9 @@
  */
 import type { BlogExhibitionPost } from "@/lib/blog/types"
 import type { ExhibitStone, RefusedConcept } from "@/lib/blog/exhibitions/types"
-import type { Mix } from "@pbbls/stones/rule"
-import type { RevealId } from "@pbbls/stones/reveal"
-import type { Emotion, GlyphName, Intensity, MaterialId, Polarity, StoneCrop } from "@pbbls/stones/types"
+import type { Mix } from "@/lib/blog/exhibitions/first-look/rule"
+import type { RevealId } from "@/lib/blog/exhibitions/first-look/reveal"
+import type { Emotion, GlyphName, Intensity, MaterialId, Polarity, StoneCrop } from "@/lib/blog/exhibitions/first-look/types"
 
 export const whatADayIsMadeOf: BlogExhibitionPost = {
   slug: "what-a-day-is-made-of",
