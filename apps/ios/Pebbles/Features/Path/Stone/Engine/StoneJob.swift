@@ -23,6 +23,14 @@ struct StoneInputs: Codable, Hashable, Sendable {
     }
 }
 
+extension StoneInputs {
+    /// The same stone at another size.
+    func shown(at displayed: Int) -> StoneInputs {
+        StoneInputs(positiveness: positiveness, intensity: intensity, families: families, strokes: strokes,
+                    pebbleId: pebbleId, displayed: displayed)
+    }
+}
+
 /// One picture to draw.
 struct StoneJob: Encodable, Hashable, Sendable {
     let inputs: StoneInputs

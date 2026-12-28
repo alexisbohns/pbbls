@@ -2,9 +2,10 @@ import CoreGraphics
 import SwiftUI
 
 /// A pebble as its kept stone (the web's `StonePicture`), laid out at `size`. The picture
-/// overflows it by the shadow's room. The flat shape stands in until the picture is
-/// there, and stays, with its sign, if it cannot be drawn. `inputs.displayed` is the
-/// longest side of `size`, rounded.
+/// overflows it by the shadow's room. While the picture is awaited, the same stone at
+/// another size stands in if memory has it, else the flat shape, which stays, with its
+/// sign, if the stone cannot be drawn. `inputs.displayed` is the longest side the stone
+/// is really shown at, rounded: `size`'s, unless a parent scales the view.
 struct StonePictureView: View {
     let inputs: StoneInputs
     let size: CGSize
@@ -52,8 +53,10 @@ struct StonePictureView: View {
         case .waiting: waiting = true
         case .failed: failed = true
         }
-        // The former picture of this pebble stays while the next one is drawn, if memory has it.
-        let shown = fresh ?? (waiting ? hold.former(of: inputs.pebbleId, in: pictures) : nil)
+        // While the next one is drawn: this stone at another size, else this pebble's former
+        // picture, if memory has one.
+        let shown = fresh ?? (waiting && !left
+            ? pictures.standIn(for: job) ?? hold.former(of: inputs.pebbleId, in: pictures) : nil)
         // Gone from the screen for a moment: nothing below holds a picture any more.
         let drawn = left ? nil : shown
         let showing: Showing = drawn.map { .picture(ObjectIdentifier($0)) } ?? (failed ? .signed : .outline)

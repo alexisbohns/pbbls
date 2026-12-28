@@ -43,6 +43,8 @@ final class StonePictures {
     @ObservationIgnored private var betweenSessions = false
     /// The pictures nobody shows, counted in decoded bytes.
     @ObservationIgnored private let cache = NSCache<StoneMemoryKey, CGImage>()
+    /// The sizes pictures have come at, in points: where a stand-in is looked for. Numbers only.
+    @ObservationIgnored private var sizes: Set<Int> = []
     @ObservationIgnored var failures: Set<StoneMemoryKey> = []
     @ObservationIgnored var toPrepare: [StoneInputs] = []
     /// The materials the open engine has ready.
@@ -87,6 +89,21 @@ final class StonePictures {
         signals.observe(key)
         if let picture = slots[key]?.picture ?? cache.object(forKey: key) { return .ready(picture) }
         return hasFailed(key) ? .failed : .waiting
+    }
+
+    /// The same stone's picture at another size, to show while this one waits: the nearest
+    /// larger, else the largest smaller. Memory only, and it stays where it is.
+    func standIn(for job: StoneJob) -> CGImage? {
+        let wanted = job.inputs.displayed
+        let others = sizes.subtracting([wanted]).sorted {
+            ($0 < wanted ? 1 : 0, abs($0 - wanted)) < ($1 < wanted ? 1 : 0, abs($1 - wanted))
+        }
+        for displayed in others {
+            let key = StoneMemoryKey(StoneJob(inputs: job.inputs.shown(at: displayed), density: job.density,
+                                              night: job.night))
+            if let picture = slots[key]?.picture ?? cache.object(forKey: key) { return picture }
+        }
+        return nil
     }
 
     /// Wants a picture until the ask is cancelled.
@@ -239,6 +256,7 @@ final class StonePictures {
         #if DEBUG
         given.append { [weak picture] in picture }
         #endif
+        sizes.insert(key.job.inputs.displayed)
         guard let slot = slots[key] else {
             keepInMemory(picture, for: key)
             return signals.changed(key)
