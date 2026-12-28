@@ -5,8 +5,13 @@ import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -66,6 +71,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -94,6 +100,9 @@ class StonePictureImageTest {
         val left = mutableListOf<StonePictureJob>()
         var away: () -> Float = { error("nobody asked") }
 
+        /** Those asked for now, each with its distance. */
+        val asking = mutableListOf<Pair<StonePictureJob, () -> Float>>()
+
         /** Holds the flow, so that only what composition peeked at is on screen. */
         var isSilent = false
 
@@ -106,10 +115,15 @@ class StonePictureImageTest {
             asked += job
             this.away = away
             val pictures = MutableStateFlow(peek(job)).also { flows[job] = it }
+            val asker = job to away
             return flow {
+                asking += asker
                 if (isSilent) awaitCancellation()
                 emitAll(pictures)
-            }.onCompletion { left += job }
+            }.onCompletion {
+                left += job
+                asking -= asker
+            }
         }
 
         private val flows = mutableMapOf<StonePictureJob, MutableStateFlow<StonePicture>>()
@@ -508,6 +522,62 @@ class StonePictureImageTest {
         compose.waitForIdle()
         assertEquals(expected(), pictures.away(), 1f)
         assertEquals(1, compositions)
+    }
+
+    private fun awayAt(at: IntOffset): Float {
+        place = at
+        compose.waitForIdle()
+        return pictures.away()
+    }
+
+    @Test
+    fun `a stone out of the window comes after those in it, the nearest first`() {
+        show()
+        val halfway = window.height / 2 - 112
+        val inACorner = awayAt(IntOffset.Zero)
+        val offTheSide = awayAt(IntOffset(-300, halfway))
+        val furtherOff = awayAt(IntOffset(-400, halfway))
+        assertTrue("$offTheSide comes before $inACorner", offTheSide > inACorner)
+        assertTrue("$furtherOff comes before $offTheSide", furtherOff > offTheSide)
+    }
+
+    @Test
+    fun `a stone partly in the window is in it`() {
+        show()
+        val halfway = window.height / 2 - 112
+        // Its box starts 56 px into the frame and is 112 px wide: 1 px of it is left, then none.
+        assertEquals(window.width / 2f + 55, awayAt(IntOffset(-167, halfway)), 1f)
+        assertTrue(awayAt(IntOffset(-168, halfway)) > 100_000)
+    }
+
+    @Test
+    fun `in a list, only the rows on screen ask, and each knows where it is`() {
+        val rows = List(50) { inputs.copy(pebbleId = "pebble-$it") }
+        lateinit var list: LazyListState
+        compose.setContent {
+            PebblesTheme {
+                window = LocalWindowInfo.current.containerSize
+                list = rememberLazyListState()
+                CompositionLocalProvider(LocalStonePictures provides pictures) {
+                    LazyColumn(Modifier.fillMaxSize(), list) {
+                        items(rows, key = { it.pebbleId }) { StonePictureImage(it, size, polarity, 100.dp) }
+                    }
+                }
+            }
+        }
+        for (row in listOf(0, 30, 12, 49, 3)) {
+            compose.runOnIdle { runBlocking { list.scrollToItem(row) } }
+            compose.waitForIdle()
+
+            val visible = list.layoutInfo.visibleItemsInfo
+            assertTrue("the list did not move to $row", visible.any { it.index == row })
+            val expected =
+                visible.associate {
+                    rows[it.index].pebbleId to hypot(100f - window.width / 2f, it.offset + it.size / 2f - window.height / 2f)
+                }
+            assertEquals(expected.keys.sorted(), pictures.asking.map { it.first.inputs.pebbleId }.sorted())
+            for ((job, away) in pictures.asking) assertEquals(expected.getValue(job.inputs.pebbleId), away(), 1f)
+        }
     }
 
     private fun assertColour(

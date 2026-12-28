@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -21,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -29,6 +31,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.center
 import androidx.compose.ui.unit.toOffset
+import androidx.compose.ui.unit.toSize
 import app.pbbls.android.core.common.stones.SignStroke
 import app.pbbls.android.core.common.stones.StoneData
 import app.pbbls.android.core.common.stones.StoneInputs
@@ -55,6 +58,9 @@ private const val SIGN_STROKE = 9f
 
 /** What that square takes of the stone's longest side. As on the web. */
 private const val SIGN_SHARE = 0.42f
+
+/** More than any screen: what is on it always comes before what is not, like the next week's page. As on the web. */
+private const val OFF_SCREEN = 100_000f
 
 /**
  * A pebble as its stone: the flat silhouette until the picture is there, then the picture, at once, as on the web. The
@@ -171,9 +177,11 @@ private fun signPaths(strokes: List<SignStroke>): List<Path> =
 private class StonePlace {
     var coordinates: LayoutCoordinates? = null
 
-    /** In pixels, from middle to middle. Not a number while the stone is nowhere: the queue then takes it last. */
+    /** In pixels, from middle to middle; [OFF_SCREEN] more when none of its box is in the window. Not a number while the stone is nowhere: the queue then takes it last. */
     fun awayFromMiddle(window: IntSize): Float {
         val stone = coordinates?.takeIf { it.isAttached } ?: return Float.NaN
-        return (stone.localToWindow(stone.size.center.toOffset()) - window.center.toOffset()).getDistance()
+        val bounds = stone.boundsInWindow(clipBounds = false)
+        val away = (bounds.center - window.center.toOffset()).getDistance()
+        return if (bounds.overlaps(window.toSize().toRect())) away else OFF_SCREEN + away
     }
 }
