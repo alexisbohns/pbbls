@@ -52,7 +52,8 @@ internal class SystemProcessEnds(
  * A driver that crashes while it builds a matter's programs takes the app with it, at every launch. So a mark is on disk
  * while a matter is built, and is left there only when the process ends. The next build asks the system why: after two
  * crashes in native code in a row the matter is not tried again, until the engine or the driver changes. A process ended
- * for another reason counts for nothing; one the system knows nothing of counts as a crash.
+ * for another reason counts for nothing; one the system knows nothing of counts as a crash. Only a stone drawn clears the
+ * count: a driver may build without a fault and crash at the first draw.
  *
  * One file per matter: the crashes counted so far, then, while it is built, the process and the time. One instance per
  * process, on one thread. [driver] names the engine and the driver.
@@ -103,15 +104,26 @@ internal class StoneBuildMarks(
             return null
         }
         write(mark, "$crashes $pid ${now()}")
-        val result =
-            try {
-                build()
-            } finally {
-                // An empty one counts for nothing.
-                if (mark.exists() && !mark.removeLogged()) write(mark, "")
-            }
-        if (drawn) this.drawn += material
-        return result
+        var isProven = false
+        try {
+            return build().also { isProven = drawn }
+        } finally {
+            if (isProven) this.drawn += material
+            settle(mark, crashes = if (isProven) 0 else crashes)
+        }
+    }
+
+    /** The build is over, and the process still there: only the crashes before it are left to tell. */
+    private fun settle(
+        mark: File,
+        crashes: Int,
+    ) {
+        if (crashes > 0) {
+            write(mark, "$crashes")
+        } else if (mark.exists() && !mark.removeLogged()) {
+            // An empty one counts for nothing.
+            write(mark, "")
+        }
     }
 
     /** The crashes in a row so far, the one that may have left this mark included. */

@@ -57,9 +57,10 @@ class StoneBuildMarksTest {
         material: StoneMaterial,
         crashed: Boolean?,
         driver: String = "engine-driver",
+        marks: StoneBuildMarks = marks(driver),
     ) {
         var left = emptyMap<File, ByteArray>()
-        marks(driver).building(material, drawn = true) { left = files().associateWith { it.readBytes() } }
+        marks.building(material, drawn = true) { left = files().associateWith { it.readBytes() } }
         assertTrue("the mark is on disk while the driver builds", left.isNotEmpty())
         left.forEach { (file, bytes) -> file.apply { parentFile!!.mkdirs() }.writeBytes(bytes) }
         crashed?.let { ends[lastPid] = it }
@@ -146,12 +147,37 @@ class StoneBuildMarksTest {
     }
 
     @Test
-    fun `a build that ends clears the one that did not`() {
+    fun `a driver that crashes at the first draw is found out, though it prepares well`() {
+        repeat(2) {
+            val marks = marks()
+            assertEquals("launch ${it + 1}", true, marks.building(StoneMaterial.ONYX, drawn = false) { true })
+            endedWhileBuilding(StoneMaterial.ONYX, crashed = true, marks = marks)
+        }
+
+        assertNull(marks().building(StoneMaterial.ONYX, drawn = false) { error("the driver must not be called") })
+    }
+
+    @Test
+    fun `a stone drawn after a crash clears the count`() {
         crashedWhileBuilding(StoneMaterial.ONYX)
         assertTrue(marks().tries(StoneMaterial.ONYX))
+        assertEquals(emptyList<File>(), files())
         crashedWhileBuilding(StoneMaterial.ONYX)
 
         assertTrue(marks().tries(StoneMaterial.ONYX))
+    }
+
+    @Test
+    fun `an exception or a cancellation after a crash keeps the count`() {
+        for (end in listOf(StoneGlException("refused", lost = false), CancellationException("left"))) {
+            crashedWhileBuilding(StoneMaterial.ONYX)
+            assertEquals(end, runCatching { marks().building(StoneMaterial.ONYX, drawn = true) { throw end } }.exceptionOrNull())
+            crashedWhileBuilding(StoneMaterial.ONYX)
+
+            assertFalse(marks().tries(StoneMaterial.ONYX))
+            // The next one starts anew.
+            root.deleteRecursively()
+        }
     }
 
     @Test
