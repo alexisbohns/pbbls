@@ -2475,6 +2475,6 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Context:** "What a day is made of" draws its stones live with `@pbbls/stones`. The stones are getting a second look, and the maintainer wants the article to stay as a trace of the first one.
 - **Decision:** The article has a frozen copy of the engine and its fields (`apps/web/lib/blog/exhibitions/first-look`, `public/lit-stones/first-look`). A test holds the copy still and keeps the article from importing the live engine. A new look gets a new article, never an edit of this one.
 - **Why:** Still pictures alone would lose the leaning light and the births, which are the point of the page.
-- **Consequences:** Some 5,000 lines exist twice, on purpose. A fix in the live engine does not reach the article.
+- **Consequences:** Some 8,000 lines exist twice, on purpose. A fix in the live engine does not reach the article.
 - **Supersedes / Superseded-by:** none.
 - **Refs:** #1923, #1869.
