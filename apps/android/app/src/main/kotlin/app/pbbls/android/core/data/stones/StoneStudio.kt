@@ -41,10 +41,13 @@ interface StoneStudio {
 /** One stone lit in a [StoneStudio], with the same threads and failures. */
 interface StudioLight {
     /**
-     * The stone as `paint` draws it, but for the light's lean, -1 to 1 each way. One at a time, each shown before the
+     * The stone as `paint` draws it, but for the light's lean, -1 to 1 each way, and with fewer samples while it [isMoving]. One at a time, each shown before the
      * next is asked for: a picture is drawn over once three others have followed it. The last one lasts.
      */
-    suspend fun draw(lean: Pair<Float, Float>): Bitmap
+    suspend fun draw(
+        lean: Pair<Float, Float>,
+        isMoving: Boolean,
+    ): Bitmap
 
     /** Does nothing once the studio is closed. */
     suspend fun close()
@@ -65,6 +68,10 @@ class GlStoneStudios
     ) : StoneStudios {
         /** As long as the process, which has one driver. Read and written on [thread] only. */
         private var marks: StoneBuildMarks? = null
+
+        /** See [StoneRenderer.light]. For the lab, which measures others; a light keeps the one it was opened with. */
+        @Volatile
+        internal var movingScale = 1f
 
         override suspend fun open(): StoneStudio =
             onThread {
@@ -96,7 +103,7 @@ class GlStoneStudios
             override suspend fun light(job: StonePictureJob): StudioLight? =
                 onThread {
                     val stone = stoneFor(job.inputs)
-                    marks.building(stone.material, drawn = true) { renderer.light(stone, sizeOf(stone, job), job.night) }
+                    marks.building(stone.material, drawn = true) { renderer.light(stone, sizeOf(stone, job), job.night, movingScale) }
                 }?.let(::GlStudioLight)
 
             override suspend fun close() = onThread { renderer.close() }
@@ -109,7 +116,10 @@ class GlStoneStudios
             private inner class GlStudioLight(
                 private val stone: BakedStone,
             ) : StudioLight {
-                override suspend fun draw(lean: Pair<Float, Float>): Bitmap = onThread { stone.draw(lean) }
+                override suspend fun draw(
+                    lean: Pair<Float, Float>,
+                    isMoving: Boolean,
+                ): Bitmap = onThread { stone.draw(lean, isMoving) }
 
                 override suspend fun close() = onThread { stone.close() }
             }

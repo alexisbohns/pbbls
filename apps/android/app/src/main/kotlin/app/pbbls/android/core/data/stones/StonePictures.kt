@@ -72,9 +72,15 @@ interface LightSession {
      * time, and each must be on screen before the next is asked for: its pixels are drawn over once three others have
      * followed it. The last one lasts.
      *
+     * [isMoving] trades detail for time, in the same frame: the next is asked for soon. Without it, the image is the
+     * picture's own, for a light that stays.
+     *
      * Throws when the light is over: it failed, or the studio was closed under it.
      */
-    suspend fun draw(lean: Pair<Float, Float>): ImageBitmap
+    suspend fun draw(
+        lean: Pair<Float, Float>,
+        isMoving: Boolean,
+    ): ImageBitmap
 
     fun close()
 }
@@ -208,10 +214,13 @@ class StonePictures
                 return stone != null
             }
 
-            override suspend fun draw(lean: Pair<Float, Float>): ImageBitmap {
+            override suspend fun draw(
+                lean: Pair<Float, Float>,
+                isMoving: Boolean,
+            ): ImageBitmap {
                 val stone = stone
                 if (isOver || stone == null) throw LightOverException()
-                val result = runCatchingCancellable { stone.draw(lean) }
+                val result = runCatchingCancellable { stone.draw(lean, isMoving) }
                 if (isOver) throw LightOverException()
                 return result.onFailure(::fail).getOrThrow().asImageBitmap()
             }

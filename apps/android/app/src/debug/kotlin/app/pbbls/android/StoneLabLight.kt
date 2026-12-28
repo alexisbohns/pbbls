@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.os.PowerManager
 import android.util.Log
+import android.view.Choreographer
 import android.view.Window
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +23,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.common.stones.GoldenStones
 import app.pbbls.android.core.common.stones.StoneMaterial
+import app.pbbls.android.core.data.stones.GlStoneStudios
 import app.pbbls.android.core.data.stones.LightSession
 import app.pbbls.android.core.data.stones.LocalStonePictures
 import app.pbbls.android.core.data.stones.StonePicture
@@ -65,7 +67,13 @@ private class TimedLights(
     private val real: StonePicturing,
 ) : StonePicturing by real {
     val opens = mutableListOf<Double>()
+
+    /** The images asked for while the light moves, and those once it is still. */
     val draws = mutableListOf<Double>()
+    val lasts = mutableListOf<Double>()
+
+    /** When the screen's frame that shows each moving image began, milliseconds. */
+    val shownAt = mutableListOf<Double>()
     val drawnOnce = MutableStateFlow(false)
 
     override suspend fun openLight(job: StonePictureJob): LightSession? {
@@ -73,11 +81,16 @@ private class TimedLights(
         val session = real.openLight(job) ?: return null
         opens += (System.nanoTime() - start) / 1e6
         return object : LightSession by session {
-            override suspend fun draw(lean: Pair<Float, Float>): ImageBitmap {
+            override suspend fun draw(
+                lean: Pair<Float, Float>,
+                isMoving: Boolean,
+            ): ImageBitmap {
                 val before = System.nanoTime()
-                return session.draw(lean).also {
-                    draws += (System.nanoTime() - before) / 1e6
+                return session.draw(lean, isMoving).also {
+                    (if (isMoving) draws else lasts) += (System.nanoTime() - before) / 1e6
                     drawnOnce.value = true
+                    // Handed over on the main thread: the next frame shows it.
+                    if (isMoving) Choreographer.getInstance().postFrameCallback { shownAt += it / 1e6 }
                 }
             }
         }
@@ -86,6 +99,8 @@ private class TimedLights(
     fun startAgain() {
         opens.clear()
         draws.clear()
+        lasts.clear()
+        shownAt.clear()
         drawnOnce.value = false
     }
 }
@@ -114,6 +129,7 @@ internal class LeaningSubject(
 internal class StoneLeaning(
     context: Context,
     pictures: StonePicturing,
+    private val studios: GlStoneStudios,
     private val density: Float,
     private val say: (String) -> Unit,
 ) {
@@ -132,7 +148,8 @@ internal class StoneLeaning(
             flow {
                 isLeaning.first { it }
                 val start = withFrameNanos { it }
-                while (true) {
+                // Then it stays where it leans.
+                while (isLeaning.value) {
                     val turn = (withFrameNanos { it } - start) / TURN_NANOS * 2 * PI
                     emit(cos(turn).toFloat() to sin(turn).toFloat())
                 }
@@ -153,6 +170,8 @@ internal class StoneLeaning(
             if (options.seconds > 0) StoneMaterial.entries.filter { it.id == options.first } else StoneMaterial.entries
         require(matters.isNotEmpty()) { "no matter is called ${options.first}" }
         val seconds = options.seconds.takeIf { it > 0 } ?: SECONDS_EACH
+        report.put("movingScale", options.movingScale.toDouble())
+        studios.movingScale = options.movingScale
         val each = JSONObject()
         val dark = mutableListOf<String>()
         try {
@@ -165,6 +184,7 @@ internal class StoneLeaning(
             }
         } finally {
             shown = null
+            studios.movingScale = 1f
         }
         // There is no display yet when a run starts with its screen.
         report.put(
@@ -211,39 +231,97 @@ internal class StoneLeaning(
         frames.start()
         delay(seconds * 1000L)
         frames.stop()
+        isLeaning.value = false
+        val stopped = System.nanoTime()
+        val isBest = withTimeoutOrNull(PATIENCE_MS) { while (timed.lasts.isEmpty()) withFrameNanos { } } != null
+        val settled = (System.nanoTime() - stopped) / 1e6
         shown = null
-        val draws = timed.draws.toList()
+        val every = timed.shownAt.zipWithNext { a, b -> b - a }
+        val frame = 1000.0 / window.decorView.display.refreshRate
         val short = frames.frames.count { it < SHORT_FRAME }
         return JSONObject()
             .put("firstFrame", if (isLit) rounded(first) else JSONObject.NULL)
             .put("open", timed.opens.summary())
-            .put("draw", draws.summary())
+            .put("draw", timed.draws.summary())
+            .put("imageEvery", every.summary())
+            .put("shareUnder1.5Frames", rounded(every.count { it < frame * 1.5 } * 100.0 / every.size.coerceAtLeast(1)))
+            .put("imagesPerSecond", if (every.isEmpty()) 0 else rounded(1000 / every.average()))
+            .put("lastDraw", timed.lasts.summary())
+            .put("stillAfter", if (isBest) rounded(settled) else JSONObject.NULL)
             .put("frame", frames.frames.summary())
             .put("shareUnder16.6ms", rounded(short * 100.0 / frames.frames.size.coerceAtLeast(1)))
             .put("framesNotReported", frames.unseen)
             .put("atRest", if (still == null) "no picture" else atRest(job, still))
     }
 
-    /** How far a light that does not lean is from the picture it takes the place of: the handover must not be seen. */
+    /**
+     * How far a light that does not lean is from the picture it takes the place of, and one that moves from one that is
+     * still: neither handover must be seen.
+     */
     private suspend fun atRest(
         job: StonePictureJob,
         still: Bitmap,
     ): JSONObject {
         val session = timed.openLight(job) ?: return JSONObject().put("light", "none")
         try {
-            val lit = session.draw(0f to 0f).asAndroidBitmap()
-            if (lit.width != still.width || lit.height != still.height) return JSONObject().put("size", "${lit.width} for ${still.width}")
-            val a = still.bytes()
-            val b = lit.copy(Bitmap.Config.ARGB_8888, false).bytes()
-            val apart = a.indices.map { abs((a[it].toInt() and 0xFF) - (b[it].toInt() and 0xFF)) }
-            return JSONObject()
-                .put("side", lit.width)
-                .put("worstLevel", apart.max())
-                .put("shareOfOthers", rounded(apart.count { it > 0 } * 100.0 / apart.size))
-                .put("shareBeyondOneLevel", rounded(apart.count { it > 1 } * 100.0 / apart.size))
+            val apart = JSONObject().put("picture", apart(still, session.draw(0f to 0f, isMoving = false).asAndroidBitmap()))
+            for (lean in listOf(0f to 0f, 0.7f to -0.5f)) {
+                val best = session.draw(lean, isMoving = false).asAndroidBitmap()
+                apart.put("moving ${lean.first}", apart(best, session.draw(lean, isMoving = true).asAndroidBitmap()))
+            }
+            return apart
         } finally {
             session.close()
         }
+    }
+
+    private fun apart(
+        one: Bitmap,
+        other: Bitmap,
+    ): JSONObject {
+        if (one.width != other.width || one.height != other.height) return JSONObject().put("size", "${other.width} for ${one.width}")
+        val a = one.copy(Bitmap.Config.ARGB_8888, false).bytes()
+        val b = other.copy(Bitmap.Config.ARGB_8888, false).bytes()
+        val apart = a.indices.map { abs(level(a, it) - level(b, it)) }
+        val (ax, ay) = middle(a, one.width)
+        val (bx, by) = middle(b, one.width)
+        return JSONObject()
+            .put("side", one.width)
+            .put("worstLevel", apart.max())
+            .put("meanLevel", rounded(apart.average()))
+            .put("shareBeyondOneLevel", rounded(apart.count { it > 1 } * 100.0 / apart.size))
+            // Signed: a stone that is brighter or larger on the whole.
+            .put("brighter", rounded(sum(b, 0..2) / sum(a, 0..2) * 100 - 100))
+            .put("larger", rounded(sum(b, 3..3) / sum(a, 3..3) * 100 - 100))
+            .put("shiftX", rounded(bx - ax))
+            .put("shiftY", rounded(by - ay))
+    }
+
+    private fun level(
+        bytes: ByteArray,
+        at: Int,
+    ) = bytes[at].toInt() and 0xFF
+
+    private fun sum(
+        bytes: ByteArray,
+        channels: IntRange,
+    ): Double = bytes.indices.sumOf { if (it % 4 in channels) level(bytes, it).toDouble() else 0.0 }
+
+    /** The middle of what is covered, in pixels: it tells a shift much smaller than one. */
+    private fun middle(
+        bytes: ByteArray,
+        side: Int,
+    ): Pair<Double, Double> {
+        var all = 0.0
+        var x = 0.0
+        var y = 0.0
+        for (pixel in 0 until side * side) {
+            val alpha = level(bytes, pixel * 4 + 3)
+            all += alpha
+            x += alpha * (pixel % side).toDouble()
+            y += alpha * (pixel / side).toDouble()
+        }
+        return x / all to y / all
     }
 
     /** As they are kept, premultiplied: a faint pixel must not count for more than it shows. */

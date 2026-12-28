@@ -56,6 +56,9 @@ private class NoImage : ImageBitmap {
 class StoneLightTest {
     private class Session : LightSession {
         val leans = mutableListOf<Pair<Float, Float>>()
+
+        /** Which of [leans] were asked for at the picture's own quality. */
+        val still = mutableListOf<Int>()
         var closes = 0
 
         /** Holds the next draws until completed. */
@@ -65,7 +68,11 @@ class StoneLightTest {
         /** A draw that does not notice it is no longer waited for. */
         var isDeaf = false
 
-        override suspend fun draw(lean: Pair<Float, Float>): ImageBitmap {
+        override suspend fun draw(
+            lean: Pair<Float, Float>,
+            isMoving: Boolean,
+        ): ImageBitmap {
+            if (!isMoving) still += leans.size
             leans += lean
             gate?.let { if (isDeaf) withContext(NonCancellable) { it.await() } else it.await() }
             failure?.let { throw it }
@@ -152,6 +159,181 @@ class StoneLightTest {
             val now = currentTime
             advanceUntilIdle()
             assertEquals("no timer is left", now, currentTime)
+        }
+
+    @Test
+    fun `once still it draws one last image at its best where it leans, and no other`() =
+        world { w ->
+            w.light.lean(1f to 0f)
+            advanceTimeBy(5000)
+            val session = w.sessions.single()
+            assertEquals("the last, alone", listOf(session.leans.lastIndex), session.still)
+            assertEquals("it does not move", session.leans[session.leans.lastIndex - 1], session.leans.last())
+            assertEquals(session.leans.size, w.shown.size)
+
+            // Trembling under what is seen is stillness.
+            repeat(50) {
+                w.light.lean(1f - 0.001f * (it % 2) to 0f)
+                advanceTimeBy(20)
+            }
+            assertEquals(1, session.still.size)
+            // Another lean has its own.
+            w.light.lean(0f to 0f)
+            advanceTimeBy(5000)
+            assertEquals(2, session.still.size)
+            assertEquals(session.leans.lastIndex, session.still.last())
+        }
+
+    /** When a lean to the right asks for its last moving image: it is still from there. */
+    private fun settledAt(): Long {
+        var at = 0L
+        world { w ->
+            w.light.lean(1f to 0f)
+            var count = 0
+            repeat(3000) {
+                advanceTimeBy(1)
+                val moving = w.sessions.single().run { leans.size - still.size }
+                if (moving != count) at = currentTime
+                count = moving
+            }
+        }
+        return at
+    }
+
+    @Test
+    fun `a lean that comes before the last image drops it, and moves at the next frame`() {
+        val settled = settledAt()
+        world { w ->
+            w.light.lean(1f to 0f)
+            advanceTimeBy(settled + 50)
+            val session = w.sessions.single()
+            val before = session.leans.size
+            w.light.lean(0f to 0f)
+            advanceTimeBy(FRAME + 1)
+            assertEquals(before + 1, session.leans.size)
+            assertEquals(emptyList<Int>(), session.still)
+            advanceTimeBy(5000)
+            assertEquals("the last image of the new lean", 1, session.still.size)
+        }
+    }
+
+    @Test
+    fun `a lean there and back before the last image still leaves the light at its best`() {
+        val settled = settledAt()
+        world { w ->
+            w.light.lean(1f to 0f)
+            advanceTimeBy(settled + 50)
+            w.light.lean(0.9f to 0f)
+            w.light.lean(1f to 0f)
+            runCurrent()
+            w.light.lean(0.9f to 0f)
+            runCurrent()
+            w.light.lean(1f to 0f)
+            advanceTimeBy(1000)
+            assertEquals(
+                1,
+                w.sessions
+                    .single()
+                    .still.size,
+            )
+        }
+    }
+
+    @Test
+    fun `a lean during the last image waits for that one alone`() {
+        val settled = settledAt()
+        world { w ->
+            w.light.lean(1f to 0f)
+            advanceTimeBy(settled + 50)
+            val session = w.sessions.single()
+            val gate = CompletableDeferred<Unit>()
+            session.gate = gate
+            advanceTimeBy(200)
+            assertEquals(1, session.still.size)
+            repeat(20) {
+                w.light.lean(1f - it * 0.05f to 0f)
+                advanceTimeBy(20)
+            }
+            val before = session.leans.size
+            gate.complete(Unit)
+            advanceTimeBy(FRAME + 1)
+            assertEquals("straight to where the phone is now", before + 1, session.leans.size)
+            assertEquals(1, session.still.size)
+        }
+    }
+
+    @Test
+    fun `the 20 s run from the stillness, not from the last image`() {
+        val settled = settledAt()
+        world { w ->
+            w.light.lean(1f to 0f)
+            advanceTimeBy(settled + 50)
+            val session = w.sessions.single()
+            val gate = CompletableDeferred<Unit>()
+            session.gate = gate
+            advanceTimeBy(5000)
+            gate.complete(Unit)
+            advanceTimeBy(IDLE - 5050 - 10)
+            assertEquals(0, session.closes)
+            advanceTimeBy(20)
+            assertEquals(1, session.closes)
+        }
+    }
+
+    @Test
+    fun `sent to rest while it moves, it stops there, draws its last image, and closes`() =
+        world { w ->
+            w.light.lean(1f to 0f)
+            advanceTimeBy(FRAME * 3 + 1)
+            w.light.rest()
+            advanceTimeBy(500)
+            val session = w.sessions.single()
+            assertEquals(listOf(session.leans.lastIndex), session.still)
+            assertTrue("${session.leans.last()}", session.leans.last().first < 0.7f)
+            assertEquals(session.leans.size, w.shown.size)
+            assertEquals(1, session.closes)
+        }
+
+    @Test
+    fun `sent to rest once still, or before its session is there, it closes and draws nothing`() {
+        world { w ->
+            w.light.lean(1f to 0f)
+            advanceTimeBy(5000)
+            val drawn = w.shown.size
+            w.light.rest()
+            assertEquals(1, w.sessions.single().closes)
+            advanceUntilIdle()
+            assertEquals(drawn, w.shown.size)
+        }
+        world { w ->
+            w.openGate = CompletableDeferred()
+            w.light.lean(1f to 0f)
+            runCurrent()
+            w.light.rest()
+            w.openGate!!.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(1, w.sessions.single().closes)
+            assertEquals(emptyList<Any>(), w.shown)
+        }
+    }
+
+    @Test
+    fun `a lean while it goes to rest keeps the session`() =
+        world { w ->
+            w.light.lean(1f to 0f)
+            advanceTimeBy(FRAME * 3 + 1)
+            w.light.rest()
+            w.light.lean(0f to 1f)
+            advanceTimeBy(5000)
+            assertEquals(1, w.opens)
+            assertEquals(0, w.sessions.single().closes)
+            assertTrue(
+                w.sessions
+                    .single()
+                    .leans
+                    .last()
+                    .second > 0.99f,
+            )
         }
 
     @Test

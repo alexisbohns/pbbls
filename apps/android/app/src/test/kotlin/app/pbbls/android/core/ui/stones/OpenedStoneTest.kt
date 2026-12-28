@@ -87,9 +87,12 @@ class OpenedStoneTest {
         var draws = 0
         var closes = 0
 
-        override suspend fun draw(lean: Pair<Float, Float>): ImageBitmap {
+        override suspend fun draw(
+            lean: Pair<Float, Float>,
+            isMoving: Boolean,
+        ): ImageBitmap {
             draws++
-            return flat(Color.Red)
+            return flat(if (isMoving) Color.Red else Color.Green)
         }
 
         override fun close() {
@@ -162,6 +165,7 @@ class OpenedStoneTest {
         compose.runOnUiThread(change)
         compose.waitForIdle()
         assertEquals(0, tilt.listeners)
+        compose.mainClock.advanceTimeBy(500)
         assertEquals("its light is given back", 1, lights.single().closes)
         compose.runOnUiThread(back)
         compose.waitForIdle()
@@ -177,10 +181,26 @@ class OpenedStoneTest {
 
     @Test
     fun `as the phone leans its light takes the picture's place, for the same picture`() {
+        compose.mainClock.autoAdvance = false
         show(ToldTilt(1f to 0f))
-        assertEquals(Color.Red, middle())
+        compose.mainClock.advanceTimeBy(100)
+        assertEquals("leaning", Color.Red, middle())
+        compose.mainClock.advanceTimeBy(3000)
+        assertEquals("still, at its best", Color.Green, middle())
         assertEquals(stones.asked, stones.lit)
         assertTrue(lights.single().draws > 5)
+    }
+
+    @Test
+    fun `a stone that no longer listens is left at its best, not as it was moving`() {
+        compose.mainClock.autoAdvance = false
+        show(ToldTilt(1f to 0f))
+        compose.mainClock.advanceTimeBy(100)
+        assertEquals(Color.Red, middle())
+        compose.runOnUiThread { isFocused = false }
+        compose.mainClock.advanceTimeBy(1000)
+        assertEquals(Color.Green, middle())
+        assertEquals(1, lights.single().closes)
     }
 
     @Test
@@ -267,7 +287,8 @@ class OpenedStoneTest {
     @Test
     fun `another pebble starts from its own picture, and the light before it is closed`() {
         show(ToldTilt(1f to 0f))
-        assertEquals(Color.Red, middle())
+        compose.mainClock.advanceTimeBy(500)
+        assertEquals(Color.Green, middle())
         stones.light = { null }
         pebble = "pebble-2"
         assertEquals(Color.Blue, middle())

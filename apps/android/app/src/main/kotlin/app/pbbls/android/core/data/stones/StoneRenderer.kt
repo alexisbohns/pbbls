@@ -86,8 +86,14 @@ class StonePictureSize(
 
 /** A stone kept baked, whose light alone is drawn again: [StoneRenderer.light]. Its renderer's thread and failures. */
 internal interface BakedStone : AutoCloseable {
-    /** The same pixels as [StoneRenderer.draw]'s, in a buffer the screen reads as it is. [StoneFrames] says how long it lasts. */
-    fun draw(lean: Pair<Float, Float>): Bitmap
+    /**
+     * The same pixels as [StoneRenderer.draw]'s, or while it [isMoving] the same stone in the same frame with one sample per
+     * pixel, in a buffer the screen reads as it is. [StoneFrames] says how long it lasts.
+     */
+    fun draw(
+        lean: Pair<Float, Float>,
+        isMoving: Boolean,
+    ): Bitmap
 
     /** Does nothing when it is closed already, or its renderer is. */
     override fun close()
@@ -136,18 +142,38 @@ internal class StoneRenderer(
         private val size: StonePictureSize,
         private val night: Boolean,
         private val frames: StoneFrames,
+        movingScale: Float,
     ) : BakedStone {
-        private val side = lightSide(size)
-        private val samples = textures.make(side, side, StoneFormat.RGBA8, GLES30.GL_LINEAR)
+        /** What the light is drawn in before it is brought to the picture's size. */
+        private inner class Samples(
+            val side: Int,
+        ) {
+            val texture = textures.make(side, side, StoneFormat.RGBA8, GLES30.GL_LINEAR)
+        }
 
-        override fun draw(lean: Pair<Float, Float>): Bitmap = guarded("draw a light") { frame(lean) }
+        private val still = Samples(lightSide(size))
 
-        fun frame(lean: Pair<Float, Float>): Bitmap {
-            light(bake, size, night, lean, samples, side)
+        /** Null when a sample is a pixel: the light is then drawn where it is shown. */
+        private val moving = if (movingScale == 1f) null else Samples(roundHalfUp(size.side * movingScale.toDouble()))
+
+        override fun draw(
+            lean: Pair<Float, Float>,
+            isMoving: Boolean,
+        ): Bitmap = guarded("draw a light") { frame(lean, isMoving) }
+
+        fun frame(
+            lean: Pair<Float, Float>,
+            isMoving: Boolean,
+        ): Bitmap {
+            val samples = if (isMoving) moving else still
+            if (samples != null) {
+                gl.target(samples.side, samples.side, samples.texture)
+                light(bake, size, night, lean)
+            }
             return frames.frame {
                 gl.targetWindow(size.side, size.side)
                 // A window's first row is the one at the top already.
-                shrink(samples, turned = false)
+                if (samples != null) shrink(samples.texture, turned = false) else light(bake, size, night, lean)
                 checkCentre(size.side)
             }
         }
@@ -209,19 +235,23 @@ internal class StoneRenderer(
                 val bake = bake(stone, size, night, textures)
                 val side = lightSide(size)
                 val light = textures.make(side, side, StoneFormat.RGBA8, GLES30.GL_LINEAR)
-                light(bake, size, night, lean, light, side)
+                gl.target(side, side, light)
+                light(bake, size, night, lean)
                 picture(light, size.side, textures)
             }
         }
 
     /**
-     * Bakes a stone and keeps it, to draw its light again and again. A first frame, at rest, is drawn and dropped: a phone
-     * that cannot give one says so here.
+     * Bakes a stone and keeps it, to draw its light again and again. A first frame of each kind, at rest, is drawn and
+     * dropped: a phone that cannot give one says so here, and the first the screen waits for is not the driver's first.
+     *
+     * [movingScale] is the side of what a moving light is drawn in, for one of the picture.
      */
     fun light(
         stone: EngineStone,
         size: StonePictureSize,
         night: Boolean,
+        movingScale: Float,
     ): BakedStone =
         guarded("light a ${stone.material.id} of ${size.side} pixels") {
             require(stone.px == size.px) { "a stone laid out at ${stone.px} cannot be drawn at ${size.px}" }
@@ -230,8 +260,8 @@ internal class StoneRenderer(
             try {
                 // First, as the cheapest to be refused.
                 val made = StoneFrames(egl, size.side).also { frames = it }
-                KeptStone(textures, bake(stone, size, night, textures), size, night, made).also {
-                    it.frame(0f to 0f)
+                KeptStone(textures, bake(stone, size, night, textures), size, night, made, movingScale).also {
+                    for (isMoving in listOf(true, false)) it.frame(0f to 0f, isMoving)
                     lit += it
                 }
             } catch (e: Throwable) {
@@ -346,18 +376,16 @@ internal class StoneRenderer(
     private fun lightSide(size: StonePictureSize): Int =
         minOf(MAX_LIGHT, roundHalfUp(size.px * size.dpr * size.supersample / 2 * (EXTENT * 2)))
 
+    /** Draws the light into the current target. However few its samples, the stone's lines keep the picture's own width. */
     private fun light(
         bake: Bake,
         size: StonePictureSize,
         night: Boolean,
         lean: Pair<Float, Float>,
-        into: Int,
-        side: Int,
     ) {
         val material = bake.stone.material
         val program = program(StoneShaders.light(material))
         program.use()
-        gl.target(side, side, into)
         GLES30.glClearColor(0f, 0f, 0f, 0f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         setView(program, EXTENT, EXTENT, 0.0, 0.0)

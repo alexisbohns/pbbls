@@ -98,6 +98,8 @@ internal class StoneLabOptions(
     val urgent: Boolean,
     /** How long the light leans the one matter [first]; 0, all nine for a few seconds each. */
     val seconds: Int,
+    /** Side of what a moving light is drawn in, for one of the picture. The app's own is 1. */
+    val movingScale: Float,
 )
 
 /**

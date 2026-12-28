@@ -27,6 +27,9 @@ private const val FRAME_NANOS = 1_000_000_000f / 60
 /** After a stall the light does not jump: no frame counts for more than so many. */
 private const val MOST_FRAMES = 6f
 
+/** Stillness before the last image is drawn at the picture's own quality: a slow lean must not stop for it at each step. */
+private const val SETTLE_MS = 100L
+
 /** Stillness before the session is closed. */
 private const val IDLE_MS = 20_000L
 
@@ -36,6 +39,8 @@ private const val RETRY_MS = 5_000L
 /**
  * The light over one stone. It opens its session at the first lean, draws only while the light is moving, one image at a
  * time, and closes the session after a while of stillness: at rest nothing runs. A port of the web's `stone-light.ts`.
+ *
+ * While it moves its images have fewer samples than the stone's picture. Once still, one last image has them all.
  *
  * [scope] is on the main thread, with the clock of the screen's frames. [show] puts an image on screen: each is there before
  * the next is drawn, as [LightSession] wants.
@@ -54,10 +59,17 @@ class StoneLight(
     private var running: Job? = null
     private var session: LightSession? = null
 
+    /** The image on screen has all its samples. */
+    private var isBest = true
+
+    /** Told to [rest]: the session closes once the last image is drawn. */
+    private var isLeaving = false
+
     /** Runs while there is no light to ask for. [close] leaves it: a stone that comes and goes must not ask each time. */
     private var waiting: Job? = null
 
     fun lean(to: Pair<Float, Float>) {
+        isLeaving = false
         this.to.value = to
         if (running != null || waiting?.isActive == true || isSettled(to)) return
         running = scope.launch { run() }
@@ -69,6 +81,13 @@ class StoneLight(
         running = null
         session?.close()
         session = null
+    }
+
+    /** As [close], but a light that was moving stops where it is and has its last image first. */
+    fun rest() {
+        if (session == null || isBest) return close()
+        to.value = at
+        isLeaving = true
     }
 
     private fun isSettled(to: Pair<Float, Float>) = abs(to.first - at.first) < SETTLED && abs(to.second - at.second) < SETTLED
@@ -91,23 +110,45 @@ class StoneLight(
         }
     }
 
-    /** Returns after [IDLE_MS] of stillness. Throws when the session is over. */
+    /** Returns after [IDLE_MS] of stillness, or once at rest. Throws when the session is over. */
     private suspend fun follow(session: LightSession) {
         while (true) {
-            var last = 0L
-            while (!isSettled(to.value)) {
-                val now = withFrameNanos { it }
-                // By the clock, so that a slow phone leans as fast as a quick one.
-                val frames = if (last == 0L) 1f else ((now - last) / FRAME_NANOS).coerceAtMost(MOST_FRAMES)
-                last = now
-                val share = 1 - EASE.pow(frames)
-                val (x, y) = to.value
-                at = at.first + (x - at.first) * share to at.second + (y - at.second) * share
-                val image = session.draw(at)
-                coroutineContext.ensureActive()
-                show(image)
-            }
-            withTimeoutOrNull(IDLE_MS) { to.first { !isSettled(it) } } ?: return
+            move(session)
+            withTimeoutOrNull(IDLE_MS) {
+                if (!isBest) {
+                    // A lean drops the last image until it is asked for. From then on it is shown, as every other.
+                    withTimeoutOrNull(SETTLE_MS) { nextLean() }?.let { return@withTimeoutOrNull it }
+                    draw(session, isMoving = false)
+                }
+                if (isLeaving) null else nextLean()
+            } ?: return
         }
     }
+
+    /** Eases to where the light must lean. */
+    private suspend fun move(session: LightSession) {
+        var last = 0L
+        while (!isSettled(to.value)) {
+            val now = withFrameNanos { it }
+            // By the clock, so that a slow phone leans as fast as a quick one.
+            val frames = if (last == 0L) 1f else ((now - last) / FRAME_NANOS).coerceAtMost(MOST_FRAMES)
+            last = now
+            val share = 1 - EASE.pow(frames)
+            val (x, y) = to.value
+            at = at.first + (x - at.first) * share to at.second + (y - at.second) * share
+            draw(session, isMoving = true)
+        }
+    }
+
+    private suspend fun draw(
+        session: LightSession,
+        isMoving: Boolean,
+    ) {
+        val image = session.draw(at, isMoving)
+        coroutineContext.ensureActive()
+        isBest = !isMoving
+        show(image)
+    }
+
+    private suspend fun nextLean() = to.first { !isSettled(it) }
 }

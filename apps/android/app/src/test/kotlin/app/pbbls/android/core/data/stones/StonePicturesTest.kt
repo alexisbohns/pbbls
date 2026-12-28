@@ -110,7 +110,10 @@ private class StudioByHand(
     private inner class Lit(
         private val pebble: String,
     ) : StudioLight {
-        override suspend fun draw(lean: Pair<Float, Float>): Bitmap = work("lean $pebble ${lean.first}")!!
+        override suspend fun draw(
+            lean: Pair<Float, Float>,
+            isMoving: Boolean,
+        ): Bitmap = work("lean $pebble ${lean.first}" + if (isMoving) "" else " still")!!
 
         override suspend fun close() = withContext(thread) { life += "dark $pebble" }.let {}
     }
@@ -1306,9 +1309,10 @@ class StonePicturesTest(
     private fun World.lean(
         lamp: Lamp,
         x: Float,
+        isMoving: Boolean = true,
     ): Job =
         main.launch {
-            runCatchingCancellable { lamp.session!!.draw(x to 0f) }
+            runCatchingCancellable { lamp.session!!.draw(x to 0f, isMoving) }
                 .onSuccess { lamp.images += it }
                 .onFailure { lamp.failures += it }
         }
@@ -1325,6 +1329,19 @@ class StonePicturesTest(
         assertTrue(lamp.session != null)
         return lamp
     }
+
+    @Test
+    fun `the studio is told whether the light moves`() =
+        world { w ->
+            val lamp = lit(w)
+            for (isMoving in listOf(true, false)) {
+                w.lean(lamp, 1f, isMoving)
+                runCurrent()
+                w.studio.answer()
+                runCurrent()
+            }
+            assertEquals(listOf("lean a 1.0", "lean a 1.0 still"), w.studio.asked.takeLast(2))
+        }
 
     @Test
     fun `a light opens a studio by itself, and draws what it is asked`() =

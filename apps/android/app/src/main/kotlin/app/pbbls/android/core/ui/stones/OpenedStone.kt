@@ -41,7 +41,7 @@ import app.pbbls.android.core.model.Valence
  *
  * It listens to [tilt] only while the light can be seen and is wanted: its own picture is there, some of its box is on
  * screen, the app is in front with no sheet or dialog over it, motion is not reduced and battery saver is off. Whenever it stops listening it gives its
- * light back, and the image on screen stays. Only for one stone at a time on a page: each light holds its stone's bake.
+ * light back, once its last image is drawn, which stays. Only for one stone at a time on a page: each light holds its stone's bake.
  */
 @Composable
 fun OpenedStone(
@@ -78,7 +78,7 @@ fun OpenedStone(
             try {
                 tilt.leans().collect(light::lean)
             } finally {
-                light.close()
+                light.rest()
             }
         }
     }

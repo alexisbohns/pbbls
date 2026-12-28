@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.core.data.stones.GlStoneStudios
 import app.pbbls.android.core.data.stones.StonePicturing
 import app.pbbls.android.core.designsystem.PebblesTheme
 import dagger.Lazy
@@ -64,7 +65,8 @@ private const val LIGHT = "light"
  *
  * `-S` starts a fresh process. `clear` forgets every kept program, the lab's and the driver's, and ends its process: the
  * next run builds from nothing. Extras: `--ei times 5` is how often a warm thing is measured, `--es first mended-basalt`
- * picks the stone `dense` lays out cold, `--ei seconds 60` has `light` lean that one matter for so long, `--ez urgent true` leaves the drawing thread at the screen's priority.
+ * picks the stone `dense` lays out cold, `--ei seconds 60` has `light` lean that one matter for so long,
+ * `--ef scale 0.75` draws its moving light smaller, `--ez urgent true` leaves the drawing thread at the screen's priority.
  *
  * Built with `-PlabApp` it is an app of its own, beside the real one.
  */
@@ -73,6 +75,9 @@ class StoneLabActivity : ComponentActivity() {
     /** The app's own, made only if a run needs it: the others measure without. */
     @Inject
     lateinit var pictures: Lazy<StonePicturing>
+
+    @Inject
+    lateinit var studios: Lazy<GlStoneStudios>
 
     /** The run under way. */
     private var running by mutableStateOf<String?>(null)
@@ -123,6 +128,7 @@ class StoneLabActivity : ComponentActivity() {
                 first = intent.getStringExtra("first") ?: "labradorite",
                 urgent = intent.getBooleanExtra("urgent", false),
                 seconds = intent.getIntExtra("seconds", 0),
+                movingScale = intent.getFloatExtra("scale", 1f),
             )
         run(name, options)
     }
@@ -190,7 +196,7 @@ class StoneLabActivity : ComponentActivity() {
     }
 
     private suspend fun light(options: StoneLabOptions): JSONObject {
-        val run = StoneLeaning(applicationContext, pictures.get(), lab.density, ::say)
+        val run = StoneLeaning(applicationContext, pictures.get(), studios.get(), lab.density, ::say)
         light = run
         return withContext(AndroidUiDispatcher.Main) { run.run(window, options) }
     }
@@ -200,7 +206,7 @@ class StoneLabActivity : ComponentActivity() {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
                 for (name in lab.runs.keys + SCROLL + LIST + LIGHT) {
-                    val options = StoneLabOptions(times = 7, first = "labradorite", urgent = false, seconds = 0)
+                    val options = StoneLabOptions(times = 7, first = "labradorite", urgent = false, seconds = 0, movingScale = 1f)
                     Button(onClick = { run(name, options) }, enabled = running == null) { Text(name) }
                 }
             }
