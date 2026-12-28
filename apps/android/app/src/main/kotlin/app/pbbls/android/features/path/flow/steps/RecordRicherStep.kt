@@ -184,7 +184,7 @@ fun RecordRicherStep(
     }
 }
 
-/** The stone at [StoneHeight], seeded as the Spine seeds it so the two draw the same pebble. */
+/** The pebble's own stone, [StoneSide] on its longest side: the one the Path will show. */
 @Composable
 private fun StoneBlock(
     pebbleId: String,

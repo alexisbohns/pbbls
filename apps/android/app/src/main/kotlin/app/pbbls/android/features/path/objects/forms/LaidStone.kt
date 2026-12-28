@@ -39,8 +39,9 @@ fun LaidStone(
     width: Dp,
     modifier: Modifier = Modifier,
 ) {
-    var settled by remember { mutableStateOf(width) }
-    LaunchedEffect(width) {
+    // Another size of pebble has another box: its stone never had the old width.
+    var settled by remember(valence.sizeGroup) { mutableStateOf(width) }
+    LaunchedEffect(valence.sizeGroup, width) {
         if (settled == width) return@LaunchedEffect
         delay(SETTLED_MS)
         settled = width

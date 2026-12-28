@@ -27,6 +27,8 @@ import app.pbbls.android.core.data.stones.StonePicturing
 import app.pbbls.android.core.data.stones.StoneStudio
 import app.pbbls.android.core.data.stones.StoneStudios
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.core.model.Valence
+import app.pbbls.android.core.ui.render.stone.StoneGeometry
 import app.pbbls.android.features.path.objects.OBJECT_HOST_TAG
 import app.pbbls.android.testing.FakeStonePictureStore
 import app.pbbls.android.testing.FakeStonePictures
@@ -45,6 +47,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.math.roundToInt
 
 /** The stone a tag lays, as the queue hears of it: on the Path, then on the page the tag opens. */
 @RunWith(RobolectricTestRunner::class)
@@ -55,7 +58,7 @@ class TagStoneTest {
     val compose = createComposeRule()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val lone = ObjectFixtures.noPhotoWords()
+    private var lone by mutableStateOf(ObjectFixtures.noPhotoWords())
     private var width by mutableStateOf(PATH)
     private var shown by mutableStateOf(true)
 
@@ -165,6 +168,23 @@ class TagStoneTest {
         compose.waitForIdle()
         compose.mainClock.advanceTimeBy(500)
         assertEquals(listOf(first, ((PATH.value - 60) * 0.44f).toInt()), stones.asked.map { it.inputs.displayed })
+    }
+
+    @Test
+    fun `a pebble that changes size is never asked for at the size it had`() {
+        val stones = FakeStonePictures()
+        lone = lone.copy(positiveness = 1, intensity = 3)
+        show(stones)
+        for (valence in listOf(Valence.HIGHLIGHT_SMALL, Valence.HIGHLIGHT_MEDIUM, Valence.HIGHLIGHT_LARGE)) {
+            stones.asked.clear()
+            lone = lone.copy(positiveness = valence.positiveness, intensity = valence.intensity)
+            compose.waitForIdle()
+            compose.mainClock.advanceTimeBy(500)
+            compose.waitForIdle()
+            val width = TagCard.stoneWidth(PATH.value / 100f, valence)
+            val own = StoneGeometry.longestSide(valence.sizeGroup, width.dp).value.roundToInt()
+            assertEquals("$valence", listOf(valence.intensity to own), stones.asked.map { it.inputs.intensity to it.inputs.displayed })
+        }
     }
 
     private companion object {

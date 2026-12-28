@@ -146,8 +146,8 @@ internal object TagCard {
 
     /**
      * The stone's width: [TagAssembly.STONE_WIDTH] tag units, narrowed so a tall stone stays above the words
-     * ([TagAssembly.STONE_HEIGHT]), rounded down to an even number of dp (at least 2), so the lit stone's cache holds one
-     * picture per size step, not one per width. [t] is one tag unit in dp.
+     * ([TagAssembly.STONE_HEIGHT]), its longest side taken down to a whole dp (at least 2), the sizes pictures are asked for
+     * at. [t] is one tag unit in dp.
      */
     fun stoneWidth(
         t: Float,
