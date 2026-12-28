@@ -800,3 +800,18 @@ at people [lea], photo on  → share people [lea, tom], photosShared true
 - [ ] **Step 4: Decision log.** One entry per decision listed at the end of the spec's Parts, and "web went first", and the web recording voices (reverses the 2026-12-08 spec's non-goal).
 - [ ] **Step 5: Privacy.** Read the policy's line on the people a user writes about, and tell the maintainer whether the private link needs naming there.
 - [ ] **Step 6: Journal pebble**, `medium`, `highlight`, collection `Web`. Then open the issues for iOS and Android, with the table of Task 10 as the shared expected values.
+
+---
+
+## Lessons learned
+
+Every web part is live since 2026-12-28 (#1872 to #1875, #1888, #1891, #1895, #1901, #1907, #1911). The boxes above were not ticked along the way.
+
+- **A lost answer is a state of its own.** "Failed" and "unknown" need different words, or the page makes a false promise about who sees a moment.
+- **Safari's Back does not behave like Chrome's.** The guard on typed text had to be tried on a real iPhone.
+- **Try the format on real devices before planning the recorder.** The trial of 2026-12-24 changed the plan: rewriting the file, the 59.5 s stop, the raw file as a fallback.
+- **Compare each screen with its drawing, side by side, at the end of each part.** That is how the wrong ground colour was found.
+
+**Not tried yet:** a voice recorded on the web, really uploaded, then heard in both phone apps; a signed-in batch of photos; a link and a "Show" between two real accounts; the sentence on a phone with a real pebble; a screen reader; Firefox; Safari on a Mac; Step 1 of Task 16 with the maintainer.
+
+**Left in the code:** `components/record/CustomizationTile.tsx` and `components/record/SoulPicker.tsx` are imported by nothing.
