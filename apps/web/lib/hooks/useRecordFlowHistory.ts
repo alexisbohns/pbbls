@@ -34,7 +34,7 @@ import { heldMove, stepIndexIn } from "@/lib/record/steps"
  * a route change and is not held, unless the flow passes `guard`: then
  * `lib/record/back-guard.ts` keeps the entries, holds Back while `locked`, and
  * while `hold` is true asks through `onAsk` (a stable function) instead of
- * leaving. A guarded page leaves through `depart`, which survives a Back while
+ * leaving; `covered` asks at any step. A guarded page leaves through `depart`, which survives a Back while
  * its navigation is pending, and `leave` is for the answer that drops
  * everything after a Back.
  */
@@ -51,7 +51,7 @@ export function useRecordFlowHistory<S extends string>(
   }: {
     locked?: boolean
     onHeldBack?: () => void
-    guard?: { hold: boolean; onAsk: () => void }
+    guard?: { hold: boolean; covered?: boolean; onAsk: () => void }
     fromFirst?: boolean
   } = {},
 ) {
@@ -67,6 +67,7 @@ export function useRecordFlowHistory<S extends string>(
   )
   const guarded = guard !== undefined
   const hold = guard?.hold ?? false
+  const covered = guard?.covered ?? false
   const onAsk = guard?.onAsk
 
   useEffect(() => {
@@ -121,7 +122,7 @@ export function useRecordFlowHistory<S extends string>(
   useEffect(() => {
     const index = stepIndexIn(steps, step)
     if (guarded) {
-      backGuard.sync({ step: index, hold, locked })
+      backGuard.sync({ step: index, hold, locked, covered })
       return
     }
 
@@ -145,7 +146,7 @@ export function useRecordFlowHistory<S extends string>(
       window.history.pushState(markEntry(window.history.state, flow, steps, next), "")
     }
     syncedRef.current = index
-  }, [flow, steps, step, guarded, hold, locked, backGuard, fromFirst])
+  }, [flow, steps, step, guarded, hold, locked, covered, backGuard, fromFirst])
 
   /**
    * The in-flow back gesture. Routed through history rather than straight into

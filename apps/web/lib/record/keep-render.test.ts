@@ -21,7 +21,7 @@ vi.mock("lucide-react", () => {
   const Icon = () => createElement("svg", { "aria-hidden": true })
   return {
     Calendar: Icon, ChevronDown: Icon, ChevronLeft: Icon, Globe: Icon, Link2: Icon, Loader2: Icon,
-    Lock: Icon, Plus: Icon, User: Icon, UserRound: Icon, Users: Icon, UsersRound: Icon, X: Icon,
+    Lock: Icon, Pause: Icon, Play: Icon, Plus: Icon, User: Icon, UserRound: Icon, Users: Icon, UsersRound: Icon, X: Icon,
   }
 })
 vi.mock("@/components/ui/button", () => ({
@@ -35,6 +35,12 @@ vi.mock("@/components/ui/button", () => ({
 vi.mock("@/components/ui/input", () => ({ Input: (props: Props) => createElement("input", props) }))
 vi.mock("@/components/ui/PickerSheet", () => ({ PickerSheet: () => null }))
 vi.mock("@/components/record/DatePickerDialog", () => ({ DatePickerDialog: () => null }))
+
+const LEA = {
+  id: "57d15e67-afef-43f7-b467-e823aa2e8084",
+  connectedAt: "2026-12-01T00:00:00Z",
+  peer: { displayName: "Léa", glyph: null },
+}
 
 const NOW = new Date("2026-10-14T09:30:00Z")
 
@@ -61,7 +67,7 @@ function controlsFor(state: KeepState, over: Partial<SharingChoice> = {}): Shari
     sharing: sharingOf(choice),
     complete: true,
     changed: false,
-    people: { connections: [], loading: false, failed: false, retry: () => {} },
+    people: { connections: [LEA], loading: false, failed: false, retry: () => {} },
     choose: () => {},
     toggle: () => {},
     tapPerson: () => {},
@@ -78,6 +84,7 @@ function momentPage(
   over: Partial<SharingChoice> = {},
   onBack?: () => void,
   saveError: string | null = null,
+  onAddVoice?: () => void,
 ) {
   return html(
     locale,
@@ -91,6 +98,8 @@ function momentPage(
       dispatch: () => {},
       onRetryPhoto: () => {},
       onRemovePhoto: () => {},
+      onAddVoice,
+      onRemoveVoice: () => {},
       onKeep: () => {},
       onBack,
       onClose: () => {},
@@ -105,7 +114,7 @@ function button(markup: string, label: string): string {
 }
 
 describe("the start page", () => {
-  const start = (locale: "en" | "fr", state: KeepState, previewUrl?: string) =>
+  const start = (locale: "en" | "fr", state: KeepState, previewUrl?: string, onRecord?: () => void) =>
     html(
       locale,
       createElement(StartPage, {
@@ -116,6 +125,7 @@ describe("the start page", () => {
         onRetryPhoto: () => {},
         onRemovePhoto: () => {},
         onWrite: () => {},
+        onRecord,
         onClose: () => {},
       }),
     )
@@ -126,6 +136,14 @@ describe("the start page", () => {
     expect(markup).toContain('type="file" accept="image/*"')
     expect(markup).toContain("Juste écrire")
     expect(markup.indexOf("Ajouter une ou plusieurs photos")).toBeLessThan(markup.indexOf("Juste écrire"))
+  })
+
+  it("offers the microphone beside writing, only where it works and while the page is empty", () => {
+    const record = () => {}
+    const empty = initialKeepState(NOW)
+    expect(start("fr", empty, undefined, record)).toContain('aria-label="Enregistrer une voix"')
+    expect(start("fr", empty)).not.toContain("Enregistrer une voix")
+    expect(start("fr", { ...empty, photo: "uploaded" }, "blob:photo", record)).not.toContain("Enregistrer une voix")
   })
 
   it("asks for several photos only while there is nothing on the page", () => {
@@ -142,6 +160,35 @@ describe("the start page", () => {
     expect(markup).toContain(">Choose another<")
     expect(markup).toContain(">Continue<")
     expect(markup).not.toContain("Just write")
+  })
+})
+
+describe("a voice on the moment page", () => {
+  const voice = { blob: new Blob(), durationMs: 42000, voiceId: "v1", upload: vi.fn(), discard: vi.fn() }
+
+  it("is offered after the words, where the browser can record", () => {
+    const markup = momentPage("fr", moment(), {}, undefined, null, () => {})
+    expect(markup.indexOf("Quelques mots")).toBeLessThan(markup.indexOf("Ajouter une voix"))
+    expect(momentPage("fr", moment())).not.toContain("Ajouter une voix")
+  })
+
+  it("can be heard and removed once recorded, and is enough to keep", () => {
+    const markup = momentPage("fr", moment({ voice }), {}, undefined, null, () => {})
+    expect(markup).toContain('aria-label="Écouter"')
+    expect(markup).toContain("0:42")
+    expect(markup).toContain("Retirer la voix")
+    expect(markup).not.toContain("Ajouter une voix")
+    expect(button(markup, "Garder pour moi")).not.toContain('disabled=""')
+  })
+
+  it("says who will not hear it, then what they will see", () => {
+    const one = { level: "people", connectionIds: [LEA.id] } as const
+    const nameless = momentPage("en", moment({ voice }), one)
+    expect(nameless).toContain("Léa won&#x27;t hear your voice. Without a name or words, there would be nothing to see.")
+    expect(nameless).not.toContain("stay yours.")
+    const named = momentPage("fr", moment({ voice, name: "Un rêve" }), one)
+    expect(named).toContain("Léa verra le nom et la date. Pas ta voix.")
+    expect(momentPage("fr", moment({ voice, name: "Un rêve", description: "Rouge" }), one)).toContain("restent à toi.")
   })
 })
 

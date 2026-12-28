@@ -7,6 +7,7 @@ import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { PeopleRow } from "@/components/moment/PeopleRow"
 import { PeopleSheet } from "@/components/moment/PeopleSheet"
+import { VoiceRow } from "@/components/moment/VoiceRow"
 import { ShowToBanner } from "@/components/moment/ShowToBanner"
 import { MOMENT_SCREEN, MOMENT_SCREEN_PINNED } from "@/components/record/keep/MomentScreen"
 import { KeptDoors } from "@/components/record/kept/KeptDoors"
@@ -15,6 +16,7 @@ import { KeptNotice } from "@/components/record/kept/KeptNotice"
 import { KeptObject } from "@/components/record/kept/KeptObject"
 import { RetryLine } from "@/components/record/kept/RetryLine"
 import { ShowBar } from "@/components/record/kept/ShowBar"
+import { VoiceSheet } from "@/components/record/voice/VoiceSheet"
 import { SharingRow } from "@/components/sharing/SharingRow"
 import { SharingSheet } from "@/components/sharing/SharingSheet"
 import { Button } from "@/components/ui/button"
@@ -25,7 +27,9 @@ import type { SharingChoiceControls } from "@/lib/data/useSharingChoice"
 import { useShowProposals } from "@/lib/data/useShowProposals"
 import { useKeyboardOpen } from "@/lib/hooks/useKeyboardOpen"
 import { useTellNotShared } from "@/lib/hooks/useTellNotShared"
-import { completeHref, doneHref, keptDoors, type KeptDoor } from "@/lib/record/kept"
+import { useVoiceOnMoment } from "@/lib/hooks/useVoiceOnMoment"
+import { useCanRecordVoice } from "@/lib/hooks/useVoiceRecorder"
+import { completeHref, doneHref, keptDoors, type KeptAtOnce, type KeptDoor } from "@/lib/record/kept"
 import { focusIfLost } from "@/lib/record/lost-focus"
 import {
   pendingShares,
@@ -49,7 +53,7 @@ import type { Connection, Moment } from "@/lib/types"
 
 type KeptMomentProps = {
   moment: Moment
-  from: "camera" | null
+  from: KeptAtOnce | null
 }
 
 /** Closes the keyboard, so that what the page answers is seen. */
@@ -61,8 +65,8 @@ function leaveTextField() {
 /**
  * The kept page (#1516, F4, F5 and F12): the moment, who can see it, and what
  * can still be added. A share that failed is said here, with Retry; until it
- * succeeds the moment is private. After the camera, the moment's fields are
- * drawn too, and every way out waits for them to be saved. Rules live in
+ * succeeds the moment is private. After the camera or the microphone, the
+ * moment's fields are drawn too, and every way out waits for them to be saved. Rules live in
  * `lib/record/kept.ts` and `lib/record/pending-share.ts`.
  */
 export function KeptMoment({ moment, from }: KeptMomentProps) {
@@ -106,6 +110,8 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
   const connections = useConnections(pending?.sharing.level === "people")
 
   const proposals = useShowProposals(moment)
+  const canRecord = useCanRecordVoice()
+  const voice = useVoiceOnMoment(momentId)
 
   const [sharingOpen, setSharingOpen] = useState(false)
   /** The connection the sharing sheet opens with, when the line at the bottom opened it. */
@@ -148,6 +154,8 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
   const headingId = useId()
   const headingRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => headingRef.current?.focus({ preventScroll: true }), [])
+  const focusHeading = () => headingRef.current?.focus({ preventScroll: true })
+  const pageRef = useRef<HTMLElement>(null)
 
   // Shared since, from here or elsewhere: nothing is left to retry.
   const shared = pending !== undefined && !showsPending(pending, moment)
@@ -284,7 +292,13 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
       return hold()
     }, "done")
 
-  const pick = (door: KeptDoor) =>
+  const pick = (door: KeptDoor) => {
+    if (door === "voice") {
+      // The microphone is asked for in this very tap: nothing is waited for.
+      void fields.flush()
+      voice.open()
+      return
+    }
     void afterSaving(() => {
       if (door === "people") {
         // The sharing sheet may have opened during the save.
@@ -296,6 +310,7 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
       // A second entry would be one too many to go back over.
       return hold()
     }, door === "people" ? undefined : "complete")
+  }
 
   // Retry goes with its notice: the row in its place takes the focus, or the heading.
   const sharingRef = useRef<HTMLDivElement>(null)
@@ -338,19 +353,19 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
           <PeopleRow moment={moment} onOpen={() => pick("people")} />
         </div>
       )}
-      <KeptDoors doors={keptDoors(moment)} onPick={pick} />
+      <KeptDoors doors={keptDoors(moment, canRecord)} onPick={pick} />
     </>
   )
   const doneButton = (
     <Button variant="outline" onClick={done} className="h-11 rounded-full px-5 font-semibold">
-      {leaving && from === "camera" && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />}
+      {leaving && from && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />}
       {tFlow("done")}
     </Button>
   )
   const onlyMe = moment.sharing?.level === "secret"
-  const barAsks = from === "camera" && onlyMe
+  const barAsks = from !== null && onlyMe
   const lineHidden =
-    barAsks || noticeShown || sharingOpen || peopleOpen || keyboardOpen || leaving || (sharingBy !== null && sharingBy !== "line")
+    barAsks || noticeShown || sharingOpen || peopleOpen || voice.phase !== "closed" || keyboardOpen || leaving || (sharingBy !== null && sharingBy !== "line")
   const proposal = lineHidden ? null : proposals.next
   const line = (
     <ShowToBanner
@@ -382,24 +397,34 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
         moment={moment}
         open={peopleOpen}
         onOpenChange={setPeopleOpen}
-        // The camera's bar asks who sees it already, with them first.
+        // The bar asks who sees it already, with them first.
         onSaved={(added) => !barAsks && proposals.offer(added)}
         finalFocus={() => peopleRef.current?.querySelector("button") ?? true}
+      />
+      {/* The door that opened it is gone once the voice is there. */}
+      <VoiceSheet
+        capture={voice}
+        finalFocus={() => pageRef.current?.querySelector<HTMLElement>("audio ~ * button") ?? true}
       />
     </>
   )
 
-  if (from === "camera") {
+  if (from) {
     const failure = fields.failure && tErrors(fields.failure)
     return (
       <section
+        ref={pageRef}
         aria-labelledby={headingId}
         // With no bar, the page ends above the bottom edge by itself.
         className={cn(MOMENT_SCREEN, MOMENT_SCREEN_PINNED, !onlyMe && !proposal && "pb-[calc(1rem+var(--safe-area-bottom))]")}
       >
         <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <h1 id={headingId} ref={headingRef} tabIndex={-1} className="col-start-2 text-lg font-semibold outline-none">
-            {moment.snaps.length > 0 ? tKept("photoTitle") : t("momentTitle")}
+            {moment.snaps.length > 0
+              ? tKept("photoTitle")
+              : moment.voice
+                ? tKept("voiceTitle")
+                : t("momentTitle")}
           </h1>
           <div className="flex justify-end">{doneButton}</div>
         </header>
@@ -409,6 +434,7 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
           fields={fields}
           // A save read back before the share landed would put Me on screen again.
           locked={sharingBy !== null}
+          onVoiceRemoved={focusHeading}
           notice={
             (failure || shareNotice) && (
               <div ref={noticeRef} className="flex flex-col gap-2">
@@ -431,7 +457,7 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
         {onlyMe && (
           <ShowBar
             moment={moment}
-            hasText={Boolean(fields.draft.name.trim() || fields.draft.description.trim())}
+            draft={fields.draft}
             note={keyboardOpen && failure ? failure : undefined}
             blocked={sharingBy === "retry"}
             busy={sharingBy === "show"}
@@ -447,6 +473,7 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
   return (
     // Down to the screen's bottom edge, where the line sits.
     <section
+      ref={pageRef}
       aria-labelledby={headingId}
       className={cn(MOMENT_SCREEN, "gap-4", !proposal && "pb-[calc(2rem+var(--safe-area-bottom))]")}
     >
@@ -456,6 +483,7 @@ export function KeptMoment({ moment, from }: KeptMomentProps) {
       <div className="flex justify-end">{doneButton}</div>
 
       <KeptObject moment={moment} />
+      {moment.voice && <VoiceRow key={moment.voice.id} moment={moment} onRemoved={focusHeading} />}
 
       {/* In the row's place: after a lost answer it must not read "Only you". */}
       {shareNotice ?? sharingRow}

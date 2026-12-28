@@ -39,7 +39,13 @@ type Mark = {
   quiet?: boolean
 }
 
-type Sync = { step: number; hold: boolean; locked: boolean }
+type Sync = {
+  step: number
+  hold: boolean
+  locked: boolean
+  /** Something is open over the page (the recorder): any Back asks, whatever the step. */
+  covered?: boolean
+}
 
 /**
  * What the page must do after a popstate: show a step, ask before leaving, or
@@ -70,6 +76,7 @@ export function createBackGuard(history: () => HistoryPort, active: () => boolea
   let opening = 0
   let hold = false
   let locked = false
+  let covered = false
   let departing: { navigate: () => void; replace: boolean } | null = null
   /** A traversal of ours is on its way: back to where a Back left from, or down to the floor. */
   let returning = false
@@ -126,6 +133,7 @@ export function createBackGuard(history: () => HistoryPort, active: () => boolea
     sync(next: Sync): void {
       hold = next.hold
       locked = next.locked
+      covered = next.covered ?? false
       // Nothing is guarded again on the way out.
       if (departing) return
       if (at === null) {
@@ -143,7 +151,7 @@ export function createBackGuard(history: () => HistoryPort, active: () => boolea
       }
       // Also on the way off the opening step: what is typed further on must be
       // asked about there, and the entry cannot be added while answering a Back.
-      if (hold || next.step > at.step) raise()
+      if (hold || covered || next.step > at.step) raise()
       for (let step = at.step + 1; step <= next.step; step++) {
         push({ step, depth: at.depth + 1, kind: "step", before: at.before })
       }
@@ -179,7 +187,7 @@ export function createBackGuard(history: () => HistoryPort, active: () => boolea
         undo(by)
         return {}
       }
-      if (by > 0 && landed.kind === "floor" && hold) {
+      if (by > 0 && (covered || (landed.kind === "floor" && hold))) {
         undo(by)
         return { ask: true }
       }

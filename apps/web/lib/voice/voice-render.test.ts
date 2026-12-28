@@ -71,6 +71,20 @@ describe("the voice player", () => {
   })
 })
 
+describe("over a keyboard", () => {
+  it("is one line: play, when, how long", () => {
+    const small = render(
+      "fr",
+      createElement(VoiceRow, { moment: moment({ happened_at: "2026-12-23T17:52:00" }), small: true }),
+    )
+    expect(small).toContain('aria-label="Écouter"')
+    expect(small).toMatch(/<time[^>]*>mer\. 23 déc\. · 17:52<\/time>/)
+    expect(small).toContain("0:42")
+    expect(small).not.toContain('type="range"')
+    expect(small).not.toContain("Retirer la voix")
+  })
+})
+
 describe("the one button", () => {
   const phases = ["idle", "loading", "playing", "paused", "failed"] as const
 

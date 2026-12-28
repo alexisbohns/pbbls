@@ -1095,7 +1095,27 @@
     "removeTitle": "Remove this voice? It can't be recovered.",
     "removeConfirm": "Remove",
     "needsName": "Give this moment a name first, then you can remove the voice.",
-    "removeFailed": "Couldn't remove the voice. Please try again."
+    "removeFailed": "Couldn't remove the voice. Please try again.",
+    "recorder": {
+      "title": "A voice",
+      "prompt": "Speak, I'll keep it.",
+      "upTo": "up to 1:00",
+      "asking": "Allow the microphone to start.",
+      "stays": "Your voice stays <b>yours</b>, even if you show the moment.",
+      "record": "Record a voice",
+      "stop": "Stop and keep",
+      "started": "Recording.",
+      "stopped": "Recording stopped.",
+      "keeping": "Recording stopped. Keeping your voice…",
+      "denied": "The microphone is blocked. Allow it for this site in your browser's settings, then try again.",
+      "failed": "No microphone answers. Check that one is connected and that no other app is using it, then try again.",
+      "tooShort": "That was too short. Speak for at least a second.",
+      "notKept": "Your voice isn't kept yet.",
+      "lost": "Your voice wasn't kept.",
+      "question": "Keep this voice?",
+      "keep": "Keep",
+      "add": "Add a voice"
+    }
   },
   "moment": {
     "untitled": "Untitled",
@@ -1248,6 +1268,9 @@
     "pickSomeone": "Pick at least one person.",
     "showsNothing": "Nothing would show: this moment has no name or description.",
     "showsNothingPhoto": "Nothing would show: this moment has no name or description, and its photo stays private.",
+    "unheardOne": "{name} won't hear your voice. Without a name or words, there would be nothing to see.",
+    "unheard": "Nobody will hear your voice. Without a name or words, there would be nothing to see.",
+    "voiceSeenBy": "{name} will see the name and date. Not your voice.",
     "error": "Couldn't change who can see it. Nothing changed, try again.",
     "failedTitle": "Couldn't change who can see it",
     "keptNotShared": "Your moment is kept, only for you. You can change who sees it from its page.",
@@ -1307,7 +1330,9 @@
       "more": "If you like",
       "peopleDetail": "Just for you, nobody is told",
       "pebbleDetail": "A sentence to complete, and your stone appears",
+      "voiceDetail": "It stays yours, always",
       "photoTitle": "Your photo",
+      "voiceTitle": "Your voice",
       "changesUnchecked": "We couldn't check that your last changes were saved. Look at the moment's page."
     },
     "capture": {

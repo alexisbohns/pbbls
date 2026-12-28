@@ -1,7 +1,7 @@
 "use client"
 
 import { useRef } from "react"
-import { CameraFocus } from "@pbbls/icons"
+import { CameraFocus, Microphone } from "@pbbls/icons"
 import { useTranslations } from "next-intl"
 import { KeepHeader } from "@/components/record/keep/KeepHeader"
 import { KeepPhotoPreview } from "@/components/record/keep/KeepPhotoPreview"
@@ -20,6 +20,8 @@ type StartPageProps = {
   onRemovePhoto: () => void
   /** "Just write", or "Continue" once there is something. */
   onWrite: () => void
+  /** Absent where the browser cannot record a voice. */
+  onRecord?: () => void
   onClose: () => void
 }
 
@@ -29,6 +31,7 @@ export function StartPage(props: StartPageProps) {
   const t = useTranslations("record.capture")
   const tFlow = useTranslations("record.flow")
   const tPhoto = useTranslations("record.flow.photo")
+  const tVoice = useTranslations("voice.recorder")
   const input = useRef<HTMLInputElement>(null)
   const openPicker = () => input.current?.click()
   // Several photos leave no room for what is typed or picked already.
@@ -82,15 +85,27 @@ export function StartPage(props: StartPageProps) {
         }}
       />
 
-      <div className="mt-auto pb-[calc(2rem+var(--safe-area-bottom))]">
+      <div className="mt-auto flex gap-2.5 pb-[calc(2rem+var(--safe-area-bottom))]">
         <Button
           type="button"
           variant="secondary"
           onClick={props.onWrite}
-          className="h-13 w-full rounded-full text-base font-semibold"
+          className="h-13 flex-1 rounded-full text-base font-semibold"
         >
           {several ? t("justWrite") : tFlow("continue")}
         </Button>
+        {/* With a photo waiting, the voice is added on the next page. */}
+        {several && props.onRecord && (
+          <Button
+            type="button"
+            variant="secondary"
+            aria-label={tVoice("record")}
+            onClick={props.onRecord}
+            className="size-13 rounded-full"
+          >
+            <Microphone className={PBBLS_ICON_SIZE.inline} />
+          </Button>
+        )}
       </div>
     </>
   )

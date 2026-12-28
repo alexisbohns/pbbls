@@ -50,7 +50,7 @@ function open(tab: ReturnType<typeof fakeHistory>, opening = 0, gesture = { rece
     () => tab.port,
     () => gesture.recent,
   )
-  const page = { step: opening, hold: false, locked: false, asked: 0 }
+  const page = { step: opening, hold: false, locked: false, covered: false, asked: 0 }
   // The router's navigation, pending until `arrive`. Any popstate drops it.
   let pendingNavigation: (() => void) | null = null
   const issued: string[] = []
@@ -145,6 +145,27 @@ describe("back with nothing to keep", () => {
     flow.back()
     expect(onHome(tab)).toBe(true)
     expect(flow.page.asked).toBe(0)
+  })
+})
+
+describe("back with the recorder open over the page", () => {
+  it("asks on any step, stays on it, and leads back as before once closed", () => {
+    for (const opening of [0, 1]) {
+      const { tab, flow } = fromHome(opening)
+      if (opening === 0) flow.set({ step: 1 })
+      flow.set({ covered: true })
+      const at = tab.at()
+      for (const press of [1, 2]) {
+        flow.back()
+        expect(flow.page).toMatchObject({ step: 1, asked: press })
+        expect(tab.at()).toBe(at)
+      }
+      flow.set({ covered: false })
+      flow.back()
+      expect(flow.page.asked).toBe(2)
+      if (opening === 0) expect(flow.page.step).toBe(0)
+      else expect(onHome(tab)).toBe(true)
+    }
   })
 })
 

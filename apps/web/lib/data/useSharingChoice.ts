@@ -8,6 +8,7 @@ import {
   ONLY_ME,
   sameSharing,
   sharingOf,
+  type SharedContent,
   type SharingChoice,
 } from "@/lib/data/moment-sharing"
 import { momentErrorKey } from "@/lib/data/moment-write-error"
@@ -27,7 +28,7 @@ import type { Moment, MomentAudience } from "@/lib/types"
  */
 export function useSharingChoice(
   moment: Moment | undefined,
-  content?: { hasPhoto: boolean; hasText: boolean },
+  content?: SharedContent,
   initialPick?: string,
 ) {
   const saved = moment?.sharing ?? ONLY_ME
@@ -48,6 +49,7 @@ export function useSharingChoice(
   const choice: SharingChoice = {
     hasPhoto: content ? content.hasPhoto : (moment?.snaps.length ?? 0) > 0,
     hasText: content ? content.hasText : Boolean(moment?.name?.trim() || moment?.description?.trim()),
+    hasVoice: content ? content.hasVoice : Boolean(moment?.voice),
     level: level ?? saved.level,
     connectionIds,
     photo: photo.answer,

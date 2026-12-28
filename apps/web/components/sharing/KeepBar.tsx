@@ -18,13 +18,13 @@ import {
   mustPickPhoto,
   needsPeople,
   photoAnswerValue,
-  showsNothing,
   type PhotoAnswer,
 } from "@/lib/data/moment-sharing"
 import type { SharingChoiceControls } from "@/lib/data/useSharingChoice"
 import { useKeyboardOpen } from "@/lib/hooks/useKeyboardOpen"
 import { faceNames, foldedFaces } from "@/lib/sharing/faces"
 import { foldedPress, isReadyToKeep } from "@/lib/sharing/ready"
+import { nothingWords, voiceSeenBy } from "@/lib/sharing/nothing-words"
 import { buttonWords, saveWords, type SaveVerb } from "@/lib/sharing/save-words"
 import { cn } from "@/lib/utils"
 
@@ -35,6 +35,8 @@ type KeepBarProps = {
   /** Who is noted on it, as one key: a change asks again who to suggest. */
   noted?: string
   verb: SaveVerb
+  /** The moment has a name and no words. */
+  nameOnly?: boolean
   /** The page has its own reason to hold the button back. */
   blocked?: boolean
   /** The page's own line above the button, in place of the sharing one. */
@@ -57,7 +59,7 @@ const UNFOLD_TARGETS = {
  * the right, the reason above. The full row stays mounted, so it does not ask
  * again who to suggest.
  */
-export function KeepBar({ controls, momentId, noted, verb, blocked, note, busy, onPress }: KeepBarProps) {
+export function KeepBar({ controls, momentId, noted, verb, nameOnly = false, blocked, note, busy, onPress }: KeepBarProps) {
   const t = useTranslations("sharing")
   const summary = useSharingSummary()
   const { open, inset } = useKeyboardOpen()
@@ -70,7 +72,9 @@ export function KeepBar({ controls, momentId, noted, verb, blocked, note, busy, 
   const disabled = blocked || busy || button.idle || !isReadyToKeep(choice)
   // People with nobody left is Me: no question, and nothing to say about it.
   const effective = !needsPeople(choice)
-  const reason = note ?? (effective && showsNothing(choice) && t(choice.hasPhoto ? "showsNothingPhoto" : "showsNothing"))
+  const nothing = effective ? nothingWords(choice, words) : null
+  const reason = note ?? (nothing && t(nothing.key, "values" in nothing ? nothing.values : undefined))
+  const seenBy = voiceSeenBy(choice, words, nameOnly)
 
   const full = useRef<HTMLDivElement>(null)
   const focusNext = useRef<keyof typeof UNFOLD_TARGETS | null>(null)
@@ -112,7 +116,7 @@ export function KeepBar({ controls, momentId, noted, verb, blocked, note, busy, 
 
   return (
     // The room the line takes, so the page can scroll what it covers into view.
-    <div className={cn(open && (reason ? "h-31" : "h-19"))}>
+    <div className={cn(open && (reason ? "h-31" : seenBy ? "h-26" : "h-19"))}>
       <div
         className={cn(
           BAR,
@@ -131,13 +135,17 @@ export function KeepBar({ controls, momentId, noted, verb, blocked, note, busy, 
           )}
           <div className="flex flex-col gap-1 text-center text-sm text-muted-foreground">
             {sharing.level === "public" && <p className="font-semibold text-foreground">{t("levelDetail.public")}</p>}
-            <p>{t("alwaysPrivate")}</p>
+            {/* The reason says it already. */}
+            {!(nothing && choice.hasVoice) && <p>{seenBy ? t("voiceSeenBy", { name: seenBy }) : t("alwaysPrivate")}</p>}
           </div>
         </div>
         {/* Never under `hidden`, and always there, so the reason is announced when it arrives. */}
         <p role="status" className={cn("text-center text-sm text-destructive", open ? "empty:-mb-1.5" : "empty:-mt-3")}>
           {reason}
         </p>
+        {open && !reason && seenBy && (
+          <p className="text-center text-sm text-muted-foreground">{t("voiceSeenBy", { name: seenBy })}</p>
+        )}
         {open ? (
           <div className="flex items-center gap-2">
             <button
