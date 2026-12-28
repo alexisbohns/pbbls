@@ -36,7 +36,7 @@ screenshotValidationApi = { strictly = "0.0.1-alpha18" }
 # Ktor engine on the classpath — supabase-kt 3.1.4 is built against Ktor 3.1.2,
 # so the OkHttp engine is pinned to the same version to avoid Ktor version skew.
 supabase = "3.9.0"
-ktor = "3.6.2"
+ktor = "3.6.3"
 kotlinxSerializationJson = "1.13.0"
 # Custom Tabs — the in-app-browser analog of iOS SFSafariViewController, used
 # for the legal document links (D15).
@@ -53,7 +53,7 @@ coil = "3.7.0"
 # Invite QR codes (M49). Encode-only use of the pure-JVM `core` artifact — no
 # `android-core`, no camera/scanning: a stock camera app reads the code, and the
 # encoder stays unit-testable off-device.
-zxing = "3.5.4"
+zxing = "3.6.0"
 
 # System splash screen (#846). The androidx compat layer over the API 31+
 # platform splash: it owns the pre-draw hold (setKeepOnScreenCondition) that
@@ -64,7 +64,7 @@ splashscreen = "1.2.0"
 # it is versioned independently now, so this does NOT track `kotlin` above.
 # Verified against AGP 9.4.1's built-in Kotlin, where no KGP is applied by the
 # module: `:app:assembleDebug` runs hiltCollectClasses/hiltAggregateDeps/hiltJavaCompile green.
-ksp = "2.3.15"
+ksp = "2.3.16"
 hilt = "2.61"
 hiltNavigationCompose = "1.4.0"
 
