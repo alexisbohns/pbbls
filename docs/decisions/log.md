@@ -2524,3 +2524,17 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** Without a cap, recording more earns more. The settlement in `complete_pebble` and `set_moment_souls` compares with the ledger, so it must learn to only add before the formula changes.
 - **Supersedes / Superseded-by:** —
 - **Refs:** `docs/superpowers/specs/2026-12-29-karma-scale-design.md`.
+
+## 2026-12-30 — One function settles a pebble's karma, and saving a moment calls it (#1944)
+
+- **Status:** taken
+- **Scope:** cross-surface contract (database), web, iOS, Android
+- **Context:** The scale of 2026-12-29 was decided and not built. Each writer computed karma on its own, and `save_moment` computed none, so words or a voice added to a finished pebble were never paid although the phones promised "+1 karma".
+- **Decision:**
+  - `private.settle_pebble_karma` is the only code that pays a pebble. `complete_pebble`, `set_moment_souls` and `save_moment` call it. It compares with the ledger and adds only; the reason is `pebble_created` for the first event, `pebble_enriched` after.
+  - Milestones and the blue pebble keep their amounts in `achievements.karma_reward`. `private.pay_past_milestones` pays the ones already unlocked, once each; running it twice pays nothing more.
+  - A client says "+1 karma" beside words only while the moment has no voice note, and says what an edit earned. A high-distress pebble is paid without a word.
+- **Why:** One settlement cannot disagree with itself between writers, and what the screens promise is now paid.
+- **Consequences:** A new writer that can change a moment's words or voice calls the settlement in the same transaction. `private.pay_past_milestones` is for the day the scale goes live: a later price change never pays past unlocks, as decided on 2026-07-30.
+- **Supersedes / Superseded-by:** completes "One Karma scale" of 2026-12-29, which said "not built yet". The rest of that entry stands.
+- **Refs:** #1944, #1945, #1946, #1947, `docs/superpowers/plans/2026-12-30-karma-scale.md`.
