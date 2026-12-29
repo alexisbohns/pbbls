@@ -32,7 +32,7 @@ and none crosses a data contract:
 | The moment objects (instant, old print, tag, telegram, cassette, and `classic` through the same contract) are iOS's models hand-drawn in Compose, one composable per model at both sizes; controls around them stay stock | #1744 |
 | The object lab is a debug-only launcher activity (`ObjectLabActivity`), not a Settings row | #1744 |
 | "Sa carte" follows the Complete flow's success step, not a stone ceremony (Android has none, #1692) | #1744 |
-| The light of the opened pebble's stone (its block, the success step) leans with the phone; iOS has no such light yet | #1899 |
+| The success step's stone has a light that leans with the phone; on iOS only the opened pebble's has | #1899 |
 
 Anything else that differs is drift, not design. Fix it rather than documenting
 it.

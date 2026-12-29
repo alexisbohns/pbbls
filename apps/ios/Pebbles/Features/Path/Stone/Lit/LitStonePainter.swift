@@ -348,11 +348,9 @@ enum LitStonePainter {
     }
 }
 
-// MARK: - The carve and the lift shadow (#1691)
+// MARK: - The lift shadow (#1691)
 
-/// The stone's glyph drawn live, line by line, over `spec.uncarved`; and a second far
-/// shadow that deepens as the stone lifts. Both go through the painter's own scene,
-/// clip, tones and night matrix, so the swap to the cached stone shows no change.
+/// A second far shadow that deepens as the stone lifts, through the painter's own scene and night matrix.
 extension LitStonePainter {
 
     /// How far the lift shadow reaches past the body at a full lift: the far shadow at
@@ -362,51 +360,6 @@ extension LitStonePainter {
         let lifted = margin(size: size, box: box, shadows: [(offset: farLiftOffset(1), blur: farLiftBlur(1))])
         return EdgeInsets(top: max(baked.top, lifted.top), leading: max(baked.leading, lifted.leading),
                           bottom: max(baked.bottom, lifted.bottom), trailing: max(baked.trailing, lifted.trailing))
-    }
-
-    /// The carve at one moment: the lip trimmed to `lip` of the whole line (0...1), the ink to `ink`,
-    /// the ink at `inkOpacity` of its tone's own. Strokes are trimmed cumulatively by on-screen
-    /// length, in glyph order, so the line is drawn as one. A flat stone has no lip.
-    /// Nothing is drawn for a blank moment, a stone without a glyph, or a trim of 0.
-    static func paintCarve(_ spec: LitStoneSpec, in context: inout GraphicsContext, box: CGSize, scale: CGFloat,
-                           lip: Double, ink: Double, inkOpacity: Double) {
-        guard let scene = LitStoneScene(spec, box: box, scale: scale), !scene.blank, let glyph = scene.glyph else { return }
-        let lip = spec.flat ? 0 : min(max(lip, 0), 1), ink = min(max(ink, 0), 1)
-        guard lip > 0 || ink > 0 else { return }
-        let drawing = glyphLines(scene, glyph)
-        let tones = LitStoneTones.glyphTones(scene.polarity, scene.palette)
-        let lengths = drawing.lines.map { length(of: $0.line.applying(drawing.ink)) }
-
-        func draw(in context: inout GraphicsContext) {
-            var clipped = context
-            clipped.clip(to: scene.body, style: scene.fillStyle)
-            let passes = [(tones.lip, drawing.lip, lip, 1.0), (tones.ink, drawing.ink, ink, inkOpacity)]
-            for (tone, matrix, trim, opacity) in passes where trim > 0 {
-                let color = tone.color.opacity(tone.opacity * min(max(opacity, 0), 1))
-                for (index, stroke) in drawing.lines.enumerated() {
-                    let kept = keptFraction(of: index, lengths: lengths, trim: trim)
-                    guard kept > 0 else { continue }
-                    let line = stroke.line.applying(matrix)
-                    clipped.stroke(kept >= 1 ? line : line.trimmedPath(from: 0, to: kept), with: .color(color),
-                                   style: glyphStrokeStyle(scene, width: stroke.width))
-                }
-            }
-        }
-        if spec.night {
-            context.drawLayer { layer in
-                layer.addFilter(.colorMatrix(nightMatrix(scene.polarity)))
-                draw(in: &layer)
-            }
-        } else {
-            draw(in: &context)
-        }
-    }
-
-    /// The total on-screen length of the ink lines, in points; 0 without a glyph, or for a blank moment.
-    static func carveLength(_ spec: LitStoneSpec, box: CGSize, scale: CGFloat) -> CGFloat {
-        guard let scene = LitStoneScene(spec, box: box, scale: scale), !scene.blank, let glyph = scene.glyph else { return 0 }
-        let drawing = glyphLines(scene, glyph)
-        return drawing.lines.reduce(0) { $0 + length(of: $1.line.applying(drawing.ink)) }
     }
 
     /// The far shadow, a second time, under the stone: at `1 + lift` times the offset, `1 + 1.2 lift`
@@ -443,35 +396,5 @@ extension LitStonePainter {
 
     private static func farLiftBlur(_ lift: Double) -> CGFloat {
         shadows[0].blur * CGFloat(1 + 1.2 * lift)
-    }
-
-    /// The share of stroke `index` that a cumulative trim of `trim` (0...1) of the whole length
-    /// leaves: strokes before it count whole, strokes after it not at all. A zero-length stroke
-    /// (a tap, drawn as a dot) appears as soon as the trim reaches it.
-    private static func keptFraction(of index: Int, lengths: [CGFloat], trim: Double) -> Double {
-        guard trim < 1 else { return 1 }
-        let total = lengths.reduce(0, +)
-        let before = lengths[..<index].reduce(0, +)
-        let reach = CGFloat(trim) * total
-        guard lengths[index] > 0 else { return reach >= before ? 1 : 0 }
-        return Double(min(max((reach - before) / lengths[index], 0), 1))
-    }
-
-    /// A polyline's length, which is every line the wobble builds (a move, lines and a close).
-    private static func length(of path: Path) -> CGFloat {
-        var total: CGFloat = 0
-        var start = CGPoint.zero, current = CGPoint.zero
-        path.forEach { element in
-            switch element {
-            case .move(let point): start = point; current = point
-            case .line(let point), .quadCurve(let point, _), .curve(let point, _, _):
-                total += hypot(point.x - current.x, point.y - current.y)
-                current = point
-            case .closeSubpath:
-                total += hypot(start.x - current.x, start.y - current.y)
-                current = start
-            }
-        }
-        return total
     }
 }

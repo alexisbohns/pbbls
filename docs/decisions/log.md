@@ -2494,3 +2494,18 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
   - Every kept picture is drawn again, since its name carries the engine's version.
 - **Supersedes / Superseded-by:** none.
 - **Refs:** #1923.
+
+## 2026-12-29 — iOS draws its stones with Metal from the shared engine, and the light follows the phone again (#1900)
+
+- **Status:** taken
+- **Scope:** ios
+- **Context:** The new stones are described once, in `packages/stones`. iOS drew a vector stone of its own since 2026-11-26, with no light that moves.
+- **Decision:**
+  - iOS runs the package itself: its shaders with Metal, and its layout as the package's own script, where Android has a written port.
+  - A stone on screen is a kept picture, in memory and on disk, named by the engine's version.
+  - The opened pebble's stone alone has a live light. It follows the phone with Android's numbers (full at 25°, nothing under 1°), and is off under Reduce Motion and in Low Power Mode.
+  - The vector stone stays for three things: the valence picker, the blank stone of an uncompleted moment, and the ceremony, for its lift shadow and its sizes.
+- **Why:** One description keeps a pebble the same on every surface. A light that runs on one stone, only while the phone moves, keeps the battery contract of 2026-11-26.
+- **Consequences:** A new or changed stone is made in `packages/stones`, never in the app. The success step's light waits for the ceremonies.
+- **Supersedes / Superseded-by:** supersedes, for a pebble's stone, "every iOS stone draws the vector stone" and "the tilt light goes everywhere" of 2026-11-26 (#1690), and D2, the live carve, of #1691. A new stone has no flat drawing for Low Power Mode, since it is a still picture; the light alone reads that mode. The rest stands.
+- **Refs:** #1900, `docs/superpowers/plans/2026-12-27-new-stones-ios.md`, `apps/ios/Pebbles/Features/Path/Stone/`.

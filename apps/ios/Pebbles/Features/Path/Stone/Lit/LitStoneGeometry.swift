@@ -36,10 +36,6 @@ enum LitStoneGeometry {
     static let blur: (near: CGFloat, far: CGFloat, ao: CGFloat, soft: CGFloat, glow: CGFloat) =
         (near: 5, far: 15, ao: 7, soft: 12, glow: 4)
 
-    /// The web flattens the silhouette at this step before taking its frame;
-    /// match it or the centroids drift (`StoneRingGeometry.flattenStep`).
-    private static let frameFlattenStep = 2.0
-
     private static let defaultGlyphSide: CGFloat = 200
 
     /// Stone width on a phone; the height follows the silhouette's aspect ratio.
@@ -100,38 +96,6 @@ enum LitStoneGeometry {
             .split(whereSeparator: { $0 == "," || $0.isWhitespace })
         guard parts.count > 2, let side = Double(parts[2]), side.isFinite, side > 0 else { return defaultGlyphSide }
         return CGFloat(side)
-    }
-
-    /// The bounding box of the path's outer contour, in outline units; `.zero`
-    /// for a path that does not parse.
-    static func silhouetteFrame(_ d: String) -> CGRect {
-        frame(d)?.box ?? .zero
-    }
-
-    /// The area centroid (shoelace) of the same outer contour; `.zero` for a
-    /// path that does not parse or encloses no area. A `CGRect` cannot carry
-    /// the web's `cx`/`cy`, so they live here.
-    static func silhouetteCentroid(_ d: String) -> CGPoint {
-        frame(d)?.centroid ?? .zero
-    }
-
-    private static func frame(_ d: String) -> (box: CGRect, centroid: CGPoint)? {
-        guard let path = SVGPathParser.parse(d),
-              // The first contour is the outer one; large-lowlight's second is its hole.
-              let points = WobblePathFlattener.flatten(path, step: frameFlattenStep).first?.points,
-              !points.isEmpty else { return nil }
-        var minX = CGFloat.infinity
-        var minY = CGFloat.infinity
-        var maxX = -CGFloat.infinity
-        var maxY = -CGFloat.infinity
-        for p in points {
-            minX = min(minX, p.x)
-            minY = min(minY, p.y)
-            maxX = max(maxX, p.x)
-            maxY = max(maxY, p.y)
-        }
-        let centroid = StoneRingGeometry.areaCentroid(points) ?? .zero
-        return (CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY), centroid)
     }
 
     private static func centred(_ size: ValenceSizeGroup, scale: CGFloat) -> CGAffineTransform {

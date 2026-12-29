@@ -120,15 +120,6 @@ enum LitStoneTones {
         }
     }
 
-    /// How strongly a press glints: gem, pebble, lava. A matte pebble barely does.
-    static func glintStrength(_ polarity: ValencePolarity) -> Double {
-        switch polarity {
-        case .highlight: return 1
-        case .neutral:   return 0.3
-        case .lowlight:  return 0.34
-        }
-    }
-
     /// The surface's grain, by material: lava harsh and pitted, the river
     /// pebble a faint tooth that keeps it matte, the gem polished clean.
     static func grainStrength(_ polarity: ValencePolarity) -> Double {

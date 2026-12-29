@@ -18,6 +18,12 @@ Native iOS app for Pebbles. SwiftUI, iOS 17+, iPhone-only.
 - **Use `.task { ... }` for view-scoped async work.** It cancels automatically when the view disappears. Don't kick off `Task { ... }` from `.onAppear` without a reason.
 - **Colours are generated.** `npm run generate:colors` writes `Assets.xcassets/M3/` and `Shared/Theme/PebblesColors.swift` from Android's `ColorSchemes.kt`. Feature code uses `Color.pebbles.<role>` only, and `ThemeLiteralsTests` fails on anything else.
 
+## Stones
+
+- **A pebble's stone is described by `packages/stones` alone** (read its `CLAUDE.md`). Its `generate` writes the shaders, scripts and data the app ships: never edit a copy, never tune a stone here. `Features/Path/Stone/Engine/` runs them with Metal.
+- **A stone on screen is a kept picture.** Draw it with `PebbleStoneView`; only the opened pebble (`.opened`) has a light that follows the phone.
+- **`Stone/Lit/` is the older vector stone.** It stays for the valence picker, the blank stone of an uncompleted moment and the ceremony (its lift shadow and its sizes). Nothing else may use it.
+
 ## Data layer
 
 - Views never construct `SupabaseClient` themselves. They pull `SupabaseService` from the environment: `@Environment(SupabaseService.self) private var supabase`.

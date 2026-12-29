@@ -173,11 +173,8 @@ struct LitStoneTonesTests {
         #expect(same(Tones.edgeShade(.lowlight, p), LitPaint(p.dark, 0.8, width: 6)))
     }
 
-    @Test("glint and grain strengths")
+    @Test("grain strengths")
     func strengths() {
-        #expect(Tones.glintStrength(.highlight) == 1)
-        #expect(Tones.glintStrength(.neutral) == 0.3)
-        #expect(Tones.glintStrength(.lowlight) == 0.34)
         #expect(Tones.grainStrength(.highlight) == 0)
         #expect(Tones.grainStrength(.neutral) == 0.14)
         #expect(Tones.grainStrength(.lowlight) == 0.32)

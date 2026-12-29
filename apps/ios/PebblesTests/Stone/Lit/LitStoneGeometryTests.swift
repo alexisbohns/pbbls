@@ -94,38 +94,12 @@ struct LitStoneGeometryTests {
         }
     }
 
-    @Test("silhouette frame is the outer contour's centroid and box")
-    func silhouetteFrame() throws {
-        let small = try outline(.small, .neutral)
-        let box = LitStoneGeometry.silhouetteFrame(small)
-        let centroid = LitStoneGeometry.silhouetteCentroid(small)
-        #expect(near(centroid.x, 162.09358985417893))
-        #expect(near(centroid.y, 139.1140773347425))
-        #expect(near(box.width, 304.9967810570988))
-        #expect(near(box.height, 246.99617379674973))
-
-        // large-lowlight has a hole as its second contour; the frame ignores it.
-        let large = try outline(.large, .lowlight)
-        let largeBox = LitStoneGeometry.silhouetteFrame(large)
-        let largeCentroid = LitStoneGeometry.silhouetteCentroid(large)
-        #expect(near(largeCentroid.x, 157.92152813435214))
-        #expect(near(largeCentroid.y, 196.36803073996094))
-        #expect(near(largeBox.width, 319.99817198421874))
-        #expect(near(largeBox.height, 360.0751259097222))
-    }
-
     @Test("outline path data is the asset's single path")
     func outlinePathData() throws {
         let d = try outline(.small, .neutral)
         #expect(d.hasPrefix("M97.3622 12.4435C113.519"))
         #expect(d.hasSuffix("Z"))
         #expect(pathData("<svg id=\"x\"></svg>") == nil)
-    }
-
-    @Test("an unreadable path has no frame")
-    func emptyFrame() {
-        #expect(LitStoneGeometry.silhouetteFrame("nonsense") == .zero)
-        #expect(LitStoneGeometry.silhouetteCentroid("nonsense") == .zero)
     }
 
     @Test("glyph side reads the view box, 200 when unreadable")

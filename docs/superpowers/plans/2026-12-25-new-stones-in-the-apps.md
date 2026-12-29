@@ -105,6 +105,12 @@ The second emotion's question (N8) belongs to Part 6 of the creation flows plan 
 ## Stacks 3 and 4, in outline
 Stack 3 (iOS, #1900) is detailed in `2026-12-27-new-stones-ios.md`. Its engine was proved on the iPhone 15 on 2026-12-27: the web's stones within 0.2 levels, a first stone in 0.6 s at most. The figures are in its Task 5.
 
+Built in six parts by 2026-12-29; parts 1 to 3 are on `main`, 4 to 6 wait for the signed-in pass. Lessons:
+- Compare memory with a build that lacks the new stones before blaming them. The same walk gave the same figures with and without.
+- Preparing a stone costs more than drawing it. Laying out several at once took a list of 26 stones over the nine materials (first look, iPhone 15) from 2.8 s to between 1.8 and 2.4 s.
+- A test must not assume an order or a delay. A loaded CI machine found several that this Mac never failed.
+- A light that moves can be drawn smaller. At two thirds of the side the white opal and the malachite went from about 33 to 60 images a second; the night opal reaches 35.
+
 Stack 4 is detailed in `2026-12-27-android-new-stones.md` (#1899). Parts 1 to 6 are on the Play internal track since 2026-12-28; the Pixel 8 draws the web's stones within 0.3 levels. Part 7 removes the old ones; the lessons are at its end.
 
 Each: engine and golden set on the real phone → pictures and preparation → screens → light → removal of the old stone. Android starts with the layout port. The bench apps are in the atelier, `phones/`. The pickers of the current apps keep one emotion until the phones get the new creation flow; the second survives an edit (N7).
