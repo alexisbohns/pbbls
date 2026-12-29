@@ -1,17 +1,21 @@
 /**
- * The files this package writes: the engine's version for now, and the apps'
- * copies, committed there so no app needs node to build.
+ * The files this package writes: the apps' copies, committed there so no app
+ * needs node to build, and the engine's version.
  *
  *   npm run generate --workspace=@pbbls/cloth    writes them
  *   npm run check --workspace=@pbbls/cloth       fails when one is stale (CI)
  */
 import { createHash } from "node:crypto"
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { clothScript } from "./ios/bundle"
+import { metalFiles, WRITTEN } from "./ios/metal"
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url))
 const REPO = join(PACKAGE, "../..")
+const IOS_SHADERS = "apps/ios/Pebbles/Features/Cloth/Engine/Shaders"
+const IOS_RESOURCES = "apps/ios/Pebbles/Resources/Cloth"
 
 /** Path in the repository, and what it must hold. */
 type Output = readonly [path: string, bytes: Buffer]
@@ -70,16 +74,45 @@ export function write(outputs: readonly Output[], root: string): void {
   }
 }
 
-function run(checking: boolean): void {
-  const outputs: readonly Output[] = [["packages/cloth/src/version.ts", versionFile(clothVersion())]]
+export async function clothOutputs(): Promise<Output[]> {
+  const version = clothVersion()
+  const script = await clothScript()
+  return [
+    ["packages/cloth/src/version.ts", versionFile(version)],
+    // The app's bundle is flat: these names must not be the stones'.
+    [`${IOS_RESOURCES}/cloth.js`, script],
+    // Read by the app without opening the engine.
+    [`${IOS_RESOURCES}/cloth-version.json`, Buffer.from(`${JSON.stringify({ engine: version })}\n`)],
+    ...[...metalFiles()].map(([name, text]): Output => [`${IOS_SHADERS}/${name}`, Buffer.from(text)]),
+  ]
+}
+
+/** Shader files written by an earlier generate that nothing writes any more: the app would still compile them. */
+export function leftoversOf(outputs: readonly Output[], root: string, folder: string): string[] {
+  return readdirSync(join(root, folder))
+    .map((name) => `${folder}/${name}`)
+    .filter((path) => !outputs.some(([made]) => made === path) && read(join(root, path))?.toString().startsWith(WRITTEN))
+}
+
+async function run(checking: boolean): Promise<void> {
+  const outputs = await clothOutputs()
   const stale = staleOf(outputs, REPO)
-  if (!checking) return write(stale, REPO)
+  if (!checking) write(stale, REPO)
+  const leftover = leftoversOf(outputs, REPO, IOS_SHADERS)
+  if (!checking) {
+    for (const path of leftover) {
+      rmSync(join(REPO, path))
+      console.log(`removed ${path}`)
+    }
+    return
+  }
   for (const [path] of stale) console.error(`stale: ${path}`)
-  if (stale.length) {
+  for (const path of leftover) console.error(`no longer generated: ${path}`)
+  if (stale.length || leftover.length) {
     console.error("Run: npm run generate --workspace=@pbbls/cloth")
     process.exit(1)
   }
   console.log(`${outputs.length} outputs are fresh`)
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) run(process.argv.includes("--check"))
+if (process.argv[1] === fileURLToPath(import.meta.url)) await run(process.argv.includes("--check"))

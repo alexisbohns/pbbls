@@ -10,6 +10,16 @@ The engine of the raked sand, the cotton with its thread and names, the tongue a
 - `src/version.ts` is generated: a digest of everything that changes a drawing. Run `generate` after any change in `src/`.
 - `golden/ring.json` comes from the approved picture's own code, never from `ringOf`.
 
+## What iOS gets
+
+All generated, under `apps/ios/Pebbles/`, as for the stones (see theirs):
+
+- The Metal shaders, `Features/Cloth/Engine/Shaders/` (`scripts/ios/metal.ts`, which also holds `cloth_vertex` and `cloth_reduce`). The app has one Metal library and a flat bundle: no name here may be one of the stones'.
+- `Resources/Cloth/cloth.js`, run in JavaScriptCore: `scripts/ios/entry.ts`, whose `cloth…` globals are the whole contract with Swift. It must not import `src/glsl/`, so the list of passes is written out there; `entry.test.ts` holds it to the Metal.
+- `Resources/Cloth/cloth-version.json`, the engine's version. It does not count `scripts/`.
+
+A uniform set in `src/plan.ts` needs only its line in the table; `entry.test.ts` compares the phone's bytes with what the web's renderer sets, without a GPU.
+
 What a renderer must respect:
 
 - Cloth is drawn in columns at twice the density, then each pixel is the mean of four. A pixel's place comes from its number in the whole cloth (`uOrigin`), or a line shows where columns meet.
@@ -22,6 +32,7 @@ What a renderer must respect:
 | `npm run build` / `npm run test` | typecheck / Vitest |
 | `npm run generate --workspace=@pbbls/cloth` | writes the generated files |
 | `npm run check --workspace=@pbbls/cloth` | fails when one is stale (CI) |
+| `npm run jsc --workspace=@pbbls/cloth` | runs `cloth.js` in JavaScriptCore, as on iOS: the ring against its golden, and every plan under 60 ms (Mac only, not in CI) |
 | `CHROME=<path> npm run pictures --workspace=@pbbls/cloth -- build/pictures` | a page that sets each approved picture beside the engine's, with the contrast of the names, the joins and the times |
 
 After a change to a shader, a colour or a layout, run `pictures` and look at every pair. A difference the page does not explain is a fault of the engine: fix the engine, never the approved values. Its pictures are never committed.

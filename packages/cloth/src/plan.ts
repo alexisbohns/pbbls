@@ -72,7 +72,8 @@ const SAND_SIDE = 361
 const SHAPE_DROP: Partial<Record<Shape, number>> = { shield: -0.06, pentagon: 0.03 }
 const GROUNDS: Record<Ground, number> = { rays: 0, plain: 1, chevrons: 2, waves: 3 }
 
-const unit = (colour: RGB): number[] => colour.map((c) => c / 255)
+/** A colour as the shaders take it, from 0 to 1. */
+export const unit = (colour: RGB): number[] => colour.map((c) => c / 255)
 /** Whole pixels that hold `points`. A hair is taken off first: 417.0000001 is 417. */
 const pixels = (points: number, density: number) => Math.ceil(points * density - 1e-6)
 
@@ -235,11 +236,14 @@ function tongueCloth({ end }: Tongue, night: boolean): Cloth {
   return cotton({ width, height, centre: patchCentre }, { ends: false, names: null, marks: [], tongue: [width / 2, depth] }, night)
 }
 
+/** Half the width of the thread a patch's drawing is sewn with. */
+export const patchPen = (radius: number) => Math.max(1.15, radius * 0.05)
+
 function patchCloth({ radius, shape, threads, ground, stitching, scallop, strokes }: Patch): Cloth {
   const colours = scallop ?? []
   if (colours.length > MAX_SCALLOP) throw new Error(`cloth: a scallop of ${colours.length} colours, room for ${MAX_SCALLOP}`)
   const centre = radius + PATCH_PAD
-  const pen = Math.max(1.15, radius * 0.05)
+  const pen = patchPen(radius)
   const room = radius * (stitching >= 3 ? 1 : 1.08)
   const outline = outlineTable(shape, radius, colours.length > 0)
   const way = (step: number) => outline[step * 4 + 2]
