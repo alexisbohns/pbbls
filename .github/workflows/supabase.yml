@@ -128,6 +128,10 @@ jobs:
         if: '!cancelled()'
         run: .github/scripts/verify-harness.sh "moment-souls" db:verify:moment-souls
 
+      - name: Karma scale (#1944)
+        if: '!cancelled()'
+        run: .github/scripts/verify-harness.sh "karma" db:verify:karma
+
       - name: Pebble visibility (grade RLS)
         if: '!cancelled()'
         run: .github/scripts/verify-harness.sh "visibility" db:verify:visibility
