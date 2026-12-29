@@ -1,29 +1,12 @@
-/** The Metal written by hand: what every translated pass leans on, and the three small passes. */
-import { UNIFORMS } from "./uniform-table"
+/** The stones' part of the Metal: their table, their header, and the three small passes written by hand. */
+import { header, type Kit } from "./translate"
+import { TEXTURES, UNIFORMS } from "./uniform-table"
 
 export const WRITTEN = "// Written by `npm run generate --workspace=@pbbls/stones`. Never edit it.\n"
 
-const member = ({ name, type, count }: (typeof UNIFORMS)[number]) => `  ${type} ${name}${count > 1 ? `[${count}]` : ""};`
+export const KIT: Kit = { uniforms: UNIFORMS, textures: TEXTURES, prefix: "Stone" }
 
-/** `gatan` and `gmod` keep GLSL's meaning; `fmod` rounds the other way below zero. */
-export const HEADER = `${WRITTEN}#pragma once
-#include <metal_stdlib>
-using namespace metal;
-struct StoneUniforms {
-${UNIFORMS.map(member).join("\n")}
-};
-constexpr sampler stoneLinear(coord::normalized, filter::linear, address::clamp_to_edge);
-constexpr sampler stoneNearest(coord::normalized, filter::nearest, address::clamp_to_edge);
-struct StoneVertex { float4 position [[position]]; float2 p; };
-struct StoneTwo { float4 a [[color(0)]]; float4 b [[color(1)]]; };
-inline float gatan(float a) { return atan(a); }
-inline float gatan(float y, float x) { return atan2(y, x); }
-inline float gmod(float a, float b) { return a - b * floor(a / b); }
-inline float2 gmod(float2 a, float b) { return a - b * floor(a / b); }
-inline float3 gmod(float3 a, float b) { return a - b * floor(a / b); }
-inline float2 gmod(float2 a, float2 b) { return a - b * floor(a / b); }
-inline float2x2 operator-(float2x2 m) { return m * -1.0f; }
-`
+export const HEADER = header(KIT, WRITTEN)
 
 /**
  * \`stone_glyph\` is the web's GLYPH_FRAGMENT with the drawing in a buffer.

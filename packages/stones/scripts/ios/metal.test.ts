@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import { CONCEPTS } from "../../src/concepts"
 import { GLYPH_FRAGMENT, VERTEX } from "../../src/glsl/programs"
 import { metalFiles, toMetal } from "./metal"
+import { header, translator } from "./translate"
 import { UNIFORMS } from "./uniform-table"
 
 const files = metalFiles()
@@ -71,5 +72,22 @@ describe("the iphone's shaders", () => {
   it("notices a change of the GLSL whose Metal is written by hand", () => {
     const digest = createHash("sha256").update(VERTEX).update(GLYPH_FRAGMENT).digest("hex").slice(0, 16)
     expect(digest).toBe("d4cffdf056fa1c2a")
+  })
+})
+
+describe("the translator with another table", () => {
+  const kit = { uniforms: [{ name: "uA", type: "float", count: 1 }], textures: ["tA"], prefix: "Cloth" } as const
+  const source = "uniform float uA;uniform sampler2D tA;void main(){o0=texture(tA,vP)*uA;}"
+
+  it("names everything after the table's prefix", () => {
+    const text = header(kit, "// mark\n") + translator(kit)(source, "sand.light", { targets: 2, topDown: true })
+    expect(text).toContain("struct ClothUniforms {\n  float uA;\n};")
+    expect(text).toContain("fragment ClothTwo sand_light(ClothVertex v [[stage_in]], constant ClothUniforms& U_ [[buffer(0)]], texture2d<float> tA [[texture(0)]])")
+    expect(text).toContain("clothLinear")
+    expect(text).not.toMatch(/stone/i)
+  })
+
+  it("says whose table it is when it refuses", () => {
+    expect(() => translator(kit)("uniform float uNew;void main(){}", "sand.light", { targets: 1, topDown: true })).toThrow("cloths: sand.light")
   })
 })

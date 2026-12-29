@@ -1,0 +1,36 @@
+{
+  "name": "@pbbls/cloth",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./colours": "./src/colours.ts",
+    "./outline": "./src/outline.ts",
+    "./plan": "./src/plan.ts",
+    "./ring": "./src/ring.ts",
+    "./row": "./src/row.ts",
+    "./thread": "./src/thread.ts",
+    "./tongue": "./src/tongue.ts",
+    "./types": "./src/types.ts",
+    "./version": "./src/version.ts"
+  },
+  "scripts": {
+    "build": "tsc --noEmit",
+    "test": "vitest run",
+    "generate": "tsx scripts/outputs.ts",
+    "check": "tsx scripts/outputs.ts --check",
+    "pictures": "tsx scripts/render-pictures.ts"
+  },
+  "dependencies": {
+    "@pbbls/stones": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild-wasm": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

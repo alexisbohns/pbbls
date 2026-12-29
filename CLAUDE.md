@@ -15,6 +15,7 @@
 | `packages/supabase` | Migrations, generated `database.ts`, edge functions, DB verify harnesses | `packages/supabase/CLAUDE.md` |
 | `packages/icons` | `@pbbls/icons` — the hand-drawn icon set and its generator (outputs committed per surface) | `packages/icons/CLAUDE.md` |
 | `packages/stones` | `@pbbls/stones` — the engine that draws the new stones, one description for every surface | `packages/stones/CLAUDE.md` |
+| `packages/cloth` | `@pbbls/cloth` — the engine that draws the raked sand, the cotton, the thread and the patches | `packages/cloth/CLAUDE.md` |
 | `packages/shared` | Stub — no code yet | `packages/shared/CLAUDE.md` |
 
 Turborepo + npm workspaces at the root. Web and admin deploy to Vercel (root directory set per app); Android ships to Play internal testing from CI (`docs/android-play-deploy.md`); iOS ships to TestFlight internal testing from Xcode Cloud (`docs/ios-testflight-deploy.md`).

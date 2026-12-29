@@ -29,6 +29,8 @@ export interface Sign {
   half: number
   width: number
   height: number
+  /** The drawing's longest side as it was drawn, before it was brought to `SIGN_SIDE`: 0 for a single point. */
+  drawn: number
   /** How long the drawing is compared to its size: 0 sparse, 1 dense. */
   density: number
   /** The open ends of the strokes that meet no other end: where a tool starts and stops. */
@@ -534,7 +536,7 @@ function freeEnds(strokes: readonly Polyline[], short: number): Pair[] {
 }
 
 /** The measures of a drawing already made of points. `lines` leaves the dots' discs out: no tool lifts there. */
-function measure(strokes: readonly Polyline[], short: number, lines = strokes): Sign {
+function measure(strokes: readonly Polyline[], short: number, lines = strokes, drawn = sideOf(strokes)): Sign {
   const [x0, y0, x1, y1] = boxOf(strokes)
   const half = Math.max(x1 - x0, y1 - y0) / 2 || 1
   let length = 0
@@ -549,6 +551,7 @@ function measure(strokes: readonly Polyline[], short: number, lines = strokes): 
     half,
     width: x1 - x0,
     height: y1 - y0,
+    drawn,
     density: Math.min(1, Math.max(0, (length / half - 3) / 10)),
     ends: freeEnds(lines, short),
   }
@@ -598,7 +601,7 @@ function read(strokes: readonly Written[]): Sign | null {
   if (side <= Math.max(pen, 1e-6)) {
     const dot = measure([disc([0, 0])], SHORT, [])
     // As large as in a drawing, where its rim and its middle still meet: a larger one would be a ring.
-    return { ...dot, half: SIGN_SIDE / 2.2, density: 0 }
+    return { ...dot, half: SIGN_SIDE / 2.2, density: 0, drawn: side }
   }
   const scale = SIGN_SIDE / side
   const round = (value: number) => Math.floor(value * 10000 + 0.5) / 10000
@@ -636,15 +639,15 @@ function read(strokes: readonly Written[]): Sign | null {
   count = segmentsOf(lines)
   const discs = count + dots.size * 12 <= MAX_SEGMENTS || dots.size <= MAX_DISCS
   const limit = MAX_SEGMENTS - (discs ? dots.size * 12 : 0)
-  if (count <= limit) return finish(lines, discs ? dots : new Set())
+  if (count <= limit) return finish(lines, discs ? dots : new Set(), side)
   const stay = thinStrokes(lines, limit - ROOM_FOR_SHAPES)
   const kept = new Set(discs ? stay.flatMap((i, k) => (dots.has(i) ? [k] : [])) : [])
-  return finish(thinPoints(stay.map((i) => lines[i]), limit), kept)
+  return finish(thinPoints(stay.map((i) => lines[i]), limit), kept, side)
 }
 
 /** The strokes at `dots` are engraved as discs. */
-function finish(lines: readonly Polyline[], dots: ReadonlySet<number>): Sign {
-  return measure(dots.size ? lines.map((line, i) => (dots.has(i) ? disc(line[0]) : line)) : lines, SHORT, lines)
+function finish(lines: readonly Polyline[], dots: ReadonlySet<number>, side: number): Sign {
+  return measure(dots.size ? lines.map((line, i) => (dots.has(i) ? disc(line[0]) : line)) : lines, SHORT, lines, side)
 }
 
 /** The side, in texels, of the texture that holds the distance to a drawing. */

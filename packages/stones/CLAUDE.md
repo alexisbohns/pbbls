@@ -10,6 +10,7 @@ The engine of the new stones, and the only place where a stone is described. Des
 - `fields/` holds the outlines' precomputed fields.
 - `src/version.ts` is generated: a digest of everything that changes a drawing. Apps name their kept pictures with it, so run `generate` after any change in `src/`.
 - Nothing runs at rest, and importing the package from server code is safe: only the renderer, the field loader and the reveals need a browser.
+- `@pbbls/cloth` depends on `src/sign.ts`, `src/gl.ts` and `scripts/ios/{translate,pack,uniform-table}.ts`: after changing one of them, run cloth's `generate` and tests too.
 
 ## What iOS gets
 

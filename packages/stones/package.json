@@ -9,15 +9,20 @@
   "exports": {
     ".": "./src/index.ts",
     "./fields": "./src/fields.ts",
+    "./gl": "./src/gl.ts",
     "./outline": "./src/outline.ts",
     "./rule": "./src/rule.ts",
     "./reveal": "./src/reveal.ts",
+    "./sign": "./src/sign.ts",
     "./stone-for": "./src/stone-for.ts",
     "./types": "./src/types.ts",
     "./version": "./src/version.ts",
     "./data/glyphs": "./src/data/glyphs.ts",
     "./data/palettes": "./src/data/palettes.ts",
-    "./data/shapes": "./src/data/shapes.ts"
+    "./data/shapes": "./src/data/shapes.ts",
+    "./tools/translate": "./scripts/ios/translate.ts",
+    "./tools/pack": "./scripts/ios/pack.ts",
+    "./tools/uniform-table": "./scripts/ios/uniform-table.ts"
   },
   "scripts": {
     "build": "tsc --noEmit",

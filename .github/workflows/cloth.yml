@@ -1,0 +1,46 @@
+name: Cloth
+
+# packages/cloth is the one description of the sand, the cotton, the thread and
+# the patch. The reading of a drawing comes from packages/stones, so a change
+# there is checked here too. A red `fresh` step is fixed by
+# `npm run generate --workspace=@pbbls/cloth` and a commit, never by editing the
+# file it names.
+#
+# No `paths:` filter, for the web.yml reason: a workflow skipped by a path filter
+# never reports a status, so it could never become a required check.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: cloth-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: typecheck · vitest · fresh
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run build --workspace=@pbbls/cloth
+
+      - name: Vitest
+        if: '!cancelled()'
+        run: npm run test --workspace=@pbbls/cloth
+
+      - name: Generated files are fresh
+        if: '!cancelled()'
+        run: npm run check --workspace=@pbbls/cloth
