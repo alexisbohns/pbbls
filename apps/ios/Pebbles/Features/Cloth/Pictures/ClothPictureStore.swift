@@ -199,12 +199,24 @@ final class ClothPictureStore: @unchecked Sendable {
         }
     }
 
+    /// Until it is done: a folder that will not go is tried again at the next write.
     private func pruneOldVersionsOnce() {
         guard !prunedOldVersions else { return }
-        prunedOldVersions = true
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
-        for name in names where name != version() {
-            try? FileManager.default.removeItem(at: root.appendingPathComponent(name))
+        do {
+            var left = false
+            let isKept = FileManager.default.fileExists(atPath: root.path)
+            for name in isKept ? try FileManager.default.contentsOfDirectory(atPath: root.path) : []
+            where name != version() {
+                do {
+                    try FileManager.default.removeItem(at: root.appendingPathComponent(name))
+                } catch {
+                    Self.logger.error("an old cloth will not go: \(error.localizedDescription, privacy: .private)")
+                    left = true
+                }
+            }
+            prunedOldVersions = !left
+        } catch {
+            Self.logger.error("old cloth cannot be listed: \(error.localizedDescription, privacy: .private)")
         }
     }
 }

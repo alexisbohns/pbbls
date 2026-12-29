@@ -128,6 +128,27 @@ struct ClothPictureStoreTests {
         #expect(!FileManager.default.fileExists(atPath: first))
     }
 
+    @Test("another version's folder that will not go is tried again at the next write")
+    func oldVersionIsTriedAgain() async throws {
+        let root = ClothSamples.folder()
+        let picture = try StoneSamples.picture()
+        let old = ClothPictureStore(root: root, version: "a.1")
+        await old.write(picture, for: ClothSamples.job(1), epoch: old.epoch)
+        let folder = root.appendingPathComponent("a.1").path
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder)
+
+        let store = ClothPictureStore(root: root, version: "b.1")
+        defer { store.clear() }
+        await store.write(picture, for: ClothSamples.job(2), epoch: store.epoch)
+        // It takes nothing from the picture asked for.
+        #expect(try files(store, "b.1").count == 1)
+        try #require(FileManager.default.fileExists(atPath: folder))
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder)
+        await store.write(picture, for: ClothSamples.job(3), epoch: store.epoch)
+        #expect(!FileManager.default.fileExists(atPath: folder))
+    }
+
     @Test("a folder that cannot be listed leaves the index as it was")
     func unlistable() async throws {
         let root = ClothSamples.folder()
