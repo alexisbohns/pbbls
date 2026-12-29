@@ -33,8 +33,7 @@ struct SoulConnectionSheet: View {
             }
             .pebblesList()
             .disabled(model.isSaving)
-            // Spelled out: a bare literal picks the `String` overload, which shows the key.
-            .pebblesToolbarTitle(LocalizedStringKey("soul.link.action"))
+            .pebblesToolbarTitle("soul.link.action")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PebbleToolbarButton("Cancel") { dismiss() }.disabled(model.isSaving)
