@@ -11,19 +11,10 @@ struct ClothMask {
 }
 
 /// The names of a band, which only the app can write, since only it has the font.
-/// They follow `write` in `packages/cloth/scripts/pictures-page.ts`, whose pictures were approved.
+/// They follow the package's rules, `ClothLettering`, as `packages/cloth/scripts/pictures-page.ts` does.
 enum ClothLetters {
-    /// Added after each letter, in points.
-    private static let spacing = -0.15
-    /// The round stroke that thickens the letters enough to be sewn.
-    private static let stroke = 0.35
-    /// The line the letters stand on, from the top of their strip: 18 points of 26.
-    private static let baseline = 18.0 / 26
-    /// Kept clear at the edges of the strip, where the shader looks for the end of a letter.
-    private static let margin = 1.0
-
     /// The name as it can be sewn: without what has colours of its own, then cut to `widest` points.
-    static func sewn(_ name: String, size: Double, widest: Double = 120) -> String {
+    static func sewn(_ name: String, size: Double, widest: Double = ClothLettering.widest) -> String {
         let plain = String(name.filter { !isColoured($0, size: size) })
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard width(plain, size: size) > widest else { return plain }
@@ -50,15 +41,16 @@ enum ClothLetters {
     static func mask(_ names: [ClothName], strip: CGRect, slice: CGRect, perPoint: Double) -> ClothMask? {
         let (width, height) = (Int(slice.width), Int(slice.height))
         guard width > 0, height > 0 else { return nil }
+        let stroke = ClothLettering.stroke * perPoint
         var bytes = Data(count: width * height)
         for name in names {
             let letters = outline(name, in: strip, perPoint: perPoint)
-            let place = letters.boundingBoxOfPath.insetBy(dx: -stroke * perPoint, dy: -stroke * perPoint).integral
+            let place = letters.boundingBoxOfPath.insetBy(dx: -stroke, dy: -stroke).integral
             let shown = place.intersection(slice)
             guard !letters.isEmpty, !shown.isEmpty else { continue }
             // Each name is drawn whole, wherever the slice cuts it: Core Graphics rounds an edge by where
             // the canvas begins, and two columns would not agree on a letter they share.
-            guard let whole = drawn(letters, in: place, line: stroke * perPoint) else { return nil }
+            guard let whole = drawn(letters, in: place, line: stroke) else { return nil }
             let from = (x: Int(place.minX), y: Int(place.minY)), to = (x: Int(slice.minX), y: Int(slice.minY))
             whole.bytes.withUnsafeBytes { (letters: UnsafeRawBufferPointer) in
                 bytes.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) in
@@ -112,9 +104,11 @@ enum ClothLetters {
             }
         }
         guard !letters.isEmpty else { return letters }
-        let foot = strip.minY + strip.height * baseline
-        let room = (above: foot - strip.minY - margin, below: strip.maxY - foot - margin)
-        let bounds = letters.boundingBoxOfPath.insetBy(dx: -stroke / 2, dy: -stroke / 2)
+        let foot = strip.minY + strip.height * ClothLettering.baseline / ClothLettering.strip
+        let room = (
+            above: foot - strip.minY - ClothLettering.margin, below: strip.maxY - foot - ClothLettering.margin)
+        let bounds = letters.boundingBoxOfPath.insetBy(
+            dx: -ClothLettering.stroke / 2, dy: -ClothLettering.stroke / 2)
         let scale = min(1, room.above / max(bounds.maxY, 1), room.below / max(-bounds.minY, 1))
         let left = strip.minX + name.centre - CTLineGetTypographicBounds(line, nil, nil, nil) * scale / 2
         var place = CGAffineTransform(
@@ -123,9 +117,9 @@ enum ClothLetters {
     }
 
     private static func line(_ text: String, size: Double) -> CTLine {
-        let font = YsabeauFace.uiFont(size: size, weight: 600, italic: false, features: [])
+        let font = YsabeauFace.uiFont(size: size, weight: ClothLettering.weight, italic: false, features: [])
         return CTLineCreateWithAttributedString(
-            NSAttributedString(string: text, attributes: [.font: font, .kern: spacing]))
+            NSAttributedString(string: text, attributes: [.font: font, .kern: ClothLettering.spacing]))
     }
 
     private static func runs(of line: CTLine) -> [CTRun] { CTLineGetGlyphRuns(line) as? [CTRun] ?? [] }

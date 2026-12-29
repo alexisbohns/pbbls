@@ -1,0 +1,21 @@
+/**
+ * How a band's names are written, in points. Only an app has the font, so each
+ * writes them itself, by these rules. `generate` gives the iPhone its copy,
+ * `ClothLettering.swift`, since it measures names before any plan.
+ */
+export const LETTERING = {
+  /** The font's, Ysabeau. */
+  weight: 600,
+  size: 16,
+  /** Added after each letter. */
+  spacing: -0.15,
+  /** The width of the round stroke that thickens the letters enough to be sewn. */
+  stroke: 0.35,
+  /** The height of the strip the names are written in, and how far under its top their line lies. */
+  strip: 26,
+  baseline: 18,
+  /** Clear at the strip's edges, and read around a column: how far the shader looks for the end of a letter. */
+  margin: 1,
+  /** A longer name ends in an ellipsis. */
+  widest: 120,
+} as const

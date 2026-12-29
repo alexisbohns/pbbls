@@ -68,23 +68,31 @@ final class ClothScript {
 
     init(bundle: Bundle) throws {
         guard let url = bundle.url(forResource: "cloth", withExtension: "js"),
+              let script = try? String(contentsOf: url, encoding: .utf8),
               let context = JSContext()
         else { throw ClothError.unavailable }
         self.context = context
-        context.evaluateScript(try String(contentsOf: url, encoding: .utf8))
+        context.evaluateScript(script)
         try check()
     }
 
     /// Works one picture out. The script answers for the last plan until the next.
     func plan(_ job: ClothJob) throws -> ClothPlan {
-        guard let text = String(bytes: try JSONEncoder().encode(job), encoding: .utf8) else {
-            throw ClothError.script("cloth: a job that is not text")
-        }
-        let value = try call("clothPlan", [text])
+        let json = try Self.coded("the job") { try JSONEncoder().encode(job) }
+        let value = try call("clothPlan", [String(bytes: json, encoding: .utf8) ?? ""])
         let object = context.objectForKeyedSubscript("JSON")?.invokeMethod("stringify", withArguments: [value])
         try check()
         guard let plan = object?.toString() else { throw ClothError.script("cloth: no plan") }
-        return try JSONDecoder().decode(ClothPlan.self, from: Data(plan.utf8))
+        return try Self.coded("the plan") { try JSONDecoder().decode(ClothPlan.self, from: Data(plan.utf8)) }
+    }
+
+    /// Whoever asks for cloth gets no error but a `ClothError`.
+    private static func coded<T>(_ what: String, _ work: () throws -> T) throws -> T {
+        do {
+            return try work()
+        } catch {
+            throw ClothError.script("cloth: \(what): \(error)")
+        }
     }
 
     /// Everything the painter needs for one picture.

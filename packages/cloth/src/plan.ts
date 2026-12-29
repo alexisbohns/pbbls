@@ -1,5 +1,6 @@
 /** Everything a drawing needs, worked out before any pixel: its size, its columns, and what its shaders receive. */
 import { CLOTH, THREAD_SETS } from "./colours"
+import { LETTERING } from "./lettering"
 import { MAX_MARKS, MAX_SCALLOP, OUTLINE_STEPS, STONES_A_ROW } from "./limits"
 import { lobesOf, outlineTable } from "./outline"
 import { ringOf } from "./ring"
@@ -62,8 +63,6 @@ const COTTON_PAD = 12
 const PATCH_PAD = 10
 /** Cloth is drawn this much finer than the picture, then reduced. */
 const FINER = 2
-/** How far around a pixel the edge of a letter is looked for. */
-const LETTER_REACH = 1
 /** How far around its drawing the cotton is still pulled down by the thread. */
 const COTTON_REACH = 7
 /** The ring and its sand are described in a square this wide. */
@@ -143,7 +142,7 @@ function columnsOf({ marks, reach }: Cloth, width: number, height: number, densi
       return touches ? [i] : []
     })
   // The names' texture is wider than its column.
-  const widest = Math.min(WIDEST - 2 * Math.ceil(LETTER_REACH * perPoint), columnPixels / (height * FINER))
+  const widest = Math.min(WIDEST - 2 * Math.ceil(LETTERING.margin * perPoint), columnPixels / (height * FINER))
   for (let count = 1; count <= width; count++) {
     const columns = cut(count, width, height, density)
     if (columns.some(({ drawn }) => drawn.width > widest)) continue
@@ -156,7 +155,7 @@ function columnsOf({ marks, reach }: Cloth, width: number, height: number, densi
 /** The slice of the names under a column and a little around it, cut to whole pixels and to the picture. */
 function lettersOf(names: Cloth["names"], { drawn }: Column, width: number, perPoint: number): Column["letters"] {
   if (!names) return null
-  const around = Math.ceil(LETTER_REACH * perPoint)
+  const around = Math.ceil(LETTERING.margin * perPoint)
   const x = Math.max(0, drawn.x - around)
   const y = Math.max(0, Math.floor(names.top * perPoint))
   const right = Math.min(width * FINER, drawn.x + drawn.width + around)

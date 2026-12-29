@@ -5,7 +5,7 @@ The engine of the raked sand, the cotton with its thread and names, the tongue a
 - `src/types.ts` is what can be asked for: a `Piece`. Lengths are points, never pixels.
 - `src/plan.ts` works out everything before any pixel: sizes, columns, and what the shaders receive. `src/glsl/` holds the shaders; `src/renderer.ts` only runs a plan through WebGL2.
 - `src/ring.ts` places a month's stones, `src/row.ts` a band's people, `src/outline.ts` a patch's edge, `src/tongue.ts` the two tongues. `src/thread.ts` turns a drawing into thread with the stones' own reading of it (`@pbbls/stones/sign`), so a change there moves cloth too.
-- `src/colours.ts` holds every colour, `src/limits.ts` the sizes that shaders and plan share.
+- `src/colours.ts` holds every colour, `src/limits.ts` the sizes that shaders and plan share, `src/lettering.ts` how the names are written.
 - `scripts/ios/uniform-table.ts` is the only list of uniforms, and its order is a memory layout.
 - `src/version.ts` is generated: a digest of everything that changes a drawing. Run `generate` after any change in `src/` or `scripts/ios/`.
 - `golden/ring.json` comes from the approved picture's own code, never from `ringOf`.
@@ -33,6 +33,7 @@ All generated, under `apps/ios/Pebbles/`, as for the stones (see theirs):
 
 - The Metal shaders, `Features/Cloth/Engine/Shaders/` (`scripts/ios/metal.ts`, which also holds `cloth_vertex` and `cloth_reduce`). The app has one Metal library and a flat bundle: no name here may be one of the stones'.
 - `Resources/Cloth/cloth.js`, run in JavaScriptCore: `scripts/ios/entry.ts`, whose `cloth…` globals are the whole contract with Swift. It must not import `src/glsl/`, so the list of passes is written out there; `entry.test.ts` holds it to the Metal.
-- `Resources/Cloth/cloth-version.json`, the engine's version. Of `scripts/`, it counts `ios/metal.ts` and `ios/uniform-table.ts` only: a change to `ios/entry.ts` that moves a picture on the phone needs one in `src/` too, or old pictures stay.
+- `Features/Cloth/Engine/ClothLettering.swift`: the rules of the names, as constants, since the app measures names before it asks for a plan.
+- `Resources/Cloth/cloth-version.json`, the engine's version. Of `scripts/`, it counts `ios/metal.ts` and `ios/uniform-table.ts` only; of the stones, `src/sign.ts` and the two tools that write the Metal and pack its uniforms (`translate.ts`, `pack.ts`). A change to `ios/entry.ts` that moves a picture on the phone needs one in `src/` too, or old pictures stay.
 
 A uniform set in `src/plan.ts` needs only its line in the table; `entry.test.ts` compares the phone's bytes with what the web's renderer sets, without a GPU.

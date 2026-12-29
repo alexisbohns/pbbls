@@ -47,7 +47,7 @@ struct ClothEngineTests {
         }
         // Premultiplied: no colour above its alpha, so no bright fringe.
         let over = stride(from: 0, to: pixels.bytes.count, by: 4).filter { at in
-            pixels.bytes[at..<at + 3].contains { Int($0) > Int(pixels.bytes[at + 3]) + 1 }
+            pixels.bytes[at..<at + 3].contains { $0 > pixels.bytes[at + 3] }
         }
         #expect(over.isEmpty)
     }
@@ -84,7 +84,7 @@ struct ClothEngineTests {
     @Test("a pixel does not depend on where the columns are cut")
     func columnsAgree() async throws {
         let job = try ClothGolden.job(ClothGolden.twelve)
-        guard case .band(let band) = job.piece else { return }
+        let band = try #require({ if case .band(let band) = job.piece { band } else { nil } }())
         let longer = ClothJob(
             piece: .band(ClothBand(
                 width: band.width + 200, height: band.height, centre: band.centre, ends: band.ends, marks: band.marks,
@@ -217,6 +217,11 @@ extension ClothEngineTests {
         } catch ClothError.script(let why) {
             #expect(why.contains("density"))
         }
+        // Not a number JSON can hold: refused before the script, and the same way.
+        do {
+            _ = try await engine.paint(ClothGolden.job(.tongue(ClothTongue(end: .round)), density: .nan))
+            Issue.record("a density of no number was drawn")
+        } catch ClothError.script {}
         // Wider than a phone's textures.
         let endless = ClothBand(width: 6000, height: 146, centre: 76, ends: false, marks: [], names: nil)
         await #expect(throws: ClothError.self) { try await engine.paint(ClothGolden.job(.band(endless))) }

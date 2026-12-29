@@ -50,11 +50,9 @@ enum ClothGolden {
         people: [("Mara", nil), ("Elio", "elio"), ("Jules", "jules")],
         width: 367, height: 112, centre: 43, side: 52, gap: 38, ends: true, names: 73)
 
-    static let nameSize = 16.0
-
     /// Placed as the approved pictures' page places them.
     static func band(_ recipe: Recipe) throws -> (piece: ClothPiece, names: [ClothName]) {
-        let slots = recipe.people.map { max(recipe.side + 14, ClothLetters.width($0.name, size: nameSize)) }
+        let slots = recipe.people.map { max(recipe.side + 14, ClothLetters.width($0.name, size: ClothLettering.size)) }
         let long = slots.reduce(0, +) + recipe.gap * Double(slots.count - 1)
         let width = recipe.width ?? max(393, (long + 52).rounded(.up))
         var left = (width - long) / 2
@@ -63,12 +61,12 @@ enum ClothGolden {
         for (person, slot) in zip(recipe.people, slots) {
             let centre = left + slot / 2
             marks.append(.init(x: centre, side: recipe.side, strokes: try person.sewn.map(drawing)))
-            names.append(ClothName(text: person.name, centre: centre, size: nameSize))
+            names.append(ClothName(text: person.name, centre: centre, size: ClothLettering.size))
             left += slot + recipe.gap
         }
         let band = ClothBand(
             width: width, height: recipe.height, centre: recipe.centre, ends: recipe.ends, marks: marks,
-            names: .init(top: recipe.names, height: 26))
+            names: .init(top: recipe.names, height: ClothLettering.strip))
         return (.band(band), names)
     }
 

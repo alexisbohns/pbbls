@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url"
 import { packer } from "@pbbls/stones/tools/pack"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { CLOTH, THREAD_SETS } from "../../src/colours"
+import { LETTERING } from "../../src/lettering"
 import { planOf } from "../../src/plan"
 import { ClothRenderer } from "../../src/renderer"
 import type { Patch, Piece } from "../../src/types"
@@ -208,11 +209,17 @@ describe("what iOS gets", () => {
     expect(script?.toString()).not.toMatch(/\b(vec[234]|sampler2D|texelFetch)\b|void main/)
   })
 
+  it("has every rule of the names in Swift, and no other", async () => {
+    const [, swift] = (await clothOutputs()).find(([path]) => path.endsWith("/ClothLettering.swift")) ?? []
+    const constants = [...(swift?.toString() ?? "").matchAll(/static let (\w+): (Int|Double) = (\S+)/g)]
+    expect(Object.fromEntries(constants.map(([, name, , value]) => [name, Number(value)]))).toEqual(LETTERING)
+  })
+
   it("takes no name the stones' files have, since the app's bundle is flat and its Metal library one", async () => {
     const apps = fileURLToPath(new URL("../../../../apps/ios/Pebbles/", import.meta.url))
     const stones = ["Resources/Stones", "Features/Path/Stone/Engine/Shaders"].flatMap((folder) => readdirSync(apps + folder))
     const own = (await clothOutputs()).filter(([path]) => path.startsWith("apps/ios/")).map(([path]) => basename(path))
-    expect(own).toHaveLength(7)
+    expect(own).toHaveLength(8)
     const stem = (name: string) => name.replace(/\.(metal|h)$/, "").toLowerCase()
     for (const name of own) expect(stones.map(stem)).not.toContain(stem(name))
   })

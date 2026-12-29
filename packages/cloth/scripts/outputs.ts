@@ -10,11 +10,13 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { clothScript } from "./ios/bundle"
+import { letteringSwift } from "./ios/lettering"
 import { metalFiles, WRITTEN } from "./ios/metal"
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url))
 const REPO = join(PACKAGE, "../..")
-const IOS_SHADERS = "apps/ios/Pebbles/Features/Cloth/Engine/Shaders"
+const IOS_ENGINE = "apps/ios/Pebbles/Features/Cloth/Engine"
+const IOS_SHADERS = `${IOS_ENGINE}/Shaders`
 const IOS_RESOURCES = "apps/ios/Pebbles/Resources/Cloth"
 
 /** Path in the repository, and what it must hold. */
@@ -38,19 +40,20 @@ export function digest(files: ReadonlyArray<readonly [name: string, bytes: strin
 
 /** What the phone's pictures depend on besides: the two passes written by hand, and the layout of the uniforms. */
 const PHONE = ["scripts/ios/metal.ts", "scripts/ios/uniform-table.ts"]
+/** The stones' part: their reading of a drawing, which the thread follows, and the tools that write the Metal and pack its uniforms. */
+const STONES = ["src/sign.ts", "scripts/ios/translate.ts", "scripts/ios/pack.ts"]
 
 /**
  * Names the cloth this source draws. A kept picture is thrown away when it
  * changes. A comment changes it too: a few pictures drawn again for nothing, but
- * never an old one kept by mistake. The stones' reading of a drawing counts,
- * since the thread follows it.
+ * never an old one kept by mistake.
  */
 function clothVersion(): string {
   const source = join(PACKAGE, "src")
   return digest([
     ...drawnFrom(source).map((file) => [file, readFileSync(join(source, file))] as const),
     ...PHONE.map((file) => [file, readFileSync(join(PACKAGE, file))] as const),
-    ["stones/sign.ts", readFileSync(join(REPO, "packages/stones/src/sign.ts"))],
+    ...STONES.map((file) => [`stones/${file}`, readFileSync(join(REPO, "packages/stones", file))] as const),
   ])
 }
 
@@ -87,6 +90,7 @@ export async function clothOutputs(): Promise<Output[]> {
     [`${IOS_RESOURCES}/cloth.js`, script],
     // Read by the app without opening the engine.
     [`${IOS_RESOURCES}/cloth-version.json`, Buffer.from(`${JSON.stringify({ engine: version })}\n`)],
+    [`${IOS_ENGINE}/ClothLettering.swift`, Buffer.from(letteringSwift())],
     ...[...metalFiles()].map(([name, text]): Output => [`${IOS_SHADERS}/${name}`, Buffer.from(text)]),
   ]
 }
