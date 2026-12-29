@@ -80,18 +80,27 @@ struct StoneEngineTests {
         let still = try Pixels(try await light.draw(lean: .zero, moving: false))
         #expect(still.bytes == picture.bytes)
         let moving = try Pixels(try await light.draw(lean: .zero, moving: true))
-        #expect(moving.side == picture.side)
-        #expect(Self.difference(moving, picture) < 6)
+        #expect(moving.side == picture.side * 2 / 3)
+        #expect(Self.difference(moving, picture) < 8)
+        #expect(Self.difference(moving, picture, flipped: true) > Self.difference(moving, picture) * 2)
         let leaning = try Pixels(try await light.draw(lean: SIMD2(1, 0), moving: false))
         #expect(Self.difference(leaning, picture) > 0.5)
         light.close()
         await #expect(throws: StoneEngineError.self) { try await light.draw(lean: .zero, moving: false) }
     }
 
-    /// The mean distance of a channel, 0 to 255.
-    private static func difference(_ one: Pixels, _ other: Pixels) -> Double {
-        let sum = zip(one.bytes, other.bytes).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }
-        return Double(sum) / Double(one.bytes.count)
+    /// The mean distance of a pixel's channels, 0 to 255, each of `one` against the pixel of
+    /// `other` at the same place, or at the place upside down.
+    private static func difference(_ one: Pixels, _ other: Pixels, flipped: Bool = false) -> Double {
+        var sum = 0
+        for row in 0..<one.side {
+            for column in 0..<one.side {
+                let at = { (index: Int) in (2 * index + 1) * other.side / (2 * one.side) }
+                let from = flipped ? one.side - 1 - row : row
+                sum += one[column, row].distance(to: other[at(column), at(from)])
+            }
+        }
+        return Double(sum) / Double(one.side * one.side * 4)
     }
 
     /// The opaque pixels are about the cells inside the outline's field, and not the field flipped.

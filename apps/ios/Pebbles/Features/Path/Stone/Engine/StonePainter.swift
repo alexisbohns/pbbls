@@ -76,9 +76,12 @@ final class StonePainter {
         /// What the light is drawn in before it is brought to the picture's size.
         fileprivate let lit: MTLTexture
         fileprivate let picture: MTLTexture
+        /// What a moving light is drawn in, and shown from.
+        fileprivate let moving: MTLTexture
 
         fileprivate init(
-            plates: Plates, pipelines: Pipelines, sheet: StoneSheet, lit: MTLTexture, picture: MTLTexture
+            plates: Plates, pipelines: Pipelines, sheet: StoneSheet, lit: MTLTexture, picture: MTLTexture,
+            moving: MTLTexture
         ) {
             self.plates = plates
             self.pipelines = pipelines
@@ -86,8 +89,12 @@ final class StonePainter {
             uniforms = sheet.light
             self.lit = lit
             self.picture = picture
+            self.moving = moving
         }
     }
+
+    /// The side of a moving light's image, for one of the picture's.
+    private static let movingScale = 2.0 / 3
 
     /// Bakes a stone and keeps it, for as long as the caller does.
     func keepBaked(_ sheet: StoneSheet) throws -> Baked {
@@ -99,13 +106,15 @@ final class StonePainter {
         try bake(sheet, plates, pipelines, into: buffer)
         let lit = try resources.texture(plan.light.width, plan.light.height, .rgba8Unorm)
         let picture = try resources.texture(plan.picture, plan.picture, .rgba8Unorm, shared: true)
+        let side = Int((Double(plan.picture) * Self.movingScale).rounded())
+        let moving = try resources.texture(side, side, .rgba8Unorm, shared: true)
         try finish(buffer)
         if let key = plan.sign, !held, sheet.sign != nil, let sign { resources.keep(sign, for: key) }
-        return Baked(plates: plates, pipelines: pipelines, sheet: sheet, lit: lit, picture: picture)
+        return Baked(plates: plates, pipelines: pipelines, sheet: sheet, lit: lit, picture: picture, moving: moving)
     }
 
     /// The same pixels as `draw`'s but for the lean, or while it is `moving` the same stone in
-    /// the same frame with one sample a pixel. The stone's lines keep the picture's own width.
+    /// the same frame, a smaller image with one sample a pixel. The stone's lines keep the picture's own width.
     func relight(_ baked: Baked, lean: SIMD2<Float>, moving: Bool) throws -> CGImage {
         var uniforms = baked.uniforms
         withUnsafeBytes(of: lean) { bytes in
@@ -113,10 +122,10 @@ final class StonePainter {
             uniforms.replaceSubrange(start..<start + bytes.count, with: bytes)
         }
         guard let buffer = resources.queue.makeCommandBuffer() else { throw Self.failure(nil) }
-        try encodeLight(uniforms, baked.plates, baked.pipelines, onto: moving ? baked.picture : baked.lit, into: buffer)
+        try encodeLight(uniforms, baked.plates, baked.pipelines, onto: moving ? baked.moving : baked.lit, into: buffer)
         if !moving { try reduce(baked.lit, uniforms, baked.pipelines, onto: baked.picture, into: buffer) }
         try finish(buffer)
-        return try Self.image(from: baked.picture)
+        return try Self.image(from: moving ? baked.moving : baked.picture)
     }
 
     private func finish(_ buffer: MTLCommandBuffer) throws {
