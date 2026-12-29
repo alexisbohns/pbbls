@@ -1,7 +1,7 @@
 /** Everything a drawing needs, worked out before any pixel: its size, its columns, and what its shaders receive. */
 import { CLOTH, THREAD_SETS } from "./colours"
 import { MAX_MARKS, MAX_SCALLOP, OUTLINE_STEPS, STONES_A_ROW } from "./limits"
-import { outlineTable } from "./outline"
+import { lobesOf, outlineTable } from "./outline"
 import { ringOf } from "./ring"
 import { threadOf, threadWidth, type Thread } from "./thread"
 import { TONGUES } from "./tongue"
@@ -38,11 +38,13 @@ export interface Plan {
 }
 
 export interface Look {
-  /** Pixels in a point: the screen's scale, at most 3. */
+  /** Pixels in a point: the screen's scale, at most `DENSEST`. */
   density: number
   night: boolean
 }
 
+/** Past this no eye sees more, and the working textures grow with its square. */
+const DENSEST = 3
 /** The most pixels drawn at once: the working textures of a column are this size. */
 export const COLUMN_PIXELS = 1_200_000
 /** Points a column shares with each neighbour: what the light looks at around a pixel. */
@@ -122,14 +124,14 @@ interface Cloth {
 }
 
 /** The fewest columns that each fit in memory and hold no more drawings than their uniforms can. */
-function columnsOf({ marks, reach }: Cloth, width: number, height: number, density: number): { column: Column; held: number[] }[] {
+function columnsOf({ marks, reach }: Cloth, width: number, height: number, density: number, columnPixels: number): { column: Column; held: number[] }[] {
   const perPoint = density * FINER
   const heldBy = ({ drawn }: Column) =>
     marks.flatMap(({ x, halfWidth }, i) => {
       const touches = x + halfWidth + reach > drawn.x / perPoint && x - halfWidth - reach < (drawn.x + drawn.width) / perPoint
       return touches ? [i] : []
     })
-  const widest = Math.min(WIDEST, COLUMN_PIXELS / (height * FINER))
+  const widest = Math.min(WIDEST, columnPixels / (height * FINER))
   for (let count = 1; count <= width; count++) {
     const columns = cut(count, width, height, density)
     if (columns.some(({ drawn }) => drawn.width > widest)) continue
@@ -139,12 +141,12 @@ function columnsOf({ marks, reach }: Cloth, width: number, height: number, densi
   throw new Error(`cloth: no column can hold a picture ${width} by ${height}, or more than ${MAX_MARKS} drawings lie in one place`)
 }
 
-function planCloth(cloth: Cloth, { density, night }: Look): Plan {
+function planCloth(cloth: Cloth, { density, night }: Look, columnPixels: number): Plan {
   const { material, pad, marks, reach, outline } = cloth
   const width = pixels(cloth.width, density)
   const height = pixels(cloth.height, density)
   const perPoint = density * FINER
-  const columns = columnsOf(cloth, width, height, density)
+  const columns = columnsOf(cloth, width, height, density, columnPixels)
   const uniforms = columns.map(({ column: { drawn }, held }): Uniforms => {
     const half = [drawn.width / perPoint / 2, drawn.height / perPoint / 2]
     const left = drawn.x / perPoint
@@ -237,8 +239,8 @@ function patchCloth({ radius, shape, threads, ground, stitching, scallop, stroke
       uEdge: unit(border),
       uYarn: unit(drawing),
       uTurns: [turns(1.05), turns(0.35), turns(0.7), 1 / turns(radius * 0.115)],
-      // An even number of lobes, as `outlineTable` cuts them, counted from the top.
-      uRound: [round, 2 * Math.round(round / (radius * 0.4) / 2), way((OUTLINE_STEPS * 3) / 4)],
+      // The lobes are counted from the top.
+      uRound: [round, lobesOf(round, radius), way((OUTLINE_STEPS * 3) / 4)],
       uScallopN: colours.length,
       uScallop: colours.flatMap(unit),
     },
@@ -266,15 +268,16 @@ function planSand({ side, pebbles }: Sand, { density, night }: Look): Plan {
   }
 }
 
-export function planOf(piece: Piece, look: Look): Plan {
-  if (!(look.density > 0)) throw new Error(`cloth: a density must be above 0, not ${look.density}`)
+/** `columnPixels` is only ever given to check that columns leave no trace: see `pictures`. */
+export function planOf(piece: Piece, look: Look, columnPixels = COLUMN_PIXELS): Plan {
+  if (!(look.density > 0 && look.density <= DENSEST)) throw new Error(`cloth: a density must be above 0 and at most ${DENSEST}, not ${look.density}`)
   switch (piece.kind) {
     case "band":
-      return planCloth(bandCloth(piece, look.night), look)
+      return planCloth(bandCloth(piece, look.night), look, columnPixels)
     case "tongue":
-      return planCloth(tongueCloth(piece, look.night), look)
+      return planCloth(tongueCloth(piece, look.night), look, columnPixels)
     case "patch":
-      return planCloth(patchCloth(piece), look)
+      return planCloth(patchCloth(piece), look, columnPixels)
     case "sand":
       return planSand(piece, look)
   }

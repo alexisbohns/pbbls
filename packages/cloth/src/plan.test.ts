@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import inputs from "../golden/inputs.json"
 import { CLOTH, THREAD_SETS } from "./colours"
+import { lobesOf } from "./outline"
 import { COLUMN_PIXELS, planOf, REACH, type Plan } from "./plan"
 import { ringOf } from "./ring"
 import { threadOf, threadWidth } from "./thread"
@@ -61,8 +62,8 @@ describe("the picture", () => {
     expect(planOf(band(), { density: 2.625, night: false }).width).toBe(1095)
   })
 
-  it("refuses a density that is not above 0", () => {
-    for (const density of [0, -1, Number.NaN]) expect(() => planOf(band(), { density, night: false })).toThrow(/density/)
+  it("refuses a density that is not above 0, or is above 3", () => {
+    for (const density of [0, -1, Number.NaN, 3.01, 4]) expect(() => planOf(band(), { density, night: false })).toThrow(/density/)
   })
 })
 
@@ -118,6 +119,12 @@ describe("the columns", () => {
       })
     })
   }
+
+  it("are one when there is no limit to their pixels", () => {
+    const plan = planOf(band({ width: 643, marks: people(6) }), DAY, Infinity)
+    expect(plan.columns).toEqual([{ x: 0, width: 2001, drawn: { x: 0, width: 4002, height: 1020 } }])
+    expect(plan.uniforms[0].uMarkN).toBe(6)
+  })
 
   it("refuse more drawings in one place than a column can hold", () => {
     expect(() => planOf(band({ marks: people(9, 54, 0) }), DAY)).toThrow(/8/)
@@ -179,6 +186,10 @@ describe("the cotton", () => {
     expect(planOf(band({ names: null }), DAY).uniforms[0]).toMatchObject({ uEnds: 0, uNames: [0, 0, 0, 0] })
   })
 
+  it("reaches as far around its drawings as the thread pulls it down", () => {
+    expect(planOf(band(), DAY).uniforms[0].uReach).toBe(DENT)
+  })
+
   it("hangs a tongue", () => {
     expect(planOf({ kind: "tongue", end: "round" }, DAY).uniforms[0]).toMatchObject({ uTongue: [86, 0], uCloth: [12, 12, 184, 262], uCentre: [98, 174] })
     expect(planOf({ kind: "tongue", end: "split" }, DAY).uniforms[0].uTongue).toEqual([82, 36])
@@ -197,6 +208,12 @@ describe("the patch", () => {
     expect(place({ shape: "shield" })).toEqual([70, 66.4, 30, 0])
   })
 
+  it("reaches as far around its drawing as the ground clears for it", () => {
+    // 1.3 half widths of thread (.05 of the radius, 1.15 at least), then .16 of the radius.
+    expect(planOf(patch({ radius: 60 }), DAY).uniforms[0].uReach).toBeCloseTo(1.3 * 3 + 9.6, 6)
+    expect(planOf(patch({ radius: 20 }), DAY).uniforms[0].uReach).toBeCloseTo(1.3 * 1.15 + 3.2, 6)
+  })
+
   it("carries its threads and its edge", () => {
     const plan = planOf(patch(), DAY)
     const { cloth, border, drawing: sewn } = THREAD_SETS.garance
@@ -210,6 +227,7 @@ describe("the patch", () => {
     const uniforms = planOf(patch({ scallop: [[1, 2, 3], [4, 5, 6]] }), DAY).uniforms[0]
     const [round, lobes, top] = list(uniforms.uRound)
     expect(lobes % 2).toBe(0)
+    expect(lobes).toBe(lobesOf(round, 60))
     expect(top).toBeGreaterThan(round / 2)
     const [coarse, fine, line, step] = list(uniforms.uTurns)
     for (const threads of [coarse * round, fine * round, line * round, round / step]) expect(threads).toBeCloseTo(Math.round(threads), 6)

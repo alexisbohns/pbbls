@@ -28,7 +28,7 @@ uniform sampler2D tNames;  // R: the letters' cover, over the strip uNames
 uniform vec4 uNames;       // left, top, width, height; no height: no names
 uniform vec3 uDark,uLight,uYarn,uHem;
 uniform float uNight;
-vec3 cottonAt(vec2 p,float soft,float slub,float twill){
+vec3 cottonAt(float soft,float slub,float twill){
  // The night's cloth was dyed: it is a little more uneven.
  return mix(uDark,uLight,uNight>.5?.25+.3*soft+.2*slub+.25*twill:.3+.25*soft+.2*slub+.25*twill);}
 // Pulled tight around the card: one long soft crease near each fold.
@@ -65,7 +65,7 @@ void main(){
  float twill=wave((p.x+p.y)/1.15);
  float slub=vn(vec2(p.x/7.,floor(p.y/.8)*3.1))*.6+vn(vec2(floor(p.x/.8)*2.3,p.y/7.))*.4;
  float soft=uTongue.x>0.?fb(vec2(p.x/24.+3.,p.y/70.)):fb(vec2(p.x/44.+3.,p.y/22.));
- vec3 a=cottonAt(p,soft,slub,twill);
+ vec3 a=cottonAt(soft,slub,twill);
  // A real hem: folded under, so the cloth is thicker along its edge.
  float h=.045*twill+.05*slub+1.5*soft+.55*(1.-smoothstep(6.2,7.6,edge.y))-.55*(1.-smoothstep(0.,1.6,edge.x));
  hem(edge,a,h);

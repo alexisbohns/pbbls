@@ -45,6 +45,9 @@ function slopeAt(shape: Shape, angle: number, distance: number): number {
   return 1 / Math.hypot(1, Math.max(-1.2, Math.min(1.2, change / distance)))
 }
 
+/** Lobes along a scalloped edge `round` points long: an even number, so that one can stand at the top. */
+export const lobesOf = (round: number, radius: number) => 2 * Math.round(round / (radius * 0.4) / 2)
+
 /**
  * Four floats a step: the edge's distance from the centre as a share of
  * `radius`, its slope, the way round so far in points, and the distance without
@@ -57,8 +60,7 @@ export function outlineTable(shape: Shape, radius: number, scallop: boolean): Fl
   for (let i = 1; i <= STEPS; i++) {
     arc.push(arc[i - 1] + Math.hypot(core[i] * ((2 * Math.PI) / STEPS), core[i] - core[i - 1]) * radius)
   }
-  // An even number of lobes goes round, one standing at the top.
-  const lobes = 2 * Math.round(arc[STEPS] / (radius * 0.4) / 2)
+  const lobes = lobesOf(arc[STEPS], radius)
   const lobe = (i: number) => ((arc[i] - arc[TOP]) / arc[STEPS]) * lobes + 0.5
 
   const table = new Float32Array((STEPS + 1) * 4)
