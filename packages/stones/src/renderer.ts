@@ -222,7 +222,8 @@ export class StoneRenderer {
     const { spec } = frame
     const bake = this.bake(concept, frame, sizes.window)
     // A reveal also needs the stone before the tool passed.
-    const before = concept.ceremony ? (frame.progress < 1 && spec.glyph ? this.bake(concept, { ...frame, blank: true }, sizes.window) : bake) : null
+    // Without a sign there was no tool, but a bake of its own still hides something: the crack, the vein.
+    const before = concept.ceremony ? (frame.progress < 1 && (spec.glyph || !concept.bakeAs) ? this.bake(concept, { ...frame, blank: true }, sizes.window) : bake) : null
     const { lightWidth: width, lightHeight: height } = sizes
     if (this.canvas.width !== width || this.canvas.height !== height) {
       this.canvas.width = width
@@ -232,7 +233,7 @@ export class StoneRenderer {
     const sign = signOfSpec(spec)
     const shape = this.shapeTexturesOf(spec.size, spec.polarity)
     const glyph = sign ? this.glyphTexture(sign) : shape.smooth
-    const program = this.program(`${concept.id}:light`, this.sourcesOf(concept).light)
+    const program = this.program(`${concept.lightAs ?? concept.id}:light`, this.sourcesOf(concept).light)
     gl.useProgram(program.program)
     setTarget(gl, this.framebuffer, null, width, height)
     gl.clearColor(0, 0, 0, 0)
@@ -280,7 +281,7 @@ export class StoneRenderer {
     const cover = (program: Program, x = 0, y = 0) => setView(gl, program, halfWidth, halfHeight, window.x + halfWidth + x, window.y + halfHeight + y)
 
     // First the matter: height, masks, colour. Then its height again, a little to each side, by the same program.
-    const matter = this.program(`${concept.id}:bake`, this.sourcesOf(concept).bake)
+    const matter = this.program(`${concept.bakeAs ?? concept.id}:bake`, this.sourcesOf(concept).bake)
     gl.useProgram(matter.program)
     setBakeMap(gl, matter, window)
     setUniforms(gl, matter, concept, frame, layout)

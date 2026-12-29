@@ -25,9 +25,15 @@ export interface RevealFilm {
   tilt?: (k: number) => Point
 }
 
+/** The light shaders of the births. The dawns, the breaths and the silence share one. */
+export type BirthShader = "cut" | "ember" | "short-ember" | "quartz-growing" | "break"
+
 /** A reveal before it is applied to a stone. */
 export interface RevealKind extends RevealFilm {
   id: string
+  shader: BirthShader
+  /** Its stone was hiding something: the bake differs from the stone's at rest. */
+  ownBake?: true
   /** Replaces the reveal's chunks of the same name; the stone's own are kept otherwise. */
   shaders: Pick<ConceptShaders, "light"> & Partial<ConceptShaders>
 }
@@ -35,5 +41,6 @@ export interface RevealKind extends RevealFilm {
 /** A stone wrapped in a reveal. At progress 1 it draws the stone at rest. */
 export interface StoneReveal extends StoneConcept {
   ceremony: true
+  shader: BirthShader
   film: RevealFilm
 }

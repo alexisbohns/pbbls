@@ -3,28 +3,17 @@
  * progress alone, and its last frame is the stone at rest.
  */
 import { CONCEPTS } from "./concepts"
-import { materialFor, type Moment } from "./rule"
 import { breaking } from "./reveals/break"
 import { ember, shortEmber } from "./reveals/ember"
 import { breath, dawn, longDawn, shortBreath, shortDawn, silence } from "./reveals/plain-cut"
 import { quartzGrowing } from "./reveals/quartz-growing"
 import type { RevealKind, StoneReveal } from "./reveals/types"
+import type { RevealId } from "./reveals/which"
 import { wrapReveal } from "./reveals/wrap"
 import type { MaterialId, Point, StoneView } from "./types"
 
 export type { Course, RevealFilm, StoneReveal } from "./reveals/types"
-
-export type RevealId =
-  | "long-dawn"
-  | "dawn"
-  | "ember"
-  | "breath"
-  | "short-dawn"
-  | "short-ember"
-  | "short-breath"
-  | "silence"
-  | "break"
-  | "quartz-growing"
+export { revealIdFor, type RevealId } from "./reveals/which"
 
 /** The reveals that fit any stone. */
 const KINDS: Record<Exclude<RevealId, "break" | "quartz-growing">, RevealKind> = {
@@ -61,23 +50,6 @@ export function revealOf(material: MaterialId, id: RevealId): StoneReveal {
     reveals.set(key, reveal)
   }
   return reveal
-}
-
-/** Which birth a moment gets. */
-export function revealIdFor(moment: Moment): RevealId {
-  const { polarity, size, emotions } = moment
-  const material = materialFor(moment)
-  const angry = emotions[0] === "anger"
-  if (size === "small") {
-    if (polarity === "neutral") return "short-breath"
-    if (polarity === "lowlight") return angry ? "short-ember" : "silence"
-    return "short-dawn"
-  }
-  if (material === "veined-pebble") return "quartz-growing"
-  if (material === "mended-basalt" && !angry) return "break"
-  if (material === "starry-opal" || material === "night-opal") return "dawn"
-  if (material === "hot-crack" || (polarity === "lowlight" && angry)) return "ember"
-  return polarity === "highlight" ? "long-dawn" : "breath"
 }
 
 /** One instant of a birth: how far the film is, and how much of the sign is cut. Both go from 0 to 1. */

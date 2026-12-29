@@ -28,7 +28,7 @@ function plainCut(id: string, before: number, breath: number, last: number): Rev
     [0.84, breath],
     [1, last],
   ]
-  return { id, course: { before: [[0.1, before]], cut: [0.1, 0.5], after }, tilt: nod, shaders: { light: LIGHT, above: puff(0.54, 0.84) } }
+  return { id, shader: "cut", course: { before: [[0.1, before]], cut: [0.1, 0.5], after }, tilt: nod, shaders: { light: LIGHT, above: puff(0.54, 0.84) } }
 }
 
 export const longDawn = plainCut("long-dawn", 1.1, 1.8, 0.9)

@@ -146,6 +146,8 @@ export interface StoneConcept {
   shaders: ConceptShaders
   /** Share the bakes of the concept of this id: its bake shader must be the same. */
   bakeAs?: string
+  /** Share the light program of the concepts that say the same: their light shader must be the same. */
+  lightAs?: string
   /** Names of `uniforms` the bake does not read: changing them never bakes again. */
   lightUniforms?: readonly string[]
   /** Base placement of the sign. */

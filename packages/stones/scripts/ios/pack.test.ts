@@ -4,8 +4,8 @@ import { offsetOf, pack, packer, STRUCT_BYTES } from "./pack"
 // Where the Metal compiler puts each member of `StoneUniforms`.
 const OFFSETS: Record<string, number> = {
   uExt: 0, uCen: 8, uHalf: 16, uTilt: 24, uBake: 32, uGbox: 48, uWeight: 64,
-  uTexel: 80, uSeed: 84, uPx: 88, uAA: 92, uGw: 96, uGs: 100, uGlyph: 104, uBlank: 108, uNight: 112, uT: 116, uK: 120, uProbe: 124,
-  uFrom: 128, uSize: 132, uPol: 136, uEmo: 140, uPlaneN: 144, uDataN: 148,
+  uTexel: 80, uSeed: 84, uPx: 88, uAA: 92, uGw: 96, uGs: 100, uGlyph: 104, uBlank: 108, uNight: 112, uT: 116, uK: 120, uCut: 124, uSoft: 128, uProbe: 132,
+  uFrom: 136, uSize: 140, uPol: 144, uEmo: 148, uPlaneN: 152, uDataN: 156,
   uPal: 160, uFam: 400, uPlanes: 960, uData: 1728,
 }
 
@@ -24,7 +24,7 @@ describe("the packed uniforms", () => {
 
   it("write ints as ints, and leave the rest at zero", () => {
     const bytes = pack({ uPol: -1 })
-    expect(new DataView(bytes).getInt32(136, true)).toBe(-1)
+    expect(new DataView(bytes).getInt32(offsetOf("uPol"), true)).toBe(-1)
     expect(new Uint8Array(bytes).filter((byte) => byte !== 0)).toHaveLength(4)
   })
 

@@ -217,6 +217,8 @@ vec3 light(Surf s){float k=uK;if(k>=.985)return base_light(s);
 export function quartzGrowing(): StoneReveal {
   const kind: RevealKind = {
     id: "quartz-growing",
+    shader: "quartz-growing",
+    ownBake: true,
     course: {
       before: [[0.795, 3.2]],
       cut: [0.795, 0.885],

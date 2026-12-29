@@ -2,6 +2,8 @@ import { createHash } from "node:crypto"
 import { describe, expect, it } from "vitest"
 import { CONCEPTS } from "../../src/concepts"
 import { GLYPH_FRAGMENT, VERTEX } from "../../src/glsl/programs"
+import { shaderSources } from "../../src/shader-source"
+import { birthPairs, birthShaders } from "../birth-shaders"
 import { metalFiles, toMetal } from "./metal"
 import { header, translator } from "./translate"
 import { UNIFORMS } from "./uniform-table"
@@ -15,6 +17,26 @@ describe("the iphone's shaders", () => {
       expect(text).toContain(`${id.replaceAll("-", "_")}_bake`)
       expect(text).toContain(`${id.replaceAll("-", "_")}_light`)
       expect(text).not.toMatch(/\b(u?vec[234]|ivec[234]|mat[23]|texelFetch|gl_FragCoord|half[234]?)\b/)
+    }
+  })
+
+  it("writes each light shader of a birth once, and a bake for the two that hid something", () => {
+    const made = Object.keys(CONCEPTS).flatMap((id) => [...(files.get(`births-${id}.metal`) ?? "").matchAll(/^fragment \w+ (\w+)\(/gm)].map(([, name]) => name))
+    const names = birthShaders().map(({ material, shader }) => `${material}-${shader}`.replaceAll("-", "_"))
+    expect(birthPairs()).toHaveLength(23)
+    expect(made.filter((name) => name.endsWith("_light")).sort()).toEqual(names.map((name) => `${name}_light`).sort())
+    expect(made.filter((name) => name.endsWith("_bake")).sort()).toEqual(["mended_basalt_break_bake", "veined_pebble_quartz_growing_bake"])
+    const cut = files.get("births-night-opal.metal") ?? ""
+    for (const name of ["tRelief0", "tMat0", "tGeo0"]) expect(cut).toMatch(new RegExp(`night_opal_cut_light\\([^)]*texture2d<float> ${name} `.replace("[^)]*", ".*")))
+  })
+
+  it("draws births that share a shader with the very same source", () => {
+    const first = new Map(birthShaders().map(({ material, shader, reveal }) => [`${material}~${shader}`, shaderSources(reveal)]))
+    for (const { material, shader, reveal } of birthPairs()) {
+      const { bake, light } = shaderSources(reveal)
+      expect(light, reveal.id).toBe(first.get(`${material}~${shader}`)?.light)
+      // A bake said to be the stone's own is that, but for the two uniforms it does not read.
+      if (reveal.bakeAs) expect(bake.replace(/uniform float (uCut|uSoft);/g, ""), reveal.id).toBe(shaderSources(CONCEPTS[material]).bake)
     }
   })
 
@@ -53,8 +75,8 @@ describe("the iphone's shaders", () => {
 
   it("holds the functions the app asks for by name", () => {
     const shared = files.get("StoneVertex.metal") ?? ""
-    for (const name of ["stone_vertex", "stone_glyph", "stone_reduce"]) expect(shared).toContain(` ${name}(`)
-    expect([...files.keys()]).toHaveLength(Object.keys(CONCEPTS).length + 3)
+    for (const name of ["stone_vertex", "stone_glyph", "stone_reduce", "stone_mix"]) expect(shared).toContain(` ${name}(`)
+    expect([...files.keys()]).toHaveLength(Object.keys(CONCEPTS).length * 2 + 3)
   })
 
   it("refuses a preprocessor conditional it has not settled", () => {

@@ -28,6 +28,7 @@ const bornAt = ({ cut: [from, to] }: Course) => `${from.toFixed(4)}+${(to - from
 /** The larger stones: it cools slowly, without noise. */
 export const ember: RevealKind = {
   id: "ember",
+  shader: "ember",
   course: LONG,
   shaders: {
     light: `
@@ -58,6 +59,7 @@ vec3 cut_(Surf s,float a,out float cv,out float tip){vec2 c=carve(s,a);cv=c.x;ti
 
 export const shortEmber: RevealKind = {
   id: "short-ember",
+  shader: "short-ember",
   course: SHORT,
   shaders: {
     light: CUT + `

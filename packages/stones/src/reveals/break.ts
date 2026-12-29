@@ -127,6 +127,8 @@ function breakable(concept: StoneConcept): StoneConcept {
 
 const kind: RevealKind = {
   id: "break",
+  shader: "break",
+  ownBake: true,
   course: {
     before: [
       [0.16, 0.9],

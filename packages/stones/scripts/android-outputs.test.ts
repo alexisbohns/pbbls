@@ -3,6 +3,7 @@ import { CONCEPTS } from "../src/concepts"
 import { PALETTE_FAMILIES, PALETTES } from "../src/data/palettes"
 import { SHAPES } from "../src/data/shapes"
 import { androidOutputs } from "./android-outputs"
+import { birthShaders } from "./birth-shaders"
 
 const ASSETS = "apps/android/app/src/main/assets/stones/"
 const KOTLIN = "apps/android/app/src/main/kotlin/app/pbbls/android/core/common/stones/StoneData.kt"
@@ -16,10 +17,12 @@ const text = (path: string): string => {
 const shaders = [...files.keys()].filter((path) => /\.(frag|vert)$/.test(path))
 
 describe("androidOutputs", () => {
-  it("writes 23 assets and one Kotlin file", () => {
+  it("writes 41 assets and one Kotlin file", () => {
     const materials = Object.keys(CONCEPTS).flatMap((id) => [`${id}.bake.frag`, `${id}.light.frag`])
-    const assets = [...materials, "geometry.frag", "sign.frag", "stone.vert", "shapes.json", "fields-v2.bin"]
-    expect(assets).toHaveLength(23)
+    const births = birthShaders().map(({ material, shader }) => `${material}~${shader}.light.frag`)
+    const hidden = ["mended-basalt~break.bake.frag", "veined-pebble~quartz-growing.bake.frag"]
+    const assets = [...materials, ...births, ...hidden, "births.json", "geometry.frag", "sign.frag", "stone.vert", "shapes.json", "fields-v2.bin"]
+    expect(assets).toHaveLength(41)
     expect([...files.keys()].sort()).toEqual([...assets.map((name) => ASSETS + name), KOTLIN].sort())
   })
 
@@ -29,7 +32,7 @@ describe("androidOutputs", () => {
   })
 
   it("starts every shader with its version, then says it is generated", () => {
-    expect(shaders).toHaveLength(21)
+    expect(shaders).toHaveLength(38)
     for (const path of shaders) expect(text(path), path).toMatch(/^#version 300 es\n\/\/ Written by .* Never edit it\.\n/)
   })
 

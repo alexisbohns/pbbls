@@ -2,6 +2,7 @@
 import { readFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
 import * as esbuild from "esbuild-wasm"
+import { BIRTHS } from "../births-table"
 import { WRITTEN } from "./metal-runtime"
 
 /**
@@ -16,6 +17,8 @@ const withoutShaders: esbuild.Plugin = {
       contents: (await readFile(path, "utf8")).replace(/^((?:export )?const [A-Z_]+ = (?:[A-Z_]+ \+ )*)`(?:\\.|[^`\\])*`/gm, '$1""'),
       loader: "ts",
     }))
+    // The births as numbers: read from their shaders' files here, not on the phone.
+    build.onLoad({ filter: /[\\/]births\.ts$/ }, () => ({ contents: `export const BIRTHS = ${JSON.stringify(BIRTHS)}`, loader: "js" }))
   },
 }
 
