@@ -8,8 +8,16 @@ protocol StonePainting: Sendable {
     func prepare(material: String) async throws
     /// `next` are the stones to be painted after it, the soonest first, in place of those said before.
     func paint(_ job: StoneJob, next: [StoneJob]) async throws -> CGImage
+    /// Keeps a stone baked, to draw its light again and again.
+    func light(_ job: StoneJob) async throws -> any StoneLighting
     /// No stone is to be painted any more.
     func expectNothing()
+    func close()
+}
+
+/// A stone kept baked by what draws it. To close when it is no longer needed.
+protocol StoneLighting: Sendable {
+    func draw(lean: SIMD2<Float>, moving: Bool) async throws -> CGImage
     func close()
 }
 

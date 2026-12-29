@@ -35,8 +35,11 @@ extension StonePictures {
         slots.values.contains { !$0.askers.isEmpty && $0.picture == nil && !failures.contains($0.key) }
     }
 
+    /// Building a material's pipelines would stop a light for a second.
+    private var mayPrepare: Bool { !toPrepare.isEmpty && !aStoneIsAwaited && lights.isEmpty }
+
     var hasWork: Bool {
-        nextToDraw() != nil || (!toPrepare.isEmpty && !aStoneIsAwaited)
+        nextToDraw() != nil || !lightAsks.isEmpty || mayPrepare
     }
 
     /// A picture's decoded bytes.
@@ -71,7 +74,7 @@ extension StonePictures {
         Task {
             await step()
             busy = false
-            if paused { closePainter() }
+            if paused { closeUnlessLit() }
             pump()
             if !busy { restSoon() }
         }
@@ -99,13 +102,15 @@ extension StonePictures {
             guard !isBackedUp else { return }
             await draw(slot, with: painter)
             if nextToDraw() == nil { painter.expectNothing() }
-        } else if !aStoneIsAwaited, !toPrepare.isEmpty {
+        } else if !lightAsks.isEmpty {
+            await turnOn(lightAsks.removeFirst(), with: painter)
+        } else if mayPrepare {
             await prepareNext(with: painter)
         }
     }
 
     func draw(_ slot: StoneSlot, with painter: any StonePainting) async {
-        let (era, pauses) = (era, pauses)
+        let (era, pauses, lightLosses) = (era, pauses, lightLosses)
         let job = slot.key.job
         // Begun for a stone that may be a former account's.
         let former = passing.contains(slot.key)
@@ -125,6 +130,8 @@ extension StonePictures {
             }
         } catch {
             guard era == self.era else { return }
+            // A light lost the engine under it: neither the stone's fault nor a loss of its own.
+            if lightLosses != self.lightLosses, case .unavailable = error as? StoneEngineError { return }
             if engineFailed(error, offScreen: paused || pauses != self.pauses) { return }
             Self.logger.error("could not draw a stone: \(String(describing: error), privacy: .public)")
             failures.insert(slot.key)
@@ -196,6 +203,7 @@ extension StonePictures {
             if !offScreen { giveUp() }
             return
         }
+        endLights()
         Self.logger.error("the engine did not open: \(String(describing: error), privacy: .public)")
         tryAgain(after: Self.wait(after: failedOpenings))
         failedOpenings += 1
@@ -232,7 +240,7 @@ extension StonePictures {
 
     func restSoon() {
         resting?.cancel()
-        guard painter != nil, !waitsForWrites else { return }
+        guard painter != nil, lights.isEmpty, !waitsForWrites else { return }
         resting = Task { [sleep] in
             do { try await sleep(Self.rest) } catch { return }
             guard !Task.isCancelled else { return }
@@ -241,6 +249,7 @@ extension StonePictures {
     }
 
     func closePainter() {
+        endLights()
         resting?.cancel()
         painter?.close()
         painter = nil

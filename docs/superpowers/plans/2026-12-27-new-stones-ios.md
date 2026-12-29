@@ -337,11 +337,15 @@ The pickers keep one emotion. The server keeps the second through an edit (N7), 
 - `StoneEngine.light(_ job: StoneJob) async throws -> StoneLightSession`: keeps one bake; `draw(lean: SIMD2<Float>) async throws -> CGImage`; `close()`
 - `StoneLean.lean(from: CMAttitude, reference: CMAttitude) -> SIMD2<Float>`: −1…1 on each axis, full at 20° from how the phone was held when the page opened; right and up are positive
 
-- [ ] **Step 1:** Write the failing tests: zero at the reference, ±1 at 20° and beyond, sign of each axis; `StoneLight` with a fake session: nothing drawn under 0.02 of change, 0.8 of the way left after one 60 Hz frame, never two draws at once, closed when paused, reopened on the next lean, off under Reduce Motion and Low Power Mode.
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement. `CMMotionManager` device motion at 30 Hz, only while the card is open and at rest, not during its flight nor under a sheet. The kept picture shows until the first lit image, which then takes its place: never both. After 20 s without a lean, free the bake; the next lean opens it again.
+- [x] **Step 1:** Write the failing tests: zero at the reference, ±1 at 20° and beyond, sign of each axis; `StoneLight` with a fake session: nothing drawn under 0.02 of change, 0.8 of the way left after one 60 Hz frame, never two draws at once, closed when paused, reopened on the next lean, off under Reduce Motion and Low Power Mode.
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3:** Implement. `CMMotionManager` device motion at 30 Hz, only while the card is open and at rest, not during its flight nor under a sheet. The kept picture shows until the first lit image, which then takes its place: never both. After 20 s without a lean, free the bake; the next lean opens it again.
 - [ ] **Step 4:** On the phone: all nine materials, ten minutes open, memory and heat, 30 images a second. If a material cannot hold it, lower its supersampling from 2 to 1.5 while the light moves.
 - [ ] **Step 5:** Ask the maintainer to hold it: 20° and the smoothing are a first guess. Commit `feat(ios): the opened pebble's light follows the phone`. Open the draft PR.
+
+**As built, 2026-12-29:** the numbers are Android's, already approved by hand, not the first guesses above: full at 25°, nothing under 1°, lighter images while it moves and one full image once still. The page's flag is `stoneLightAllowed`.
+
+**On the iPhone 15, scripted lean, 132 pt:** a moving image has one sample a pixel and two thirds of the picture's side. Images a second over three seconds: eight materials 60, night opal 35, and 32 over a minute. At the picture's own side the white opal and the malachite did 33 to 36, and the night opal fell to 21 over two minutes. Thermal state nominal throughout. **Not done:** ten minutes open, and the maintainer's own hand.
 
 ---
 

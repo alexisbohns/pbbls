@@ -48,7 +48,7 @@ final class StonePainter {
     }
 
     /// What the passes of one stone read from and write into.
-    private struct Plates {
+    fileprivate struct Plates {
         let shape: StoneResources.Shape
         /// The drawing's distance, or the filtered field: the web binds that one without a drawing.
         let drawing: MTLTexture
@@ -66,6 +66,90 @@ final class StonePainter {
         let flip: Float
     }
 
+    /// A stone kept baked, whose light alone is drawn again: `relight`.
+    final class Baked {
+        fileprivate let plates: Plates
+        fileprivate let pipelines: Pipelines
+        fileprivate let plan: StoneScript.Plan
+        /// The light pass's uniforms, its lean at zero.
+        fileprivate let uniforms: Data
+        /// What the light is drawn in before it is brought to the picture's size.
+        fileprivate let lit: MTLTexture
+        fileprivate let picture: MTLTexture
+        /// What a moving light is drawn in, and shown from.
+        fileprivate let moving: MTLTexture
+
+        fileprivate init(
+            plates: Plates, pipelines: Pipelines, sheet: StoneSheet, lit: MTLTexture, picture: MTLTexture,
+            moving: MTLTexture
+        ) {
+            self.plates = plates
+            self.pipelines = pipelines
+            plan = sheet.plan
+            uniforms = sheet.light
+            self.lit = lit
+            self.picture = picture
+            self.moving = moving
+        }
+    }
+
+    /// The side of a moving light's image, for one of the picture's.
+    private static let movingScale = 2.0 / 3
+
+    /// Bakes a stone and keeps it, for as long as the caller does.
+    func keepBaked(_ sheet: StoneSheet) throws -> Baked {
+        let plan = sheet.plan
+        let held = plan.sign.map(holdsSign) ?? false
+        let pipelines = try pipelines(material: plan.material, signed: sheet.sign != nil && !held)
+        guard let buffer = resources.queue.makeCommandBuffer() else { throw Self.failure(nil) }
+        let (plates, sign) = try plates(for: sheet, pipelines, into: buffer)
+        try bake(sheet, plates, pipelines, into: buffer)
+        let lit = try resources.texture(plan.light.width, plan.light.height, .rgba8Unorm)
+        let picture = try resources.texture(plan.picture, plan.picture, .rgba8Unorm, shared: true)
+        let side = Int((Double(plan.picture) * Self.movingScale).rounded())
+        let moving = try resources.texture(side, side, .rgba8Unorm, shared: true)
+        try finish(buffer)
+        if let key = plan.sign, !held, sheet.sign != nil, let sign { resources.keep(sign, for: key) }
+        return Baked(plates: plates, pipelines: pipelines, sheet: sheet, lit: lit, picture: picture, moving: moving)
+    }
+
+    /// The same pixels as `draw`'s but for the lean, or while it is `moving` the same stone in
+    /// the same frame, a smaller image with one sample a pixel. The stone's lines keep the picture's own width.
+    func relight(_ baked: Baked, lean: SIMD2<Float>, moving: Bool) throws -> CGImage {
+        var uniforms = baked.uniforms
+        withUnsafeBytes(of: lean) { bytes in
+            let start = uniforms.startIndex + baked.plan.leanOffset
+            uniforms.replaceSubrange(start..<start + bytes.count, with: bytes)
+        }
+        guard let buffer = resources.queue.makeCommandBuffer() else { throw Self.failure(nil) }
+        try encodeLight(uniforms, baked.plates, baked.pipelines, onto: moving ? baked.moving : baked.lit, into: buffer)
+        if !moving { try reduce(baked.lit, uniforms, baked.pipelines, onto: baked.picture, into: buffer) }
+        try finish(buffer)
+        return try Self.image(from: moving ? baked.moving : baked.picture)
+    }
+
+    private func finish(_ buffer: MTLCommandBuffer) throws {
+        buffer.commit()
+        buffer.waitUntilCompleted()
+        guard buffer.status == .completed else { throw Self.failure(buffer.error) }
+    }
+
+    /// The textures one stone is drawn through, and its drawing's.
+    private func plates(
+        for sheet: StoneSheet, _ pipelines: Pipelines, into buffer: MTLCommandBuffer
+    ) throws -> (plates: Plates, sign: MTLTexture?) {
+        let (width, height) = (sheet.plan.bake.width, sheet.plan.bake.height)
+        let shape = try resources.shape(sheet.plan.outline, field: sheet.field)
+        let sign = try signTexture(sheet, pipelines.glyph, into: buffer)
+        let plates = try Plates(
+            shape: shape,
+            drawing: sign ?? shape.smooth,
+            relief: resources.texture(width, height, .rgba16Float),
+            matter: resources.texture(width, height, .rgba16Float),
+            geo: resources.texture(width, height, .rgba16Float))
+        return (plates, sign)
+    }
+
     /// One command buffer for the whole stone. The textures of the bake are freed on return.
     func draw(_ sheet: StoneSheet, timings: inout StonePaintTimings) throws -> CGImage {
         let plan = sheet.plan
@@ -77,15 +161,8 @@ final class StonePainter {
         timings.pipelines = resources.buildTime - before
 
         let start = clock.now
-        let shape = try resources.shape(plan.outline, field: sheet.field)
         guard let buffer = resources.queue.makeCommandBuffer() else { throw Self.failure(nil) }
-        let sign = try signTexture(sheet, pipelines.glyph, into: buffer)
-        let plates = try Plates(
-            shape: shape,
-            drawing: sign ?? shape.smooth,
-            relief: resources.texture(plan.bake.width, plan.bake.height, .rgba16Float),
-            matter: resources.texture(plan.bake.width, plan.bake.height, .rgba16Float),
-            geo: resources.texture(plan.bake.width, plan.bake.height, .rgba16Float))
+        let (plates, sign) = try plates(for: sheet, pipelines, into: buffer)
         try bake(sheet, plates, pipelines, into: buffer)
         let picture = try light(sheet, plates, pipelines, into: buffer)
 
@@ -147,22 +224,37 @@ final class StonePainter {
     ) throws -> MTLTexture {
         let plan = sheet.plan
         let lit = try resources.texture(plan.light.width, plan.light.height, .rgba8Unorm)
-        let first = Triangle(pipeline: pipelines.light, targets: [lit], uniforms: sheet.light, flip: 1)
-        try encode(first, into: buffer) { encoder in
+        try encodeLight(sheet.light, plates, pipelines, onto: lit, into: buffer)
+        let picture = try resources.texture(plan.picture, plan.picture, .rgba8Unorm, shared: true)
+        try reduce(lit, sheet.light, pipelines, onto: picture, into: buffer)
+        return picture
+    }
+
+    private func encodeLight(
+        _ uniforms: Data, _ plates: Plates, _ pipelines: Pipelines, onto target: MTLTexture,
+        into buffer: MTLCommandBuffer
+    ) throws {
+        let pass = Triangle(pipeline: pipelines.light, targets: [target], uniforms: uniforms, flip: 1)
+        try encode(pass, into: buffer) { encoder in
             encoder.setFragmentTextures(
                 [plates.shape.smooth, plates.drawing, plates.relief, plates.matter, plates.geo], range: 0..<5)
         }
-        let picture = try resources.texture(plan.picture, plan.picture, .rgba8Unorm, shared: true)
-        var size = SIMD2<Float>(Float(plan.picture), Float(plan.picture))
-        let last = Triangle(pipeline: pipelines.reduce, targets: [picture], uniforms: sheet.light, flip: 1)
+    }
+
+    /// Brings the light to the picture's size.
+    private func reduce(
+        _ lit: MTLTexture, _ uniforms: Data, _ pipelines: Pipelines, onto picture: MTLTexture,
+        into buffer: MTLCommandBuffer
+    ) throws {
+        var size = SIMD2<Float>(Float(picture.width), Float(picture.height))
+        let last = Triangle(pipeline: pipelines.reduce, targets: [picture], uniforms: uniforms, flip: 1)
         try encode(last, into: buffer) { encoder in
             encoder.setFragmentBytes(&size, length: MemoryLayout<SIMD2<Float>>.size, index: 0)
             encoder.setFragmentTexture(lit, index: 0)
         }
-        return picture
     }
 
-    private struct Pipelines {
+    fileprivate struct Pipelines {
         let matter: MTLRenderPipelineState
         let probe: MTLRenderPipelineState
         let light: MTLRenderPipelineState

@@ -5,10 +5,11 @@ import SwiftUI
 /// An uncompleted moment draws as the blank stone (`blank(seed:)`, R4), still the
 /// cached vector stone (`LitStoneImage`), fitted into the frame it is given.
 ///
-/// Nothing redraws by itself: a still stone is a still image.
+/// Nothing redraws by itself, but for the opened pebble's stone (`opened`): a still stone is a still image.
 struct PebbleStoneView: View {
     private enum Stone {
         case pebble(StoneInputs, CGSize)
+        case opened(StoneInputs, CGSize)
         /// `StableHash.seed(moment.id)`.
         case blank(UInt32)
     }
@@ -18,6 +19,11 @@ struct PebbleStoneView: View {
     /// A completed pebble, laid out at `size`; its shadow overflows it.
     init(inputs: StoneInputs, size: CGSize) {
         stone = .pebble(inputs, size)
+    }
+
+    /// The stone of the opened pebble, whose light follows the phone where the page allows it.
+    static func opened(inputs: StoneInputs, size: CGSize) -> PebbleStoneView {
+        PebbleStoneView(stone: .opened(inputs, size))
     }
 
     private init(stone: Stone) {
@@ -34,6 +40,8 @@ struct PebbleStoneView: View {
         switch stone {
         case let .pebble(inputs, size):
             StonePictureView(inputs: inputs, size: size)
+        case let .opened(inputs, size):
+            StoneLightView(inputs: inputs, size: size)
         case let .blank(seed):
             // `LitStoneImage` reads the scheme and Low Power Mode itself; the spec's own are not used.
             LitStoneImage(spec: LitStoneSpec(size: Valence.neutralMedium.sizeGroup,
