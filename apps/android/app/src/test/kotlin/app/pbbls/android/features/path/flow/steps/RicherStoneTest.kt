@@ -54,6 +54,7 @@ class RicherStoneTest {
                         collectionId = null,
                         sharing = null,
                         hasWords = true,
+                        hasVoice = false,
                         isEditing = false,
                         editError = null,
                         quiet = false,

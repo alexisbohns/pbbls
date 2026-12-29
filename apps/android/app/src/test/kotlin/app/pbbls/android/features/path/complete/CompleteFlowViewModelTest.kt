@@ -20,6 +20,7 @@ import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.PebbleAnswers
 import app.pbbls.android.core.model.PebbleCompletePayload
 import app.pbbls.android.core.model.Valence
+import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.features.path.PathFocusRequests
 import app.pbbls.android.features.path.objects.choosing.CardChoicePhase
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
@@ -749,6 +750,23 @@ class CompleteFlowViewModelTest {
             h.viewModel.editCollection("c-1")
             advanceUntilIdle()
             assertTrue(h.write.completed.isEmpty())
+        }
+
+    @Test
+    fun `a voice note is known at the load and at the re-read, so words promise no more karma`() =
+        runTest {
+            val h = harness()
+            val voice = VoiceNote("v-1", "user-1/v-1/voice.m4a", 5_000)
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            assertEquals(false, h.viewModel.uiState.value.hasVoice)
+
+            h.read.moments = mapOf("m-1" to UiFixtures.momentDetail(id = "m-1", name = "Swim", pebble = null, voice = voice))
+            // The first resume is the entry's own.
+            h.viewModel.onResumed()
+            h.viewModel.onResumed()
+            advanceUntilIdle()
+            assertEquals(true, h.viewModel.uiState.value.hasVoice)
         }
 
     @Test
