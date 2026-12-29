@@ -1,6 +1,7 @@
 package app.pbbls.android.core.data.stones
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import app.pbbls.android.core.common.stones.StoneInputs
 import app.pbbls.android.core.common.stones.StoneMaterial
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -25,6 +26,10 @@ private object NoStonePictures : StonePicturing {
     ) = Unit
 
     override suspend fun openLight(job: StonePictureJob): LightSession? = null
+
+    override suspend fun openBirth(job: StonePictureJob): BirthSession? = null
+
+    override suspend fun prepareBirth(like: StoneInputs) = Unit
 
     override fun prepare(materials: Set<StoneMaterial>) = Unit
 

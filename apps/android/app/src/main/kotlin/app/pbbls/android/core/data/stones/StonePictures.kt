@@ -6,6 +6,8 @@ import androidx.annotation.MainThread
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.core.common.stones.StoneBirthFilm
+import app.pbbls.android.core.common.stones.StoneInputs
 import app.pbbls.android.core.common.stones.StoneMaterial
 import app.pbbls.android.core.common.stones.materialOf
 import app.pbbls.android.di.ApplicationScope
@@ -48,7 +50,7 @@ private const val MAX_LOSSES_EACH = 2
 private const val FIRST_WAIT_MS = 3_000L
 private const val LONGEST_WAIT_MS = 5 * 60_000L
 
-/** Lights that failed before the stones stay still, until the app comes back or someone signs out. */
+/** Lights and births that failed before the stones stay still, until the app comes back or someone signs out. */
 private const val MAX_LIGHT_FAILURES = 3
 
 sealed interface StonePicture {
@@ -85,6 +87,22 @@ interface LightSession {
     fun close()
 }
 
+/** A stone being born, for whoever plays its film. For the main thread. */
+@MainThread
+interface BirthSession {
+    val film: StoneBirthFilm
+
+    /**
+     * The image [seconds] from the first one; from the end of the film's clock on, the stone at rest. It has more room around
+     * the stone than its picture. One at a time, each on screen before the next is asked for, as [LightSession.draw]'s.
+     *
+     * Throws when the birth is over: it failed, or the studio was closed under it.
+     */
+    suspend fun draw(seconds: Double): ImageBitmap
+
+    fun close()
+}
+
 /** The stones' pictures, faked in the tests that need one. Everything here is called, and collected, on the main thread. */
 @MainThread
 interface StonePicturing {
@@ -108,10 +126,23 @@ interface StonePicturing {
 
     /**
      * A light over the stone of [job], to close when it is no longer needed: the studio stays open for it. It ends by itself
-     * with the studio, at a sign-out, a pause, or for want of memory. Null when there is none to have now, which is no
+     * with the studio, at a sign-out, a pause, for want of memory, or when a birth begins. Null when there is none to have now, which is no
      * error: the picture stays.
      */
     suspend fun openLight(job: StonePictureJob): LightSession?
+
+    /**
+     * The birth of the stone of [job], to close as soon as its film is over: until then the stones that are asked for wait,
+     * since each would stop its film for longer than an image lasts. One at a time: it ends the lights, and none is given
+     * while it lasts. Null when there is none to have now, which is no error: show the picture.
+     */
+    suspend fun openBirth(job: StonePictureJob): BirthSession?
+
+    /**
+     * Has ready what the birth of such a stone is drawn with. Call it as soon as the feeling is known: the studio rests, and
+     * forgets it, after a while with nothing to draw.
+     */
+    suspend fun prepareBirth(like: StoneInputs)
 
     /**
      * Has matters built once every asked stone is drawn, so that their first stone comes sooner. They wait for a studio
@@ -192,64 +223,93 @@ class StonePictures
             }
         }
 
-        /** A light is on from the moment it is asked for: the studio must not rest under it, nor while it is baked. */
-        private inner class Light(
-            private val job: StonePictureJob,
-        ) : LightSession {
-            private var stone: StudioLight? = null
+        /** Something the studio keeps for someone, from the moment it is asked for: the studio must not rest under it, nor while it is baked. */
+        private abstract inner class Loan<T : StudioLoan>(
+            private val lend: suspend (StoneStudio) -> T?,
+        ) {
+            protected var lent: T? = null
+                private set
             private var isOver = false
 
-            /** False when it does not light. */
+            /** While it lasts nothing else is drawn, lit or prepared. */
+            open val isAlone get() = false
+
+            /** False when there is nothing to have. */
             suspend fun open(): Boolean {
                 val studio = studio ?: openStudio()
                 if (isOver || studio == null) return false
-                val result = runCatchingCancellable { studio.light(job) }
+                val result = runCatchingCancellable { lend(studio) }
                 if (isOver) {
                     result.getOrNull()?.let(::giveBack)
                     return false
                 }
-                stone = result.onFailure(::fail).getOrNull()
+                lent = result.onFailure(::fail).getOrNull()
                 // This phone does not draw that matter: it is not asked at each lean.
-                if (result.isSuccess && stone == null) lightFailures++
-                return stone != null
+                if (result.isSuccess && lent == null) lightFailures++
+                return lent != null
             }
 
-            override suspend fun draw(
-                lean: Pair<Float, Float>,
-                isMoving: Boolean,
-            ): ImageBitmap {
-                val stone = stone
-                if (isOver || stone == null) throw LightOverException()
-                val result = runCatchingCancellable { stone.draw(lean, isMoving) }
-                if (isOver) throw LightOverException()
+            protected suspend fun image(draw: suspend (T) -> Bitmap): ImageBitmap {
+                val lent = lent
+                if (isOver || lent == null) throw LoanOverException()
+                val result = runCatchingCancellable { draw(lent) }
+                if (isOver) throw LoanOverException()
                 return result.onFailure(::fail).getOrThrow().asImageBitmap()
             }
 
-            /** The pictures' own count of lost studios is left alone: what a light loses says nothing of them. */
+            /** The pictures' own count of lost studios is left alone: what a loan loses says nothing of them. */
             private fun fail(error: Throwable) {
-                Log.w(TAG, "a light went out", error)
+                Log.w(TAG, "a light or a birth went out", error)
                 lightFailures++
                 if (error is StoneGlException && error.lost) closeStudio() else close()
             }
 
-            override fun close() {
+            fun close() {
                 if (isOver) return
                 end()
-                stone?.let(::giveBack)
-                afterLight()
+                lent?.let(::giveBack)
+                afterLoan()
             }
 
-            /** Without giving its stone back: the studio takes it along. */
+            /** Without giving anything back: the studio takes it along. */
             fun end() {
                 isOver = true
-                lights -= this
+                loans -= this
             }
 
             /** On the spot up to the studio's thread, as [closeStudio]. */
-            private fun giveBack(stone: StudioLight) {
-                scope.launch(start = CoroutineStart.UNDISPATCHED) { logged("give a lit stone back") { stone.close() } }
+            private fun giveBack(lent: T) {
+                scope.launch(start = CoroutineStart.UNDISPATCHED) { logged("give a stone back") { lent.close() } }
             }
         }
+
+        private inner class Light(
+            job: StonePictureJob,
+        ) : Loan<StudioLight>({ it.light(job) }),
+            LightSession {
+            override suspend fun draw(
+                lean: Pair<Float, Float>,
+                isMoving: Boolean,
+            ) = image { it.draw(lean, isMoving) }
+        }
+
+        private inner class Birth(
+            job: StonePictureJob,
+        ) : Loan<StudioBirth>({ it.birth(job) }),
+            BirthSession {
+            override val isAlone get() = true
+            override val film get() = checkNotNull(lent) { "stones: a birth nobody was given" }.film
+
+            override suspend fun draw(seconds: Double) = image { it.draw(seconds) }
+        }
+
+        /** Nothing is kept of it but what was built. */
+        private inner class BirthPreparation(
+            inputs: StoneInputs,
+        ) : Loan<StudioLoan>({
+                it.prepareBirth(inputs)
+                Built
+            })
 
         /** The longest unasked first. */
         private val entries = LinkedHashMap<StonePictureJob, Entry>()
@@ -272,7 +332,7 @@ class StonePictures
 
         /** Studios lost under each matter to prepare. */
         private val preparingLosses = mutableMapOf<StoneMaterial, Int>()
-        private val lights = mutableSetOf<Light>()
+        private val loans = mutableSetOf<Loan<*>>()
         private var lightFailures = 0
         private val opening = Mutex()
         private var failedOpenings = 0
@@ -315,25 +375,50 @@ class StonePictures
         }
 
         override suspend fun openLight(job: StonePictureJob): LightSession? {
-            if (!canOpenStudio() || hasGivenUp || lightFailures >= MAX_LIGHT_FAILURES) return null
+            if (isABirthOn()) return null
             val light = Light(job)
-            lights += light
+            return light.takeIf { isLent(it) }
+        }
+
+        override suspend fun openBirth(job: StonePictureJob): BirthSession? {
+            val others = loans.toList()
+            val birth = Birth(job)
+            return birth.takeIf { isLent(it) { others.forEach { other -> other.close() } } }
+        }
+
+        override suspend fun prepareBirth(like: StoneInputs) {
+            if (isABirthOn()) return
+            val preparation = BirthPreparation(like)
+            if (isLent(preparation)) preparation.close()
+        }
+
+        /** A birth is asked for, or plays. */
+        private fun isABirthOn() = loans.any { it.isAlone }
+
+        /** Waits until the studio has it. [begin] runs once it counts, so that no stone comes in between. */
+        private suspend fun isLent(
+            loan: Loan<*>,
+            begin: () -> Unit = {},
+        ): Boolean {
+            if (!canOpenStudio() || hasGivenUp || lightFailures >= MAX_LIGHT_FAILURES) return false
+            loans += loan
+            begin()
             rest?.cancel()
             // Not in the caller, who may leave: a studio, or a stone, that opens for nobody must still be closed.
             val opened =
                 scope.async(start = CoroutineStart.UNDISPATCHED) {
-                    light.open().also {
-                        if (!it) light.end()
-                        if (!it) afterLight()
+                    loan.open().also {
+                        if (!it) loan.end()
+                        if (!it) afterLoan()
                     }
                 }
-            var isLit = false
+            var isLent = false
             try {
-                isLit = opened.await()
+                isLent = opened.await()
             } finally {
-                if (!isLit) light.close()
+                if (!isLent) loan.close()
             }
-            return light.takeIf { isLit }
+            return isLent
         }
 
         override fun prepare(materials: Set<StoneMaterial>) {
@@ -515,12 +600,13 @@ class StonePictures
 
         /** Only in a studio that is open, and once no asked stone may still need it. A build would stop a light for a second. */
         private fun nextToPrepare(): StoneMaterial? =
-            studio?.takeUnless { isReading() || lights.isNotEmpty() }?.let { open -> toPrepare.minByOrNull { it in open.doubtful } }
+            studio?.takeUnless { isReading() || loans.isNotEmpty() }?.let { open -> toPrepare.minByOrNull { it in open.doubtful } }
 
         /** Whether an asked stone may still turn out to need the studio. */
         private fun isReading() = entries.values.any { it.stage == Stage.READING && it.askers.isNotEmpty() }
 
-        private fun hasWork(): Boolean = canOpenStudio() && !hasGivenUp && (toDraw().isNotEmpty() || nextToPrepare() != null)
+        private fun hasWork(): Boolean =
+            canOpenStudio() && !hasGivenUp && !isABirthOn() && (toDraw().isNotEmpty() || nextToPrepare() != null)
 
         /** Draws until there is nothing left to draw. To be called whenever there may be something new. */
         private fun work() {
@@ -663,8 +749,8 @@ class StonePictures
             entries.values.toList().forEach(::show)
         }
 
-        /** A light is over: the matters that waited for it are built, or the studio rests. */
-        private fun afterLight() {
+        /** A light or a birth is over: the stones that waited are drawn, the matters built, or the studio rests. */
+        private fun afterLoan() {
             // It may have been opened after the pause.
             if (isPaused) return closeStudio()
             work()
@@ -672,7 +758,7 @@ class StonePictures
         }
 
         private fun restSoon() {
-            if (studio == null || lights.isNotEmpty()) return
+            if (studio == null || loans.isNotEmpty()) return
             rest?.cancel()
             rest =
                 scope.launch {
@@ -696,7 +782,7 @@ class StonePictures
 
         private fun closeStudio() {
             rest?.cancel()
-            lights.toList().forEach { it.end() }
+            loans.toList().forEach { it.end() }
             val open = studio ?: return
             studio = null
             // On the spot up to the studio's thread: another may be opened right after, and must come second there.
@@ -718,5 +804,10 @@ class StonePictures
             }
     }
 
-/** The light ended with its studio, or was closed. Said to whoever draws on it, never logged. */
-private class LightOverException : Exception("stones: the light is over")
+/** What a preparation leaves: nothing to give back. */
+private object Built : StudioLoan {
+    override suspend fun close() = Unit
+}
+
+/** The light or the birth ended with its studio, or was closed. Said to whoever draws on it, never logged. */
+private class LoanOverException : Exception("stones: the light or the birth is over")

@@ -6,6 +6,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.graphics.createBitmap
 import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.core.common.stones.StoneBirth
+import app.pbbls.android.core.common.stones.StoneBirthClock
+import app.pbbls.android.core.common.stones.StoneBirthFilm
 import app.pbbls.android.core.common.stones.StoneInputs
 import app.pbbls.android.core.common.stones.StoneMaterial
 import app.pbbls.android.testing.FakeStonePictureStore
@@ -103,6 +106,15 @@ private class StudioByHand(
                     return if (work("light $pebble") == null) null else Lit(pebble)
                 }
 
+                override suspend fun birth(job: StonePictureJob): StudioBirth? {
+                    val pebble = job.inputs.pebbleId
+                    return if (work("birth $pebble") == null) null else Born(pebble)
+                }
+
+                override suspend fun prepareBirth(like: StoneInputs) {
+                    work("prepare birth ${like.pebbleId}")
+                }
+
                 override suspend fun close() = withContext(thread) { life += "close" }.let {}
             }
         }
@@ -116,6 +128,16 @@ private class StudioByHand(
         ): Bitmap = work("lean $pebble ${lean.first}" + if (isMoving) "" else " still")!!
 
         override suspend fun close() = withContext(thread) { life += "dark $pebble" }.let {}
+    }
+
+    private inner class Born(
+        private val pebble: String,
+    ) : StudioBirth {
+        override val film = StoneBirthFilm(StoneBirth.DAWN, StoneBirthClock(emptyList(), 1.0, 1.0, 3.0, emptyList(), 0.02, emptyList()))
+
+        override suspend fun draw(seconds: Double): Bitmap = work("image $pebble $seconds")!!
+
+        override suspend fun close() = withContext(thread) { life += "over $pebble" }.let {}
     }
 
     private suspend fun work(what: String): Bitmap? =
@@ -1638,5 +1660,134 @@ class StonePicturesTest(
                 assertTrue(lamp.isAnswered && lamp.session == null)
             }
             assertEquals(1, w.studio.opened)
+        }
+
+    /** What someone who opened a birth has. */
+    private class Cradle {
+        var session: BirthSession? = null
+        var isAnswered = false
+        val images = mutableListOf<ImageBitmap>()
+        val failures = mutableListOf<Throwable>()
+    }
+
+    private fun World.birth(
+        job: StonePictureJob,
+        cradle: Cradle = Cradle(),
+    ): Pair<Cradle, Job> =
+        cradle to
+            main.launch {
+                cradle.session = pictures.openBirth(job)
+                cradle.isAnswered = true
+            }
+
+    private fun World.play(
+        cradle: Cradle,
+        seconds: Double,
+    ): Job =
+        main.launch {
+            runCatchingCancellable { cradle.session!!.draw(seconds) }
+                .onSuccess { cradle.images += it }
+                .onFailure { cradle.failures += it }
+        }
+
+    @Test
+    fun `a birth ends the lights, and none is given while it lasts`() =
+        world { w ->
+            val lamp = lit(w)
+            w.studio.drawsAtOnce = ::bitmap
+            val (cradle, _) = w.birth(job("b"))
+            runCurrent()
+            assertEquals(listOf("open", "dark a"), w.studio.life)
+            assertEquals(StoneBirth.DAWN, cradle.session!!.film.birth)
+            w.lean(lamp, 1f)
+            val (none, _) = w.light(job("a"))
+            w.play(cradle, 0.5)
+            runCurrent()
+            assertEquals(1, lamp.failures.size)
+            assertTrue(none.isAnswered && none.session == null)
+            assertEquals(listOf("light a", "birth b", "image b 0.5"), w.studio.asked)
+            assertEquals(1, cradle.images.size)
+
+            val (second, _) = w.birth(job("c"))
+            w.play(cradle, 0.6)
+            runCurrent()
+            assertEquals(1, cradle.failures.size)
+            repeat(2) { w.main.launch { second.session!!.close() } }
+            val (light, _) = w.light(job("a"))
+            runCurrent()
+            assertEquals(listOf("open", "dark a", "over b", "over c"), w.studio.life)
+            assertTrue(light.session != null)
+        }
+
+    @Test
+    fun `the stones asked for wait for the birth to be over`() =
+        world { w ->
+            w.studio.drawsAtOnce = ::bitmap
+            val (cradle, _) = w.birth(job("a"))
+            runCurrent()
+            w.ask(job("b"))
+            w.pictures.prepare(setOf(StoneMaterial.ONYX))
+            advanceTimeBy(2 * REST)
+            assertEquals(listOf("birth a"), w.studio.asked)
+            assertEquals("the studio stays", listOf("open"), w.studio.life)
+            w.main.launch { cradle.session!!.close() }
+            runCurrent()
+            assertEquals(listOf("birth a", "b", "prepare onyx"), w.studio.asked)
+            advanceTimeBy(REST + 1)
+            assertEquals(listOf("open", "over a", "close"), w.studio.life)
+        }
+
+    @Test
+    fun `what a birth needs is built ahead, and the studio rests after it`() =
+        world { w ->
+            w.studio.drawsAtOnce = ::bitmap
+            w.main.launch { w.pictures.prepareBirth(job("a").inputs) }
+            advanceTimeBy(REST - 1)
+            assertEquals(listOf("prepare birth a"), w.studio.asked)
+            assertEquals(listOf("open"), w.studio.life)
+            val (cradle, _) = w.birth(job("a"))
+            runCurrent()
+            w.main.launch { w.pictures.prepareBirth(job("b").inputs) }
+            runCurrent()
+            assertEquals("nothing is built under a birth", listOf("prepare birth a", "birth a"), w.studio.asked)
+            w.main.launch { cradle.session!!.close() }
+            advanceTimeBy(REST + 2)
+            assertEquals(listOf("open", "over a", "close"), w.studio.life)
+        }
+
+    @Test
+    fun `a birth that fails gives none, and one a sign-out ends says so`() =
+        world { w ->
+            val (none, _) = w.birth(job("a"))
+            runCurrent()
+            w.studio.fail(StoneGlException("no", lost = false))
+            runCurrent()
+            assertTrue(none.isAnswered && none.session == null)
+
+            w.studio.drawsAtOnce = ::bitmap
+            val (cradle, _) = w.birth(job("a"))
+            w.ask(job("b"))
+            runCurrent()
+            w.main.launch { w.pictures.forget() }
+            w.play(cradle, 0.0)
+            runCurrent()
+            assertEquals(1, cradle.failures.size)
+            assertTrue("the stones go on", "b" in w.studio.asked)
+        }
+
+    @Test
+    fun `who leaves while a birth opens gets it closed`() =
+        world { w ->
+            val (_, opening) = w.birth(job("a"))
+            runCurrent()
+            opening.cancel()
+            runCurrent()
+            w.studio.answer()
+            runCurrent()
+            assertEquals(listOf("open", "over a"), w.studio.life)
+            w.studio.drawsAtOnce = ::bitmap
+            w.ask(job("b"))
+            runCurrent()
+            assertTrue(w.pictures.isReady(job("b")))
         }
 }

@@ -4,8 +4,12 @@ import android.graphics.Bitmap
 import android.opengl.GLES30
 import androidx.core.graphics.createBitmap
 import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.core.common.stones.BirthRow
 import app.pbbls.android.core.common.stones.EngineStone
 import app.pbbls.android.core.common.stones.FIELD_SIDE
+import app.pbbls.android.core.common.stones.StoneBirthFilm
+import app.pbbls.android.core.common.stones.StoneBirthInstant
+import app.pbbls.android.core.common.stones.StoneBirths
 import app.pbbls.android.core.common.stones.StoneField
 import app.pbbls.android.core.common.stones.StoneFields
 import app.pbbls.android.core.common.stones.StoneIntensity
@@ -15,6 +19,9 @@ import app.pbbls.android.core.common.stones.StoneMaterial
 import app.pbbls.android.core.common.stones.StonePolarity
 import app.pbbls.android.core.common.stones.StoneSign
 import app.pbbls.android.core.common.stones.StoneUniforms
+import app.pbbls.android.core.common.stones.birthFor
+import app.pbbls.android.core.common.stones.clockOf
+import app.pbbls.android.core.common.stones.filmOf
 import app.pbbls.android.core.common.stones.signSegments
 import app.pbbls.android.core.common.stones.stoneUniforms
 import java.io.InputStream
@@ -22,6 +29,9 @@ import java.nio.ByteBuffer
 
 /** A picture is a square this many times the stone's longest side, so that its shadow fits. */
 internal const val EXTENT = 1.5
+
+/** The same for a birth: what the breath carries off needs room. */
+internal const val BIRTH_EXTENT = 1.9
 
 /** More is not seen on a phone, and costs its square. */
 private const val MAX_DENSITY = 3f
@@ -64,6 +74,17 @@ internal object StoneShaders {
     fun bake(material: StoneMaterial) = "${material.id}.bake.frag"
 
     fun light(material: StoneMaterial) = "${material.id}.light.frag"
+
+    /** The material's own, unless the stone was hiding something. */
+    fun bake(
+        material: StoneMaterial,
+        birth: BirthRow,
+    ) = if (birth.ownBake) "${material.id}~${birth.shader}.bake.frag" else bake(material)
+
+    fun light(
+        material: StoneMaterial,
+        birth: BirthRow,
+    ) = "${material.id}~${birth.shader}.light.frag"
 }
 
 /** The size of a picture: laid out at [px], shown at [displayed] dp on a screen of this density, 3 at most. */
@@ -76,6 +97,9 @@ class StonePictureSize(
 
     /** Side of the picture, pixels. */
     val side: Int get() = roundHalfUp(EXTENT * displayed * density)
+
+    /** Side of a birth's image: the same stone, with more room around it. */
+    val birthSide: Int get() = roundHalfUp(BIRTH_EXTENT * displayed * density)
 
     /** Pixels per unit of [px]. The stone is laid out at one size, then scaled: it does not depend on [displayed]. */
     internal val dpr: Double get() = density.toDouble() * displayed / px
@@ -99,9 +123,26 @@ internal interface BakedStone : AutoCloseable {
     override fun close()
 }
 
+/** A stone being born, kept baked: [StoneRenderer.birth]. Its renderer's thread and failures. */
+internal interface BakedBirth : AutoCloseable {
+    val film: StoneBirthFilm
+
+    /**
+     * The image [seconds] into the film, in a buffer the screen reads as it is. From its end on, the stone at rest with the
+     * pixels of [StoneRenderer.draw]'s. [isWhole] gives any image all its samples. [StoneFrames] says how long it lasts.
+     */
+    fun draw(
+        seconds: Double,
+        isWhole: Boolean = seconds >= film.clock.ends,
+    ): Bitmap
+
+    /** Does nothing when it is closed already, or its renderer is. */
+    override fun close()
+}
+
 /**
- * Draws stones into bitmaps, off screen. A port of `packages/stones/src/renderer.ts`, for a stone at rest: no crop, no
- * reveal, and nothing kept from one stone to the next but the programs and the outlines' fields, unless [light] is asked to.
+ * Draws stones into bitmaps, off screen. A port of `packages/stones/src/renderer.ts`, without its crops. Nothing is
+ * kept from one stone to the next but the programs and the outlines' fields, unless [light] or [birth] is asked to.
  *
  * A stone is drawn in two times. The bake computes its matter and geometry into three textures; the light pass reads
  * them, and is the only part that depends on the lean.
@@ -136,14 +177,22 @@ internal class StoneRenderer(
         val geometry: Int,
     )
 
-    private inner class KeptStone(
-        private val textures: StoneTextures,
-        private val bake: Bake,
-        private val size: StonePictureSize,
-        private val night: Boolean,
+    /** What only a birth's light reads. */
+    private class Born(
+        val at: StoneBirthInstant,
+        val soft: Double,
+        /** The stone before the tool. */
+        val before: Bake,
+    )
+
+    /** What is baked once and drawn again and again, into frames of [side] pixels. */
+    private abstract inner class Kept(
+        protected val textures: StoneTextures,
         private val frames: StoneFrames,
+        private val side: Int,
+        stillSide: Int,
         movingScale: Float,
-    ) : BakedStone {
+    ) : AutoCloseable {
         /** Told of each moving image. Closed with the stone. */
         var hint: StoneHint? = null
 
@@ -154,41 +203,40 @@ internal class StoneRenderer(
             val texture = textures.make(side, side, StoneFormat.RGBA8, GLES30.GL_LINEAR)
         }
 
-        private val still = Samples(lightSide(size))
+        private val still by lazy { Samples(stillSide) }
 
         /** Null when a sample is a pixel: the light is then drawn where it is shown. */
-        private val moving = if (movingScale == 1f) null else Samples(roundHalfUp(size.side * movingScale.toDouble()))
+        private val moving = if (movingScale == 1f) null else Samples(roundHalfUp(side * movingScale.toDouble()))
 
-        override fun draw(
-            lean: Pair<Float, Float>,
+        /** One image, whose light [draw] puts in the current target. */
+        protected fun frame(
             isMoving: Boolean,
-        ): Bitmap = guarded("draw a light") { frame(lean, isMoving) }
-
-        fun frame(
-            lean: Pair<Float, Float>,
-            isMoving: Boolean,
+            draw: () -> Unit,
         ): Bitmap {
             val samples = if (isMoving) moving else still
             val start = System.nanoTime()
             var submitted = start
             if (samples != null) {
                 gl.target(samples.side, samples.side, samples.texture)
-                light(bake, size, night, lean)
+                draw()
             }
             return frames
                 .frame {
-                    gl.targetWindow(size.side, size.side)
+                    gl.targetWindow(side, side)
                     // A window's first row is the one at the top already.
-                    if (samples != null) shrink(samples.texture, turned = false) else light(bake, size, night, lean)
+                    if (samples != null) shrink(samples.texture, turned = false) else draw()
                     // Reading a pixel waits for the GPU.
                     submitted = System.nanoTime()
-                    checkCentre(size.side)
+                    checkCentre(side)
                 }.also { if (isMoving) hint?.drawn(start, submitted, end = System.nanoTime()) }
         }
 
+        /** Draws and drops a first image of each kind. */
+        abstract fun warmUp()
+
         override fun close() {
             check(Thread.currentThread() === owner) { "stones: the renderer belongs to ${owner.name}" }
-            if (!lit.remove(this)) return
+            if (!kept.remove(this)) return
             egl.makeCurrent()
             free()
         }
@@ -197,6 +245,74 @@ internal class StoneRenderer(
             hint?.close()
             frames.close()
             textures.close()
+        }
+    }
+
+    private inner class KeptStone(
+        textures: StoneTextures,
+        private val bake: Bake,
+        private val size: StonePictureSize,
+        private val night: Boolean,
+        frames: StoneFrames,
+        movingScale: Float,
+    ) : Kept(textures, frames, size.side, lightSide(size, EXTENT), movingScale),
+        BakedStone {
+        override fun draw(
+            lean: Pair<Float, Float>,
+            isMoving: Boolean,
+        ): Bitmap = guarded("draw a light") { image(lean, isMoving) }
+
+        private fun image(
+            lean: Pair<Float, Float>,
+            isMoving: Boolean,
+        ) = frame(isMoving) { light(bake, size, night, lean) }
+
+        override fun warmUp() {
+            for (isMoving in listOf(true, false)) image(0f to 0f, isMoving)
+        }
+    }
+
+    private inner class KeptBirth(
+        textures: StoneTextures,
+        private val bake: Bake,
+        private val before: Bake,
+        /** The stone at rest, for a birth that dissolves into it. */
+        private val rest: Bake?,
+        private val row: BirthRow,
+        override val film: StoneBirthFilm,
+        private val size: StonePictureSize,
+        private val night: Boolean,
+        frames: StoneFrames,
+        movingScale: Float,
+    ) : Kept(textures, frames, size.birthSide, lightSide(size, BIRTH_EXTENT), movingScale),
+        BakedBirth {
+        private val instantAt = filmOf(row, film.clock)
+
+        override fun draw(
+            seconds: Double,
+            isWhole: Boolean,
+        ): Bitmap = guarded("draw a birth") { image(seconds, isWhole) }
+
+        private fun image(
+            seconds: Double,
+            isWhole: Boolean = false,
+        ) = frame(isMoving = !isWhole) { light(instantAt(seconds)) }
+
+        private fun light(at: StoneBirthInstant) {
+            val material = bake.stone.material
+            val far = row.settleFrom?.let { ((at.progress - it) / (1 - it)).coerceIn(0.0, 1.0) } ?: 0.0
+            if (rest == null || far < 1) {
+                light(bake, size, night, at.lean, StoneShaders.light(material, row), Born(at, film.clock.soft, before))
+            }
+            if (rest == null || far == 0.0) return
+            val share = far * far * (3 - 2 * far)
+            gl.over(share.toFloat()) { light(rest, size, night, at.lean, extent = BIRTH_EXTENT, clears = far == 1.0) }
+        }
+
+        /** The last image is the same programs': it only takes longer. */
+        override fun warmUp() {
+            image(film.clock.begins)
+            if (rest != null) image(film.clock.ends - 0.01)
         }
     }
 
@@ -211,25 +327,36 @@ internal class StoneRenderer(
         }
     private val layoutFields = StoneFields(open)
     private val layouts = StoneLayouts(layoutFields)
+    private val births = StoneBirths(open)
     private val built = mutableMapOf<String, StoneProgram>()
     private val shapes = mutableMapOf<Pair<StoneIntensity, StonePolarity>, ShapeTextures>()
 
     /** Their bakes are kept until they, or the renderer, are closed. */
-    private val lit = mutableSetOf<KeptStone>()
+    private val kept = mutableSetOf<Kept>()
 
     private var lost = false
     private var closed = false
 
     /** Builds a material's programs, and those they all share. The slow part of a first stone. */
     fun prepare(material: StoneMaterial) =
-        guarded("prepare ${material.id}") {
-            program(StoneShaders.SIGN)
-            program(StoneShaders.bake(material))
-            program(StoneShaders.GEOMETRY)
-            program(StoneShaders.light(material))
-            shrinkProgram()
-            gl.check("the programs of ${material.id}")
+        guarded("prepare ${material.id}") { build(StoneShaders.bake(material), StoneShaders.light(material)) }
+
+    /** The same for the birth of such a stone. */
+    fun prepareBirth(stone: EngineStone) =
+        guarded("prepare a birth of ${stone.material.id}") {
+            val row = births.row(birthOf(stone))
+            val material = stone.material
+            build(StoneShaders.bake(material, row), StoneShaders.light(material, row))
+            if (row.settleFrom != null) build(StoneShaders.bake(material), StoneShaders.light(material))
         }
+
+    private fun build(vararg own: String) {
+        for (file in listOf(StoneShaders.SIGN, StoneShaders.GEOMETRY, *own)) program(file)
+        shrinkProgram()
+        gl.check("the programs of ${own.first()}")
+    }
+
+    private fun birthOf(stone: EngineStone) = birthFor(stone.spec.polarity, stone.spec.size, stone.spec.emotions)
 
     /** The stone on a clear ground, premultiplied. [lean] is the light's, -1 to 1 each way. */
     fun draw(
@@ -242,7 +369,7 @@ internal class StoneRenderer(
             require(stone.px == size.px) { "a stone laid out at ${stone.px} cannot be drawn at ${size.px}" }
             StoneTextures().use { textures ->
                 val bake = bake(stone, size, night, textures)
-                val side = lightSide(size)
+                val side = lightSide(size, EXTENT)
                 val light = textures.make(side, side, StoneFormat.RGBA8, GLES30.GL_LINEAR)
                 gl.target(side, side, light)
                 light(bake, size, night, lean)
@@ -265,24 +392,58 @@ internal class StoneRenderer(
         hint: () -> StoneHint?,
     ): BakedStone =
         guarded("light a ${stone.material.id} of ${size.side} pixels") {
-            require(stone.px == size.px) { "a stone laid out at ${stone.px} cannot be drawn at ${size.px}" }
-            val textures = StoneTextures()
-            var frames: StoneFrames? = null
-            try {
-                // First, as the cheapest to be refused.
-                val made = StoneFrames(egl, size.side).also { frames = it }
-                KeptStone(textures, bake(stone, size, night, textures), size, night, made, movingScale).also {
-                    for (isMoving in listOf(true, false)) it.frame(0f to 0f, isMoving)
-                    it.hint = hint()
-                    lit += it
-                }
-            } catch (e: Throwable) {
-                egl.makeCurrent()
-                frames?.close()
-                textures.close()
-                throw e
+            keep(stone, size, size.side, hint) { textures, frames ->
+                KeptStone(textures, bake(stone, size, night, textures), size, night, frames, movingScale)
             }
         }
+
+    /** Bakes a stone, and what it was before the tool, to draw its birth. The rest is [light]'s. */
+    fun birth(
+        stone: EngineStone,
+        size: StonePictureSize,
+        night: Boolean,
+        movingScale: Float,
+        hint: () -> StoneHint?,
+    ): BakedBirth =
+        guarded("keep the birth of a ${stone.material.id} of ${size.birthSide} pixels") {
+            val birth = birthOf(stone)
+            val row = births.row(birth)
+            val file = StoneShaders.bake(stone.material, row)
+            val film = StoneBirthFilm(birth, clockOf(row.course, stone.spec.sign))
+            keep(stone, size, size.birthSide, hint) { textures, frames ->
+                val bake = bake(stone, size, night, textures, file)
+                val hides = stone.spec.sign != null || row.ownBake
+                val before = if (hides) bakeAgain(bake, size, night, textures, file, isBlank = true) else bake
+                val rest = row.settleFrom?.let { bakeAgain(bake, size, night, textures, StoneShaders.bake(stone.material)) }
+                KeptBirth(textures, bake, before, rest, row, film, size, night, frames, movingScale)
+            }
+        }
+
+    private fun <T : Kept> keep(
+        stone: EngineStone,
+        size: StonePictureSize,
+        side: Int,
+        hint: () -> StoneHint?,
+        bake: (StoneTextures, StoneFrames) -> T,
+    ): T {
+        require(stone.px == size.px) { "a stone laid out at ${stone.px} cannot be drawn at ${size.px}" }
+        val textures = StoneTextures()
+        var frames: StoneFrames? = null
+        try {
+            // First, as the cheapest to be refused.
+            val made = StoneFrames(egl, side).also { frames = it }
+            return bake(textures, made).also {
+                it.warmUp()
+                it.hint = hint()
+                kept += it
+            }
+        } catch (e: Throwable) {
+            egl.makeCurrent()
+            frames?.close()
+            textures.close()
+            throw e
+        }
+    }
 
     /** Runs on the owner's thread, with the context current, and lets out nothing but a [StoneGlException]. */
     private inline fun <T> guarded(
@@ -319,6 +480,7 @@ internal class StoneRenderer(
         size: StonePictureSize,
         night: Boolean,
         textures: StoneTextures,
+        file: String = StoneShaders.bake(stone.material),
     ): Bake {
         val spec = stone.spec
         val field = layoutFields.of(spec.size, spec.polarity)
@@ -330,12 +492,30 @@ internal class StoneRenderer(
 
         fun texture() = textures.make(window.width, window.height, StoneFormat.RGBA16F, GLES30.GL_LINEAR)
         val bake = Bake(stone, layout, uniforms, window, shape, sign, relief = texture(), matter = texture(), geometry = texture())
-        StoneTextures().use { scratch ->
-            val probes = matter(bake, size, night, scratch)
-            geometry(bake, probes)
-        }
-        return bake
+        return bake.also { fill(it, size, night, file, isBlank = false) }
     }
+
+    /** The same stone by another shader, or [isBlank], without its sign and what it hides. */
+    private fun bakeAgain(
+        like: Bake,
+        size: StonePictureSize,
+        night: Boolean,
+        textures: StoneTextures,
+        file: String,
+        isBlank: Boolean = false,
+    ): Bake {
+        fun texture() = textures.make(like.window.width, like.window.height, StoneFormat.RGBA16F, GLES30.GL_LINEAR)
+        val bake = with(like) { Bake(stone, layout, uniforms, window, shape, sign, texture(), texture(), texture()) }
+        return bake.also { fill(it, size, night, file, isBlank) }
+    }
+
+    private fun fill(
+        bake: Bake,
+        size: StonePictureSize,
+        night: Boolean,
+        file: String,
+        isBlank: Boolean,
+    ) = StoneTextures().use { scratch -> geometry(bake, matter(bake, size, night, scratch, file, isBlank)) }
 
     /** The matter: height, masks, colour. Then its height again, a little to each side, by the same program. */
     private fun matter(
@@ -343,13 +523,16 @@ internal class StoneRenderer(
         size: StonePictureSize,
         night: Boolean,
         scratch: StoneTextures,
+        file: String,
+        isBlank: Boolean,
     ): List<Int> {
         val window = bake.window
         val material = bake.stone.material
-        val program = program(StoneShaders.bake(material))
+        val program = program(file)
         program.use()
         setBakeMap(program, window)
         setUniforms(program, bake, size, night, lean = 0f to 0f)
+        if (isBlank) program.float("uBlank", 1.0)
         program.texture("tShape", bake.shape.exact, 0)
         program.texture("tGlyph", bake.sign, 1)
         program.float("uProbe", 0.0)
@@ -385,8 +568,10 @@ internal class StoneRenderer(
         gl.cover("geometry")
     }
 
-    private fun lightSide(size: StonePictureSize): Int =
-        minOf(MAX_LIGHT, roundHalfUp(size.px * size.dpr * size.supersample / 2 * (EXTENT * 2)))
+    private fun lightSide(
+        size: StonePictureSize,
+        extent: Double,
+    ): Int = minOf(MAX_LIGHT, roundHalfUp(size.px * size.dpr * size.supersample / 2 * (extent * 2)))
 
     /** Draws the light into the current target. However few its samples, the stone's lines keep the picture's own width. */
     private fun light(
@@ -394,13 +579,18 @@ internal class StoneRenderer(
         size: StonePictureSize,
         night: Boolean,
         lean: Pair<Float, Float>,
+        file: String = StoneShaders.light(bake.stone.material),
+        born: Born? = null,
+        extent: Double = if (born == null) EXTENT else BIRTH_EXTENT,
+        clears: Boolean = true,
     ) {
-        val material = bake.stone.material
-        val program = program(StoneShaders.light(material))
+        val program = program(file)
         program.use()
-        GLES30.glClearColor(0f, 0f, 0f, 0f)
-        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
-        setView(program, EXTENT, EXTENT, 0.0, 0.0)
+        if (clears) {
+            GLES30.glClearColor(0f, 0f, 0f, 0f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        }
+        setView(program, extent, extent, 0.0, 0.0)
         setBakeMap(program, bake.window)
         setUniforms(program, bake, size, night, lean)
         program.texture("tShape", bake.shape.smooth, 0)
@@ -408,7 +598,15 @@ internal class StoneRenderer(
         program.texture("tRelief", bake.relief, 2)
         program.texture("tMat", bake.matter, 3)
         program.texture("tGeo", bake.geometry, 4)
-        gl.cover("${material.id} light")
+        if (born != null) {
+            program.float("uK", born.at.progress)
+            program.float("uCut", born.at.cut)
+            program.float("uSoft", born.soft)
+            program.texture("tRelief0", born.before.relief, 5)
+            program.texture("tMat0", born.before.matter, 6)
+            program.texture("tGeo0", born.before.geometry, 7)
+        }
+        gl.cover(file)
     }
 
     /** Shrinks the light to the picture's size and turns it, so that its first row is the top one, as a bitmap's. */
@@ -590,8 +788,8 @@ internal class StoneRenderer(
         closed = true
         // Their readers are not the context's: they go whatever became of it.
         egl.makeCurrent()
-        for (stone in lit) stone.free()
-        lit.clear()
+        for (stone in kept) stone.free()
+        kept.clear()
         if (egl.makeCurrent() == null) {
             for (program in built.values) GLES30.glDeleteProgram(program.id)
             for (shape in shapes.values) shape.textures.close()

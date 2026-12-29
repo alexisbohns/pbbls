@@ -241,6 +241,21 @@ internal class StoneGl : AutoCloseable {
         check(pass)
     }
 
+    /** Whatever [draw] draws is mixed with what the target holds: [share] of it, the rest of what was there. Premultiplied. */
+    inline fun over(
+        share: Float,
+        draw: () -> Unit,
+    ) {
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendColor(0f, 0f, 0f, share)
+        GLES30.glBlendFunc(GLES30.GL_CONSTANT_ALPHA, GLES30.GL_ONE_MINUS_CONSTANT_ALPHA)
+        try {
+            draw()
+        } finally {
+            GLES30.glDisable(GLES30.GL_BLEND)
+        }
+    }
+
     /** Throws when a call since the last check failed. */
     fun check(what: String) {
         val errors = errors()

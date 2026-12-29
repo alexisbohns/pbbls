@@ -1,6 +1,8 @@
 package app.pbbls.android.testing
 
+import app.pbbls.android.core.common.stones.StoneInputs
 import app.pbbls.android.core.common.stones.StoneMaterial
+import app.pbbls.android.core.data.stones.BirthSession
 import app.pbbls.android.core.data.stones.LightSession
 import app.pbbls.android.core.data.stones.StonePicture
 import app.pbbls.android.core.data.stones.StonePictureJob
@@ -63,6 +65,22 @@ class FakeStonePictures : StonePicturing {
     override suspend fun openLight(job: StonePictureJob): LightSession? {
         lit += job
         return light()
+    }
+
+    /** The births opened, and those made ready, in order. */
+    val born = mutableListOf<StonePictureJob>()
+    val awaitedBirths = mutableListOf<StoneInputs>()
+
+    /** What every birth gives; without one there is only the picture. */
+    var birth: () -> BirthSession? = { null }
+
+    override suspend fun openBirth(job: StonePictureJob): BirthSession? {
+        born += job
+        return birth()
+    }
+
+    override suspend fun prepareBirth(like: StoneInputs) {
+        awaitedBirths += like
     }
 
     override fun prepare(materials: Set<StoneMaterial>) {

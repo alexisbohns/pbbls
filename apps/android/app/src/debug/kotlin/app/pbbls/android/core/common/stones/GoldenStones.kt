@@ -92,6 +92,59 @@ object GoldenStones {
         val stones: List<Stone>,
     )
 
+    @Serializable
+    class BirthInput(
+        val positiveness: Int,
+        val intensity: Int,
+        val families: List<String>,
+        val sign: String?,
+    ) {
+        fun toStoneInputs(displayed: Int): StoneInputs =
+            StoneInputs(positiveness, intensity, families, sign?.let(birthDrawings::getValue).orEmpty(), PEBBLE, displayed)
+    }
+
+    @Serializable
+    class ExpectedClock(
+        val begins: Double,
+        val closes: Double,
+        val ends: Double,
+        val soft: Double,
+        val shocks: List<Double>,
+        /** When each begins, how long it lasts, and the two shares of the cut it lies between. */
+        val strokes: List<List<Double>>,
+        val pressure: List<Double>,
+    )
+
+    @Serializable
+    class ExpectedBirth(
+        val birth: String,
+        val material: String,
+        val clock: ExpectedClock,
+    )
+
+    @Serializable
+    class Birth(
+        val input: BirthInput,
+        val expect: ExpectedBirth,
+    )
+
+    @Serializable
+    private class GoldenBirths(
+        val drawings: Map<String, List<Stroke>>,
+        val births: List<Birth>,
+    )
+
+    private const val PEBBLE = "3f2504e0-4f89-41d3-9a0c-0305e82c3301"
+
+    private val goldenBirths by lazy { json.decodeFromString<GoldenBirths>(read("births.json")) }
+
+    /** One of each pair of a stone and a birth, 23 in all, then some to feel the tool. */
+    val births: List<Birth> get() = goldenBirths.births
+
+    private val birthDrawings by lazy {
+        drawings + goldenBirths.drawings.mapValues { (_, strokes) -> strokes.map { SignStroke(it.d, it.width) } }
+    }
+
     private val golden by lazy { json.decodeFromString<Golden>(read("stones.json")) }
 
     val tolerance: Double get() = golden.tolerance

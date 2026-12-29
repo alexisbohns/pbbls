@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.opengl.GLES30
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.common.stones.EngineStone
+import app.pbbls.android.core.common.stones.StoneBirthFilm
+import app.pbbls.android.core.common.stones.StoneInputs
 import app.pbbls.android.core.common.stones.StoneMaterial
 import app.pbbls.android.core.common.stones.stoneFor
 import app.pbbls.android.di.StoneDispatcher
@@ -34,12 +36,24 @@ interface StoneStudio {
      */
     suspend fun light(job: StonePictureJob): StudioLight?
 
+    /** Keeps a stone ready to draw its birth. Null, and failures, as for [light]. */
+    suspend fun birth(job: StonePictureJob): StudioBirth?
+
+    /** Builds what the birth of such a stone waits for. */
+    suspend fun prepareBirth(like: StoneInputs)
+
     /** Waits for what is being drawn. The lights go with it. */
     suspend fun close()
 }
 
-/** One stone lit in a [StoneStudio], with the same threads and failures. */
-interface StudioLight {
+/** Something a [StoneStudio] keeps for someone, with the same threads and failures. */
+interface StudioLoan {
+    /** Does nothing once the studio is closed. */
+    suspend fun close()
+}
+
+/** One stone lit in a [StoneStudio]. */
+interface StudioLight : StudioLoan {
     /**
      * The stone as `paint` draws it, but for the light's lean, -1 to 1 each way, and with fewer samples while it [isMoving]. One at a time, each shown before the
      * next is asked for: a picture is drawn over once three others have followed it. The last one lasts.
@@ -48,9 +62,14 @@ interface StudioLight {
         lean: Pair<Float, Float>,
         isMoving: Boolean,
     ): Bitmap
+}
 
-    /** Does nothing once the studio is closed. */
-    suspend fun close()
+/** One stone being born in a [StoneStudio]. */
+interface StudioBirth : StudioLoan {
+    val film: StoneBirthFilm
+
+    /** The image [seconds] into the film; from its end on, the stone at rest. They follow each other as a light's do. */
+    suspend fun draw(seconds: Double): Bitmap
 }
 
 fun interface StoneStudios {
@@ -78,6 +97,10 @@ class GlStoneStudios
         /** See [StoneRenderer.light]. For the lab, which measures others; a light keeps the one it was opened with. */
         @Volatile
         internal var movingScale = 1f
+
+        /** The same for a birth, until its last image. */
+        @Volatile
+        internal var birthScale = 2f / 3
 
         /** Whether a light tells the phone how fast it wants to be. The lab measures without. */
         @Volatile
@@ -119,9 +142,27 @@ class GlStoneStudios
                             sizeOf(stone, job),
                             job.night,
                             movingScale,
-                        ) { if (isHinted) StoneHint.open(context) else null }
+                            ::hint,
+                        )
                     }
                 }?.let(::GlStudioLight)
+
+            override suspend fun birth(job: StonePictureJob): StudioBirth? =
+                onThread {
+                    val stone = stoneFor(job.inputs)
+                    marks.building(stone.material, drawn = true) {
+                        renderer.birth(stone, sizeOf(stone, job), job.night, birthScale, ::hint)
+                    }
+                }?.let(::GlStudioBirth)
+
+            override suspend fun prepareBirth(like: StoneInputs) {
+                onThread {
+                    val stone = stoneFor(like)
+                    marks.building(stone.material, drawn = false) { renderer.prepareBirth(stone) }
+                }
+            }
+
+            private fun hint() = if (isHinted) StoneHint.open(context) else null
 
             override suspend fun close() = onThread { renderer.close() }
 
@@ -139,6 +180,16 @@ class GlStoneStudios
                 ): Bitmap = onThread { stone.draw(lean, isMoving) }
 
                 override suspend fun close() = onThread { stone.close() }
+            }
+
+            private inner class GlStudioBirth(
+                private val birth: BakedBirth,
+            ) : StudioBirth {
+                override val film get() = birth.film
+
+                override suspend fun draw(seconds: Double): Bitmap = onThread { birth.draw(seconds) }
+
+                override suspend fun close() = onThread { birth.close() }
             }
         }
 

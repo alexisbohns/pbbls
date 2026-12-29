@@ -60,13 +60,14 @@ private const val LIGHT = "light"
  * The stone lab (#1899): a debug-only launcher entry that draws and times the new stones on a real phone. No network,
  * no account; only `list` and `light` use the app's own pictures. Each run is a button, or `am start -S -n
  * <app>/app.pbbls.android.StoneLabActivity --es run <name>`: `clear`, `timings`, `pictures`, `numbers`, `dense`,
- * `memory`, `scroll`, `list`, `light`, `look`. It writes `<name>.json` and its pictures in the app's external files
+ * `births`, `memory`, `scroll`, `list`, `light`, `look`. It writes `<name>.json` and its pictures in the app's external files
  * (`stone-lab/`), and ends with one log line, tag `stones-lab`: `<name> done` or `<name> failed: <why>`.
  *
  * `-S` starts a fresh process. `clear` forgets every kept program, the lab's and the driver's, and ends its process: the
  * next run builds from nothing. Extras: `--ei times 5` is how often a warm thing is measured, `--es first mended-basalt`
  * picks the stone `dense` lays out cold, `--ei seconds 60` has `light` lean that one matter for so long,
- * `--ef scale 0.75` draws its moving light smaller, `--ez hint false` keeps its performance hints from the phone, `--ez urgent true` leaves the drawing thread at the screen's priority.
+ * `--ef scale 0.75` draws its moving light, and `births` its images, smaller, `--ez hint false` keeps its performance
+ * hints from the phone, `--ez urgent true` leaves the drawing thread at the screen's priority.
  *
  * Built with `-PlabApp` it is an app of its own, beside the real one.
  */

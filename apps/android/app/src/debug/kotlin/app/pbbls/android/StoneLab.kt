@@ -22,7 +22,9 @@ import app.pbbls.android.core.common.stones.StonePolarity
 import app.pbbls.android.core.common.stones.signFrom
 import app.pbbls.android.core.common.stones.stoneFor
 import app.pbbls.android.core.common.stones.stoneUniforms
+import app.pbbls.android.core.data.stones.BakedBirth
 import app.pbbls.android.core.data.stones.ProgramStore
+import app.pbbls.android.core.data.stones.StoneHint
 import app.pbbls.android.core.data.stones.StonePictureSize
 import app.pbbls.android.core.data.stones.StoneRenderer
 import app.pbbls.android.core.designsystem.ContrastLevel
@@ -32,6 +34,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
+import java.util.concurrent.locks.LockSupport
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -52,6 +55,19 @@ private const val MEMORY_PAUSE = 6000L
 
 /** The size whose graphics memory was measured in December, for the same comparison. */
 private const val MEMORY_SIZE = 88
+
+/** The golden births' first rows: one of each pair of a stone and a birth. */
+private const val BIRTH_PAIRS = 23
+
+/** The widest a stone is during the ceremony, and the size its images are compared with the web's at. */
+private const val HERO_SIZE = 168
+private const val COMPARED_SIZE = 96
+
+/** The film is played this much faster, so that the run is short: its images cost the same. */
+private const val BIRTH_HURRY = 2.0
+
+/** An image a frame of a 60 Hz screen, at most. */
+private const val SCREEN_FRAME_MS = 16.6
 
 /** The reference drawings with more points than a hand makes: a list of ordinary stones leaves them out. */
 internal val DENSE_DRAWINGS = setOf("rain", "endless", "longwinded")
@@ -146,6 +162,7 @@ internal class StoneLab(
             "timings" to ::timings,
             "pictures" to { _ -> pictures() },
             "numbers" to { _ -> numbers() },
+            "births" to ::births,
             "dense" to ::dense,
             "memory" to { _ -> memory() },
             "look" to { _ -> look() },
@@ -284,6 +301,89 @@ internal class StoneLab(
         }
         return report.put("pictures", out.list()?.size ?: 0).put("programs", store.report())
     }
+
+    /**
+     * The 23 pairs of a stone and a birth (#1692): how soon each gives its first image and how many it gives in a second, as
+     * a screen would ask for them. Then five images of each, as `births-page.ts` draws and names the web's.
+     */
+    private fun births(options: StoneLabOptions): JSONObject {
+        val out = File(folder, "births").apply { deleteRecursively() }
+        val each = JSONObject()
+        val pairs = GoldenStones.births.take(BIRTH_PAIRS)
+        val hint = { if (options.hint) StoneHint.open(context) else null }
+        val report = JSONObject().put("scale", options.movingScale.toDouble()).put("hint", options.hint).put("displayed", HERO_SIZE)
+        for (golden in pairs) {
+            // One renderer each: what is built for one must not serve another.
+            withRenderer(StoneLabPrograms(programs)) { renderer ->
+                if (!report.has("phone")) report.put("phone", phone())
+                val name = "${golden.expect.material} ${golden.expect.birth}"
+                say(name)
+                val stone = stoneFor(golden.input.toStoneInputs(HERO_SIZE))
+                val size = StonePictureSize(stone.px, HERO_SIZE, density)
+
+                fun open() = renderer.birth(stone, size, night = false, options.movingScale, hint)
+                val prepare = millis { renderer.prepareBirth(stone) }
+                val before = graphicsMegabytes()
+                lateinit var birth: BakedBirth
+                val opened = millis { birth = open() }
+                val first = millis { birth.draw(0.0) }
+                val ends = birth.film.clock.ends
+                val draws = mutableListOf<Double>()
+                val start = System.nanoTime()
+                while (true) {
+                    val seconds = (System.nanoTime() - start) / 1e9 * BIRTH_HURRY
+                    if (seconds >= ends) break
+                    val drawn = millis { birth.draw(seconds) }
+                    draws += drawn
+                    LockSupport.parkNanos(((SCREEN_FRAME_MS - drawn) * 1e6).toLong())
+                }
+                val played = (System.nanoTime() - start) / 1e9
+                val last = millis { birth.draw(ends) }
+                val held = graphicsMegabytes() - before
+                birth.close()
+                each.put(
+                    name,
+                    JSONObject()
+                        .put("prepare", rounded(prepare))
+                        .put("open", rounded(opened))
+                        .put("first", rounded(first))
+                        .put("again", rounded(millis { open().use { it.draw(0.0) } }))
+                        .put("imagesPerSecond", rounded(draws.size / played))
+                        .put("draw", draws.summary())
+                        .put("last", rounded(last))
+                        .put("graphicsMB", rounded(held)),
+                )
+                Log.i(STONE_LAB_TAG, "birth $name: ${each[name]}")
+            }
+        }
+        say("pictures")
+        withRenderer(StoneLabPrograms(programs)) { renderer ->
+            pairs.forEachIndexed { row, golden ->
+                val stone = stoneFor(golden.input.toStoneInputs(COMPARED_SIZE))
+                val size = StonePictureSize(stone.px, COMPARED_SIZE, GOLDEN_DENSITY)
+                renderer.birth(stone, size, night = false, movingScale = 1f, hint = { null }).use { birth ->
+                    val clock = birth.film.clock
+                    val after = clock.ends - clock.closes
+                    val cut = (clock.begins + clock.closes) / 2
+                    val moments = listOf(clock.begins * 0.7, cut, clock.closes + after * 0.45, clock.closes + after * 0.9, clock.ends)
+                    moments.forEachIndexed { i, seconds ->
+                        val picture = birth.draw(seconds, isWhole = true).copy(Bitmap.Config.ARGB_8888, false)
+                        val file = "${"$row".padStart(2, '0')}-${golden.expect.material}-${golden.expect.birth}-$i.png"
+                        write(picture, File(out, file))
+                        picture.recycle()
+                    }
+                }
+            }
+        }
+        return report.put("births", each).put("pictures", out.list()?.size ?: 0)
+    }
+
+    private fun graphicsMegabytes(): Double =
+        Debug
+            .MemoryInfo()
+            .also(Debug::getMemoryInfo)
+            .getMemoryStat("summary.graphics")
+            .toDouble() / 1024
 
     private fun write(
         picture: Bitmap,
