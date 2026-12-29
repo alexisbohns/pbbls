@@ -133,9 +133,9 @@ Then re-emit, from their latest bodies, changing only what is listed:
   - Someone who reached a milestone but has not opened the app since is not paid here: their next `check_achievements()` pays it at the new amount.
   - Guide: update `body_md_en` and `body_md_fr` where `slug = 'karma'` and `body_md_en` is still the seeded text, so an edit made in the admin is never overwritten.
 
-  > A pebble earns 4 karma, and 5 when you tell it, in writing or by voice. How long you write, who was there and what you show earn nothing. Reaching a round number of pebbles or glyphs earns a little more. A pause costs nothing, and nobody else sees your karma. You can spend it on glyphs.
+  > Each pebble earns 4 karma, and 5 when you tell it, in writing or by voice. As your pebbles and glyphs add up, milestones earn you more. You can spend your karma on glyphs. Nobody else sees it.
 
-  > Un galet rapporte 4 karma, et 5 quand tu le racontes, par écrit ou à la voix. La longueur, les personnes présentes et les photos ne rapportent rien. Atteindre un nombre rond de galets ou de glyphes rapporte un peu plus. Une pause ne coûte rien, et personne d'autre ne voit ton karma. Tu peux le dépenser pour des glyphes.
+  > Chaque galet te rapporte 4 karma, et 5 quand tu le racontes, par écrit ou à la voix. Au fil de tes galets et de tes glyphes, des paliers t'en rapportent encore. Tu peux dépenser ton karma pour des glyphes. Personne d'autre ne le voit.
 
 - [ ] **Step 4: Write `20270102090200`**, which only calls `private.pay_past_milestones()` again. It catches an unlock written by a call that had read the old amounts just before the switch (same reason as `20261228091000`).
 - [ ] **Step 5: Push. Expected:** green. **Commit** `feat(db): pay milestones and the blue pebble`.
@@ -188,4 +188,4 @@ Then re-emit, from their latest bodies, changing only what is listed:
 ## Questions for the maintainer
 
 - **A.** When words or a voice are added to a finished pebble, show the usual "+1 karma" message once saved? Recommended: yes, on the three surfaces, because the end screen promises it. Without it, the Karma still arrives, silently.
-- **B.** The guide text above, in both languages.
+- **B.** The guide text above, in both languages. It says what earns, never what does not (maintainer, 2026-12-30).
