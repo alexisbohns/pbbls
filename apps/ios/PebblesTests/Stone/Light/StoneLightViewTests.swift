@@ -112,11 +112,12 @@ struct StoneLightViewTests {
         let (screen, pictures) = try screen()
         try await until { tilt.isRead }
         // Leaned at each look: on a slow machine a single lean is over before its image is seen.
+        // Two moving images in a row: the first of them has been shown.
         var side: Float = 1
         try await until {
             side = -side
             tilt.lean(side, 0)
-            return screen.pixel(inside).isNear(blue) && painter.lightDraws.last == true
+            return screen.pixel(inside).isNear(blue) && painter.lightDraws.suffix(2) == [true, true]
         }
         if pausedFirst { pictures.setPaused(true) }
         page.phase = .inactive
@@ -126,8 +127,11 @@ struct StoneLightViewTests {
         pictures.setPaused(false)
         page.phase = .active
         try await until { tilt.starts == 2 && tilt.isRead }
-        tilt.lean(-1, 0)
-        try await until { painter.lit.count == 2 }
+        try await until {
+            side = -side
+            tilt.lean(side, 0)
+            return painter.lit.count == 2
+        }
     }
 
     @Test("another pebble in its place shows its own picture, and the first light is closed")
