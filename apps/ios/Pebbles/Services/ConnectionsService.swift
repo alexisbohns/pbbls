@@ -84,6 +84,24 @@ final class ConnectionsService {
             .value
     }
 
+    /// Every person of the journal and the connection each one is.
+    func soulLinks() async throws -> [SoulLink] {
+        try await supabase.client
+            .from("souls")
+            .select(SoulLink.columns)
+            .execute()
+            .value
+    }
+
+    /// This person is this connection, or none with nil. Shares nothing,
+    /// withdraws nothing, and the other person is never told. The only writer
+    /// of `connection_id`; sending the same link again is safe.
+    func linkSoul(_ soulId: UUID, to connectionId: UUID?) async throws {
+        try await supabase.client
+            .rpc("link_soul", params: LinkSoulParams(soulId: soulId, connectionId: connectionId))
+            .execute()
+    }
+
     /// Best-effort refresh used by incidental callers; failures are logged and
     /// swallowed rather than surfaced.
     func refreshIgnoringFailure() async -> [Connection] {
