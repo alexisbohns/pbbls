@@ -19,8 +19,8 @@ describe("ringOf", () => {
   })
 
   // ringOf skips pairs that cannot be touching; the original compares them all. A
-  // crowded month turns any pair missed into points of difference.
-  it("places every month as comparing all pairs does", () => {
+  // crowded month turns any pair missed into points of difference, so none is allowed.
+  it("places every month as comparing all pairs does, to the last bit", () => {
     const apart: string[] = []
     for (let count = 2; count <= 62; count += 4) {
       for (const days of [1, 2, 4, 8, 31]) {
@@ -30,7 +30,7 @@ describe("ringOf", () => {
         }))
         const want = original({ pebbles: pebbles.map((p) => ({ d: p.day, i: p.intensity })) }, 131, 90, 168, 1.35, 0.87)
         const off = Math.max(...ringOf(pebbles).map((at, i) => Math.hypot(at.x - want[i].x, at.y - want[i].y)))
-        if (off > 0.05) apart.push(`${count} pebbles in ${days} days: ${off.toFixed(1)} apart`)
+        if (off !== 0) apart.push(`${count} pebbles in ${days} days: ${off} apart`)
       }
     }
     expect(apart).toEqual([])
