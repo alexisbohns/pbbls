@@ -1,12 +1,5 @@
 import SwiftUI
 
-extension LitStoneSpec {
-    /// The same stone without its glyph: what is cached and shown under the live carve.
-    var uncarved: LitStoneSpec {
-        LitStoneSpec(size: size, polarity: polarity, palette: palette, glyph: nil, seed: seed, night: night, flat: flat)
-    }
-}
-
 /// A live `Canvas` laid out exactly like `LitStoneImage` (#1691): the outline's aspect,
 /// unclipped, its origin where the image's body sits, so a layer drawn in it lands on
 /// the cached stone to the pixel. The scheme and Low Power Mode are read into the spec's
@@ -56,31 +49,5 @@ struct LitStoneLiveLayer: View {
             .offset(x: -inset.leading, y: -inset.top)
             .allowsHitTesting(false)
         }
-    }
-}
-
-/// The stone's carve, drawn live (#1691): the lip trimmed to `lip` of the line, the ink to `ink`,
-/// at `inkOpacity` of its own. Laid over `LitStoneImage(spec: spec.uncarved)`.
-struct LitStoneCarve: View {
-    let spec: LitStoneSpec
-    let lip: Double
-    let ink: Double
-    let inkOpacity: Double
-
-    init(spec: LitStoneSpec, lip: Double, ink: Double, inkOpacity: Double) {
-        self.spec = spec
-        self.lip = lip
-        self.ink = ink
-        self.inkOpacity = inkOpacity
-    }
-
-    var body: some View {
-        LitStoneLiveLayer(
-            spec: spec,
-            margin: { live, box in LitStoneCache.padding(live, box: box) },
-            draw: { live, context, box, scale in
-                LitStonePainter.paintCarve(live, in: &context, box: box, scale: scale,
-                                           lip: lip, ink: ink, inkOpacity: inkOpacity)
-            })
     }
 }

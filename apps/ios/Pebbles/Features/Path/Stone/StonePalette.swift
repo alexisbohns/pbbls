@@ -17,8 +17,8 @@ struct StonePalette: Equatable {
     let shaded: Color
 
     /// The brand stone (D5, spec 2026-10-20-ios-m3-colour): the #456 accent ramp
-    /// kept verbatim as stone data, not scheme roles. The lit-stone shader (#975)
-    /// is tuned to a body ramp, and a stone never changes with the theme. `dark`
+    /// kept verbatim as stone data, not scheme roles: a stone never changes with
+    /// the theme. `dark`
     /// (#341B1B) is the darkest tone and `shaded` (#8C4949) the mid one, the
     /// `emotion_categories` convention.
     static let brand = StonePalette(
@@ -67,14 +67,5 @@ struct StonePalette: Equatable {
         case .dark: return dark
         case .shaded: return shaded
         }
-    }
-
-    /// Straight, display-referred sRGB for the shader, resolved for `scheme`
-    /// because an asset colour differs between light and dark mode.
-    func rgb(_ slot: Slot, scheme: ColorScheme) -> SIMD3<Float> {
-        var environment = EnvironmentValues()
-        environment.colorScheme = scheme
-        let resolved = color(slot).resolve(in: environment)
-        return SIMD3<Float>(resolved.red, resolved.green, resolved.blue)
     }
 }

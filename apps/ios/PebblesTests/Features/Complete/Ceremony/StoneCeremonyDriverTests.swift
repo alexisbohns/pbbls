@@ -44,7 +44,7 @@ struct StoneCeremonyDriverTests {
         #expect(spy.plays.count == 1)
     }
 
-    @Test func continueMidCarve() {
+    @Test func continueBeforeThePause() {
         let spy = SpyHaptics()
         let d = driver(spy: spy)
         d.start(at: t0)

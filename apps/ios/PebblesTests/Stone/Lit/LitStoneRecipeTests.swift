@@ -141,19 +141,6 @@ struct LitStoneRecipeTests {
         }
     }
 
-    @Test("glint matches the mock's medium glint")
-    func glint() {
-        let glint = Recipe.glint(.medium)
-        #expect(abs(glint.sheen.cx - 98.8) < 1e-9)
-        #expect(abs(glint.sheen.cy - 78) < 1e-9)
-        #expect(abs(glint.sheen.rx - 78) < 1e-9)
-        #expect(glint.sheen.rotate == -24)
-        #expect(abs(glint.travel - 416) < 1e-9)
-        #expect(abs(glint.sweep.x + 143) < 1e-9)
-        #expect(abs(glint.sweep.y + 104) < 1e-9)
-        #expect(abs(glint.sweep.height - 468) < 1e-9)
-    }
-
     @Test("starPath draws the mock's four-point spark")
     func starPath() {
         let d = "M82.5 28.75Q85.9 46.6 103.75 50Q85.9 53.4 82.5 71.25Q79.1 53.4 61.25 50Q79.1 46.6 82.5 28.75Z"

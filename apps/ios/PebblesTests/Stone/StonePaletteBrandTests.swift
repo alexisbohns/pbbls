@@ -7,12 +7,15 @@ import Testing
 @Suite("StonePalette.brand")
 struct StonePaletteBrandTests {
 
-    private func hex(_ rgb: SIMD3<Float>) -> String {
-        String(
+    private func hex(_ color: Color, scheme: ColorScheme) -> String {
+        var environment = EnvironmentValues()
+        environment.colorScheme = scheme
+        let rgb = color.resolve(in: environment)
+        return String(
             format: "#%02X%02X%02X",
-            Int((rgb.x * 255).rounded()),
-            Int((rgb.y * 255).rounded()),
-            Int((rgb.z * 255).rounded())
+            Int((rgb.red * 255).rounded()),
+            Int((rgb.green * 255).rounded()),
+            Int((rgb.blue * 255).rounded())
         )
     }
 
@@ -25,8 +28,8 @@ struct StonePaletteBrandTests {
         (StonePalette.Slot.surface, "#C07A7A")
     ])
     func ramp(slot: StonePalette.Slot, expected: String) {
-        #expect(hex(StonePalette.brand.rgb(slot, scheme: .light)) == expected)
-        #expect(hex(StonePalette.brand.rgb(slot, scheme: .dark)) == expected)
+        #expect(hex(StonePalette.brand.color(slot), scheme: .light) == expected)
+        #expect(hex(StonePalette.brand.color(slot), scheme: .dark) == expected)
     }
 
     @Test("surface is the primary at 10% alpha")

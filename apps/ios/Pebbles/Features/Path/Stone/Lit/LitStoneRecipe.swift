@@ -38,25 +38,6 @@ struct LitEllipse: Equatable {
     let opacity: Double
 }
 
-/// The glint a press runs across the stone: fixed per size, in canvas units.
-struct LitGlintGeometry: Equatable {
-    /// The sweep band before it travels; it crosses `travel` units to the right.
-    struct Sweep: Equatable {
-        let x: Double
-        let y: Double
-        let width: Double
-        let height: Double
-        let rotate: Double
-        let cx: Double
-        let cy: Double
-    }
-
-    let sheen: LitEllipse
-    let sweep: Sweep
-    let travel: Double
-    let spark: Path
-}
-
 /// The seeded detail of one lit stone: the web's `stone-recipe.ts` transcribed
 /// (#1690), through the Android port, in canvas units
 /// (`LitStoneGeometry.seedCanvas`), with positions drawn from the pebble's own
@@ -236,17 +217,5 @@ enum LitStoneRecipe: Equatable {
             starPath(cx: 0.63 * w, cy: 0.3 * h, r: 1.55 * unitsPerPx),
         ]
         return .gem(facets: facets, dots: dots, sparkles: sparkles)
-    }
-
-    static func glint(_ size: ValenceSizeGroup) -> LitGlintGeometry {
-        let canvas = LitStoneGeometry.seedCanvas(size)
-        let w = Double(canvas.width)
-        let h = Double(canvas.height)
-        return LitGlintGeometry(
-            sheen: LitEllipse(cx: 0.38 * w, cy: 0.3 * h, rx: 0.3 * w, ry: 0.14 * h, rotate: -24, opacity: 0.9),
-            sweep: LitGlintGeometry.Sweep(x: -0.55 * w, y: -0.4 * h, width: 0.38 * w, height: 1.8 * h,
-                                          rotate: 22, cx: w / 2, cy: h / 2),
-            travel: 1.6 * w,
-            spark: starPath(cx: 0.33 * w, cy: 0.25 * h, r: 0.085 * w))
     }
 }
