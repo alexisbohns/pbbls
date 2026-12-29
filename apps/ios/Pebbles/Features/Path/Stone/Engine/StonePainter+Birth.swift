@@ -19,15 +19,18 @@ extension StonePainter {
         fileprivate let settling: Settling?
         /// What each image is drawn in, and shown from.
         fileprivate let moving: MTLTexture
+        /// The birth's own image and the stone's, before they are one. Empty when the birth ends on the stone.
+        fileprivate let layers: [MTLTexture]
 
         fileprivate init(sheet: StoneBirthSheet, stone: Plates, before: Plates, pipelines: Pipelines,
-                         settling: Settling?, moving: MTLTexture) {
+                         settling: Settling?, moving: MTLTexture, layers: [MTLTexture]) {
             self.sheet = sheet
             self.stone = stone
             self.before = before
             self.pipelines = pipelines
             self.settling = settling
             self.moving = moving
+            self.layers = layers
         }
 
         var film: StoneBirthFilm { StoneBirthFilm(id: sheet.birth.id, clock: sheet.birth.clock) }
@@ -39,8 +42,6 @@ extension StonePainter {
         let plates: Plates
         let pipelines: Pipelines
         let mix: MTLRenderPipelineState
-        /// The birth's own image and the stone's, before they are one.
-        let layers: [MTLTexture]
     }
 
     /// Builds all a birth is drawn with.
@@ -74,11 +75,11 @@ extension StonePainter {
             let rest = try self.pipelines(bake: plan.material, light: plan.material, signed: false)
             return Settling(
                 from: Float(from), plates: try baked(sheet.stone, like: stone, rest), pipelines: rest,
-                mix: try resources.pipelines([Self.mixing])[0],
-                layers: try (0..<2).map { _ in try resources.texture(side, side, .rgba8Unorm) })
+                mix: try resources.pipelines([Self.mixing])[0])
         }
         let kept = Birth(
-            sheet: sheet, stone: stone, before: before, pipelines: pipelines, settling: settling, moving: moving)
+            sheet: sheet, stone: stone, before: before, pipelines: pipelines, settling: settling, moving: moving,
+            layers: settling == nil ? [] : try layers(side))
         try warmUp(kept)
         return kept
     }
@@ -86,37 +87,49 @@ extension StonePainter {
     /// The image `seconds` in, premultiplied. From the end on, it is the stone at rest with all
     /// its samples; until then it is smaller, with one sample a pixel.
     func draw(_ birth: Birth, at seconds: Double) throws -> CGImage {
-        guard seconds < birth.film.clock.ends else { return try lastImage(birth) }
-        let image = birth.sheet.image(at: seconds)
+        guard seconds < birth.film.clock.ends else { return try drawWhole(birth, at: seconds) }
         try onBuffer { buffer in
-            guard let settling = birth.settling, image.x > settling.from else {
-                return try encodeBirth(birth, image, onto: birth.moving, into: buffer)
-            }
-            let far = min(1, (image.x - settling.from) / (1 - settling.from))
-            var share = far * far * (3 - 2 * far)
-            let layers = settling.layers
-            try encodeBirth(birth, image, onto: layers[0], into: buffer)
-            try encodeRest(birth, SIMD4(1, 1, image.z, image.w), onto: layers[1], into: buffer)
-            let last = Triangle(
-                pipeline: settling.mix, targets: [birth.moving], uniforms: birth.sheet.stone.light, flip: 1)
-            try encode(last, into: buffer) { encoder in
-                encoder.setFragmentBytes(&share, length: MemoryLayout<Float>.size, index: 0)
-                encoder.setFragmentTextures(layers, range: 0..<2)
-            }
+            try encode(birth, birth.sheet.image(at: seconds), layers: birth.layers, onto: birth.moving, into: buffer)
         }
         return try Self.image(from: birth.moving)
     }
 
-    /// Its textures are made for it alone: they are large, and the birth may be left before.
-    private func lastImage(_ birth: Birth) throws -> CGImage {
+    /// Any image with all its samples. Its textures are its own: they are large, and only the last image needs them.
+    func drawWhole(_ birth: Birth, at seconds: Double) throws -> CGImage {
         let plan = birth.sheet.stone.plan
+        let image = birth.sheet.image(at: seconds)
         let lit = try resources.texture(plan.light.width, plan.light.height, .rgba8Unorm)
+        let layers = birth.settling == nil || image.x >= 1 ? [] : try layers(plan.light.width)
         let picture = try resources.texture(plan.picture, plan.picture, .rgba8Unorm, shared: true)
         try onBuffer { buffer in
-            try encodeRest(birth, SIMD4(1, 1, 0, 0), onto: lit, into: buffer)
+            try encode(birth, image, layers: layers, onto: lit, into: buffer)
             try reduce(lit, birth.sheet.stone.light, birth.pipelines, onto: picture, into: buffer)
         }
         return try Self.image(from: picture)
+    }
+
+    private func layers(_ side: Int) throws -> [MTLTexture] {
+        try (0..<2).map { _ in try resources.texture(side, side, .rgba8Unorm) }
+    }
+
+    /// One image of the film: the birth, the stone at rest, or the first dissolving into the second.
+    private func encode(
+        _ birth: Birth, _ image: SIMD4<Float>, layers: [MTLTexture], onto target: MTLTexture,
+        into buffer: MTLCommandBuffer
+    ) throws {
+        guard let settling = birth.settling, image.x > settling.from else {
+            return try encodeBirth(birth, image, onto: target, into: buffer)
+        }
+        if image.x >= 1 { return try encodeRest(birth, image, onto: target, into: buffer) }
+        let far = (image.x - settling.from) / (1 - settling.from)
+        var share = far * far * (3 - 2 * far)
+        try encodeBirth(birth, image, onto: layers[0], into: buffer)
+        try encodeRest(birth, SIMD4(1, 1, image.z, image.w), onto: layers[1], into: buffer)
+        let mixed = Triangle(pipeline: settling.mix, targets: [target], uniforms: birth.sheet.stone.light, flip: 1)
+        try encode(mixed, into: buffer) { encoder in
+            encoder.setFragmentBytes(&share, length: MemoryLayout<Float>.size, index: 0)
+            encoder.setFragmentTextures(layers, range: 0..<2)
+        }
     }
 
     /// The driver finishes a pipeline at its first use: not on an image that is waited for.
