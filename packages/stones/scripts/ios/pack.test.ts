@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { offsetOf, pack, STRUCT_BYTES } from "./pack"
+import { offsetOf, pack, packer, STRUCT_BYTES } from "./pack"
 
 // Where the Metal compiler puts each member of `StoneUniforms`.
 const OFFSETS: Record<string, number> = {
@@ -32,5 +32,12 @@ describe("the packed uniforms", () => {
     expect(() => pack({ uNew: 1 })).toThrow("uNew")
     expect(() => pack({ uExt: [1, 2, 3] })).toThrow("uExt")
     expect(() => offsetOf("uNew")).toThrow("uNew")
+  })
+})
+
+describe("a packer of another table", () => {
+  it("packs any table by Metal's rules", () => {
+    const { bytes, offsetOf } = packer([{ name: "uA", type: "float", count: 1 }, { name: "uB", type: "float3", count: 2 }])
+    expect([offsetOf("uB"), bytes]).toEqual([16, 48])
   })
 })

@@ -207,6 +207,23 @@ describe("the tool", () => {
   })
 })
 
+describe("how large a drawing was", () => {
+  it("says how large a drawing was", () => {
+    expect(signFrom([{ d: "M60 60L100 90", width: 6 }])?.drawn).toBeCloseTo(40, 6)
+    expect(signFrom([{ d: "M0 0L200 0", width: 6 }])?.drawn).toBeCloseTo(200, 6)
+  })
+
+  it("keeps a dot's own size, even none at all", () => {
+    expect(signFrom([{ d: "M10 10l3 0", width: 6 }])?.drawn).toBeCloseTo(3, 6)
+    expect(signFrom([{ d: "M10 10l0 0", width: 6 }])?.drawn).toBe(0)
+  })
+
+  it("takes a named sign's from its box", () => {
+    const wave = namedSign("wave")
+    expect(wave.drawn).toBe(Math.max(wave.width, wave.height))
+  })
+})
+
 describe("the key", () => {
   it("is the drawing's content", () => {
     expect(namedSign("wave").key).toBe(namedSign("wave").key)

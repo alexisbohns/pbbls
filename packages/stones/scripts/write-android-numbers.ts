@@ -119,7 +119,8 @@ const placements = {
 /**
  * A sign no drawing gives: its points reach far outside the box it claims, and
  * come back to the centre often enough for the placement not to see it. This is
- * what it takes to leave no room at all.
+ * what it takes to leave no room at all. Its `drawn` is not written out: Android
+ * reads no such field.
  */
 function flood(): Sign {
   const points: Array<[number, number]> = [[0, 0]]
@@ -132,7 +133,7 @@ function flood(): Sign {
     }
   }
   points.push([0, 0])
-  return { key: "flood", strokes: [points], mx: 0, my: 0, half: 1, width: 2, height: 2, density: 0.5, ends: [] }
+  return { key: "flood", strokes: [points], mx: 0, my: 0, half: 1, width: 2, height: 2, drawn: 2, density: 0.5, ends: [] }
 }
 const FLOOD = flood()
 
@@ -186,7 +187,7 @@ ${Object.entries(placements)
   .map(([name, value]) => `"${name}":${Array.isArray(value) ? block(value) : JSON.stringify(value)}`)
   .join(",\n")}
 },
-"flood":${JSON.stringify(FLOOD)},
+"flood":${JSON.stringify({ ...FLOOD, drawn: undefined })},
 "layouts":${block(layouts)}
 }
 `
