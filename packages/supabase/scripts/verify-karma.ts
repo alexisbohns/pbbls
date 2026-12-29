@@ -129,7 +129,7 @@ try {
   await expect("removing the voice note takes nothing back", spokenPebble, paid);
 
   const direct = await c.rpc("compute_karma_delta", { p_told: true });
-  check("a client cannot call the formula", !!direct.error, JSON.stringify(direct.data));
+  check("a client cannot call the formula", direct.error?.code === "42501", JSON.stringify(direct.error ?? direct.data));
 
   // 3. The tenth pebble ---------------------------------------------------------------
   while (pebbles < 10) await complete(await moment());

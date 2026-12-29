@@ -47,7 +47,8 @@ declare
   v_first  boolean;
   v_new    int;
 begin
-  select p.user_id, p.moment_id into v_user, v_moment from public.pebbles p where p.id = p_pebble_id for update;
+  -- No key: check_achievements may point an unlock at this pebble meanwhile.
+  select p.user_id, p.moment_id into v_user, v_moment from public.pebbles p where p.id = p_pebble_id for no key update;
   if not found then
     return;
   end if;
@@ -361,7 +362,7 @@ begin
     -- words saved while the pebble is being completed are paid by one or the other.
     perform pg_advisory_xact_lock(hashtextextended('complete_pebble:' || v_id::text || ':' || v_user::text, 0));
     select p.id into v_pebble_id from public.pebbles p
-     where p.moment_id = v_id and p.user_id = v_user for update;
+     where p.moment_id = v_id and p.user_id = v_user for no key update;
     update public.moments set
       name        = case when private.jsonb_has(payload, 'name') then v_name else name end,
       description = case when private.jsonb_has(payload, 'description') then nullif(payload->>'description', '') else description end,
