@@ -4,6 +4,7 @@ import os
 /// Pushed detail view for a single soul.
 ///
 /// - Compact header: 56pt glyph thumbnail + name + pebble count.
+/// - Under it: which of the caller's connections this person is (F16).
 /// - Below the header: moments whose pebble carries this soul
 ///   (`MomentsService.moments(taggedWithSoul:)`).
 /// - Edit toolbar action presents `EditSoulSheet`. The sheet receives the
@@ -16,6 +17,7 @@ struct SoulDetailView: View {
     @Environment(CompleteDraftStore.self) private var completeDrafts
     @Environment(HeldCardHostModel.self) private var heldCard
     @Environment(MomentsRevision.self) private var revision
+    @Environment(ConnectionsService.self) private var connections
 
     @State private var soulWithGlyph: SoulWithGlyph
     @State private var moments: [MomentSummary] = []
@@ -23,6 +25,9 @@ struct SoulDetailView: View {
     @State private var reloadTask: Task<Void, Never>?
     @State private var loadError: String?
     @State private var isPresentingEdit = false
+    /// Which connection this person is (F16); nil until the first read starts.
+    @State private var connection: SoulConnectionModel?
+    @State private var isChoosingConnection = false
     @State private var pendingDeletion: MomentDeleteTarget?
     @State private var deleteError: String?
     /// Ignores a second delete confirmed while the first is still running.
@@ -46,6 +51,7 @@ struct SoulDetailView: View {
                 }
             }
             .task { await load() }
+            .task { await loadConnection() }
             // A change made outside this list (a restored held card, another tab) reloads it (#1146).
             .onChange(of: revision.value) {
                 guard revision.changedOutside(.people) else { return }
@@ -58,6 +64,11 @@ struct SoulDetailView: View {
                     Task { await reloadSoul() }
                     onChanged()
                 })
+            }
+            .sheet(isPresented: $isChoosingConnection) {
+                if let connection {
+                    SoulConnectionSheet(model: connection, name: soulWithGlyph.name)
+                }
             }
             .momentDeleteDialog(target: $pendingDeletion) { target, option in
                 Task { await delete(option, on: target) }
@@ -108,6 +119,12 @@ struct SoulDetailView: View {
         } else {
             VStack(spacing: 0) {
                 header
+                if let connection {
+                    SoulConnectionRow(model: connection, name: soulWithGlyph.name) {
+                        connection.startPicking(name: soulWithGlyph.name)
+                        isChoosingConnection = true
+                    }
+                }
                 if moments.isEmpty {
                     ContentUnavailableView {
                         Label { Text("No pebbles yet") } icon: { PbblsGlyphView(.hourglassEnd, .hero) }
@@ -130,6 +147,13 @@ struct SoulDetailView: View {
                 }
             }
         }
+    }
+
+    private func loadConnection() async {
+        let model = connection ?? SoulConnectionModel(soulId: soulWithGlyph.id,
+                                                      store: SoulConnectionStore(service: connections))
+        connection = model
+        await model.load()
     }
 
     private func reloadSoul() async {
@@ -216,5 +240,6 @@ struct SoulDetailView: View {
         .environment(CompleteDraftStore())
         .environment(MomentsRevision())
         .environment(HeldCardHostModel())
+        .environment(ConnectionsService(supabase: SupabaseService()))
     }
 }
