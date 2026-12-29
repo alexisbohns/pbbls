@@ -80,7 +80,10 @@ final class StoneLight {
     }
 
     /// As `close`, but a light that was moving stops where it is and has its last image first.
+    /// Whoever comes back asks at once: a light refused as the app was left is no failure.
     func leave() {
+        waiting?.cancel()
+        waiting = nil
         guard session != nil, !isBest else { return close() }
         target = at
         isLeaving = true
@@ -181,7 +184,8 @@ final class StoneLight {
 
     private func waitToAsk() {
         waiting = Task { [sleep] in
-            try? await sleep(Self.retry)
+            do { try await sleep(Self.retry) } catch { return }
+            guard !Task.isCancelled else { return }
             waiting = nil
         }
     }

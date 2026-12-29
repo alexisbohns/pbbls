@@ -92,9 +92,12 @@ struct StonePicturesLightTests {
         painter.failLightDraws([StoneEngineError.gpu("lost")])
         await #expect(throws: StoneEngineError.self) { try await light.draw(lean: .zero, moving: true) }
         painter.failPaints([StoneEngineError.unavailable])
-        painter.releaseAllPaints()
-        try await until { painter.painted.count == 2 && !pictures.busy }
+        painter.releasePaint()
+        // Read while the second try is held: its success would forget the losses.
+        try await until { painter.painted.count == 2 }
         #expect(pictures.losses == 0 && pictures.failedCount == 0)
+        painter.releaseAllPaints()
+        try await until { !pictures.busy }
     }
 
     @Test("ended or cancelled while it is baked, the bake is given back", arguments: [true, false])

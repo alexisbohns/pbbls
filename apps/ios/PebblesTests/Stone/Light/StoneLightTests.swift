@@ -205,6 +205,17 @@ struct StoneLightTests {
         try await until { light == nil }
     }
 
+    @Test("a light refused as the app is left is asked for at once on the return")
+    func refusedAsItLeaves() async throws {
+        stage.refuses = true
+        stage.light.lean(to: SIMD2(1, 0))
+        try await until { stage.sleep.pending == [StoneLight.retry] }
+        stage.light.leave()
+        stage.refuses = false
+        stage.light.lean(to: SIMD2(1, 0))
+        try await until { stage.sessions.count == 1 && stage.shown > 0 }
+    }
+
     @Test("the screen's frames come, a stop wakes whoever waits, and a cancelled wait throws")
     func frames() async throws {
         let frames = StoneFrames()
@@ -214,7 +225,10 @@ struct StoneLightTests {
         await Task.yield()
         frames.stop()
         _ = try await waiting.value
-        let cancelled = Task { try await frames.next() }
+        // Cancelled as it waits: the frames that came show that it does.
+        var came = 0
+        let cancelled = Task { while true { _ = try await frames.next(); came += 1 } }
+        try await until { came > 0 }
         cancelled.cancel()
         await #expect(throws: CancellationError.self) { try await cancelled.value }
         frames.stop()
