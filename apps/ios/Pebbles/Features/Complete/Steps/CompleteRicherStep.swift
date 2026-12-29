@@ -438,16 +438,17 @@ struct CompleteRicherStep: View {
         .buttonStyle(.plain)
     }
 
-    /// What adding words earns: once a pebble, by a text or a voice (#1944).
-    static func wordsHint(hasVoice: Bool) -> String? {
-        hasVoice ? nil : String(localized: "+1 karma")
+    /// What adding words earns: once a pebble, by a text or a voice (#1944). A high-distress
+    /// pebble is paid without a word.
+    static func wordsHint(hasVoice: Bool, quiet: Bool) -> String? {
+        hasVoice || quiet ? nil : String(localized: "+1 karma")
     }
 
     private var wordsRow: some View {
         Button {
             Task { await openWords() }
         } label: {
-            row(icon: .abstractPen, title: "Add a few words", value: Self.wordsHint(hasVoice: hasVoice))
+            row(icon: .abstractPen, title: "Add a few words", value: Self.wordsHint(hasVoice: hasVoice, quiet: quiet))
         }
         .buttonStyle(.plain)
     }

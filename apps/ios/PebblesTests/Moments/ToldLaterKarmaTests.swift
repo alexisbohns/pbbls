@@ -12,7 +12,8 @@ struct ToldLaterKarmaTests {
 
     /// The captured moment, its pebble at another valence.
     private func moment(positiveness: Int, intensity: Int) throws -> MomentDetail {
-        var json = try #require(try JSONSerialization.jsonObject(with: MomentFixtures.completedMoment) as? [String: Any])
+        let captured = try JSONSerialization.jsonObject(with: MomentFixtures.completedMoment)
+        var json = try #require(captured as? [String: Any])
         var pebble = try #require(json["pebble"] as? [String: Any])
         pebble["positiveness"] = positiveness
         pebble["intensity"] = intensity
@@ -38,9 +39,10 @@ struct ToldLaterKarmaTests {
         #expect(try detail(MomentFixtures.photoOnlyMoment).karmaPebbleId == nil)
     }
 
-    @Test("the end screen promises karma for words only when no voice has earned it")
+    @Test("the end screen promises karma for words only when it will say so")
     @MainActor func hint() {
-        #expect(CompleteRicherStep.wordsHint(hasVoice: false) != nil)
-        #expect(CompleteRicherStep.wordsHint(hasVoice: true) == nil)
+        #expect(CompleteRicherStep.wordsHint(hasVoice: false, quiet: false) != nil)
+        #expect(CompleteRicherStep.wordsHint(hasVoice: true, quiet: false) == nil)
+        #expect(CompleteRicherStep.wordsHint(hasVoice: false, quiet: true) == nil)
     }
 }
