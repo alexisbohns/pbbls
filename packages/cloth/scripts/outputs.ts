@@ -36,6 +36,9 @@ export function digest(files: ReadonlyArray<readonly [name: string, bytes: strin
   return hash.digest("hex").slice(0, 12)
 }
 
+/** What the phone's pictures depend on besides: the two passes written by hand, and the layout of the uniforms. */
+const PHONE = ["scripts/ios/metal.ts", "scripts/ios/uniform-table.ts"]
+
 /**
  * Names the cloth this source draws. A kept picture is thrown away when it
  * changes. A comment changes it too: a few pictures drawn again for nothing, but
@@ -46,6 +49,7 @@ function clothVersion(): string {
   const source = join(PACKAGE, "src")
   return digest([
     ...drawnFrom(source).map((file) => [file, readFileSync(join(source, file))] as const),
+    ...PHONE.map((file) => [file, readFileSync(join(PACKAGE, file))] as const),
     ["stones/sign.ts", readFileSync(join(REPO, "packages/stones/src/sign.ts"))],
   ])
 }

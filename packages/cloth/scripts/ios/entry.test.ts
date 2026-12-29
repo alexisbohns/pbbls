@@ -109,23 +109,24 @@ const patch: Patch = { kind: "patch", radius: 60, shape: "shield", threads: "sap
 const unit = (colour: readonly number[]) => colour.map((c) => c / 255)
 
 describe("the phone's cloth script", () => {
-  it.each(COTTON)("packs what the web's renderer sets: %s", (_, piece, night) => {
+  it.each(TIMED)("packs what the web's renderer sets: %s", (_, piece, night) => {
     const plan = clothPlan(jobOf(piece, night))
     const web = webPasses(piece, night)
-    expect(web).toHaveLength(plan.columns.length * 2)
-    let compared = 0
+    expect(web).toHaveLength(plan.columns.length * plan.passes.length)
+    const compared = new Set<string>()
     web.forEach(({ targets, uniforms: values }, i) => {
-      const bytes = clothUniforms(Math.floor(i / 2))
+      const bytes = clothUniforms(Math.floor(i / plan.passes.length))
       for (const [name, set] of values) {
         // A canvas has its first row at the foot, so the web turns its last pass over; Metal's vertex turns them all.
         const given = !targets && name === "uExt" ? [set[0], -set[1]] : set
         const found = read(bytes, name)
         expect(given.length, name).toBeLessThanOrEqual(found.length)
         found.forEach((value, k) => expect(Math.abs(value - Math.fround(given[k] ?? 0)), `${name}[${k}]`).toBeLessThanOrEqual(1e-5))
-        compared++
+        compared.add(name)
       }
     })
-    expect(compared).toBeGreaterThan(20)
+    const own = { cotton: ["uCloth", "uTongue", "uHem"], patch: ["uScallop", "uTurns", "uRound"], sand: ["uPaper", "uStoneN"] }
+    expect([...compared]).toEqual(expect.arrayContaining(["uExt", "uCen", ...own[plan.material]]))
   })
 
   it.each(TIMED)("says all Swift needs to draw: %s", (_, piece, night) => {

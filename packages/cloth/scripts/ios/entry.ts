@@ -5,6 +5,12 @@
  *
  * Call `clothPlan` for a picture; `clothUniforms`, `clothThread` and
  * `clothOutline` answer for the last plan. The others stand alone.
+ *
+ * To draw a plan: for each column, its `passes` in order, then `reduce`. One
+ * command buffer may hold every column, and then each needs its own buffer of
+ * uniforms and its own texture of names: what is written into a shared one
+ * before the buffer runs is what every column reads. The other working textures
+ * are shared, since a column is done with them before the next one starts.
  */
 import { packer } from "@pbbls/stones/tools/pack"
 import { CLOTH, THREAD_SETS } from "../../src/colours"
@@ -46,7 +52,7 @@ export interface PhonePlan {
   width: number
   height: number
   pad: number
-  /** Pixels in a point where the passes draw: a column's `uPerPoint`. */
+  /** Pixels in a point where the passes draw: a column's `uPerPoint`, twice the density. The density itself for the sand. */
   perPoint: number
   columns: readonly Column[]
   /** The largest column drawn: the size of the textures every column can share. */
@@ -55,13 +61,18 @@ export interface PhonePlan {
   passes: readonly Pass[]
   /**
    * The function that lays a column in the picture, at `x`, `width` wide: the last pass then draws into a working
-   * texture, which this reads at its index 0, with `drawn.x` as a `float2` (x, 0) at buffer 0. Null: the last pass
-   * draws the picture itself.
+   * texture, which this reads at its index 0, with `drawn.x` as a `float2` (x, 0) at buffer 0. `cloth_vertex` still
+   * reads a column's uniforms at the vertex's buffer 0. Cut to the column by a scissor (x, 0, width, height) over the
+   * whole picture, which is cleared before the first column only and loaded for the others. Null: the last pass draws
+   * the picture itself.
    */
   reduce: "cloth_reduce" | null
   thread: TextureSize | null
   outline: TextureSize | null
-  /** What `tNames` holds, as large as the column's `letters`. */
+  /**
+   * What `tNames` holds, as large as the column's `letters`: how much of each pixel the names cover, row 0 at the top.
+   * The names' strip (`Band.names`) must leave a point clear around every letter and its stroke, or they are cut.
+   */
   namesFormat: Format
 }
 
