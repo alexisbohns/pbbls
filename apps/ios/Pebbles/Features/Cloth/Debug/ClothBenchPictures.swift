@@ -15,6 +15,8 @@ struct ClothBenchPicture: Identifiable {
     let piece: ClothPiece
     var names: [ClothName] = []
     var laid: [Laid] = []
+    /// The room around the cloth, in points. Only needed under a patch.
+    var pad = 0.0
     /// The board's own width, in points, with the cloth in its middle. Nil: as wide as the cloth.
     var width: Double?
     /// The files it is kept in, and whether each is the night's. Named as the web's in `build/pictures`.
@@ -47,8 +49,6 @@ struct ClothBenchPicture: Identifiable {
         let left = Double(wide - cloth.width) / 2
         for one in laid {
             let job = ClothJob(piece: .patch(one.patch), names: [], density: density, night: night)
-            // The room around every piece of cotton, where its shadow falls.
-            let pad = 12.0
             lay(try await engine.paint(job), CGPoint(
                 x: left + (one.place.x + pad) * density, y: (one.place.y + pad) * density))
         }
@@ -73,14 +73,15 @@ extension ClothBenchPicture {
             let laid = zip(band.people, names).compactMap { person, name in
                 person.patch.map { Laid(patch: $0, place: CGPoint(x: name.centre, y: band.centre)) }
             }
-            return ClothBenchPicture(title: title, piece: piece, names: names, laid: laid, files: files)
+            return ClothBenchPicture(
+                title: title, piece: piece, names: names, laid: laid, pad: package.pad, files: files)
         }
         func tongue(_ title: String, _ end: ClothTongue.End, _ file: String, night: Bool) throws -> ClothBenchPicture {
             guard let place = package.tongues[end] else { throw ClothBenchError.unknown("\(end) tongue") }
             return ClothBenchPicture(
                 title: title, piece: .tongue(ClothTongue(end: end)),
-                laid: [Laid(patch: try inputs.profilePatch(radius: 60), place: place)], width: 224,
-                files: [(file, night)])
+                laid: [Laid(patch: try inputs.profilePatch(radius: 60), place: place)], pad: package.pad,
+                width: 224, files: [(file, night)])
         }
         return [
             try band("Band of the cover", .cover(inputs), [("b-r-couv", false)]),
@@ -140,6 +141,8 @@ struct ClothBenchPackage {
     let paper: (day: CGColor, night: CGColor)
     /// The middle of the patch on each tongue, from its corner.
     let tongues: [ClothTongue.End: CGPoint]
+    /// The room around every piece of cotton, where its shadow falls, in points.
+    let pad: Double
     let version: String
 
     init(bundle: Bundle = .main) throws {
@@ -148,7 +151,17 @@ struct ClothBenchPackage {
               let context = JSContext()
         else { throw ClothError.unavailable }
         context.evaluateScript(try String(contentsOf: script, encoding: .utf8))
-        self.version = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: version))["engine"] ?? ""
+        let versions = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: version))
+        guard let engine = versions["engine"], !engine.isEmpty else {
+            throw ClothBenchError.unknown("engine in cloth-version.json")
+        }
+        self.version = engine
+        let tongue = #"{"piece":{"kind":"tongue","end":"round"},"density":1,"night":false}"#
+        let plan = context.objectForKeyedSubscript("clothPlan")?.call(withArguments: [tongue])
+        guard let pad = plan?.forProperty("pad")?.toDouble(), pad.isFinite else {
+            throw ClothError.script("cloth: no room around the cotton")
+        }
+        self.pad = pad
 
         func paper(night: Bool) throws -> CGColor {
             // Flat, a sand is the paper it is made for.

@@ -11,7 +11,7 @@ enum ClothBenchError: LocalizedError {
         case .noInputs(let url):
             "Nothing to draw: \(url.pathComponents.suffix(3).joined(separator: "/")) is missing. "
                 + "Copy packages/cloth/golden/inputs.json there."
-        case .unknown(let name): "No \(name) in inputs.json."
+        case .unknown(let name): "Not found: \(name)."
         case .noCanvas: "No canvas to lay a patch on."
         }
     }
@@ -33,12 +33,12 @@ struct ClothBenchInputs: Decodable, Sendable {
     }
 
     func drawing(_ who: String) throws -> [GlyphStroke] {
-        guard let strokes = people[who] ?? hard[who] else { throw ClothBenchError.unknown(who) }
+        guard let strokes = people[who] ?? hard[who] else { throw ClothBenchError.unknown("\(who) in inputs.json") }
         return strokes
     }
 
     func sand(_ month: String) throws -> ClothPiece {
-        guard let pebbles = months[month]?.pebbles else { throw ClothBenchError.unknown(month) }
+        guard let pebbles = months[month]?.pebbles else { throw ClothBenchError.unknown("\(month) in inputs.json") }
         return .sand(ClothSand(side: 361, pebbles: pebbles.map { .init(day: $0.day, intensity: $0.intensity) }))
     }
 
@@ -168,10 +168,12 @@ struct ClothBenchTimed: Sendable {
 }
 
 extension ClothPiece {
-    /// The same piece to the eye, with drawings the script has not read yet: it keeps those it has.
-    func unread(_ run: Int) -> ClothPiece {
+    /// The same piece to the eye, with drawings the script has not read yet: it keeps the last 64, whatever
+    /// piece they were for. `piece` is its place in `ClothBenchTimed.all`, `run` counts from one.
+    func unread(piece: Int, run: Int) -> ClothPiece {
+        let wider = Double(piece * ClothBench.runs + run) * 1e-6
         func fresh(_ strokes: [GlyphStroke]?) -> [GlyphStroke]? {
-            strokes?.map { GlyphStroke(d: $0.d, width: $0.width + Double(run) * 1e-6) }
+            strokes?.map { GlyphStroke(d: $0.d, width: $0.width + wider) }
         }
         switch self {
         case .band(let band):

@@ -44,13 +44,33 @@ struct ClothBenchTests {
     @Test("an unread drawing is another one for the script, and the same to the eye")
     func unread() throws {
         let patch = ClothPiece.patch(try inputs.get().patch())
-        guard case .patch(let one) = patch.unread(1), case .patch(let before) = patch else {
+        guard case .patch(let one) = patch.unread(piece: 0, run: 1), case .patch(let before) = patch else {
             Issue.record("not a patch")
             return
         }
-        #expect(patch.unread(1) != patch && patch.unread(1) != patch.unread(2))
         #expect(one.strokes?.map(\.d) == before.strokes?.map(\.d))
         #expect(one.radius == before.radius && one.threads == before.threads && one.stitching == before.stitching)
+    }
+
+    @Test("no two warm runs share a drawing, not even those of two pieces")
+    func neverRead() throws {
+        let inputs = try inputs.get()
+        var seen: Set<[GlyphStroke]> = []
+        for (index, timed) in ClothBenchTimed.all.enumerated() {
+            let piece = try timed.make(inputs).piece
+            // 0 is the piece as it is: the untimed picture before the twenty.
+            for run in 0...ClothBench.runs {
+                let asked = run == 0 ? piece : piece.unread(piece: index, run: run)
+                let drawings: Set<[GlyphStroke]> = switch asked {
+                case .band(let band): Set(band.marks.compactMap(\.strokes))
+                case .patch(let patch): Set([patch.strokes].compactMap { $0 })
+                case .tongue, .sand: []
+                }
+                if run > 0 { #expect(seen.isDisjoint(with: drawings), "\(timed.name), run \(run)") }
+                seen.formUnion(drawings)
+            }
+        }
+        #expect(seen.count > ClothBench.runs * 6)
     }
 
     @Test("splits a picture's time, and gives the median and the worst of the runs")
@@ -64,7 +84,7 @@ struct ClothBenchTests {
         }
         var figures = ClothBenchFigures()
         figures.run = "a token"
-        figures.pieces["band"] = .init(order: 0, warm: .init(costs, peak: 50, aboveRest: 30))
+        figures.pieces["band"] = .init(order: 0, warm: .init(costs, rest: 45, peak: 50, aboveRest: 30))
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).json")
         defer { try? FileManager.default.removeItem(at: url) }
         try figures.write(to: url)
@@ -76,6 +96,6 @@ struct ClothBenchTests {
             try JSONDecoder().decode(ClothBenchFigures.self, from: Data(contentsOf: url)).pieces["band"]?.warm)
         #expect(warm.total?.count == 20 && warm.total?.medianMs == 21 && warm.total?.maxMs == 30)
         #expect(warm.total?.worst == "run 20" && warm.script?.maxMs == 20 && warm.letters?.medianMs == 2)
-        #expect(warm.gpu?.medianMs == 3 && warm.cpu?.medianMs == 4 && warm.aboveRestMB == 30)
+        #expect(warm.gpu?.medianMs == 3 && warm.cpu?.medianMs == 4 && warm.aboveRestMB == 30 && warm.ownRiseMB == 5)
     }
 }

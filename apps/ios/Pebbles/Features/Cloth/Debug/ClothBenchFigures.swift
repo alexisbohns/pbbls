@@ -38,6 +38,8 @@ struct ClothBenchFigures: Codable {
         var peakMB = 0.0
         /// The peak above the launch's own rest.
         var aboveRestMB = 0.0
+        /// The peak above `restMB`: this picture's alone, its engine included.
+        var ownRiseMB = 0.0
     }
 
     /// Twenty more on one engine, its pipelines built, each with drawings the script has not read.
@@ -48,10 +50,14 @@ struct ClothBenchFigures: Codable {
         let letters: StoneBenchFigures.Spread?
         let gpu: StoneBenchFigures.Spread?
         let cpu: StoneBenchFigures.Spread?
+        /// Just before the twenty, its engine open and its pipelines built.
+        let restMB: Double
         let peakMB: Double
         let aboveRestMB: Double
+        /// The peak above `restMB`.
+        let ownRiseMB: Double
 
-        init(_ costs: [Cost], peak: Double, aboveRest: Double) {
+        init(_ costs: [Cost], rest: Double, peak: Double, aboveRest: Double) {
             func spread(_ part: KeyPath<Cost, Double>) -> StoneBenchFigures.Spread? {
                 .init(costs.enumerated().map { (name: "run \($0 + 1)", ms: $1[keyPath: part]) })
             }
@@ -60,8 +66,10 @@ struct ClothBenchFigures: Codable {
             letters = spread(\.lettersMs)
             gpu = spread(\.gpuMs)
             cpu = spread(\.cpuMs)
+            restMB = rest
             peakMB = peak
             aboveRestMB = aboveRest
+            ownRiseMB = peak - rest
         }
     }
 
@@ -92,6 +100,8 @@ struct ClothBenchFigures: Codable {
     var night = false
     /// The bench had already measured on this install: iOS may have kept the shaders.
     var measuredBefore = false
+    /// Started from the page, whose gallery had drawn before: no first is a first.
+    var fromGallery = false
     var openingMs = 0.0
     var pieces: [String: Piece] = [:]
     var memoryMB = Memory()

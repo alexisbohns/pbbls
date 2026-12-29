@@ -63,7 +63,8 @@ struct ClothBenchView: View {
         await closeGallery()
         let (lines, progress) = AsyncStream<String>.makeStream()
         let bench = ClothBench(
-            token: token, device: Self.machine, system: UIDevice.current.systemVersion, density: density, night: night
+            token: token, device: Self.machine, system: UIDevice.current.systemVersion, density: density, night: night,
+            fromGallery: package != nil
         ) { progress.yield($0) }
         // Off the main actor: the measures must not wait for the screen.
         let run = Task.detached {

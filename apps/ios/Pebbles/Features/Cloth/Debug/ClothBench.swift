@@ -9,7 +9,7 @@ final class ClothBench {
     static let inputsURL = URL.documentsDirectory.appendingPathComponent("golden/inputs.json")
     private static let figuresURL = URL.documentsDirectory.appendingPathComponent("cloth-figures.json")
     private static let picturesURL = URL.documentsDirectory.appendingPathComponent("pictures")
-    private static let runs = 20
+    static let runs = 20
 
     private let logger = Logger(subsystem: "app.pbbls.cloth.bench", category: "bench")
     private let clock = ContinuousClock()
@@ -19,7 +19,7 @@ final class ClothBench {
     private let progress: @Sendable (String) -> Void
 
     init(
-        token: String, device: String, system: String, density: Double, night: Bool,
+        token: String, device: String, system: String, density: Double, night: Bool, fromGallery: Bool,
         progress: @escaping @Sendable (String) -> Void
     ) {
         figures.run = token
@@ -27,6 +27,7 @@ final class ClothBench {
         figures.system = system
         figures.density = density
         figures.night = night
+        figures.fromGallery = fromGallery
         figures.measuredBefore = FileManager.default.fileExists(atPath: Self.figuresURL.path)
         self.density = density
         self.night = night
@@ -95,6 +96,7 @@ final class ClothBench {
         first.peakMB = try await StoneBenchMemory.peak { cost = try await self.cost(engine, job) }
         first.cost = cost
         first.aboveRestMB = aboveRest(first.peakMB)
+        first.ownRiseMB = first.peakMB - first.restMB
     }
 
     // MARK: - Twenty more
@@ -103,21 +105,24 @@ final class ClothBench {
         do {
             let engine = try await ClothEngine.open()
             defer { engine.close() }
-            for timed in ClothBenchTimed.all {
+            for (index, timed) in ClothBenchTimed.all.enumerated() {
                 step("\(Self.runs) more: \(timed.name)")
                 do {
                     let job = try job(timed, inputs)
                     // Untimed: it builds the pipelines.
                     _ = try await engine.paint(job)
                     var costs: [ClothBenchFigures.Cost] = []
+                    let rest = StoneBenchMemory.footprint()
                     let peak = try await StoneBenchMemory.peak {
                         for run in 1...Self.runs {
                             let unread = ClothJob(
-                                piece: job.piece.unread(run), names: job.names, density: density, night: night)
+                                piece: job.piece.unread(piece: index, run: run), names: job.names,
+                                density: density, night: night)
                             costs.append(try await cost(engine, unread))
                         }
                     }
-                    let warm = ClothBenchFigures.Warm(costs, peak: peak, aboveRest: aboveRest(peak))
+                    let warm = ClothBenchFigures.Warm(
+                        costs, rest: rest, peak: peak, aboveRest: aboveRest(peak))
                     figures.pieces[timed.name]?.warm = warm
                 } catch {
                     note("\(timed.name), again", error)
