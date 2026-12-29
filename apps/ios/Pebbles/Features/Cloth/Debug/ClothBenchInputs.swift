@@ -109,7 +109,8 @@ extension ClothBenchBand {
             width: 367, height: 112, centre: 43, side: 52, gap: 38, ends: true, names: 73)
     }
 
-    /// Six copies of the drawing with the most segments of them all, 248.
+    /// Six copies of the drawing with the most segments of them all, 248. The script reads it once for the
+    /// six, so this is the GPU's worst case, not the script's.
     static func dense(_ inputs: ClothBenchInputs) throws -> ClothBenchBand {
         var band = try six(inputs)
         band.people = band.people.map { Someone(name: $0.name, sewn: "fouillis") }

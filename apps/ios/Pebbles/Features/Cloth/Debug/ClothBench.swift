@@ -80,8 +80,8 @@ final class ClothBench {
                 note(timed.name, error)
             }
             figures.pieces[timed.name] = piece
-            // The engine frees itself on its own queue.
-            try? await Task.sleep(for: .milliseconds(300))
+            // The engine frees itself on its own queue, and its memory goes back a little later: the next rest waits.
+            try? await Task.sleep(for: .seconds(1))
         }
     }
 
@@ -111,6 +111,8 @@ final class ClothBench {
                     let job = try job(timed, inputs)
                     // Untimed: it builds the pipelines.
                     _ = try await engine.paint(job)
+                    // Its memory goes back a little later: rest is read after.
+                    try? await Task.sleep(for: .seconds(1))
                     var costs: [ClothBenchFigures.Cost] = []
                     let rest = StoneBenchMemory.footprint()
                     let peak = try await StoneBenchMemory.peak {

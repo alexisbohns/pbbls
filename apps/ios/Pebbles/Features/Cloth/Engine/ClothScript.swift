@@ -86,7 +86,8 @@ final class ClothScript {
         return try Self.coded("the plan") { try JSONDecoder().decode(ClothPlan.self, from: Data(plan.utf8)) }
     }
 
-    /// Whoever asks for cloth gets no error but a `ClothError`.
+    /// Whoever asks for cloth gets no error but a `ClothError`, or the `CancellationError` that `paint`
+    /// also throws for a task cancelled before its turn.
     private static func coded<T>(_ what: String, _ work: () throws -> T) throws -> T {
         do {
             return try work()

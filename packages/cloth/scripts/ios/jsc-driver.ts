@@ -16,8 +16,8 @@ declare const clothRow: typeof Entry.clothRow
 declare const clothTongues: typeof Entry.clothTongues
 declare const clothFlat: typeof Entry.clothFlat
 
-/** Milliseconds a plan may take: the phone has 100 for the whole picture. */
-const BUDGET = 60
+/** Milliseconds a plan may take here. The phone takes about twice the Mac's time, and has 100 for the whole picture. */
+const BUDGET = 40
 /** A plan is timed this many times and keeps its best: the others say how busy the machine was. */
 const RUNS = 5
 

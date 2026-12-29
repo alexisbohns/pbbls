@@ -25,8 +25,8 @@ struct ClothBenchFigures: Codable {
 
     /// Its first picture, by an engine just opened: no pipeline built, no drawing read.
     struct First: Codable {
-        /// The first of its material in this launch, so its shaders are compiled here. For the others
-        /// iOS still has them, as when the app opens an engine again.
+        /// The first of its material in this launch. Its shaders are compiled here only when `measuredBefore`
+        /// is false. For the others iOS still has them, as when the app opens an engine again.
         var compilesShaders = false
         /// The names measured and the people placed, before the engine is asked. The launch's first loads the font.
         var placingMs = 0.0
@@ -38,7 +38,8 @@ struct ClothBenchFigures: Codable {
         var peakMB = 0.0
         /// The peak above the launch's own rest.
         var aboveRestMB = 0.0
-        /// The peak above `restMB`: this picture's alone, its engine included.
+        /// The peak above `restMB`: this picture's, its engine included. It can be understated, when it
+        /// reuses memory that `restMB` still held: `aboveRestMB` is the figure for the limit.
         var ownRiseMB = 0.0
     }
 
@@ -54,7 +55,7 @@ struct ClothBenchFigures: Codable {
         let restMB: Double
         let peakMB: Double
         let aboveRestMB: Double
-        /// The peak above `restMB`.
+        /// The peak above `restMB`. It can be understated, as a first's: `aboveRestMB` is the figure for the limit.
         let ownRiseMB: Double
 
         init(_ costs: [Cost], rest: Double, peak: Double, aboveRest: Double) {

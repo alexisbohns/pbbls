@@ -114,6 +114,8 @@ final class ClothPainter {
             }
             if let reduce = plan.reduce, let lit = targets.last?.first {
                 // Only the column's own strip: the whole picture would be read and written again for each.
+                // Strips may overlap, safely: the next column's light writes the working texture this
+                // reduction reads, which Metal tracks, so the next reduction comes after this one.
                 let strip = try picture.strip(from: column.x, width: column.width)
                 let triangle = Triangle(
                     function: reduce, targets: [strip.texture], uniforms: uniforms, width: strip.texture.width,
@@ -255,9 +257,9 @@ private final class ClothPages {
         let alignment = device.minimumLinearTextureAlignment(for: Self.format)
         let row = up(width * Self.pixel, to: alignment)
         let length = up(row * height, to: Int(getpagesize()))
-        // From the system itself, so that it goes back to it at once.
         // No wider than a texture can be: it is drawn in strips, but whoever shows it makes one of it.
         guard length > 0, max(width, height) <= ClothPainter.widest,
+              // From the system itself, so that it goes back to it at once.
               let start = mmap(nil, length, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0), start != MAP_FAILED
         else { throw ClothError.gpu("cloth: no memory for \(width) by \(height)") }
         (self.width, self.height, self.alignment) = (width, height, alignment)
@@ -299,6 +301,7 @@ private final class ClothPages {
     func canvas(on device: MTLDevice) throws -> Canvas {
         #if targetEnvironment(simulator)
         // The simulator draws in no memory the CPU sees: it draws beside, and `finish` copies.
+        // Its tests therefore skip the phone's memory path, the branch below.
         guard let buffer = device.makeBuffer(length: length, options: .storageModePrivate) else {
             throw ClothError.gpu("cloth: no buffer of \(length) bytes")
         }
