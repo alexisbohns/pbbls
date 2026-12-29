@@ -111,9 +111,13 @@ struct StoneLightViewTests {
     func inactive(pausedFirst: Bool) async throws {
         let (screen, pictures) = try screen()
         try await until { tilt.isRead }
-        tilt.lean(1, 0)
-        try await until { screen.pixel(inside).isNear(blue) }
-        #expect(painter.lightDraws.last == true)
+        // Leaned at each look: on a slow machine a single lean is over before its image is seen.
+        var side: Float = 1
+        try await until {
+            side = -side
+            tilt.lean(side, 0)
+            return screen.pixel(inside).isNear(blue) && painter.lightDraws.last == true
+        }
         if pausedFirst { pictures.setPaused(true) }
         page.phase = .inactive
         if !pausedFirst { pictures.setPaused(true) }
