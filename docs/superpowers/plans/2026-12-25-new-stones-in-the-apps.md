@@ -107,9 +107,9 @@ Stack 3 (iOS, #1900) is detailed in `2026-12-27-new-stones-ios.md`. Its engine w
 
 Built in six parts by 2026-12-29; parts 1 to 3 are on `main`, 4 to 6 wait for the signed-in pass. Lessons:
 - Compare memory with a build that lacks the new stones before blaming them. The same walk gave the same figures with and without.
-- Preparing a stone costs more than drawing it. Laying out several at once took nine materials from 2.8 s to about 2 s for 26 stones.
+- Preparing a stone costs more than drawing it. Laying out several at once took a list of 26 stones over the nine materials (first look, iPhone 15) from 2.8 s to between 1.8 and 2.4 s.
 - A test must not assume an order or a delay. A loaded CI machine found several that this Mac never failed.
-- A light that moves can be drawn smaller. Two thirds of the side took the slowest matters from 33 to 60 images a second.
+- A light that moves can be drawn smaller. At two thirds of the side the white opal and the malachite went from about 33 to 60 images a second; the night opal reaches 35.
 
 Stack 4 is detailed in `2026-12-27-android-new-stones.md` (#1899). Parts 1 to 6 are on the Play internal track since 2026-12-28; the Pixel 8 draws the web's stones within 0.3 levels. Part 7 removes the old ones; the lessons are at its end.
 
