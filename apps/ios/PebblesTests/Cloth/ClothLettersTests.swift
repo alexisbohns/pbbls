@@ -1,0 +1,83 @@
+import CoreGraphics
+import Foundation
+import Testing
+@testable import Pebbles
+
+@Suite("Cloth letters")
+struct ClothLettersTests {
+
+    private static let perPoint = 6.0
+    /// The names' place in a band 393 points wide, with its 12 points of room.
+    private static let strip = CGRect(x: 12, y: 120, width: 393, height: 26)
+    /// The whole strip, in pixels.
+    private static let whole = CGRect(x: 0, y: 720, width: 417 * 6, height: 156)
+
+    private func mask(_ text: String, slice: CGRect = whole) throws -> ClothMask {
+        let name = ClothName(text: text, centre: 196.5, size: 16)
+        return try #require(ClothLetters.mask([name], strip: Self.strip, slice: slice, perPoint: Self.perPoint))
+    }
+
+    @Test("a difficult name is whole", arguments: [
+        "Grand-Maman", "Nguyễn Thị Ánh", "محمد", "Åsa", "Ẫj", String(repeating: "W", count: 40)
+    ])
+    func writesDifficultNames(name: String) throws {
+        let sewn = ClothLetters.sewn(name, size: 16)
+        #expect(ClothLetters.width(sewn, size: 16) <= 120)
+        let mask = try mask(sewn)
+        #expect(mask.width == 417 * 6 && mask.height == 156 && mask.bytes.count == mask.width * mask.height)
+        #expect(mask.bytes.contains(255))
+        // A point clear all around: the shader looks that far for the edge of a letter.
+        for row in 0..<mask.height {
+            for column in 0..<mask.width
+            where min(row, column, mask.height - 1 - row, mask.width - 1 - column) < 6 {
+                #expect(mask.bytes[row * mask.width + column] == 0, "\(column), \(row)")
+            }
+        }
+    }
+
+    @Test("two slices hold the same letters where they overlap")
+    func slicesAgree() throws {
+        let name = "Nguyễn Thị Ánh"
+        let whole = try mask(name)
+        for x in [1101, 1250] {
+            let part = try mask(name, slice: CGRect(x: x, y: 720, width: 301, height: 156))
+            for row in 0..<part.height {
+                let from = row * whole.width + x
+                let start = row * part.width
+                #expect(part.bytes[start..<start + part.width].elementsEqual(whole.bytes[from..<from + part.width]))
+            }
+        }
+    }
+
+    /// The ink of an L is at its left and at its foot. Row 0 is the top.
+    @Test("letters stand upright, around their centre")
+    func upright() throws {
+        let mask = try mask("L")
+        let ink = mask.bytes.indices.filter { mask.bytes[$0] > 127 }
+        let columns = ink.map { $0 % mask.width }, rows = ink.map { $0 / mask.width }
+        let middle = (column: (columns.min()! + columns.max()!) / 2, row: (rows.min()! + rows.max()!) / 2)
+        #expect(columns.filter { $0 < middle.column }.count > ink.count * 6 / 10)
+        #expect(rows.filter { $0 > middle.row }.count > ink.count * 6 / 10)
+        #expect(abs(Double(middle.column) / 6 - 208.5) < 2)
+        // It stands on the line the boards write on, 18 points under the strip's top.
+        #expect(abs(rows.max()! - 18 * 6) <= 2)
+    }
+
+    @Test("an emoji cannot be sewn, and a long name ends in an ellipsis")
+    func sewn() {
+        #expect(ClothLetters.sewn("Léa 🌸", size: 16) == "Léa")
+        #expect(ClothLetters.sewn("🌸", size: 16).isEmpty)
+        #expect(ClothLetters.sewn("👩‍👧 Ana 🇫🇷 2️⃣ Bo ❤️", size: 16) == "Ana Bo")
+        #expect(ClothLetters.sewn("Zoé 2", size: 16) == "Zoé 2")
+        let long = ClothLetters.sewn("Marie-Antoinette Bartholomé", size: 16)
+        #expect(long.hasPrefix("Marie-Anto") && long.hasSuffix("…"))
+        #expect(ClothLetters.width(long, size: 16) <= 120)
+        // Written as it is, it is not cut again.
+        #expect(ClothLetters.sewn(long, size: 16) == long)
+    }
+
+    @Test("a name with no letters leaves an empty mask")
+    func nothingToWrite() throws {
+        #expect(try mask("").bytes.allSatisfy { $0 == 0 })
+    }
+}
