@@ -273,6 +273,23 @@
         }
       }
     },
+    "Already matched with %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already matched with %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspond déjà à %@"
+          }
+        }
+      }
+    },
     "Already on record" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -423,6 +440,23 @@
         }
       }
     },
+    "Choose which one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose which one"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisis sa connexion"
+          }
+        }
+      }
+    },
     "Close search" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -487,6 +521,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connectés %@"
+          }
+        }
+      }
+    },
+    "Connected since %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected since %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion depuis le %@"
+          }
+        }
+      }
+    },
+    "Connection: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connection: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion : %@"
           }
         }
       }
@@ -571,6 +639,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible de terminer. Vérifie ta connexion et réessaie."
+          }
+        }
+      }
+    },
+    "Couldn't link. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't link. Try again."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de relier. Réessaie."
           }
         }
       }
@@ -691,6 +776,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible d'enregistrer. Réessaie."
+          }
+        }
+      }
+    },
+    "Couldn't undo this link. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't undo this link. Try again."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de défaire ce lien. Réessaie."
           }
         }
       }
@@ -939,6 +1041,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Intensité"
+          }
+        }
+      }
+    },
+    "Is %@ one of your connections?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Is %@ one of your connections?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ est sur Pebbles ?"
           }
         }
       }
@@ -1325,6 +1444,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pas maintenant"
+          }
+        }
+      }
+    },
+    "Not on Pebbles yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not on Pebbles yet"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore sur Pebbles"
           }
         }
       }
@@ -2106,6 +2242,23 @@
         }
       }
     },
+    "Send an invite, then link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send an invite, then link"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoie une invitation, tu relieras après"
+          }
+        }
+      }
+    },
     "Shadows" : {
       "localizations" : {
         "en" : {
@@ -2251,6 +2404,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quelques personnes"
+          }
+        }
+      }
+    },
+    "soul.link.action" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relier"
+          }
+        }
+      }
+    },
+    "soul.link.undo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Défaire"
           }
         }
       }
@@ -2459,6 +2646,23 @@
         }
       }
     },
+    "This connection is already matched with someone else." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This connection is already matched with someone else."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette connexion correspond déjà à quelqu'un d'autre."
+          }
+        }
+      }
+    },
     "This is you" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2472,6 +2676,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "C'est toi"
+          }
+        }
+      }
+    },
+    "This link is yours. %@ will never know, and nothing is shared." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This link is yours. %@ will never know, and nothing is shared."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce lien est pour toi. %@ n'en saura rien, et rien n'est partagé."
           }
         }
       }
@@ -2522,6 +2743,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Teinte"
+          }
+        }
+      }
+    },
+    "Undo the link with %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo the link with %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Défaire le lien avec %@"
           }
         }
       }
@@ -2892,6 +3130,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quand quelque chose en vaut la peine."
+          }
+        }
+      }
+    },
+    "Which connection is %@?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Which connection is %@?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quelle connexion est %@ ?"
           }
         }
       }
