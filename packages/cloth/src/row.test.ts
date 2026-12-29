@@ -40,7 +40,14 @@ describe("rowOf", () => {
   })
 
   it("keeps the gaps when no widening would cut anyone", () => {
-    // One person, narrower than the screen: only the room at the ends goes past it.
-    expect(rowOf({ ...BAND, widths: [40], viewport: 100 })).toEqual({ width: 120, centres: [60], scrolls: true })
+    // The edge falls between the two, and widening only takes the second farther from it.
+    expect(rowOf({ ...BAND, widths: [40, 40], viewport: 100 })).toEqual({ width: 214, centres: [60, 154], scrolls: true })
+  })
+
+  it("widens a gap by 24 points at most", () => {
+    // Past the second person: each extra point brings them a point closer to the edge.
+    const two = { ...BAND, widths: [40, 40] }
+    expect(rowOf({ ...two, viewport: 204 })).toEqual({ width: 238, centres: [60, 178], scrolls: true })
+    expect(rowOf({ ...two, viewport: 205 })).toEqual({ width: 214, centres: [60, 154], scrolls: true })
   })
 })

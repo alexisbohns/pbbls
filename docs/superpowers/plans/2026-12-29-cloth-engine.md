@@ -22,7 +22,7 @@ Issue: #1934. Approved by the maintainer on 2026-12-29, one agent per task. Bran
 
 ## What is already known
 
-- **Placing the ring costs more than expected.** In JavaScriptCore without its compiler, on the Mac: 141 ms for the full month (62 pebbles), 26 ms for the typical one. Comparing only neighbours after the first 200 turns gives the same positions to four decimals in 55 ms and 13 ms (Task 3).
+- **Placing the ring costs more than expected.** In JavaScriptCore without its compiler, on the Mac: 141 ms for the full month (62 pebbles), 26 ms for the typical one. Skipping the pairs that provably cannot touch gives the very same positions in 52 ms and 13 ms; the most crowded months take up to about 120 ms (Task 3).
 - **A long band does not fit in memory in one piece.** Twelve people make about 1,130 points: at six pixels a point, the working textures alone pass 80 MB. Hence D3.
 - Not known: any time or memory on the phone. Task 8 gives a first reading before the store is built.
 
@@ -194,7 +194,7 @@ it("closes the patch's edge on itself", () => {
 ```
 
 - [ ] **Step 3:** Run the tests. Expected: FAIL.
-- [ ] **Step 4:** Implement. In `ringOf`, compare every pair for the first 200 turns; after that only the pairs closer than their need plus 8 points, listed again every 50 turns. In `rowOf`, a person takes `max(name, side + 14)`. When the row is wider than the viewport and nobody is cut by at least 8 points, widen every gap one point at a time, up to 24.
+- [ ] **Step 4:** Implement. In `ringOf`, give exactly the positions of comparing every pair on every turn: a pair may be skipped only while it provably cannot touch (listed as farther than its need plus 32 points; listed again as soon as a stone has moved 16, halfway through a turn too). In `rowOf`, a person takes `max(name, side + 14)`. When the row is wider than the viewport and nobody is cut by at least 8 points, widen every gap one point at a time, up to 24.
 - [ ] **Step 5:** Run the tests. Expected: PASS. Commit `feat(core): place the ring, the row and the patch's edge`.
 
 ### Task 4: The shaders

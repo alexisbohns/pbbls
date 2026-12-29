@@ -6,9 +6,11 @@
  * docs/superpowers/specs/assets/2026-12-29-cloth/sand.ts with their logic
  * unchanged (only the `any`s are typed). Never write the golden file from
  * `ringOf`: it is what `ringOf` is checked against. The original compares every
- * pair of stones on every turn.
+ * pair of stones on every turn. `ring.test.ts` imports it to compare the two
+ * directly; only running this file writes the golden one.
  */
 import { readFileSync, writeFileSync } from "node:fs"
+import { fileURLToPath } from "node:url"
 
 // The original.
 
@@ -17,7 +19,7 @@ const S = 361, C = S / 2
 type St = { x: number; y: number; r: number; w: number; p: P; a: number; R: number }
 const SZ = [22, 32, 46]
 const angle = (day: number) => Math.PI / 2 + (day / 32) * 2 * Math.PI // from the foot, clockwise
-function ring(m: { pebbles: P[] }, R0: number, lo: number, hi: number, slack: number, size = 1): St[] {
+export function ring(m: { pebbles: P[] }, R0: number, lo: number, hi: number, slack: number, size = 1): St[] {
   const raw = m.pebbles.reduce((a: number, p) => a + SZ[p.i - 1], 0)
   const k = size * Math.min(1, Math.sqrt((2 * Math.PI * R0 * slack) / raw))
   const seen: Record<number, number> = {}
@@ -34,9 +36,6 @@ function ring(m: { pebbles: P[] }, R0: number, lo: number, hi: number, slack: nu
 // The months.
 
 type Pebble = { day: number; intensity: number }
-const inputs: { months: Record<string, { pebbles: Pebble[] }> } = JSON.parse(
-  readFileSync(new URL("../golden/inputs.json", import.meta.url), "utf8"),
-)
 
 /** `count` pebbles, the first half bunched six a day, the others spread over the month. */
 function bunched(count: number): Pebble[] {
@@ -47,23 +46,38 @@ function bunched(count: number): Pebble[] {
   }))
 }
 
-const months: [string, Pebble[]][] = [
-  ...Object.entries(inputs.months).map(([name, month]): [string, Pebble[]] => [name, month.pebbles]),
-  ["empty", []],
-  ["one", bunched(1)],
-  ["forty", bunched(40)],
-  ["sixty", bunched(60)],
-]
+/** `count` pebbles, all of them on `days` days in a row. */
+function packed(count: number, days: number): Pebble[] {
+  return Array.from({ length: count }, (_, n) => ({ day: 10 + (n % days), intensity: 1 + (n % 3) }))
+}
 
-const hundredths = (value: number) => Math.round(value * 100) / 100
+function write(): void {
+  const inputs: { months: Record<string, { pebbles: Pebble[] }> } = JSON.parse(
+    readFileSync(new URL("../golden/inputs.json", import.meta.url), "utf8"),
+  )
 
-const golden = months.map(([name, pebbles]) => {
-  const stones = ring({ pebbles: pebbles.map((p) => ({ d: p.day, i: p.intensity })) }, 131, 90, 168, 1.35, 0.87)
-  return JSON.stringify({
-    name,
-    pebbles: pebbles.map(({ day, intensity }) => ({ day, intensity })),
-    places: stones.map((s) => ({ x: hundredths(s.x), y: hundredths(s.y), width: hundredths(s.w) })),
+  const months: [string, Pebble[]][] = [
+    ...Object.entries(inputs.months).map(([name, month]): [string, Pebble[]] => [name, month.pebbles]),
+    ["empty", []],
+    ["one", bunched(1)],
+    ["forty", bunched(40)],
+    ["sixty", bunched(60)],
+    ["30 in 2 days", packed(30, 2)],
+    ["38 in 4 days", packed(38, 4)],
+  ]
+
+  const hundredths = (value: number) => Math.round(value * 100) / 100
+
+  const golden = months.map(([name, pebbles]) => {
+    const stones = ring({ pebbles: pebbles.map((p) => ({ d: p.day, i: p.intensity })) }, 131, 90, 168, 1.35, 0.87)
+    return JSON.stringify({
+      name,
+      pebbles: pebbles.map(({ day, intensity }) => ({ day, intensity })),
+      places: stones.map((s) => ({ x: hundredths(s.x), y: hundredths(s.y), width: hundredths(s.w) })),
+    })
   })
-})
 
-writeFileSync(new URL("../golden/ring.json", import.meta.url), `[\n${golden.join(",\n")}\n]\n`)
+  writeFileSync(new URL("../golden/ring.json", import.meta.url), `[\n${golden.join(",\n")}\n]\n`)
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) write()

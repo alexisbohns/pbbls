@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import golden from "../golden/ring.json"
+import { ring as original } from "../scripts/write-ring-golden"
 import { ringOf } from "./ring"
 import type { RingPebble } from "./types"
 
@@ -17,7 +18,25 @@ describe("ringOf", () => {
     })
   })
 
-  // Past 62 pebbles a month may settle elsewhere than the original puts it, and still be right.
+  // ringOf skips pairs that cannot be touching; the original compares them all. A
+  // crowded month turns any pair missed into points of difference.
+  it("places every month as comparing all pairs does", () => {
+    const apart: string[] = []
+    for (let count = 2; count <= 62; count += 4) {
+      for (const days of [1, 2, 4, 8, 31]) {
+        const pebbles = Array.from({ length: count }, (_, n): RingPebble => ({
+          day: 10 + (n % days),
+          intensity: ((n % 3) + 1) as 1 | 2 | 3,
+        }))
+        const want = original({ pebbles: pebbles.map((p) => ({ d: p.day, i: p.intensity })) }, 131, 90, 168, 1.35, 0.87)
+        const off = Math.max(...ringOf(pebbles).map((at, i) => Math.hypot(at.x - want[i].x, at.y - want[i].y)))
+        if (off > 0.05) apart.push(`${count} pebbles in ${days} days: ${off.toFixed(1)} apart`)
+      }
+    }
+    expect(apart).toEqual([])
+  }, 30_000)
+
+  // The golden months stop at 62.
   it("keeps a hundred stones apart and inside the ring", () => {
     const ring = ringOf(
       Array.from({ length: 100 }, (_, n): RingPebble => ({ day: 1 + ((n * 7) % 31), intensity: ((n % 3) + 1) as 1 | 2 | 3 })),
