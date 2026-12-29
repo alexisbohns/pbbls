@@ -63,6 +63,10 @@ final class ClothEngine: ClothPainting, @unchecked Sendable {
             let clock = ContinuousClock()
             let start = clock.now
             let sheet = try autoreleasepool { try core.script.sheet(job) }
+            // The job's fault, so not a `.gpu`: three of those and whoever asks gives up on cloth.
+            guard max(sheet.plan.width, sheet.plan.height) <= ClothPainter.widest else {
+                throw ClothError.script("cloth: a picture of \(sheet.plan.width) by \(sheet.plan.height)")
+            }
             let planned = clock.now
             let letters = try Self.letters(of: job, for: sheet.plan, painter: core.painter)
             let written = clock.now

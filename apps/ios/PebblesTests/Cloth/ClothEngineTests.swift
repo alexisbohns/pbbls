@@ -61,11 +61,14 @@ struct ClothEngineTests {
         #expect(try await draw(ClothGolden.job(.band(band))).bytes == draw(ClothGolden.job(.band(bare))).bytes)
     }
 
-    @Test("columns leave no seam", arguments: [false, true])
-    func columnsLeaveNoSeam(night: Bool) async throws {
-        let job = try ClothGolden.job(ClothGolden.twelve, night: night)
+    /// The long band is cut in many columns, a patch of 54 points in two.
+    @Test("columns leave no seam", arguments: [false, true], [false, true])
+    func columnsLeaveNoSeam(night: Bool, patch: Bool) async throws {
+        let job = patch
+            ? ClothGolden.job(try ClothGolden.patch(), night: night)
+            : try ClothGolden.job(ClothGolden.twelve, night: night)
         let joins = try ClothScript(bundle: .main).plan(job).columns.dropFirst().map(\.x)
-        try #require(joins.count > 1)
+        try #require(patch ? joins.count == 1 : joins.count > 1)
         let pixels = try await draw(job)
         /// The mean difference between a pixel column and the one before it.
         func step(_ column: Int) -> Double {
@@ -242,7 +245,11 @@ extension ClothEngineTests {
         } catch ClothError.script {}
         // Wider than a phone's textures.
         let endless = ClothBand(width: 6000, height: 146, centre: 76, ends: false, marks: [], names: nil)
-        await #expect(throws: ClothError.self) { try await engine.paint(ClothGolden.job(.band(endless))) }
+        // The job's fault, not the graphics': whoever counts the graphics' failures must not count it.
+        do {
+            _ = try await engine.paint(ClothGolden.job(.band(endless)))
+            Issue.record("a band of 6,000 points was drawn")
+        } catch ClothError.script {}
         _ = try await engine.paint(Self.tongue)
     }
 

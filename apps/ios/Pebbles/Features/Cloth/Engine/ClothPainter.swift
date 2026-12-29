@@ -9,7 +9,7 @@ import os
 /// its only caller.
 final class ClothPainter {
     /// The widest texture the phones of iOS 17 hold.
-    fileprivate static let widest = 16_384
+    static let widest = 16_384
 
     private let device: MTLDevice
     private let queue: MTLCommandQueue
