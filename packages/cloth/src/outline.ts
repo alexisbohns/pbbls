@@ -1,8 +1,8 @@
 /** The edge of a patch, direction by direction, ready for the shader to read. */
+import { OUTLINE_STEPS as STEPS } from "./limits"
 import type { Shape } from "./types"
 
-/** One entry every quarter of a degree, the last on top of the first. Angles grow clockwise from the right. */
-const STEPS = 1440
+/** The table has one entry every quarter of a degree. Angles grow clockwise from the right. */
 const TOP = (STEPS * 3) / 4
 /** A flat side: the direction it faces and its distance from the centre. */
 type Side = readonly [facing: number, distance: number]

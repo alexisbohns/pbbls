@@ -7,6 +7,7 @@
   "exports": {
     "./colours": "./src/colours.ts",
     "./outline": "./src/outline.ts",
+    "./plan": "./src/plan.ts",
     "./ring": "./src/ring.ts",
     "./row": "./src/row.ts",
     "./thread": "./src/thread.ts",

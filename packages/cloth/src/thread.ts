@@ -38,7 +38,7 @@ export function threadOf(strokes: Drawing, room: number): Thread | null {
   return { ends: new Float32Array(ends), along: new Float32Array(along), count: ends.length / 4 }
 }
 
-/** The width of the thread for a mark `side` points across. */
+/** Half the width of the thread for a mark `side` points across: how far it reaches from its centre line. */
 export function threadWidth(side: number): number {
   return Math.min(2.5, Math.max(1.05, 0.025 * side))
 }
