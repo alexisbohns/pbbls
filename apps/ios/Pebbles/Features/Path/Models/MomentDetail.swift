@@ -75,6 +75,13 @@ struct MomentDetail: Identifiable, Decodable, Hashable {
         }
     }
 
+    /// The pebble whose karma an edit of this moment may announce: words or a
+    /// voice added later earn 1 (#1944). Nil without a pebble, and on a
+    /// high-distress one: the server still pays it, the app stays quiet.
+    var karmaPebbleId: UUID? {
+        pebble.flatMap { $0.valence.quietSuccess ? nil : $0.id }
+    }
+
     let id: UUID
     let userId: UUID
     let name: String?

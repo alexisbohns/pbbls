@@ -186,6 +186,7 @@ struct CompleteFlowView: View {
                     secondEmotion: knownContent.keptSecond(main: model.draft.emotionId),
                     isClosing: model.isClosing,
                     hasWords: momentHasWords,
+                    hasVoice: knownContent.hasVoice,
                     // The owed check fires when the ceremony comes to rest (`onSettled`), so an unlock
                     // can still land on the card phase; "Looks good", ✕ and the flow's disappearance
                     // only fire it if it is still owed.
