@@ -57,18 +57,44 @@ struct StonePicturesLightTests {
         try await until { painter.log == ["prepare material-0"] }
     }
 
-    @Test("a pause and a sign-out end the light, and what comes after is refused", arguments: [true, false])
-    func ends(paused: Bool) async throws {
+    @Test("a sign-out ends the light")
+    func signOut() async throws {
         let light = try #require(await pictures.openLight(StoneSamples.job()))
         try await until { !pictures.busy }
-        if paused { pictures.setPaused(true) } else { pictures.forget() }
+        pictures.forget()
         #expect(painter.lightCloses == 1 && painter.closes == 1)
         await #expect(throws: CancellationError.self) { try await light.draw(lean: .zero, moving: false) }
-        if paused {
-            #expect(await pictures.openLight(StoneSamples.job()) == nil)
-            pictures.setPaused(false)
-        }
         #expect(await pictures.openLight(StoneSamples.job()) != nil)
+    }
+
+    @Test("in a pause a light has its last image, no other is given, and the engine goes with it")
+    func pause() async throws {
+        let light = try #require(await pictures.openLight(StoneSamples.job()))
+        try await until { !pictures.busy }
+        pictures.setPaused(true)
+        #expect(await pictures.openLight(StoneSamples.job()) == nil)
+        _ = try await light.draw(lean: .zero, moving: false)
+        #expect(painter.closes == 0)
+        light.close()
+        #expect(painter.lightCloses == 1 && painter.closes == 1)
+        pictures.setPaused(false)
+        #expect(await pictures.openLight(StoneSamples.job()) != nil)
+    }
+
+    @Test("a stone being drawn as a light loses the engine is drawn again, and no loss is counted")
+    func lossUnderAStone() async throws {
+        let light = try #require(await pictures.openLight(StoneSamples.job()))
+        try await until { !pictures.busy }
+        painter.holdPaints()
+        let ask = pictures.ask(StoneSamples.job(2), away: 0)
+        defer { ask.cancel() }
+        try await until { painter.painted.count == 1 }
+        painter.failLightDraws([StoneEngineError.gpu("lost")])
+        await #expect(throws: StoneEngineError.self) { try await light.draw(lean: .zero, moving: true) }
+        painter.failPaints([StoneEngineError.unavailable])
+        painter.releaseAllPaints()
+        try await until { painter.painted.count == 2 && !pictures.busy }
+        #expect(pictures.losses == 0 && pictures.failedCount == 0)
     }
 
     @Test("ended or cancelled while it is baked, the bake is given back", arguments: [true, false])

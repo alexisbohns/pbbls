@@ -58,6 +58,7 @@ final class FakeStonePainter: StonePainting, @unchecked Sendable {
         var lightErrors: [any Error] = []
         var drawErrors: [any Error] = []
         var lightCloses = 0
+        var lightDraws: [Bool] = []
         var holdingLights = false
         var lightGate: [CheckedContinuation<Void, Never>] = []
         var running = 0
@@ -91,6 +92,8 @@ final class FakeStonePainter: StonePainting, @unchecked Sendable {
     /// The lights asked for, and how many were closed.
     var lit: [StoneJob] { state.withLockUnchecked { $0.lit } }
     var lightCloses: Int { state.withLockUnchecked { $0.lightCloses } }
+    /// Whether each image of a light was a moving one.
+    var lightDraws: [Bool] { state.withLockUnchecked { $0.lightDraws } }
     func failLights(_ errors: [any Error]) { state.withLockUnchecked { $0.lightErrors = errors } }
     func failLightDraws(_ errors: [any Error]) { state.withLockUnchecked { $0.drawErrors = errors } }
     func holdLights() { state.withLockUnchecked { $0.holdingLights = true } }
@@ -121,6 +124,7 @@ final class FakeStonePainter: StonePainting, @unchecked Sendable {
         func draw(lean: SIMD2<Float>, moving: Bool) async throws -> CGImage {
             let error = painter.state.withLockUnchecked { $0.drawErrors.isEmpty ? nil : $0.drawErrors.removeFirst() }
             if let error { throw error }
+            painter.state.withLockUnchecked { $0.lightDraws.append(moving) }
             // Blue, to be told from the picture.
             return try StoneSamples.picture(night: true)
         }

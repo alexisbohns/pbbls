@@ -55,7 +55,7 @@ extension StonePictures {
     static let mostLightFailures = 3
 
     /// A light over a stone, to close when it is no longer needed. It ends by itself with the
-    /// engine: at a sign-out, a pause, or a graphics error. Nil when there is none to have now,
+    /// engine: at a sign-out or a graphics error. Nil when there is none to have now,
     /// which is no error: the picture stays.
     func openLight(_ job: StoneJob) async -> (any StoneLightSession)? {
         guard !paused, !unable, retry == nil, lightFailures < Self.mostLightFailures else { return nil }
@@ -92,6 +92,7 @@ extension StonePictures {
         lightFailures += 1
         switch error as? StoneEngineError {
         case .gpu, .unavailable, .interrupted:
+            lightLosses += 1
             closePainter()
             pump()
         case .script, nil: light.close()
@@ -102,8 +103,25 @@ extension StonePictures {
     func lightEnded(_ light: StonePictureLight) {
         lightAsks.removeAll { $0 === light }
         lights.removeAll { $0 === light }
+        if paused {
+            if !busy { closeUnlessLit() }
+            return
+        }
         pump()
         if !busy { restSoon() }
+    }
+
+    /// Off screen the engine goes once the lights have had their last image.
+    func closeUnlessLit() {
+        if lights.isEmpty { closePainter() }
+    }
+
+    /// Those that are not on yet.
+    func endUnlit() {
+        let ended = lightAsks + lights.filter { $0.lighting == nil }
+        lightAsks = []
+        lights.removeAll { $0.lighting == nil }
+        for light in ended { light.end() }
     }
 
     func endLights() {

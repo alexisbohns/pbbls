@@ -143,10 +143,10 @@ final class StoneLight {
             if isLeaving { close() } else { restSoon() }
         } catch {
             // Whoever gave the session has logged why it ends. The image on screen stays, and a later lean tries
-            // again: at once if the light was leaving, as its end is then no failure.
+            // again: at once if it was leaving or was ended by others, which is no failure.
             guard turn == self.turn else { return }
             close()
-            if !isLeaving { waitToAsk() }
+            if !isLeaving, !(error is CancellationError) { waitToAsk() }
         }
     }
 

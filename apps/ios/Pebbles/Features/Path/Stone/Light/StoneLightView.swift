@@ -52,19 +52,27 @@ struct StoneLightView: View {
         func light(of job: StoneJob, from pictures: StonePictures, onto lit: StoneLitImage) -> StoneLight {
             if let light, self.job == job { return light }
             light?.close()
+            // A new light believes that the picture is on screen.
+            lit.clear()
             let made = StoneLight(open: { await pictures.openLight(job) }, show: { lit.show($0, of: job) })
             light = made
             self.job = job
             return made
         }
 
-        func close() { light?.close() }
+        /// The next one starts from the picture.
+        func close() {
+            light?.close()
+            light = nil
+            job = nil
+        }
     }
 
     var body: some View {
         let pictures = own ?? .shared
         let job = StoneJob(inputs: inputs, displayScale: displayScale, colorScheme: colorScheme)
-        let isOn = allowed && onScreen && scenePhase == .active && !reduceMotion && !lowPower && isReady(job, in: pictures)
+        let isOn = allowed && onScreen && scenePhase == .active && isReady(job, in: pictures)
+            && Self.isWanted(reduceMotion: reduceMotion, lowPower: lowPower)
         StonePictureView(inputs: inputs, size: size, pictures: own, lit: lit)
             .onGeometryChange(for: Bool.self) {
                 $0.frame(in: .global).intersects(UIScreen.main.bounds)
@@ -84,6 +92,8 @@ struct StoneLightView: View {
                 lit.clear()
             }
     }
+
+    static func isWanted(reduceMotion: Bool, lowPower: Bool) -> Bool { !reduceMotion && !lowPower }
 
     private func isReady(_ job: StoneJob, in pictures: StonePictures) -> Bool {
         if case .ready = pictures.look(job) { true } else { false }

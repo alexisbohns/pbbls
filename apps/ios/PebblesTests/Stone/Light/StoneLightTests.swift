@@ -34,6 +34,8 @@ private final class Stage {
     var frames = 0
     /// Frames the screen has yet to give. Nil gives them all.
     var credit: Int?
+    /// The light no longer wants the frame it waits for.
+    private var woken = false
     var step = 1.0 / 60
     private var time = 0.0
 
@@ -46,15 +48,16 @@ private final class Stage {
         },
         show: { [unowned self] _ in shown += 1 },
         nextFrame: { [unowned self] in
-            while credit == 0 { try await Task.sleep(for: .milliseconds(1)) }
-            credit = credit.map { $0 - 1 }
+            woken = false
+            while credit == 0, !woken { try await Task.sleep(for: .milliseconds(1)) }
+            credit = credit.map { max($0 - 1, 0) }
             await Task.yield()
             try Task.checkCancellation()
             frames += 1
             time += step
             return time
         },
-        endFrames: {},
+        endFrames: { [unowned self] in woken = true },
         sleep: { [sleep] in try await sleep.sleep($0) })
 
     var session: Session? { sessions.last }
@@ -148,8 +151,8 @@ struct StoneLightTests {
         stage.credit = 3
         stage.light.lean(to: SIMD2(1, 0))
         try await until { stage.session?.drawn.count == 3 }
+        // The screen gives no other frame.
         stage.light.leave()
-        stage.credit = nil
         try await until { stage.session?.closes == 1 }
         let drawn = try #require(stage.session).drawn
         #expect(drawn.count == 4 && !drawn[3].moving && drawn[3].lean == drawn[2].lean)
@@ -196,8 +199,24 @@ struct StoneLightTests {
         do {
             let held = StoneLight(open: { nil }, show: { _ in })
             light = held
-            held.lean(to: .zero)
+            held.lean(to: SIMD2(1, 0))
+            held.close()
         }
-        #expect(light == nil)
+        try await until { light == nil }
+    }
+
+    @Test("the screen's frames come, a stop wakes whoever waits, and a cancelled wait throws")
+    func frames() async throws {
+        let frames = StoneFrames()
+        let first = try await frames.next()
+        #expect(try await frames.next() > first)
+        let waiting = Task { try await frames.next() }
+        await Task.yield()
+        frames.stop()
+        _ = try await waiting.value
+        let cancelled = Task { try await frames.next() }
+        cancelled.cancel()
+        await #expect(throws: CancellationError.self) { try await cancelled.value }
+        frames.stop()
     }
 }

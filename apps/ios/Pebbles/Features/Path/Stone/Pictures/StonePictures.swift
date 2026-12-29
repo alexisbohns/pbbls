@@ -69,6 +69,8 @@ final class StonePictures {
     @ObservationIgnored var lights: [StonePictureLight] = []
     /// Lights that failed since the app came back or someone signed out.
     @ObservationIgnored var lightFailures = 0
+    /// Engines closed by a failed light, maybe under a stone being drawn.
+    @ObservationIgnored var lightLosses = 0
     /// Changes when everything is forgotten, so that what was under way is not kept.
     @ObservationIgnored var era = 0
     /// Pauses so far, to know whether work was crossed by one.
@@ -195,8 +197,9 @@ final class StonePictures {
             lightFailures = 0
             pump()
         } else {
-            endLights()
-            if !busy { closePainter() }
+            // A light that is on has its last image first: whoever leans it closes it.
+            endUnlit()
+            if !busy { closeUnlessLit() }
         }
     }
 

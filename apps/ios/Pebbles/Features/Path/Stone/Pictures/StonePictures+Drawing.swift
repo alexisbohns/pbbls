@@ -74,7 +74,7 @@ extension StonePictures {
         Task {
             await step()
             busy = false
-            if paused { closePainter() }
+            if paused { closeUnlessLit() }
             pump()
             if !busy { restSoon() }
         }
@@ -110,7 +110,7 @@ extension StonePictures {
     }
 
     func draw(_ slot: StoneSlot, with painter: any StonePainting) async {
-        let (era, pauses) = (era, pauses)
+        let (era, pauses, lightLosses) = (era, pauses, lightLosses)
         let job = slot.key.job
         // Begun for a stone that may be a former account's.
         let former = passing.contains(slot.key)
@@ -130,6 +130,8 @@ extension StonePictures {
             }
         } catch {
             guard era == self.era else { return }
+            // A light lost the engine under it: neither the stone's fault nor a loss of its own.
+            if lightLosses != self.lightLosses, case .unavailable = error as? StoneEngineError { return }
             if engineFailed(error, offScreen: paused || pauses != self.pauses) { return }
             Self.logger.error("could not draw a stone: \(String(describing: error), privacy: .public)")
             failures.insert(slot.key)

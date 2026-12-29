@@ -99,6 +99,33 @@ struct StoneLightViewTests {
         #expect(screen.pixel(inside).isNear(blue))
     }
 
+    @Test("off under Reduce Motion and Low Power Mode")
+    func wanted() {
+        #expect(StoneLightView.isWanted(reduceMotion: false, lowPower: false))
+        #expect(!StoneLightView.isWanted(reduceMotion: true, lowPower: false))
+        #expect(!StoneLightView.isWanted(reduceMotion: false, lowPower: true))
+    }
+
+    /// As when Control Center is pulled: the queue is paused by the same change that ends the light.
+    @Test("an app that is no longer active, its light moving, gets the last image", arguments: [true, false])
+    func inactive(pausedFirst: Bool) async throws {
+        let (screen, pictures) = try screen()
+        try await until { tilt.isRead }
+        tilt.lean(1, 0)
+        try await until { screen.pixel(inside).isNear(blue) }
+        #expect(painter.lightDraws.last == true)
+        if pausedFirst { pictures.setPaused(true) }
+        page.phase = .inactive
+        if !pausedFirst { pictures.setPaused(true) }
+        try await until { painter.lightCloses == 1 && painter.closes == 1 }
+        #expect(painter.lightDraws.last == false)
+        pictures.setPaused(false)
+        page.phase = .active
+        try await until { tilt.starts == 2 && tilt.isRead }
+        tilt.lean(-1, 0)
+        try await until { painter.lit.count == 2 }
+    }
+
     @Test("another pebble in its place shows its own picture, and the first light is closed")
     func anotherPebble() async throws {
         let (screen, _) = try screen()
