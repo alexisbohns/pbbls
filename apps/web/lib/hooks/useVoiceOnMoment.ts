@@ -21,7 +21,7 @@ export function useVoiceOnMoment(moment: Moment) {
     madeMoment: false,
     keep: async (file) => {
       const note = await file.upload()
-      await saves.send(note.id, () => saveMoment(voiceSavePayload(moment.id, note)))
+      await saves.send(note.id, () => saveMoment(voiceSavePayload(moment.id, note), { announceKarma: true }))
       setKept(true)
     },
   })

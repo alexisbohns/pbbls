@@ -11,7 +11,7 @@ import { pendingShares } from "@/lib/record/pending-share"
 import { showToOne, type ShowOutcome } from "@/lib/sharing/show-to-one"
 import type { VoiceHolder } from "@/lib/voice/lost-save"
 import type { Connection, Moment, MomentSharing, PebbleSnap } from "@/lib/types"
-import { karmaDelta, saveAndMeasure } from "@/lib/data/moment-karma"
+import { karmaDelta, pebbleToldBy, saveAndAnnounce } from "@/lib/data/moment-karma"
 
 type CompleteOptions = {
   /** `pebble_created` from the Complete flow, `pebble_enriched` from Edit pebble. */
@@ -32,19 +32,27 @@ type CompleteOptions = {
 export function useMoments() {
   const { provider, store, setStore, loading } = useDataProvider()
 
-  /** On a completed pebble, words or a voice note added now can earn karma: the pill shows a gain only. */
-  const saveMoment = async (payload: SaveMomentPayload, options?: SaveMomentOptions): Promise<string> => {
+  /**
+   * `announceKarma`: words or a voice added to a completed pebble show what they
+   * earned. It reads before it saves, so a save sent as the page goes away leaves it out.
+   */
+  const saveMoment = async (
+    payload: SaveMomentPayload,
+    { announceKarma = false, ...options }: SaveMomentOptions & { announceKarma?: boolean } = {},
+  ): Promise<string> => {
     if (!provider) throw new Error("Not authenticated")
-    const momentId = payload.id?.toLowerCase()
-    const pebble = momentId ? provider.getStore().moments.find((m) => m.id === momentId)?.pebble : null
-    const { id, earned } = await saveAndMeasure(
-      pebble,
-      (pebbleId) => provider.pebbleKarma(pebbleId),
-      () => provider.saveMoment(payload, options),
+    const save = async () => {
+      const id = await provider.saveMoment(payload, options)
+      setStore(provider.getStore())
+      return id
+    }
+    const pebble = announceKarma ? pebbleToldBy(payload, provider.getStore().moments) : null
+    if (!pebble) return save()
+    return saveAndAnnounce(
+      () => provider.pebbleKarma(pebble.id),
+      save,
+      (earned) => notifyKarma(earned, "pebble_enriched"),
     )
-    setStore(provider.getStore())
-    if (earned > 0) notifyKarma(earned, "pebble_enriched")
-    return id
   }
 
   /** After saves made with `reload: false`. */
