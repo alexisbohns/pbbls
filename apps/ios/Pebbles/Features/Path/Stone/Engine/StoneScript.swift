@@ -21,6 +21,34 @@ final class StoneScript {
         let light: Size
         let picture: Int
         let leanOffset: Int
+        /// Nil for a stone at rest.
+        let birth: Birth?
+    }
+
+    /// What a plan says of a birth, beside the stone itself.
+    struct Birth: Decodable {
+        let id: String
+        let clock: StoneBirthClock
+        /// Of `<name>_bake` and `<name>_light`, with dashes.
+        let bake: String
+        let light: String
+        /// The progress from which it dissolves into the stone at rest; nil when it ends on it.
+        let settleFrom: Double?
+        /// Where the light's uniforms hold the progress and the share of the sign cut.
+        let progressOffset: Int
+        let cutOffset: Int
+        /// Images in the `film` pass for one second.
+        let filmRate: Double
+        /// The stone before the tool is not the stone: it is baked too.
+        let hides: Bool
+    }
+
+    /// What a birth is drawn with, known before any is laid out.
+    struct BirthShaders: Decodable {
+        let material: String
+        let bake: String
+        let light: String
+        let settleFrom: Double?
     }
 
     private let context: JSContext
@@ -42,12 +70,25 @@ final class StoneScript {
     }
 
     /// Lays one stone out. `pass` answers for the last plan.
-    func plan(_ job: StoneJob) throws -> Plan {
-        let value = try call("stonesPlan", [json(job)])
+    func plan(_ job: StoneJob) throws -> Plan { try answer("stonesPlan", json(job)) }
+
+    func birthShaders(_ inputs: StoneInputs) throws -> BirthShaders { try answer("stonesBirth", json(inputs)) }
+
+    /// An object the script gives, read by its members.
+    private func answer<T: Decodable>(_ name: String, _ argument: String) throws -> T {
+        let value = try call(name, [argument])
         let object = context.objectForKeyedSubscript("JSON")?.invokeMethod("stringify", withArguments: [value])
         try check()
-        guard let text = object?.toString() else { throw StoneEngineError.script("stones: no plan") }
-        return try JSONDecoder().decode(Plan.self, from: Data(text.utf8))
+        guard let text = object?.toString() else { throw StoneEngineError.script("stones: \(name) gave no object") }
+        return try JSONDecoder().decode(T.self, from: Data(text.utf8))
+    }
+
+    /// Lays out a stone being born.
+    private struct BirthJob: Encodable {
+        let inputs: StoneInputs
+        let density: Double
+        let night: Bool
+        let birth = true
     }
 
     /// The finished bytes of a pass's `StoneUniforms`.
@@ -66,7 +107,39 @@ final class StoneScript {
         let clock = ContinuousClock()
         let start = clock.now
         let plan = try plan(job)
-        let planTime = clock.now - start
+        return try sheet(plan, planTime: clock.now - start, holdsShape: holdsShape, holdsSign: holdsSign)
+    }
+
+    /// Everything the painter needs for the birth of one stone.
+    func birthSheet(
+        _ job: StoneJob, holdsShape: (String) -> Bool, holdsSign: (String) -> Bool
+    ) throws -> StoneBirthSheet {
+        let clock = ContinuousClock()
+        let start = clock.now
+        let plan: Plan = try answer(
+            "stonesPlan", json(BirthJob(inputs: job.inputs, density: job.density, night: job.night)))
+        guard let birth = plan.birth else { throw StoneEngineError.script("stones: a birth without its film") }
+        let film = try pass("film")
+        let images = film.withUnsafeBytes { Array($0.bindMemory(to: SIMD4<Float>.self)) }
+        guard images.count > 1 else { throw StoneEngineError.script("stones: a film without images") }
+        let stone = try sheet(plan, planTime: clock.now - start, holdsShape: holdsShape, holdsSign: holdsSign)
+        let before = try birth.hides
+            ? StoneSheet(
+                plan: plan, field: nil, sign: nil, matter: pass("blank-matter"), probes: probes("blank-"),
+                geometry: pass("blank-geometry"), light: stone.light, planTime: .zero)
+            : nil
+        return StoneBirthSheet(stone: stone, before: before, birth: birth, images: images)
+    }
+
+    /// Right, left, up, down.
+    private func probes(_ prefix: String = "") throws -> [Data] {
+        try ["right", "left", "up", "down"].map { try pass(prefix + $0) }
+    }
+
+    /// The bytes of the last plan.
+    private func sheet(
+        _ plan: Plan, planTime: Duration, holdsShape: (String) -> Bool, holdsSign: (String) -> Bool
+    ) throws -> StoneSheet {
         var drawing: StoneSheet.Sign?
         if let key = plan.sign, !holdsSign(key) {
             drawing = StoneSheet.Sign(uniforms: try pass("sign"), segments: try sign(key))
@@ -76,7 +149,7 @@ final class StoneScript {
             field: holdsShape(plan.outline) ? nil : try field(plan.outline),
             sign: drawing,
             matter: try pass("matter"),
-            probes: try ["right", "left", "up", "down"].map { try pass($0) },
+            probes: try probes(),
             geometry: try pass("geometry"),
             light: try pass("light"),
             planTime: planTime)

@@ -109,7 +109,7 @@ struct StonePicturesLightTests {
         #expect(await opening.value == nil)
         painter.releaseLights()
         try await until { painter.lightCloses == 1 && !pictures.busy }
-        #expect(pictures.lights.isEmpty && pictures.lightAsks.isEmpty)
+        #expect(pictures.loans.isEmpty && pictures.loanAsks.isEmpty)
     }
 
     @Test("three lights that fail end the asking, and the stones are still drawn")
@@ -130,6 +130,6 @@ struct StonePicturesLightTests {
         try await until { !pictures.busy }
         painter.failLightDraws([StoneEngineError.gpu("lost")])
         await #expect(throws: StoneEngineError.self) { try await light.draw(lean: .zero, moving: true) }
-        #expect(painter.lightCloses == 1 && painter.closes == 1 && pictures.lights.isEmpty)
+        #expect(painter.lightCloses == 1 && painter.closes == 1 && pictures.loans.isEmpty)
     }
 }

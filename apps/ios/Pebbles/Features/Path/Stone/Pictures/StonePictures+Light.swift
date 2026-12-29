@@ -1,44 +1,51 @@
 import CoreGraphics
 import Foundation
 
-/// A light over one stone, from the ask to its end.
+/// Something kept in the engine for a while over one stone, from the ask to its end: a light or a birth.
 @MainActor
-final class StonePictureLight: StoneLightSession {
-    fileprivate let job: StoneJob
-    private weak var pictures: StonePictures?
-    fileprivate var lighting: (any StoneLighting)?
+class StonePictureLoan {
+    let job: StoneJob
+    fileprivate weak var pictures: StonePictures?
     fileprivate var asker: CheckedContinuation<Void, Never>?
-    fileprivate private(set) var isOver = false
+    private(set) var isOver = false
 
-    fileprivate init(_ job: StoneJob, of pictures: StonePictures) {
+    /// While it lasts nothing else is drawn, lit or prepared.
+    var isAlone: Bool { false }
+    /// The engine has it.
+    var isOn: Bool { false }
+
+    init(_ job: StoneJob, of pictures: StonePictures) {
         self.job = job
         self.pictures = pictures
     }
 
-    /// Throws `CancellationError` when the light is over: closed, or ended with the engine.
-    func draw(lean: SIMD2<Float>, moving: Bool) async throws -> CGImage {
-        guard !isOver, let lighting else { throw CancellationError() }
+    /// Has the engine make it. What comes when the loan is over is given back at once.
+    func turnOn(with painter: any StonePainting) async throws {}
+    func giveBack() {}
+
+    /// An image of what is lent. Throws `CancellationError` when it is over: closed, or ended with the engine.
+    final func image<Lent>(from lent: Lent?, _ draw: (Lent) async throws -> CGImage) async throws -> CGImage {
+        guard !isOver, let lent else { throw CancellationError() }
         do {
-            let image = try await lighting.draw(lean: lean, moving: moving)
+            let image = try await draw(lent)
             if isOver { throw CancellationError() }
             return image
         } catch {
-            if !isOver, !(error is CancellationError) { pictures?.lightFailed(self, error) }
+            if !isOver, !(error is CancellationError) { pictures?.loanFailed(self, error) }
             throw error
         }
     }
 
-    func close() {
+    final func close() {
         guard !isOver else { return }
         end()
-        pictures?.lightEnded(self)
+        pictures?.loanEnded(self)
     }
 
     /// Without a word to the pictures: they let go of it themselves.
     fileprivate func end() {
         isOver = true
-        lighting?.close()
-        lighting = nil
+        giveBack()
         answer()
     }
 
@@ -48,61 +55,85 @@ final class StonePictureLight: StoneLightSession {
     }
 }
 
+/// A light over one stone.
+final class StonePictureLight: StonePictureLoan, StoneLightSession {
+    private var lighting: (any StoneLighting)?
+
+    override var isOn: Bool { lighting != nil }
+
+    override func turnOn(with painter: any StonePainting) async throws {
+        let lighting = try await painter.light(job)
+        if isOver { lighting.close() } else { self.lighting = lighting }
+    }
+
+    override func giveBack() {
+        lighting?.close()
+        lighting = nil
+    }
+
+    func draw(lean: SIMD2<Float>, moving: Bool) async throws -> CGImage {
+        try await image(from: lighting) { try await $0.draw(lean: lean, moving: moving) }
+    }
+}
+
 /// The light of the opened pebble shares the engine: stones that are awaited come first, and
 /// the engine does not rest while a light is on.
 extension StonePictures {
-    /// Lights that failed before the stones stay still.
+    /// Lights and births that failed before the stones stay still.
     static let mostLightFailures = 3
 
     /// A light over a stone, to close when it is no longer needed. It ends by itself with the
-    /// engine: at a sign-out or a graphics error. Nil when there is none to have now,
-    /// which is no error: the picture stays.
+    /// engine, at a sign-out or a graphics error, and when a birth begins. Nil when there is none
+    /// to have now, which is no error: the picture stays.
     func openLight(_ job: StoneJob) async -> (any StoneLightSession)? {
-        guard !paused, !unable, retry == nil, lightFailures < Self.mostLightFailures else { return nil }
+        guard !isABirthOn else { return nil }
         let light = StonePictureLight(job, of: self)
+        return await lend(light) ? light : nil
+    }
+
+    /// Waits until the engine has it. False when it has not, and will not.
+    func lend(_ loan: StonePictureLoan) async -> Bool {
+        guard !paused, !unable, retry == nil, lightFailures < Self.mostLightFailures else { return false }
         await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                light.asker = continuation
-                lightAsks.append(light)
+                loan.asker = continuation
+                loanAsks.append(loan)
                 pump()
             }
         } onCancel: {
-            Task { @MainActor in light.close() }
+            Task { @MainActor in loan.close() }
         }
-        return light.isOver ? nil : light
+        return !loan.isOver
     }
 
-    /// One light asked for, with an engine that is open.
-    func turnOn(_ light: StonePictureLight, with painter: any StonePainting) async {
-        lights.append(light)
+    /// One loan asked for, with an engine that is open.
+    func turnOn(_ loan: StonePictureLoan, with painter: any StonePainting) async {
+        loans.append(loan)
         do {
-            let lighting = try await painter.light(light.job)
-            // Closed or ended meanwhile.
-            guard !light.isOver else { return lighting.close() }
-            light.lighting = lighting
-            light.answer()
+            try await loan.turnOn(with: painter)
+            loan.answer()
         } catch {
-            if !light.isOver { lightFailed(light, error) }
+            if !loan.isOver { loanFailed(loan, error) }
         }
     }
 
-    /// The pictures' own count of losses is left alone: what a light loses says nothing of them.
-    func lightFailed(_ light: StonePictureLight, _ error: any Error) {
-        Self.logger.error("a light went out: \(String(describing: error), privacy: .public)")
+    /// The pictures' own count of losses is left alone: what a loan loses says nothing of them.
+    func loanFailed(_ loan: StonePictureLoan, _ error: any Error) {
+        Self.logger.error("a light or a birth went out: \(String(describing: error), privacy: .public)")
         lightFailures += 1
         switch error as? StoneEngineError {
         case .gpu, .unavailable, .interrupted:
             lightLosses += 1
             closePainter()
             pump()
-        case .script, nil: light.close()
+        case .script, nil: loan.close()
         }
     }
 
     /// The materials that waited for it are built, or the engine rests.
-    func lightEnded(_ light: StonePictureLight) {
-        lightAsks.removeAll { $0 === light }
-        lights.removeAll { $0 === light }
+    func loanEnded(_ loan: StonePictureLoan) {
+        loanAsks.removeAll { $0 === loan }
+        loans.removeAll { $0 === loan }
         if paused {
             if !busy { closeUnlessLit() }
             return
@@ -113,21 +144,21 @@ extension StonePictures {
 
     /// Off screen the engine goes once the lights have had their last image.
     func closeUnlessLit() {
-        if lights.isEmpty { closePainter() }
+        if loans.isEmpty { closePainter() }
     }
 
     /// Those that are not on yet.
     func endUnlit() {
-        let ended = lightAsks + lights.filter { $0.lighting == nil }
-        lightAsks = []
-        lights.removeAll { $0.lighting == nil }
-        for light in ended { light.end() }
+        let ended = loanAsks + loans.filter { !$0.isOn }
+        loanAsks = []
+        loans.removeAll { !$0.isOn }
+        for loan in ended { loan.end() }
     }
 
-    func endLights() {
-        let ended = lightAsks + lights
-        lightAsks = []
-        lights = []
-        for light in ended { light.end() }
+    func endLoans() {
+        let ended = loanAsks + loans
+        loanAsks = []
+        loans = []
+        for loan in ended { loan.end() }
     }
 }

@@ -10,6 +10,10 @@ protocol StonePainting: Sendable {
     func paint(_ job: StoneJob, next: [StoneJob]) async throws -> CGImage
     /// Keeps a stone baked, to draw its light again and again.
     func light(_ job: StoneJob) async throws -> any StoneLighting
+    /// Keeps a stone baked with what it was before the tool, to draw its birth.
+    func birth(_ job: StoneJob) async throws -> any StoneBirthing
+    /// Has ready what the birth of such a stone is drawn with.
+    func prepareBirth(like inputs: StoneInputs) async throws
     /// No stone is to be painted any more.
     func expectNothing()
     func close()

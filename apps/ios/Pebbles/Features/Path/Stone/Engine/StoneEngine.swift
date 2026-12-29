@@ -105,6 +105,43 @@ final class StoneEngine: @unchecked Sendable {
         }
     }
 
+    /// Bakes the birth of a stone and keeps it until it is closed, to draw its images one after the other.
+    func birth(_ job: StoneJob) async throws -> any StoneBirthing {
+        try await onQueue { core in
+            let sheet = try core.script.birthSheet(
+                job, holdsShape: core.painter.holdsShape, holdsSign: core.painter.holdsSign)
+            return Birth(engine: self, kept: try core.painter.keepBirth(sheet))
+        }
+    }
+
+    /// Builds the pipelines of the birth such a stone gets, ahead of it.
+    func prepareBirth(like inputs: StoneInputs) async throws {
+        try await onQueue { try $0.painter.prepare(birth: $0.script.birthShaders(inputs)) }
+    }
+
+    /// `@unchecked Sendable`: `kept` is only read or written on the engine's queue.
+    private final class Birth: StoneBirthing, @unchecked Sendable {
+        let film: StoneBirthFilm
+        private let engine: StoneEngine
+        /// Nil once closed.
+        private var kept: StonePainter.Birth?
+
+        init(engine: StoneEngine, kept: StonePainter.Birth) {
+            self.engine = engine
+            self.kept = kept
+            film = kept.film
+        }
+
+        func draw(at seconds: Double) async throws -> CGImage {
+            try await engine.onQueue { core in
+                guard let kept = self.kept else { throw StoneEngineError.unavailable }
+                return try core.painter.draw(kept, at: seconds)
+            }
+        }
+
+        func close() { engine.queue.async { self.kept = nil } }
+    }
+
     /// `@unchecked Sendable`: `baked` is only read or written on the engine's queue.
     private final class Light: StoneLighting, @unchecked Sendable {
         private let engine: StoneEngine

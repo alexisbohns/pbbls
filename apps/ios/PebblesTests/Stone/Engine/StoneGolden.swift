@@ -55,6 +55,34 @@ enum StoneGolden {
         }
     }
 
+    struct Birth {
+        let inputs: StoneInputs
+        let id: String
+        let material: String
+        let clock: [String: Any]
+    }
+
+    /// The package's golden births: one of each pair of a stone and a birth, then some to feel the tool.
+    static func births(displayed: Int = 50) throws -> [Birth] {
+        let golden = try json("golden/births.json")
+        let made = try JSONDecoder().decode(
+            [String: [GlyphStroke]].self, from: JSONSerialization.data(withJSONObject: golden["drawings"] as Any))
+        let drawings = try drawings().merging(made) { $1 }
+        return try (golden["births"] as? [[String: Any]] ?? []).map { entry in
+            guard let input = entry["input"] as? [String: Any], let expected = entry["expect"] as? [String: Any],
+                  let positiveness = input["positiveness"] as? Int, let intensity = input["intensity"] as? Int,
+                  let families = input["families"] as? [String], let id = expected["birth"] as? String,
+                  let material = expected["material"] as? String, let clock = expected["clock"] as? [String: Any]
+            else { throw CocoaError(.fileReadCorruptFile) }
+            let strokes = (input["sign"] as? String).flatMap { drawings[$0] }
+            let inputs = StoneInputs(
+                positiveness: positiveness, intensity: intensity, families: families, strokes: strokes,
+                pebbleId: UUID(uuid: (1, 2, 3, 4, 5, 6, 0x40, 8, 0x80, 10, 11, 12, 13, 14, 15, 16)),
+                displayed: displayed)
+            return Birth(inputs: inputs, id: id, material: material, clock: clock)
+        }
+    }
+
     /// The golden row of each material, in the order of the package's concepts.
     static let materialRows = [
         "starry-opal": 1, "onyx": 4, "malachite": 7, "veined-pebble": 10, "nicolo": 13,

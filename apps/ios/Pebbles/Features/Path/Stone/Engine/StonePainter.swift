@@ -24,7 +24,7 @@ struct StoneSheet {
 /// The passes of a stone, in the order of the web's `renderer.ts`. Not
 /// thread-safe: the engine's queue is its only caller.
 final class StonePainter {
-    private let resources: StoneResources
+    let resources: StoneResources
 
     init(bundle: Bundle) throws {
         resources = try StoneResources(bundle: bundle)
@@ -44,11 +44,11 @@ final class StonePainter {
     func holdsSign(_ key: String) -> Bool { resources.signs.contains { $0.key == key } }
 
     func prepare(material: String) throws {
-        _ = try resources.pipelines(Self.requests(material: material) + Self.shared)
+        _ = try resources.pipelines(Self.requests(bake: material, light: material) + Self.shared)
     }
 
     /// What the passes of one stone read from and write into.
-    fileprivate struct Plates {
+    struct Plates {
         let shape: StoneResources.Shape
         /// The drawing's distance, or the filtered field: the web binds that one without a drawing.
         let drawing: MTLTexture
@@ -58,7 +58,7 @@ final class StonePainter {
     }
 
     /// One full-screen triangle.
-    private struct Triangle {
+    struct Triangle {
         let pipeline: MTLRenderPipelineState
         let targets: [MTLTexture]
         let uniforms: Data
@@ -100,7 +100,8 @@ final class StonePainter {
     func keepBaked(_ sheet: StoneSheet) throws -> Baked {
         let plan = sheet.plan
         let held = plan.sign.map(holdsSign) ?? false
-        let pipelines = try pipelines(material: plan.material, signed: sheet.sign != nil && !held)
+        let pipelines = try pipelines(
+            bake: plan.material, light: plan.material, signed: sheet.sign != nil && !held)
         guard let buffer = resources.queue.makeCommandBuffer() else { throw Self.failure(nil) }
         let (plates, sign) = try plates(for: sheet, pipelines, into: buffer)
         try bake(sheet, plates, pipelines, into: buffer)
@@ -128,14 +129,14 @@ final class StonePainter {
         return try Self.image(from: moving ? baked.moving : baked.picture)
     }
 
-    private func finish(_ buffer: MTLCommandBuffer) throws {
+    func finish(_ buffer: MTLCommandBuffer) throws {
         buffer.commit()
         buffer.waitUntilCompleted()
         guard buffer.status == .completed else { throw Self.failure(buffer.error) }
     }
 
     /// The textures one stone is drawn through, and its drawing's.
-    private func plates(
+    func plates(
         for sheet: StoneSheet, _ pipelines: Pipelines, into buffer: MTLCommandBuffer
     ) throws -> (plates: Plates, sign: MTLTexture?) {
         let (width, height) = (sheet.plan.bake.width, sheet.plan.bake.height)
@@ -157,7 +158,8 @@ final class StonePainter {
         // A sheet laid out ahead brings its drawing, held or not.
         let held = plan.sign.map(holdsSign) ?? false
         let before = resources.buildTime
-        let pipelines = try pipelines(material: plan.material, signed: sheet.sign != nil && !held)
+        let pipelines = try pipelines(
+            bake: plan.material, light: plan.material, signed: sheet.sign != nil && !held)
         timings.pipelines = resources.buildTime - before
 
         let start = clock.now
@@ -198,7 +200,7 @@ final class StonePainter {
 
     /// First the matter, then its height again a little to each side by the same
     /// function, then the normals and occlusion from those heights.
-    private func bake(
+    func bake(
         _ sheet: StoneSheet, _ plates: Plates, _ pipelines: Pipelines, into buffer: MTLCommandBuffer
     ) throws {
         let (width, height) = (sheet.plan.bake.width, sheet.plan.bake.height)
@@ -230,19 +232,22 @@ final class StonePainter {
         return picture
     }
 
-    private func encodeLight(
-        _ uniforms: Data, _ plates: Plates, _ pipelines: Pipelines, onto target: MTLTexture,
+    /// `before` is the stone before the tool, for a birth.
+    func encodeLight(
+        _ uniforms: Data, _ plates: Plates, _ pipelines: Pipelines, before: Plates? = nil, onto target: MTLTexture,
         into buffer: MTLCommandBuffer
     ) throws {
         let pass = Triangle(pipeline: pipelines.light, targets: [target], uniforms: uniforms, flip: 1)
         try encode(pass, into: buffer) { encoder in
             encoder.setFragmentTextures(
                 [plates.shape.smooth, plates.drawing, plates.relief, plates.matter, plates.geo], range: 0..<5)
+            guard let before else { return }
+            encoder.setFragmentTextures([before.relief, before.matter, before.geo], range: 5..<8)
         }
     }
 
     /// Brings the light to the picture's size.
-    private func reduce(
+    func reduce(
         _ lit: MTLTexture, _ uniforms: Data, _ pipelines: Pipelines, onto picture: MTLTexture,
         into buffer: MTLCommandBuffer
     ) throws {
@@ -254,7 +259,7 @@ final class StonePainter {
         }
     }
 
-    fileprivate struct Pipelines {
+    struct Pipelines {
         let matter: MTLRenderPipelineState
         let probe: MTLRenderPipelineState
         let light: MTLRenderPipelineState
@@ -263,29 +268,32 @@ final class StonePainter {
         let glyph: MTLRenderPipelineState?
     }
 
-    private static func requests(material: String) -> [StoneResources.Request] {
-        let name = material.replacingOccurrences(of: "-", with: "_")
+    /// A material's, or a birth's own, by the names the script gives them.
+    static func requests(bake: String, light: String) -> [StoneResources.Request] {
+        let (bake, light) = (bake.replacing("-", with: "_"), light.replacing("-", with: "_"))
         return [
-            .init("\(name)_bake", [.rgba16Float, .rgba16Float]),
-            .init("\(name)_bake", [.rg16Float]),
-            .init("\(name)_light", [.rgba8Unorm])
+            .init("\(bake)_bake", [.rgba16Float, .rgba16Float]),
+            .init("\(bake)_bake", [.rg16Float]),
+            .init("\(light)_light", [.rgba8Unorm])
         ]
     }
 
     /// Those every material shares, the drawing's pass apart.
-    private static var shared: [StoneResources.Request] {
+    static var shared: [StoneResources.Request] {
         [.init("geometry_shared", [.rgba16Float]), .init("stone_reduce", [.rgba8Unorm])]
     }
 
-    private func pipelines(material: String, signed: Bool) throws -> Pipelines {
-        let glyph = signed ? [StoneResources.Request("stone_glyph", [.rg16Float])] : []
-        let built = try resources.pipelines(Self.requests(material: material) + Self.shared + glyph)
+    static var glyph: StoneResources.Request { .init("stone_glyph", [.rg16Float]) }
+
+    func pipelines(bake: String, light: String, signed: Bool) throws -> Pipelines {
+        let glyph = signed ? [Self.glyph] : []
+        let built = try resources.pipelines(Self.requests(bake: bake, light: light) + Self.shared + glyph)
         return Pipelines(
             matter: built[0], probe: built[1], light: built[2], geometry: built[3], reduce: built[4],
             glyph: signed ? built[5] : nil)
     }
 
-    private func encode(
+    func encode(
         _ triangle: Triangle, into buffer: MTLCommandBuffer, bind: (MTLRenderCommandEncoder) -> Void
     ) throws {
         let pass = MTLRenderPassDescriptor()
@@ -312,7 +320,7 @@ final class StonePainter {
     }
 
     /// The light pass writes colours already multiplied by their alpha, in sRGB, as the web's canvas takes them.
-    private static func image(from texture: MTLTexture) throws -> CGImage {
+    static func image(from texture: MTLTexture) throws -> CGImage {
         let row = texture.width * 4
         var bytes = Data(count: row * texture.height)
         bytes.withUnsafeMutableBytes { target in
