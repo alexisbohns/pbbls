@@ -40,14 +40,15 @@ private final class Stage {
     private var time = 0.0
 
     private(set) lazy var light = StoneLight(
-        open: { [unowned self] in
+        open: { [weak self] in
             await Task.yield()
-            if refuses { return nil }
+            guard let self, !refuses else { return nil }
             sessions.append(Session())
             return sessions.last
         },
-        show: { [unowned self] _ in shown += 1 },
-        nextFrame: { [unowned self] in
+        show: { [weak self] _ in self?.shown += 1 },
+        nextFrame: { [weak self] in
+            guard let self else { throw CancellationError() }
             woken = false
             while credit == 0, !woken { try await Task.sleep(for: .milliseconds(1)) }
             credit = credit.map { max($0 - 1, 0) }
@@ -57,7 +58,7 @@ private final class Stage {
             time += step
             return time
         },
-        endFrames: { [unowned self] in woken = true },
+        endFrames: { [weak self] in self?.woken = true },
         sleep: { [sleep] in try await sleep.sleep($0) })
 
     var session: Session? { sessions.last }
@@ -203,6 +204,20 @@ struct StoneLightTests {
             held.close()
         }
         try await until { light == nil }
+    }
+
+    /// A slow machine ends a test as its light still moves: that must end the light, not the run.
+    @Test("a light that outlives its stage stops by itself")
+    func outlivesItsStage() async throws {
+        var stage: Stage? = Stage()
+        let light = try #require(stage?.light)
+        // So little time a frame that it is still on its way.
+        stage?.step = 0.0001
+        light.lean(to: SIMD2(1, 0))
+        try await until { stage?.shown ?? 0 > 0 }
+        let session = try #require(stage?.session)
+        stage = nil
+        try await until { session.closes == 1 }
     }
 
     @Test("a light refused as the app is left is asked for at once on the return")
