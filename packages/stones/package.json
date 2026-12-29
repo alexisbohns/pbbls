@@ -9,6 +9,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./fields": "./src/fields.ts",
+    "./gl": "./src/gl.ts",
     "./outline": "./src/outline.ts",
     "./rule": "./src/rule.ts",
     "./reveal": "./src/reveal.ts",

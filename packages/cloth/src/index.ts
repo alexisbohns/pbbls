@@ -1,0 +1,12 @@
+/**
+ * The sand, the cotton, the thread and the patch, drawn in code. Nothing runs at
+ * rest. Safe to import from server code: only `ClothRenderer.create` needs a
+ * browser.
+ */
+export { planOf, type Look, type Plan } from "./plan"
+export { ClothRenderer } from "./renderer"
+export { ringOf } from "./ring"
+export { rowOf } from "./row"
+export { TONGUES } from "./tongue"
+export type { Band, Drawing, Ground, Mark, Patch, Piece, RGB, RingPebble, Sand, Shape, ThreadSet, Tongue } from "./types"
+export { CLOTH_VERSION } from "./version"
