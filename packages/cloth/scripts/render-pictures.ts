@@ -15,7 +15,7 @@ import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import * as esbuild from "esbuild-wasm"
-import { missed, pageOf, type Measures } from "./pictures-html"
+import { figure, missed, pageOf, type Measures } from "./pictures-html"
 import { GROUPS } from "./pictures-set"
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url))
@@ -42,15 +42,15 @@ const drawn = new Set<string>()
 
 function report({ gaps, contrasts, seams, times, graphics }: Measures): void {
   console.log("Difference from the approved picture, in levels of 255, over cells of 8 pixels:")
-  for (const { file, mean, worst } of gaps) console.log(`  ${file.padEnd(28)} mean ${mean.toFixed(2)}  worst ${worst.toFixed(1)}`)
+  for (const { file, mean, worst } of gaps) console.log(`  ${file.padEnd(28)} mean ${figure(mean, 2)}  worst ${figure(worst, 1)}`)
   for (const { title, night, all, name, least } of contrasts) {
-    console.log(`Contrast ${title}, ${night ? "night" : "day"}: ${all.toFixed(2)}, ${name} ${least.toFixed(2)}`)
+    console.log(`Contrast ${title}, ${night ? "night" : "day"}: ${figure(all, 2)}, ${name} ${figure(least, 2)}`)
   }
   for (const { title, night, density, columns, against, largest } of seams) {
-    console.log(`Seam ${title}, ${night ? "night" : "day"}, density ${density}, ${columns} columns against ${against}: ${largest}`)
+    console.log(`Seam ${title}, ${night ? "night" : "day"}, density ${density}, ${columns} columns against ${against}: ${figure(largest, 0)}`)
   }
   console.log(`Times on ${graphics}:`)
-  for (const { title, first, next } of times) console.log(`  ${title.padEnd(44)} first ${first.toFixed(1)} ms, then ${next.toFixed(1)} ms`)
+  for (const { title, first, next } of times) console.log(`  ${title.padEnd(44)} first ${figure(first, 1)} ms, then ${figure(next, 1)} ms`)
 }
 
 function stop(problem: string | null): void {

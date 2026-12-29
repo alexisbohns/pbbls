@@ -3,7 +3,7 @@ import { CLOTH, THREAD_SETS } from "./colours"
 import { MAX_MARKS, MAX_SCALLOP, OUTLINE_STEPS, STONES_A_ROW } from "./limits"
 import { lobesOf, outlineTable } from "./outline"
 import { ringOf } from "./ring"
-import { threadOf, threadWidth, type Thread } from "./thread"
+import { threadOf, threadRadius, type Thread } from "./thread"
 import { TONGUES } from "./tongue"
 import type { Band, Drawing, Ground, Patch, Piece, RGB, Sand, Shape, Tongue } from "./types"
 
@@ -226,7 +226,7 @@ function cotton(
 
 function bandCloth(band: Band, night: boolean): Cloth {
   const { ends, names, centre } = band
-  const marks = band.marks.flatMap(({ x, side, strokes }) => sewn(strokes, side, COTTON_PAD + x, COTTON_PAD + centre, threadWidth(side)))
+  const marks = band.marks.flatMap(({ x, side, strokes }) => sewn(strokes, side, COTTON_PAD + x, COTTON_PAD + centre, threadRadius(side)))
   return cotton(band, { ends, names, marks, tongue: [0, 0] }, night)
 }
 

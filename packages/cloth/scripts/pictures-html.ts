@@ -45,19 +45,24 @@ export interface Measures {
 export const LEAST_CONTRAST = 4.5
 export const LARGEST_SEAM = 1
 
+/** A figure for the console. JSON turns one that is not a number into null. */
+export const figure = (value: number, digits: number) => (Number.isFinite(value) ? value.toFixed(digits) : "missed")
+
 /** What misses its limit, in words. Empty when all is held. */
 export const missed = ({ contrasts, seams }: Pick<Measures, "contrasts" | "seams">): string[] => [
-  ...contrasts.filter(({ all, least }) => !holdsContrast(all, least)).map(({ title, night, name, least }) => `contrast, ${title}, ${night ? "night" : "day"}: ${name} ${least.toFixed(2)}`),
-  ...seams.filter(({ largest }) => !holdsSeam(largest)).map(({ title, night, density, largest }) => `seam, ${title}, ${night ? "night" : "day"}, density ${density}: ${largest}`),
+  ...contrasts.filter(({ all, least }) => !holdsContrast(all, least)).map(({ title, night, name, all, least }) => `contrast, ${title}, ${night ? "night" : "day"}: ${name} ${figure(Number.isFinite(all) ? least : all, 2)}`),
+  ...seams.filter(({ largest }) => !holdsSeam(largest)).map(({ title, night, density, largest }) => `seam, ${title}, ${night ? "night" : "day"}, density ${density}: ${figure(largest, 0)}`),
 ]
-// Written so that a figure that is not a number is missed too.
-const holdsContrast = (all: number, least: number) => Math.min(all, least) >= LEAST_CONTRAST
-const holdsSeam = (largest: number) => largest <= LARGEST_SEAM
+// A figure that is not a number is missed too: null would pass as 0.
+const holdsContrast = (all: number, least: number) => [all, least].every((ratio) => Number.isFinite(ratio) && ratio >= LEAST_CONTRAST)
+const holdsSeam = (largest: number) => Number.isFinite(largest) && largest <= LARGEST_SEAM
 
 const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;")
-const number = (value: number, digits = 1) => value.toFixed(digits).replace(".", ",")
+const number = (value: number, digits = 1) => (Number.isFinite(value) ? value.toFixed(digits).replace(".", ",") : "manqué")
+/** A figure with its unit, which a missing one does without. */
+const measure = (value: number, unit: string, digits = 1) => (Number.isFinite(value) ? `${number(value, digits)} ${unit}` : number(value))
 const moment = (night: boolean) => (night ? "nuit" : "jour")
-const rgb = (colour: readonly number[]) => `rgb(${colour.map((c) => Math.round(c)).join(" ")})`
+const rgb = (colour: readonly number[]) => (colour.every((c) => Number.isFinite(c)) ? `rgb(${colour.map((c) => Math.round(c)).join(" ")})` : "manqué")
 
 const table = (head: readonly string[], rows: ReadonlyArray<readonly string[]>) => `
 <div class="table"><table>
@@ -74,7 +79,7 @@ function pair({ file, title, night, note, what }: Picture, gaps: readonly Gap[])
 <h3>${escape(title)}</h3>
 <div class="pair">${side("approuvee", "Planche approuvée")}${side("moteur", "Moteur")}</div>
 ${note ? `<p class="note">${escape(note)}</p>` : ""}
-${gap ? `<p class="note">Écart moyen : ${number(gap.mean)} ${gap.mean < 2 ? "niveau" : "niveaux"} sur 255.</p>` : ""}
+${gap ? `<p class="note">Écart moyen : ${measure(gap.mean, `${gap.mean < 2 ? "niveau" : "niveaux"} sur 255`)}.</p>` : ""}
 </article>`
 }
 
@@ -87,20 +92,20 @@ function measured({ graphics, times, contrasts, seams }: Measures): string {
 ${table(
   ["Bande", "Moment", "Contraste", "Prénom le moins lisible", "Lettres", "Tissu", "Limite"],
   contrasts.map(({ title, night, all, name, least, letters, cloth }) => [
-    escape(title), moment(night), `${number(all, 2)} pour 1`, `${escape(name)}, ${number(least, 2)} pour 1`, rgb(letters), rgb(cloth), verdict(holdsContrast(all, least)),
+    escape(title), moment(night), measure(all, "pour 1", 2), `${escape(name)}, ${measure(least, "pour 1", 2)}`, rgb(letters), rgb(cloth), verdict(holdsContrast(all, least)),
   ]),
 )}
 <h3>Voit-on une couture entre deux colonnes ?</h3>
 <p>Une grande pièce est dessinée en plusieurs colonnes. On la dessine aussi en colonnes plus larges, d'un seul tenant quand elle y tient, puis on cherche le pixel qui diffère le plus, sur 255 niveaux. Il faut au plus ${LARGEST_SEAM} niveau.</p>
 ${table(
   ["Pièce", "Moment", "Pixels par point", "Colonnes", "Comparée à", "Plus grand écart", "Limite"],
-  seams.map(({ title, night, density, columns, against, largest }) => [escape(title), moment(night), String(density), String(columns), String(against), String(largest), verdict(holdsSeam(largest))]),
+  seams.map(({ title, night, density, columns, against, largest }) => [escape(title), moment(night), String(density), String(columns), String(against), number(largest, 0), verdict(holdsSeam(largest))]),
 )}
 <h3>Combien de temps faut-il ?</h3>
 <p>Pour information : ces temps sont ceux de ce Mac, dans un navigateur sans fenêtre (${escape(graphics)}), à 3 pixels par point. Ils ne disent rien du téléphone, qui sera mesuré à part.</p>
 ${table(
   ["Pièce", "Première fois", "Ensuite"],
-  times.map(({ title, first, next }) => [escape(title), `${number(first)} ms`, `${number(next)} ms`]),
+  times.map(({ title, first, next }) => [escape(title), measure(first, "ms"), measure(next, "ms")]),
 )}
 </section>`
 }

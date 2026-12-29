@@ -122,7 +122,7 @@ const STAGES: readonly [Patch["stitching"], string, string?][] = [
 export const GROUPS: readonly Group[] = [
   {
     title: "Le sable",
-    intro: "Le sable est un calque transparent, montré ici sur le papier de la carte.",
+    intro: "Le sable est un calque transparent, montré ici sur le papier de la planche.",
     pictures: [
       { file: "seul-type", title: "Un mois ordinaire, 24 cailloux", night: false, what: sand("type"), note: NO_STONE },
       { file: "sand/seul-type-nuit", title: "Le même mois, la nuit", night: true, what: sand("type"), note: NO_STONE },

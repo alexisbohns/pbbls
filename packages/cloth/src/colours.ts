@@ -1,4 +1,4 @@
-/** Every colour of the cloth: the appendix of the design, and the paper the sand lies on. */
+/** Every colour of the cloth: the appendix of the design, and the paper the sand is made for. */
 import type { RGB, ThreadSet } from "./types"
 
 interface Cloth {
@@ -6,7 +6,11 @@ interface Cloth {
   thread: RGB
   /** The stitches that hold the hem. */
   hem: RGB
-  /** The card's own paper, which the sand's transparent layer is worked out against. */
+  /**
+   * The approved board's paper, the app's page colour (`surface`), and not the
+   * month card's fill. The sand's layer is worked out against it, and is only
+   * right on it: on white it shows cream specks.
+   */
   paper: RGB
 }
 

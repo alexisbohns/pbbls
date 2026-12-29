@@ -4,7 +4,7 @@ import { CLOTH, THREAD_SETS } from "./colours"
 import { lobesOf } from "./outline"
 import { COLUMN_PIXELS, planOf, REACH, type Plan } from "./plan"
 import { ringOf } from "./ring"
-import { threadOf, threadWidth } from "./thread"
+import { threadOf, threadRadius } from "./thread"
 import { TONGUES } from "./tongue"
 import type { Band, Drawing, Mark, Patch, Piece, RingPebble, Sand } from "./types"
 
@@ -178,7 +178,7 @@ describe("the thread", () => {
       const row = (n: number) => thread!.floats.slice(n * thread!.width * 4, n * thread!.width * 4 + count * 4)
       expect(row(i * 2)).toEqual(ends)
       expect(row(i * 2 + 1)).toEqual(along)
-      expect(pens).toContainEqual([i * 2, count, threadWidth(54), 0])
+      expect(pens).toContainEqual([i * 2, count, threadRadius(54), 0])
     })
   })
 

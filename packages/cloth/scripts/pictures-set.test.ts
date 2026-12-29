@@ -1,7 +1,7 @@
 import { readdirSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
-import { missed, pageOf } from "./pictures-html"
+import { figure, missed, pageOf } from "./pictures-html"
 import { GROUPS } from "./pictures-set"
 
 const APPROVED = fileURLToPath(new URL("../../../docs/superpowers/specs/assets/2026-12-29-cloth", import.meta.url))
@@ -27,5 +27,25 @@ describe("the page of pairs", () => {
       "seam, Bande, day, density 3: 2",
     ])
     expect(html).not.toMatch(/(src|href)="(https?:|\/)/)
+  })
+
+  it("prints a figure that is not a number as missed, on the page and against its limit", () => {
+    // As the browser sends them: JSON has no NaN, so each arrives as null.
+    const sent = JSON.parse(
+      JSON.stringify({
+        graphics: "?",
+        times: [{ title: "Sable", first: NaN, next: NaN }],
+        gaps: [{ file: files[0], mean: NaN, worst: NaN }],
+        contrasts: [{ title: "Six", night: false, all: NaN, name: "Elio", least: NaN, letters: [NaN, NaN, NaN], cloth: [NaN, NaN, NaN] }],
+        seams: [{ title: "Bande", night: false, density: 3, columns: 4, against: 1, largest: NaN }],
+      }),
+    )
+    expect(missed(sent)).toEqual(["contrast, Six, day: Elio missed", "seam, Bande, day, density 3: missed"])
+    const html = pageOf(sent)
+    expect(html).toContain("Écart moyen\u00a0: manqué.")
+    expect(html).toContain("<td>Elio, manqué</td><td>manqué</td><td>manqué</td>")
+    expect(html).toContain("<td>manqué</td><td>manqué</td></tr>")
+    expect(html.match(/<strong>manqué<\/strong>/g)).toHaveLength(2)
+    expect([figure(sent.gaps[0].mean, 2), figure(1.25, 1)]).toEqual(["missed", "1.3"])
   })
 })

@@ -1,5 +1,5 @@
 /**
- * The raked sand, as light and shade on the card's own paper. Everything is in
+ * The raked sand, as light and shade on the paper `CLOTH.paper`. Everything is in
  * the 361 points of the approved ring, whatever the size it is drawn at.
  */
 import { STONES_A_ROW } from "../limits"

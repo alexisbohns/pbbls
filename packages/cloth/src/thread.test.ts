@@ -1,7 +1,7 @@
 import { MAX_SEGMENTS, type GlyphStroke } from "@pbbls/stones/sign"
 import { describe, expect, it } from "vitest"
 import inputs from "../golden/inputs.json"
-import { threadOf, threadWidth } from "./thread"
+import { threadOf, threadRadius } from "./thread"
 
 type Thread = ReturnType<typeof threadOf>
 
@@ -38,7 +38,7 @@ describe("threadOf", () => {
     const thread = threadOf(inputs.hard.point, 54)!
     expect(thread.count).toBeGreaterThan(0)
     for (const value of [...thread.ends, ...thread.along]) expect(Number.isFinite(value)).toBe(true)
-    expect(Math.max(...[...thread.ends].map(Math.abs))).toBeLessThan(threadWidth(54))
+    expect(Math.max(...[...thread.ends].map(Math.abs))).toBeLessThan(threadRadius(54))
   })
 
   it("starts each stroke again at zero", () => {
@@ -54,8 +54,8 @@ describe("threadOf", () => {
   })
 })
 
-describe("threadWidth", () => {
+describe("threadRadius", () => {
   it("sets the thread's width by the size", () => {
-    expect([threadWidth(30), threadWidth(54), threadWidth(150)]).toEqual([1.05, 1.35, 2.5])
+    expect([threadRadius(30), threadRadius(54), threadRadius(150)]).toEqual([1.05, 1.35, 2.5])
   })
 })

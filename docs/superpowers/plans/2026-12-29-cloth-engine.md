@@ -32,7 +32,7 @@ Issue: #1934. Approved by the maintainer on 2026-12-29, one agent per task. Bran
 - **D2. `Sign` gains one field, `drawn`**: the drawing's longest side before it was brought to 160. Without it a tiny drawing cannot stay tiny (C5). No stone changes, but the stones' engine version does: kept stones are drawn again once, identical, on every surface.
 - **D3. Cloth is drawn in columns** of at most 1,200,000 pixels, which reuse the same working textures. Each column overlaps its neighbours by 4 points, the reach of the shadows, so no seam shows.
 - **D4. No distance texture for thread.** The weave pass reads the drawing's segments itself. One texture less, and no half-float rounding in the twist of the thread.
-- **D5. The sand is a transparent layer** laid on the card's own paper. An opaque square would show its edge as soon as the picture is compressed.
+- **D5. The sand is a transparent layer**, since an opaque square would show its edge as soon as the picture is compressed. The layer is worked out for one paper, `CLOTH.paper`, the approved board's. The month card's paper (`stock`: white by day, 27 27 30 at night) is not that one, so a cream card or a sand made for white is an open question to settle before the cover is built.
 - **D6. The app writes the names**, since only it has the font: it hands the engine a mask of the letters, one slice a column (`Column.letters`), so that no texture is wider than 4096 pixels however long the band. Everything after the mask is the engine's.
 - **D7. A patch is its own picture**, laid over the band by the app. One kept picture serves the band, the profile and the editor.
 - **D8. The stones' Metal translator and byte packer become functions of a table**, so cloth uses them too. The files they write for the stones stay identical to the byte.
@@ -133,7 +133,7 @@ export type Piece = Band | Tongue | Patch | Sand
 ```
 
 - `threadOf(strokes: Drawing, room: number): { ends: Float32Array; along: Float32Array; count: number } | null`: four floats a segment for each array, in points around the mark's centre, y down. `ends` is from, to; `along` is distance from the stroke's start, the stroke's length, 0, 0
-- `threadWidth(side: number): number`
+- `threadRadius(side: number): number`, half the thread's width: a flat stroke is twice as wide
 - `CLOTH: { day; night }`, `THREAD_SETS: Record<ThreadSet, { cloth; border; drawing }>`
 
 - [ ] **Step 1:** Write the failing tests:
@@ -151,15 +151,15 @@ it("starts each stroke again at zero", () => expect(startsOf(threadOf(inputs.peo
 it("stays within the shader's limit", () => {
   for (const strokes of Object.values(inputs.hard)) expect(threadOf(strokes, 54)!.count).toBeLessThanOrEqual(700)
 })
-it("sets the thread's width by the size", () => {
-  expect([threadWidth(30), threadWidth(54), threadWidth(150)]).toEqual([1.05, 1.35, 2.5])
+it("sets the thread's radius by the size", () => {
+  expect([threadRadius(30), threadRadius(54), threadRadius(150)]).toEqual([1.05, 1.35, 2.5])
 })
 ```
 
 `line(n)` is one horizontal stroke `n` units long; the other helpers live in the test file. Also hold `CLOTH` and `THREAD_SETS` to the spec's appendix, value by value.
 
 - [ ] **Step 2:** Run `npm install` then `npm run test --workspace=@pbbls/cloth`. Expected: FAIL, modules missing.
-- [ ] **Step 3:** Implement. Scale is `room · min(1, drawn / 90) / 160`. `threadWidth` is `clamp(0.025 · side, 1.05, 2.5)`. `noise.ts` holds the GLSL of `hash`, `vn` and `fb` from `cloth.ts`, with `uint` arithmetic.
+- [ ] **Step 3:** Implement. Scale is `room · min(1, drawn / 90) / 160`. `threadRadius` is `clamp(0.025 · side, 1.05, 2.5)`. `noise.ts` holds the GLSL of `hash`, `vn` and `fb` from `cloth.ts`, with `uint` arithmetic.
 - [ ] **Step 4:** Run the tests and `npm run build --workspace=@pbbls/cloth`. Expected: PASS.
 - [ ] **Step 5:** Commit `feat(core): start the cloth engine`.
 
@@ -229,7 +229,7 @@ export interface Plan {
 - [ ] **Step 1:** Write the failing tests: a band 393 × 146 at density 3 makes a picture of 1251 × 510; its columns join without a gap or an overlap and each `drawn` is within `COLUMN_PIXELS`; a band of twelve people and one 40 points high also pass; every mark whose cloth touches a column is in that column's uniforms, at most 8; a sand of side 300 has the uniforms of side 361 at a smaller scale; every uniform a shader declares is in the table.
 - [ ] **Step 2:** Run them. Expected: FAIL.
 - [ ] **Step 3:** Port the drawing code:
-  - `cotton`: `draw` with kind `"coton"`, its hem, `tongue` and `ends`, then the names. Skip a mark's segments when the pixel is more than 7 points outside its room. The letters' depth is searched within 1.5 points in the mask.
+  - `cotton`: `draw` with kind `"coton"`, its hem, `tongue` and `ends`, then the names. Skip a mark's segments when the pixel is more than 7 points outside its room. The letters' depth is searched within 1 point in the mask.
   - `patch`: `patch` without level 5 and `"or"`, and without the shapes and grounds `types.ts` does not name. `rays` is `"soleil"`, sixteen rays. `scallop` is the `trims` path.
   - `sand`: the branch `"seul"` and `relief`, in one pass that computes its height three times.
   - `light`: the last loop of `draw` and of `patch`. A sample outside the cloth is found by the same function as inside, never by clamping.
@@ -264,6 +264,16 @@ o0 = vec4(clamp(lit - paper * (1. - a), 0., a), a);
 
 ## Part 1b · The iPhone draws
 
+Notes from part 1a:
+
+- Every cloth pass keeps row 0 at the top, so Metal uses the same vertex flip (−1) for all of them, unlike the stones' `light`.
+- One names texture and one uniform buffer per column, since all columns share one command buffer.
+- Bind a one-pixel texture where `thread`, `outline` or `letters` is null.
+- The final reduction uses the drawn size, not the texture's.
+- Without JIT on the Mac, planning the full month took 55 ms of the 60 allowed, and the worst crowded month's ring alone 121 ms.
+- The night contrast is 4.89 for a limit of 4.5: measure it again with Core Text.
+- `CLOTH_VERSION` does not count `scripts/` nor the stones' translator: a change only to those needs an app-side suffix, as for the stones.
+
 ### Task 6: The iPhone's copy
 
 **Files:**
@@ -281,7 +291,7 @@ o0 = vec4(clamp(lit - paper * (1. - a), 0., a), a);
 | `clothRing(pebbles: string)` | `ringOf` |
 | `clothRow(row: string)` | `rowOf` |
 | `clothTongues()` | `TONGUES` |
-| `clothFlat(piece: string, night: boolean)` | `{ cloth, thread, hem, threadWidth, outline }` for the flat stand-in; colours as three numbers 0..1, `outline` the patch's edge as points |
+| `clothFlat(piece: string, night: boolean)` | `{ cloth, thread, hem, threadRadius, outline }` for the flat stand-in, a stroke twice `threadRadius` wide; colours as three numbers 0..1, `outline` the patch's edge as points |
 
 - [ ] **Step 1:** Write the failing test: the packed uniforms of the five cotton pieces equal the web renderer's, number by number within `1e-5`; no GLSL is left in `cloth.js`; every resource name differs from the stones' (`layout`, `version`), since the app's bundle is flat.
 - [ ] **Step 2:** Run it. Expected: FAIL. Implement with the tools of Task 1, then run `generate`. Expected: PASS and `outputs are fresh`.
@@ -395,7 +405,7 @@ final class ClothPictureStore: @unchecked Sendable {
 
 **Files:** Create `apps/ios/Pebbles/Features/Cloth/{ClothView,ClothFlat}.swift`; test `apps/ios/PebblesTests/Cloth/ClothFlatTests.swift`. Modify the lab page to use them.
 
-**Produces:** `ClothView(piece: ClothPiece, names: [ClothName] = [])`: its size is the cloth's, its shadow falls outside, it is hidden from VoiceOver, and it reads night and density from the environment. `ClothFlat` draws the same shape with a flat cloth, the glyph as strokes of `threadWidth`, and the names as text.
+**Produces:** `ClothView(piece: ClothPiece, names: [ClothName] = [])`: its size is the cloth's, its shadow falls outside, it is hidden from VoiceOver, and it reads night and density from the environment. `ClothFlat` draws the same shape with a flat cloth, the glyph as strokes twice `threadRadius` wide, and the names as text.
 
 - [ ] **Step 1:** Write the failing tests: the flat band, tongue and patch are not blank and match the drawn picture's outline within 2 points; with an engine that never opens, the view keeps the flat cloth; when the night changes, the last picture stays until the next is ready.
 - [ ] **Step 2:** Run them. Expected: FAIL. Implement, the picture asked for in `.task(id:)`. Expected: PASS.
