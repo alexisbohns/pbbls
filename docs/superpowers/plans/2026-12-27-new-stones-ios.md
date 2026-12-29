@@ -353,8 +353,12 @@ The pickers keep one emotion. The server keeps the second through an edit (N7), 
 
 ### Task 12: Remove, record, check
 
-- [ ] **Step 1:** For each type under `Stone/Lit/` and `StoneCarvingArt`, `StoneShapeParser`, search for callers. Delete only what has none: at least `LitStoneCarve`'s carve view and the ceremony's carving timeline values nobody reads. Keep the painter for the valence picker and the grey outline, and `LitStoneLiftShadow` for the ceremony. Before deleting a test, say what it still protects and move that first.
-- [ ] **Step 2:** `apps/ios/CLAUDE.md`: one line on where a stone comes from and that its files are generated. Decision log: one entry (iOS draws the shared engine; the 2026-11-26 vector stone stays for the picker and the outline). Parent plan: results and lessons. #1700 (vector stone follow-ups): propose closing what no longer applies.
+- [x] **Step 1:** For each type under `Stone/Lit/` and `StoneCarvingArt`, `StoneShapeParser`, search for callers. Delete only what has none: at least `LitStoneCarve`'s carve view and the ceremony's carving timeline values nobody reads. Keep the painter for the valence picker and the grey outline, and `LitStoneLiftShadow` for the ceremony. Before deleting a test, say what it still protects and move that first.
+- [x] **Step 2:** `apps/ios/CLAUDE.md`: one line on where a stone comes from and that its files are generated. Decision log: one entry (iOS draws the shared engine; the 2026-11-26 vector stone stays for the picker and the outline). Parent plan: results and lessons. #1700 (vector stone follow-ups): propose closing what no longer applies.
 - [ ] **Step 3:** Move the touched acceptances on the Arkaik map, through its tools only; `development` when Part 1 starts.
 - [ ] **Step 4:** Signed-in pass on the iPhone 15: a full year scrolled, light and dark, airplane mode, memory after ten minutes, sign-out then another account, a pebble with two emotions, an edit, Reduce Motion, right-to-left. Photograph ten pebbles beside the web.
 - [ ] **Step 5:** Commit, open the draft PR, and ask for the merge of parts 4 to 6 together.
+
+**Step 1, as built, 2026-12-29:** gone: the live carve (`LitStoneCarve`, `paintCarve`), `StoneTones`, the vector glint table and its strengths, the silhouette's frame and centroid, `StonePalette.rgb`. The lift shadow's tests moved to `LitStoneLiftShadowTests`. What the deleted tests protected is either gone too, or held by `LitStonePainterTests` (blank stone, no glyph) and `StoneGlintTests` (strengths). `StoneCarvingArt` and `StoneShapeParser` stay: the picker's stones are carved from them. All 655 reference images are identical, byte for byte.
+
+**Step 3:** nothing to move: no screen, route or model of the map changes, and no acceptance describes the stones.
