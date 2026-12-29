@@ -24,8 +24,8 @@ vec3 edgeAt(vec2 p){
 `
 
 export const COTTON_WEAVE = `
-uniform sampler2D tNames;  // R: the letters' cover, over the strip uNames
-uniform vec4 uNames;       // left, top, width, height; no height: no names
+uniform sampler2D tNames;  // R: the letters' cover, one texel a pixel, over the slice uNames
+uniform vec4 uNames;       // left, top, width, height, among the pixels of the whole cloth; no height: no names
 uniform vec3 uDark,uLight,uYarn,uHem;
 uniform float uNight;
 vec3 cottonAt(float soft,float slub,float twill){
@@ -45,18 +45,21 @@ bool sew(Sewn s,inout vec3 a,inout float h){
  float k=s.d/s.w,lay=wave(s.along/(s.w*1.25)+s.across/s.w*.62),fine=wave(s.along/.55+s.across/s.w*1.4);
  h+=s.w*.62*pow(max(1.-k*k,0.),.42)*(.84+.16*lay)+.045*fine;
  a=mix(mix(uYarn,vec3(0),.22),mix(uYarn,WARM,.2),.3+.3*lay+.4*fine);return true;}
-float letterAt(vec2 p){return texture(tNames,(p-uNames.xy)/uNames.zw).r;}
+bool inLetter(ivec2 at){
+ ivec2 q=at-ivec2(uNames.xy),size=ivec2(uNames.zw);
+ if(q.x<0||q.y<0||q.x>=size.x||q.y>=size.y)return false;
+ return texelFetch(tNames,q,0).r>=.5;}
 // How far inside its letter a point stands. Past .95 the thread is at its full height, so nothing farther is searched.
-float depthAt(vec2 p){
- vec2 q=p-uNames.xy;if(q.x<0.||q.y<0.||q.x>uNames.z||q.y>uNames.w)return 0.;
- if(letterAt(p)<.5)return 0.;
+// It goes by whole pixels, six in a point at most, so that two slices never disagree.
+float depthAt(){
+ ivec2 at=ivec2(pixel());if(!inLetter(at))return 0.;
  float depth=1.;
  for(int j=-6;j<=6;j++)for(int i=-6;i<=6;i++){
-  vec2 o=vec2(float(i),float(j))/6.;float e=length(o);if(e<depth&&letterAt(p+o)<.5)depth=e;}
+  float e=length(vec2(float(i),float(j)))/uPerPoint;if(e<depth&&!inLetter(at+ivec2(i,j)))depth=e;}
  return depth;}
 // Small letters: threads side by side across the stem, a touch slanted.
 bool letter(vec2 p,inout vec3 a,inout float h){
- float depth=depthAt(p);if(depth<=0.)return false;
+ float depth=depthAt();if(depth<=0.)return false;
  float row=(p.y+p.x*.22)/.62,st=wave(row),v=hash(vec2(floor(row+.5),5.));
  h+=.3+.75*sqrt(min(1.,depth/.95))+.07*st;
  a=mix(mix(uYarn,vec3(0),.2),mix(uYarn,WARM,.2),.2+.6*st+.2*v);return true;}

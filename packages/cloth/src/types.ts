@@ -21,7 +21,7 @@ export interface Band {
   /** The cloth folds out of sight at both ends (the cover); otherwise it runs past the picture. */
   ends: boolean
   marks: readonly Mark[]
-  /** Where the mask of the letters lies, from the band's top. Null without names. */
+  /** The strip the names are written in, from the band's top: nothing of them shows outside it. Null without names. */
   names: { top: number; height: number } | null
 }
 

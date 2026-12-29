@@ -69,6 +69,13 @@ export const SIX: BandRecipe = {
   people: [sewn("Alexandre", "hugo"), MARA, sewn("Grand-Maman", "dora"), sewn("Elio", "elio"), BEA, sewn("Bruno", "bruno")],
   width: null, height: 146, centre: 76, side: 54, gap: 26, baseline: 126, ends: false,
 }
+/** No picture of it was approved: it is there for its length. */
+export const TWELVE: BandRecipe = {
+  ...SIX,
+  people: [
+    ...SIX.people, sewn("Jules", "jules"), sewn("Inès", "ines"), sewn("Maximilienne", "hugo"), sewn("Zoé", "dora"), sewn("Bartholomé", "elio"), sewn("Marguerite", "bruno"),
+  ],
+}
 export const COVER: BandRecipe = {
   kind: "people",
   people: [MARA, sewn("Elio", "elio"), sewn("Jules", "jules")],

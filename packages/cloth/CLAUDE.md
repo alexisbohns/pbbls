@@ -13,7 +13,7 @@ The engine of the raked sand, the cotton with its thread and names, the tongue a
 What a renderer must respect:
 
 - Cloth is drawn in columns at twice the density, then each pixel is the mean of four. A pixel's place comes from its number in the whole cloth (`uOrigin`), or a line shows where columns meet.
-- The app writes the names, since only it has the font: white on nothing, with a point left empty around them. In a browser, write them in black and whiten them after: white text comes out with another weight.
+- The app writes the names, since only it has the font: once a column, in the slice `Column.letters` gives, never in one mask for the whole band, which a phone's textures cannot hold. In a browser, write them in black: white text comes out with another weight.
 - The picture is premultiplied, and larger than its cloth by `Plan.pad` on each side. A patch is a picture of its own, laid over the band.
 - Nothing runs at rest. Importing the package from server code is safe.
 

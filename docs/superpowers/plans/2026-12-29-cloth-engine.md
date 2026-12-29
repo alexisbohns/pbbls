@@ -33,7 +33,7 @@ Issue: #1934. Approved by the maintainer on 2026-12-29, one agent per task. Bran
 - **D3. Cloth is drawn in columns** of at most 1,200,000 pixels, which reuse the same working textures. Each column overlaps its neighbours by 4 points, the reach of the shadows, so no seam shows.
 - **D4. No distance texture for thread.** The weave pass reads the drawing's segments itself. One texture less, and no half-float rounding in the twist of the thread.
 - **D5. The sand is a transparent layer** laid on the card's own paper. An opaque square would show its edge as soon as the picture is compressed.
-- **D6. The app writes the names**, since only it has the font: it hands the engine a mask of the letters. Everything after the mask is the engine's.
+- **D6. The app writes the names**, since only it has the font: it hands the engine a mask of the letters, one slice a column (`Column.letters`), so that no texture is wider than 4096 pixels however long the band. Everything after the mask is the engine's.
 - **D7. A patch is its own picture**, laid over the band by the app. One kept picture serves the band, the profile and the editor.
 - **D8. The stones' Metal translator and byte packer become functions of a table**, so cloth uses them too. The files they write for the stones stay identical to the byte.
 - **D9. The store's size limit is 40 MB**, least recently used first. Order comes from a counter in an index file: file dates would have to be declared to Apple.
@@ -119,7 +119,7 @@ export interface Band {
   /** The cloth folds out of sight at both ends (the cover); otherwise it runs past the picture. */
   ends: boolean
   marks: readonly Mark[]
-  /** Where the mask of the letters lies, from the band's top. Null without names. */
+  /** The strip the names are written in, from the band's top: nothing of them shows outside it. Null without names. */
   names: { top: number; height: number } | null
 }
 export interface Tongue { kind: "tongue"; end: "round" | "split" }
@@ -211,7 +211,12 @@ export interface Plan {
   /** The picture, in pixels, and the empty room around the cloth in points: 12, 10 for a patch, 0 for the sand. */
   width: number; height: number; pad: number
   /** Side by side, in the picture's pixels. `drawn` is with the 4 points it shares, at twice the density (the sand: at the density). */
-  columns: readonly { x: number; width: number; drawn: { x: number; width: number; height: number } }[]
+  /** `letters` is the slice of the names the column reads, in the pixels of `drawn`; null without names. */
+  columns: readonly {
+    x: number; width: number
+    drawn: { x: number; width: number; height: number }
+    letters: { x: number; y: number; width: number; height: number } | null
+  }[]
   uniforms: readonly Uniforms[] // one a column
   thread: { width: number; height: number; floats: Float32Array } | null // rgba32f: two rows a mark, ends then along
   outline: Float32Array | null
@@ -244,7 +249,7 @@ o0 = vec4(clamp(lit - paper * (1. - a), 0., a), a);
 **Files:** Create `packages/cloth/src/{renderer,index,version}.ts`, `scripts/{outputs,render-pictures,pictures-page}.ts`, `CLAUDE.md`; test `scripts/outputs.test.ts`.
 
 **Produces:**
-- `ClothRenderer.create(): ClothRenderer | null`, `draw(canvas, piece, look, names?: HTMLCanvasElement): void`, `dispose()`; `null` when WebGL2 or `EXT_color_buffer_float` is missing
+- `ClothRenderer.create(): ClothRenderer | null`, `draw(canvas, piece, look, names?: (context: CanvasRenderingContext2D) => void): void`, `dispose()`; `names` writes the letters in points from the band's corner and is called once a column; `null` when WebGL2 or `EXT_color_buffer_float` is missing
 - `CLOTH_VERSION`, a digest of `src/` (tests, `index` and itself apart) and of the stones' `sign.ts`
 - Commands `generate`, `check`, `pictures -- <folder>`
 
@@ -314,7 +319,10 @@ enum ClothError: Error { case unavailable, interrupted, script(String), gpu(Stri
 enum ClothLetters {
     static func sewn(_ name: String, size: Double, widest: Double = 120) -> String // emoji out, then an ellipsis
     static func width(_ text: String, size: Double) -> Double
-    static func mask(_ names: [ClothName], strip: CGSize, scale: Double) -> ClothMask? // 8-bit coverage, row 0 at the top
+    // One column's slice: 8-bit coverage, row 0 at the top, exactly `slice` pixels, one texel a drawn pixel.
+    // `strip` is the names' place in the picture, in points, `pad` included; `slice` is the plan's `Column.letters`,
+    // in pixels of the picture at `perPoint` (the column's `uPerPoint`, twice the density). Never one mask a band.
+    static func mask(_ names: [ClothName], strip: CGRect, slice: CGRect, perPoint: Double) -> ClothMask?
 }
 ```
 
@@ -326,7 +334,7 @@ enum ClothLetters {
   - `drawsBareCloth`: a band whose drawing is empty or broken gives a picture.
   - `columnsLeaveNoSeam`: in a twelve-person band, the mean difference between the two pixel columns on each side of a join is no more than 1.5 times that of their neighbours.
   - `followsTheStitching`: the four stitchings give four different pictures; two runs of one job give the same bytes.
-  - `writesDifficultNames`: for `"Grand-Maman"`, `"Nguyễn Thị Ánh"`, `"محمد"`, `"Åsa"` and forty `"W"`, the mask is not empty and its outer rows and columns are clear; `sewn("Léa 🌸")` is `"Léa"`; `sewn("🌸")` is `""` and a band with it still draws.
+  - `writesDifficultNames`: for `"Grand-Maman"`, `"Nguyễn Thị Ánh"`, `"محمد"`, `"Åsa"` and forty `"W"`, the mask of a slice as wide as the band is not empty and its outer rows and columns are clear, and two slices that overlap hold the same bytes where they do; `sewn("Léa 🌸")` is `"Léa"`; `sewn("🌸")` is `""` and a band with it still draws.
 - [ ] **Step 2:** Run `xcodebuild test` on the private simulator with `-only-testing:PebblesTests/ClothEngineTests -only-testing:PebblesTests/ClothLettersTests`. Expected: FAIL to compile.
 - [ ] **Step 3:** Implement. The font is `YsabeauFace.uiFont(size:weight:600, italic:false, features:[])`; Core Text falls back by itself for other scripts. The mask adds the 0.35-point round stroke of the boards.
 - [ ] **Step 4:** Run the tests. Expected: PASS. Commit `feat(ios): draw cloth with metal`.

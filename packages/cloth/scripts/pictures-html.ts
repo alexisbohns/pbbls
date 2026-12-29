@@ -9,6 +9,7 @@ export interface Gap {
   worst: number
 }
 export interface Contrast {
+  title: string
   night: boolean
   all: number
   /** The least readable name, and its own contrast. */
@@ -22,6 +23,8 @@ export interface Seam {
   night: boolean
   density: number
   columns: number
+  /** Columns of the other cut it is compared with. */
+  against: number
   largest: number
 }
 /** In milliseconds. */
@@ -42,6 +45,15 @@ export interface Measures {
 export const LEAST_CONTRAST = 4.5
 export const LARGEST_SEAM = 1
 
+/** What misses its limit, in words. Empty when all is held. */
+export const missed = ({ contrasts, seams }: Pick<Measures, "contrasts" | "seams">): string[] => [
+  ...contrasts.filter(({ all, least }) => !holdsContrast(all, least)).map(({ title, night, name, least }) => `contrast, ${title}, ${night ? "night" : "day"}: ${name} ${least.toFixed(2)}`),
+  ...seams.filter(({ largest }) => !holdsSeam(largest)).map(({ title, night, density, largest }) => `seam, ${title}, ${night ? "night" : "day"}, density ${density}: ${largest}`),
+]
+// Written so that a figure that is not a number is missed too.
+const holdsContrast = (all: number, least: number) => Math.min(all, least) >= LEAST_CONTRAST
+const holdsSeam = (largest: number) => largest <= LARGEST_SEAM
+
 const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;")
 const number = (value: number, digits = 1) => value.toFixed(digits).replace(".", ",")
 const moment = (night: boolean) => (night ? "nuit" : "jour")
@@ -54,13 +66,15 @@ const table = (head: readonly string[], rows: ReadonlyArray<readonly string[]>) 
 ${rows.map(([first, ...rest]) => `<tr><th scope="row">${first}</th>${rest.map((cell) => `<td>${cell}</td>`).join("")}</tr>`).join("\n")}
 </tbody></table></div>`
 
-function pair({ file, title, night, note, what }: Picture): string {
+function pair({ file, title, night, note, what }: Picture, gaps: readonly Gap[]): string {
+  const gap = gaps.find((one) => one.file === file)
   const side = (folder: string, label: string) =>
     `<figure><a href="${folder}/${file}.webp"><img src="${folder}/${file}.webp" alt="${escape(`${title}, ${label}`)}" loading="lazy"></a><figcaption>${label}</figcaption></figure>`
   return `<article class="${what.kind === "patch" ? "small" : "large"} ${night ? "night" : "day"}">
 <h3>${escape(title)}</h3>
 <div class="pair">${side("approuvee", "Planche approuvée")}${side("moteur", "Moteur")}</div>
 ${note ? `<p class="note">${escape(note)}</p>` : ""}
+${gap ? `<p class="note">Écart moyen : ${number(gap.mean)} ${gap.mean < 2 ? "niveau" : "niveaux"} sur 255.</p>` : ""}
 </article>`
 }
 
@@ -69,18 +83,18 @@ function measured({ graphics, times, contrasts, seams }: Measures): string {
   return `<section>
 <h2>Les mesures</h2>
 <h3>Les prénoms se lisent-ils ?</h3>
-<p>Contraste entre la couleur moyenne des lettres et celle du tissu à moins de 3 points d'elles, sur la bande de six personnes. Il faut au moins ${number(LEAST_CONTRAST)} pour 1.</p>
+<p>Contraste entre la couleur moyenne des lettres et celle du tissu à moins de 3 points d'elles, sur deux bandes entières. Un prénom absent aurait un contraste de 1. Il faut au moins ${number(LEAST_CONTRAST)} pour 1.</p>
 ${table(
-  ["Bande", "Contraste", "Prénom le moins lisible", "Lettres", "Tissu", "Limite"],
-  contrasts.map(({ night, all, name, least, letters, cloth }) => [
-    moment(night), `${number(all, 2)} pour 1`, `${escape(name)}, ${number(least, 2)} pour 1`, rgb(letters), rgb(cloth), verdict(Math.min(all, least) >= LEAST_CONTRAST),
+  ["Bande", "Moment", "Contraste", "Prénom le moins lisible", "Lettres", "Tissu", "Limite"],
+  contrasts.map(({ title, night, all, name, least, letters, cloth }) => [
+    escape(title), moment(night), `${number(all, 2)} pour 1`, `${escape(name)}, ${number(least, 2)} pour 1`, rgb(letters), rgb(cloth), verdict(holdsContrast(all, least)),
   ]),
 )}
 <h3>Voit-on une couture entre deux colonnes ?</h3>
-<p>Une grande pièce est dessinée en plusieurs colonnes. On la dessine aussi d'un seul tenant, puis on cherche le pixel qui diffère le plus, sur 255 niveaux. Il faut au plus ${LARGEST_SEAM} niveau.</p>
+<p>Une grande pièce est dessinée en plusieurs colonnes. On la dessine aussi en colonnes plus larges, d'un seul tenant quand elle y tient, puis on cherche le pixel qui diffère le plus, sur 255 niveaux. Il faut au plus ${LARGEST_SEAM} niveau.</p>
 ${table(
-  ["Pièce", "Moment", "Pixels par point", "Colonnes", "Plus grand écart", "Limite"],
-  seams.map(({ title, night, density, columns, largest }) => [escape(title), moment(night), String(density), String(columns), String(largest), verdict(largest <= LARGEST_SEAM)]),
+  ["Pièce", "Moment", "Pixels par point", "Colonnes", "Comparée à", "Plus grand écart", "Limite"],
+  seams.map(({ title, night, density, columns, against, largest }) => [escape(title), moment(night), String(density), String(columns), String(against), String(largest), verdict(holdsSeam(largest))]),
 )}
 <h3>Combien de temps faut-il ?</h3>
 <p>Pour information : ces temps sont ceux de ce Mac, dans un navigateur sans fenêtre (${escape(graphics)}), à 3 pixels par point. Ils ne disent rien du téléphone, qui sera mesuré à part.</p>
@@ -133,12 +147,13 @@ export const pageOf = (measures: Measures): string => `<!doctype html>
 ${french(`<h1>Le moteur du tissu, face aux planches approuvées</h1>
 <p>Chaque image approuvée est à gauche. À droite, la même, dessinée par le moteur que les applications partageront. Un clic ouvre l'image entière.</p>
 <p>Sous une paire, une note commence par « Voulu » quand la différence a été décidée, et par « Reste » quand elle ne l'a pas été et que c'est à vous d'en juger. Sans note, les deux images doivent se confondre, à un quart de pixel près.</p>
+<p>L'écart moyen dit de combien les couleurs diffèrent, par petits carrés de 8 pixels. Autour de 1 sur 255, l'œil ne voit rien : c'est ce quart de pixel et la compression des images. Les cailloux du sable ne comptent pas.</p>
 ${GROUPS.map(
   ({ title, intro, pictures }) => `<section>
 <h2>${escape(title)}</h2>
 <p>${escape(intro)}</p>
 <div class="pairs">
-${pictures.map(pair).join("\n")}
+${pictures.map((picture) => pair(picture, measures.gaps)).join("\n")}
 </div>
 </section>`,
 ).join("\n")}

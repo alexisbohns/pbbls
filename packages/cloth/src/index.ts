@@ -4,7 +4,7 @@
  * browser.
  */
 export { planOf, type Look, type Plan } from "./plan"
-export { ClothRenderer } from "./renderer"
+export { ClothRenderer, type WriteNames } from "./renderer"
 export { ringOf } from "./ring"
 export { rowOf } from "./row"
 export { TONGUES } from "./tongue"

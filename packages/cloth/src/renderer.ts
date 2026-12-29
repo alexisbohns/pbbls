@@ -5,17 +5,26 @@
 import { bindTexture, createTexture, linkProgram, setTarget, type Program } from "@pbbls/stones/gl"
 import { PROGRAMS, VERTEX } from "./glsl/programs"
 import { OUTLINE_STEPS } from "./limits"
-import { planOf, type Look, type Plan, type Uniforms } from "./plan"
+import { planOf, type Column, type Look, type Plan, type Uniforms } from "./plan"
 import type { Piece } from "./types"
 
 type ProgramName = keyof typeof PROGRAMS
 type Textures = Readonly<Record<string, WebGLTexture>>
+
+/**
+ * Writes the names of a band, in points from its top left corner. Called once a
+ * column, on a canvas that only keeps what falls in its slice, and which takes
+ * the letters whatever their colour: write in black, since a browser gives light
+ * text another weight.
+ */
+export type WriteNames = (context: CanvasRenderingContext2D) => void
 
 interface ClothPass extends Program {
   /** What each uniform is, textures apart. */
   types: ReadonlyMap<string, number>
 }
 
+const GONE = "call ClothRenderer.create() for another"
 /** Every texture a pass may read has its own unit, so none is ever read through another's. */
 const UNITS = ["tThread", "tOutline", "tNames", "tRelief", "tDye"]
 
@@ -31,6 +40,7 @@ export class ClothRenderer {
     return new ClothRenderer(canvas, gl)
   }
 
+  private disposed = false
   private readonly framebuffer: WebGLFramebuffer
   /** Stands for a texture the piece has not got: no names, no thread. */
   private readonly blank: WebGLTexture
@@ -50,15 +60,32 @@ export class ClothRenderer {
 
   /**
    * Draws a piece into `canvas`, which takes the picture's size: that of the
-   * cloth and of the room around it, see `Plan.pad`. `names` are the letters of
-   * a band, in white on nothing, over the strip `Band.names`; leave a point
-   * empty all round. Throws when the browser has taken the context away.
+   * cloth and of the room around it, see `Plan.pad`. A band with `names` needs
+   * someone to write them. Throws when the browser has taken the context away.
    */
-  draw(canvas: HTMLCanvasElement, piece: Piece, look: Look, names?: HTMLCanvasElement): void {
+  draw(canvas: HTMLCanvasElement, piece: Piece, look: Look, names?: WriteNames): void {
     this.drawPlan(canvas, planOf(piece, look), names)
   }
 
-  drawPlan(canvas: HTMLCanvasElement, plan: Plan, names?: HTMLCanvasElement): void {
+  drawPlan(canvas: HTMLCanvasElement, plan: Plan, names?: WriteNames): void {
+    this.mustLive()
+    if (!names && plan.columns.some(({ letters }) => letters)) throw new Error("cloth: a band has names and nothing to write them")
+    try {
+      this.drawColumns(canvas, plan, names)
+    } catch (error) {
+      // A context that dies on the way fails in odd ways: say what happened instead.
+      this.mustLive()
+      throw error
+    }
+    this.mustLive()
+  }
+
+  private mustLive(): void {
+    if (this.disposed) throw new Error(`cloth: this renderer was disposed of, ${GONE}`)
+    if (this.gl.isContextLost()) throw new Error(`cloth: the browser took the context away, ${GONE}`)
+  }
+
+  private drawColumns(canvas: HTMLCanvasElement, plan: Plan, names?: WriteNames): void {
     const { gl } = this
     const context = canvas.getContext("2d")
     if (!context) throw new Error("cloth: no 2D canvas")
@@ -71,11 +98,14 @@ export class ClothRenderer {
     const { thread, outline } = plan
     const floats = (width: number, height: number, data: Float32Array) => createTexture(gl, width, height, gl.RGBA32F, gl.FLOAT, data, gl.NEAREST)
     const own: Record<string, WebGLTexture> = {}
-    if (thread) own.tThread = floats(thread.width, thread.height, thread.floats)
-    if (outline) own.tOutline = floats(OUTLINE_STEPS + 1, 1, outline)
-    if (names) own.tNames = this.letters(names)
     try {
-      plan.columns.forEach(({ x, width, drawn }, i) => {
+      if (thread) own.tThread = floats(thread.width, thread.height, thread.floats)
+      if (outline) own.tOutline = floats(OUTLINE_STEPS + 1, 1, outline)
+      plan.columns.forEach(({ x, width, drawn, letters }, i) => {
+        if (names && letters) {
+          if (own.tNames) gl.deleteTexture(own.tNames)
+          own.tNames = this.lettersOf(names, letters, plan.pad, Number(plan.uniforms[i].uPerPoint))
+        }
         this.column(plan.material, drawn, plan.uniforms[i], own)
         const finer = drawn.height / plan.height
         context.drawImage(this.canvas, x * finer - drawn.x, 0, width * finer, drawn.height, x, 0, width, plan.height)
@@ -83,11 +113,11 @@ export class ClothRenderer {
     } finally {
       for (const texture of Object.values(own)) gl.deleteTexture(texture)
     }
-    if (gl.isContextLost()) throw new Error("cloth: the browser took the context away")
   }
 
   /** Frees the context. The renderer cannot be used afterwards. */
   dispose(): void {
+    this.disposed = true
     this.passes.clear()
     this.gl.getExtension("WEBGL_lose_context")?.loseContext()
   }
@@ -156,12 +186,25 @@ export class ClothRenderer {
     return pass
   }
 
-  /** White on nothing, premultiplied: the red channel is then how much each letter covers. */
-  private letters(names: HTMLCanvasElement): WebGLTexture {
+  /** One column's slice of the names, white and premultiplied: the red channel is then how much each letter covers. */
+  private lettersOf(write: WriteNames, { x, y, width, height }: NonNullable<Column["letters"]>, pad: number, perPoint: number): WebGLTexture {
     const { gl } = this
-    const texture = createTexture(gl, 1, 1, gl.RGBA8, gl.UNSIGNED_BYTE, null, gl.LINEAR)
+    const canvas = document.createElement("canvas")
+    canvas.width = width
+    canvas.height = height
+    const context = canvas.getContext("2d")
+    if (!context) throw new Error("cloth: no 2D canvas")
+    context.save()
+    context.setTransform(perPoint, 0, 0, perPoint, pad * perPoint - x, pad * perPoint - y)
+    write(context)
+    context.restore()
+    context.globalCompositeOperation = "source-in"
+    context.fillStyle = "#fff"
+    context.fillRect(0, 0, width, height)
+
+    const texture = createTexture(gl, 1, 1, gl.RGBA8, gl.UNSIGNED_BYTE, null, gl.NEAREST)
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, names)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
     return texture
   }

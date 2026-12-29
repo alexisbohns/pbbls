@@ -122,12 +122,46 @@ describe("the columns", () => {
 
   it("are one when there is no limit to their pixels", () => {
     const plan = planOf(band({ width: 643, marks: people(6) }), DAY, Infinity)
-    expect(plan.columns).toEqual([{ x: 0, width: 2001, drawn: { x: 0, width: 4002, height: 1020 } }])
+    expect(plan.columns).toEqual([{ x: 0, width: 2001, drawn: { x: 0, width: 4002, height: 1020 }, letters: { x: 0, y: 720, width: 4002, height: 144 } }])
     expect(plan.uniforms[0].uMarkN).toBe(6)
   })
 
   it("refuse more drawings in one place than a column can hold", () => {
     expect(() => planOf(band({ marks: people(9, 54, 0) }), DAY)).toThrow(/8/)
+  })
+})
+
+describe("the letters", () => {
+  /** How far around a pixel the shader looks for the edge of a letter, in points. */
+  const DEPTH = 1
+  const long: Record<string, Band> = {
+    "six people": band({ width: 619, marks: people(6) }),
+    "twelve people": twelve,
+    "3000 points": band({ width: 3000, marks: people(31) }),
+    "3000 points, 30 high": band({ width: 3000, height: 30, centre: 10, marks: [], names: { top: 4.3, height: 22 } }),
+  }
+  for (const [name, piece] of Object.entries(long)) {
+    for (const density of [2, 2.625, 3]) {
+      it(`are cut with the columns, in slices a phone can hold: ${name} at ${density}`, () => {
+        const plan = planOf(piece, { density, night: false })
+        const finer = density * 2
+        const { top, height } = piece.names!
+        plan.columns.forEach(({ drawn, letters }, i) => {
+          expect(letters!.width).toBeLessThanOrEqual(4096)
+          expect(letters!.x).toBeLessThanOrEqual(Math.max(0, drawn.x - DEPTH * finer))
+          expect(letters!.x + letters!.width).toBeGreaterThanOrEqual(Math.min(plan.width * 2, drawn.x + drawn.width + DEPTH * finer))
+          expect(letters!.y).toBeLessThanOrEqual((12 + top) * finer)
+          expect(letters!.y + letters!.height).toBeGreaterThanOrEqual((12 + top + height) * finer - 1e-6)
+          // Whole pixels of the cloth, so that two slices give the same letter to the bit.
+          expect(Object.values(letters!).every(Number.isInteger)).toBe(true)
+          expect(plan.uniforms[i].uNames).toEqual([letters!.x, letters!.y, letters!.width, letters!.height])
+        })
+      })
+    }
+  }
+
+  it("have no slice where no name is written", () => {
+    for (const piece of [band({ names: null }), patch(), sand(361)]) expect(planOf(piece, DAY).columns[0].letters).toBeNull()
   })
 })
 
@@ -182,7 +216,7 @@ describe("the cotton", () => {
 
   it("places the cloth, its middle and its names in the picture", () => {
     const uniforms = planOf(band({ ends: true }), DAY).uniforms[0]
-    expect(uniforms).toMatchObject({ uCloth: [12, 12, 405, 158], uCentre: [208.5, 88], uEnds: 1, uTongue: [0, 0], uNames: [12, 120, 393, 24] })
+    expect(uniforms).toMatchObject({ uCloth: [12, 12, 405, 158], uCentre: [208.5, 88], uEnds: 1, uTongue: [0, 0] })
     expect(planOf(band({ names: null }), DAY).uniforms[0]).toMatchObject({ uEnds: 0, uNames: [0, 0, 0, 0] })
   })
 
@@ -242,7 +276,7 @@ describe("the patch", () => {
 
 describe("the sand", () => {
   it("is one column at the density itself", () => {
-    expect(planOf(sand(361), DAY).columns).toEqual([{ x: 0, width: 1083, drawn: { x: 0, width: 1083, height: 1083 } }])
+    expect(planOf(sand(361), DAY).columns).toEqual([{ x: 0, width: 1083, drawn: { x: 0, width: 1083, height: 1083 }, letters: null }])
   })
 
   it("is the same sand on a smaller side", () => {

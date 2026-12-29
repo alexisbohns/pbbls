@@ -4,12 +4,12 @@
  */
 import { CLOTH } from "../src/colours"
 import { planOf, type Look } from "../src/plan"
-import { ClothRenderer } from "../src/renderer"
+import { ClothRenderer, type WriteNames } from "../src/renderer"
 import { ringOf } from "../src/ring"
 import { TONGUES } from "../src/tongue"
 import type { Band, Patch, Piece } from "../src/types"
 import type { Contrast, Gap, Measures, Seam, Time } from "./pictures-html"
-import { COVER, GROUPS, sand, SIX, tongue, type BandRecipe, type Picture, type TongueRecipe } from "./pictures-set"
+import { COVER, GROUPS, sand, SIX, tongue, TWELVE, type BandRecipe, type Picture, type TongueRecipe } from "./pictures-set"
 
 const DENSITY = 3
 const FONT = "600 16px Ysabeau"
@@ -50,7 +50,7 @@ const paperOf = (night: boolean) => `rgb(${(night ? CLOTH.night : CLOTH.day).pap
 interface Placed {
   piece: Band
   centres: number[]
-  mask: HTMLCanvasElement
+  write: WriteNames
 }
 
 function place(recipe: BandRecipe): Placed {
@@ -70,28 +70,26 @@ function place(recipe: BandRecipe): Placed {
   const top = baseline - ABOVE
   const marks = people.map(({ sewn }, i) => ({ x: centres[i], side, strokes: sewn }))
   const piece: Band = { kind: "band", width, height, centre, ends, marks, names: { top, height: STRIP } }
-  return { piece, centres, mask: lettersOf(people.map(({ name }) => name), centres, width) }
+  const write: WriteNames = (context) => {
+    context.font = FONT
+    context.letterSpacing = SPACING
+    context.textAlign = "center"
+    context.lineWidth = 0.35
+    context.lineJoin = "round"
+    people.forEach(({ name }, i) => {
+      context.fillText(name, centres[i], baseline)
+      context.strokeText(name, centres[i], baseline)
+    })
+  }
+  return { piece, centres, write }
 }
 
-/** The names in white on nothing, at the density the cloth is woven. */
-function lettersOf(names: readonly string[], centres: readonly number[], width: number): HTMLCanvasElement {
+/** The strip of a band's names on its own, to know where the letters are. */
+function maskOf({ piece, write }: Placed): HTMLCanvasElement {
   const finer = DENSITY * 2
-  const { canvas, context } = canvasOf(width * finer, STRIP * finer)
-  context.scale(finer, finer)
-  context.font = FONT
-  context.letterSpacing = SPACING
-  context.textAlign = "center"
-  context.lineWidth = 0.35
-  context.lineJoin = "round"
-  names.forEach((name, i) => {
-    context.fillText(name, centres[i], ABOVE)
-    context.strokeText(name, centres[i], ABOVE)
-  })
-  // Written in black, then turned white: a browser gives white letters another weight.
-  context.globalCompositeOperation = "source-in"
-  context.fillStyle = "#fff"
-  context.fillRect(0, 0, width, STRIP)
-  // The engine looks a point around each letter for its edge.
+  const { canvas, context } = canvasOf(piece.width * finer, STRIP * finer)
+  context.setTransform(finer, 0, 0, finer, 0, -(piece.names?.top ?? 0) * finer)
+  write(context)
   const { data } = context.getImageData(0, 0, canvas.width, canvas.height)
   for (let i = 0; i < data.length / 4; i++) {
     const x = i % canvas.width
@@ -104,13 +102,23 @@ function lettersOf(names: readonly string[], centres: readonly number[], width: 
 
 // The pictures.
 
+/** The widest texture every phone holds. A laptop takes more, and would hide a band no phone can draw. */
+const PHONE = 4096
+const upload = WebGL2RenderingContext.prototype.texImage2D
+WebGL2RenderingContext.prototype.texImage2D = function (this: WebGL2RenderingContext, ...values: unknown[]) {
+  const source = values.at(-1)
+  const [width, height] = source instanceof HTMLCanvasElement ? [source.width, source.height] : [Number(values[3]), Number(values[4])]
+  if (width > PHONE || height > PHONE) throw new Error(`a texture of ${width} by ${height}, wider than a phone holds`)
+  Reflect.apply(upload, this, values)
+}
+
 const renderer = (() => {
   const made = ClothRenderer.create()
   if (!made) throw new Error("this browser cannot draw cloth")
   return made
 })()
 
-function draw(piece: Piece, look: Look, names?: HTMLCanvasElement): HTMLCanvasElement {
+function draw(piece: Piece, look: Look, names?: WriteNames): HTMLCanvasElement {
   const canvas = document.createElement("canvas")
   renderer.draw(canvas, piece, look, names)
   return canvas
@@ -123,8 +131,8 @@ function lay(context: CanvasRenderingContext2D, patch: Patch, x: number, y: numb
 }
 
 function drawBand(recipe: BandRecipe, look: Look): HTMLCanvasElement {
-  const { piece, centres, mask } = place(recipe)
-  const cloth = draw(piece, look, mask)
+  const { piece, centres, write } = place(recipe)
+  const cloth = draw(piece, look, write)
   const context = cloth.getContext("2d")
   const { pad } = planOf(piece, look)
   if (!context) throw new Error("no 2D canvas")
@@ -197,10 +205,12 @@ const luminance = (colour: readonly number[]) => {
 }
 
 /** The letters' mean colour against that of the cloth within 3 points of them: the whole band, then its least readable name. */
-function contrastOf(night: boolean): Contrast {
+function contrastOf(title: string, recipe: BandRecipe, night: boolean): Contrast {
   const look = lookOf(night)
-  const { piece, centres, mask } = place(SIX)
-  const picture = drawBand(SIX, look)
+  const placed = place(recipe)
+  const { piece, centres } = placed
+  const mask = maskOf(placed)
+  const picture = drawBand(recipe, look)
   const pixels = pixelsOf(picture)
   const { pad } = planOf(piece, look)
   const { context } = canvasOf(piece.width * DENSITY, STRIP * DENSITY)
@@ -234,22 +244,36 @@ function contrastOf(night: boolean): Contrast {
   const each = names.map((name) => ratio([name]))
   const least = Math.min(...each)
   return {
-    night, all: ratio(names), least, name: SIX.people[each.indexOf(least)].name,
+    title, night, all: ratio(names), least, name: recipe.people[each.indexOf(least)].name,
     letters: mean(names.map(({ letters }) => letters)), cloth: mean(names.map(({ cloth }) => cloth)),
   }
 }
 
-/** The same piece in columns and in one go: the largest difference of any channel of any pixel. */
-function seamOf(title: string, piece: Piece, look: Look, names?: HTMLCanvasElement): Seam {
-  const whole = document.createElement("canvas")
-  const one = planOf(piece, look, Infinity)
-  if (one.columns.length !== 1) throw new Error(`${title} does not fit in one column`)
-  renderer.drawPlan(whole, one, names)
+/** The same piece in its columns and in the widest ones that fit: the largest difference of any channel of any pixel. */
+function seamOf(title: string, piece: Piece, look: Look, names?: WriteNames): Seam {
+  const other = document.createElement("canvas")
+  const wide = planOf(piece, look, Infinity)
+  renderer.drawPlan(other, wide, names)
   const a = pixelsOf(draw(piece, look, names))
-  const b = pixelsOf(whole)
+  const b = pixelsOf(other)
   let largest = 0
   for (let i = 0; i < a.length; i++) largest = Math.max(largest, Math.abs(a[i] - b[i]))
-  return { title, night: look.night, density: look.density, columns: planOf(piece, look).columns.length, largest }
+  return { title, night: look.night, density: look.density, columns: planOf(piece, look).columns.length, against: wide.columns.length, largest }
+}
+
+/** How many joins of a band's columns fall inside a letter. */
+function lettersCut(placed: Placed, look: Look): number {
+  const { width, height, data } = (() => {
+    const mask = maskOf(placed)
+    const { context } = canvasOf(mask.width, mask.height)
+    context.drawImage(mask, 0, 0)
+    return context.getImageData(0, 0, mask.width, mask.height)
+  })()
+  const { columns, pad } = planOf(placed.piece, look)
+  return columns.slice(1).filter(({ x }) => {
+    const at = (x - pad * look.density) * 2
+    return Array.from({ length: height }, (_, y) => (y * width + at) * 4 + 3).some((i) => data[i] >= 128 && data[i - 4] >= 128)
+  }).length
 }
 
 const RUNS = 9
@@ -270,8 +294,8 @@ function timeOf(title: string, work: () => HTMLCanvasElement): Time {
 function measureTimes(): Time[] {
   const look = lookOf(false)
   const band = (recipe: BandRecipe) => {
-    const { piece, mask } = place(recipe)
-    return () => draw(piece, look, mask)
+    const { piece, write } = place(recipe)
+    return () => draw(piece, look, write)
   }
   const { patch } = tongue("round")
   return [
@@ -288,10 +312,13 @@ function measureTimes(): Time[] {
 }
 
 function measureSeams(): Seam[] {
-  const { piece, mask } = place(SIX)
+  const six = place(SIX)
+  const twelve = place(TWELVE)
+  if (lettersCut(twelve, lookOf(false)) === 0) throw new Error("no join of the twelve-person band falls inside a letter: change its names")
   const tongues = (["round", "split"] as const).map((end) => ({ kind: "tongue", end }) as const)
   return [false, true].flatMap((night) => [
-    ...[2, 3].map((density) => seamOf("Bande de six personnes", piece, { density, night }, mask)),
+    ...[2, 3].map((density) => seamOf("Bande de six personnes", six.piece, { density, night }, six.write)),
+    ...[2, 3].map((density) => seamOf("Bande de douze personnes", twelve.piece, { density, night }, twelve.write)),
     ...tongues.map((one) => seamOf(one.end === "round" ? "Langue ronde" : "Langue fendue", one, lookOf(night))),
     seamOf("Écusson de 84 points de rayon", { ...tongue("round").patch, radius: 84 }, lookOf(night)),
   ])
@@ -319,7 +346,11 @@ async function start(): Promise<void> {
     if (blob?.type !== "image/webp") throw new Error(`no webp for ${picture.file}`)
     await fetch(`/picture?file=${encodeURIComponent(picture.file)}`, { method: "POST", body: blob })
   }
-  const measures: Measures = { graphics: graphics(), times, gaps, contrasts: [contrastOf(false), contrastOf(true)], seams: measureSeams() }
+  const contrasts = [false, true].flatMap((night) => [
+    contrastOf("Six personnes", SIX, night),
+    contrastOf("Douze personnes", TWELVE, night),
+  ])
+  const measures: Measures = { graphics: graphics(), times, gaps, contrasts, seams: measureSeams() }
   renderer.dispose()
   await fetch("/done", { method: "POST", body: JSON.stringify(measures) })
 }

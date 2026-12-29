@@ -14,6 +14,12 @@ export interface Column {
   x: number
   width: number
   drawn: { x: number; width: number; height: number }
+  /**
+   * The part of the names this column reads, which the renderer has written into `tNames`. In whole pixels of the
+   * picture at twice its density, as `drawn`: a place in the band, in points, falls at
+   * `(place + pad) * 2 * density - (x, y)`. Null without names.
+   */
+  letters: { x: number; y: number; width: number; height: number } | null
 }
 
 export interface Plan {
@@ -56,6 +62,8 @@ const COTTON_PAD = 12
 const PATCH_PAD = 10
 /** Cloth is drawn this much finer than the picture, then reduced. */
 const FINER = 2
+/** How far around a pixel the edge of a letter is looked for. */
+const LETTER_REACH = 1
 /** How far around its drawing the cotton is still pulled down by the thread. */
 const COTTON_REACH = 7
 /** The ring and its sand are described in a square this wide. */
@@ -106,7 +114,7 @@ function cut(count: number, width: number, height: number, density: number): Col
     const end = Math.floor(((i + 1) * width) / count)
     const from = Math.max(0, x - shared)
     const to = Math.min(width, end + shared)
-    return { x, width: end - x, drawn: { x: from * FINER, width: (to - from) * FINER, height: height * FINER } }
+    return { x, width: end - x, drawn: { x: from * FINER, width: (to - from) * FINER, height: height * FINER }, letters: null }
   })
 }
 
@@ -118,6 +126,8 @@ interface Cloth {
   height: number
   pad: number
   marks: readonly Sewn[]
+  /** Where the names lie, in the picture's points. */
+  names: { top: number; height: number } | null
   reach: number
   uniforms: Uniforms
   outline: Float32Array | null
@@ -131,7 +141,8 @@ function columnsOf({ marks, reach }: Cloth, width: number, height: number, densi
       const touches = x + halfWidth + reach > drawn.x / perPoint && x - halfWidth - reach < (drawn.x + drawn.width) / perPoint
       return touches ? [i] : []
     })
-  const widest = Math.min(WIDEST, columnPixels / (height * FINER))
+  // The names' texture is wider than its column.
+  const widest = Math.min(WIDEST - 2 * Math.ceil(LETTER_REACH * perPoint), columnPixels / (height * FINER))
   for (let count = 1; count <= width; count++) {
     const columns = cut(count, width, height, density)
     if (columns.some(({ drawn }) => drawn.width > widest)) continue
@@ -141,17 +152,32 @@ function columnsOf({ marks, reach }: Cloth, width: number, height: number, densi
   throw new Error(`cloth: no column can hold a picture ${width} by ${height}, or more than ${MAX_MARKS} drawings lie in one place`)
 }
 
+/** The slice of the names under a column and a little around it, cut to whole pixels and to the picture. */
+function lettersOf(names: Cloth["names"], { drawn }: Column, width: number, perPoint: number): Column["letters"] {
+  if (!names) return null
+  const around = Math.ceil(LETTER_REACH * perPoint)
+  const x = Math.max(0, drawn.x - around)
+  const y = Math.max(0, Math.floor(names.top * perPoint))
+  const right = Math.min(width * FINER, drawn.x + drawn.width + around)
+  const foot = Math.min(drawn.height, Math.ceil((names.top + names.height) * perPoint - 1e-6))
+  return foot > y ? { x, y, width: right - x, height: foot - y } : null
+}
+
 function planCloth(cloth: Cloth, { density, night }: Look, columnPixels: number): Plan {
   const { material, pad, marks, reach, outline } = cloth
   const width = pixels(cloth.width, density)
   const height = pixels(cloth.height, density)
   const perPoint = density * FINER
-  const columns = columnsOf(cloth, width, height, density, columnPixels)
-  const uniforms = columns.map(({ column: { drawn }, held }): Uniforms => {
+  const columns = columnsOf(cloth, width, height, density, columnPixels).map(({ column, held }) => ({
+    column: { ...column, letters: lettersOf(cloth.names, column, width, perPoint) },
+    held,
+  }))
+  const uniforms = columns.map(({ column: { drawn, letters }, held }): Uniforms => {
     const half = [drawn.width / perPoint / 2, drawn.height / perPoint / 2]
     const left = drawn.x / perPoint
     return {
       ...cloth.uniforms,
+      ...(material === "cotton" && { uNames: letters ? [letters.x, letters.y, letters.width, letters.height] : [0, 0, 0, 0] }),
       uNight: night ? 1 : 0,
       uExt: half,
       uCen: [left + half[0], half[1]],
@@ -182,6 +208,7 @@ function cotton(
     height: height + 2 * pad,
     pad,
     marks: own.marks,
+    names: own.names && { top: pad + own.names.top, height: own.names.height },
     reach: COTTON_REACH,
     outline: null,
     uniforms: {
@@ -189,7 +216,6 @@ function cotton(
       uCentre: [pad + width / 2, pad + centre],
       uTongue: own.tongue,
       uEnds: own.ends ? 1 : 0,
-      uNames: own.names ? [pad, pad + own.names.top, width, own.names.height] : [0, 0, 0, 0],
       uDark: unit(cloth.dark),
       uLight: unit(cloth.light),
       uYarn: unit(thread),
@@ -227,6 +253,7 @@ function patchCloth({ radius, shape, threads, ground, stitching, scallop, stroke
     height: 2 * centre,
     pad: PATCH_PAD,
     marks: sewn(strokes, room, centre, centre + radius * (SHAPE_DROP[shape] ?? 0), pen),
+    names: null,
     // Where the ground's pattern is whole again.
     reach: 1.3 * pen + 0.16 * radius,
     outline,
@@ -259,7 +286,7 @@ function planSand({ side, pebbles }: Sand, { density, night }: Look): Plan {
     width,
     height: width,
     pad: 0,
-    columns: [{ x: 0, width, drawn: { x: 0, width, height: width } }],
+    columns: [{ x: 0, width, drawn: { x: 0, width, height: width }, letters: null }],
     uniforms: [
       { uExt: half, uCen: half, uNight: night ? 1 : 0, uPaper: unit((night ? CLOTH.night : CLOTH.day).paper), uStoneN: stones.length },
     ],

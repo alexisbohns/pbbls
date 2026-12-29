@@ -15,7 +15,7 @@ import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import * as esbuild from "esbuild-wasm"
-import { LARGEST_SEAM, LEAST_CONTRAST, pageOf, type Measures } from "./pictures-html"
+import { missed, pageOf, type Measures } from "./pictures-html"
 import { GROUPS } from "./pictures-set"
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url))
@@ -36,16 +36,18 @@ const bundle = await esbuild.build({ entryPoints: [here("./pictures-page.ts")], 
 const script = bundle.outputFiles[0].text
 const profile = mkdtempSync(join(tmpdir(), "cloth-pictures-"))
 let browser: ChildProcess | null = null
+/** Far more than it takes: about 5 seconds on a laptop. */
+const PATIENCE = 180_000
 const drawn = new Set<string>()
 
 function report({ gaps, contrasts, seams, times, graphics }: Measures): void {
   console.log("Difference from the approved picture, in levels of 255, over cells of 8 pixels:")
   for (const { file, mean, worst } of gaps) console.log(`  ${file.padEnd(28)} mean ${mean.toFixed(2)}  worst ${worst.toFixed(1)}`)
-  for (const { night, all, name, least } of contrasts) {
-    console.log(`Contrast ${night ? "night" : "day"}: ${all.toFixed(2)}, ${name} ${least.toFixed(2)}${Math.min(all, least) < LEAST_CONTRAST ? "  MISSED" : ""}`)
+  for (const { title, night, all, name, least } of contrasts) {
+    console.log(`Contrast ${title}, ${night ? "night" : "day"}: ${all.toFixed(2)}, ${name} ${least.toFixed(2)}`)
   }
-  for (const { title, night, density, columns, largest } of seams) {
-    console.log(`Seam ${title}, ${night ? "night" : "day"}, density ${density}, ${columns} columns: ${largest}${largest > LARGEST_SEAM ? "  MISSED" : ""}`)
+  for (const { title, night, density, columns, against, largest } of seams) {
+    console.log(`Seam ${title}, ${night ? "night" : "day"}, density ${density}, ${columns} columns against ${against}: ${largest}`)
   }
   console.log(`Times on ${graphics}:`)
   for (const { title, first, next } of times) console.log(`  ${title.padEnd(44)} first ${first.toFixed(1)} ms, then ${next.toFixed(1)} ms`)
@@ -80,7 +82,8 @@ const server = createServer(async (request, response) => {
     const measures: Measures = JSON.parse(body.toString())
     writeFileSync(place("index.html"), pageOf(measures))
     report(measures)
-    return stop(null)
+    const problems = missed(measures)
+    return stop(problems.length ? `the page is written, but a limit is missed\n  ${problems.join("\n  ")}` : null)
   }
   const approved = FILES.find((file) => url.pathname === `/approved/${file}.webp`)
   if (url.pathname === "/") return send("text/html", '<!doctype html><meta charset="utf-8"><script type="module" src="/page.js"></script>')
@@ -98,4 +101,6 @@ server.listen(0, "127.0.0.1", () => {
   const flags = ["--headless=new", "--enable-gpu", "--ignore-gpu-blocklist", "--no-first-run", `--user-data-dir=${profile}`]
   browser = spawn(process.env.CHROME, [...flags, url], { stdio: "ignore" })
   browser.on("error", (error) => stop(String(error)))
+  browser.on("exit", () => stop("the browser closed before the end"))
+  setTimeout(() => stop("the browser gave no answer in time"), PATIENCE)
 })
