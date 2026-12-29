@@ -362,3 +362,10 @@ The pickers keep one emotion. The server keeps the second through an edit (N7), 
 **Step 1, as built, 2026-12-29:** gone: the live carve (`LitStoneCarve`, `paintCarve`), `StoneTones`, the vector glint table and its strengths, the silhouette's frame and centroid, `StonePalette.rgb`. The lift shadow's tests moved to `LitStoneLiftShadowTests`. What the deleted tests protected is either gone too, or held by `LitStonePainterTests` (blank stone, no glyph) and `StoneGlintTests` (strengths). `StoneCarvingArt` and `StoneShapeParser` stay: the picker's stones are carved from them. The 583 reference images drawn again are identical, byte for byte.
 
 **Step 3:** nothing to move: no screen, route or model of the map changes, and no acceptance describes the stones.
+
+**Step 4, in part, iPhone 15, signed in, Release build of part 6, 2026-12-29:**
+- The whole history (April to December) scrolled three times in ten minutes by a UI robot: no crash; memory settles at 310 to 340 MB while scrolling, 557 at the highest, 419 at rest.
+- The same 200 s walk with the new stones and on a build without them: median 306 and 293 MB, peak 441 and 386, at rest 313 and 323. One run each.
+- The night opal's light leaned for ten minutes: 33 images a second, thermal state nominal, 63 MB above the start at most. Again over three seconds each: 60 for eight materials, 39 for the night opal.
+- The Path in light and dark, and one opened pebble in both: right.
+- **Still to do by hand:** the feel and direction of the light, airplane mode, sign-out then another account, a pebble with two emotions, an edit, Reduce Motion, right-to-left, ten pebbles beside the web.
