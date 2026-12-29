@@ -9,6 +9,8 @@ struct StoneCeremonyFrame: Equatable {
     var stoneScale = 1.0
     /// 0…1: how far above the surface the stone is held (D11).
     var lift = 0.0
+    /// Seconds into the birth, 0 until the contact. Nil when there is none, and through Act 2.
+    var birth: Double?
     /// Only `sweep`, the spark and `waves` are read.
     var press = StoneMotion.Frame()
 
@@ -47,6 +49,7 @@ extension StoneCeremonyTimeline {
     func act1(at time: Double, heroReach: [Double]) -> StoneCeremonyFrame {
         let t = min(max(time, 0), pause)
         var f = StoneCeremonyFrame()
+        f.birth = birth.map { min(max(t - contact, 0), $0) }
 
         if mode == .full {
             f.stoneOpacity = progress(t, 0, 0.6 * contact)

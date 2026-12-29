@@ -32,6 +32,32 @@ struct StoneCeremonyTimelineTests {
         #expect(close(gem.still, 1.465)); #expect(gem.still >= gem.settled)
     }
 
+    // MARK: - A birth
+
+    @Test("the sign sets the length: the words keep their distances from the stone's end")
+    func theSignSetsTheLength() {
+        let t = StoneCeremonyTimeline(valence: .highlightMedium, mode: .full, birth: 8.2)
+        #expect(close(t.contact, 0.28)); #expect(close(t.rested, 8.48)); #expect(close(t.pause, 9.04))
+        let without = StoneCeremonyTimeline(valence: .highlightMedium, mode: .full)
+        for beat in [\StoneCeremonyTimeline.nameIn, \.karmaIn, \.continueIn, \.pause] {
+            #expect(close(t[keyPath: beat] - t.rested, without[keyPath: beat] - without.rested))
+        }
+        #expect(close(t.still, without.still))
+        #expect(t.withoutBirth == without)
+    }
+
+    @Test("a quiet stone is set down more slowly, and cut at the one pace")
+    func quietKeepsThePace() {
+        let t = StoneCeremonyTimeline(valence: .lowlightLarge, mode: .full, birth: 6)
+        #expect(close(t.contact, 0.525)); #expect(close(t.rested, 6.525)); #expect(close(t.nameIn, 6.65))
+    }
+
+    @Test("the calm modes play none", arguments: [StoneCeremonyMode.reducedMotion, .lowPower])
+    func calmModesPlayNone(mode: StoneCeremonyMode) {
+        #expect(StoneCeremonyTimeline(valence: .highlightMedium, mode: mode, birth: 8.2)
+            == StoneCeremonyTimeline(valence: .highlightMedium, mode: mode))
+    }
+
     @Test func reduceMotionStillLands() {
         let t = StoneCeremonyTimeline(valence: .highlightMedium, mode: .reducedMotion)
         var ceremony = StoneCeremony(timeline: t, markedDay: 2, heroReach: [],

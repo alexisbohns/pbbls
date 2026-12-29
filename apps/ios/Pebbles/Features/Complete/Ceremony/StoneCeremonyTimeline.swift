@@ -10,25 +10,37 @@ enum StoneCeremonyMode: Equatable {
     }
 }
 
-/// The stone reveal ceremony's beats (#1691), the prototype's `pT`, in seconds.
+/// The stone reveal ceremony's beats (#1691, #1939), in seconds.
 /// Act 1 runs from the first frame; Act 2 from Continue. A quiet valence (high
-/// distress) runs every beat 1.25× slower, with fewer waves and no spark.
+/// distress) runs every beat 1.25× slower, with fewer waves and no spark; its birth keeps its own pace.
 /// Pure arithmetic, so the choreography can be asserted without a view.
 struct StoneCeremonyTimeline: Equatable {
     let size: ValenceSizeGroup
     let polarity: ValencePolarity
     let quiet: Bool
     let mode: StoneCeremonyMode
+    /// How long the stone takes to be born, from the contact on. Nil when it is set down finished.
+    private(set) var birth: Double?
 
-    init(size: ValenceSizeGroup, polarity: ValencePolarity, quiet: Bool, mode: StoneCeremonyMode) {
+    init(size: ValenceSizeGroup, polarity: ValencePolarity, quiet: Bool, mode: StoneCeremonyMode,
+         birth: Double? = nil) {
         self.size = size
         self.polarity = polarity
         self.quiet = quiet
         self.mode = mode
+        self.birth = mode == .full ? birth : nil
     }
 
-    init(valence: Valence, mode: StoneCeremonyMode) {
-        self.init(size: valence.sizeGroup, polarity: valence.polarity, quiet: valence.quietSuccess, mode: mode)
+    init(valence: Valence, mode: StoneCeremonyMode, birth: Double? = nil) {
+        self.init(size: valence.sizeGroup, polarity: valence.polarity, quiet: valence.quietSuccess, mode: mode,
+                  birth: birth)
+    }
+
+    /// The same ceremony, with the finished stone.
+    var withoutBirth: StoneCeremonyTimeline {
+        var timeline = self
+        timeline.birth = nil
+        return timeline
     }
 
     var tempo: Double { quiet ? 1.25 : 1 }
@@ -44,8 +56,8 @@ struct StoneCeremonyTimeline: Equatable {
         }
     }
 
-    /// The beat the words come after: a breath once the stone is down.
-    var rested: Double { mode == .full ? contact + tempo * 0.52 : contact }
+    /// The beat the words come after: the end of the birth, or a breath once the stone is down.
+    var rested: Double { mode == .full ? contact + (birth ?? tempo * 0.52) : contact }
     var nameIn: Double { mode == .full ? rested + tempo * 0.10 : rested }
     var karmaIn: Double { mode == .full ? rested + tempo * 0.19 : rested }
 
