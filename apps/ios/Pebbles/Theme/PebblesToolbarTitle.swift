@@ -26,6 +26,10 @@ extension View {
 
     /// `String` overload — for titles sourced from user data (soul/collection
     /// names, dynamic log titles) that arrive as plain `String`.
+    ///
+    /// Disfavored because Swift reads a bare literal as a `String` first: without
+    /// it, `.pebblesToolbarTitle("Settings")` lands here and is never translated.
+    @_disfavoredOverload
     func pebblesToolbarTitle(_ title: String) -> some View {
         self
             .navigationTitle(title)
