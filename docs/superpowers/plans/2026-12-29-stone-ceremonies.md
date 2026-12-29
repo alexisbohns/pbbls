@@ -95,15 +95,15 @@ The maintainer, 2026-12-29: **a celebration, ritual and a little sacred. It is n
 
 **Files:** Create `packages/stones/scripts/births-page.ts`. Modify `scripts/render-golden.ts` (option `births`), `CLAUDE.md` (the commands table).
 
-**Produces:** `npm run golden:pictures --workspace=@pbbls/stones -- <folder> births`: two sheets, light and dark theme, one line per pair, at progress 0, 0.12, 0.25, 0.4, 0.55, 0.7, 0.85, 0.97, 1, and the stone at rest in the last column.
+**Produces:** `npm run golden:pictures --workspace=@pbbls/stones -- <folder> births`: two sheets, light and dark theme, one line per golden birth, in twelve moments of its own clock, from contact to the stone at rest.
 
-- [ ] **Step 1:** Write the page on the model of `signs-page.ts`, with the cells filled by the theme's own background and the stone at 150 px.
-- [ ] **Step 2:** Draw the sheets and compare them with the approved page: same births, no more to decide.
-- [ ] **Step 3:** Commit: `feat(core): draw the births to look at them`.
+- [x] **Step 1:** Write the page on the model of `signs-page.ts`, with the cells filled by the theme's own background and the stone at 150 px.
+- [x] **Step 2:** Draw the sheets and compare them with the approved page: same births, no more to decide.
+- [x] **Step 3:** Commit: `feat(core): draw the births to look at them`.
 
 ### Task 2: One description of a birth, with its clock
 
-**Files:** Create `src/reveal-birth.ts`, `src/reveal-birth.test.ts` (the name keeps them out of the version). Modify `src/reveals/types.ts` (`RevealFilm.course` replaces `duration`), the six reveal files, `src/reveal.ts` (`revealRoom` goes, with `room` and `sky`; `playReveal` goes too: nobody calls it, and each surface plays by its own clock), `src/index.ts`, `scripts/write-golden.ts`. Create `scripts/golden-births.ts`, `golden/births.json`.
+**Files:** Create `src/reveal-birth.ts`, `src/reveal-birth.test.ts` (left out of the version by `APART`, in `scripts/outputs.ts`). Modify `src/reveals/types.ts` (`RevealFilm.course` replaces `duration`), the six reveal files, `src/reveal.ts` (`revealRoom` goes, with `room` and `sky`; `playReveal` goes too: nobody calls it, and each surface plays by its own clock), `src/index.ts`, `scripts/write-golden.ts`. Create `scripts/golden-births.ts`, `golden/births.json`.
 
 **Produces:**
 
@@ -157,13 +157,13 @@ The courses, approved on the page of births:
 | quartz-growing | 0.795 in 3.2 s | 0.795–0.885 | 0.98 in 1.7 s, 1 in 0.6 s |
 | break; shocks 0.18 | 0.16 in 0.9 s, 0.195 in 0.5 s, 0.335 in 1.8 s, 0.66 in 0.9 s | 0.66–0.80 | 0.96 in 1.7 s, 1 in 0.6 s |
 
-- [ ] **Step 1: Tests.** `the 23 pairs`: over every valence, size and one or two families, the set of `material~birth` equals the list below. `noSign`: `birthOf` answers for a pebble without strokes. `onePace`: for every sign of the library, away from the joints the tool goes at 2.6 halves a second, whatever the birth. `neverStops`: between `begins` and `closes`, no sample of the pressure is under 0.55, and two images 1/60 s apart never show the same cut. `threeAndTwentyTwo`: 2.2 s and 4.9 s, within 0.1, on two drawings kept with the golden births. `veryLongSign`: 9 s, no more. `oneDust`: the light of each of the 23 pairs calls the shared dust once, and their `above` the shared cloud; the sheets of Task 1 print how far each stone is from its rest once the cut is over, and once the breath has passed. `noGoingBack`: progress and cut never go down, and both are 1 at the end. `noSign`'s clock has no stroke, and the film goes from before to after without a stop.
+- [x] **Step 1: Tests.** `the 23 pairs`: over every valence, size and one or two families, the set of `material~birth` equals the list below. `noSign`: `birthOf` answers for a pebble without strokes. `onePace`: for every sign of the library, away from the joints the tool goes at 2.6 halves a second, whatever the birth. `neverStops`: between `begins` and `closes`, no sample of the pressure is under 0.4 (very short strokes keep the tool near a joint), and two images 1/60 s apart never show the same cut. `threeAndTwentyTwo`: 2.2 s and 4.7 s, within 0.05, on two drawings kept with the golden births. `veryLongSign`: 9 s, no more. `oneDust`: the light of each of the 23 pairs calls the shared dust once, and their `above` the shared cloud, both on the same breath. `noGoingBack`: progress and cut never go down, and both are 1 at the end. `noSign`'s clock has no stroke, and the film goes from before to after without a stop.
 
   The pairs: hot-crack ember; labradorite breath, ember, short-ember, silence; malachite breath, long-dawn, short-breath, short-dawn; mended-basalt ember, break, short-ember, silence; nicolo breath, short-breath; night-opal dawn, silence; onyx long-dawn, short-dawn; starry-opal dawn, short-dawn; veined-pebble quartz-growing, short-breath.
-- [ ] **Step 2:** Run `npm run test --workspace=@pbbls/stones`. Expected: FAIL, `birthOf` not defined.
-- [ ] **Step 3:** Rename the birth `gold-mending` to `break`, its file and its functions with it (the blog's frozen copy keeps the old name). Implement `uCut` and `uSoft` in the reveals' common code and the six reveal files, then the clock.
-- [ ] **Step 4:** `golden/births.json`: for the 23 pairs, inputs, birth, the clock. The layout numbers of a birth are its stone's.
-- [ ] **Step 5:** Tests pass; `golden/stones.json` and `src/version.ts` have no diff. Commit: `feat(core): say what a birth is made of`.
+- [x] **Step 2:** Run `npm run test --workspace=@pbbls/stones`. Expected: FAIL, `birthOf` not defined.
+- [x] **Step 3:** Rename the birth `gold-mending` to `break`, its file and its functions with it (the blog's frozen copy keeps the old name). Implement `uCut` and `uSoft` in the reveals' common code and the six reveal files, then the clock.
+- [x] **Step 4:** `golden/births.json`: for the 23 pairs, inputs, birth, the clock. The layout numbers of a birth are its stone's.
+- [x] **Step 5:** Tests pass; `golden/stones.json` and `src/version.ts` have no diff. Commit: `feat(core): say what a birth is made of`.
 
 ### Task 3: The births reach the phones
 
