@@ -33,7 +33,7 @@ Issue: #1934. Approved by the maintainer on 2026-12-29, one agent per task. Bran
 - **D3. Cloth is drawn in columns** of at most 1,200,000 pixels, which reuse the same working textures. Each column overlaps its neighbours by 4 points, the reach of the shadows, so no seam shows.
 - **D4. No distance texture for thread.** The weave pass reads the drawing's segments itself. One texture less, and no half-float rounding in the twist of the thread.
 - **D5. The sand is a transparent layer**, since an opaque square would show its edge as soon as the picture is compressed. The layer is worked out for one paper, `CLOTH.paper`, the approved board's. The month card's paper (`stock`: white by day, 27 27 30 at night) is not that one, so a cream card or a sand made for white is an open question to settle before the cover is built.
-- **D6. The app writes the names**, since only it has the font: it hands the engine a mask of the letters, one slice a column (`Column.letters`), so that no texture is wider than 4096 pixels however long the band. Everything after the mask is the engine's.
+- **D6. The app writes the names**, since only it has the font: it hands the engine a mask of the letters, one slice a column (`Column.letters`), so that no texture is wider than 4096 pixels however long the band. The rules of the letters (`src/lettering.ts`) and everything after the mask are the engine's.
 - **D7. A patch is its own picture**, laid over the band by the app. One kept picture serves the band, the profile and the editor.
 - **D8. The stones' Metal translator and byte packer become functions of a table**, so cloth uses them too. The files they write for the stones stay identical to the byte.
 - **D9. The store's size limit is 40 MB**, least recently used first. Order comes from a counter in an index file: file dates would have to be declared to Apple.
@@ -58,7 +58,7 @@ Issue: #1934. Approved by the maintainer on 2026-12-29, one agent per task. Bran
 2. **A drawing that is empty or broken**: bare cloth, no error. Task 2, `leaves an empty or broken drawing out`, and Task 7, `drawsBareCloth`.
 3. **The app goes to the background while cloth is drawn**: drawn again on return, never marked as failed. Task 9, `backgroundIsNotAFailure`.
 4. **Sign-out while a band is being drawn**: it holds people's names, so nothing of it is kept for the next account. Task 9, `signOutDropsWhatIsUnderWay`.
-5. **A long band**: no visible line where two columns meet. Task 5 and Task 7, `columnsLeaveNoSeam`.
+5. **A long band**: no visible line where two columns meet. Task 5 and Task 7, `columnsAgree`.
 
 ---
 
@@ -343,6 +343,7 @@ enum ClothLetters {
   - `drawsEveryPiece`: a band, both tongues, a patch at each stitching and a sand have the size of their plan; a pixel in the cloth is opaque, the corner is clear, no colour is above its alpha.
   - `drawsBareCloth`: a band whose drawing is empty or broken gives a picture.
   - `columnsLeaveNoSeam`: in a twelve-person band, the mean difference between the two pixel columns on each side of a join is no more than 1.5 times that of their neighbours.
+  - `columnsAgree`: the same band made 200 points longer is cut elsewhere and gives the same pixels within 1 level. This is the test that holds the joins: the one above still passes with columns two pixels off.
   - `followsTheStitching`: the four stitchings give four different pictures; two runs of one job give the same bytes.
   - `writesDifficultNames`: for `"Grand-Maman"`, `"Nguyễn Thị Ánh"`, `"محمد"`, `"Åsa"` and forty `"W"`, the mask of a slice as wide as the band is not empty and its outer rows and columns are clear, and two slices that overlap hold the same bytes where they do; `sewn("Léa 🌸")` is `"Léa"`; `sewn("🌸")` is `""` and a band with it still draws.
 - [ ] **Step 2:** Run `xcodebuild test` on the private simulator with `-only-testing:PebblesTests/ClothEngineTests -only-testing:PebblesTests/ClothLettersTests`. Expected: FAIL to compile.
