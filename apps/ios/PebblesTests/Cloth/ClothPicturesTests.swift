@@ -5,36 +5,10 @@ import os
 import Testing
 @testable import Pebbles
 
-@MainActor
-private struct Bench {
-    let painter = FakeClothPainter()
-    let sleeper = ManualSleep()
-    let store = ClothPictureStore(root: ClothSamples.folder(), version: "test.1")
-    let pictures: ClothPictures
-
-    init() {
-        let (painter, sleeper) = (painter, sleeper)
-        pictures = ClothPictures(
-            open: { try await painter.open() }, store: store, sleep: { try await sleeper.sleep($0) })
-    }
-
-    func ask(_ number: Int) -> Task<CGImage?, Never> {
-        Task { await pictures.picture(ClothSamples.job(number)) }
-    }
-
-    /// How many pictures are on the device, once nothing is being drawn or written.
-    func kept() async throws -> Int {
-        try await until { pictures.isIdle }
-        let folder = store.root.appendingPathComponent("test.1").path
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
-        return names.filter { $0 != "index.json" }.count
-    }
-}
-
 @Suite("Cloth pictures", .timeLimit(.minutes(1)))
 @MainActor
 struct ClothPicturesTests {
-    private let bench = Bench()
+    private let bench = ClothPicturesBench()
     private var painter: FakeClothPainter { bench.painter }
     private var pictures: ClothPictures { bench.pictures }
     private let job = ClothSamples.job(1)
@@ -67,8 +41,9 @@ struct ClothPicturesTests {
         let versions = OSAllocatedUnfairLock(initialState: 0)
         @Sendable func version() -> String { versions.withLock { $0 += 1; return "test.1" } }
         let store = ClothPictureStore(root: ClothSamples.folder(), version: version())
-        let painter = painter
-        let pictures = ClothPictures(open: { try await painter.open() }, store: store)
+        let (painter, sleeper) = (painter, bench.sleeper)
+        let pictures = ClothPictures(
+            open: { try await painter.open() }, store: store, sleep: { try await sleeper.sleep($0) })
         pictures.setPaused(true)
         pictures.setPaused(false)
         #expect(pictures.look(job) == nil)
@@ -233,57 +208,47 @@ struct ClothPicturesTests {
         #expect(painter.opens == 1 && bench.sleeper.pending.isEmpty)
     }
 
-    /// Asked for after the sign-out, the second picture is drawn and written after whatever the first left.
-    @Test("sign-out drops a drawing under way: nothing of it in memory or on the device")
-    func signOutDropsWhatIsUnderWay() async throws {
-        #expect(await pictures.picture(ClothSamples.job(9)) != nil)
-        painter.hold()
+    @Test("an opening that fails off the screen neither waits nor counts")
+    func openingFailsOffScreen() async throws {
+        painter.failOpening(Array(repeating: ClothError.gpu("refused"), count: 4))
         let ask = bench.ask(1)
-        try await until { painter.painted.count == 2 }
-
-        pictures.forget()
-
-        #expect(await ask.value == nil)
-        #expect(pictures.look(ClothSamples.job(9)) == nil)
-        #expect(!FileManager.default.fileExists(atPath: bench.store.root.path))
-        #expect(painter.closes == 1)
-        painter.release()
-        #expect(await bench.ask(2).value != nil)
-        #expect(pictures.look(job) == nil)
-        #expect(try await bench.kept() == 1)
-        #expect(await bench.store.read(job) == nil)
-    }
-
-    @Test("sign-out drops a write under way")
-    func signOutDropsAWrite() async throws {
-        let release = bench.store.holdWrites()
-        #expect(await pictures.picture(job) != nil)
-        pictures.forget()
-        release.signal()
-        #expect(try await bench.kept() == 0)
-        #expect(!FileManager.default.fileExists(atPath: bench.store.root.path))
-    }
-
-    @Test("sign-out drops a picture being read, and an engine being opened")
-    func signOutDropsAReadAndAnOpening() async throws {
-        await bench.store.write(try StoneSamples.picture(), for: job, epoch: bench.store.epoch)
-        let release = bench.store.holdReads()
-        let read = bench.ask(1)
-        try await until { pictures.waiting == 1 }
-        // Read from the file before it goes, or not at all: neither may show.
-        pictures.forget()
-        release.signal()
-        #expect(await read.value == nil)
-
+        for round in 1...3 {
+            painter.hold()
+            pictures.setPaused(false)
+            try await until { painter.opens == round }
+            pictures.setPaused(true)
+            painter.release()
+            try await until { pictures.isIdle }
+            #expect(bench.sleeper.pending.isEmpty)
+        }
+        // The pause is over before the opening fails: it waits, or it would spin, and still the shortest time.
         painter.hold()
-        let opened = bench.ask(2)
-        try await until { painter.opens == 1 }
-        pictures.forget()
-        #expect(await opened.value == nil)
+        pictures.setPaused(false)
+        try await until { painter.opens == 4 }
+        pictures.setPaused(true)
+        pictures.setPaused(false)
+        painter.failOpening([ClothError.gpu("refused"), ClothError.gpu("refused")])
         painter.release()
-        try await until { painter.closes == 1 }
-        #expect(painter.painted.isEmpty)
-        #expect(pictures.look(job) == nil)
+        for opens in [4, 5] {
+            try await until { bench.sleeper.pending == [.seconds(3)] }
+            #expect(painter.opens == opens)
+            bench.sleeper.fire(.seconds(3))
+            try await until { painter.opens == opens + 1 }
+        }
+        #expect(await ask.value != nil)
+    }
+
+    @Test("a pause ends the wait before another try: the return is the other try")
+    func pausedWhileWaitingToTryAgain() async throws {
+        painter.failPaints([ClothError.interrupted])
+        let ask = bench.ask(1)
+        try await until { bench.sleeper.pending == [.seconds(3)] }
+        pictures.setPaused(true)
+        try await until { bench.sleeper.pending.isEmpty }
+        #expect(pictures.waiting == 1 && painter.painted.count == 1)
+        pictures.setPaused(false)
+        #expect(await ask.value != nil)
+        #expect(painter.painted.count == 2)
     }
 
     @Test("the engine closes after twenty seconds with nothing to draw, and opens again")

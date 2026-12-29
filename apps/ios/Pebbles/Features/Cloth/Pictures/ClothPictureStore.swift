@@ -44,11 +44,13 @@ enum ClothPictureKey {
 ///   is what counts: the index is set right by it when it is first read.
 /// - Another version's folder is never read, and goes at the first write.
 /// - The pictures bear people's names. `SignedOutPurge` clears on sign-out: a writer takes
-///   the `epoch` when it asks, and `clear()` moves it on.
+///   the `epoch` when it asks, and `clear()` moves it on. After a clear that failed, nothing
+///   is read or written until it is done.
 /// - A picture that cannot be read or written only means drawing again.
 ///
-/// `@unchecked Sendable`: files are written and removed under `files`, the epoch
-/// is under its own lock so that reading it never waits for a disk.
+/// `@unchecked Sendable`: files are written and removed under `files`, the epoch and
+/// what a clear still owes are under a lock of their own, so that reading them never
+/// waits for a disk.
 final class ClothPictureStore: @unchecked Sendable {
     static let standard = ClothPictureStore(
         root: (FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
@@ -72,11 +74,16 @@ final class ClothPictureStore: @unchecked Sendable {
     fileprivate let writing = DispatchQueue(
         label: "app.pbbls.cloth.write", qos: .utility, autoreleaseFrequency: .workItem)
     private let files = NSLock()
-    private let clears = OSAllocatedUnfairLock(initialState: 0)
+    /// `owed`: the last clear left files behind. Taken after `files`, never before.
+    private let clears = OSAllocatedUnfairLock(initialState: (count: 0, owed: false))
     /// By file name. Nil until it is needed. Under `files`.
     private var index: [String: Entry]?
     /// Under `files`.
     private var prunedOldVersions = false
+    #if DEBUG
+    /// A test's hold on the reads, set before the first: each says it has its picture, then waits.
+    fileprivate var readGate: (reached: DispatchSemaphore, release: DispatchSemaphore)?
+    #endif
 
     /// `version` may be read from a file: it is asked for only once a picture is.
     init(root: URL, version: @autoclosure @escaping @Sendable () -> String, limit: Int = 40 * 1024 * 1024) {
@@ -86,12 +93,19 @@ final class ClothPictureStore: @unchecked Sendable {
     }
 
     /// The purge count: take it when a write is asked for.
-    var epoch: Int { clears.withLock { $0 } }
+    var epoch: Int { clears.withLock { $0.count } }
 
     /// The kept picture, decoded in full.
     func read(_ job: ClothJob) async -> CGImage? {
         await withCheckedContinuation { continuation in
-            reading.async { continuation.resume(returning: self.picture(of: job)) }
+            reading.async {
+                let picture = self.picture(of: job)
+                #if DEBUG
+                self.readGate?.reached.signal()
+                self.readGate?.release.wait()
+                #endif
+                continuation.resume(returning: picture)
+            }
         }
     }
 
@@ -108,14 +122,22 @@ final class ClothPictureStore: @unchecked Sendable {
     /// Everything kept: the sign-out purge.
     func clear() {
         files.withLock {
-            clears.withLock { $0 += 1 }
+            clears.withLock { $0 = ($0.count + 1, true) }
             index = nil
-            guard FileManager.default.fileExists(atPath: root.path) else { return }
-            do {
-                try FileManager.default.removeItem(at: root)
-            } catch {
-                Self.logger.error("clearing the kept cloth failed: \(error.localizedDescription, privacy: .private)")
-            }
+            _ = isCleared()
+        }
+    }
+
+    /// Under `files`. Does what the last clear still owes. False while it cannot be done.
+    private func isCleared() -> Bool {
+        guard clears.withLock({ $0.owed }) else { return true }
+        do {
+            if FileManager.default.fileExists(atPath: root.path) { try FileManager.default.removeItem(at: root) }
+            clears.withLock { $0.owed = false }
+            return true
+        } catch {
+            Self.logger.error("clearing the kept cloth failed: \(error.localizedDescription, privacy: .private)")
+            return false
         }
     }
 
@@ -126,6 +148,10 @@ final class ClothPictureStore: @unchecked Sendable {
     }
 
     private func picture(of job: ClothJob) -> CGImage? {
+        // The lock only when a clear is owed: a read waits for no write.
+        if clears.withLock({ $0.owed }) {
+            guard files.withLock({ isCleared() }) else { return nil }
+        }
         guard let url = file(for: job), FileManager.default.fileExists(atPath: url.path) else { return nil }
         let name = url.lastPathComponent
         do {
@@ -158,7 +184,7 @@ final class ClothPictureStore: @unchecked Sendable {
             return
         }
         files.withLock {
-            guard epoch == self.epoch else { return }
+            guard epoch == self.epoch, isCleared() else { return }
             pruneOldVersionsOnce()
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -167,7 +193,7 @@ final class ClothPictureStore: @unchecked Sendable {
                 Self.logger.error("keeping a cloth failed: \(error.localizedDescription, privacy: .private)")
                 return
             }
-            var index = indexed()
+            guard var index = indexed() else { return }
             index[url.lastPathComponent] = Entry(bytes: data.count, turn: Self.nextTurn(index))
             save(dropped(index))
         }
@@ -192,8 +218,17 @@ extension ClothPictureStore {
     }
 
     /// Every file of the folder, with the turn the index last gave it: none is the oldest.
-    private func indexed() -> [String: Entry] {
+    /// Nil when the folder cannot be listed: what is not known must not be saved.
+    private func indexed() -> [String: Entry]? {
         if let index { return index }
+        guard FileManager.default.fileExists(atPath: folder.path) else { return [:] }
+        let found: [URL]
+        do {
+            found = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey])
+        } catch {
+            Self.logger.error("the kept cloth cannot be listed: \(error.localizedDescription, privacy: .private)")
+            return nil
+        }
         var turns: [String: Entry] = [:]
         let listed = folder.appendingPathComponent(Self.indexName)
         if FileManager.default.fileExists(atPath: listed.path) {
@@ -203,11 +238,14 @@ extension ClothPictureStore {
                 Self.logger.error("the cloth's index is made again: \(error.localizedDescription, privacy: .private)")
             }
         }
-        let found = (try? FileManager.default.contentsOfDirectory(
-            at: folder, includingPropertiesForKeys: [.fileSizeKey])) ?? []
         var index: [String: Entry] = [:]
         for file in found where file.lastPathComponent != Self.indexName {
-            let bytes = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+            var bytes = 0
+            do {
+                bytes = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+            } catch {
+                Self.logger.error("a kept cloth has no size: \(error.localizedDescription, privacy: .private)")
+            }
             index[file.lastPathComponent] = Entry(bytes: bytes, turn: turns[file.lastPathComponent]?.turn ?? 0)
         }
         self.index = index
@@ -229,7 +267,14 @@ extension ClothPictureStore {
         var left = index
         var total = index.values.reduce(0) { $0 + $1.bytes }
         for (name, entry) in index.sorted(by: { $0.value.turn < $1.value.turn }) where total > limit {
-            try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+            let file = folder.appendingPathComponent(name)
+            do {
+                try FileManager.default.removeItem(at: file)
+            } catch {
+                Self.logger.error("a kept cloth will not go: \(error.localizedDescription, privacy: .private)")
+                // Still there, still counted: the next one makes room.
+                if FileManager.default.fileExists(atPath: file.path) { continue }
+            }
             left[name] = nil
             total -= entry.bytes
         }
@@ -239,9 +284,8 @@ extension ClothPictureStore {
     /// Takes the lock itself. A file gone since it was read, by a purge or for want of room, is left out.
     private func use(_ name: String) {
         files.withLock {
-            var index = indexed()
+            guard isCleared(), var index = indexed(), index[name] != nil else { return }
             let turn = Self.nextTurn(index)
-            guard index[name] != nil else { return }
             index[name]?.turn = turn
             save(index)
         }
@@ -291,11 +335,11 @@ extension ClothPictureStore {
 #if DEBUG
 /// What the tests look through.
 extension ClothPictureStore {
-    /// Stops the reads until the semaphore is signalled.
-    func holdReads() -> DispatchSemaphore {
-        let semaphore = DispatchSemaphore(value: 0)
-        reading.async(flags: .barrier) { semaphore.wait() }
-        return semaphore
+    /// Holds each read between its picture and whoever asked, until `release` is signalled.
+    func holdReads() -> (reached: DispatchSemaphore, release: DispatchSemaphore) {
+        let gate = (reached: DispatchSemaphore(value: 0), release: DispatchSemaphore(value: 0))
+        readGate = gate
+        return gate
     }
 
     /// Stops the writes until the semaphore is signalled.

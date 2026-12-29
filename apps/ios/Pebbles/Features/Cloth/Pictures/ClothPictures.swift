@@ -45,6 +45,9 @@ final class ClothPictures {
 
     /// Whoever looks observes this, and is told of every picture: a screen has only a few.
     private var changes = 0
+    /// False from a sign-out to the next session: a screen still closing may ask for the former
+    /// account's names. A view puts it in the id of the task that asks, to ask again once it is true.
+    private(set) var isOpen = true
 
     @ObservationIgnored private let open: Open
     @ObservationIgnored private let store: ClothPictureStore
@@ -69,8 +72,8 @@ final class ClothPictures {
     /// Pauses so far, to know whether work was crossed by one.
     @ObservationIgnored private var pauses = 0
     @ObservationIgnored private var lastId = 0
-    /// Writes under way.
-    @ObservationIgnored private var writes = 0
+    /// Reads and writes under way.
+    @ObservationIgnored private var transfers = 0
 
     init(
         open: @escaping Open, store: ClothPictureStore,
@@ -90,7 +93,7 @@ final class ClothPictures {
 
     /// From memory, from the device, or drawn. It waits as long as it takes, the app in the
     /// background included. Nil when the picture cannot be drawn, when the task is cancelled,
-    /// and when somebody signs out meanwhile.
+    /// when somebody signs out meanwhile, and until the next session.
     func picture(_ job: ClothJob) async -> CGImage? {
         // A job unlike itself holds a number that is none: nothing would find it again.
         guard job == job, !failures.contains(job) else { return nil }
@@ -99,7 +102,7 @@ final class ClothPictures {
         let id = lastId
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                if Task.isCancelled { return continuation.resume(returning: nil) }
+                if Task.isCancelled || !isOpen { return continuation.resume(returning: nil) }
                 let isNew = wanted[job] == nil
                 wanted[job, default: Wanted(order: id)].waiters[id] = continuation
                 if isNew { read(job) }
@@ -124,8 +127,10 @@ final class ClothPictures {
         }
     }
 
-    /// Sign-out: drops what is kept and what is under way. Whoever waits gets nothing.
+    /// Sign-out: drops what is kept and what is under way. Whoever waits gets nothing, and so
+    /// does whoever asks before `sessionStarted`.
     func forget() {
+        isOpen = false
         era += 1
         stopWaiting()
         // Its script holds the last job.
@@ -134,6 +139,13 @@ final class ClothPictures {
         cache.removeAllObjects()
         store.clear()
         for job in Array(wanted.keys) { settle(job, with: nil) }
+        changes += 1
+    }
+
+    /// Somebody signed in. A new screen that asked too soon is told to ask again.
+    func sessionStarted() {
+        guard !isOpen else { return }
+        isOpen = true
         changes += 1
     }
 
@@ -161,8 +173,10 @@ final class ClothPictures {
 
     private func read(_ job: ClothJob) {
         let era = era
+        transfers += 1
         Task {
             let picture = await store.read(job)
+            transfers -= 1
             guard era == self.era else { return }
             if let picture {
                 deliver(picture, for: job)
@@ -176,11 +190,11 @@ final class ClothPictures {
     }
 
     private func write(_ picture: CGImage, for job: ClothJob) {
-        writes += 1
+        transfers += 1
         let epoch = store.epoch
         Task {
             await store.write(picture, for: job, epoch: epoch)
-            writes -= 1
+            transfers -= 1
         }
     }
 
@@ -268,9 +282,12 @@ final class ClothPictures {
             if !offScreen { giveUp() }
             return
         }
+        // The return to the app is the next try.
+        guard !paused else { return }
         Self.logger.error("the engine did not open: \(String(describing: error), privacy: .private)")
+        // The pause may be over already: it waits all the same, or it would spin.
         tryAgain(after: Self.wait(after: failedOpenings))
-        failedOpenings += 1
+        if !offScreen { failedOpenings += 1 }
     }
 
     /// 3 seconds, then twice as long each time, 5 minutes at most.
@@ -325,7 +342,7 @@ final class ClothPictures {
 extension ClothPictures {
     /// Asks that wait for a picture.
     var waiting: Int { wanted.values.reduce(0) { $0 + $1.waiters.count } }
-    /// Nothing is being drawn or written.
-    var isIdle: Bool { !busy && writes == 0 }
+    /// Nothing is being read, drawn or written.
+    var isIdle: Bool { !busy && transfers == 0 }
 }
 #endif

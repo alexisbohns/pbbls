@@ -24,6 +24,7 @@ struct SignedOutPurgeTests {
     }
 
     private let owner = UUID()
+    private let sleeper = ManualSleep()
 
     private func makeFixture() -> Fixture {
         let supabase = SupabaseService()
@@ -41,7 +42,8 @@ struct SignedOutPurgeTests {
         let stones = StonePictureStore(root: StoneSamples.folder(), version: "test.1")
         let stonePictures = StonePictures(open: { throw StoneEngineError.unavailable }, store: stones)
         let keptCloth = ClothPictureStore(root: ClothSamples.folder(), version: "test.1")
-        let cloth = ClothPictures(open: { FakeClothPainter() }, store: keptCloth)
+        let cloth = ClothPictures(
+            open: { FakeClothPainter() }, store: keptCloth, sleep: { [sleeper] in try await sleeper.sleep($0) })
         let purge = SignedOutPurge(
             completeDrafts: completeDrafts,
             captureDrafts: captureDrafts,
@@ -82,6 +84,8 @@ struct SignedOutPurgeTests {
         fixture.purge.run()
 
         #expect(fixture.cloth.look(ClothSamples.job()) == nil)
+        // A screen still closing asks for it again.
+        #expect(await fixture.cloth.picture(ClothSamples.job()) == nil)
         #expect(!FileManager.default.fileExists(atPath: fixture.keptCloth.root.path))
     }
 

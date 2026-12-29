@@ -108,6 +108,66 @@ struct ClothPictureStoreTests {
         #expect(!FileManager.default.fileExists(atPath: store.root.path))
     }
 
+    @Test("a file that will not go is still counted, and goes when it can")
+    func aFileThatWillNotGo() async throws {
+        let store = ClothPictureStore(root: ClothSamples.folder(), version: "a.1", limit: try await roomForThree())
+        defer { store.clear() }
+        let picture = try StoneSamples.picture()
+        await store.write(picture, for: ClothSamples.job(1), epoch: store.epoch)
+        let first = store.root.appendingPathComponent("a.1/\(try #require(try files(store).first))").path
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: first)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: first) }
+        for number in 2...4 { await store.write(picture, for: ClothSamples.job(number), epoch: store.epoch) }
+        // The next oldest made room in its place.
+        #expect(try files(store).count == 3)
+        #expect(FileManager.default.fileExists(atPath: first))
+
+        try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: first)
+        await store.write(picture, for: ClothSamples.job(5), epoch: store.epoch)
+        #expect(try files(store).count == 3)
+        #expect(!FileManager.default.fileExists(atPath: first))
+    }
+
+    @Test("a folder that cannot be listed leaves the index as it was")
+    func unlistable() async throws {
+        let root = ClothSamples.folder()
+        let old = ClothPictureStore(root: root, version: "a.1")
+        defer { old.clear() }
+        for number in 1...2 {
+            await old.write(try StoneSamples.picture(), for: ClothSamples.job(number), epoch: old.epoch)
+        }
+        let folder = root.appendingPathComponent("a.1")
+        let index = try Data(contentsOf: folder.appendingPathComponent("index.json"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o333], ofItemAtPath: folder.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
+
+        let store = ClothPictureStore(root: root, version: "a.1")
+        await store.write(try StoneSamples.picture(), for: ClothSamples.job(3), epoch: store.epoch)
+
+        #expect(try Data(contentsOf: folder.appendingPathComponent("index.json")) == index)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+        #expect(try files(store).count == 3)
+    }
+
+    @Test("after a clear that failed, nothing is read or written until one succeeds")
+    func clearIsTriedAgain() async throws {
+        let store = ClothPictureStore(root: ClothSamples.folder(), version: "a.1")
+        let picture = try StoneSamples.picture()
+        await store.write(picture, for: ClothSamples.job(1), epoch: store.epoch)
+        let folder = store.root.appendingPathComponent("a.1").path
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder)
+        store.clear()
+        try #require(FileManager.default.fileExists(atPath: folder))
+
+        #expect(await store.read(ClothSamples.job(1)) == nil)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder)
+        #expect(await store.read(ClothSamples.job(1)) == nil)
+        #expect(!FileManager.default.fileExists(atPath: store.root.path))
+        await store.write(picture, for: ClothSamples.job(2), epoch: store.epoch)
+        #expect(await store.read(ClothSamples.job(2)) != nil)
+        store.clear()
+    }
+
     @Test("a picture cut short is a miss, and its file goes", arguments: [1, 70, 99], [false, true])
     func truncated(percent: Int, sand: Bool) async throws {
         let store = ClothPictureStore(root: ClothSamples.folder(), version: "a.1")

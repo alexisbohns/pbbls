@@ -85,3 +85,29 @@ final class FakeClothPainter: ClothPainting, @unchecked Sendable {
 
     func close() { state.withLockUnchecked { $0.closes += 1 } }
 }
+
+@MainActor
+struct ClothPicturesBench {
+    let painter = FakeClothPainter()
+    let sleeper = ManualSleep()
+    let store = ClothPictureStore(root: ClothSamples.folder(), version: "test.1")
+    let pictures: ClothPictures
+
+    init() {
+        let (painter, sleeper) = (painter, sleeper)
+        pictures = ClothPictures(
+            open: { try await painter.open() }, store: store, sleep: { try await sleeper.sleep($0) })
+    }
+
+    func ask(_ number: Int) -> Task<CGImage?, Never> {
+        Task { await pictures.picture(ClothSamples.job(number)) }
+    }
+
+    /// How many pictures are on the device, once nothing is being drawn or written.
+    func kept() async throws -> Int {
+        try await until { pictures.isIdle }
+        let folder = store.root.appendingPathComponent("test.1").path
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
+        return names.filter { $0 != "index.json" }.count
+    }
+}
