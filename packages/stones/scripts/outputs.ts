@@ -22,7 +22,7 @@ const IOS_SHADERS = "apps/ios/Pebbles/Features/Path/Stone/Engine/Shaders"
 const IOS_RESOURCES = "apps/ios/Pebbles/Resources/Stones"
 
 /** Not part of a stone at rest: the version itself, the tests, the way in and the births. */
-const APART = /(^version|^index|^reveal|\.test)\.ts$|(^|\/)reveals?\//
+const APART = /(^version|^index|^reveal(-birth)?|\.test)\.ts$|(^|\/)reveals?\//
 
 /**
  * Names the stones this source draws. A kept picture is thrown away when it

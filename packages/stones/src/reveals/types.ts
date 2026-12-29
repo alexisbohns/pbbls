@@ -1,17 +1,28 @@
 import type { ConceptShaders, Point, StoneConcept } from "../types"
 
-export type Rgb = [number, number, number]
+/** One stretch of a birth: the progress it reaches, and the seconds it takes. */
+export type Step = readonly [progress: number, seconds: number]
 
-/** How a reveal plays around the stone. */
+/**
+ * A birth's own part of the clock. The time of the cut is missing on purpose: it
+ * depends on the sign alone (`clockOf`), so the film waits for the tool.
+ */
+export interface Course {
+  before: readonly Step[]
+  /** The progress the film spends while the tool works. */
+  cut: readonly [from: number, to: number]
+  after: readonly Step[]
+  /** The embers: progress follows the tool itself, since each point cools from the moment it is cut. */
+  tied?: boolean
+  /** The progress at which the stone cracks, for the hand to feel it. */
+  shocks?: readonly number[]
+}
+
+/** How a birth plays. The background is nobody's business here: it never changes. */
 export interface RevealFilm {
-  /** Seconds. */
-  duration: number
-  /** Brightness of the room at progress k (1 is the plain paper). */
-  room: (k: number) => number
-  /** A lean of the light the reveal drives itself. */
+  course: Course
+  /** A lean of the light the birth drives itself, at progress k. */
   tilt?: (k: number) => Point
-  /** Colour of the room at k, when the reveal tints it. */
-  sky?: (k: number, paper: Rgb) => Rgb
 }
 
 /** A reveal before it is applied to a stone. */
