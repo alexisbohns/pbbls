@@ -47,6 +47,7 @@ struct SettingsSheet: View {
     @State private var isPresentingVoiceMachineLab = false
     @State private var isPresentingMomentObjectLab = false
     @State private var isPresentingStoneBench = false
+    @State private var isPresentingClothBench = false
     #endif
     /// Delete account: its dialogs, recent sign-in and the edge-function call (#1533).
     @State private var deletion = AccountDeletion()
@@ -212,9 +213,12 @@ struct SettingsSheet: View {
             .fullScreenCover(isPresented: $isPresentingMomentObjectLab) {
                 MomentObjectLabView()
             }
-            // A sheet, not a cover: the bench has no close button of its own.
+            // Sheets, not covers: the benches have no close button of their own.
             .sheet(isPresented: $isPresentingStoneBench) {
                 StoneBenchView()
+            }
+            .sheet(isPresented: $isPresentingClothBench) {
+                ClothBenchView()
             }
             #endif
             .accountDeletion(
@@ -603,6 +607,17 @@ struct SettingsSheet: View {
                     Text(verbatim: "Stone bench")
                 } icon: {
                     PbblsGlyphView(.pebbleRound, .row)
+                }
+            }
+            .buttonStyle(.plain)
+            .pebblesListRow(position: .middle)
+            Button {
+                isPresentingClothBench = true
+            } label: {
+                Label {
+                    Text(verbatim: "Cloth bench")
+                } icon: {
+                    PbblsGlyphView(.yarn, .row)
                 }
             }
             .buttonStyle(.plain)

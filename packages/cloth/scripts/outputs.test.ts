@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { digest, drawnFrom, staleOf, write } from "./outputs"
+import { WRITTEN } from "./ios/metal"
+import { digest, drawnFrom, leftoversOf, staleOf, write } from "./outputs"
 
 let folder = ""
 const put = (path: string, text: string) => {
@@ -40,5 +41,11 @@ describe("the outputs", () => {
     write(stale, folder)
     expect(readFileSync(join(folder, "deep/new.ts"), "utf8")).toBe("new")
     expect(staleOf(outputs, folder)).toEqual([])
+  })
+
+  it("has a leftover in a generated file that nothing writes any more, and in no other", () => {
+    for (const file of ["kept.metal", "gone.metal"]) put(`shaders/${file}`, WRITTEN)
+    put("shaders/hand.metal", "// by hand\n")
+    expect(leftoversOf([["shaders/kept.metal", Buffer.from(WRITTEN)]], folder, "shaders")).toEqual(["shaders/gone.metal"])
   })
 })
