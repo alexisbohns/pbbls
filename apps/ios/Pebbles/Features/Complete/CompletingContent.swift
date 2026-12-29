@@ -8,16 +8,30 @@ struct CompletingContent: Equatable {
     /// The first snap's storage path; nil without a photo.
     let photoPath: String?
     let hasVoice: Bool
+    /// The second emotion of the moment's pebble, set on the web. iOS sends none.
+    let secondEmotion: EmotionRef?
 
-    init(description: String?, photoPath: String?, hasVoice: Bool) {
+    init(description: String?, photoPath: String?, hasVoice: Bool, secondEmotion: EmotionRef? = nil) {
         self.description = description
         self.photoPath = photoPath
         self.hasVoice = hasVoice
+        self.secondEmotion = secondEmotion
     }
 
     init(detail: MomentDetail) {
         self.init(description: detail.description, photoPath: detail.snaps.first?.storagePath,
-                  hasVoice: detail.voice != nil)
+                  hasVoice: detail.voice != nil, secondEmotion: detail.pebble?.secondaryEmotion)
+    }
+
+    /// The same content, with the second emotion the pebble was just read with.
+    func holding(second: EmotionRef?) -> CompletingContent {
+        CompletingContent(description: description, photoPath: photoPath, hasVoice: hasVoice, secondEmotion: second)
+    }
+
+    /// `complete_pebble` without `emotion_ids` keeps the second emotion, and clears it
+    /// when it becomes the main one.
+    func keptSecond(main: UUID?) -> EmotionRef? {
+        secondEmotion?.id == main ? nil : secondEmotion
     }
 }
 
@@ -41,7 +55,8 @@ extension MomentSummary {
         let valence = draft.valence ?? .neutralMedium
         let pebble = PebbleSummary(id: result?.pebbleId ?? id, intensity: valence.intensity,
                                    positiveness: valence.positiveness, visibility: .secret,
-                                   emotion: emotion, glyph: result?.glyph, souls: souls, skin: skin)
+                                   emotion: emotion, glyph: result?.glyph, souls: souls, skin: skin,
+                                   secondaryEmotion: content.keptSecond(main: draft.emotionId))
         self.init(id: id, name: name, happenedAt: happenedAt, createdAt: happenedAt,
                   firstSnapPath: content.photoPath, pebble: pebble, hasVoice: content.hasVoice,
                   excerpt: MomentExcerpt.make(content.description))

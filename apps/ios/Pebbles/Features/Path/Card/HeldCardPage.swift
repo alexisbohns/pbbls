@@ -263,6 +263,7 @@ struct HeldCardPage: View {
     private func card(_ detail: MomentDetail, _ pebble: MomentDetail.Pebble, markLanding: Double? = nil) -> some View {
         let printing = markLanding != nil
         return PebbleCard(detail: detail, pebble: pebble, palette: palettes.palette(for: pebble.emotion.id),
+                          families: palettes.families(of: pebble),
                           ratio: detail.snaps.first.flatMap { aspects.ratio(for: $0.storagePath) },
                           width: CardLayout.cardWidth(available: pageWidth), soulGlyphs: soulGlyphs,
                           soulOrder: request.soulOrder, focus: printing ? nil : $focus,
@@ -506,7 +507,7 @@ extension HeldCardPage {
     /// and for `PrintStart`. Under the print it neither flies nor holds focus.
     @ViewBuilder
     fileprivate func bareObject(_ detail: MomentDetail, flying: Bool) -> some View {
-        let recto = CardRecto(detail: detail, pebble: nil, palette: nil,
+        let recto = CardRecto(detail: detail, pebble: nil, palette: nil, families: [],
                               ratio: detail.snaps.first.flatMap { aspects.ratio(for: $0.storagePath) },
                               width: CardLayout.cardWidth(available: pageWidth), soulGlyphs: soulGlyphs,
                               soulOrder: request.soulOrder, focus: flying ? $focus : nil)
@@ -565,7 +566,8 @@ extension HeldCardPage {
     fileprivate func cardContext(_ pebble: MomentDetail.Pebble) -> MomentObjectContext {
         let names = Dictionary(pebble.souls.map { ($0.id.uuidString.lowercased(), $0.name) },
                                uniquingKeysWith: { first, _ in first })
-        return MomentObjectContext(palette: palettes.palette(for: pebble.emotion.id), soulNames: names,
+        return MomentObjectContext(palette: palettes.palette(for: pebble.emotion.id),
+                                   families: palettes.families(of: pebble), soulNames: names,
                                    soulGlyphs: soulGlyphs, soulOrder: request.soulOrder)
     }
 

@@ -10,6 +10,8 @@ struct PebbleCard: View {
     let detail: MomentDetail
     let pebble: MomentDetail.Pebble
     let palette: EmotionPalette?
+    /// The emotions' families, for a model that lays the pebble's stone.
+    let families: [String]
     /// The photo's ratio once probed; nil holds the square.
     let ratio: CGFloat?
     let width: CGFloat
@@ -35,7 +37,7 @@ struct PebbleCard: View {
     }
 
     private func recto(_ type: any MomentObject.Type) -> some View {
-        CardRecto(detail: detail, pebble: pebble, palette: palette, ratio: ratio, width: width,
+        CardRecto(detail: detail, pebble: pebble, palette: palette, families: families, ratio: ratio, width: width,
                   soulGlyphs: soulGlyphs, soulOrder: soulOrder, focus: focus, model: type,
                   markLanding: markLanding)
             .frame(width: width)

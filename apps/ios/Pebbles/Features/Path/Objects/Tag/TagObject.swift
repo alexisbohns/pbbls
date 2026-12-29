@@ -19,7 +19,7 @@ import SwiftUI
 /// gradient, the shared paper grain, the photo, a sheen and a hairline, its
 /// cast shadows), the kraft card (gradient, the shared fibre and kraft grain
 /// tiles, its cast shadows), the ring and eyelet (gradients, two small
-/// shadows), the cached lit stone, the text, the date stamp (one layer cut by
+/// shadows), the stone's picture, the text, the date stamp (one layer cut by
 /// the shared postmark noise, multiplied) and the string's strokes (one soft
 /// shadow per layer). The raster takes the room the shadows reach and the
 /// tilted corners pass (`room(for:u:)`), so nothing is clipped; the layout

@@ -9,9 +9,6 @@ struct StoneCeremonyFrame: Equatable {
     var stoneScale = 1.0
     /// 0…1: how far above the surface the stone is held (D11).
     var lift = 0.0
-    var lipTrim = 1.0
-    var inkTrim = 1.0
-    var inkOpacity = 1.0
     /// Only `sweep`, the spark and `waves` are read.
     var press = StoneMotion.Frame()
 
@@ -67,17 +64,6 @@ extension StoneCeremonyTimeline {
                                               curve: StoneMotion.Wave.element(k).curve)
                 let reach = k < heroReach.count ? heroReach[k] : (heroReach.last ?? 2)
                 return waveSample(run, t, scale: [(0, 1.15), (0.07, 1.45), (1, reach)])
-            }
-
-            if carves {
-                f.lipTrim = ease(Curves.inOut, progress(t, carveStart, carveDuration))
-                f.inkTrim = ease(Curves.inOut, progress(t - 0.07, carveStart, carveDuration))
-                f.inkOpacity = lerp(0.6, 1, progress(t, closure, 0.2 * tempo))
-            }
-
-            if sparksOnClosure {
-                let spark = StoneMotion.Spark.element
-                applySpark(&f.press, StoneMotion.Element(delay: closure, duration: spark.duration, curve: spark.curve), t)
             }
         } else {
             f.stoneOpacity = ease(Curves.out, progress(t, 0, contact))
@@ -161,7 +147,6 @@ extension StoneCeremonyTimeline {
 private enum Curves {
     static let fall = bezier(0.5, 0, 0.9, 0.6)
     static let out = bezier(0.2, 0.7, 0.2, 1)
-    static let inOut = bezier(0.37, 0, 0.63, 1)
 
     private static func bezier(_ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double) -> UnitCurve {
         .bezier(startControlPoint: UnitPoint(x: x1, y: y1), endControlPoint: UnitPoint(x: x2, y: y2))

@@ -50,6 +50,8 @@ struct CompleteFlowView: View {
     /// No completed pebble on the account yet: the valence step opens its
     /// help sheet (D8). Read once in `.task`; a failed read keeps it closed.
     @State private var isFirstPebble = false
+    /// `content` with the second emotion read before the write.
+    @State private var readContent: CompletingContent?
     /// Drives the step transition direction so back slides back.
     @State private var isMovingBack = false
 
@@ -104,6 +106,10 @@ struct CompleteFlowView: View {
         }
         // `.task` may run before the reference fetch settles (#647).
         .onChange(of: refs.hasLoaded) { _, _ in restoreIfReady() }
+        // The stone's material is made ready as soon as it is known, so the success step rarely waits.
+        .onChange(of: material, initial: true) { _, material in
+            if let material { StonePictures.shared.prepare(for: [material]) }
+        }
         .onChange(of: model.draftToAutosave) { _, draft in
             guard hasRestored, model.step != .success else { return }
             autosave?.schedule(draft)
@@ -112,6 +118,14 @@ struct CompleteFlowView: View {
             // Last reliable moment before a process kill.
             if phase != .active { autosave?.flush() }
         }
+    }
+
+    private var knownContent: CompletingContent { readContent ?? content }
+
+    private var material: StoneInputs? {
+        SuccessStone.material(valence: model.draft.valence, emotionId: model.draft.emotionId,
+                              secondId: knownContent.keptSecond(main: model.draft.emotionId)?.id,
+                              palettes: palettes)
     }
 
     // MARK: - Steps
@@ -169,6 +183,8 @@ struct CompleteFlowView: View {
                     happenedAt: momentHappenedAt,
                     result: result,
                     draft: model.draft,
+                    secondEmotion: knownContent.keptSecond(main: model.draft.emotionId),
+                    isClosing: model.isClosing,
                     hasWords: momentHasWords,
                     // The owed check fires when the ceremony comes to rest (`onSettled`), so an unlock
                     // can still land on the card phase; "Looks good", ✕ and the flow's disappearance
@@ -256,6 +272,7 @@ struct CompleteFlowView: View {
         // the delta is sum-after minus sum-before (R13). Nil = unknown.
         let before = await readBeforeWrite(service)
         let karmaBefore = before.karma
+        readContent = before.content
         // Content first, then the draft's domains: only completion knows them (Decision 1).
         let proposal = MomentObjectProposal.slug(for: flowSnapshot(result: nil, skin: nil),
                                                  domainSlugs: draftDomainSlugs)
@@ -299,6 +316,8 @@ struct CompleteFlowView: View {
         let karma: Int?
         let existing: CompleteSkin.Existing
         let sharing: MomentSharing?
+        /// The host's content, with the pebble's second emotion as read now.
+        let content: CompletingContent
     }
 
     /// The moment before the write: who can read it, and its pebble's karma total (0 when there is
@@ -308,13 +327,15 @@ struct CompleteFlowView: View {
         do {
             let moment = try await service.moment(id: momentId)
             guard let pebble = moment.pebble else {
-                return BeforeWrite(karma: 0, existing: .none, sharing: moment.sharing)
+                return BeforeWrite(karma: 0, existing: .none, sharing: moment.sharing,
+                                   content: content.holding(second: nil))
             }
             return BeforeWrite(karma: await karmaTotal(service, refId: pebble.id),
-                               existing: .pebble(skin: pebble.skin), sharing: moment.sharing)
+                               existing: .pebble(skin: pebble.skin), sharing: moment.sharing,
+                               content: content.holding(second: pebble.secondaryEmotion))
         } catch {
             logger.warning("pre-completion moment read failed: \(error.localizedDescription, privacy: .private)")
-            return BeforeWrite(karma: nil, existing: .unknown, sharing: nil)
+            return BeforeWrite(karma: nil, existing: .unknown, sharing: nil, content: content)
         }
     }
 
@@ -333,7 +354,7 @@ struct CompleteFlowView: View {
             .map { EmotionRef(id: $0.id, slug: $0.slug, name: $0.name) }
         let souls = draft.soulIds.compactMap { id in refs.souls.first { $0.id == id } }
             .map { PathSoul(id: $0.id, name: $0.name, glyphId: $0.glyphId) }
-        let summary = MomentSummary(completing: content, id: momentId, name: momentName,
+        let summary = MomentSummary(completing: knownContent, id: momentId, name: momentName,
                                     happenedAt: momentHappenedAt ?? .now, draft: draft, result: result,
                                     emotion: emotion, souls: souls, skin: skin)
         return MomentObjectSnapshot(summary: summary, ratio: nil)
@@ -398,14 +419,17 @@ extension CompleteFlowView {
         }
     }
 
-    /// The picker's context: the draft's emotion and the reference cache's souls.
+    /// The picker's context: the draft's emotion, the kept second and the reference cache's souls.
     private var cardContext: MomentObjectContext {
         let palette = model.draft.emotionId.flatMap { palettes.palette(for: $0) }
+        let second = knownContent.keptSecond(main: model.draft.emotionId)
+        let families = palettes.families(ids: [model.draft.emotionId, second?.id])
         let names = Dictionary(refs.souls.map { ($0.id.uuidString.lowercased(), $0.name) },
                                uniquingKeysWith: { first, _ in first })
         let glyphs = Dictionary(refs.souls.map { ($0.id.uuidString.lowercased(), $0.glyph.strokes) },
                                 uniquingKeysWith: { first, _ in first })
-        return MomentObjectContext(palette: palette, soulNames: names, soulGlyphs: glyphs, soulOrder: [])
+        return MomentObjectContext(palette: palette, families: families, soulNames: names,
+                                   soulGlyphs: glyphs, soulOrder: [])
     }
 
     /// "Looks good" saved or kept: leave, then land where the host asked. A save that finishes after ✕

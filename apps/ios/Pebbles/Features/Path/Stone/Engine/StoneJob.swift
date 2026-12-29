@@ -23,6 +23,30 @@ struct StoneInputs: Codable, Hashable, Sendable {
     }
 }
 
+extension StoneInputs {
+    /// The same stone at another size.
+    func shown(at displayed: Int) -> StoneInputs {
+        StoneInputs(positiveness: positiveness, intensity: intensity, families: families, strokes: strokes,
+                    pebbleId: pebbleId, displayed: displayed)
+    }
+}
+
+extension StoneInputs {
+    /// Stands for the family of an emotion while the palettes are not loaded. The script
+    /// does not know it and draws grey, as with none; such a picture is never kept.
+    static let unloadedFamily = "unloaded"
+
+    /// A grey drawn only because the palettes had not come.
+    var isProvisional: Bool { families.contains(Self.unloadedFamily) }
+
+    /// Stands for every stone of one material: the package's `materialFor` reads the
+    /// valence, the size and the families, and nothing else.
+    static func kind(positiveness: Int, intensity: Int, families: [String]) -> StoneInputs {
+        StoneInputs(positiveness: positiveness, intensity: intensity, families: families, strokes: nil,
+                    pebbleId: UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)), displayed: 0)
+    }
+}
+
 /// One picture to draw.
 struct StoneJob: Encodable, Hashable, Sendable {
     let inputs: StoneInputs

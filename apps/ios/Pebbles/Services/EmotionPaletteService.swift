@@ -59,4 +59,9 @@ final class EmotionPaletteService {
     func palette(for emotionId: UUID) -> EmotionPalette? {
         byEmotionId[emotionId]?.palette
     }
+
+    /// The emotion's category slug, which the stone engine calls its family.
+    func family(for emotionId: UUID) -> String? {
+        byEmotionId[emotionId]?.categorySlug
+    }
 }

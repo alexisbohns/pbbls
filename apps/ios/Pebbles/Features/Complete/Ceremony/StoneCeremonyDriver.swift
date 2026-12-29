@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 import Observation
 
@@ -9,7 +8,6 @@ import Observation
 final class StoneCeremonyDriver {
     private(set) var ceremony: StoneCeremony
 
-    @ObservationIgnored private let carveLength: CGFloat
     @ObservationIgnored private let hapticsOn: Bool
     @ObservationIgnored private let haptics: StoneCeremonyHapticPlaying
     /// A ceremony that starts at rest (the references' frozen frames) never plays, on any tap (D8).
@@ -17,20 +15,19 @@ final class StoneCeremonyDriver {
     /// Set by `close()`: a late tap or `.task` after ✕ plays nothing.
     @ObservationIgnored private var closed = false
 
-    init(ceremony: StoneCeremony, carveLength: CGFloat, hapticsOn: Bool,
+    init(ceremony: StoneCeremony, hapticsOn: Bool,
          haptics: StoneCeremonyHapticPlaying? = nil) {
         self.ceremony = ceremony
-        self.carveLength = carveLength
         self.hapticsOn = hapticsOn
         // Resolved here, in the main-actor init: a default argument is read from a nonisolated context.
         self.haptics = haptics ?? StoneCeremonyHaptics.shared
         self.frozen = !ceremony.isRunning
     }
 
-    /// The hero's first appearance: Act 1 plays from this instant. A frozen ceremony plays nothing.
+    /// The stage's first appearance: Act 1 plays from this instant. A frozen ceremony plays nothing.
     func start(at now: Date) {
         guard !closed, !frozen, ceremony.isRunning else { return }
-        let score = StoneCeremonyScore.act1(ceremony.timeline, carveLength: carveLength, hapticsOn: hapticsOn)
+        let score = StoneCeremonyScore.act1(ceremony.timeline, hapticsOn: hapticsOn)
         guard !score.isEmpty else { return }
         haptics.prepare()
         haptics.play(score, startingAt: now)

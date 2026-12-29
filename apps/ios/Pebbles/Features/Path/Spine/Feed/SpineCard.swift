@@ -18,6 +18,8 @@ struct SpineCard: View {
     /// The emotion's palette; nil for a bare moment or an unknown emotion, which
     /// wear the blank or brand ramp and paint no edge (Android's `SpineCardShell`).
     let emotion: EmotionPalette?
+    /// The emotions' families, for a model that lays the pebble's stone.
+    let families: [String]
     /// The photo's ratio once probed; nil holds the square.
     let ratio: CGFloat?
     let column: CGFloat
@@ -37,11 +39,12 @@ struct SpineCard: View {
     /// scroll frame invalidates nothing.
     @State private var reported = ReportedFrame()
 
-    init(moment: MomentSummary, emotion: EmotionPalette?, ratio: CGFloat?, column: CGFloat,
+    init(moment: MomentSummary, emotion: EmotionPalette?, families: [String], ratio: CGFloat?, column: CGFloat,
          soulNames: [String: String], soulGlyphs: [String: [GlyphStroke]], soulOrder: [String], namedInFull: Int = 3,
          model: (any MomentObject.Type)? = nil) {
         self.moment = moment
         self.emotion = emotion
+        self.families = families
         self.ratio = ratio
         self.column = column
         self.soulNames = soulNames
@@ -83,8 +86,8 @@ struct SpineCard: View {
     /// ground bare, at `ObjectSizes.pathWidth`.
     @ViewBuilder
     private func object(_ type: any MomentObject.Type, snapshot: MomentObjectSnapshot) -> some View {
-        let context = MomentObjectContext(palette: emotion, soulNames: soulNames, soulGlyphs: soulGlyphs,
-                                          soulOrder: soulOrder, namedInFull: namedInFull)
+        let context = MomentObjectContext(palette: emotion, families: families, soulNames: soulNames,
+                                          soulGlyphs: soulGlyphs, soulOrder: soulOrder, namedInFull: namedInFull)
         if type.wearsCardShell {
             let size = CardSizes.cardSize(intensity: intensity, ratio: shownRatio, column: column)
             SpineCardShell(emotion: emotion, polarity: valence.polarity, intensity: intensity) {

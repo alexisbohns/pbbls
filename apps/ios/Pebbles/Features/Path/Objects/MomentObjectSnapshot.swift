@@ -39,13 +39,15 @@ struct MomentObjectSnapshot: Hashable {
     let intensity: Int
     let positiveness: Int
     let emotion: EmotionRef?
+    /// The pebble's second emotion, for the stone; nil with only one.
+    let secondaryEmotion: EmotionRef?
     let glyph: PebbleGlyph?
     /// Ordered as the summary carries them.
     let souls: [Soul]
-    /// What the stone is seeded from, as `SpineStone(moment:)` takes it: the
-    /// pebble's id, or the moment's for a moment with no pebble. Both ids
-    /// survive `MomentSummary(detail:)`, so the opened page seeds the Path's stone.
-    private let stoneSeedId: UUID
+    /// What the stone is made and seeded from, as `SpineStone(moment:)` takes it:
+    /// the pebble's id, or the moment's for a moment with no pebble. Both ids
+    /// survive `MomentSummary(detail:)`, so the opened page shows the Path's stone.
+    let stoneId: UUID
 
     init(summary: MomentSummary, ratio: CGFloat?) {
         name = summary.name
@@ -59,9 +61,10 @@ struct MomentObjectSnapshot: Hashable {
         intensity = summary.pebble?.intensity ?? 2
         positiveness = summary.pebble?.positiveness ?? 0
         emotion = summary.pebble?.emotion
+        secondaryEmotion = summary.pebble?.secondaryEmotion
         glyph = summary.pebble?.glyph
         souls = (summary.pebble?.souls ?? []).map { Soul(id: $0.id, name: $0.name) }
-        stoneSeedId = summary.pebble?.id ?? summary.id
+        stoneId = summary.pebble?.id ?? summary.id
     }
 }
 
@@ -83,5 +86,5 @@ extension MomentObjectSnapshot {
 
     /// The stone's seed, hashed when a model draws its stone, not for every
     /// snapshot (`resolve` builds one per moment and never reads it).
-    var stoneSeed: UInt32 { StableHash.seed(stoneSeedId) }
+    var stoneSeed: UInt32 { StableHash.seed(stoneId) }
 }

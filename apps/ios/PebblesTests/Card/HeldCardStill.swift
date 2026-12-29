@@ -9,6 +9,7 @@ import SwiftUI
 struct HeldCardStill: View {
     let detail: MomentDetail
     var palette: EmotionPalette? = HeldCardFixtures.joy
+    var families = ["joy"]
     var showsBar = false
     var width: CGFloat = ReferenceConfig.phoneWidth
     /// The page's blocks under the card: the note, the sharing, the voice and the collections,
@@ -25,7 +26,7 @@ struct HeldCardStill: View {
                 CardTopBar(date: headerDate, dateLabel: nil, menuItems: menu, isDisabled: false, onBack: {})
             }
             if let pebble = detail.pebble {
-                PebbleCard(detail: detail, pebble: pebble, palette: palette,
+                PebbleCard(detail: detail, pebble: pebble, palette: palette, families: families,
                            ratio: detail.snaps.first.flatMap { HeldCardFixtures.ratio($0.storagePath) },
                            width: CardLayout.cardWidth(available: width), soulGlyphs: HeldCardFixtures.soulGlyphs,
                            soulOrder: [], model: model)
@@ -57,7 +58,8 @@ struct HeldCardStill: View {
                         .frame(maxWidth: .infinity)
                 }
             }
-            PebbleBlock(content: .of(pebble), pebble: pebble, palette: palette, domains: HeldCardFixtures.domains,
+            PebbleBlock(content: .of(pebble), pebble: pebble, palette: palette, families: families,
+                        domains: HeldCardFixtures.domains,
                         width: CardLayout.cardWidth(available: width))
         }
     }

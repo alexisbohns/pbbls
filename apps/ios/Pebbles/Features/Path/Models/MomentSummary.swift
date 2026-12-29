@@ -21,12 +21,17 @@ struct MomentSummary: Identifiable, Decodable, Hashable {
         /// A `var`, so the memberwise initialiser takes it last with a nil
         /// default and the Spine's fixtures compile unchanged.
         var skin: String?
+        /// `pebble.secondary_emotion`: nil on a pebble with one emotion, and on
+        /// a row from before the column (#1876). `emotion` stays the main one.
+        /// A `var` for the same reason as `skin`.
+        var secondaryEmotion: EmotionRef?
 
         var valence: Valence { Valence.resolved(positiveness: positiveness, intensity: intensity) }
 
         // swiftlint:disable:next nesting
         fileprivate enum CodingKeys: String, CodingKey {
             case id, intensity, positiveness, visibility, emotion, glyph, souls, skin
+            case secondaryEmotion = "secondary_emotion"
         }
     }
 
@@ -99,5 +104,6 @@ extension MomentSummary.PebbleSummary {
         glyph = try container.decodeIfPresent(PebbleGlyph.self, forKey: .glyph)
         souls = try container.decodeIfPresent([PathSoul].self, forKey: .souls) ?? []
         skin = try container.decodeIfPresent(String.self, forKey: .skin)
+        secondaryEmotion = try container.decodeIfPresent(EmotionRef.self, forKey: .secondaryEmotion)
     }
 }

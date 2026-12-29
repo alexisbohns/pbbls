@@ -23,13 +23,16 @@ final class StonePictures {
     static let longestWait = 300
     static let memoryLimit = 48 * 1024 * 1024
     private static let readsAtOnce = 3
-    /// Pictures that may wait to be saved.
-    static let maxUnsaved = 12
+    /// Stones the engine is told of ahead.
+    static let expectedAtOnce = 6
+    /// Decoded bytes of pictures that may wait to be saved: some sixty of a list's stones.
+    static let unsavedLimit = 16 * 1024 * 1024
     static let logger = Logger(subsystem: "app.pbbls.ios", category: "stones")
 
     @ObservationIgnored let open: Open
     @ObservationIgnored private let store: StonePictureStore
     @ObservationIgnored let sleep: Sleep
+    @ObservationIgnored let unsavedLimit: Int
 
     /// The stones asked for now.
     @ObservationIgnored var slots: [StoneMemoryKey: StoneSlot] = [:]
@@ -43,8 +46,12 @@ final class StonePictures {
     @ObservationIgnored private var betweenSessions = false
     /// The pictures nobody shows, counted in decoded bytes.
     @ObservationIgnored private let cache = NSCache<StoneMemoryKey, CGImage>()
+    /// The sizes pictures have come at, in points: where a stand-in is looked for. Numbers only.
+    @ObservationIgnored private var sizes: Set<Int> = []
     @ObservationIgnored var failures: Set<StoneMemoryKey> = []
     @ObservationIgnored var toPrepare: [StoneInputs] = []
+    /// The kinds of stone whose material was made ready, whether or not the engine still is.
+    @ObservationIgnored var readied: Set<StoneInputs> = []
     /// The materials the open engine has ready.
     @ObservationIgnored var prepared: Set<String> = []
     @ObservationIgnored var painter: (any StonePainting)?
@@ -64,6 +71,8 @@ final class StonePictures {
     @ObservationIgnored private var lastId = 0
     @ObservationIgnored private var reads = 0
     @ObservationIgnored var writes = 0
+    /// The pictures waiting to be saved, in decoded bytes.
+    @ObservationIgnored var unsaved = 0
     #if DEBUG
     @ObservationIgnored private var readLog: [Int] = []
     /// Stones asked for, drawn and read since the start: how the scroll bench proves its run.
@@ -72,12 +81,18 @@ final class StonePictures {
     @ObservationIgnored private(set) var askLog: [Int] = []
     /// Every picture given out, held weakly: how many something still keeps.
     @ObservationIgnored private var given: [() -> CGImage?] = []
+    /// The stones looked for and not found, while the reference renders collect them.
+    @ObservationIgnored var missed: Set<StoneJob>?
     #endif
 
-    init(open: @escaping Open, store: StonePictureStore, sleep: @escaping Sleep = { try await Task.sleep(for: $0) }) {
+    init(
+        open: @escaping Open, store: StonePictureStore, unsavedLimit: Int = StonePictures.unsavedLimit,
+        sleep: @escaping Sleep = { try await Task.sleep(for: $0) }
+    ) {
         self.open = open
         self.store = store
         self.sleep = sleep
+        self.unsavedLimit = unsavedLimit
         cache.totalCostLimit = Self.memoryLimit
     }
 
@@ -86,7 +101,26 @@ final class StonePictures {
         let key = StoneMemoryKey(job)
         signals.observe(key)
         if let picture = slots[key]?.picture ?? cache.object(forKey: key) { return .ready(picture) }
+        #if DEBUG
+        missed?.insert(job)
+        #endif
         return hasFailed(key) ? .failed : .waiting
+    }
+
+    /// The same stone's picture at another size, to show while this one waits: the nearest
+    /// larger, else the largest smaller. Memory only, and it stays where it is. Nothing
+    /// here is observed: a stand-in that comes after a view's body is not noticed.
+    func standIn(for job: StoneJob) -> CGImage? {
+        let wanted = job.inputs.displayed
+        let others = sizes.subtracting([wanted]).sorted {
+            ($0 < wanted ? 1 : 0, abs($0 - wanted)) < ($1 < wanted ? 1 : 0, abs($1 - wanted))
+        }
+        for displayed in others {
+            let key = StoneMemoryKey(StoneJob(inputs: job.inputs.shown(at: displayed), density: job.density,
+                                              night: job.night))
+            if let picture = slots[key]?.picture ?? cache.object(forKey: key) { return picture }
+        }
+        return nil
     }
 
     /// Wants a picture until the ask is cancelled.
@@ -113,9 +147,10 @@ final class StonePictures {
         return StoneAsk(pictures: self, key: slot.key, id: id)
     }
 
-    /// Has the materials of these stones ready, once the asked stones are done.
+    /// Has the materials of these stones ready, once the asked stones are done. Those made
+    /// ready before are left out: they open no resting engine.
     func prepare(for inputs: [StoneInputs]) {
-        toPrepare = inputs
+        toPrepare = inputs.filter { !readied.contains($0) }
         pump()
     }
 
@@ -167,6 +202,7 @@ final class StonePictures {
         closePainter()
         failures = []
         toPrepare = []
+        readied = []
         cache.removeAllObjects()
         store.clear()
         for slot in slots.values {
@@ -231,7 +267,7 @@ final class StonePictures {
 
     private func keepInMemory(_ picture: CGImage, for key: StoneMemoryKey) {
         guard !passing.contains(key) else { return }
-        cache.setObject(picture, forKey: key, cost: picture.bytesPerRow * picture.height)
+        cache.setObject(picture, forKey: key, cost: Self.weight(picture))
     }
 
     /// Gives a picture to whoever asks for it now, or keeps it for later.
@@ -239,6 +275,7 @@ final class StonePictures {
         #if DEBUG
         given.append { [weak picture] in picture }
         #endif
+        sizes.insert(key.job.inputs.displayed)
         guard let slot = slots[key] else {
             keepInMemory(picture, for: key)
             return signals.changed(key)
@@ -285,11 +322,13 @@ final class StonePictures {
     }
 
     func write(_ picture: CGImage, for job: StoneJob) {
+        let weight = Self.weight(picture)
         writes += 1
+        unsaved += weight
         let epoch = store.epoch
         Task {
             await store.write(picture, for: job, epoch: epoch)
-            writeEnded()
+            writeEnded(weight)
         }
     }
 }

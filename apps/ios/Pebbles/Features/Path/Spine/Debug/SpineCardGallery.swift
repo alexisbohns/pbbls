@@ -27,6 +27,7 @@ struct SpineCardGallery: View {
                 SpineCard(
                     moment: moment,
                     emotion: F.palette(for: moment),
+                    families: F.families(for: moment),
                     ratio: moment.firstSnapPath.flatMap { F.photos[$0]?.ratio },
                     column: SpineLayout.column(width: width),
                     soulNames: F.soulNames, soulGlyphs: F.soulGlyphs, soulOrder: order

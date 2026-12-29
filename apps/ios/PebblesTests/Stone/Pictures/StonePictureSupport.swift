@@ -50,6 +50,8 @@ final class FakeStonePainter: StonePainting, @unchecked Sendable {
         var painted: [StoneJob] = []
         /// Materials prepared and stones painted, in the order they were asked.
         var log: [String] = []
+        /// What was said to come next, by size, at each paint.
+        var expected: [[Int]] = []
         var opens = 0
         var closes = 0
         var running = 0
@@ -60,6 +62,7 @@ final class FakeStonePainter: StonePainting, @unchecked Sendable {
         var holdingOpen = false
         var holdingPaints = false
         var holdingPrepares = false
+        var blue = false
         var openGate: [CheckedContinuation<Void, Never>] = []
         var paintGate: [CheckedContinuation<Void, Never>] = []
         var prepareGate: [CheckedContinuation<Void, Never>] = []
@@ -74,6 +77,7 @@ final class FakeStonePainter: StonePainting, @unchecked Sendable {
     var painted: [StoneJob] { state.withLockUnchecked { $0.painted } }
     var paintedDisplayed: [Int] { painted.map(\.inputs.displayed) }
     var log: [String] { state.withLockUnchecked { $0.log } }
+    var expected: [[Int]] { state.withLockUnchecked { $0.expected } }
     var opens: Int { state.withLockUnchecked { $0.opens } }
     var closes: Int { state.withLockUnchecked { $0.closes } }
     var mostAtOnce: Int { state.withLockUnchecked { $0.mostAtOnce } }
@@ -84,6 +88,8 @@ final class FakeStonePainter: StonePainting, @unchecked Sendable {
     func holdOpen() { state.withLockUnchecked { $0.holdingOpen = true } }
     func holdPaints() { state.withLockUnchecked { $0.holdingPaints = true } }
     func holdPrepares() { state.withLockUnchecked { $0.holdingPrepares = true } }
+    /// The next pictures are blue by day too, to be told from the earlier ones.
+    func paintBlue() { state.withLockUnchecked { $0.blue = true } }
 
     func releaseOpen() {
         resume { state in
@@ -170,8 +176,11 @@ final class FakeStonePainter: StonePainting, @unchecked Sendable {
         }
     }
 
-    func paint(_ job: StoneJob) async throws -> CGImage {
+    func expectNothing() { state.withLockUnchecked { $0.expected.append([]) } }
+
+    func paint(_ job: StoneJob, next: [StoneJob]) async throws -> CGImage {
         state.withLockUnchecked {
+            $0.expected.append(next.map(\.inputs.displayed))
             $0.painted.append(job)
             $0.log.append("paint \(job.inputs.displayed)")
             $0.running += 1
@@ -192,7 +201,7 @@ final class FakeStonePainter: StonePainting, @unchecked Sendable {
             return state.paintErrors.isEmpty ? nil : state.paintErrors.removeFirst()
         }
         if let error { throw error }
-        let picture = try StoneSamples.picture(night: job.night)
+        let picture = try StoneSamples.picture(night: job.night || state.withLockUnchecked { $0.blue })
         state.withLockUnchecked { $0.made.append(WeakPicture(picture)) }
         return picture
     }

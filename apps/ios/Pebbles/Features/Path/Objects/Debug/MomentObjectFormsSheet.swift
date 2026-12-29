@@ -60,11 +60,11 @@ struct MomentObjectFormsSheet: View {
         case .laid:
             row { polarity in
                 LaidStone(valence: .at(polarity: polarity, size: .medium), glyph: Self.glyph(polarity),
-                          palette: Self.proud, seed: Self.seed(polarity), width: 70)
+                          families: ["pride"], pebbleId: Self.stoneId(polarity, row: 0), width: 70)
             }
             row { polarity in
                 LaidStone(valence: .at(polarity: polarity, size: .large), glyph: Self.glyph(polarity),
-                          palette: Self.own(polarity), seed: Self.seed(polarity) &+ 7, width: 70)
+                          families: [Self.ownFamily(polarity)], pebbleId: Self.stoneId(polarity, row: 1), width: 70)
             }
         case .bare:
             row { polarity in
@@ -130,6 +130,16 @@ struct MomentObjectFormsSheet: View {
     /// Each charge in its own emotion: sad, peaceful, joyful.
     private static func own(_ polarity: ValencePolarity) -> EmotionPalette? {
         palette(polarity == .lowlight ? "sad" : polarity == .neutral ? "peaceful" : "joyful")
+    }
+
+    private static func ownFamily(_ polarity: ValencePolarity) -> String {
+        polarity == .lowlight ? "sadness" : polarity == .neutral ? "peace" : "joy"
+    }
+
+    /// A fixed pebble id per laid stone, so each draws the same every time.
+    private static func stoneId(_ polarity: ValencePolarity, row: Int) -> UUID {
+        let number = row * 3 + (ValencePolarity.allCases.firstIndex(of: polarity) ?? 0)
+        return UUID(uuidString: String(format: "00000000-0000-4000-e000-%012ld", number)) ?? UUID()
     }
 
     private static func name(_ polarity: ValencePolarity) -> String {

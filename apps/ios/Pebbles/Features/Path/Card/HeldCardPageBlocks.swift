@@ -37,8 +37,8 @@ struct HeldCardPageBlocks: View {
                         .id(voice.id)
                 }
             }
-            PebbleBlock(content: .of(pebble), pebble: pebble, palette: palette, domains: domains, width: width,
-                        focus: focus)
+            PebbleBlock(content: .of(pebble), pebble: pebble, palette: palette,
+                        families: palettes.families(of: pebble), domains: domains, width: width, focus: focus)
         }
         .frame(width: width)
         .frame(maxWidth: .infinity)

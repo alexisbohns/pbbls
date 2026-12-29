@@ -6,19 +6,19 @@ private func close(_ a: Double, _ b: Double, _ tolerance: Double = 0.0005) -> Bo
 
 @Suite("Stone ceremony frames")
 struct StoneCeremonyFrameTests {
-    private let t = StoneCeremonyTimeline(valence: .neutralMedium, carves: true, mode: .full)
+    private let t = StoneCeremonyTimeline(valence: .neutralMedium, mode: .full)
     private let reach = [2.388, 2.245]
     private let marked = 2
 
-    private func timeline(_ polarity: ValencePolarity, carves: Bool = true, quiet: Bool = false,
+    private func timeline(_ polarity: ValencePolarity, quiet: Bool = false,
                           mode: StoneCeremonyMode = .full) -> StoneCeremonyTimeline {
-        StoneCeremonyTimeline(size: .medium, polarity: polarity, carves: carves, quiet: quiet, mode: mode)
+        StoneCeremonyTimeline(size: .medium, polarity: polarity, quiet: quiet, mode: mode)
     }
 
     @Test func setDown() {
         let f0 = t.act1(at: 0, heroReach: reach)
         #expect(f0.stoneOpacity == 0); #expect(close(f0.stoneScale, 1.12)); #expect(f0.lift == 1)
-        #expect(f0.lipTrim == 0); #expect(close(f0.inkOpacity, 0.6)); #expect(f0.buttonOpacity == 0)
+        #expect(f0.buttonOpacity == 0)
         let fc = t.act1(at: 0.32, heroReach: reach)
         #expect(fc.stoneOpacity == 1); #expect(close(fc.stoneScale, 1)); #expect(fc.lift == 0)
         let lowest = stride(from: 0.32, through: 0.84, by: 0.005).map { t.act1(at: $0, heroReach: reach).stoneScale }.min()!
@@ -45,30 +45,8 @@ struct StoneCeremonyFrameTests {
         #expect(lowPower.act1(at: 0.1, heroReach: reach).press.waves.isEmpty)
     }
 
-    @Test func carve() {
-        #expect(t.act1(at: 0.84, heroReach: reach).lipTrim == 0)
-        #expect(t.act1(at: 1.40, heroReach: reach).lipTrim == 1)
-        #expect(t.act1(at: 1.40, heroReach: reach).inkTrim < 1)
-        #expect(t.act1(at: 1.47, heroReach: reach).inkTrim == 1)
-        #expect(close(t.act1(at: 1.40, heroReach: reach).inkOpacity, 0.6))
-        #expect(t.act1(at: 1.60, heroReach: reach).inkOpacity == 1)
-        let bare = timeline(.neutral, carves: false).act1(at: 0, heroReach: reach)
-        #expect(bare.lipTrim == 1 && bare.inkTrim == 1 && bare.inkOpacity == 1)
-    }
-
-    @Test func spark() {
-        let gem = timeline(.highlight)
-        #expect(gem.act1(at: gem.closure + 0.266, heroReach: reach).press.sparkAlpha > 0)
-        #expect(gem.act1(at: gem.closure - 0.01, heroReach: reach).press.sparkAlpha == 0)
-        let samples = stride(from: 0.0, through: 2.5, by: 0.02)
-        for other in [timeline(.neutral), timeline(.highlight, quiet: true)] {
-            #expect(samples.allSatisfy { other.act1(at: $0, heroReach: reach).press.sparkAlpha == 0 })
-        }
-    }
-
     @Test func pauseIsStill() {
         let p = t.act1(at: t.pause, heroReach: reach)
-        #expect(p.lipTrim == 1 && p.inkTrim == 1 && p.inkOpacity == 1)
         #expect(p.stoneScale == 1 && p.lift == 0)   // what Act 2 starts from
         #expect(p.nameOpacity == 1 && p.karmaOpacity == 1 && p.buttonOpacity == 1 && p.textDrop == 1)
         #expect(p.press.waves.allSatisfy { $0.alpha == 0 }); #expect(p.press.sweep == nil); #expect(p.press.sparkAlpha == 0)
@@ -107,7 +85,7 @@ struct StoneCeremonyFrameTests {
         #expect(at(0.50).press.sweep == nil); #expect(at(0.53).press.sweep != nil)
         #expect(at(0.43).press.sparkAlpha == 0)
         #expect(at(0.52).stoneOpacity == 1 && at(0.52).cellStoneOpacity == 0)
-        let quiet = StoneCeremonyTimeline(size: .medium, polarity: .neutral, carves: true, quiet: true, mode: .full)
+        let quiet = StoneCeremonyTimeline(size: .medium, polarity: .neutral, quiet: true, mode: .full)
         let q = quiet.act2(at: quiet.landing + 0.3, markedDay: marked)
         #expect(q.press.waves.isEmpty); #expect(q.press.sweep == nil)
         #expect(quiet.act2(at: 0, markedDay: marked).supportUnderContinue == 1)
@@ -115,7 +93,7 @@ struct StoneCeremonyFrameTests {
         #expect(quiet.act2(at: 0.25, markedDay: marked).supportUnderContinue == 1)
         #expect(quiet.act2(at: quiet.still, markedDay: marked).supportUnderContinue == 0)
         for mode in [StoneCeremonyMode.full, .reducedMotion, .lowPower] {
-            let tl = StoneCeremonyTimeline(size: .medium, polarity: .neutral, carves: true, quiet: true, mode: mode)
+            let tl = StoneCeremonyTimeline(size: .medium, polarity: .neutral, quiet: true, mode: mode)
             for u in stride(from: 0.0, through: tl.still + 0.1, by: 0.01) {
                 let f = tl.act2(at: u, markedDay: marked)
                 #expect(close(f.supportUnderContinue + f.actionsOpacity, 1), "\(mode) at \(u)")
@@ -149,7 +127,7 @@ struct StoneCeremonyFrameTests {
     @Test func reducedMotionAndLowPower() {
         let rm = timeline(.neutral, mode: .reducedMotion)
         let a = rm.act1(at: 0.25, heroReach: reach)
-        #expect(a.stoneOpacity == 1); #expect(a.lipTrim == 1 && a.inkTrim == 1 && a.inkOpacity == 1)
+        #expect(a.stoneOpacity == 1)
         #expect(a.stoneScale == 1); #expect(a.lift == 0); #expect(a.press.waves.isEmpty); #expect(a.nameOpacity == 0)
         #expect(rm.act1(at: 0.70, heroReach: reach).buttonOpacity == 1)
         let rmPause = rm.act1(at: rm.pause, heroReach: reach)

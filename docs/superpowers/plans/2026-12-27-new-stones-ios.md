@@ -293,9 +293,9 @@ enum StonePicture { case waiting, failed, ready(CGImage) }
 - `EmotionPaletteService.family(for: UUID) -> String?`, the category slug
 - `StoneInputs(pebble: PebbleSummary, families: [String], displayed: CGFloat)`, and the same for `MomentDetail.Pebble`
 
-- [ ] **Step 1:** Write the failing tests with rows captured verbatim from `path_moments` and `v_moments_full`: a second emotion, an explicit null, no key at all. Also: summary → detail → summary keeps it; an unknown emotion is left out of `families`; the order is main, then second.
-- [ ] **Step 2:** Run them, expect FAIL. **Step 3:** Implement. **Step 4:** Run them, expect PASS.
-- [ ] **Step 5:** Commit `feat(ios): read a pebble's second emotion`.
+- [x] **Step 1:** Write the failing tests with rows captured verbatim from `path_moments` and `v_moments_full`: a second emotion, an explicit null, no key at all. Also: summary → detail → summary keeps it; an unknown emotion is left out of `families`; the order is main, then second.
+- [x] **Step 2:** Run them, expect FAIL. **Step 3:** Implement. **Step 4:** Run them, expect PASS.
+- [x] **Step 5:** Commit `feat(ios): read a pebble's second emotion`.
 
 The pickers keep one emotion. The server keeps the second through an edit (N7), so iOS sends nothing new.
 
@@ -305,23 +305,25 @@ The pickers keep one emotion. The server keeps the second through an edit (N7), 
 
 **Interfaces:** `PebbleStoneView(inputs: StoneInputs, size: CGSize)` draws `StonePictureView`. `PebbleStoneView.blank(seed:)` is unchanged (D3).
 
-- [ ] **Step 1:** Change `PebbleStoneView`, then each caller. Rings, halo, ripple, dip, glint, frames and VoiceOver labels stay as they are.
-- [ ] While a stone waits, a picture of the same stone at another size stands in, from memory only, before the outline: opening a pebble must not flash one.
-- [ ] **Step 2:** `PebbleRow` shows its stone at 56 pt instead of 40, as the web does: at 40 a stone gets the simple drawing. Check the row at the largest text size.
-- [ ] **Step 3:** `PathModel` calls `prepare(for:)` with the loaded weeks' pebbles.
-- [ ] **Step 4:** Reference suites: a support helper draws the pictures first (`settled(_:within:)`), so renders show stones and not outlines.
-- [ ] **Step 5:** Run the full suite and SwiftLint. Render the Spine, tag, block and month suites and look at each in both themes, beside the web at the same size.
-- [ ] **Step 6:** Commit `feat(ios): every pebble wears its new stone`.
+- [x] **Step 1:** Change `PebbleStoneView`, then each caller. Rings, halo, ripple, dip, glint, frames and VoiceOver labels stay as they are.
+- [x] While a stone waits, a picture of the same stone at another size stands in, from memory only, before the outline: opening a pebble must not flash one.
+- [x] **Step 2:** `PebbleRow` shows its stone at 56 pt instead of 40, as the web does: at 40 a stone gets the simple drawing. Check the row at the largest text size.
+- [x] **Step 3:** `PathModel` calls `prepare(for:)` with the loaded weeks' pebbles.
+- [x] **Step 4:** Reference suites: a support helper draws the pictures first (`settled(_:within:)`), so renders show stones and not outlines.
+- [x] **Step 5:** Run the full suite and SwiftLint. Render the Spine, tag, block and month suites and look at each in both themes, beside the web at the same size.
+- [x] **Step 6:** Commit `feat(ios): every pebble wears its new stone`.
 
 ### Task 10: The success step
 
 **Files:** Modify `StoneCeremonyStage.swift`, `CompleteRicherStep.swift`, `CompleteFlowView.swift`, `StoneCeremonyDriver.swift`. Test: `StoneCeremonyDriverTests.swift`, `StoneCeremonyTests.swift`.
 
-- [ ] **Step 1:** Write the failing tests: `neverCarves` (the timeline is built with `carves: false`), `heroWaitsThenStarts` (the clock starts when the hero's picture is ready, or after 1.5 s at most), `reduceMotionStillLands`.
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Hero and landing stones become `StonePictureView`; the live carve leaves the stage; the lift shadow stays. `CompleteFlowView` prepares the material as soon as emotion, polarity and intensity are chosen, so the wait is rare.
+- [x] **Step 1:** Write the failing tests: `neverCarves` (the timeline is built with `carves: false`), `heroWaitsThenStarts` (the clock starts when the hero's picture is ready, or after 1.5 s at most), `reduceMotionStillLands`.
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3:** Hero and landing stones become `StonePictureView`; the live carve leaves the stage; the lift shadow stays. `CompleteFlowView` prepares the material as soon as emotion, polarity and intensity are chosen, so the wait is rare.
 - [ ] **Step 4:** Run the tests. On the phone, record a pebble of a material never prepared: no outline, no jump.
-- [ ] **Step 5:** Commit `feat(ios): the success step shows the finished stone`. Open the draft PR.
+  - Simulator, 2026-12-28, filmed: the stone shows about 0.3 s after the step with nothing prepared, under 0.1 s after. No outline, no jump. The phone is still to do.
+  - The 1.5 s counts only while the app is active, and starts over on return.
+- [x] **Step 5:** Commit `feat(ios): the success step shows the finished stone`. Open the draft PR.
 
 ---
 

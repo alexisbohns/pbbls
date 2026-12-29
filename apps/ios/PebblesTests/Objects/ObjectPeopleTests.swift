@@ -8,7 +8,8 @@ import Testing
 @MainActor
 struct ObjectPeopleTests {
 
-    private static let context = MomentObjectContext(palette: nil, soulNames: [:], soulGlyphs: [:], soulOrder: [])
+    private static let context = MomentObjectContext(palette: nil, families: [], soulNames: [:], soulGlyphs: [:],
+                                                     soulOrder: [])
 
     /// The inks the models hand the people line: their literals and the band's two roles.
     @Test("the ink resolves through UIKit's traits exactly as SwiftUI resolves it",

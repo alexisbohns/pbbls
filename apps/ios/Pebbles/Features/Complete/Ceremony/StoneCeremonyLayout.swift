@@ -58,6 +58,13 @@ enum StoneCeremonyLayout {
         return x * x * (3 - 2 * x)
     }
 
+    /// The two pictures of the flight: the hero stays whole under the landing one, which
+    /// fades in over it, so nothing shows through the stone. It goes once covered.
+    static func flightOpacities(_ progress: Double) -> (hero: Double, landing: Double) {
+        let landing = flightCrossfade(progress)
+        return (landing < 1 ? 1 : 0, landing)
+    }
+
     /// The share of the flight the hero image flies alone.
     private static let flightCrossfadeStart = 0.6
 

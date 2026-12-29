@@ -2,13 +2,13 @@ import os
 import SwiftUI
 import UIKit
 
-/// A milestone's own stone (#1241 D16): the Spine's lit stone with its rings
+/// A milestone's own stone (#1241 D16): the Spine's stone with its rings
 /// drawn quieter, stamped in by the intro, and rippling once as the stamp
 /// meets the paper, at the stone's own pace whatever the intro's tempo. A
 /// card dealt settled, revisited or skipped does not ripple.
 struct MilestoneStone: View {
     let moment: MomentSummary
-    let palette: EmotionPalette?
+    let families: [String]
     /// Its row in the month's milestones, for the intro's keys.
     let row: Int
     let scale: CGFloat
@@ -21,12 +21,20 @@ struct MilestoneStone: View {
     /// The halo, the rings and the ripple, quieter than the Spine's.
     static let rings = 0.45
 
+    /// `scale`, moved so that the stone's longest side is an even number of points,
+    /// as `TagCard`'s: its picture then falls on whole pixels. The row keeps `scale`'s room.
+    static func shownScale(_ scale: CGFloat, of stone: CGSize) -> CGFloat {
+        let side = max(stone.width, stone.height)
+        return (side * scale / 2).rounded() * 2 / side
+    }
+
     var body: some View {
         let stone = SpineLayout.stoneSize(moment.pebble?.valence.sizeGroup ?? .medium)
+        let shown = Self.shownScale(scale, of: stone)
         IntroReader { stage in
             let stamped = stage(.stamp(row))
-            SpineStone(moment: moment, palette: palette, press: press, rings: Self.rings)
-                .scaleEffect(scale * IntroMotion.stampScale(stamped))
+            SpineStone(moment: moment, families: families, press: press, rings: Self.rings, shownScale: shown)
+                .scaleEffect(shown * IntroMotion.stampScale(stamped))
                 .opacity(IntroMotion.stampOpacity(stamped))
                 .frame(width: stone.width * scale, height: stone.height * scale)
                 // Struck while the milestones play: a skip, or a throw away, lands every stone at once.

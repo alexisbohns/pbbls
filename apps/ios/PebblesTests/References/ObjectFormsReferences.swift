@@ -12,34 +12,34 @@ extension References {
     @MainActor
     struct ObjectFormsReferences {
         @Test(arguments: ReferenceScheme.allCases)
-        func stampSheet(scheme: ReferenceScheme) {
-            assert(.stamps, named: "stamp-sheet", scheme: scheme)
+        func stampSheet(scheme: ReferenceScheme) async {
+            await assert(.stamps, named: "stamp-sheet", scheme: scheme)
         }
 
         @Test(arguments: ReferenceScheme.allCases)
-        func markWithoutGlyph(scheme: ReferenceScheme) {
-            assert(.bare, named: "mark-without-glyph", scheme: scheme)
+        func markWithoutGlyph(scheme: ReferenceScheme) async {
+            await assert(.bare, named: "mark-without-glyph", scheme: scheme)
         }
 
         @Test(arguments: ReferenceScheme.allCases)
-        func postmarkSheet(scheme: ReferenceScheme) {
-            assert(.postmarks, named: "postmark-sheet", scheme: scheme)
+        func postmarkSheet(scheme: ReferenceScheme) async {
+            await assert(.postmarks, named: "postmark-sheet", scheme: scheme)
         }
 
         @Test(arguments: ReferenceScheme.allCases)
-        func laidStoneSheet(scheme: ReferenceScheme) {
-            assert(.laid, named: "laid-stone-sheet", scheme: scheme)
+        func laidStoneSheet(scheme: ReferenceScheme) async {
+            await assert(.laid, named: "laid-stone-sheet", scheme: scheme)
         }
 
         private func assert(_ kind: MomentObjectFormsSheet.Kind, named name: String, scheme: ReferenceScheme,
-                            sourceLocation: SourceLocation = #_sourceLocation) {
+                            sourceLocation: SourceLocation = #_sourceLocation) async {
             let sheet = MomentObjectFormsSheet(kind: kind, width: ReferenceConfig.phoneWidth)
                 .padding(.vertical, 16)
                 .background(Color.pebbles.surface)
                 // The postmark's date in one locale whatever the recording machine's region and clock.
                 .environment(\.objectDateLocale, Self.dateLocale)
-            ReferenceImage.renderAndSave(sheet, named: name, config: ReferenceConfig(scheme: scheme),
-                                         sourceLocation: sourceLocation)
+            await ReferenceImage.renderStonesAndSave(sheet, named: name, config: ReferenceConfig(scheme: scheme),
+                                                     sourceLocation: sourceLocation)
         }
 
         /// The app's language, day first, on a twenty-four-hour clock.

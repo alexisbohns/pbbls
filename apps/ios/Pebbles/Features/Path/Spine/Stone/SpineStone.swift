@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The Spine's stone (#1130 D1, R2–R3, R12–R14), bottom to top: the halo and
-/// the rings, the ripple (mounted only while a press is live), the vector
-/// stone (#1690), then the glint. It lays out at the stone's phone size;
+/// the rings, the ripple (mounted only while a press is live), the
+/// stone (`PebbleStoneView`), then the glint. It lays out at the stone's phone size;
 /// the halo, the rings and the ripple overflow it unclipped (D4).
 ///
 /// The press is a value (`StonePress`) the caller owns as `@State` and clears
@@ -10,40 +10,45 @@ import SwiftUI
 struct SpineStone: View {
     let valence: Valence
     let glyph: PebbleGlyph?
-    let palette: EmotionPalette?
+    /// The emotions' families, the main one first.
+    let families: [String]
     let isBlank: Bool
-    let seed: UInt32
+    /// The pebble's id, or the moment's for a moment with no pebble.
+    let id: UUID
     var press: StonePress?
     /// References and the lab: one instant of a press, without a timeline.
     var frozenAt: Double?
     /// How strongly the halo, the rings and the ripple draw, 0…1: the Spine's at 1, quieter elsewhere (a month's
     /// milestones, #1241 D16).
     var rings: Double = 1
+    /// How much the caller scales this view, so the stone's picture is made at the size really shown.
+    var shownScale: CGFloat = 1
 
-    init(valence: Valence, glyph: PebbleGlyph?, palette: EmotionPalette?, isBlank: Bool, seed: UInt32,
-         press: StonePress? = nil, frozenAt: Double? = nil, rings: Double = 1) {
+    init(valence: Valence, glyph: PebbleGlyph?, families: [String], isBlank: Bool, id: UUID,
+         press: StonePress? = nil, frozenAt: Double? = nil, rings: Double = 1, shownScale: CGFloat = 1) {
         self.valence = valence
         self.glyph = glyph
-        self.palette = palette
+        self.families = families
         self.isBlank = isBlank
-        self.seed = seed
+        self.id = id
         self.press = press
         self.frozenAt = frozenAt
         self.rings = rings
+        self.shownScale = shownScale
     }
 
-    /// A moment's stone: its pebble's valence, glyph and seed, or the blank stone.
-    init(moment: MomentSummary, palette: EmotionPalette?, press: StonePress? = nil, frozenAt: Double? = nil,
-         rings: Double = 1) {
-        self.init(valence: moment.pebble?.valence ?? .neutralMedium, glyph: moment.pebble?.glyph, palette: palette,
-                  isBlank: moment.pebble == nil, seed: StableHash.seed(moment.pebble?.id ?? moment.id),
-                  press: press, frozenAt: frozenAt, rings: rings)
+    /// A moment's stone: its pebble's valence, glyph and id, or the blank stone.
+    init(moment: MomentSummary, families: [String], press: StonePress? = nil, frozenAt: Double? = nil,
+         rings: Double = 1, shownScale: CGFloat = 1) {
+        self.init(valence: moment.pebble?.valence ?? .neutralMedium, glyph: moment.pebble?.glyph, families: families,
+                  isBlank: moment.pebble == nil, id: moment.pebble?.id ?? moment.id,
+                  press: press, frozenAt: frozenAt, rings: rings, shownScale: shownScale)
     }
 
     private var size: ValenceSizeGroup { valence.sizeGroup }
 
     var body: some View {
-        // One TimelineView whatever the press, so the lit stone keeps its identity
+        // One TimelineView whatever the press, so the stone keeps its identity
         // when a press starts and ends.
         TimelineView(.animation(minimumInterval: nil, paused: press == nil || frozenAt != nil)) { context in
             layers(frame(at: context.date))
@@ -84,9 +89,12 @@ struct SpineStone: View {
     @ViewBuilder
     private var litStone: some View {
         if isBlank {
-            PebbleStoneView.blank(seed: seed)
+            PebbleStoneView.blank(seed: StableHash.seed(id))
         } else {
-            PebbleStoneView(valence: valence, glyph: glyph, palette: palette, seed: seed)
+            let stone = SpineLayout.stoneSize(size)
+            let shown = CGSize(width: stone.width * shownScale, height: stone.height * shownScale)
+            PebbleStoneView(inputs: StoneInputs(pebbleId: id, valence: valence, glyph: glyph, families: families,
+                                                size: shown), size: stone)
         }
     }
 }

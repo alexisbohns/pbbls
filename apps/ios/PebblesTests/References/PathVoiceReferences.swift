@@ -13,14 +13,15 @@ extension References {
     struct PathVoiceReferences {
         @Test(arguments: ReferenceScheme.allCases)
         func voiceMark(scheme: ReferenceScheme) async throws {
-            ReferenceImage.renderAndSave(try await rows(), named: "voice-mark",
-                                         config: ReferenceConfig(scheme: scheme, locales: [.en, .fr]))
+            await ReferenceImage.renderStonesAndSave(try await rows(), named: "voice-mark",
+                                                     config: ReferenceConfig(scheme: scheme, locales: [.en, .fr]))
         }
 
         @Test
         func voiceMarkAx2() async throws {
-            ReferenceImage.renderAndSave(try await rows(), named: "voice-mark",
-                                         config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
+            await ReferenceImage.renderStonesAndSave(try await rows(), named: "voice-mark",
+                                                     config: ReferenceConfig(scheme: .paper,
+                                                     dynamicType: .accessibility2))
         }
 
         /// The mark rides inside the line it joins: a row with a voice is as tall as the same row without.

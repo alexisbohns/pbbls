@@ -18,7 +18,7 @@ struct HeldCardPrintStill: View {
     var body: some View {
         let width = CardLayout.cardWidth(available: ReferenceConfig.phoneWidth)
         let ratio = bare.snaps.first.flatMap { HeldCardFixtures.ratio($0.storagePath) }
-        let object = CardRecto(detail: bare, pebble: nil, palette: nil, ratio: ratio, width: width,
+        let object = CardRecto(detail: bare, pebble: nil, palette: nil, families: [], ratio: ratio, width: width,
                                soulGlyphs: HeldCardFixtures.soulGlyphs, soulOrder: [])
         Group {
             if let t, let pebble = HeldCardFixtures.f4Sealed.pebble {
@@ -43,7 +43,8 @@ struct HeldCardPrintStill: View {
     }
 
     private func sealed(_ pebble: MomentDetail.Pebble, width: CGFloat, ratio: CGFloat?, t: Double) -> some View {
-        PebbleCard(detail: HeldCardFixtures.f4Sealed, pebble: pebble, palette: HeldCardFixtures.joy, ratio: ratio,
+        PebbleCard(detail: HeldCardFixtures.f4Sealed, pebble: pebble, palette: HeldCardFixtures.joy, families: ["joy"],
+                   ratio: ratio,
                    width: width, soulGlyphs: HeldCardFixtures.soulGlyphs, soulOrder: [], model: sealedModel,
                    markLanding: MarkPrintMotion.mark(t))
             .frame(maxWidth: .infinity)
@@ -59,7 +60,7 @@ struct HeldCardPrintStill: View {
                 collections: pebble.collections,
                 collectionGlyphs: HeldCardFixtures.collectionGlyphs
             ) { EmptyView() }
-            PebbleBlock(content: .of(pebble), pebble: pebble, palette: HeldCardFixtures.joy,
+            PebbleBlock(content: .of(pebble), pebble: pebble, palette: HeldCardFixtures.joy, families: ["joy"],
                         domains: HeldCardFixtures.domains, width: width)
         }
     }

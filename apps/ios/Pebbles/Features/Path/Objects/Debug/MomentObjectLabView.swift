@@ -108,8 +108,9 @@ struct MomentObjectLabPicker: Identifiable {
             try await Task.sleep(for: .milliseconds(800))
             if attempts.next() == 1 { throw MomentObjectLabAttempts.Failed() }
         }
-        context = MomentObjectContext(palette: charge.palette, soulNames: MomentObjectLabSample.soulNames,
-                                      soulGlyphs: MomentObjectLabSample.soulGlyphs, soulOrder: [])
+        context = MomentObjectContext(
+            palette: charge.palette, families: charge.families, soulNames: MomentObjectLabSample.soulNames,
+            soulGlyphs: MomentObjectLabSample.soulGlyphs, soulOrder: [])
     }
 }
 
@@ -202,6 +203,7 @@ struct MomentObjectLabContent: View {
     private func directly(_ type: any MomentObject.Type, snapshot: MomentObjectSnapshot,
                           form: MomentObjectForm) -> some View {
         var context = MomentObjectContext(palette: snapshot.hasPebble ? charge.palette : nil,
+                                          families: snapshot.hasPebble ? charge.families : [],
                                           soulNames: MomentObjectLabSample.soulNames,
                                           soulGlyphs: MomentObjectLabSample.soulGlyphs, soulOrder: [], form: form)
         context.markLanding = landing
@@ -242,7 +244,7 @@ struct MomentObjectLabContent: View {
 
     /// The Spine's card, as `SpinePebble` draws one: a mid intensity in this phone's column.
     private func path(_ moment: MomentSummary, _ type: any MomentObject.Type) -> some View {
-        SpineCard(moment: moment, emotion: charge.palette, ratio: sample.ratio,
+        SpineCard(moment: moment, emotion: charge.palette, families: charge.families, ratio: sample.ratio,
                   column: SpineLayout.column(width: width), soulNames: MomentObjectLabSample.soulNames,
                   soulGlyphs: MomentObjectLabSample.soulGlyphs, soulOrder: [], model: type)
     }
@@ -252,8 +254,8 @@ struct MomentObjectLabContent: View {
     @ViewBuilder
     private func opened(_ moment: MomentSummary, _ type: any MomentObject.Type) -> some View {
         if let detail = MomentDetail(seed: moment), let pebble = detail.pebble {
-            let recto = CardRecto(detail: detail, pebble: pebble, palette: charge.palette, ratio: sample.ratio,
-                                  width: ObjectSizes.openedWidth(available: width),
+            let recto = CardRecto(detail: detail, pebble: pebble, palette: charge.palette, families: charge.families,
+                                  ratio: sample.ratio, width: ObjectSizes.openedWidth(available: width),
                                   soulGlyphs: MomentObjectLabSample.soulGlyphs, soulOrder: [], model: type)
             if type.wearsCardShell {
                 SpineCardShell(emotion: charge.palette, polarity: pebble.valence.polarity,
@@ -304,6 +306,7 @@ enum MomentObjectLabCharge: String, CaseIterable, Identifiable {
     }
 
     var palette: EmotionPalette? { emotion.flatMap { SpineFixtureWeek.palettes[$0.id] } }
+    var families: [String] { [SpineFixtureWeek.family(of: emotion)].compactMap { $0 } }
 }
 
 /// The lab's fixed moments: a portrait photo, a landscape photo, words with no

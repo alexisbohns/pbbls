@@ -30,7 +30,7 @@ private struct SpineStubs: View {
         VStack(alignment: .leading, spacing: 24) {
             ForEach([HeldCardFixtures.f3, HeldCardFixtures.f1, HeldCardFixtures.f2], id: \.id) { detail in
                 let moment = MomentSummary(detail: detail)
-                SpineCard(moment: moment, emotion: HeldCardFixtures.joy,
+                SpineCard(moment: moment, emotion: HeldCardFixtures.joy, families: ["joy"],
                           ratio: moment.firstSnapPath.flatMap(HeldCardFixtures.ratio),
                           column: SpineLayout.column(width: ReferenceConfig.phoneWidth), soulNames: [:],
                           soulGlyphs: [:], soulOrder: [], model: BareStubObject.self)

@@ -21,6 +21,16 @@ extension StonePictures {
         nearest { $0.absent && $0.picture == nil }
     }
 
+    /// The stones drawn after this one, were nobody to scroll.
+    private func following(_ slot: StoneSlot) -> [StoneJob] {
+        slots.values
+            .filter { $0 !== slot && $0.absent && $0.picture == nil && !failures.contains($0.key) }
+            .compactMap { next in next.askers.values.min().map { (next, $0) } }
+            .sorted { ($0.1, $0.0.order) < ($1.1, $1.0.order) }
+            .prefix(Self.expectedAtOnce)
+            .map(\.0.key.job)
+    }
+
     var aStoneIsAwaited: Bool {
         slots.values.contains { !$0.askers.isEmpty && $0.picture == nil && !failures.contains($0.key) }
     }
@@ -29,18 +39,24 @@ extension StonePictures {
         nextToDraw() != nil || (!toPrepare.isEmpty && !aStoneIsAwaited)
     }
 
-    /// Drawing is quicker than saving: the next stone waits for a write to end.
-    var waitsForWrites: Bool {
-        writes >= Self.maxUnsaved && nextToDraw() != nil
-    }
+    /// A picture's decoded bytes.
+    static func weight(_ picture: CGImage) -> Int { picture.bytesPerRow * picture.height }
+
+    /// Drawing is quicker than saving, and a picture stays in memory until it is saved.
+    private var isBackedUp: Bool { unsaved >= unsavedLimit }
+
+    /// The next stone waits for a write to end.
+    var waitsForWrites: Bool { isBackedUp && nextToDraw() != nil }
 
     /// However it ended: written, failed, or dropped by a sign-out.
-    func writeEnded() {
+    func writeEnded(_ weight: Int) {
         // A full queue may have stopped the draws and the rest timer, and the stone that
         // waited may be gone since.
-        let full = writes == Self.maxUnsaved
+        let full = isBackedUp
         writes -= 1
+        unsaved -= weight
         guard full else { return }
+        if nextToDraw() == nil { painter?.expectNothing() }
         pump()
         if !busy { restSoon() }
     }
@@ -80,7 +96,9 @@ extension StonePictures {
         failedOpenings = 0
         // Chosen once the engine is ready: the person may have scrolled since.
         if let slot = nextToDraw() {
-            if writes < Self.maxUnsaved { await draw(slot, with: painter) }
+            guard !isBackedUp else { return }
+            await draw(slot, with: painter)
+            if nextToDraw() == nil { painter.expectNothing() }
         } else if !aStoneIsAwaited, !toPrepare.isEmpty {
             await prepareNext(with: painter)
         }
@@ -92,7 +110,7 @@ extension StonePictures {
         // Begun for a stone that may be a former account's.
         let former = passing.contains(slot.key)
         do {
-            let picture = try await painter.paint(job)
+            let picture = try await painter.paint(job, next: following(slot))
             guard era == self.era else { return }
             losses = 0
             interruptions = 0
@@ -103,7 +121,7 @@ extension StonePictures {
             // again by a new session, the stone has left `passing` and is kept.
             if !former || slots[slot.key] != nil {
                 deliver(picture, for: slot.key)
-                if !passing.contains(slot.key) { write(picture, for: job) }
+                if !passing.contains(slot.key), !job.inputs.isProvisional { write(picture, for: job) }
             }
         } catch {
             guard era == self.era else { return }
@@ -123,11 +141,18 @@ extension StonePictures {
         let inputs = toPrepare.removeFirst()
         do {
             let material = try await painter.material(inputs)
-            guard era == self.era, !prepared.contains(material) else { return }
+            guard era == self.era else { return }
+            if prepared.contains(material) {
+                readied.insert(inputs)
+                return
+            }
             // A stone asked for meanwhile goes first.
             if aStoneIsAwaited || paused { return toPrepare.insert(inputs, at: 0) }
             try await painter.prepare(material: material)
-            if era == self.era, self.painter != nil { prepared.insert(material) }
+            if era == self.era, self.painter != nil {
+                prepared.insert(material)
+                readied.insert(inputs)
+            }
         } catch {
             guard era == self.era else { return }
             if engineFailed(error, offScreen: paused || pauses != self.pauses) {

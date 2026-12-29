@@ -59,6 +59,29 @@ final class StoneScript {
     /// The segments of a drawing, eight floats each.
     func sign(_ key: String) throws -> Data { try bytes(of: call("stonesSign", [key])) }
 
+    /// Everything the painter needs for one stone. What it `holds` already is left out.
+    func sheet(
+        _ job: StoneJob, holdsShape: (String) -> Bool = { _ in false }, holdsSign: (String) -> Bool = { _ in false }
+    ) throws -> StoneSheet {
+        let clock = ContinuousClock()
+        let start = clock.now
+        let plan = try plan(job)
+        let planTime = clock.now - start
+        var drawing: StoneSheet.Sign?
+        if let key = plan.sign, !holdsSign(key) {
+            drawing = StoneSheet.Sign(uniforms: try pass("sign"), segments: try sign(key))
+        }
+        return StoneSheet(
+            plan: plan,
+            field: holdsShape(plan.outline) ? nil : try field(plan.outline),
+            sign: drawing,
+            matter: try pass("matter"),
+            probes: try ["right", "left", "up", "down"].map { try pass($0) },
+            geometry: try pass("geometry"),
+            light: try pass("light"),
+            planTime: planTime)
+    }
+
     private func json(_ value: some Encodable) throws -> String {
         guard let text = String(bytes: try JSONEncoder().encode(value), encoding: .utf8) else {
             throw StoneEngineError.script("stones: a job that is not text")

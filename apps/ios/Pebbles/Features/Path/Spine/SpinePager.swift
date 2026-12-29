@@ -13,6 +13,7 @@ import SwiftUI
 struct SpinePager: View {
     let model: PathModel
     let palette: (MomentSummary) -> EmotionPalette?
+    let families: (MomentSummary) -> [String]
     let onOpen: (SpineOpen) -> Void
     let onDelete: (MomentSummary) -> Void
     let onCreate: () -> Void
@@ -35,9 +36,10 @@ struct SpinePager: View {
                         switch page {
                         case let .week(weekStart):
                             if let spinePage = model.page(for: weekStart) {
-                                SpineWeekView(page: spinePage, model: model, palette: palette, ratio: ratio,
-                                              onOpen: onOpen, onDelete: onDelete, onCreate: onCreate,
-                                              lookups: lookups, scrollToTopToken: scrollToTopToken, layout: layout)
+                                SpineWeekView(page: spinePage, model: model, palette: palette, families: families,
+                                              ratio: ratio, onOpen: onOpen, onDelete: onDelete,
+                                              onCreate: onCreate, lookups: lookups, scrollToTopToken: scrollToTopToken,
+                                              layout: layout)
                             }
                         case let .month(month):
                             if let wrap = model.monthWraps[month] {

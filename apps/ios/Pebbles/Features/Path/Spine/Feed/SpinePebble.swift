@@ -5,6 +5,8 @@ struct SpineFeedContext {
     let page: SpinePage
     let column: CGFloat
     let palette: (MomentSummary) -> EmotionPalette?
+    /// The emotions' families a moment's stone is made of, the main one first.
+    let families: (MomentSummary) -> [String]
     let ratio: (MomentSummary) -> CGFloat?
     let pressRequests: StonePressRequests
     /// A press asks to open the moment; the host decides what opens.
@@ -125,7 +127,7 @@ struct SpinePebble: View {
 
     private func stone(_ row: StoneRow) -> some View {
         Button(action: pressStone) {
-            SpineStone(moment: moment, palette: context.palette(moment), press: press)
+            SpineStone(moment: moment, families: context.families(moment), press: press)
                 .frame(width: row.hit.width, height: row.hit.height)
                 .contentShape(Rectangle())
         }

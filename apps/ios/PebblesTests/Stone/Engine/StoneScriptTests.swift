@@ -41,6 +41,27 @@ struct StoneScriptTests {
         }
     }
 
+    @Test("a material depends on valence and families alone, and an unknown family is as none")
+    func materialOfAKind() throws {
+        let script = try bundled()
+        let tree = [GlyphStroke(d: "M100,30 L100,170", width: 6)]
+        let lists = [["joy"], ["anger"], ["joy", "anger"], ["sadness", "fear"], []]
+        for positiveness in -1...1 {
+            for intensity in 1...3 {
+                for families in lists {
+                    let pebble = StoneInputs(positiveness: positiveness, intensity: intensity, families: families,
+                                             strokes: tree, pebbleId: UUID(), displayed: 150)
+                    let kind = StoneInputs.kind(positiveness: positiveness, intensity: intensity, families: families)
+                    #expect(try script.material(kind) == script.material(pebble))
+                }
+                let unknown = StoneInputs.kind(positiveness: positiveness, intensity: intensity,
+                                               families: [StoneInputs.unloadedFamily])
+                let none = StoneInputs.kind(positiveness: positiveness, intensity: intensity, families: [])
+                #expect(try script.material(unknown) == script.material(none))
+            }
+        }
+    }
+
     @Test("the fields unpack to nine shapes of 256² cells")
     func fieldsHaveTheirLength() throws {
         #expect(try StoneFields.load(from: .main).count == 9 * 2 * 8 + 9 * 4 * 256 * 256)

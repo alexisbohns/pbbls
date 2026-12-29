@@ -84,7 +84,7 @@ struct WeeksSummary: View {
 }
 
 /// The month's milestones (#1226, D8): the stones the server picked (large
-/// first, bright to heavy, then medium), each its own lit stone, its date over
+/// first, bright to heavy, then medium), each its own stone, its date over
 /// its name weighted by intensity (#1241 D12), and its photo framed as a small
 /// card, or its souls (D16); on a card the rows share its room (D13). A tap
 /// opens its held card. Android: `MilestonesSection`.
@@ -184,7 +184,7 @@ struct MilestonesSection: View {
         return MarkRow(name, accessibilityText: "\(date), \(name)", titleType: .contentsName(cut), subtitle: date,
                        action: open, reveal: reveal, subtitleFirst: true, height: size.height,
                        markWidth: SpineLayout.stoneWidth(.large) * size.stone * Self.ringRoom) {
-            MilestoneStone(moment: moment, palette: lookups.palette(moment), row: index, scale: size.stone)
+            MilestoneStone(moment: moment, families: lookups.families(moment), row: index, scale: size.stone)
         } trailing: {
             // Its photo framed as a small card, or its souls (D16).
             if let path = moment.firstSnapPath {

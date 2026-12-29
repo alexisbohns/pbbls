@@ -9,8 +9,7 @@ import SwiftUI
 /// parent owns the destructive flow itself: confirmation dialog,
 /// error alert, the delete call, and the reload.
 ///
-/// `moment` is a `path_moments` row. Colors are sourced from
-/// `palette.pebbleFrameColors(forIntensity:)` and are scheme-independent.
+/// `moment` is a `path_moments` row.
 struct PebbleRow: View {
     let moment: MomentSummary
     let onTap: () -> Void
@@ -37,30 +36,23 @@ struct PebbleRow: View {
         ])
     }
 
-    /// The lit stone (#1690): the row never animates.
+    /// The stone's box, as the web's list item: its longest side is 56 points.
+    static let stoneSize = CGSize(width: 56, height: 56)
+
     private var thumbnail: some View {
         stone
-            .frame(width: 40, height: 40)
+            .frame(width: Self.stoneSize.width, height: Self.stoneSize.height)
     }
 
-    /// The pebble's derived glyph carved in its stone, or the blank stone
-    /// for an uncompleted moment (R4).
+    /// The pebble's stone, or the blank stone for an uncompleted moment (R4).
     @ViewBuilder
     private var stone: some View {
         if let pebble = moment.pebble {
-            PebbleStoneView(valence: pebble.valence, glyph: pebble.glyph, palette: palette,
-                            seed: StableHash.seed(pebble.id))
+            PebbleStoneView(inputs: StoneInputs(pebble: pebble, families: palettes.families(of: pebble),
+                                                size: Self.stoneSize), size: Self.stoneSize)
         } else {
             PebbleStoneView.blank(seed: StableHash.seed(moment.id))
         }
-    }
-
-    private var palette: EmotionPalette? {
-        moment.pebble?.emotion.flatMap { palettes.palette(for: $0.id) }
-    }
-
-    private var frameColors: PebbleFrameColors? {
-        palette?.pebbleFrameColors(forIntensity: moment.pebble?.intensity ?? 2)
     }
 }
 

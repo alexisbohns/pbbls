@@ -17,21 +17,18 @@ enum StoneCeremonyMode: Equatable {
 struct StoneCeremonyTimeline: Equatable {
     let size: ValenceSizeGroup
     let polarity: ValencePolarity
-    let carves: Bool
     let quiet: Bool
     let mode: StoneCeremonyMode
 
-    init(size: ValenceSizeGroup, polarity: ValencePolarity, carves: Bool, quiet: Bool, mode: StoneCeremonyMode) {
+    init(size: ValenceSizeGroup, polarity: ValencePolarity, quiet: Bool, mode: StoneCeremonyMode) {
         self.size = size
         self.polarity = polarity
-        self.carves = carves
         self.quiet = quiet
         self.mode = mode
     }
 
-    init(valence: Valence, carves: Bool, mode: StoneCeremonyMode) {
-        self.init(size: valence.sizeGroup, polarity: valence.polarity, carves: carves,
-                  quiet: valence.quietSuccess, mode: mode)
+    init(valence: Valence, mode: StoneCeremonyMode) {
+        self.init(size: valence.sizeGroup, polarity: valence.polarity, quiet: valence.quietSuccess, mode: mode)
     }
 
     var tempo: Double { quiet ? 1.25 : 1 }
@@ -47,21 +44,14 @@ struct StoneCeremonyTimeline: Equatable {
         }
     }
 
-    var carveStart: Double { mode == .full ? contact + tempo * 0.52 : contact }
-
-    /// 0 with no glyph to carve, and where the glyph simply appears.
-    var carveDuration: Double {
-        guard mode == .full, carves else { return 0 }
-        return tempo * (polarity == .lowlight ? 1.05 : polarity == .neutral ? 0.56 : 0.50)
-    }
-
-    var closure: Double { carveStart + carveDuration }
-    var nameIn: Double { mode == .full ? closure + tempo * 0.10 : closure }
-    var karmaIn: Double { mode == .full ? closure + tempo * 0.19 : closure }
+    /// The beat the words come after: a breath once the stone is down.
+    var rested: Double { mode == .full ? contact + tempo * 0.52 : contact }
+    var nameIn: Double { mode == .full ? rested + tempo * 0.10 : rested }
+    var karmaIn: Double { mode == .full ? rested + tempo * 0.19 : rested }
 
     var continueIn: Double {
         switch mode {
-        case .full: return closure + tempo * 0.26
+        case .full: return rested + tempo * 0.26
         case .reducedMotion: return tempo * 0.40
         case .lowPower: return tempo * 0.20
         }
@@ -71,12 +61,10 @@ struct StoneCeremonyTimeline: Equatable {
         tempo * (mode == .lowPower ? 0.20 : 0.30)
     }
 
-    /// Where Act 1 rests: the later of closure + 0.56 and the closure spark's end.
+    /// Where Act 1 rests.
     var pause: Double {
         switch mode {
-        case .full:
-            let spark = sparksOnClosure ? StoneMotion.Spark.element.duration : 0
-            return closure + tempo * max(0.56, spark)
+        case .full: return rested + tempo * 0.56
         case .reducedMotion: return tempo * 0.70
         case .lowPower: return tempo * 0.40
         }
@@ -153,7 +141,4 @@ struct StoneCeremonyTimeline: Equatable {
         let depth = (depths[size] ?? 0.94) - (polarity == .lowlight ? 0.01 : 0)
         return quiet ? 1 - (1 - depth) / 2 : depth
     }
-
-    /// The spec names the gem only; the prototype also sparked the river.
-    var sparksOnClosure: Bool { polarity == .highlight && carves && !quiet && mode == .full }
 }

@@ -6,7 +6,10 @@ import Observation
 protocol StonePainting: Sendable {
     func material(_ inputs: StoneInputs) async throws -> String
     func prepare(material: String) async throws
-    func paint(_ job: StoneJob) async throws -> CGImage
+    /// `next` are the stones to be painted after it, the soonest first, in place of those said before.
+    func paint(_ job: StoneJob, next: [StoneJob]) async throws -> CGImage
+    /// No stone is to be painted any more.
+    func expectNothing()
     func close()
 }
 

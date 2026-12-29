@@ -1,7 +1,7 @@
 #if DEBUG
 import SwiftUI
 
-/// The nine Spine stones (size × polarity) on the brand palette, then the blank
+/// The nine Spine stones (size × polarity), one family each polarity, then the blank
 /// stone, at their phone widths with their rings and halo: the lab's gallery and
 /// the `gallery` / `midPress` references. `pressable` makes each one a button.
 struct SpineStoneGallery: View {
@@ -18,7 +18,7 @@ struct SpineStoneGallery: View {
                     HStack(spacing: 28) {
                         ForEach(0..<3, id: \.self) { column in
                             SpineStoneCell(valence: .neutralLarge, isBlank: false,
-                                           seed: StableHash.fnv1a("seed-\(row * 3 + column)"),
+                                           id: Self.id(10 + row * 3 + column),
                                            pressable: pressable, frozenAt: frozenAt)
                         }
                     }
@@ -31,14 +31,14 @@ struct SpineStoneGallery: View {
                                 $0.sizeGroup == size && $0.polarity == polarity
                             }) {
                                 SpineStoneCell(valence: valence, isBlank: false,
-                                               seed: StableHash.fnv1a("\(valence)"),
+                                               id: Self.id(valence.intensity * 3 + valence.positiveness),
                                                pressable: pressable, frozenAt: frozenAt)
                             }
                         }
                     }
                 }
                 HStack(spacing: 28) {
-                    SpineStoneCell(valence: .neutralMedium, isBlank: true, seed: StableHash.fnv1a("blank"),
+                    SpineStoneCell(valence: .neutralMedium, isBlank: true, id: Self.id(99),
                                    pressable: pressable, frozenAt: frozenAt)
                 }
             }
@@ -47,12 +47,17 @@ struct SpineStoneGallery: View {
         .frame(maxWidth: .infinity)
         .background(Color.pebbles.surface)
     }
+
+    /// Fixed ids, so the lab and the references draw the same stones every time.
+    private static func id(_ number: Int) -> UUID {
+        UUID(uuidString: String(format: "00000000-0000-4000-d000-%012ld", number)) ?? UUID()
+    }
 }
 
 private struct SpineStoneCell: View {
     let valence: Valence
     let isBlank: Bool
-    let seed: UInt32
+    let id: UUID
     let pressable: Bool
     let frozenAt: Double?
 
@@ -60,7 +65,12 @@ private struct SpineStoneCell: View {
     @State private var press: StonePress?
 
     var body: some View {
-        let stone = SpineStone(valence: valence, glyph: nil, palette: nil, isBlank: isBlank, seed: seed,
+        let family = switch valence.polarity {
+        case .lowlight: "sadness"
+        case .neutral: "peace"
+        case .highlight: "joy"
+        }
+        let stone = SpineStone(valence: valence, glyph: nil, families: [family], isBlank: isBlank, id: id,
                                press: press, frozenAt: frozenAt)
             .frame(width: 80, height: 80)
         if pressable {

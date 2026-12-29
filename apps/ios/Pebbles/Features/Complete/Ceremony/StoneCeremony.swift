@@ -46,7 +46,6 @@ struct StoneCeremony: Equatable {
         case .paused:
             return timeline.act1(at: timeline.pause, heroReach: heroReach)
         case .toItsDay(let since):
-            // Act 2 shows a stone that is already carved, whenever Continue was tapped.
             return timeline.act2(at: now.timeIntervalSince(since), markedDay: markedDay)
         case .settled:
             return timeline.settledFrame(markedDay: markedDay)

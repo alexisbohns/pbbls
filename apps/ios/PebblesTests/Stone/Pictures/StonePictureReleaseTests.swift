@@ -49,10 +49,9 @@ struct StonePictureReleaseTests {
         }
         #expect(painter.painted.count >= Self.count - 2)
         pictures.emptyMemory()
-        // A row empties its drawing a moment after it left.
-        try await Task.sleep(for: StoneHold.grace + .milliseconds(500))
+        // A row empties its drawing a moment after it left: longer on a busy machine.
         // Two rows fit the window of 200 points, and one peeks at each end.
-        #expect(painter.alive <= 4, "\(painter.alive) pictures alive")
+        try await until { painter.alive <= 4 }
 
         // Back to the top: the rows SwiftUI kept draw again.
         scrollView.contentOffset.y = top

@@ -161,6 +161,10 @@ enum ObjectReferenceFixtures {
         snapshot.emotion.flatMap { SpineFixtureWeek.palettes[$0.id] }
     }
 
+    static func families(_ snapshot: MomentObjectSnapshot) -> [String] {
+        [snapshot.emotion, snapshot.secondaryEmotion].compactMap { SpineFixtureWeek.family(of: $0) }
+    }
+
     // swiftlint:disable:next function_parameter_count
     private static func snapshot(
         id: Int, name: String?, photo: Photo?, positiveness: Int, intensity: Int, emotion slug: String,
@@ -195,7 +199,8 @@ enum ObjectReferenceFixtures {
 
     static func context(_ snapshot: MomentObjectSnapshot, form: MomentObjectForm,
                         markLanding: Double = 1) -> MomentObjectContext {
-        var context = MomentObjectContext(palette: palette(snapshot), soulNames: SpineFixtureWeek.soulNames,
+        var context = MomentObjectContext(palette: palette(snapshot), families: families(snapshot),
+                                          soulNames: SpineFixtureWeek.soulNames,
                                           soulGlyphs: SpineFixtureWeek.soulGlyphs, soulOrder: [], form: form)
         context.markLanding = markLanding
         return context

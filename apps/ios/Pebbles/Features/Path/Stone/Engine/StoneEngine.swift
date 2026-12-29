@@ -4,7 +4,7 @@ import os
 
 /// What one painting cost, for the bench.
 struct StonePaintTimings: Sendable {
-    /// The script: the layout and the copies of its bytes.
+    /// The script: the layout and the copies of its bytes, or the wait for a helper's.
     var layout: Duration = .zero
     /// Pipelines that had to be built. Zero once a material is prepared.
     var pipelines: Duration = .zero
@@ -30,14 +30,16 @@ final class StoneEngine: @unchecked Sendable {
     }
 
     private let queue: DispatchQueue
+    private let layouts: StoneLayouts
     #if DEBUG
     private let asked = OSAllocatedUnfairLock(initialState: 0)
     #endif
     /// Nil once closed. Only touched on `queue`.
     private var core: Core?
 
-    private init(queue: DispatchQueue, core: Core) {
+    private init(queue: DispatchQueue, core: Core, layouts: StoneLayouts) {
         self.queue = queue
+        self.layouts = layouts
         self.core = core
     }
 
@@ -50,7 +52,7 @@ final class StoneEngine: @unchecked Sendable {
             queue.async {
                 continuation.resume(with: Result {
                     let core = Core(script: try StoneScript(bundle: bundle), painter: try StonePainter(bundle: bundle))
-                    return StoneEngine(queue: queue, core: core)
+                    return StoneEngine(queue: queue, core: core, layouts: StoneLayouts(bundle: bundle))
                 })
             }
         }
@@ -65,43 +67,40 @@ final class StoneEngine: @unchecked Sendable {
         try await onQueue { try $0.painter.prepare(material: material) }
     }
 
-    func paint(_ job: StoneJob) async throws -> CGImage {
-        try await paintMeasured(job).picture
+    /// `next` are the stones that will be asked for after it, the soonest first: laid out
+    /// ahead if some prove slow.
+    func paint(_ job: StoneJob, next: [StoneJob] = []) async throws -> CGImage {
+        try await paintMeasured(job, next: next).picture
     }
 
-    func paintMeasured(_ job: StoneJob) async throws -> (picture: CGImage, timings: StonePaintTimings) {
-        try await onQueue { core in
+    /// No stone is asked for any more.
+    func expectNothing() { layouts.expectNothing() }
+
+    func paintMeasured(
+        _ job: StoneJob, next: [StoneJob] = []
+    ) async throws -> (picture: CGImage, timings: StonePaintTimings) {
+        let clock = ContinuousClock()
+        let asked = clock.now
+        let ahead = await layouts.take(job, next: next)
+        let waited = clock.now - asked
+        return try await onQueue { [layouts] core in
             var timings = StonePaintTimings()
-            let clock = ContinuousClock()
             let start = clock.now
-            let sheet = try Self.sheet(job, from: core)
-            timings.layout = clock.now - start
+            let sheet = try ahead ?? core.script.sheet(
+                job, holdsShape: core.painter.holdsShape, holdsSign: core.painter.holdsSign)
+            timings.layout = waited + (clock.now - start)
+            if ahead == nil { layouts.took(sheet.planTime) }
             let picture = try core.painter.draw(sheet, timings: &timings)
+            layouts.holds(sheet.plan.outline)
             return (picture, timings)
         }
     }
 
-    /// Frees the context, the pipelines and the textures, after the work already asked for.
+    /// Frees the contexts, the pipelines and the textures, after the work already on the queue.
+    /// A stone that waits for a helper is refused.
     func close() {
+        layouts.close()
         queue.async { self.core = nil }
-    }
-
-    /// Everything the painter needs from the script for one stone.
-    private static func sheet(_ job: StoneJob, from core: Core) throws -> StoneSheet {
-        let script = core.script
-        let plan = try script.plan(job)
-        var sign: StoneSheet.Sign?
-        if let key = plan.sign, !core.painter.holdsSign(key) {
-            sign = StoneSheet.Sign(uniforms: try script.pass("sign"), segments: try script.sign(key))
-        }
-        return StoneSheet(
-            plan: plan,
-            field: core.painter.holdsShape(plan.outline) ? nil : try script.field(plan.outline),
-            sign: sign,
-            matter: try script.pass("matter"),
-            probes: try ["right", "left", "up", "down"].map { try script.pass($0) },
-            geometry: try script.pass("geometry"),
-            light: try script.pass("light"))
     }
 
     /// Runs `work` on the queue. A task cancelled before its turn does no work.
@@ -133,6 +132,8 @@ extension StoneEngine {
         weak var script: StoneScript?
         weak var painter: StonePainter?
     }
+
+    var layoutsAhead: StoneLayouts { layouts }
 
     /// Calls handed to the queue so far, `open` apart.
     var asks: Int { asked.withLock { $0 } }

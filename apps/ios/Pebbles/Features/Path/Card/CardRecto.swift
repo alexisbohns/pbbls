@@ -19,6 +19,8 @@ struct CardRecto: View {
     let detail: MomentDetail
     let pebble: MomentDetail.Pebble?
     let palette: EmotionPalette?
+    /// The emotions' families, for a model that lays the pebble's stone.
+    let families: [String]
     let ratio: CGFloat?
     let width: CGFloat
     let soulGlyphs: [String: [GlyphStroke]]
@@ -33,13 +35,15 @@ struct CardRecto: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shownRatio: CGFloat?
 
-    init(detail: MomentDetail, pebble: MomentDetail.Pebble?, palette: EmotionPalette?, ratio: CGFloat?,
+    init(detail: MomentDetail, pebble: MomentDetail.Pebble?, palette: EmotionPalette?, families: [String],
+         ratio: CGFloat?,
          width: CGFloat, soulGlyphs: [String: [GlyphStroke]], soulOrder: [String],
          focus: AccessibilityFocusState<CardFocus?>.Binding? = nil, model: (any MomentObject.Type)? = nil,
          markLanding: Double = 1) {
         self.detail = detail
         self.pebble = pebble
         self.palette = palette
+        self.families = families
         self.ratio = ratio
         self.width = width
         self.soulGlyphs = soulGlyphs
@@ -85,7 +89,8 @@ struct CardRecto: View {
         // A bare model's title focus is the host's, on the whole object: the
         // context does not hand it in too.
         let drawn = MomentObjects.view(type, snapshot: snapshot, width: width,
-                                       context: MomentObjectContext(palette: palette, soulNames: soulNames,
+                                       context: MomentObjectContext(palette: palette, families: families,
+                                                                    soulNames: soulNames,
                                                                     soulGlyphs: soulGlyphs, soulOrder: soulOrder,
                                                                     namedInFull: PeopleLines.namedOnCard,
                                                                     accessible: true,

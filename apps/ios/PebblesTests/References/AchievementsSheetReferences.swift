@@ -19,7 +19,7 @@ extension References {
                 view = AnyView(ExplorerSheetContent(explorer: try #require(page.explorer), emotions: page.emotions,
                                                     domains: page.domains, lookups: lookups, open: open))
             case .emotions:
-                view = AnyView(EmotionsSheetContent(emotions: try #require(page.emotions), lookups: lookups, open: open))
+            view = AnyView(EmotionsSheetContent(emotions: try #require(page.emotions), lookups: lookups, open: open))
             case .domains:
                 view = AnyView(DomainsSheetContent(domains: try #require(page.domains), lookups: lookups, open: open))
             case .pebbles:
@@ -44,7 +44,7 @@ extension References {
                                                       pulledAt: nil, pebble: completion.pebble)
             let ready = sheetReadyMark(offered, pulling: nil, pull: { _ in })
             return AnyView(ExplorerSheetContent(explorer: explorer, emotions: page.emotions, domains: page.domains,
-                                                lookups: try AchievementsLookups.fixture(), ready: ready, open: { _ in })
+            lookups: try AchievementsLookups.fixture(), ready: ready, open: { _ in })
                 .environment(\.achievementsDateLocale, AchievementsPageReferences.dateLocale))
         }
 
