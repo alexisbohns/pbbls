@@ -9,7 +9,7 @@ import os
 /// its only caller.
 final class ClothPainter {
     /// The widest texture the phones of iOS 17 hold.
-    private static let widest = 16_384
+    fileprivate static let widest = 16_384
 
     private let device: MTLDevice
     private let queue: MTLCommandQueue
@@ -43,21 +43,30 @@ final class ClothPainter {
         let waited: Duration
     }
 
-    /// `letters` are the names, one slice a column, nil where the plan has none.
-    func draw(_ sheet: ClothSheet, letters: [ClothMask?]) throws -> Drawn {
-        // The working textures go before the picture is copied out: a long band's two copies are its peak.
-        let (picture, gpu, waited) = try autoreleasepool {
+    /// `letters` are the names, from `texture(of:)`, one slice a column, nil where the plan has none.
+    func draw(_ sheet: ClothSheet, letters: [MTLTexture?]) throws -> Drawn {
+        // The picture's one copy: the GPU writes it, the image keeps it.
+        let pages = try ClothPages(width: sheet.plan.width, height: sheet.plan.height, for: device)
+        // What only the GPU needs goes at once.
+        let (gpu, waited) = try autoreleasepool {
             guard let buffer = queue.makeCommandBuffer() else { throw Self.failure(nil) }
-            let picture = try encode(sheet, letters, into: buffer)
+            let canvas = try pages.canvas(on: device)
+            try encode(sheet, letters, into: buffer, picture: canvas)
+            try canvas.finish(in: buffer)
             let clock = ContinuousClock()
             let committed = clock.now
             buffer.commit()
             buffer.waitUntilCompleted()
             let waited = clock.now - committed
             guard buffer.status == .completed else { throw Self.failure(buffer.error) }
-            return (picture, Duration.seconds(buffer.gpuEndTime - buffer.gpuStartTime), waited)
+            return (Duration.seconds(buffer.gpuEndTime - buffer.gpuStartTime), waited)
         }
-        return Drawn(picture: try Self.image(from: picture), gpu: gpu, waited: waited)
+        return Drawn(picture: try pages.image(), gpu: gpu, waited: waited)
+    }
+
+    /// A slice of the names, as the shaders read it.
+    func texture(of mask: ClothMask) throws -> MTLTexture {
+        try texture(mask.width, mask.height, .r8Unorm, holding: mask.bytes)
     }
 
     /// One full-screen triangle.
@@ -69,22 +78,21 @@ final class ClothPainter {
         /// How much of the targets it covers, from their top left.
         let width: Int
         let height: Int
-        /// Keeps what the passes before it left in its targets.
+        /// Keeps what is already in its targets.
         var keeps = false
     }
 
     /// Every column in one command buffer. They share the working textures, one after the other;
     /// uniforms and names are each column's own, since all are written before the first is drawn.
     private func encode(
-        _ sheet: ClothSheet, _ letters: [ClothMask?], into buffer: MTLCommandBuffer
-    ) throws -> MTLTexture {
+        _ sheet: ClothSheet, _ letters: [MTLTexture?], into buffer: MTLCommandBuffer, picture: ClothPages.Canvas
+    ) throws {
         let plan = sheet.plan
         try build(plan)
-        let picture = try texture(plan.width, plan.height, .rgba8Unorm, shared: true)
         // Without a reduction, the last pass draws the picture itself.
         let targets = try plan.passes.enumerated().map { index, pass in
             plan.reduce == nil && index == plan.passes.count - 1
-                ? [picture]
+                ? [try picture.strip(from: 0, width: plan.width).texture]
                 : try Self.formats(pass.targets).map { try texture(plan.working.width, plan.working.height, $0) }
         }
         let blank = try texture(1, 1, .rgba8Unorm, holding: Data(count: 4))
@@ -93,7 +101,7 @@ final class ClothPainter {
         own["tOutline"] = try table(sheet.outline, plan.outline)
         for (index, column) in plan.columns.enumerated() {
             let uniforms = sheet.uniforms[index]
-            own["tNames"] = try letters[index].map { try texture($0.width, $0.height, .r8Unorm, holding: $0.bytes) }
+            own["tNames"] = letters[index]
             for (pass, targets) in zip(plan.passes, targets) {
                 let triangle = Triangle(
                     function: pass.name, targets: targets, uniforms: uniforms, width: column.drawn.width,
@@ -105,18 +113,21 @@ final class ClothPainter {
                 if targets.count == 2 { (own["tRelief"], own["tDye"]) = (targets[0], targets[1]) }
             }
             if let reduce = plan.reduce, let lit = targets.last?.first {
+                // Only the column's own strip: the whole picture would be read and written again for each.
+                let strip = try picture.strip(from: column.x, width: column.width)
                 let triangle = Triangle(
-                    function: reduce, targets: [picture], uniforms: uniforms, width: plan.width, height: plan.height,
-                    keeps: index > 0)
+                    function: reduce, targets: [strip.texture], uniforms: uniforms, width: strip.texture.width,
+                    height: plan.height, keeps: true)
                 try encode(triangle, into: buffer) { encoder in
-                    var from = SIMD2(Float(column.drawn.x), 0)
+                    // Where the drawn column begins, counted from the strip's own edge.
+                    var from = SIMD2(Float(column.drawn.x - 2 * strip.x), 0)
                     encoder.setFragmentBytes(&from, length: MemoryLayout.size(ofValue: from), index: 0)
                     encoder.setFragmentTexture(lit, index: 0)
-                    encoder.setScissorRect(MTLScissorRect(x: column.x, y: 0, width: column.width, height: plan.height))
+                    encoder.setScissorRect(MTLScissorRect(
+                        x: column.x - strip.x, y: 0, width: column.width, height: plan.height))
                 }
             }
         }
-        return picture
     }
 
     private func encode(
@@ -193,7 +204,7 @@ final class ClothPainter {
         return try texture(size.width, size.height, .rgba32Float, holding: data)
     }
 
-    /// `shared` only for what the CPU reads or writes.
+    /// `shared` only for what the CPU writes.
     private func texture(
         _ width: Int, _ height: Int, _ format: MTLPixelFormat, shared: Bool = false
     ) throws -> MTLTexture {
@@ -220,24 +231,105 @@ final class ClothPainter {
         }
         return texture
     }
+}
 
-    /// The light writes colours already multiplied by their alpha, in sRGB, as the web's canvas takes them.
-    private static func image(from texture: MTLTexture) throws -> CGImage {
-        let row = texture.width * 4
-        var bytes = Data(count: row * texture.height)
-        bytes.withUnsafeMutableBytes { target in
-            guard let start = target.baseAddress else { return }
-            let region = MTLRegionMake2D(0, 0, texture.width, texture.height)
-            texture.getBytes(start, bytesPerRow: row, from: region, mipmapLevel: 0)
+/// The memory of one picture, rows from the top, colours in sRGB already multiplied by their alpha,
+/// as the light writes them. The GPU draws in it and the image reads it, so a picture is never held
+/// twice. The pages go with the last of the two that uses them, and nothing of Metal stays with the image.
+private final class ClothPages {
+    private static let format = MTLPixelFormat.rgba8Unorm
+    /// Bytes in a pixel.
+    private static let pixel = 4
+
+    private let width: Int
+    private let height: Int
+    /// What a row's bytes, and where a texture begins, must be a multiple of.
+    private let alignment: Int
+    private let row: Int
+    private let start: UnsafeMutableRawPointer
+    /// Whole pages: Metal takes no other memory without copying it.
+    private let length: Int
+
+    init(width: Int, height: Int, for device: MTLDevice) throws {
+        func up(_ count: Int, to step: Int) -> Int { (count + step - 1) / step * step }
+        let alignment = device.minimumLinearTextureAlignment(for: Self.format)
+        let row = up(width * Self.pixel, to: alignment)
+        let length = up(row * height, to: Int(getpagesize()))
+        // From the system itself, so that it goes back to it at once.
+        // No wider than a texture can be: it is drawn in strips, but whoever shows it makes one of it.
+        guard length > 0, max(width, height) <= ClothPainter.widest,
+              let start = mmap(nil, length, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0), start != MAP_FAILED
+        else { throw ClothError.gpu("cloth: no memory for \(width) by \(height)") }
+        (self.width, self.height, self.alignment) = (width, height, alignment)
+        (self.row, self.start, self.length) = (row, start, length)
+    }
+
+    deinit { munmap(start, length) }
+
+    /// The pages as the GPU draws in them.
+    struct Canvas {
+        fileprivate let buffer: MTLBuffer
+        fileprivate let pages: ClothPages
+
+        /// The picture from `left`, or from a few pixels before it, where a texture can begin.
+        func strip(from left: Int, width: Int) throws -> (texture: MTLTexture, x: Int) {
+            let offset = left * ClothPages.pixel / pages.alignment * pages.alignment
+            let x = offset / ClothPages.pixel
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+                pixelFormat: ClothPages.format, width: left + width - x, height: pages.height, mipmapped: false)
+            descriptor.usage = .renderTarget
+            descriptor.storageMode = buffer.storageMode
+            let texture = buffer.makeTexture(descriptor: descriptor, offset: offset, bytesPerRow: pages.row)
+            guard let texture else { throw ClothError.gpu("cloth: no texture of \(width) by \(pages.height)") }
+            return (texture, x)
         }
+
+        /// Call it once everything is drawn. Only the simulator has something left to do.
+        func finish(in work: MTLCommandBuffer) throws {
+            #if targetEnvironment(simulator)
+            guard let copy = work.makeBlitCommandEncoder() else { throw ClothPainter.failure(nil) }
+            copy.copy(
+                from: buffer, sourceOffset: 0, to: try pages.shared(on: work.device), destinationOffset: 0,
+                size: pages.length)
+            copy.endEncoding()
+            #endif
+        }
+    }
+
+    func canvas(on device: MTLDevice) throws -> Canvas {
+        #if targetEnvironment(simulator)
+        // The simulator draws in no memory the CPU sees: it draws beside, and `finish` copies.
+        guard let buffer = device.makeBuffer(length: length, options: .storageModePrivate) else {
+            throw ClothError.gpu("cloth: no buffer of \(length) bytes")
+        }
+        return Canvas(buffer: buffer, pages: self)
+        #else
+        return Canvas(buffer: try shared(on: device), pages: self)
+        #endif
+    }
+
+    /// The pages themselves, as a buffer that keeps them until it goes.
+    private func shared(on device: MTLDevice) throws -> MTLBuffer {
+        let buffer = device.makeBuffer(bytesNoCopy: start, length: length, options: .storageModeShared) { [self] _, _ in
+            withExtendedLifetime(self) {}
+        }
+        guard let buffer else { throw ClothError.gpu("cloth: no buffer of \(length) bytes") }
+        return buffer
+    }
+
+    /// Only once the GPU is done: an image never changes. It keeps the pages until it goes.
+    func image() throws -> CGImage {
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let provider = CGDataProvider(data: bytes as CFData),
+              let provider = CGDataProvider(
+                dataInfo: Unmanaged.passRetained(self).toOpaque(), data: start, size: row * height,
+                releaseData: { pages, _, _ in
+                    if let pages { Unmanaged<ClothPages>.fromOpaque(pages).release() }
+                }),
               let image = CGImage(
-                width: texture.width, height: texture.height, bitsPerComponent: 8, bitsPerPixel: 32,
-                bytesPerRow: row, space: space,
-                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 8 * Self.pixel, bytesPerRow: row,
+                space: space, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
                 provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
-        else { throw ClothError.gpu("cloth: no picture of \(texture.width) by \(texture.height)") }
+        else { throw ClothError.gpu("cloth: no picture of \(width) by \(height)") }
         return image
     }
 }

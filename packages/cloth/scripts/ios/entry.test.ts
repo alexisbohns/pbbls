@@ -166,8 +166,8 @@ describe("the phone's cloth script", () => {
     expect(() => clothUniforms(0)).toThrow(/clothPlan/)
     expect(() => clothThread()).toThrow(/clothPlan/)
     expect(() => clothOutline()).toThrow(/clothPlan/)
-    clothPlan(jobOf(patch))
-    expect(() => clothUniforms(1)).toThrow(/column/)
+    const { columns } = clothPlan(jobOf(patch))
+    expect(() => clothUniforms(columns.length)).toThrow(/column/)
   })
 
   it("places a ring, a row and the tongues", () => {

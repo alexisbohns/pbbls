@@ -103,10 +103,11 @@ struct ClothPixels {
 
     init(_ image: CGImage) throws {
         let data = try #require(image.dataProvider?.data) as Data
-        try #require(image.bytesPerRow == image.width * 4)
+        let row = image.bytesPerRow
         width = image.width
         height = image.height
-        bytes = [UInt8](data)
+        // Without what a row may have after its last pixel.
+        bytes = (0..<image.height).flatMap { data[$0 * row..<$0 * row + image.width * 4] }
     }
 
     /// Red, green, blue and alpha.

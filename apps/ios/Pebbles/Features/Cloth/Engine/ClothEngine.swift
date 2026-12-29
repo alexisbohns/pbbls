@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import Metal
 import os
 
 /// What one picture cost, for the bench.
@@ -10,7 +11,7 @@ struct ClothTimings: Sendable {
     var letters: Duration = .zero
     /// The time the GPU itself was at work.
     var gpu: Duration = .zero
-    /// The rest but the wait for the GPU: pipelines the first time, textures, encoding, the copy out.
+    /// The rest but the wait for the GPU: pipelines the first time, textures, encoding.
     var cpu: Duration = .zero
 }
 
@@ -61,9 +62,9 @@ final class ClothEngine: ClothPainting, @unchecked Sendable {
         try await onQueue { core in
             let clock = ContinuousClock()
             let start = clock.now
-            let sheet = try core.script.sheet(job)
+            let sheet = try autoreleasepool { try core.script.sheet(job) }
             let planned = clock.now
-            let letters = try Self.letters(of: job, for: sheet.plan)
+            let letters = try Self.letters(of: job, for: sheet.plan, painter: core.painter)
             let written = clock.now
             let drawn = try core.painter.draw(sheet, letters: letters)
             let timings = ClothTimings(
@@ -74,19 +75,26 @@ final class ClothEngine: ClothPainting, @unchecked Sendable {
     }
 
     /// The names' slice of each column. Names that would not show are an error, never a band without them.
-    private static func letters(of job: ClothJob, for plan: ClothPlan) throws -> [ClothMask?] {
+    private static func letters(
+        of job: ClothJob, for plan: ClothPlan, painter: ClothPainter
+    ) throws -> [MTLTexture?] {
         guard case .band(let band) = job.piece, let names = band.names else {
             guard job.names.isEmpty else { throw ClothError.script("cloth: names, and no strip to write them in") }
             return plan.columns.map { _ in nil }
         }
         let strip = CGRect(x: plan.pad, y: plan.pad + names.top, width: band.width, height: names.height)
+        let written = autoreleasepool { ClothLetters.written(job.names, strip: strip, perPoint: plan.perPoint) }
+        guard let written else { throw ClothError.gpu("cloth: no memory for the names") }
         return try plan.columns.map { column in
             guard let slice = column.letters else { return nil }
             let place = CGRect(x: slice.x, y: slice.y, width: slice.width, height: slice.height)
-            guard let mask = ClothLetters.mask(job.names, strip: strip, slice: place, perPoint: plan.perPoint) else {
-                throw ClothError.gpu("cloth: no mask of \(slice.width) by \(slice.height)")
+            // Each mask goes before the next is written: only its texture is still needed.
+            return try autoreleasepool {
+                guard let mask = ClothLetters.mask(written, slice: place) else {
+                    throw ClothError.gpu("cloth: no mask of \(slice.width) by \(slice.height)")
+                }
+                return try painter.texture(of: mask)
             }
-            return mask
         }
     }
 

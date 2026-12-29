@@ -14,7 +14,8 @@ struct ClothLettersTests {
 
     private func mask(_ text: String, slice: CGRect = whole) throws -> ClothMask {
         let name = ClothName(text: text, centre: 196.5, size: 16)
-        return try #require(ClothLetters.mask([name], strip: Self.strip, slice: slice, perPoint: Self.perPoint))
+        let written = try #require(ClothLetters.written([name], strip: Self.strip, perPoint: Self.perPoint))
+        return try #require(ClothLetters.mask(written, slice: slice))
     }
 
     @Test("a difficult name is whole", arguments: [

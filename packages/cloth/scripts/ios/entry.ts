@@ -61,10 +61,10 @@ export interface PhonePlan {
   passes: readonly Pass[]
   /**
    * The function that lays a column in the picture, at `x`, `width` wide: the last pass then draws into a working
-   * texture, which this reads at its index 0, with `drawn.x` as a `float2` (x, 0) at buffer 0. `cloth_vertex` still
-   * reads a column's uniforms at the vertex's buffer 0. Cut to the column by a scissor (x, 0, width, height) over the
-   * whole picture, which is cleared before the first column only and loaded for the others. Null: the last pass draws
-   * the picture itself.
+   * texture, which this reads at its index 0, with a `float2` (x, 0) at buffer 0: `drawn.x`, less twice the pixel of the
+   * picture where the target begins. `cloth_vertex` still reads a column's uniforms at the vertex's buffer 0. The target
+   * is the picture or a strip of it that holds the column, loaded and not cleared, and cut to the column by a scissor.
+   * Null: the last pass draws the picture itself.
    */
   reduce: "cloth_reduce" | null
   thread: TextureSize | null

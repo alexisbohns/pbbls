@@ -53,7 +53,8 @@ struct ClothContrastTests {
         let (width, top, height) = (pixels.width, (Int(recipe.names) + 12) * Self.density, 26 * Self.density)
         let strip = CGRect(x: 12, y: recipe.names + 12, width: Double(width) / 3 - 24, height: 26)
         let slice = CGRect(x: 0, y: top * 2, width: width * 2, height: height * 2)
-        let mask = try #require(ClothLetters.mask(job.names, strip: strip, slice: slice, perPoint: 6))
+        let written = try #require(ClothLetters.written(job.names, strip: strip, perPoint: 6))
+        let mask = try #require(ClothLetters.mask(written, slice: slice))
         // Twice as fine as the picture: the mean of four, as the picture's own.
         let cover = (0..<width * height).map { at in
             let from = (at / width * 2) * mask.width + at % width * 2

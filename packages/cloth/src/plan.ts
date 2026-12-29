@@ -52,8 +52,12 @@ export interface Look {
 
 /** Past this no eye sees more, and the working textures grow with its square. */
 const DENSEST = 3
-/** The most pixels drawn at once: the working textures of a column are this size. */
-export const COLUMN_PIXELS = 1_200_000
+/**
+ * The most pixels drawn at once: the working textures of a column are this size,
+ * at 16 bytes a pixel. Smaller ones save nothing more: each column has its own
+ * passes, which take memory too, and draws again what it shares with the next.
+ */
+export const COLUMN_PIXELS = 500_000
 /** Points a column shares with each neighbour: what the light looks at around a pixel. */
 export const REACH = 4
 /** The widest texture every browser and phone can be counted on to have. */

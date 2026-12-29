@@ -76,14 +76,15 @@ struct ClothEngineTests {
         }
         for join in joins {
             let around = (step(join - 1) + step(join + 1)) / 2
-            #expect(step(join) <= 1.5 * around, "at \(join): \(step(join)), \(around) around")
+            // The cloth's own threads fall on some joins. `columnsAgree` is the strict test: this one sees a gap.
+            #expect(step(join) <= 2 * around, "at \(join): \(step(join)), \(around) around")
         }
     }
 
     /// The same band with more bare cloth after it is cut in other places, and must be the same as far as it goes.
-    @Test("a pixel does not depend on where the columns are cut")
-    func columnsAgree() async throws {
-        let job = try ClothGolden.job(ClothGolden.twelve)
+    @Test("a pixel does not depend on where the columns are cut", arguments: [false, true])
+    func columnsAgree(night: Bool) async throws {
+        let job = try ClothGolden.job(ClothGolden.twelve, night: night)
         let band = try #require({ if case .band(let band) = job.piece { band } else { nil } }())
         let longer = ClothJob(
             piece: .band(ClothBand(
@@ -206,6 +207,23 @@ extension ClothEngineTests {
             Issue.record("a closed engine answered")
         } catch ClothError.unavailable {}
         #expect(held.script == nil && held.painter == nil)
+    }
+
+    /// Its memory is what the GPU drew in: nothing drawn later may land there, and it must outlive the engine.
+    @Test("a picture is its own, whatever is drawn after it and once the engine is gone")
+    func pictureKeepsItsMemory() async throws {
+        let engine = try await ClothEngine.open()
+        let held = try await engine.watchCore()
+        let picture = try await engine.paint(Self.tongue)
+        let bytes = try ClothPixels(picture).bytes
+        #expect(bytes.contains { $0 != 0 })
+        for night in [true, false, true] {
+            _ = try await engine.paint(ClothGolden.job(.tongue(ClothTongue(end: .round)), density: 1, night: night))
+        }
+        engine.close()
+        await #expect(throws: ClothError.self) { try await engine.paint(Self.tongue) }
+        #expect(held.painter == nil)
+        #expect(try ClothPixels(picture).bytes == bytes)
     }
 
     @Test("a refused job says why, and the next one is drawn")

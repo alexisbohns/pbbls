@@ -10,7 +10,7 @@ vertex ClothVertex cloth_vertex(uint i [[vertex_id]], constant ClothUniforms& U_
   return o;
 }
 
-// `from` is where the drawn column begins, `drawn.x`. The working texture may be larger than what was drawn in it.
+// `from` is where the drawn column begins, counted from the target's own edge. The working texture may be larger than what was drawn in it.
 fragment float4 cloth_reduce(ClothVertex v [[stage_in]], constant float2& from [[buffer(0)]], texture2d<float> column [[texture(0)]]) {
   return column.sample(clothLinear, (2.0 * v.position.xy - from) / float2(column.get_width(), column.get_height()), level(0));
 }

@@ -35,22 +35,39 @@ enum ClothLetters {
         CTLineGetTypographicBounds(line(text, size: size), nil, nil, nil)
     }
 
-    /// One column's slice of the names. `strip` is their place in the picture, in points, its room
-    /// included; `slice` the plan's `Column.letters`, in pixels, of which there are `perPoint` in a
-    /// point. Nil when the slice has no size, or a name no memory.
-    static func mask(_ names: [ClothName], strip: CGRect, slice: CGRect, perPoint: Double) -> ClothMask? {
-        let (width, height) = (Int(slice.width), Int(slice.height))
-        guard width > 0, height > 0 else { return nil }
+    /// A name as it is written: its letters' cover, and where they stand in the picture's pixels.
+    struct Written {
+        let place: CGRect
+        let cover: ClothMask
+    }
+
+    /// Every name, written once for all the columns. `strip` is their place in the picture, in points,
+    /// its room included; there are `perPoint` pixels in a point. Nil when a name finds no memory.
+    ///
+    /// Each is drawn whole, wherever the columns cut it: Core Graphics rounds an edge by where the
+    /// canvas begins, and two columns would not agree on a letter they share.
+    static func written(_ names: [ClothName], strip: CGRect, perPoint: Double) -> [Written]? {
         let stroke = ClothLettering.stroke * perPoint
-        var bytes = Data(count: width * height)
+        var written: [Written] = []
         for name in names {
             let letters = outline(name, in: strip, perPoint: perPoint)
+            guard !letters.isEmpty else { continue }
             let place = letters.boundingBoxOfPath.insetBy(dx: -stroke, dy: -stroke).integral
+            guard let cover = drawn(letters, in: place, line: stroke) else { return nil }
+            written.append(Written(place: place, cover: cover))
+        }
+        return written
+    }
+
+    /// One column's slice of the names: `slice` is the plan's `Column.letters`, in pixels. Nil when it has no size.
+    static func mask(_ names: [Written], slice: CGRect) -> ClothMask? {
+        let (width, height) = (Int(slice.width), Int(slice.height))
+        guard width > 0, height > 0 else { return nil }
+        var bytes = Data(count: width * height)
+        for name in names {
+            let (place, whole) = (name.place, name.cover)
             let shown = place.intersection(slice)
-            guard !letters.isEmpty, !shown.isEmpty else { continue }
-            // Each name is drawn whole, wherever the slice cuts it: Core Graphics rounds an edge by where
-            // the canvas begins, and two columns would not agree on a letter they share.
-            guard let whole = drawn(letters, in: place, line: stroke) else { return nil }
+            guard !shown.isEmpty else { continue }
             let from = (x: Int(place.minX), y: Int(place.minY)), to = (x: Int(slice.minX), y: Int(slice.minY))
             whole.bytes.withUnsafeBytes { (letters: UnsafeRawBufferPointer) in
                 bytes.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) in
