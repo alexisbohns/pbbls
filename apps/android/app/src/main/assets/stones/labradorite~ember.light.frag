@@ -339,8 +339,14 @@ float easeO(float t){t=sat(t);return 1.-pow(1.-t,3.);}
 float glyphFar(vec2 p){if(uGlyph<.5)return 9.;vec2 h=vec2(uGs*.98),c=clamp(p,uGbox.xy-h,uGbox.xy+h);return signAt(c).x+length(p-c);}
 // carved(k): 1 where the tool has already passed. tip: brightness of the point being cut.
 vec2 carve(Surf s,float a){float W=uGw*3.2;if(s.g.x>W*1.3||uGlyph<.5)return vec2(1.,0.);float q=a*(1.+2.*uSoft)-uSoft;return vec2(smoothstep(q+uSoft,q-uSoft,s.g.y),exp(-sq((s.g.y-q)/(uSoft*1.1)))*step(.001,a)*step(a,.999));}
-vec3 staged(Surf s,float a,out float cv,out float tip){vec2 c=carve(s,a);cv=c.x;tip=c.y;if(c.x>.999)return base_light(s);
- gBlank=1.;Surf w=surf(s.p);vec3 u=base_light(w);gBlank=0.;if(c.x<.001)return u;return mix(u,base_light(s),c.x);}
+// The light of the bare stone and of the finished one, only those asked. w: the bare stone here, or s when it is not asked.
+// One call in a loop from a uniform: a phone's compiler copies the whole light out at each call, and takes seconds for each.
+void lights(Surf s,bool bare,bool whole,out Surf w,out vec3 u,out vec3 c){w=s;u=vec3(0);c=vec3(0);
+ for(int i=uFrom;i<2;i++){bool first=i==0;if(first?!bare:!whole)continue;Surf q=s;if(first){gBlank=1.;q=surf(s.p);w=q;}
+  vec3 l=base_light(q);gBlank=0.;if(first)u=l;else c=l;}}
+// The bare stone, and the finished one where m says so.
+vec3 between(Surf s,float m,out Surf w){vec3 u,c;lights(s,m<1.,m>.001,w,u,c);return m>=1.?c:m>.001?mix(u,c,m):u;}
+vec3 staged(Surf s,float a,out float cv,out float tip){vec2 c=carve(s,a);cv=c.x;tip=c.y;Surf w;return between(s,uK>=1.||cv>.999?1.:cv,w);}
 vec3 hueL(float L,float C){return tone(PRI(0),L,C);}
 // The dust the tool makes, on any stone. It falls just under the strokes already cut, creeps outward as they age,
 // lies in clumps and leaves bare patches; it veils the sign like the stone. br: 0 it lies there, 1 the breath took it all.
@@ -368,7 +374,7 @@ vec4 ground(vec2 p,float d){return base_ground(p,d);}vec4 base_above(vec2 p,floa
  vec3 c=enc(vec3(.72,.69,.63));return vec4(a.rgb*(1.-v)+c*v,a.a*(1.-v)+v);}
 vec3 ember(float t){ // 0 cold → 1 white-hot, bent to the emotion's hue on its way down
  vec3 hue=hueL(.55,2.0);vec3 a=mix(vec3(0),mix(vec3(.30,.015,.004),hue*.55,.45),ss_(.02,.30,t));a=mix(a,mix(vec3(1.0,.20,.03),hue,.35),ss_(.25,.55,t));a=mix(a,vec3(1.,.62,.20),ss_(.52,.78,t));return mix(a,vec3(1.,.95,.80),ss_(.78,1.,t));}
-vec3 light(Surf s){s.g=signAt(s.p);float k=uK;if(k>=1.)return base_light(s);float cv,tip;float a=uCut;vec3 b=staged(s,a,cv,tip);gBlank=1.;Surf w=surf(s.p);gBlank=0.;b=dusted(s,w,b,cv,0.,sat((k-0.6)/0.2800));
+vec3 light(Surf s){s.g=signAt(s.p);float k=uK;float cv,tip;float a=uCut;vec3 b=staged(s,a,cv,tip);if(k>=1.)return b;gBlank=1.;Surf w=surf(s.p);gBlank=0.;b=dusted(s,w,b,cv,0.,sat((k-0.6)/0.2800));
  // each point of the cut has its own age
  float born=0.0600+0.4200*sat(s.g.y);float age=max(k-born,0.);
  float grain=.75+.5*noise(s.p*26.+uSeed);

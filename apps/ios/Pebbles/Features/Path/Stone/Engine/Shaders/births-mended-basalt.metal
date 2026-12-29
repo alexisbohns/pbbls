@@ -257,8 +257,11 @@ float ss_(float a,float b,float x){float t=sat((x-a)/(b-a));return t*t*(3.-2.*t)
 float easeO(float t){t=sat(t);return 1.-pow(1.-t,3.);}
 float glyphFar(float2 p){if(U_.uGlyph<.5)return 9.;float2 h=float2(U_.uGs*.98),c=clamp(p,U_.uGbox.xy-h,U_.uGbox.xy+h);return signAt(c).x+length(p-c);}
 float2 carve(Surf s,float a){float W=U_.uGw*3.2;if(s.g.x>W*1.3||U_.uGlyph<.5)return float2(1.,0.);float q=a*(1.+2.*U_.uSoft)-U_.uSoft;return float2(smoothstep(q+U_.uSoft,q-U_.uSoft,s.g.y),exp(-sq((s.g.y-q)/(U_.uSoft*1.1)))*step(.001,a)*step(a,.999));}
-float3 staged(Surf s,float a,thread float& cv,thread float& tip){float2 c=carve(s,a);cv=c.x;tip=c.y;if(c.x>.999)return base_light(s);
- gBlank=1.;Surf w=surf(s.p);float3 u=base_light(w);gBlank=0.;if(c.x<.001)return u;return mix(u,base_light(s),c.x);}
+void lights(Surf s,bool bare,bool whole,thread Surf& w,thread float3& u,thread float3& c){w=s;u=float3(0);c=float3(0);
+ for(int i=U_.uFrom;i<2;i++){bool first=i==0;if(first?!bare:!whole)continue;Surf q=s;if(first){gBlank=1.;q=surf(s.p);w=q;}
+  float3 l=base_light(q);gBlank=0.;if(first)u=l;else c=l;}}
+float3 between(Surf s,float m,thread Surf& w){float3 u,c;lights(s,m<1.,m>.001,w,u,c);return m>=1.?c:m>.001?mix(u,c,m):u;}
+float3 staged(Surf s,float a,thread float& cv,thread float& tip){float2 c=carve(s,a);cv=c.x;tip=c.y;Surf w;return between(s,U_.uK>=1.||cv>.999?1.:cv,w);}
 float3 hueL(float L,float C){return tone(PRI(0),L,C);}
 float breathFront(float2 p,float br){return dot(p/U_.uHalf,normalize(float2(.90,.32)))+(fbm(p*2.6+U_.uSeed,4)-.5)*.75-mix(-1.7,1.9,br*br*(3.-2.*br));}
 float3 dusted(Surf s,Surf w,float3 b,float cv,float tip,float br){if(U_.uCut<=0.||br>=1.||U_.uGlyph<.5)return b;
@@ -281,10 +284,10 @@ float4 ground(float2 p,float d){return base_ground(p,d);}float4 base_above(float
  float n=fbm(float2(al*1.7-pos*1.5,ac*3.2)+U_.uSeed,4);
  float v=smoothstep(.30,.80,n)*w*.42*smoothstep(1.82,1.2,length(p));
  float3 c=enc(float3(.72,.69,.63));return float4(a.rgb*(1.-v)+c*v,a.a*(1.-v)+v);}
-float3 light(Surf s){s.g=signAt(s.p);float k=U_.uK;if(k>=1.)return base_light(s);
+float3 light(Surf s){s.g=signAt(s.p);float k=U_.uK;
  float2 cut=carve(s,U_.uCut);float cv=cut.x;
  float m=max(cv*(1.-smoothstep(U_.uGw*2.0,U_.uGw*3.6,s.g.x))*step(s.g.x,9.),ss_(.50,.60,k));
- Surf w=s;float3 b;if(m>=1.)b=base_light(s);else{gBlank=1.;w=surf(s.p);b=base_light(w);gBlank=0.;if(m>.001)b=mix(b,base_light(s),m);}
+ Surf w;float3 b=between(s,k>=1.?1.:m,w);if(k>=1.)return b;
  return dusted(s,w,b,cv,cut.y,sat((k-0.54)/0.3000));}
 void main_(){float2 p=vP_;float d=edgeOf(p,inside(p));float cov=smoothstep(-U_.uAA,U_.uAA,d);float4 g=ground(p,d);float3 c=enc(tonemap(g.a>0.?g.rgb/max(g.a,1e-4):float3(0)))*g.a;float4 under=float4(c,g.a);
  float4 col=under;if(cov>0.){Surf s=surf(p);float3 L=light(s);float3 e=enc(tonemap(L));col=float4(e*cov+under.rgb*(1.-cov),cov+under.a*(1.-cov));}
@@ -562,8 +565,11 @@ float ss_(float a,float b,float x){float t=sat((x-a)/(b-a));return t*t*(3.-2.*t)
 float easeO(float t){t=sat(t);return 1.-pow(1.-t,3.);}
 float glyphFar(float2 p){if(U_.uGlyph<.5)return 9.;float2 h=float2(U_.uGs*.98),c=clamp(p,U_.uGbox.xy-h,U_.uGbox.xy+h);return signAt(c).x+length(p-c);}
 float2 carve(Surf s,float a){float W=U_.uGw*3.2;if(s.g.x>W*1.3||U_.uGlyph<.5)return float2(1.,0.);float q=a*(1.+2.*U_.uSoft)-U_.uSoft;return float2(smoothstep(q+U_.uSoft,q-U_.uSoft,s.g.y),exp(-sq((s.g.y-q)/(U_.uSoft*1.1)))*step(.001,a)*step(a,.999));}
-float3 staged(Surf s,float a,thread float& cv,thread float& tip){float2 c=carve(s,a);cv=c.x;tip=c.y;if(c.x>.999)return base_light(s);
- gBlank=1.;Surf w=surf(s.p);float3 u=base_light(w);gBlank=0.;if(c.x<.001)return u;return mix(u,base_light(s),c.x);}
+void lights(Surf s,bool bare,bool whole,thread Surf& w,thread float3& u,thread float3& c){w=s;u=float3(0);c=float3(0);
+ for(int i=U_.uFrom;i<2;i++){bool first=i==0;if(first?!bare:!whole)continue;Surf q=s;if(first){gBlank=1.;q=surf(s.p);w=q;}
+  float3 l=base_light(q);gBlank=0.;if(first)u=l;else c=l;}}
+float3 between(Surf s,float m,thread Surf& w){float3 u,c;lights(s,m<1.,m>.001,w,u,c);return m>=1.?c:m>.001?mix(u,c,m):u;}
+float3 staged(Surf s,float a,thread float& cv,thread float& tip){float2 c=carve(s,a);cv=c.x;tip=c.y;Surf w;return between(s,U_.uK>=1.||cv>.999?1.:cv,w);}
 float3 hueL(float L,float C){return tone(PRI(0),L,C);}
 float breathFront(float2 p,float br){return dot(p/U_.uHalf,normalize(float2(.90,.32)))+(fbm(p*2.6+U_.uSeed,4)-.5)*.75-mix(-1.7,1.9,br*br*(3.-2.*br));}
 float3 dusted(Surf s,Surf w,float3 b,float cv,float tip,float br){if(U_.uCut<=0.||br>=1.||U_.uGlyph<.5)return b;
@@ -586,12 +592,12 @@ float4 ground(float2 p,float d){return base_ground(p,d);}float4 base_above(float
  float n=fbm(float2(al*1.7-pos*1.5,ac*3.2)+U_.uSeed,4);
  float v=smoothstep(.30,.80,n)*w*.42*smoothstep(1.82,1.2,length(p));
  float3 c=enc(float3(.72,.69,.63));return float4(a.rgb*(1.-v)+c*v,a.a*(1.-v)+v);}
-float3 cut_(Surf s,float a,thread float& cv,thread float& tip){float2 c=carve(s,a);cv=c.x;tip=c.y;float3 r=base_light(s);
- float m=(1.-cv)*smoothstep(U_.uGw*3.15,U_.uGw*1.6,s.g.x);if(m<.001)return r;gBlank=1.;Surf w=surf(s.p);float3 u=base_light(w);gBlank=0.;return mix(r,u,m);}
+float3 cut_(Surf s,float a,thread float& cv,thread float& tip){float2 c=carve(s,a);cv=c.x;tip=c.y;
+ float m=(1.-cv)*smoothstep(U_.uGw*3.15,U_.uGw*1.6,s.g.x);Surf w;return between(s,U_.uK>=.985||m<.001?1.:1.-m,w);}
 float3 ember(float t){float3 hue=hueL(.55,2.0);float3 a=mix(float3(0),mix(float3(.34,.018,.004),hue*.55,.40),ss_(.02,.30,t));
  a=mix(a,mix(float3(1.0,.22,.03),hue,.35),ss_(.28,.56,t));a=mix(a,float3(1.,.60,.16),ss_(.56,.80,t));return mix(a,float3(1.,.93,.74),ss_(.82,1.,t));}
-float3 light(Surf s){s.g=signAt(s.p);float k=U_.uK;if(k>=.985)return base_light(s);
- float a=U_.uCut;float cv,tip;float3 b=cut_(s,a,cv,tip);gBlank=1.;Surf w=surf(s.p);gBlank=0.;b=dusted(s,w,b,cv,0.,sat((k-0.6)/0.3000));
+float3 light(Surf s){s.g=signAt(s.p);float k=U_.uK;
+ float a=U_.uCut;float cv,tip;float3 b=cut_(s,a,cv,tip);if(k>=.985)return b;gBlank=1.;Surf w=surf(s.p);gBlank=0.;b=dusted(s,w,b,cv,0.,sat((k-0.6)/0.3000));
  float3 c=b;
  if(s.g.x<U_.uGw*5.&&U_.uGlyph>.5){
   float grain=noise(s.p*24.+U_.uSeed);
@@ -1244,8 +1250,11 @@ float ss_(float a,float b,float x){float t=sat((x-a)/(b-a));return t*t*(3.-2.*t)
 float easeO(float t){t=sat(t);return 1.-pow(1.-t,3.);}
 float glyphFar(float2 p){if(U_.uGlyph<.5)return 9.;float2 h=float2(U_.uGs*.98),c=clamp(p,U_.uGbox.xy-h,U_.uGbox.xy+h);return signAt(c).x+length(p-c);}
 float2 carve(Surf s,float a){float W=U_.uGw*3.2;if(s.g.x>W*1.3||U_.uGlyph<.5)return float2(1.,0.);float q=a*(1.+2.*U_.uSoft)-U_.uSoft;return float2(smoothstep(q+U_.uSoft,q-U_.uSoft,s.g.y),exp(-sq((s.g.y-q)/(U_.uSoft*1.1)))*step(.001,a)*step(a,.999));}
-float3 staged(Surf s,float a,thread float& cv,thread float& tip){float2 c=carve(s,a);cv=c.x;tip=c.y;if(c.x>.999)return base_light(s);
- gBlank=1.;Surf w=surf(s.p);float3 u=base_light(w);gBlank=0.;if(c.x<.001)return u;return mix(u,base_light(s),c.x);}
+void lights(Surf s,bool bare,bool whole,thread Surf& w,thread float3& u,thread float3& c){w=s;u=float3(0);c=float3(0);
+ for(int i=U_.uFrom;i<2;i++){bool first=i==0;if(first?!bare:!whole)continue;Surf q=s;if(first){gBlank=1.;q=surf(s.p);w=q;}
+  float3 l=base_light(q);gBlank=0.;if(first)u=l;else c=l;}}
+float3 between(Surf s,float m,thread Surf& w){float3 u,c;lights(s,m<1.,m>.001,w,u,c);return m>=1.?c:m>.001?mix(u,c,m):u;}
+float3 staged(Surf s,float a,thread float& cv,thread float& tip){float2 c=carve(s,a);cv=c.x;tip=c.y;Surf w;return between(s,U_.uK>=1.||cv>.999?1.:cv,w);}
 float3 hueL(float L,float C){return tone(PRI(0),L,C);}
 float breathFront(float2 p,float br){return dot(p/U_.uHalf,normalize(float2(.90,.32)))+(fbm(p*2.6+U_.uSeed,4)-.5)*.75-mix(-1.7,1.9,br*br*(3.-2.*br));}
 float3 dusted(Surf s,Surf w,float3 b,float cv,float tip,float br){if(U_.uCut<=0.||br>=1.||U_.uGlyph<.5)return b;
@@ -1307,7 +1316,7 @@ float3 crkAt(float2 p){float m=9.,t=0.,sd=1.;gDir=float2(1,0);if(U_.uData[16].x<
  for(int i=0;i<11;i++){float4 A=U_.uData[26+i/2],B=U_.uData[26+(i+1)/2];float2 a=(i%2==0)?A.xy:A.zw,b=((i+1)%2==0)?B.xy:B.zw;
   float2 v=b-a,w=q-a;float k=clamp(dot(w,v)/(dot(v,v)+1e-6),0.,1.);float d=length(w-v*k);if(d<m){m=d;t=(float(i)+k)/11.;sd=sign(v.x*w.y-v.y*w.x);gDir=(w-v*k)/max(d,1e-4);}}
  return float3(m,t,sd);}
-float3 light(Surf s){s.g=signAt(s.p);float k=U_.uK;if(k>=1.)return base_light(s);
+float3 light(Surf s){s.g=signAt(s.p);float k=U_.uK;
  float tiny=1.-smoothstep(56.,66.,U_.uPx),aa=U_.uAA;
  bool line=U_.uData[16].x>0.;
  float2 n=U_.uData[9].xy;float3 fr=crkAt(s.p);float2 dir=gDir;float stop=max(U_.uData[16].z,.5),t=fr.y/stop;
@@ -1318,10 +1327,9 @@ float3 light(Surf s){s.g=signAt(s.p);float k=U_.uK;if(k>=1.)return base_light(s)
  float crust=k>.335?1.:mix(.42,1.,ss_(0.,.05,reach-far));
  float gz=U_.uGlyph>.5?step(s.g.x,U_.uGw*3.6):0.;
  float x=fr.x;
- Surf f=s;if(!opened){gBlank=1.;f=surf(s.p);gBlank=0.;}
+ bool bare=k<1.&&(!opened||gz>.5);Surf f;float3 c,whole;lights(s,bare,!bare||gz>.5,f,c,whole);if(k>=1.)return whole;if(!bare)c=whole;
  float2 cw=gz>.5?carve(s,U_.uCut):float2(0);
- gBlank=!opened||gz>.5?1.:0.;if(gz>.5){f=surf(s.p);}float3 c=base_light(f);gBlank=0.;
- if(gz>.5)c=mix(c,base_light(s),max(cw.x*(1.-smoothstep(U_.uGw*2.,U_.uGw*3.6,s.g.x)),ss_(.80,.84,k)));
+ if(gz>.5)c=mix(c,whole,max(cw.x*(1.-smoothstep(U_.uGw*2.,U_.uGw*3.6,s.g.x)),ss_(.80,.84,k)));
  if(opened&&gz<.5)c*=crust;
  float3 L=keyDir();
  if(ran&&!opened){
@@ -1615,8 +1623,11 @@ float ss_(float a,float b,float x){float t=sat((x-a)/(b-a));return t*t*(3.-2.*t)
 float easeO(float t){t=sat(t);return 1.-pow(1.-t,3.);}
 float glyphFar(float2 p){if(U_.uGlyph<.5)return 9.;float2 h=float2(U_.uGs*.98),c=clamp(p,U_.uGbox.xy-h,U_.uGbox.xy+h);return signAt(c).x+length(p-c);}
 float2 carve(Surf s,float a){float W=U_.uGw*3.2;if(s.g.x>W*1.3||U_.uGlyph<.5)return float2(1.,0.);float q=a*(1.+2.*U_.uSoft)-U_.uSoft;return float2(smoothstep(q+U_.uSoft,q-U_.uSoft,s.g.y),exp(-sq((s.g.y-q)/(U_.uSoft*1.1)))*step(.001,a)*step(a,.999));}
-float3 staged(Surf s,float a,thread float& cv,thread float& tip){float2 c=carve(s,a);cv=c.x;tip=c.y;if(c.x>.999)return base_light(s);
- gBlank=1.;Surf w=surf(s.p);float3 u=base_light(w);gBlank=0.;if(c.x<.001)return u;return mix(u,base_light(s),c.x);}
+void lights(Surf s,bool bare,bool whole,thread Surf& w,thread float3& u,thread float3& c){w=s;u=float3(0);c=float3(0);
+ for(int i=U_.uFrom;i<2;i++){bool first=i==0;if(first?!bare:!whole)continue;Surf q=s;if(first){gBlank=1.;q=surf(s.p);w=q;}
+  float3 l=base_light(q);gBlank=0.;if(first)u=l;else c=l;}}
+float3 between(Surf s,float m,thread Surf& w){float3 u,c;lights(s,m<1.,m>.001,w,u,c);return m>=1.?c:m>.001?mix(u,c,m):u;}
+float3 staged(Surf s,float a,thread float& cv,thread float& tip){float2 c=carve(s,a);cv=c.x;tip=c.y;Surf w;return between(s,U_.uK>=1.||cv>.999?1.:cv,w);}
 float3 hueL(float L,float C){return tone(PRI(0),L,C);}
 float breathFront(float2 p,float br){return dot(p/U_.uHalf,normalize(float2(.90,.32)))+(fbm(p*2.6+U_.uSeed,4)-.5)*.75-mix(-1.7,1.9,br*br*(3.-2.*br));}
 float3 dusted(Surf s,Surf w,float3 b,float cv,float tip,float br){if(U_.uCut<=0.||br>=1.||U_.uGlyph<.5)return b;
@@ -1641,7 +1652,7 @@ float4 ground(float2 p,float d){return base_ground(p,d);}float4 base_above(float
  float3 c=enc(float3(.72,.69,.63));return float4(a.rgb*(1.-v)+c*v,a.a*(1.-v)+v);}
 float3 ember(float t){ 
  float3 hue=hueL(.55,2.0);float3 a=mix(float3(0),mix(float3(.30,.015,.004),hue*.55,.45),ss_(.02,.30,t));a=mix(a,mix(float3(1.0,.20,.03),hue,.35),ss_(.25,.55,t));a=mix(a,float3(1.,.62,.20),ss_(.52,.78,t));return mix(a,float3(1.,.95,.80),ss_(.78,1.,t));}
-float3 light(Surf s){s.g=signAt(s.p);float k=U_.uK;if(k>=1.)return base_light(s);float cv,tip;float a=U_.uCut;float3 b=staged(s,a,cv,tip);gBlank=1.;Surf w=surf(s.p);gBlank=0.;b=dusted(s,w,b,cv,0.,sat((k-0.6)/0.2800));
+float3 light(Surf s){s.g=signAt(s.p);float k=U_.uK;float cv,tip;float a=U_.uCut;float3 b=staged(s,a,cv,tip);if(k>=1.)return b;gBlank=1.;Surf w=surf(s.p);gBlank=0.;b=dusted(s,w,b,cv,0.,sat((k-0.6)/0.2800));
  float born=0.0600+0.4200*sat(s.g.y);float age=max(k-born,0.);
  float grain=.75+.5*noise(s.p*26.+U_.uSeed);
  float T=cv*step(s.g.x,9.)*step(born,k)*exp(-age*5.2*grain)*(1.-ss_(.80,.97,k));

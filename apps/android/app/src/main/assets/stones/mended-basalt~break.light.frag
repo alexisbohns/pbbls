@@ -363,8 +363,14 @@ float easeO(float t){t=sat(t);return 1.-pow(1.-t,3.);}
 float glyphFar(vec2 p){if(uGlyph<.5)return 9.;vec2 h=vec2(uGs*.98),c=clamp(p,uGbox.xy-h,uGbox.xy+h);return signAt(c).x+length(p-c);}
 // carved(k): 1 where the tool has already passed. tip: brightness of the point being cut.
 vec2 carve(Surf s,float a){float W=uGw*3.2;if(s.g.x>W*1.3||uGlyph<.5)return vec2(1.,0.);float q=a*(1.+2.*uSoft)-uSoft;return vec2(smoothstep(q+uSoft,q-uSoft,s.g.y),exp(-sq((s.g.y-q)/(uSoft*1.1)))*step(.001,a)*step(a,.999));}
-vec3 staged(Surf s,float a,out float cv,out float tip){vec2 c=carve(s,a);cv=c.x;tip=c.y;if(c.x>.999)return base_light(s);
- gBlank=1.;Surf w=surf(s.p);vec3 u=base_light(w);gBlank=0.;if(c.x<.001)return u;return mix(u,base_light(s),c.x);}
+// The light of the bare stone and of the finished one, only those asked. w: the bare stone here, or s when it is not asked.
+// One call in a loop from a uniform: a phone's compiler copies the whole light out at each call, and takes seconds for each.
+void lights(Surf s,bool bare,bool whole,out Surf w,out vec3 u,out vec3 c){w=s;u=vec3(0);c=vec3(0);
+ for(int i=uFrom;i<2;i++){bool first=i==0;if(first?!bare:!whole)continue;Surf q=s;if(first){gBlank=1.;q=surf(s.p);w=q;}
+  vec3 l=base_light(q);gBlank=0.;if(first)u=l;else c=l;}}
+// The bare stone, and the finished one where m says so.
+vec3 between(Surf s,float m,out Surf w){vec3 u,c;lights(s,m<1.,m>.001,w,u,c);return m>=1.?c:m>.001?mix(u,c,m):u;}
+vec3 staged(Surf s,float a,out float cv,out float tip){vec2 c=carve(s,a);cv=c.x;tip=c.y;Surf w;return between(s,uK>=1.||cv>.999?1.:cv,w);}
 vec3 hueL(float L,float C){return tone(PRI(0),L,C);}
 // The dust the tool makes, on any stone. It falls just under the strokes already cut, creeps outward as they age,
 // lies in clumps and leaves bare patches; it veils the sign like the stone. br: 0 it lies there, 1 the breath took it all.
@@ -434,7 +440,7 @@ vec3 crkAt(vec2 p){float m=9.,t=0.,sd=1.;gDir=vec2(1,0);if(uData[16].x<=0.)retur
   vec2 v=b-a,w=q-a;float k=clamp(dot(w,v)/(dot(v,v)+1e-6),0.,1.);float d=length(w-v*k);if(d<m){m=d;t=(float(i)+k)/11.;sd=sign(v.x*w.y-v.y*w.x);gDir=(w-v*k)/max(d,1e-4);}}
  return vec3(m,t,sd);}
 
-vec3 light(Surf s){s.g=signAt(s.p);float k=uK;if(k>=1.)return base_light(s);
+vec3 light(Surf s){s.g=signAt(s.p);float k=uK;
  float tiny=1.-smoothstep(56.,66.,uPx),aa=uAA;
  bool line=uData[16].x>0.;
  vec2 n=uData[9].xy;vec3 fr=crkAt(s.p);vec2 dir=gDir;float stop=max(uData[16].z,.5),t=fr.y/stop;
@@ -449,11 +455,10 @@ vec3 light(Surf s){s.g=signAt(s.p);float k=uK;if(k>=1.)return base_light(s);
  float gz=uGlyph>.5?step(s.g.x,uGw*3.6):0.;
  float x=fr.x;
  // ── the stone at this point: whole, or broken (never both)
- Surf f=s;if(!opened){gBlank=1.;f=surf(s.p);gBlank=0.;}
+ bool bare=k<1.&&(!opened||gz>.5);Surf f;vec3 c,whole;lights(s,bare,!bare||gz>.5,f,c,whole);if(k>=1.)return whole;if(!bare)c=whole;
  // ── the sign: cut by the tool, straight into its final texture
  vec2 cw=gz>.5?carve(s,uCut):vec2(0);
- gBlank=!opened||gz>.5?1.:0.;if(gz>.5){f=surf(s.p);}vec3 c=base_light(f);gBlank=0.;
- if(gz>.5)c=mix(c,base_light(s),max(cw.x*(1.-smoothstep(uGw*2.,uGw*3.6,s.g.x)),ss_(.80,.84,k)));
+ if(gz>.5)c=mix(c,whole,max(cw.x*(1.-smoothstep(uGw*2.,uGw*3.6,s.g.x)),ss_(.80,.84,k)));
  if(opened&&gz<.5)c*=crust;
  vec3 L=keyDir();
  // ── the fresh break: a near-black core, a pale broken lip on the wall that faces the lamp

@@ -339,8 +339,14 @@ float easeO(float t){t=sat(t);return 1.-pow(1.-t,3.);}
 float glyphFar(vec2 p){if(uGlyph<.5)return 9.;vec2 h=vec2(uGs*.98),c=clamp(p,uGbox.xy-h,uGbox.xy+h);return signAt(c).x+length(p-c);}
 // carved(k): 1 where the tool has already passed. tip: brightness of the point being cut.
 vec2 carve(Surf s,float a){float W=uGw*3.2;if(s.g.x>W*1.3||uGlyph<.5)return vec2(1.,0.);float q=a*(1.+2.*uSoft)-uSoft;return vec2(smoothstep(q+uSoft,q-uSoft,s.g.y),exp(-sq((s.g.y-q)/(uSoft*1.1)))*step(.001,a)*step(a,.999));}
-vec3 staged(Surf s,float a,out float cv,out float tip){vec2 c=carve(s,a);cv=c.x;tip=c.y;if(c.x>.999)return base_light(s);
- gBlank=1.;Surf w=surf(s.p);vec3 u=base_light(w);gBlank=0.;if(c.x<.001)return u;return mix(u,base_light(s),c.x);}
+// The light of the bare stone and of the finished one, only those asked. w: the bare stone here, or s when it is not asked.
+// One call in a loop from a uniform: a phone's compiler copies the whole light out at each call, and takes seconds for each.
+void lights(Surf s,bool bare,bool whole,out Surf w,out vec3 u,out vec3 c){w=s;u=vec3(0);c=vec3(0);
+ for(int i=uFrom;i<2;i++){bool first=i==0;if(first?!bare:!whole)continue;Surf q=s;if(first){gBlank=1.;q=surf(s.p);w=q;}
+  vec3 l=base_light(q);gBlank=0.;if(first)u=l;else c=l;}}
+// The bare stone, and the finished one where m says so.
+vec3 between(Surf s,float m,out Surf w){vec3 u,c;lights(s,m<1.,m>.001,w,u,c);return m>=1.?c:m>.001?mix(u,c,m):u;}
+vec3 staged(Surf s,float a,out float cv,out float tip){vec2 c=carve(s,a);cv=c.x;tip=c.y;Surf w;return between(s,uK>=1.||cv>.999?1.:cv,w);}
 vec3 hueL(float L,float C){return tone(PRI(0),L,C);}
 // The dust the tool makes, on any stone. It falls just under the strokes already cut, creeps outward as they age,
 // lies in clumps and leaves bare patches; it veils the sign like the stone. br: 0 it lies there, 1 the breath took it all.
@@ -366,12 +372,12 @@ vec4 ground(vec2 p,float d){return base_ground(p,d);}vec4 base_above(vec2 p,floa
  float n=fbm(vec2(al*1.7-pos*1.5,ac*3.2)+uSeed,4);
  float v=smoothstep(.30,.80,n)*w*.42*smoothstep(1.82,1.2,length(p));
  vec3 c=enc(vec3(.72,.69,.63));return vec4(a.rgb*(1.-v)+c*v,a.a*(1.-v)+v);}
-vec3 light(Surf s){s.g=signAt(s.p);float k=uK;if(k>=1.)return base_light(s);
+vec3 light(Surf s){s.g=signAt(s.p);float k=uK;
  // the finished stone only shows where the tool has passed; everywhere else is the bare bake, down to its
  // ambient shade (the finished one already darkens around grooves that do not exist yet)
  vec2 cut=carve(s,uCut);float cv=cut.x;
  float m=max(cv*(1.-smoothstep(uGw*2.0,uGw*3.6,s.g.x))*step(s.g.x,9.),ss_(.50,.60,k));
- Surf w=s;vec3 b;if(m>=1.)b=base_light(s);else{gBlank=1.;w=surf(s.p);b=base_light(w);gBlank=0.;if(m>.001)b=mix(b,base_light(s),m);}
+ Surf w;vec3 b=between(s,k>=1.?1.:m,w);if(k>=1.)return b;
  return dusted(s,w,b,cv,cut.y,sat((k-0.54)/0.3000));}
 void main(){vec2 p=vP;float d=edgeOf(p,inside(p));float cov=smoothstep(-uAA,uAA,d);vec4 g=ground(p,d);vec3 c=enc(tonemap(g.a>0.?g.rgb/max(g.a,1e-4):vec3(0)))*g.a;vec4 under=vec4(c,g.a);
  vec4 col=under;if(cov>0.){Surf s=surf(p);vec3 L=light(s);vec3 e=enc(tonemap(L));col=vec4(e*cov+under.rgb*(1.-cov),cov+under.a*(1.-cov));}

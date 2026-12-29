@@ -8,12 +8,12 @@ import { breathAt, puff } from "./common"
 import type { RevealKind, Step } from "./types"
 
 const LIGHT = `
-vec3 light(Surf s){float k=uK;if(k>=1.)return base_light(s);
+vec3 light(Surf s){float k=uK;
  // the finished stone only shows where the tool has passed; everywhere else is the bare bake, down to its
  // ambient shade (the finished one already darkens around grooves that do not exist yet)
  vec2 cut=carve(s,uCut);float cv=cut.x;
  float m=max(cv*(1.-smoothstep(uGw*2.0,uGw*3.6,s.g.x))*step(s.g.x,9.),ss_(.50,.60,k));
- Surf w=s;vec3 b;if(m>=1.)b=base_light(s);else{gBlank=1.;w=surf(s.p);b=base_light(w);gBlank=0.;if(m>.001)b=mix(b,base_light(s),m);}
+ Surf w;vec3 b=between(s,k>=1.?1.:m,w);if(k>=1.)return b;
  return dusted(s,w,b,cv,cut.y,${breathAt(0.54, 0.84)});}`
 
 /** One small nod of the light once the dust has gone, as when the phone leans; at rest before the last frame. */

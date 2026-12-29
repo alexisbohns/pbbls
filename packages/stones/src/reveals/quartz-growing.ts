@@ -50,7 +50,7 @@ void cvVein(int k,vec3 Q,out float s,out float t,out float w){vec4 A=uData[2*k],
  float var=uEmo>1&&k==0?.55:1.;
  w=B.x*(1.+var*(-.50+.95*sw+.34*(sw2-.5)));
  s+=(noise(vec2(t*3.7+B.y,9.))-.5)*min(B.x,.05)*.9;}
-vec3 light(Surf s){float k=uK;if(k>=.985)return base_light(s);
+vec3 light(Surf s){float k=uK;Surf b0;vec3 before,after;lights(s,k<.985,k>.30,b0,before,after);if(k>=.985)return after;if(k<=.30)after=before;
  float so=uSeed*.173,aa=uAA*1.1+.0012,px=2./uPx;bool tiny=uPx<60.;
  // ── where the crack is: the nearest vein, in the bake's own warped space
  vec3 P=vec3(s.p,ZS*s.dome);
@@ -65,8 +65,6 @@ vec3 light(Surf s){float k=uK;if(k>=.985)return base_light(s);
  float dir=fract(uSeed*.37)<.5?-1.:1.,along=T*dir;
  float lag=K*.028;
  // ── the two stones
- gBlank=1.;Surf b0=surf(s.p);vec3 before=base_light(b0);gBlank=0.;
- vec3 after=before;if(k>.30)after=base_light(s);
  float third=k>.30?sat(-s.m.z*1.4-.3):0.,qz=k>.30?smoothstep(.04,.26,s.m.x)*(1.-third):0.;
  float open_=uGlyph<.5?1.:smoothstep(uGw*2.4,uGw*3.2,s.g.x);   // 0 where the sign will be cut
  vec3 c=before;

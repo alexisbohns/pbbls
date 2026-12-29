@@ -1,7 +1,11 @@
-/** The browser half of `render-golden.ts … births`: each pair of a stone and a birth, from contact to rest. */
+/**
+ * The browser half of `render-golden.ts … births`: each pair of a stone and a birth, from contact to rest, on a sheet for
+ * each theme. Then five images of each pair, one a file, as a phone draws them: `compare:pictures` reads those.
+ */
 import type { StoneRenderer } from "../src/renderer"
 import { revealOf, revealView } from "../src/reveal"
 import { birthOf, clockOf, instantOf, type BirthClock } from "../src/reveal-birth"
+import { supersampleOf } from "../src/stone-frame"
 import { stoneFor } from "../src/stone-for"
 import { GOLDEN_BIRTHS, strokesOf } from "./golden-births"
 import { run, send } from "./page-kit"
@@ -52,7 +56,34 @@ async function sheet(renderer: StoneRenderer, theme: keyof typeof PAPER): Promis
   await send(`births-${theme}.png`, canvas)
 }
 
+/** Set by `render-golden.ts`. */
+declare const GOLDEN_DENSITY: number
+
+/** The golden births' first rows: one of each pair. */
+const PAIRS = 23
+const SHOWN = 96
+
+/** The bench of each phone draws the same, under the same names. */
+async function singles(renderer: StoneRenderer): Promise<void> {
+  const stone = document.createElement("canvas")
+  for (const [row, { sign, ...inputs }] of GOLDEN_BIRTHS.slice(0, PAIRS).entries()) {
+    const { id, material, film } = birthOf(inputs)
+    const { spec, view } = stoneFor({ ...inputs, strokes: strokesOf(sign), pebbleId: "3f2504e0-4f89-41d3-9a0c-0305e82c3301", displayed: SHOWN })
+    if (typeof spec.glyph === "string") throw new Error("a drawing was expected")
+    const reveal = revealOf(material, id)
+    const clock = clockOf(film.course, spec.glyph)
+    const { begins, closes, ends } = clock
+    const after = ends - closes
+    for (const [i, seconds] of [begins * 0.7, (begins + closes) / 2, closes + after * 0.45, closes + after * 0.9, ends].entries()) {
+      const size = { ...view, dpr: GOLDEN_DENSITY, night: false, supersample: supersampleOf(view.px) }
+      if (!renderer.draw(stone, reveal, spec, revealView(reveal, size, instantOf(film.course, clock, seconds), clock.soft))) throw new Error("the context was lost")
+      await send(`${String(row).padStart(2, "0")}-${material}-${id}-${i}.png`, stone)
+    }
+  }
+}
+
 run(async (renderer) => {
+  await singles(renderer)
   await sheet(renderer, "light")
   await sheet(renderer, "dark")
 })

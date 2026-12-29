@@ -295,8 +295,14 @@ float easeO(float t){t=sat(t);return 1.-pow(1.-t,3.);}
 float glyphFar(vec2 p){if(uGlyph<.5)return 9.;vec2 h=vec2(uGs*.98),c=clamp(p,uGbox.xy-h,uGbox.xy+h);return signAt(c).x+length(p-c);}
 // carved(k): 1 where the tool has already passed. tip: brightness of the point being cut.
 vec2 carve(Surf s,float a){float W=uGw*3.2;if(s.g.x>W*1.3||uGlyph<.5)return vec2(1.,0.);float q=a*(1.+2.*uSoft)-uSoft;return vec2(smoothstep(q+uSoft,q-uSoft,s.g.y),exp(-sq((s.g.y-q)/(uSoft*1.1)))*step(.001,a)*step(a,.999));}
-vec3 staged(Surf s,float a,out float cv,out float tip){vec2 c=carve(s,a);cv=c.x;tip=c.y;if(c.x>.999)return base_light(s);
- gBlank=1.;Surf w=surf(s.p);vec3 u=base_light(w);gBlank=0.;if(c.x<.001)return u;return mix(u,base_light(s),c.x);}
+// The light of the bare stone and of the finished one, only those asked. w: the bare stone here, or s when it is not asked.
+// One call in a loop from a uniform: a phone's compiler copies the whole light out at each call, and takes seconds for each.
+void lights(Surf s,bool bare,bool whole,out Surf w,out vec3 u,out vec3 c){w=s;u=vec3(0);c=vec3(0);
+ for(int i=uFrom;i<2;i++){bool first=i==0;if(first?!bare:!whole)continue;Surf q=s;if(first){gBlank=1.;q=surf(s.p);w=q;}
+  vec3 l=base_light(q);gBlank=0.;if(first)u=l;else c=l;}}
+// The bare stone, and the finished one where m says so.
+vec3 between(Surf s,float m,out Surf w){vec3 u,c;lights(s,m<1.,m>.001,w,u,c);return m>=1.?c:m>.001?mix(u,c,m):u;}
+vec3 staged(Surf s,float a,out float cv,out float tip){vec2 c=carve(s,a);cv=c.x;tip=c.y;Surf w;return between(s,uK>=1.||cv>.999?1.:cv,w);}
 vec3 hueL(float L,float C){return tone(PRI(0),L,C);}
 // The dust the tool makes, on any stone. It falls just under the strokes already cut, creeps outward as they age,
 // lies in clumps and leaves bare patches; it veils the sign like the stone. br: 0 it lies there, 1 the breath took it all.
@@ -330,7 +336,7 @@ void cvVein(int k,vec3 Q,out float s,out float t,out float w){vec4 A=uData[2*k],
  float var=uEmo>1&&k==0?.55:1.;
  w=B.x*(1.+var*(-.50+.95*sw+.34*(sw2-.5)));
  s+=(noise(vec2(t*3.7+B.y,9.))-.5)*min(B.x,.05)*.9;}
-vec3 light(Surf s){s.g=signAt(s.p);float k=uK;if(k>=.985)return base_light(s);
+vec3 light(Surf s){s.g=signAt(s.p);float k=uK;Surf b0;vec3 before,after;lights(s,k<.985,k>.30,b0,before,after);if(k>=.985)return after;if(k<=.30)after=before;
  float so=uSeed*.173,aa=uAA*1.1+.0012,px=2./uPx;bool tiny=uPx<60.;
  // ── where the crack is: the nearest vein, in the bake's own warped space
  vec3 P=vec3(s.p,ZS*s.dome);
@@ -345,8 +351,6 @@ vec3 light(Surf s){s.g=signAt(s.p);float k=uK;if(k>=.985)return base_light(s);
  float dir=fract(uSeed*.37)<.5?-1.:1.,along=T*dir;
  float lag=K*.028;
  // ── the two stones
- gBlank=1.;Surf b0=surf(s.p);vec3 before=base_light(b0);gBlank=0.;
- vec3 after=before;if(k>.30)after=base_light(s);
  float third=k>.30?sat(-s.m.z*1.4-.3):0.,qz=k>.30?smoothstep(.04,.26,s.m.x)*(1.-third):0.;
  float open_=uGlyph<.5?1.:smoothstep(uGw*2.4,uGw*3.2,s.g.x);   // 0 where the sign will be cut
  vec3 c=before;

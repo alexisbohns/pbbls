@@ -281,8 +281,11 @@ float ss_(float a,float b,float x){float t=sat((x-a)/(b-a));return t*t*(3.-2.*t)
 float easeO(float t){t=sat(t);return 1.-pow(1.-t,3.);}
 float glyphFar(float2 p){if(U_.uGlyph<.5)return 9.;float2 h=float2(U_.uGs*.98),c=clamp(p,U_.uGbox.xy-h,U_.uGbox.xy+h);return signAt(c).x+length(p-c);}
 float2 carve(Surf s,float a){float W=U_.uGw*3.2;if(s.g.x>W*1.3||U_.uGlyph<.5)return float2(1.,0.);float q=a*(1.+2.*U_.uSoft)-U_.uSoft;return float2(smoothstep(q+U_.uSoft,q-U_.uSoft,s.g.y),exp(-sq((s.g.y-q)/(U_.uSoft*1.1)))*step(.001,a)*step(a,.999));}
-float3 staged(Surf s,float a,thread float& cv,thread float& tip){float2 c=carve(s,a);cv=c.x;tip=c.y;if(c.x>.999)return base_light(s);
- gBlank=1.;Surf w=surf(s.p);float3 u=base_light(w);gBlank=0.;if(c.x<.001)return u;return mix(u,base_light(s),c.x);}
+void lights(Surf s,bool bare,bool whole,thread Surf& w,thread float3& u,thread float3& c){w=s;u=float3(0);c=float3(0);
+ for(int i=U_.uFrom;i<2;i++){bool first=i==0;if(first?!bare:!whole)continue;Surf q=s;if(first){gBlank=1.;q=surf(s.p);w=q;}
+  float3 l=base_light(q);gBlank=0.;if(first)u=l;else c=l;}}
+float3 between(Surf s,float m,thread Surf& w){float3 u,c;lights(s,m<1.,m>.001,w,u,c);return m>=1.?c:m>.001?mix(u,c,m):u;}
+float3 staged(Surf s,float a,thread float& cv,thread float& tip){float2 c=carve(s,a);cv=c.x;tip=c.y;Surf w;return between(s,U_.uK>=1.||cv>.999?1.:cv,w);}
 float3 hueL(float L,float C){return tone(PRI(0),L,C);}
 float breathFront(float2 p,float br){return dot(p/U_.uHalf,normalize(float2(.90,.32)))+(fbm(p*2.6+U_.uSeed,4)-.5)*.75-mix(-1.7,1.9,br*br*(3.-2.*br));}
 float3 dusted(Surf s,Surf w,float3 b,float cv,float tip,float br){if(U_.uCut<=0.||br>=1.||U_.uGlyph<.5)return b;
@@ -305,10 +308,10 @@ float4 ground(float2 p,float d){return base_ground(p,d);}float4 base_above(float
  float n=fbm(float2(al*1.7-pos*1.5,ac*3.2)+U_.uSeed,4);
  float v=smoothstep(.30,.80,n)*w*.42*smoothstep(1.82,1.2,length(p));
  float3 c=enc(float3(.72,.69,.63));return float4(a.rgb*(1.-v)+c*v,a.a*(1.-v)+v);}
-float3 light(Surf s){s.g=signAt(s.p);float k=U_.uK;if(k>=1.)return base_light(s);
+float3 light(Surf s){s.g=signAt(s.p);float k=U_.uK;
  float2 cut=carve(s,U_.uCut);float cv=cut.x;
  float m=max(cv*(1.-smoothstep(U_.uGw*2.0,U_.uGw*3.6,s.g.x))*step(s.g.x,9.),ss_(.50,.60,k));
- Surf w=s;float3 b;if(m>=1.)b=base_light(s);else{gBlank=1.;w=surf(s.p);b=base_light(w);gBlank=0.;if(m>.001)b=mix(b,base_light(s),m);}
+ Surf w;float3 b=between(s,k>=1.?1.:m,w);if(k>=1.)return b;
  return dusted(s,w,b,cv,cut.y,sat((k-0.54)/0.3000));}
 void main_(){float2 p=vP_;float d=edgeOf(p,inside(p));float cov=smoothstep(-U_.uAA,U_.uAA,d);float4 g=ground(p,d);float3 c=enc(tonemap(g.a>0.?g.rgb/max(g.a,1e-4):float3(0)))*g.a;float4 under=float4(c,g.a);
  float4 col=under;if(cov>0.){Surf s=surf(p);float3 L=light(s);float3 e=enc(tonemap(L));col=float4(e*cov+under.rgb*(1.-cov),cov+under.a*(1.-cov));}

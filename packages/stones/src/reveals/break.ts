@@ -31,7 +31,7 @@ float brokenE(){
 `
 
 const LIGHT = `
-vec3 light(Surf s){float k=uK;if(k>=1.)return base_light(s);
+vec3 light(Surf s){float k=uK;
  float tiny=1.-smoothstep(56.,66.,uPx),aa=uAA;
  bool line=uData[16].x>0.;
  vec2 n=uData[9].xy;vec3 fr=crkAt(s.p);vec2 dir=gDir;float stop=max(uData[16].z,.5),t=fr.y/stop;
@@ -46,11 +46,10 @@ vec3 light(Surf s){float k=uK;if(k>=1.)return base_light(s);
  float gz=uGlyph>.5?step(s.g.x,uGw*3.6):0.;
  float x=fr.x;
  // ── the stone at this point: whole, or broken (never both)
- Surf f=s;if(!opened){gBlank=1.;f=surf(s.p);gBlank=0.;}
+ bool bare=k<1.&&(!opened||gz>.5);Surf f;vec3 c,whole;lights(s,bare,!bare||gz>.5,f,c,whole);if(k>=1.)return whole;if(!bare)c=whole;
  // ── the sign: cut by the tool, straight into its final texture
  vec2 cw=gz>.5?carve(s,uCut):vec2(0);
- gBlank=!opened||gz>.5?1.:0.;if(gz>.5){f=surf(s.p);}vec3 c=base_light(f);gBlank=0.;
- if(gz>.5)c=mix(c,base_light(s),max(cw.x*(1.-smoothstep(uGw*2.,uGw*3.6,s.g.x)),ss_(.80,.84,k)));
+ if(gz>.5)c=mix(c,whole,max(cw.x*(1.-smoothstep(uGw*2.,uGw*3.6,s.g.x)),ss_(.80,.84,k)));
  if(opened&&gz<.5)c*=crust;
  vec3 L=keyDir();
  // ── the fresh break: a near-black core, a pale broken lip on the wall that faces the lamp

@@ -34,7 +34,7 @@ export const ember: RevealKind = {
     light: `
 vec3 ember(float t){ // 0 cold → 1 white-hot, bent to the emotion's hue on its way down
  vec3 hue=hueL(.55,2.0);vec3 a=mix(vec3(0),mix(vec3(.30,.015,.004),hue*.55,.45),ss_(.02,.30,t));a=mix(a,mix(vec3(1.0,.20,.03),hue,.35),ss_(.25,.55,t));a=mix(a,vec3(1.,.62,.20),ss_(.52,.78,t));return mix(a,vec3(1.,.95,.80),ss_(.78,1.,t));}
-vec3 light(Surf s){float k=uK;if(k>=1.)return base_light(s);float cv,tip;float a=uCut;vec3 b=staged(s,a,cv,tip);gBlank=1.;Surf w=surf(s.p);gBlank=0.;b=dusted(s,w,b,cv,0.,${breathAt(.60,.88)});
+vec3 light(Surf s){float k=uK;float cv,tip;float a=uCut;vec3 b=staged(s,a,cv,tip);if(k>=1.)return b;gBlank=1.;Surf w=surf(s.p);gBlank=0.;b=dusted(s,w,b,cv,0.,${breathAt(.60,.88)});
  // each point of the cut has its own age
  float born=${bornAt(LONG)};float age=max(k-born,0.);
  float grain=.75+.5*noise(s.p*26.+uSeed);
@@ -53,8 +53,8 @@ vec3 light(Surf s){float k=uK;if(k>=1.)return base_light(s);float cv,tip;float a
 
 /** The carving front with a soft outer edge: in low light a hard one draws a thin line round the sign. */
 const CUT = `
-vec3 cut_(Surf s,float a,out float cv,out float tip){vec2 c=carve(s,a);cv=c.x;tip=c.y;vec3 r=base_light(s);
- float m=(1.-cv)*smoothstep(uGw*3.15,uGw*1.6,s.g.x);if(m<.001)return r;gBlank=1.;Surf w=surf(s.p);vec3 u=base_light(w);gBlank=0.;return mix(r,u,m);}
+vec3 cut_(Surf s,float a,out float cv,out float tip){vec2 c=carve(s,a);cv=c.x;tip=c.y;
+ float m=(1.-cv)*smoothstep(uGw*3.15,uGw*1.6,s.g.x);Surf w;return between(s,uK>=.985||m<.001?1.:1.-m,w);}
 `
 
 export const shortEmber: RevealKind = {
@@ -65,8 +65,8 @@ export const shortEmber: RevealKind = {
     light: CUT + `
 vec3 ember(float t){vec3 hue=hueL(.55,2.0);vec3 a=mix(vec3(0),mix(vec3(.34,.018,.004),hue*.55,.40),ss_(.02,.30,t));
  a=mix(a,mix(vec3(1.0,.22,.03),hue,.35),ss_(.28,.56,t));a=mix(a,vec3(1.,.60,.16),ss_(.56,.80,t));return mix(a,vec3(1.,.93,.74),ss_(.82,1.,t));}
-vec3 light(Surf s){float k=uK;if(k>=.985)return base_light(s);
- float a=uCut;float cv,tip;vec3 b=cut_(s,a,cv,tip);gBlank=1.;Surf w=surf(s.p);gBlank=0.;b=dusted(s,w,b,cv,0.,${breathAt(.60,.90)});
+vec3 light(Surf s){float k=uK;
+ float a=uCut;float cv,tip;vec3 b=cut_(s,a,cv,tip);if(k>=.985)return b;gBlank=1.;Surf w=surf(s.p);gBlank=0.;b=dusted(s,w,b,cv,0.,${breathAt(.60,.90)});
  vec3 c=b;
  if(s.g.x<uGw*5.&&uGlyph>.5){
   float grain=noise(s.p*24.+uSeed);
