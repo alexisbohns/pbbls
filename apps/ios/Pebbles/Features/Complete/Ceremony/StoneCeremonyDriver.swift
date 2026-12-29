@@ -8,6 +8,8 @@ import Observation
 final class StoneCeremonyDriver {
     private(set) var ceremony: StoneCeremony
 
+    /// The birth's, for the haptics to follow.
+    @ObservationIgnored private let clock: StoneBirthClock?
     @ObservationIgnored private let hapticsOn: Bool
     @ObservationIgnored private let haptics: StoneCeremonyHapticPlaying
     /// A ceremony that starts at rest (the references' frozen frames) never plays, on any tap (D8).
@@ -15,9 +17,10 @@ final class StoneCeremonyDriver {
     /// Set by `close()`: a late tap or `.task` after ✕ plays nothing.
     @ObservationIgnored private var closed = false
 
-    init(ceremony: StoneCeremony, hapticsOn: Bool,
+    init(ceremony: StoneCeremony, clock: StoneBirthClock? = nil, hapticsOn: Bool,
          haptics: StoneCeremonyHapticPlaying? = nil) {
         self.ceremony = ceremony
+        self.clock = clock
         self.hapticsOn = hapticsOn
         // Resolved here, in the main-actor init: a default argument is read from a nonisolated context.
         self.haptics = haptics ?? StoneCeremonyHaptics.shared
@@ -27,10 +30,18 @@ final class StoneCeremonyDriver {
     /// The stage's first appearance: Act 1 plays from this instant. A frozen ceremony plays nothing.
     func start(at now: Date) {
         guard !closed, !frozen, ceremony.isRunning else { return }
-        let score = StoneCeremonyScore.act1(ceremony.timeline, hapticsOn: hapticsOn)
+        let score = StoneCeremonyScore.act1(ceremony.timeline, clock: clock, hapticsOn: hapticsOn)
         guard !score.isEmpty else { return }
         haptics.prepare()
-        haptics.play(score, startingAt: now)
+        haptics.play(score, grain: StoneCeremonyScore.grain(ceremony.timeline, clock: clock, hapticsOn: hapticsOn),
+                     startingAt: now)
+    }
+
+    /// The birth stopped short: its haptics with it.
+    func loseBirth(at now: Date) {
+        guard !closed, ceremony.timeline.birth != nil else { return }
+        ceremony.loseBirth(at: now)
+        if ceremony.timeline.birth == nil { haptics.stop() }
     }
 
     func tick(at now: Date) {
@@ -44,9 +55,9 @@ final class StoneCeremonyDriver {
     func tapOutside(at now: Date) {
         guard !closed else { return }
         let before = ceremony.phase
-        let wasRunning = ceremony.isRunning
         ceremony.tapOutside(at: now)
-        if wasRunning { haptics.stop() }
+        // A tap may change nothing: a birth is not skipped.
+        if ceremony.phase != before { haptics.stop() }
         warmIfPaused(since: before)
     }
 
@@ -54,9 +65,8 @@ final class StoneCeremonyDriver {
     func tapContinue(at now: Date) {
         guard !closed else { return }
         let before = ceremony.phase
-        let wasRunning = ceremony.isRunning
         guard ceremony.tapContinue(at: now) else {
-            if wasRunning { haptics.stop() }
+            if ceremony.phase != before { haptics.stop() }
             warmIfPaused(since: before)
             return
         }
@@ -64,7 +74,7 @@ final class StoneCeremonyDriver {
         haptics.stop()
         let score = StoneCeremonyScore.act2(ceremony.timeline, hapticsOn: hapticsOn)
         guard !score.isEmpty else { return }
-        haptics.play(score, startingAt: now)
+        haptics.play(score, grain: nil, startingAt: now)
     }
 
     func close() {
