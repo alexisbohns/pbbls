@@ -2509,3 +2509,18 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** A new or changed stone is made in `packages/stones`, never in the app. The success step's light waits for the ceremonies.
 - **Supersedes / Superseded-by:** supersedes, for a pebble's stone, "every iOS stone draws the vector stone" and "the tilt light goes everywhere" of 2026-11-26 (#1690), and D2, the live carve, of #1691. A new stone has no flat drawing for Low Power Mode, since it is a still picture; the light alone reads that mode. The rest stands.
 - **Refs:** #1900, `docs/superpowers/plans/2026-12-27-new-stones-ios.md`, `apps/ios/Pebbles/Features/Path/Stone/`.
+
+## 2026-12-29 — One Karma scale: 4 a pebble, 5 when told, and no cap
+
+- **Status:** taken, not built yet
+- **Scope:** cross-surface contract (database), web, iOS, Android
+- **Context:** Karma paid 2 to 5 a pebble, plus 1 each for a text, a person and a photo, and nothing for a voice note. Quantity milestones paid nothing. The patch's colours needed prices, which cannot be set apart from the rest.
+- **Decision:**
+  - A completed pebble earns 4, or 5 when told by a text or a voice note. People, photos and length earn nothing. Edits only add; deleting a pebble still takes back what it earned.
+  - No cap. Quantity milestones pay, from 10 at 10 pebbles to 150 at 1,000 and at every 500 after. The blue pebble pays 25.
+  - A market glyph stays at 25 by default. Three patch colours are free and six cost 50. Patch shapes are free.
+  - Milestones already reached are paid once when the scale goes live. The Karma guide stops promising a printed book.
+- **Why:** One sentence explains it, speaking is worth writing, and naming someone or showing a photo is not paid. A monthly cap was proposed and refused by the maintainer.
+- **Consequences:** Without a cap, recording more earns more. The settlement in `complete_pebble` and `set_moment_souls` compares with the ledger, so it must learn to only add before the formula changes.
+- **Supersedes / Superseded-by:** —
+- **Refs:** `docs/superpowers/specs/2026-12-29-karma-scale-design.md`.
