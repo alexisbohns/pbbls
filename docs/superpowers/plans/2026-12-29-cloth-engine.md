@@ -24,7 +24,7 @@ Issue: #1934. Approved by the maintainer on 2026-12-29, one agent per task. Bran
 
 - **Placing the ring costs more than expected.** In JavaScriptCore without its compiler, on the Mac: 141 ms for the full month (62 pebbles), 26 ms for the typical one. Skipping the pairs that provably cannot touch gives the very same positions in 52 ms and 13 ms; the most crowded months take up to about 120 ms (Task 3). Since part 1b the ring takes about 28–33 ms for the full month and 8–10 ms for the typical one, and the most crowded golden month about 34.
 - **A long band does not fit in memory in one piece.** Twelve people make about 1,130 points: at six pixels a point, the working textures alone pass 80 MB. Hence D3.
-- Not known: any time or memory on the phone. Task 8 gives a first reading before the store is built.
+- **The phone's first reading** is under Task 8. A quick second launch is far cheaper than the first after an install, when iOS compiles the shaders.
 
 ## Decisions this plan takes
 
@@ -296,7 +296,7 @@ Notes from part 1a:
 - [ ] **Step 1:** Write the failing test: the packed uniforms of the five cotton pieces equal the web renderer's, number by number within `1e-5`; no GLSL is left in `cloth.js`; every resource name differs from the stones' (`layout`, `version`), since the app's bundle is flat.
 - [ ] **Step 2:** Run it. Expected: FAIL. Implement with the tools of Task 1, then run `generate`. Expected: PASS and `outputs are fresh`.
 - [ ] **Step 3:** Compile the shaders with `xcrun -sdk iphoneos metal -std=metal3.0 -mios-version-min=17.0 -c`. Expected: no error.
-- [ ] **Step 4:** `npm run jsc --workspace=@pbbls/cloth` runs `cloth.js` in the Mac's JavaScriptCore with `--useJIT=false`, holds the ring to `golden/ring.json` and fails when a plan takes over 60 ms. Expected: every input passes.
+- [ ] **Step 4:** `npm run jsc --workspace=@pbbls/cloth` runs `cloth.js` in the Mac's JavaScriptCore with `--useJIT=false`, holds the ring to `golden/ring.json` and fails when a plan takes over 40 ms (60 at first). Expected: every input passes.
 - [ ] **Step 5:** Commit `feat(core): write the iphone's copy of the cloth`.
 
 ### Task 7: The engine in Swift
@@ -363,6 +363,24 @@ enum ClothLetters {
 - [ ] **Step 3:** Run it on the maintainer's iPhone 15 in a Release-optimised build that keeps `DEBUG`. Copy the figures and the pictures back.
 - [ ] **Step 4:** Compare the pictures with the web's from Task 5 by eye. Compare figures with the limits. **If one is missed, stop here and show them**, with the cause found by the split script / letters / GPU / CPU. Never lower the drawing's quality without the maintainer.
 - [ ] **Step 5:** Write the figures in this plan. Commit `feat(ios): a lab page for the cloth`. Open the PR of part 1b.
+
+**First reading, iPhone 15, iOS 26.6.1, density 3, 2026-12-30.** A Release bench app, installed afresh each time: three runs by day and one by night. Milliseconds of drawing, lowest and highest of the four; opening the engine (19 to 30 ms, once, right after an install) and placing the names come on top.
+
+| | First | Worst of twenty more |
+|---|---|---|
+| Cover's band, compiling its shaders | 82–103 | 25–30 |
+| Six people | 46–65 | 42–45 |
+| Twelve people | 71–124 | 47–61 |
+| Patch of radius 60 | 25–33 | 13–14 |
+| Tongues | 12–18 | 11–18 |
+| Ordinary month's sand | 45–51 | 29–31 |
+| Full month's sand | 91–98 | 73–74 |
+| Peak memory above rest | 32–34 MB | |
+
+- Before the two fixes (faster ring, smaller columns and one copy of the picture): full sand 132–144 first, 111–113 worst; memory 62–70 MB. The 31 pictures are the same to the byte.
+- The 124 of the twelve people came once, with 81 ms of GPU where the other runs had 31 to 38; not explained. The next highest is 91.
+- With opening and placing, a user waits 107 to 138 ms for the very first band after an install, and 98 to 106 for the full sand. A sand drawn first after an install also compiles its shaders, about 30 ms more.
+- The names' contrast with Core Text: 6.54 by day, 5.02 by night.
 
 ---
 
