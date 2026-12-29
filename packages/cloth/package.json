@@ -6,7 +6,11 @@
   "sideEffects": false,
   "exports": {
     "./colours": "./src/colours.ts",
+    "./outline": "./src/outline.ts",
+    "./ring": "./src/ring.ts",
+    "./row": "./src/row.ts",
     "./thread": "./src/thread.ts",
+    "./tongue": "./src/tongue.ts",
     "./types": "./src/types.ts"
   },
   "scripts": {
