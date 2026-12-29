@@ -84,7 +84,8 @@ struct StoneCeremonyScoreTests {
         try StoneGolden.births().map(\.clock).map { clock in
             func seconds(_ name: String) throws -> Double { try #require(clock[name] as? Double) }
             // A golden stroke also says where on the course it runs.
-            let strokes = try #require(clock["strokes"] as? [[Double]]).map { StoneBirthStroke(at: $0[0], lasts: $0[1]) }
+            let strokes = try #require(clock["strokes"] as? [[Double]])
+                .map { StoneBirthStroke(at: $0[0], lasts: $0[1]) }
             return StoneBirthClock(
                 strokes: strokes, begins: try seconds("begins"), closes: try seconds("closes"),
                 ends: try seconds("ends"), shocks: try #require(clock["shocks"] as? [Double]),
@@ -101,7 +102,8 @@ struct StoneCeremonyScoreTests {
             #expect(abs(grain.lasts - (clock.closes - clock.begins)) < 1e-9)
             #expect(grain.strength.allSatisfy { $0 > 0.1 && $0 <= 1 })
             let events = StoneCeremonyScore.act1(t, clock: clock, hapticsOn: true)
-            expectEvent(try #require(events.last { $0.tick.sharpness == 0.60 }), t.contact + clock.closes + 0.12, 0.45, 0.60)
+            let last = try #require(events.last { $0.tick.sharpness == 0.60 })
+            expectEvent(last, t.contact + clock.closes + 0.12, 0.45, 0.60)
             #expect(events.filter { $0.tick.sharpness == 0.85 }.count <= clock.strokes.count)
         }
     }
@@ -110,7 +112,9 @@ struct StoneCeremonyScoreTests {
     func floor() throws {
         for clock in try clocks() {
             let events = StoneCeremonyScore.act1(birth(.highlightSmall, clock), clock: clock, hapticsOn: true)
-            for (one, next) in zip(events, events.dropFirst()) { #expect(next.at - one.at >= IntroHaptics.floor - 1e-9) }
+            for (one, next) in zip(events, events.dropFirst()) {
+                #expect(next.at - one.at >= IntroHaptics.floor - 1e-9)
+            }
         }
     }
 
@@ -148,7 +152,8 @@ struct StoneCeremonyScoreTests {
     @Test("the grain is a pattern Core Haptics takes")
     func grainPattern() throws {
         let clock = try #require(try clocks().first { !$0.strokes.isEmpty })
-        let grain = try #require(StoneCeremonyScore.grain(birth(.highlightMedium, clock), clock: clock, hapticsOn: true))
+        let t = birth(.highlightMedium, clock)
+        let grain = try #require(StoneCeremonyScore.grain(t, clock: clock, hapticsOn: true))
         let pattern = try StoneCeremonyHaptics.pattern(grain)
         #expect(abs(pattern.duration - grain.at - grain.lasts) < 0.05)
     }

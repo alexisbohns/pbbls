@@ -22,6 +22,7 @@ Native iOS app for Pebbles. SwiftUI, iOS 17+, iPhone-only.
 
 - **A pebble's stone is described by `packages/stones` alone** (read its `CLAUDE.md`). Its `generate` writes the shaders, scripts and data the app ships: never edit a copy, never tune a stone here. `Features/Path/Stone/Engine/` runs them with Metal.
 - **A stone on screen is a kept picture.** Draw it with `PebbleStoneView`; only the opened pebble (`.opened`) has a light that follows the phone.
+- **The success step plays a stone's birth** (`Features/Complete/Ceremony/`). Its length and its beats come from `StoneBirthFilm.clock`, and nothing hurries it: a tap does nothing until the stone is born. A birth has the engine for itself, so close it as soon as it is over.
 - **`Stone/Lit/` is the older vector stone.** It stays for the valence picker, the blank stone of an uncompleted moment and the ceremony (its lift shadow and its sizes). Nothing else may use it.
 
 ## Data layer

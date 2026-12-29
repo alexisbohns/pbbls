@@ -57,6 +57,7 @@ struct CompleteRicherStep: View {
     /// The ceremony: built on the step's first appearance, or frozen in `init` (references, D8).
     @State private var driver: StoneCeremonyDriver?
     @State private var gate = StoneCeremonyGate()
+    @State private var birth = StoneBirthPlayer()
     /// Act 1 plays once, from the stage's first appearance.
     @State private var hasStarted = false
     /// VoiceOver's focus, moved to Continue when the ceremony reaches the pause.
@@ -129,7 +130,7 @@ struct CompleteRicherStep: View {
             // A tap that no control takes skips to the next rest; once still, the controls alone listen.
             .gesture(TapGesture().onEnded { driver?.tapOutside(at: .now) }, including: running ? .all : .subviews)
         }
-        .task(id: driver?.ceremony.phase) { await tickAtEnd() }
+        .task(id: driver?.ceremony.endsAt()) { await tickAtEnd() }
         .onChange(of: driver?.ceremony.phase) { _, phase in
             switch phase {
             case .settled: onSettled()
@@ -143,11 +144,22 @@ struct CompleteRicherStep: View {
             guard closing else { return }
             gate.close()
             driver?.close()
+            birth.close()
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             gate.setActive(phase == .active)
+            // The engine may not draw there; whoever comes back finds the finished stone.
+            if phase == .background { birth.lose() }
         }
-        .onDisappear { driver?.close() }
+        // A birth is drawn for one theme.
+        .onChange(of: colorScheme) { birth.lose() }
+        .onChange(of: birth.isLost) { _, lost in
+            if lost { driver?.loseBirth(at: .now) }
+        }
+        .onDisappear {
+            driver?.close()
+            birth.close()
+        }
         .sheet(isPresented: $showsCrisisResources) {
             CrisisResourcesSheet()
         }
@@ -172,23 +184,24 @@ struct CompleteRicherStep: View {
     /// ceremony shows and only ✕ does anything.
     private func beginCeremony(width: CGFloat) async {
         guard driver == nil else { return }
-        let opens = await gate.open(for: stone, pictures: .shared, density: Double(min(displayScale, 3)),
-                                    night: colorScheme == .dark)
-        if opens { buildDriver(width: width) }
-    }
-
-    /// Read once, here: the mode and the haptics switch.
-    private func buildDriver(width: CGFloat) {
+        // Read once, here.
         let mode = StoneCeremonyMode.resolve(reduceMotion: reduceMotion,
                                              lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled)
+        let opens = await gate.open(for: stone, pictures: .shared, density: Double(min(displayScale, 3)),
+                                    night: colorScheme == .dark, birth: mode == .full ? birth : nil)
+        if opens { buildDriver(width: width, mode: mode) }
+    }
+
+    private func buildDriver(width: CGFloat, mode: StoneCeremonyMode) {
+        let clock = birth.isShowing ? birth.film?.clock : nil
         let hero = StoneCeremonyLayout.heroSize(valence.sizeGroup)
-        let timeline = StoneCeremonyTimeline(valence: valence, mode: mode)
+        let timeline = StoneCeremonyTimeline(valence: valence, mode: mode, birth: clock?.ends)
         let heroReach = (0..<timeline.heroWaveCount).map {
             StoneCeremonyLayout.heroWaveReach(screenWidth: width, heroWidth: hero.width, wave: $0)
         }
         let ceremony = StoneCeremony(timeline: timeline, markedDay: Self.markedDay(happenedAt),
                                      heroReach: heroReach, start: .now)
-        driver = StoneCeremonyDriver(ceremony: ceremony, hapticsOn: HapticsPreference.isOn())
+        driver = StoneCeremonyDriver(ceremony: ceremony, clock: clock, hapticsOn: HapticsPreference.isOn())
     }
 
     /// Sleeps until the running phase ends, then moves the ceremony on, which stops the clock.
@@ -212,7 +225,9 @@ struct CompleteRicherStep: View {
             if let driver, let centre = landmarks.centre {
                 let centreRect = space[centre]
                 StoneCeremonyStage(stone: stone, valence: valence, frame: frame, centre: centreRect,
-                                   cell: landmarks.cell.map { space[$0] } ?? centreRect, bounds: space.size)
+                                   cell: landmarks.cell.map { space[$0] } ?? centreRect, bounds: space.size,
+                                   birth: birth,
+                                   followsPhone: scrolls && driver.ceremony.phase == .paused && !showsCrisisResources)
                     .onAppear {
                         guard !hasStarted else { return }
                         hasStarted = true

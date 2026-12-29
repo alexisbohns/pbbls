@@ -14,15 +14,21 @@ struct StoneCeremonyStage: View {
     let centre: CGRect
     let cell: CGRect
     let bounds: CGSize
+    /// Draws the hero while it is born.
+    let birth: StoneBirthPlayer
+    /// At the pause, the hero's light leans with the phone.
+    let followsPhone: Bool
 
     init(stone: SuccessStone, valence: Valence, frame: StoneCeremonyFrame, centre: CGRect, cell: CGRect,
-         bounds: CGSize) {
+         bounds: CGSize, birth: StoneBirthPlayer, followsPhone: Bool) {
         self.stone = stone
         self.valence = valence
         self.frame = frame
         self.centre = centre
         self.cell = cell
         self.bounds = bounds
+        self.birth = birth
+        self.followsPhone = followsPhone
     }
 
     private var hero: CGSize { StoneCeremonyLayout.heroSize(stone.size) }
@@ -47,6 +53,9 @@ struct StoneCeremonyStage: View {
         }
         .frame(width: bounds.width, height: bounds.height, alignment: .topLeading)
         .opacity(frame.stoneOpacity)
+        .onChange(of: frame.birth) { _, seconds in
+            if let seconds { birth.show(seconds) } else { birth.finish() }
+        }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -78,18 +87,33 @@ struct StoneCeremonyStage: View {
         }
     }
 
+    /// Under a birth the hero's picture is there but not seen, so that it takes its place without a gap.
+    private static let hidden = 0.01
+
     /// Both pictures stay in the tree from the first frame: the frame only scales and fades them.
     private func stones(in rect: CGRect) -> some View {
         let opacities = StoneCeremonyLayout.flightOpacities(frame.flight)
         return ZStack(alignment: .topLeading) {
-            picture(stone.hero, size: hero, in: rect, opacity: opacities.hero)
-            picture(stone.landing, size: landing, in: rect, opacity: opacities.landing)
+            placed(heroPicture, size: hero, in: rect, opacity: birth.isShowing ? Self.hidden : opacities.hero)
+            placed(SuccessStonePicture(inputs: stone.landing, size: landing).equatable(), size: landing, in: rect,
+                   opacity: opacities.landing)
+            placed(StoneBirthPicture(player: birth, stone: hero), size: hero, in: rect, opacity: 1)
         }
     }
 
-    private func picture(_ inputs: StoneInputs, size: CGSize, in rect: CGRect, opacity: Double) -> some View {
-        SuccessStonePicture(inputs: inputs, size: size)
-            .equatable()
+    /// The kept picture again as soon as the flight begins.
+    @ViewBuilder
+    private var heroPicture: some View {
+        if followsPhone {
+            StoneLightView(inputs: stone.hero, size: hero)
+                .environment(\.stoneLightAllowed, true)
+        } else {
+            SuccessStonePicture(inputs: stone.hero, size: hero).equatable()
+        }
+    }
+
+    private func placed(_ picture: some View, size: CGSize, in rect: CGRect, opacity: Double) -> some View {
+        picture
             .scaleEffect(frame.stoneScale * rect.width / size.width)
             .opacity(opacity)
             .position(x: rect.midX, y: rect.midY)

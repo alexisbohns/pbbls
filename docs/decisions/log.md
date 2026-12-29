@@ -2509,3 +2509,21 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** A new or changed stone is made in `packages/stones`, never in the app. The success step's light waits for the ceremonies.
 - **Supersedes / Superseded-by:** supersedes, for a pebble's stone, "every iOS stone draws the vector stone" and "the tilt light goes everywhere" of 2026-11-26 (#1690), and D2, the live carve, of #1691. A new stone has no flat drawing for Low Power Mode, since it is a still picture; the light alone reads that mode. The rest stands.
 - **Refs:** #1900, `docs/superpowers/plans/2026-12-27-new-stones-ios.md`, `apps/ios/Pebbles/Features/Path/Stone/`.
+
+## 2026-12-30 — The birth takes the carving's place, and nothing hurries it (#1939)
+
+- **Status:** taken
+- **Scope:** ios (Android #1692 and web #1693 copy it)
+- **Context:** The success step set down a finished stone since #1900. The births of the new stones are approved. The maintainer: this moment is a celebration, a ritual, a little sacred, and is never rushed.
+- **Decision:**
+  - **D1** Act 1 is: the stone is set down as the first image of its birth, contact, the birth, then the name, the karma line and Continue. Act 2 is unchanged.
+  - **D2** The tool keeps one pace, so the sign sets the length: a birth lasts about 4 to 15 s. A quiet stone is set down more slowly, and cut at the same pace.
+  - **D3** A tap does nothing until the stone is born. ✕ works at any time.
+  - The step waits 3 s at most for the birth's first image (1.5 s for a stone without one). A birth that is late, fails, or is left for the background gives way to the finished stone, and the acts go on.
+  - Reduce Motion and Low Power Mode play no birth.
+  - At the pause the stone's light follows the phone. The kept picture takes its place before the flight.
+  - The haptics follow the tool: one continuous grain for the whole sign, never one buzz per stroke.
+- **Why:** A length fixed in advance rushed long signs and dragged short ones, and a tool lifted between strokes read as the app lagging. The pebble is saved before the ceremony, so waiting costs nothing.
+- **Consequences:** The length of the ceremony comes from the package's clock, never from the app. No new skip may be added to it.
+- **Supersedes / Superseded-by:** amends 2026-11-26 (#1691): a tap no longer skips Act 1 while a stone is born, and the ceremony's start may wait 3 s.
+- **Refs:** #1939, `docs/superpowers/plans/2026-12-29-stone-ceremonies.md`, `apps/ios/Pebbles/Features/Complete/Ceremony/`.
