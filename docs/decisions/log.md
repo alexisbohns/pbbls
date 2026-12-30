@@ -2597,3 +2597,14 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** Nothing on screen says it: there is no "Skip" button, and none may be added without a new decision.
 - **Supersedes / Superseded-by:** amends "The birth takes the carving's place, and nothing hurries it" of this day: D3, and "No new skip may be added to it".
 - **Refs:** #1939, `docs/superpowers/plans/2026-12-29-stone-ceremonies.md`.
+
+## 2026-12-30 — Android plays a birth's touch as one wave of changing strength (#1692)
+
+- **Status:** taken
+- **Scope:** android
+- **Context:** A birth has blows and hums at the same time. iOS layers them; Android plays one vibration at a time, and a second one cuts the first.
+- **Decision:** The whole score is mixed ahead into one amplitude waveform. The phone's ready-made blows (`PRIMITIVE_…`) are crisper but leave gaps between the strokes: they are only in the debug « Cérémonies » screen, to compare.
+- **Why:** What is seen is felt: a cut without its hum is a cut the hand misses.
+- **Consequences:** The comparison by hand on the Pixel 8 is still owed. If the ready-made blows win there, a new entry replaces this one.
+- **Supersedes / Superseded-by:** the order of Task 9 in the plan, which put the ready-made blows first.
+- **Refs:** #1692, #1939, `docs/superpowers/plans/2026-12-29-stone-ceremonies.md`.
