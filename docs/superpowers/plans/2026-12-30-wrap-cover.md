@@ -126,7 +126,17 @@ func keptBefore()      // the key removed: persons' order; persons removed too: 
   By night the card is a little lighter than before: draw today's night light on `27 27 30`, and one deeper trial. **Today's light was chosen.** In every trial the grain stops with the sand, so no square shows on the card.
 - [x] **Step 4: Show them to the maintainer** on the iPhone 15, beside today's sand on cream. **Stop here until they choose.** The ring must stay faint, and never look like a record's grooves.
 - [x] **Step 5: Keep the chosen one.** Its pictures replace the sands of the spec's assets as the approved ones, with their paper. The other approved pictures are not touched, and the engine must still match them.
-- [ ] **Step 6: Run** `generate`, `check`, `test`, `jsc` and `pictures`, then the iOS suite. The engine's version changes, so the sands kept on phones are drawn again. Measure the full month's sand on the iPhone 15: 113 ms at most, as today. **Commit** `feat(core): rake the sand on white paper`.
+- [x] **Step 6: Run** `generate`, `check`, `test`, `jsc` and `pictures`, then the iOS suite. The engine's version changes, so the sands kept on phones are drawn again. Measure the full month's sand on the iPhone 15: 113 ms at most, as today. **Commit** `feat(core): rake the sand on white paper`.
+
+  On the iPhone 15, on 2026-12-30, the worst of a first drawing and twenty more:
+
+  | Sand | Before, two launches | On white | Limit |
+  |---|---|---|---|
+  | Light month | 48 and 20 ms | 86 ms | |
+  | Ordinary month | 56 and 60 ms | 54 ms | |
+  | Full month | 107 and 113 ms | 104 ms | 113 ms |
+
+  Memory above rest: 32.5 MB, against 32.7. The light month is the first piece of sand drawn after an install: that first drawing also compiles its shader, and the twenty others take 12 ms (median).
 
 ## Part 2c
 
