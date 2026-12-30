@@ -342,13 +342,13 @@ internal class StoneRenderer(
     fun prepare(material: StoneMaterial) =
         guarded("prepare ${material.id}") { build(StoneShaders.bake(material), StoneShaders.light(material)) }
 
-    /** The same for the birth of such a stone. */
+    /** The same for the birth of such a stone, and for the stone itself: a ceremony waits for its finished picture first. */
     fun prepareBirth(stone: EngineStone) =
         guarded("prepare a birth of ${stone.material.id}") {
             val row = births.row(birthOf(stone))
             val material = stone.material
             build(StoneShaders.bake(material, row), StoneShaders.light(material, row))
-            if (row.settleFrom != null) build(StoneShaders.bake(material), StoneShaders.light(material))
+            build(StoneShaders.bake(material), StoneShaders.light(material))
         }
 
     private fun build(vararg own: String) {
