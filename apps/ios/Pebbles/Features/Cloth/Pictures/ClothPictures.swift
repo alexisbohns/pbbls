@@ -22,9 +22,9 @@ final class ClothPictures {
     /// Seconds before an engine that failed is asked again: then twice as long each time.
     private static let firstWait = 3
     private static let longestWait = 300
-    /// Decoded bytes of pictures that may wait to be saved while another is drawn: a band of six, not one of
-    /// twelve. Saving takes nearly twice a picture beside it, for a limit of 40 MB with the drawing's own.
-    private static let unsavedLimit = 5 * 1024 * 1024
+    /// Decoded bytes of pictures that may wait to be saved while another is drawn: a band of six, not a sand nor
+    /// one of twelve. Saving takes nearly twice a picture beside it, for a limit of 40 MB with the drawing's own.
+    private static let unsavedLimit = 4 * 1024 * 1024
     private static let memoryLimit = 24 * 1024 * 1024
     private static let logger = Logger(subsystem: "app.pbbls.ios", category: "cloth")
 
