@@ -3,6 +3,7 @@
  * and measures what only a finished picture can tell. `pictures-html.ts` writes the page.
  */
 import { CLOTH } from "../src/colours"
+import { LETTERING } from "../src/lettering"
 import { planOf, type Look } from "../src/plan"
 import { ClothRenderer, type WriteNames } from "../src/renderer"
 import { ringOf } from "../src/ring"
@@ -12,11 +13,9 @@ import type { Contrast, Gap, Measures, Seam, Time } from "./pictures-html"
 import { COVER, GROUPS, sand, SIX, tongue, TWELVE, type BandRecipe, type Picture, type TongueRecipe } from "./pictures-set"
 
 const DENSITY = 3
-const FONT = "600 16px Ysabeau"
-const SPACING = "-0.15px"
-/** The strip of the names, around their baseline. */
-const ABOVE = 18
-const STRIP = 26
+const FONT = `${LETTERING.weight} ${LETTERING.size}px Ysabeau`
+const SPACING = `${LETTERING.spacing}px`
+const STRIP = LETTERING.strip
 /** Room at each end of a row, and the narrowest band: a phone's screen. */
 const END = 26
 const SCREEN = 393
@@ -67,14 +66,14 @@ function place(recipe: BandRecipe): Placed {
     left += slot + gap
     return middle
   })
-  const top = baseline - ABOVE
+  const top = baseline - LETTERING.baseline
   const marks = people.map(({ sewn }, i) => ({ x: centres[i], side, strokes: sewn }))
   const piece: Band = { kind: "band", width, height, centre, ends, marks, names: { top, height: STRIP } }
   const write: WriteNames = (context) => {
     context.font = FONT
     context.letterSpacing = SPACING
     context.textAlign = "center"
-    context.lineWidth = 0.35
+    context.lineWidth = LETTERING.stroke
     context.lineJoin = "round"
     people.forEach(({ name }, i) => {
       context.fillText(name, centres[i], baseline)
@@ -94,8 +93,8 @@ function maskOf({ piece, write }: Placed): HTMLCanvasElement {
   for (let i = 0; i < data.length / 4; i++) {
     const x = i % canvas.width
     const y = Math.floor(i / canvas.width)
-    const outside = Math.min(x, y, canvas.width - 1 - x, canvas.height - 1 - y) < finer
-    if (outside && data[i * 4 + 3] > 0) throw new Error("a name comes within a point of the edge of its strip")
+    const outside = Math.min(x, y, canvas.width - 1 - x, canvas.height - 1 - y) < LETTERING.margin * finer
+    if (outside && data[i * 4 + 3] > 0) throw new Error("a name comes too near the edge of its strip")
   }
   return canvas
 }

@@ -89,6 +89,7 @@ fun RecordRicherStep(
     collectionId: String?,
     sharing: String?,
     hasWords: Boolean,
+    hasVoice: Boolean,
     isEditing: Boolean,
     editError: String?,
     quiet: Boolean,
@@ -163,6 +164,7 @@ fun RecordRicherStep(
                 collectionId = collectionId,
                 sharing = sharing,
                 hasWords = hasWords,
+                wordsEarn = !hasVoice && !quiet,
                 enabled = !isEditing,
                 onEditCollection = onEditCollection,
                 onWhoCanSee = onWhoCanSee,
@@ -226,6 +228,7 @@ private fun RicherRows(
     collectionId: String?,
     sharing: String?,
     hasWords: Boolean,
+    wordsEarn: Boolean,
     enabled: Boolean,
     onEditCollection: (String?) -> Unit,
     onWhoCanSee: () -> Unit,
@@ -252,7 +255,8 @@ private fun RicherRows(
                     RicherRow(
                         icon = PbblsGlyph.ABSTRACT_PEN,
                         title = stringResource(R.string.richer_add_words),
-                        value = stringResource(R.string.richer_words_karma),
+                        // A voice has already earned it, and a high-distress pebble is paid without a word (#1944).
+                        value = if (wordsEarn) stringResource(R.string.richer_words_karma) else null,
                         enabled = enabled,
                         onClick = onAddWords,
                     )

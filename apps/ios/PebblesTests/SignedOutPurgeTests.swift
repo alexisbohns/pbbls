@@ -19,9 +19,12 @@ struct SignedOutPurgeTests {
         let urlCache: URLCache
         let wrapCache: WrapDiskCache
         let stones: StonePictureStore
+        let cloth: ClothPictures
+        let keptCloth: ClothPictureStore
     }
 
     private let owner = UUID()
+    private let sleeper = ManualSleep()
 
     private func makeFixture() -> Fixture {
         let supabase = SupabaseService()
@@ -38,6 +41,9 @@ struct SignedOutPurgeTests {
             .appendingPathComponent("signed-out-purge-capture-\(UUID().uuidString)"))
         let stones = StonePictureStore(root: StoneSamples.folder(), version: "test.1")
         let stonePictures = StonePictures(open: { throw StoneEngineError.unavailable }, store: stones)
+        let keptCloth = ClothPictureStore(root: ClothSamples.folder(), version: "test.1")
+        let cloth = ClothPictures(
+            open: { FakeClothPainter() }, store: keptCloth, sleep: { [sleeper] in try await sleeper.sleep($0) })
         let purge = SignedOutPurge(
             completeDrafts: completeDrafts,
             captureDrafts: captureDrafts,
@@ -46,13 +52,14 @@ struct SignedOutPurgeTests {
             snapURLs: SnapURLCache(provider: FakeSignedURLProvider(), now: { Date() }),
             urlCache: urlCache,
             wrapCache: wrapCache,
-            stonePictures: stonePictures
+            stonePictures: stonePictures,
+            clothPictures: cloth
         )
         return Fixture(
             purge: purge,
             completeDrafts: completeDrafts, completeDraftsDirectory: completeDraftsDirectory,
             captureDrafts: captureDrafts, refs: refs, stats: stats, urlCache: urlCache, wrapCache: wrapCache,
-            stones: stones
+            stones: stones, cloth: cloth, keptCloth: keptCloth
         )
     }
 
@@ -65,6 +72,21 @@ struct SignedOutPurgeTests {
         fixture.purge.run()
 
         #expect(!FileManager.default.fileExists(atPath: fixture.stones.root.path))
+    }
+
+    @Test("The cloth, which bears people's names, is forgotten in memory and on disk")
+    func forgetsCloth() async throws {
+        let fixture = makeFixture()
+        #expect(await fixture.cloth.picture(ClothSamples.job()) != nil)
+        try await until { fixture.cloth.isIdle }
+        #expect(FileManager.default.fileExists(atPath: fixture.keptCloth.root.path))
+
+        fixture.purge.run()
+
+        #expect(fixture.cloth.look(ClothSamples.job()) == nil)
+        // A screen still closing asks for it again.
+        #expect(await fixture.cloth.picture(ClothSamples.job()) == nil)
+        #expect(!FileManager.default.fileExists(atPath: fixture.keptCloth.root.path))
     }
 
     @Test("The Path's kept wraps are deleted from disk, for every owner")

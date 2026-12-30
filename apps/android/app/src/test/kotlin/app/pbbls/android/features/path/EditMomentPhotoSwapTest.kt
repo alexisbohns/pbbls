@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.compose.runtime.snapshots.Snapshot
 import app.pbbls.android.core.data.HapticsPreference
+import app.pbbls.android.core.data.KarmaNotificationService
 import app.pbbls.android.core.data.ProcessedImage
 import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentSharing
@@ -22,6 +23,8 @@ import app.pbbls.android.testing.inMemorySettings
 import app.pbbls.android.testing.recordEffects
 import app.pbbls.android.testing.testSession
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -63,6 +66,7 @@ class EditMomentPhotoSwapTest {
                 media = media,
                 profiles = profiles,
                 haptics = HapticsPreference(inMemorySettings()),
+                karma = KarmaNotificationService(CoroutineScope(Job())),
                 voices = FakeVoiceForms().controllers,
             )
     }

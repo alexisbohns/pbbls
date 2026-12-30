@@ -24,6 +24,11 @@ Native iOS app for Pebbles. SwiftUI, iOS 17+, iPhone-only.
 - **A stone on screen is a kept picture.** Draw it with `PebbleStoneView`; only the opened pebble (`.opened`) has a light that follows the phone.
 - **`Stone/Lit/` is the older vector stone.** It stays for the valence picker, the blank stone of an uncompleted moment and the ceremony (its lift shadow and its sizes). Nothing else may use it.
 
+## Cloth
+
+- **Sand, cotton, thread and patches are described by `packages/cloth` alone** (read its `CLAUDE.md`). Never edit a generated file, never tune cloth here.
+- **Show cloth with `ClothView` only.** Its picture is kept on the device to the byte. People's names are sewn in it: whatever holds one lets go of it at sign-out, as `ClothPictures.forget` does.
+
 ## Data layer
 
 - Views never construct `SupabaseClient` themselves. They pull `SupabaseService` from the environment: `@Environment(SupabaseService.self) private var supabase`.

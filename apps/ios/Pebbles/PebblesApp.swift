@@ -66,6 +66,7 @@ struct PebblesApp: App {
                 // iOS refuses graphics work off the screen: nothing is drawn there.
                 .onChange(of: scenePhase, initial: true) { _, phase in
                     StonePictures.shared.setPaused(phase != .active)
+                    ClothPictures.shared.setPaused(phase != .active)
                 }
         }
     }

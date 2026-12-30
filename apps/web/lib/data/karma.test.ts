@@ -1,6 +1,6 @@
 // Pins the TS mirror to the SQL `compute_karma_delta` formula (packages/supabase/
-// supabase/migrations/20260411000005_security_hardening.sql) so the two can't
-// silently drift again — issue #621.
+// supabase/migrations/20270102090000_karma_scale.sql) so the two can't silently
+// drift again — issues #621, #1944.
 
 import { describe, expect, it } from "vitest"
 
@@ -43,56 +43,34 @@ function makeMoment(
   }
 }
 
-function cards(count: number): MomentPebble["cards"] {
-  return Array.from({ length: count }, (_, i) => ({ species_id: `card-${i}`, value: `value-${i}` }))
-}
+const voice = { id: "voice-1", storage_path: "u/voice-1/voice.m4a", duration_ms: 5000 }
 
 describe("computeKarmaDelta", () => {
-  it("returns the base karma for a bare pebble", () => {
-    expect(computeKarmaDelta(makeMoment())).toBe(1)
+  it("pays 4 for a bare pebble", () => {
+    expect(computeKarmaDelta(makeMoment())).toBe(4)
   })
 
-  it("adds 1 for a non-empty description", () => {
-    expect(computeKarmaDelta(makeMoment({ description: "a memory" }))).toBe(2)
+  it("pays 5 when told by a text, a voice note or both", () => {
+    expect(computeKarmaDelta(makeMoment({ description: "a memory" }))).toBe(5)
+    expect(computeKarmaDelta(makeMoment({ voice }))).toBe(5)
+    expect(computeKarmaDelta(makeMoment({ description: "a memory", voice }))).toBe(5)
   })
 
-  it("ignores a whitespace-only description", () => {
-    expect(computeKarmaDelta(makeMoment({ description: "   " }))).toBe(1)
+  it("does not count blanks as a text", () => {
+    expect(computeKarmaDelta(makeMoment({ description: "  \n " }))).toBe(4)
   })
 
-  it("adds 1 per non-empty card up to 4", () => {
-    expect(computeKarmaDelta(makeMoment({}, { cards: cards(1) }))).toBe(2)
-    expect(computeKarmaDelta(makeMoment({}, { cards: cards(4) }))).toBe(5)
-  })
-
-  it("caps the card bonus at 4 even with 5+ cards", () => {
-    expect(computeKarmaDelta(makeMoment({}, { cards: cards(5) }))).toBe(5)
-    expect(computeKarmaDelta(makeMoment({}, { cards: cards(8) }))).toBe(5)
-  })
-
-  it("ignores whitespace-only card values when counting", () => {
-    expect(computeKarmaDelta(makeMoment({}, { cards: [{ species_id: "c", value: "   " }] }))).toBe(1)
-  })
-
-  it("adds 1 for at least one soul, domain, or snap", () => {
-    expect(computeKarmaDelta(makeMoment({}, { soul_ids: ["s1"] }))).toBe(2)
-    expect(computeKarmaDelta(makeMoment({}, { domain_ids: ["d1"] }))).toBe(2)
-    expect(computeKarmaDelta(makeMoment({ snaps: [{ id: "snap-1", storage_path: "u/snap-1", sort_order: 0 }] }))).toBe(
-      2,
+  it("pays nothing for people, photos, domains, cards, a second emotion or a glyph", () => {
+    const rich = makeMoment(
+      { soul_ids: ["s1"], snaps: [{ id: "snap-1", storage_path: "u/snap-1", sort_order: 0 }] },
+      {
+        soul_ids: ["s1"],
+        domain_ids: ["d1", "d2"],
+        cards: [{ species_id: "c1", value: "v" }],
+        secondary_emotion_id: "emotion-2",
+        glyph: { id: "glyph-1", strokes: [], viewBox: "0 0 200 200" },
+      },
     )
-  })
-
-  it("sums every bonus for maximal enrichment (6 cards + everything)", () => {
-    const pebble = makeMoment(
-      { description: "a memory", snaps: [{ id: "snap-1", storage_path: "u/snap-1", sort_order: 0 }] },
-      { cards: cards(6), soul_ids: ["s1"], domain_ids: ["d1"] },
-    )
-    // 1 base + 1 description + 4 cards (capped) + 1 soul + 1 domain + 1 snap = 9.
-    // Without the glyph bonus the 10 cap is no longer reachable.
-    expect(computeKarmaDelta(pebble)).toBe(9)
-  })
-
-  it("gives no glyph bonus: the glyph is derived, not chosen (#1046)", () => {
-    expect(computeKarmaDelta(makeMoment({}, { glyph: { id: "glyph-1", strokes: [], viewBox: "0 0 200 200" } }))).toBe(1)
+    expect(computeKarmaDelta(rich)).toBe(4)
   })
 })

@@ -292,7 +292,10 @@ struct RootView: View {
             }
         }
         .onChange(of: supabase.session == nil) { wasSignedOut, isSignedOut in
-            if wasSignedOut && !isSignedOut { StonePictures.shared.sessionStarted() }
+            if wasSignedOut && !isSignedOut {
+                StonePictures.shared.sessionStarted()
+                ClothPictures.shared.sessionStarted()
+            }
             if !wasSignedOut && isSignedOut {
                 // Re-arm the home-feed loader cover for the next sign-in.
                 firstRootLoaded = false

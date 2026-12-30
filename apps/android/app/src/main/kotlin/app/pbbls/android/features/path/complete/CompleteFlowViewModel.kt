@@ -92,6 +92,8 @@ data class CompleteFlowUiState(
      * offered on a guess: it shows only once the moment has loaded and has none.
      */
     val hasWords: Boolean = true,
+    /** The moment has a voice note: it is told already, so words earn no more karma (#1944). */
+    val hasVoice: Boolean = false,
     /** Who can read the moment, as last read; completing it changes nothing there. Null when it could not be read. */
     val sharing: MomentSharing? = null,
     /** One edit of the finished pebble is in flight: the end screen's rows sit out. */
@@ -229,6 +231,7 @@ class CompleteFlowViewModel
                                     isMomentLoaded = true,
                                     happenedAt = detail.happenedAt,
                                     hasWords = detail.hasWords,
+                                    hasVoice = detail.voice != null,
                                     sharing = detail.sharing,
                                 )
                             }
@@ -391,7 +394,7 @@ class CompleteFlowViewModel
             viewModelScope.launch {
                 runCatchingCancellable { reads.loadMoment(id) }
                     .onSuccess { detail ->
-                        _uiState.update { it.copy(hasWords = detail.hasWords, sharing = detail.sharing) }
+                        _uiState.update { it.copy(hasWords = detail.hasWords, hasVoice = detail.voice != null, sharing = detail.sharing) }
                         // Words added in Edit moment (or a photo changed) reach the card; its selection stays when still met.
                         settleCard(detail)
                     }.onFailure { Log.w(TAG, "moment re-read after Edit moment failed; the words row keeps its state", it) }
