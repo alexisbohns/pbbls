@@ -7,7 +7,8 @@ import SwiftUI
 /// `--cover` opens it at launch in place of the app, with `--cover-people 0|1|3|5|9`,
 /// `--cover-pebbles 1|24|60`, `--cover-card 351x440|369x640|416x740`, `--cover-text usual|larger|accessibility`,
 /// `--cover-unloaded` for moments not yet loaded, `--cover-bare` for the card without the controls, and
-/// `--night`.
+/// `--night`. `--cover-intro` plays the opening at launch, everything drawn anew.
+/// `--cover-deck` shows the harness's October whole in place of the card, as the Path does.
 struct CoverBench: View {
     static var isAsked: Bool { ProcessInfo.processInfo.arguments.contains("--cover") }
 
@@ -20,6 +21,8 @@ struct CoverBench: View {
     /// Raised to have everything drawn again.
     @State private var round = 0
     @State private var clock = ""
+    /// The opening being played; nil shows the cover settled.
+    @State private var intro: IntroClock?
     private let bare: Bool
 
     enum Card: String, CaseIterable {
@@ -61,6 +64,27 @@ struct CoverBench: View {
     }
 
     var body: some View {
+        if ProcessInfo.processInfo.arguments.contains("--cover-deck") {
+            deck
+        } else {
+            bench
+        }
+    }
+
+    @ViewBuilder
+    private var deck: some View {
+        if let october = SpineFixtureMonth.october {
+            MonthPage(wrap: october, lookups: SpineFixtureMonth.lookups(october), isFocused: true,
+                      returnFocus: .constant(nil), onWeek: { _ in }, onOpen: { _ in },
+                      intro: IntroContext(ledger: IntroLedger(), haptics: IntroHaptics.shared))
+                .padding(.vertical, 60)
+                .background(Color.pebbles.surface.ignoresSafeArea())
+                .preferredColorScheme(night ? .dark : .light)
+                .dynamicTypeSize(text.size)
+        }
+    }
+
+    private var bench: some View {
         VStack(spacing: 8) {
             if !bare { controls }
             GeometryReader { room in
@@ -68,6 +92,7 @@ struct CoverBench: View {
                 // A card too big for this phone is shown smaller, its cloth and stones laid out at its own size.
                 let fit = min(1, room.size.width / (size.width + 6), room.size.height / (size.height + 12))
                 cover
+                    .environment(\.introClock, intro)
                     .id(round)
                     .frame(width: size.width, height: size.height)
                     .dynamicTypeSize(text.size)
@@ -78,6 +103,11 @@ struct CoverBench: View {
         .padding(.top, 8)
         .background(Color.pebbles.surface.ignoresSafeArea())
         .preferredColorScheme(night ? .dark : .light)
+        .task {
+            guard ProcessInfo.processInfo.arguments.contains("--cover-intro") else { return }
+            forget()
+            play()
+        }
         .task(id: "\(round) \(pebbles) \(night) \(card)") { await time() }
     }
 
@@ -98,7 +128,11 @@ struct CoverBench: View {
             }
             .font(.footnote)
             HStack {
-                Button { redraw() } label: { Text(verbatim: "Draw everything again") }
+                Button { play() } label: { Text(verbatim: "Play") }
+                Button {
+                    forget()
+                    play()
+                } label: { Text(verbatim: "Draw again and play") }
                 Spacer()
                 Text(verbatim: clock).monospacedDigit()
             }
@@ -109,11 +143,21 @@ struct CoverBench: View {
     }
 
     /// Forgets the kept pictures, as after an install.
-    private func redraw() {
+    private func forget() {
         StonePictures.shared.forget()
         StonePictures.shared.sessionStarted()
         ClothPictures.shared.forget()
         ClothPictures.shared.sessionStarted()
+    }
+
+    /// The month's opening, as the deck plays it.
+    private func play() {
+        intro?.isActive = false
+        let clock = IntroClock(month: CalendarMonth(year: 2026, month: 10), order: [.cover], ledger: IntroLedger(),
+                               haptics: IntroHaptics.shared)
+        clock.isActive = true
+        clock.show(.cover)
+        intro = clock
         round += 1
     }
 

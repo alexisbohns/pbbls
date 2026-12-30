@@ -4,7 +4,7 @@ import Testing
 
 extension References {
     /// #1226 W5: the month page on the harness's verbatim October (its ids given
-    /// the fixture's faces): the cover with its garland, the sections (weeks,
+    /// the fixture's faces): the cover's ring, the sections (weeks,
     /// milestones, persons, domains), and the month sheet's pages as a ring and
     /// a calendar. Cut into slices, `ImageRenderer` blanking above 8,192 px.
     /// Android: `MonthPageScreenshots`.
@@ -12,16 +12,18 @@ extension References {
     @MainActor
     struct WrapMonthReferences {
         @Test(arguments: ReferenceScheme.allCases)
-        func cover(scheme: ReferenceScheme) throws {
-            let locales: Set<ReferenceLocale> = scheme == .paper ? [.en, .fr] : [.en]
-            ReferenceImage.renderAndSave(try Self.cover(), named: "cover",
-                                         config: ReferenceConfig(scheme: scheme, locales: locales))
-        }
-
-        @Test
-        func coverAx2() throws {
-            ReferenceImage.renderAndSave(try Self.cover(), named: "cover",
-                                         config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
+        func cover(scheme: ReferenceScheme) async throws {
+            let wrap = try MonthPayloadFixture.october()
+            let lookups = MonthPayloadFixture.lookups(wrap)
+            let cover = try #require(wrap.cover)
+            let seats = await ClothRings.shared.seats(CoverStone.pebbles(cover))
+            _ = await ClothPictures.shared.picture(ClothJob(
+                piece: CoverRing.sand(cover, side: ClothSand.monthSide), names: [], displayScale: 3,
+                colorScheme: scheme == .paper ? .light : .dark))
+            await ReferenceImage.renderStonesAndSave(
+                CoverRing(wrap: wrap, cover: cover, lookups: lookups, seats: seats, side: ClothSand.monthSide)
+                    .background(Color.pebbles.surface),
+                named: "cover", config: ReferenceConfig(scheme: scheme))
         }
 
         @Test(arguments: ReferenceScheme.allCases)
@@ -78,13 +80,6 @@ extension References {
             }
             .padding(.bottom, 24)
             .background(Color.pebbles.surface)
-        }
-
-        private static func cover() throws -> some View {
-            let wrap = try MonthPayloadFixture.october()
-            return MonthCoverView(wrap: wrap, lookups: MonthPayloadFixture.lookups(wrap))
-                .padding(.bottom, 24)
-                .background(Color.pebbles.surface)
         }
     }
 }

@@ -8,76 +8,66 @@ import Foundation
 enum IntroScore {
     static let nameAt: TimeInterval = 0.12
     static let yearAt: TimeInterval = 0.24
-    static let garlandAt: TimeInterval = 0.4
-    static let garlandSpan: TimeInterval = 1.5
-    static let stackGap: TimeInterval = 0.035
-    static let leafAfter: TimeInterval = 0.12
-    static let soulsAfter: TimeInterval = 0.2
-    static let soulGap: TimeInterval = 0.06
-    static let lineGap: TimeInterval = 0.14
+    static let sandAt: TimeInterval = 0.4
+    /// The sand's whole turn, and so the stones'.
+    static let sandSpan: TimeInterval = 1.5
+    /// From the sand's last grain to the band.
+    static let bandAfter: TimeInterval = 0.32
 
     /// When a sequence has landed: its latest beat's end.
     static func duration(_ beats: [IntroBeat]) -> TimeInterval {
         beats.map { $0.at + $0.duration }.max() ?? 0
     }
 
-    /// The cover: the month's name; the garland's days from the 1st (an empty
-    /// day's socket, or its seals, a stacked one a step after the first) with
-    /// their numerals, under the course drawing round; the leaf; then the
-    /// souls' glyphs drawn and the `lines` shown (⊆ summary, names, colophon).
-    static func cover(days: [CoverDay], daysInMonth: Int, numbered: [Int], souls: Int,
-                      lines: [IntroKey]) -> [IntroBeat] {
+    /// The cover: the month's name; the sand coming round from the foot, each stone landing as its own place is
+    /// raked, whatever the order given; then the band, whole. An empty day has no beat: nothing shows on it.
+    static func cover(stones: [IntroCoverStone], band: Bool) -> [IntroBeat] {
         var beats = [
             IntroBeat(key: .kicker, at: 0, duration: IntroMotion.rise),
             IntroBeat(key: .monthName, at: nameAt, duration: IntroMotion.rise, tick: .light),
             IntroBeat(key: .year, at: yearAt, duration: IntroMotion.rise),
-            IntroBeat(key: .course, at: garlandAt, duration: garlandSpan)
+            IntroBeat(key: .sand, at: sandAt, duration: sandSpan)
         ]
-        let seals = Dictionary(days.map { ($0.day, $0.pebbles) }, uniquingKeysWith: { first, _ in first })
-        let numerals = Set(numbered)
-        let slots = IntroCurve.times(count: daysInMonth, duration: garlandSpan).map { garlandAt + $0 }
-        let leafAt = garlandAt + garlandSpan + leafAfter
-        for (day, at) in slots.enumerated() {
-            let pebbles = seals[day] ?? []
-            let next = day + 1 < slots.count ? slots[day + 1] : leafAt
-            let stacked = stackedSeals(pebbles, day: day, at: at, before: next)
-            // A day whose stacked seals can't all tick taps once, at its strongest seal.
-            let silenced = stacked.contains { $0.tick == nil }
-            let firmness = silenced ? pebbles.map(\.intensity).max() : pebbles.first?.intensity
-            beats.append(IntroBeat(key: .slot(day), at: at, duration: IntroMotion.pop,
-                                   tick: firmness.map { .seal($0) } ?? .faint))
-            beats += stacked
-            if numerals.contains(day) {
-                beats.append(IntroBeat(key: .numeral(day), at: at, duration: IntroMotion.rise))
-            }
-        }
-        var at = leafAt
-        beats.append(IntroBeat(key: .leaf, at: at, duration: IntroMotion.pop, tick: .knot))
-        at += soulsAfter
-        for soul in 0..<souls {
-            beats.append(IntroBeat(key: .soul(soul), at: at, duration: IntroMotion.pop, tick: .light))
-            at += soulGap
-        }
-        for line in lines {
-            beats.append(IntroBeat(key: line, at: at, duration: IntroMotion.rise, tick: .light))
-            at += lineGap
+        beats += landing(stones)
+        if band {
+            beats.append(IntroBeat(key: .band, at: sandAt + sandSpan + bandAfter, duration: IntroMotion.rise,
+                                   tick: .knot))
         }
         return beats
     }
 
-    /// A day's stacked seals, a step apart after its slot (#1241 I1). Each
-    /// ticks only clear of the tick before it and of the next tick in the
-    /// score (the next day's slot, or the leaf after the last day), by
-    /// `IntroHaptics.floor`: otherwise the floor would drop it or that slot.
-    private static func stackedSeals(_ pebbles: [CoverPebble], day: Int, at slot: TimeInterval,
-                                     before next: TimeInterval) -> [IntroBeat] {
-        var lastTick = slot
-        return pebbles.enumerated().dropFirst().map { index, pebble in
-            let at = slot + stackGap * Double(index)
-            let fits = at - lastTick >= IntroHaptics.floor && next - at >= IntroHaptics.floor
-            if fits { lastTick = at }
-            return IntroBeat(key: .seal(day, index), at: at, duration: IntroMotion.pop,
-                             tick: fits ? .seal(pebble.intensity) : nil)
+    /// The stones in the order they land. Where two land closer than the haptics can tell apart, one tick says
+    /// both, as firm as the firmer. A stone the phone cannot show yet has its beat, so that it never comes
+    /// before its sand, and no tick.
+    private static func landing(_ stones: [IntroCoverStone]) -> [IntroBeat] {
+        var beats: [IntroBeat] = []
+        var ticked: (index: Int, intensity: Int)?
+        let timed = stones.enumerated()
+            .map { (rank: $0.offset, stone: $0.element, at: sandAt + sandSpan * CoverSweep.moment($0.element.turn)) }
+            .sorted { ($0.at, $0.rank) < ($1.at, $1.rank) }
+        for (rank, stone, at) in timed {
+            var tick: IntroTick?
+            if stone.isSeen {
+                if let last = ticked, at - beats[last.index].at < IntroHaptics.floor {
+                    if stone.intensity > last.intensity {
+                        beats[last.index].tick = .seal(stone.intensity)
+                        ticked = (last.index, stone.intensity)
+                    }
+                } else {
+                    tick = .seal(stone.intensity)
+                    ticked = (beats.count, stone.intensity)
+                }
+            }
+            beats.append(IntroBeat(key: .stone(rank), at: at, duration: IntroMotion.pop, tick: tick))
         }
+        return beats
     }
+}
+
+/// A stone as the cover's score needs it: its share of the turn from the foot, its intensity 1…3, and whether
+/// the phone can show it.
+struct IntroCoverStone: Hashable, Sendable {
+    let turn: Double
+    let intensity: Int
+    var isSeen = true
 }

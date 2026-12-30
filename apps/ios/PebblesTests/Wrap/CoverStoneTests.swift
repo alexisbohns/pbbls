@@ -16,7 +16,7 @@ struct CoverStoneTests {
                 pebble(1, intensity: 2, polarity: .neutral), pebble(2, intensity: 3, polarity: .highlight)
             ])
         ],
-        soulsInOrder: [], soulsByPresence: [], inks: [], papers: [])
+        soulsInOrder: [], soulsByPresence: [])
 
     private static func pebble(_ at: Int, intensity: Int, polarity: ValencePolarity) -> CoverPebble {
         CoverPebble(momentId: ids[at], emotionId: "emotion-\(at)", intensity: intensity, polarity: polarity)
@@ -74,7 +74,7 @@ struct CoverStoneTests {
             days: [CoverDay(day: 30, pebbles: [
                 Self.pebble(0, intensity: 0, polarity: .neutral), Self.pebble(1, intensity: 4, polarity: .neutral)
             ])],
-            soulsInOrder: [], soulsByPresence: [], inks: [], papers: [])
+            soulsInOrder: [], soulsByPresence: [])
         #expect(CoverStone.pebbles(cover) == [.init(day: 31, intensity: 1), .init(day: 31, intensity: 3)])
     }
 

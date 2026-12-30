@@ -15,9 +15,6 @@ struct WrapCopyMonthTests {
     func english() {
         #expect(WrapCopy.monthKicker(october, locale: en) == "part the tenth")
         #expect(WrapCopy.monthName(october, locale: en) == "October")
-        #expect(WrapCopy.colophon(inks: ["joy", "peace", "pride", "anger", "sadness", "fear"],
-                                  papers: ["family", "identity", "friends"], locale: en)
-                == "Printed in joy, peace & pride, with anger, sadness & fear, on family, identity & friends.")
         #expect(WrapCopy.weeksHeader(5, locale: en) == "five weeks")
         #expect(WrapCopy.weeksHint(october, locale: en) == "October by week")
         #expect(WrapCopy.milestonesHeader(1, locale: en) == "one milestone")
@@ -44,8 +41,6 @@ struct WrapCopyMonthTests {
         #expect(WrapCopy.weeksHeader(5, locale: fr) == "cinq semaines")
         #expect(WrapCopy.milestonesHeader(2, locale: fr) == "deux jalons")
         #expect(WrapCopy.morePersons(6, locale: fr) == "les six personnes")
-        #expect(WrapCopy.colophon(inks: ["joie", "paix"], papers: ["famille"], locale: fr)
-                == "Imprimé en joie & paix, sur famille.")
         // French months stay lowercase inside a sentence.
         #expect(WrapCopy.newSince(september, locale: fr) == "pas vu·e en septembre")
         #expect(WrapCopy.dateline(CalendarDay(year: 2026, month: 10, day: 5), locale: fr) == "lun 5 Oct")

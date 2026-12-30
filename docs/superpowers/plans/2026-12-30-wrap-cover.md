@@ -30,8 +30,8 @@ Issue: a new one, `[Feat] The month's cover in raked sand, with its band`, label
 - **D3. The band is the card's width plus 6 points.** The spec gives that rule and the figure 369, which was the board's. The app's card is 369 on a 393-point phone, so its band is 375.
 - **D4. The script alone places the stones.** `ringOf` turns any rounding difference into points in a crowded month, so it is not rewritten in Swift. A small actor asks `clothRing` without opening Metal, and remembers the answers.
 - **D5. The end card shows the cover's own ring scaled down,** not a second picture 110 ms and 2 MB away.
-- **D6. The intro waits for its cloth, 0.6 s at most.** It never starts before the stones' places are known. *(proposed)*
-- **D7. An empty day no longer ticks,** since nothing shows on it. The leaf goes, and its knock moves to the band's arrival. *(proposed)*
+- **D6. The intro waits for its pictures, 0.6 s at most** after the stones' places are known: the sand, the band and every stone, so that nothing comes in half drawn (D9).
+- **D7. The sand comes round as a clock's hand,** from the foot and clockwise, as the days lie. *(2026-12-30, the maintainer.)* A stone lands, with its tick, when the sand at its own seat is raked, not on its day's time: a crowded month pushes stones off their day. An empty day no longer ticks, since nothing shows on it. Stones that land within 25 ms share one tick, the firmer. The leaf goes, and its knock moves to the band's arrival.
 - **D8. The ring leads, the band is low.** *(2026-12-30, the maintainer on their iPhone 15, over the first cover: "the band is too big, it swallows the ring".)* It is about 81 points high instead of 112, with drawings of 36 and names of 13, and holds up to five people. Names are not cut to fit: larger text or longer names leave fewer people. They stay on the cloth at every text size, up to one and a half times, and show large when held; nothing is written under the band.
 - **D9. Nothing stands in for what is not drawn yet.** *(Same day: "rather nothing than a horror while waiting".)* The sand and the band fade in when their pictures are ready, then each stone, drawn from the 1st of the month to the last. A stone whose moment is not loaded is not shown. The flat shape stays only for what cannot be drawn at all. This replaces the tables of Task 4 and the flat stones of Task 5; Task 7's intro has to keep it.
 - **D10. By night the sand is at 55 %.** It was the chosen one, but the paper went from `19 19 21` to `27 27 30` under it, so its hollows looked deeper. The maintainer tried 100, 75 and 55 % on their iPhone 15 and chose 55, now in the engine. This replaces D2's "today's light by night".
@@ -281,14 +281,14 @@ extension WrapCopy {
 - Test: `apps/ios/PebblesTests/Wrap/{IntroScoreCoverTests,IntroHapticsTests,IntroClockTests}.swift`
 
 **Interfaces:**
-- Produces: `IntroKey.sand` and `.band`, in place of `.course`, `.leaf`, `.numeral`, `.soul`, `.summary`, `.names` and `.colophon`; `IntroScore.cover(days:daysInMonth:band: Bool)`; `introSequence(_:ready: Bool = true, beats:)`, which registers the sequence only once ready.
+- Produces: `IntroKey.sand` and `.band`, in place of `.course`, `.leaf`, `.numeral`, `.soul`, `.summary`, `.names`, `.colophon`, `.slot` and `.seal`; `IntroScore.cover(stones: [IntroCoverStone], band: Bool)`; `CoverSweep`; `introSequence(_:ready: Bool = true, beats:)`, which registers the sequence only once ready.
 
 - [ ] **Step 1: Write the failing score tests.**
-  - `.sand` starts at `garlandAt` and lasts `garlandSpan`: the time the stones take.
-  - Each day with pebbles has its `.slot` at the time it has today; an empty day has no beat and no tick. Stacked stones keep today's rule.
-  - `.band` comes last, at `garlandAt + garlandSpan + leafAfter + soulsAfter`, whole, with the `.knot` tick. Without people there is no `.band` beat, and the score ends with the later of the sand and the last stone.
+  - `.sand` starts at `sandAt` and lasts `sandSpan`.
+  - Each stone has its `.stone(rank)` when the hand has raked its seat (D7); an empty day has no beat and no tick.
+  - `.band` comes last, at `sandAt + sandSpan + bandAfter`, whole, with the `.knot` tick. Without people there is no `.band` beat, and the score ends with the later of the sand and the last stone.
 - [ ] **Step 2: Write the failing clock tests.** On top but not ready: `.waiting`, and nothing plays. Ready: it starts. Left while waiting, then back: it plays once. Skipped by a tap while waiting: settled. Replayed: ready at once.
-- [ ] **Step 3: Implement.** The sand fades in. Stones pop at their `.slot` or `.seal`. The band rises. The cover is ready once its seats are known and memory has its sand and its band, or 0.6 s after the seats. A change of light while waiting asks again and does not start the count again.
+- [ ] **Step 3: Implement.** The sand comes round under a mask. Stones pop at their `.stone`. The band rises. The cover is ready once its seats are known and memory has its sand and its band, or 0.6 s after the seats. A change of light while waiting asks again and does not start the count again.
 - [ ] **Step 4: Run** the iOS suite, then watch the intro in the Spine lab, with one pebble, 24 and 60; then the plain page under Reduce Motion and under VoiceOver. **Commit** `feat(ios): the sand comes with its stones, then the band`.
 
 ### Task 8: On the phone, and closing

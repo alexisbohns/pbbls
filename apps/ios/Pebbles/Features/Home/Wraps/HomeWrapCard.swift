@@ -26,7 +26,7 @@ struct HomeWrapCard: View {
                 } else {
                     // The garland is scaled down; the count is drawn at its own size on top.
                     ZStack {
-                        Garland(wrap: month.asMonthWrap, cover: month.cover, lookups: lookups) { Color.clear }
+                        Garland(wrap: month.asMonthWrap, cover: month.cover, lookups: lookups)
                             .scaleEffect(Self.wheel / 262)
                             .frame(width: Self.wheel, height: Self.wheel)
                         Text(verbatim: "\(month.count)")

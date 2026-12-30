@@ -51,7 +51,7 @@ struct ClothContrastTests {
     @Test("the cover's names can be read, at the usual size and the largest", arguments: [false, true], [1, 1.5])
     func coverNamesCanBeRead(night: Bool, scale: Double) async throws {
         let names = ["Mara", "Elio", "Jules"]
-        let cover = MonthCover(days: [], soulsInOrder: [], soulsByPresence: names, inks: [], papers: [])
+        let cover = MonthCover(days: [], soulsInOrder: [], soulsByPresence: names)
         let band = try #require(CoverBand.of(
             cover, lookups: WrapLookups(soulName: { $0 }), cardWidth: 369, textScale: scale))
         #expect(band.names.map(\.size) == [13 * scale, 13 * scale, 13 * scale])

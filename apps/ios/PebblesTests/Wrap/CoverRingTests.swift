@@ -15,7 +15,7 @@ struct CoverRingTests {
                 CoverPebble(momentId: "00000000-0000-4000-8000-000000000000", emotionId: nil, intensity: 3,
                             polarity: .neutral)
             ])],
-            soulsInOrder: [], soulsByPresence: [], inks: [], papers: [])
+            soulsInOrder: [], soulsByPresence: [])
         let wrap = MonthWrap(
             month: CalendarMonth(year: 2026, month: 10), daysInMonth: 31, firstWeekday: 3, pebbles: 1, people: 0,
             sections: [], cover: cover, weeks: nil, milestones: nil, persons: nil, previousMonth: nil, gem: nil,
@@ -28,7 +28,8 @@ struct CoverRingTests {
             pebble: .init(id: id, intensity: 3, positiveness: 0, visibility: .private, emotion: nil, glyph: nil,
                           souls: []))
         let lookups = WrapLookups(moment: { _ in moment }, families: { _ in ["anger"] })
-        let screen = try StoneScreen(CoverRing(wrap: wrap, cover: cover, lookups: lookups, side: side))
+        let screen = try StoneScreen(CoverRing(
+            wrap: wrap, cover: cover, lookups: lookups, seats: [seat], side: side))
 
         // The ring is in the middle of the screen's 200 points.
         let origin = (200 - side) / 2

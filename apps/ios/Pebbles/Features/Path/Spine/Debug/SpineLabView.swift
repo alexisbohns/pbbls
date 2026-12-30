@@ -184,14 +184,14 @@ struct SpineLabView: View {
         }
     }
 
-    /// The intro's two knobs (#1241 D9): the garland's length in seconds, and how much slower the sections play.
+    /// The intro's two knobs (#1241 D9): the sand's length in seconds, and how much slower the sections play.
     private var tempo: some View {
-        let garland = Binding(get: { introTempo.cover * IntroScore.garlandSpan },
-                              set: { introTempo.cover = $0 / IntroScore.garlandSpan })
+        let sand = Binding(get: { introTempo.cover * IntroScore.sandSpan },
+                           set: { introTempo.cover = $0 / IntroScore.sandSpan })
         return HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: "Garland \(String(format: "%.1f", garland.wrappedValue)) s")
-                Slider(value: garland, in: 1.5...3.5)
+                Text(verbatim: "Sand \(String(format: "%.1f", sand.wrappedValue)) s")
+                Slider(value: sand, in: 1.5...3.5)
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: "Sections ×\(String(format: "%.1f", introTempo.sections))")

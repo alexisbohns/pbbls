@@ -85,7 +85,7 @@ final class ClothPictureStore: @unchecked Sendable {
     #endif
 
     /// `version` may be read from a file: it is asked for only once a picture is.
-    init(root: URL, version: @autoclosure @escaping @Sendable () -> String, limit: Int = 40 * 1024 * 1024) {
+    init(root: URL, version: @autoclosure @escaping @Sendable () -> String, limit: Int = 64 * 1024 * 1024) {
         self.root = root
         self.version = version
         self.limit = limit

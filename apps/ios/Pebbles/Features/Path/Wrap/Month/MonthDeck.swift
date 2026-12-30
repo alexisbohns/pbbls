@@ -6,9 +6,9 @@ import SwiftUI
 ///
 /// A vertical `ScrollView`, one card per page, inset so the deck's edges
 /// show, snapping to the cards one per throw: `.paging` let a throw pass a
-/// card (the fifth of the Lab's October, every time). A card is ruled like a
-/// galley: a margin with the month and, at its foot, the stepper
-/// (`MonthDeckStep`); a title band with its first head, which its section then
+/// card (the fifth of the Lab's October, every time). The cover is a whole
+/// card of its own (`MonthCoverCard`). Any other is ruled like a galley: a
+/// margin with the month and, at its foot, the stepper (`MonthDeckStep`); a title band with its first head, which its section then
 /// leaves out (`monthHeadOnCard`); the content under it. So a card says what
 /// and where it is even while it waits. `.scrollTransition` makes the paging
 /// read as a deck: the top
@@ -81,14 +81,7 @@ struct MonthDeck: View {
     /// phase, so the counter-offset holds a card to come exactly in place.
     private func card(_ card: IntroSequence, in cards: [IntroSequence]) -> some View {
         let height = page.height
-        let leadsInsights = Self.leadsInsights(card, in: cards)
-        let head = Self.head(card, wrap: wrap, lookups: lookups, dayView: dayView, leadsInsights: leadsInsights)
-        return MonthDeckCard(month: Self.margin(wrap.month), step: MonthDeckStep.of(card, in: cards), head: head) {
-            MonthDeckContent(card: card, wrap: wrap, lookups: lookups, dayView: dayView, focus: focus,
-                             onWeek: onWeek, onOpen: onOpen, onMore: onMore, onReplay: onReplay,
-                             leadsInsights: leadsInsights)
-                .environment(\.monthHeadOnCard, true)
-        }
+        return sheet(card, in: cards)
         .frame(width: page.width, height: page.height)
         .scrollTransition(.interactive(timingCurve: .linear), axis: .vertical) { content, phase in
             let value = phase.value
@@ -96,6 +89,24 @@ struct MonthDeck: View {
                 .scaleEffect(MonthDeckMotion.scale(value), anchor: value > 0 ? .bottom : .center)
                 .rotationEffect(.degrees(MonthDeckMotion.turn(value)))
                 .offset(y: MonthDeckMotion.offset(value, page: height))
+        }
+    }
+
+    /// The cover, whole on its paper, or a card ruled like a galley.
+    @ViewBuilder
+    private func sheet(_ card: IntroSequence, in cards: [IntroSequence]) -> some View {
+        if card == .cover, let cover = wrap.cover {
+            MonthCoverCard(wrap: wrap, cover: cover, lookups: lookups)
+                .padding(MonthDeckMotion.inset)
+        } else {
+            let leadsInsights = Self.leadsInsights(card, in: cards)
+            let head = Self.head(card, wrap: wrap, lookups: lookups, dayView: dayView, leadsInsights: leadsInsights)
+            MonthDeckCard(month: Self.margin(wrap.month), step: MonthDeckStep.of(card, in: cards), head: head) {
+                MonthDeckContent(card: card, wrap: wrap, lookups: lookups, dayView: dayView, focus: focus,
+                                 onWeek: onWeek, onOpen: onOpen, onMore: onMore, onReplay: onReplay,
+                                 leadsInsights: leadsInsights, page: page)
+                    .environment(\.monthHeadOnCard, true)
+            }
         }
     }
 
@@ -109,7 +120,7 @@ struct MonthDeck: View {
 extension MonthDeck {
     /// The cards, top first, the end card last (D14). Pure, over the same conditions the sections draw under.
     static func cards(wrap: MonthWrap, lookups: WrapLookups) -> [IntroSequence] {
-        let cover: [IntroSequence] = MonthCoverView.isShown(wrap: wrap, lookups: lookups) ? [.cover] : []
+        let cover: [IntroSequence] = MonthCoverCard.isShown(wrap: wrap) ? [.cover] : []
         let dealt = cover + wrap.sections.filter { shows($0, wrap: wrap, lookups: lookups) }.map { .section($0) }
         return dealt.isEmpty ? [] : dealt + [.end]
     }
@@ -169,6 +180,12 @@ enum MonthDeckMotion {
     /// At most this many edges below the next card's foot.
     static let maxEdges = 2
 
+    /// A card's paper on a page of this size.
+    static func paper(_ page: CGSize) -> CGSize {
+        CGSize(width: max(0, page.width - inset.leading - inset.trailing),
+               height: max(0, page.height - inset.top - inset.bottom))
+    }
+
     static func scale(_ value: Double) -> CGFloat {
         value > 0 ? 1 - shrink * CGFloat(value) : 1 + lift * CGFloat(-value)
     }
@@ -215,7 +232,7 @@ private struct MonthDeckEdges: View {
     }
 }
 
-/// A card's content: the cover, one section, or the end.
+/// A ruled card's content: one section, or the end.
 private struct MonthDeckContent: View {
     let card: IntroSequence
     let wrap: MonthWrap
@@ -227,16 +244,18 @@ private struct MonthDeckContent: View {
     let onMore: (MonthSection) -> Void
     let onReplay: () -> Void
     let leadsInsights: Bool
+    let page: CGSize
 
     var body: some View {
         switch card {
         case .cover:
-            MonthCoverView(wrap: wrap, lookups: lookups)
+            // A card of its own (`MonthDeck.sheet`).
+            EmptyView()
         case let .section(section):
             MonthSectionContent(section: section, wrap: wrap, lookups: lookups, dayView: dayView, focus: focus,
                                 onWeek: onWeek, onOpen: onOpen, onMore: onMore, leadsInsights: leadsInsights)
         case .end:
-            MonthDeckEnd(wrap: wrap, lookups: lookups, onReplay: onReplay)
+            MonthDeckEnd(wrap: wrap, lookups: lookups, paper: MonthDeckMotion.paper(page), onReplay: onReplay)
         }
     }
 }

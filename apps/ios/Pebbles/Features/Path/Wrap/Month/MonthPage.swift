@@ -146,7 +146,9 @@ struct MonthPageSections: View {
     let onMore: (MonthSection) -> Void
 
     var body: some View {
-        MonthCoverView(wrap: wrap, lookups: lookups)
+        if let cover = wrap.cover {
+            MonthCoverOnPage(wrap: wrap, cover: cover, lookups: lookups)
+        }
         ForEach(wrap.sections, id: \.self) { section in
             // One head for both figures, over whichever comes first.
             MonthSectionContent(section: section, wrap: wrap, lookups: lookups, dayView: dayView, focus: focus,

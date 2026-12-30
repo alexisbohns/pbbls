@@ -88,9 +88,7 @@ extension HomeMonthPayload {
                     })
                 },
                 soulsInOrder: cover.soulsInOrder,
-                soulsByPresence: cover.soulsByPresence ?? cover.soulsInOrder,
-                inks: cover.inks,
-                papers: cover.papers
+                soulsByPresence: cover.soulsByPresence ?? cover.soulsInOrder
             )
         )
     }

@@ -6,7 +6,7 @@ struct CoverBandTests {
     private static let drawing = [GlyphStroke(d: "M10 10 L190 190", width: 6)]
 
     private static func cover(_ souls: [String]) -> MonthCover {
-        MonthCover(days: [], soulsInOrder: souls.reversed(), soulsByPresence: souls, inks: [], papers: [])
+        MonthCover(days: [], soulsInOrder: souls.reversed(), soulsByPresence: souls)
     }
 
     /// People known by these names, in this order of presence. Each one's id is its place, "0" first.

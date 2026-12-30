@@ -5,65 +5,100 @@ import Testing
 /// #1241 §Choreography, the cover.
 @Suite("Intro score: the cover")
 struct IntroScoreCoverTests {
-    private func pebble(_ intensity: Int) -> CoverPebble {
-        CoverPebble(momentId: "m", emotionId: nil, intensity: intensity, polarity: .highlight)
+    private func stone(_ turn: Double, _ intensity: Int = 2, isSeen: Bool = true) -> IntroCoverStone {
+        IntroCoverStone(turn: turn, intensity: intensity, isSeen: isSeen)
     }
 
-    @Test("one beat per day from the 1st: an empty day faint, a seal by its intensity, a stacked seal a step later")
-    func days() throws {
-        let days = [CoverDay(day: 0, pebbles: [pebble(3)]), CoverDay(day: 4, pebbles: [pebble(1), pebble(2)])]
-        let beats = IntroScore.cover(days: days, daysInMonth: 31, numbered: [0, 4, 30], souls: 0, lines: [])
-        let slots = (0..<31).compactMap { day in beats.first { $0.key == .slot(day) } }
-        #expect(slots.count == 31)
-        let times = slots.map(\.at)
-        #expect(zip(times.dropFirst(), times).allSatisfy { $0 > $1 })
-        #expect(times.first == IntroScore.garlandAt)
-        #expect(slots[0].tick == .seal(3))
-        #expect(slots[1].tick == .faint)
-        let stacked = try #require(beats.first { $0.key == .seal(4, 1) })
-        #expect(abs(stacked.at - slots[4].at - IntroScore.stackGap) < 1e-12)
-        let numerals = beats.compactMap { beat -> Int? in
-            if case let .numeral(day) = beat.key { return day }
-            return nil
-        }
-        #expect(numerals == [0, 4, 30])
-        #expect(beats.first { $0.key == .numeral(4) }?.at == slots[4].at)
-    }
-
-    @Test("a stacked seal on the 1st, where the days are far apart, ticks on its own; the slot keeps its first seal's")
-    func stackedAtTheEnds() throws {
-        let days = [CoverDay(day: 0, pebbles: [pebble(1), pebble(3)])]
-        let beats = IntroScore.cover(days: days, daysInMonth: 31, numbered: [], souls: 0, lines: [])
-        let slot = try #require(beats.first { $0.key == .slot(0) })
-        let stacked = try #require(beats.first { $0.key == .seal(0, 1) })
-        #expect(slot.tick == .seal(1))
-        #expect(stacked.tick == .seal(3))
-    }
-
-    @Test("a stacked seal mid-garland, too close to the next day, is silent; its day ticks its strongest seal")
-    func stackedInTheMiddle() throws {
-        let days = [CoverDay(day: 15, pebbles: [pebble(1), pebble(3)])]
-        let beats = IntroScore.cover(days: days, daysInMonth: 31, numbered: [], souls: 0, lines: [])
-        let slot = try #require(beats.first { $0.key == .slot(15) })
-        let stacked = try #require(beats.first { $0.key == .seal(15, 1) })
-        #expect(stacked.tick == nil)
-        #expect(abs(stacked.at - slot.at - IntroScore.stackGap) < 1e-12)
-        #expect(slot.tick == .seal(3))
-    }
-
-    @Test("the name before the garland; the leaf ties it; then the souls and the lines, in order")
+    @Test("the name, then the sand; each stone when its place is raked, whatever the order given; then the band")
     func order() throws {
-        let beats = IntroScore.cover(days: [], daysInMonth: 30, numbered: [], souls: 2, lines: [.summary, .colophon])
-        let name = try #require(beats.first { $0.key == .monthName })
-        #expect(name.tick == .light)
-        #expect(name.at < IntroScore.garlandAt)
-        let leaf = try #require(beats.first { $0.key == .leaf })
-        let lastSlot = try #require(beats.first { $0.key == .slot(29) })
-        #expect(leaf.tick == .knot)
-        #expect(leaf.at > lastSlot.at)
-        #expect(beats.filter { $0.at > leaf.at }.map(\.key) == [.soul(0), .soul(1), .summary, .colophon])
-        #expect(!beats.contains { $0.key == .names })
-        let last = try #require(beats.last)
-        #expect(IntroScore.duration(beats) == last.at + IntroMotion.rise)
+        let beats = IntroScore.cover(stones: [stone(0.9), stone(0.1), stone(0.5)], band: true)
+        #expect(beats.map(\.key) == [.kicker, .monthName, .year, .sand, .stone(1), .stone(2), .stone(0), .band])
+        let sand = try #require(beats.first { $0.key == .sand })
+        #expect(sand.at == IntroScore.sandAt && sand.duration == IntroScore.sandSpan && sand.tick == nil)
+        #expect(beats.first { $0.key == .monthName }?.tick == .light)
+        for (rank, turn) in [(0, 0.9), (1, 0.1), (2, 0.5)] {
+            let beat = try #require(beats.first { $0.key == .stone(rank) })
+            let front = CoverSweep.front((beat.at - sand.at) / sand.duration)
+            #expect(abs(CoverSweep.shown(at: turn, front: front) - 1) < 1e-9)
+            // Not later than it has to be.
+            #expect(abs(front - turn - CoverSweep.softness) < 1e-9)
+        }
+        let band = try #require(beats.last)
+        #expect(band.at == IntroScore.sandAt + IntroScore.sandSpan + IntroScore.bandAfter)
+        #expect(band.tick == .knot)
+        #expect(IntroScore.duration(beats) == band.at + IntroMotion.rise)
+    }
+
+    @Test("without people there is no band, and the score ends with the later of the sand and the last stone")
+    func noBand() {
+        let early = IntroScore.cover(stones: [stone(0.2)], band: false)
+        #expect(!early.contains { $0.key == .band })
+        #expect(IntroScore.duration(early) == IntroScore.sandAt + IntroScore.sandSpan)
+        let late = IntroScore.cover(stones: [stone(1)], band: false)
+        #expect(abs(IntroScore.duration(late) - IntroScore.sandAt - IntroScore.sandSpan - IntroMotion.pop) < 1e-9)
+    }
+
+    @Test("a stone ticks by its intensity; two that land together tick once, as firm as the firmer")
+    func ticks() {
+        let apart = IntroScore.cover(stones: [stone(0.1, 1), stone(0.5, 3)], band: false)
+        #expect(apart.compactMap(\.tick) == [.light, .seal(1), .seal(3)])
+        let together = IntroScore.cover(stones: [stone(0.5, 1), stone(0.501, 3)], band: false)
+        #expect(together.compactMap(\.tick) == [.light, .seal(3)])
+    }
+
+    @Test("a stone the phone cannot show yet keeps its place and does not tick")
+    func unseen() {
+        let beats = IntroScore.cover(stones: [stone(0.5, isSeen: false)], band: false)
+        #expect(beats.contains { $0.key == .stone(0) && $0.tick == nil })
+    }
+}
+
+/// The sand coming round.
+@Suite("The cover's sweep")
+struct CoverSweepTests {
+    /// The seat of a stone at `turn` from the foot, clockwise.
+    private func seat(_ turn: Double) -> ClothSeat {
+        let angle = Double.pi / 2 + turn * 2 * .pi
+        return ClothSeat(x: 180.5 + 131 * cos(angle), y: 180.5 + 131 * sin(angle), width: 40)
+    }
+
+    @Test("a stone's turn is read off its seat, from the foot and clockwise")
+    func turns() {
+        #expect(abs(CoverSweep.turn(day: 8, seat: seat(0.25)) - 0.25) < 1e-9)
+        #expect(abs(CoverSweep.turn(day: 24, seat: seat(0.75)) - 0.75) < 1e-9)
+        #expect(abs(CoverSweep.turn(day: 17, seat: seat(0.5)) - 0.5) < 1e-9)
+    }
+
+    @Test("pushed over the foot by its neighbours, the 1st still comes first and the 31st last")
+    func overTheFoot() {
+        #expect(CoverSweep.turn(day: 1, seat: seat(0.99)) == 0)
+        #expect(CoverSweep.turn(day: 31, seat: seat(0.01)) == 1)
+    }
+
+    @Test("nothing shows before the hand starts, and everything once it is round")
+    func ends() {
+        for turn in stride(from: 0, through: 1, by: 0.05) {
+            #expect(CoverSweep.shown(at: turn, front: CoverSweep.front(0)) == 0)
+            #expect(CoverSweep.shown(at: turn, front: CoverSweep.front(1)) == 1)
+        }
+    }
+
+    @Test("what is raked stays, and the foot has no edge", arguments: [0.05, 0.3, 0.6, 0.95, 1.03])
+    func soft(front: Double) {
+        #expect(CoverSweep.shown(at: 0, front: front) == CoverSweep.shown(at: 1, front: front))
+        for turn in stride(from: 0, through: 1, by: 0.01) {
+            #expect(CoverSweep.shown(at: turn, front: front + 0.01) >= CoverSweep.shown(at: turn, front: front))
+        }
+    }
+
+    @Test("between two bends it is a straight line, as the gradient draws it", arguments: [0.03, 0.4, 0.97, 1.05])
+    func bends(front: Double) {
+        let bends = CoverSweep.bends(front: front)
+        #expect(bends.first == 0 && bends.last == 1)
+        for (from, to) in zip(bends, bends.dropFirst()) where to > from {
+            let ends = (CoverSweep.shown(at: from, front: front), CoverSweep.shown(at: to, front: front))
+            let middle = CoverSweep.shown(at: (from + to) / 2, front: front)
+            #expect(abs(middle - (ends.0 + ends.1) / 2) < 1e-9)
+        }
     }
 }

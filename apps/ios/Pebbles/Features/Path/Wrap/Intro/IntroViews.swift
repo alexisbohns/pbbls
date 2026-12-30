@@ -81,9 +81,10 @@ extension View {
 
     /// Makes this view a sequence of the intro: it registers its beats as it
     /// appears, leaves as it disappears, and redraws on each frame while it
-    /// plays. `beats` is asked for only as the sequence starts.
-    func introSequence(_ sequence: IntroSequence, beats: @escaping () -> [IntroBeat]) -> some View {
-        modifier(IntroSequenceHost(sequence: sequence, beats: beats))
+    /// plays. `beats` is asked for only as the sequence starts. Until `ready`, it waits, and nothing of it shows.
+    func introSequence(_ sequence: IntroSequence, ready: Bool = true,
+                       beats: @escaping () -> [IntroBeat]) -> some View {
+        modifier(IntroSequenceHost(sequence: sequence, ready: ready, beats: beats))
     }
 }
 
@@ -127,6 +128,7 @@ private struct IntroLanded<Content: View>: View {
 
 private struct IntroSequenceHost: ViewModifier {
     let sequence: IntroSequence
+    let ready: Bool
     let beats: () -> [IntroBeat]
 
     @Environment(\.introClock) private var clock
@@ -145,7 +147,10 @@ private struct IntroSequenceHost: ViewModifier {
             }
             .environment(\.introSequence, sequence)
             // The deck says when it is on top (`IntroClock.show`); it plays then, with these beats.
-            .onAppear { clock.register(sequence, beats: beats) }
+            .onAppear { if ready { clock.register(sequence, beats: beats) } }
+            .onChange(of: ready) { _, ready in
+                if ready { clock.register(sequence, beats: beats) }
+            }
             // Unloaded by the lazy stack, or gone with its page.
             .onDisappear { clock.leave(sequence) }
         } else {

@@ -41,7 +41,7 @@ struct CoverBenchMonth {
             days: Set(made.map(\.day)).sorted().map { day in
                 CoverDay(day: day, pebbles: made.filter { $0.day == day }.map(\.pebble))
             },
-            soulsInOrder: souls, soulsByPresence: souls, inks: [], papers: [])
+            soulsInOrder: souls, soulsByPresence: souls)
         wrap = MonthWrap(
             month: CalendarMonth(year: 2026, month: 10), daysInMonth: 31, firstWeekday: 3, pebbles: pebbles,
             people: people, sections: [], cover: cover, weeks: nil, milestones: nil, persons: nil,

@@ -90,6 +90,8 @@ enum MonthDeckLayout {
     static let segment: CGFloat = 10
     static let segmentThickness: CGFloat = 3
     static let segmentGap: CGFloat = 3
+    /// What the end card's ring keeps clear on each side.
+    static let endInset: CGFloat = 8
     /// Between the end card's month and its replay.
     static let endGap: CGFloat = 20
 }
@@ -183,24 +185,25 @@ private struct MonthDeckTitle: View {
     }
 }
 
-/// The deck's last card (#1241 D14), the back of the deck: the cover's whole
-/// garland with the month inside it, settled, and a button that replays the
-/// month from the cover; the month's name alone when it has no cover. Centred
-/// in the card's room.
+/// The deck's last card (#1241 D14), the back of the deck: the cover's own
+/// ring, scaled down and settled, and a button that replays the month from the
+/// cover; the month's name alone when it has no cover. Centred in the card's
+/// room.
 struct MonthDeckEnd: View {
     let wrap: MonthWrap
     let lookups: WrapLookups
+    /// The card's paper, the cover's own size too.
+    let paper: CGSize
     let onReplay: () -> Void
 
+    @ScaledMetric(relativeTo: .body) private var nameSize: CGFloat = CoverBand.nameSize
     @Environment(\.monthCardRoom) private var room
 
     var body: some View {
         let locale = SpineStrings.appLocale
         VStack(spacing: MonthDeckLayout.endGap) {
-            if MonthCoverView.isShown(wrap: wrap, lookups: lookups), let cover = wrap.cover {
-                MonthCoverGarland(wrap: wrap, cover: cover, lookups: lookups)
-                    // Whole from the start, whatever the end card's turn: no clock reaches it.
-                    .environment(\.introClock, nil)
+            if let cover = wrap.cover {
+                ring(cover)
             } else {
                 Text(verbatim: WrapCopy.monthName(wrap.month, locale: locale))
                     .spineType(.monthName)
@@ -226,5 +229,19 @@ struct MonthDeckEnd: View {
         }
         .frame(maxWidth: .infinity, minHeight: room ?? 0)
         .introSequence(.end) { IntroScore.end() }
+    }
+
+    /// Laid out at the cover's side and scaled, so that its sand and its stones are the cover's own pictures.
+    private func ring(_ cover: MonthCover) -> some View {
+        let side = MonthCoverCard.measures(cover, lookups: lookups, card: paper, nameSize: nameSize).layout.side
+        let width = paper.width - MonthDeckLayout.margin - 2 * MonthDeckLayout.endInset
+        let shown = max(0, min(side, width))
+        return CoverSeating(cover: cover) { seats in
+            CoverRing(wrap: wrap, cover: cover, lookups: lookups, seats: seats ?? [], side: side)
+        }
+        .scaleEffect(side > 0 ? shown / side : 1)
+        .frame(width: shown, height: shown)
+        // Whole from the start, whatever the end card's turn: no clock reaches it.
+        .environment(\.introClock, nil)
     }
 }

@@ -57,11 +57,9 @@ struct CoverPayload: Decodable {
     let soulsInOrder: [String]
     /// Nil in a wrap kept on the phone since before the server sent it.
     let soulsByPresence: [String]?
-    let inks: [String]
-    let papers: [String]
 
     private enum CodingKeys: String, CodingKey {
-        case days, inks, papers
+        case days
         case soulsInOrder = "souls_in_order"
         case soulsByPresence = "souls_by_presence"
     }
@@ -71,8 +69,6 @@ struct CoverPayload: Decodable {
         days = try c.decode(.days, or: [])
         soulsInOrder = try c.decode(.soulsInOrder, or: [])
         soulsByPresence = try c.decodeIfPresent([String].self, forKey: .soulsByPresence)
-        inks = try c.decode(.inks, or: [])
-        papers = try c.decode(.papers, or: [])
     }
 }
 
