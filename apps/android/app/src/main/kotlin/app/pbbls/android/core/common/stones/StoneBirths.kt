@@ -55,6 +55,7 @@ class StoneBirthClock(
 class StoneBirthFilm(
     val birth: StoneBirth,
     val clock: StoneBirthClock,
+    val feel: StoneBirthFeel,
 )
 
 /** One image of a birth. */
@@ -92,14 +93,18 @@ internal class BirthRow(
     val settleFrom: Double?,
     /** The light's lean, sampled evenly over the progress. */
     val lean: List<List<Double>>?,
+    /** What the hand feels of it besides the tool. */
+    val felt: List<Felt>,
 )
 
 /** The births, by [open]'s `births.json`. */
 internal class StoneBirths(
     private val open: (String) -> InputStream,
 ) {
+    private val json = Json { classDiscriminator = "kind" }
+
     private val rows by lazy {
-        open("births.json").use { Json.decodeFromString<Map<String, BirthRow>>(it.readBytes().decodeToString()) }
+        open("births.json").use { json.decodeFromString<Map<String, BirthRow>>(it.readBytes().decodeToString()) }
     }
 
     fun row(birth: StoneBirth): BirthRow = rows.getValue(birth.id)
@@ -231,6 +236,15 @@ internal fun clockOf(
         )
     val progress = progressOf(course, clock(emptyList()))
     return clock(course.shocks.map { whenAt(progress, clock(emptyList()).ends, it) })
+}
+
+/** When the film first reaches a progress. */
+internal fun whenAt(
+    course: BirthCourse,
+    clock: StoneBirthClock,
+): (Double) -> Double {
+    val progress = progressOf(course, clock)
+    return { whenAt(progress, clock.ends, it) }
 }
 
 /** The first moment the film has reached [wanted], within a millisecond. */
