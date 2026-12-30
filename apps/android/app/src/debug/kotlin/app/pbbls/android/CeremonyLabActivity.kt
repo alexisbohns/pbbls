@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -37,6 +38,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.common.stones.GoldenStones
 import app.pbbls.android.core.data.stones.BirthSession
+import app.pbbls.android.core.data.stones.GlStoneStudios
 import app.pbbls.android.core.data.stones.LocalStonePictures
 import app.pbbls.android.core.data.stones.StonePictureJob
 import app.pbbls.android.core.data.stones.StonePicturing
@@ -67,6 +69,8 @@ private const val PAIRS = 23
  * the phone's ready-made blows (`--ez dry true`). To time a birth whose programs were never built, first forget this app's
  * files, the lab's alone: `adb shell pm clear app.pbbls.android.lab`.
  *
+ * `--ef scale 0.5` draws the births that follow in fewer samples; the app's own is two thirds of the side.
+ *
  * Two log lines each, tag `ceremony-lab`: how long the birth took to make ready, which the flow does ahead, then how long to
  * open, its images, their pace, the longest.
  */
@@ -75,6 +79,9 @@ class CeremonyLabActivity : ComponentActivity() {
     @Inject
     lateinit var pictures: StonePicturing
 
+    @Inject
+    internal lateinit var studios: GlStoneStudios
+
     private var open by mutableIntStateOf(NONE)
     private var played by mutableIntStateOf(0)
     private var isDry by mutableStateOf(false)
@@ -82,6 +89,8 @@ class CeremonyLabActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // A phone that locks itself between two births spoils both.
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val timed = TimedPictures(pictures)
         setContent {
             PebblesTheme {
@@ -110,6 +119,7 @@ class CeremonyLabActivity : ComponentActivity() {
 
     private fun open(intent: Intent) {
         if (intent.hasExtra("dry")) isDry = intent.getBooleanExtra("dry", false)
+        if (intent.hasExtra("scale")) studios.birthScale = intent.getFloatExtra("scale", studios.birthScale)
         if (intent.hasExtra("birth")) play(intent.getIntExtra("birth", 0))
     }
 
