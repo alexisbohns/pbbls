@@ -2,183 +2,302 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Bring the creation flows of `docs/superpowers/specs/2026-12-24-moment-to-pebble-flows-design.md` (F1 to F28) to `apps/android`, mirroring iOS (#1914) with Android's own photo picker, system back and Material 3.
+**Goal:** Bring the creation flows of the spec (decisions F1 to F28) to `apps/android`, mirroring iOS (#1914), with Android's own photo picker, system back and Material 3.
 
-**Architecture:** No database work: `save_moment`, `set_moment_audience`, `set_moment_souls`, `complete_pebble` (with `emotion_ids`), `link_soul` and `sharing_suggestions` are live. Pure rules (ten emotions, domain order, faces, button words, name match, retry) go in `core/model` as plain Kotlin with JVM tests; screens are stateless composables over one `@HiltViewModel` each. Seven stacked branches, one PR each, every one leaving the app whole, because each merge ships to Play internal testing.
+**Architecture:** No database work: `save_moment`, `set_moment_audience`, `set_moment_souls`, `complete_pebble` (with `emotion_ids`), `link_soul` and `sharing_suggestions` are live. Rules are plain Kotlin with JVM tests, each one checked against the web module that already proves it; screens are stateless composables over one `@HiltViewModel` each. Seven stacked branches, one PR each. Every one leaves the app whole, because each merge ships to Play internal testing.
 
-**Tech Stack:** Kotlin, Compose, M3 Expressive, Hilt, Navigation 3, supabase-kt, kotlinx.serialization, JUnit, Robolectric.
+**Tech Stack:** Kotlin, Compose, Material 3 Expressive, Hilt, Navigation 3, supabase-kt, kotlinx.serialization, JUnit, Robolectric.
 
-**Spec:** `docs/superpowers/specs/2026-12-24-moment-to-pebble-flows-design.md`. Read it with this plan. The web plan (`docs/superpowers/plans/2026-12-24-web-moment-to-pebble-flows.md`) and the web modules named below are the behaviour already proven.
+**Spec:** `docs/superpowers/specs/2026-12-24-moment-to-pebble-flows-design.md`. Read it with this plan, its last section "What the web shipped" included. Design: https://claude.ai/artifact/Vjsxo4sSyuWH2yMYjsyVJT, pages 1 to 7.
 
-Paths below are relative to `apps/android/app/src/main/kotlin/app/pbbls/android/` (sources) and `apps/android/app/src/test/kotlin/app/pbbls/android/` (tests).
+Source paths are relative to `apps/android/app/src/main/kotlin/app/pbbls/android/`, test paths to `apps/android/app/src/test/kotlin/app/pbbls/android/`. "Oracle" names the web file whose rule and test cases are ported.
 
 ## Global Constraints
 
-- Read `apps/android/CLAUDE.md` first. `core/` never imports `features/`; features never import each other; screens of another feature are reached by a `PebblesKey` and `navigation/PebblesEntryProvider.kt`.
-- Back is `NavigationBackHandler` (never `BackHandler`). With something typed and unsaved, **every** way out asks first: back gesture, back button, ✕, scrim, sheet swipe.
-- Every string in `res/values/strings.xml` and `res/values-fr/strings.xml` (French says "tu"). Copy is the web catalogue's, verbatim (`apps/web/lib/i18n/messages/{en,fr}.json`), unless iOS's `Localizable.xcstrings` differs by then; iOS wins.
-- A question's stem and its answer are two strings, never joined in code (F27). Lists of domains use `android.icu.text.ListFormatter`.
-- Errors are orange (`PebblesTheme`), never red. User-facing error copy never carries a server message.
-- Ids of a snap and of a voice note are made once and reused by every attempt. Ids sent to the server are lowercased.
-- Timestamps are sent with whole seconds.
-- `complete_pebble` never carries `soul_ids` or `new_souls`. People are written with `set_moment_souls`, a whole set.
-- Keeping and sharing are two calls, never one (F12). A share is never restored after the process died, and never replayed.
-- After a failed save, uploaded files are deleted only on Discard, and only after a read shows no row uses them. If the read fails, the files stay (F5).
-- After a lost answer the screen never says "only you can see it".
-- Nothing new runs at rest; no new dependency; no new permission. `Data safety: no change` in every PR body.
-- Branches carry `-android`. No PR body carries a Lab Note section or a Kritik finding id (write the spec's decisions as "decision 15", not in the `F-…` form).
-- Each part passes, on its own, from `apps/android/`: `./gradlew ktlintCheck lint testDebugUnitTest assembleDebug`. JDK 21 and `ANDROID_HOME` per `apps/android/CLAUDE.md`; copy `secrets.properties` into the worktree before building.
-- When a part is picked up, move its Arkaik acceptances to `development` with arkaik-mcp (never edit `docs/arkaik/bundle.json`, never set `live`).
+- Read `apps/android/CLAUDE.md` first. `core/` never imports `features/`; a feature never imports another. Home reaches these screens by a `PebblesKey`.
+- "Me" is selected at the start, always. A share is never restored: neither the faces nor the photo answer goes in `SavedStateHandle`.
+- `save_moment` then `set_moment_audience`: two calls, never folded together.
+- `complete_pebble` never carries `soul_ids` or `new_souls`. People are written with `set_moment_souls`, the whole set.
+- The id of a photo and of a voice is made once and reused by every attempt. `save_moment` accepts an `id` for an **update only**: an unknown one is refused with `moment_not_found`, so the phone cannot choose a new moment's id.
+- An uploaded file is deleted only after a read shows no row uses it. If the read fails, the file stays.
+- After a lost answer the app never says "only you can see it".
+- No stone, glyph or result colour in the flow before "See my pebble".
+- A sentence's stem and answer are two strings, never joined in code. The list of domains uses `android.icu.text.ListFormatter`.
+- Every gesture has a tap or a button that does the same. Back is `NavigationBackHandler`. Where typed text would be lost, **every** way out asks first: back gesture, back button, ✕.
+- Strings in `res/values/strings.xml` and `res/values-fr/strings.xml`; French says "tu". The words are the web catalogue's (`apps/web/lib/i18n/messages/{en,fr}.json`) unless iOS already has its own: then iOS's.
+- Errors use the scheme's orange `error` role. No server message reaches the screen. No colour, corner or font-size literal in `features/` or `core/ui` (`ThemeLiteralsTest`). New screens apply `Modifier.readableWidth()`; custom motion obeys `rememberReduceMotion()`; targets are 48 dp.
+- New fields of a `PebblesKey` have a default, so a stack saved by an earlier build still decodes.
+- Ids are sent lowercased and dates at whole seconds, as the payload builders already do.
+- No new dependency, no new permission, nothing running at rest.
+
+**Android gate**, run from `apps/android/` at the end of every part, with JDK 21 and `ANDROID_HOME` set and `secrets.properties` copied into the worktree:
+
+```bash
+./gradlew ktlintCheck lint testDebugUnitTest compileDebugScreenshotTestKotlin assembleDebug
+```
+
+CI adds an unsigned `bundleRelease`. Previews of a changed screen (`src/screenshotTest/`) are updated in the same part.
+
+**Screen check**, at the end of every part with a screen: side by side with the canvas page named in the task, light and dark, French, large text, keyboard open where there is a field. On the emulator; on the maintainer's Pixel 8 only with their yes, since it holds their real account.
+
+**Every PR:** `Part of #1915`, and `Resolves #1915` on the last one. Labels `feat` (`fix` for Part 2), `ui`, `android`; milestone M70 · Record flow. `Data safety: no change`. No Lab Note, no Kritik finding id; the spec's decisions are written "decision 15", never `F-15`. When a part starts, its Arkaik acceptances move to `development` through `arkaik-mcp`; never set `live`. Nothing merges without the maintainer's own yes.
 
 ## Review Focus
 
-1. **The save landed and its answer was lost.** A second tap must find the same moment (unique violation → read its id), and no file may be deleted. Tests in Part 2.
-2. **Double tap, or a tap during the write, on Keep / Show / See my pebble.** One call, one moment. Tests in Parts 2, 3, 5.
-3. **Name typed, then a door or Done pressed before the field saved.** The typed name is written, not dropped. Test in Part 4.
-4. **A picked person or connection removed meanwhile** (`soul_not_owned`, `connection_not_found`). The person leaves the row or the sheet, the rest stays, the button asks again. Tests in Parts 1, 3.
-5. **Two people with the same first name** (soul or connection). No link is suggested when two connections match; nothing is chosen for the person. Test in Part 7.
+Inputs the spec implies and does not test, most likely first. Each has its test in the owning task.
+
+1. **The save landed and its answer was lost**, and the person presses again or discards: one moment, and its photo still there. Part 2.
+2. **Two quick taps** on Keep, Show or See my pebble: one call of each. Parts 3, 4, 5.
+3. **A name typed, then a door or Done pressed at once:** the name is saved before leaving. Part 4.
+4. **A picked connection removed meanwhile:** the person leaves the row, nobody else is added, the moment stays as it was. Part 3.
+5. **A pebble made on another device while the sentence is open here:** it is not overwritten, as today. Part 5.
 
 ## The stack
 
-| # | Branch | Contains | Needs |
+| Part | Branch | PR title | Needs |
 |---|---|---|---|
-| 1 | `feat/1915-who-was-there-android` | People belong to the moment | — |
-| 2 | `fix/1915-keep-once-android` | One rule for every retry | — |
-| 3 | `feat/1915-moment-page-android` | Start page, moment page, faces | 2 |
-| 4 | `feat/1915-kept-page-android` | Kept page, camera and voice kept at once | 1, 3 |
-| 5 | `feat/1915-sentence-android` | The sentence, make and edit | 1, 4 |
-| 6 | `feat/1915-several-photos-android` | 20 photos at most | 2, 3 |
-| 7 | `feat/1915-link-a-person-android` | Link, and the two questions | 1, 3, 4 |
+| 1 | `feat/1915-who-was-there-android` | `feat(android): ask who was there on the moment` | none |
+| 2 | `fix/1915-keep-once-android` | `fix(android): never lose or double a moment whose answer was lost` | none |
+| 3 | `feat/1915-moment-page-android` | `feat(android): one start page, and who sees it at the button` | 2 |
+| 4 | `feat/1915-kept-page-android` | `feat(android): stay on the moment once it is kept` | 1, 2, 3 |
+| 5 | `feat/1915-sentence-android` | `feat(android): make a pebble by completing a sentence` | 1, 4 |
+| 6 | `feat/1915-several-photos-android` | `feat(android): keep several photos at once` | 2, 3 |
+| 7 | `feat/1915-link-a-person-android` | `feat(android): link a person to a connection` | 1, 3, 4 |
 
-Stack commands (read the `gh-stack` skill): fast-forward local `main` first; `gh stack init` for Part 1, `gh stack add` for the others; `gh stack submit --auto`; `gh stack view --json`. PR title, body (`Part of #1915`, the last one `Resolves #1915`), labels `feat` (or `fix`) `ui` `android`, milestone M70 · Record flow.
+Chained in that order with `gh stack` (read the `gh-stack` skill; fast-forward local `main` first; `submit --auto`, `view --json`). The six parts of the issue are all there; Part 2 is added below them because it corrects a fault that exists today and that four of them rely on.
 
 ---
 
 ### Task 1 (Part 1): Who was there (F14)
 
-**Screens:** opened moment page (row "Who was there?" or the people, on a bare moment and on a pebble); person's page (lists bare moments too); Life step of today's Complete flow (strip starts from the moment's people).
+**Screens:** the opened moment, with or without a pebble (the question, or the people); the person's page, which now lists every moment naming them; the Life step's strip, while that step exists. Canvas page 5.
 
-**RPCs:** `set_moment_souls(p_moment_id, p_soul_ids)`; reads `v_moments_full.souls`, `souls` with `moment_souls(count)`.
+**RPCs:** `set_moment_souls`. Reads `v_moments_full.souls` and `moment_souls(count)`.
 
 **Files:**
-- Modify: `core/data/MomentReadService.kt` (add `souls` to `COLUMNS`; `loadMomentsWithSoul` filters on the `souls` column, not `pebble`), `core/model/MomentDetail.kt` (`souls: List<SoulRef> = emptyList()` on the moment; `toPathMoment()` carries them for bare moments)
-- Modify: `core/data/MomentWriteService.kt`, `core/model/MomentPayloads.kt` (drop `soulIds` from `PebbleCompletePayload`)
-- Modify: `core/data/SoulsService.kt` (`pebbles_count:moment_souls(count)`)
-- Modify: `features/path/PebbleDetailScreen.kt`, `features/path/card/OpenedPage.kt`, `PebbleDetailViewModel` — the row opens `core/ui/souls/SoulChooserSheet` with `rememberSoulCreate`
-- Modify: `features/path/complete/CompleteFlowViewModel.kt`, `features/path/EditPebbleViewModel.kt` — people are saved with `setMomentSouls` **before** `complete_pebble`
-- Test: `ui/WhoWasThereTest.kt`, `core/data/MomentSoulsDecodingTest.kt`, `core/model/MomentPayloadsTest.kt`, fakes `FakeMomentWriteService`, `FakeMomentReadService`
+- Modify: `core/data/MomentReadService.kt` (`souls` joins `COLUMNS`; `withSoul` filters the moment's `souls`, `inCollection` still filters `pebble`), `core/model/MomentDetail.kt`, `core/data/MomentWriteService.kt`, `core/model/MomentPayloads.kt`
+- Modify: the five selects that count `pebble_souls`: three in `core/data/SoulsService.kt`, two in `core/data/ReferenceDataService.kt` → `pebbles_count:moment_souls(count)`; the count's copy says moments
+- Modify: `features/path/card/{MomentPageBlocks,OpenedPage}.kt`, `features/path/{PebbleDetailScreen,PebbleDetailViewModel}.kt`; `features/profile/SoulDetail{Screen,ViewModel}.kt`
+- Modify: `features/path/complete/CompleteFlowViewModel.kt`; `features/path/EditPebble{Screen,ViewModel}.kt` and `features/path/create/PebbleForm.kt` (the people row leaves Edit pebble: they are changed on the moment)
+- Test: `core/model/{MomentDetailDecodingTest,MomentPayloadEncodingTest,CompletePebbleSkinPayloadTest}.kt`, `core/data/{MomentReadServiceTest,MomentWriteServiceTest}.kt`, `features/path/complete/CompleteFlowViewModelTest.kt`, `ui/WhoWasThereTest.kt` (new); fakes `FakeMomentWriteService`, `FakeMomentReadService`
 
 **Interfaces — Produces:**
-- `MomentWriteServicing.setMomentSouls(momentId: String, soulIds: List<String>)`
-- `momentSoulsParams(momentId: String, soulIds: List<String>): JsonObject` → `{"p_moment_id":…,"p_soul_ids":[…]}`, ids lowercased
+- `MomentDetail.souls: List<SoulRef>?` as decoded (null: key absent) and `MomentDetail.people: List<SoulRef>` = `souls ?: pebble?.souls.orEmpty()`
+- `MomentWriteServicing.setMomentSouls(momentId: String, soulIds: List<String>)`, over `internal fun momentSoulsParams(momentId: String, soulIds: List<String>): JsonObject`
+- `fun mergePeople(current: List<String>, added: List<String>): List<String>` in `core/model/MomentPeople.kt`
 
-- [ ] **Step 1: Failing tests.** `decodesPeopleFromTheWebRow` decodes `WEB_MOMENTS_WITH_PEOPLE` (copy the string verbatim from `apps/web/lib/data/__fixtures__/moments-captured.ts`; both rows give `[Léa, Tom]`); `decodesARowWithoutSouls` on `ANDROID_DETAIL_BARE_NAMED` (empty list); `columnsAskForSouls` (`assertTrue("souls" in COLUMNS.split(", "))` — the voice bug was a column a fake hid); `completePayloadHasNoSoulKeys` (encoded JSON has neither `soul_ids` nor `new_souls`); `emptySetClearsPeople` (`p_soul_ids` is `[]`).
-- [ ] **Step 2: Run** `./gradlew testDebugUnitTest --tests '*MomentSouls*' --tests '*MomentPayloads*'` → FAIL.
-- [ ] **Step 3: Implement.** A failed `set_moment_souls` keeps the chooser's selection, shows the orange line with Retry, and re-reads the souls on `soul_not_owned`. Achievements are checked after a create, as the chooser does today.
-- [ ] **Step 4: Robolectric** `WhoWasThereTest`: add a person on a bare moment → one `setMomentSouls` call with that id, the name appears; the door's sheet dismissed unchanged → no call; a moment deleted meanwhile → the page's not-found state.
-- [ ] **Step 5: Run the gate, commit** `feat(android): people belong to the moment`.
+- [ ] **Step 1: Failing tests**
 
-**Done when:** someone noted on a bare moment shows on its page and on the person's page, a pebble made afterwards keeps them, and no request carries `soul_ids`.
+```kotlin
+// MomentDetailDecodingTest — strings copied verbatim from apps/web/lib/data/__fixtures__/moments-captured.ts
+WEB_MOMENTS_WITH_PEOPLE         // both rows, the bare one included → people [Léa, Tom]
+ANDROID_DETAIL_BARE_NAMED       // no `souls` key, no pebble → people []
+`"souls": []` with pebble.souls [Ana] → people []            // an empty list is nobody
+no `souls` key with pebble.souls [Ana] → people [Ana]
+// MomentReadServiceTest: the select names the column, so a fake cannot hide its absence
+assertTrue("souls" in COLUMNS.split(",").map(String::trim))
+// MomentWriteServiceTest: {"p_moment_id":"…","p_soul_ids":["…"]}, lowercased; nobody → "p_soul_ids":[]
+// payload tests: complete_pebble, first completion, edit and card choice → no `soul_ids`, no `new_souls`
+// mergePeople(["a"], ["b","a"]) == ["a","b"]
+```
+
+- [ ] **Step 2: Run** `./gradlew testDebugUnitTest --tests '*Moment*' --tests '*CompletePebbleSkin*'`. Expected: the new cases fail. Implement the model, the reads and the write; run again: pass. Commit.
+- [ ] **Step 3: Failing screen tests** in `WhoWasThereTest`: nobody → "Who was there?" / « Qui était là ? »; two picked, Done → one `setMomentSouls` with both, and their names on the page; sheet closed without Done → no call; a failed write keeps the choice, with an orange line and Retry; `soul_not_owned` re-reads the souls and drops the missing one; the person's page lists a bare moment, and deleting it from there works with no pebble id.
+- [ ] **Step 4: Build.** The row opens the existing `SoulChooserSheet` with `rememberSoulCreate`. Achievements are checked after the write when the moment has a pebble. `PebbleRow` draws `BlankStone` for a bare moment.
+- [ ] **Step 5: The Life step.** Its strip starts from `mergePeople(moment.people, snapshot.soulIds)`. When the set differs from the moment's, `setMomentSouls` runs before `complete_pebble`; if it fails, nothing is completed and the people stay in the snapshot. Test both orders, and that an unchanged set sends nothing. `cardSnapshot` draws that set.
+- [ ] **Step 6: Gate, screen check, commit.**
+
+**Done when:** a person noted on a bare moment is on its page and on theirs, a pebble made afterwards keeps them, and no request carries `soul_ids`.
 
 ---
 
 ### Task 2 (Part 2): One rule for every retry (F5)
 
-**Screens:** none new. Today's capture flow and Home camera stop losing or doubling a moment.
+**Screens:** none new; Capture, the quick moment and Home's camera behave better.
 
 **RPCs:** `save_moment`; reads `snaps` and `voice_notes`.
 
+**What is wrong today.** Capture reuses the photo's id but shows a generic error when the first save had landed, and Discard, Remove or Replace then deletes the files of the moment kept. Home's camera deletes them after any failed save. A photo upload whose first answer was lost fails for ever, because "already exists" is an error; the voice's upload already handles it.
+
 **Files:**
-- Modify: `core/data/PebbleSnapRepository.kt` (409/duplicate counts as uploaded, as `PebbleVoiceRepository.isAlreadyExists` does), `core/data/SnapUploadCoordinator.kt`
 - Create: `core/data/KeepOnce.kt`
-- Modify: `core/data/DataError.kt` (SQL state `23505` → `DataError.Duplicate`), `features/path/capture/CaptureFlowViewModel.kt`, `features/home/camera/CameraMoment.kt`
-- Test: `core/data/KeepOnceTest.kt`, `core/data/DataErrorTest.kt`, `features/path/capture/CaptureFlowViewModelTest.kt`
+- Modify: `core/data/{DataError,PebbleSnapRepository,SnapUploadCoordinator}.kt`, `core/data/voice/VoiceUploadCoordinator.kt`, `core/data/MomentReadService.kt`, `core/ui/MomentErrorMessage.kt`, `features/path/capture/{CaptureFlowViewModel,QuickMomentSheet}.kt`, `features/home/camera/CameraMoment.kt`
+- Test: `core/data/{KeepOnceTest,DataErrorTest,SnapUploadCoordinatorTest}.kt`, `features/path/capture/CaptureFlowViewModelTest.kt`, the `CameraMoment` test under `features/home/camera/`
 
 **Interfaces — Produces:**
-- `suspend fun MomentWriteServicing.saveOnce(payload: MomentSavePayload, rows: UploadedRows): String` — returns the moment id. On `Duplicate`: reads the id from `snaps` (then `voice_notes`), saves again with that id, `name` and `description` sent as `""` when cleared, and `snaps` only if the moment was found by the voice.
-- `interface UploadedRows { suspend fun momentIdOfSnap(id: String): String?; suspend fun momentIdOfVoice(id: String): String? }`
-- `suspend fun discardUnused(snapId: String?, voiceId: String?, rows: UploadedRows, …)` — deletes only what the reads show unused; a failed read deletes nothing.
+- `data object DataError.Duplicate`: SQL state `23505` with the constraint's own message ("duplicate key value…"). A **named** condition raised with that state, such as `connection_already_linked`, stays `Conflict(code)`. `storedNothing()` is false for it, and every exhaustive `when` gains the case.
+- `MomentReadServicing.momentIdOfSnap(snapId: String): String?`, `momentIdOfVoice(voiceId: String): String?`; both throw when the read fails
+- `suspend fun saveOnce(writes: MomentWriteServicing, reads: MomentReadServicing, payload: MomentSavePayload): String`
+- `enum class Discarded { REMOVED, IN_USE, UNKNOWN }`; `suspend fun discardUnused(owner: suspend () -> String?, deleteFiles: suspend () -> Unit): Discarded`
 
-- [ ] **Step 1: Failing tests** (web oracle: `apps/web/lib/record/keep-photo.ts`): `lostAnswerThenRetryReturnsTheSameMoment`; `duplicateFoundByVoiceResendsSnaps`; `discardKeepsAUsedFile`; `discardKeepsFilesWhenTheReadFails`; `alreadyExistsIsUploaded`; `refusedSaveKeepsTheFiles` (CameraMoment no longer calls `cancelAndCleanup` on a failed save).
-- [ ] **Step 2: Run** `./gradlew testDebugUnitTest --tests '*KeepOnce*'` → FAIL.
-- [ ] **Step 3: Implement.** The snap id already in `SavedStateHandle` is reused after a restore. `Duplicate` is read from the SQL state before the message branch, counts as not "stored nothing", and `momentWriteKnownErrorRes` maps it to null. Add `secondTapWhileSavingSendsOneCall` to `CaptureFlowViewModelTest`.
-- [ ] **Step 4: Gate, commit** `fix(android): a retried moment is kept once`.
+- [ ] **Step 1: Failing tests** (oracle `apps/web/lib/record/keep-photo.ts`)
 
-**Done when:** no error path deletes a file a row uses, and a retry after a lost answer gives one moment.
+```kotlin
+returnsTheMomentAlreadyKeptWhenTheSnapsIdIsTaken()   // Duplicate → momentIdOfSnap → a second save_moment on that id
+theSecondSaveCarriesTheWordsAsTheyAreNow()           // cleared name → "", `snaps` absent when found by the snap,
+                                                     // present when found by the voice
+rethrowsAnyOtherRefusalAndADuplicateWithNoMedia()
+removesFilesNoMomentUses(); keepsFilesAMomentUses(); keepsFilesWhenTheReadFails()
+aFileThatAlreadyExistsIsUploaded()                   // original or thumbnail; any other storage error still fails
+namedConditionWith23505StaysAConflict()              // connection_already_linked
+// CaptureFlowViewModelTest
+aLostAnswerThenSaveKeepsOneMoment(); discardAfterALostAnswerKeepsTheFiles(); twoTapsSendOneSave()
+aSnapIdRestoredAfterProcessDeathFindsItsMoment()
+// CameraMoment
+aRefusedSaveKeepsThePhotoForRetry(); aLostSaveDeletesNothing()
+```
+
+- [ ] **Step 2: Run, see them fail, implement.** Every deletion of an uploaded file goes through `discardUnused`: replace, remove, discard, a pick that went stale. Home's camera keeps its processed photo in memory after a failure and shows its message with Retry and Discard.
+- [ ] **Step 3: Gate, commit.**
+
+**Known and accepted:** a moment with only a name has no photo or voice to be found by. A lost answer there, then a second press, can still make two, as on the web. See "Open points", 1.
+
+**Done when:** no failure path deletes a file a moment uses, and a retry after a lost answer gives one moment.
 
 ---
 
-### Task 3 (Part 3): Start page and moment page (F1 to F3, F7 to F13)
+### Task 3 (Part 3): The start page and the moment page (F1 to F3, F7 to F13)
 
-**Screens:** "Start with a picture" (Several button — added in Part 6; "Just write", camera, microphone); moment page (photo with "Crop", name, when, a few words, "Add a voice", faces row, one button); folded line over the keyboard; sharing sheet with "Public" / "Anyone with the link".
+**Screens:** start page; moment page with the faces and one button; the line folded over the keyboard; the sharing sheet's Public row. Canvas pages 1, 3 and 5.
 
-**RPCs:** `save_moment` then `set_moment_audience`; `sharing_suggestions`.
+**RPCs:** `save_moment`, then `set_moment_audience`; `sharing_suggestions`.
 
 **Files:**
-- Modify: `features/path/capture/{CaptureFlowViewModel,CaptureFlowModel,CaptureFlowState,CaptureStep,CaptureFlowScreen}.kt`
-- Delete: `features/path/capture/QuickMomentSheet.kt`; `PebblesKey.QuickMoment` stays in `PebblesKeys.kt` (saved stacks) and opens the moment page
-- Create: `core/model/Faces.kt`, `core/model/ShareWords.kt`, `core/ui/sharing/{FacesRow,FaceShapes,PhotoTooQuestion}.kt`
-- Modify: `core/data/ConnectionsService.kt` (`sharingSuggestions`), `features/path/sharing/*`
-- Test: `core/model/{FacesTest,ShareWordsTest}.kt`, `ui/CaptureFlowTest.kt`, `features/path/capture/*`
+- Create: `features/path/sharing/{Faces,SaveWords,SharingChoice,FacesRow,FaceShapes,KeepBar}.kt`
+- Modify: `core/data/ConnectionsService.kt`, `features/path/sharing/{SharingViewModel,SharingState,SharingSheet,SharingUi}.kt`, `features/path/capture/{CaptureFlowViewModel,CaptureFlowModel,CaptureFlowState,CaptureStep,CaptureFlowScreen}.kt`, `features/path/flow/steps/{RecordPhotoStep,RecordPhotoControls,RecordMomentStep}.kt`, `features/home/HomeScreen.kt`, `navigation/{PebblesKeys,PebblesEntryProvider}.kt`
+- Delete: `features/path/capture/QuickMomentSheet.kt`. The key `QuickMoment` stays decodable, and its entry shows `CaptureFlowScreen(startsAtMomentPage = true)`; Home and the onboarding hand-off open `Capture(startsAtMomentPage = true, promptReason = …)`
+- Test: `features/path/sharing/{FacesTest,SaveWordsTest,SharingChoiceTest}.kt`, `features/path/capture/*`, `ui/CaptureFlowTest.kt`, `navigation/PebblesKeysTest.kt`
 
 **Interfaces — Produces:**
-- `fun facesFor(pick: FacePick, suggested: List<String>, connectionCount: Int): List<Face>`, `fun FacePick.afterPersonTap(id: String): FacePick`, `fun foldedFaces(…)`, `fun suggestionOrder(server: List<String>, newest: List<String>): List<String>`
-- `fun shareWords(pick: FacePick, names: List<String>, kept: Boolean): ShareWords` (`Me, Connections, Public, One, Two, Many`)
-- `fun nothingToShow(name: String, words: String, hasPhoto: Boolean, sharesPhoto: Boolean): Boolean`
-- `@Composable fun FacesRow(state: FacesUiState, onPick: (FacePick) -> Unit, onOther: () -> Unit, modifier: Modifier = Modifier)`
-- `ConnectionsServicing.sharingSuggestions(momentId: String? = null, limit: Int = 8): List<String>`
 
-- [ ] **Step 1: Failing tests** for the rules, same cases as `apps/web/lib/sharing/{faces,save-words}.ts`: Me picked at start; people add up; Me/Connections/Public replace; removing the last returns to Me; 3 and 4 people stack in full, 5 gives 3 + "+2"; folded shows 2 + "+N", all of 3; no connection → no hexagon, no clover, "+" invites; words for 1, 2, 8 people in EN and FR; disabled with the orange line when no name, words or shared photo, and one letter enables.
-- [ ] **Step 2: Run** → FAIL. Implement the rules and the shapes (four paths copied from `apps/web/components/sharing/face-shapes.ts`, 52 × 52, drawn with `PathParser`). Commit.
-- [ ] **Step 3: Failing Robolectric tests:** picking a photo lands on the page without the crop editor; "Crop" opens it; "Keep and show to Léa" calls `save_moment` then `set_moment_audience` once each; a failed second call keeps the moment and says "Kept for you. Léa can't see it yet" with Retry; a page restored after process death is at Me with no photo answer; the button waits for "The photo too?" the first time; a removed connection (`connection_not_found`) leaves the row; two taps on the button send one `save_moment` and one `set_moment_audience`; the level of one's own reads "Only you" / "Pour toi seulement".
-- [ ] **Step 4: Implement.** Pick state is **not** in `SavedStateHandle`. The photo shrinks beside the name when the keyboard is up (`WindowInsets.isImeVisible`); no question opens then. The onboarding prompt stays. `chainsComplete` stays in this part (Home "New pebble" still goes on to the pebble) and leaves in Part 4.
-- [ ] **Step 5: Gate, commit** `feat(android): a start page and one moment page`.
+```kotlin
+sealed interface Face {
+    data class Level(val level: MomentAudience, val on: Boolean) : Face      // Me, Connections, Public
+    data class Person(val id: String, val on: Boolean) : Face
+    data class Stack(val ids: List<String>, val more: Int) : Face
+    data object Other : Face
+}
+data class Pick(val level: MomentAudience, val connectionIds: List<String>)   // people in the order tapped
+fun facesFor(pick: Pick, connectionIds: List<String>?, suggested: List<String>): List<Face>  // null: not known yet
+fun Pick.afterPersonTap(id: String): Pick
+fun foldedFaces(pick: Pick): Pair<List<String>, Int>
+fun orderSuggestions(server: List<String>?, connections: List<Connection>): List<String>
+sealed interface SaveWords { data object Me; data object Connections; data object Public
+    data class One(val name: String); data class Two(val first: String, val second: String); data class Many(val count: Int) }
+fun saveWords(pick: Pick, names: List<String>): SaveWords
+enum class SaveVerb { KEEP, SHOW }
+// on ConnectionsServicing:
+suspend fun sharingSuggestions(momentId: String?, limit: Int = 8): List<String>
+```
 
-**Done when:** every entry of F1 reaches the right page, and a moment can be kept and shown from it in one button.
+`SharingChoice` is a plain state holder built with a scope, like `VoiceFormController`: connections, suggestions, pick, photo answer, `showsNothing`, `suspend fun share(momentId): ShareOutcome` (`Shared`, `Refused`, `Unconfirmed`, `PersonGone`). Capture and, in Part 4, the kept page own one each; `SharingViewModel` keeps the sheet.
+
+- [ ] **Step 1: Failing rule tests** (oracles `apps/web/lib/sharing/{faces,save-words}.ts` and their tests; port every case)
+
+```
+no connection → Me(on) · Other · Public         connections unknown → Me(on) · Other · Connections · Public
+two suggested → Me(on) · Léa · Tom · Other · Connections · Public
+Inès picked, not suggested → Me · Inès(on) · Léa · Other · Connections · Public
+3 picked → Stack(3, 0)   4 → Stack(4, 0)   5 → Stack(3, 2)   8 → Stack(3, 5)
+(secret) tap Léa → people [Léa]; tap Tom → [Léa, Tom]; tap Léa again on [Léa] → secret; from connections or public → [Léa]
+folded: 2 → 2; 3 → all three; 8 → two, +6
+words: One, Two, Many from three, EN and FR; a name not known yet is counted, not guessed
+suggestions refused by the server → the newest connections
+```
+
+- [ ] **Step 2: Implement the rules, then `FaceShapes`:** the four outlines of `apps/web/components/sharing/face-shapes.ts` on their 52 × 52 grid, parsed with `PathParser`. Commit.
+- [ ] **Step 3: Failing flow tests**
+
+```kotlin
+aPickLandsOnTheMomentPageWithoutTheCropEditor(); cropOpensFromTheButtonOnThePhoto()
+aRestoredPageIsAtMeWithNoPhotoAnswer()                 // restartAfterProcessDeath()
+theButtonWaitsForThePhotoAnswerTheFirstTime()
+nothingToShowBlocksTheButtonAndSaysWhy(); oneLetterIsEnough()
+keepAndShowSendsSaveThenAudienceOnce(); twoTapsStillSendOneOfEach()
+aRefusedShareKeepsTheMomentAndSaysSo(); aLostShareNeverSaysOnlyYou()
+aConnectionRemovedMeanwhileLeavesTheRowAndTheButtonAsksAgain()   // Review Focus 4
+otherOpensTheInviteScreenWithNoConnection(); backAsksWhenSomethingIsTyped()
+aSavedQuickMomentKeyStillOpensTheMomentPage()
+```
+
+- [ ] **Step 4: Build.** Start page: "Start with a picture", the button to the system photo picker, "Just write", camera, microphone. Moment page in the order of F3, one `KeepBar`. With the keyboard up (`WindowInsets.isImeVisible`) the bar is one line above it, its left part clears the focus, and the photo shrinks beside the name. The own level reads "Only you" / « Pour toi seulement » everywhere.
+- [ ] **Step 5: Until Part 4**, a save leaves as today, "Save & make it a pebble" and Home's `chainsComplete` still work, and a failed share is said in a dialog that leads to the sharing sheet.
+- [ ] **Step 6: Gate, screen check, commit.**
+
+**Done when:** every entry of F1 reaches its page, and one button keeps the moment and shows it to the people it names.
 
 ---
 
 ### Task 4 (Part 4): The kept page (F4, F5, F12)
 
-**Screens:** kept page (object, who sees it, doors "Who was there?", "Make it a pebble", "Add a voice"; "Done"); photo screen and voice screen (same page, fields saved as they are left, "Show to…"); upload-failed screen with Retry and Discard.
+**Screens:** the kept page; the same page after the camera or a voice, with its fields and "Show to…"; the failure of a photo or a voice that was never saved. Canvas pages 1 and 2.
 
-**RPCs:** `save_moment` (partial), `set_moment_souls`, `set_moment_audience`.
+**RPCs:** `save_moment` (only what changed), `set_moment_audience`, `set_moment_souls`.
 
 **Files:**
-- Create: `features/path/kept/{KeptScreen,KeptViewModel,KeptModel,KeptState}.kt`; `PebblesKey.Kept(momentId, origin)`
-- Modify: `features/home/camera/CameraMoment.kt` and `features/home/HomeScreen.kt` (camera opens the kept page; the "Saved at … — Name it" snackbar goes), `navigation/{PebblesKeys,PebblesEntryProvider,Navigator}.kt`, `features/path/capture/*` (save lands on the kept page; "Save & make it a pebble" and `chainsComplete` behaviour go)
-- Test: `features/path/kept/KeptViewModelTest.kt`, `ui/KeptPageTest.kt`
+- Create: `features/path/kept/{KeptScreen,KeptViewModel,KeptModel,KeptState,PendingShares}.kt`; `PebblesKey.Kept(momentId: String, origin: KeptOrigin = KeptOrigin.PATH)`, `enum class KeptOrigin { PATH, HOME, CAMERA, VOICE_PATH, VOICE_HOME }`
+- Modify: `features/path/capture/*`, `features/home/{HomeScreen,HomeMomentsViewModel}.kt`, `features/home/camera/CameraMoment.kt` (the "Name it" snackbar goes), `features/path/voice/VoiceFormController.kt`, `navigation/{PebblesKeys,PebblesEntryProvider}.kt`
+- Test: `features/path/kept/{KeptModelTest,KeptViewModelTest}.kt`, `ui/KeptPageTest.kt`, `features/home/HomeMomentsViewModelTest.kt`
 
 **Interfaces — Produces:**
-- `fun keptDoors(moment: MomentDetail, canRecord: Boolean): List<KeptDoor>` (`People, Pebble, Voice`)
-- `fun keptFieldsPayload(saved: MomentDetail, typed: KeptFields): MomentSavePayload?` — changed fields only, no `snaps`/`voice` keys; `null` when unchanged or when it would empty the moment
+- `enum class KeptDoor { PEOPLE, PEBBLE, VOICE }`; `fun keptDoors(moment: MomentDetail, canRecord: Boolean): List<KeptDoor>`
+- `data class KeptFields(val name: String, val description: String, val happenedAt: OffsetDateTime)`; `fun keptFieldsPayload(held: MomentDetail, typed: KeptFields): MomentSavePayload?`: only what changed, no `snaps` nor `voice` key; null when nothing changed or when it would empty the moment
+- `KeptViewModel.flush(): Boolean` (suspending): waits for the last text typed; false keeps the page
+- `@Singleton class PendingShares`: in memory only; `set`, `get`, `clear` by moment id; cleared at sign-out in `RootViewModel`
 
-- [ ] **Step 1: Failing tests** (oracle `apps/web/lib/record/kept.ts`): doors hidden when answered; partial payload; blur, keyboard OK, Done and each door all write the typed name; a failed write keeps the text with Retry; after a lost answer the page says the changes were not checked; the moment deleted meanwhile closes the page; failed camera upload keeps the bytes and offers Retry/Discard; Discard uses `discardUnused`; stopping the recorder on the start page saves a voice-only moment and opens this page; a note under 1 s is thrown away.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** The pending upload lives in an `@Singleton` holder (bytes are kept until picked or the process dies). "Done" returns to `origin`; back from a door returns here; a finished pebble ends as today. "Make it a pebble" opens `CompletePebble(momentId)` until Part 5.
-- [ ] **Step 4: Gate, commit** `feat(android): a kept moment offers what comes next`.
+- [ ] **Step 1: Failing rule tests** (oracles `apps/web/lib/record/{kept,pending-share,save-queue}.ts`): the doors in order, each hidden once answered; the partial payload; clearing the name of a photo moment is allowed, of a moment with nothing else is not; a picked person gone → the others are still asked for, and nobody left → no share, never a wider one; an older text is never sent after a newer one.
+- [ ] **Step 2: Failing ViewModel and screen tests**
 
-**Done when:** camera, voice and Keep all end on this page, and no typed word is lost on any way out.
+```kotlin
+aFieldSavesOnBlurOnKeyboardOkAndBeforeEveryDoorAndDone()       // Review Focus 3
+aFailedFieldSaveKeepsTheTextWithRetryAndBlocksTheDoor()
+retryOfARefusedShareSendsItOnce(); aLostShareIsReadAgainBeforeAnythingIsSent()
+aProcessDeathForgetsThePendingShare()
+aDeletedMomentClosesThePage(); doneReturnsToWhereTheFlowStarted()
+showSavesTheFieldsFirst()                                       // people never see an older text
+theCameraShotOpensItsKeptPage(); stoppingTheRecorderOnTheStartPageKeepsTheVoice()
+aNoteUnderOneSecondIsThrownAway(); aFailedVoiceUploadSavesNothingAndOffersRetryAndDiscard()
+```
+
+- [ ] **Step 3: Build.** Capture is replaced by `Kept` the way Complete replaces it today (`goBack` then `navigate`). Home's camera navigates once the moment is saved; its Retry and Discard stay on Home, from Part 2. On the start page the recorder's stop keeps the note at once; opened from the moment page, the kept page or the opened moment, it keeps today's listen-then-Keep step.
+- [ ] **Step 4: What goes.** "Save & make it a pebble", "Just save" and the effect of `chainsComplete` (the field stays, for saved stacks). "Make it a pebble" opens `CompletePebble(momentId, origin)`, with the `CompleteOrigin` the same entry gives today; closing it returns here, and a finished pebble ends as today. `CompleteOrigin.restart()` keeps "Record another" opening the start page.
+- [ ] **Step 5: After a lost second call** the line says « Ton moment est gardé, mais on n'a pas pu vérifier qui le voit. » / "Your moment is kept, but we couldn't check who can see it." with Retry. Retry reads the moment first; it sends the share only if the moment is still at Me.
+- [ ] **Step 6: Gate, screen check, commit.**
+
+**Done when:** Keep, the camera and the voice all end on this page, and no typed word is lost by any way out.
 
 ---
 
-### Task 5 (Part 5): The sentence, make and edit (F17 to F27)
+### Task 5 (Part 5): The sentence, to make and to edit (F17 to F28)
 
-**Screens:** four questions (duration, polarity, emotions, domains), the two "All" lists, edit on the same four ending on "Save", the after-ceremony rows (collection, who can see).
+**Screens:** four questions, two full lists, the ceremony and its end page unchanged, Edit pebble. Canvas page 6.
 
-**RPCs:** `complete_pebble` with `emotion_ids`, without people keys; `save_moment` / `set_moment_audience` from the end rows as today.
+**RPCs:** `complete_pebble` with `emotion_ids`; `set_moment_souls` for an older draft's people.
 
 **Files:**
-- Create: `features/path/sentence/{SentenceScreen,SentenceViewModel,SentenceModel,SentenceState,EmotionListSheet,DomainListSheet}.kt`, `core/model/{SentenceChoices,DomainGroups}.kt`
-- Modify: `core/model/{PebbleAnswers,CompleteSnapshot,PebbleDraft,MomentPayloads,MomentDetail}.kt`, `features/path/complete/*` (keeps the ceremony, card choice and end screen; loses Valence, Emotion, Life), `features/path/EditPebble*`
-- Delete once unused: `flow/steps/{RecordValenceStep,RecordEmotionStep,RecordLifeStep}.kt`, the recent-domains part of `RecordFlowMemorying`, the valence help
-- Test: `core/model/SentenceChoicesTest.kt`, `features/path/sentence/SentenceModelTest.kt`, `ui/SentenceTest.kt` (replaces `CompleteFlowTest` and `RecordLifeStepTest` cases)
+- Create: `core/model/{SentenceDraft,SentenceChoices}.kt`; `features/path/sentence/{SentenceModel,SentenceQuestions,AnswerCells,EmotionList,DomainList}.kt`
+- Modify: `core/model/{CompleteSnapshot,MomentPayloads,PebbleDraft}.kt`, `features/path/complete/{CompleteFlowViewModel,CompleteFlowModel,CompleteFlowState,CompleteFlowScreen,CompleteStep,CompleteStepContent,CompleteSkin}.kt`, `features/path/EditPebble{Screen,ViewModel}.kt`, `features/path/create/PebbleForm.kt`, `features/path/PebbleDetail{Screen,ViewModel}.kt`, `core/ui/{ReferenceSlugs,ReferenceStrings}.kt`
+- Delete, once `grep` finds no user: `core/model/PebbleAnswers.kt`, `features/path/flow/steps/{RecordValenceStep,RecordEmotionStep,RecordLifeStep}.kt`, `core/ui/souls/UsualSoulsStrip.kt`, the valence fan, its help sheet and `prewarmValence`, the pickers only Edit pebble used, `RecordFlowMemorying`. `RootViewModel` keeps erasing the old `recentDomains.` keys at sign-out. `ValenceGlyph` has other users: check before touching the art
+- Test: `core/model/{SentenceChoicesTest,CompleteSnapshotTest,MomentPayloadEncodingTest}.kt`, `features/path/sentence/SentenceModelTest.kt`, `features/path/complete/CompleteFlowViewModelTest.kt`, `features/path/EditPebbleViewModelTest.kt`, `ui/SentenceTest.kt` (replaces the step cases of `CompleteFlowTest`, and `RecordLifeStepTest`, `ValenceFanSemanticsTest`), `LocalizationParityTest`
 
 **Interfaces — Produces:**
-- `fun tenEmotions(intensity: Int, positiveness: Int, emotions: List<EmotionRef>, order: EmotionCategoryOrdering): List<EmotionRef>` — 4, 3, 2, 1 from the first four families, gaps filled in family order
-- `fun cellsWith(ten: List<T>, picked: List<String>): List<T>` — an outsider takes the last unpicked cell; cells do not move while picking
-- `fun domainOrder(withPeople: Boolean): List<String>` (slugs, F19); `sealed interface SentenceAction`, `fun reduceSentence(state: SentenceState, action: SentenceAction): SentenceState`
 
-- [ ] **Step 1: Failing test** `tenEmotionsMatchTheSharedTable`, key `intensity/positiveness`, expected verbatim:
+```kotlin
+data class SentenceDraft(val intensity: Int? = null, val positiveness: Int? = null,
+    val emotionIds: List<String> = emptyList(),      // two at most, the main one first
+    val domainIds: List<String> = emptyList(),       // three at most, in the order tapped
+    val collectionId: String? = null, val pendingSoulIds: List<String> = emptyList())
+fun tenEmotions(intensity: Int, positiveness: Int): List<String>          // slugs
+fun tenDomains(withPeople: Boolean): List<String>
+fun domainGroups(withPeople: Boolean): List<DomainGroup>
+fun cellsWith(ten: List<String>, picked: List<String>): List<String>
+enum class SentenceQuestion { DURATION, POLARITY, EMOTION, DOMAIN }
+fun firstQuestion(draft: SentenceDraft): SentenceQuestion
+```
+
+`SentenceModel` takes a haptic callback and exposes a `StateFlow`, as `CompleteFlowModel` does.
+
+- [ ] **Step 1: Failing test** `tenEmotionsMatchTheSharedTable`, key `intensity/positiveness`, the values the three clients share:
 
 ```
 "3/1"  proud confident brave joyful happy amused grateful calm worried amazed
@@ -192,95 +311,140 @@ Stack commands (read the `gh-stack` skill): fast-forward local `main` first; `gh
 "1/-1" ashamed guilty embarrassed indifferent sad lonely disappointed worried scared angry
 ```
 
-Plus both domain orders (with people: friends, family, partner, dating, community, hobbies, travel, work, health, selfcare; nobody: work, hobbies, health, selfcare, fitness, travel, tasks, identity, friends, family).
+Also: both domain orders of F19 verbatim; the seven families hold the 38 slugs once and the four groups the 18 slugs once; an outsider takes the last unpicked cell, two outsiders the last two; a cell just cleared stays in place. Every slug has its sentence form in both languages, from the spec's appendix.
 
-- [ ] **Step 2: Run** → FAIL. Implement the two rules (family and group membership as in `apps/web/lib/record/sentence-choices.ts`). Commit.
-- [ ] **Step 3: Failing flow tests** (oracle `apps/web/lib/record/sentence.ts`): nothing stored until a default is accepted; 300 ms settle after a tap; second tap on a chosen emotion clears it and promotes the other; at two the rest fade; three domains in the order tapped; domain list's validate returns to the sentence; "See my pebble" sends one call; a failure keeps the sentence with Retry; `negative + my month` still takes the quiet branch; an old `CompleteSnapshot` with `emotion_id`, `domain_id` and `soul_ids` restores, its people added with `set_moment_souls` on top of the moment's, never replacing, and kept in the draft until written; an untouched sentence leaves no draft; a started one shows "You started this" on the moment's page and reopens on its first unanswered question; two taps on "See my pebble" send one `complete_pebble`.
-- [ ] **Step 4: Implement** the screen: question in the middle, answers at the bottom, answered ones move up and fade; swipes of F21 with `draggable`, each with a tap equivalent, a tap ending a swipe never picks; system back goes one question back, from the first asks first if something was answered, erases nothing. Heading semantics on the question, `selected` on answers, focus moves to the new question; reduced motion cross-fades; large text scrolls with the button pinned. No stone, glyph or result colour before "See my pebble".
-- [ ] **Step 5: Edit.** Same four questions filled from the pebble (up to three domains, both emotions; a legacy set of more domains is kept unless the question is answered again), ends on "Save", no ceremony; collection and cards untouched.
-- [ ] **Step 6: Gate, commit** `feat(android): a pebble is one sentence`.
+- [ ] **Step 2: Implement** (oracle `apps/web/lib/record/sentence-choices.ts`; `EmotionCategoryOrdering.order` already gives the web's family order). Commit.
+- [ ] **Step 3: Failing model and draft tests** (oracle `apps/web/lib/record/sentence.ts` and its test; port every case). The pale defaults store nothing until accepted; a tap within 300 ms of a change does nothing; a third emotion or a fourth domain does nothing; clearing the main emotion promotes the second; changing answer 1 or 2 keeps the emotions; validating the domain list returns to the sentence. Drafts: a duration alone and a polarity alone both survive; an older snapshot (`emotion_id`, `domain_id`, `soul_ids`) restores its answers; its people are added to the moment's and stay in the draft until written; an untouched sentence is no draft.
+- [ ] **Step 4: Failing flow tests**
 
-**Done when:** a pebble is made and edited by four answers, the ceremony plays as today, and the three clients give the same ten emotions.
+```kotlin
+seeMyPebbleSendsOneCompleteWithEmotionIds(); twoTapsSendOne()
+olderDraftPeopleAreWrittenBeforeCompleting(); aFailureKeepsTheSentenceWithRetry()
+aPebbleMadeElsewhereIsNotOverwritten()                          // Review Focus 5
+negativeAndMyMonthStillTakesTheQuietBranch()
+aStartedSentenceSaysSoOnTheMomentPageAndReopensOnItsFirstOpenQuestion()
+theCardIsDrawnWithTheMomentsPeopleAndBothEmotions()
+questionsThreeAndFourOfferRetryWithoutReferenceData()
+backClosesTheListThenGoesOneQuestionBackThenLeaves()
+noStoneBeforeTheEnd(); anUnknownSlugShowsItsName()
+```
+
+- [ ] **Step 5: Build.** The question in the middle, the answers at the bottom, the answered one above it, faded. Swipes with `Modifier.draggable`; a tap that ends a swipe picks nothing. Emotion words take their family's palette colour. The question is a heading and receives the focus; answers carry their selected state; at large text sizes the grid is one column with the button pinned; reduced motion cross-fades. ✕ and Back from the first question close without asking, since the draft is kept on the phone. Read-before-write, the proposed card, the ceremony and the end rows keep today's code.
+- [ ] **Step 6: Edit pebble.** The sentence written out; each answer opens its question; the last one ends on "Save". Both emotions come back, the main one first. A pebble with more than three domains keeps them all unless the domains are answered again. Collection and cards stay. No ceremony.
+- [ ] **Step 7: Gate, screen check with TalkBack and without any gesture, commit.**
+
+**Done when:** a pebble is made and edited with four answers, one or two emotions, and the ceremony plays as today.
 
 ---
 
 ### Task 6 (Part 6): Several photos (F6)
 
-**Screens:** "Several" on the start page; review by day ("Secret by default at this step", "Keep all N for me"); progress; summary with names and Retry; naming (Skip, Next, Finish later).
+**Screens:** "Several" on the start page; the photos by day; progress; the summary; naming. Canvas page 4.
 
-**RPCs:** `save_moment` per photo; achievements checked once at the end.
+**RPCs:** `save_moment`, once per photo.
 
 **Files:**
 - Create: `features/path/batch/{BatchScreen,BatchViewModel,BatchModel,BatchState}.kt`, `PebblesKey.Batch`
+- Modify: `features/path/capture/{CaptureFlowScreen,CaptureFlowViewModel}.kt`, `features/path/flow/steps/RecordPhotoStep.kt`, `navigation/PebblesEntryProvider.kt`
 - Test: `features/path/batch/{BatchModelTest,BatchViewModelTest}.kt`, `ui/BatchTest.kt`
 
-**Interfaces — Consumes:** `saveOnce` (Part 2). **Produces:** `const val BATCH_MAX = 20`; `data class BatchItem(snapId, uri, happenedAt: Instant, status, momentId: String?)`; `fun byDay(items, zone: ZoneId): List<BatchDay>`; `suspend fun keepBatch(items, atOnce = 2, keep: suspend (BatchItem) -> String, onChange: (BatchItem) -> Unit)` (never throws except cancellation).
+**Interfaces:**
+- Consumes: `saveOnce`, `discardUnused` (Part 2); `keptFieldsPayload` (Part 4) for the names.
+- Produces: `const val BATCH_MAX = 20`; `data class BatchItem(val snapId: String, val uri: Uri, val happenedAt: OffsetDateTime, val fromPhoto: Boolean, val status: BatchStatus, val momentId: String?)`; `fun byDay(items: List<BatchItem>, zone: ZoneId): List<BatchDay>`; `suspend fun keepBatch(items: List<BatchItem>, atOnce: Int = 2, keep: suspend (BatchItem) -> String, onChange: (BatchItem) -> Unit)`, which throws only a cancellation
 
-- [ ] **Step 1: Failing tests** (oracle `apps/web/lib/record/batch.ts`): 25 picked → 20 and "5 were left out"; dated from the photo, else now; grouped by local day, oldest first; never more than two in flight; one failure leaves the others kept, named in the summary; a lost answer then Retry gives one moment; leaving while uploading asks; achievements checked once.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement** with `PickMultipleVisualMedia(20)` (the system picker may not cap: cap in code), the photo's date read with `androidx.exifinterface` as the single pick does today, images decoded and compressed two at a time only (memory). Nothing resumes after process death; back to the Path with the latest focused.
-- [ ] **Step 4: Gate, commit** `feat(android): keep several photos at once`.
+- [ ] **Step 1: Failing tests** (oracle `apps/web/lib/record/batch.ts`): 25 photos → 20 and a line saying five were left out; one photo → the moment page; the photo's own date, else now; local days, oldest first; never more than two at once; the third of six fails → five kept, one named in the summary; its Retry reuses its id; a lost answer then Retry → one moment; an unreadable file fails alone; leaving during the uploads asks; achievements checked once.
+- [ ] **Step 2: Run, see them fail, implement.** `PickMultipleVisualMedia(BATCH_MAX)`, and the cap again in code. Dates through `ExifCaptureDate`, before any decoding. One photo decoded at a time per worker, thumbnails through Coil. The URIs go to the batch by an in-memory hand-over, not by the key: after a process death there is nothing to resume, and the screen closes to the Path.
+- [ ] **Step 3: Naming.** Skip, Next, Finish later. "Next" keeps the keyboard up. Done opens the Path on the most recent moment.
+- [ ] **Step 4: Gate, screen check, commit.** Watch the memory of a real batch of twenty in the profiler on the emulator.
 
-**Done when:** twenty photos from the Pixel make twenty moments dated from the photos, with the app's memory steady.
+**Done when:** twenty photos make twenty moments at their own dates, and one failure touches no other.
 
 ---
 
-### Task 7 (Part 7): Linking a person, and the two questions (F15, F16)
+### Task 7 (Part 7): Linking a person, and showing them the moment (F15, F16)
 
-**Screens:** person's page row and connection list (mirror of iOS PR #1935, `SoulConnectionRow` / `SoulConnectionSheet`); "Show this moment to Tom too?" line; "Is Léa one of your connections?" line when noting someone; "Add Inès and link" in the chooser.
+**Screens:** the row and the list on a person's page; the question while noting someone; "Show this moment to Tom too?". Canvas page 7.
 
-**RPCs:** `link_soul(p_soul_id, p_connection_id)`, `set_moment_audience`, reads `souls(id, name, connection_id)`.
+**RPCs:** `link_soul`, `set_moment_audience`; reads `souls(id, name, connection_id)`.
 
 **Files:**
-- Create: `core/model/SoulLink.kt`, `core/model/LinkProposals.kt`, `features/profile/SoulConnection{Row,Sheet,ViewModel}.kt`, `core/data/LinkDeclines.kt` (DataStore or the existing prefs seam)
-- Modify: `core/data/ConnectionsService.kt`, `features/profile/SoulDetail*`, `features/path/kept/*`, `features/path/PebbleDetailScreen.kt`, `core/ui/souls/SoulChooserSheet.kt`
-- Test: `core/model/{SoulLinkTest,LinkProposalsTest}.kt`, `ui/SoulConnectionTest.kt`
+- Create: `core/model/SoulLink.kt`, `core/data/LinkDeclines.kt`, `core/ui/souls/LinkQuestion.kt`, `features/profile/{SoulConnectionRow,SoulConnectionSheet,SoulConnectionViewModel}.kt`, `features/path/sharing/{ShowProposals,ShowToLine}.kt`
+- Modify: `core/data/ConnectionsService.kt`, `features/profile/SoulDetailScreen.kt`, `core/ui/souls/{SoulChooserSheet,SoulCreate}.kt`, `features/path/sharing/SharingViewModel.kt` (opens with a person picked), `features/path/kept/*`, `features/path/PebbleDetailScreen.kt`, `RootViewModel.kt`
+- Test: `core/model/SoulLinkTest.kt`, `core/data/LinkDeclinesTest.kt`, `features/path/sharing/ShowProposalsTest.kt`, `features/profile/SoulConnectionViewModelTest.kt`, `ui/SoulConnectionTest.kt`; `FakeConnectionsService`
 
 **Interfaces — Produces:**
-- `data class SoulLink(id: String, name: String, connectionId: String?)`
-- `ConnectionsServicing.soulLinks(): List<SoulLink>`, `linkSoul(soulId: String, connectionId: String?)`
-- `linkSoulParams(…): JsonObject` — **explicit** `"p_connection_id": null` to unlink (the app's `Json` drops nulls, so build the object by hand)
-- `fun matchingConnection(name: String, connections: List<ConnectionChoice>, taken: Set<String>): String?` — NFD, strip marks, trim, lowercase; full name or first word; two candidates → null
-- `fun showProposals(added: List<String>, links: List<SoulLink>, sharing: MomentSharing): List<ShowProposal>`; `fun acceptShow(proposal, sharing, hasPhoto): ShowAction` (`Share`, `OpenSheet`, `AlreadySeen`, `NotConnected`)
 
-- [ ] **Step 1: Failing tests:** `linkParamsSendNullToUnlink` expects the two bodies of `apps/ios/PebblesTests/Features/Connections/SoulLinkTests.swift` verbatim (`{"p_connection_id":"0b8f7c6e-3f0e-4e0f-9a43-0f7f0d1b2c3d","p_soul_id":"5dabcb08-96a0-4ee0-8ae6-c247aec58ca8"}` and the `null` one); matching cases (accents, first word, two same first names, already taken); proposal rules: at people → add Tom, stored photo answer stands; at Me without photo → people [Tom]; at Me with photo → sheet with Tom picked; connections or public → nothing; one at a time, in the order added; never with the keyboard up; not while the page's own "Show to…" bar is up; sharing re-read before the write.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement** the person's page first (refusals `connection_already_linked`, `connection_not_found`; row hidden with no connection; Undo), commit; then the two questions. A "No" to the link is kept on the device for that soul and connection pair, per account.
-- [ ] **Step 4: Gate, commit** `feat(android): a person can be a connection`.
+```kotlin
+@Serializable data class SoulLink(val id: String, val name: String, @SerialName("connection_id") val connectionId: String? = null)
+fun List<SoulLink>.matching(name: String, connections: List<Connection>): Connection?
+// on ConnectionsServicing:
+suspend fun soulLinks(): List<SoulLink>
+suspend fun linkSoul(soulId: String, connectionId: String?)
+interface LinkDeclining { fun isDeclined(ownerId: String, soulId: String, connectionId: String): Boolean
+    fun decline(ownerId: String, soulId: String, connectionId: String); fun clearAll() }
+data class ShowProposal(val soulId: String, val connectionId: String)
+fun showProposals(added: List<String>, links: List<SoulLink>, connections: List<Connection>, moment: MomentDetail): List<ShowProposal>
+sealed interface ShowAnswer { data class Share(val sharing: MomentSharing); data class Sheet(val connectionId: String); data object Seen; data object NotConnected }
+fun acceptShow(moment: MomentDetail, connectionId: String, connections: List<Connection>?): ShowAnswer
+```
 
-**Done when:** the link is made and undone from a person's page, noting that person offers to show the moment, and nothing is ever shown without a tap that names them.
+- [ ] **Step 1: Failing tests.** `linkSoul`'s two bodies are those of `apps/ios/PebblesTests/Features/Connections/SoulLinkTests.swift`, compared as JSON objects:
+
+```
+{"p_connection_id":"0b8f7c6e-3f0e-4e0f-9a43-0f7f0d1b2c3d","p_soul_id":"5dabcb08-96a0-4ee0-8ae6-c247aec58ca8"}
+{"p_connection_id":null,"p_soul_id":"5dabcb08-96a0-4ee0-8ae6-c247aec58ca8"}      // the null is sent, never dropped
+matching: "ines" ~ "Inès Moreau"; "Inès Moreau" ~ "Inès Moreau"; "Moreau" → null; "In" → null;
+          two connections named Léa → null, even when one is taken; already linked → null; no display name → null
+showProposals: not linked, already in the people, at connections or public → none; order of adding kept;
+               nothing they could see (no name, no words, no photo open to them) → none
+acceptShow: Me, no photo → Share people [Tom]; Me with a photo → Sheet(Tom); people [Léa], photo on → Share [Léa, Tom], photo on
+            a connection gone → NotConnected; another one gone since → left out of the share
+```
+
+- [ ] **Step 2: Implement the rules** (oracles `apps/web/lib/sharing/{proposals,link-declines}.ts`, `apps/ios/Pebbles/Features/Connections/Models/SoulLink.swift`). The body with a null is built as a `JsonObject`, because `MomentWireJson` drops nulls. Commit.
+- [ ] **Step 3: The person's page**, as iOS #1935 built it, with its strings: hidden with no connection; a connection already taken says who and cannot be picked; `connection_already_linked` and `connection_not_found` have their own line and re-read the list; Undo. Commit.
+- [ ] **Step 4: While noting someone.** Picking a person whose name matches asks once; "No" is remembered on this phone for that pair, by ids, per account, and erased at sign-out. Creating one offers to add them linked or not. A failed link never loses the person.
+- [ ] **Step 5: "Show this moment to Tom too?"** on the kept page and the opened moment: after the people are saved, one at a time, never with the keyboard up, nor while the page's own "Show to…" bar is on screen. The moment is read again before the share.
+- [ ] **Step 6: Gate, screen check, commit.**
+
+**Done when:** a link is made and undone from a person's page, noting that person offers to show the moment, and nothing is ever shown without a tap that names them.
 
 ---
 
 ## After the last part
 
-- Robolectric and unit suites green on the tip of the stack; then a pass on the Pixel 8 against the canvas, side by side, in French, with large text and the keyboard up on every screen with a field. Writes on the maintainer's account only with their yes.
-- Owed checks to name in the last PR: a real upload heard on web, a link and "Show" between two real accounts, a real batch of 20.
-- `docs/decisions/log.md`: one entry only if a part departed from the spec.
+- A whole pass on the Pixel 8 with the maintainer, against the canvas. Owed and named in the last PR if not done: two real accounts linked and shown a moment; a real batch of twenty; a voice kept from the start page and heard on another surface.
+- The decision log already holds the web's entries: add one only where Android departs from iOS or the spec, and add those rows to the divergence table's next grooming, not in these PRs. `apps/android/CLAUDE.md`'s "Capture and Complete" and valence-fan paragraphs become stale after Part 5: list them for that same grooming.
+- One journal pebble per merged part (`scripts/journal/drop-pebble.mjs`).
 
 ## Open points against iOS
 
-The iOS plan was not on the remote when this was written. Each line is a guess to confirm or correct.
+The iOS plan was not on the remote on 2026-12-31. Each line is what this plan assumes; its "Contract for Android" section decides.
+
+**To settle in the contract**
+
+1. **A name-only moment and a lost answer.** `save_moment` refuses an id it does not know, and nothing else identifies the moment, so a second press can make two. Android accepts it, as the web does. Doing better takes a migration, on both phones and the web.
+2. **After a lost second call.** The spec says to reload and keeps Retry for a known failure; the web's code shows Retry in both cases. Android shows Retry, which reads the moment before sending anything, and drops the "reload the app" half of the sentence.
+3. **The recorder's stop.** F5 keeps the voice when the recorder stops. Android does so from the start page only, and elsewhere keeps today's listen-then-Keep step.
+4. **Where Done goes.** F4: "where the flow started", so Home for all of Home's entries, the quick moment included, which today opens the moment on the Path. The web returns to the Path except after the camera.
 
 **Guesses about iOS**
 
-1. **Order of work.** Android goes people → retry rule → start and moment page → kept → sentence → batch → link. iOS's order may differ; Android does not depend on it.
-2. **Wording.** The web catalogue verbatim (`face.*`, `keep.*`, `show.*`, `photoToo`, `record.sentence.*`, `souls.link.*`). PR #1935 already worded the link row differently ("This link is yours. Léa will never know, and nothing is shared."): for the person's page Android takes iOS's strings.
-3. **Lost answer on a save.** Unique violation → read the id from `snaps`, then `voice_notes`, then save again on that id. A moment with a name only has neither: as on the web, a lost answer there can give two moments, unless iOS makes the moment id on the phone (`save_moment` accepts `id`). Worth settling in the contract.
-4. **Ids.** One snap id per picked photo and one voice id per recording, reused by every attempt and after a restore.
-5. **Share after a restore.** Never restored: the page comes back at Me with no photo answer, and a failed second call kept in memory only.
-6. **After a lost second call.** "Kept, but we couldn't check who can see it" and no Retry; Retry only for a share known to have failed.
-7. **Upload failed, app killed.** The bytes are gone and nothing was saved. Android does not write them to disk for a later launch.
-8. **Old drafts.** People in an old draft are added to the moment's, never replacing.
-9. **Edit with more than three domains** (legacy): kept unless the domain question is answered again.
-10. **Quick moment.** The sheet goes and the shortcut opens the moment page (F1), although iOS has its own form today.
-11. **Home camera.** Opens the kept page; the "Saved at — Name it" toast goes.
-12. **Crop.** A button on the photo; it no longer opens by itself (F3), on both phones.
-13. **"Show this moment to Tom too?"** waits while the page's own "Show to…" bar is up, as on the web.
-14. **Back from a sentence.** Goes one question back and erases nothing; from question 1 it asks first if something was answered. Questions 2 to 4 also carry ✕, as on the web.
+5. **Order of the parts:** people, retry, start and moment page, kept page, sentence, several photos, link. Only the needs in the table bind Android.
+6. **Wording.** The web catalogue, key for key, except the person's page, where iOS #1935 already has its words (« Ce lien est pour toi. %@ n'en saura rien, et rien n'est partagé. »).
+7. **Retry after a lost answer.** The unique violation leads to the moment by the photo's id, then the voice's, then the words are saved again on it.
+8. **Ids.** One per picked photo and per recording, kept across retries and a restore.
+9. **Restore.** Name, words, date, uploaded photo and voice come back; faces and photo answer do not. A failed second call is remembered in memory only.
+10. **A failed upload and the app killed:** nothing was saved and nothing is resumed.
+11. **Edit pebble loses its people row** in Part 1: people are changed on the moment.
+12. **Older drafts** add their people to the moment's, before `complete_pebble`.
+13. **Leaving the sentence** never asks, since the draft is kept. ✕ is on every question.
+14. **A pebble with more than three domains** keeps them unless that question is answered again.
+15. **Home's camera** opens the kept page only once the moment is saved; Retry and Discard are shown on Home.
 
-**Android differs on purpose**
+**Different on purpose**
 
-- Photo grid and "Several": the system Photo Picker, outside the app, with no permission. F1's "grid" is the start page's button to it.
-- Camera: the system camera app (F2).
-- System and predictive back through `NavigationBackHandler`, with the ask-first rule.
-- Material 3 bottom sheets for the lists, dialogs and the sharing sheet; `TopAppBar` for back and ✕; Material ripples and buttons. The faces, the sentence and the stone keep their own shapes.
-- Process death restores typed fields (`SavedStateHandle`), never a share.
+- **Photo picker:** the system's own screen, for one or several. F1's grid is a button to it.
+- **Back:** the system gesture and button, on every page, with the same "ask first" as ✕.
+- **Material 3:** bottom sheets for the lists and choosers, `TopAppBar`, dialogs, ripples. The faces, the sentence and the stones keep their own shapes.
+- **Process death** is common on Android, so what F3 says of a restored page is tested with `restartAfterProcessDeath()`.
