@@ -61,6 +61,11 @@ struct CoverStone: Identifiable, Equatable {
         }
     }
 
+    /// Where each stone of the month sits on the ring's turn, in `pebbles`' order.
+    static func turns(_ cover: MonthCover, seats: [ClothSeat]) -> [Double] {
+        zip(pebbles(cover), seats).map { CoverSweep.turn(day: $0.day, seat: $1) }
+    }
+
     /// By day, then by place in the day: the order they are drawn in.
     static func jobs(_ stones: [CoverStone], displayScale: CGFloat, colorScheme: ColorScheme) -> [StoneJob] {
         stones.sorted { $0.rank < $1.rank }

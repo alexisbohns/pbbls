@@ -1,21 +1,26 @@
 import SwiftUI
 
-/// The sand coming into sight as a clock's hand goes round: from the foot, clockwise, as the month's days lie.
-/// Places are shares of a turn, 0 at the foot. Pure, for the score and the tests.
+/// The month's stones land one after the other, clockwise as its days lie, and the sand follows them round at
+/// their own pace, so that it never overtakes one nor falls behind. It starts by the first stone, which has the
+/// eye, and comes up softly out of the paper: no edge of it, where it starts or where it goes, may be seen.
+/// Places are shares of a turn from where the sand starts. Pure, for the score and the tests.
 enum CoverSweep {
-    /// The hand's soft edge: the sand comes out of the paper over this share of a turn.
-    static let softness = 0.07
-    /// Behind the foot, where the hand starts: short, or the last day's furrows would lie there empty all along.
-    static let start = 0.04
+    /// How long the sand takes to come up at a place. The stones run on meanwhile, which makes its edge soft.
+    static let rise: TimeInterval = 0.35
+    /// Where it starts, the sand thins out to nothing over this share, until it has come round to it.
+    static let taper = 0.3
+    /// How far before the first stone it starts.
+    static let before = 0.05
 
-    /// How far the hand has gone, past a whole turn by its soft edge, at `progress` of its beat.
-    static func front(_ progress: Double) -> Double {
-        IntroMotion.easeInOut(progress) * (1 + softness)
+    /// Where the sand starts, in turns from the foot: it can be a little before it.
+    static func origin(_ turns: [Double]) -> Double {
+        (turns.min() ?? 0) - before
     }
 
-    /// When, 0…1 of the hand's beat, the sand at `turn` is all there: a stone lands on raked sand.
-    static func moment(_ turn: Double) -> Double {
-        IntroMotion.easeInOutInverse((IntroMotion.clamp(turn) + softness) / (1 + softness))
+    /// When, in seconds from the first stone, one at `place` lands: at the pace of a whole turn, however late in
+    /// the month the first was.
+    static func landing(_ place: Double) -> TimeInterval {
+        IntroScore.landingSpan * IntroMotion.easeInOutInverse(min(place, 1) - before)
     }
 
     /// Where a stone sits on the turn. In a crowded month a stone of the 1st may be pushed back over the foot,
@@ -27,38 +32,42 @@ enum CoverSweep {
         return IntroMotion.clamp(own + (angle - own) - (angle - own).rounded())
     }
 
-    /// How much of the sand shows at `turn`. Before the foot it fades back, so that the start has no edge.
-    static func shown(at turn: Double, front: Double) -> Double {
-        let hand = IntroMotion.clamp((front - turn) / softness)
-        let behind = IntroMotion.clamp((turn - 1 + start) / start) * IntroMotion.clamp(front / softness)
-        return max(hand, behind)
+    /// How much of the sand shows at `place`, `elapsed` seconds after it set out.
+    static func shown(at place: Double, elapsed: TimeInterval) -> Double {
+        // Where the sand ends is where it started: what comes up there fills the start in.
+        let end = risen(at: 1, elapsed: elapsed)
+        let shown = min(risen(at: place, elapsed: elapsed), place / taper + end, 1)
+        // Eased at both ends, or the eye finds the line where a straight slope begins.
+        return shown * shown * (3 - 2 * shown)
     }
 
-    /// Every place where `shown` bends: between two of them it is a straight line, as a gradient draws it.
-    static func bends(front: Double) -> [Double] {
-        // Where the hand, coming round, meets what already showed behind the foot.
-        let meeting = (front / softness + (1 - start) / start) / (1 / softness + 1 / start)
-        let bends = [0, front - softness, front, 1 - start, meeting, 1]
-        return bends.filter { (0...1).contains($0) }.sorted()
+    private static func risen(at place: Double, elapsed: TimeInterval) -> Double {
+        IntroMotion.clamp((elapsed - landing(place)) / rise)
     }
 }
 
-/// What shows of the sand: all of it, once the hand has gone round.
+/// What shows of the sand: all of it, once it has gone round. `origin` is `CoverSweep.origin`.
 struct CoverSweepMask: View {
+    let origin: Double
+
+    private static let steps = 72
+
     var body: some View {
         IntroReader { reveal in
             let progress = reveal(.sand)
             if progress >= 1 {
                 Rectangle()
             } else {
-                let front = CoverSweep.front(progress)
+                let elapsed = progress * IntroScore.sandSpan
+                let start = 90 + origin * 360
                 AngularGradient(
-                    stops: CoverSweep.bends(front: front).map {
+                    stops: (0...Self.steps).map {
+                        let place = Double($0) / Double(Self.steps)
                         // Only its opacity counts.
-                        let shown = CoverSweep.shown(at: $0, front: front)
-                        return .init(color: Color.pebbles.onSurface.opacity(shown), location: $0)
+                        let shown = CoverSweep.shown(at: place, elapsed: elapsed)
+                        return .init(color: Color.pebbles.onSurface.opacity(shown), location: place)
                     },
-                    center: .center, startAngle: .degrees(90), endAngle: .degrees(450))
+                    center: .center, startAngle: .degrees(start), endAngle: .degrees(start + 360))
             }
         }
     }
