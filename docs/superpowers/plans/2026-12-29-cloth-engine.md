@@ -455,12 +455,18 @@ final class ClothPictureStore: @unchecked Sendable {
 
 | | Limit | Measured |
 |---|---|---|
-| Six-person band, worst | 100 ms | |
-| Patch of radius 60, worst | 100 ms | |
-| Full month's sand, worst | 100 ms | |
-| Slowest of them from the cache | 10 ms | |
-| Peak memory above rest | 40 MB | |
+| Six-person band, worst | 100 ms | 54 ms |
+| Patch of radius 60, worst | 100 ms | 37 ms |
+| Full month's sand, worst | 100 ms | **113 ms**, accepted by the maintainer on 2026-12-30 |
+| Slowest of them from the cache | 10 ms | 5.3 ms (a band of twelve: 7.9 ms) |
+| Peak memory above rest | 40 MB | 33 MB |
 | Added to the download | 1 MB | 0.22 MB (13,550,768 bytes zipped before, 13,770,615 after) |
+
+iPhone 15, iOS 26.6.1, density 3, 2026-12-30: two runs by day and one by night. The 31 pictures are those of part 1b, to the byte.
+
+- **The sand's miss does not come from this part.** The code of part 1b, measured on the same phone minutes later, gave 104 ms, against 73–74 the evening before. The slow one is always the first of the twenty, after a pause of one second: its script takes 91 ms, against a median of 46. Bands and patches show the same. The processor probably slows down at rest; this is not proven.
+- **Count about 110 ms for a full sand**, not 74, since an app draws it after a rest. It is drawn once, then read in 5 ms.
+- A read's file was just written, so iOS may still have held it: after a restart it may be slower.
 
 - [ ] **Step 4:** Run the full iOS suite, `lint`, and `check` in both packages. Expected: green.
 - [ ] **Step 5:** Add the decision log entry: one engine for cloth, D3, D5 and D6. Commit `docs(core): the cloth's figures and rules`. Open the PR of part 1c.
@@ -468,7 +474,7 @@ final class ClothPictureStore: @unchecked Sendable {
 
 ## For part 2, the cover
 
-- **Ask early.** The first frame after a launch is always flat, and a sand's flat cloth is empty: ask for the pictures before the cover opens. `ImageRenderer` runs no task, so a shared image awaits `ClothPictures.picture(_:)` first. The order is first asked, first drawn.
+- **Ask early.** A full sand takes about 110 ms. The first frame after a launch is always flat, and a sand's flat cloth is empty: ask for the pictures before the cover opens. `ImageRenderer` runs no task, so a shared image awaits `ClothPictures.picture(_:)` first. The order is first asked, first drawn.
 - **Lists.** Each `ClothView` holds its picture, and every delivered picture runs every `ClothView` body again: use lazy containers, and measure.
 - **Set the 40 MB store again.** A cover is about 2.3 MB: twelve months take about 28 MB in one light, 55 MB in both.
 - **Time a drawing that waits for a save.** The save runs at `.utility`. Saving and drawing at once is unmeasured: by reading alone, a band of about seven people could reach 41 MB beside a drawing.
