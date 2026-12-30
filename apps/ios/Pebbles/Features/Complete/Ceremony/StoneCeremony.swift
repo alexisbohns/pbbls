@@ -100,7 +100,7 @@ struct StoneCeremony: Equatable {
         return now.timeIntervalSince(since) < timeline.rested
     }
 
-    /// The birth cannot go on: the finished stone takes its place, and the rest follows from there.
+    /// The birth cannot go on, or its owner asks for the stone: the finished stone takes its place, and the rest follows from there.
     mutating func loseBirth(at now: Date) {
         guard isBeingBorn(at: now), case .setDown(let since) = phase else { return }
         timeline = timeline.withoutBirth

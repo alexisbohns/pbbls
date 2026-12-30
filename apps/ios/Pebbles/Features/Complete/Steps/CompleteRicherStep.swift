@@ -233,10 +233,27 @@ struct CompleteRicherStep: View {
                         hasStarted = true
                         driver.start(at: .now)
                     }
+                if birth.isShowing { skipArea(over: centreRect) }
             }
         }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+    }
+
+    /// Two taps on the stone finish it at once. One does nothing: a stray finger spoils no birth.
+    private func skipArea(over stone: CGRect) -> some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .onTapGesture(count: 2, perform: skipBirth)
+            .accessibilityElement()
+            .accessibilityLabel("Skip the ceremony")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { skipBirth() }
+            .frame(width: stone.width + 2 * Spacing.xl, height: stone.height + 2 * Spacing.xl)
+            .position(x: stone.midX, y: stone.midY)
+    }
+
+    private func skipBirth() {
+        driver?.skipBirth(at: .now)
+        birth.lose()
     }
 
     // MARK: Page

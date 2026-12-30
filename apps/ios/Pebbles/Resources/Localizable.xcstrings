@@ -16390,6 +16390,23 @@
         }
       }
     },
+    "Skip the ceremony" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip the ceremony"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passer la cérémonie"
+          }
+        }
+      }
+    },
     "Slide to confirm" : {
       "extractionState" : "manual",
       "localizations" : {

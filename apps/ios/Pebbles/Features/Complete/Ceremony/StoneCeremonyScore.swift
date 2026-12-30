@@ -45,6 +45,11 @@ enum StoneCeremonyScore {
         return StoneBirthFeel(taps: [press, tap(t.landing, force, 0.50)], hums: [])
     }
 
+    /// The stone is finished at once: one blow for all the tool had left to do.
+    static func skip(hapticsOn: Bool) -> StoneBirthFeel {
+        hapticsOn ? StoneBirthFeel(taps: [tap(0, 0.80, 0.45)], hums: []) : silence
+    }
+
     private static func index(of size: ValenceSizeGroup) -> Int {
         switch size {
         case .small: return 0

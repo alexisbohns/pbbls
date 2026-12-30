@@ -44,6 +44,19 @@ final class StoneCeremonyDriver {
         if ceremony.timeline.birth == nil { haptics.stop() }
     }
 
+    /// Its owner asks for the finished stone. It appears, and the words come: nothing is left to wait for.
+    func skipBirth(at now: Date) {
+        guard !closed, let since = ceremony.setDownAt, ceremony.timeline.birth != nil else { return }
+        loseBirth(at: now)
+        guard ceremony.timeline.birth == nil else { return }
+        // A stone still falling lands as any other.
+        let falls = now.timeIntervalSince(since) < ceremony.timeline.contact
+        let score = falls ? StoneCeremonyScore.act1(ceremony.timeline, hapticsOn: hapticsOn)
+            : StoneCeremonyScore.skip(hapticsOn: hapticsOn)
+        guard !score.isEmpty else { return }
+        haptics.play(score, startingAt: falls ? since : now)
+    }
+
     func tick(at now: Date) {
         guard !closed else { return }
         let before = ceremony.phase

@@ -10,7 +10,7 @@ final class StoneBirthPlayer {
     private(set) var image: CGImage?
     /// The birth stands for the stone. False before it is ready, and from its end on.
     private(set) var isShowing = false
-    /// It stopped before its end: the ceremony goes on without it.
+    /// It stopped before its end, by itself or by its owner: the ceremony goes on without it.
     private(set) var isLost = false
     /// Known once `ready` has said yes.
     @ObservationIgnored private(set) var film: StoneBirthFilm?
@@ -89,7 +89,7 @@ final class StoneBirthPlayer {
         image = nil
     }
 
-    /// The birth cannot go on: it fades to the picture.
+    /// The birth cannot go on, or is skipped: it fades to the picture.
     func lose() {
         guard session != nil else { return }
         stop()

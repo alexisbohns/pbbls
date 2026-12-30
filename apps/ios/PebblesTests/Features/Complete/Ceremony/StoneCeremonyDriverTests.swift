@@ -95,6 +95,49 @@ struct StoneCeremonyDriverTests {
         #expect(d.ceremony.phase == .toItsDay(since: t0.addingTimeInterval(2.5)))
     }
 
+    @Test("a skipped birth gives its stone at once, in one blow, and Continue follows")
+    func skipsTheBirth() {
+        let spy = SpyHaptics()
+        let d = birth(spy: spy)
+        let now = t0.addingTimeInterval(2)
+        d.start(at: t0)
+        d.skipBirth(at: now)
+        // The player then says that the birth is lost, and a third tap may come: neither changes anything.
+        d.loseBirth(at: now)
+        d.skipBirth(at: now)
+        #expect(spy.stops == 1 && spy.plays.count == 2)
+        #expect(spy.plays.last?.begin == now && spy.plays.last?.score.taps.count == 1)
+        let frame = d.ceremony.frame(at: now)
+        #expect(frame.birth == nil && frame.stoneOpacity == 1)
+        #expect((d.ceremony.endsAt() ?? .distantFuture).timeIntervalSince(now) < 0.6)
+        d.tapContinue(at: now)
+        #expect(d.ceremony.phase == .toItsDay(since: now))
+    }
+
+    @Test("a birth skipped as the stone falls still lands")
+    func skipsInTheFall() {
+        let spy = SpyHaptics()
+        let d = birth(spy: spy)
+        d.start(at: t0)
+        d.skipBirth(at: t0.addingTimeInterval(0.1))
+        #expect(d.ceremony.phase == .setDown(since: t0))
+        #expect(spy.plays.last?.begin == t0 && spy.plays.last?.score.taps.first?.at == d.ceremony.timeline.contact)
+    }
+
+    @Test("nothing is skipped where nothing is born, once it is, or after the step is left")
+    func skipsNothingElse() {
+        let spy = SpyHaptics()
+        let plain = driver(spy: spy)
+        plain.skipBirth(at: t0.addingTimeInterval(0.4))
+        let born = birth(spy: spy)
+        born.skipBirth(at: t0.addingTimeInterval(5.4))
+        let left = birth(spy: spy)
+        left.close()
+        left.skipBirth(at: t0.addingTimeInterval(1))
+        #expect(plain.ceremony.phase == .setDown(since: t0) && born.ceremony.timeline.birth != nil)
+        #expect(left.ceremony.timeline.birth != nil && spy.plays.isEmpty)
+    }
+
     @Test func closeStops() {
         let spy = SpyHaptics()
         let d = driver(spy: spy)
