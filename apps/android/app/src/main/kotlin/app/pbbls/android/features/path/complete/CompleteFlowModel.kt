@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.update
 
 /**
  * The Complete flow's state machine. Every public mutator buzzes except the
- * silent restore and [goTo]. The valence step arrives empty (D7): nothing seeds an answer. [haptic] has no default, so no caller can
+ * silent restore, [goTo] and [succeed]. The valence step arrives empty (D7): nothing seeds an answer. [haptic] has no default, so no caller can
  * forget it (M58 D4).
  */
 class CompleteFlowModel(
@@ -102,14 +102,8 @@ class CompleteFlowModel(
         _state.update { it.copy(successPhase = SuccessPhase.CARD) }
     }
 
-    /** [quiet] (a high-distress pebble) completes without the success buzz. */
-    fun succeed(
-        result: CompleteResult,
-        quiet: Boolean = false,
-    ) {
-        if (!quiet) haptic(TapHaptic.SUCCESS)
-        _state.update { it.copy(isCompleting = false, completed = result, step = CompleteStep.SUCCESS) }
-    }
+    /** Silent: the stone's ceremony has its own haptics, whatever the moment (#1692). */
+    fun succeed(result: CompleteResult) = _state.update { it.copy(isCompleting = false, completed = result, step = CompleteStep.SUCCESS) }
 
     fun fail(
         @StringRes messageRes: Int,

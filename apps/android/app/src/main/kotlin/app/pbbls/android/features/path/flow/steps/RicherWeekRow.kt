@@ -15,9 +15,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.designsystem.Spacing
 import app.pbbls.android.features.path.WeekRollBuilder
@@ -41,16 +44,19 @@ fun richerWeek(date: LocalDate): List<RicherDay> {
 }
 
 private val DotSize = 6.dp
-private val MarkedDotSize = 10.dp
 
 /**
- * The week the new pebble belongs to as seven dots, a larger `primary` one on its day (record-flow D12;
- * the mock's stones are dots on both surfaces). Narrow weekday letters in the active locale.
+ * The week the new pebble belongs to, its [stone] on its day and a dot on the six others (#1692). Every slot is [slotHeight]
+ * tall, so nothing moves when the stone lands. [dayOpacity] fades a whole day in, by its place in the week; it is read when
+ * the day is drawn. Narrow weekday letters in the active locale.
  */
 @Composable
 fun RicherWeekRow(
     date: LocalDate,
+    slotHeight: Dp,
+    dayOpacity: (Int) -> Float,
     modifier: Modifier = Modifier,
+    stone: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val locale = LocalConfiguration.current.locales[0]
@@ -62,9 +68,14 @@ fun RicherWeekRow(
         modifier = modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken },
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        richerWeek(date).forEach { day ->
+        richerWeek(date).forEachIndexed { index, day ->
             Column(
-                modifier = Modifier.weight(1f),
+                modifier =
+                    Modifier.weight(1f).graphicsLayer {
+                        alpha = dayOpacity(index)
+                        // The stone's shadow falls past its day.
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
+                    },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(Spacing.xs),
             ) {
@@ -73,12 +84,8 @@ fun RicherWeekRow(
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.onSurfaceVariant,
                 )
-                Box(Modifier.height(MarkedDotSize), contentAlignment = Alignment.Center) {
-                    Box(
-                        Modifier
-                            .size(if (day.isMarked) MarkedDotSize else DotSize)
-                            .background(if (day.isMarked) colors.primary else colors.outlineVariant, CircleShape),
-                    )
+                Box(Modifier.height(slotHeight), contentAlignment = Alignment.Center) {
+                    if (day.isMarked) stone() else Box(Modifier.size(DotSize).background(colors.outlineVariant, CircleShape))
                 }
             }
         }

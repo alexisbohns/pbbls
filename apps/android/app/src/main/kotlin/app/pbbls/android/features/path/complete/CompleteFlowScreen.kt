@@ -64,12 +64,16 @@ import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.Valence
 import app.pbbls.android.core.ui.stones.familiesOf
 import app.pbbls.android.core.ui.stones.rememberFamilies
+import app.pbbls.android.core.ui.stones.stoneInputs
 import app.pbbls.android.features.path.PAGE_WARM_WAIT_MS
+import app.pbbls.android.features.path.complete.ceremony.StoneCeremonyLayout
+import app.pbbls.android.features.path.complete.ceremony.StoneCeremonyMode
+import app.pbbls.android.features.path.complete.ceremony.SuccessStone
+import app.pbbls.android.features.path.complete.ceremony.rememberStoneCeremonyMode
 import app.pbbls.android.features.path.flow.RecordFlowChrome
 import app.pbbls.android.features.path.flow.RecordStepAction
 import app.pbbls.android.features.path.flow.RecordStepScaffold
 import app.pbbls.android.features.path.flow.steps.RecordRicherStep
-import app.pbbls.android.features.path.flow.steps.richerStoneJob
 import app.pbbls.android.features.path.objects.MomentObjectContext
 import app.pbbls.android.features.path.objects.MomentObjectForm
 import app.pbbls.android.features.path.objects.choosing.CardChoicePhase
@@ -79,6 +83,8 @@ import app.pbbls.android.features.path.sharing.SharingSheet
 import app.pbbls.android.features.path.sharing.SharingViewModel
 import app.pbbls.android.features.path.sharing.sharingSummary
 import app.pbbls.android.navigation.CompleteOrigin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import java.time.ZoneId
 
 /** As the record flow: enough for the slide to read as one motion without holding the user up. */
@@ -119,9 +125,24 @@ fun CompleteFlowScreen(
     LaunchedEffect(density, night, palettes, stones) {
         viewModel.dressStone { result, answers ->
             val families = palettes.familiesOf(answers.emotionId, second = null)
-            richerStoneJob(result.pebbleId, result.glyph, answers.shownValence, families, night, density)
-                ?.let { stones.warm(it, PAGE_WARM_WAIT_MS) }
+            val stone = SuccessStone(result.pebbleId, answers.shownValence, result.glyph, families)
+            stone.jobs(density, night)?.let {
+                coroutineScope {
+                    launch { stones.warm(it.hero, PAGE_WARM_WAIT_MS) }
+                    launch { stones.warm(it.landing, PAGE_WARM_WAIT_MS) }
+                }
+            }
         }
+    }
+    // As soon as the feeling is known, and again at the save: the studio rests, and forgets it, after a while.
+    val answers = uiState.flow.answers
+    val feelings = palettes.familiesOf(answers.emotionId, second = null)
+    val isBornHere = rememberStoneCeremonyMode() == StoneCeremonyMode.FULL && uiState.flow.completed == null
+    LaunchedEffect(stones, answers.valence, answers.emotionId, feelings, uiState.flow.isCompleting, isBornHere) {
+        val valence = answers.valence
+        if (!isBornHere || valence == null || answers.emotionId == null || feelings == null) return@LaunchedEffect
+        val hero = StoneCeremonyLayout.heroSize(valence.sizeGroup).width
+        stones.prepareBirth(stoneInputs(valence, pebbleId = "", feelings, glyph = null, width = hero))
     }
     LaunchedEffect(momentId) { viewModel.start(momentId) }
     LaunchedEffect(uiState.sharing) { sharing.nameRow(uiState.sharing) }
@@ -164,6 +185,7 @@ fun CompleteFlowScreen(
         onStepCard = viewModel::stepCard,
         onConfirmCard = viewModel::confirmCard,
         onAchievementCheck = viewModel::onAchievementCheck,
+        onCeremonySettled = viewModel::onCeremonySettled,
         hapticsOn = viewModel.hapticsOn,
         onOpenSupport = onOpenSupport,
         onFirstPebbleHelp = viewModel::showFirstPebbleHelp,
@@ -202,6 +224,7 @@ fun CompleteFlowContent(
     hapticsOn: Boolean,
     modifier: Modifier = Modifier,
     onAchievementCheck: () -> Unit = {},
+    onCeremonySettled: () -> Unit = {},
     onOpenSupport: () -> Unit = {},
     onFirstPebbleHelp: () -> Unit = {},
     onOpenValenceHelp: () -> Unit = {},
@@ -250,6 +273,10 @@ fun CompleteFlowContent(
             targetState = flow.step,
             transitionSpec = {
                 if (reduceMotion) return@AnimatedContent EnterTransition.None togetherWith ExitTransition.None
+                // The stone is set down on a page that is still.
+                if (targetState == CompleteStep.SUCCESS) {
+                    return@AnimatedContent fadeIn(tween(STEP_TRANSITION_MS)) togetherWith fadeOut(tween(STEP_TRANSITION_MS))
+                }
                 val entering = if (targetState.ordinal >= initialState.ordinal) 1 else -1
                 val spec = tween<Float>(STEP_TRANSITION_MS)
                 val slideSpec = tween<IntOffset>(STEP_TRANSITION_MS)
@@ -291,7 +318,7 @@ fun CompleteFlowContent(
                     Box(Modifier.fillMaxSize().outOfReachWhile(leaving)) {
                         if (phase == SuccessPhase.CARD && card != null) {
                             Column(Modifier.fillMaxSize().then(bottomInset)) {
-                                CardTopBar(onClose = onClose, enabled = card.phase != CardChoicePhase.SAVING)
+                                FinishedTopBar(onClose = onClose, enabled = card.phase != CardChoicePhase.SAVING)
                                 MomentCardPicker(
                                     state = card,
                                     context = cardContext,
@@ -302,7 +329,9 @@ fun CompleteFlowContent(
                                 )
                             }
                         } else {
-                            Box(Modifier.readableWidth().fillMaxSize().then(bottomInset)) {
+                            Column(Modifier.fillMaxSize().then(bottomInset)) {
+                                // A ceremony is never hurried, but it can be left.
+                                FinishedTopBar(onClose = onClose, enabled = true)
                                 RecordRicherStep(
                                     pebbleId = completed.pebbleId,
                                     name = uiState.momentName,
@@ -320,12 +349,15 @@ fun CompleteFlowContent(
                                     isEditing = uiState.isEditing,
                                     editError = editError,
                                     quiet = flow.answers.valence?.quietSuccess == true,
+                                    hapticsOn = { hapticsOn },
                                     onEditCollection = onEditCollection,
                                     onWhoCanSee = onWhoCanSee,
                                     onAddWords = onAddWords,
                                     onDone = onDone,
                                     onOpenSupport = onOpenSupport,
+                                    onSettled = onCeremonySettled,
                                     onRecordAnother = onRecordAnother,
+                                    modifier = Modifier.readableWidth().weight(1f),
                                 )
                             }
                         }
@@ -397,13 +429,14 @@ private fun Modifier.outOfReachWhile(leaving: Boolean): Modifier =
     }
 
 /**
- * "Sa carte"'s top bar: ✕ alone, no title and no progress (the flow's chrome is for the questions, and has no way
- * back). The host applies the safe-drawing insets, so the bar's own resolve to zero. ✕ is off while the card's save
- * runs: the flow ignores leaving then, so a live button would only do nothing.
+ * The finished pebble's top bar, over its ceremony and over "Sa carte": ✕ alone, no title and no progress (the
+ * flow's chrome is for the questions, and has no way back). The host applies the safe-drawing insets, so the bar's own
+ * resolve to zero. ✕ is off while the card's save runs: the flow ignores leaving then, so a live button would only do
+ * nothing.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CardTopBar(
+private fun FinishedTopBar(
     onClose: () -> Unit,
     enabled: Boolean,
 ) {

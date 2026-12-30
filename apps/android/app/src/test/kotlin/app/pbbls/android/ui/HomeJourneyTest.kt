@@ -47,6 +47,7 @@ import app.pbbls.android.testing.FakeReferenceDataService
 import app.pbbls.android.testing.FakeServicesModule
 import app.pbbls.android.testing.TestGuides
 import app.pbbls.android.testing.UiFixtures
+import app.pbbls.android.testing.passTheCeremony
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -220,6 +221,7 @@ class HomeJourneyTest : AppUiTest() {
         compose.onNodeWithText("Calmish").performClick()
         compose.onNodeWithText("Testworld").performClick()
         onText(R.string.complete_cta).performClick()
+        compose.passTheCeremony(string(R.string.record_action_continue))
         onText(R.string.record_action_continue).performClick()
         onText(R.string.path_objects_looks_good).performScrollTo().performClick()
         compose.waitForIdle()

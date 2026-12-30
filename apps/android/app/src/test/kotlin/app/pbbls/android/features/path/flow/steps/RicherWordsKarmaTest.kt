@@ -13,6 +13,7 @@ import app.pbbls.android.testing.FakeStonePictures
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import app.pbbls.android.testing.UiFixtures
+import app.pbbls.android.testing.passTheCeremony
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,6 +53,7 @@ class RicherWordsKarmaTest {
                         isEditing = false,
                         editError = null,
                         quiet = quiet,
+                        hapticsOn = { false },
                         onEditCollection = {},
                         onWhoCanSee = {},
                         onAddWords = {},
@@ -61,6 +63,8 @@ class RicherWordsKarmaTest {
                 }
             }
         }
+
+        compose.passTheCeremony("Continue")
 
         fun promises(count: Int) {
             compose.waitForIdle()

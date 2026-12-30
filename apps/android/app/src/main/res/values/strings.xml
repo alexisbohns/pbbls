@@ -953,6 +953,8 @@
     <string name="record_karma_a11y">Earned %1$d karma</string>
     <string name="record_success_quiet">Thank you for keeping this. If today is heavy, support is one tap away.</string>
     <string name="record_success_get_support">Get support</string>
+    <!-- Read by a screen reader over the stone while it is born. -->
+    <string name="ceremony_skip">Skip the ceremony</string>
     <string name="richer_section">Make it richer</string>
     <string name="richer_add_collection">Add to a collection</string>
     <string name="richer_remove_collection">Remove from collection</string>

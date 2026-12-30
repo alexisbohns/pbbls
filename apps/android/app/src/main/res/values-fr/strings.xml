@@ -949,6 +949,8 @@
     <string name="record_karma_a11y">%1$d karma gagnés</string>
     <string name="record_success_quiet">Merci d’avoir gardé ce moment. Si la journée est lourde, un soutien est à un geste.</string>
     <string name="record_success_get_support">Trouver du soutien</string>
+    <!-- Read by a screen reader over the stone while it is born. -->
+    <string name="ceremony_skip">Passer la cérémonie</string>
     <string name="richer_section">Enrichis-le</string>
     <string name="richer_add_collection">Ajouter à une collection</string>
     <string name="richer_remove_collection">Retirer de la collection</string>

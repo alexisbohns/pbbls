@@ -154,6 +154,9 @@ class CompleteFlowViewModelTest {
             assertTrue(h.snapshots.stored.isEmpty())
             assertEquals(listOf("pebble-new" to KarmaReason.PEBBLE_CREATED), h.write.karmaReads)
             assertEquals(listOf("pebble-new"), h.read.resolvedGlyphFor)
+            assertEquals("the check waits for the ceremony", 0, h.achievements.fireCheckCount)
+            h.viewModel.onCeremonySettled()
+            h.viewModel.onCeremonySettled()
             assertEquals(1, h.achievements.fireCheckCount)
             val flow = h.viewModel.uiState.value.flow
             assertEquals(CompleteStep.SUCCESS, flow.step)
@@ -173,9 +176,9 @@ class CompleteFlowViewModelTest {
             h.viewModel.complete()
             advanceUntilIdle()
 
-            // The quiet flag reached the model: no success buzz.
             assertTrue(CompleteFlowEffect.Haptic(TapHaptic.SUCCESS) !in effects.values)
             effects.stop()
+            h.viewModel.onCeremonySettled()
 
             assertEquals(0, h.achievements.fireCheckCount)
             val flow = h.viewModel.uiState.value.flow
@@ -795,6 +798,7 @@ class CompleteFlowViewModelTest {
             val h = harness()
             h.write.karma = 5
             finished(h, Valence.LOWLIGHT_LARGE)
+            h.viewModel.onCeremonySettled()
             val karmaChecks = h.achievements.fireCheckCount
             val effects = recordEffects(h.viewModel.effects)
 
@@ -1380,6 +1384,7 @@ class CompleteFlowViewModelTest {
             val h = harness()
             val effects = recordEffects(h.viewModel.effects)
             finish(h)
+            h.viewModel.onCeremonySettled()
             val checks = h.achievements.fireCheckCount
             val karmaReads = h.write.karmaReads.size
             h.viewModel.onDone()

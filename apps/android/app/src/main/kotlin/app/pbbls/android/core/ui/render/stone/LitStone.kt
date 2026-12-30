@@ -20,7 +20,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -285,11 +287,7 @@ private class RingPaths(
     val halo: Path,
 )
 
-/**
- * The glint, clipped to the body at the polarity's strength: a sheen ellipse,
- * a sweep band crossing from the light, a four-point spark. Everything rests
- * invisible, so the draw is skipped whole until a press runs.
- */
+/** The live glint of a press: see [drawStoneGlint]. */
 @Composable
 private fun StoneGlint(
     outline: StoneOutline,
@@ -298,77 +296,116 @@ private fun StoneGlint(
     press: StonePressState,
     modifier: Modifier,
 ) {
-    val glint = remember(size) { StoneRecipes.glint(size) }
-    val canvasAffine = remember(size, polarity) { StoneGeometry.canvasTransform(size, polarity) }
-    val spark =
-        remember(glint) {
-            val path =
+    val art = rememberGlintArt(size, polarity)
+    val box = StoneGeometry.outlineBox(size)
+    Canvas(modifier.alpha(StoneTones.glintStrength(polarity))) {
+        if (!press.isPressing && !press.touchedStill) return@Canvas
+        drawStoneGlint(
+            outline = outline,
+            art = art,
+            pxPerUnit = this.size.width / box.width,
+            sheenAlpha = press.sheen.value,
+            sweepAt = press.sweep.value,
+            sparkAlpha = press.sparkAlpha,
+            sparkScale = press.sparkScale,
+            sparkRotation = press.sparkRotation,
+        )
+    }
+}
+
+/** What one stone's glint is drawn with, whatever its light does. */
+internal class GlintArt(
+    val glint: GlintGeometry,
+    val canvas: Matrix,
+    val spark: Path,
+    val sheenBrush: Brush,
+    val sweepBrush: Brush,
+)
+
+@Composable
+internal fun rememberGlintArt(
+    size: ValenceSizeGroup,
+    polarity: ValencePolarity,
+): GlintArt =
+    remember(size, polarity) {
+        val glint = StoneRecipes.glint(size)
+        GlintArt(
+            glint = glint,
+            canvas = StoneGeometry.canvasTransform(size, polarity).toComposeMatrix(),
+            spark =
                 try {
                     PathParser().parsePathString(glint.spark).toPath()
                 } catch (e: IllegalArgumentException) {
                     Path()
-                }
-            path to path.getBounds().center
-        }
-    val sheenBrush =
-        remember(glint) {
-            Brush.radialGradient(
-                0f to Color.White.copy(alpha = SHEEN_PEAK),
-                1f to Color.White.copy(alpha = 0f),
-                center = Offset.Zero,
-                radius = glint.sheen.rx,
-            )
-        }
-    val sweepBrush =
-        remember(glint) {
-            Brush.horizontalGradient(
-                0f to Color.White.copy(alpha = 0f),
-                0.5f to Color.White.copy(alpha = SWEEP_PEAK),
-                1f to Color.White.copy(alpha = 0f),
-                startX = glint.sweep.x,
-                endX = glint.sweep.x + glint.sweep.width,
-            )
-        }
-    val box = StoneGeometry.outlineBox(size)
+                },
+            sheenBrush =
+                Brush.radialGradient(
+                    0f to Color.White.copy(alpha = SHEEN_PEAK),
+                    1f to Color.White.copy(alpha = 0f),
+                    center = Offset.Zero,
+                    radius = glint.sheen.rx,
+                ),
+            sweepBrush =
+                Brush.horizontalGradient(
+                    0f to Color.White.copy(alpha = 0f),
+                    0.5f to Color.White.copy(alpha = SWEEP_PEAK),
+                    1f to Color.White.copy(alpha = 0f),
+                    startX = glint.sweep.x,
+                    endX = glint.sweep.x + glint.sweep.width,
+                ),
+        )
+    }
 
-    Canvas(modifier.alpha(StoneTones.glintStrength(polarity))) {
-        if (!press.isPressing && !press.touchedStill) return@Canvas
-        val pxPerUnit = this.size.width / box.width
-        val sheenAlpha = press.sheen.value
-        val sweepAt = press.sweep.value
-        val sparkAlpha = press.sparkAlpha
-        val sparkScale = press.sparkScale
-        val sparkRotation = press.sparkRotation
-        withTransform({ scale(pxPerUnit, pxPerUnit, Offset.Zero) }) {
-            clipPath(outline.path) {
-                withTransform({ transform(canvasAffine.toComposeMatrix()) }) {
-                    if (sheenAlpha > 0f) {
-                        val sheen = glint.sheen
-                        withTransform({
-                            rotate(sheen.rotate, Offset(sheen.cx, sheen.cy))
-                            translate(sheen.cx, sheen.cy)
-                            scale(1f, sheen.ry / sheen.rx, Offset.Zero)
-                        }) {
-                            drawCircle(sheenBrush, radius = sheen.rx, center = Offset.Zero, alpha = sheenAlpha)
-                        }
+/**
+ * The glint, clipped to the body: a sheen ellipse, a sweep band crossing from the light, a four-point spark. Each rests
+ * invisible, at 0. The caller gives it the polarity's strength.
+ */
+internal fun DrawScope.drawStoneGlint(
+    outline: StoneOutline,
+    art: GlintArt,
+    pxPerUnit: Float,
+    sheenAlpha: Float,
+    sweepAt: Float,
+    sparkAlpha: Float,
+    sparkScale: Float,
+    sparkRotation: Float,
+    strength: Float = 1f,
+) {
+    val glint = art.glint
+    withTransform({ scale(pxPerUnit, pxPerUnit, Offset.Zero) }) {
+        clipPath(outline.path) {
+            withTransform({ transform(art.canvas) }) {
+                if (sheenAlpha > 0f) {
+                    val sheen = glint.sheen
+                    withTransform({
+                        rotate(sheen.rotate, Offset(sheen.cx, sheen.cy))
+                        translate(sheen.cx, sheen.cy)
+                        scale(1f, sheen.ry / sheen.rx, Offset.Zero)
+                    }) {
+                        drawCircle(art.sheenBrush, radius = sheen.rx, center = Offset.Zero, alpha = sheenAlpha * strength)
                     }
-                    if (sweepAt > 0f) {
-                        val sweep = glint.sweep
-                        withTransform({
-                            rotate(sweep.rotate, Offset(sweep.cx, sweep.cy))
-                            translate(sweepAt * glint.travel, 0f)
-                        }) {
-                            drawRect(sweepBrush, topLeft = Offset(sweep.x, sweep.y), size = Size(sweep.width, sweep.height))
-                        }
+                }
+                if (sweepAt > 0f) {
+                    val sweep = glint.sweep
+                    withTransform({
+                        rotate(sweep.rotate, Offset(sweep.cx, sweep.cy))
+                        translate(sweepAt * glint.travel, 0f)
+                    }) {
+                        drawRect(
+                            art.sweepBrush,
+                            topLeft = Offset(sweep.x, sweep.y),
+                            size = Size(sweep.width, sweep.height),
+                            alpha = strength,
+                        )
                     }
-                    if (sparkAlpha > 0f && sparkScale > 0f) {
-                        val (path, centre) = spark
-                        withTransform({
-                            rotate(sparkRotation, centre)
-                            scale(sparkScale, sparkScale, centre)
-                        }) {
-                            drawPath(path, Color.White, alpha = sparkAlpha)
-                        }
+                }
+                if (sparkAlpha > 0f && sparkScale > 0f) {
+                    val centre = art.spark.getBounds().center
+                    withTransform({
+                        rotate(sparkRotation, centre)
+                        scale(sparkScale, sparkScale, centre)
+                    }) {
+                        drawPath(art.spark, Color.White, alpha = sparkAlpha * strength)
                     }
                 }
             }

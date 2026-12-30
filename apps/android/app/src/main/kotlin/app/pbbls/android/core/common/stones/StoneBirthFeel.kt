@@ -22,6 +22,10 @@ data class StoneBirthFeel(
         val at: Double,
         val force: Double,
         val edge: Double,
+        /** The stone's grain under the running tool: it belongs to the line, and is no event of its own. */
+        val isGrain: Boolean = false,
+        /** The tool as it enters a stroke. */
+        val isEntry: Boolean = false,
     )
 
     /** Something that lasts; its forces are sampled evenly, from its first instant to its last. */
@@ -30,7 +34,13 @@ data class StoneBirthFeel(
         val lasts: Double,
         val force: List<Double>,
         val edge: Double,
-    )
+        /** The tool that runs in the stone. */
+        val isTool: Boolean = false,
+    ) {
+        /** Its force [seconds] from the birth's first image, 0 outside of it. */
+        fun forceAt(seconds: Double): Double =
+            if (seconds < at || seconds > at + lasts || force.size < 2) 0.0 else along(force, (seconds - at) / lasts)
+    }
 
     val isEmpty: Boolean get() = taps.isEmpty() && hums.isEmpty()
 }
@@ -121,12 +131,12 @@ private fun toolOf(clock: StoneBirthClock): StoneBirthFeel {
     val taps = mutableListOf<StoneBirthFeel.Tap>()
     strokes.forEachIndexed { i, (at, lasts) ->
         val dry = dryness(lasts)
-        taps += StoneBirthFeel.Tap(at, mix(0.75, 1.0, dry), mix(0.6, 1.0, dry))
+        taps += StoneBirthFeel.Tap(at, mix(0.75, 1.0, dry), mix(0.6, 1.0, dry), isEntry = true)
         // The edge of the tool skips on the grain of the stone, never quite evenly.
         var bite = 0
         var t = at + 0.075
         while (t < at + lasts - 0.04) {
-            taps += StoneBirthFeel.Tap(t, 0.35 + 0.25 * hash(i * 17.0 + bite++), 0.75)
+            taps += StoneBirthFeel.Tap(t, 0.35 + 0.25 * hash(i * 17.0 + bite++), 0.75, isGrain = true)
             t += 0.06 + 0.03 * hash(i * 31.0 + bite)
         }
     }
@@ -140,7 +150,7 @@ private fun toolOf(clock: StoneBirthClock): StoneBirthFeel {
             // Under a short mark the grain steps back, so that its blow is heard alone.
             (0.45 + 0.3 * along(clock.pressure, share)) * mix(1.0, 0.3, dryness(strokes[current].lasts)) * mix(0.85, 1.0, share)
         }
-    return StoneBirthFeel(taps, listOf(StoneBirthFeel.Hum(clock.begins, cut, grain, edge = 0.45)))
+    return StoneBirthFeel(taps, listOf(StoneBirthFeel.Hum(clock.begins, cut, grain, edge = 0.45, isTool = true)))
 }
 
 /** How much of the breath's cloud is over the stone, as the shaders draw it. */
