@@ -13,9 +13,6 @@ struct CoverRing: View {
     @State private var asks = CoverStoneAsks()
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
-    #if DEBUG
-    @Environment(\.coverNightSand) private var nightSand
-    #endif
 
     private struct Seated {
         let pebbles: [ClothSand.Pebble]
@@ -31,7 +28,7 @@ struct CoverRing: View {
         ZStack {
             if side > 0 {
                 ZStack {
-                    sand(pebbles)
+                    ClothView(piece: .sand(ClothSand(side: side, pebbles: pebbles)), awaited: .nothing)
                     ForEach(stones) { stone in
                         PebbleStoneView(inputs: stone.inputs, size: stone.size, isHiddenUntilDrawn: true)
                             .position(stone.centre)
@@ -62,15 +59,6 @@ struct CoverRing: View {
     private func jobs(_ stones: [CoverStone]) -> [StoneJob] {
         stones.sorted { ($0.day, $0.index) < ($1.day, $1.index) }
             .map { StoneJob(inputs: $0.inputs, displayScale: displayScale, colorScheme: colorScheme) }
-    }
-
-    private func sand(_ pebbles: [ClothSand.Pebble]) -> some View {
-        let sand = ClothView(piece: .sand(ClothSand(side: side, pebbles: pebbles)), awaited: .nothing)
-        #if DEBUG
-        return sand.opacity(colorScheme == .dark ? nightSand : 1)
-        #else
-        return sand
-        #endif
     }
 
     /// The month's place in the year, its name, the year. It shrinks with the ring and grows no further.
@@ -107,10 +95,3 @@ private final class CoverStoneAsks {
         former.forEach { $0.cancel() }
     }
 }
-
-#if DEBUG
-extension EnvironmentValues {
-    /// A trial of the bench: how strong the sand is at night.
-    @Entry var coverNightSand: Double = 1
-}
-#endif

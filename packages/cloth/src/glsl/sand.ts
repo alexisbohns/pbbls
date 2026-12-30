@@ -47,6 +47,8 @@ void main(){
  float l=dot(slope,vec2(.55,.83))*bedAt(p,d.x)*(uNight>.5?.95:1.425);if(uNight>.5&&l>0.)l*=1.25;
  vec2 border=min(p,361.-p);l*=smoothstep(0.,14.,min(border.x,border.y));
  vec3 paper=uPaper,lit=clamp(paper+l*(uNight>.5?vec3(95,90,84):vec3(105,118,135))/255.,vec3(0),vec3(1));
+ // By night the hollows go all the way to black: a little over half of it, so that the stones lead.
+ if(uNight>.5)lit=mix(paper,lit,.55);
  // \`lit\` is the colour wanted on \`paper\`; the least alpha that can give it. White has no room above it: nothing to divide by.
  vec3 up=(lit-paper)/max(1.-paper,vec3(1./255.)),down=(paper-lit)/paper;
  float a=clamp(max(max(max(up.x,up.y),up.z),max(max(down.x,down.y),down.z)),0.,1.);

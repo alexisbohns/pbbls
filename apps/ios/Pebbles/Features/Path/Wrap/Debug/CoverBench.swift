@@ -7,7 +7,7 @@ import SwiftUI
 /// `--cover` opens it at launch in place of the app, with `--cover-people 0|1|3|5|9`,
 /// `--cover-pebbles 1|24|60`, `--cover-card 351x440|369x640|416x740`, `--cover-text usual|larger|accessibility`,
 /// `--cover-unloaded` for moments not yet loaded, `--cover-bare` for the card without the controls, and
-/// `--night`, `--cover-sand 1|0.75|0.55` for the sand's strength by night.
+/// `--night`.
 struct CoverBench: View {
     static var isAsked: Bool { ProcessInfo.processInfo.arguments.contains("--cover") }
 
@@ -17,7 +17,6 @@ struct CoverBench: View {
     @State private var text: TextSize
     @State private var loaded: Bool
     @State private var night: Bool
-    @State private var nightSand: Double
     /// Raised to have everything drawn again.
     @State private var round = 0
     @State private var clock = ""
@@ -58,7 +57,6 @@ struct CoverBench: View {
         _text = State(initialValue: asked("--cover-text").flatMap(TextSize.init) ?? .usual)
         _loaded = State(initialValue: !arguments.contains("--cover-unloaded"))
         _night = State(initialValue: arguments.contains("--night"))
-        _nightSand = State(initialValue: asked("--cover-sand").flatMap(Double.init) ?? 1)
         bare = arguments.contains("--cover-bare")
     }
 
@@ -71,7 +69,6 @@ struct CoverBench: View {
                 let fit = min(1, room.size.width / (size.width + 6), room.size.height / (size.height + 12))
                 cover
                     .id(round)
-                    .environment(\.coverNightSand, nightSand)
                     .frame(width: size.width, height: size.height)
                     .dynamicTypeSize(text.size)
                     .scaleEffect(fit)
@@ -100,7 +97,6 @@ struct CoverBench: View {
                 Toggle(isOn: $night) { Text(verbatim: "Dark") }.fixedSize()
             }
             .font(.footnote)
-            picker("Night sand", $nightSand, [1, 0.75, 0.55]) { "sand \(Int($0 * 100)) %" }
             HStack {
                 Button { redraw() } label: { Text(verbatim: "Draw everything again") }
                 Spacer()

@@ -34,7 +34,7 @@ Issue: a new one, `[Feat] The month's cover in raked sand, with its band`, label
 - **D7. An empty day no longer ticks,** since nothing shows on it. The leaf goes, and its knock moves to the band's arrival. *(proposed)*
 - **D8. The ring leads, the band is low.** *(2026-12-30, the maintainer on their iPhone 15, over the first cover: "the band is too big, it swallows the ring".)* It is about 81 points high instead of 112, with drawings of 36 and names of 13, and holds up to five people. Names are not cut to fit: larger text or longer names leave fewer people. They stay on the cloth at every text size, up to one and a half times, and show large when held; nothing is written under the band.
 - **D9. Nothing stands in for what is not drawn yet.** *(Same day: "rather nothing than a horror while waiting".)* The sand and the band fade in when their pictures are ready, then each stone, drawn from the 1st of the month to the last. A stone whose moment is not loaded is not shown. The flat shape stays only for what cannot be drawn at all. This replaces the tables of Task 4 and the flat stones of Task 5; Task 7's intro has to keep it.
-- **D10. The night's sand is to be softened.** It is the chosen one, but the paper went from `19 19 21` to `27 27 30` under it, so its hollows look deeper. The bench tries 100, 75 and 55 %; the choice then goes into the engine.
+- **D10. By night the sand is at 55 %.** It was the chosen one, but the paper went from `19 19 21` to `27 27 30` under it, so its hollows looked deeper. The maintainer tried 100, 75 and 55 % on their iPhone 15 and chose 55, now in the engine. This replaces D2's "today's light by night".
 
 ## Global Constraints
 
