@@ -21,7 +21,7 @@ Source paths are relative to `apps/android/app/src/main/kotlin/app/pbbls/android
 - The id of a photo and of a voice is made once and reused by every attempt. `save_moment` accepts an `id` for an **update only**: an unknown one is refused with `moment_not_found`, so the phone cannot choose a new moment's id.
 - **Refusal or lost answer** (contract 4): an answer carrying a server code is a refusal; anything else is a lost answer.
 - An uploaded file is deleted only on Discard or replacement, and only after a read shows no row uses it. If the read fails, the file stays.
-- After a lost answer the app never says "only you can see it", and never offers to share again before it has checked.
+- After a lost answer the app never says "only you can see it", and never offers to share again until the moment has been read (contract 8).
 - No stone, glyph or result colour in the flow before "See my pebble".
 - A sentence's stem and answer are two strings, never joined in code. The list of domains uses `android.icu.text.ListFormatter`.
 - Every gesture has a tap or a button that does the same. Back is `NavigationBackHandler`. Where typed text would be lost, **every** way out asks first: back gesture, back button, ✕.
@@ -61,7 +61,7 @@ Inputs the spec implies and does not test, most likely first. Each has its test 
 | Part | Branch | PR title | Needs |
 |---|---|---|---|
 | 1 | `feat/1915-who-was-there-android` | `feat(android): ask who was there on the moment` | none |
-| 2 | `fix/1915-keep-once-android` | `fix(android): never lose or double a moment whose answer was lost` | none |
+| 2 | `fix/1915-keep-once-android` | `fix(android): never lose or double a moment whose answer was lost` | 1 |
 | 3 | `feat/1915-moment-page-android` | `feat(android): one start page, and who sees it at the button` | 2 |
 | 4 | `feat/1915-kept-page-android` | `feat(android): stay on the moment once it is kept` | 1, 2, 3 |
 | 5 | `feat/1915-sentence-android` | `feat(android): make a pebble by completing a sentence` | 1, 4 |
@@ -131,22 +131,27 @@ assertTrue("souls" in COLUMNS.split(",").map(String::trim))
 **Interfaces — Produces:**
 - `data object DataError.Duplicate`: SQL state `23505` with the constraint's own message ("duplicate key value…"). A **named** condition raised with that state, such as `connection_already_linked`, stays `Conflict(code)`. `storedNothing()` is false for it, and every exhaustive `when` gains the case.
 - `fun Throwable.isRefusal(): Boolean`: a `PostgrestRestException` with a code. A time-out, a dead connection or a bare 5xx is a lost answer
-- `MomentReadServicing.momentIdOfSnap(snapId: String): String?`, `momentIdOfVoice(voiceId: String): String?`, `bareMomentId(name: String, description: String?, happenedAt: OffsetDateTime): String?`; all throw when the read fails
+- `MomentReadServicing.momentIdOfSnap(snapId: String): String?`, `momentIdOfVoice(voiceId: String): String?`, `momentsNamed(name: String, happenedAt: OffsetDateTime): List<MomentDetail>` (the caller's own, newest first); all throw when the read fails
+- `fun lostMoment(save: UnansweredSave, among: List<MomentDetail>): String?`, pure
 - `@Serializable data class UnansweredSave(val snapId: String?, val voiceId: String?, val name: String?, val description: String?, val happenedAt: String)`
 - `class KeepOnce(writes: MomentWriteServicing, reads: MomentReadServicing, unanswered: UnansweredSave? = null, onUnanswered: (UnansweredSave?) -> Unit = {})` with `suspend fun save(payload: MomentSavePayload): String`; it throws `SaveUnchecked` when the look-up fails
 - `enum class Discarded { REMOVED, IN_USE, UNKNOWN }`; `suspend fun discardUnused(owner: suspend () -> String?, deleteFiles: suspend () -> Unit): Discarded`
 
-**The rule** (contract 3). `KeepOnce` remembers the last payload whose save got no answer. Before the next save it looks for that moment: by its photo id, else its voice id, else by name and date. Found: it saves onto that id, `name` and `description` always sent (`""` clears), `snaps` only when they differ from the remembered ones. Not found: an ordinary save. The look-up fails: nothing is saved, and the screen says it could not be checked *(pending words)*. A `Duplicate` takes the same path; with no row found, it is thrown again.
+**The rule** (contract 3). `KeepOnce` remembers the last payload whose save got no answer. Before the next save it looks for that moment: by its photo id, else its voice id, else by name. Found: it saves onto that id, `name` and `description` always sent (`""` clears), `snaps` only when they differ from the remembered ones. Not found: an ordinary save. The look-up fails: nothing is saved, and the screen says it could not be checked *(pending words)*. A `Duplicate` takes the same path; with no row found, it is thrown again.
 
-**The read exists on Android.** `v_moments_full` gives the caller `user_id`, `name`, `description` and `happened_at`, and the policy of `moments` returns only their own rows; the filter on `user_id` is sent all the same. The name is compared as the server stored it, trimmed, and the date at whole seconds in UTC. `bareMomentId` also asks for the same words, no photo, no voice and no pebble, newest first: a date set by hand has no seconds, so name and date alone could find an older moment and overwrite its words.
+**A match by name** is exactly what the lost save would have made: same trimmed name, same `happened_at` to the second, same words (none equals none), no photo, no voice, no pebble, nobody noted, still at Me. A date set by hand stops at the minute, so name and date alone could find an older moment, and new words would overwrite it, or show to whoever sees it. Everything is compared with the *remembered* payload, not with what is typed now. Several matches: the newest.
+
+**The read exists on Android.** `v_moments_full` gives every field compared, `souls` and `audience` included (`souls` joins `MomentDetail` in Part 1), and the policy of `moments` returns only the caller's rows; the filter on `user_id` is sent all the same. The date is sent at whole seconds in UTC.
 
 - [ ] **Step 1: Failing tests** (oracle `apps/web/lib/record/keep-photo.test.ts`; the names iOS uses are kept)
 
 ```kotlin
 lostAnswerThenRetryIsOneMoment(); wordsChangedAfterALostAnswer()   // the second save carries the id and the new name
 photoReplacedAfterALostAnswer()                                    // found by the FIRST photo's id, saved with the new one
-nameOnlyIsFoundByNameAndDate()                                     // a name with outer spaces included
-anOlderMomentWithOtherWordsOrAPhotoIsNotTaken()
+nameOnlyIsFoundByNameDateAndWords()                                // a name with outer spaces included
+twoCoffeesAtEightAreTwoMoments()                                   // same name and minute, other words: an ordinary save
+anOlderMomentIsNeverTaken()    // one case each: a photo, a voice, a pebble, a person noted, shared with someone
+noWordsMatchesNoWords(); theNewestOfTwoIsTaken(); typedWordsAreNotUsedToSearch()
 nothingFoundSavesNormally(); failedLookupSavesNothing(); aRefusalIsNotRemembered()
 duplicateKeyFindsBySnapThenVoice(); duplicateKeyWithNoRowRethrows()
 theUnansweredSaveSurvivesProcessDeath()                            // through SavedStateHandle
@@ -250,7 +255,7 @@ aSavedQuickMomentKeyStillOpensTheMomentPage()
 
 **Interfaces — Produces:**
 - `enum class KeptDoor { PEOPLE, PEBBLE, VOICE }`; `fun keptDoors(moment: MomentDetail, canRecord: Boolean): List<KeptDoor>`
-- `data class KeptFields(val name: String, val description: String, val happenedAt: OffsetDateTime)`; `fun keptFieldsPayload(held: MomentDetail, typed: KeptFields): MomentSavePayload?`: only what changed, no `snaps` nor `voice` key; null when nothing changed or when it would empty the moment
+- `data class KeptFields(val name: String, val description: String, val happenedAt: OffsetDateTime)`; `fun keptFieldsPayload(held: MomentDetail, typed: KeptFields): MomentSavePayload?`: only what changed, the date compared at whole seconds, no `snaps` nor `voice` key; null when nothing changed or when it would empty the moment
 - `KeptViewModel.flush(): Boolean` (suspending): waits for the last text typed; false keeps the page
 - `@Singleton class PendingShares`: in memory only; `set`, `get`, `clear` by moment id; cleared at sign-out in `RootViewModel`
 
@@ -259,8 +264,10 @@ aSavedQuickMomentKeyStillOpensTheMomentPage()
 
 ```kotlin
 aFieldSavesOnBlurOnKeyboardOkBeforeEveryDoorDoneAndShowAndWhenTheAppStops()   // Review Focus 3
+aNewDateAloneIsSavedOnceWhenThePickerCloses(); openingThePickerSavesNothing()
 aFailedFieldSaveKeepsTheTextWithRetryAndBlocksTheDoor()
 retryOfARefusedShareSendsItOnce(); checkAgainReadsTheMomentAndSendsNothing()
+checkFindsItShared(); checkFindsItAtMe(); checkFindsThePersonStillLeftOut(); checkFindsItDeleted(); checkFails()
 aProcessDeathForgetsThePendingShare()
 aDeletedMomentClosesThePage(); doneReturnsToWhereTheFlowStarted()
 showSavesTheFieldsFirst()                                       // people never see an older text
@@ -268,9 +275,9 @@ aShotOrARecordingOnAnEmptyPageIsKeptAtOnce(); onAPageWithSomethingEnteredItIsAtt
 aNoteUnderOneSecondIsThrownAway(); aFailedVoiceUploadSavesNothingAndOffersRetryAndDiscard()
 ```
 
-- [ ] **Step 3: Build.** Capture is replaced by `Kept` the way Complete replaces it today (`goBack` then `navigate`). Home's camera navigates once the moment is saved; its Retry and Discard stay on Home, from Part 2. A shot or a stopped recording is kept at once, for the person alone, only when the moment page is empty: no photo, voice, name nor words. Otherwise it is attached to the page *(pending, contract 2)*. The recorder's stop therefore ends its sheet, and the review step with its own Keep goes; an attached voice is listened to and removed from the page's chip, as today. From the kept page and the opened moment, the stop saves the voice onto that moment; in Edit moment it joins the form. Retry reuses the same voice id.
+- [ ] **Step 3: Build.** The photo and voice pages hold name, date and words (contract 14); the date uses `RecordWhenChip` and saves when its picker closes. Capture is replaced by `Kept` the way Complete replaces it today (`goBack` then `navigate`). Home's camera navigates once the moment is saved; its Retry and Discard stay on Home, from Part 2. A shot or a stopped recording is kept at once, for the person alone, only when the moment page is empty: no photo, voice, name nor words. Otherwise it is attached to the page *(pending, contract 2)*. Kept at once, the recorder closes on stop. Its review step (listen, redo, Keep) stays, as on iOS, wherever the recording joins something: the page, the kept page, the opened moment, Edit moment. Retry reuses the same voice id.
 - [ ] **Step 4: What goes.** "Save & make it a pebble", "Just save" and the effect of `chainsComplete` (the field stays, for saved stacks). "Make it a pebble" opens `CompletePebble(momentId, origin)`; closing it returns here, and a finished pebble ends as today. `CompleteOrigin.restart()` keeps "Record another" opening the start page.
-- [ ] **Step 5: A share that failed** (contract 7 and 8). Refused: "Kept for you. {name} can't see it yet" with Retry; people gone are left out, the level never widens, and with nobody left the moment stays with the person. Lost answer: the "couldn't check who can see it" line with "Check again" *(pending words)*, which only reads the moment. Shared as asked: the line goes. Still at Me: the line becomes the refused one, with its Retry. The read fails: it stays.
+- [ ] **Step 5: A share that failed** (contract 7 and 8). Refused: "Kept for you. {name} can't see it yet" with Retry; people gone are left out, the level never widens, and with nobody left the moment stays with the person. Lost answer: the "couldn't check who can see it" line with "Check again" *(pending words)*, which only reads the moment. Now shared: the line goes, and the page says who sees it. Still at Me, or the one person to add still left out: the refused line, with Retry. Deleted: the page closes. The read fails: the line and its button stay.
 - [ ] **Step 6: Gate, screen check, commit.**
 
 **Done when:** Keep, the camera and the voice all end on this page, and no typed word is lost by any way out.
@@ -428,15 +435,9 @@ acceptShow: Me, no photo → Share people [Tom]; Me with a photo → Sheet(Tom);
 
 ## Open points against iOS
 
-Aligned on 2026-12-31 with the contract, points 1 to 17. The sentence stays one part here where iOS cuts it in two (contract 1).
+Aligned on 2026-12-31 with the contract, points 1 to 17, as amended in `3cda35cde` (points 3, 4, 8 and 14). Nothing in it is contested. The sentence stays one part here where iOS cuts it in two (contract 1).
 
 **Waiting for the maintainer's yes, on both phones:** contract 2 (kept at once only when the moment page is empty) and the two sentences of contract 8.
-
-**What Android proposes to change in the contract**
-
-1. **Contract 3, the look-up by name and date, is too wide.** On Android a date set by hand has no seconds. Two "Coffee" at 08:00 the same day are the same moment to that look-up, and the words of the older one would be overwritten. Android also asks for the same words, no photo, no voice and no pebble. iOS should do the same.
-2. **Contract 14, the date.** F5 lists name, **date**, words and people on the photo and voice pages. The iOS plan's fields save only the name and the words. Android saves the date too.
-3. **Contract 8, "Check again" that finds the moment still at Me.** The contract does not say what follows. Android then shows the refused line, with Retry, since the moment has been read.
 
 **Different on purpose**
 
