@@ -44,6 +44,7 @@ final class ClothBench {
             let inputs = try ClothBenchInputs.load(from: Self.inputsURL)
             await measureFirsts(inputs)
             await measureWarm(inputs)
+            await measureKept(inputs)
             await keepPictures(inputs)
         } catch {
             note("inputs", error)
@@ -52,7 +53,7 @@ final class ClothBench {
         let failure = figures.errors.sorted { $0.key < $1.key }.first.map { ": \($0.key): \($0.value)" } ?? ""
         let summary = "\(figures.state.rawValue)\(failure)"
         step(summary)
-        return summary
+        return [summary, figures.keptLines].filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
     // MARK: - The first of each
@@ -135,6 +136,28 @@ final class ClothBench {
         }
         try? await Task.sleep(for: .seconds(1))
         figures.memoryMB.afterClosing = StoneBenchMemory.footprint()
+    }
+
+    // MARK: - Once kept
+
+    private func measureKept(_ inputs: ClothBenchInputs) async {
+        for timed in ClothBenchTimed.all {
+            step("kept: \(timed.name)")
+            do {
+                let job = try job(timed, inputs)
+                figures.pieces[timed.name]?.kept = try await ClothBenchKept.measure(
+                    try await drawn(job), of: job, in: ClothBenchKept.folder)
+            } catch {
+                note("\(timed.name), kept", error)
+            }
+        }
+    }
+
+    /// Its engine is closed before the store is timed.
+    private func drawn(_ job: ClothJob) async throws -> CGImage {
+        let engine = try await ClothEngine.open()
+        defer { engine.close() }
+        return try await engine.paint(job)
     }
 
     private func cost(_ engine: ClothEngine, _ job: ClothJob) async throws -> ClothBenchFigures.Cost {

@@ -39,11 +39,11 @@ struct ClothBenchView: View {
             }
             .disabled(measuring)
             .padding(.horizontal)
-            if !line.isEmpty { Text(verbatim: line).font(.footnote).padding(.horizontal) }
             if measuring {
+                Text(verbatim: line).font(.footnote).padding(.horizontal)
                 Spacer()
             } else {
-                ClothBenchGallery(package: $package)
+                ClothBenchGallery(package: $package, found: line)
             }
         }
         .padding(.top)
@@ -96,6 +96,8 @@ struct ClothBenchView: View {
 /// The approved pieces, drawn as they scroll into sight.
 private struct ClothBenchGallery: View {
     @Binding var package: ClothBenchPackage?
+    /// What the last measures found, a line for each piece. It scrolls away.
+    let found: String
 
     @State private var pictures: [ClothBenchPicture] = []
     @State private var failure: String?
@@ -103,6 +105,7 @@ private struct ClothBenchGallery: View {
     var body: some View {
         ScrollView {
             LazyVStack(spacing: 28) {
+                if !found.isEmpty { Text(verbatim: found).font(.footnote).monospacedDigit().padding(.horizontal) }
                 if let failure { Text(verbatim: failure).font(.footnote).padding() }
                 ForEach(pictures) { picture in
                     // A tongue's cloth runs up past its place, by its pad.

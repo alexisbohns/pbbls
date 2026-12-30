@@ -98,4 +98,29 @@ struct ClothBenchTests {
         #expect(warm.total?.worst == "run 20" && warm.script?.maxMs == 20 && warm.letters?.medianMs == 2)
         #expect(warm.gpu?.medianMs == 3 && warm.cpu?.medianMs == 4 && warm.aboveRestMB == 30 && warm.ownRiseMB == 5)
     }
+
+    @Test("times a kept picture, and leaves nothing of it")
+    func kept() async throws {
+        let root = ClothSamples.folder()
+        let kept = try await ClothBenchKept.measure(
+            try StoneSamples.picture(side: 200), of: ClothSamples.job(), in: root)
+
+        #expect(kept.read?.count == ClothBench.runs && kept.draw?.count == ClothBench.runs)
+        #expect(kept.drawAgain?.count == ClothBench.runs)
+        #expect(kept.writeMs > 0 && kept.readFirstMs > 0 && kept.drawFirstMs > 0)
+        // A header and very flat pixels.
+        #expect(kept.fileKB > 0.04 && kept.fileKB < 200 * 200 * 4 / 1024)
+        #expect(!FileManager.default.fileExists(atPath: root.path))
+    }
+
+    @Test("says so when a picture was not kept, and leaves nothing of it")
+    func notKept() async throws {
+        let root = ClothSamples.folder()
+        // It has no name.
+        await #expect(throws: ClothBenchError.self) {
+            _ = try await ClothBenchKept.measure(
+                try StoneSamples.picture(), of: ClothSamples.job(density: .nan), in: root)
+        }
+        #expect(!FileManager.default.fileExists(atPath: root.path))
+    }
 }
