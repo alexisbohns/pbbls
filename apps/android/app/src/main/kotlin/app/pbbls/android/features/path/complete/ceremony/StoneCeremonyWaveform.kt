@@ -1,7 +1,9 @@
 package app.pbbls.android.features.path.complete.ceremony
 
 import app.pbbls.android.core.common.stones.StoneBirthFeel
+import app.pbbls.android.core.common.stones.hash
 import kotlin.math.floor
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
@@ -14,11 +16,12 @@ data class CeremonyWaveform(
 }
 
 /**
- * A score as the one vibration Android plays at a time (#1692): the hums and the taps together, each tap cut into the hum
+ * For the phones without the blows of [StoneCeremonyTicks]: a score as the one vibration Android plays at a time (#1692): the hums and the taps together, each tap cut into the hum
  * it falls in. A waveform has no edge to give, so a dry tap is short, with a silence after it, and a dull one longer.
  *
  * The grain under the tool is left out: iOS lays it over a hum that never stops, but here it would cut the hum ten times a
- * second, and the hand would feel dots where the eye sees a line.
+ * second, and the hand would feel dots where the eye sees a line. The tool's hum swells instead, low and never evenly: a force that does not change is
+ * a phone that rings.
  */
 object StoneCeremonyWaveform {
     /** How often a hum's force is read again. */
@@ -29,6 +32,17 @@ object StoneCeremonyWaveform {
     /** What makes a tap stand out of a hum. */
     private const val SILENCE_MS = 14L
 
+    /** The tool's share of the score's force, and what a grain of [GRAIN_MS] adds at most. */
+    private const val TOOL = 0.18
+    private const val GRAIN = 0.3
+    private const val GRAIN_MS = 20.0
+
+    /** The blow that enters a stroke belongs to the stroke. */
+    private const val ENTRY = 0.6
+
+    /** The tool lifts before it enters another stroke. */
+    private const val LIFT_MS = 30L
+
     /** Under it, taps lost by a late start are not made up for. */
     private const val LATE_MS = 250L
 
@@ -36,6 +50,7 @@ object StoneCeremonyWaveform {
         val from: Long,
         val to: Long,
         val force: Double,
+        val isEntry: Boolean,
     )
 
     /**
@@ -56,7 +71,12 @@ object StoneCeremonyWaveform {
                 .groupBy { maxOf(ms(it.at), 0L) }
                 .map { (from, together) ->
                     val tap = together.maxBy { it.force }
-                    Pulse(from, from + (DULL_MS - (DULL_MS - DRY_MS) * tap.edge).roundToLong(), tap.force)
+                    Pulse(
+                        from,
+                        from + (DULL_MS - (DULL_MS - DRY_MS) * tap.edge).roundToLong(),
+                        tap.force * if (tap.isEntry) ENTRY else 1.0,
+                        tap.isEntry,
+                    )
                 }.sortedBy { it.from }
         val ends = maxOf(taps.maxOfOrNull { it.to } ?: 0L, score.hums.maxOfOrNull { ms(it.at + it.lasts) } ?: 0L)
         val steps = Steps()
@@ -75,8 +95,17 @@ object StoneCeremonyWaveform {
                 at = quiet
                 continue
             }
-            val until = minOf(at + STEP_MS, tap?.from ?: Long.MAX_VALUE, ends)
-            val force = score.hums.maxOfOrNull { it.forceAt(elapsed + (at + until) / 2000.0) } ?: 0.0
+            val lift = tap?.takeIf { it.isEntry }?.let { it.from - LIFT_MS } ?: Long.MAX_VALUE
+            val until = minOf(at + STEP_MS, if (at < lift) lift else Long.MAX_VALUE, tap?.from ?: Long.MAX_VALUE, ends)
+            val middle = elapsed + (at + until) / 2000.0
+            val force =
+                score.hums.maxOfOrNull {
+                    when {
+                        !it.isTool -> it.forceAt(middle)
+                        at >= lift -> 0.0
+                        else -> it.forceAt(middle) * toolAt(middle)
+                    }
+                } ?: 0.0
             if (hasAmplitude) {
                 steps.add(until - at, force)
             } else {
@@ -89,13 +118,8 @@ object StoneCeremonyWaveform {
         return steps.waveform(hasAmplitude)
     }
 
-    private fun StoneBirthFeel.Hum.forceAt(seconds: Double): Double {
-        if (seconds < at || seconds > at + lasts || force.isEmpty()) return 0.0
-        val x = (seconds - at) / lasts * (force.size - 1)
-        val from = floor(x).toInt().coerceIn(0, force.size - 1)
-        val to = minOf(from + 1, force.size - 1)
-        return force[from] + (force[to] - force[from]) * (x - from)
-    }
+    /** The share of the score's force the tool has at [seconds]. Squared: most grains are small, a few catch. */
+    private fun toolAt(seconds: Double): Double = TOOL + GRAIN * hash(floor(seconds * 1000 / GRAIN_MS)).pow(2)
 
     /** Steps of one amplitude are one. */
     private class Steps {

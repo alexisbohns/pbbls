@@ -51,6 +51,17 @@ class StoneCeremonyWaveformTest {
     }
 
     @Test
+    fun `the tool runs low and unevenly, and only stops where it lifts`() {
+        val line = Hum(at = 0.0, lasts = 1.0, force = listOf(0.65, 0.65), edge = 0.45, isTool = true)
+        val wave = wave(StoneBirthFeel(listOf(Tap(at = 0.5, force = 1.0, edge = 1.0, isEntry = true)), listOf(line)))
+        val runs = (0L until 460L step 5).map { wave.at(it) }
+        assertTrue("never dots", runs.all { it >= 15 })
+        assertTrue("never a phone that rings", runs.max() < 128 && runs.max() > runs.min() * 1.8 && runs.distinct().size > 6)
+        assertEquals("the tool lifts", 0, wave.at(485))
+        assertEquals(153, wave.at(505))
+    }
+
+    @Test
     fun `a late start delays nothing that is still to come`() {
         val score = StoneBirthFeel(listOf(Tap(0.02, 1.0, 1.0), Tap(1.0, 1.0, 1.0)), listOf(hum))
         val late = wave(score, elapsed = 0.1)
