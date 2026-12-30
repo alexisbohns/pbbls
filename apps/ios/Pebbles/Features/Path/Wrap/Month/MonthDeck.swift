@@ -8,9 +8,10 @@ import SwiftUI
 /// show, snapping to the cards one per throw: `.paging` let a throw pass a
 /// card (the fifth of the Lab's October, every time). The cover is a whole
 /// card of its own (`MonthCoverCard`). Any other is ruled like a galley: a
-/// margin with the month and, at its foot, the stepper (`MonthDeckStep`); a title band with its first head, which its section then
-/// leaves out (`monthHeadOnCard`); the content under it. So a card says what
-/// and where it is even while it waits. `.scrollTransition` makes the paging
+/// margin with the month and, at its foot, the stepper (`MonthDeckStep`); a
+/// title band with its first head, which its section then leaves out
+/// (`monthHeadOnCard`); the content under it. So a card says what and where
+/// it is even while it waits. `.scrollTransition` makes the paging
 /// read as a deck: the top
 /// card leaves upward under the finger, lifted and turned a little; the next
 /// waits beneath it, held in place, a little smaller, its foot peeking below,

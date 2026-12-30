@@ -13,7 +13,7 @@ struct CoverWaitTests {
         CoverWait(cloths: [], stones: [], expected: 2, isSeen: isSeen, onReady: { told.times += 1 })
     }
 
-    @Test("a missing stone is waited for 0.6 s, and only while the page is seen")
+    @Test("a missing stone is waited for, and only while the page is seen")
     func onlySeen() async throws {
         let told = Told()
         let screen = try StoneScreen(wait(isSeen: false, told))
@@ -22,7 +22,7 @@ struct CoverWaitTests {
         let start = ContinuousClock.now
         screen.show(wait(isSeen: true, told))
         try await until { told.times == 1 }
-        #expect(ContinuousClock.now - start >= .milliseconds(580))
+        #expect(ContinuousClock.now - start >= CoverWait.longest - .milliseconds(20))
     }
 
     @Test("with nothing left to draw it is ready at once, seen or not")

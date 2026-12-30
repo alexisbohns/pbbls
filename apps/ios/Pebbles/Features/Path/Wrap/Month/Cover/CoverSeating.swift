@@ -36,7 +36,8 @@ struct CoverSeating<Content: View>: View {
 /// Says once that the cover may come in: its cloth and all its stones are drawn, or it has waited long enough.
 /// Laid out only while it waits, so that nothing is looked at afterwards.
 struct CoverWait: View {
-    static let longest = Duration.milliseconds(600)
+    /// The places take up to 50 ms before it: 0.6 s in all.
+    static let longest = Duration.milliseconds(550)
 
     let cloths: [ClothJob]
     let stones: [StoneJob]

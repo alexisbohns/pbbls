@@ -9,7 +9,7 @@ import os
 /// `--cover-pebbles 1|24|60`, `--cover-card 351x440|369x640|416x740`, `--cover-text usual|larger|accessibility`,
 /// `--cover-unloaded` for moments not yet loaded, `--cover-bare` for the card without the controls, and
 /// `--night`. `--cover-intro` plays the opening at launch, everything drawn anew.
-/// `--cover-measure` says what it costs.
+/// `--cover-measure` says what it costs, on screen, in the log and in Documents/cover-measures.txt.
 /// `--cover-deck` shows the harness's October whole in place of the card, as the Path does.
 struct CoverBench: View {
     static var isAsked: Bool { ProcessInfo.processInfo.arguments.contains("--cover") }
@@ -164,7 +164,8 @@ struct CoverBench: View {
     }
 
     /// Plays the opening with 24 and 60 stones, everything drawn anew then kept: how long it waits before its
-    /// first frame, its longest frame, its late frames, and the memory it takes above rest.
+    /// first frame, when its last stone was drawn after that, its longest frame, its late frames, and the memory
+    /// it takes above rest.
     private func measure() async {
         measured = ""
         defer { meter.stop() }
@@ -184,14 +185,25 @@ struct CoverBench: View {
                 let waited = Int((ContinuousClock.now - start) / .milliseconds(1))
                 let before = Int((meter.longest * 1000).rounded())
                 meter.restartFrames()
-                while intro?.isPlaying(.cover) == true { try? await Task.sleep(for: .milliseconds(20)) }
+                let started = ContinuousClock.now
+                var last = (drawn: StonePictures.shared.tally.drawn, at: started)
+                while intro?.isPlaying(.cover) == true {
+                    try? await Task.sleep(for: .milliseconds(20))
+                    let drawn = StonePictures.shared.tally.drawn
+                    if drawn > last.drawn { last = (drawn, .now) }
+                }
                 meter.stop()
                 measured? += "\(count) \(kept ? "kept" : "new "): wait \(waited) ms (frame \(before)), "
+                    + "stones \(Int((last.at - started) / .milliseconds(1))) ms, "
                     + "longest \(Int((meter.longest * 1000).rounded())) ms, late \(meter.late)/\(meter.frames), "
                     + "+\(Int(meter.memory - rest)) MB\n"
             }
         }
         Self.logger.notice("cover measures\n\(measured ?? "", privacy: .public)")
+        let file = URL.documentsDirectory.appending(path: "cover-measures.txt")
+        do { try measured?.write(to: file, atomically: true, encoding: .utf8) } catch {
+            Self.logger.error("cover measures not written: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     /// The month's opening, as the deck plays it.

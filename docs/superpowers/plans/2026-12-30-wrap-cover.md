@@ -30,7 +30,7 @@ Issue: a new one, `[Feat] The month's cover in raked sand, with its band`, label
 - **D3. The band is the card's width plus 6 points.** The spec gives that rule and the figure 369, which was the board's. The app's card is 369 on a 393-point phone, so its band is 375.
 - **D4. The script alone places the stones.** `ringOf` turns any rounding difference into points in a crowded month, so it is not rewritten in Swift. A small actor asks `clothRing` without opening Metal, and remembers the answers.
 - **D5. The end card shows the cover's own ring scaled down,** not a second picture 110 ms and 2 MB away.
-- **D6. The intro waits for its pictures, 0.6 s at most** after the stones' places are known: the sand, the band and every stone, so that nothing comes in half drawn (D9).
+- **D6. The intro waits for its pictures, 0.6 s at most,** the time to find the stones' places included: the sand, the band and every stone, so that nothing comes in half drawn (D9).
 - **D7. The sand comes round as a clock's hand,** from the foot and clockwise, as the days lie. *(2026-12-30, the maintainer.)* A stone lands, with its tick, when the sand at its own seat is raked, not on its day's time: a crowded month pushes stones off their day. An empty day no longer ticks, since nothing shows on it. Stones that land within 25 ms share one tick, the firmer. The leaf goes, and its knock moves to the band's arrival.
 - **D8. The ring leads, the band is low.** *(2026-12-30, the maintainer on their iPhone 15, over the first cover: "the band is too big, it swallows the ring".)* It is about 81 points high instead of 112, with drawings of 36 and names of 13, and holds up to five people. Names are not cut to fit: larger text or longer names leave fewer people. They stay on the cloth at every text size, up to one and a half times, and show large when held; nothing is written under the band.
 - **D9. Nothing stands in for what is not drawn yet.** *(Same day: "rather nothing than a horror while waiting".)* The sand and the band fade in when their pictures are ready, then each stone, drawn from the 1st of the month to the last. A stone whose moment is not loaded is not shown. The flat shape stays only for what cannot be drawn at all. This replaces the tables of Task 4 and the flat stones of Task 5; Task 7's intro has to keep it.
@@ -267,12 +267,12 @@ extension WrapCopy {
 **Interfaces:**
 - Consumes: `MonthCoverCard`, `CoverRing`, `CoverLayout.height`.
 
-- [ ] **Step 1: The deck.** `MonthDeck.card` gives `.cover` a `MonthCoverCard` with `MonthDeckMotion.inset`, in place of `MonthDeckCard`: no margin, month or stepper, and the same scroll transition, so the band lifts and turns with its card. The other cards keep their margin, and their stepper still counts the cover.
-- [ ] **Step 2: The end card.** Paper and margin as today. It shows the cover's `CoverRing` at the cover's own side, scaled to its room, settled, without a band.
-- [ ] **Step 3: The plain page.** `MonthPageSections` shows the cover as a card of `CoverLayout.height`, inset 12, with its paper and shadow.
-- [ ] **Step 4: Remove what no longer shows:** the summary, "the persons, in order of appearance", the colophon, the glyphs in the ring, `MonthCoverGarland`, their strings and tests, and `inks` and `papers` from the Swift model if nothing reads them. The payload keeps them for Android and installed builds. Garland becomes the Home card's alone: render the Home card before and after, the two pictures must be identical.
-- [ ] **Step 5: Tests.** `MonthDeck.cards` is unchanged; the cover's step is still 0 of 9. The references await `ClothPictures.picture(_:)` and `ClothRings.seats(_:)` first, since `ImageRenderer` runs no task.
-- [ ] **Step 6: Run** the iOS suite. **Commit** `feat(ios): a month's cover in sand and cotton`.
+- [x] **Step 1: The deck.** `MonthDeck.card` gives `.cover` a `MonthCoverCard` with `MonthDeckMotion.inset`, in place of `MonthDeckCard`: no margin, month or stepper, and the same scroll transition, so the band lifts and turns with its card. The other cards keep their margin, and their stepper still counts the cover.
+- [x] **Step 2: The end card.** Paper and margin as today. It shows the cover's `CoverRing` at the cover's own side, scaled to its room, settled, without a band.
+- [x] **Step 3: The plain page.** `MonthPageSections` shows the cover as a card of `CoverLayout.height`, inset 12, with its paper and shadow.
+- [x] **Step 4: Remove what no longer shows:** the summary, "the persons, in order of appearance", the colophon, the glyphs in the ring, `MonthCoverGarland`, their strings and tests, and `inks` and `papers` from the Swift model if nothing reads them. The payload keeps them for Android and installed builds. Garland becomes the Home card's alone: render the Home card before and after, the two pictures must be identical.
+- [x] **Step 5: Tests.** `MonthDeck.cards` is unchanged; the cover's step is still 0 of 9. The references await `ClothPictures.picture(_:)` and `ClothRings.seats(_:)` first, since `ImageRenderer` runs no task.
+- [x] **Step 6: Run** the iOS suite. **Commit** `feat(ios): a month's cover in sand and cotton`.
 
 ### Task 7: The intro
 
@@ -283,21 +283,21 @@ extension WrapCopy {
 **Interfaces:**
 - Produces: `IntroKey.sand` and `.band`, in place of `.course`, `.leaf`, `.numeral`, `.soul`, `.summary`, `.names`, `.colophon`, `.slot` and `.seal`; `IntroScore.cover(stones: [IntroCoverStone], band: Bool)`; `CoverSweep`; `introSequence(_:ready: Bool = true, beats:)`, which registers the sequence only once ready.
 
-- [ ] **Step 1: Write the failing score tests.**
+- [x] **Step 1: Write the failing score tests.**
   - `.sand` starts at `sandAt` and lasts `sandSpan`.
   - Each stone has its `.stone(rank)` when the hand has raked its seat (D7); an empty day has no beat and no tick.
   - `.band` comes last, at `sandAt + sandSpan + bandAfter`, whole, with the `.knot` tick. Without people there is no `.band` beat, and the score ends with the later of the sand and the last stone.
-- [ ] **Step 2: Write the failing clock tests.** On top but not ready: `.waiting`, and nothing plays. Ready: it starts. Left while waiting, then back: it plays once. Skipped by a tap while waiting: settled. Replayed: ready at once.
-- [ ] **Step 3: Implement.** The sand comes round under a mask. Stones pop at their `.stone`. The band rises. The cover is ready once its seats are known and memory has its sand and its band, or 0.6 s after the seats. A change of light while waiting asks again and does not start the count again.
-- [ ] **Step 4: Run** the iOS suite, then watch the intro in the Spine lab, with one pebble, 24 and 60; then the plain page under Reduce Motion and under VoiceOver. **Commit** `feat(ios): the sand comes with its stones, then the band`.
+- [x] **Step 2: Write the failing clock tests.** On top but not ready: `.waiting`, and nothing plays. Ready: it starts. Left while waiting, then back: it plays once. Skipped by a tap while waiting: settled. Replayed: ready at once.
+- [x] **Step 3: Implement.** The sand comes round under a mask. Stones pop at their `.stone`. The band rises. The cover is ready once its seats are known and memory has its sand and its band, or 0.55 s after the seats, 0.6 s in all. A change of light while waiting asks again and does not start the count again.
+- [x] **Step 4: Run** the iOS suite, then watch the intro in the Spine lab, with one pebble, 24 and 60; then the plain page under Reduce Motion and under VoiceOver. **Commit** `feat(ios): the sand comes with its stones, then the band`.
 
 ### Task 8: On the phone, and closing
 
 **Files:**
 - Modify: `Cloth/Pictures/ClothPictureStore.swift` (its limit); this plan; the spec's "What exists today"
 
-- [ ] **Step 1: The store.** Twelve covers take about 28 MB in one light and 55 in both. Raise the limit from 40 to 64 MB; it lies in Caches, which iOS may empty. Test: 24 covers' worth of files stay, and the 65th megabyte removes the oldest used.
-- [ ] **Step 2: Measure on the iPhone 15**, first after an install, then on a second launch:
+- [x] **Step 1: The store.** Twelve covers take about 28 MB in one light and 55 in both. Raise the limit from 40 to 64 MB; it lies in Caches, which iOS may empty. Test: 24 covers' worth of files stay, and the 65th megabyte removes the oldest used.
+- [x] **Step 2: Measure on the iPhone 15**, first after an install, then on a second launch:
 
 | Figure | Limit |
 |---|---|
@@ -309,7 +309,26 @@ extension WrapCopy {
 | Added to the app | 0.1 MB |
 
 - [ ] **Step 3: By hand, with the maintainer:** the faint ring outdoors; swiping between months, and throwing the cover away and back; dark mode while it is open; the largest text; the smallest supported phone, in the simulator; VoiceOver on the plain page; sign out, sign in, then a month: nobody else's names.
-- [ ] **Step 4: Close.** Write the figures here with the lessons learned. Update the Arkaik map's month view with `update_node`. Add one entry to `docs/decisions/log.md` for the cover's white paper, the sand made for it, and the band's rule. **Commit** `docs(ios): what the cover's build taught us`.
+- [x] **Step 4: Close.** Write the figures here with the lessons learned. Update the Arkaik map's month view with `update_node`. Add one entry to `docs/decisions/log.md` for the cover's white paper, the sand made for it, and the band's rule. **Commit** `docs(ios): what the cover's build taught us`.
+
+### What the iPhone 15 said, 2026-12-30
+
+Debug build, sand, band and stones, three runs of `--cover-measure`; the last line is with the wait counted from the start.
+
+| | Before the first frame | Longest frame | Late frames | Memory above rest |
+|---|---|---|---|---|
+| 24, never drawn | 421 to 561 ms | 17 ms | 0 | 6 MB at most |
+| 24, kept | 45 to 49 ms | 29 ms | 1 at most, of 220 | 0 |
+| 60, never drawn | 630 to 637 ms, then **583** | 30 ms | 1 at most | 5 MB |
+| 60, kept | 64 ms | 19 ms | 0 | 0 |
+
+No stone is flat when it lands: with 60 never drawn, the last is drawn 0.51 s after the first frame, and the first lands at 0.58 s. Frames are counted on the main thread, and memory is the app's own: what the screen's server does is not seen. The app gains code only, no resource; its weight was not measured apart. How long a drawing waits for a save was not measured.
+
+### Lessons learned
+
+- **Home holds no moments.** The month opened from Home would have had raked sand and no stone: the old garland drew from the cover alone, the new stones need each pebble's drawing. Fixtures knew every moment, so no test said it. `HomeWrapSheet` now reads the month's part of the Path.
+- **A wait must not count while nobody looks.** The pager lays the next month out during the swipe: a slow finger used the whole wait up.
+- **A mask must follow the seats, not the days.** A crowded month pushes stones off their day, and a hand that follows the days lands them on unraked paper.
 
 ## Not in this part
 
