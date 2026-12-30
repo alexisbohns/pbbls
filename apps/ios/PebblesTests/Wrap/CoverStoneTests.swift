@@ -27,16 +27,6 @@ struct CoverStoneTests {
         ClothSeat(x: 300, y: 180, width: 40.02)
     ]
 
-    private static func emotion(family: String) throws -> EmotionWithPalette {
-        let json = """
-        {"id":"\(ids[0])","slug":"joyful","name":"Joyful","emoji":"x","category_id":"\(ids[1])",
-        "category_slug":"\(family)","category_name":"\(family)","primary_color":"#111111",
-        "secondary_color":"#222222","light_color":"#333333","surface_color":"#444444","dark_color":"#555555",
-        "shaded_color":"#666666"}
-        """
-        return try JSONDecoder().decode(EmotionWithPalette.self, from: Data(json.utf8))
-    }
-
     /// The moment as the phone holds it once loaded. Its pebble has an id of its own.
     private static func moment(_ id: String) throws -> MomentSummary {
         let momentId = try #require(UUID(uuidString: id))
@@ -49,8 +39,11 @@ struct CoverStoneTests {
             pebble: pebble)
     }
 
+    /// Every moment loaded.
+    private static let loaded = WrapLookups(moment: { try? moment($0) }, families: { _ in ["joy"] })
+
     private static func stones(
-        _ lookups: WrapLookups = WrapLookups(), seats: [ClothSeat] = seats, side: CGFloat = 361
+        _ lookups: WrapLookups = loaded, seats: [ClothSeat] = seats, side: CGFloat = 361
     ) -> [CoverStone] {
         CoverStone.of(cover, seats: seats, lookups: lookups, side: side)
     }
@@ -110,42 +103,22 @@ struct CoverStoneTests {
         #expect(stones.map(\.inputs.displayed) == stones.map { StoneInputs.displayed(in: $0.size) })
     }
 
-    @Test("a loaded moment gives its pebble's id, sign and families, without moving the stone")
-    func loaded() throws {
-        let moment = try Self.moment(Self.ids[0])
-        let lookups = WrapLookups(
-            moment: { $0 == Self.ids[0] ? moment : nil }, families: { _ in ["peace", "joy"] })
-        let before = try #require(Self.inOrder(Self.stones()).first)
-        let after = try #require(Self.inOrder(Self.stones(lookups)).first)
-        #expect(before.picture == nil)
-        #expect(after.picture == after.inputs)
-        #expect(after.inputs.pebbleId == moment.pebble?.id)
-        #expect(after.inputs.pebbleId != moment.id)
-        #expect(after.id == before.id)
-        #expect(after.inputs.strokes == Self.drawing)
-        #expect(after.inputs.families == ["peace", "joy"])
-        #expect(after.inputs.positiveness == 1)
-        #expect(after.centre == before.centre)
-        #expect(after.size == before.size)
-    }
-
-    @Test("a moment not loaded gives the cover's valence and family, no sign, and no picture to ask for")
-    func unloaded() throws {
-        let joy = try Self.emotion(family: "joy")
-        let stones = Self.inOrder(Self.stones(WrapLookups(emotion: { _ in joy })))
-        #expect(stones.map(\.inputs.positiveness) == [-1, 0, 1])
-        #expect(stones.map(\.inputs.intensity) == [1, 2, 3])
-        #expect(stones.map(\.inputs.families) == [["joy"], ["joy"], ["joy"]])
-        #expect(stones.allSatisfy { $0.inputs.strokes == nil })
-        #expect(stones.allSatisfy { $0.picture == nil })
-        #expect(stones.map { $0.inputs.pebbleId.uuidString.lowercased() } == Self.ids)
-    }
-
-    @Test("an emotion the phone does not know yet makes a grey that is never kept")
-    func unknownEmotion() {
-        let stones = Self.stones()
-        #expect(stones.allSatisfy { $0.inputs.families == [StoneInputs.unloadedFamily] })
-        #expect(stones.allSatisfy { $0.inputs.isProvisional })
+    @Test("a stone comes with its moment, drawn from its pebble, and only then")
+    func comesWithItsMoment() throws {
+        #expect(Self.stones(WrapLookups()).isEmpty)
+        let moment = try Self.moment(Self.ids[1])
+        let stones = Self.stones(WrapLookups(
+            moment: { $0 == Self.ids[1] ? moment : nil }, families: { _ in ["peace", "joy"] }))
+        let stone = try #require(stones.first)
+        #expect(stones.count == 1)
+        // Its own place, whatever the others wait for.
+        #expect(stone.centre == CGPoint(x: 200, y: 50))
+        #expect(stone.id == "9.0")
+        #expect(stone.inputs.pebbleId == moment.pebble?.id)
+        #expect(stone.inputs.pebbleId != moment.id)
+        #expect(stone.inputs.strokes == Self.drawing)
+        #expect(stone.inputs.families == ["peace", "joy"])
+        #expect(stone.inputs.positiveness == 1)
     }
 
     @Test("the lowest stones are drawn last")

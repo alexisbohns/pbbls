@@ -17,12 +17,19 @@ extension ClothJob {
 struct ClothView: View {
     let piece: ClothPiece
     let names: [ClothName]
+    let awaited: Awaited
     private let own: ClothPictures?
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
     /// The last picture shown: memory may drop its own at any time.
     @State private var held: Held?
+
+    /// The cloth that cannot be drawn: its flat shape is then all there is to show.
+    @State private var failed: ClothJob?
+
+    /// What is seen until the picture is ready: the flat cloth, or nothing, and the picture fades in.
+    enum Awaited { case flat, nothing }
 
     private struct Held: Equatable {
         let job: ClothJob
@@ -42,9 +49,10 @@ struct ClothView: View {
         let era: Int
     }
 
-    init(piece: ClothPiece, names: [ClothName] = [], pictures: ClothPictures? = nil) {
+    init(piece: ClothPiece, names: [ClothName] = [], awaited: Awaited = .flat, pictures: ClothPictures? = nil) {
         self.piece = piece
         self.names = names
+        self.awaited = awaited
         own = pictures
     }
 
@@ -60,6 +68,7 @@ struct ClothView: View {
         let ready = ask.isOpen ? pictures.look(job) : nil
         let shown = ready ?? former(for: ask)
         let size = piece.size, pad = piece.pad
+        let isHidden = awaited == .nothing && shown == nil && failed != job
 
         return Color.clear
             .frame(width: size.width, height: size.height)
@@ -69,6 +78,8 @@ struct ClothView: View {
                     .offset(x: -pad, y: -pad)
                     // The picture takes the flat cloth's place at once, whatever moves around.
                     .transaction(value: shown.map(ObjectIdentifier.init)) { $0.animation = nil }
+                    .opacity(isHidden ? 0 : 1)
+                    .animation(isHidden ? nil : .easeOut(duration: 0.35), value: isHidden)
                     .allowsHitTesting(false)
             }
             .environment(\.layoutDirection, .leftToRight)
@@ -83,6 +94,7 @@ struct ClothView: View {
                 // Cancelled, the next ask says what to hold.
                 guard !Task.isCancelled else { return }
                 held = picture.map { Held(job: job, picture: $0, era: ask.era) }
+                failed = picture == nil && pictures.isOpen ? job : nil
             }
     }
 

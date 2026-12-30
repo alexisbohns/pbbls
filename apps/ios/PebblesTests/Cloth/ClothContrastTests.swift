@@ -48,19 +48,19 @@ struct ClothContrastTests {
         }
     }
 
-    @Test("the cover's names can be read at their largest", arguments: [false, true])
-    func largestNamesCanBeRead(night: Bool) async throws {
+    @Test("the cover's names can be read, at the usual size and the largest", arguments: [false, true], [1, 1.5])
+    func coverNamesCanBeRead(night: Bool, scale: Double) async throws {
         let names = ["Mara", "Elio", "Jules"]
         let cover = MonthCover(days: [], soulsInOrder: [], soulsByPresence: names, inks: [], papers: [])
         let band = try #require(CoverBand.of(
-            cover, lookups: WrapLookups(soulName: { $0 }), cardWidth: 369, textScale: 1.5, namesOnCloth: true))
-        #expect(band.names.map(\.size) == [24, 24, 24])
+            cover, lookups: WrapLookups(soulName: { $0 }), cardWidth: 369, textScale: scale))
+        #expect(band.names.map(\.size) == [13 * scale, 13 * scale, 13 * scale])
         let job = ClothJob(piece: band.piece, names: band.names, density: Double(Self.density), night: night)
         let engine = try await ClothEngine.open()
         defer { engine.close() }
         let pixels = try ClothPixels(try await engine.paint(job))
         for (name, around) in zip(job.names, try measure(job, pixels)) {
-            #expect(around.contrast >= 4.5, "\(name.text), night \(night): \(around.contrast)")
+            #expect(around.contrast >= 4.5, "\(name.text), night \(night), scale \(scale): \(around.contrast)")
         }
     }
 

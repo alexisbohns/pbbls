@@ -17,10 +17,12 @@ struct ClothViewTests {
     }
 
     private func cloth(
-        _ piece: ClothPiece? = nil, name: String = "Elio", night: Bool = false, density: Double = 3
+        _ piece: ClothPiece? = nil, name: String = "Elio", night: Bool = false, density: Double = 3,
+        awaited: ClothView.Awaited = .flat
     ) -> some View {
         ClothView(
-            piece: piece ?? band(), names: [ClothName(text: name, centre: 50, size: 16)], pictures: bench.pictures)
+            piece: piece ?? band(), names: [ClothName(text: name, centre: 50, size: 16)], awaited: awaited,
+            pictures: bench.pictures)
             // Always, so that a new theme or screen is the same view.
             .environment(\.colorScheme, night ? .dark : .light)
             .environment(\.displayScale, density)
@@ -75,6 +77,23 @@ struct ClothViewTests {
         let screen = try StoneScreen(cloth())
         try await until { painter.painted.count == 1 && bench.pictures.isIdle }
         #expect(showsFlat(screen))
+    }
+
+    @Test("awaited with nothing, no flat cloth is seen before the picture")
+    func nothingBeforeThePicture() async throws {
+        painter.hold()
+        let screen = try StoneScreen(cloth(awaited: .nothing))
+        try await until { painter.opens == 1 }
+        #expect(screen.pixel(middle).isNear(ground) && screen.pixel(corner).isNear(ground))
+        painter.release()
+        try await until { shows(day, screen) }
+    }
+
+    @Test("awaited with nothing, a cloth that cannot be drawn is still seen flat")
+    func flatAfterAFailure() async throws {
+        painter.failPaints([ClothError.script("cloth: no")])
+        let screen = try StoneScreen(cloth(awaited: .nothing))
+        try await until { showsFlat(screen) }
     }
 
     @Test("the picture takes its place, around the cloth", arguments: [LayoutDirection.leftToRight, .rightToLeft])

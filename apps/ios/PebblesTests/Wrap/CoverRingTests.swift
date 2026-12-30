@@ -22,15 +22,18 @@ struct CoverRingTests {
             fineEmotions: nil, domains: nil, tone: nil, hours: nil)
         let seat = try #require(await ClothRings.shared.seats(CoverStone.pebbles(cover)).first)
 
-        // Its moment is not loaded: a flat shape, drawn at once, in the grey of no family.
-        let screen = try StoneScreen(CoverRing(wrap: wrap, cover: cover, lookups: WrapLookups(), side: side))
+        let id = try #require(UUID(uuidString: "10000000-0000-4000-8000-000000000000"))
+        let moment = MomentSummary(
+            id: id, name: nil, happenedAt: .distantPast, createdAt: .distantPast, firstSnapPath: nil,
+            pebble: .init(id: id, intensity: 3, positiveness: 0, visibility: .private, emotion: nil, glyph: nil,
+                          souls: []))
+        let lookups = WrapLookups(moment: { _ in moment }, families: { _ in ["anger"] })
+        let screen = try StoneScreen(CoverRing(wrap: wrap, cover: cover, lookups: lookups, side: side))
 
         // The ring is in the middle of the screen's 200 points.
         let origin = (200 - side) / 2
         let centre = CGPoint(x: origin + seat.x * side / 361, y: origin + seat.y * side / 361)
-        let colour = try #require(StoneOutlines.shared).colour(of: [])
-        let value = try #require(Int(colour.dropFirst(), radix: 16))
-        let grey = ScreenPixel((value >> 16) & 0xff, (value >> 8) & 0xff, value & 0xff)
-        try await until { screen.pixel(centre).isNear(grey) }
+        // The stone of an anger is red; paper and sand are grey.
+        try await until { let pixel = screen.pixel(centre); return pixel.red > pixel.blue + 40 }
     }
 }

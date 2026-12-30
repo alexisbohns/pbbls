@@ -4,10 +4,10 @@ import SwiftUI
 /// The month's cover in the lab (#1934), Settings → Developer: the card at the sizes the app gives it, over
 /// months made up here. No network. Verbatim text throughout.
 ///
-/// `--cover` opens it at launch in place of the app, with `--cover-people 0|1|2|3|9`,
+/// `--cover` opens it at launch in place of the app, with `--cover-people 0|1|3|5|9`,
 /// `--cover-pebbles 1|24|60`, `--cover-card 351x440|369x640|416x740`, `--cover-text usual|larger|accessibility`,
 /// `--cover-unloaded` for moments not yet loaded, `--cover-bare` for the card without the controls, and
-/// `--night`.
+/// `--night`, `--cover-sand 1|0.75|0.55` for the sand's strength by night.
 struct CoverBench: View {
     static var isAsked: Bool { ProcessInfo.processInfo.arguments.contains("--cover") }
 
@@ -17,6 +17,10 @@ struct CoverBench: View {
     @State private var text: TextSize
     @State private var loaded: Bool
     @State private var night: Bool
+    @State private var nightSand: Double
+    /// Raised to have everything drawn again.
+    @State private var round = 0
+    @State private var clock = ""
     private let bare: Bool
 
     enum Card: String, CaseIterable {
@@ -48,12 +52,13 @@ struct CoverBench: View {
         func asked(_ name: String) -> String? {
             arguments.firstIndex(of: name).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
         }
-        _people = State(initialValue: asked("--cover-people").flatMap(Int.init) ?? 3)
+        _people = State(initialValue: asked("--cover-people").flatMap(Int.init) ?? 9)
         _pebbles = State(initialValue: asked("--cover-pebbles").flatMap(Int.init) ?? 24)
         _card = State(initialValue: asked("--cover-card").flatMap(Card.init) ?? .phone)
         _text = State(initialValue: asked("--cover-text").flatMap(TextSize.init) ?? .usual)
         _loaded = State(initialValue: !arguments.contains("--cover-unloaded"))
         _night = State(initialValue: arguments.contains("--night"))
+        _nightSand = State(initialValue: asked("--cover-sand").flatMap(Double.init) ?? 1)
         bare = arguments.contains("--cover-bare")
     }
 
@@ -65,6 +70,8 @@ struct CoverBench: View {
                 // A card too big for this phone is shown smaller, its cloth and stones laid out at its own size.
                 let fit = min(1, room.size.width / (size.width + 6), room.size.height / (size.height + 12))
                 cover
+                    .id(round)
+                    .environment(\.coverNightSand, nightSand)
                     .frame(width: size.width, height: size.height)
                     .dynamicTypeSize(text.size)
                     .scaleEffect(fit)
@@ -74,6 +81,7 @@ struct CoverBench: View {
         .padding(.top, 8)
         .background(Color.pebbles.surface.ignoresSafeArea())
         .preferredColorScheme(night ? .dark : .light)
+        .task(id: "\(round) \(pebbles) \(night) \(card)") { await time() }
     }
 
     private var cover: some View {
@@ -83,7 +91,7 @@ struct CoverBench: View {
 
     private var controls: some View {
         VStack(spacing: 6) {
-            picker("People", $people, [0, 1, 2, 3, 9]) { "\($0)" }
+            picker("People", $people, [0, 1, 3, 5, 9]) { "\($0)" }
             picker("Pebbles", $pebbles, [1, 24, 60]) { "\($0)" }
             picker("Card", $card, Card.allCases) { $0.rawValue }
             picker("Text", $text, TextSize.allCases) { $0.rawValue }
@@ -92,9 +100,39 @@ struct CoverBench: View {
                 Toggle(isOn: $night) { Text(verbatim: "Dark") }.fixedSize()
             }
             .font(.footnote)
+            picker("Night sand", $nightSand, [1, 0.75, 0.55]) { "sand \(Int($0 * 100)) %" }
+            HStack {
+                Button { redraw() } label: { Text(verbatim: "Draw everything again") }
+                Spacer()
+                Text(verbatim: clock).monospacedDigit()
+            }
+            .font(.footnote)
         }
         .dynamicTypeSize(...DynamicTypeSize.large)
         .padding(.horizontal)
+    }
+
+    /// Forgets the kept pictures, as after an install.
+    private func redraw() {
+        StonePictures.shared.forget()
+        StonePictures.shared.sessionStarted()
+        ClothPictures.shared.forget()
+        ClothPictures.shared.sessionStarted()
+        round += 1
+    }
+
+    /// How long the stones took to be drawn, until none has come for two seconds.
+    private func time() async {
+        let start = ContinuousClock.now, before = StonePictures.shared.tally.drawn
+        var last = (drawn: 0, at: start)
+        clock = ""
+        while !Task.isCancelled, ContinuousClock.now - last.at < .seconds(2) {
+            try? await Task.sleep(for: .milliseconds(20))
+            let drawn = StonePictures.shared.tally.drawn - before
+            if drawn > last.drawn { last = (drawn, .now) }
+        }
+        guard !Task.isCancelled else { return }
+        clock = last.drawn == 0 ? "kept" : "\(last.drawn) stones in \(Int((last.at - start) / .milliseconds(1))) ms"
     }
 
     private func picker<Value: Hashable>(

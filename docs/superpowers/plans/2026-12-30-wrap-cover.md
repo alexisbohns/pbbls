@@ -32,7 +32,9 @@ Issue: a new one, `[Feat] The month's cover in raked sand, with its band`, label
 - **D5. The end card shows the cover's own ring scaled down,** not a second picture 110 ms and 2 MB away.
 - **D6. The intro waits for its cloth, 0.6 s at most.** It never starts before the stones' places are known. *(proposed)*
 - **D7. An empty day no longer ticks,** since nothing shows on it. The leaf goes, and its knock moves to the band's arrival. *(proposed)*
-- **D8. Names share the band.** Three names of 120 points do not fit in 369. The gaps close first, from 38 down to 14, then the names are shortened. *(proposed)*
+- **D8. The ring leads, the band is low.** *(2026-12-30, the maintainer on their iPhone 15, over the first cover: "the band is too big, it swallows the ring".)* It is about 81 points high instead of 112, with drawings of 36 and names of 13, and holds up to five people. Names are not cut to fit: larger text or longer names leave fewer people. They stay on the cloth at every text size, up to one and a half times, and show large when held; nothing is written under the band.
+- **D9. Nothing stands in for what is not drawn yet.** *(Same day: "rather nothing than a horror while waiting".)* The sand and the band fade in when their pictures are ready, then each stone, drawn from the 1st of the month to the last. A stone whose moment is not loaded is not shown. The flat shape stays only for what cannot be drawn at all. This replaces the tables of Task 4 and the flat stones of Task 5; Task 7's intro has to keep it.
+- **D10. The night's sand is to be softened.** It is the chosen one, but the paper went from `19 19 21` to `27 27 30` under it, so its hollows look deeper. The bench tries 100, 75 and 55 %; the choice then goes into the engine.
 
 ## Global Constraints
 

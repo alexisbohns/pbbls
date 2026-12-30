@@ -9,6 +9,8 @@ import SwiftUI
 struct StonePictureView: View {
     let inputs: StoneInputs
     let size: CGSize
+    /// Nothing is seen until the picture is ready, and it fades in: no flat shape stands in.
+    let isHiddenUntilDrawn: Bool
     private let own: StonePictures?
     /// The stone under a leaning light, which takes the picture's place.
     private let lit: StoneLitImage?
@@ -21,9 +23,11 @@ struct StonePictureView: View {
     /// `ImageRenderer`.
     @State private var left = false
 
-    init(inputs: StoneInputs, size: CGSize, pictures: StonePictures? = nil, lit: StoneLitImage? = nil) {
+    init(inputs: StoneInputs, size: CGSize, isHiddenUntilDrawn: Bool = false, pictures: StonePictures? = nil,
+         lit: StoneLitImage? = nil) {
         self.inputs = inputs
         self.size = size
+        self.isHiddenUntilDrawn = isHiddenUntilDrawn
         own = pictures
         self.lit = lit
     }
@@ -65,6 +69,7 @@ struct StonePictureView: View {
         let drawn = left ? nil : shown
         let isLit = !left && lit?.job == job
         let showing: Showing = isLit ? .lit : drawn.map { .picture(ObjectIdentifier($0)) } ?? (failed ? .signed : .outline)
+        let isHidden = isHiddenUntilDrawn && showing == .outline && !left
         let rect = Self.pictureRect(in: size)
         // What the closures below take with them: SwiftUI keeps them for rows off screen.
         let ready = fresh != nil
@@ -77,6 +82,8 @@ struct StonePictureView: View {
             .overlay {
                 content(drawn, lit: isLit ? lit : nil, signed: failed, side: rect.width)
                     .transaction(value: showing) { $0.animation = nil }
+                    .opacity(isHidden ? 0 : 1)
+                    .animation(isHidden ? nil : .easeOut(duration: 0.35), value: isHidden)
                     .allowsHitTesting(false)
             }
             .background {

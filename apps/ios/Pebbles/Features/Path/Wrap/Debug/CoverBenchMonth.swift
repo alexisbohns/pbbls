@@ -15,7 +15,7 @@ struct CoverBenchMonth {
     ]
 
     private static let names = [
-        1: ["Mara"], 2: ["Mara", "Elio"], 3: ["Mara", "Elio", "Jules"],
+        1: ["Mara"], 3: ["Mara", "Elio", "Jules"], 5: ["Mara", "Elio", "Jules", "Inès", "Zoé"],
         9: ["Maximilienne", "Grand-Maman", "Jean-Baptiste", "Elio", "Jules", "Inès", "Béa", "Bruno", "Zoé"]
     ]
 

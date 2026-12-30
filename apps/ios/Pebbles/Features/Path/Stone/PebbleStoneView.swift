@@ -8,7 +8,7 @@ import SwiftUI
 /// Nothing redraws by itself, but for the opened pebble's stone (`opened`): a still stone is a still image.
 struct PebbleStoneView: View {
     private enum Stone {
-        case pebble(StoneInputs, CGSize)
+        case pebble(StoneInputs, CGSize, isHiddenUntilDrawn: Bool)
         case opened(StoneInputs, CGSize)
         /// `StableHash.seed(moment.id)`.
         case blank(UInt32)
@@ -17,8 +17,9 @@ struct PebbleStoneView: View {
     private let stone: Stone
 
     /// A completed pebble, laid out at `size`; its shadow overflows it.
-    init(inputs: StoneInputs, size: CGSize) {
-        stone = .pebble(inputs, size)
+    /// `isHiddenUntilDrawn`: nothing is seen before its picture, not even its flat shape.
+    init(inputs: StoneInputs, size: CGSize, isHiddenUntilDrawn: Bool = false) {
+        stone = .pebble(inputs, size, isHiddenUntilDrawn: isHiddenUntilDrawn)
     }
 
     /// The stone of the opened pebble, whose light follows the phone where the page allows it.
@@ -38,8 +39,8 @@ struct PebbleStoneView: View {
 
     var body: some View {
         switch stone {
-        case let .pebble(inputs, size):
-            StonePictureView(inputs: inputs, size: size)
+        case let .pebble(inputs, size, isHiddenUntilDrawn):
+            StonePictureView(inputs: inputs, size: size, isHiddenUntilDrawn: isHiddenUntilDrawn)
         case let .opened(inputs, size):
             StoneLightView(inputs: inputs, size: size)
         case let .blank(seed):

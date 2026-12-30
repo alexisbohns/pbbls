@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The cover's ring: the raked sand, the month's stones in it, and the month in its middle. The stones
-/// come once the cloth has said where they sit; until then there is the sand alone.
+/// The cover's ring: the raked sand, the month's stones in it, and the month in its middle. Nothing stands
+/// in for what is not drawn yet: the sand fades in, then the stones, from the 1st of the month to the last.
 struct CoverRing: View {
     let wrap: MonthWrap
     let cover: MonthCover
@@ -10,6 +10,12 @@ struct CoverRing: View {
 
     /// The last answer, with what it answers: another month's places nothing.
     @State private var seated: Seated?
+    @State private var asks = CoverStoneAsks()
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.displayScale) private var displayScale
+    #if DEBUG
+    @Environment(\.coverNightSand) private var nightSand
+    #endif
 
     private struct Seated {
         let pebbles: [ClothSand.Pebble]
@@ -21,12 +27,13 @@ struct CoverRing: View {
     var body: some View {
         let pebbles = CoverStone.pebbles(cover)
         let seats = seated?.pebbles == pebbles ? seated?.seats ?? [] : []
+        let stones = CoverStone.of(cover, seats: seats, lookups: lookups, side: side)
         ZStack {
             if side > 0 {
                 ZStack {
-                    ClothView(piece: .sand(ClothSand(side: side, pebbles: pebbles)))
-                    ForEach(CoverStone.of(cover, seats: seats, lookups: lookups, side: side)) { stone in
-                        view(of: stone)
+                    sand(pebbles)
+                    ForEach(stones) { stone in
+                        PebbleStoneView(inputs: stone.inputs, size: stone.size, isHiddenUntilDrawn: true)
                             .position(stone.centre)
                     }
                 }
@@ -47,21 +54,23 @@ struct CoverRing: View {
             guard !Task.isCancelled else { return }
             seated = Seated(pebbles: pebbles, seats: seats)
         }
+        .onChange(of: jobs(stones), initial: true) { _, jobs in asks.ask(jobs) }
+        .onDisappear { asks.ask([]) }
     }
 
-    /// Its kept picture once its moment is here; until then the flat shape that stands in for one.
-    @ViewBuilder
-    private func view(of stone: CoverStone) -> some View {
-        if let picture = stone.picture {
-            PebbleStoneView(inputs: picture, size: stone.size)
-                .transition(.identity)
-        } else {
-            // Over the square of its longest side, as under a picture that is awaited.
-            let longest = max(stone.size.width, stone.size.height)
-            StoneSilhouette(inputs: stone.inputs, signed: false)
-                .frame(width: longest, height: longest)
-                .transition(.identity)
-        }
+    /// By day, then by place in the day.
+    private func jobs(_ stones: [CoverStone]) -> [StoneJob] {
+        stones.sorted { ($0.day, $0.index) < ($1.day, $1.index) }
+            .map { StoneJob(inputs: $0.inputs, displayScale: displayScale, colorScheme: colorScheme) }
+    }
+
+    private func sand(_ pebbles: [ClothSand.Pebble]) -> some View {
+        let sand = ClothView(piece: .sand(ClothSand(side: side, pebbles: pebbles)), awaited: .nothing)
+        #if DEBUG
+        return sand.opacity(colorScheme == .dark ? nightSand : 1)
+        #else
+        return sand
+        #endif
     }
 
     /// The month's place in the year, its name, the year. It shrinks with the ring and grows no further.
@@ -84,3 +93,24 @@ struct CoverRing: View {
         .scaleEffect(side / ClothSand.monthSide)
     }
 }
+
+/// Has the month's stones drawn in the order of its days. Each view asks for its own by its distance from
+/// the middle of the screen, much the same all around a ring: these asks are nearer than any of them.
+@MainActor
+private final class CoverStoneAsks {
+    private var asks: [StoneAsk] = []
+
+    func ask(_ jobs: [StoneJob]) {
+        // The new are asked for before the former are let go, so that a stone of both stays held.
+        let former = asks
+        asks = jobs.enumerated().map { StonePictures.shared.ask($0.element, away: CGFloat($0.offset) - 1000) }
+        former.forEach { $0.cancel() }
+    }
+}
+
+#if DEBUG
+extension EnvironmentValues {
+    /// A trial of the bench: how strong the sand is at night.
+    @Entry var coverNightSand: Double = 1
+}
+#endif

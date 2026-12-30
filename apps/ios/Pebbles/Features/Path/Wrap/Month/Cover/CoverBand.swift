@@ -1,53 +1,59 @@
 import Foundation
 
-/// The cover's band of cotton: the month's three most present people, embroidered.
+/// The cover's band of cotton: the month's most present people, embroidered.
 struct CoverBand: Equatable {
     /// Soul ids, in the order they are sewn.
     let people: [String]
     let piece: ClothPiece
-    /// None off the cloth, and none for a name with nothing that can be sewn.
+    /// None for a name with nothing that can be sewn.
     let names: [ClothName]
     let height: Double
 
-    private static let most = 3
+    private static let most = 5
     /// The band runs this far past each side of the card.
     private static let overhang = 3.0
     /// What people keep clear of the card's edges.
     private static let inset = 16.0
-    private static let gaps = (least: 14.0, most: 38.0)
+    private static let gaps = (least: 10.0, most: 38.0)
     /// The room of a person, however short their name.
-    private static let room = 66.0
-    private static let glyph = (side: 52.0, centre: 43.0)
-    private static let stripTop = 73.0
-    /// With a strip of the usual height; a taller one makes the band as much taller.
-    private static let usualHeight = 112.0
+    private static let room = 46.0
+    private static let glyph = (side: 36.0, centre: 31.0)
+    private static let stripTop = 51.0
+    /// Under the names, down to the band's edge.
+    private static let below = 9.0
+    /// The names' size at the usual text size: smaller than on a pebble's own band, so that the ring leads.
+    static let nameSize = 13.0
     /// How far the text size is followed.
     private static let textScales = 1.0...1.5
 
-    /// Nil when the month has nobody this phone can show, or the card has no width yet. Without
-    /// `namesOnCloth` the names are the page's to write, and the cloth holds the drawings alone.
-    static func of(_ cover: MonthCover, lookups: WrapLookups, cardWidth: Double, textScale: Double,
-                   namesOnCloth: Bool) -> CoverBand? {
-        let present = cover.soulsByPresence
-            .compactMap { id in lookups.soulName(id).map { (id: id, name: $0) } }
-            // On the cloth, a name of emoji alone and no drawing would leave an empty place.
-            .filter { person in
-                !namesOnCloth || lookups.soulGlyph(person.id) != nil
-                    || !ClothLetters.sewn(person.name, size: ClothLettering.size, widest: .infinity).isEmpty
-            }
-            .prefix(most)
-        guard cardWidth > 0, !present.isEmpty else { return nil }
-
+    /// Nil when the month has nobody this phone can show, or the card has no width yet. As many people as
+    /// have room, the most present first: larger text or longer names leave fewer, rather than cut them.
+    static func of(_ cover: MonthCover, lookups: WrapLookups, cardWidth: Double, textScale: Double) -> CoverBand? {
         let scale = min(max(textScale, textScales.lowerBound), textScales.upperBound)
-        let size = ClothLettering.size * scale
+        let size = nameSize * scale
+        let inUse = size / ClothLettering.size
+        let free = cardWidth - 2 * inset
+        guard free > 0 else { return nil }
+        let widest = min(ClothLettering.widest * inUse, free)
+        let known = cover.soulsByPresence
+            .compactMap { id in
+                lookups.soulName(id).map { (id: id, name: ClothLetters.sewn($0, size: size, widest: widest)) }
+            }
+            // A name of emoji alone and no drawing would leave an empty place.
+            .filter { !$0.name.isEmpty || lookups.soulGlyph($0.id) != nil }
+            .prefix(most)
+        var present: [(id: String, name: String)] = []
+        var slots: [Double] = []
+        for person in known {
+            let slot = max(room, ClothLetters.width(person.name, size: size))
+            guard slots.reduce(slot, +) + gaps.least * Double(slots.count) <= free + 0.001 else { break }
+            present.append(person)
+            slots.append(slot)
+        }
+        guard !present.isEmpty else { return nil }
         let count = Double(present.count)
-        // Names share the card: none so wide that the gaps would fall under their least.
-        let widest = min(ClothLettering.widest * scale,
-                         (cardWidth - 2 * inset - gaps.least * (count - 1)) / count)
-        let sewn = present.map { namesOnCloth ? ClothLetters.sewn($0.name, size: size, widest: widest) : "" }
-        let slots = sewn.map { max(room, ClothLetters.width($0, size: size)) }
         let taken = slots.reduce(0, +)
-        let gap = present.count > 1 ? min(gaps.most, (cardWidth - 2 * inset - taken) / (count - 1)) : 0
+        let gap = present.count > 1 ? min(gaps.most, (free - taken) / (count - 1)) : 0
 
         let width = cardWidth + 2 * overhang
         var left = (width - taken - gap * (count - 1)) / 2
@@ -57,17 +63,17 @@ struct CoverBand: Equatable {
             let middle = left + slots[index] / 2
             // A drawing not here yet leaves bare cloth.
             marks.append(.init(x: middle, side: glyph.side, strokes: lookups.soulGlyph(person.id)))
-            if !sewn[index].isEmpty {
-                names.append(ClothName(text: sewn[index], centre: middle, size: size))
+            if !person.name.isEmpty {
+                names.append(ClothName(text: person.name, centre: middle, size: size))
             }
             left += slots[index] + gap
         }
 
-        let strip = ClothLettering.strip * scale
-        let height = usualHeight - ClothLettering.strip + (namesOnCloth ? strip : 0)
+        let strip = ClothLettering.strip * inUse
+        let height = stripTop + strip + below
         let band = ClothBand(
             width: width, height: height, centre: glyph.centre, ends: true, marks: marks,
-            names: namesOnCloth ? .init(top: stripTop, height: strip) : nil)
+            names: .init(top: stripTop, height: strip))
         return CoverBand(people: present.map(\.id), piece: .band(band), names: names, height: height)
     }
 }
