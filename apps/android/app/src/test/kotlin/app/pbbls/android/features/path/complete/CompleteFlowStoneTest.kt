@@ -32,6 +32,7 @@ import app.pbbls.android.testing.fakeEmotionPaletteService
 import app.pbbls.android.testing.fakeSharing
 import app.pbbls.android.testing.inMemorySettings
 import app.pbbls.android.testing.testSession
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -53,6 +54,7 @@ class CompleteFlowStoneTest {
     val compose = createComposeRule()
 
     private val stones = FakeStonePictures()
+    private val writes = FakeMomentWriteService()
     private val palettes = fakeEmotionPaletteService(EmotionRows("joy", "fear").engine).also { runBlocking { it.load() } }
     private val refs = FakeReferenceDataService(hasLoaded = true)
 
@@ -68,7 +70,7 @@ class CompleteFlowStoneTest {
                     moments = mapOf("m-1" to UiFixtures.momentDetail(id = "m-1", name = "Swim", pebble = null)),
                     glyph = UiFixtures.pebbleGlyph(),
                 ),
-            writes = FakeMomentWriteService(),
+            writes = writes,
             refs = refs,
             snapshots = FakeCompleteSnapshotStore(),
             karma = KarmaNotificationService(scope),
@@ -114,15 +116,26 @@ class CompleteFlowStoneTest {
                 selectEmotion("emotion-fear")
                 toggleDomain("d-1")
             }
+        }
+        val save = CompletableDeferred<Unit>()
+        compose.runOnIdle {
+            assertEquals("the birth is readied as soon as the feeling is known", 1, stones.awaitedBirths.size)
             stones.asked.clear()
+            writes.gate = save
             vm.complete()
+        }
+        compose.runOnIdle {
+            assertEquals("and again as the pebble is saved", 2, stones.awaitedBirths.size)
+            save.complete(Unit)
         }
         compose.waitUntil(5_000) { vm.uiState.value.flow.step == CompleteStep.SUCCESS }
         compose.waitForIdle()
 
-        val made: StonePictureJob = stones.warmed.single().first
-        assertEquals("what the end screen asks for", listOf(made), stones.asked.distinct())
-        assertEquals("its patience", 300L, stones.warmed.single().second)
+        val made: StonePictureJob = stones.warmed.first().first
+        assertEquals("what the end screen asks for", stones.warmed.map { it.first }.toSet(), stones.asked.toSet())
+        assertEquals("the hero and the landing, and their patience", listOf(300L, 300L), stones.warmed.map { it.second })
+        assertEquals(setOf(made.inputs.displayed), stones.awaitedBirths.map { it.displayed }.toSet())
+        assertEquals(setOf(listOf("fear")), stones.awaitedBirths.map { it.families }.toSet())
         assertEquals(isNight, made.night)
         assertEquals(listOf("fear"), made.inputs.families)
         assertEquals("pebble-new", made.inputs.pebbleId)

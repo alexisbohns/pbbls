@@ -11,12 +11,14 @@ import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.core.data.stones.StonePicture
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.Valence
+import app.pbbls.android.features.path.complete.ceremony.SuccessStone
 import app.pbbls.android.testing.FakeStonePictures
 import app.pbbls.android.testing.GravityByHand
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import app.pbbls.android.testing.UiFixtures
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,7 +26,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The success step's stone: the pebble's own, 240 dp on its longest side whatever its size. */
+/** The success step's stone: the pebble's own, as the ceremony's hero and as it lands. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w390dp-h800dp-xhdpi", sdk = [PIXEL_TEST_SDK])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -33,7 +35,7 @@ class RicherStoneTest {
     val compose = createComposeRule()
 
     @Test
-    fun `every size is asked for at 240 dp`() {
+    fun `every size is asked for as the hero and as it lands`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val gravity = GravityByHand(app)
         val stones = FakeStonePictures().apply { picture = StonePicture.Ready(ImageBitmap(720, 720), exact = true) }
@@ -58,6 +60,7 @@ class RicherStoneTest {
                         isEditing = false,
                         editError = null,
                         quiet = false,
+                        hapticsOn = { false },
                         onEditCollection = {},
                         onWhoCanSee = {},
                         onAddWords = {},
@@ -73,12 +76,10 @@ class RicherStoneTest {
             gravity.raise(rightDegrees = 0.0)
             gravity.raise(rightDegrees = 20.0)
             compose.waitForIdle()
-            val asked = stones.asked.last().inputs
-            assertEquals(size.intensity to 240, asked.intensity to asked.displayed)
-            assertEquals("pebble-1" to listOf("joy"), asked.pebbleId to asked.families)
-            val ahead = richerStoneJob("pebble-1", UiFixtures.pebbleGlyph(), size, listOf("joy"), night = false, Density(2f))
-            assertEquals("the one made ahead", stones.asked.last(), ahead)
-            assertEquals("its light may follow the phone", listOf(stones.asked.last()), stones.lit.takeLast(1))
+            val stone = SuccessStone("pebble-1", size, UiFixtures.pebbleGlyph(), listOf("joy"))
+            val ahead = checkNotNull(stone.jobs(Density(2f), night = false))
+            assertTrue("those made ahead", stones.asked.containsAll(listOf(ahead.hero, ahead.landing)))
+            assertEquals("its light may follow the phone", ahead.hero, stones.lit.last())
         }
     }
 }

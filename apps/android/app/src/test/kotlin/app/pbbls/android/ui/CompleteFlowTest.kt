@@ -38,6 +38,7 @@ import app.pbbls.android.testing.FakeRecordFlowMemory
 import app.pbbls.android.testing.FakeReferenceDataService
 import app.pbbls.android.testing.FakeServicesModule
 import app.pbbls.android.testing.UiFixtures
+import app.pbbls.android.testing.passTheCeremony
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
@@ -206,7 +207,8 @@ class CompleteFlowTest : AppUiTest() {
         compose.onNodeWithText("Where others live").assertIsDisplayed()
         compose.onNodeWithText("Testworld").performClick()
         compose.onAllNodes(hasText("Mo") and isToggleable()).onFirst().performClick()
-        onText(R.string.complete_cta).assertIsEnabled().performClick()
+        onText(R.string.complete_cta).assertIsEnabled()
+        makeThePebble()
 
         val sent = writes.completed.single()
         assertEquals("moment-1", sent.momentId)
@@ -251,7 +253,7 @@ class CompleteFlowTest : AppUiTest() {
         onText(R.string.record_life_title).assertIsDisplayed()
         assertEquals(0, writes.completed.size)
 
-        onText(R.string.complete_cta).performClick()
+        makeThePebble()
 
         assertEquals("moment-1", writes.completed.single().momentId)
         compose.onNodeWithContentDescription(string(R.string.record_karma_a11y, 4)).assertIsDisplayed()
@@ -265,7 +267,7 @@ class CompleteFlowTest : AppUiTest() {
         walkToLife()
         onText(R.string.record_life_recent).assertDoesNotExist()
         compose.onNodeWithText("Otherland").performClick()
-        onText(R.string.complete_cta).performClick()
+        makeThePebble()
         assertEquals(listOf("domain-2"), memory.recentDomainIds("user-1"))
         finishKeepingTheCard()
 
@@ -281,8 +283,14 @@ class CompleteFlowTest : AppUiTest() {
 
     private fun completeFromLife() {
         compose.onNodeWithText("Testworld").performClick()
-        onText(R.string.complete_cta).performClick()
+        makeThePebble()
         onText(R.string.record_action_continue).assertIsDisplayed()
+    }
+
+    /** The last answer is given: the pebble is made, and its stone lands on its day. */
+    private fun makeThePebble() {
+        onText(R.string.complete_cta).performClick()
+        compose.passTheCeremony(string(R.string.record_action_continue))
     }
 
     @Test
@@ -297,8 +305,8 @@ class CompleteFlowTest : AppUiTest() {
         onText(R.string.richer_section).assertIsDisplayed()
         onText(R.string.richer_add_collection).assertIsDisplayed()
         onText(R.string.richer_add_words).assertIsDisplayed()
-        // No chrome on the end screen: nothing to close but Done.
-        compose.onNodeWithContentDescription(string(R.string.action_close)).assertDoesNotExist()
+        // The end screen can be left: ✕, and nothing else of the flow's chrome.
+        compose.onNodeWithContentDescription(string(R.string.action_close)).assertIsDisplayed()
         // A moment from the Path offers no Record another.
         onText(R.string.richer_record_another).assertDoesNotExist()
 

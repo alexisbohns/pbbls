@@ -207,6 +207,18 @@ class CompleteFlowViewModel
 
         fun onAchievementCheck() = achievements.fireCheck()
 
+        /** The new pebble's achievement check waits for its ceremony: nothing may come over a stone being born (#1692). */
+        private var isCheckOwed = false
+
+        /** The ceremony has come to rest. Every other way out of the end screen pays too. */
+        fun onCeremonySettled() {
+            if (!isCheckOwed) return
+            isCheckOwed = false
+            achievements.fireCheck()
+        }
+
+        override fun onCleared() = onCeremonySettled()
+
         /** Guarded: a rotation re-runs the screen's `LaunchedEffect` and must not restore over live answers. */
         fun start(id: String) {
             if (momentId == id) return
@@ -345,12 +357,14 @@ class CompleteFlowViewModel
         private fun leave(effect: CompleteFlowEffect) {
             if (isLeaving) return
             isLeaving = true
+            onCeremonySettled()
             effectsOut.emit(effect)
         }
 
         /** The end screen's main action: "Sa carte" when there is one to draw, else the flow lands. */
         fun onDone() {
             if (isLeaving) return
+            onCeremonySettled()
             if (choice != null) model.showCard() else leave(CompleteFlowEffect.Finished)
         }
 
@@ -612,7 +626,7 @@ class CompleteFlowViewModel
                                 val quiet = answers.valence?.quietSuccess == true
                                 if (!quiet) {
                                     karma.notifyEarned(delta ?: 0, KarmaReason.PEBBLE_CREATED, presentsCapsule = false)
-                                    achievements.fireCheck()
+                                    isCheckOwed = true
                                 }
                                 // A recents write must never stand between a made pebble and its end screen.
                                 userId?.let { owner ->
@@ -622,7 +636,7 @@ class CompleteFlowViewModel
                                 // The pebble is made: whatever becomes of its picture, its end screen shows.
                                 runCatchingCancellable { withTimeoutOrNull(PAGE_WARM_WAIT_MS) { prepareStone(result, answers) } }
                                     .onFailure { Log.w(TAG, "the stone was not made ahead", it) }
-                                model.succeed(result, quiet)
+                                model.succeed(result)
                             },
                             onFailure = {
                                 Log.e(TAG, "complete_pebble failed", it)

@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -100,27 +101,30 @@ internal fun EditLab(modifier: Modifier = Modifier) =
 internal fun SuccessLab(modifier: Modifier = Modifier) =
     Picked(modifier) { detail ->
         val pebble = requireNotNull(detail.pebble)
-        RecordRicherStep(
-            pebbleId = pebble.id,
-            name = detail.name,
-            nameLoaded = true,
-            happenedAt = detail.happenedAt.toLocalDate(),
-            glyph = pebble.glyph,
-            karmaDelta = 3,
-            valence = pebble.valence,
-            families = familiesOf(pebble.emotion.id, pebble.secondaryEmotion?.id, SpineFixtureWeek.emotionsById),
-            collections = emptyList(),
-            collectionId = null,
-            sharing = null,
-            hasWords = true,
-            hasVoice = false,
-            isEditing = false,
-            editError = null,
-            quiet = false,
-            onEditCollection = {},
-            onWhoCanSee = {},
-            onAddWords = {},
-            onDone = {},
-            onOpenSupport = {},
-        )
+        key(pebble.id) {
+            RecordRicherStep(
+                pebbleId = pebble.id,
+                name = detail.name,
+                nameLoaded = true,
+                happenedAt = detail.happenedAt.toLocalDate(),
+                glyph = pebble.glyph,
+                karmaDelta = 3,
+                valence = pebble.valence,
+                families = familiesOf(pebble.emotion.id, pebble.secondaryEmotion?.id, SpineFixtureWeek.emotionsById),
+                collections = emptyList(),
+                collectionId = null,
+                sharing = null,
+                hasWords = true,
+                hasVoice = false,
+                isEditing = false,
+                editError = null,
+                quiet = false,
+                hapticsOn = { true },
+                onEditCollection = {},
+                onWhoCanSee = {},
+                onAddWords = {},
+                onDone = {},
+                onOpenSupport = {},
+            )
+        }
     }

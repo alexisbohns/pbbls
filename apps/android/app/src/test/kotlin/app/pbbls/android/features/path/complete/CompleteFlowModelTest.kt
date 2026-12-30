@@ -145,7 +145,7 @@ class CompleteFlowModelTest {
     }
 
     @Test
-    fun `success and failure buzz and move as decided`() {
+    fun `a failure buzzes, and success is left to the stone's ceremony`() {
         model.goTo(CompleteStep.LIFE)
         model.beginComplete()
         model.fail(R.string.pebble_error_soul_gone)
@@ -154,22 +154,11 @@ class CompleteFlowModelTest {
         model.beginComplete()
         model.succeed(CompleteResult(pebbleId = "p-1", karmaDelta = 5, glyph = null))
         assertEquals(CompleteStep.SUCCESS, model.step)
-        assertEquals(listOf(TapHaptic.WARNING, TapHaptic.SUCCESS), haptics)
-    }
-
-    @Test
-    fun `a quiet success moves to success without the success buzz`() {
-        model.goTo(CompleteStep.LIFE)
-        model.beginComplete()
-        model.fail(R.string.pebble_error_soul_gone)
-        model.beginComplete()
-        model.succeed(CompleteResult(pebbleId = "p-1", karmaDelta = 5, glyph = null), quiet = true)
-        assertEquals(CompleteStep.SUCCESS, model.step)
         assertEquals(listOf(TapHaptic.WARNING), haptics)
     }
 
     private fun finished() {
-        model.succeed(CompleteResult("p-1", 3, null), quiet = true)
+        model.succeed(CompleteResult("p-1", 3, null))
         haptics.clear()
     }
 
