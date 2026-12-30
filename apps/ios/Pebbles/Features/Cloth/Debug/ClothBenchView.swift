@@ -12,6 +12,7 @@ import UIKit
 struct ClothBenchView: View {
     @State private var measuring: Bool
     @State private var night: Bool
+    @State private var settles = true
     @State private var line = ""
     @State private var package: ClothBenchPackage?
     private let token: String
@@ -39,11 +40,16 @@ struct ClothBenchView: View {
             }
             .disabled(measuring)
             .padding(.horizontal)
+            if !measuring {
+                Toggle(isOn: $settles) { Text(verbatim: "Bands settle on a person") }
+                    .font(.footnote)
+                    .padding(.horizontal)
+            }
             if measuring {
                 Text(verbatim: line).font(.footnote).padding(.horizontal)
                 Spacer()
             } else {
-                ClothBenchGallery(package: $package, found: line)
+                ClothBenchGallery(package: $package, settles: settles, found: line)
             }
         }
         .padding(.top)
@@ -96,6 +102,7 @@ struct ClothBenchView: View {
 /// The approved pieces, drawn as they scroll into sight.
 private struct ClothBenchGallery: View {
     @Binding var package: ClothBenchPackage?
+    let settles: Bool
     /// What the last measures found, a line for each piece. It scrolls away.
     let found: String
 
@@ -111,7 +118,7 @@ private struct ClothBenchGallery: View {
                     // A tongue's cloth runs up past its place, by its pad.
                     VStack(spacing: ClothFlatRules.cottonPad + 4) {
                         Text(verbatim: picture.title).font(.caption)
-                        ClothBenchPictureView(picture: picture)
+                        ClothBenchPictureView(picture: picture, settles: settles)
                     }
                 }
             }
@@ -135,6 +142,7 @@ private struct ClothBenchGallery: View {
 /// One piece at its true size, its patches laid on it. A band wider than the screen scrolls.
 private struct ClothBenchPictureView: View {
     let picture: ClothBenchPicture
+    let settles: Bool
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
@@ -145,7 +153,7 @@ private struct ClothBenchPictureView: View {
         VStack(spacing: ClothFlatRules.cottonPad + 4) {
             ViewThatFits(in: .horizontal) {
                 cloth
-                ScrollView(.horizontal, showsIndicators: false) { cloth }
+                ClothBandScroll(people: picture.people, settles: settles) { cloth }
                     .scrollClipDisabled()
             }
             .environment(\.layoutDirection, .leftToRight)

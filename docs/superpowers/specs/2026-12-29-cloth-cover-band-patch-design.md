@@ -150,7 +150,7 @@ Items marked *(proposed)* are this document's calls. The others apply the decisi
 - It sits under the object and above the note, edge to edge, 146 high. Its first 34 points pass behind the foot of the object, whatever the object.
 - Glyphs are 54 wide, centred 76 from the top, with the name's baseline at 126.
 - Each person takes the wider of their name and 68 points, with 26 between two people and 26 at each end.
-- If everyone fits, they are centred and the band does not scroll. Otherwise it starts at the first person and scrolls sideways; when the screen's edge would fall exactly between two people, the gaps widen so that someone is visibly cut. However hard it is scrolled, no end of the cloth ever comes inside the screen (maintainer, 2026-12-30).
+- If everyone fits, they are centred and the band does not scroll. Otherwise it starts at the first person and scrolls sideways; when the screen's edge would fall exactly between two people, the gaps widen so that someone is visibly cut. However hard it is scrolled, no end of the cloth ever comes inside the screen, and it comes to rest with a person whole at the start of the screen, or on one of its ends (maintainer, 2026-12-30).
 - Order: the one the object already uses.
 - It fades with the page's chrome, like the blocks below. It never flies with the object.
 - A moment without people has no band.
