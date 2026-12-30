@@ -1,6 +1,5 @@
 /** The rules of the flat cloth, `flat.ts`, as Swift constants: the first frame has neither the script nor Metal. */
 import { PATCH_EDGE } from "../../src/glsl/patch"
-import { MAX_SCALLOP, OUTLINE_STEPS } from "../../src/limits"
 import { TONGUES } from "../../src/tongue"
 import type { Patch, Shape, ThreadSet, Tongue } from "../../src/types"
 import { cottonColours, edgeOf, padOf, patchColours, patchDrop, patchRoom, pens, scallopLeft, scallopOf, sewing, type FlatColours } from "./flat"

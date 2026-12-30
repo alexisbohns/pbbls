@@ -45,7 +45,7 @@ enum ClothPictureKey {
 /// - Another version's folder is never read, and goes at the first write.
 /// - The pictures bear people's names. `SignedOutPurge` clears on sign-out: a writer takes
 ///   the `epoch` when it asks, and `clear()` moves it on. After a clear that failed, nothing
-///   is read or written until it is done.
+///   is read or written until it is done, in this launch only: the next one does not know of it.
 /// - A picture that cannot be read or written only means drawing again.
 ///
 /// `@unchecked Sendable`: files are written and removed under `files`, the epoch and
@@ -73,7 +73,7 @@ final class ClothPictureStore: @unchecked Sendable {
     fileprivate let writing = DispatchQueue(
         label: "app.pbbls.cloth.write", qos: .utility, autoreleaseFrequency: .workItem)
     private let files = NSLock()
-    /// `owed`: the last clear left files behind. Taken after `files`, never before.
+    /// `owed`: the last clear left files behind. Known to this launch only. Taken after `files`, never before.
     private let clears = OSAllocatedUnfairLock(initialState: (count: 0, owed: false))
     /// By file name. Nil until it is needed. Under `files`.
     private var index: [String: Entry]?

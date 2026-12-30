@@ -6,7 +6,8 @@ import Foundation
 struct ClothBenchKept: Codable {
     var fileKB = 0.0
     var writeMs = 0.0
-    /// Twenty reads, each by a store just opened, as after a launch. iOS may still hold the file in memory.
+    /// Twenty reads, each by a store just opened. The first follows the write in the same process, and iOS most
+    /// likely still holds the file in memory: a real first read, after a launch, takes at least that long.
     var readFirstMs = 0.0
     var read: StoneBenchFigures.Spread?
     /// The first draw of each picture read, into a bitmap as the screen has them.
@@ -15,7 +16,8 @@ struct ClothBenchKept: Codable {
     /// The same pictures drawn once more: a first draw that takes longer had something left to decode.
     var drawAgain: StoneBenchFigures.Spread?
     /// The highest memory above what was held just before, in one more write and one more read, untimed. The
-    /// write's is beside the picture, the read's counts it. Understated when memory just freed is used again.
+    /// write's is beside the picture, the read's counts it. The read's is understated: it uses again the memory
+    /// that the write has just freed, and is over in a few looks.
     var writeRiseMB = 0.0
     var readRiseMB = 0.0
 
