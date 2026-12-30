@@ -33,7 +33,7 @@ extension StonePainter {
             self.layers = layers
         }
 
-        var film: StoneBirthFilm { StoneBirthFilm(id: sheet.birth.id, clock: sheet.birth.clock) }
+        var film: StoneBirthFilm { StoneBirthFilm(id: sheet.birth.id, clock: sheet.birth.clock, feel: sheet.birth.feel) }
     }
 
     /// The stone at rest a birth dissolves into, for one that does not end on it.

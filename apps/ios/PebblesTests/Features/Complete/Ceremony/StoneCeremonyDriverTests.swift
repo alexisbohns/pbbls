@@ -4,16 +4,12 @@ import Testing
 
 @MainActor
 private final class SpyHaptics: StoneCeremonyHapticPlaying {
-    var plays: [(events: [IntroHapticEvent], begin: Date)] = []
-    var grains: [StoneCeremonyGrain?] = []
+    var plays: [(score: StoneBirthFeel, begin: Date)] = []
     var stops = 0
     var prepares = 0
 
     func prepare() { prepares += 1 }
-    func play(_ events: [IntroHapticEvent], grain: StoneCeremonyGrain?, startingAt begin: Date) {
-        plays.append((events, begin))
-        grains.append(grain)
-    }
+    func play(_ score: StoneBirthFeel, startingAt begin: Date) { plays.append((score, begin)) }
     func stop() { stops += 1 }
 }
 
@@ -36,7 +32,7 @@ struct StoneCeremonyDriverTests {
         driver(spy: spy).start(at: t0)
         #expect(spy.plays.count == 1)
         #expect(spy.plays[0].begin == t0)
-        #expect(spy.plays[0].events.first?.at == 0.32)
+        #expect(spy.plays[0].score.taps.first?.at == 0.32)
     }
 
     @Test func skipIsSilent() {
@@ -57,7 +53,7 @@ struct StoneCeremonyDriverTests {
         #expect(spy.stops == 1)
         #expect(spy.plays.count == 2)
         #expect(spy.plays[1].begin == tap)
-        #expect(spy.plays[1].events.count == 2)
+        #expect(spy.plays[1].score.taps.count == 2)
         // A second Continue only skips: it plays nothing.
         d.tapContinue(at: tap.addingTimeInterval(0.1))
         #expect(spy.plays.count == 2)
@@ -65,12 +61,13 @@ struct StoneCeremonyDriverTests {
 
     private let clock = StoneBirthClock(
         strokes: [StoneBirthStroke(at: 1, lasts: 2)], begins: 1, closes: 3, ends: 5, shocks: [], pressure: [1, 0.6, 1])
+    private let feel = StoneBirthFeel(taps: [], hums: [StoneBirthFeel.Hum(at: 1, lasts: 2, force: [1, 1], edge: 0.5)])
 
     private func birth(spy: SpyHaptics) -> StoneCeremonyDriver {
         let timeline = StoneCeremonyTimeline(valence: .neutralMedium, mode: .full, birth: clock.ends)
         return StoneCeremonyDriver(
             ceremony: StoneCeremony(timeline: timeline, markedDay: 2, heroReach: [2, 2], start: t0),
-            clock: clock, hapticsOn: true, haptics: spy)
+            feel: feel, hapticsOn: true, haptics: spy)
     }
 
     @Test("a tap during the birth stops neither it nor its haptics")
@@ -78,7 +75,7 @@ struct StoneCeremonyDriverTests {
         let spy = SpyHaptics()
         let d = birth(spy: spy)
         d.start(at: t0)
-        #expect(spy.grains.first??.lasts == 2)
+        #expect(spy.plays.first?.score.hums.last?.lasts == 2)
         d.tapOutside(at: t0.addingTimeInterval(2))
         d.tapContinue(at: t0.addingTimeInterval(2.1))
         d.tapContinue(at: t0.addingTimeInterval(2.2))
@@ -108,12 +105,20 @@ struct StoneCeremonyDriverTests {
         #expect(spy.stops == before + 1)
     }
 
-    @Test func quietPlaysNothing() {
+    @Test("the haptics count from the first frame, however late they are asked for")
+    func fromTheFirstFrame() {
+        let spy = SpyHaptics()
+        driver(spy: spy).start(at: t0.addingTimeInterval(0.1))
+        #expect(spy.plays.first?.begin == t0)
+    }
+
+    @Test("a hard moment is felt like any other")
+    func quietIsFelt() {
         let spy = SpyHaptics()
         let d = driver(.lowlightLarge, spy: spy)
         d.start(at: t0)
         d.tapContinue(at: t0.addingTimeInterval(1))
-        #expect(spy.plays.isEmpty)
+        #expect(spy.plays.count == 2 && spy.plays.allSatisfy { !$0.score.isEmpty })
     }
 
     @Test func hapticsOffPlaysNothing() {
@@ -194,12 +199,5 @@ struct StoneCeremonyDriverTests {
         d1.tick(at: t0.addingTimeInterval(10))
         #expect(d1.ceremony.phase == .paused)
         #expect(off.prepares == 0)
-
-        let quiet = SpyHaptics()
-        let d2 = driver(.lowlightLarge, spy: quiet)
-        d2.start(at: t0)
-        d2.tick(at: t0.addingTimeInterval(10))
-        #expect(d2.ceremony.phase == .paused)
-        #expect(quiet.prepares == 0)
     }
 }

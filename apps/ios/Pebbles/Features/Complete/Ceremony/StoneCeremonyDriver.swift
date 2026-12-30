@@ -3,13 +3,13 @@ import Observation
 
 /// Runs the ceremony's state machine and its haptics together (#1691): the view hands it the
 /// clock and the taps, and it plays each act's score at the instant that act's frames start.
-/// A skip is silent; a ceremony that does not run, or a quiet one, plays nothing.
+/// A skip is silent; a ceremony that does not run plays nothing. A quiet one is felt like any other.
 @Observable @MainActor
 final class StoneCeremonyDriver {
     private(set) var ceremony: StoneCeremony
 
-    /// The birth's, for the haptics to follow.
-    @ObservationIgnored private let clock: StoneBirthClock?
+    /// What is felt of the birth.
+    @ObservationIgnored private let feel: StoneBirthFeel?
     @ObservationIgnored private let hapticsOn: Bool
     @ObservationIgnored private let haptics: StoneCeremonyHapticPlaying
     /// A ceremony that starts at rest (the references' frozen frames) never plays, on any tap (D8).
@@ -17,10 +17,10 @@ final class StoneCeremonyDriver {
     /// Set by `close()`: a late tap or `.task` after ✕ plays nothing.
     @ObservationIgnored private var closed = false
 
-    init(ceremony: StoneCeremony, clock: StoneBirthClock? = nil, hapticsOn: Bool,
+    init(ceremony: StoneCeremony, feel: StoneBirthFeel? = nil, hapticsOn: Bool,
          haptics: StoneCeremonyHapticPlaying? = nil) {
         self.ceremony = ceremony
-        self.clock = clock
+        self.feel = feel
         self.hapticsOn = hapticsOn
         // Resolved here, in the main-actor init: a default argument is read from a nonisolated context.
         self.haptics = haptics ?? StoneCeremonyHaptics.shared
@@ -30,11 +30,11 @@ final class StoneCeremonyDriver {
     /// The stage's first appearance: Act 1 plays from this instant. A frozen ceremony plays nothing.
     func start(at now: Date) {
         guard !closed, !frozen, ceremony.isRunning else { return }
-        let score = StoneCeremonyScore.act1(ceremony.timeline, clock: clock, hapticsOn: hapticsOn)
+        let score = StoneCeremonyScore.act1(ceremony.timeline, feel: feel, hapticsOn: hapticsOn)
         guard !score.isEmpty else { return }
         haptics.prepare()
-        haptics.play(score, grain: StoneCeremonyScore.grain(ceremony.timeline, clock: clock, hapticsOn: hapticsOn),
-                     startingAt: now)
+        // From the instant the frames count from, which is a little before this one.
+        haptics.play(score, startingAt: ceremony.setDownAt ?? now)
     }
 
     /// The birth stopped short: its haptics with it.
@@ -74,7 +74,7 @@ final class StoneCeremonyDriver {
         haptics.stop()
         let score = StoneCeremonyScore.act2(ceremony.timeline, hapticsOn: hapticsOn)
         guard !score.isEmpty else { return }
-        haptics.play(score, grain: nil, startingAt: now)
+        haptics.play(score, startingAt: now)
     }
 
     func close() {
@@ -84,8 +84,8 @@ final class StoneCeremonyDriver {
 
     /// Warms the engine as the ceremony arrives at the pause, so a quick Continue finds it running.
     /// The engine auto-shuts down when idle, so after a long pause this does nothing: `play` restarts
-    /// the engine itself, and the Continue tick can then be a little late. Quiet and Haptics-off
-    /// ceremonies play nothing, so they need no engine.
+    /// the engine itself, and the Continue tick can then be a little late. A Haptics-off
+    /// ceremony plays nothing, so it needs no engine.
     private func warmIfPaused(since before: StoneCeremonyPhase) {
         guard !frozen, ceremony.phase == .paused, before != .paused else { return }
         guard !StoneCeremonyScore.act2(ceremony.timeline, hapticsOn: hapticsOn).isEmpty else { return }

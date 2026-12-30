@@ -5,6 +5,38 @@ struct StoneBirthFilm: Equatable, Sendable {
     /// Which birth it is, as `long-dawn` or `break`.
     let id: String
     let clock: StoneBirthClock
+    let feel: StoneBirthFeel
+}
+
+/// What the hand feels of a birth, in seconds from the first image: the package's `feelOf`.
+struct StoneBirthFeel: Equatable, Sendable, Decodable {
+    /// One blow: its force, and its edge from dull to dry, 0 to 1.
+    struct Tap: Equatable, Sendable, Decodable {
+        let at: Double
+        let force: Float
+        let edge: Float
+    }
+
+    /// Something that lasts; its forces are sampled evenly, from its first instant to its last.
+    struct Hum: Equatable, Sendable, Decodable {
+        let at: Double
+        let lasts: Double
+        let force: [Float]
+        let edge: Float
+    }
+
+    /// In order, never two so close that they blur.
+    let taps: [Tap]
+    let hums: [Hum]
+
+    var isEmpty: Bool { taps.isEmpty && hums.isEmpty }
+
+    /// The same, counted from `seconds` later. What was due by then is due at once.
+    func from(_ seconds: Double) -> StoneBirthFeel {
+        StoneBirthFeel(
+            taps: taps.map { Tap(at: max(0, $0.at - seconds), force: $0.force, edge: $0.edge) },
+            hums: hums.map { Hum(at: max(0, $0.at - seconds), lasts: $0.lasts, force: $0.force, edge: $0.edge) })
+    }
 }
 
 /// When everything happens, in seconds from the first image.

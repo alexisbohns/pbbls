@@ -129,7 +129,7 @@ final class FakeStonePainter: StonePainting, @unchecked Sendable {
     func failBirths(_ errors: [any Error]) { state.withLockUnchecked { $0.birthErrors = errors } }
 
     static let film = StoneBirthFilm(id: "dawn", clock: StoneBirthClock(
-        strokes: [], begins: 1, closes: 1, ends: 3, shocks: [], pressure: []))
+        strokes: [], begins: 1, closes: 1, ends: 3, shocks: [], pressure: []), feel: StoneBirthFeel(taps: [], hums: []))
 
     /// Held with the lights.
     func birth(_ job: StoneJob) async throws -> any StoneBirthing {

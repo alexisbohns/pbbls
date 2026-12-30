@@ -296,7 +296,7 @@ struct CompleteFlowView: View {
             let karmaAfter = await karmaTotal(service, refId: pebbleId)
             var karmaDelta: Int?
             if let karmaBefore, let karmaAfter { karmaDelta = karmaAfter - karmaBefore }
-            // High distress stays quiet: no sound, haptic or achievement. The
+            // High distress stays quiet: no achievement. Its ceremony is felt like any other. The
             // server still grants the karma.
             let quiet = model.draft.valence?.quietSuccess ?? false
             if !quiet {

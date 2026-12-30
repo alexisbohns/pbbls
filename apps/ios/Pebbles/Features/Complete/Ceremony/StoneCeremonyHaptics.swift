@@ -7,14 +7,15 @@ import os
 protocol StoneCeremonyHapticPlaying: AnyObject {
     /// Starts the engine early, so the first event is not late.
     func prepare()
-    /// Plays `events` as one pattern and `grain` under them, from `begin`, the instant the frames start.
-    func play(_ events: [IntroHapticEvent], grain: StoneCeremonyGrain?, startingAt begin: Date)
+    /// Plays `score` from `begin`, the instant the frames count from.
+    func play(_ score: StoneBirthFeel, startingAt begin: Date)
     func stop()
 }
 
-/// The stone ceremony's haptics (#1691): an act as one Core Haptics pattern of transients, so the
-/// events keep their exact times. Its own engine, like `IntroHaptics`: no hardware, or an engine
-/// that fails, plays nothing; the visuals still play. One act sounds at a time.
+/// The stone ceremony's haptics (#1691): an act's taps as one Core Haptics pattern, and each hum as
+/// its own under them, all on the engine's clock, so every one keeps its exact time. Its own engine,
+/// like `IntroHaptics`: no hardware, or an engine that fails, plays nothing; the visuals still play.
+/// One act sounds at a time.
 @MainActor
 final class StoneCeremonyHaptics: StoneCeremonyHapticPlaying {
     static let shared = StoneCeremonyHaptics()
@@ -52,22 +53,28 @@ final class StoneCeremonyHaptics: StoneCeremonyHapticPlaying {
         }
     }
 
-    func play(_ events: [IntroHapticEvent], grain: StoneCeremonyGrain?, startingAt begin: Date) {
-        guard let engine, HapticsPreference.isOn(), !events.isEmpty else { return }
+    func play(_ score: StoneBirthFeel, startingAt begin: Date) {
+        guard let engine, HapticsPreference.isOn(), !score.isEmpty else { return }
         stop()
         do {
             try engine.start()
-            // The grain on its own: its curve would weaken every event of a pattern they share.
-            let patterns = [try Self.pattern(events)] + (try grain.map { [try Self.pattern($0)] } ?? [])
+            // A cold engine takes about a tenth of a second. The score does not wait for it: what is
+            // still to come keeps its time, and what is due plays at once.
+            let zero = max(begin, .now).addingTimeInterval(Self.makingPlayers)
+            let score = score.from(zero.timeIntervalSince(begin))
+            // A hum on its own: its curve would weaken every event of a pattern they share.
+            let patterns = (score.taps.isEmpty ? [] : [try Self.pattern(score.taps)])
+                + (try score.hums.map { try Self.pattern($0) })
             players = try patterns.map { try engine.makeAdvancedPlayer(with: $0) }
-            // Timed after the engine's start and the players' making, so a cold start can't put the
-            // events behind the frames.
-            let start = engine.currentTime + max(0, begin.timeIntervalSinceNow)
+            let start = engine.currentTime + max(0, zero.timeIntervalSinceNow)
             for player in players { try player.start(atTime: start) }
         } catch {
             logger.error("ceremony haptic play failed: \(error.localizedDescription, privacy: .public)")
         }
     }
+
+    /// Longer than it takes to make an act's players once the engine runs (5 ms on an iPhone 15).
+    private static let makingPlayers = 0.010
 
     func stop() {
         let playing = players
@@ -81,34 +88,35 @@ final class StoneCeremonyHaptics: StoneCeremonyHapticPlaying {
         }
     }
 
-    nonisolated static func pattern(_ events: [IntroHapticEvent]) throws -> CHHapticPattern {
-        let hapticEvents = events.map { event in
+    nonisolated static func pattern(_ taps: [StoneBirthFeel.Tap]) throws -> CHHapticPattern {
+        let events = taps.map { tap in
             CHHapticEvent(eventType: .hapticTransient, parameters: [
-                CHHapticEventParameter(parameterID: .hapticIntensity, value: event.tick.intensity),
-                CHHapticEventParameter(parameterID: .hapticSharpness, value: event.tick.sharpness)
-            ], relativeTime: event.at)
+                CHHapticEventParameter(parameterID: .hapticIntensity, value: tap.force),
+                CHHapticEventParameter(parameterID: .hapticSharpness, value: tap.edge)
+            ], relativeTime: tap.at)
         }
-        return try CHHapticPattern(events: hapticEvents, parameters: [])
+        return try CHHapticPattern(events: events, parameters: [])
     }
 
     /// The most points Core Haptics takes in one curve.
     private nonisolated static let curvePoints = 16
 
-    nonisolated static func pattern(_ grain: StoneCeremonyGrain) throws -> CHHapticPattern {
+    nonisolated static func pattern(_ hum: StoneBirthFeel.Hum) throws -> CHHapticPattern {
+        // At full force: the curve alone says how much of it is felt.
         let event = CHHapticEvent(eventType: .hapticContinuous, parameters: [
-            CHHapticEventParameter(parameterID: .hapticIntensity, value: StoneCeremonyScore.grainStrength),
-            CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.50)
-        ], relativeTime: grain.at, duration: grain.lasts)
-        let step = grain.lasts / Double(grain.strength.count - 1)
+            CHHapticEventParameter(parameterID: .hapticIntensity, value: 1),
+            CHHapticEventParameter(parameterID: .hapticSharpness, value: hum.edge)
+        ], relativeTime: hum.at, duration: hum.lasts)
+        let step = hum.lasts / Double(hum.force.count - 1)
         // Each curve starts on the last point of the one before.
-        let curves = stride(from: 0, to: grain.strength.count - 1, by: curvePoints - 1).map { first in
-            let points = grain.strength[first..<min(first + curvePoints, grain.strength.count)]
+        let curves = stride(from: 0, to: hum.force.count - 1, by: curvePoints - 1).map { first in
+            let points = hum.force[first..<min(first + curvePoints, hum.force.count)]
             return CHHapticParameterCurve(
                 parameterID: .hapticIntensityControl,
                 controlPoints: points.enumerated().map {
                     CHHapticParameterCurve.ControlPoint(relativeTime: Double($0.offset) * step, value: $0.element)
                 },
-                relativeTime: grain.at + Double(first) * step)
+                relativeTime: hum.at + Double(first) * step)
         }
         return try CHHapticPattern(events: [event], parameterCurves: curves)
     }

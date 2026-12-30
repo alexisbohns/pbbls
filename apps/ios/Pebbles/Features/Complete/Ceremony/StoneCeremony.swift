@@ -59,6 +59,12 @@ struct StoneCeremony: Equatable {
         }
     }
 
+    /// The first frame's instant, while Act 1 runs.
+    var setDownAt: Date? {
+        if case .setDown(let since) = phase { return since }
+        return nil
+    }
+
     /// Richer input is accepted once the layout and Done are in.
     func acceptsRicherInput(at now: Date) -> Bool {
         switch phase {

@@ -193,15 +193,15 @@ struct CompleteRicherStep: View {
     }
 
     private func buildDriver(width: CGFloat, mode: StoneCeremonyMode) {
-        let clock = birth.isShowing ? birth.film?.clock : nil
+        let film = birth.isShowing ? birth.film : nil
         let hero = StoneCeremonyLayout.heroSize(valence.sizeGroup)
-        let timeline = StoneCeremonyTimeline(valence: valence, mode: mode, birth: clock?.ends)
+        let timeline = StoneCeremonyTimeline(valence: valence, mode: mode, birth: film?.clock.ends)
         let heroReach = (0..<timeline.heroWaveCount).map {
             StoneCeremonyLayout.heroWaveReach(screenWidth: width, heroWidth: hero.width, wave: $0)
         }
         let ceremony = StoneCeremony(timeline: timeline, markedDay: Self.markedDay(happenedAt),
                                      heroReach: heroReach, start: .now)
-        driver = StoneCeremonyDriver(ceremony: ceremony, clock: clock, hapticsOn: HapticsPreference.isOn())
+        driver = StoneCeremonyDriver(ceremony: ceremony, feel: film?.feel, hapticsOn: HapticsPreference.isOn())
     }
 
     /// Sleeps until the running phase ends, then moves the ceremony on, which stops the clock.

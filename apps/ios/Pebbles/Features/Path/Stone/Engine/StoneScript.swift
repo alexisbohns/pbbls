@@ -29,6 +29,7 @@ final class StoneScript {
     struct Birth: Decodable {
         let id: String
         let clock: StoneBirthClock
+        let feel: StoneBirthFeel
         /// Of `<name>_bake` and `<name>_light`, with dashes.
         let bake: String
         let light: String
