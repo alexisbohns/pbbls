@@ -35,6 +35,8 @@ export interface BirthFeel {
 
 /** Two blows closer than this are one to the hand. */
 export const FLOOR = 0.03
+/** The breath is air, not weight: high and light, the opposite of the stone. */
+export const BREATH = { force: 0.35, edge: 0.9 }
 /** Seconds between two samples of a hum. */
 const STEP = 0.04
 
@@ -108,8 +110,8 @@ export function feelOf(id: RevealId, course: Course, clock: BirthClock, size: In
       }
     } else {
       const [at, end] = [when(felt.from), when(felt.to)]
-      const force = felt.kind === "breath" ? (share: number) => 0.55 * cloudAt(share) : (share: number) => along(felt.force, share)
-      hums.push({ at, lasts: end - at, force: samples(end - at, force), edge: felt.kind === "breath" ? 0.05 : felt.edge })
+      const force = felt.kind === "breath" ? (share: number) => BREATH.force * cloudAt(share) : (share: number) => along(felt.force, share)
+      hums.push({ at, lasts: end - at, force: samples(end - at, force), edge: felt.kind === "breath" ? BREATH.edge : felt.edge })
     }
   }
   return { taps: apart(taps), hums }

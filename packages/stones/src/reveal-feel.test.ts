@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { GOLDEN_BIRTHS, strokesOf } from "../scripts/golden-births"
 import { birthOf, clockOf, instantOf } from "./reveal-birth"
-import { feelOf, FLOOR, type Hum } from "./reveal-feel"
+import { BREATH, feelOf, FLOOR, type Hum } from "./reveal-feel"
 import { FELT } from "./reveals/felt"
 import { signFrom } from "./sign"
 import { sizeOf } from "./stone-for"
@@ -55,13 +55,14 @@ describe("what the hand feels", () => {
 
   it("lets the breath be felt while its cloud passes, and only over a sign that made dust", () => {
     for (const { name, id, course, clock, feel } of births) {
-      const breath = feel.hums.filter(({ edge }) => edge < 0.1)
+      const breath = feel.hums.filter(({ edge }) => edge === BREATH.edge)
       expect(breath, name).toHaveLength(clock.strokes.length ? 1 : 0)
       const felt = FELT[id].find(({ kind }) => kind === "breath")
       if (!breath.length || felt?.kind !== "breath") continue
       const { progress } = instantOf(course, clock, peak(breath[0]))
       expect(progress, name).toBeGreaterThan(felt.from)
       expect(progress, name).toBeLessThan(felt.to)
+      expect(Math.max(...breath[0].force), name).toBeLessThanOrEqual(BREATH.force)
       expect(breath[0].force[0], name).toBeLessThan(0.05)
       expect(breath[0].force.at(-1), name).toBeLessThan(0.05)
     }
