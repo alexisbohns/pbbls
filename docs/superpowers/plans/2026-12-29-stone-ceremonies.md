@@ -333,6 +333,8 @@ func prepareBirth(like inputs: StoneInputs) async
 - The stone's own events are in `src/reveals/felt.ts`, at the progress their shader shows them: the crack that runs, the stone that gives way, its shards, the vein that opens and fills, the chips that drop, the embers that tick, the breath.
 - Images and score agree within 7 ms on the 30 golden births. The lateness was the phone's: a cold haptic engine takes 70 to 130 ms and the score waited for it. It now keeps its time, and allows 30 ms for an image to be drawn and shown.
 - Second trial, 2026-12-30: "vraiment vraiment bien". Only the breath was too low and heavy: it is now high and light (`BREATH`: edge 0.05 to 0.9, force 0.55 to 0.35).
+- The light at the end was rushed: 0.6 to 0.85 s, there and back. It now takes about 2 s and leans further (0.88 for 0.65). The six plain cuts only; the embers, the vein and the break end without it, as before.
+- The light answers the phone much sooner (`StoneLean`): seven tenths of the way at 8.5 degrees, where it took 17.5. It has no end to hit, and past 16 degrees the rest follows, so that turning back shows at once. The opened pebble has the same. **Android keeps the old numbers in `StoneTilt.kt` until the maintainer approves these; Task 11 then copies them.**
 - The accelerometer does not see the haptics, even at full force: only a hand can judge them.
 
 ---
