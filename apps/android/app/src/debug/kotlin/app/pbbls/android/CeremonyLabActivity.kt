@@ -10,17 +10,13 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,7 +31,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.common.stones.GoldenStones
 import app.pbbls.android.core.data.stones.BirthSession
 import app.pbbls.android.core.data.stones.GlStoneStudios
@@ -48,7 +43,6 @@ import app.pbbls.android.core.model.PebbleGlyph
 import app.pbbls.android.core.model.Valence
 import app.pbbls.android.core.ui.stones.stoneInputs
 import app.pbbls.android.features.path.complete.ceremony.StoneCeremonyLayout
-import app.pbbls.android.features.path.complete.ceremony.rememberStoneCeremonyVibrator
 import app.pbbls.android.features.path.flow.steps.RecordRicherStep
 import dagger.hilt.android.AndroidEntryPoint
 import java.time.LocalDate
@@ -65,9 +59,8 @@ private const val PAIRS = 23
  * pebble each time, so that it is drawn as a first time; back, or its last Continue, returns to the list. `am start -n
  * <app>/app.pbbls.android.CeremonyLabActivity --ei birth 3` opens one at once.
  *
- * Above the list, the two ways the hand may feel it: « Continu », the app's own, one wave of changing strength, and « Sec »,
- * the phone's ready-made blows (`--ez dry true`). To time a birth whose programs were never built, first forget this app's
- * files, the lab's alone: `adb shell pm clear app.pbbls.android.lab`.
+ * To time a birth whose programs were never built, first forget this app's files, the lab's alone:
+ * `adb shell pm clear app.pbbls.android.lab`.
  *
  * `--ef scale 0.5` draws the births that follow in fewer samples; the app's own is two thirds of the side.
  *
@@ -84,7 +77,6 @@ class CeremonyLabActivity : ComponentActivity() {
 
     private var open by mutableIntStateOf(NONE)
     private var played by mutableIntStateOf(0)
-    private var isDry by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -99,10 +91,10 @@ class CeremonyLabActivity : ComponentActivity() {
                         Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
                             val birth = GoldenStones.births.getOrNull(open)
                             if (birth == null) {
-                                Births(isDry, onDry = { isDry = it }) { play(it) }
+                                Births { play(it) }
                             } else {
                                 BackHandler { open = NONE }
-                                key(played) { Ceremony(birth, isDry) { open = NONE } }
+                                key(played) { Ceremony(birth) { open = NONE } }
                             }
                         }
                     }
@@ -118,7 +110,6 @@ class CeremonyLabActivity : ComponentActivity() {
     }
 
     private fun open(intent: Intent) {
-        if (intent.hasExtra("dry")) isDry = intent.getBooleanExtra("dry", false)
         if (intent.hasExtra("scale")) studios.birthScale = intent.getFloatExtra("scale", studios.birthScale)
         if (intent.hasExtra("birth")) play(intent.getIntExtra("birth", 0))
     }
@@ -137,18 +128,8 @@ private val GoldenStones.Birth.valence: Valence
     get() = Valence.entries.first { it.positiveness == input.positiveness && it.intensity == input.intensity }
 
 @Composable
-private fun Births(
-    isDry: Boolean,
-    onDry: (Boolean) -> Unit,
-    onPlay: (Int) -> Unit,
-) {
+private fun Births(onPlay: (Int) -> Unit) {
     LazyColumn {
-        item {
-            Row(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = !isDry, onClick = { onDry(false) }, label = { Text("Continu") })
-                FilterChip(selected = isDry, onClick = { onDry(true) }, label = { Text("Sec") })
-            }
-        }
         itemsIndexed(GoldenStones.births) { index, birth ->
             val name = "${birth.expect.birth} · ${birth.expect.material}"
             ListItem(
@@ -166,7 +147,6 @@ private fun Births(
 @Composable
 private fun Ceremony(
     birth: GoldenStones.Birth,
-    isDry: Boolean,
     onDone: () -> Unit,
 ) {
     val valence = birth.valence
@@ -211,7 +191,6 @@ private fun Ceremony(
         onAddWords = {},
         onDone = onDone,
         onOpenSupport = {},
-        haptics = if (isDry) rememberCeremonyBlows() else rememberStoneCeremonyVibrator { true },
     )
 }
 
