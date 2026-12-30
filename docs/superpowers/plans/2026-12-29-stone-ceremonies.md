@@ -348,28 +348,30 @@ Transcribed from `apps/ios/Pebbles/Features/Complete/Ceremony/`, in a new `featu
 
 **Files:** Create `StoneCeremonyTimeline.kt`, `StoneCeremony.kt`, `StoneCeremonyFrame.kt`, `StoneCeremonyLayout.kt`, and a JVM test for each.
 
-- [ ] Port the four files and every one of their iOS tests, with the same expected values. Time in seconds from `withFrameNanos`, as the month intro does. Reuse the waves, dip and glint of `StoneMotion.kt`.
-- [ ] Modes: `lowPower` from `PowerManager.isPowerSaveMode`, `reducedMotion` from an animator scale of 0. Low power wins.
-- [ ] Commit: `feat(android): the clock of the stone ceremony`.
+- [x] Port the four files and every one of their iOS tests, with the same expected values. Time in seconds from `withFrameNanos`, as the month intro does. Reuse the waves, dip and glint of `StoneMotion.kt`.
+- [x] Modes: `lowPower` from `PowerManager.isPowerSaveMode`, `reducedMotion` from an animator scale of 0. Low power wins.
+- [x] Commit: `feat(android): the clock of the stone ceremony`.
 
 ### Task 9: The haptics
 
 **Files:** Create `StoneCeremonyScore.kt`, `StoneCeremonyVibrator.kt`. Modify `IntroVibrator.kt` only to share what both need. Tests: `StoneCeremonyScoreTest.kt`, `StoneCeremonyVibratorTest.kt`.
 
-- [ ] The score is Task 7's, same tests. Three ways to play it, best first: a composition (`PRIMITIVE_THUD`, a train of `PRIMITIVE_LOW_TICK` as long as the cut, scaled by the pressure, `PRIMITIVE_CLICK`), a waveform, `performHapticFeedback(CONFIRM)` at contact only. The phone's touch feedback setting and Pebbles' own switch are obeyed.
-- [ ] The success haptic leaves `CompleteFlowModel`: a completed pebble plays nothing by itself, the ceremony does. `CaptureFlowModel` keeps its own, and a failure keeps its warning. Test both.
-- [ ] Commit: `feat(android): the haptics of the stone ceremony`.
+- [x] The score is Task 7's, same tests. Three ways to play it, best first: a composition (`PRIMITIVE_THUD`, a train of `PRIMITIVE_LOW_TICK` as long as the cut, scaled by the pressure, `PRIMITIVE_CLICK`), a waveform, `performHapticFeedback(CONFIRM)` at contact only. The phone's touch feedback setting and Pebbles' own switch are obeyed.
+- [x] The success haptic leaves `CompleteFlowModel`: a completed pebble plays nothing by itself, the ceremony does. `CaptureFlowModel` keeps its own, and a failure keeps its warning. Test both.
+- [x] Commit: `feat(android): the haptics of the stone ceremony`.
 
 ### Task 10: The step
 
 **Files:** Create `StoneCeremonyStage.kt`, `StoneBirthPlayer.kt`, `StoneCeremonyColumn.kt`. Modify `RecordRicherStep.kt` (its `StoneBlock` of 240 dp goes), `RicherWeekRow.kt` (the day shows its stone, not a dot), `CompleteFlowScreen.kt`. Tests: Robolectric, one per case.
 
-- [ ] The gate and the player are Task 6's, same tests, `leftMidBirth` through the lifecycle, `themeMidBirth` through a recreated activity: the ceremony comes back settled, not replayed.
-- [ ] `CompleteFlowScreen` prepares the birth where it warms the picture, but as soon as the valence and emotion are known. The hero is 122 / 158 / 168 dp wide, the landing 24 / 28 / 34 dp.
-- [ ] The step comes in by a cross-fade. The background and the system bars never change (D4).
-- [ ] TalkBack: the stage says nothing; the name takes the focus at the pause. The back gesture closes at any time, as the close button does.
-- [ ] Done still opens "Sa carte": its place after the richer rows does not change.
-- [ ] `./gradlew ktlintCheck lint testDebugUnitTest assembleDebug bundleRelease`, all green. Commit: `feat(android): the stone ceremony`.
+- [x] The gate and the player are Task 6's, same tests, `leftMidBirth` through the lifecycle, `themeMidBirth` through a recreated activity: the ceremony comes back settled, not replayed.
+- [x] `CompleteFlowScreen` prepares the birth where it warms the picture, but as soon as the valence and emotion are known. The hero is 122 / 158 / 168 dp wide, the landing 24 / 28 / 34 dp.
+- [x] The step comes in by a cross-fade. The background and the system bars never change (D4).
+- [x] TalkBack: the stage says nothing; the name takes the focus at the pause. The back gesture closes at any time, as the close button does.
+- [x] Done still opens "Sa carte": its place after the richer rows does not change.
+- [x] `./gradlew ktlintCheck lint testDebugUnitTest assembleDebug bundleRelease`, all green. Commit: `feat(android): the stone ceremony`.
+
+**As built.** iOS as merged wins over this text. The touch is the package's `feelOf`, played as one waveform of changing strength: Android plays one vibration at a time, so taps and hums are mixed. The ready-made blows are in the debug « Cérémonies » app only, to be compared by hand. Two taps on the stone finish the birth.
 
 ### Task 11: On the Pixel 8
 
