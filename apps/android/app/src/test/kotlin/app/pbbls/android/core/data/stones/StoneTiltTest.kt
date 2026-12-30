@@ -58,32 +58,56 @@ class StoneTiltTest {
         for (held in listOf(0.0, 40.0, 80.0)) assertLean(0f, 0f, LeanReader().read(raised(top = held)))
     }
 
+    /** The leans of a phone that lay flat, then had its right edge raised by each of [right]. */
+    private fun leaning(vararg right: Double) = LeanReader().run { read(raised()).let { right.map { read(raised(right = it))!!.first } } }
+
     /** Up and right are positive, as the web's: the lamp of the room is over the edge that comes closer to it. */
     @Test
-    fun `the light goes to the raised edge, fully at 25 degrees`() {
+    fun `the light goes to the raised edge`() {
         fun after(gravity: FloatArray) = LeanReader().run { read(raised()).let { read(gravity) } }
-        assertLean(1f, 0f, after(raised(right = 25.0)))
-        assertLean(-1f, 0f, after(raised(right = -25.0)))
-        assertLean(0f, 1f, after(raised(top = 25.0)))
-        assertLean(0f, -1f, after(raised(top = -25.0)))
-        assertLean((sin(radians(10.0)) / sin(radians(25.0))).toFloat(), 0f, after(raised(right = 10.0)))
-        assertLean(1f, 0f, after(raised(right = 70.0)))
+        val ten = leaning(10.0).single()
+        assertTrue("$ten", ten > 0.7f && ten < 0.8f)
+        assertLean(ten, 0f, after(raised(right = 10.0)))
+        assertLean(-ten, 0f, after(raised(right = -10.0)))
+        assertLean(0f, ten, after(raised(top = 10.0)))
+        assertLean(0f, -ten, after(raised(top = -10.0)))
     }
 
     @Test
-    fun `under one degree it does not lean`() {
-        val reader = LeanReader()
-        reader.read(raised())
-        assertLean(0f, 0f, reader.read(raised(right = 0.9)))
-        assertTrue(reader.read(raised(right = 1.1))!!.first > 0.03f)
+    fun `a small movement is already seen, and a larger one never hits an end`() {
+        val leans = leaning(3.0, 5.0, 8.0, 12.0, 16.0)
+        assertTrue("$leans", leans[0] > 0.28f && leans[1] > 0.45f && leans[4] > 0.85f && leans[4] < 1f)
+        assertTrue("$leans", leans.zipWithNext().all { (less, more) -> less < more })
+    }
+
+    @Test
+    fun `under half a degree it does not lean, and leaving stillness is no jump`() {
+        assertEquals(0f, leaning(0.45).single(), 0f)
+        assertTrue(leaning(0.7).single() in 0.001f..0.04f)
+    }
+
+    @Test
+    fun `however far the phone has gone, turning back is seen at once`() {
+        val leans = leaning(50.0, 40.0, 20.0)
+        assertTrue("$leans", leans[0] > 0.85f && leans[0] < 1f)
+        assertTrue("$leans", leans[1] < leans[0] - 0.1f)
+        assertTrue("$leans", leans[2] < 0f)
+    }
+
+    @Test
+    fun `a hand that trembles asks for no other image`() {
+        val leans = leaning(5.0, 5.1, 4.9, 5.3)
+        assertEquals(leans[0], leans[1], 0f)
+        assertEquals(leans[0], leans[2], 0f)
+        assertTrue(leans[3] != leans[0])
     }
 
     @Test
     fun `only the direction counts, not how strong the reading is`() {
         val reader = LeanReader()
         reader.read(raised())
-        val twice = raised(right = 25.0).map { it * 2 }.toFloatArray()
-        assertLean(1f, 0f, reader.read(twice))
+        val twice = raised(right = 10.0).map { it * 2 }.toFloatArray()
+        assertLean(leaning(10.0).single(), 0f, reader.read(twice))
     }
 
     @Test
@@ -100,10 +124,11 @@ class StoneTiltTest {
         reader.read(raised())
         assertLean(0f, 0f, reader.read(raised(top = 40.0), Surface.ROTATION_90))
 
-        fun turned(rotation: Int) = LeanReader().run { read(raised(), rotation).let { read(raised(right = 25.0), rotation) } }
-        assertLean(0f, 1f, turned(Surface.ROTATION_90))
-        assertLean(-1f, 0f, turned(Surface.ROTATION_180))
-        assertLean(0f, -1f, turned(Surface.ROTATION_270))
+        fun turned(rotation: Int) = LeanReader().run { read(raised(), rotation).let { read(raised(right = 10.0), rotation) } }
+        val ten = leaning(10.0).single()
+        assertLean(0f, ten, turned(Surface.ROTATION_90))
+        assertLean(-ten, 0f, turned(Surface.ROTATION_180))
+        assertLean(0f, -ten, turned(Surface.ROTATION_270))
     }
 
     private val app = ApplicationProvider.getApplicationContext<Application>()
@@ -126,7 +151,7 @@ class StoneTiltTest {
             }
             assertEquals(4, leans.size)
             assertLean(0f, 0f, leans[0])
-            assertLean(1f, 0f, leans[1])
+            assertTrue(leans[1].first > 0.8f)
             assertLean(0f, 0f, leans[2])
             assertTrue(leans[3].first > 0.8f)
         }
