@@ -426,11 +426,12 @@ final class ClothPictureStore: @unchecked Sendable {
 }
 ```
 
-- Files: `{caches}/cloth/{version}/{sha256 of the job}.heic` and `index.json` (`name → bytes, turn`). Another version's folder goes at the first write. An unreadable index is rebuilt from the folder.
+- Files: `{caches}/cloth/{version}/{sha256 of the job}.cloth`, raw pixels in LZFSE since 2026-12-30 (HEIC and PNG first, see Task 11), and `index.json` (`name → bytes, turn`). Another version's folder goes at the first write. An unreadable index is rebuilt from the folder.
+- Between a sign-out and the next session nothing is read, drawn or kept, since names are sewn in the pictures. The next drawing waits while more than 4 MB of pictures are being saved.
 - Memory holds 24 MB. Two asks for one job share one drawing. The engine closes after 20 s with nothing to draw.
 
 - [ ] **Step 1:** Write the failing tests: `readsBackWhatItWrote`; `dropsTheLeastRecentlyUsed` (limit of three pictures, the first read again, a fourth written: the second goes); `rebuildsABrokenIndex`; `anotherVersionIsNeverRead`; `drawsAJobOnce` for two asks at once; `backgroundIsNotAFailure` (paused in the middle: the ask waits and gets its picture on return); `signOutDropsWhatIsUnderWay` (`forget()` during a drawing: nothing in memory or on disk); `closesAtRest`; and the purge test asks the cloth too.
-- [ ] **Step 2:** Add `theSandSurvivesTheStore`: laid on the paper, day and night, no pixel moves by more than 3 levels between the drawn picture and the one read back. If HEIC fails it, keep the sand as PNG.
+- [ ] **Step 2:** Add `theSandSurvivesTheStore`: laid on the paper, day and night, what is read back is the drawn picture, to the byte. (At first 3 levels were allowed: HEIC moved the sand by up to 66.)
 - [ ] **Step 3:** Run them. Expected: FAIL. Implement. Expected: PASS.
 - [ ] **Step 4:** Commit `feat(ios): keep the pictures of the cloth`.
 
