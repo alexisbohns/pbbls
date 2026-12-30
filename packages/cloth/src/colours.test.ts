@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 import { CLOTH, THREAD_SETS } from "./colours"
 
@@ -9,15 +11,27 @@ describe("colours", () => {
         cloth: { dark: [233, 223, 203], light: [248, 241, 227] },
         thread: [44, 60, 98],
         hem: [206, 190, 160],
-        paper: [254, 249, 239],
+        paper: [255, 255, 255],
       },
       night: {
         cloth: { dark: [44, 43, 46], light: [68, 67, 71] },
         thread: [240, 231, 212],
         hem: [128, 125, 124],
-        paper: [19, 19, 21],
+        paper: [27, 27, 30],
       },
     })
+  })
+
+  it("lays the sand on the very paper of the month's cards", () => {
+    const stock = fileURLToPath(new URL("../../../apps/ios/Pebbles/Resources/Assets.xcassets/M3/stock.colorset/Contents.json", import.meta.url))
+    const { colors }: { colors: { appearances?: { value: string }[]; color: { components: Record<"red" | "green" | "blue", string> } }[] } = JSON.parse(readFileSync(stock, "utf8"))
+    // Increase Contrast has papers of its own, a little lighter: the same sand is laid on them.
+    const paper = (look: string) => {
+      const found = colors.find(({ appearances = [] }) => appearances.map(({ value }) => value).join() === look)
+      return found && [found.color.components.red, found.color.components.green, found.color.components.blue].map(Number)
+    }
+    expect(paper("")).toEqual(CLOTH.day.paper)
+    expect(paper("dark")).toEqual(CLOTH.night.paper)
   })
 
   it("holds the nine sets", () => {

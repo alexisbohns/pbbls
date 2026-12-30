@@ -127,7 +127,7 @@ Items marked *(proposed)* are this document's calls. The others apply the decisi
 - At each point there is one furrow and one strength, never a sum. Where the ring meets a stone, both are at their lowest.
 - Strength is `0.17 + 1.03 · exp(−(d / 15)^1.25)`, `d` being the distance to the nearest stone. The ring's half width is `25 + 16 · exp(−d / 26)`.
 - The centre stays smooth behind the words. Light comes from the top left, on the card's own paper.
-- **That paper is white**, the month card's `stock`: `255 255 255` by day, `27 27 30` by night. The maintainer chose it on 2026-12-30, after trying four papers with the real sand. The sand above was made for the app's cream `surface` (`254 249 239`, night `19 19 21`), so its light and shade are tuned again, and approved again, in the plan of part 2. Its furrows do not change.
+- **That paper is white**, the month card's `stock`: `255 255 255` by day, `27 27 30` by night. The maintainer chose it on 2026-12-30, after trying four papers with the real sand. The sand above was made for the app's cream `surface` (`254 249 239`, night `19 19 21`), so its light and shade were tuned and approved again that day, on an iPhone 15: by day the shade is half as deep again and carries the relief alone, since nothing is lighter than white; by night the light is unchanged. The grain stops with the sand. The furrows did not change.
 
 **Under the ring: the band, and nothing else.** It wraps the whole card, 112 high, 3 points wider than the card on each side, whatever the card's width, its ends folding out of sight. Three people at most, glyphs 52 wide, names under them.
 

@@ -35,15 +35,20 @@ float heightAt(vec2 p,float d,float q){
  // Both furrows are at their lowest where they meet, so the ring's lines stop against the stone's last one.
  float meet=own?1.:smoothstep(0.,2.4,phase-reach);
  return force*edge*words*(furrow(own?phase:fromRing+FURROW/2.)*meet+.22*vn(p*2.6))+.02*vn(p*2.);}
+// Where the sand lies, from 0 to 1: the paper around it and behind the words has no grain.
+float bedAt(vec2 p,float d){
+ float r=length(p-180.5),ring=1.-smoothstep(14.,46.,abs(r-131.)),near=1.-smoothstep(4.,26.,max(0.,d));
+ return (1.-(1.-ring)*(1.-near))*max(smoothstep(66.,92.,r),1.-smoothstep(3.,12.,d));}
 void main(){
  // The slope is taken over a third of a point.
  vec2 p=vP,px=p+vec2(1./3.,0),py=p+vec2(0,1./3.);vec3 d,q;stonesAt(p,px,py,d,q);
  float h=heightAt(p,d.x,q.x);vec2 slope=vec2(heightAt(px,d.y,q.y)-h,heightAt(py,d.z,q.z)-h)*3.;
- float l=dot(slope,vec2(.55,.83))*.95;if(l>0.)l*=uNight>.5?1.25:.45;
+ // By day nothing is lighter than the white paper: the shade carries the relief alone, so it is deeper.
+ float l=dot(slope,vec2(.55,.83))*bedAt(p,d.x)*(uNight>.5?.95:1.425);if(uNight>.5&&l>0.)l*=1.25;
  vec2 border=min(p,361.-p);l*=smoothstep(0.,14.,min(border.x,border.y));
  vec3 paper=uPaper,lit=clamp(paper+l*(uNight>.5?vec3(95,90,84):vec3(105,118,135))/255.,vec3(0),vec3(1));
- // \`lit\` is the colour wanted on \`paper\`; the least alpha that can give it.
- vec3 up=(lit-paper)/(1.-paper),down=(paper-lit)/paper;
+ // \`lit\` is the colour wanted on \`paper\`; the least alpha that can give it. White has no room above it: nothing to divide by.
+ vec3 up=(lit-paper)/max(1.-paper,vec3(1./255.)),down=(paper-lit)/paper;
  float a=clamp(max(max(max(up.x,up.y),up.z),max(max(down.x,down.y),down.z)),0.,1.);
  o0=vec4(clamp(lit-paper*(1.-a),vec3(0),vec3(a)),a);}
 `

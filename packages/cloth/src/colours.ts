@@ -7,9 +7,8 @@ interface Cloth {
   /** The stitches that hold the hem. */
   hem: RGB
   /**
-   * The approved board's paper, the app's page colour (`surface`), and not the
-   * month card's fill. The sand's layer is worked out against it, and is only
-   * right on it: on white it shows cream specks.
+   * The month card's paper, the app's `stock`. The sand's layer is worked out
+   * against it, and is only right on it.
    */
   paper: RGB
 }
@@ -20,13 +19,13 @@ export const CLOTH: { day: Cloth; night: Cloth } = {
     cloth: { dark: [233, 223, 203], light: [248, 241, 227] },
     thread: [44, 60, 98],
     hem: [206, 190, 160],
-    paper: [254, 249, 239],
+    paper: [255, 255, 255],
   },
   night: {
     cloth: { dark: [44, 43, 46], light: [68, 67, 71] },
     thread: [240, 231, 212],
     hem: [128, 125, 124],
-    paper: [19, 19, 21],
+    paper: [27, 27, 30],
   },
 }
 

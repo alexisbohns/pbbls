@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-29-cloth-cover-band-patch-design.md`, sections C3 and C5, and the lines of "Proof" about the cover.
 
-**Status:** waiting for the maintainer's approval. No app code before it. Changed on 2026-12-30 from a cream card to a white one.
+**Status:** approved by the maintainer on 2026-12-30, with the sand (Task 2) first. Changed that day from a cream card to a white one.
 
 ## The stack
 
@@ -26,7 +26,7 @@ Issue: a new one, `[Feat] The month's cover in raked sand, with its band`, label
 ## Decisions this plan takes
 
 - **D1. Every card of the month is white**, the app's `stock` (night `27 27 30`), the cover and the end card included. On 2026-12-30 the maintainer first chose a cream card, then saw four papers in the simulator with the real sand, stones and band, and chose white throughout.
-- **D2. So the sand is tuned again, for white.** It was made for cream, where a furrow has a lit side and a shaded one. Nothing is lighter than white, so by day only the shade is left to carry the relief. The maintainer picks the new sand among trials (Task 2). The shape of the furrows, their spacing and the stones' places do not move.
+- **D2. So the sand is tuned again, for white.** It was made for cream, where a furrow has a lit side and a shaded one. Nothing is lighter than white, so by day only the shade is left to carry the relief. The maintainer chose on their iPhone 15 (Task 2): deeper shade by day, today's light by night. The shape of the furrows, their spacing and the stones' places do not move.
 - **D3. The band is the card's width plus 6 points.** The spec gives that rule and the figure 369, which was the board's. The app's card is 369 on a 393-point phone, so its band is 375.
 - **D4. The script alone places the stones.** `ringOf` turns any rounding difference into points in a crowded month, so it is not rewritten in Swift. A small actor asks `clothRing` without opening Metal, and remembers the answers.
 - **D5. The end card shows the cover's own ring scaled down,** not a second picture 110 ms and 2 MB away.
@@ -116,16 +116,16 @@ func keptBefore()      // the key removed: persons' order; persons removed too: 
 **Interfaces:**
 - Produces: `CLOTH.day.paper` = `255 255 255`, `CLOTH.night.paper` = `27 27 30`: exactly `Color.pebbles.stock`. No name, uniform or signature changes.
 
-- [ ] **Step 1: Write the failing test.** The paper is `stock`, by day and by night, read from `PebblesColors.swift` or its asset, so the two can never part. With Increase Contrast, the night's `stock` is a little lighter (`31 31 34`): the same sand is laid on it, and Step 4 looks at it too.
-- [ ] **Step 2: Make white safe.** `up=(lit-paper)/(1.-paper)` divides by zero on white. Hold the divisor above zero, and check in `pictures` that no pixel comes out black, clear by mistake or lighter than its paper.
-- [ ] **Step 3: Draw three trials**, for the month of 24 and for a light month, by day:
-  - **Shade alone, deeper:** today's shade, stronger, with the lit side left as the paper.
+- [x] **Step 1: Write the failing test.** The paper is `stock`, by day and by night, read from `PebblesColors.swift` or its asset, so the two can never part. With Increase Contrast, the night's `stock` is a little lighter (`31 31 34`): the same sand is laid on it, and Task 5 looks at it.
+- [x] **Step 2: Make white safe.** `up=(lit-paper)/(1.-paper)` divides by zero on white. Hold the divisor above zero, and check in `pictures` that no pixel comes out black, clear by mistake or lighter than its paper.
+- [x] **Step 3: Draw three trials**, for the month of 24 and for a light month, by day:
+  - **Shade alone, deeper:** today's shade, stronger, with the lit side left as the paper. **Chosen.**
   - **Shade alone, neutral:** the same, without its warm tint, so no cream is left on the white.
-  - **A bed of sand:** the ring lies a hair under white (about 250) and fades to pure white before the words and the edges, so its lit sides can be seen again.
+  - **A bed of sand:** the ring lies a hair under white (about 250) and fades to pure white before the words and the edges, so its lit sides can be seen again. Refused: on a small screen its veil reads as a shadow.
 
-  By night the card is a little lighter than before: draw today's night light on `27 27 30`, and one deeper trial.
-- [ ] **Step 4: Show them to the maintainer** on the iPhone 15, beside today's sand on cream. **Stop here until they choose.** The ring must stay faint, and never look like a record's grooves.
-- [ ] **Step 5: Keep the chosen one.** Its pictures replace the sands of the spec's assets as the approved ones, with their paper. The other approved pictures are not touched, and the engine must still match them.
+  By night the card is a little lighter than before: draw today's night light on `27 27 30`, and one deeper trial. **Today's light was chosen.** In every trial the grain stops with the sand, so no square shows on the card.
+- [x] **Step 4: Show them to the maintainer** on the iPhone 15, beside today's sand on cream. **Stop here until they choose.** The ring must stay faint, and never look like a record's grooves.
+- [x] **Step 5: Keep the chosen one.** Its pictures replace the sands of the spec's assets as the approved ones, with their paper. The other approved pictures are not touched, and the engine must still match them.
 - [ ] **Step 6: Run** `generate`, `check`, `test`, `jsc` and `pictures`, then the iOS suite. The engine's version changes, so the sands kept on phones are drawn again. Measure the full month's sand on the iPhone 15: 113 ms at most, as today. **Commit** `feat(core): rake the sand on white paper`.
 
 ## Part 2c
@@ -237,7 +237,7 @@ extension WrapCopy {
 - [ ] **Step 2: Implement the ring.** The sand asked for at `side`, the stones upright as the board has them, never turned along the ring. In the middle, the month's place, name and year with today's type, scaled by side / 361 and capped at `.large`. No numbers, dots, leaf or glyphs. One VoiceOver header, `coverSpoken`.
 - [ ] **Step 3: Implement the card.** The deck's own white paper, `MonthDeckPaper`; ring clipped to the card's corner; band over it, unclipped, 3 points out on each side. At the accessibility sizes the names are text under the band. The band is one element for VoiceOver, `withPeople`.
 - [ ] **Step 4: Add the bench page:** 0, 1, 2, 3 and 9 people; 1, 24 and 60 pebbles; cards of 351 × 440, 369 × 640 and 416 × 740; a switch for the text size. No network.
-- [ ] **Step 5: Look.** Beside `seul-type` and `b-r-couv` of the spec's assets for the layout, and Task 2's chosen sand for the light, on the reserved simulator, day and night, at three pixels a point. Every stone must sit in its own furrows. Contrast of the names stays above 4.5 to 1 at 24 points, by `ClothContrastTests`' method.
+- [ ] **Step 5: Look.** Beside `b-r-couv` of the spec's assets, and `seul-type` as it was before Task 2 (`git show feb94b51a:…/seul-type.webp`, the only one with its stones), for the layout; beside Task 2's chosen sand for the light; with Increase Contrast too; on the reserved simulator, day and night, at three pixels a point. Every stone must sit in its own furrows. Contrast of the names stays above 4.5 to 1 at 24 points, by `ClothContrastTests`' method.
 - [ ] **Step 6: Run** the iOS suite and SwiftLint. **Commit** `feat(ios): lay the month's cover out in the lab`. Open 2c, and show the bench page to the maintainer on the iPhone 15 before 2d.
 
 ## Part 2d

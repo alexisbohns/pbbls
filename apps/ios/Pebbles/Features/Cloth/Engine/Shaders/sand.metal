@@ -33,13 +33,16 @@ float heightAt(float2 p,float d,float q){
  float words=max(smoothstep(70.,90.,r),1.-smoothstep(3.,8.,d));
  float meet=own?1.:smoothstep(0.,2.4,phase-reach);
  return force*edge*words*(furrow(own?phase:fromRing+FURROW/2.)*meet+.22*vn(p*2.6))+.02*vn(p*2.);}
+float bedAt(float2 p,float d){
+ float r=length(p-180.5),ring=1.-smoothstep(14.,46.,abs(r-131.)),near=1.-smoothstep(4.,26.,max(0.,d));
+ return (1.-(1.-ring)*(1.-near))*max(smoothstep(66.,92.,r),1.-smoothstep(3.,12.,d));}
 void main_(){
  float2 p=vP_,px=p+float2(1./3.,0),py=p+float2(0,1./3.);float3 d,q;stonesAt(p,px,py,d,q);
  float h=heightAt(p,d.x,q.x);float2 slope=float2(heightAt(px,d.y,q.y)-h,heightAt(py,d.z,q.z)-h)*3.;
- float l=dot(slope,float2(.55,.83))*.95;if(l>0.)l*=U_.uNight>.5?1.25:.45;
+ float l=dot(slope,float2(.55,.83))*bedAt(p,d.x)*(U_.uNight>.5?.95:1.425);if(U_.uNight>.5&&l>0.)l*=1.25;
  float2 border=min(p,361.-p);l*=smoothstep(0.,14.,min(border.x,border.y));
  float3 paper=U_.uPaper,lit=clamp(paper+l*(U_.uNight>.5?float3(95,90,84):float3(105,118,135))/255.,float3(0),float3(1));
- float3 up=(lit-paper)/(1.-paper),down=(paper-lit)/paper;
+ float3 up=(lit-paper)/max(1.-paper,float3(1./255.)),down=(paper-lit)/paper;
  float a=clamp(max(max(max(up.x,up.y),up.z),max(max(down.x,down.y),down.z)),0.,1.);
  o0=float4(clamp(lit-paper*(1.-a),float3(0),float3(a)),a);}
 

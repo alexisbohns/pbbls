@@ -84,7 +84,6 @@ export const COVER: BandRecipe = {
 export const tongue = (end: Tongue["end"]): TongueRecipe => ({ kind: "tongue", end, patch: patch({ radius: 60, scallop: DUO }), boardWidth: 224 })
 export const sand = (month: keyof typeof inputs.months): Sand => ({ kind: "sand", side: 361, pebbles: inputs.months[month].pebbles as RingPebble[] })
 
-const NO_STONE = "Voulu : la planche montre ses cailloux, le moteur ne dessine que le sable. Comparez les sillons et l'anneau pâle entre les cailloux."
 const GOLD_NOTE = "Voulu : la bordure dorée de l'écusson de Mara perd son reflet de métal, c'est du fil ordinaire."
 const hanging = (shift: number) =>
   `Voulu : l'ombre suit la langue jusqu'en haut, la planche la coupait. Reste : le grain du tissu et ses plis doux sont décalés de ${shift} points sur le côté.`
@@ -122,12 +121,12 @@ const STAGES: readonly [Patch["stitching"], string, string?][] = [
 export const GROUPS: readonly Group[] = [
   {
     title: "Le sable",
-    intro: "Le sable est un calque transparent, montré ici sur le papier de la planche.",
+    intro: "Le sable est un calque transparent, montré ici sur le papier blanc de la carte. Il a été choisi sur l'iPhone le 30 décembre 2026, sans ses cailloux.",
     pictures: [
-      { file: "seul-type", title: "Un mois ordinaire, 24 cailloux", night: false, what: sand("type"), note: NO_STONE },
-      { file: "sand/seul-type-nuit", title: "Le même mois, la nuit", night: true, what: sand("type"), note: NO_STONE },
-      { file: "sand/seul-leger", title: "Un mois léger, 3 cailloux", night: false, what: sand("leger"), note: NO_STONE },
-      { file: "sand/seul-charge", title: "Un mois plein, 62 cailloux", night: false, what: sand("charge"), note: NO_STONE },
+      { file: "seul-type", title: "Un mois ordinaire, 24 cailloux", night: false, what: sand("type") },
+      { file: "sand/seul-type-nuit", title: "Le même mois, la nuit", night: true, what: sand("type") },
+      { file: "sand/seul-leger", title: "Un mois léger, 3 cailloux", night: false, what: sand("leger") },
+      { file: "sand/seul-charge", title: "Un mois plein, 62 cailloux", night: false, what: sand("charge") },
     ],
   },
   {
