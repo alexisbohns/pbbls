@@ -1,6 +1,7 @@
 /**
  * The files this package writes: the apps' copies, committed there so no app
- * needs node to build, and the engine's version.
+ * needs node to build, the engine's version, and the row's answers for the apps
+ * that place a band themselves.
  *
  *   npm run generate --workspace=@pbbls/cloth    writes them
  *   npm run check --workspace=@pbbls/cloth       fails when one is stale (CI)
@@ -9,6 +10,7 @@ import { createHash } from "node:crypto"
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { rowOf, stopsOf } from "../src/row"
 import { clothScript } from "./ios/bundle"
 import { flatSwift } from "./ios/flat-swift"
 import { letteringSwift } from "./ios/lettering"
@@ -63,6 +65,32 @@ const versionFile = (version: string) =>
     `// Written by \`npm run generate --workspace=@pbbls/cloth\`. Never edit it.\n/** Changes with everything a cloth is drawn from. */\nexport const CLOTH_VERSION = "${version}"\n`,
   )
 
+/** `rowOf` and `stopsOf` on bands of each length, for the apps to hold their own copy to. */
+function rowGolden(): Buffer {
+  const side = 54
+  const names = { short: [30], mixed: [24, 120, 46, 68.5, 93.25, 31], long: [120] }
+  const bands = [0, 1, 2, 3, 4, 6, 12, 29].flatMap((people) =>
+    Object.values(names).flatMap((lengths) =>
+      [320, 375, 393, 402, 430, 440].map((viewport) => ({
+        widths: Array.from({ length: people }, (_, i) => lengths[i % lengths.length]),
+        viewport,
+      })),
+    ),
+  )
+  // No screen above reaches the widest gap or goes without it: two people on these do.
+  const edges = [100, 204, 205, 214].map((viewport) => ({ widths: [40, 40], viewport }))
+  const cases = [...bands, ...edges].map(({ widths, viewport }) => {
+    const asked = { widths, side, gap: 26, end: 26, viewport }
+    const row = rowOf(asked)
+    const seen = row.centres.map((centre, i) => {
+      const half = Math.max(widths[i], side) / 2
+      return [centre - half, centre + half] as const
+    })
+    return JSON.stringify({ ...asked, ...row, seen, stops: stopsOf({ seen, width: row.width, viewport }) })
+  })
+  return Buffer.from(`[\n${cases.join(",\n")}\n]\n`)
+}
+
 const read = (path: string): Buffer | null => {
   try {
     return readFileSync(path)
@@ -87,6 +115,7 @@ export async function clothOutputs(): Promise<Output[]> {
   const script = await clothScript()
   return [
     ["packages/cloth/src/version.ts", versionFile(version)],
+    ["packages/cloth/golden/row.json", rowGolden()],
     // The app's bundle is flat: these names must not be the stones'.
     [`${IOS_RESOURCES}/cloth.js`, script],
     // Read by the app without opening the engine.

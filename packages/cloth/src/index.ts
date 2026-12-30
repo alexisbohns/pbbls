@@ -6,7 +6,7 @@
 export { planOf, type Look, type Plan } from "./plan"
 export { ClothRenderer, type WriteNames } from "./renderer"
 export { ringOf } from "./ring"
-export { rowOf } from "./row"
+export { rowOf, stopsOf } from "./row"
 export { TONGUES } from "./tongue"
 export type { Band, Drawing, Ground, Mark, Patch, Piece, RGB, RingPebble, Sand, Shape, ThreadSet, Tongue } from "./types"
 export { CLOTH_VERSION } from "./version"

@@ -1,14 +1,13 @@
-#if DEBUG
 import SwiftUI
 
-/// A band wider than the screen, on trial in the lab (#1934). iOS lets a scroll run past its end: the cloth
-/// stays on the screen's edge meanwhile, so nothing is ever seen beside it. `settles` stops it on a person.
+/// A band wider than the screen. iOS lets a scroll run past its end: the cloth stays on the screen's edge
+/// meanwhile, so nothing is ever seen beside it. It comes to rest with a person whole at the start of the
+/// screen, or on one of its ends.
 ///
 /// It is laid out from left to right in every language, as the cloth is.
 struct ClothBandScroll<Cloth: View>: View {
     /// Where each person is on the cloth, from its left.
     let people: [ClosedRange<Double>]
-    let settles: Bool
     @ViewBuilder let cloth: Cloth
 
     var body: some View {
@@ -19,7 +18,7 @@ struct ClothBandScroll<Cloth: View>: View {
                 return effect.offset(x: ClothBandStops.hold(left: left, width: place.size.width, screen: screen))
             }
         }
-        .scrollTargetBehavior(ClothBandStops(people: settles ? people : []))
+        .scrollTargetBehavior(ClothBandStops(people: people))
         .environment(\.layoutDirection, .leftToRight)
     }
 }
@@ -46,11 +45,11 @@ struct ClothBandStops: ScrollTargetBehavior {
     }
 
     /// Everyone has a stop, at the same place on the screen: where the first one is when nothing has moved.
-    /// Whoever is too near the end to get there is seen from the end's own stop.
+    /// Whoever is too near the end to get there is seen from the end's own stop. It is `stopsOf` in
+    /// `packages/cloth/src/row.ts`, and the tests hold it to the package's answers.
     static func stops(_ people: [ClosedRange<Double>], width: Double, screen: Double) -> [Double] {
         let end = max(0, width - screen)
         let room = people.first?.lowerBound ?? 0
         return people.map { $0.lowerBound - room }.filter { $0 < end } + [end]
     }
 }
-#endif

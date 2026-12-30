@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { rowOf } from "./row"
+import { rowOf, stopsOf } from "./row"
 
 const BAND = { side: 54, gap: 26, end: 26, viewport: 393 }
 
@@ -49,5 +49,19 @@ describe("rowOf", () => {
     const two = { ...BAND, widths: [40, 40] }
     expect(rowOf({ ...two, viewport: 204 })).toEqual({ width: 238, centres: [60, 178], scrolls: true })
     expect(rowOf({ ...two, viewport: 205 })).toEqual({ width: 214, centres: [60, 154], scrolls: true })
+  })
+})
+
+describe("stopsOf", () => {
+  /** Six people of 90, 26 apart, and as much room at each end. */
+  const seen = [26, 142, 258, 374, 490, 606].map((left) => [left, left + 90] as const)
+
+  it("stops on everyone who can reach the start of the screen, then on the end", () => {
+    expect(stopsOf({ seen, width: 722, viewport: 393 })).toEqual([0, 116, 232, 329])
+  })
+
+  it("has one stop when the cloth is no wider than the screen", () => {
+    expect(stopsOf({ seen: [[103, 193]], width: 393, viewport: 393 })).toEqual([0])
+    expect(stopsOf({ seen: [], width: 393, viewport: 393 })).toEqual([0])
   })
 })

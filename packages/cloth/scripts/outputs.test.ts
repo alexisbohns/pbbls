@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { WRITTEN } from "./ios/metal"
-import { digest, drawnFrom, leftoversOf, staleOf, write } from "./outputs"
+import { clothOutputs, digest, drawnFrom, leftoversOf, staleOf, write } from "./outputs"
 
 let folder = ""
 const put = (path: string, text: string) => {
@@ -47,5 +47,11 @@ describe("the outputs", () => {
     for (const file of ["kept.metal", "gone.metal"]) put(`shaders/${file}`, WRITTEN)
     put("shaders/hand.metal", "// by hand\n")
     expect(leftoversOf([["shaders/kept.metal", Buffer.from(WRITTEN)]], folder, "shaders")).toEqual(["shaders/gone.metal"])
+  })
+})
+
+describe("what the package writes", () => {
+  it("has the row's answers for the apps, so CI fails when they are stale", async () => {
+    expect((await clothOutputs()).map(([path]) => path)).toContain("packages/cloth/golden/row.json")
   })
 })
