@@ -28,7 +28,7 @@ describe("decodeHomeMonth", () => {
     expect(month?.days.length).toBe(19)
     expect(month?.days[0]).toEqual({
       day: 0,
-      pebbles: [{ momentId: "872ccf91-a434-4286-a0f0-4d54d2ae9308", emotionId: "f76b1274-04ab-4a9c-858d-4da26f8d124d", intensity: 3, positiveness: -1 }],
+      pebbles: [{ momentId: "c36b4d60-c245-4efb-a08c-64b6510b7522", emotionId: "f76b1274-04ab-4a9c-858d-4da26f8d124d", intensity: 3, positiveness: -1 }],
     })
   })
 

@@ -19,6 +19,11 @@ import Testing
         #expect(wraps.months[0].revealedAt == ISO8601Flexible.parse("2026-10-26T22:24:21Z"))
         #expect(!wraps.months[0].isFolded)
     }
+    @Test func peopleComeByPresenceOrElseInOrderOfAppearance() throws {
+        let json = #"{"months":[{"month":"2026-08-01","count":3,"cover":{"days":[],"souls_in_order":["a","b"],"souls_by_presence":["b","a"],"inks":[],"papers":[]}},{"month":"2026-07-01","count":3,"cover":{"days":[],"souls_in_order":["a","b"],"inks":[],"papers":[]}}]}"#
+        let wraps = try WrapDecoding.decode(HomeWrapsPayload.self, from: Data(json.utf8)).model
+        #expect(wraps.months.map(\.cover.soulsByPresence) == [["b", "a"], ["a", "b"]])
+    }
     @Test func aFractionalTimestampAndAnExplicitNullBothDecode() throws {
         let json = #"{"months":[{"month":"2026-08-01","count":1,"revealed_at":"2026-10-26T22:24:21.123456+00:00","cover":{"days":[],"souls_in_order":[],"inks":[],"papers":[]}},{"month":"2026-07-01","count":2,"revealed_at":null,"cover":{"days":[],"souls_in_order":[],"inks":[],"papers":[]}}]}"#
         let wraps = try WrapDecoding.decode(HomeWrapsPayload.self, from: Data(json.utf8)).model

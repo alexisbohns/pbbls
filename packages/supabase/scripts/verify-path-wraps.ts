@@ -195,7 +195,7 @@ const POSITIVENESS: Record<string, number> = { high: 1, neutral: 0, low: -1 };
 // ---------------------------------------------------------------- the month
 type MonthWrap = {
   month: string; days_in_month: number; first_weekday: number; count: number; people_count: number; sections: string[];
-  cover?: { days: { day: number; pebbles: { moment_id: string }[] }[]; souls_in_order: string[]; inks: string[]; papers: string[] };
+  cover?: { days: { day: number; pebbles: { moment_id: string }[] }[]; souls_in_order: string[]; souls_by_presence: string[]; inks: string[]; papers: string[] };
   weeks?: { week_start: string; from: number; to: number; count: number; soul_ids: string[]; days: [number, number][] }[];
   milestones?: string[];
   persons?: { soul_id: string; count: number; days: number[]; new_since_previous: boolean }[];
@@ -515,6 +515,11 @@ try {
       && JSON.stringify(oct.cover.inks) === JSON.stringify(["joy", "peace", "pride", "anger", "sadness", "fear"])
       && JSON.stringify(oct.cover.papers) === JSON.stringify([domainFor["Family"], domainFor["Identity"], domainFor["Friends"]]),
     JSON.stringify({ days: oct.cover?.days.length, souls, inks: oct.cover?.inks }));
+  const present = (oct.cover?.souls_by_presence ?? []).map(name);
+  check("path_month_wrap: the cover's people, most present first, in the persons' order",
+    JSON.stringify(present) === JSON.stringify(["mara", "elio", "jules", "nadia", "bruno", "ines"])
+      && JSON.stringify(oct.cover?.souls_by_presence) === JSON.stringify(oct.persons?.map((p) => p.soul_id)),
+    JSON.stringify(present));
   check("path_month_wrap: the weeks summary covers every week of the month",
     JSON.stringify((oct.weeks ?? []).map((w) => `${w.week_start}:${w.from}-${w.to}:${w.count}`)) === JSON.stringify([
       "2026-09-28:0-3:1", "2026-10-05:4-10:11", "2026-10-12:11-17:3", "2026-10-19:18-24:4", "2026-10-26:25-30:5"]),
@@ -556,6 +561,8 @@ try {
   await dump("month-quiet", june);
   check("path_month_wrap: a quiet month (2 pebbles) keeps its cover and weeks, nothing else",
     june.count === 2 && JSON.stringify(june.sections) === JSON.stringify(["weeks"]) && june.cover?.days.length === 2
+      && Array.isArray(june.cover.souls_by_presence)
+      && june.cover.souls_by_presence.length === june.cover.souls_in_order.length
       && june.milestones === undefined && june.persons === undefined && june.gem === undefined,
     JSON.stringify({ sections: june.sections, cover: june.cover?.days.length }));
   const notFirst = await d.rpc("path_month_wrap", { p_month: "2026-10-02", p_tz: "Europe/Paris" });

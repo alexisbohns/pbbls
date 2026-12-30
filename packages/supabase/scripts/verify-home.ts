@@ -288,8 +288,9 @@ try {
   const liveMonth = `${parisToday.slice(0, 7)}-01`;
   const wraps = await b.rpc("home_wraps", { p_tz: "Europe/Paris" });
   const w = wraps.data as Wraps;
-  await dump("home-wraps", wraps.data);
   const sep = w.months.find((m) => m.month === "2026-09-01");
+  // September alone: October joined the answer once it was over, and a fixture must not depend on the day it is taken.
+  await dump("home-wraps", { ...wraps.data, months: w.months.filter((m) => m === sep) });
   check("home_wraps lists September 2026 with its four pebbles, folded, and not the live month",
     !wraps.error && !!sep && sep.count === 4 && sep.revealed_at === null && !w.months.some((m) => m.month === liveMonth),
     wraps.error?.message ?? JSON.stringify(w.months.map((m) => [m.month, m.count, m.revealed_at])));
@@ -297,9 +298,10 @@ try {
   check("home_wraps' cover equals path_month_wrap's cover for the same month (the transcription has not drifted)",
     !monthWrap.error && JSON.stringify(sep?.cover) === JSON.stringify((monthWrap.data as { cover: unknown }).cover),
     monthWrap.error?.message ?? `${JSON.stringify(sep?.cover).slice(0, 160)} vs ${JSON.stringify((monthWrap.data as { cover?: unknown })?.cover).slice(0, 160)}`);
-  const cover = sep?.cover as { days: { day: number }[]; souls_in_order: string[]; inks: string[]; papers: string[] } | undefined;
+  const cover = sep?.cover as { days: { day: number }[]; souls_in_order: string[]; souls_by_presence: string[]; inks: string[]; papers: string[] } | undefined;
   check("the cover carries four days, Elio, one ink and two papers",
     !!cover && cover.days.map((d) => d.day).join(",") === "2,11,19,27" && cover.souls_in_order.length === 1
+      && JSON.stringify(cover.souls_by_presence) === JSON.stringify(cover.souls_in_order)
       && cover.inks.length === 1 && cover.papers.length === 2,
     JSON.stringify(cover));
   check("home_wraps is newest first", w.months.every((m, i) => i === 0 || m.month < w.months[i - 1].month), JSON.stringify(w.months.map((m) => m.month)));
