@@ -22,6 +22,8 @@ data class StoneBirthFeel(
         val at: Double,
         val force: Double,
         val edge: Double,
+        /** The stone's grain under the running tool: it belongs to the line, and is no event of its own. */
+        val isGrain: Boolean = false,
     )
 
     /** Something that lasts; its forces are sampled evenly, from its first instant to its last. */
@@ -126,7 +128,7 @@ private fun toolOf(clock: StoneBirthClock): StoneBirthFeel {
         var bite = 0
         var t = at + 0.075
         while (t < at + lasts - 0.04) {
-            taps += StoneBirthFeel.Tap(t, 0.35 + 0.25 * hash(i * 17.0 + bite++), 0.75)
+            taps += StoneBirthFeel.Tap(t, 0.35 + 0.25 * hash(i * 17.0 + bite++), 0.75, isGrain = true)
             t += 0.06 + 0.03 * hash(i * 31.0 + bite)
         }
     }

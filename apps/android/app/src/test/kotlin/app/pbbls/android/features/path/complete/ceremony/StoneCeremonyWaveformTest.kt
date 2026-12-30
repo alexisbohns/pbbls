@@ -45,6 +45,12 @@ class StoneCeremonyWaveformTest {
     }
 
     @Test
+    fun `the grain under the tool never cuts the line`() {
+        val grain = List(8) { Tap(at = 0.6 + it * 0.08, force = 0.6, edge = 0.75, isGrain = true) }
+        assertEquals(wave(StoneBirthFeel(emptyList(), listOf(hum))), wave(StoneBirthFeel(grain, listOf(hum))))
+    }
+
+    @Test
     fun `a late start delays nothing that is still to come`() {
         val score = StoneBirthFeel(listOf(Tap(0.02, 1.0, 1.0), Tap(1.0, 1.0, 1.0)), listOf(hum))
         val late = wave(score, elapsed = 0.1)

@@ -16,6 +16,9 @@ data class CeremonyWaveform(
 /**
  * A score as the one vibration Android plays at a time (#1692): the hums and the taps together, each tap cut into the hum
  * it falls in. A waveform has no edge to give, so a dry tap is short, with a silence after it, and a dull one longer.
+ *
+ * The grain under the tool is left out: iOS lays it over a hum that never stops, but here it would cut the hum ten times a
+ * second, and the hand would feel dots where the eye sees a line.
  */
 object StoneCeremonyWaveform {
     /** How often a hum's force is read again. */
@@ -49,7 +52,7 @@ object StoneCeremonyWaveform {
         fun ms(at: Double) = ((at - elapsed) * 1000).roundToLong()
         val taps =
             score.taps
-                .filter { ms(it.at) >= -LATE_MS }
+                .filter { !it.isGrain && ms(it.at) >= -LATE_MS }
                 .groupBy { maxOf(ms(it.at), 0L) }
                 .map { (from, together) ->
                     val tap = together.maxBy { it.force }
