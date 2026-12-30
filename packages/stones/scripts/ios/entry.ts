@@ -8,6 +8,7 @@
  * live as long as the context.
  */
 import { clockOf, filmOf, type BirthClock } from "../../src/reveal-birth"
+import { feelOf, type BirthFeel } from "../../src/reveal-feel"
 import { revealIdFor, type RevealId } from "../../src/reveals/which"
 import { remember } from "../../src/cache"
 import { CONCEPTS } from "../../src/concepts"
@@ -67,6 +68,8 @@ export interface Plan {
 export interface BirthPlan extends BirthShaders {
   id: RevealId
   clock: BirthClock
+  /** What the hand feels of it. */
+  feel: BirthFeel
   /** The bytes of the light pass's uniforms where the film's progress and the share of the sign cut lie. */
   progressOffset: number
   cutOffset: number
@@ -192,6 +195,7 @@ export function stonesPlan(job: string): Plan {
     born = {
       id,
       clock,
+      feel: feelOf(id, BIRTHS[id].course, clock, spec.size),
       ...birthShaders(material, id),
       progressOffset: offsetOf("uK"),
       cutOffset: offsetOf("uCut"),

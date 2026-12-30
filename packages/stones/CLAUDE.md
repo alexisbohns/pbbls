@@ -7,6 +7,7 @@ The engine of the new stones, and the only place where a stone is described. Des
 - `src/stone-frame.ts` says how many pixels each step takes, for the web's renderer and the phone alike.
 - `src/outline.ts` is the phone's flat outline; the web's `silhouette.ts` is held to it by a test there.
 - `src/reveals/` holds the births, and `src/reveal-birth.ts` their clock: the tool cuts at one pace whatever the sign, and the film waits for it. They stay out of the version, since no frame of a birth is kept. The first article's births are a frozen copy in `apps/web`.
+- `src/reveal-feel.ts` says what the hand feels of a birth: the tool, and the events `src/reveals/felt.ts` lists. What is seen is felt, for every moment, the hard ones too: an event moved or added in a birth's shader is moved or added there.
 - `golden/` holds the reference stones and births every port must match (`stones.json`, `births.json`), and the drawings they use.
 - `fields/` holds the outlines' precomputed fields.
 - `src/version.ts` is generated: a digest of everything that changes a drawing. Apps name their kept pictures with it, so run `generate` after any change in `src/`.
