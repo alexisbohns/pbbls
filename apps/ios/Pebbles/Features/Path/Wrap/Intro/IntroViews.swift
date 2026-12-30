@@ -132,8 +132,20 @@ private struct IntroSequenceHost: ViewModifier {
     let beats: () -> [IntroBeat]
 
     @Environment(\.introClock) private var clock
+    @State private var latest = Latest()
+
+    /// The beats of the host's last body: what plays is what is shown then, not when the sequence registered.
+    private final class Latest {
+        var beats: () -> [IntroBeat] = { [] }
+    }
 
     func body(content: Content) -> some View {
+        latest.beats = beats
+        return host(content)
+    }
+
+    @ViewBuilder
+    private func host(_ content: Content) -> some View {
         if let clock {
             Group {
                 if clock.frozenAt != nil {
@@ -147,14 +159,18 @@ private struct IntroSequenceHost: ViewModifier {
             }
             .environment(\.introSequence, sequence)
             // The deck says when it is on top (`IntroClock.show`); it plays then, with these beats.
-            .onAppear { if ready { clock.register(sequence, beats: beats) } }
+            .onAppear { if ready { register(with: clock) } }
             .onChange(of: ready) { _, ready in
-                if ready { clock.register(sequence, beats: beats) }
+                if ready { register(with: clock) }
             }
             // Unloaded by the lazy stack, or gone with its page.
             .onDisappear { clock.leave(sequence) }
         } else {
             content
         }
+    }
+
+    private func register(with clock: IntroClock) {
+        clock.register(sequence) { [latest] in latest.beats() }
     }
 }

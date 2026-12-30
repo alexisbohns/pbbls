@@ -38,7 +38,8 @@ struct CoverStone: Identifiable, Equatable {
         let scale = side / ClothSand.monthSide
         return zip(month, seats).enumerated().compactMap { rank, pair in
             let (entry, seat) = pair
-            guard let moment = lookups.moment(entry.pebble.momentId), let pebble = moment.pebble else { return nil }
+            guard let moment = lookups.stoneMoment(entry.pebble.momentId),
+                  let pebble = moment.pebble else { return nil }
             // From the cover's intensity, not the moment's: the furrows are raked for it.
             let group = ValenceSizeGroup(intensity: size(of: entry.pebble))
             let size = size(longest: seat.width * scale, aspect: PebbleOutlineGeometry.aspectRatio(for: group))
@@ -56,7 +57,7 @@ struct CoverStone: Identifiable, Equatable {
         guard month.count == seats.count else { return [] }
         return zip(month, seats).map { entry, seat in
             IntroCoverStone(turn: CoverSweep.turn(day: entry.day, seat: seat), intensity: size(of: entry.pebble),
-                            isSeen: lookups.moment(entry.pebble.momentId)?.pebble != nil)
+                            isSeen: lookups.stoneMoment(entry.pebble.momentId)?.pebble != nil)
         }
     }
 

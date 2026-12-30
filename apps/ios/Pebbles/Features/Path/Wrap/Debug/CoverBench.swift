@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import os
 
 /// The month's cover in the lab (#1934), Settings → Developer: the card at the sizes the app gives it, over
 /// months made up here. No network. Verbatim text throughout.
@@ -8,9 +9,12 @@ import SwiftUI
 /// `--cover-pebbles 1|24|60`, `--cover-card 351x440|369x640|416x740`, `--cover-text usual|larger|accessibility`,
 /// `--cover-unloaded` for moments not yet loaded, `--cover-bare` for the card without the controls, and
 /// `--night`. `--cover-intro` plays the opening at launch, everything drawn anew.
+/// `--cover-measure` says what it costs.
 /// `--cover-deck` shows the harness's October whole in place of the card, as the Path does.
 struct CoverBench: View {
     static var isAsked: Bool { ProcessInfo.processInfo.arguments.contains("--cover") }
+
+    private static let logger = Logger(subsystem: "app.pbbls.ios", category: "bench")
 
     @State private var people: Int
     @State private var pebbles: Int
@@ -21,6 +25,9 @@ struct CoverBench: View {
     /// Raised to have everything drawn again.
     @State private var round = 0
     @State private var clock = ""
+    /// What the last measure found, a line a case; nil when none was asked for.
+    @State private var measured: String?
+    @State private var meter = CoverMeter()
     /// The opening being played; nil shows the cover settled.
     @State private var intro: IntroClock?
     private let bare: Bool
@@ -104,7 +111,9 @@ struct CoverBench: View {
         .background(Color.pebbles.surface.ignoresSafeArea())
         .preferredColorScheme(night ? .dark : .light)
         .task {
-            guard ProcessInfo.processInfo.arguments.contains("--cover-intro") else { return }
+            let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains("--cover-measure") { return await measure() }
+            guard arguments.contains("--cover-intro") else { return }
             forget()
             play()
         }
@@ -133,10 +142,14 @@ struct CoverBench: View {
                     forget()
                     play()
                 } label: { Text(verbatim: "Draw again and play") }
+                Button { Task { await measure() } } label: { Text(verbatim: "Measure") }
                 Spacer()
                 Text(verbatim: clock).monospacedDigit()
             }
             .font(.footnote)
+            if let measured {
+                Text(verbatim: measured).font(.caption2.monospaced()).textSelection(.enabled)
+            }
         }
         .dynamicTypeSize(...DynamicTypeSize.large)
         .padding(.horizontal)
@@ -148,6 +161,37 @@ struct CoverBench: View {
         StonePictures.shared.sessionStarted()
         ClothPictures.shared.forget()
         ClothPictures.shared.sessionStarted()
+    }
+
+    /// Plays the opening with 24 and 60 stones, everything drawn anew then kept: how long it waits before its
+    /// first frame, its longest frame, its late frames, and the memory it takes above rest.
+    private func measure() async {
+        measured = ""
+        defer { meter.stop() }
+        for count in [24, 60] {
+            pebbles = count
+            for kept in [false, true] {
+                intro = nil
+                round += 1
+                if !kept { forget() }
+                try? await Task.sleep(for: .seconds(1))
+                let rest = CoverMeter.footprint(), start = ContinuousClock.now
+                meter.start()
+                play()
+                while intro?.isPlaying(.cover) == false, ContinuousClock.now - start < .seconds(5) {
+                    try? await Task.sleep(for: .milliseconds(4))
+                }
+                let waited = Int((ContinuousClock.now - start) / .milliseconds(1))
+                let before = Int((meter.longest * 1000).rounded())
+                meter.restartFrames()
+                while intro?.isPlaying(.cover) == true { try? await Task.sleep(for: .milliseconds(20)) }
+                meter.stop()
+                measured? += "\(count) \(kept ? "kept" : "new "): wait \(waited) ms (frame \(before)), "
+                    + "longest \(Int((meter.longest * 1000).rounded())) ms, late \(meter.late)/\(meter.frames), "
+                    + "+\(Int(meter.memory - rest)) MB\n"
+            }
+        }
+        Self.logger.notice("cover measures\n\(measured ?? "", privacy: .public)")
     }
 
     /// The month's opening, as the deck plays it.

@@ -236,8 +236,8 @@ struct MonthDeckEnd: View {
         let side = MonthCoverCard.measures(cover, lookups: lookups, card: paper, nameSize: nameSize).layout.side
         let width = paper.width - MonthDeckLayout.margin - 2 * MonthDeckLayout.endInset
         let shown = max(0, min(side, width))
-        return CoverSeating(cover: cover) { seats in
-            CoverRing(wrap: wrap, cover: cover, lookups: lookups, seats: seats ?? [], side: side)
+        return CoverSeating(cover: cover) { seated, seats in
+            CoverRing(wrap: wrap, cover: seated, lookups: lookups, seats: seats ?? [], side: side)
         }
         .scaleEffect(side > 0 ? shown / side : 1)
         .frame(width: shown, height: shown)

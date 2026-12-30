@@ -33,10 +33,10 @@ struct MonthCoverCard: View {
     private var locale: Locale { SpineStrings.appLocale }
 
     var body: some View {
-        CoverSeating(cover: cover) { seats in
+        CoverSeating(cover: cover, isHeld: clock?.isPlaying(.cover) == true) { seated, seats in
             GeometryReader { card in
                 let (band, layout) = Self.measures(cover, lookups: lookups, card: card.size, nameSize: nameSize)
-                CoverRing(wrap: wrap, cover: cover, lookups: lookups, seats: seats ?? [], side: layout.side)
+                CoverRing(wrap: wrap, cover: seated, lookups: lookups, seats: seats ?? [], side: layout.side)
                     .padding(.top, layout.ringTop)
                     .frame(width: card.size.width, height: card.size.height, alignment: .top)
                     .clipShape(RoundedRectangle(cornerRadius: MonthDeckLayout.corner, style: .continuous))
@@ -48,12 +48,12 @@ struct MonthCoverCard: View {
                         }
                     }
                     .introSequence(.cover, ready: isReady) {
-                        IntroScore.cover(stones: CoverStone.beats(cover, seats: seats ?? [], lookups: lookups),
+                        IntroScore.cover(stones: CoverStone.beats(seated, seats: seats ?? [], lookups: lookups),
                                          band: band != nil)
                     }
                     .background {
                         if clock != nil, !isReady, let seats, layout.side > 0 {
-                            wait(seats: seats, band: band, side: layout.side)
+                            wait(seated, seats: seats, band: band, side: layout.side)
                         }
                     }
             }
@@ -61,7 +61,7 @@ struct MonthCoverCard: View {
         .background { paper }
     }
 
-    private func wait(seats: [ClothSeat], band: CoverBand?, side: CGFloat) -> some View {
+    private func wait(_ cover: MonthCover, seats: [ClothSeat], band: CoverBand?, side: CGFloat) -> some View {
         func job(_ piece: ClothPiece, _ names: [ClothName] = []) -> ClothJob {
             ClothJob(piece: piece, names: names, displayScale: displayScale, colorScheme: colorScheme)
         }
@@ -69,7 +69,7 @@ struct MonthCoverCard: View {
         return CoverWait(
             cloths: [job(CoverRing.sand(cover, side: side))] + (band.map { [job($0.piece, $0.names)] } ?? []),
             stones: CoverStone.jobs(stones, displayScale: displayScale, colorScheme: colorScheme),
-            expected: seats.count, onReady: { isReady = true })
+            expected: seats.count, isSeen: clock?.isActive == true, onReady: { isReady = true })
     }
 
     /// The deck's own white paper, out to the size given rather than inset in it.

@@ -10,6 +10,8 @@ import Foundation
 /// device is named before the cache refreshes; Android names only cached souls.
 struct WrapLookups {
     var moment: (String) -> MomentSummary? = { _ in nil }
+    /// The moments of the cover's stones where no other part of the wrap has moments (Home); nil, they are `moment`'s.
+    var coverMoment: ((String) -> MomentSummary?)?
     var family: (String) -> EmotionCategory? = { _ in nil }
     var domain: (String) -> Domain? = { _ in nil }
     var emotion: (String) -> EmotionWithPalette? = { _ in nil }
@@ -19,6 +21,11 @@ struct WrapLookups {
     /// A soul's name and glyph, by lowercase id: the reference cache, then the names the pebbles carry.
     var soulName: (String) -> String? = { _ in nil }
     var soulGlyph: (String) -> [GlyphStroke]? = { _ in nil }
+
+    /// The moment a stone of the cover is drawn from.
+    func stoneMoment(_ id: String) -> MomentSummary? {
+        (coverMoment ?? moment)(id)
+    }
 
     /// A family's name in the app's language, falling back to its slug.
     func familyName(_ slug: String) -> String {

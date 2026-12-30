@@ -121,6 +121,17 @@ struct CoverStoneTests {
         #expect(stone.inputs.positiveness == 1)
     }
 
+    @Test("opened from Home, which has moments for the cover alone, the stones are there and felt")
+    func fromHome() {
+        var home = Self.loaded
+        home.moment = { _ in nil }
+        #expect(Self.stones(home).isEmpty)
+        home.coverMoment = { try? Self.moment($0) }
+        #expect(Self.stones(home).count == 3)
+        let felt = CoverStone.beats(Self.cover, seats: Self.seats, lookups: home).map(\.isSeen)
+        #expect(felt == [true, true, true])
+    }
+
     @Test("the lowest stones are drawn last")
     func lowestLast() {
         #expect(Self.stones().map(\.centre.y) == [50, 180, 300])

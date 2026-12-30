@@ -54,7 +54,9 @@ struct CoverSweepMask: View {
                 let front = CoverSweep.front(progress)
                 AngularGradient(
                     stops: CoverSweep.bends(front: front).map {
-                        .init(color: .black.opacity(CoverSweep.shown(at: $0, front: front)), location: $0)
+                        // Only its opacity counts.
+                        let shown = CoverSweep.shown(at: $0, front: front)
+                        return .init(color: Color.pebbles.onSurface.opacity(shown), location: $0)
                     },
                     center: .center, startAngle: .degrees(90), endAngle: .degrees(450))
             }
