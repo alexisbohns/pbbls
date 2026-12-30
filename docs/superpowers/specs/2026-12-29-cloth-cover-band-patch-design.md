@@ -1,6 +1,6 @@
 # The cover, the band, the patch and the tongue — design
 
-**Date:** 2026-12-29 · **Status:** approved by the maintainer on 2026-12-29 · **Plan of part 1:** `docs/superpowers/plans/2026-12-29-cloth-engine.md` · **Plan of part 2:** `docs/superpowers/plans/2026-12-30-wrap-cover.md` · **Surface:** database, then iOS. Android follows from its own plan. The web keeps what it draws today.
+**Date:** 2026-12-29 · **Status:** approved by the maintainer on 2026-12-29 · **Plan of part 1:** `docs/superpowers/plans/2026-12-29-cloth-engine.md` · **Plan of part 2:** `docs/superpowers/plans/2026-12-30-wrap-cover.md` · **Plan of part 3:** `docs/superpowers/plans/2026-12-30-pebble-band.md` · **Surface:** database, then iOS. Android follows from its own plan. The web keeps what it draws today.
 **Boards:** https://claude.ai/artifact/BYuCHzQKjnKVt3QukUAUfR (private), 12 pages. The latest word is on "Un seul sable" (the sand) and "La bande du pebble" (everything in cloth; its last row is the bare cover).
 **Decisions and rejected paths:** the logbook, https://claude.ai/artifact/4ae8zfm3HpozfoiaeNWWAH (private).
 
