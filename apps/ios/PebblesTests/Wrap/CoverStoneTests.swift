@@ -59,11 +59,27 @@ struct CoverStoneTests {
         stones.sorted { ($0.day, $0.index) < ($1.day, $1.index) }
     }
 
-    @Test("the sand is raked for the same pebbles, in the same order")
+    @Test("the sand is raked for the same pebbles, in the same order, on days counted from the 1st")
     func pebbles() {
         #expect(CoverStone.pebbles(Self.cover) == [
-            .init(day: 3, intensity: 1), .init(day: 9, intensity: 2), .init(day: 9, intensity: 3)
+            .init(day: 4, intensity: 1), .init(day: 10, intensity: 2), .init(day: 10, intensity: 3)
         ])
+    }
+
+    @Test("the harness's October runs from the 1st to the 31st at most")
+    func october() throws {
+        let cover = try #require(try WrapPayloads.month("month-full").cover)
+        let days = CoverStone.pebbles(cover).map(\.day)
+        #expect(days.first == 1)
+        #expect(days.allSatisfy { (1...31).contains($0) })
+    }
+
+    @Test("the 31st asks for the ring's 31")
+    func lastDay() {
+        let cover = MonthCover(
+            days: [CoverDay(day: 30, pebbles: [Self.pebble(0, intensity: 1, polarity: .neutral)])],
+            soulsInOrder: [], soulsByPresence: [], inks: [], papers: [])
+        #expect(CoverStone.pebbles(cover) == [.init(day: 31, intensity: 1)])
     }
 
     @Test("a light month's three sizes are those of the approved picture")

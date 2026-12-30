@@ -19,7 +19,10 @@ struct CoverStone: Identifiable, Equatable {
 
     /// What the sand is raked for. The stones take the seats in this same order.
     static func pebbles(_ cover: MonthCover) -> [ClothSand.Pebble] {
-        cover.days.flatMap { day in day.pebbles.map { .init(day: day.day, intensity: $0.intensity) } }
+        cover.days.flatMap { day in
+            // The cover counts days from 0, the ring days of the month from 1.
+            day.pebbles.map { .init(day: day.day + 1, intensity: $0.intensity) }
+        }
     }
 
     /// The lowest on the sand last, so that it is drawn over its neighbours. None without a seat for each.
