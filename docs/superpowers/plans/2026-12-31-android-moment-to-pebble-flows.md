@@ -26,7 +26,7 @@ Source paths are relative to `apps/android/app/src/main/kotlin/app/pbbls/android
 - A sentence's stem and answer are two strings, never joined in code. The list of domains uses `android.icu.text.ListFormatter`.
 - Every gesture has a tap or a button that does the same. Back is `NavigationBackHandler`. Where typed text would be lost, **every** way out asks first: back gesture, back button, ✕.
 - Strings in `res/values/strings.xml` and `res/values-fr/strings.xml`; French says "tu". The words are the web catalogue's, verbatim (`apps/web/lib/i18n/messages/{en,fr}.json`), except the two sentences of contract 8 below and the person's page, which takes iOS's.
-- **Pending the maintainer's yes** (contract 2 and 8), written here as if given and marked *(pending)* where they apply: the "kept at once only when the moment page is empty" rule, and these words:
+- **Settled by the maintainer on 2026-12-31.** A shot or a recording is kept at once only when the moment page is empty, and attached to it otherwise (contract 2); a voice recorded on an empty page is kept on stop, with no listen step. And these words (contract 8):
   - "Your moment is kept, but we couldn't check who can see it." / « Ton moment est gardé, mais on n'a pas pu vérifier qui le voit. », with "Check again" / « Vérifier à nouveau »
   - "We couldn't check that your moment was kept. Try again: it won't be kept twice." / « On n'a pas pu vérifier que ton moment a été gardé. Réessaie : il ne sera pas gardé deux fois. »
 - Errors use the scheme's orange `error` role. No server message reaches the screen. No colour, corner or font-size literal in `features/` or `core/ui` (`ThemeLiteralsTest`). New screens apply `Modifier.readableWidth()`; custom motion obeys `rememberReduceMotion()`; targets are 48 dp.
@@ -69,6 +69,8 @@ Inputs the spec implies and does not test, most likely first. Each has its test 
 | 7 | `feat/1915-link-a-person-android` | `feat(android): link a person to a connection` | 1, 3, 4 |
 
 Chained in that order with `gh stack` (read the `gh-stack` skill; fast-forward local `main` first; `submit --auto`, `view --json`). The six parts of the issue are all there; Part 2 is added below them because it corrects a fault that exists today and that four of them rely on.
+
+**Parts 3 and 4 merge together** (settled 2026-12-31), so a kept moment never opens on the Path between two merges.
 
 ---
 
@@ -137,7 +139,7 @@ assertTrue("souls" in COLUMNS.split(",").map(String::trim))
 - `class KeepOnce(writes: MomentWriteServicing, reads: MomentReadServicing, unanswered: UnansweredSave? = null, onUnanswered: (UnansweredSave?) -> Unit = {})` with `suspend fun save(payload: MomentSavePayload): String`; it throws `SaveUnchecked` when the look-up fails
 - `enum class Discarded { REMOVED, IN_USE, UNKNOWN }`; `suspend fun discardUnused(owner: suspend () -> String?, deleteFiles: suspend () -> Unit): Discarded`
 
-**The rule** (contract 3). `KeepOnce` remembers the last payload whose save got no answer. Before the next save it looks for that moment: by its photo id, else its voice id, else by name. Found: it saves onto that id, `name` and `description` always sent (`""` clears), `snaps` only when they differ from the remembered ones. Not found: an ordinary save. The look-up fails: nothing is saved, and the screen says it could not be checked *(pending words)*. A `Duplicate` takes the same path; with no row found, it is thrown again.
+**The rule** (contract 3). `KeepOnce` remembers the last payload whose save got no answer. Before the next save it looks for that moment: by its photo id, else its voice id, else by name. Found: it saves onto that id, `name` and `description` always sent (`""` clears), `snaps` only when they differ from the remembered ones. Not found: an ordinary save. The look-up fails: nothing is saved, and the screen says it could not be checked. A `Duplicate` takes the same path; with no row found, it is thrown again.
 
 **A match by name** is exactly what the lost save would have made: same trimmed name, same `happened_at` to the second, same words (none equals none), no photo, no voice, no pebble, nobody noted, still at Me. A date set by hand stops at the minute, so name and date alone could find an older moment, and new words would overwrite it, or show to whoever sees it. Everything is compared with the *remembered* payload, not with what is typed now. Several matches: the newest.
 
@@ -275,9 +277,9 @@ aShotOrARecordingOnAnEmptyPageIsKeptAtOnce(); onAPageWithSomethingEnteredItIsAtt
 aNoteUnderOneSecondIsThrownAway(); aFailedVoiceUploadSavesNothingAndOffersRetryAndDiscard()
 ```
 
-- [ ] **Step 3: Build.** The photo and voice pages hold name, date and words (contract 14); the date uses `RecordWhenChip` and saves when its picker closes. Capture is replaced by `Kept` the way Complete replaces it today (`goBack` then `navigate`). Home's camera navigates once the moment is saved; its Retry and Discard stay on Home, from Part 2. A shot or a stopped recording is kept at once, for the person alone, only when the moment page is empty: no photo, voice, name nor words. Otherwise it is attached to the page *(pending, contract 2)*. Kept at once, the recorder closes on stop. Its review step (listen, redo, Keep) stays, as on iOS, wherever the recording joins something: the page, the kept page, the opened moment, Edit moment. Retry reuses the same voice id.
+- [ ] **Step 3: Build.** The photo and voice pages hold name, date and words (contract 14); the date uses `RecordWhenChip` and saves when its picker closes. Capture is replaced by `Kept` the way Complete replaces it today (`goBack` then `navigate`). Home's camera navigates once the moment is saved; its Retry and Discard stay on Home, from Part 2. A shot or a stopped recording is kept at once, for the person alone, only when the moment page is empty: no photo, voice, name nor words. Otherwise it is attached to the page (contract 2). Kept at once, the recorder closes on stop. Its review step (listen, redo, Keep) stays, as on iOS, wherever the recording joins something: the page, the kept page, the opened moment, Edit moment. Retry reuses the same voice id.
 - [ ] **Step 4: What goes.** "Save & make it a pebble", "Just save" and the effect of `chainsComplete` (the field stays, for saved stacks). "Make it a pebble" opens `CompletePebble(momentId, origin)`; closing it returns here, and a finished pebble ends as today. `CompleteOrigin.restart()` keeps "Record another" opening the start page.
-- [ ] **Step 5: A share that failed** (contract 7 and 8). Refused: "Kept for you. {name} can't see it yet" with Retry; people gone are left out, the level never widens, and with nobody left the moment stays with the person. Lost answer: the "couldn't check who can see it" line with "Check again" *(pending words)*, which only reads the moment. Now shared: the line goes, and the page says who sees it. Still at Me, or the one person to add still left out: the refused line, with Retry. Deleted: the page closes. The read fails: the line and its button stay.
+- [ ] **Step 5: A share that failed** (contract 7 and 8). Refused: "Kept for you. {name} can't see it yet" with Retry; people gone are left out, the level never widens, and with nobody left the moment stays with the person. Lost answer: the "couldn't check who can see it" line with "Check again", which only reads the moment. Now shared: the line goes, and the page says who sees it. Still at Me, or the one person to add still left out: the refused line, with Retry. Deleted: the page closes. The read fails: the line and its button stay.
 - [ ] **Step 6: Gate, screen check, commit.**
 
 **Done when:** Keep, the camera and the voice all end on this page, and no typed word is lost by any way out.
@@ -437,7 +439,7 @@ acceptShow: Me, no photo → Share people [Tom]; Me with a photo → Sheet(Tom);
 
 Aligned on 2026-12-31 with the contract, points 1 to 17, as amended in `3cda35cde` (points 3, 4, 8 and 14). Nothing in it is contested. The sentence stays one part here where iOS cuts it in two (contract 1).
 
-**Waiting for the maintainer's yes, on both phones:** contract 2 (kept at once only when the moment page is empty) and the two sentences of contract 8.
+**Settled by the maintainer on 2026-12-31, on both phones:** the attach rule and the voice kept on stop (contract 2), the two sentences of contract 8, and Parts 3 and 4 merged together.
 
 **Different on purpose**
 
