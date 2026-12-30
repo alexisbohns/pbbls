@@ -1,0 +1,111 @@
+#if DEBUG
+import SwiftUI
+
+/// The month's cover in the lab (#1934), Settings → Developer: the card at the sizes the app gives it, over
+/// months made up here. No network. Verbatim text throughout.
+///
+/// `--cover` opens it at launch in place of the app, with `--cover-people 0|1|2|3|9`,
+/// `--cover-pebbles 1|24|60`, `--cover-card 351x440|369x640|416x740`, `--cover-text usual|larger|accessibility`,
+/// `--cover-unloaded` for moments not yet loaded, `--cover-bare` for the card without the controls, and
+/// `--night`.
+struct CoverBench: View {
+    static var isAsked: Bool { ProcessInfo.processInfo.arguments.contains("--cover") }
+
+    @State private var people: Int
+    @State private var pebbles: Int
+    @State private var card: Card
+    @State private var text: TextSize
+    @State private var loaded: Bool
+    @State private var night: Bool
+    private let bare: Bool
+
+    enum Card: String, CaseIterable {
+        case small = "351x440", phone = "369x640", large = "416x740"
+
+        var size: CGSize {
+            switch self {
+            case .small: CGSize(width: 351, height: 440)
+            case .phone: CGSize(width: 369, height: 640)
+            case .large: CGSize(width: 416, height: 740)
+            }
+        }
+    }
+
+    enum TextSize: String, CaseIterable {
+        case usual, larger, accessibility
+
+        var size: DynamicTypeSize {
+            switch self {
+            case .usual: .large
+            case .larger: .xxxLarge
+            case .accessibility: .accessibility3
+            }
+        }
+    }
+
+    init() {
+        let arguments = ProcessInfo.processInfo.arguments
+        func asked(_ name: String) -> String? {
+            arguments.firstIndex(of: name).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
+        }
+        _people = State(initialValue: asked("--cover-people").flatMap(Int.init) ?? 3)
+        _pebbles = State(initialValue: asked("--cover-pebbles").flatMap(Int.init) ?? 24)
+        _card = State(initialValue: asked("--cover-card").flatMap(Card.init) ?? .phone)
+        _text = State(initialValue: asked("--cover-text").flatMap(TextSize.init) ?? .usual)
+        _loaded = State(initialValue: !arguments.contains("--cover-unloaded"))
+        _night = State(initialValue: arguments.contains("--night"))
+        bare = arguments.contains("--cover-bare")
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            if !bare { controls }
+            GeometryReader { room in
+                let size = card.size
+                // A card too big for this phone is shown smaller, its cloth and stones laid out at its own size.
+                let fit = min(1, room.size.width / (size.width + 6), room.size.height / (size.height + 12))
+                cover
+                    .frame(width: size.width, height: size.height)
+                    .dynamicTypeSize(text.size)
+                    .scaleEffect(fit)
+                    .position(x: room.size.width / 2, y: room.size.height / 2)
+            }
+        }
+        .padding(.top, 8)
+        .background(Color.pebbles.surface.ignoresSafeArea())
+        .preferredColorScheme(night ? .dark : .light)
+    }
+
+    private var cover: some View {
+        let month = CoverBenchMonth(people: people, pebbles: pebbles, loaded: loaded)
+        return MonthCoverCard(wrap: month.wrap, cover: month.cover, lookups: month.lookups)
+    }
+
+    private var controls: some View {
+        VStack(spacing: 6) {
+            picker("People", $people, [0, 1, 2, 3, 9]) { "\($0)" }
+            picker("Pebbles", $pebbles, [1, 24, 60]) { "\($0)" }
+            picker("Card", $card, Card.allCases) { $0.rawValue }
+            picker("Text", $text, TextSize.allCases) { $0.rawValue }
+            HStack {
+                Toggle(isOn: $loaded) { Text(verbatim: "Moments loaded") }
+                Toggle(isOn: $night) { Text(verbatim: "Dark") }.fixedSize()
+            }
+            .font(.footnote)
+        }
+        .dynamicTypeSize(...DynamicTypeSize.large)
+        .padding(.horizontal)
+    }
+
+    private func picker<Value: Hashable>(
+        _ title: String, _ value: Binding<Value>, _ values: [Value], name: @escaping (Value) -> String
+    ) -> some View {
+        Picker(selection: value) {
+            ForEach(values, id: \.self) { Text(verbatim: name($0)).tag($0) }
+        } label: {
+            Text(verbatim: title)
+        }
+        .pickerStyle(.segmented)
+    }
+}
+#endif

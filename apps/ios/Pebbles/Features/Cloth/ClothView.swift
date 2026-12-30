@@ -1,6 +1,14 @@
 import CoreGraphics
 import SwiftUI
 
+extension ClothJob {
+    /// The picture a view shows: the screen's own density, three at most. For whoever needs to know that
+    /// one is ready.
+    init(piece: ClothPiece, names: [ClothName], displayScale: CGFloat, colorScheme: ColorScheme) {
+        self.init(piece: piece, names: names, density: Double(min(displayScale, 3)), night: colorScheme == .dark)
+    }
+}
+
 /// A piece of cloth as its kept picture, laid out at the cloth's own size: the shadow falls
 /// outside, on whatever is around. While the picture is awaited, or if it cannot be drawn,
 /// the flat cloth stands in. `names` are what `ClothLetters.sewn` gave.
@@ -46,8 +54,7 @@ struct ClothView: View {
 
     var body: some View {
         let pictures = pictures
-        let job = ClothJob(
-            piece: piece, names: names, density: Double(min(displayScale, 3)), night: colorScheme == .dark)
+        let job = ClothJob(piece: piece, names: names, displayScale: displayScale, colorScheme: colorScheme)
         let ask = Ask(job: job, isOpen: pictures.isOpen, era: pictures.era)
         // Memory is looked at here, so that a picture it has is there at the first frame.
         let ready = ask.isOpen ? pictures.look(job) : nil

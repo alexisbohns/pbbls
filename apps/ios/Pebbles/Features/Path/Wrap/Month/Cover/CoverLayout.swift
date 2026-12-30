@@ -10,7 +10,7 @@ struct CoverLayout: Equatable {
 
     private static let widestSide: CGFloat = 361
     /// The room under the band. Without one, the ring has as much above and below.
-    private static let foot: CGFloat = 27
+    static let foot: CGFloat = 27
 
     /// The ring gives way on a small card, never the band. What room is left over is shared above the ring
     /// and between the two.
