@@ -121,6 +121,33 @@ struct ClothViewTests {
         try await until { shows(night, screen) }
     }
 
+    @Test("a picture just shown stays when the night changes at once")
+    func nightKeepsAPictureJustShown() async throws {
+        painter.hold()
+        let screen = try StoneScreen(cloth())
+        try await until { painter.opens == 1 }
+        let names = [ClothName(text: "Elio", centre: 50, size: 16)]
+        let job = ClothJob(piece: band(), names: names, density: 3, night: false)
+        var seen: [Bool] = []
+        // Told as the picture enters memory, before the view's task, which waits for it, can go on.
+        withObservationTracking { _ = bench.pictures.look(job) } onChange: {
+            MainActor.assumeIsolated {
+                painter.hold()
+                // Another screen for the same picture: the view looks at memory now.
+                screen.show(cloth(density: 4))
+                seen.append(shows(day, screen))
+                screen.show(cloth(night: true, density: 4))
+                seen.append(shows(day, screen))
+            }
+        }
+        painter.release()
+        try await until { painter.painted.count == 2 }
+        #expect(seen == [true, true])
+        #expect(shows(day, screen))
+        painter.release()
+        try await until { shows(night, screen) }
+    }
+
     @Test("a night that cannot be drawn does not keep the day's picture")
     func nightThatFails() async throws {
         let screen = try StoneScreen(cloth())

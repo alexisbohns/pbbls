@@ -13,14 +13,18 @@ struct ClothView: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
-    /// The last picture given: memory may drop its own at any time.
+    /// The last picture shown: memory may drop its own at any time.
     @State private var held: Held?
 
-    private struct Held {
+    private struct Held: Equatable {
         let job: ClothJob
         let picture: CGImage
         /// Between two sessions, nothing passes.
         let era: Int
+
+        static func == (one: Held, other: Held) -> Bool {
+            one.picture === other.picture && one.job == other.job && one.era == other.era
+        }
     }
 
     /// What is asked for. After a sign-out nothing is given until the next session: it is then asked for again.
@@ -46,7 +50,8 @@ struct ClothView: View {
             piece: piece, names: names, density: Double(min(displayScale, 3)), night: colorScheme == .dark)
         let ask = Ask(job: job, isOpen: pictures.isOpen, era: pictures.era)
         // Memory is looked at here, so that a picture it has is there at the first frame.
-        let shown = ask.isOpen ? pictures.look(job) ?? former(for: ask) : nil
+        let ready = ask.isOpen ? pictures.look(job) : nil
+        let shown = ready ?? former(for: ask)
         let size = piece.size, pad = piece.pad
 
         return Color.clear
@@ -61,6 +66,10 @@ struct ClothView: View {
             }
             .environment(\.layoutDirection, .leftToRight)
             .accessibilityHidden(true)
+            // Held as soon as it is shown: the light may change before the task below goes on.
+            .onChange(of: ready.map { Held(job: job, picture: $0, era: ask.era) }, initial: true) { _, new in
+                if let new { held = new }
+            }
             .task(id: ask) {
                 guard ask.isOpen else { return held = nil }
                 let picture = await pictures.picture(job)
@@ -73,7 +82,7 @@ struct ClothView: View {
     /// The picture held, for the same cloth and the same people, by day or by night: while the other light
     /// is drawn, everything is in its place. For anything else, another piece, name or density, the flat cloth.
     private func former(for ask: Ask) -> CGImage? {
-        guard let held, held.era == ask.era else { return nil }
+        guard ask.isOpen, let held, held.era == ask.era else { return nil }
         let job = ask.job
         let same = ClothJob(piece: job.piece, names: job.names, density: job.density, night: held.job.night)
         return same == held.job ? held.picture : nil
