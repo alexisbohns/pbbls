@@ -486,7 +486,7 @@ iPhone 15, iOS 26.6.1, density 3, 2026-12-30: two runs by day and one by night. 
 Seen by the maintainer on the iPhone 15, 2026-12-30, in the lab's gallery. The rest of the gallery is approved.
 
 - **No gap at the ends.** iOS lets a scroll run past its end and spring back, which pulls the band's end into the screen. The end must stay on the screen's edge. To try first: hold the cloth in place while the scroll runs past, by offsetting it by the overshoot. To test with a hard fling at both ends, by day and night.
-- **Settling on a person: an idea, not decided.** The scroll would stop with a person whole at the start of the screen. The one at the far edge must stay cut, since that says there is more to see, and the two ends still stop flush. To try on the phone before deciding.
+- **Settling on a person: an idea, not decided.** The scroll would stop with a person whole at the start of the screen. Everyone needs a stop, always at the same place: moving the stops to keep someone cut at the far edge left two people of the band of twelve without one. The two ends still stop flush. To try on the phone before deciding.
 
 ## Not in this part
 

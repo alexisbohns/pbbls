@@ -28,9 +28,6 @@ struct ClothBandScroll<Cloth: View>: View {
 struct ClothBandStops: ScrollTargetBehavior {
     let people: [ClosedRange<Double>]
 
-    /// How far inside a person the screen's edge falls for them to read as cut: `CUT` in the package's `row.ts`.
-    static let cut = 8.0
-
     func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
         target.rect.origin.x = Self.rest(
             near: target.rect.minX, people: people, width: context.contentSize.width,
@@ -48,24 +45,12 @@ struct ClothBandStops: ScrollTargetBehavior {
         return stops(people, width: width, screen: screen).min { abs($0 - x) < abs($1 - x) } ?? x
     }
 
-    /// Both ends, and between them each person whole at the start of the screen, with the first one's room
-    /// before them. Someone stays cut at the far edge, which says that there is more: a stop moves for it.
+    /// Everyone has a stop, at the same place on the screen: where the first one is when nothing has moved.
+    /// Whoever is too near the end to get there is seen from the end's own stop.
     static func stops(_ people: [ClosedRange<Double>], width: Double, screen: Double) -> [Double] {
         let end = max(0, width - screen)
-        guard let room = people.first?.lowerBound else { return [0, end] }
-        let between = zip(people, people.dropFirst()).compactMap { before, person -> Double? in
-            let stop = person.lowerBound - room
-            guard stop < end else { return nil }
-            let edge = stop + screen
-            if people.contains(where: { $0.lowerBound + cut <= edge && edge <= $0.upperBound - cut }) { return stop }
-            // Back to cut the one before the edge, or on to cut the one after, but never into this person
-            // nor the one before them.
-            let moves = people.flatMap { [$0.upperBound - cut - edge, $0.lowerBound + cut - edge] }
-            return moves.map { stop + $0 }
-                .filter { before.upperBound <= $0 && $0 <= person.lowerBound }
-                .min { abs($0 - stop) < abs($1 - stop) }
-        }
-        return [0] + between.filter { $0 > 0 && $0 < end } + [end]
+        let room = people.first?.lowerBound ?? 0
+        return people.map { $0.lowerBound - room }.filter { $0 < end } + [end]
     }
 }
 #endif

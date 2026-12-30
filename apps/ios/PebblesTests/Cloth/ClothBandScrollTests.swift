@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import Pebbles
 
@@ -6,7 +7,7 @@ struct ClothBandScrollTests {
     private let screen = 393.0
 
     /// Six people of 90, 26 apart, and as much room at each end.
-    private let people = (0..<6).map { 26 + Double($0) * 116...116 + Double($0) * 116 }
+    private let people = [26.0, 142, 258, 374, 490, 606].map { (left: Double) in left...(left + 90) }
     private var width: Double { 722 }
     private var end: Double { width - screen }
 
@@ -30,16 +31,23 @@ struct ClothBandScrollTests {
         #expect(ClothBandStops.rest(near: -5_000, people: people, width: width, screen: screen) == 0)
     }
 
-    @Test("between the ends, someone is whole at the start and someone is cut at the far edge",
-          arguments: [320.0, 375, 393, 402, 430, 440])
-    func cut(screen: Double) {
-        let stops = ClothBandStops.stops(people, width: width, screen: screen).dropFirst().dropLast()
-        #expect(!stops.isEmpty)
-        for stop in stops {
-            let first = people.first { $0.upperBound > stop }
-            #expect((first?.lowerBound ?? 0) >= stop, "\(stop) cuts whoever comes first")
-            #expect(people.contains { $0.lowerBound + 8 <= stop + screen && stop + screen <= $0.upperBound - 8 },
-                    "nobody is cut at \(stop + screen)")
+    @Test("everyone who can reach the start of the screen stops there", arguments: [320.0, 375, 393, 402, 430, 440])
+    func everyone(screen: Double) throws {
+        let inputs = try ClothBenchInputs.load(
+            from: ClothGolden.root.appendingPathComponent("packages/cloth/golden/inputs.json"))
+        for band in [try ClothBenchBand.six(inputs), try .twelve(inputs)] {
+            let (piece, names) = try band.placed(inputs)
+            let people = ClothBenchPicture(title: "", piece: piece, names: names, files: [("", false)]).people
+            let width = piece.size.width, room = people[0].lowerBound
+            for (name, person) in zip(names, people) where person.lowerBound - room < width - screen {
+                // Let go a little to either side of them.
+                for x in [-20.0, 0, 20] {
+                    let rest = ClothBandStops.rest(
+                        near: person.lowerBound - room + x, people: people, width: width, screen: screen)
+                    let isEnd = x != 0 && rest == width - screen
+                    #expect(isEnd || abs(person.lowerBound - rest - room) < 0.001, "\(name.text), \(x)")
+                }
+            }
         }
     }
 
