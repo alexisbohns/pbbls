@@ -288,8 +288,9 @@ try {
   const liveMonth = `${parisToday.slice(0, 7)}-01`;
   const wraps = await b.rpc("home_wraps", { p_tz: "Europe/Paris" });
   const w = wraps.data as Wraps;
-  await dump("home-wraps", wraps.data);
   const sep = w.months.find((m) => m.month === "2026-09-01");
+  // September alone: October joined the answer once it was over, and a fixture must not depend on the day it is taken.
+  await dump("home-wraps", { ...wraps.data, months: w.months.filter((m) => m === sep) });
   check("home_wraps lists September 2026 with its four pebbles, folded, and not the live month",
     !wraps.error && !!sep && sep.count === 4 && sep.revealed_at === null && !w.months.some((m) => m.month === liveMonth),
     wraps.error?.message ?? JSON.stringify(w.months.map((m) => [m.month, m.count, m.revealed_at])));

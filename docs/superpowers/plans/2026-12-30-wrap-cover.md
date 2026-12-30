@@ -82,16 +82,16 @@ Issue: a new one, `[Feat] The month's cover in raked sand, with its band`, label
 **Interfaces:**
 - Produces: `cover.souls_by_presence`, an array of soul ids; `MonthCover.soulsByPresence: [String]`, never missing.
 
-- [ ] **Step 1: Write the failing checks.** In `verify-path-wraps.ts`, October's `souls_by_presence` is `mara, elio, jules, nadia, bruno, ines`, equal to `persons`' order. The quiet month of two pebbles, which sends no `persons`, still has the key. `verify-home.ts` already compares the two covers whole: extend the cover's type and check its length.
-- [ ] **Step 2: Write the migration.** It re-emits `path_month_wrap` from `20261023230000` and `path_month_cover` from `20261027090300`, each with one added line after `souls_in_order`:
+- [x] **Step 1: Write the failing checks.** In `verify-path-wraps.ts`, October's `souls_by_presence` is `mara, elio, jules, nadia, bruno, ines`, equal to `persons`' order. The quiet month of two pebbles, which sends no `persons`, still has the key. `verify-home.ts` already compares the two covers whole: extend the cover's type and check its length.
+- [x] **Step 2: Write the migration.** It re-emits `path_month_wrap` from `20261023230000` and `path_month_cover` from `20261027090300`, each with one added line after `souls_in_order`:
 
 ```sql
 'souls_by_presence', (select coalesce(jsonb_agg(soul_id order by n desc, first_at, soul_id), '[]'::jsonb) from souls),
 ```
 
   Diff each body against the one it replaces: that line must be the only difference. Keep the grants and comments. No other migration may have re-emitted either function since; grep again on the day.
-- [ ] **Step 3: Push, with the maintainer's yes.** `npm run db:push --workspace=packages/supabase`, then `db:verify:path-wraps` and `db:verify:home`. Expected: all checks pass, the payloads are dumped again. `db:types:remote` must show no change.
-- [ ] **Step 4: Write the failing Swift tests.**
+- [x] **Step 3: Push, with the maintainer's yes.** `npm run db:push --workspace=packages/supabase`, then `db:verify:path-wraps` and `db:verify:home`. Expected: all checks pass, the payloads are dumped again. `db:types:remote` must show no change.
+- [x] **Step 4: Write the failing Swift tests.**
 
 ```swift
 @Test("the cover's people come by presence")
@@ -100,9 +100,11 @@ func byPresence()      // October: soulsByPresence == persons.map(\.soulId), and
 func keptBefore()      // the key removed: persons' order; persons removed too: soulsInOrder
 ```
 
-- [ ] **Step 5: Decode it.** `CoverPayload.soulsByPresence: [String]?`. The models fall back as the test says; Home's has no `persons`, so it falls back on `soulsInOrder`.
-- [ ] **Step 6: Run** the iOS suite, the web's Vitest and Android's unit tests, since all three read the dumped payloads. Expected: PASS.
-- [ ] **Step 7: Commit** `feat(db): rank the month's people on its cover`.
+- [x] **Step 5: Decode it.** `CoverPayload.soulsByPresence: [String]?`. The models fall back as the test says; Home's has no `persons`, so it falls back on `soulsInOrder`.
+- [x] **Step 6: Run** the iOS suite, the web's Vitest and Android's unit tests, since all three read the dumped payloads. Expected: PASS.
+- [x] **Step 7: Commit** `feat(db): rank the month's people on its cover`.
+
+  Applied to the live database on 2026-12-30, with the maintainer's yes. Before that, both functions were compared before and after on 160 made-up months in a throwaway Postgres: only the new key differs. `home-wraps.json` is now recorded with September alone, so it no longer changes with the day it is taken.
 
 ## Part 2b
 
