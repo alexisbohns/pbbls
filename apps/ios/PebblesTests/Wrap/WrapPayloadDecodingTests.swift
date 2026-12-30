@@ -130,6 +130,9 @@ struct WrapPayloadDecodingTests {
         let sent = ["c", "a", "b"]
         let month = try october { $0["souls_by_presence"] = sent }
         #expect(month.cover?.soulsByPresence == sent)
+        let verbatim = try WrapPayloads.month("month-full")
+        #expect(verbatim.cover?.soulsByPresence == verbatim.persons?.map(\.soulId))
+        #expect(verbatim.cover?.soulsByPresence.count == 6)
     }
 
     @Test("a wrap kept before the server ranked them falls back on the persons, then on the order of appearance")
