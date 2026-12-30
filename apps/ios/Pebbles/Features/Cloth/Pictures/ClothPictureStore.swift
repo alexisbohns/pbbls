@@ -1,9 +1,8 @@
+import Compression
 import CoreGraphics
 import CryptoKit
 import Foundation
-import ImageIO
 import os
-import UniformTypeIdentifiers
 
 /// What names a kept picture.
 enum ClothPictureKey {
@@ -36,9 +35,10 @@ enum ClothPictureKey {
     }
 }
 
-/// The cloth's pictures kept on the device, `{root}/{version}/{name}.heic`, or `.png` for the sand.
+/// The cloth's pictures kept on the device, `{root}/{version}/{name}.cloth`: their pixels as they are.
 ///
-/// - HEIC moves the sand's grain by up to 60 levels and saves nothing on it, so the sand is kept exact.
+/// - Packed with LZFSE. On an iPhone 15 a HEIC band or a PNG sand took 12 to 28 ms to read, for a limit
+///   of 10, where unpacking the pixels takes 1 to 5.
 /// - Past `limit` bytes, the pictures used the longest ago go. `index.json` holds each file's
 ///   size and turn: a counter, since file dates would have to be declared to Apple. The folder
 ///   is what counts: the index is set right by it when it is first read.
@@ -63,7 +63,6 @@ final class ClothPictureStore: @unchecked Sendable {
         var turn: Int
     }
 
-    private static let quality = 0.95
     private static let logger = Logger(subsystem: "app.pbbls.ios", category: "cloth")
 
     let root: URL
@@ -95,7 +94,7 @@ final class ClothPictureStore: @unchecked Sendable {
     /// The purge count: take it when a write is asked for.
     var epoch: Int { clears.withLock { $0.count } }
 
-    /// The kept picture, decoded in full.
+    /// The kept picture, unpacked in full.
     func read(_ job: ClothJob) async -> CGImage? {
         await withCheckedContinuation { continuation in
             reading.async {
@@ -109,7 +108,7 @@ final class ClothPictureStore: @unchecked Sendable {
         }
     }
 
-    /// Encodes and keeps `image`, unless a purge ran since `epoch` was taken.
+    /// Packs and keeps `image`, unless a purge ran since `epoch` was taken.
     func write(_ image: CGImage, for job: ClothJob, epoch: Int) async {
         await withCheckedContinuation { continuation in
             writing.async {
@@ -144,7 +143,7 @@ final class ClothPictureStore: @unchecked Sendable {
     private var folder: URL { root.appendingPathComponent(version(), isDirectory: true) }
 
     private func file(for job: ClothJob) -> URL? {
-        ClothPictureKey.name(job).map { folder.appendingPathComponent($0 + (Self.isExact(job) ? ".png" : ".heic")) }
+        ClothPictureKey.name(job).map { folder.appendingPathComponent($0 + ".cloth") }
     }
 
     private func picture(of job: ClothJob) -> CGImage? {
@@ -155,7 +154,7 @@ final class ClothPictureStore: @unchecked Sendable {
         guard let url = file(for: job), FileManager.default.fileExists(atPath: url.path) else { return nil }
         let name = url.lastPathComponent
         do {
-            let picture = Self.decode(try Data(contentsOf: url), exact: Self.isExact(job))
+            let picture = try Self.unpack(try Data(contentsOf: url))
             if picture == nil {
                 // Gone, so that the picture drawn anew takes its place.
                 Self.logger.error("a kept cloth is no picture")
@@ -179,8 +178,11 @@ final class ClothPictureStore: @unchecked Sendable {
             Self.logger.error("a cloth has no name: not kept")
             return
         }
-        guard let data = Self.encode(image, exact: Self.isExact(job)) else {
-            Self.logger.error("a cloth did not encode")
+        let data: Data
+        do {
+            data = try Self.pack(image)
+        } catch {
+            Self.logger.error("a cloth was not packed: \(error.localizedDescription, privacy: .private)")
             return
         }
         files.withLock {
@@ -304,43 +306,57 @@ extension ClothPictureStore {
     }
 }
 
-/// The files' format.
+/// The files' format: a SHA-256 of all that follows it, the width and the height (four bytes each, the
+/// lowest first), then the pixels in LZFSE, row after row from the top, as the engine gives them.
 extension ClothPictureStore {
-    /// The type and the checksum of a PNG's last chunk, which holds nothing.
-    private static let pngEnd: [UInt8] = Array("IEND".utf8) + [0xAE, 0x42, 0x60, 0x82]
+    private static let digest = SHA256.byteCount
+    private static let header = digest + 8
+    /// Bytes in a pixel.
+    private static let pixel = 4
 
-    private static func isExact(_ job: ClothJob) -> Bool {
-        if case .sand = job.piece { true } else { false }
+    /// Beside the picture: a copy of its pixels, the only way to them, and the file.
+    private static func pack(_ image: CGImage) throws -> Data {
+        // What the engine draws, and what `ClothPages` gives back. Anything else would be read wrong.
+        guard image.bitmapInfo.rawValue == CGImageAlphaInfo.premultipliedLast.rawValue,
+              image.bitsPerComponent == 8, image.bitsPerPixel == 8 * pixel,
+              image.colorSpace?.name == CGColorSpace.sRGB, max(image.width, image.height) <= ClothPainter.widest,
+              let pixels = image.dataProvider?.data as Data?,
+              pixels.count >= image.bytesPerRow * (image.height - 1) + image.width * pixel
+        else { throw CocoaError(.coderInvalidValue) }
+        var file = Data(count: digest)
+        for side in [image.width, image.height] {
+            withUnsafeBytes(of: UInt32(side).littleEndian) { file.append(contentsOf: $0) }
+        }
+        let packer = try OutputFilter(.compress, using: .lzfse) { if let part = $0 { file.append(part) } }
+        // A row may have more than its pixels.
+        for start in stride(from: 0, to: image.bytesPerRow * image.height, by: image.bytesPerRow) {
+            try packer.write(pixels[start..<start + image.width * pixel])
+        }
+        try packer.finalize()
+        file.replaceSubrange(..<digest, with: Data(SHA256.hash(data: file[digest...])))
+        return file
     }
 
-    /// PNG or HEIC, with its alpha.
-    private static func encode(_ image: CGImage, exact: Bool) -> Data? {
-        let data = NSMutableData()
-        let format = (exact ? UTType.png : .heic).identifier as CFString
-        guard let out = CGImageDestinationCreateWithData(data, format, 1, nil) else { return nil }
-        let options = [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary
-        CGImageDestinationAddImage(out, image, options)
-        return CGImageDestinationFinalize(out) ? data as Data : nil
-    }
-
-    /// Drawn into a bitmap of the engine's format, so that nothing is left to decode
-    /// at the first draw on screen. Nil for a file cut short, which ImageIO reads at its
-    /// full size: a HEIC all clear, a PNG clear from where it stops, so its end is looked for.
-    private static func decode(_ data: Data, exact: Bool) -> CGImage? {
-        guard !exact || data.suffix(pngEnd.count).elementsEqual(pngEnd),
-              let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let lazy = CGImageSourceCreateImageAtIndex(source, 0, nil),
-              let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let context = CGContext(
-                data: nil, width: lazy.width, height: lazy.height, bitsPerComponent: 8,
-                bytesPerRow: lazy.width * 4, space: space,
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { return nil }
-        context.draw(lazy, in: CGRect(x: 0, y: 0, width: lazy.width, height: lazy.height))
-        guard let bytes = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
-        // Stops at the first covered pixel, a few rows down.
-        let covered = stride(from: 3, to: context.bytesPerRow * context.height, by: 4).contains { bytes[$0] != 0 }
-        return covered ? context.makeImage() : nil
+    /// Unpacked where the image reads it, so that nothing is copied, nor left to decode at the first draw
+    /// on screen. Nil for a file that is not whole or not the store's. It throws for want of memory: the
+    /// file is then no less good.
+    private static func unpack(_ file: Data) throws -> CGImage? {
+        guard file.count > header, SHA256.hash(data: file[digest...]) == file.prefix(digest) else { return nil }
+        func side(at start: Int) -> Int { file[start..<start + 4].reversed().reduce(0) { $0 << 8 | Int($1) } }
+        let (width, height) = (side(at: digest), side(at: digest + 4))
+        // No more room than the engine itself would take.
+        guard min(width, height) > 0, max(width, height) <= ClothPainter.widest else { return nil }
+        let pages = try ClothPages(width: width, height: height)
+        let count = file.withUnsafeBytes { bytes in
+            let packed = bytes.bindMemory(to: UInt8.self)
+            guard let from = packed.baseAddress, let to = pages.bytes.bindMemory(to: UInt8.self).baseAddress else {
+                return 0
+            }
+            // Never writes past the room it is given.
+            return compression_decode_buffer(
+                to, pages.bytes.count, from + header, packed.count - header, nil, COMPRESSION_LZFSE)
+        }
+        return count == pages.bytes.count ? try pages.image() : nil
     }
 }
 

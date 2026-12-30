@@ -1,7 +1,9 @@
 import CoreGraphics
+import CryptoKit
 import Foundation
 import Metal
 import Testing
+import UIKit
 @testable import Pebbles
 
 @Suite("Cloth picture store")
@@ -20,23 +22,11 @@ struct ClothPictureStoreTests {
         return try Data(contentsOf: store.root.appendingPathComponent("a.1/\(name)")).count * 7 / 2
     }
 
-    @Test("a picture comes back with its transparency")
-    func readsBackWhatItWrote() async throws {
-        let store = ClothPictureStore(root: ClothSamples.folder(), version: "a.1")
-        defer { store.clear() }
-        let picture = try StoneSamples.picture()
-        await store.write(picture, for: ClothSamples.job(), epoch: store.epoch)
-
-        let kept = try #require(await store.read(ClothSamples.job()))
-
-        #expect(kept.alphaInfo == .premultipliedLast)
-        let (was, now) = (try ClothPixels(picture), try ClothPixels(kept))
-        try #require(was.width == now.width && was.height == now.height)
-        // Well inside each flat patch, and in what is clear.
-        for (column, row) in [(8, 8), (24, 8), (16, 26)] {
-            #expect(zip(was[column, row], now[column, row]).allSatisfy { abs($0 - $1) <= 4 })
-        }
-        #expect(await store.read(ClothSamples.job(2)) == nil)
+    /// The only file kept, whatever the format calls it.
+    private func onlyFile(_ store: ClothPictureStore) throws -> URL {
+        let names = try files(store)
+        try #require(names.count == 1)
+        return store.root.appendingPathComponent("a.1/\(names[0])")
     }
 
     @Test("past the limit, the picture used the longest ago goes", arguments: [false, true])
@@ -189,21 +179,6 @@ struct ClothPictureStoreTests {
         store.clear()
     }
 
-    @Test("a picture cut short is a miss, and its file goes", arguments: [1, 70, 99], [false, true])
-    func truncated(percent: Int, sand: Bool) async throws {
-        let store = ClothPictureStore(root: ClothSamples.folder(), version: "a.1")
-        defer { store.clear() }
-        let job = sand ? ClothGolden.job(.sand(ClothSand(side: 361, pebbles: []))) : ClothSamples.job()
-        await store.write(try StoneSamples.picture(side: 200), for: job, epoch: store.epoch)
-        let name = try #require(try files(store).first)
-        let file = store.root.appendingPathComponent("a.1/\(name)")
-        let whole = try Data(contentsOf: file)
-        try whole.prefix(whole.count * percent / 100).write(to: file)
-
-        #expect(await store.read(job) == nil)
-        #expect(try files(store).isEmpty)
-    }
-
     @Test("every field of a job is in its name, those of the people too")
     func namesEveryField() throws {
         let job = ClothSamples.job()
@@ -235,40 +210,158 @@ struct ClothPictureStoreTests {
     }
 }
 
-/// What a kept picture loses, on the real ones.
+/// A kept picture is the one drawn, to the byte.
 extension ClothPictureStoreTests {
-    /// `CLOTH.paper`, which the sand's layer is worked out for.
-    private static let paper = (day: [254.0, 249, 239], night: [19.0, 19, 21])
+    enum Real: CaseIterable { case band, patch, tongue, sand }
 
-    /// The farthest a level moves between the two, once each is laid on the paper.
-    private func farthest(_ one: ClothPixels, _ other: ClothPixels, night: Bool) -> Double {
-        let paper = night ? Self.paper.night : Self.paper.day
-        var farthest = 0.0
-        for at in stride(from: 0, to: one.bytes.count, by: 4) {
-            // Premultiplied: the paper shows through by what the alpha leaves.
-            let seen = Double(other.bytes[at + 3]) - Double(one.bytes[at + 3])
-            for channel in 0..<3 {
-                let own = Double(one.bytes[at + channel]) - Double(other.bytes[at + channel])
-                farthest = max(farthest, abs(own + paper[channel] * seen / 255))
-            }
+    private func job(_ real: Real, night: Bool) throws -> ClothJob {
+        switch real {
+        case .band: try ClothGolden.job(ClothGolden.six, night: night)
+        case .patch: ClothGolden.job(try ClothGolden.patch(scallop: [[238, 224, 198], [70, 100, 132]]), night: night)
+        case .tongue: ClothGolden.job(.tongue(ClothTongue(end: .split)), night: night)
+        case .sand: ClothGolden.job(try ClothGolden.sand("type"), night: night)
         }
-        return farthest
     }
 
-    @Test("the sand is kept without a change the eye could see",
-          .enabled(if: MTLCreateSystemDefaultDevice() != nil), arguments: ["type", "charge"], [false, true])
-    func theSandSurvivesTheStore(month: String, night: Bool) async throws {
+    private func expectTheSame(_ kept: CGImage, as drawn: CGImage) throws {
+        let (was, now) = (try ClothPixels(drawn), try ClothPixels(kept))
+        #expect(was.width == now.width && was.height == now.height)
+        // Not in the macro: it would print them all.
+        let same = was.bytes == now.bytes
+        #expect(same)
+        #expect(kept.bitmapInfo == drawn.bitmapInfo && kept.colorSpace == drawn.colorSpace)
+        #expect(kept.bytesPerRow == kept.width * 4)
+    }
+
+    private func expectItSurvives(_ job: ClothJob) async throws {
         let engine = try await ClothEngine.open()
         defer { engine.close() }
-        let store = ClothPictureStore(root: ClothSamples.folder(), version: "a.1")
+        let root = ClothSamples.folder()
+        let store = ClothPictureStore(root: root, version: "a.1")
         defer { store.clear() }
-        let job = ClothGolden.job(try ClothGolden.sand(month), night: night)
         let drawn = try await engine.paint(job)
         await store.write(drawn, for: job, epoch: store.epoch)
-        let kept = try #require(await store.read(job))
+        // As after a launch.
+        let kept = try #require(await ClothPictureStore(root: root, version: "a.1").read(job))
+        try expectTheSame(kept, as: drawn)
+    }
 
-        let (was, now) = (try ClothPixels(drawn), try ClothPixels(kept))
-        try #require(was.width == now.width && was.height == now.height)
-        #expect(farthest(was, now, night: night) <= 3)
+    @Test("a picture comes back as it was drawn, to the byte",
+          .enabled(if: MTLCreateSystemDefaultDevice() != nil), arguments: Real.allCases, [false, true])
+    func readsBackWhatItWrote(real: Real, night: Bool) async throws {
+        try await expectItSurvives(try job(real, night: night))
+    }
+
+    @Test("so does the sand, however full its month",
+          .enabled(if: MTLCreateSystemDefaultDevice() != nil), arguments: ["leger", "charge"], [false, true])
+    func theSandSurvivesTheStore(month: String, night: Bool) async throws {
+        try await expectItSurvives(ClothGolden.job(try ClothGolden.sand(month), night: night))
+    }
+
+    @Test("nothing is kept of what a row has after its last pixel")
+    func leavesThePaddingOut() async throws {
+        let side = 33, row = side * 4 + 60
+        // No two rows alike, all opaque, and a padding that would be seen.
+        var bytes = [UInt8](repeating: 0xEE, count: row * side)
+        for y in 0..<side {
+            for x in 0..<side {
+                let at = y * row + x * 4
+                bytes.replaceSubrange(at..<at + 4, with: [UInt8(y), UInt8(x), 7, 255])
+            }
+        }
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let provider = try #require(CGDataProvider(data: Data(bytes) as CFData))
+        let padded = try #require(CGImage(
+            width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: row,
+            space: space, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+            provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent))
+        let store = ClothPictureStore(root: ClothSamples.folder(), version: "a.1")
+        defer { store.clear() }
+        await store.write(padded, for: ClothSamples.job(), epoch: store.epoch)
+
+        try expectTheSame(try #require(await store.read(ClothSamples.job())), as: padded)
+    }
+
+    @Test("a picture of another format than the engine's is not kept")
+    func refusesAnotherFormat() async throws {
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try #require(CGContext(
+            data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 32, space: space,
+            bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue))
+        let store = ClothPictureStore(root: ClothSamples.folder(), version: "a.1")
+        await store.write(try #require(context.makeImage()), for: ClothSamples.job(), epoch: store.epoch)
+        #expect(!FileManager.default.fileExists(atPath: store.root.path))
+    }
+}
+
+/// A file that is not whole and the store's own is no picture.
+extension ClothPictureStoreTests {
+    struct Damage: CustomTestStringConvertible, Sendable {
+        let testDescription: String
+        let done: @Sendable (Data) throws -> Data
+
+        init(_ name: String, _ done: @escaping @Sendable (Data) throws -> Data) {
+            (testDescription, self.done) = (name, done)
+        }
+
+        static func cut(_ name: String, to length: @escaping @Sendable (Int) -> Int) -> Damage {
+            Damage(name) { $0.prefix(length($0.count)) }
+        }
+
+        static func changed(_ name: String, at place: @escaping @Sendable (Int) -> Int) -> Damage {
+            Damage(name) { whole in
+                var file = whole
+                file[place(whole.count)] ^= 1
+                return file
+            }
+        }
+
+        /// The digest is made right again: only the sizes can tell.
+        static func sized(_ width: UInt32, _ height: UInt32) -> Damage {
+            Damage("\(width) by \(height)") { whole in
+                let sizes = [width, height].flatMap { size in withUnsafeBytes(of: size.littleEndian) { Array($0) } }
+                let rest = Data(sizes) + whole.dropFirst(40)
+                return Data(SHA256.hash(data: rest)) + rest
+            }
+        }
+
+        /// A file is its digest, its width at 32, its height at 36, then its pixels at 40.
+        static let all: [Damage] = [
+            .cut("empty") { _ in 0 }, .cut("one byte") { _ in 1 }, .cut("no pixels") { _ in 40 },
+            .cut("half") { $0 / 2 }, .cut("the last byte gone") { $0 - 1 },
+            Damage("a byte too many") { $0 + [0] },
+            .changed("digest") { _ in 0 }, .changed("width") { _ in 32 }, .changed("height") { _ in 36 },
+            .changed("middle") { $0 / 2 }, .changed("last byte") { $0 - 1 },
+            .sized(0, 200), .sized(UInt32(ClothPainter.widest) + 1, 1), .sized(1, UInt32(ClothPainter.widest) + 1),
+            .sized(.max, .max), .sized(200, 201),
+            Damage("a PNG") { _ in try #require(UIImage(cgImage: StoneSamples.picture(side: 200)).pngData()) },
+            Damage("a text") { _ in Data(String(repeating: "no picture ", count: 40).utf8) }
+        ]
+    }
+
+    @Test("a damaged file is a miss, goes, and leaves its place to the next picture", arguments: Damage.all)
+    func damaged(_ damage: Damage) async throws {
+        let store = ClothPictureStore(root: ClothSamples.folder(), version: "a.1")
+        defer { store.clear() }
+        let job = ClothSamples.job(), picture = try StoneSamples.picture(side: 200)
+        await store.write(picture, for: job, epoch: store.epoch)
+        let file = try onlyFile(store)
+        try damage.done(try Data(contentsOf: file)).write(to: file)
+
+        #expect(await store.read(job) == nil)
+        #expect(try files(store).isEmpty)
+
+        await store.write(picture, for: job, epoch: store.epoch)
+        #expect(await store.read(job) != nil)
+    }
+
+    @Test("what the tests know of the file is true")
+    func layout() async throws {
+        let store = ClothPictureStore(root: ClothSamples.folder(), version: "a.1")
+        defer { store.clear() }
+        await store.write(try StoneSamples.picture(side: 200), for: ClothSamples.job(), epoch: store.epoch)
+        let file = try Data(contentsOf: try onlyFile(store))
+        #expect(file.prefix(32) == Data(SHA256.hash(data: file.dropFirst(32))))
+        #expect(Array(file[32..<40]) == [200, 0, 0, 0, 200, 0, 0, 0])
     }
 }
