@@ -10,6 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.Dp
@@ -68,20 +70,31 @@ fun StoneRipple(
         val pxPerUnit = this.size.width / box.width
         // The rings' own origin, the silhouette's centroid, so waves and rings share it.
         val centre = Offset(frame.cx * pxPerUnit, frame.cy * pxPerUnit)
-        val strokePx = WAVE_STROKE.toPx()
         waves.forEachIndexed { k, wave ->
             val progress = wave.progress.value
             val alpha = StoneMotion.piecewise(progress, Wave.ALPHA_FRAMES)
             if (alpha <= 0f) return@forEachIndexed
             val scale = StoneMotion.piecewise(progress, scaleFrames[k])
-            // The stroke is divided back to one screen dp.
-            withTransform({
-                scale(scale, scale, centre)
-                scale(pxPerUnit, pxPerUnit, Offset.Zero)
-            }) {
-                drawPath(outline.path, ripple, alpha = alpha, style = Stroke(width = strokePx / (scale * pxPerUnit)))
-            }
+            drawStoneWave(outline, centre, ripple, scale, alpha, pxPerUnit)
         }
+    }
+}
+
+/** One wave about [centre], in px as the outline's box at [pxPerUnit]. */
+internal fun DrawScope.drawStoneWave(
+    outline: StoneOutline,
+    centre: Offset,
+    colour: Color,
+    scale: Float,
+    alpha: Float,
+    pxPerUnit: Float,
+) {
+    // The stroke is divided back to one screen dp.
+    withTransform({
+        scale(scale, scale, centre)
+        scale(pxPerUnit, pxPerUnit, Offset.Zero)
+    }) {
+        drawPath(outline.path, colour, alpha = alpha, style = Stroke(width = WAVE_STROKE.toPx() / (scale * pxPerUnit)))
     }
 }
 
