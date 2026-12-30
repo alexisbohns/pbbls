@@ -105,7 +105,7 @@ enum ClothLetters {
 
     /// A name's letters in the picture's pixels, y down. One taller than the strip, as accents piled up
     /// or another script's letters can be, is made smaller until it is whole.
-    private static func outline(_ name: ClothName, in strip: CGRect, perPoint: Double) -> CGPath {
+    static func outline(_ name: ClothName, in strip: CGRect, perPoint: Double) -> CGPath {
         let line = line(name.text, size: name.size)
         let letters = CGMutablePath()
         for run in runs(of: line) {

@@ -13,15 +13,14 @@
  * are shared, since a column is done with them before the next one starts.
  */
 import { packer } from "@pbbls/stones/tools/pack"
-import { CLOTH, THREAD_SETS } from "../../src/colours"
+import { CLOTH } from "../../src/colours"
 import { OUTLINE_STEPS } from "../../src/limits"
-import { outlineTable } from "../../src/outline"
-import { patchPen, planOf, unit, type Column, type Look, type Plan } from "../../src/plan"
+import { planOf, unit, type Column, type Look, type Plan } from "../../src/plan"
 import { ringOf } from "../../src/ring"
 import { rowOf } from "../../src/row"
-import { threadRadius } from "../../src/thread"
 import { TONGUES } from "../../src/tongue"
-import type { Patch, Piece, RingPebble } from "../../src/types"
+import type { Piece, RingPebble } from "../../src/types"
+import { cottonColours, edgeOf, patchColours, sewnIn, type FlatColours, type Sewn } from "./flat"
 import { TEXTURES, UNIFORMS } from "./uniform-table"
 
 export interface Job extends Look {
@@ -76,13 +75,9 @@ export interface PhonePlan {
   namesFormat: Format
 }
 
-export interface Flat {
-  /** Colours as red, green and blue from 0 to 1. */
-  cloth: number[]
-  thread: number[]
-  hem: number[]
-  /** Half the width of a drawing's stroke, in points. */
-  threadRadius: number
+export interface Flat extends FlatColours {
+  /** Where each drawing is sewn. */
+  drawings: Sewn[]
   /** A patch's edge around its centre, in points, y down. Null for the others. */
   outline: Array<[number, number]> | null
 }
@@ -165,36 +160,23 @@ export function clothTongues(): typeof TONGUES {
   return TONGUES
 }
 
-/** One point of the edge for this many steps of the shader's table. */
-const EVERY = 8
-
-function patchFlat({ radius, shape, threads, scallop }: Patch): Flat {
-  const { cloth, border, drawing } = THREAD_SETS[threads]
-  const table = outlineTable(shape, radius, (scallop?.length ?? 0) > 0)
-  const outline = Array.from({ length: OUTLINE_STEPS / EVERY }, (_, i): [number, number] => {
-    const angle = ((i * EVERY) / OUTLINE_STEPS) * 2 * Math.PI
-    const far = table[i * EVERY * 4] * radius
-    return [far * Math.cos(angle), far * Math.sin(angle)]
-  })
-  return { cloth: unit(cloth), thread: unit(drawing), hem: unit(border), threadRadius: patchPen(radius), outline }
-}
-
 /** The flat shape that stands in while a picture is drawn. */
 export function clothFlat(piece: string, night: boolean): Flat {
   const asked = JSON.parse(piece) as Piece
-  if (asked.kind === "patch") return patchFlat(asked)
-  const { cloth, thread, hem, paper } = night ? CLOTH.night : CLOTH.day
-  // The sand is light and shade on the paper: flat, it is the paper.
-  if (asked.kind === "sand") return { cloth: unit(paper), thread: unit(paper), hem: unit(paper), threadRadius: 0, outline: null }
-  const widest = asked.kind === "band" ? Math.max(0, ...asked.marks.map(({ side }) => side)) : 0
-  const [dark, light] = [unit(cloth.dark), unit(cloth.light)]
-  return {
-    cloth: dark.map((c, i) => (c + light[i]) / 2),
-    thread: unit(thread),
-    hem: unit(hem),
-    threadRadius: threadRadius(widest),
-    outline: null,
+  const drawings = sewnIn(asked)
+  if (asked.kind === "patch") {
+    const { radius, shape, threads, scallop } = asked
+    const edge = edgeOf(shape, (scallop?.length ?? 0) > 0)
+    const outline = edge.map((far, i): [number, number] => {
+      const angle = (i / edge.length) * 2 * Math.PI
+      return [far * radius * Math.cos(angle), far * radius * Math.sin(angle)]
+    })
+    return { ...patchColours(threads, night), drawings, outline }
   }
+  if (asked.kind !== "sand") return { ...cottonColours(night), drawings, outline: null }
+  // The sand is light and shade on the paper: flat, it is the paper.
+  const paper = unit((night ? CLOTH.night : CLOTH.day).paper)
+  return { cloth: paper, thread: paper, hem: paper, drawings, outline: null }
 }
 
 Object.assign(globalThis, { clothPlan, clothUniforms, clothThread, clothOutline, clothRing, clothRow, clothTongues, clothFlat })

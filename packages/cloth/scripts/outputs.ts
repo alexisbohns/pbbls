@@ -10,6 +10,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { clothScript } from "./ios/bundle"
+import { flatSwift } from "./ios/flat-swift"
 import { letteringSwift } from "./ios/lettering"
 import { metalFiles, WRITTEN } from "./ios/metal"
 
@@ -91,6 +92,7 @@ export async function clothOutputs(): Promise<Output[]> {
     // Read by the app without opening the engine.
     [`${IOS_RESOURCES}/cloth-version.json`, Buffer.from(`${JSON.stringify({ engine: version })}\n`)],
     [`${IOS_ENGINE}/ClothLettering.swift`, Buffer.from(letteringSwift())],
+    [`${IOS_ENGINE}/ClothFlatRules.swift`, Buffer.from(flatSwift())],
     ...[...metalFiles()].map(([name, text]): Output => [`${IOS_SHADERS}/${name}`, Buffer.from(text)]),
   ]
 }

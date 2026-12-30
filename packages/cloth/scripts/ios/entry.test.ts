@@ -10,6 +10,7 @@ import { ClothRenderer } from "../../src/renderer"
 import type { Patch, Piece } from "../../src/types"
 import { clothOutputs } from "../outputs"
 import { clothFlat, clothOutline, clothPlan, clothRing, clothRow, clothThread, clothTongues, clothUniforms } from "./entry"
+import { scallopOf } from "./flat"
 import { metalFiles } from "./metal"
 import { COTTON, TIMED } from "./pieces"
 import { UNIFORMS } from "./uniform-table"
@@ -179,26 +180,38 @@ describe("the phone's cloth script", () => {
   it("gives the flat cloth of a band, a tongue and a patch", () => {
     const [, band] = COTTON[0]
     const flat = clothFlat(JSON.stringify(band), true)
-    expect(flat.thread).toEqual(unit(CLOTH.night.thread))
+    const day = clothFlat(JSON.stringify(band), false)
+    // Of its own hue, and darker by night.
+    expect(day.cloth[0]).toBeCloseTo((CLOTH.day.cloth.dark[0] + CLOTH.day.cloth.light[0]) / 2 / 255)
+    expect(flat.cloth[0]).toBeLessThan(CLOTH.night.cloth.light[0] / 255)
     expect(flat.hem).toEqual(unit(CLOTH.night.hem))
-    expect(flat.cloth[0]).toBeCloseTo((CLOTH.night.cloth.dark[0] + CLOTH.night.cloth.light[0]) / 2 / 255)
-    // As the thread of the band's marks, 52 points across.
-    expect(flat.threadRadius).toBeCloseTo(1.3)
     expect(flat.outline).toBeNull()
-    expect(clothFlat(JSON.stringify({ kind: "tongue", end: "split" }), false).cloth).toHaveLength(3)
+    expect(clothFlat(JSON.stringify({ kind: "tongue", end: "split" }), false)).toMatchObject({ cloth: day.cloth, drawings: [] })
 
     const own = clothFlat(JSON.stringify(patch), false)
-    expect(own.cloth).toEqual(unit(THREAD_SETS.sapin.cloth))
-    expect(own.thread).toEqual(unit(THREAD_SETS.sapin.drawing))
-    expect(own.hem).toEqual(unit(THREAD_SETS.sapin.border))
-    // The thread the patch is sewn with, `uPens`.
-    expect(own.threadRadius).toBe((planOf(patch, { density: 1, night: false }).uniforms[0].uPens as number[])[2])
+    const share = own.cloth[0] / unit(THREAD_SETS.sapin.cloth)[0]
+    own.cloth.forEach((c, i) => expect(c).toBeCloseTo(unit(THREAD_SETS.sapin.cloth)[i] * share))
     const edge = own.outline ?? []
     expect(edge.length).toBeGreaterThan(100)
     for (const [x, y] of edge) {
       expect(Math.hypot(x, y)).toBeGreaterThan(patch.radius * 0.7)
       expect(Math.hypot(x, y)).toBeLessThanOrEqual(patch.radius * 1.2)
     }
+  })
+
+  it("says where each drawing is sewn, once, even one that two columns share", () => {
+    // The diagonal of a square, so as wide as its room.
+    const strokes = [{ d: "M0,0 L100,100" }]
+    const marks = Array.from({ length: 12 }, (_, i) => ({ x: 40 + i * 60, side: 40, strokes: i === 3 ? null : strokes }))
+    const { drawings } = clothFlat(JSON.stringify({ kind: "band", width: 760, height: 100, centre: 45, ends: true, marks, names: null }), false)
+    expect(drawings.map(({ x }) => Math.round(x))).toEqual(marks.filter((mark) => mark.strokes).map(({ x }) => x))
+    for (const { y, halfWidth, halfHeight, pen } of drawings) expect([y, halfWidth, halfHeight, pen].map((n) => Number(n.toFixed(4)))).toEqual([45, 20, 20, 1.05])
+
+    const [own] = clothFlat(JSON.stringify(patch), false).drawings
+    expect(own.x).toBeCloseTo(patch.radius)
+    // A shield's drawing is sewn a little higher.
+    expect(own.y).toBeLessThan(patch.radius)
+    expect(own.pen).toBe(3)
   })
 })
 
@@ -215,11 +228,28 @@ describe("what iOS gets", () => {
     expect(Object.fromEntries(constants.map(([, name, , value]) => [name, Number(value)]))).toEqual(LETTERING)
   })
 
+  it("has the flat cloth's rules in Swift, those of the shader too", async () => {
+    const [, bytes] = (await clothOutputs()).find(([path]) => path.endsWith("/ClothFlatRules.swift")) ?? []
+    const swift = bytes?.toString() ?? ""
+    // Written in the patch's shader alone: the border's width, and where a scallop's ground ends.
+    expect(swift).toContain("static let border: Double = 0.115\n")
+    expect(swift).toContain("static let scallopGround: Double = 0.875\n")
+    expect(swift).not.toMatch(/NaN|undefined|Infinity/)
+    for (const shape of ["round", "pebble", "pentagon", "hexagon", "shield"] as const) {
+      const [first, ...others] = scallopOf(shape)
+      // As many as the shader winds, the first across the top.
+      const round = (planOf({ ...patch, shape }, { density: 1, night: false }).uniforms[0].uRound as number[])[1]
+      expect(others.length + 1).toBe(round)
+      expect(first).toBeLessThan(0.75)
+      expect(others[0]).toBeGreaterThan(0.75)
+    }
+  })
+
   it("takes no name the stones' files have, since the app's bundle is flat and its Metal library one", async () => {
     const apps = fileURLToPath(new URL("../../../../apps/ios/Pebbles/", import.meta.url))
     const stones = ["Resources/Stones", "Features/Path/Stone/Engine/Shaders"].flatMap((folder) => readdirSync(apps + folder))
     const own = (await clothOutputs()).filter(([path]) => path.startsWith("apps/ios/")).map(([path]) => basename(path))
-    expect(own).toHaveLength(8)
+    expect(own).toHaveLength(9)
     const stem = (name: string) => name.replace(/\.(metal|h)$/, "").toLowerCase()
     for (const name of own) expect(stones.map(stem)).not.toContain(stem(name))
   })

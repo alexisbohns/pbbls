@@ -1,0 +1,89 @@
+import CoreGraphics
+import SwiftUI
+
+/// A piece of cloth as its kept picture, laid out at the cloth's own size: the shadow falls
+/// outside, on whatever is around. While the picture is awaited, or if it cannot be drawn,
+/// the flat cloth stands in. `names` are what `ClothLetters.sewn` gave.
+///
+/// VoiceOver does not see it: whoever lays it out says the names.
+struct ClothView: View {
+    let piece: ClothPiece
+    let names: [ClothName]
+    private let own: ClothPictures?
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.displayScale) private var displayScale
+    /// The last picture given: memory may drop its own at any time.
+    @State private var held: Held?
+
+    private struct Held {
+        let job: ClothJob
+        let picture: CGImage
+    }
+
+    /// What is asked for. After a sign-out nothing is given until the next session: it is then asked for again.
+    private struct Ask: Equatable {
+        let job: ClothJob
+        let isOpen: Bool
+    }
+
+    init(piece: ClothPiece, names: [ClothName] = [], pictures: ClothPictures? = nil) {
+        self.piece = piece
+        self.names = names
+        own = pictures
+    }
+
+    private var pictures: ClothPictures {
+        @MainActor get { own ?? .shared }
+    }
+
+    var body: some View {
+        let pictures = pictures
+        let job = ClothJob(
+            piece: piece, names: names, density: Double(min(displayScale, 3)), night: colorScheme == .dark)
+        let ask = Ask(job: job, isOpen: pictures.isOpen)
+        // Memory is looked at here, so that a picture it has is there at the first frame.
+        let shown = ask.isOpen ? pictures.look(job) ?? former(for: job) : nil
+        let size = piece.size, pad = piece.pad
+
+        return Color.clear
+            .frame(width: size.width, height: size.height)
+            .overlay(alignment: .topLeading) {
+                content(shown, night: job.night)
+                    .fixedSize()
+                    .offset(x: -pad, y: -pad)
+                    // The picture takes the flat cloth's place at once, whatever moves around.
+                    .transaction(value: shown.map(ObjectIdentifier.init)) { $0.animation = nil }
+                    .allowsHitTesting(false)
+            }
+            .environment(\.layoutDirection, .leftToRight)
+            .accessibilityHidden(true)
+            .task(id: ask) {
+                guard ask.isOpen else { return held = nil }
+                let picture = await pictures.picture(job)
+                // Cancelled, the next ask says what to hold.
+                guard !Task.isCancelled else { return }
+                held = picture.map { Held(job: job, picture: $0) }
+            }
+    }
+
+    /// The picture held, for the same cloth and the same people, by day or by night: while the other light
+    /// is drawn, everything is in its place. For anything else, another piece, name or density, the flat cloth.
+    private func former(for job: ClothJob) -> CGImage? {
+        guard let held else { return nil }
+        let same = ClothJob(piece: job.piece, names: job.names, density: job.density, night: held.job.night)
+        return same == held.job ? held.picture : nil
+    }
+
+    @ViewBuilder
+    private func content(_ picture: CGImage?, night: Bool) -> some View {
+        if let picture {
+            // At its own size: never stretched.
+            Image(decorative: picture, scale: min(displayScale, 3))
+                .transition(.identity)
+        } else {
+            ClothFlat(piece: piece, names: names, night: night)
+                .transition(.identity)
+        }
+    }
+}

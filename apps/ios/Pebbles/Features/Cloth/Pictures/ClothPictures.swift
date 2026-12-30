@@ -344,5 +344,11 @@ extension ClothPictures {
     var waiting: Int { wanted.values.reduce(0) { $0 + $1.waiters.count } }
     /// Nothing is being read, drawn or written.
     var isIdle: Bool { !busy && transfers == 0 }
+
+    /// What the system does when memory runs short.
+    func dropMemory() {
+        cache.removeAllObjects()
+        changes += 1
+    }
 }
 #endif
