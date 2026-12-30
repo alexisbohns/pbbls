@@ -31,6 +31,8 @@ struct SignedOutPurge {
     var wrapCache: WrapDiskCache = .standard
     /// The stones' pictures, in memory and on the device (#1900).
     var stonePictures: StonePictures = .shared
+    /// The cloth's pictures, which bear people's names, in memory and on the device (#1934).
+    var clothPictures: ClothPictures = .shared
 
     private static let logger = Logger(subsystem: "app.pbbls.ios", category: "signed-out-purge")
 
@@ -44,6 +46,7 @@ struct SignedOutPurge {
         SnapImageCache.shared.removeAll()
         wrapCache.clear()
         stonePictures.forget()
+        clothPictures.forget()
         Self.logger.info("cleared local account state")
     }
 }

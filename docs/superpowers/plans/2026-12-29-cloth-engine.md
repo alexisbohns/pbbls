@@ -426,11 +426,12 @@ final class ClothPictureStore: @unchecked Sendable {
 }
 ```
 
-- Files: `{caches}/cloth/{version}/{sha256 of the job}.heic` and `index.json` (`name → bytes, turn`). Another version's folder goes at the first write. An unreadable index is rebuilt from the folder.
+- Files: `{caches}/cloth/{version}/{sha256 of the job}.cloth`, raw pixels in LZFSE since 2026-12-30 (HEIC and PNG first, see Task 11), and `index.json` (`name → bytes, turn`). Another version's folder goes at the first write. An unreadable index is rebuilt from the folder.
+- Between a sign-out and the next session nothing is read, drawn or kept, since names are sewn in the pictures. The next drawing waits while more than 4 MB of pictures are being saved.
 - Memory holds 24 MB. Two asks for one job share one drawing. The engine closes after 20 s with nothing to draw.
 
 - [ ] **Step 1:** Write the failing tests: `readsBackWhatItWrote`; `dropsTheLeastRecentlyUsed` (limit of three pictures, the first read again, a fourth written: the second goes); `rebuildsABrokenIndex`; `anotherVersionIsNeverRead`; `drawsAJobOnce` for two asks at once; `backgroundIsNotAFailure` (paused in the middle: the ask waits and gets its picture on return); `signOutDropsWhatIsUnderWay` (`forget()` during a drawing: nothing in memory or on disk); `closesAtRest`; and the purge test asks the cloth too.
-- [ ] **Step 2:** Add `theSandSurvivesTheStore`: laid on the paper, day and night, no pixel moves by more than 3 levels between the drawn picture and the one read back. If HEIC fails it, keep the sand as PNG.
+- [ ] **Step 2:** Add `theSandSurvivesTheStore`: laid on the paper, day and night, what is read back is the drawn picture, to the byte. (At first 3 levels were allowed: HEIC moved the sand by up to 66.)
 - [ ] **Step 3:** Run them. Expected: FAIL. Implement. Expected: PASS.
 - [ ] **Step 4:** Commit `feat(ios): keep the pictures of the cloth`.
 
@@ -454,16 +455,38 @@ final class ClothPictureStore: @unchecked Sendable {
 
 | | Limit | Measured |
 |---|---|---|
-| Six-person band, worst | 100 ms | |
-| Patch of radius 60, worst | 100 ms | |
-| Full month's sand, worst | 100 ms | |
-| Slowest of them from the cache | 10 ms | |
-| Peak memory above rest | 40 MB | |
-| Added to the download | 1 MB | |
+| Six-person band, worst | 100 ms | 54 ms |
+| Patch of radius 60, worst | 100 ms | 37 ms |
+| Full month's sand, worst | 100 ms | **113 ms**, accepted by the maintainer on 2026-12-30 |
+| Slowest of them from the cache | 10 ms | 5.3 ms (a band of twelve: 7.9 ms) |
+| Peak memory above rest | 40 MB | 33 MB |
+| Added to the download | 1 MB | 0.22 MB (13,550,768 bytes zipped before, 13,770,615 after) |
+
+iPhone 15, iOS 26.6.1, density 3, 2026-12-30: two runs by day and one by night. The 31 pictures are those of part 1b, to the byte.
+
+- **The sand's miss does not come from this part.** The code of part 1b, measured on the same phone minutes later, gave 104 ms, against 73–74 the evening before. The slow one is always the first of the twenty, after a pause of one second: its script takes 91 ms, against a median of 46. Bands and patches show the same. The processor probably slows down at rest; this is not proven.
+- **Count about 110 ms for a full sand**, not 74, since an app draws it after a rest. It is drawn once, then read in 5 ms.
+- A read's file was just written, so iOS may still have held it: after a restart it may be slower.
 
 - [ ] **Step 4:** Run the full iOS suite, `lint`, and `check` in both packages. Expected: green.
 - [ ] **Step 5:** Add the decision log entry: one engine for cloth, D3, D5 and D6. Commit `docs(core): the cloth's figures and rules`. Open the PR of part 1c.
 - [ ] **Step 6:** The maintainer looks at the lab page on the phone, light and dark, and outdoors for the faint ring. Their yes opens part 2, the cover.
+
+## For part 2, the cover
+
+- **Ask early.** A full sand takes about 110 ms. The first frame after a launch is always flat, and a sand's flat cloth is empty: ask for the pictures before the cover opens. `ImageRenderer` runs no task, so a shared image awaits `ClothPictures.picture(_:)` first. The order is first asked, first drawn.
+- **Lists.** Each `ClothView` holds its picture, and every delivered picture runs every `ClothView` body again: use lazy containers, and measure.
+- **Set the 40 MB store again.** A cover is about 2.3 MB: twelve months take about 28 MB in one light, 55 MB in both.
+- **Time a drawing that waits for a save.** The save runs at `.utility`. Saving and drawing at once is unmeasured: by reading alone, a band of about seven people could reach 41 MB beside a drawing.
+- **Cloth and stones on one screen** are unmeasured together. Each has its own engine.
+- **Check by hand:** sign out, sign in, open the lab's gallery; Color Copied Images; VoiceOver skips the cloth and taps go through it.
+
+## For the band that scrolls
+
+Seen by the maintainer on the iPhone 15, 2026-12-30, in the lab's gallery. The rest of the gallery is approved.
+
+- **No gap at the ends.** iOS lets a scroll run past its end and spring back, which pulls the band's end into the screen. The end must stay on the screen's edge. To try first: hold the cloth in place while the scroll runs past, by offsetting it by the overshoot. To test with a hard fling at both ends, by day and night.
+- **Settling on a person: an idea, not decided.** The scroll would stop with a person whole at the start of the screen. The one at the far edge must stay cut, since that says there is more to see, and the two ends still stop flush. To try on the phone before deciding.
 
 ## Not in this part
 

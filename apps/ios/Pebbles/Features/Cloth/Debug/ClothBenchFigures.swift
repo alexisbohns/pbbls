@@ -79,6 +79,7 @@ struct ClothBenchFigures: Codable {
         let order: Int
         var first: First?
         var warm: Warm?
+        var kept: ClothBenchKept?
     }
 
     struct Memory: Codable {
@@ -109,6 +110,12 @@ struct ClothBenchFigures: Codable {
     var pictures = 0
     /// By piece, by picture's file, or by step.
     var errors: [String: String] = [:]
+
+    /// What the store costs, a line for each piece, in their order.
+    var keptLines: String {
+        pieces.sorted { $0.value.order < $1.value.order }
+            .compactMap { name, piece in piece.kept.map { "\(name): \($0.line)" } }.joined(separator: "\n")
+    }
 
     func write(to url: URL) throws {
         let encoder = JSONEncoder()

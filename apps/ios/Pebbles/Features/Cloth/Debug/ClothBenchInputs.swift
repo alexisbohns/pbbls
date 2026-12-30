@@ -5,6 +5,7 @@ enum ClothBenchError: LocalizedError {
     case noInputs(URL)
     case unknown(String)
     case noCanvas
+    case notKept
 
     var errorDescription: String? {
         switch self {
@@ -12,7 +13,8 @@ enum ClothBenchError: LocalizedError {
             "Nothing to draw: \(url.pathComponents.suffix(3).joined(separator: "/")) is missing. "
                 + "Copy packages/cloth/golden/inputs.json there."
         case .unknown(let name): "Not found: \(name)."
-        case .noCanvas: "No canvas to lay a patch on."
+        case .noCanvas: "No canvas to draw on."
+        case .notKept: "The store did not keep the picture, or gave another."
         }
     }
 }

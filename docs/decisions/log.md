@@ -2538,3 +2538,19 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** A new writer that can change a moment's words or voice calls the settlement in the same transaction. `private.pay_past_milestones` is for the day the scale goes live: a later price change never pays past unlocks, as decided on 2026-07-30.
 - **Supersedes / Superseded-by:** completes "One Karma scale" of 2026-12-29, which said "not built yet". The rest of that entry stands.
 - **Refs:** #1944, #1945, #1946, #1947, `docs/superpowers/plans/2026-12-30-karma-scale.md`.
+
+## 2026-12-30 — One engine draws the cloth, and iOS keeps its pictures to the byte (#1934)
+
+- **Status:** taken
+- **Scope:** `packages/cloth`, web, iOS (Android to follow)
+- **Context:** The monthly wrap needs raked sand, embroidered cotton and patches. A band has no fixed length, and a phone cannot hold a long one in working textures.
+- **Decision:**
+  - `packages/cloth` alone describes sand, cotton, thread and patches. iOS runs its script and its shaders, as for the stones.
+  - Cloth is drawn in overlapping columns that reuse the same textures.
+  - The sand is a transparent layer, worked out for one paper, `CLOTH.paper`.
+  - The app writes the names, since only it has the font, and hands them over as a mask. The rules of the letters stay in the package.
+  - A kept picture is raw pixels in LZFSE. Names are sewn in it, so nothing is read, drawn or kept between a sign-out and the next session.
+- **Why:** HEIC moved the sand's colours by up to 66 levels. On an iPhone 15, HEIC and PNG took 12 to 28 ms to read, for a limit of 10. LZFSE changes no byte and reads faster, in more space.
+- **Consequences:** Another paper needs its own sand. After a change to the hand-written Swift or the font that moves a picture, raise `ClothPictureKey.revision`, or old pictures stay on phones.
+- **Supersedes / Superseded-by:** none.
+- **Refs:** #1934, #1938, #1943, `docs/superpowers/plans/2026-12-29-cloth-engine.md`.

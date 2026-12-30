@@ -9,7 +9,7 @@ import os
 /// its only caller.
 final class ClothPainter {
     /// The widest texture the phones of iOS 17 hold.
-    fileprivate static let widest = 16_384
+    static let widest = 16_384
 
     private let device: MTLDevice
     private let queue: MTLCommandQueue
@@ -46,7 +46,9 @@ final class ClothPainter {
     /// `letters` are the names, from `texture(of:)`, one slice a column, nil where the plan has none.
     func draw(_ sheet: ClothSheet, letters: [MTLTexture?]) throws -> Drawn {
         // The picture's one copy: the GPU writes it, the image keeps it.
-        let pages = try ClothPages(width: sheet.plan.width, height: sheet.plan.height, for: device)
+        let pages = try ClothPages(
+            width: sheet.plan.width, height: sheet.plan.height,
+            alignment: device.minimumLinearTextureAlignment(for: ClothPages.format))
         // What only the GPU needs goes at once.
         let (gpu, waited) = try autoreleasepool {
             guard let buffer = queue.makeCommandBuffer() else { throw Self.failure(nil) }
@@ -236,10 +238,11 @@ final class ClothPainter {
 }
 
 /// The memory of one picture, rows from the top, colours in sRGB already multiplied by their alpha,
-/// as the light writes them. The GPU draws in it and the image reads it, so a picture is never held
-/// twice. The pages go with the last of the two that uses them, and nothing of Metal stays with the image.
-private final class ClothPages {
-    private static let format = MTLPixelFormat.rgba8Unorm
+/// as the light writes them. The GPU draws in it, or the store unpacks in it, and the image reads it, so a
+/// picture is never held twice. The pages go with the last that uses them, and nothing of Metal stays with
+/// the image.
+final class ClothPages {
+    fileprivate static let format = MTLPixelFormat.rgba8Unorm
     /// Bytes in a pixel.
     private static let pixel = 4
 
@@ -252,9 +255,9 @@ private final class ClothPages {
     /// Whole pages: Metal takes no other memory without copying it.
     private let length: Int
 
-    init(width: Int, height: Int, for device: MTLDevice) throws {
+    /// Without an alignment, a row has nothing after its last pixel.
+    init(width: Int, height: Int, alignment: Int = ClothPages.pixel) throws {
         func up(_ count: Int, to step: Int) -> Int { (count + step - 1) / step * step }
-        let alignment = device.minimumLinearTextureAlignment(for: Self.format)
         let row = up(width * Self.pixel, to: alignment)
         let length = up(row * height, to: Int(getpagesize()))
         // No wider than a texture can be: it is drawn in strips, but whoever shows it makes one of it.
@@ -268,8 +271,11 @@ private final class ClothPages {
 
     deinit { munmap(start, length) }
 
+    /// To write the picture without the GPU, before `image` is called.
+    var bytes: UnsafeMutableRawBufferPointer { UnsafeMutableRawBufferPointer(start: start, count: row * height) }
+
     /// The pages as the GPU draws in them.
-    struct Canvas {
+    fileprivate struct Canvas {
         fileprivate let buffer: MTLBuffer
         fileprivate let pages: ClothPages
 
@@ -298,7 +304,7 @@ private final class ClothPages {
         }
     }
 
-    func canvas(on device: MTLDevice) throws -> Canvas {
+    fileprivate func canvas(on device: MTLDevice) throws -> Canvas {
         #if targetEnvironment(simulator)
         // The simulator draws in no memory the CPU sees: it draws beside, and `finish` copies.
         // Its tests therefore skip the phone's memory path, the branch below.
@@ -322,12 +328,18 @@ private final class ClothPages {
 
     /// Only once the GPU is done: an image never changes. It keeps the pages until it goes.
     func image() throws -> CGImage {
+        let kept = Unmanaged.passRetained(self)
+        guard let provider = CGDataProvider(
+            dataInfo: kept.toOpaque(), data: start, size: row * height,
+            releaseData: { pages, _, _ in
+                if let pages { Unmanaged<ClothPages>.fromOpaque(pages).release() }
+            })
+        else {
+            // Nobody else will.
+            kept.release()
+            throw ClothError.gpu("cloth: no picture of \(width) by \(height)")
+        }
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let provider = CGDataProvider(
-                dataInfo: Unmanaged.passRetained(self).toOpaque(), data: start, size: row * height,
-                releaseData: { pages, _, _ in
-                    if let pages { Unmanaged<ClothPages>.fromOpaque(pages).release() }
-                }),
               let image = CGImage(
                 width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 8 * Self.pixel, bytesPerRow: row,
                 space: space, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
