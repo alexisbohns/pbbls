@@ -69,6 +69,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Debug builds only (#1692): every birth of a stone, each in the end step it belongs to. -->
+        <activity
+            android:name=".CeremonyLabActivity"
+            android:exported="true"
+            android:label="Cérémonies"
+            android:launchMode="singleTask"
+            android:taskAffinity="app.pbbls.android.ceremonies"
+            android:theme="@style/Theme.Pebbles">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>
