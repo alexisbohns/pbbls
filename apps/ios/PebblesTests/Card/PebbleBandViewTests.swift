@@ -143,8 +143,7 @@ struct PebbleBandViewTests {
         try await Task.sleep(for: .milliseconds(800))
         #expect(scroll.contentSize.width > 402 && scroll.contentSize.width < former)
         #expect(covered(screen))
-        print("shrunk 12 to 8: offset \(scroll.contentOffset.x), end \(scroll.contentSize.width - 402), "
-            + "former end \(former - 402)")
+        #expect(abs(scroll.contentOffset.x - (scroll.contentSize.width - 402)) < 1)
     }
 
     @Test("after a sign-out it is gone, and in the next session its own picture comes, not the former one")
