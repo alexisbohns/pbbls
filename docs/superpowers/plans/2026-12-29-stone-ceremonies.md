@@ -319,6 +319,13 @@ func prepareBirth(like inputs: StoneInputs) async
 - The grain of the tool has its own haptic pattern. In one pattern with the taps, its curve would weaken them.
 - None of #1700's lines was about the ceremony: nothing to tick there.
 
+**Measured on the iPhone 15 (2026-12-30)**, the real success step in Release, in an app of its own, all 23 births:
+
+- 55 to 60 images a second; the opal of a hard night, 45. No image lasted more than 38 ms, and no birth was lost.
+- The screen itself kept its 60 frames a second, through the birth and the flight to the week: one late frame in all.
+- The first image comes 0.3 to 1.3 s after the step opens, right after a fresh install included. With nothing made ready at all, 2.8 s: close to the 3 s limit, so the preparation matters.
+- 49 to 98 MB for the whole app, and the phone never warmed up.
+
 ---
 
 ## Part 3 · Android
