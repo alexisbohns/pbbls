@@ -28,6 +28,7 @@ final class FakeClothPainter: ClothPainting, @unchecked Sendable {
         var openErrors: [any Error] = []
         var paintErrors: [any Error] = []
         var bad: [ClothJob: any Error] = [:]
+        var side = 32
         var holding = false
         var gate: [CheckedContinuation<Void, Never>] = []
     }
@@ -41,6 +42,9 @@ final class FakeClothPainter: ClothPainting, @unchecked Sendable {
     func failOpening(_ errors: [any Error]) { state.withLockUnchecked { $0.openErrors = errors } }
     func failPaints(_ errors: [any Error]) { state.withLockUnchecked { $0.paintErrors = errors } }
     func fail(_ job: ClothJob, with error: any Error) { state.withLockUnchecked { $0.bad[job] = error } }
+
+    /// What it draws from now on is as heavy as a long band: 5.8 MB, more than may wait to be saved.
+    func drawLong() { state.withLockUnchecked { $0.side = 1200 } }
 
     /// Openings and paints wait for `release`.
     func hold() { state.withLockUnchecked { $0.holding = true } }
@@ -80,7 +84,7 @@ final class FakeClothPainter: ClothPainting, @unchecked Sendable {
             state.bad[job] ?? (state.paintErrors.isEmpty ? nil : state.paintErrors.removeFirst())
         }
         if let error { throw error }
-        return try StoneSamples.picture(night: job.night)
+        return try StoneSamples.picture(side: state.withLockUnchecked { $0.side }, night: job.night)
     }
 
     func close() { state.withLockUnchecked { $0.closes += 1 } }

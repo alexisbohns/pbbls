@@ -22,6 +22,9 @@ final class ClothPictures {
     /// Seconds before an engine that failed is asked again: then twice as long each time.
     private static let firstWait = 3
     private static let longestWait = 300
+    /// Decoded bytes of pictures that may wait to be saved while another is drawn: a band of six, not one of
+    /// twelve. Saving takes nearly twice a picture beside it, for a limit of 40 MB with the drawing's own.
+    private static let unsavedLimit = 5 * 1024 * 1024
     private static let memoryLimit = 24 * 1024 * 1024
     private static let logger = Logger(subsystem: "app.pbbls.ios", category: "cloth")
 
@@ -75,6 +78,8 @@ final class ClothPictures {
     @ObservationIgnored private var lastId = 0
     /// Reads and writes under way.
     @ObservationIgnored private var transfers = 0
+    /// The pictures waiting to be saved, in decoded bytes.
+    @ObservationIgnored private var unsaved = 0
 
     init(
         open: @escaping Open, store: ClothPictureStore,
@@ -165,10 +170,12 @@ final class ClothPictures {
     }
 
     private func deliver(_ picture: CGImage, for job: ClothJob) {
-        cache.setObject(picture, forKey: Key(job), cost: picture.bytesPerRow * picture.height)
+        cache.setObject(picture, forKey: Key(job), cost: Self.weight(picture))
         changes += 1
         settle(job, with: picture)
     }
+
+    private static func weight(_ picture: CGImage) -> Int { picture.bytesPerRow * picture.height }
 
     // MARK: - The device
 
@@ -191,11 +198,17 @@ final class ClothPictures {
     }
 
     private func write(_ picture: CGImage, for job: ClothJob) {
+        let weight = Self.weight(picture)
         transfers += 1
+        unsaved += weight
         let epoch = store.epoch
         Task {
             await store.write(picture, for: job, epoch: epoch)
+            // Kept, failed or dropped by a sign-out: its memory is free again.
             transfers -= 1
+            unsaved -= weight
+            pump()
+            if !busy, resting == nil { restSoon() }
         }
     }
 
@@ -208,7 +221,9 @@ final class ClothPictures {
     /// Draws the next picture, if one is wanted and may be.
     private func pump() {
         guard !busy, !paused, !unable, retry == nil, nextToDraw() != nil else { return }
-        resting?.cancel()
+        stopResting()
+        // The end of a write calls again.
+        guard unsaved <= Self.unsavedLimit else { return }
         busy = true
         Task {
             await step()
@@ -321,9 +336,10 @@ final class ClothPictures {
         retry = nil
     }
 
+    /// To wait for a picture to be saved is not to rest.
     private func restSoon() {
-        resting?.cancel()
-        guard painter != nil else { return }
+        stopResting()
+        guard painter != nil, nextToDraw() == nil else { return }
         resting = Task { [sleep] in
             do { try await sleep(Self.rest) } catch { return }
             guard !Task.isCancelled else { return }
@@ -331,8 +347,13 @@ final class ClothPictures {
         }
     }
 
-    private func closePainter() {
+    private func stopResting() {
         resting?.cancel()
+        resting = nil
+    }
+
+    private func closePainter() {
+        stopResting()
         painter?.close()
         painter = nil
     }

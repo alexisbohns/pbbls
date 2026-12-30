@@ -328,12 +328,18 @@ final class ClothPages {
 
     /// Only once the GPU is done: an image never changes. It keeps the pages until it goes.
     func image() throws -> CGImage {
+        let kept = Unmanaged.passRetained(self)
+        guard let provider = CGDataProvider(
+            dataInfo: kept.toOpaque(), data: start, size: row * height,
+            releaseData: { pages, _, _ in
+                if let pages { Unmanaged<ClothPages>.fromOpaque(pages).release() }
+            })
+        else {
+            // Nobody else will.
+            kept.release()
+            throw ClothError.gpu("cloth: no picture of \(width) by \(height)")
+        }
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let provider = CGDataProvider(
-                dataInfo: Unmanaged.passRetained(self).toOpaque(), data: start, size: row * height,
-                releaseData: { pages, _, _ in
-                    if let pages { Unmanaged<ClothPages>.fromOpaque(pages).release() }
-                }),
               let image = CGImage(
                 width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 8 * Self.pixel, bytesPerRow: row,
                 space: space, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
