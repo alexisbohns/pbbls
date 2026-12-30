@@ -49,6 +49,8 @@ struct CompleteRicherStep: View {
     /// The sharing sheet's model while it is up.
     @State private var sharing: SharingModel?
     @State private var hasWords: Bool
+    /// The moment has a voice note: it is told already, so words earn nothing more.
+    private let hasVoice: Bool
     @State private var words: MomentDetail?
     @State private var editError: String?
     /// One edit at a time: the rows sit out while a write or the words fetch is in flight.
@@ -70,7 +72,7 @@ struct CompleteRicherStep: View {
 
     init(momentId: UUID, name: String?, happenedAt: Date?, result: CompletionResult, draft: CompleteDraft,
          secondEmotion: EmotionRef? = nil, isClosing: Bool = false,
-         hasWords: Bool, onExit: @escaping () -> Void, onSettled: @escaping () -> Void = {},
+         hasWords: Bool, hasVoice: Bool = false, onExit: @escaping () -> Void, onSettled: @escaping () -> Void = {},
          onRecordAnother: (() -> Void)?, onEdited: @escaping () -> Void,
          onWordsAdded: @escaping () -> Void = {},
          scrolls: Bool = true, frozen: StoneCeremonyFreeze? = nil) {
@@ -81,6 +83,7 @@ struct CompleteRicherStep: View {
         self.result = result
         self.draft = draft
         self.secondEmotion = secondEmotion
+        self.hasVoice = hasVoice
         self.isClosing = isClosing
         self.onExit = onExit
         self.onSettled = onSettled
@@ -467,11 +470,17 @@ struct CompleteRicherStep: View {
         .buttonStyle(.plain)
     }
 
+    /// What adding words earns: once a pebble, by a text or a voice (#1944). A high-distress
+    /// pebble is paid without a word.
+    static func wordsHint(hasVoice: Bool, quiet: Bool) -> String? {
+        hasVoice || quiet ? nil : String(localized: "+1 karma")
+    }
+
     private var wordsRow: some View {
         Button {
             Task { await openWords() }
         } label: {
-            row(icon: .abstractPen, title: "Add a few words", value: String(localized: "+1 karma"))
+            row(icon: .abstractPen, title: "Add a few words", value: Self.wordsHint(hasVoice: hasVoice, quiet: quiet))
         }
         .buttonStyle(.plain)
     }

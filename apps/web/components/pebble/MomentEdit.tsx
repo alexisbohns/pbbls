@@ -131,7 +131,7 @@ export function MomentEdit({ moment }: MomentEditProps) {
     setSaving(true)
     setSaveError(null)
     try {
-      await saveMoment(payload)
+      await saveMoment(payload, { announceKarma: true })
     } catch (err) {
       // R6: a failed save keeps every file, the new upload included, for a retry.
       console.error("[moment-edit] save_moment failed", err)

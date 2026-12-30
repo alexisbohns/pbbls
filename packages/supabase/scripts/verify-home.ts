@@ -12,10 +12,8 @@
  *   3. people_prompts: totals; the no-soul filter; the outward-domain rule; the
  *      valence guard (a low pebble is never asked, whatever its domain); latest
  *      first; the skipped names; the limit; anon refused.
- *   Not provable without a service role, so not claimed here: that the claim
- *   PAYS once (karma_reward is 0 at seed and only an admin can set it; the
- *   exactly-once is argued structurally, the unlocks PK feeding the karma CTE)
- *   and that a moderation-hidden moment is excluded (nothing can hide one).
+ *   Not provable without a service role, so not claimed here: that a
+ *   moderation-hidden moment is excluded (nothing can hide one).
  *   4. wraps: home_wraps lists finished months newest first with the count,
  *      the revealed flag and a cover EQUAL to path_month_wrap's for the same
  *      month (the drift guard for path_month_cover); reveal_wrap ignores the
@@ -198,6 +196,12 @@ try {
   check("two concurrent claims unlock blue-pebble exactly once between them",
     !c1.error && !c2.error && rows.length === 1 && rows[0].slug === "blue-pebble",
     [c1.error?.message, c2.error?.message, JSON.stringify(rows)].filter(Boolean).join(" | "));
+  const { data: blue } = await a.from("achievements").select("id, karma_reward").eq("slug", "blue-pebble").single();
+  const { data: bluePaid } = await a.from("karma_events").select("delta").eq("reason", "grant").eq("ref_id", blue?.id ?? "");
+  check("the claim pays the catalogue's amount, once, and returns it (#1944)",
+    (blue?.karma_reward ?? 0) > 0 && (bluePaid ?? []).length === 1
+      && bluePaid![0].delta === blue!.karma_reward && rows[0]?.karma_granted === blue!.karma_reward,
+    JSON.stringify({ blue, bluePaid, rows }));
   const again = await a.rpc("claim_blue_pebble");
   check("a second claim returns no row", !again.error && (again.data as Unlock[]).length === 0, again.error?.message ?? JSON.stringify(again.data));
   const unlocks = await unlockedSlugs(a);

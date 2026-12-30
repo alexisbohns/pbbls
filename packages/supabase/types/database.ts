@@ -2179,16 +2179,7 @@ export type Database = {
         Returns: undefined
       }
       complete_pebble: { Args: { payload: Json }; Returns: string }
-      compute_karma_delta: {
-        Args: {
-          p_cards_count: number
-          p_domains_count: number
-          p_has_description: boolean
-          p_snaps_count: number
-          p_souls_count: number
-        }
-        Returns: number
-      }
+      compute_karma_delta: { Args: { p_told: boolean }; Returns: number }
       create_connection_invite: { Args: { p_rotate?: boolean }; Returns: Json }
       delete_moment: { Args: { p_moment_id: string }; Returns: Json }
       delete_moment_media: { Args: { p_snap_id: string }; Returns: string }

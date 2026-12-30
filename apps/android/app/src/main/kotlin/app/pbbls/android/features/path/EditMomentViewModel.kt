@@ -10,6 +10,7 @@ import app.pbbls.android.R
 import app.pbbls.android.core.common.UiEffects
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.HapticsPreference
+import app.pbbls.android.core.data.KarmaNotificationService
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
 import app.pbbls.android.core.data.ProfileServicing
@@ -19,6 +20,7 @@ import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.FormSnap
 import app.pbbls.android.core.model.FormVoice
+import app.pbbls.android.core.model.KarmaReason
 import app.pbbls.android.core.model.MomentSavePayload
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.PebbleDraft
@@ -95,6 +97,7 @@ class EditMomentViewModel
         private val media: ComposerMedia,
         private val profiles: ProfileServicing,
         private val haptics: HapticsPreference,
+        private val karma: KarmaNotificationService,
         voices: VoiceFormControllerFactory,
     ) : ViewModel() {
         private val effectsOut = UiEffects<EditMomentEffect>(viewModelScope)
@@ -109,6 +112,12 @@ class EditMomentViewModel
 
         private var loadedMomentId: String? = null
         private var detachedSnap: FormSnap.Existing? = null
+
+        /**
+         * The pebble whose karma a save may announce: words or a voice added later earn 1 (#1944). Null without a
+         * pebble, and on a high-distress one: the server still pays it, the app stays quiet.
+         */
+        private var karmaPebbleId: String? = null
 
         /**
          * Which pick the form is waiting on, from its tap until Done has handed it to the coordinator (#1659):
@@ -162,6 +171,7 @@ class EditMomentViewModel
                             val existing = detail.sortedSnaps.firstOrNull()?.let { FormSnap.Existing(it.id, it.storagePath) }
                             snaps.seedExisting(existing)
                             voiceForm.seedExisting(detail.voice)
+                            karmaPebbleId = detail.pebble?.takeUnless { it.valence.quietSuccess }?.id
                             _uiState.value =
                                 EditMomentUiState.Content(
                                     draft = PebbleDraft.from(detail),
@@ -340,6 +350,7 @@ class EditMomentViewModel
             viewModelScope.launch(start = CoroutineStart.ATOMIC) {
                 // Popping the entry must not abort a write the server may have accepted (#852).
                 withContext(NonCancellable) {
+                    val karmaBefore = karmaPebbleId?.let { writes.karmaTotal(it) }
                     runCatchingCancellable {
                         writes.saveMoment(
                             MomentSavePayload.edit(
@@ -364,6 +375,7 @@ class EditMomentViewModel
                             } else {
                                 effectsOut.emit(EditMomentEffect.Saved)
                             }
+                            announceKarma(karmaBefore)
                             // Best-effort, after the pop: the row is gone, the orphan sweep is the backstop.
                             dropped?.let { snapFiles.deleteFiles(storagePrefix = it.storagePath) }
                             voiceForm.completeCommit()
@@ -378,6 +390,15 @@ class EditMomentViewModel
                         },
                     )
                 }
+            }
+        }
+
+        /** A gain only, as Edit pebble does; after the pop, so its read never holds the form open. */
+        private suspend fun announceKarma(before: Int?) {
+            val pebbleId = karmaPebbleId ?: return
+            val after = writes.karmaTotal(pebbleId)
+            if (before != null && after != null && after > before) {
+                karma.notifyEarned(after - before, KarmaReason.PEBBLE_ENRICHED)
             }
         }
 
