@@ -2598,13 +2598,13 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Supersedes / Superseded-by:** amends "The birth takes the carving's place, and nothing hurries it" of this day: D3, and "No new skip may be added to it".
 - **Refs:** #1939, `docs/superpowers/plans/2026-12-29-stone-ceremonies.md`.
 
-## 2026-12-30 — Android plays a birth's touch as one wave of changing strength (#1692)
+## 2026-12-30 — Android plays a birth's touch as a train of small blows (#1692)
 
 - **Status:** taken
 - **Scope:** android
 - **Context:** A birth has blows and hums at the same time. iOS layers them; Android plays one vibration at a time, and a second one cuts the first.
-- **Decision:** The whole score is mixed ahead into one amplitude waveform. The phone's ready-made blows (`PRIMITIVE_…`) are crisper but leave gaps between the strokes: they are only in the debug « Cérémonies » screen, to compare.
-- **Why:** What is seen is felt: a cut without its hum is a cut the hand misses.
-- **Consequences:** The comparison by hand on the Pixel 8 is still owed. If the ready-made blows win there, a new entry replaces this one.
+- **Decision:** What lasts is the phone's lightest blow (`PRIMITIVE_LOW_TICK`) end to end, each of another force, and a real blow takes the place of the grains it falls on. A phone without these blows gets one amplitude waveform, low and uneven.
+- **Why:** Judged by hand on the Pixel 8. A wave cut by the score's grain felt like dots, not a line. A wave of steady force felt like an incoming call. The train was "by far the best": it rubs.
+- **Consequences:** The score stays the package's, the same numbers as iOS; only its rendering differs. The waveform for the other phones was not judged by hand.
 - **Supersedes / Superseded-by:** the order of Task 9 in the plan, which put the ready-made blows first.
 - **Refs:** #1692, #1939, `docs/superpowers/plans/2026-12-29-stone-ceremonies.md`.

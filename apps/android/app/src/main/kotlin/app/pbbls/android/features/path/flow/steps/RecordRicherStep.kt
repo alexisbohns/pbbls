@@ -61,7 +61,6 @@ import app.pbbls.android.core.ui.MomentNameText
 import app.pbbls.android.core.ui.stones.MomentStone
 import app.pbbls.android.features.path.complete.ceremony.StoneCeremonyColumn
 import app.pbbls.android.features.path.complete.ceremony.StoneCeremonyFrame
-import app.pbbls.android.features.path.complete.ceremony.StoneCeremonyHapticPlaying
 import app.pbbls.android.features.path.complete.ceremony.StoneCeremonyLayout
 import app.pbbls.android.features.path.complete.ceremony.StoneCeremonyPlaces
 import app.pbbls.android.features.path.complete.ceremony.StoneCeremonySkipArea
@@ -118,11 +117,10 @@ fun RecordRicherStep(
     modifier: Modifier = Modifier,
     onSettled: () -> Unit = {},
     onRecordAnother: (() -> Unit)? = null,
-    haptics: StoneCeremonyHapticPlaying = rememberStoneCeremonyVibrator(hapticsOn),
 ) {
     val stone = remember(pebbleId, valence, glyph, families) { SuccessStone(pebbleId, valence, glyph, families) }
     val markedDay = remember(happenedAt) { happenedAt?.let { date -> richerWeek(date).indexOfFirst { it.isMarked } } ?: 0 }
-    val ceremony = rememberStoneCeremony(stone, markedDay, haptics, onSettled)
+    val ceremony = rememberStoneCeremony(stone, markedDay, rememberStoneCeremonyVibrator(hapticsOn), onSettled)
     val places = remember { StoneCeremonyPlaces() }
     val hero = StoneCeremonyLayout.heroSize(stone.size)
     val landing = StoneCeremonyLayout.landingSize(stone.size)

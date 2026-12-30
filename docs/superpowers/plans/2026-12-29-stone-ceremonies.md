@@ -371,7 +371,7 @@ Transcribed from `apps/ios/Pebbles/Features/Complete/Ceremony/`, in a new `featu
 - [x] Done still opens "Sa carte": its place after the richer rows does not change.
 - [x] `./gradlew ktlintCheck lint testDebugUnitTest assembleDebug bundleRelease`, all green. Commit: `feat(android): the stone ceremony`.
 
-**As built.** iOS as merged wins over this text. The touch is the package's `feelOf`, played as one waveform of changing strength: Android plays one vibration at a time, so taps and hums are mixed. The ready-made blows are in the debug « Cérémonies » app only, to be compared by hand. Two taps on the stone finish the birth.
+**As built.** iOS as merged wins over this text. The touch is the package's `feelOf`, played as a train of the phone's lightest blows, chosen by hand on the Pixel 8 over a single wave, which felt like dots, then like a call. Phones without these blows get the wave. Two taps on the stone finish the birth.
 
 ### Task 11: On the Pixel 8
 
