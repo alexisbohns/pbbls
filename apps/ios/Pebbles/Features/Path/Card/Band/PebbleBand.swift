@@ -49,8 +49,9 @@ struct PebbleBand: Equatable {
             for: snapshot, soulNames: [:], order: order, locale: SpineStrings.appLocale, namedInFull: .max)
         return line.named.compactMap { id in
             let person = Person(id: id, name: names[id] ?? "", strokes: glyphs[id])
-            // A name of emoji alone and no drawing would leave an empty place.
-            let shows = person.strokes != nil || !ClothLetters.sewn(person.name, size: ClothLettering.size).isEmpty
+            // A name of emoji alone, or of signs with no width, and no drawing would leave an empty place.
+            let shows = person.strokes != nil || ClothLetters.width(
+                ClothLetters.sewn(person.name, size: ClothLettering.size), size: ClothLettering.size) > 0
             return shows ? person : nil
         }
     }
@@ -71,7 +72,10 @@ struct PebbleBand: Equatable {
             let text = ClothLetters.sewn(name, size: points, widest: ClothLettering.widest * scale)
             return Place(text: text, width: ClothLetters.width(text, size: points), strokes: strokes)
         }
-        let everyone = people.map { place($0.name, $0.strokes) }
+        // A person takes their drawing's room at least: one more than could ever fit is all that is measured.
+        let room = max(longest, width) - 2 * end + gap
+        let most = Int(room / (size.side + ClothRow.besideDrawing + gap)) + 1
+        let everyone = people.prefix(most).map { place($0.name, $0.strokes) }
 
         var kept = everyone.count
         var places = everyone
@@ -81,7 +85,7 @@ struct PebbleBand: Equatable {
                 widths: places.map(\.width), side: size.side, gap: gap, end: end, viewport: width)
             guard row.width > max(longest, width), kept > 0 else { break }
             kept -= 1
-            places = everyone.prefix(kept) + [place("+\(everyone.count - kept)", nil)]
+            places = everyone.prefix(kept) + [place("+\(people.count - kept)", nil)]
         }
 
         let placed = Array(zip(places, row.centres))

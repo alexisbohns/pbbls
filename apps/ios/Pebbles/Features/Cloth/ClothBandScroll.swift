@@ -33,9 +33,11 @@ struct ClothBandStops: ScrollTargetBehavior {
             screen: context.containerSize.width)
     }
 
-    /// What puts the cloth's end back on the screen's edge, when its left is at `left` on the screen.
+    /// What puts the cloth's end back on the screen's edge, when its left is at `left` on the screen. A cloth
+    /// that just shrank to the screen's width may still be scrolled; a narrower one is left where it is laid.
     static func hold(left: Double, width: Double, screen: Double) -> Double {
-        guard width > screen else { return 0 }
+        // Half a point: the two widths come from two measures.
+        guard width > screen - 0.5 else { return 0 }
         return min(max(left, screen - width), 0) - left
     }
 

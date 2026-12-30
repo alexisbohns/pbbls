@@ -230,6 +230,14 @@ final class StoneScreen {
 
     func show(_ view: some View) { host.rootView = Self.onGreen(view) }
 
+    /// The first scroll view on the screen, as UIKit has it.
+    var scroll: UIScrollView? {
+        func find(_ view: UIView) -> UIScrollView? {
+            view as? UIScrollView ?? view.subviews.lazy.compactMap { find($0) }.first
+        }
+        return find(window)
+    }
+
     private static func onGreen(_ view: some View) -> AnyView {
         AnyView(ZStack {
             Color(.sRGB, red: 0, green: 1, blue: 0, opacity: 1)

@@ -79,8 +79,15 @@ function rowGolden(): Buffer {
   )
   // No screen above reaches the widest gap or goes without it: two people on these do.
   const edges = [100, 204, 205, 214].map((viewport) => ({ widths: [40, 40], viewport }))
-  const cases = [...bands, ...edges].map(({ widths, viewport }) => {
-    const asked = { widths, side, gap: 26, end: 26, viewport }
+  // The app's measures, then others, all different, so that none can be taken for another: a row that fits,
+  // and one that scrolls.
+  const app = [...bands, ...edges].map((row) => ({ ...row, side, gap: 26, end: 26 }))
+  const others = [
+    { widths: [40, 60, 80], viewport: 402 },
+    { widths: [40, 120, 80, 40, 60, 80, 120], viewport: 320 },
+  ].map((row) => ({ ...row, side: 44, gap: 18, end: 12 }))
+  const cases = [...app, ...others].map(({ widths, side, gap, end, viewport }) => {
+    const asked = { widths, side, gap, end, viewport }
     const row = rowOf(asked)
     const seen = row.centres.map((centre, i) => {
       const half = Math.max(widths[i], side) / 2

@@ -94,6 +94,100 @@ struct PebbleBandViewTests {
         withExtendedLifetime(screen) {}
     }
 
+    /// People enough to be wider than the screen from six on.
+    private static func crowd(_ count: Int) -> [PebbleBand.Person] {
+        (0..<count).map { person("P\($0)") }
+    }
+
+    /// Nothing can be drawn, so the flat cloth stands for each band: it is as wide as its cloth.
+    private func flatCrowd() throws -> StoneScreen {
+        painter.failPaints(Array(repeating: ClothError.script("cloth: no"), count: 3))
+        return try window(band(Self.crowd(12)))
+    }
+
+    /// The cloth's two ends of the screen, near its top, where nothing is sewn.
+    private func edges(_ screen: StoneScreen) -> [ScreenPixel] {
+        [1.0, 401].map { screen.pixel(CGPoint(x: $0, y: 147)) }
+    }
+
+    private func covered(_ screen: StoneScreen) -> Bool {
+        edges(screen).allSatisfy { !$0.isNear(ground) }
+    }
+
+    private func scrollToEnd(_ screen: StoneScreen) async throws -> UIScrollView {
+        try await until { covered(screen) && (screen.scroll?.contentSize.width ?? 0) > 402 }
+        let scroll = try #require(screen.scroll)
+        scroll.setContentOffset(CGPoint(x: scroll.contentSize.width - 402, y: 0), animated: false)
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(covered(screen))
+        return scroll
+    }
+
+    @Test("scrolled to its end, a band left with two people is on the screen, at its place")
+    func shrinksToFit() async throws {
+        let screen = try flatCrowd()
+        let scroll = try await scrollToEnd(screen)
+        screen.show(band(Self.crowd(2)))
+        try await until { painter.painted.count == 2 }
+        try await Task.sleep(for: .milliseconds(800))
+        #expect(covered(screen), "offset \(scroll.contentOffset.x), content \(scroll.contentSize.width)")
+    }
+
+    @Test("scrolled to its end, a band left with eight people ends at the screen's edge, its last stop")
+    func shrinksAndStillScrolls() async throws {
+        let screen = try flatCrowd()
+        let scroll = try await scrollToEnd(screen)
+        let former = scroll.contentSize.width
+        screen.show(band(Self.crowd(8)))
+        try await until { painter.painted.count == 2 }
+        try await Task.sleep(for: .milliseconds(800))
+        #expect(scroll.contentSize.width > 402 && scroll.contentSize.width < former)
+        #expect(covered(screen))
+        print("shrunk 12 to 8: offset \(scroll.contentOffset.x), end \(scroll.contentSize.width - 402), "
+            + "former end \(former - 402)")
+    }
+
+    @Test("after a sign-out it is gone, and in the next session its own picture comes, not the former one")
+    func nextSession() async throws {
+        painter.draw(side: 1200)
+        let screen = try window(band([Self.person("Mara")]))
+        try await until { shows(former, screen) }
+        bench.pictures.forget()
+        try await until { shows(ground, screen) }
+        painter.hold()
+        painter.draw(side: 600)
+        bench.pictures.sessionStarted()
+        // A sign-out closed the engine: the next one is held as it opens.
+        try await until { painter.opens == 2 }
+        #expect(shows(ground, screen))
+        painter.release()
+        while !shows(next, screen) {
+            try #require(!shows(former, screen))
+            try await Task.sleep(for: .milliseconds(2))
+        }
+    }
+
+    @Test("memory dropped while the former band is shown does not make it blink")
+    func memoryDropped() async throws {
+        painter.draw(side: 1200)
+        let screen = try window(band([Self.person("Mara"), Self.person("Elio")]))
+        try await until { shows(former, screen) && bench.pictures.isIdle }
+        painter.hold()
+        painter.draw(side: 600)
+        screen.show(band([Self.person("Mara", drawn: true), Self.person("Elio")]))
+        try await until { painter.painted.count == 2 }
+        bench.pictures.dropMemory()
+        for _ in 0..<20 {
+            try #require(shows(former, screen))
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        painter.release()
+        while !shows(next, screen) {
+            try #require(shows(former, screen))
+            try await Task.sleep(for: .milliseconds(2))
+        }
+    }
+
     @Test("without people it is gone at once, and whoever comes next starts from nothing")
     func leavesWithItsPeople() async throws {
         painter.draw(side: 1200)

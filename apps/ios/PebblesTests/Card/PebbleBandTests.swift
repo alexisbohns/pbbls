@@ -76,6 +76,16 @@ struct PebbleBandTests {
         #expect(band.names.map(\.centre) == marks.prefix(1).map(\.x))
     }
 
+    /// The object already takes U+200B for a blank name, drawing or not.
+    @Test("a name that is sewn with no width needs a drawing to be on the band", arguments: [
+        ("\u{2060}", [1, 2]), ("\u{200B}", [1])
+    ])
+    func noWidth(name: String, drawn: [Int]) throws {
+        let souls = [(1, "Mara"), (2, name)]
+        #expect(try Self.people(souls, undrawn: [2]).map(\.id) == [Self.id(1)])
+        #expect(try Self.people(souls).map(\.id) == drawn.map(Self.id))
+    }
+
     @Test("a moment without a pebble has nobody")
     func noPebble() {
         #expect(PebbleBand.people(HeldCardFixtures.f4, glyphs: [:], order: []).isEmpty)
@@ -190,6 +200,17 @@ struct PebbleBandTests {
         #expect(band.names.last?.centre == cloth.marks.last?.x)
         #expect(cloth.marks.map(\.strokes) == Array(repeating: Self.drawing, count: shown) + [nil])
         #expect(band.seen.count == cloth.marks.count)
+    }
+
+    @Test("a crowd of a thousand stands as sixty do, and everyone left out is counted")
+    func thousand() throws {
+        let names = (0..<1000).map { "Person \($0)" }
+        let band = try Self.band(names), sixty = try Self.band(Array(names.prefix(60)))
+        #expect(try Self.cloth(band) == Self.cloth(sixty))
+        #expect(band.seen == sixty.seen)
+        #expect(band.names.dropLast() == sixty.names.dropLast())
+        let shown = band.names.count - 1
+        #expect(band.names.last?.text == "+\(1000 - shown)")
     }
 
     @Test("what is seen of a person is their name or their drawing, the wider, around their middle")

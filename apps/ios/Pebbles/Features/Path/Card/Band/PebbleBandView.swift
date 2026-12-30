@@ -51,12 +51,14 @@ private struct PebbleBandCloth: View {
         .accessibilityShowsLargeContentViewer { spoken }
     }
 
-    /// The former band until `next` has its picture, or cannot have one: then `next`, in one frame.
+    /// The former band until `next` has its picture: then `next`, in one frame. If `next` cannot have one, it
+    /// takes the place all the same, and `ClothView` asks again and fades its flat cloth in.
     private func held(until next: PebbleBand) -> some View {
         let pictures = pictures ?? .shared
         let job = ClothJob(
             piece: next.piece, names: next.names, displayScale: displayScale, colorScheme: colorScheme)
         // Memory is looked at here, so that a picture it has is there at the first frame.
+        // If the light changes while `next` is awaited, the former is drawn again for the new light.
         let ready = pictures.look(job) == nil ? nil : next
         return cloth(ready ?? drawn ?? next)
             // Held as soon as it is shown: the people may change before the task below goes on.

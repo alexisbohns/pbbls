@@ -7,7 +7,7 @@ struct ClothRow: Equatable {
     let scrolls: Bool
 
     /// A person takes their name's width, or their drawing and this much room if that is wider.
-    private static let besideDrawing = 14.0
+    static let besideDrawing = 14.0
     /// How far inside a person the screen's edge must fall for them to read as cut.
     private static let cut = 8.0
     private static let widestExtraGap = 24
