@@ -125,6 +125,34 @@ struct WrapPayloadDecodingTests {
         #expect(month.domains?.allSatisfy { $0.days.length == 31 } == true)
     }
 
+    @Test("the cover's people come by presence, as the server ranks them")
+    func byPresence() throws {
+        let sent = ["c", "a", "b"]
+        let month = try october { $0["souls_by_presence"] = sent }
+        #expect(month.cover?.soulsByPresence == sent)
+    }
+
+    @Test("a wrap kept before the server ranked them falls back on the persons, then on the order of appearance")
+    func keptBefore() throws {
+        let ranked = try october { $0["souls_by_presence"] = nil }
+        let cover = try #require(ranked.cover)
+        #expect(cover.soulsByPresence == ranked.persons?.map(\.soulId))
+        #expect(cover.soulsByPresence != cover.soulsInOrder)
+        let bare = try october(persons: false) { $0["souls_by_presence"] = nil }
+        #expect(bare.cover?.soulsByPresence == cover.soulsInOrder)
+    }
+
+    /// The server's October with its cover changed.
+    private func october(persons: Bool = true, _ change: (inout [String: Any]) -> Void) throws -> MonthWrap {
+        let json = try JSONSerialization.jsonObject(with: WrapPayloads.data("month-full"))
+        var month = try #require(json as? [String: Any])
+        var cover = try #require(month["cover"] as? [String: Any])
+        change(&cover)
+        month["cover"] = cover
+        if !persons { month["persons"] = nil }
+        return try WrapDecoding.decode(MonthWrapPayload.self, from: JSONSerialization.data(withJSONObject: month)).model
+    }
+
     @Test("a thin month keeps every section, a quiet month only its cover and weeks")
     func thinAndQuiet() throws {
         let thin = try WrapPayloads.month("month-thin")

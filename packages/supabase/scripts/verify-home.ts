@@ -297,9 +297,10 @@ try {
   check("home_wraps' cover equals path_month_wrap's cover for the same month (the transcription has not drifted)",
     !monthWrap.error && JSON.stringify(sep?.cover) === JSON.stringify((monthWrap.data as { cover: unknown }).cover),
     monthWrap.error?.message ?? `${JSON.stringify(sep?.cover).slice(0, 160)} vs ${JSON.stringify((monthWrap.data as { cover?: unknown })?.cover).slice(0, 160)}`);
-  const cover = sep?.cover as { days: { day: number }[]; souls_in_order: string[]; inks: string[]; papers: string[] } | undefined;
+  const cover = sep?.cover as { days: { day: number }[]; souls_in_order: string[]; souls_by_presence: string[]; inks: string[]; papers: string[] } | undefined;
   check("the cover carries four days, Elio, one ink and two papers",
     !!cover && cover.days.map((d) => d.day).join(",") === "2,11,19,27" && cover.souls_in_order.length === 1
+      && JSON.stringify(cover.souls_by_presence) === JSON.stringify(cover.souls_in_order)
       && cover.inks.length === 1 && cover.papers.length === 2,
     JSON.stringify(cover));
   check("home_wraps is newest first", w.months.every((m, i) => i === 0 || m.month < w.months[i - 1].month), JSON.stringify(w.months.map((m) => m.month)));
