@@ -9,7 +9,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.ImageBitmap
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.common.stones.StoneBirthFilm
@@ -129,9 +128,9 @@ class StoneBirthPlayer(
             val next = runCatchingCancellable { session.draw(seconds) }.getOrNull()
             if (this.session !== session) return
             if (next == null) return lose()
+            // Its next instant comes with the next frame of the screen, unless one passed while this was drawn: then the next
+            // begins at once. To wait there would leave the GPU idle, which slows it down, and halve the pace for good.
             image = next
-            // On screen before the next is asked for, as a session wants.
-            withFrameNanos {}
         }
     }
 

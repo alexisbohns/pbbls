@@ -62,6 +62,21 @@ class StoneBirthPlayerTest {
             assertEquals(listOf(0.0, 0.4, 0.5), film.draws)
         }
 
+    /** To wait for the screen there leaves the GPU idle, which then slows down: 30 images a second in place of 60 (Pixel 8). */
+    @Test
+    fun `a late image is followed by the next at once`() =
+        played { player ->
+            val slow = CompletableDeferred<Unit>()
+            film.gate = slow
+            player.show(0.1)
+            runCurrent()
+            player.show(0.2)
+            film.gate = null
+            slow.complete(Unit)
+            runCurrent()
+            assertEquals(listOf(0.0, 0.1, 0.2), film.draws)
+        }
+
     @Test
     fun `at its end the picture takes over, and the engine goes back to the other stones`() =
         played { player ->
