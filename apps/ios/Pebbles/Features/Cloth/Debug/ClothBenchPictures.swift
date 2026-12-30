@@ -24,6 +24,15 @@ struct ClothBenchPicture: Identifiable {
 
     var id: String { files[0].name }
 
+    /// Where each person of a band is, from its left: their name or their drawing, the wider one.
+    var people: [ClosedRange<Double>] {
+        guard case .band(let band) = piece else { return [] }
+        return zip(band.marks, names).map { mark, name in
+            let half = max(mark.side, ClothLetters.width(name.text, size: name.size)) / 2
+            return name.centre - half...name.centre + half
+        }
+    }
+
     /// Drawn on nothing, or on `paper`.
     func draw(_ engine: ClothEngine, density: Double, night: Bool, paper: CGColor? = nil) async throws -> CGImage {
         let cloth = try await engine.paint(ClothJob(piece: piece, names: names, density: density, night: night))
