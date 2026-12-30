@@ -15,6 +15,7 @@ struct EditMomentSheet: View {
     let onSaved: () -> Void
 
     @Environment(SupabaseService.self) private var supabase
+    @Environment(KarmaNotificationService.self) private var karma
     @Environment(\.dismiss) private var dismiss
 
     @State private var draft: EditMomentDraft
@@ -380,10 +381,14 @@ struct EditMomentSheet: View {
         // Only these are purged on success.
         let detachedAtSave = snaps.detachedStoragePaths
         let asksPhotoAtSave = asksPhoto
+        let service = MomentsService(client: supabase.client)
+        let karmaBefore = await karmaTotal(service)
         do {
-            _ = try await MomentsService(client: supabase.client).saveMoment(payload)
+            _ = try await service.saveMoment(payload)
             snaps.markCommitted()
             didSave = true
+            // Off the sheet's lifetime: the read must not hold it open.
+            Task { await announceKarma(since: karmaBefore, service) }
             // The voice, after a successful save only: the player lets go now;
             // then, off the sheet's lifetime like the photo's purge, the files of
             // the notes the form detached, the pending voice becoming the saved
@@ -417,6 +422,25 @@ extension EditMomentSheet {
     fileprivate func close() {
         onSaved()
         dismiss()
+    }
+
+    /// What the moment's pebble has earned so far; nil when there is nothing to
+    /// announce or the read failed.
+    fileprivate func karmaTotal(_ service: MomentsService) async -> Int? {
+        guard let pebbleId = detail.karmaPebbleId else { return nil }
+        do {
+            return try await service.karmaTotal(refId: pebbleId)
+        } catch {
+            logger.warning("karma read failed: \(error.localizedDescription, privacy: .private)")
+            return nil
+        }
+    }
+
+    /// Words or a voice added to a completed pebble earn karma (#1944): the
+    /// capsule says so, for a gain only, as `EditPebbleSheet` does.
+    fileprivate func announceKarma(since before: Int?, _ service: MomentsService) async {
+        guard let before, let after = await karmaTotal(service) else { return }
+        karma.notifyEarned(amount: after - before, reason: .pebbleEnriched)
     }
 
     /// After a save that changed the photo of a shared moment. The
