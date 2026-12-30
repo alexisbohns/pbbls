@@ -60,7 +60,12 @@ Filter by suite, never by single test: a single Swift Testing name matches nothi
 
 `-ios` in every slug: without it Vercel deploys each push. Read the `gh-stack` skill, fast-forward `main`, `gh stack init` for the first, `gh stack add` for the others, `gh stack submit --auto`, then set title, body, labels and milestone with `gh pr edit`. A fix to a lower part is made in that part, then `gh stack rebase --upstack`. Nothing merges without the maintainer's yes for that merge.
 
-Parts 3 and 4 are best merged together: between them, a kept moment opens on the Path instead of on its kept page.
+**Settled by the maintainer on 2026-12-31:**
+
+1. Parts 3 and 4 land as one merge (`gh stack merge` up to Part 4), so TestFlight never sees the bridge of Task 3 Step 5.
+2. The two new sentences of contract point 8 stand as written, with "Check again" / « Vérifier à nouveau ».
+3. A shot or a recording taken from a moment page that is not empty is attached to it.
+4. A voice recorded on an empty page is kept at once on stop, with no listen step.
 
 ---
 
