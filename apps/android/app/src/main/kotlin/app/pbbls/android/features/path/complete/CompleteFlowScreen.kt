@@ -316,6 +316,7 @@ fun CompleteFlowContent(
                                     collectionId = flow.answers.collectionId,
                                     sharing = uiState.sharing?.let { sharingSummary(it, connections) },
                                     hasWords = uiState.hasWords,
+                                    hasVoice = uiState.hasVoice,
                                     isEditing = uiState.isEditing,
                                     editError = editError,
                                     quiet = flow.answers.valence?.quietSuccess == true,
