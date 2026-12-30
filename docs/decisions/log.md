@@ -2622,3 +2622,14 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** The cover needs the month's moments, for each stone's drawing: a screen without them has to read them first, as Home does. The cover no longer says the summary line nor who was printed when.
 - **Supersedes / Superseded-by:** supersedes the garland and the persons "in order of appearance" on the month's cover (#1241, D11). Home's small card keeps its garland.
 - **Refs:** #1934, `docs/superpowers/plans/2026-12-30-wrap-cover.md`.
+
+## 2026-12-30 — On the month's cover the stones lead and the sand follows (#1934)
+
+- **Status:** taken
+- **Scope:** ios (Android and web to follow)
+- **Context:** The sand uncovered first, as a clock's hand from the foot, and each stone landed on it. Alone on the paper, its edge read as a cut across the ring.
+- **Decision:** The stones land first, round the ring from the first of the month's. The sand sets out just after, beside that first stone, close behind the others and never ahead of one. Its edge is a quarter of a turn wide, and its start fills in only when it has come round. The band comes last, as before.
+- **Why:** The stones hold the eye, so nobody watches the sand begin. Judged by the maintainer on the iPhone 15.
+- **Consequences:** The stones' time and the sand's are tuned together: a test holds that no sand shows at a stone's place before it has landed.
+- **Supersedes / Superseded-by:** supersedes the order and the start of the opening in "The month's cover is sand and cotton on white paper" of this day. The rest of that entry stands.
+- **Refs:** #1934, `docs/superpowers/plans/2026-12-30-wrap-cover.md` (D7 bis).

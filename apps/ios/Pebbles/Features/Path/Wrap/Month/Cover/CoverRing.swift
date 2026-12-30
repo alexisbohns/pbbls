@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The cover's ring: the raked sand, the month's stones in it, and the month in its middle. Nothing stands
-/// in for what is not drawn yet. In the month's intro the sand comes round as a clock's hand, and each stone lands
-/// as its place is raked (`CoverSweep`).
+/// in for what is not drawn yet. In the month's intro the stones land day after day, and the sand comes round
+/// after them (`CoverSweep`).
 struct CoverRing: View {
     let wrap: MonthWrap
     let cover: MonthCover
@@ -23,7 +23,7 @@ struct CoverRing: View {
             if side > 0 {
                 ZStack {
                     ClothView(piece: Self.sand(cover, side: side), awaited: .nothing)
-                        .mask { CoverSweepMask() }
+                        .mask { CoverSweepMask(origin: CoverSweep.origin(CoverStone.turns(cover, seats: seats))) }
                     ForEach(stones) { stone in
                         PebbleStoneView(inputs: stone.inputs, size: stone.size, isHiddenUntilDrawn: true)
                             .introReveal(.stone(stone.rank), .pop)

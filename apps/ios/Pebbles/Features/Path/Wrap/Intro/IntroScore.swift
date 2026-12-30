@@ -8,19 +8,24 @@ import Foundation
 enum IntroScore {
     static let nameAt: TimeInterval = 0.12
     static let yearAt: TimeInterval = 0.24
-    static let sandAt: TimeInterval = 0.4
-    /// The sand's whole turn, and so the stones'.
-    static let sandSpan: TimeInterval = 1.5
-    /// From the sand's last grain to the band.
-    static let bandAfter: TimeInterval = 0.32
+    /// The first stone.
+    static let landingAt: TimeInterval = 0.4
+    /// From the first stone to one a whole turn after it.
+    static let landingSpan: TimeInterval = 1.4
+    /// The sand sets out just after the first stone, and shows once it has the eye.
+    static let sandAt: TimeInterval = 0.45
+    /// The sand's whole turn, until it has covered its own start.
+    static let sandSpan: TimeInterval = 2.05
+    /// From the sand's end, which is slow and faint, to the band.
+    static let bandAfter: TimeInterval = 0.1
 
     /// When a sequence has landed: its latest beat's end.
     static func duration(_ beats: [IntroBeat]) -> TimeInterval {
         beats.map { $0.at + $0.duration }.max() ?? 0
     }
 
-    /// The cover: the month's name; the sand coming round from the foot, each stone landing as its own place is
-    /// raked, whatever the order given; then the band, whole. An empty day has no beat: nothing shows on it.
+    /// The cover: the month's name; the stones landing round the ring, whatever the order given; the sand coming
+    /// round after them; then the band, whole. An empty day has no beat: nothing shows on it.
     static func cover(stones: [IntroCoverStone], band: Bool) -> [IntroBeat] {
         var beats = [
             IntroBeat(key: .kicker, at: 0, duration: IntroMotion.rise),
@@ -38,12 +43,15 @@ enum IntroScore {
 
     /// The stones in the order they land. Where two land closer than the haptics can tell apart, one tick says
     /// both, as firm as the firmer. A stone the phone cannot show yet has its beat, so that it never comes
-    /// before its sand, and no tick.
+    /// before its turn, and no tick.
     private static func landing(_ stones: [IntroCoverStone]) -> [IntroBeat] {
         var beats: [IntroBeat] = []
         var ticked: (index: Int, intensity: Int)?
+        let first = stones.map(\.turn).min() ?? 0
         let timed = stones.enumerated()
-            .map { (rank: $0.offset, stone: $0.element, at: sandAt + sandSpan * CoverSweep.moment($0.element.turn)) }
+            .map { rank, stone in
+                (rank: rank, stone: stone, at: landingAt + landingSpan * CoverSweep.landing(stone.turn, first: first))
+            }
             .sorted { ($0.at, $0.rank) < ($1.at, $1.rank) }
         for (rank, stone, at) in timed {
             var tick: IntroTick?
