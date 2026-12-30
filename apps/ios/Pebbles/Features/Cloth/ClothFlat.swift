@@ -212,6 +212,8 @@ struct ClothFlatShapes {
 /// A person's drawing, placed as `threadOf` and the stones' `signFrom` place it.
 extension ClothFlatShapes {
     /// The drawing in its room, its box's middle at `place`. Nil when there is nothing in it.
+    /// A stroke with a mistake in it is left out whole by the app's parser, while the engine sews what comes
+    /// before the mistake: such a drawing is barer here, and may be placed otherwise, until its picture comes.
     private static func sewn(_ strokes: [GlyphStroke], room: Double, at place: CGPoint) -> CGPath? {
         let lines: [(path: CGPath, width: Double)] = strokes.flatMap { stroke in
             (SVGPathParser.parse(stroke.d).map(parts) ?? []).map { ($0, stroke.width) }

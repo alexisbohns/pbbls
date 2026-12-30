@@ -48,6 +48,9 @@ final class ClothPictures {
     /// False from a sign-out to the next session: a screen still closing may ask for the former
     /// account's names. A view puts it in the id of the task that asks, to ask again once it is true.
     private(set) var isOpen = true
+    /// Raised when everything is forgotten: what was under way is not kept, and a view shows nothing it
+    /// was given before.
+    private(set) var era = 0
 
     @ObservationIgnored private let open: Open
     @ObservationIgnored private let store: ClothPictureStore
@@ -67,8 +70,6 @@ final class ClothPictures {
     @ObservationIgnored private var interruptions = 0
     @ObservationIgnored private var retry: Task<Void, Never>?
     @ObservationIgnored private var resting: Task<Void, Never>?
-    /// Changes when everything is forgotten, so that what was under way is not kept.
-    @ObservationIgnored private var era = 0
     /// Pauses so far, to know whether work was crossed by one.
     @ObservationIgnored private var pauses = 0
     @ObservationIgnored private var lastId = 0

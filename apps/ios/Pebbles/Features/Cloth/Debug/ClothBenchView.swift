@@ -133,13 +133,40 @@ private struct ClothBenchGallery: View {
 private struct ClothBenchPictureView: View {
     let picture: ClothBenchPicture
 
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.displayScale) private var displayScale
+    @State private var hasFailed = false
+
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            cloth
-            ScrollView(.horizontal, showsIndicators: false) { cloth }
-                .scrollClipDisabled()
+        let jobs = jobs
+        VStack(spacing: ClothFlatRules.cottonPad + 4) {
+            ViewThatFits(in: .horizontal) {
+                cloth
+                ScrollView(.horizontal, showsIndicators: false) { cloth }
+                    .scrollClipDisabled()
+            }
+            .environment(\.layoutDirection, .leftToRight)
+            if hasFailed { Text(verbatim: "Could not be drawn: see the log").font(.footnote) }
         }
-        .environment(\.layoutDirection, .leftToRight)
+        .task(id: jobs) { await check(jobs) }
+    }
+
+    /// What the cloth views ask for.
+    private var jobs: [ClothJob] {
+        let pieces = [(picture.piece, picture.names)] + picture.laid.map { (ClothPiece.patch($0.patch), []) }
+        return pieces.map { piece, names in
+            ClothJob(piece: piece, names: names, density: Double(min(displayScale, 3)), night: colorScheme == .dark)
+        }
+    }
+
+    /// The flat cloth says nothing of a failure. The same asks are made here: each is drawn once for all.
+    private func check(_ jobs: [ClothJob]) async {
+        hasFailed = false
+        for job in jobs {
+            let drawn = await ClothPictures.shared.picture(job)
+            guard !Task.isCancelled else { return }
+            if drawn == nil, ClothPictures.shared.isOpen { hasFailed = true }
+        }
     }
 
     private var cloth: some View {

@@ -173,4 +173,18 @@ struct ClothViewTests {
         painter.release()
         try await until { shows(day, screen) }
     }
+
+    @Test("a session that starts at once never shows the former one's cloth")
+    func sessionsWithNothingBetween() async throws {
+        let screen = try StoneScreen(cloth())
+        try await until { shows(day, screen) }
+        painter.hold()
+        bench.pictures.forget()
+        bench.pictures.sessionStarted()
+        #expect(showsFlat(screen))
+        try await until { painter.opens == 2 }
+        #expect(showsFlat(screen))
+        painter.release()
+        try await until { shows(day, screen) }
+    }
 }

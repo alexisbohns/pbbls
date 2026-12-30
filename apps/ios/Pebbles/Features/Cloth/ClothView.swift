@@ -19,12 +19,15 @@ struct ClothView: View {
     private struct Held {
         let job: ClothJob
         let picture: CGImage
+        /// Between two sessions, nothing passes.
+        let era: Int
     }
 
     /// What is asked for. After a sign-out nothing is given until the next session: it is then asked for again.
     private struct Ask: Equatable {
         let job: ClothJob
         let isOpen: Bool
+        let era: Int
     }
 
     init(piece: ClothPiece, names: [ClothName] = [], pictures: ClothPictures? = nil) {
@@ -41,9 +44,9 @@ struct ClothView: View {
         let pictures = pictures
         let job = ClothJob(
             piece: piece, names: names, density: Double(min(displayScale, 3)), night: colorScheme == .dark)
-        let ask = Ask(job: job, isOpen: pictures.isOpen)
+        let ask = Ask(job: job, isOpen: pictures.isOpen, era: pictures.era)
         // Memory is looked at here, so that a picture it has is there at the first frame.
-        let shown = ask.isOpen ? pictures.look(job) ?? former(for: job) : nil
+        let shown = ask.isOpen ? pictures.look(job) ?? former(for: ask) : nil
         let size = piece.size, pad = piece.pad
 
         return Color.clear
@@ -63,14 +66,15 @@ struct ClothView: View {
                 let picture = await pictures.picture(job)
                 // Cancelled, the next ask says what to hold.
                 guard !Task.isCancelled else { return }
-                held = picture.map { Held(job: job, picture: $0) }
+                held = picture.map { Held(job: job, picture: $0, era: ask.era) }
             }
     }
 
     /// The picture held, for the same cloth and the same people, by day or by night: while the other light
     /// is drawn, everything is in its place. For anything else, another piece, name or density, the flat cloth.
-    private func former(for job: ClothJob) -> CGImage? {
-        guard let held else { return nil }
+    private func former(for ask: Ask) -> CGImage? {
+        guard let held, held.era == ask.era else { return nil }
+        let job = ask.job
         let same = ClothJob(piece: job.piece, names: job.names, density: job.density, night: held.job.night)
         return same == held.job ? held.picture : nil
     }
