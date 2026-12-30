@@ -161,9 +161,11 @@ actor ClothRings {
 }
 ```
 
-- [ ] **Step 1: Write the failing tests.** The nine months of `packages/cloth/golden/ring.json` give the golden places, to its two decimals. Asked twice at once, the script runs once. An empty month gives no seat. When the script cannot run, each stone still has a seat on its day: the error is logged, and no two days share a place.
-- [ ] **Step 2: Implement.** The actor opens a `ClothScript` when asked, keeps the last twelve months' answers, and lets the script go after answering. The fallback is each day's own angle, `90° + day × 360/32`, at radius 131. It holds no names, so sign-out needs nothing from it.
-- [ ] **Step 3: Run the tests.** Expected: PASS. **Commit** `feat(ios): ask the cloth where a month's stones sit`.
+- [x] **Step 1: Write the failing tests.** The nine months of `packages/cloth/golden/ring.json` give the golden places, to its two decimals. Asked twice at once, the script runs once. An empty month gives no seat. When the script cannot run, each stone still has a seat on its day: the error is logged, and no two days share a place.
+- [x] **Step 2: Implement.** The actor opens a `ClothScript` when asked, keeps the last twelve months' answers, and lets the script go after answering. The fallback is each day's own angle, `90° + day × 360/32`, at radius 131. It holds no names, so sign-out needs nothing from it.
+- [x] **Step 3: Run the tests.** Expected: PASS. **Commit** `feat(ios): ask the cloth where a month's stones sit`.
+
+**Measured on the iPhone 15** (Release, 2026-12-30, the script opened at each ask, worst of 15): 62 pebbles 58 ms, 38 pebbles in four days 56, 24 pebbles 33, 3 pebbles 14; an answer already known, 0.4 at most. All off the main thread.
 
 ### Task 4: The card's measures and the band
 
@@ -178,7 +180,6 @@ actor ClothRings {
 struct CoverLayout: Equatable {
     let side: CGFloat        // the sand's square
     let ringTop: CGFloat
-    let bandTop: CGFloat?    // nil without people
     static func fitting(_ card: CGSize, bandHeight: CGFloat?) -> CoverLayout
     static func height(width: CGFloat, bandHeight: CGFloat?) -> CGFloat   // the plain page's card
 }
@@ -192,7 +193,7 @@ struct CoverBand: Equatable {
 }
 ```
 
-- [ ] **Step 1: Write the failing layout tests.**
+- [x] **Step 1: Write the failing layout tests.**
 
 | Card | Band | Expected |
 |---|---|---|
@@ -204,7 +205,7 @@ struct CoverBand: Equatable {
 
   `height(width:bandHeight:)` is side + band + 27; without a band, side + 54.
 
-- [ ] **Step 2: Write the failing band tests.**
+- [x] **Step 2: Write the failing band tests.**
   - 0 people: nil. 1, 2, 3 and 9 people: 1, 2, 3 and 3 marks, always centred on the card.
   - Someone `lookups.soulName` does not know is skipped, and the fourth person takes the place.
   - The default glyph is a drawing like any other, sent with the person. When this phone knows a name but not yet its drawing, the name is sewn alone and its mark has `strokes: nil`: never the dashed square of `SoulMark`.
@@ -212,13 +213,13 @@ struct CoverBand: Equatable {
   - "Mara", "Elio", "Jules": gaps of 38. "Alexandre", "Bartholomé", "Grand-Maman": smaller gaps, never under 14. Three names of 200 points: shortened, none overlaps, the first and last stay 16 inside the card. The same with "👨‍👩‍👧 Ana" and "محمد".
   - `textScale` 1.5: names at 24, strip 39, height 125. `textScale` 3: the same, 24 being the most.
   - `namesOnCloth: false`: no names and no strip, height 86.
-- [ ] **Step 3: Implement.** A person takes the wider of their name and 66 points. A name may be `min(120 × scale, (card − 32 − 14 × (n − 1)) / n)` wide, given to `ClothLetters.sewn(_:size:widest:)`. The gap is what remains, 38 at most. The strip is `26 × scale` high, and the band grows by as much as it does.
-- [ ] **Step 4: Run the tests.** Expected: PASS. **Commit** `feat(ios): measure the cover and its band`.
+- [x] **Step 3: Implement.** A person takes the wider of their name and 66 points. A name may be `min(120 × scale, (card − 32 − 14 × (n − 1)) / n)` wide, given to `ClothLetters.sewn(_:size:widest:)`. The gap is what remains, 38 at most. The strip is `26 × scale` high, and the band grows by as much as it does.
+- [x] **Step 4: Run the tests.** Expected: PASS. **Commit** `feat(ios): measure the cover and its band`.
 
 ### Task 5: The cover, in the lab
 
 **Files:**
-- Create: `Path/Wrap/Month/Cover/CoverRing.swift`, `MonthCoverCard.swift`, `Cloth/Debug/ClothBenchCover.swift` (a page of the cloth bench)
+- Create: `Path/Wrap/Month/Cover/CoverRing.swift`, `MonthCoverCard.swift`, `CoverStone.swift`, `Path/Wrap/Debug/CoverBench.swift` and `CoverBenchMonth.swift` (a page of its own in the lab: the phone's bench compiles `Cloth/Debug` without the wrap)
 - Modify: `Cloth/ClothView.swift`: its job becomes `ClothJob.init(piece:names:displayScale:colorScheme:)`, for whoever needs to know that a picture is ready
 - Modify: `Path/Wrap/Copy/WrapCopy.swift`, `Localizable.xcstrings`: `path.month.withPeople`, "With %@" / "Avec %@"
 - Test: `apps/ios/PebblesTests/Wrap/CoverStoneTests.swift`, `WrapCopyMonthTests.swift`
@@ -240,17 +241,18 @@ extension WrapCopy {
 }
 ```
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - A stone's longest side is its seat's width × side / 361, its proportions those of `PebbleOutlineGeometry.aspectRatio`. For a side of 361 and a light month the three sizes are 19.14, 27.84 and 40.02.
-  - A known moment gives the pebble's own id, sign and families. An unknown one gives the cover's valence, its emotion's family, no sign and the moment's id, at the same place and size.
+  - A known moment gives the pebble's own id, sign and families. An unknown one gives the cover's valence, its emotion's family, no sign and the moment's id, at the same place and size. It is shown as a flat shape, with no picture asked: a moment and its pebble have different ids, so the picture would change on loading.
+  - `CoverDay.day` counts from 0, the ring's days from 1.
   - An emotion the phone does not know yet gives `StoneInputs.unloadedFamily`, so that grey picture is never kept.
   - Stones come sorted by `centre.y`, the lowest drawn last.
   - `withPeople` and `coverSpoken` in both languages, with one and three people. Names are said in full, never as shortened on the cloth.
-- [ ] **Step 2: Implement the ring.** The sand asked for at `side`, the stones upright as the board has them, never turned along the ring. In the middle, the month's place, name and year with today's type, scaled by side / 361 and capped at `.large`. No numbers, dots, leaf or glyphs. One VoiceOver header, `coverSpoken`.
-- [ ] **Step 3: Implement the card.** The deck's own white paper, `MonthDeckPaper`; ring clipped to the card's corner; band over it, unclipped, 3 points out on each side. At the accessibility sizes the names are text under the band. The band is one element for VoiceOver, `withPeople`.
-- [ ] **Step 4: Add the bench page:** 0, 1, 2, 3 and 9 people; 1, 24 and 60 pebbles; cards of 351 × 440, 369 × 640 and 416 × 740; a switch for the text size. No network.
-- [ ] **Step 5: Look.** Beside `b-r-couv` of the spec's assets, and `seul-type` as it was before Task 2 (`git show feb94b51a:…/seul-type.webp`, the only one with its stones), for the layout; beside Task 2's chosen sand for the light; with Increase Contrast too; on the reserved simulator, day and night, at three pixels a point. Every stone must sit in its own furrows. Contrast of the names stays above 4.5 to 1 at 24 points, by `ClothContrastTests`' method.
-- [ ] **Step 6: Run** the iOS suite and SwiftLint. **Commit** `feat(ios): lay the month's cover out in the lab`. Open 2c, and show the bench page to the maintainer on the iPhone 15 before 2d.
+- [x] **Step 2: Implement the ring.** The sand asked for at `side`, the stones upright as the board has them, never turned along the ring. In the middle, the month's place, name and year with today's type, scaled by side / 361 and capped at `.large`. No numbers, dots, leaf or glyphs. One VoiceOver header, `coverSpoken`.
+- [x] **Step 3: Implement the card.** The deck's own white paper, `MonthDeckPaper`; ring clipped to the card's corner; band over it, unclipped, 3 points out on each side. At the accessibility sizes the names are text under the band. The band is one element for VoiceOver, `withPeople`.
+- [x] **Step 4: Add the bench page:** 0, 1, 2, 3 and 9 people; 1, 24 and 60 pebbles; cards of 351 × 440, 369 × 640 and 416 × 740; a switch for the text size. No network.
+- [x] **Step 5: Look.** Beside `b-r-couv` of the spec's assets, and `seul-type` as it was before Task 2 (`git show feb94b51a:…/seul-type.webp`, the only one with its stones), for the layout; beside Task 2's chosen sand for the light; with Increase Contrast too; on the reserved simulator, day and night, at three pixels a point. Every stone must sit in its own furrows. Contrast of the names stays above 4.5 to 1 at 24 points, by `ClothContrastTests`' method.
+- [x] **Step 6: Run** the iOS suite and SwiftLint. **Commit** `feat(ios): lay the month's cover out in the lab`. Open 2c, and show the bench page to the maintainer on the iPhone 15 before 2d.
 
 ## Part 2d
 
