@@ -12,10 +12,10 @@ enum IntroScore {
     static let landingAt: TimeInterval = 0.4
     /// From the first stone to one a whole turn after it.
     static let landingSpan: TimeInterval = 1.4
-    /// The sand sets out just after the first stone, and shows once it has the eye.
-    static let sandAt: TimeInterval = 0.45
-    /// The sand's whole turn, until it has covered its own start.
-    static let sandSpan: TimeInterval = 2.05
+    /// The sand sets out with the first stone. It comes up slower than a stone does, so that it follows them all.
+    static let sandAt: TimeInterval = landingAt
+    /// The sand's whole turn: the stones' own, then what the last of it takes to come up.
+    static let sandSpan: TimeInterval = CoverSweep.landing(1) + CoverSweep.rise
     /// From the sand's end, which is slow and faint, to the band.
     static let bandAfter: TimeInterval = 0.1
 
@@ -47,10 +47,10 @@ enum IntroScore {
     private static func landing(_ stones: [IntroCoverStone]) -> [IntroBeat] {
         var beats: [IntroBeat] = []
         var ticked: (index: Int, intensity: Int)?
-        let first = stones.map(\.turn).min() ?? 0
+        let origin = CoverSweep.origin(stones.map(\.turn))
         let timed = stones.enumerated()
             .map { rank, stone in
-                (rank: rank, stone: stone, at: landingAt + landingSpan * CoverSweep.landing(stone.turn, first: first))
+                (rank: rank, stone: stone, at: landingAt + CoverSweep.landing(stone.turn - origin))
             }
             .sorted { ($0.at, $0.rank) < ($1.at, $1.rank) }
         for (rank, stone, at) in timed {

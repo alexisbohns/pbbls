@@ -34,16 +34,23 @@ struct IntroScoreCoverTests {
                 Issue.record("no beat for \(turn)")
                 continue
             }
-            let front = CoverSweep.front(IntroMotion.clamp((at - IntroScore.sandAt) / IntroScore.sandSpan))
-            #expect(CoverSweep.shown(at: min(turn - origin, 1), front: front) < 0.02)
+            #expect(CoverSweep.shown(at: min(turn - origin, 1), elapsed: at - IntroScore.sandAt) < 1e-9)
         }
     }
 
     @Test("the sand shows soon after the first stone")
     func soon() {
-        let front = CoverSweep.front((IntroScore.landingAt + 0.4 - IntroScore.sandAt) / IntroScore.sandSpan)
-        let brightest = stride(from: 0, through: 1, by: 0.01).map { CoverSweep.shown(at: $0, front: front) }.max() ?? 0
+        let elapsed = IntroScore.landingAt + 0.4 - IntroScore.sandAt
+        let brightest = stride(from: 0, through: 1, by: 0.01)
+            .map { CoverSweep.shown(at: $0, elapsed: elapsed) }.max() ?? 0
         #expect(brightest > 0.25)
+    }
+
+    @Test("the sand is done with the last stone of a full month, or it would have the eye again")
+    func endsTogether() throws {
+        let beats = IntroScore.cover(stones: (1...31).map { stone(Double($0) / 32) }, band: false)
+        let last = try #require(beats.filter { $0.key != .sand }.map(\.at).max())
+        #expect(IntroScore.sandAt + IntroScore.sandSpan - last < 0.4)
     }
 
     @Test("without people there is no band, and the score ends with the sand")
@@ -92,29 +99,29 @@ struct CoverSweepTests {
         #expect(CoverSweep.turn(day: 31, seat: seat(0.01)) == 1)
     }
 
-    @Test("nothing shows before the hand starts, and everything once it is round")
+    @Test("nothing shows before the sand sets out, and everything once it is round")
     func ends() {
         for turn in stride(from: 0, through: 1, by: 0.05) {
-            #expect(CoverSweep.shown(at: turn, front: CoverSweep.front(0)) == 0)
-            #expect(abs(CoverSweep.shown(at: turn, front: CoverSweep.front(1)) - 1) < 1e-9)
+            #expect(CoverSweep.shown(at: turn, elapsed: 0) == 0)
+            #expect(abs(CoverSweep.shown(at: turn, elapsed: IntroScore.sandSpan) - 1) < 1e-9)
         }
     }
 
     @Test("what is raked stays, and nowhere does it have an edge")
     func soft() {
-        for front in stride(from: 0, through: CoverSweep.front(1), by: 0.02) {
-            // The two sides of the hand's start are one place.
-            #expect(abs(CoverSweep.shown(at: 0, front: front) - CoverSweep.shown(at: 1, front: front)) < 1e-9)
+        for elapsed in stride(from: 0, through: IntroScore.sandSpan, by: 0.02) {
+            // The two sides of the start are one place.
+            #expect(abs(CoverSweep.shown(at: 0, elapsed: elapsed) - CoverSweep.shown(at: 1, elapsed: elapsed)) < 1e-9)
             for place in stride(from: 0, to: 1, by: 0.01) {
-                let shown = CoverSweep.shown(at: place, front: front)
-                #expect(CoverSweep.shown(at: place, front: front + 0.01) >= shown)
+                let shown = CoverSweep.shown(at: place, elapsed: elapsed)
+                #expect(CoverSweep.shown(at: place, elapsed: elapsed + 0.01) >= shown)
                 // A hundredth of a turn is 8 points along the ring.
-                #expect(abs(CoverSweep.shown(at: place + 0.01, front: front) - shown) < 0.09)
+                #expect(abs(CoverSweep.shown(at: place + 0.01, elapsed: elapsed) - shown) < 0.09)
             }
         }
     }
 
-    @Test("the hand starts just before the first stone")
+    @Test("the sand starts just before the first stone")
     func origin() {
         #expect(CoverSweep.origin([0.6, 0.4]) == 0.4 - CoverSweep.before)
         #expect(CoverSweep.origin([]) == -CoverSweep.before)

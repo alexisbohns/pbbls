@@ -2628,8 +2628,8 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Status:** taken
 - **Scope:** ios (Android and web to follow)
 - **Context:** The sand uncovered first, as a clock's hand from the foot, and each stone landed on it. Alone on the paper, its edge read as a cut across the ring.
-- **Decision:** The stones land first, round the ring from the first of the month's. The sand sets out just after, beside that first stone, close behind the others and never ahead of one. Its edge is a quarter of a turn wide, and its start fills in only when it has come round. The band comes last, as before.
-- **Why:** The stones hold the eye, so nobody watches the sand begin. Judged by the maintainer on the iPhone 15.
-- **Consequences:** The stones' time and the sand's are tuned together: a test holds that no sand shows at a stone's place before it has landed.
+- **Decision:** The stones land first, round the ring from the first of the month's. The sand sets out beside that first one and follows at the stones' own pace: at each place it starts to come up when a stone would land there. It never overtakes one, and ends with the last of a full month. Its edges are soft, and its start fills in only when it has come round. The band comes last, as before.
+- **Why:** The stones hold the eye, so nobody watches the sand begin. With a pace of its own the sand ended well after them and drew the eye again. Judged by the maintainer on the iPhone 15.
+- **Consequences:** One clock times both: change the stones' pace and the sand's follows. Tests hold that no sand shows at a stone's place before it lands, and that both end together.
 - **Supersedes / Superseded-by:** supersedes the order and the start of the opening in "The month's cover is sand and cotton on white paper" of this day. The rest of that entry stands.
 - **Refs:** #1934, `docs/superpowers/plans/2026-12-30-wrap-cover.md` (D7 bis).
