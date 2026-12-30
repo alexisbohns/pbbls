@@ -1,6 +1,8 @@
-/** The reference births: what goes in, which birth comes out, and its clock. Runs in any engine, without files. */
+/** The reference births: what goes in, which birth comes out, its clock, and what the hand feels of it. Runs in any engine, without files. */
 import { birthOf, clockOf } from "../src/reveal-birth"
+import { feelOf } from "../src/reveal-feel"
 import { signFrom, type GlyphStroke } from "../src/sign"
+import { sizeOf } from "../src/stone-for"
 import { DRAWINGS } from "./golden-set"
 
 const line = (a: number, b: number, c: number, d: number): GlyphStroke => ({ d: `M${a} ${b}L${c} ${d}`, width: 6 })
@@ -60,7 +62,9 @@ const round = (value: number) => Math.round(value * 1e6) / 1e6
 
 export function goldenBirth({ sign, ...inputs }: GoldenBirth) {
   const { id, material, film } = birthOf(inputs)
-  const { strokes, pressure, shocks, ...times } = clockOf(film.course, signFrom(strokesOf(sign)))
+  const clock = clockOf(film.course, signFrom(strokesOf(sign)))
+  const { strokes, pressure, shocks, ...times } = clock
+  const { taps, hums } = feelOf(id, film.course, clock, sizeOf(inputs.intensity))
   return {
     birth: id,
     material,
@@ -69,6 +73,10 @@ export function goldenBirth({ sign, ...inputs }: GoldenBirth) {
       shocks: shocks.map(round),
       strokes: strokes.map((stroke) => [stroke.at, stroke.lasts, stroke.from, stroke.to].map(round)),
       pressure: pressure.map(round),
+    },
+    feel: {
+      taps: taps.map((tap) => [tap.at, tap.force, tap.edge].map(round)),
+      hums: hums.map((hum) => ({ at: round(hum.at), lasts: round(hum.lasts), edge: hum.edge, force: hum.force.map(round) })),
     },
   }
 }

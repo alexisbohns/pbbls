@@ -8,6 +8,8 @@ import { PALETTE_FAMILIES, PALETTES } from "../src/data/palettes"
 import { SHAPES } from "../src/data/shapes"
 import { GEOMETRY_FRAGMENT } from "../src/glsl/bake"
 import { GLYPH_FRAGMENT, VERTEX } from "../src/glsl/programs"
+import { FELT } from "../src/reveals/felt"
+import type { RevealId } from "../src/reveals/which"
 import { shaderSources } from "../src/shader-source"
 import { birthShaders } from "./birth-shaders"
 import { BIRTHS } from "./births"
@@ -25,6 +27,9 @@ function shader(source: string): Buffer {
 }
 
 const quoted = (values: readonly string[]): string => values.map((value) => `"${value}"`).join(", ")
+
+/** Each birth, with what is felt of it: Android works out its clock and its score itself. */
+const births = Object.fromEntries(Object.entries(BIRTHS).map(([id, row]) => [id, { ...row, felt: FELT[id as RevealId] }]))
 
 function stoneData(version: string): Buffer {
   const palettes = Object.entries(PALETTES).map(([family, tones]) => `            "${family}" to listOf(${quoted(tones)}),`)
@@ -59,16 +64,16 @@ export function androidOutputs(version: string): ReadonlyArray<readonly [path: s
     ] as const
   })
   // `<material>~<shader>`: the births that share a light shader share its file.
-  const births = birthShaders().flatMap(({ material, shader, reveal }) => {
+  const reveals = birthShaders().flatMap(({ material, shader, reveal }) => {
     const sources = shaderSources(reveal)
     const light = [`${material}~${shader}.light.frag`, sources.light] as const
     return reveal.bakeAs ? [light] : [[`${material}~${shader}.bake.frag`, sources.bake] as const, light]
   })
-  const shaders = [...materials, ...births, ["geometry.frag", GEOMETRY_FRAGMENT], ["sign.frag", GLYPH_FRAGMENT], ["stone.vert", VERTEX]] as const
+  const shaders = [...materials, ...reveals, ["geometry.frag", GEOMETRY_FRAGMENT], ["sign.frag", GLYPH_FRAGMENT], ["stone.vert", VERTEX]] as const
   return [
     ...shaders.map(([name, source]) => [`${ASSETS}/${name}`, () => shader(source)] as const),
     [`${ASSETS}/shapes.json`, () => Buffer.from(`${JSON.stringify(SHAPES)}\n`)],
-    [`${ASSETS}/births.json`, () => Buffer.from(`${JSON.stringify(BIRTHS)}\n`)],
+    [`${ASSETS}/births.json`, () => Buffer.from(`${JSON.stringify(births)}\n`)],
     [`${ASSETS}/fields-v2.bin`, () => readFileSync(new URL("../fields/fields-v2.bin", import.meta.url))],
     [KOTLIN, () => stoneData(version)],
   ]

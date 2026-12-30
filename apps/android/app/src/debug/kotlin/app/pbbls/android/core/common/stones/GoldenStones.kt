@@ -116,10 +116,26 @@ object GoldenStones {
     )
 
     @Serializable
+    class ExpectedHum(
+        val at: Double,
+        val lasts: Double,
+        val edge: Double,
+        val force: List<Double>,
+    )
+
+    @Serializable
+    class ExpectedFeel(
+        /** When, how hard, how dry. */
+        val taps: List<List<Double>>,
+        val hums: List<ExpectedHum>,
+    )
+
+    @Serializable
     class ExpectedBirth(
         val birth: String,
         val material: String,
         val clock: ExpectedClock,
+        val feel: ExpectedFeel,
     )
 
     @Serializable

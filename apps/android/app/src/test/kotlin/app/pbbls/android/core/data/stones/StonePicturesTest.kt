@@ -8,6 +8,7 @@ import androidx.core.graphics.createBitmap
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.common.stones.StoneBirth
 import app.pbbls.android.core.common.stones.StoneBirthClock
+import app.pbbls.android.core.common.stones.StoneBirthFeel
 import app.pbbls.android.core.common.stones.StoneBirthFilm
 import app.pbbls.android.core.common.stones.StoneInputs
 import app.pbbls.android.core.common.stones.StoneMaterial
@@ -133,7 +134,12 @@ private class StudioByHand(
     private inner class Born(
         private val pebble: String,
     ) : StudioBirth {
-        override val film = StoneBirthFilm(StoneBirth.DAWN, StoneBirthClock(emptyList(), 1.0, 1.0, 3.0, emptyList(), 0.02, emptyList()))
+        override val film =
+            StoneBirthFilm(
+                StoneBirth.DAWN,
+                StoneBirthClock(emptyList(), 1.0, 1.0, 3.0, emptyList(), 0.02, emptyList()),
+                StoneBirthFeel(emptyList(), emptyList()),
+            )
 
         override suspend fun draw(seconds: Double): Bitmap = work("image $pebble $seconds")!!
 

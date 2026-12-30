@@ -21,6 +21,7 @@ import app.pbbls.android.core.common.stones.StoneSign
 import app.pbbls.android.core.common.stones.StoneUniforms
 import app.pbbls.android.core.common.stones.birthFor
 import app.pbbls.android.core.common.stones.clockOf
+import app.pbbls.android.core.common.stones.feelOf
 import app.pbbls.android.core.common.stones.filmOf
 import app.pbbls.android.core.common.stones.signSegments
 import app.pbbls.android.core.common.stones.stoneUniforms
@@ -409,7 +410,8 @@ internal class StoneRenderer(
             val birth = birthOf(stone)
             val row = births.row(birth)
             val file = StoneShaders.bake(stone.material, row)
-            val film = StoneBirthFilm(birth, clockOf(row.course, stone.spec.sign))
+            val clock = clockOf(row.course, stone.spec.sign)
+            val film = StoneBirthFilm(birth, clock, feelOf(row, clock, stone.spec.size))
             keep(stone, size, size.birthSide, hint) { textures, frames ->
                 val bake = bake(stone, size, night, textures, file)
                 val hides = stone.spec.sign != null || row.ownBake
