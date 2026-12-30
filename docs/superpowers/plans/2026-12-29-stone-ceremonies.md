@@ -335,6 +335,7 @@ func prepareBirth(like inputs: StoneInputs) async
 - Second trial, 2026-12-30: "vraiment vraiment bien". Only the breath was too low and heavy: it is now high and light (`BREATH`: edge 0.05 to 0.9, force 0.55 to 0.35).
 - The light at the end was rushed: 0.6 to 0.85 s, there and back. It now takes about 2 s and leans further (0.88 for 0.65). The six plain cuts only; the embers, the vein and the break end without it, as before.
 - The light answers the phone much sooner (`StoneLean`): seven tenths of the way at 8.5 degrees, where it took 17.5. It has no end to hit, and past 16 degrees the rest follows, so that turning back shows at once. The opened pebble has the same. **Android keeps the old numbers in `StoneTilt.kt` until the maintainer approves these; Task 11 then copies them.**
+- **Two taps on the stone finish it at once** (amends D3): a 0.15 s fade to the kept picture, one blow, then the words and Continue in about half a second. One tap still does nothing. VoiceOver has it as a button, "Skip the ceremony". Android and the web do the same.
 - The accelerometer does not see the haptics, even at full force: only a hand can judge them.
 
 ---

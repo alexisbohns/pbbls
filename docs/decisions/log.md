@@ -2541,3 +2541,14 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** A birth's shader and `src/reveals/felt.ts` move together. A high-distress pebble keeps its calm words, its slower landing and no achievement; only the silence goes.
 - **Supersedes / Superseded-by:** supersedes the silent haptics of a quiet pebble in 2026-11-26 (#1691), and the single light grain of the entry above.
 - **Refs:** #1939, `docs/superpowers/plans/2026-12-29-stone-ceremonies.md`.
+
+## 2026-12-30 — Two taps on the stone finish its birth (#1939)
+
+- **Status:** taken
+- **Scope:** ios (Android #1692 and web #1693 copy it)
+- **Context:** A birth lasts up to 15 s and nothing could shorten it. The maintainer: whoever wishes to skip it must be able to.
+- **Decision:** Two taps on the stone while it is born show it finished at once, then the words and Continue. One tap still does nothing. A screen reader has the same as a button.
+- **Why:** The ritual is offered, not imposed. Two taps on the stone itself are a choice, never a stray finger.
+- **Consequences:** Nothing on screen says it: there is no "Skip" button, and none may be added without a new decision.
+- **Supersedes / Superseded-by:** amends "The birth takes the carving's place, and nothing hurries it" of this day: D3, and "No new skip may be added to it".
+- **Refs:** #1939, `docs/superpowers/plans/2026-12-29-stone-ceremonies.md`.
