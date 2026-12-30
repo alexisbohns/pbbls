@@ -13139,6 +13139,23 @@
         }
       }
     },
+    "path.month.withPeople" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec %@"
+          }
+        }
+      }
+    },
     "path.objects.speech.dateTime" : {
       "comment" : "A moment object's VoiceOver label: its full date (1) and time (2).",
       "extractionState" : "manual",

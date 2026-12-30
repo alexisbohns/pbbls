@@ -60,6 +60,35 @@ struct WrapCopyMonthTests {
                 == "Mara once, Bruno twenty-one times.")
     }
 
+    /// A month of which only the counts are said.
+    private func wrap(pebbles: Int, people: Int) -> MonthWrap {
+        MonthWrap(month: october, daysInMonth: 31, firstWeekday: 3, pebbles: pebbles, people: people, sections: [],
+                  cover: nil, weeks: nil, milestones: nil, persons: nil, previousMonth: nil, gem: nil,
+                  fineEmotions: nil, domains: nil, tone: nil, hours: nil)
+    }
+
+    @Test("the cover's band says its people in full")
+    func withPeople() {
+        #expect(WrapCopy.withPeople(["Mara"], locale: en) == "With Mara")
+        #expect(WrapCopy.withPeople(["Mara", "Alexandre", "Grand-Maman"], locale: en)
+                == "With Mara, Alexandre and Grand-Maman")
+        #expect(WrapCopy.withPeople(["Mara"], locale: fr) == "Avec Mara")
+        #expect(WrapCopy.withPeople(["Mara", "Alexandre", "Grand-Maman"], locale: fr)
+                == "Avec Mara, Alexandre et Grand-Maman")
+    }
+
+    @Test("the cover's ring says the month and its two counts")
+    func coverSpoken() {
+        #expect(WrapCopy.coverSpoken(wrap(pebbles: 24, people: 6), locale: en)
+                == "October 2026. Twenty-four pebbles, six people.")
+        #expect(WrapCopy.coverSpoken(wrap(pebbles: 1, people: 1), locale: en)
+                == "October 2026. One pebble, one person.")
+        #expect(WrapCopy.coverSpoken(wrap(pebbles: 24, people: 3), locale: fr)
+                == "Octobre 2026. Vingt-quatre galets, trois personnes.")
+        #expect(WrapCopy.coverSpoken(wrap(pebbles: 1, people: 1), locale: fr)
+                == "Octobre 2026. Un galet, une personne.")
+    }
+
     @Test("a month numbers its 1st, its Mondays and its last day; its calendar starts on its weekday")
     @MainActor
     func numberedDays() throws {

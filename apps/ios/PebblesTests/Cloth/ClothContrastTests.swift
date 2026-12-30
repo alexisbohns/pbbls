@@ -42,16 +42,34 @@ struct ClothContrastTests {
         for recipe in [ClothGolden.six, ClothGolden.twelve] {
             let job = try ClothGolden.job(recipe, night: night)
             let pixels = try ClothPixels(try await engine.paint(job))
-            for (name, around) in zip(job.names, try measure(job, recipe, pixels)) {
+            for (name, around) in zip(job.names, try measure(job, pixels)) {
                 #expect(around.contrast >= 4.5, "\(name.text), night \(night): \(around.contrast)")
             }
         }
     }
 
+    @Test("the cover's names can be read, at the usual size and the largest", arguments: [false, true], [1, 1.5])
+    func coverNamesCanBeRead(night: Bool, scale: Double) async throws {
+        let names = ["Mara", "Elio", "Jules"]
+        let cover = MonthCover(days: [], soulsInOrder: [], soulsByPresence: names, inks: [], papers: [])
+        let band = try #require(CoverBand.of(
+            cover, lookups: WrapLookups(soulName: { $0 }), cardWidth: 369, textScale: scale))
+        #expect(band.names.map(\.size) == [13 * scale, 13 * scale, 13 * scale])
+        let job = ClothJob(piece: band.piece, names: band.names, density: Double(Self.density), night: night)
+        let engine = try await ClothEngine.open()
+        defer { engine.close() }
+        let pixels = try ClothPixels(try await engine.paint(job))
+        for (name, around) in zip(job.names, try measure(job, pixels)) {
+            #expect(around.contrast >= 4.5, "\(name.text), night \(night), scale \(scale): \(around.contrast)")
+        }
+    }
+
     /// One a name.
-    private func measure(_ job: ClothJob, _ recipe: ClothGolden.Recipe, _ pixels: ClothPixels) throws -> [Around] {
-        let (width, top, height) = (pixels.width, (Int(recipe.names) + 12) * Self.density, 26 * Self.density)
-        let strip = CGRect(x: 12, y: recipe.names + 12, width: Double(width) / 3 - 24, height: 26)
+    private func measure(_ job: ClothJob, _ pixels: ClothPixels) throws -> [Around] {
+        guard case .band(let band) = job.piece, let names = band.names else { throw ClothError.unavailable }
+        let (width, top, height) = (
+            pixels.width, (Int(names.top) + 12) * Self.density, Int(names.height) * Self.density)
+        let strip = CGRect(x: 12, y: names.top + 12, width: Double(width) / 3 - 24, height: names.height)
         let slice = CGRect(x: 0, y: top * 2, width: width * 2, height: height * 2)
         let written = try #require(ClothLetters.written(job.names, strip: strip, perPoint: 6))
         let mask = try #require(ClothLetters.mask(written, slice: slice))
@@ -71,14 +89,14 @@ struct ClothContrastTests {
                 }
             }
         }
-        var names = job.names.map { _ in Around() }
+        var around = job.names.map { _ in Around() }
         for at in cover.indices where near[at] && (cover[at] >= 128 || cover[at] == 0) {
             let place = Double(at % width) / Double(Self.density) - 12
             let nearest = try #require(job.names.indices.min {
                 abs(job.names[$0].centre - place) < abs(job.names[$1].centre - place)
             })
-            names[nearest].add(pixels[at % width, top + at / width], letter: cover[at] >= 128)
+            around[nearest].add(pixels[at % width, top + at / width], letter: cover[at] >= 128)
         }
-        return names
+        return around
     }
 }

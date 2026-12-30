@@ -51,6 +51,13 @@ struct ClothPlan: Decodable {
     let outline: Size?
 }
 
+/// Where one stone sits on the month's ring, and how wide it is: points in a 361 square.
+struct ClothSeat: Decodable, Hashable, Sendable {
+    let x: Double
+    let y: Double
+    let width: Double
+}
+
 /// The bytes one picture is drawn from.
 struct ClothSheet {
     let plan: ClothPlan
@@ -78,12 +85,25 @@ final class ClothScript {
 
     /// Works one picture out. The script answers for the last plan until the next.
     func plan(_ job: ClothJob) throws -> ClothPlan {
-        let json = try Self.coded("the job") { try JSONEncoder().encode(job) }
-        let value = try call("clothPlan", [String(bytes: json, encoding: .utf8) ?? ""])
+        try answer("clothPlan", to: job, asked: "the job", answered: "the plan")
+    }
+
+    /// Where the month's stones sit, one seat for each pebble, in the order given.
+    func ring(_ pebbles: [ClothSand.Pebble]) throws -> [ClothSeat] {
+        try answer("clothRing", to: pebbles, asked: "the pebbles", answered: "the ring")
+    }
+
+    /// One of the script's globals that takes JSON and gives back an object. `asked` and `answered` name the
+    /// two in errors.
+    private func answer<Answer: Decodable>(
+        _ name: String, to question: some Encodable, asked: String, answered: String
+    ) throws -> Answer {
+        let json = try Self.coded(asked) { try JSONEncoder().encode(question) }
+        let value = try call(name, [String(bytes: json, encoding: .utf8) ?? ""])
         let object = context.objectForKeyedSubscript("JSON")?.invokeMethod("stringify", withArguments: [value])
         try check()
-        guard let plan = object?.toString() else { throw ClothError.script("cloth: no plan") }
-        return try Self.coded("the plan") { try JSONDecoder().decode(ClothPlan.self, from: Data(plan.utf8)) }
+        guard let answer = object?.toString() else { throw ClothError.script("cloth: no \(answered)") }
+        return try Self.coded(answered) { try JSONDecoder().decode(Answer.self, from: Data(answer.utf8)) }
     }
 
     /// Whoever asks for cloth gets no error but a `ClothError`, or the `CancellationError` that `paint`

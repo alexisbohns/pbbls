@@ -42,6 +42,7 @@ void main_(){
  float l=dot(slope,float2(.55,.83))*bedAt(p,d.x)*(U_.uNight>.5?.95:1.425);if(U_.uNight>.5&&l>0.)l*=1.25;
  float2 border=min(p,361.-p);l*=smoothstep(0.,14.,min(border.x,border.y));
  float3 paper=U_.uPaper,lit=clamp(paper+l*(U_.uNight>.5?float3(95,90,84):float3(105,118,135))/255.,float3(0),float3(1));
+ if(U_.uNight>.5)lit=mix(paper,lit,.55);
  float3 up=(lit-paper)/max(1.-paper,float3(1./255.)),down=(paper-lit)/paper;
  float a=clamp(max(max(max(up.x,up.y),up.z),max(max(down.x,down.y),down.z)),0.,1.);
  o0=float4(clamp(lit-paper*(1.-a),float3(0),float3(a)),a);}

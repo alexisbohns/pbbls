@@ -95,6 +95,24 @@ struct StonePictureViewTests {
         #expect(screen.pixel(below).isNear(ground))
     }
 
+    @Test("hidden until drawn, no flat shape is seen before the picture, and one that fails is not lost")
+    func nothingBeforeThePicture() async throws {
+        let painter = FakeStonePainter()
+        painter.holdPaints()
+        let rig = rig(painter)
+        let screen = try StoneScreen(stone(1, isHiddenUntilDrawn: true, pictures: rig.pictures))
+        try await until { painter.painted.count == 1 }
+        #expect(screen.pixel(inside).isNear(ground) && screen.pixel(below).isNear(ground))
+        painter.releaseAllPaints()
+        try await until { screen.pixel(inside).isNear(red) }
+
+        let other = FakeStonePainter()
+        other.failPaints([StoneEngineError.script("stones: no")])
+        let failing = self.rig(other)
+        let shown = try StoneScreen(stone(1, isHiddenUntilDrawn: true, pictures: failing.pictures))
+        try await until { shown.pixel(inside).isNear(joy) }
+    }
+
     @Test("a new theme keeps the last picture while the next is drawn")
     func keepsTheLastPictureWhileTheNextIsDrawn() async throws {
         let painter = FakeStonePainter()
@@ -170,11 +188,12 @@ struct StonePictureViewTests {
 
     /// A joy stone, 56 points square.
     private func stone(
-        _ number: Int, strokes: [GlyphStroke]? = nil, night: Bool = false, pictures: StonePictures
+        _ number: Int, strokes: [GlyphStroke]? = nil, night: Bool = false, isHiddenUntilDrawn: Bool = false,
+        pictures: StonePictures
     ) -> some View {
         StonePictureView(
             inputs: StoneSamples.job(number, strokes: strokes).inputs, size: CGSize(width: 56, height: 56),
-            pictures: pictures)
+            isHiddenUntilDrawn: isHiddenUntilDrawn, pictures: pictures)
             // Always, so that a new theme is the same view.
             .environment(\.colorScheme, night ? .dark : .light)
     }
