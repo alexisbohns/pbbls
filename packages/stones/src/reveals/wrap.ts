@@ -33,6 +33,9 @@ export function wrapReveal(concept: StoneConcept, kind: RevealKind): StoneReveal
     ...concept,
     id: `${concept.id}~${kind.id}`,
     ceremony: true,
+    shader: kind.shader,
+    lightAs: `${concept.id}~${kind.shader}`,
+    bakeAs: kind.ownBake ? undefined : concept.id,
     // How much of the sign is cut, and how softly the cut opens. A stone at rest is cut whole.
     uniforms: { ...concept.uniforms, uCut: 1, uSoft: 0.02 },
     lightUniforms: [...(concept.lightUniforms ?? []), "uCut", "uSoft"],

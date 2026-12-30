@@ -19,7 +19,7 @@ export const UNIFORMS: ReadonlyArray<Uniform> = [
   uniform("uBake", "float4"),
   uniform("uGbox", "float4"),
   uniform("uWeight", "float3"),
-  ...["uTexel", "uSeed", "uPx", "uAA", "uGw", "uGs", "uGlyph", "uBlank", "uNight", "uT", "uK", "uProbe"].map((name) => uniform(name, "float")),
+  ...["uTexel", "uSeed", "uPx", "uAA", "uGw", "uGs", "uGlyph", "uBlank", "uNight", "uT", "uK", "uCut", "uSoft", "uProbe"].map((name) => uniform(name, "float")),
   ...["uFrom", "uSize", "uPol", "uEmo", "uPlaneN", "uDataN"].map((name) => uniform(name, "int")),
   uniform("uPal", "float3", 15),
   uniform("uFam", "float3", 35),

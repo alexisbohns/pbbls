@@ -13,14 +13,14 @@ private extension StoneEngine {
 
 private let hasMetal = MTLCreateSystemDefaultDevice() != nil
 
-private struct Pixel {
+struct Pixel {
     let r, g, b, a: Int
 
     func distance(to other: Pixel) -> Int { abs(r - other.r) + abs(g - other.g) + abs(b - other.b) }
 }
 
 /// A drawn picture's bytes, RGBA, row 0 at the top.
-private struct Pixels {
+struct Pixels {
     let side: Int
     let bytes: [UInt8]
 

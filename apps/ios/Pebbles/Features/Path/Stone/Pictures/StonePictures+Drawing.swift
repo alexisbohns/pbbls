@@ -16,9 +16,9 @@ extension StonePictures {
         return next?.slot
     }
 
-    /// The next stone to draw: asked for, and not on the device.
+    /// The next stone to draw: asked for, and not on the device. None while a birth plays.
     func nextToDraw() -> StoneSlot? {
-        nearest { $0.absent && $0.picture == nil }
+        isABirthOn ? nil : nearest { $0.absent && $0.picture == nil }
     }
 
     /// The stones drawn after this one, were nobody to scroll.
@@ -36,10 +36,10 @@ extension StonePictures {
     }
 
     /// Building a material's pipelines would stop a light for a second.
-    private var mayPrepare: Bool { !toPrepare.isEmpty && !aStoneIsAwaited && lights.isEmpty }
+    private var mayPrepare: Bool { !toPrepare.isEmpty && !aStoneIsAwaited && loans.isEmpty }
 
     var hasWork: Bool {
-        nextToDraw() != nil || !lightAsks.isEmpty || mayPrepare
+        nextToDraw() != nil || !loanAsks.isEmpty || mayPrepare
     }
 
     /// A picture's decoded bytes.
@@ -102,8 +102,8 @@ extension StonePictures {
             guard !isBackedUp else { return }
             await draw(slot, with: painter)
             if nextToDraw() == nil { painter.expectNothing() }
-        } else if !lightAsks.isEmpty {
-            await turnOn(lightAsks.removeFirst(), with: painter)
+        } else if !loanAsks.isEmpty {
+            await turnOn(loanAsks.removeFirst(), with: painter)
         } else if mayPrepare {
             await prepareNext(with: painter)
         }
@@ -203,7 +203,7 @@ extension StonePictures {
             if !offScreen { giveUp() }
             return
         }
-        endLights()
+        endLoans()
         Self.logger.error("the engine did not open: \(String(describing: error), privacy: .public)")
         tryAgain(after: Self.wait(after: failedOpenings))
         failedOpenings += 1
@@ -240,7 +240,7 @@ extension StonePictures {
 
     func restSoon() {
         resting?.cancel()
-        guard painter != nil, lights.isEmpty, !waitsForWrites else { return }
+        guard painter != nil, loans.isEmpty, !waitsForWrites else { return }
         resting = Task { [sleep] in
             do { try await sleep(Self.rest) } catch { return }
             guard !Task.isCancelled else { return }
@@ -249,7 +249,7 @@ extension StonePictures {
     }
 
     func closePainter() {
-        endLights()
+        endLoans()
         resting?.cancel()
         painter?.close()
         painter = nil

@@ -9,6 +9,8 @@ import { SHAPES } from "../src/data/shapes"
 import { GEOMETRY_FRAGMENT } from "../src/glsl/bake"
 import { GLYPH_FRAGMENT, VERTEX } from "../src/glsl/programs"
 import { shaderSources } from "../src/shader-source"
+import { birthShaders } from "./birth-shaders"
+import { BIRTHS } from "./births"
 
 const ASSETS = "apps/android/app/src/main/assets/stones"
 const KOTLIN = "apps/android/app/src/main/kotlin/app/pbbls/android/core/common/stones/StoneData.kt"
@@ -56,10 +58,17 @@ export function androidOutputs(version: string): ReadonlyArray<readonly [path: s
       [`${id}.light.frag`, sources.light],
     ] as const
   })
-  const shaders = [...materials, ["geometry.frag", GEOMETRY_FRAGMENT], ["sign.frag", GLYPH_FRAGMENT], ["stone.vert", VERTEX]] as const
+  // `<material>~<shader>`: the births that share a light shader share its file.
+  const births = birthShaders().flatMap(({ material, shader, reveal }) => {
+    const sources = shaderSources(reveal)
+    const light = [`${material}~${shader}.light.frag`, sources.light] as const
+    return reveal.bakeAs ? [light] : [[`${material}~${shader}.bake.frag`, sources.bake] as const, light]
+  })
+  const shaders = [...materials, ...births, ["geometry.frag", GEOMETRY_FRAGMENT], ["sign.frag", GLYPH_FRAGMENT], ["stone.vert", VERTEX]] as const
   return [
     ...shaders.map(([name, source]) => [`${ASSETS}/${name}`, () => shader(source)] as const),
     [`${ASSETS}/shapes.json`, () => Buffer.from(`${JSON.stringify(SHAPES)}\n`)],
+    [`${ASSETS}/births.json`, () => Buffer.from(`${JSON.stringify(BIRTHS)}\n`)],
     [`${ASSETS}/fields-v2.bin`, () => readFileSync(new URL("../fields/fields-v2.bin", import.meta.url))],
     [KOTLIN, () => stoneData(version)],
   ]

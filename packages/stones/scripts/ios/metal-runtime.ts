@@ -1,4 +1,4 @@
-/** The stones' part of the Metal: their table, their header, and the three small passes written by hand. */
+/** The stones' part of the Metal: their table, their header, and the four small passes written by hand. */
 import { header, type Kit } from "./translate"
 import { TEXTURES, UNIFORMS } from "./uniform-table"
 
@@ -48,5 +48,11 @@ fragment float2 stone_glyph(StoneVertex v [[stage_in]], constant int& n [[buffer
 // \`size\` is the target's, in pixels.
 fragment float4 stone_reduce(StoneVertex v [[stage_in]], constant float2& size [[buffer(0)]], texture2d<float> picture [[texture(0)]]) {
   return picture.sample(stoneLinear, v.position.xy / size, level(0));
+}
+
+// Two images of one size, premultiplied: \`share\` of the second, the rest of the first. How a birth dissolves into its stone.
+fragment float4 stone_mix(StoneVertex v [[stage_in]], constant float& share [[buffer(0)]], texture2d<float> first [[texture(0)]], texture2d<float> second [[texture(1)]]) {
+  uint2 at = uint2(v.position.xy);
+  return mix(first.read(at), second.read(at), share);
 }
 `

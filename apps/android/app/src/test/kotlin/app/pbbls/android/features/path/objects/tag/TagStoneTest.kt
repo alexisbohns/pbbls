@@ -20,12 +20,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import app.pbbls.android.ObjectFixtures
+import app.pbbls.android.core.common.stones.StoneInputs
 import app.pbbls.android.core.common.stones.StoneMaterial
 import app.pbbls.android.core.data.stones.StonePictureJob
 import app.pbbls.android.core.data.stones.StonePictures
 import app.pbbls.android.core.data.stones.StonePicturing
 import app.pbbls.android.core.data.stones.StoneStudio
 import app.pbbls.android.core.data.stones.StoneStudios
+import app.pbbls.android.core.data.stones.StudioBirth
 import app.pbbls.android.core.data.stones.StudioLight
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.Valence
@@ -104,6 +106,10 @@ class TagStoneTest {
         }
 
         override suspend fun light(job: StonePictureJob): StudioLight? = null
+
+        override suspend fun birth(job: StonePictureJob): StudioBirth? = null
+
+        override suspend fun prepareBirth(like: StoneInputs) = Unit
 
         override suspend fun prepare(material: StoneMaterial) = Unit
 

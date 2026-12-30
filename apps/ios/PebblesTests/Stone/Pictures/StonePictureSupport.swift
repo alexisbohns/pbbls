@@ -60,6 +60,10 @@ final class FakeStonePainter: StonePainting, @unchecked Sendable {
         var lightCloses = 0
         var lightDraws: [Bool] = []
         var holdingLights = false
+        var born: [StoneJob] = []
+        var birthErrors: [any Error] = []
+        var birthCloses = 0
+        var birthDraws: [Double] = []
         var lightGate: [CheckedContinuation<Void, Never>] = []
         var running = 0
         var mostAtOnce = 0
@@ -116,6 +120,46 @@ final class FakeStonePainter: StonePainting, @unchecked Sendable {
             throw error
         }
         return Light(painter: self)
+    }
+
+    /// The births asked for, and how many were closed.
+    var born: [StoneJob] { state.withLockUnchecked { $0.born } }
+    var birthCloses: Int { state.withLockUnchecked { $0.birthCloses } }
+    var birthDraws: [Double] { state.withLockUnchecked { $0.birthDraws } }
+    func failBirths(_ errors: [any Error]) { state.withLockUnchecked { $0.birthErrors = errors } }
+
+    static let film = StoneBirthFilm(id: "dawn", clock: StoneBirthClock(
+        strokes: [], begins: 1, closes: 1, ends: 3, shocks: [], pressure: []))
+
+    /// Held with the lights.
+    func birth(_ job: StoneJob) async throws -> any StoneBirthing {
+        state.withLockUnchecked { $0.born.append(job) }
+        await wait { state, continuation in
+            guard state.holdingLights else { return false }
+            state.lightGate.append(continuation)
+            return true
+        }
+        let error = state.withLockUnchecked { $0.birthErrors.isEmpty ? nil : $0.birthErrors.removeFirst() }
+        if let error { throw error }
+        return Birth(painter: self)
+    }
+
+    func prepareBirth(like inputs: StoneInputs) async throws {
+        state.withLockUnchecked { $0.log.append("prepare birth-\(inputs.positiveness)") }
+    }
+
+    private struct Birth: StoneBirthing {
+        let painter: FakeStonePainter
+        var film: StoneBirthFilm { FakeStonePainter.film }
+
+        func draw(at seconds: Double) async throws -> CGImage {
+            let error = painter.state.withLockUnchecked { $0.drawErrors.isEmpty ? nil : $0.drawErrors.removeFirst() }
+            if let error { throw error }
+            painter.state.withLockUnchecked { $0.birthDraws.append(seconds) }
+            return try StoneSamples.picture(night: true)
+        }
+
+        func close() { painter.state.withLockUnchecked { $0.birthCloses += 1 } }
     }
 
     private struct Light: StoneLighting {

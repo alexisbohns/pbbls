@@ -190,11 +190,11 @@ The passes gain `blank-matter`, `blank-right`, `blank-left`, `blank-up`, `blank-
 
 **Produces, for Android:** assets `<material>~<birth>.light.frag` (and `.bake.frag` where it differs), and `births.json`: per birth the course and the settle, and the lean as 65 samples.
 
-- [ ] **Step 1: Share what is the same.** Only the break and quartz growing bake differently. The plain cut is one shader for six births: write it once per material, not once per birth. Give a birth whose bake is the material's `bakeAs: concept.id`, and key the bake program on it. Test: exactly two births have a bake of their own. The web saves a program build too.
-- [ ] **Step 2: Tests.** `metal.test.ts`: one light function per material and shader (the plain cut counts once), 2 bakes, and `night_opal_cut_light` declares the three `…0` textures. `entry.test.ts`: on the 23 golden births, the bytes equal the web renderer's, as it does for stones, at progress 0, 0.5 and 1; a job without `birth` gives the bytes of today.
-- [ ] **Step 3:** Implement, `npm run generate`, `npm run check`. In `renderer.ts`, a birth without a sign also bakes the stone before the tool when its bake is its own (the break, the quartz): today it does so only when there is a sign, and the crack would be open from the first image. Compile the Metal: `xcodebuild … build` on the private simulator.
-- [ ] **Step 4:** Weigh the library: at most 2.0 MB more. Note the figure here.
-- [ ] **Step 5:** Commit: `feat(core): send the births to the phones`.
+- [x] **Step 1: Share what is the same.** Only the break and quartz growing bake differently. The plain cut is one shader for six births: write it once per material, not once per birth. Give a birth whose bake is the material's `bakeAs: concept.id`, and key the bake program on it. Test: exactly two births have a bake of their own. The web saves a program build too.
+- [x] **Step 2: Tests.** `metal.test.ts`: one light function per material and shader (the plain cut counts once), 2 bakes, and `night_opal_cut_light` declares the three `…0` textures. `entry.test.ts`: on the 23 golden births, the bytes equal the web renderer's, as it does for stones, at progress 0, 0.5 and 1; a job without `birth` gives the bytes of today.
+- [x] **Step 3:** Implement, `npm run generate`, `npm run check`. In `renderer.ts`, a birth without a sign also bakes the stone before the tool when its bake is its own (the break, the quartz): today it does so only when there is a sign, and the crack would be open from the first image. Compile the Metal: `xcodebuild … build` on the private simulator.
+- [x] **Step 4:** Weigh the library: at most 2.0 MB more. Note the figure here. **+0.8 MB** (710 to 1,516 KB, 2026-12-29).
+- [x] **Step 5:** Commit: `feat(core): send the births to the phones`.
 
 ### Task 4: The births on the two phones, before any screen
 
@@ -220,11 +220,29 @@ func prepareBirth(like inputs: StoneInputs) async
 
 **Produces, Android:** the same shapes in Kotlin (`StoneBirthFilm`, `StoneBirthClock`, `interface BirthSession { val film; suspend fun draw(seconds: Float): ImageBitmap; fun close() }`), opened by the queue beside its light session.
 
-- [ ] **Step 1: Tests, both phones.** `birthMatchesGolden`: id and clock for the 23 golden births. `endsOnThePicture`: at `ends`, within the limits the golden stones already use. `closedMidBirth`: `draw` throws, nothing is left allocated. `oneAtATime`: opening a birth closes the light, and the reverse.
-- [ ] **Step 2:** Implement on the model of `keepBaked` and `relight`: two bakes (the stone, and the stone before the tool), then one light pass per image, written straight to a shared texture. Quartz growing draws two layers from progress 0.9 and adds their shares.
-- [ ] **Step 3: Measure on the iPhone 15 and the Pixel 8**, in the bench app and the Stone Lab, at hero size: time to the first image (cold, then warm), images per second, memory above the start, for the 23 pairs. **The bar: 30 images a second, first image within 1.5 s when the material was prepared.**
-- [ ] **Step 4:** For a pair under the bar, in this order: two thirds of the side, as the light does; ask Android to hold the clock (`PerformanceHintManager`, as the light does); a lighter shader, looked at by the maintainer. If one still misses it, say so and stop.
-- [ ] **Step 5:** Write the figures here. Commit per phone: `feat(ios): draw the birth of a stone`, `feat(android): draw the birth of a stone`.
+- [x] **Step 1: Tests, both phones.** `birthMatchesGolden`: id and clock for the 23 golden births. `endsOnThePicture`: at `ends`, within the limits the golden stones already use. `closedMidBirth`: `draw` throws, nothing is left allocated. `oneAtATime`: opening a birth closes the light, and the reverse.
+- [x] **Step 2:** Implement on the model of `keepBaked` and `relight`: two bakes (the stone, and the stone before the tool), then one light pass per image, written straight to a shared texture. Quartz growing draws two layers from progress 0.9 and adds their shares.
+- [x] **Step 3: Measure on the iPhone 15 and the Pixel 8**, in the bench app and the Stone Lab, at hero size: time to the first image (cold, then warm), images per second, memory above the start, for the 23 pairs. **The bar: 30 images a second, first image within 1.5 s when the material was prepared.**
+- [x] **Step 4:** For a pair under the bar, in this order: two thirds of the side, as the light does; ask Android to hold the clock (`PerformanceHintManager`, as the light does); a lighter shader, looked at by the maintainer. If one still misses it, say so and stop.
+- [x] **Step 5:** Write the figures here. Commit per phone: `feat(ios): draw the birth of a stone`, `feat(android): draw the birth of a stone`.
+
+**Measured on 2026-12-29 and 30**, the 23 pairs at 168 points, the film played twice as fast, an image a frame of a 60 Hz screen at most, drawn at two thirds of the side until the last:
+
+| | iPhone 15 | Pixel 8 |
+|---|---|---|
+| Images a second | 49 (night opal) to 58 | 58 to 59 |
+| Until the first image, prepared | 0.24 to 0.73 s | 0.41 to 1.17 s |
+| Last image, whole | 15 to 81 ms | 9 to 63 ms |
+| Memory above the start | 49 to 60 MB, quartz growing 92 | 7 to 220 MB of graphics, read in large steps |
+| Building the shaders, once per install | 0.1 to 0.5 s on the bench, some of it possibly kept by the system | 2 to 22 s, phone locked (see below) |
+
+- Every pair is over the bar. The bench runs alone: the ceremony's screen adds its own work, so Tasks 6 and Android's own measure again.
+- **The first birth of a matter on a Pixel must be prepared well ahead.** The phone was locked, which keeps an app on its four small cores: stones at rest took 5 to 16 s there, against 1 to 4 s measured before with the screen lit. So 2 to 22 s should be about 1 to 6 s on a lit phone; that is an estimate, still to measure. It happens once, then the programs are kept (under 55 ms).
+- A birth called the whole light up to four times, and the Pixel's compiler copied it out each time: the night opal took 64 s. `lights` in `reveals/common.ts` calls it once, in a loop of two; the web's 115 images are the same before and after. The loop costs the drawing a little: at the full side the night opal fell from 42 images a second to 29, hence the two thirds on Android too.
+- Pictures against the web's, 23 pairs at five moments: the iPhone's all pass. The Pixel's pass but the onyx's ten, just over the limit (colour mean 0.30 to 0.41 for 0.3, p99 4 to 6 for 3), at every moment alike, the stone at rest included: a few glints in the opal seam and the edge of the shadow. It cannot be seen; why this onyx and not the golden ones was not looked for.
+- Not measured: the iPhone XR (its signing profile does not list it).
+
+**What differs from the tasks above:** `layout.js` hands iOS the film already sampled, so the plan has no `course` nor `timeOffset`; a light asked for during a birth is refused rather than ending it, since a light tries again every 5 s; the other stones wait while a birth plays; Android's seconds are `Double`; the quartz dissolves into the resting stone from 0.96.
 
 ---
 

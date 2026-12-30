@@ -7,6 +7,8 @@
  * the last plan. The script keeps the buffer `stonesOpen` is given: its bytes must
  * live as long as the context.
  */
+import { clockOf, filmOf, type BirthClock } from "../../src/reveal-birth"
+import { revealIdFor, type RevealId } from "../../src/reveals/which"
 import { remember } from "../../src/cache"
 import { CONCEPTS } from "../../src/concepts"
 import { decodeFields, FIELD_SHAPES, shapeField } from "../../src/fields"
@@ -14,17 +16,27 @@ import { PROBE_REACH, PROBES } from "../../src/glsl/bake"
 import { outlineOf, type Outline } from "../../src/outline"
 import { SIGN_FIELD_REACH, SIGN_FIELD_SIDE, SIGNS_KEPT, signSegments, type Sign } from "../../src/sign"
 import { DEFAULT_EXTENT, stoneFrame, supersampleOf } from "../../src/stone-frame"
-import { stoneFor, type PebbleInputs } from "../../src/stone-for"
+import { emotionsOf, polarityOf, sizeOf, stoneFor, type PebbleInputs } from "../../src/stone-for"
 import { layoutOf, signOfSpec, stoneUniforms } from "../../src/stone-layout"
+import { BIRTHS, leanAt } from "../births-table"
 import { offsetOf, pack } from "./pack"
 
-export type PassName = "sign" | "matter" | "right" | "left" | "up" | "down" | "geometry" | "light"
+type BakePass = "matter" | "right" | "left" | "up" | "down" | "geometry"
+export type PassName = "sign" | BakePass | "light" | `blank-${BakePass}` | "film"
+
+/** Canvas side of a birth, as a multiple of the stone's longest side: what the breath carries off needs room. */
+export const BIRTH_EXTENT = 1.9
+
+/** Images of the film kept for one second of it; the phone draws between two. */
+export const FILM_RATE = 120
 
 export interface Job {
   inputs: PebbleInputs
   /** Device pixels per point. */
   density: number
   night: boolean
+  /** The stone being born, instead of the stone at rest. */
+  birth?: boolean
 }
 
 interface Size {
@@ -48,6 +60,29 @@ export interface Plan {
   picture: number
   /** The byte of the light pass's uniforms where the lean (two floats) lies. */
   leanOffset: number
+  /** Null for a stone at rest. */
+  birth: BirthPlan | null
+}
+
+export interface BirthPlan extends BirthShaders {
+  id: RevealId
+  clock: BirthClock
+  /** The bytes of the light pass's uniforms where the film's progress and the share of the sign cut lie. */
+  progressOffset: number
+  cutOffset: number
+  /** Images a second in the `film` pass: four floats each, the progress, the cut and the lean. */
+  filmRate: number
+  /** True when the stone before the tool differs from the stone: it is baked too, from the `blank-` passes. */
+  hides: boolean
+}
+
+export interface BirthShaders {
+  /** The material's name, or the birth's own when its stone was hiding something: `<name>_bake`. */
+  bake: string
+  /** `<name>_light`. */
+  light: string
+  /** The progress from which the image dissolves into the stone at rest, which is baked apart; null when the birth ends on it. */
+  settleFrom: number | null
 }
 
 let opened = false
@@ -73,19 +108,49 @@ export function stonesMaterial(inputs: string): string {
   return stoneFor(JSON.parse(inputs) as PebbleInputs).material
 }
 
+function birthIdOf({ positiveness, intensity, families }: PebbleInputs): RevealId {
+  return revealIdFor({ polarity: polarityOf(positiveness), size: sizeOf(intensity), emotions: emotionsOf(families) })
+}
+
+function birthShaders(material: string, id: RevealId): BirthShaders {
+  const { shader, ownBake, settleFrom } = BIRTHS[id]
+  const own = `${material}-${shader}`
+  return { bake: ownBake ? own : material, light: own, settleFrom }
+}
+
+/** What the birth of such a stone is drawn with, before any is laid out. */
+export function stonesBirth(inputs: string): BirthShaders & { material: string } {
+  const given = JSON.parse(inputs) as PebbleInputs
+  const { material } = stoneFor(given)
+  return { material, ...birthShaders(material, birthIdOf(given)) }
+}
+
+/** The whole film, one image after the other; the last is its end. */
+function filmPass(id: RevealId, clock: BirthClock): ArrayBuffer {
+  const at = filmOf(BIRTHS[id].course, clock)
+  const count = Math.ceil(clock.ends * FILM_RATE) + 1
+  const film = new Float32Array(count * 4)
+  for (let i = 0; i < count; i++) {
+    const { progress, cut } = at(i / FILM_RATE)
+    film.set([progress, cut, ...leanAt(BIRTHS[id], progress)], i * 4)
+  }
+  return film.buffer
+}
+
 /** Lays one stone out and packs the uniforms of all its passes, as the web's renderer sets them. */
 export function stonesPlan(job: string): Plan {
   needOpen()
   // Before anything that can fail: the passes of the stone before must not be drawn for this one.
   passes = null
-  const { inputs, density, night } = JSON.parse(job) as Job
+  const { inputs, density, night, birth } = JSON.parse(job) as Job
   needSize("density", density)
   needSize("inputs.displayed", inputs.displayed)
   const { material, spec, view } = stoneFor(inputs)
   const { px, displayed } = view
   const concept = CONCEPTS[material]
+  const extent = birth ? BIRTH_EXTENT : DEFAULT_EXTENT
   const field = shapeField(spec.size, spec.polarity)
-  const sizes = stoneFrame({ px, displayed, dpr: density, extent: DEFAULT_EXTENT, supersample: supersampleOf(px), half: [field.width, field.height] })
+  const sizes = stoneFrame({ px, displayed, dpr: density, extent, supersample: supersampleOf(px), half: [field.width, field.height] })
   const { window, lightWidth, lightHeight } = sizes
   const { x, y, width, height, texel } = window
 
@@ -117,10 +182,33 @@ export function stonesPlan(job: string): Plan {
     ["matter", covering(0, 0, 0)],
     ...PROBES.map((at) => [at.name.slice(1).toLowerCase(), covering(at.x * texel * PROBE_REACH, at.y * texel * PROBE_REACH, 1)] as const),
     ["geometry", covering(0, 0, 0)],
-    ["light", pack({ ...stone, uExt: [DEFAULT_EXTENT, DEFAULT_EXTENT], uCen: [0, 0] })],
   ])
-
+  const light = { ...stone, uExt: [extent, extent], uCen: [0, 0] }
   const sign = signOfSpec(spec)
+  let born: BirthPlan | null = null
+  if (birth) {
+    const id = birthIdOf(inputs)
+    const clock = clockOf(BIRTHS[id].course, sign)
+    born = {
+      id,
+      clock,
+      ...birthShaders(material, id),
+      progressOffset: offsetOf("uK"),
+      cutOffset: offsetOf("uCut"),
+      filmRate: FILM_RATE,
+      hides: sign !== null || BIRTHS[id].ownBake,
+    }
+    // The stone before the tool: the same passes, blanked.
+    const blanked = (bytes: ArrayBuffer) => {
+      const copy = bytes.slice(0)
+      new DataView(copy).setFloat32(offsetOf("uBlank"), 1, true)
+      return copy
+    }
+    if (born.hides) for (const [name, bytes] of [...made]) if (name !== "sign") made.set(`blank-${name}`, blanked(bytes))
+    made.set("film", filmPass(id, clock))
+    made.set("light", pack({ ...light, uCut: 1, uSoft: clock.soft }))
+  } else made.set("light", pack(light))
+
   if (sign) remember(signs, sign.key, SIGNS_KEPT, () => sign)
   passes = made
   return {
@@ -132,6 +220,7 @@ export function stonesPlan(job: string): Plan {
     light: { width: lightWidth, height: lightHeight },
     picture: sizes.width,
     leanOffset: offsetOf("uTilt"),
+    birth: born,
   }
 }
 
@@ -169,4 +258,4 @@ export function stonesOutline(inputs: string): Outline {
   return outlineOf(JSON.parse(inputs) as PebbleInputs)
 }
 
-Object.assign(globalThis, { stonesOpen, stonesMaterial, stonesPlan, stonesPass, stonesField, stonesSign, stonesOutline })
+Object.assign(globalThis, { stonesOpen, stonesMaterial, stonesBirth, stonesPlan, stonesPass, stonesField, stonesSign, stonesOutline })

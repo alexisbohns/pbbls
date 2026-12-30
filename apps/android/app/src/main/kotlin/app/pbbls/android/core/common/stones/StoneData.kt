@@ -4,7 +4,7 @@ package app.pbbls.android.core.common.stones
 /** What the stone engine's data holds that Kotlin needs. */
 object StoneData {
     /** Changes with everything a stone is drawn from. */
-    const val ENGINE_VERSION: String = "05ca102a447d"
+    const val ENGINE_VERSION: String = "e55509806f28"
 
     /** The order the shaders index families in. */
     val FAMILIES: List<String> =

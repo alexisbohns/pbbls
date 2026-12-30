@@ -21,6 +21,8 @@ struct StoneUniforms {
   float uNight;
   float uT;
   float uK;
+  float uCut;
+  float uSoft;
   float uProbe;
   int uFrom;
   int uSize;

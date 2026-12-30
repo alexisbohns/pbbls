@@ -64,10 +64,10 @@ final class StonePictures {
     @ObservationIgnored var interruptions = 0
     @ObservationIgnored var retry: Task<Void, Never>?
     @ObservationIgnored var resting: Task<Void, Never>?
-    /// The lights asked for, the oldest first, and those that are on.
-    @ObservationIgnored var lightAsks: [StonePictureLight] = []
-    @ObservationIgnored var lights: [StonePictureLight] = []
-    /// Lights that failed since the app came back or someone signed out.
+    /// The lights and births asked for, the oldest first, and those that are on.
+    @ObservationIgnored var loanAsks: [StonePictureLoan] = []
+    @ObservationIgnored var loans: [StonePictureLoan] = []
+    /// Lights and births that failed since the app came back or someone signed out.
     @ObservationIgnored var lightFailures = 0
     /// Engines closed by a failed light, maybe under a stone being drawn.
     @ObservationIgnored var lightLosses = 0

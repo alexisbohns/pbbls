@@ -173,11 +173,14 @@ function progressOf(course: Course, clock: BirthClock): (seconds: number) => num
   return smooth(points)
 }
 
-/** The film's progress, and how much of the sign is cut, at `seconds` from contact. */
-export function instantOf(course: Course, clock: BirthClock, seconds: number): Instant {
-  if (seconds >= clock.ends) return { progress: 1, cut: 1 }
-  return { progress: progressOf(course, clock)(seconds), cut: cutOf(clock, seconds - clock.begins) }
+/** The film's progress, and how much of the sign is cut, at any number of seconds from contact. */
+export function filmOf(course: Course, clock: BirthClock): (seconds: number) => Instant {
+  const progress = progressOf(course, clock)
+  return (seconds) => (seconds >= clock.ends ? { progress: 1, cut: 1 } : { progress: progress(seconds), cut: cutOf(clock, seconds - clock.begins) })
 }
+
+/** One instant of `filmOf`. */
+export const instantOf = (course: Course, clock: BirthClock, seconds: number): Instant => filmOf(course, clock)(seconds)
 
 /** The first moment the film has reached `progress`, within a millisecond. */
 function whenAt(course: Course, clock: BirthClock, progress: number): number {

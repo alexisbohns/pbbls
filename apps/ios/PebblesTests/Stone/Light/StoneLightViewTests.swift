@@ -82,7 +82,7 @@ struct StoneLightViewTests {
         #expect(painter.lit.isEmpty)
         tilt.lean(1, 0)
         try await until { screen.pixel(inside).isNear(blue) }
-        #expect(painter.lit == painter.painted && pictures.lights.count == 1)
+        #expect(painter.lit == painter.painted && pictures.loans.count == 1)
     }
 
     @Test("a sheet, an app that is left and a stone out of sight stop it, and its image stays",
@@ -93,7 +93,7 @@ struct StoneLightViewTests {
         tilt.lean(1, 0)
         try await until { screen.pixel(inside).isNear(blue) }
         page[keyPath: condition] = false
-        try await until { !tilt.isRead && pictures.lights.isEmpty && painter.lightCloses == 1 }
+        try await until { !tilt.isRead && pictures.loans.isEmpty && painter.lightCloses == 1 }
         page[keyPath: condition] = true
         try await until { tilt.isRead && tilt.starts == 2 }
         #expect(screen.pixel(inside).isNear(blue))
@@ -151,7 +151,7 @@ struct StoneLightViewTests {
         tilt.lean(1, 0)
         try await until { screen.pixel(inside).isNear(blue) }
         page.isShown = false
-        try await until { !tilt.isRead && pictures.lights.isEmpty && painter.lightCloses == 1 }
+        try await until { !tilt.isRead && pictures.loans.isEmpty && painter.lightCloses == 1 }
     }
 }
 
