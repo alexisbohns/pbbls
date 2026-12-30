@@ -1,6 +1,6 @@
 /**
  * The birth most stones have: the tool cuts the sign straight into its final
- * texture, its dust gathers, one breath clears it, and the light nods once.
+ * texture, its dust gathers, one breath clears it, and the light passes over it once, slowly.
  * Six births share it; they differ by their time alone.
  */
 import { smoothstep } from "../math"
@@ -16,24 +16,24 @@ vec3 light(Surf s){float k=uK;
  Surf w;vec3 b=between(s,k>=1.?1.:m,w);if(k>=1.)return b;
  return dusted(s,w,b,cv,cut.y,${breathAt(0.54, 0.84)});}`
 
-/** One small nod of the light once the dust has gone, as when the phone leans; at rest before the last frame. */
-function nod(k: number): [number, number] {
-  const lean = smoothstep(0.76, 0.86, k) * (1 - smoothstep(0.88, 0.99, k))
-  return [0.55 * lean, -0.34 * lean]
+/** The light leans once the dust has gone, as when the phone does, and comes back; at rest before the last frame. */
+function pass(k: number): [number, number] {
+  const lean = smoothstep(0.81, 0.9, k) * (1 - smoothstep(0.91, 0.998, k))
+  return [0.75 * lean, -0.46 * lean]
 }
 
-/** Seconds before the tool, for the breath, and for the nod. */
+/** Seconds before the tool, for the breath, and for the light, which is not hurried. */
 function plainCut(id: string, before: number, breath: number, last: number): RevealKind {
   const after: Step[] = [
     [0.84, breath],
     [1, last],
   ]
-  return { id, shader: "cut", course: { before: [[0.1, before]], cut: [0.1, 0.5], after }, tilt: nod, shaders: { light: LIGHT, above: puff(0.54, 0.84) } }
+  return { id, shader: "cut", course: { before: [[0.1, before]], cut: [0.1, 0.5], after }, tilt: pass, shaders: { light: LIGHT, above: puff(0.54, 0.84) } }
 }
 
-export const longDawn = plainCut("long-dawn", 1.1, 1.8, 0.9)
-export const dawn = plainCut("dawn", 0.9, 1.8, 0.9)
-export const breath = plainCut("breath", 0.7, 1.8, 0.9)
-export const shortDawn = plainCut("short-dawn", 0.7, 1.5, 0.6)
-export const shortBreath = plainCut("short-breath", 0.6, 1.5, 0.6)
-export const silence = plainCut("silence", 0.9, 1.7, 0.7)
+export const longDawn = plainCut("long-dawn", 1.1, 1.8, 2.8)
+export const dawn = plainCut("dawn", 0.9, 1.8, 2.6)
+export const breath = plainCut("breath", 0.7, 1.8, 2.6)
+export const shortDawn = plainCut("short-dawn", 0.7, 1.5, 2.2)
+export const shortBreath = plainCut("short-breath", 0.6, 1.5, 2.2)
+export const silence = plainCut("silence", 0.9, 1.7, 2.4)

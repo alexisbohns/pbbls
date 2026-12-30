@@ -14,10 +14,12 @@ struct StoneCeremonyGateTests {
     /// The gate's answer, once it has one.
     private final class Answer { var value: Bool? }
 
-    private func open(_ gate: StoneCeremonyGate, _ bench: PicturesBench) -> (task: Task<Void, Never>, answer: Answer) {
+    private func open(_ gate: StoneCeremonyGate, _ bench: PicturesBench,
+                      birth: StoneBirthPlayer? = nil) -> (task: Task<Void, Never>, answer: Answer) {
         let answer = Answer()
         let task = Task { [stone] in
-            answer.value = await gate.open(for: stone, pictures: bench.pictures, density: 3, night: false)
+            answer.value = await gate.open(for: stone, pictures: bench.pictures, density: 3, night: false,
+                                           birth: birth)
         }
         return (task, answer)
     }
@@ -160,6 +162,68 @@ struct StoneCeremonyGateTests {
 
         #expect(answer.value == false)
         #expect(bench.pictures.slotCount == 0)
+    }
+
+    // MARK: - A birth
+
+    @Test("the clock starts once the birth has its first image")
+    func gateWaitsForTheBirth() async throws {
+        let bench = PicturesBench()
+        bench.painter.holdLights()
+        let birth = StoneBirthPlayer()
+        let (_, answer) = open(StoneCeremonyGate(), bench, birth: birth)
+        try await until { bench.painter.born.count == 1 }
+        #expect(bench.painter.born.first == job(stone.hero) && bench.pictures.look(job(stone.hero)).isReady)
+        #expect(answer.value == nil)
+
+        bench.painter.releaseLights()
+        try await until { answer.value != nil }
+
+        #expect(answer.value == true && birth.isShowing && birth.image != nil)
+    }
+
+    @Test("a birth that is late never joins")
+    func tooLate() async throws {
+        let bench = PicturesBench()
+        bench.painter.holdLights()
+        let birth = StoneBirthPlayer()
+        let (_, answer) = open(StoneCeremonyGate(), bench, birth: birth)
+        try await until { bench.painter.born.count == 1 && bench.sleeper.pending.contains(.seconds(3)) }
+
+        bench.sleeper.fire(StoneCeremonyGate.birthLimit)
+        try await until { answer.value != nil }
+        #expect(answer.value == true && !birth.isShowing)
+
+        bench.painter.releaseLights()
+        try await until { bench.painter.birthCloses == 1 }
+        #expect(!birth.isShowing && birth.image == nil && !birth.isLost)
+    }
+
+    @Test("a stone with no picture to end on is not born")
+    func noPictureNoBirth() async throws {
+        let bench = PicturesBench()
+        bench.painter.failPaints([StoneEngineError.script("no"), StoneEngineError.script("no")])
+        let birth = StoneBirthPlayer()
+        let (_, answer) = open(StoneCeremonyGate(), bench, birth: birth)
+        try await until { answer.value != nil }
+        #expect(answer.value == true && bench.painter.born.isEmpty && !birth.isShowing)
+    }
+
+    @Test("an app left while the birth opens has it on return")
+    func birthAfterTimeAway() async throws {
+        let bench = PicturesBench()
+        bench.painter.holdLights()
+        let birth = StoneBirthPlayer()
+        let gate = StoneCeremonyGate()
+        let (_, answer) = open(gate, bench, birth: birth)
+        try await until { bench.painter.born.count == 1 }
+        gate.setActive(false)
+        bench.painter.releaseLights()
+        try await until { bench.painter.birthCloses == 1 }
+        #expect(answer.value == nil)
+        gate.setActive(true)
+        try await until { answer.value != nil }
+        #expect(birth.isShowing)
     }
 
     @Test("a step mounted while the flow is closing asks for no hero")

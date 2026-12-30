@@ -25,6 +25,26 @@ struct StoneCeremonyFrameTests {
         #expect(abs(lowest - 0.94) < 0.005)
     }
 
+    @Test("the birth runs from the contact, holds on its end, and is over in Act 2")
+    func birthRunsFromContact() throws {
+        let b = StoneCeremonyTimeline(valence: .highlightMedium, mode: .full, birth: 8.2)
+        #expect(b.act1(at: 0, heroReach: reach).birth == 0)
+        #expect(b.act1(at: b.contact, heroReach: reach).birth == 0)
+        #expect(close(try #require(b.act1(at: b.contact + 1, heroReach: reach).birth), 1))
+        #expect(b.act1(at: b.pause, heroReach: reach).birth == 8.2)
+        #expect(b.act2(at: 0, markedDay: marked).birth == nil)
+        #expect(t.act1(at: 1, heroReach: reach).birth == nil)
+    }
+
+    @Test("nothing is said before the stone is born")
+    func nothingBeforeTheEnd() {
+        let b = StoneCeremonyTimeline(valence: .highlightMedium, mode: .full, birth: 8.2)
+        for time in stride(from: 0, through: b.rested, by: 0.05) {
+            let f = b.act1(at: time, heroReach: reach)
+            #expect(f.nameOpacity == 0 && f.karmaOpacity == 0 && f.buttonOpacity == 0)
+        }
+    }
+
     @Test func ripple() {
         // the first wave peaks (alpha 0.85) at 7 % of its eased run, which is early in its time
         let start = t.contact + 0.08

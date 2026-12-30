@@ -141,6 +141,19 @@ describe("the film", () => {
     }
   })
 
+  it("lets the light pass slowly, and leaves it at rest", () => {
+    for (const { name, film, clock } of births) {
+      const { tilt } = film
+      if (!tilt) continue
+      const leans = frames(clock.ends).map((seconds) => Math.hypot(...tilt(instantOf(film.course, clock, seconds).progress)))
+      expect(leans.filter((lean) => lean > 0.02).length / 60, name).toBeGreaterThan(1.7)
+      expect(Math.max(...leans), name).toBeGreaterThan(0.8)
+      expect(leans.at(-1), name).toBeLessThan(0.01)
+      // Never fast: across its whole way in half a second at the very least.
+      leans.slice(1).forEach((lean, i) => expect(Math.abs(lean - leans[i]) * 60, name).toBeLessThan(2.2))
+    }
+  })
+
   it("cracks once, before the tool", () => {
     for (const { name, id, clock } of births) {
       expect(clock.shocks, name).toHaveLength(id === "break" ? 1 : 0)

@@ -16,7 +16,8 @@ protocol StoneBirthSession: AnyObject {
 private final class StonePictureBirth: StonePictureLoan, StoneBirthSession {
     private var birthing: (any StoneBirthing)?
     private(set) var film = StoneBirthFilm(
-        id: "", clock: StoneBirthClock(strokes: [], begins: 0, closes: 0, ends: 0, shocks: [], pressure: []))
+        id: "", clock: StoneBirthClock(strokes: [], begins: 0, closes: 0, ends: 0, shocks: [], pressure: []),
+        feel: StoneBirthFeel(taps: [], hums: []))
 
     override var isAlone: Bool { true }
     override var isOn: Bool { birthing != nil }

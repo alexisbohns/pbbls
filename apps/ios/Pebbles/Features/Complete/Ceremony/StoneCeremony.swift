@@ -20,7 +20,7 @@ enum StoneCeremonyFreeze {
 /// and the frame to draw. Pure and driven by the dates it is handed, so it can be asserted
 /// without a view. The view's timer calls `tick` and stops at `endsAt`.
 struct StoneCeremony: Equatable {
-    let timeline: StoneCeremonyTimeline
+    private(set) var timeline: StoneCeremonyTimeline
     let markedDay: Int
     let heroReach: [Double]
     private(set) var phase: StoneCeremonyPhase
@@ -59,6 +59,12 @@ struct StoneCeremony: Equatable {
         }
     }
 
+    /// The first frame's instant, while Act 1 runs.
+    var setDownAt: Date? {
+        if case .setDown(let since) = phase { return since }
+        return nil
+    }
+
     /// Richer input is accepted once the layout and Done are in.
     func acceptsRicherInput(at now: Date) -> Bool {
         switch phase {
@@ -88,8 +94,24 @@ struct StoneCeremony: Equatable {
         }
     }
 
-    /// A tap anywhere that is not Continue skips to the next rest.
+    /// The stone is falling or being born: nothing hurries it.
+    private func isBeingBorn(at now: Date) -> Bool {
+        guard case .setDown(let since) = phase, timeline.birth != nil else { return false }
+        return now.timeIntervalSince(since) < timeline.rested
+    }
+
+    /// The birth cannot go on, or its owner asks for the stone: the finished stone takes its place, and the rest follows from there.
+    mutating func loseBirth(at now: Date) {
+        guard isBeingBorn(at: now), case .setDown(let since) = phase else { return }
+        timeline = timeline.withoutBirth
+        if now.timeIntervalSince(since) > timeline.rested {
+            phase = .setDown(since: now.addingTimeInterval(-timeline.rested))
+        }
+    }
+
+    /// A tap anywhere that is not Continue skips to the next rest, but for a birth.
     mutating func tapOutside(at now: Date) {
+        guard !isBeingBorn(at: now) else { return }
         switch phase {
         case .setDown: phase = .paused
         case .toItsDay: phase = .settled
@@ -100,6 +122,7 @@ struct StoneCeremony: Equatable {
     /// True only when Act 2 starts now. Before the stone has touched down, Continue is not there
     /// to be tapped, so it only skips.
     mutating func tapContinue(at now: Date) -> Bool {
+        guard !isBeingBorn(at: now) else { return false }
         switch phase {
         case .setDown(let since) where now.timeIntervalSince(since) >= timeline.contact:
             phase = .toItsDay(since: now)

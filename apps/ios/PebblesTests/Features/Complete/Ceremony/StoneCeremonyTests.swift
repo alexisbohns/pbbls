@@ -105,6 +105,53 @@ struct StoneCeremonyTests {
         #expect(c.acceptsRicherInput(at: t1.addingTimeInterval(0.5)))
     }
 
+    // MARK: - A birth
+
+    private func birth() -> StoneCeremony {
+        StoneCeremony(timeline: StoneCeremonyTimeline(valence: .neutralMedium, mode: .full, birth: 6),
+                      markedDay: 2, heroReach: reach, start: t0)
+    }
+
+    @Test("no tap spoils a birth, and Continue comes after it")
+    func continueOnlyAfterTheBirth() {
+        var c = birth()
+        for seconds in [0.1, 1, 3, 6.3] {
+            c.tapOutside(at: t0.addingTimeInterval(seconds))
+            let started = c.tapContinue(at: t0.addingTimeInterval(seconds))
+            #expect(!started)
+            #expect(c.phase == .setDown(since: t0))
+        }
+        let tap = t0.addingTimeInterval(6.33)
+        let started = c.tapContinue(at: tap)
+        #expect(started)
+        #expect(c.phase == .toItsDay(since: tap))
+    }
+
+    @Test("a birth lost on the way: the words come from there")
+    func losesItsBirth() {
+        var c = birth()
+        let now = t0.addingTimeInterval(4)
+        c.loseBirth(at: now)
+        #expect(c.timeline.birth == nil && c.frame(at: now).birth == nil)
+        #expect(c.frame(at: now).nameOpacity == 0 && c.frame(at: now).stoneOpacity == 1)
+        let left = c.endsAt().map { $0.timeIntervalSince(now) } ?? 0
+        #expect(abs(left - (timeline.pause - timeline.rested)) < 1e-6)
+    }
+
+    @Test("a birth lost as the stone falls leaves the fall alone")
+    func losesItsBirthInTheFall() {
+        var c = birth()
+        c.loseBirth(at: t0.addingTimeInterval(0.1))
+        #expect(c == ceremony())
+    }
+
+    @Test("a birth that is over is not lost")
+    func losesNothingAfterTheBirth() {
+        var c = birth()
+        c.loseBirth(at: t0.addingTimeInterval(6.4))
+        #expect(c == birth())
+    }
+
     @Test func isRunning() {
         var c = ceremony()
         #expect(c.isRunning)

@@ -133,7 +133,7 @@ export function clockOf(course: Course, sign: Sign | null): BirthClock {
     soft: tool.soft,
     pressure: tool.pressure,
   }
-  return { ...clock, shocks: (course.shocks ?? []).map((progress) => whenAt(course, clock, progress)) }
+  return { ...clock, shocks: (course.shocks ?? []).map(whenAt(course, clock)) }
 }
 
 /** How much of the sign is cut `seconds` after the first touch: the tool's speed, added up. */
@@ -182,17 +182,19 @@ export function filmOf(course: Course, clock: BirthClock): (seconds: number) => 
 /** One instant of `filmOf`. */
 export const instantOf = (course: Course, clock: BirthClock, seconds: number): Instant => filmOf(course, clock)(seconds)
 
-/** The first moment the film has reached `progress`, within a millisecond. */
-function whenAt(course: Course, clock: BirthClock, progress: number): number {
+/** The first moment the film has reached a progress, within a millisecond. */
+export function whenAt(course: Course, clock: BirthClock): (progress: number) => number {
   const at = progressOf(course, clock)
-  let low = 0
-  let high = clock.ends
-  while (high - low > 0.001) {
-    const middle = (low + high) / 2
-    if (at(middle) < progress) low = middle
-    else high = middle
+  return (progress) => {
+    let low = 0
+    let high = clock.ends
+    while (high - low > 0.001) {
+      const middle = (low + high) / 2
+      if (at(middle) < progress) low = middle
+      else high = middle
+    }
+    return high
   }
-  return high
 }
 
 /** Which birth a pebble gets, on which stone, and how it plays. */

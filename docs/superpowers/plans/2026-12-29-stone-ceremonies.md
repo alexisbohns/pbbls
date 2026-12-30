@@ -73,7 +73,7 @@ The maintainer, 2026-12-29: **a celebration, ritual and a little sacred. It is n
 - Contact: 0.28 s for a highlight, 0.32 s neutral, 0.42 s lowlight. Quiet: contact and texts 1.25 times slower, the tool at its one pace.
 - Hero widths 122 / 158 / 168, landing widths 24 / 28 / 34 (points, dp, CSS px).
 - A birth is drawn at `extent` 1.9 and one sample per pixel. It is led by the clock: a slow phone drops images, never time.
-- Haptic events are at least 25 ms apart. A quiet pebble has none at all, Continue included.
+- Haptic events are at least 25 ms apart. ~~A quiet pebble has none at all, Continue included.~~ Every pebble is felt, the hard ones too (2026-12-30, below).
 - Every animation is finite. At the pause nothing runs but the light, under its own rules. The birth's textures are given back at the pause.
 - iOS 17 only, Swift Testing, no `if #available`. Android: strings in both languages. Web: static class names, `prefers-reduced-motion`.
 - No new wording but Continue on the web, which exists on the phones: « Continuer ».
@@ -261,9 +261,9 @@ func prepareBirth(like inputs: StoneInputs) async
 | `rested` | `contact + birth` |
 | `nameIn`, `karmaIn`, `continueIn`, `pause` | the same distances from `rested` as today |
 
-- [ ] **Step 1: Tests.** `birthRunsFromContact`: at `contact + 1`, 1 s. `nothingBeforeTheEnd`: name, karma and button at 0 until `rested`. `theSignSetsTheLength`: medium highlight, long dawn, twenty-two strokes: `birth` 8.2, `pause` = 0.28 + 8.2 + 0.56 = 9.04. `quietKeepsThePace`: quiet: contact 0.525, the strokes as long as elsewhere. `withoutABirth`: every beat equal to today's. `continueOnlyAfterTheBirth`: a tap anywhere during the birth changes nothing and returns false (D3).
-- [ ] **Step 2:** Run the three suites. Expected: FAIL. **Step 3:** Implement. **Step 4:** PASS.
-- [ ] **Step 5:** Commit: `feat(ios): make room for a birth in the ceremony`.
+- [x] **Step 1: Tests.** `birthRunsFromContact`: at `contact + 1`, 1 s. `nothingBeforeTheEnd`: name, karma and button at 0 until `rested`. `theSignSetsTheLength`: medium highlight, long dawn, twenty-two strokes: `birth` 8.2, `pause` = 0.28 + 8.2 + 0.56 = 9.04. `quietKeepsThePace`: quiet: contact 0.525, the strokes as long as elsewhere. `withoutABirth`: every beat equal to today's. `continueOnlyAfterTheBirth`: a tap anywhere during the birth changes nothing and returns false (D3).
+- [x] **Step 2:** Run the three suites. Expected: FAIL. **Step 3:** Implement. **Step 4:** PASS.
+- [x] **Step 5:** Commit: `feat(ios): make room for a birth in the ceremony`.
 
 ### Task 6: The stage plays it
 
@@ -283,13 +283,13 @@ func prepareBirth(like inputs: StoneInputs) async
 }
 ```
 
-- [ ] **Step 1: Tests**, with a fake session. `gateWaitsForTheBirth`; `tooLate`: past 3 s, the ceremony starts with the finished stone and no birth joins later; `drawsOneAtATime`: three asks during one drawing give one more drawing, the last; `leftMidBirth`: inactive during the birth, then the pause with the kept picture; `failsMidBirth`: the same; `doubleTap`; `themeMidBirth`.
-- [ ] **Step 2:** `CompleteFlowView` calls `prepareBirth` where it readies the material today (`SuccessStone.material`), once the valence and the emotion are chosen.
-- [ ] **Step 3:** The stage draws `player.image` over the hero's slot at 1.9 times its side, and the kept picture underneath from progress 1. At the end the picture is shown first, then the birth's image removed in the next frame.
-- [ ] **Step 4:** The background is the step's own and stays so: no colour of the birth is painted behind the stone (D4). The ripples stay. Check that the birth's image has no visible edge on either theme, the long dawn's shadow above all.
-- [ ] **Step 5:** A tap during the birth does nothing (test `aTapDoesNotSpoilIt`). Leaving the app and coming back fades the birth to the picture in 0.15 s.
-- [ ] **Step 6:** At the pause: close the birth, then let `StoneLightView` lead the hero (D7). On Continue the light goes back to the kept picture before the first frame of the flight.
-- [ ] **Step 7:** Film the 23 births on the simulator, both themes, and look at each. Suites pass. Commit: `feat(ios): play the birth of a stone`.
+- [x] **Step 1: Tests**, with a fake session. `gateWaitsForTheBirth`; `tooLate`: past 3 s, the ceremony starts with the finished stone and no birth joins later; `drawsOneAtATime`: three asks during one drawing give one more drawing, the last; `leftMidBirth`: inactive during the birth, then the pause with the kept picture; `failsMidBirth`: the same; `doubleTap`; `themeMidBirth`.
+- [x] **Step 2:** `CompleteFlowView` calls `prepareBirth` where it readies the material today (`SuccessStone.material`), once the valence and the emotion are chosen.
+- [x] **Step 3:** The stage draws `player.image` over the hero's slot at 1.9 times its side, and the kept picture underneath from progress 1. At the end the picture is shown first, then the birth's image removed in the next frame.
+- [x] **Step 4:** The background is the step's own and stays so: no colour of the birth is painted behind the stone (D4). The ripples stay. Check that the birth's image has no visible edge on either theme, the long dawn's shadow above all.
+- [x] **Step 5:** A tap during the birth does nothing (test `aTapDoesNotSpoilIt`). Leaving the app and coming back fades the birth to the picture in 0.15 s.
+- [x] **Step 6:** At the pause: close the birth, then let `StoneLightView` lead the hero (D7). On Continue the light goes back to the kept picture before the first frame of the flight.
+- [x] **Step 7:** Film the 23 births on the simulator, both themes, and look at each. Suites pass. Commit: `feat(ios): play the birth of a stone`.
 
 ### Task 7: Haptics, then the phone
 
@@ -304,10 +304,39 @@ func prepareBirth(like inputs: StoneInputs) async
 | Last tap | `closes` + 0.12 s | 0.45 / 0.60 |
 | Shocks | the break | 0.60 / 0.70 at the crack, then 0.20 / 0.40 per shard |
 
-- [ ] **Step 1: Tests.** `oneGrainForTheSign`: whatever the strokes, one grain, as long as the cut, never silent before its end. `floor`: no two events within 25 ms for the ten births. `noSignNoTicks`; `quietIsSilent`; `goldMendingHasTwoShocks`.
-- [ ] **Step 2:** Implement; suites pass. Commit: `feat(ios): feel the stone being cut`.
+- [x] **Step 1: Tests.** `oneGrainForTheSign`: whatever the strokes, one grain, as long as the cut, never silent before its end. `floor`: no two events within 25 ms for the ten births. `noSignNoTicks`; `quietIsSilent`; `goldMendingHasTwoShocks`.
+- [x] **Step 2:** Implement; suites pass. Commit: `feat(ios): feel the stone being cut`.
 - [ ] **Step 3: On the iPhone 15**, installed for the maintainer: at least one highlight, one neutral, one lowlight and one quiet pebble, small and large, dark and light; the app left in the middle; low power; Reduce Motion; the light at the pause. The values above are tuned there. **Their approval is what Android and the web copy.**
-- [ ] **Step 4:** `apps/ios/CLAUDE.md`; decision log: "The birth takes the carving's place" with D1 to D3, amending 2026-11-26 (#1691). Tick #1700's lines that no longer hold.
+- [x] **Step 4:** `apps/ios/CLAUDE.md`; decision log: "The birth takes the carving's place" with D1 to D3, amending 2026-11-26 (#1691). Tick #1700's lines that no longer hold.
+
+**As built on iOS (2026-12-30), for Android and the web to copy:**
+
+- The kept picture lies under the birth at 1 % from the first frame. At the end both change place at once, so nothing is drawn twice and no frame is empty.
+- A birth is lost in the background, not when the app is only inactive: a notification banner does not end it. A theme that changes ends it too.
+- A birth lost on the way brings the words in from that instant, never all at once. Its haptics stop.
+- A stone whose picture cannot be drawn is not born: there would be nothing to end on.
+- What the birth needs is made ready twice: when the feeling is chosen, and again as the pebble is saved, since the engine may have rested in between.
+- The grain of the tool has its own haptic pattern. In one pattern with the taps, its curve would weaken them.
+- None of #1700's lines was about the ceremony: nothing to tick there.
+
+**Measured on the iPhone 15 (2026-12-30)**, the real success step in Release, in an app of its own, all 23 births:
+
+- 55 to 60 images a second; the opal of a hard night, 45. No image lasted more than 38 ms, and no birth was lost.
+- The screen itself kept its 60 frames a second, through the birth and the flight to the week: one late frame in all.
+- The first image comes 0.3 to 1.3 s after the step opens, right after a fresh install included. With nothing made ready at all, 2.8 s: close to the 3 s limit, so the preparation matters.
+- 49 to 98 MB for the whole app, and the phone never warmed up.
+
+**The maintainer's first trial (2026-12-30), and what replaced Task 7's score.** Verdicts: out of step by the end; far too shy for a ceremony; a long stroke soft where a stone is being cut; short marks not dry enough; nothing for the breath, the veins; and no silence for the hard moments. The rule since: **what is seen is felt, as matter would do it.**
+
+- The score comes from the package: `feelOf` (`src/reveal-feel.ts`), taps and hums in seconds from contact, for every surface. Android ports it with its tests; the web reads it as it is. Tasks 9 and 13 take it instead of Task 7's score.
+- The tool: a blow as each stroke enters, a strong grain that bites as it runs, a dry blow alone for a mark as short as an eye, a last blow when the sign is whole.
+- The stone's own events are in `src/reveals/felt.ts`, at the progress their shader shows them: the crack that runs, the stone that gives way, its shards, the vein that opens and fills, the chips that drop, the embers that tick, the breath.
+- Images and score agree within 7 ms on the 30 golden births. The lateness was the phone's: a cold haptic engine takes 70 to 130 ms and the score waited for it. It now keeps its time, and allows 30 ms for an image to be drawn and shown.
+- Second trial, 2026-12-30: "vraiment vraiment bien". Only the breath was too low and heavy: it is now high and light (`BREATH`: edge 0.05 to 0.9, force 0.55 to 0.35).
+- The light at the end was rushed: 0.6 to 0.85 s, there and back. It now takes about 2 s and leans further (0.88 for 0.65). The six plain cuts only; the embers, the vein and the break end without it, as before.
+- The light answers the phone much sooner (`StoneLean`): seven tenths of the way at 8.5 degrees, where it took 17.5. It has no end to hit, and past 16 degrees the rest follows, so that turning back shows at once. The opened pebble has the same. **Android keeps the old numbers in `StoneTilt.kt` until the maintainer approves these; Task 11 then copies them.**
+- **Two taps on the stone finish it at once** (amends D3): a 0.15 s fade to the kept picture, one blow, then the words and Continue in about half a second. One tap still does nothing. VoiceOver has it as a button, "Skip the ceremony". Android and the web do the same.
+- The accelerometer does not see the haptics, even at full force: only a hand can judge them.
 
 ---
 

@@ -42,6 +42,7 @@ struct CompleteFlowView: View {
     @Environment(TabNavigation.self) private var nav
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
 
     @State private var model = CompleteFlowModel()
@@ -110,6 +111,7 @@ struct CompleteFlowView: View {
         .onChange(of: material, initial: true) { _, material in
             if let material { StonePictures.shared.prepare(for: [material]) }
         }
+        .task(id: material) { await prepareBirth() }
         .onChange(of: model.draftToAutosave) { _, draft in
             guard hasRestored, model.step != .success else { return }
             autosave?.schedule(draft)
@@ -121,6 +123,14 @@ struct CompleteFlowView: View {
     }
 
     private var knownContent: CompletingContent { readContent ?? content }
+
+    /// What the birth of the stone is drawn with. Reduce Motion and Low Power play none.
+    private func prepareBirth() async {
+        let mode = StoneCeremonyMode.resolve(reduceMotion: reduceMotion,
+                                             lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled)
+        guard mode == .full, let material else { return }
+        await StonePictures.shared.prepareBirth(like: material)
+    }
 
     private var material: StoneInputs? {
         SuccessStone.material(valence: model.draft.valence, emotionId: model.draft.emotionId,
@@ -267,6 +277,8 @@ struct CompleteFlowView: View {
         model.beginCompleting()
         // Warm the haptic engine while the write runs, so the ceremony's first event is on time.
         StoneCeremonyHaptics.shared.prepare()
+        // The engine may have rested since the feeling was chosen.
+        Task { await prepareBirth() }
         let service = MomentsService(client: supabase.client)
         // Karma already earned by a pebble that exists on the moment (a stale
         // read, a retried chain): `complete_pebble` updates it in place, so
@@ -285,7 +297,7 @@ struct CompleteFlowView: View {
             let karmaAfter = await karmaTotal(service, refId: pebbleId)
             var karmaDelta: Int?
             if let karmaBefore, let karmaAfter { karmaDelta = karmaAfter - karmaBefore }
-            // High distress stays quiet: no sound, haptic or achievement. The
+            // High distress stays quiet: no achievement. Its ceremony is felt like any other. The
             // server still grants the karma.
             let quiet = model.draft.valence?.quietSuccess ?? false
             if !quiet {

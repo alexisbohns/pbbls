@@ -4,78 +4,98 @@ import Testing
 
 @Suite("Stone ceremony haptic score")
 struct StoneCeremonyScoreTests {
-    private func timeline(_ valence: Valence, mode: StoneCeremonyMode = .full) -> StoneCeremonyTimeline {
-        StoneCeremonyTimeline(valence: valence, mode: mode)
+    private func timeline(_ valence: Valence, mode: StoneCeremonyMode = .full,
+                          birth: Double? = nil) -> StoneCeremonyTimeline {
+        StoneCeremonyTimeline(valence: valence, mode: mode, birth: birth)
     }
 
-    private func expectEvent(_ event: IntroHapticEvent, _ at: Double, _ intensity: Float, _ sharpness: Float) {
-        #expect(abs(event.at - at) < 1e-9)
-        #expect(abs(event.tick.intensity - intensity) < 1e-6)
-        #expect(abs(event.tick.sharpness - sharpness) < 1e-6)
+    private func expectTap(_ tap: StoneBirthFeel.Tap, _ at: Double, _ force: Float, _ edge: Float) {
+        #expect(abs(tap.at - at) < 1e-9)
+        #expect(abs(tap.force - force) < 1e-6)
+        #expect(abs(tap.edge - edge) < 1e-6)
     }
 
-    @Test func thudAndEcho() {
+    @Test("the stone lands with its weight")
+    func landing() {
         let t = timeline(.neutralMedium)
-        let events = StoneCeremonyScore.act1(t, hapticsOn: true)
-        #expect(events.count == 2)
-        expectEvent(events[0], t.contact, 0.75, 0.45)
-        expectEvent(events[1], t.contact + 0.070, 0.2625, 0.35)
+        let score = StoneCeremonyScore.act1(t, hapticsOn: true)
+        #expect(score.taps.count == 2 && score.hums.count == 1)
+        expectTap(score.taps[0], t.contact, 0.90, 0.45)
+        expectTap(score.taps[1], t.contact + 0.070, 0.405, 0.35)
+        #expect(score.hums[0].at == t.contact && score.hums[0].force.last == 0)
     }
 
     @Test func byValence() {
-        let lava = StoneCeremonyScore.act1(timeline(.lowlightSmall), hapticsOn: true)
-        let gem = StoneCeremonyScore.act1(timeline(.highlightLarge), hapticsOn: true)
-        expectEvent(lava[0], timeline(.lowlightSmall).contact, 0.55, 0.25)
-        expectEvent(gem[0], timeline(.highlightLarge).contact, 0.95, 0.80)
+        let small = timeline(.lowlightSmall), large = timeline(.highlightLarge)
+        expectTap(StoneCeremonyScore.act1(small, hapticsOn: true).taps[0], small.contact, 0.80, 0.25)
+        expectTap(StoneCeremonyScore.act1(large, hapticsOn: true).taps[0], large.contact, 1.00, 0.80)
     }
 
-    @Test func neverBeforeContact() {
-        for valence in Valence.allCases {
-            for mode in [StoneCeremonyMode.full, .reducedMotion, .lowPower] {
-                let t = timeline(valence, mode: mode)
-                let act1 = StoneCeremonyScore.act1(t, hapticsOn: true)
-                guard let first = act1.first else { continue }
-                #expect(first.at >= t.contact)
+    @Test("every moment is felt, the hard ones as much, and never before the contact", arguments: Valence.allCases)
+    func everyMoment(_ valence: Valence) throws {
+        let feel = StoneBirthFeel(taps: [.init(at: 1, force: 1, edge: 1)],
+                                  hums: [.init(at: 1, lasts: 2, force: [0.5, 0.7], edge: 0.5)])
+        for mode in [StoneCeremonyMode.full, .reducedMotion, .lowPower] {
+            let t = timeline(valence, mode: mode, birth: 5)
+            let score = StoneCeremonyScore.act1(t, feel: feel, hapticsOn: true)
+            #expect(try #require(score.taps.first).at >= t.contact)
+            #expect(!StoneCeremonyScore.act2(t, hapticsOn: true).isEmpty)
+            guard mode == .full else {
+                #expect(score.taps.count == 1 && score.hums.isEmpty)
+                continue
             }
+            expectTap(try #require(score.taps.last), t.contact + 1.03, 1, 1)
+            let begins = t.contact + StoneCeremonyScore.imageDelay
+            #expect(score.hums.last == .init(at: begins + 1, lasts: 2, force: [0.5, 0.7], edge: 0.5))
         }
     }
 
     @Test func act2() {
-        let medium = StoneCeremonyScore.act2(timeline(.neutralMedium), hapticsOn: true)
+        let medium = StoneCeremonyScore.act2(timeline(.neutralMedium), hapticsOn: true).taps
         #expect(medium.count == 2)
-        expectEvent(medium[0], 0, 0.30, 0.45)
-        expectEvent(medium[1], 0.38, 0.55, 0.50)
-        let small = StoneCeremonyScore.act2(timeline(.neutralSmall), hapticsOn: true)
-        let large = StoneCeremonyScore.act2(timeline(.neutralLarge), hapticsOn: true)
-        #expect(abs(small[1].tick.intensity - 0.45) < 1e-6)
-        #expect(abs(large[1].tick.intensity - 0.65) < 1e-6)
+        expectTap(medium[0], 0, 0.45, 0.45)
+        expectTap(medium[1], 0.38, 0.80, 0.50)
+        #expect(StoneCeremonyScore.act2(timeline(.neutralSmall), hapticsOn: true).taps[1].force == 0.70)
+        #expect(StoneCeremonyScore.act2(timeline(.neutralLarge), hapticsOn: true).taps[1].force == 0.90)
     }
 
-    @Test func silent() {
-        let quiet = timeline(.lowlightLarge)
-        #expect(StoneCeremonyScore.act1(quiet, hapticsOn: true).isEmpty)
-        #expect(StoneCeremonyScore.act2(quiet, hapticsOn: true).isEmpty)
-        let river = timeline(.neutralMedium)
-        #expect(StoneCeremonyScore.act1(river, hapticsOn: false).isEmpty)
-        #expect(StoneCeremonyScore.act2(river, hapticsOn: false).isEmpty)
+    @Test("haptics off plays nothing")
+    func silent() {
+        let feel = StoneBirthFeel(taps: [.init(at: 1, force: 1, edge: 1)], hums: [])
+        #expect(StoneCeremonyScore.act1(timeline(.neutralMedium, birth: 5), feel: feel, hapticsOn: false).isEmpty)
+        #expect(StoneCeremonyScore.act2(timeline(.neutralMedium), hapticsOn: false).isEmpty)
     }
 
-    @Test func calmModes() {
-        let reduced = timeline(.neutralMedium, mode: .reducedMotion)
-        let act1 = StoneCeremonyScore.act1(reduced, hapticsOn: true)
-        #expect(act1.count == 1)
-        expectEvent(act1[0], 0.25, 0.50, 0.40)
-        let act2 = StoneCeremonyScore.act2(reduced, hapticsOn: true)
-        #expect(act2.count == 1)
-        expectEvent(act2[0], 0, 0.30, 0.45)
-        let low = StoneCeremonyScore.act1(timeline(.neutralMedium, mode: .lowPower), hapticsOn: true)
-        #expect(low.count == 1)
-        expectEvent(low[0], 0.20, 0.50, 0.40)
+    @Test("a late start keeps the time of what is to come, and plays at once what is due")
+    func lateStart() {
+        let score = StoneBirthFeel(taps: [.init(at: 0, force: 1, edge: 1), .init(at: 1, force: 1, edge: 1)],
+                                   hums: [.init(at: 2, lasts: 1, force: [1, 1], edge: 0)]).from(0.25)
+        #expect(score.taps.map(\.at) == [0, 0.75] && score.hums[0].at == 1.75 && score.hums[0].lasts == 1)
     }
 
-    @Test func pattern() throws {
-        let events = StoneCeremonyScore.act1(timeline(.neutralMedium), hapticsOn: true)
-        let pattern = try StoneCeremonyHaptics.pattern(events)
-        #expect(abs(pattern.duration - events[events.count - 1].at) < 0.05)
+    @Test("a stone set down finished has nothing but its landing")
+    func noBirth() {
+        let feel = StoneBirthFeel(taps: [.init(at: 1, force: 1, edge: 1)], hums: [])
+        #expect(StoneCeremonyScore.act1(timeline(.neutralMedium), feel: feel, hapticsOn: true).taps.count == 2)
+    }
+
+    @Test("what the package makes felt is what Core Haptics takes, for every golden birth")
+    func patterns() throws {
+        let script = try StoneScript(bundle: .main)
+        for birth in try StoneGolden.births() {
+            let job = StoneJob(inputs: birth.inputs, density: 3, night: false)
+            let feel = try script.birthSheet(job, holdsShape: { _ in false }, holdsSign: { _ in false }).birth.feel
+            let clock = try #require(birth.clock["ends"] as? Double)
+            let t = timeline(.lowlightLarge, birth: clock)
+            let score = StoneCeremonyScore.act1(t, feel: feel, hapticsOn: true)
+            for (one, next) in zip(score.taps, score.taps.dropFirst()) {
+                #expect(next.at - one.at >= IntroHaptics.floor)
+            }
+            let last = try #require(score.taps.last)
+            #expect(abs(try StoneCeremonyHaptics.pattern(score.taps).duration - last.at) < 0.05)
+            for hum in score.hums {
+                #expect(abs(try StoneCeremonyHaptics.pattern(hum).duration - hum.at - hum.lasts) < 0.05)
+            }
+        }
     }
 }

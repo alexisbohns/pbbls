@@ -2554,3 +2554,46 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** Another paper needs its own sand. After a change to the hand-written Swift or the font that moves a picture, raise `ClothPictureKey.revision`, or old pictures stay on phones.
 - **Supersedes / Superseded-by:** none.
 - **Refs:** #1934, #1938, #1943, `docs/superpowers/plans/2026-12-29-cloth-engine.md`.
+
+## 2026-12-30 — The birth takes the carving's place, and nothing hurries it (#1939)
+
+- **Status:** taken
+- **Scope:** ios (Android #1692 and web #1693 copy it)
+- **Context:** The success step set down a finished stone since #1900. The births of the new stones are approved. The maintainer: this moment is a celebration, a ritual, a little sacred, and is never rushed.
+- **Decision:**
+  - **D1** Act 1 is: the stone is set down as the first image of its birth, contact, the birth, then the name, the karma line and Continue. Act 2 is unchanged.
+  - **D2** The tool keeps one pace, so the sign sets the length: a birth lasts about 4 to 15 s. A quiet stone is set down more slowly, and cut at the same pace.
+  - **D3** A tap does nothing until the stone is born. ✕ works at any time.
+  - The step waits 3 s at most for the birth's first image (1.5 s for a stone without one). A birth that is late, fails, or is left for the background gives way to the finished stone, and the acts go on.
+  - Reduce Motion and Low Power Mode play no birth.
+  - At the pause the stone's light follows the phone. The kept picture takes its place before the flight.
+  - The haptics follow the tool: one continuous grain for the whole sign, never one buzz per stroke.
+- **Why:** A length fixed in advance rushed long signs and dragged short ones, and a tool lifted between strokes read as the app lagging. The pebble is saved before the ceremony, so waiting costs nothing.
+- **Consequences:** The length of the ceremony comes from the package's clock, never from the app. No new skip may be added to it.
+- **Supersedes / Superseded-by:** amends 2026-11-26 (#1691): a tap no longer skips Act 1 while a stone is born, and the ceremony's start may wait 3 s.
+- **Refs:** #1939, `docs/superpowers/plans/2026-12-29-stone-ceremonies.md`, `apps/ios/Pebbles/Features/Complete/Ceremony/`.
+
+## 2026-12-30 — What is seen of a stone's birth is felt, for every moment (#1939)
+
+- **Status:** taken
+- **Scope:** ios, core (Android #1692 and web #1693 copy it)
+- **Context:** The maintainer's first trial of the ceremony on an iPhone: the haptics were shy, late, blind to most of what moves, and absent from the hardest moments.
+- **Decision:**
+  - Every mineral event that can be seen is felt when it is seen, as matter would do it: the tool, short marks as dry blows, cracks, shards, veins, embers, the breath. It is strong: this is a celebration.
+  - Hard moments are felt like the others, high distress included. The break must be felt to crack.
+  - The score is the package's (`packages/stones/src/reveal-feel.ts`), never written in an app.
+- **Why:** Silence for the hard moments made the experience incoherent and fed the taboo around them. Pebbles does not celebrate the negative: it gives it the same weight as the rest of a life.
+- **Consequences:** A birth's shader and `src/reveals/felt.ts` move together. A high-distress pebble keeps its calm words, its slower landing and no achievement; only the silence goes.
+- **Supersedes / Superseded-by:** supersedes the silent haptics of a quiet pebble in 2026-11-26 (#1691), and the single light grain of the entry above.
+- **Refs:** #1939, `docs/superpowers/plans/2026-12-29-stone-ceremonies.md`.
+
+## 2026-12-30 — Two taps on the stone finish its birth (#1939)
+
+- **Status:** taken
+- **Scope:** ios (Android #1692 and web #1693 copy it)
+- **Context:** A birth lasts up to 15 s and nothing could shorten it. The maintainer: whoever wishes to skip it must be able to.
+- **Decision:** Two taps on the stone while it is born show it finished at once, then the words and Continue. One tap still does nothing. A screen reader has the same as a button.
+- **Why:** The ritual is offered, not imposed. Two taps on the stone itself are a choice, never a stray finger.
+- **Consequences:** Nothing on screen says it: there is no "Skip" button, and none may be added without a new decision.
+- **Supersedes / Superseded-by:** amends "The birth takes the carving's place, and nothing hurries it" of this day: D3, and "No new skip may be added to it".
+- **Refs:** #1939, `docs/superpowers/plans/2026-12-29-stone-ceremonies.md`.
