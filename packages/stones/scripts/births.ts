@@ -4,7 +4,7 @@ import type { BirthRow } from "./births-table"
 import { birthPairs } from "./birth-shaders"
 
 /** Samples of the lean over the film; the phones draw a line between two. */
-const LEANS = 65
+const LEANS = 257
 
 function rowOf(material: Parameters<typeof revealOf>[0], id: RevealId): BirthRow {
   const { film, shader, bakeAs, settle } = revealOf(material, id)
