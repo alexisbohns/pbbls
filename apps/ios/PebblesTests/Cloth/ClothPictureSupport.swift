@@ -44,7 +44,10 @@ final class FakeClothPainter: ClothPainting, @unchecked Sendable {
     func fail(_ job: ClothJob, with error: any Error) { state.withLockUnchecked { $0.bad[job] = error } }
 
     /// What it draws from now on is as heavy as a long band: 5.8 MB, more than may wait to be saved.
-    func drawLong() { state.withLockUnchecked { $0.side = 1200 } }
+    func drawLong() { draw(side: 1200) }
+
+    /// What it draws from now on is `side` pixels square.
+    func draw(side: Int) { state.withLockUnchecked { $0.side = side } }
 
     /// Openings and paints wait for `release`.
     func hold() { state.withLockUnchecked { $0.holding = true } }

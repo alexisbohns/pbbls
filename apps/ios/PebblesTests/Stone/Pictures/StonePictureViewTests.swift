@@ -213,17 +213,17 @@ struct ScreenPixel: CustomStringConvertible {
     var description: String { "(\(red), \(green), \(blue))" }
 }
 
-/// A view in a window of 200 points square, on green, looked at pixel by pixel.
+/// A view in a window, of 200 points square unless said, on green, looked at pixel by pixel.
 @MainActor
 final class StoneScreen {
     private let window: UIWindow
     private let host: UIHostingController<AnyView>
 
-    init(_ view: some View) throws {
+    init(_ view: some View, size: CGSize = CGSize(width: 200, height: 200)) throws {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         host = UIHostingController(rootView: Self.onGreen(view))
         window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 200, height: 200)
+        window.frame = CGRect(origin: .zero, size: size)
         window.rootViewController = host
         window.isHidden = false
     }

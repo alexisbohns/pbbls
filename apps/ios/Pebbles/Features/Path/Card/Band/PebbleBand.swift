@@ -55,6 +55,12 @@ struct PebbleBand: Equatable {
         }
     }
 
+    /// The band's height at a text size, known before there is a width to work the rest out. Only the names'
+    /// strip grows with the text, and the band with it.
+    static func height(textScale: Double, size: Size = .approved) -> Double {
+        size.height + ClothLettering.strip * (ClothLetters.followed(textScale) - 1)
+    }
+
     /// Nil when nobody is there, or the screen has no width yet. A cloth that would be too long keeps those
     /// who fit, and its last place counts the others.
     static func of(_ people: [Person], width: Double, textScale: Double, size: Size = .approved) -> PebbleBand? {
@@ -80,8 +86,7 @@ struct PebbleBand: Equatable {
 
         let placed = Array(zip(places, row.centres))
         let strip = ClothLettering.strip * scale
-        // Only the strip grows with the text, and the band with it.
-        let height = size.height + strip - ClothLettering.strip
+        let height = height(textScale: textScale, size: size)
         let band = ClothBand(
             width: row.width, height: height, centre: size.centre, ends: false,
             marks: placed.map { place, centre in .init(x: centre, side: size.side, strokes: place.strokes) },
