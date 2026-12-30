@@ -73,7 +73,7 @@ The maintainer, 2026-12-29: **a celebration, ritual and a little sacred. It is n
 - Contact: 0.28 s for a highlight, 0.32 s neutral, 0.42 s lowlight. Quiet: contact and texts 1.25 times slower, the tool at its one pace.
 - Hero widths 122 / 158 / 168, landing widths 24 / 28 / 34 (points, dp, CSS px).
 - A birth is drawn at `extent` 1.9 and one sample per pixel. It is led by the clock: a slow phone drops images, never time.
-- Haptic events are at least 25 ms apart. A quiet pebble has none at all, Continue included.
+- Haptic events are at least 25 ms apart. ~~A quiet pebble has none at all, Continue included.~~ Every pebble is felt, the hard ones too (2026-12-30, below).
 - Every animation is finite. At the pause nothing runs but the light, under its own rules. The birth's textures are given back at the pause.
 - iOS 17 only, Swift Testing, no `if #available`. Android: strings in both languages. Web: static class names, `prefers-reduced-motion`.
 - No new wording but Continue on the web, which exists on the phones: « Continuer ».
@@ -325,6 +325,14 @@ func prepareBirth(like inputs: StoneInputs) async
 - The screen itself kept its 60 frames a second, through the birth and the flight to the week: one late frame in all.
 - The first image comes 0.3 to 1.3 s after the step opens, right after a fresh install included. With nothing made ready at all, 2.8 s: close to the 3 s limit, so the preparation matters.
 - 49 to 98 MB for the whole app, and the phone never warmed up.
+
+**The maintainer's first trial (2026-12-30), and what replaced Task 7's score.** Verdicts: out of step by the end; far too shy for a ceremony; a long stroke soft where a stone is being cut; short marks not dry enough; nothing for the breath, the veins; and no silence for the hard moments. The rule since: **what is seen is felt, as matter would do it.**
+
+- The score comes from the package: `feelOf` (`src/reveal-feel.ts`), taps and hums in seconds from contact, for every surface. Android ports it with its tests; the web reads it as it is. Tasks 9 and 13 take it instead of Task 7's score.
+- The tool: a blow as each stroke enters, a strong grain that bites as it runs, a dry blow alone for a mark as short as an eye, a last blow when the sign is whole.
+- The stone's own events are in `src/reveals/felt.ts`, at the progress their shader shows them: the crack that runs, the stone that gives way, its shards, the vein that opens and fills, the chips that drop, the embers that tick, the breath.
+- Images and score agree within 7 ms on the 30 golden births. The lateness was the phone's: a cold haptic engine takes 70 to 130 ms and the score waited for it. It now keeps its time, and allows 30 ms for an image to be drawn and shown.
+- The accelerometer does not see the haptics, even at full force: only a hand can judge them.
 
 ---
 

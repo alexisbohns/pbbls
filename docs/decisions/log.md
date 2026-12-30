@@ -2527,3 +2527,17 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** The length of the ceremony comes from the package's clock, never from the app. No new skip may be added to it.
 - **Supersedes / Superseded-by:** amends 2026-11-26 (#1691): a tap no longer skips Act 1 while a stone is born, and the ceremony's start may wait 3 s.
 - **Refs:** #1939, `docs/superpowers/plans/2026-12-29-stone-ceremonies.md`, `apps/ios/Pebbles/Features/Complete/Ceremony/`.
+
+## 2026-12-30 — What is seen of a stone's birth is felt, for every moment (#1939)
+
+- **Status:** taken
+- **Scope:** ios, core (Android #1692 and web #1693 copy it)
+- **Context:** The maintainer's first trial of the ceremony on an iPhone: the haptics were shy, late, blind to most of what moves, and absent from the hardest moments.
+- **Decision:**
+  - Every mineral event that can be seen is felt when it is seen, as matter would do it: the tool, short marks as dry blows, cracks, shards, veins, embers, the breath. It is strong: this is a celebration.
+  - Hard moments are felt like the others, high distress included. The break must be felt to crack.
+  - The score is the package's (`packages/stones/src/reveal-feel.ts`), never written in an app.
+- **Why:** Silence for the hard moments made the experience incoherent and fed the taboo around them. Pebbles does not celebrate the negative: it gives it the same weight as the rest of a life.
+- **Consequences:** A birth's shader and `src/reveals/felt.ts` move together. A high-distress pebble keeps its calm words, its slower landing and no achievement; only the silence goes.
+- **Supersedes / Superseded-by:** supersedes the silent haptics of a quiet pebble in 2026-11-26 (#1691), and the single light grain of the entry above.
+- **Refs:** #1939, `docs/superpowers/plans/2026-12-29-stone-ceremonies.md`.
