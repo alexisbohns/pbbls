@@ -10,8 +10,8 @@
  *   2. complete_pebble: absent or null soul keys take the moment's people on a
  *      first completion and change nothing on an edit; keys sent (the installed
  *      builds) join the moment's people first, then replace both sets.
- *   3. set_moment_souls on a completed moment mirrors to the pebble, and karma
- *      moves only when the total does.
+ *   3. set_moment_souls on a completed moment mirrors to the pebble, and people
+ *      move no karma (#1944).
  *   4. Deletes: the pebble leaves the people, the soul and the moment take them.
  *   5. Nobody else reads a row at any audience level, and the owner cannot
  *      write either table directly.
@@ -224,15 +224,13 @@ try {
   const nobodyPebble = must<string>("complete_pebble (nobody)", await complete(nobody, base));
   check("first completion of a moment with nobody writes nobody", await both(nobody, nobodyPebble, []));
 
-  // The two pebbles differ by their people alone, and one person or more is worth 1.
+  // The two pebbles differ by their people alone, and people earn nothing (#1944).
   const createdKarma = async (pebbleId: string) =>
     must<{ reason: string; delta: number }[]>("karma_events",
       await o.from("karma_events").select("reason, delta").eq("ref_id", pebbleId));
   const [withPeople, withNobody] = await Promise.all([createdKarma(absentPebble), createdKarma(nobodyPebble)]);
-  check("first completion: pebble_created counts the people taken from the moment",
-    withPeople.length === 1 && withNobody.length === 1 &&
-      withPeople[0].reason === "pebble_created" && withNobody[0].reason === "pebble_created" &&
-      withPeople[0].delta === withNobody[0].delta + 1,
+  check("first completion: one pebble_created of 4, with people or with nobody",
+    [withPeople, withNobody].every((e) => e.length === 1 && e[0].reason === "pebble_created" && e[0].delta === 4),
     JSON.stringify({ withPeople, withNobody }));
 
   const union = await newMoment("union", [mara]);
@@ -287,10 +285,10 @@ try {
     return after.join();
   };
   for (const [label, ids, want] of [
-    ["adding the only person writes one pebble_enriched of +1", [mara], "pebble_enriched:1"],
+    ["adding the only person writes none", [mara], ""],
     ["the same set again writes none", [mara], ""],
     ["a second person writes none", [mara, elio], ""],
-    ["removing everyone writes one pebble_enriched of -1", [], "pebble_enriched:-1"],
+    ["removing everyone writes none", [], ""],
     ["clearing again writes none", [], ""],
   ] as [string, string[], string][]) {
     const got = await added(ids);
