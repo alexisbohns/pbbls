@@ -1,14 +1,15 @@
 /**
  * The live stones: drawn in code, one shared WebGL2 context, nothing running at
  * rest. Safe to import from a server-rendered client component; only
- * `StoneRenderer.create`, `loadStoneFields` and `playReveal` need a browser.
+ * `StoneRenderer.create` and `loadStoneFields` need a browser.
  */
 export { CONCEPTS } from "./concepts"
 export { GLYPHS } from "./data/glyphs"
 export { PALETTES } from "./data/palettes"
 export { DEFAULT_FIELDS_URL, loadStoneFields } from "./fields"
-export { playReveal, revealIdFor, revealOf, revealRoom, revealView } from "./reveal"
-export type { PlayRevealOptions, RevealFilm, RevealId, Rgb, StoneReveal } from "./reveal"
+export { revealIdFor, revealOf, revealView } from "./reveal"
+export type { Course, Instant, RevealFilm, RevealId, StoneReveal } from "./reveal"
+export { birthOf, clockOf, instantOf, TOOL, type BirthClock, type Stroke } from "./reveal-birth"
 export { StoneRenderer, type StoneCanvas, type StoneRendererOptions } from "./renderer"
 export { signFrom, type GlyphStroke, type Sign } from "./sign"
 export { detailClass, stoneFor, type DetailClass, type PebbleInputs, type PebbleStone } from "./stone-for"

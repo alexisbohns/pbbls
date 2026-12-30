@@ -107,7 +107,7 @@ describe("revealIdFor", () => {
 
   it("plays the films on their own stones", () => {
     expect(revealIdFor({ polarity: "neutral", size: "large", emotions: ["peace"] })).toBe("quartz-growing")
-    expect(revealIdFor({ polarity: "lowlight", size: "medium", emotions: ["shame", "pride"] })).toBe("gold-mending")
+    expect(revealIdFor({ polarity: "lowlight", size: "medium", emotions: ["shame", "pride"] })).toBe("break")
     expect(revealIdFor({ polarity: "lowlight", size: "small", emotions: ["shame"] })).toBe("silence")
   })
 })

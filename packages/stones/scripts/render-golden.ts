@@ -5,6 +5,7 @@
  *   CHROME=/path/to/chrome npm run golden:pictures --workspace=@pbbls/stones -- <folder>
  *
  * Add `signs` after the folder for the contact sheets: the eighteen domains on the nine materials.
+ * Add `births` for every birth in twelve moments, light and dark.
  * Add `density=3` to draw the golden stones at another density than 2, to compare a phone's.
  * Without CHROME, open the printed address in a browser with WebGL2.
  */
@@ -21,7 +22,7 @@ const folder = process.argv[2]
 if (!folder) throw new Error("name the folder to write the pictures in")
 const out = resolve(folder)
 const options = process.argv.slice(3)
-const page = options.includes("signs") ? "./signs-page.ts" : "./golden-page.ts"
+const page = options.includes("births") ? "./births-page.ts" : options.includes("signs") ? "./signs-page.ts" : "./golden-page.ts"
 const density = Number(options.find((option) => option.startsWith("density="))?.slice(8) ?? 2)
 if (!(density > 0)) throw new Error("density must be a number above 0")
 mkdirSync(out, { recursive: true })

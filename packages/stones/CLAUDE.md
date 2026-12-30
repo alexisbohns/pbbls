@@ -6,7 +6,8 @@ The engine of the new stones, and the only place where a stone is described. Des
 - `src/stone-for.ts` turns a real pebble into its stone: material, seed, size of layout. `src/sign.ts` reads any drawing as a sign. `src/stone-layout.ts` gives the numbers the shaders receive.
 - `src/stone-frame.ts` says how many pixels each step takes, for the web's renderer and the phone alike.
 - `src/outline.ts` is the phone's flat outline; the web's `silhouette.ts` is held to it by a test there.
-- `golden/` holds the reference stones every port must match (`stones.json`), and the drawings they use.
+- `src/reveals/` holds the births, and `src/reveal-birth.ts` their clock: the tool cuts at one pace whatever the sign, and the film waits for it. They stay out of the version, since no frame of a birth is kept. The first article's births are a frozen copy in `apps/web`.
+- `golden/` holds the reference stones and births every port must match (`stones.json`, `births.json`), and the drawings they use.
 - `fields/` holds the outlines' precomputed fields.
 - `src/version.ts` is generated: a digest of everything that changes a drawing. Apps name their kept pictures with it, so run `generate` after any change in `src/`.
 - Nothing runs at rest, and importing the package from server code is safe: only the renderer, the field loader and the reveals need a browser.
@@ -26,9 +27,9 @@ All generated, under `apps/ios/Pebbles/`:
 |---|---|
 | `npm run build` / `npm run test` | typecheck / Vitest |
 | `npm run generate --workspace=@pbbls/stones` | writes the files each app keeps a copy of |
-| `npm run golden --workspace=@pbbls/stones` | writes `golden/stones.json` again, only when stones were meant to move |
+| `npm run golden --workspace=@pbbls/stones` | writes `golden/stones.json` and `golden/births.json` again, only when they were meant to move |
 | `npm run golden:jsc --workspace=@pbbls/stones` | checks it and `layout.js` in JavaScriptCore, as on iOS (Mac only) |
-| `npm run golden:pictures --workspace=@pbbls/stones -- <folder>` | draws the golden stones; add `signs` for the domains on every matter, or `density=3` |
+| `npm run golden:pictures --workspace=@pbbls/stones -- <folder>` | draws the golden stones; add `signs` for the domains on every matter, `births` for the births in twelve moments, or `density=3` |
 | `npm run compare:pictures --workspace=@pbbls/stones -- <web> <port>` | how far a port's pictures are from the web's, inside the stone (Android's stone lab writes them) |
 | `npm run check --workspace=@pbbls/stones` | fails when a copy is stale (CI) |
 

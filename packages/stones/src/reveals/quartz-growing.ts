@@ -4,6 +4,7 @@
  * then the sign is cut. Nothing of the rock moves.
  */
 import { veinedPebble } from "../concepts/veined-pebble"
+import { breathAt, puff } from "./common"
 import type { RevealKind, StoneReveal } from "./types"
 import { wrapReveal } from "./wrap"
 
@@ -176,14 +177,15 @@ vec3 light(Surf s){float k=uK;if(k>=.985)return base_light(s);
    float pt=smoothstep(.52,.16,vr.x);
    c+=vec3(.55,.53,.47)*pt*fl*onV*step(uSize==0?.94:.982,fract(vr.w*11.7))*mix(1.,.7,uNight);}}
  // ── the sign, cut with the graver, after a beat
- float a=sat((k-.795)/.135);a=mix(a,a*a*(3.-2.*a),.55);
+ float a=uCut;
  float Wg=uGw*3.2;
  if(k>.79&&s.g.x<Wg&&uGlyph>.5){vec2 cv=carve(s,a);
   c=mix(c,mix(before,after,cv.x),smoothstep(Wg,Wg*.8,s.g.x)*smoothstep(.0,.02,E));
   // the point of the tool throws up one hard flake
   vec4 tc_=voro(s.p/max(.012,px*.9)+so);
   c=mix(c,before*1.5+vec3(.05),cv.y*step(.55,tc_.z)*smoothstep(uGw*1.6,uGw*1.0,s.g.x)*smoothstep(.0,.08,tc_.y));}
- c=mix(c,after,ss_(.945,.984,k));
+ c=mix(c,after,ss_(.90,.93,k));
+ c=dusted(s,b0,c,k>.79?carve(s,a).x:0.,0.,${breathAt(.90,.98)});
  // ── stone chips: broken off under the groove, they lie there a moment, then drop
  if(k>.80&&uGlyph>.5){
   for(int L=0;L<2;L++){float fl=float(L);
@@ -215,10 +217,16 @@ vec3 light(Surf s){float k=uK;if(k>=.985)return base_light(s);
 export function quartzGrowing(): StoneReveal {
   const kind: RevealKind = {
     id: "quartz-growing",
-    duration: 3.15,
-    room: () => 1,
-    shaders: { bake: openableBake(veinedPebble.shaders.bake), light: LIGHT },
+    course: {
+      before: [[0.795, 3.2]],
+      cut: [0.795, 0.885],
+      after: [
+        [0.98, 1.7],
+        [1, 0.6],
+      ],
+    },
+    shaders: { bake: openableBake(veinedPebble.shaders.bake), light: LIGHT, above: puff(0.9, 0.98) },
   }
   // The growth leaves a seam and a lip the resting stone does not have: they fade at the very end.
-  return { ...wrapReveal(veinedPebble, kind), settle: { into: veinedPebble, from: 0.9 } }
+  return { ...wrapReveal(veinedPebble, kind), settle: { into: veinedPebble, from: 0.96 } }
 }

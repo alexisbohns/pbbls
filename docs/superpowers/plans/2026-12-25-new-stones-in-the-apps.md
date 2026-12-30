@@ -8,7 +8,7 @@ Spec: `docs/superpowers/specs/2026-12-25-new-stones-in-the-apps-design.md` (N1鈥
 | 2 路 Web | drawing queue, Path, opened pebble | L | 1 |
 | 3 路 iOS | Metal, pictures, screens | L | 1 |
 | 4 路 Android | OpenGL, layout port, pictures, screens | XL | 1 |
-| 5 路 Ceremonies | web #1693, Android #1692, iOS | L | 2, 3, 4 |
+| 5 路 Ceremonies | web #1693, Android #1692, iOS; detailed in `2026-12-29-stone-ceremonies.md` | L | 2, 3, 4 |
 
 Stacks 3 and 4 can run side by side once 2 has proved the queue. Issues to create: one back-end, one package, one per client; milestone to confirm with the maintainer.
 
@@ -105,7 +105,7 @@ The second emotion's question (N8) belongs to Part 6 of the creation flows plan 
 ## Stacks 3 and 4, in outline
 Stack 3 (iOS, #1900) is detailed in `2026-12-27-new-stones-ios.md`. Its engine was proved on the iPhone 15 on 2026-12-27: the web's stones within 0.2 levels, a first stone in 0.6 s at most. The figures are in its Task 5.
 
-Built in six parts by 2026-12-29; parts 1 to 3 are on `main`, 4 to 6 wait for the signed-in pass. Lessons:
+Built in six parts by 2026-12-29; all on `main` since that day. Lessons:
 - Compare memory with a build that lacks the new stones before blaming them. The same walk gave the same figures with and without.
 - Preparing a stone costs more than drawing it. Laying out several at once took a list of 26 stones over the nine materials (first look, iPhone 15) from 2.8 s to between 1.8 and 2.4 s.
 - A test must not assume an order or a delay. A loaded CI machine found several that this Mac never failed.
