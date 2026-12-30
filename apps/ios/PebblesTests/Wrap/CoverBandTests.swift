@@ -51,6 +51,26 @@ struct CoverBandTests {
         #expect(Self.band(["Mara"], unknown: ["0"]) == nil)
     }
 
+    @Test("a card without a width has no band")
+    func noWidth() {
+        #expect(Self.band(["Mara"], card: 0) == nil)
+    }
+
+    @Test("someone with nothing to sew and no drawing gives their place to the next, on the cloth only")
+    func nothingToShow() throws {
+        let names = ["Mara", "🌸", "Jules", "Inès"]
+        let sewn = try #require(Self.band(names, undrawn: ["1"]))
+        #expect(sewn.people == ["0", "2", "3"])
+        // Off the cloth their name is written below, emoji and all.
+        let off = try #require(Self.band(names, onCloth: false, undrawn: ["1"]))
+        #expect(off.people == ["0", "1", "2"])
+    }
+
+    @Test("under the band a hyphenated name does not break")
+    func hyphen() {
+        #expect(MonthCoverCard.unbroken("Grand-Maman") == "Grand\u{2011}Maman")
+    }
+
     @Test("three people at most, the most present, centred on the card", arguments: [1, 2, 3, 9])
     func threeAtMost(count: Int) throws {
         let band = try #require(Self.band((0..<count).map { "P\($0)" }))
@@ -105,6 +125,11 @@ struct CoverBandTests {
         let band = try #require(Self.band(names))
         #expect(band.names.map(\.text) == names)
         for gap in try Self.gaps(band) { #expect(gap < 38 && gap >= 14 - 0.001) }
+        let edges = try Self.edges(band)
+        let first = try #require(edges.first), last = try #require(edges.last)
+        // 16 inside the card, which starts 3 inside the band.
+        #expect(abs(first.left - 19) < 0.001)
+        #expect(abs(last.right - (375 - 19)) < 0.001)
     }
 
     @Test("three ordinary names are whole, and still have their 38")

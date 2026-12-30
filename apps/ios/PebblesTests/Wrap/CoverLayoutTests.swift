@@ -9,23 +9,22 @@ struct CoverLayoutTests {
     }
 
     @Test("a tall card shares its spare room above and below the ring")
-    func sharesSpareRoom() throws {
+    func sharesSpareRoom() {
         let layout = Self.fit(369, 640)
-        let bandTop = try #require(layout.bandTop)
         #expect(layout.side == 361)
-        #expect(640 - (bandTop + 112) == 27)
         #expect(layout.ringTop == 70)
-        #expect(bandTop - (layout.ringTop + layout.side) == 70)
+        // The band is 112 high and 27 from the foot.
+        #expect(640 - 27 - 112 - (layout.ringTop + layout.side) == 70)
     }
 
     @Test("a card with just enough room shares none")
     func noRoomToShare() {
-        #expect(Self.fit(369, 500) == CoverLayout(side: 361, ringTop: 0, bandTop: 361))
+        #expect(Self.fit(369, 500) == CoverLayout(side: 361, ringTop: 0))
     }
 
     @Test("on a short card the ring gives way, not the band")
     func ringGivesWay() {
-        #expect(Self.fit(351, 440) == CoverLayout(side: 301, ringTop: 0, bandTop: 301))
+        #expect(Self.fit(351, 440) == CoverLayout(side: 301, ringTop: 0))
     }
 
     @Test("a narrow card limits the ring too")
@@ -35,7 +34,15 @@ struct CoverLayoutTests {
 
     @Test("without people the ring is in the middle")
     func centredWithoutABand() {
-        #expect(Self.fit(369, 640, band: nil) == CoverLayout(side: 361, ringTop: 139.5, bandTop: nil))
+        #expect(Self.fit(369, 640, band: nil) == CoverLayout(side: 361, ringTop: 139.5))
+    }
+
+    @Test("the ring's side is a whole number of points, so that a third of one asks for no other picture")
+    func wholeSide() {
+        #expect(Self.fit(369, 440).side == 301)
+        #expect(Self.fit(369, 440 + 1.0 / 3).side == 301)
+        // A rounding's breadth under a whole point is that point.
+        #expect(Self.fit(369, 440 - 0.001).side == 301)
     }
 
     @Test("the plain page's card is as tall as what it holds", arguments: [

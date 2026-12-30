@@ -27,14 +27,19 @@ struct MonthCoverCard: View {
                 ring(on: card.size, hasBand: band != nil)
                 if let band {
                     // The room the band and its names take from the ring.
-                    under(band, onCloth: onCloth, width: card.size.width).hidden()
+                    under(band, onCloth: onCloth, width: card.size.width) {
+                        Color.clear.frame(height: band.height)
+                    }
+                    .hidden()
                     Color.clear.frame(height: CoverLayout.foot)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: MonthDeckLayout.corner, style: .continuous))
             .overlay(alignment: .bottom) {
                 if let band {
-                    under(band, onCloth: onCloth, width: card.size.width)
+                    under(band, onCloth: onCloth, width: card.size.width) {
+                        ClothView(piece: band.piece, names: band.names)
+                    }
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Text(verbatim: WrapCopy.withPeople(names(band), locale: locale)))
                         .padding(.bottom, CoverLayout.foot)
@@ -58,15 +63,20 @@ struct MonthCoverCard: View {
             let layout = CoverLayout.fitting(
                 card, bandHeight: hasBand ? card.height - room.size.height - CoverLayout.foot : nil)
             CoverRing(wrap: wrap, cover: cover, lookups: lookups, side: layout.side)
-                .offset(x: (card.width - layout.side) / 2, y: layout.ringTop)
+                // Centred by its frame: an offset would not turn with a right-to-left layout.
+                .frame(width: room.size.width)
+                .offset(y: layout.ringTop)
         }
     }
 
-    private func under(_ band: CoverBand, onCloth: Bool, width: CGFloat) -> some View {
+    /// The band, or the room it takes, with the names under it when they are off the cloth.
+    private func under<Cloth: View>(
+        _ band: CoverBand, onCloth: Bool, width: CGFloat, @ViewBuilder cloth: () -> Cloth
+    ) -> some View {
         VStack(spacing: 4) {
-            ClothView(piece: band.piece, names: band.names)
+            cloth()
             if !onCloth {
-                Text(verbatim: names(band).joined(separator: "\u{00A0}· "))
+                Text(verbatim: names(band).map(Self.unbroken).joined(separator: "\u{00A0}· "))
                     .spineType(.people)
                     .foregroundStyle(Color.pebbles.onSurface)
                     .multilineTextAlignment(.center)
@@ -76,6 +86,11 @@ struct MonthCoverCard: View {
         }
         // The band is wider than the card: held to the card's width, it runs as far past each side.
         .frame(width: width)
+    }
+
+    /// A name as it is written on screen: its hyphens do not break. VoiceOver is given the name as it is.
+    static func unbroken(_ name: String) -> String {
+        name.replacingOccurrences(of: "-", with: "\u{2011}")
     }
 
     private func names(_ band: CoverBand) -> [String] {

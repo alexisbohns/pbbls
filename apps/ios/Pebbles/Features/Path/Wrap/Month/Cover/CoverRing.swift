@@ -26,13 +26,16 @@ struct CoverRing: View {
                 ZStack {
                     ClothView(piece: .sand(ClothSand(side: side, pebbles: pebbles)))
                     ForEach(CoverStone.of(cover, seats: seats, lookups: lookups, side: side)) { stone in
-                        PebbleStoneView(inputs: stone.inputs, size: stone.size)
+                        view(of: stone)
                             .position(stone.centre)
                     }
                 }
+                // The stones are placed from this square's corner: nothing else may size it.
+                .frame(width: side, height: side)
                 // As the sand is raked, whatever the language reads.
                 .environment(\.layoutDirection, .leftToRight)
-                title
+                // Over it, not beside it: the title is laid out wider than a small ring.
+                .overlay { title }
             }
         }
         .frame(width: side, height: side)
@@ -43,6 +46,21 @@ struct CoverRing: View {
             let seats = await ClothRings.shared.seats(pebbles)
             guard !Task.isCancelled else { return }
             seated = Seated(pebbles: pebbles, seats: seats)
+        }
+    }
+
+    /// Its kept picture once its moment is here; until then the flat shape that stands in for one.
+    @ViewBuilder
+    private func view(of stone: CoverStone) -> some View {
+        if let picture = stone.picture {
+            PebbleStoneView(inputs: picture, size: stone.size)
+                .transition(.identity)
+        } else {
+            // Over the square of its longest side, as under a picture that is awaited.
+            let longest = max(stone.size.width, stone.size.height)
+            StoneSilhouette(inputs: stone.inputs, signed: false)
+                .frame(width: longest, height: longest)
+                .transition(.identity)
         }
     }
 
@@ -61,6 +79,8 @@ struct CoverRing: View {
         }
         .multilineTextAlignment(.center)
         .dynamicTypeSize(...DynamicTypeSize.large)
-        .scaleEffect(side / 361)
+        // Laid out once, for the ring at its full size.
+        .frame(width: ClothSand.monthSide)
+        .scaleEffect(side / ClothSand.monthSide)
     }
 }

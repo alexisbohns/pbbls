@@ -44,7 +44,7 @@ actor ClothRings {
     /// Without the script: each stone on its day, as wide as the ring would have it, but with no room
     /// made between neighbours. The figures are `packages/cloth/src/ring.ts`'s.
     private static func onTheirDays(_ pebbles: [ClothSand.Pebble]) -> [ClothSeat] {
-        let centre = 361.0 / 2
+        let centre = ClothSand.monthSide / 2
         let radius = 131.0
         let widths = pebbles.map { [22.0, 32, 46][min(max($0.intensity - 1, 0), 2)] }
         // A crowded month's stones are all smaller.

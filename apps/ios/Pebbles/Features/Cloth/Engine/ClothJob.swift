@@ -86,6 +86,9 @@ struct ClothSand: Encodable, Hashable, Sendable {
         let intensity: Int
     }
 
+    /// The square a month's ring is measured in (`packages/cloth/src/ring.ts`): seats are in its points.
+    static let monthSide: Double = 361
+
     let side: Double
     let pebbles: [Pebble]
 }

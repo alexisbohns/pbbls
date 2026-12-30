@@ -50,15 +50,23 @@ struct PebblesApp: App {
         WindowGroup {
             #if DEBUG
             // A bench opened from launch stands alone: it needs no session.
-            if CoverBench.isAsked { CoverBench() } else { app }
+            if CoverBench.isAsked { pausingPictures(CoverBench()) } else { app }
             #else
             app
             #endif
         }
     }
 
+    /// iOS refuses graphics work off the screen: nothing is drawn there.
+    private func pausingPictures(_ content: some View) -> some View {
+        content.onChange(of: scenePhase, initial: true) { _, phase in
+            StonePictures.shared.setPaused(phase != .active)
+            ClothPictures.shared.setPaused(phase != .active)
+        }
+    }
+
     private var app: some View {
-        RootView()
+        pausingPictures(RootView()
             .environment(supabase)
             .environment(palettes)
             .environment(refs)
@@ -72,12 +80,7 @@ struct PebblesApp: App {
             .environment(captureDrafts)
             .environment(connections)
             .environment(momentsRevision)
-            .onAppear { karmaOverlay.attachIfNeeded(service: karma, achievements: achievementNotify) }
-            // iOS refuses graphics work off the screen: nothing is drawn there.
-            .onChange(of: scenePhase, initial: true) { _, phase in
-                StonePictures.shared.setPaused(phase != .active)
-                ClothPictures.shared.setPaused(phase != .active)
-            }
+            .onAppear { karmaOverlay.attachIfNeeded(service: karma, achievements: achievementNotify) })
     }
 
     /// Restyles the system segmented control to match the Pebbles design tokens.

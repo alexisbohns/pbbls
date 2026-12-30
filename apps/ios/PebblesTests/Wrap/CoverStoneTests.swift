@@ -37,14 +37,15 @@ struct CoverStoneTests {
         return try JSONDecoder().decode(EmotionWithPalette.self, from: Data(json.utf8))
     }
 
-    /// The moment as the phone holds it once loaded.
+    /// The moment as the phone holds it once loaded. Its pebble has an id of its own.
     private static func moment(_ id: String) throws -> MomentSummary {
-        let uuid = try #require(UUID(uuidString: id))
+        let momentId = try #require(UUID(uuidString: id))
+        let uuid = try #require(UUID(uuidString: "10000000-0000-4000-8000-000000000000"))
         let glyph = PebbleGlyph(id: uuid, name: nil, strokes: drawing, viewBox: "0 0 200 200", source: nil)
         let pebble = MomentSummary.PebbleSummary(
             id: uuid, intensity: 2, positiveness: 1, visibility: .private, emotion: nil, glyph: glyph, souls: [])
         return MomentSummary(
-            id: uuid, name: nil, happenedAt: .distantPast, createdAt: .distantPast, firstSnapPath: nil,
+            id: momentId, name: nil, happenedAt: .distantPast, createdAt: .distantPast, firstSnapPath: nil,
             pebble: pebble)
     }
 
@@ -74,12 +75,14 @@ struct CoverStoneTests {
         #expect(days.allSatisfy { (1...31).contains($0) })
     }
 
-    @Test("the 31st asks for the ring's 31")
-    func lastDay() {
+    @Test("the 31st asks for the ring's 31, and an intensity the script has no size for is held to it")
+    func edges() {
         let cover = MonthCover(
-            days: [CoverDay(day: 30, pebbles: [Self.pebble(0, intensity: 1, polarity: .neutral)])],
+            days: [CoverDay(day: 30, pebbles: [
+                Self.pebble(0, intensity: 0, polarity: .neutral), Self.pebble(1, intensity: 4, polarity: .neutral)
+            ])],
             soulsInOrder: [], soulsByPresence: [], inks: [], papers: [])
-        #expect(CoverStone.pebbles(cover) == [.init(day: 31, intensity: 1)])
+        #expect(CoverStone.pebbles(cover) == [.init(day: 31, intensity: 1), .init(day: 31, intensity: 3)])
     }
 
     @Test("a light month's three sizes are those of the approved picture")
@@ -114,7 +117,11 @@ struct CoverStoneTests {
             moment: { $0 == Self.ids[0] ? moment : nil }, families: { _ in ["peace", "joy"] })
         let before = try #require(Self.inOrder(Self.stones()).first)
         let after = try #require(Self.inOrder(Self.stones(lookups)).first)
+        #expect(before.picture == nil)
+        #expect(after.picture == after.inputs)
         #expect(after.inputs.pebbleId == moment.pebble?.id)
+        #expect(after.inputs.pebbleId != moment.id)
+        #expect(after.id == before.id)
         #expect(after.inputs.strokes == Self.drawing)
         #expect(after.inputs.families == ["peace", "joy"])
         #expect(after.inputs.positiveness == 1)
@@ -122,7 +129,7 @@ struct CoverStoneTests {
         #expect(after.size == before.size)
     }
 
-    @Test("a moment not loaded gives the cover's valence and family, and no sign")
+    @Test("a moment not loaded gives the cover's valence and family, no sign, and no picture to ask for")
     func unloaded() throws {
         let joy = try Self.emotion(family: "joy")
         let stones = Self.inOrder(Self.stones(WrapLookups(emotion: { _ in joy })))
@@ -130,6 +137,7 @@ struct CoverStoneTests {
         #expect(stones.map(\.inputs.intensity) == [1, 2, 3])
         #expect(stones.map(\.inputs.families) == [["joy"], ["joy"], ["joy"]])
         #expect(stones.allSatisfy { $0.inputs.strokes == nil })
+        #expect(stones.allSatisfy { $0.picture == nil })
         #expect(stones.map { $0.inputs.pebbleId.uuidString.lowercased() } == Self.ids)
     }
 

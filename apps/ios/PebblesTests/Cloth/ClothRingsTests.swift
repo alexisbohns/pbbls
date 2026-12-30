@@ -66,14 +66,14 @@ struct ClothRingsTests {
 
     @Test("a month given out of day order is answered in that order")
     func unsortedMonth() async throws {
-        let month = try #require(try Self.golden().first { $0.name == "leger" })
-        // Its three stones are too far apart to push one another.
-        let order = [2, 0, 1]
+        // Sixty crowded pebbles, not in day order: without the script they would sit elsewhere.
+        let month = try #require(try Self.golden().first { $0.name == "sixty" })
+        #expect(month.asked.map(\.day) != month.asked.map(\.day).sorted())
 
-        let seats = await ClothRings().seats(order.map { month.asked[$0] })
+        let seats = await ClothRings().seats(month.asked)
 
-        #expect(seats.count == 3)
-        #expect(zip(seats, order.map { month.places[$0] }).allSatisfy(Self.isClose))
+        #expect(seats.count == 60)
+        #expect(zip(seats, month.places).allSatisfy(Self.isClose))
     }
 
     @Test("asked twice at once, the script runs once")

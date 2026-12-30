@@ -20,18 +20,23 @@ struct CoverBand: Equatable {
     private static let glyph = (side: 52.0, centre: 43.0)
     private static let stripTop = 73.0
     /// With a strip of the usual height; a taller one makes the band as much taller.
-    private static let tallness = 112.0
+    private static let usualHeight = 112.0
     /// How far the text size is followed.
     private static let textScales = 1.0...1.5
 
-    /// Nil when the month has nobody this phone can name. Without `namesOnCloth` the names are the
-    /// page's to write, and the cloth holds the drawings alone.
+    /// Nil when the month has nobody this phone can show, or the card has no width yet. Without
+    /// `namesOnCloth` the names are the page's to write, and the cloth holds the drawings alone.
     static func of(_ cover: MonthCover, lookups: WrapLookups, cardWidth: Double, textScale: Double,
                    namesOnCloth: Bool) -> CoverBand? {
         let present = cover.soulsByPresence
             .compactMap { id in lookups.soulName(id).map { (id: id, name: $0) } }
+            // On the cloth, a name of emoji alone and no drawing would leave an empty place.
+            .filter { person in
+                !namesOnCloth || lookups.soulGlyph(person.id) != nil
+                    || !ClothLetters.sewn(person.name, size: ClothLettering.size, widest: .infinity).isEmpty
+            }
             .prefix(most)
-        guard !present.isEmpty else { return nil }
+        guard cardWidth > 0, !present.isEmpty else { return nil }
 
         let scale = min(max(textScale, textScales.lowerBound), textScales.upperBound)
         let size = ClothLettering.size * scale
@@ -59,7 +64,7 @@ struct CoverBand: Equatable {
         }
 
         let strip = ClothLettering.strip * scale
-        let height = tallness - ClothLettering.strip + (namesOnCloth ? strip : 0)
+        let height = usualHeight - ClothLettering.strip + (namesOnCloth ? strip : 0)
         let band = ClothBand(
             width: width, height: height, centre: glyph.centre, ends: true, marks: marks,
             names: namesOnCloth ? .init(top: stripTop, height: strip) : nil)

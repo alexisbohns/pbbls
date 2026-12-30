@@ -7,10 +7,11 @@ struct CoverBenchMonth {
     let cover: MonthCover
     let lookups: WrapLookups
 
-    /// The approved pictures' month of 24 (`packages/cloth/golden/inputs.json`, `type`): day and intensity.
+    /// The approved pictures' month of 24 (`packages/cloth/golden/ring.json`, "type"): day of the month, from 1,
+    /// and intensity.
     private static let approved: [(Int, Int)] = [
-        (1, 2), (3, 1), (5, 3), (5, 1), (5, 2), (6, 3), (7, 2), (9, 1), (9, 1), (12, 2), (13, 2), (13, 1), (15, 3),
-        (17, 1), (19, 2), (20, 1), (20, 1), (22, 1), (22, 2), (24, 2), (25, 1), (27, 1), (31, 2), (31, 3)
+        (1, 3), (5, 3), (5, 2), (6, 2), (6, 3), (7, 1), (7, 1), (8, 3), (9, 2), (10, 2), (11, 2), (11, 1), (13, 1),
+        (15, 2), (18, 1), (19, 1), (21, 2), (21, 2), (24, 1), (26, 2), (27, 1), (29, 2), (30, 2), (31, 3)
     ]
 
     private static let names = [
@@ -18,19 +19,16 @@ struct CoverBenchMonth {
         9: ["Maximilienne", "Grand-Maman", "Jean-Baptiste", "Elio", "Jules", "Inès", "Béa", "Bruno", "Zoé"]
     ]
 
-    private static let drawings = [
-        "M40 150 C60 40 140 40 160 150 M70 110 L130 110",
-        "M30 160 L100 40 L170 160 M65 115 L135 115",
-        "M100 30 C30 60 30 140 100 170 C170 140 170 60 100 30 M100 60 L100 140",
-        "M40 60 C90 20 110 100 160 60 M40 130 C90 90 110 170 160 130"
-    ]
+    /// The Spine fixture's drawings, for the stones and the people alike.
+    private static let drawings = SpineFixtureMarks.strokes.sorted { $0.key < $1.key }.map(\.value)
 
     private static let families = ["joy", "peace", "pride", "sadness", "anger", "fear", "shame"]
 
     init(people: Int, pebbles: Int, loaded: Bool) {
+        // Days as the cover counts them, from 0.
         let shape: [(day: Int, intensity: Int)] = switch pebbles {
         case 1: [(day: 6, intensity: 3)]
-        case 24: Self.approved.map { (day: $0.0, intensity: $0.1) }
+        case 24: Self.approved.map { (day: $0.0 - 1, intensity: $0.1) }
         default: (0..<pebbles).map { (day: $0 * 31 / pebbles, intensity: [1, 2, 1, 3, 2][$0 % 5]) }
         }
         let made = shape.enumerated().map { at, pebble in
@@ -66,7 +64,7 @@ struct CoverBenchMonth {
         let names = Self.names[people] ?? []
         let at = { (id: String) in souls.firstIndex(of: id) }
         lookups.soulName = { at($0).flatMap { names.indices.contains($0) ? names[$0] : nil } }
-        lookups.soulGlyph = { at($0).map { Self.strokes($0, width: 8) } }
+        lookups.soulGlyph = { at($0).map(Self.strokes) }
         self.lookups = lookups
     }
 
@@ -74,20 +72,23 @@ struct CoverBenchMonth {
         "00000000-0000-4000-8000-" + String(format: "%012d", at)
     }
 
-    private static func strokes(_ at: Int, width: Double) -> [GlyphStroke] {
-        [GlyphStroke(d: drawings[at % drawings.count], width: width)]
+    private static func strokes(_ at: Int) -> [GlyphStroke] {
+        drawings[at % drawings.count]
     }
 
     private static func moment(_ at: Int, _ cover: CoverPebble) -> MomentSummary {
-        let id = UUID(uuidString: cover.momentId) ?? UUID()
+        let momentId = UUID(uuidString: cover.momentId) ?? UUID()
+        // An id of its own, as since moments and pebbles parted.
+        let id = UUID(uuidString: "10000000" + cover.momentId.dropFirst(8)) ?? UUID()
         let positiveness = cover.polarity == .highlight ? 1 : cover.polarity == .lowlight ? -1 : 0
         let pebble = MomentSummary.PebbleSummary(
             id: id, intensity: cover.intensity, positiveness: positiveness, visibility: .private, emotion: nil,
-            glyph: PebbleGlyph(id: id, name: nil, strokes: strokes(at, width: 6), viewBox: "0 0 200 200",
+            glyph: PebbleGlyph(id: id, name: nil, strokes: strokes(at), viewBox: "0 0 200 200",
                                source: nil),
             souls: [])
         return MomentSummary(
-            id: id, name: nil, happenedAt: .distantPast, createdAt: .distantPast, firstSnapPath: nil, pebble: pebble)
+            id: momentId, name: nil, happenedAt: .distantPast, createdAt: .distantPast, firstSnapPath: nil,
+            pebble: pebble)
     }
 
     /// Only the family is read, to colour a stone whose moment is not loaded.
