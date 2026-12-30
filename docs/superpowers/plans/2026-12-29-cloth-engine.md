@@ -22,18 +22,18 @@ Issue: #1934. Approved by the maintainer on 2026-12-29, one agent per task. Bran
 
 ## What is already known
 
-- **Placing the ring costs more than expected.** In JavaScriptCore without its compiler, on the Mac: 141 ms for the full month (62 pebbles), 26 ms for the typical one. Skipping the pairs that provably cannot touch gives the very same positions in 52 ms and 13 ms; the most crowded months take up to about 120 ms (Task 3).
+- **Placing the ring costs more than expected.** In JavaScriptCore without its compiler, on the Mac: 141 ms for the full month (62 pebbles), 26 ms for the typical one. Skipping the pairs that provably cannot touch gives the very same positions in 52 ms and 13 ms; the most crowded months take up to about 120 ms (Task 3). Since part 1b the ring takes about 28–33 ms for the full month and 8–10 ms for the typical one, and the most crowded golden month about 34.
 - **A long band does not fit in memory in one piece.** Twelve people make about 1,130 points: at six pixels a point, the working textures alone pass 80 MB. Hence D3.
-- Not known: any time or memory on the phone. Task 8 gives a first reading before the store is built.
+- **The phone's first reading** is under Task 8. A quick second launch is far cheaper than the first after an install, when iOS compiles the shaders.
 
 ## Decisions this plan takes
 
 - **D1. The phone runs the package's script**, as for the stones. Swift holds no colour, size or rule of the cloth.
 - **D2. `Sign` gains one field, `drawn`**: the drawing's longest side before it was brought to 160. Without it a tiny drawing cannot stay tiny (C5). No stone changes, but the stones' engine version does: kept stones are drawn again once, identical, on every surface.
-- **D3. Cloth is drawn in columns** of at most 1,200,000 pixels, which reuse the same working textures. Each column overlaps its neighbours by 4 points, the reach of the shadows, so no seam shows.
+- **D3. Cloth is drawn in columns** of at most 500,000 pixels (about 8 MB of working textures), which reuse the same working textures. The picture has one copy, which the GPU draws in and the image reads. Each column overlaps its neighbours by 4 points, the reach of the shadows, so no seam shows.
 - **D4. No distance texture for thread.** The weave pass reads the drawing's segments itself. One texture less, and no half-float rounding in the twist of the thread.
 - **D5. The sand is a transparent layer**, since an opaque square would show its edge as soon as the picture is compressed. The layer is worked out for one paper, `CLOTH.paper`, the approved board's. The month card's paper (`stock`: white by day, 27 27 30 at night) is not that one, so a cream card or a sand made for white is an open question to settle before the cover is built.
-- **D6. The app writes the names**, since only it has the font: it hands the engine a mask of the letters, one slice a column (`Column.letters`), so that no texture is wider than 4096 pixels however long the band. Everything after the mask is the engine's.
+- **D6. The app writes the names**, since only it has the font: it hands the engine a mask of the letters, one slice a column (`Column.letters`), so that no texture is wider than 4096 pixels however long the band. The rules of the letters (`src/lettering.ts`) and everything after the mask are the engine's.
 - **D7. A patch is its own picture**, laid over the band by the app. One kept picture serves the band, the profile and the editor.
 - **D8. The stones' Metal translator and byte packer become functions of a table**, so cloth uses them too. The files they write for the stones stay identical to the byte.
 - **D9. The store's size limit is 40 MB**, least recently used first. Order comes from a counter in an index file: file dates would have to be declared to Apple.
@@ -58,7 +58,7 @@ Issue: #1934. Approved by the maintainer on 2026-12-29, one agent per task. Bran
 2. **A drawing that is empty or broken**: bare cloth, no error. Task 2, `leaves an empty or broken drawing out`, and Task 7, `drawsBareCloth`.
 3. **The app goes to the background while cloth is drawn**: drawn again on return, never marked as failed. Task 9, `backgroundIsNotAFailure`.
 4. **Sign-out while a band is being drawn**: it holds people's names, so nothing of it is kept for the next account. Task 9, `signOutDropsWhatIsUnderWay`.
-5. **A long band**: no visible line where two columns meet. Task 5 and Task 7, `columnsLeaveNoSeam`.
+5. **A long band**: no visible line where two columns meet. Task 5 and Task 7, `columnsAgree`.
 
 ---
 
@@ -224,7 +224,7 @@ export interface Plan {
 ```
 
 - Textures `tThread`, `tOutline`, `tNames`, `tRelief`, `tDye`. Programs `cotton_weave`, `patch_weave` (two targets: `rg32f` height and distance inside; `rgba8` colour, its alpha 1 where thread stands up), `cotton_light`, `patch_light`, `cloth_sand`
-- `COLUMN_PIXELS = 1_200_000`, `REACH = 4`
+- `COLUMN_PIXELS = 500_000`, `REACH = 4`
 
 - [ ] **Step 1:** Write the failing tests: a band 393 × 146 at density 3 makes a picture of 1251 × 510; its columns join without a gap or an overlap and each `drawn` is within `COLUMN_PIXELS`; a band of twelve people and one 40 points high also pass; every mark whose cloth touches a column is in that column's uniforms, at most 8; a sand of side 300 has the uniforms of side 361 at a smaller scale; every uniform a shader declares is in the table.
 - [ ] **Step 2:** Run them. Expected: FAIL.
@@ -270,7 +270,7 @@ Notes from part 1a:
 - One names texture and one uniform buffer per column, since all columns share one command buffer.
 - Bind a one-pixel texture where `thread`, `outline` or `letters` is null.
 - The final reduction uses the drawn size, not the texture's.
-- Without JIT on the Mac, planning the full month took 55 ms of the 60 allowed, and the worst crowded month's ring alone 121 ms.
+- Without JIT on the Mac, the full month's ring takes about 28–33 ms, the typical one 8–10 ms, and the most crowded golden month about 34.
 - The night contrast is 4.89 for a limit of 4.5: measure it again with Core Text.
 - `CLOTH_VERSION` does not count `scripts/` nor the stones' translator: a change only to those needs an app-side suffix, as for the stones.
 
@@ -296,7 +296,7 @@ Notes from part 1a:
 - [ ] **Step 1:** Write the failing test: the packed uniforms of the five cotton pieces equal the web renderer's, number by number within `1e-5`; no GLSL is left in `cloth.js`; every resource name differs from the stones' (`layout`, `version`), since the app's bundle is flat.
 - [ ] **Step 2:** Run it. Expected: FAIL. Implement with the tools of Task 1, then run `generate`. Expected: PASS and `outputs are fresh`.
 - [ ] **Step 3:** Compile the shaders with `xcrun -sdk iphoneos metal -std=metal3.0 -mios-version-min=17.0 -c`. Expected: no error.
-- [ ] **Step 4:** `npm run jsc --workspace=@pbbls/cloth` runs `cloth.js` in the Mac's JavaScriptCore with `--useJIT=false`, holds the ring to `golden/ring.json` and fails when a plan takes over 60 ms. Expected: every input passes.
+- [ ] **Step 4:** `npm run jsc --workspace=@pbbls/cloth` runs `cloth.js` in the Mac's JavaScriptCore with `--useJIT=false`, holds the ring to `golden/ring.json` and fails when a plan takes over 40 ms (60 at first). Expected: every input passes.
 - [ ] **Step 5:** Commit `feat(core): write the iphone's copy of the cloth`.
 
 ### Task 7: The engine in Swift
@@ -329,10 +329,12 @@ enum ClothError: Error { case unavailable, interrupted, script(String), gpu(Stri
 enum ClothLetters {
     static func sewn(_ name: String, size: Double, widest: Double = 120) -> String // emoji out, then an ellipsis
     static func width(_ text: String, size: Double) -> Double
+    // Each name is written once, then copied in each column's slice. `strip` is the names' place in the picture,
+    // in points, `pad` included; `perPoint` is the column's `uPerPoint`, twice the density.
+    static func written(_ names: [ClothName], strip: CGRect, perPoint: Double) -> [Written]?
     // One column's slice: 8-bit coverage, row 0 at the top, exactly `slice` pixels, one texel a drawn pixel.
-    // `strip` is the names' place in the picture, in points, `pad` included; `slice` is the plan's `Column.letters`,
-    // in pixels of the picture at `perPoint` (the column's `uPerPoint`, twice the density). Never one mask a band.
-    static func mask(_ names: [ClothName], strip: CGRect, slice: CGRect, perPoint: Double) -> ClothMask?
+    // `slice` is the plan's `Column.letters`, in the same pixels. Never one mask a band.
+    static func mask(_: [Written], slice: CGRect) -> ClothMask?
 }
 ```
 
@@ -342,7 +344,8 @@ enum ClothLetters {
 - [ ] **Step 1:** Write the failing tests:
   - `drawsEveryPiece`: a band, both tongues, a patch at each stitching and a sand have the size of their plan; a pixel in the cloth is opaque, the corner is clear, no colour is above its alpha.
   - `drawsBareCloth`: a band whose drawing is empty or broken gives a picture.
-  - `columnsLeaveNoSeam`: in a twelve-person band, the mean difference between the two pixel columns on each side of a join is no more than 1.5 times that of their neighbours.
+  - `columnsLeaveNoSeam`: in a twelve-person band, the mean difference between the two pixel columns on each side of a join is no more than 2 times that of their neighbours, since a thread of the cloth falls on one join at night.
+  - `columnsAgree`: the same band made 200 points longer is cut elsewhere and gives the same pixels within 1 level. It is the strict test, the one that holds the joins: the one above still passes with columns two pixels off.
   - `followsTheStitching`: the four stitchings give four different pictures; two runs of one job give the same bytes.
   - `writesDifficultNames`: for `"Grand-Maman"`, `"Nguyễn Thị Ánh"`, `"محمد"`, `"Åsa"` and forty `"W"`, the mask of a slice as wide as the band is not empty and its outer rows and columns are clear, and two slices that overlap hold the same bytes where they do; `sewn("Léa 🌸")` is `"Léa"`; `sewn("🌸")` is `""` and a band with it still draws.
 - [ ] **Step 2:** Run `xcodebuild test` on the private simulator with `-only-testing:PebblesTests/ClothEngineTests -only-testing:PebblesTests/ClothLettersTests`. Expected: FAIL to compile.
@@ -352,18 +355,48 @@ enum ClothLetters {
 ### Task 8: The lab page and a first reading
 
 **Files:**
-- Create: `apps/ios/Pebbles/Features/Cloth/Debug/{ClothBenchView,ClothBench,ClothBenchFigures,ClothBenchInputs}.swift`
+- Create: `apps/ios/Pebbles/Features/Cloth/Debug/{ClothBenchView,ClothBench,ClothBenchFigures,ClothBenchInputs,ClothBenchPictures}.swift`
 - Modify: `apps/ios/Pebbles/Features/Profile/Sheets/SettingsSheet.swift` (one more row in the developer section)
 
-- [ ] **Step 1:** Build the page, all in `#if DEBUG` and verbatim text: the approved pieces drawn by the phone, a light and dark switch, a density label, and **Measure**. `--cloth <token>` opens it and measures at launch, as the stone bench does. Inputs come from `golden/inputs.json`, copied to Documents with `devicectl`, never bundled.
+- [ ] **Step 1:** Build the page, all in `#if DEBUG` and verbatim text: the approved pieces drawn by the phone, a light and dark switch, a density label, and **Measure**. `--cloth <token>` opens the page and measures at launch only in the separate bench app, as the stone bench does; in Pebbles it opens from Settings. Inputs come from `golden/inputs.json`, copied to Documents with `devicectl`, never bundled.
 - [ ] **Step 2:** Measure, in one cold launch, to `Documents/cloth-figures.json`: opening the engine, the first of each kind, then the median and worst of twenty for: the cover's band, bands of six and twelve people, six copies of the densest drawing, a patch of radius 31 and 60, both tongues, the three sands. Also peak memory above rest (`StoneBenchMemory`) and memory 1 s after closing.
 - [ ] **Step 3:** Run it on the maintainer's iPhone 15 in a Release-optimised build that keeps `DEBUG`. Copy the figures and the pictures back.
 - [ ] **Step 4:** Compare the pictures with the web's from Task 5 by eye. Compare figures with the limits. **If one is missed, stop here and show them**, with the cause found by the split script / letters / GPU / CPU. Never lower the drawing's quality without the maintainer.
 - [ ] **Step 5:** Write the figures in this plan. Commit `feat(ios): a lab page for the cloth`. Open the PR of part 1b.
 
+**First reading, iPhone 15, iOS 26.6.1, density 3, 2026-12-30.** A Release bench app, installed afresh each time: three runs by day and one by night. Milliseconds of drawing, lowest and highest of the four; opening the engine (19 to 30 ms, once, right after an install) and placing the names come on top.
+
+| | First | Worst of twenty more |
+|---|---|---|
+| Cover's band, compiling its shaders | 82–103 | 25–30 |
+| Six people | 46–65 | 42–45 |
+| Twelve people | 71–124 | 47–61 |
+| Patch of radius 60 | 25–33 | 13–14 |
+| Tongues | 12–18 | 11–18 |
+| Ordinary month's sand | 45–51 | 29–31 |
+| Full month's sand | 91–98 | 73–74 |
+| Peak memory above rest | 32–34 MB | |
+
+- Before the two fixes (faster ring, smaller columns and one copy of the picture): full sand 132–144 first, 111–113 worst; memory 62–70 MB. The 31 pictures are the same to the byte.
+- The 124 of the twelve people came once, with 81 ms of GPU where the other runs had 31 to 38; not explained. The next highest is 91.
+- With opening and placing, a user waits 107 to 138 ms for the very first band after an install, and 98 to 106 for the full sand. A sand drawn first after an install also compiles its shaders, about 30 ms more.
+- The names' contrast with Core Text: 6.54 by day, 5.02 by night.
+
 ---
 
 ## Part 1c · The pictures are kept
+
+Notes from part 1b:
+
+- The store's name for a picture needs, besides the engine's version, a hand-raised revision for the Swift letters, the painter and the font (as `StonePictureKey.revision`). Encode the job with `.sortedKeys`; a job that does not encode is not kept.
+- `bytesPerRow` can exceed width × 4: count memory with it. A band of 1,130 points is 6.7 MB, one of 2,800 is 16.5 MB. Past about 5,400 points the engine always refuses: flat cloth, no retry.
+- `close()` lets queued paints finish and later ones throw `.unavailable`: open a new engine. `.interrupted` means draw again; `CancellationError` is neither. One asker leaving must not cancel a shared drawing.
+- Sign-out closes the engine too: its script keeps the last plan and up to 64 drawings. Drop a paint under way by epoch. Log cloth errors as `.private`.
+- A cloth engine and a stone engine open together were not measured; the cover needs both.
+- `paint` returns no pad (12, patch 10, sand 0), which `ClothView` needs: return it with the picture. The bench reads it through a second context: not a model.
+- Swift cannot call `clothFlat`, `clothRow`, `clothRing` or `clothTongues` yet, and `open` fails whole without Metal, when the flat cloth is needed. The script loads off the main thread, so the first frame has no colours: consider generating the flat colours and tongue sizes as `ClothLettering.swift` is. `clothFlat` must also say how the glyph is placed.
+- A band with `ends: false` is cloth through its side padding. Size the view from the piece, not the picture. `ClothLetters.sewn` measures text: do not call it in a view's `body`.
+- Add a patch cut in two columns to the joins' test.
 
 ### Task 9: The store and the queue
 
@@ -393,11 +426,12 @@ final class ClothPictureStore: @unchecked Sendable {
 }
 ```
 
-- Files: `{caches}/cloth/{version}/{sha256 of the job}.heic` and `index.json` (`name → bytes, turn`). Another version's folder goes at the first write. An unreadable index is rebuilt from the folder.
+- Files: `{caches}/cloth/{version}/{sha256 of the job}.cloth`, raw pixels in LZFSE since 2026-12-30 (HEIC and PNG first, see Task 11), and `index.json` (`name → bytes, turn`). Another version's folder goes at the first write. An unreadable index is rebuilt from the folder.
+- Between a sign-out and the next session nothing is read, drawn or kept, since names are sewn in the pictures. The next drawing waits while more than 4 MB of pictures are being saved.
 - Memory holds 24 MB. Two asks for one job share one drawing. The engine closes after 20 s with nothing to draw.
 
 - [ ] **Step 1:** Write the failing tests: `readsBackWhatItWrote`; `dropsTheLeastRecentlyUsed` (limit of three pictures, the first read again, a fourth written: the second goes); `rebuildsABrokenIndex`; `anotherVersionIsNeverRead`; `drawsAJobOnce` for two asks at once; `backgroundIsNotAFailure` (paused in the middle: the ask waits and gets its picture on return); `signOutDropsWhatIsUnderWay` (`forget()` during a drawing: nothing in memory or on disk); `closesAtRest`; and the purge test asks the cloth too.
-- [ ] **Step 2:** Add `theSandSurvivesTheStore`: laid on the paper, day and night, no pixel moves by more than 3 levels between the drawn picture and the one read back. If HEIC fails it, keep the sand as PNG.
+- [ ] **Step 2:** Add `theSandSurvivesTheStore`: laid on the paper, day and night, what is read back is the drawn picture, to the byte. (At first 3 levels were allowed: HEIC moved the sand by up to 66.)
 - [ ] **Step 3:** Run them. Expected: FAIL. Implement. Expected: PASS.
 - [ ] **Step 4:** Commit `feat(ios): keep the pictures of the cloth`.
 
@@ -421,16 +455,39 @@ final class ClothPictureStore: @unchecked Sendable {
 
 | | Limit | Measured |
 |---|---|---|
-| Six-person band, worst | 100 ms | |
-| Patch of radius 60, worst | 100 ms | |
-| Full month's sand, worst | 100 ms | |
-| Slowest of them from the cache | 10 ms | |
-| Peak memory above rest | 40 MB | |
-| Added to the download | 1 MB | |
+| Six-person band, worst | 100 ms | 54 ms |
+| Patch of radius 60, worst | 100 ms | 37 ms |
+| Full month's sand, worst | 100 ms | **113 ms**, accepted by the maintainer on 2026-12-30 |
+| Slowest of them from the cache | 10 ms | 5.3 ms (a band of twelve: 7.9 ms) |
+| Peak memory above rest | 40 MB | 33 MB |
+| Added to the download | 1 MB | 0.22 MB (13,550,768 bytes zipped before, 13,770,615 after) |
+
+iPhone 15, iOS 26.6.1, density 3, 2026-12-30: two runs by day and one by night. The 31 pictures are those of part 1b, to the byte.
+
+- **The sand's miss does not come from this part.** The code of part 1b, measured on the same phone minutes later, gave 104 ms, against 73–74 the evening before. The slow one is always the first of the twenty, after a pause of one second: its script takes 91 ms, against a median of 46. Bands and patches show the same. The processor probably slows down at rest; this is not proven.
+- **Count about 110 ms for a full sand**, not 74, since an app draws it after a rest. It is drawn once, then read in 5 ms.
+- A read's file was just written, so iOS may still have held it: after a restart it may be slower.
 
 - [ ] **Step 4:** Run the full iOS suite, `lint`, and `check` in both packages. Expected: green.
 - [ ] **Step 5:** Add the decision log entry: one engine for cloth, D3, D5 and D6. Commit `docs(core): the cloth's figures and rules`. Open the PR of part 1c.
 - [ ] **Step 6:** The maintainer looks at the lab page on the phone, light and dark, and outdoors for the faint ring. Their yes opens part 2, the cover.
+
+## For part 2, the cover
+
+- **Ask early.** A full sand takes about 110 ms. The first frame after a launch is always flat, and a sand's flat cloth is empty: ask for the pictures before the cover opens. `ImageRenderer` runs no task, so a shared image awaits `ClothPictures.picture(_:)` first. The order is first asked, first drawn.
+- **Lists.** Each `ClothView` holds its picture, and every delivered picture runs every `ClothView` body again: use lazy containers, and measure.
+- **Set the 40 MB store again.** A cover is about 2.3 MB: twelve months take about 28 MB in one light, 55 MB in both.
+- **Time a drawing that waits for a save.** The save runs at `.utility`. Saving and drawing at once is unmeasured: by reading alone, a band of about seven people could reach 41 MB beside a drawing.
+- **Cloth and stones on one screen** are unmeasured together. Each has its own engine.
+- **Check by hand:** sign out, sign in, open the lab's gallery; Color Copied Images; VoiceOver skips the cloth and taps go through it.
+
+## For the band that scrolls
+
+Seen by the maintainer on the iPhone 15, 2026-12-30, in the lab's gallery. The rest of the gallery is approved.
+
+- **No gap at the ends.** iOS lets a scroll run past its end and spring back, which pulled the band's end into the screen. The cloth is now offset by the overshoot, so its end stays on the screen's edge.
+- **It settles on a person**, decided by the maintainer on the phone the same day. Everyone has a stop, always at the same place at the start of the screen; whoever is too near the end is seen from the end's own stop. Never move or drop a stop to keep someone cut at the far edge: two people of the band of twelve lost theirs that way.
+- Both are in the lab, `Features/Cloth/Debug/ClothBandScroll.swift`. The real band takes them out of `Debug/`, and the lab's switch goes.
 
 ## Not in this part
 

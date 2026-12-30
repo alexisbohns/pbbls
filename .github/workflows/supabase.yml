@@ -128,6 +128,10 @@ jobs:
         if: '!cancelled()'
         run: .github/scripts/verify-harness.sh "moment-souls" db:verify:moment-souls
 
+      - name: Karma scale (#1944)
+        if: '!cancelled()'
+        run: .github/scripts/verify-harness.sh "karma" db:verify:karma
+
       - name: Pebble visibility (grade RLS)
         if: '!cancelled()'
         run: .github/scripts/verify-harness.sh "visibility" db:verify:visibility
@@ -398,6 +402,12 @@ jobs:
       - name: Apply every migration to an empty database
         working-directory: packages/supabase
         run: supabase db reset
+
+      # The Karma scale (#1944): a client can never write the ledger, so an old
+      # pebble or an unpaid milestone can only be staged by the owner role, here.
+      - name: Karma scale (SQL)
+        working-directory: packages/supabase
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/sql/karma-scale.sql
 
       # AGENTS.md makes regenerating and committing types/database.ts mandatory
       # after any migration change, and nothing enforced it: a forgotten

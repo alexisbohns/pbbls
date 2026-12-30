@@ -6,12 +6,17 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.ViewModelStore
 import app.pbbls.android.R
 import app.pbbls.android.core.data.HapticsPreference
+import app.pbbls.android.core.data.KarmaEarnedContent
+import app.pbbls.android.core.data.KarmaNotificationService
 import app.pbbls.android.core.data.ProcessedImage
 import app.pbbls.android.core.model.AttachedVoice
 import app.pbbls.android.core.model.FormVoice
+import app.pbbls.android.core.model.KarmaReason
+import app.pbbls.android.core.model.MomentPebble
 import app.pbbls.android.core.model.MomentSavePayload
 import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.PebbleSnapPayload
+import app.pbbls.android.core.model.Valence
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.model.VoiceSavePayload
 import app.pbbls.android.core.model.crop.CropRatio
@@ -30,6 +35,8 @@ import app.pbbls.android.testing.postgrestException
 import app.pbbls.android.testing.recordEffects
 import app.pbbls.android.testing.testSession
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -62,8 +69,10 @@ class EditMomentViewModelTest {
         val media: FakeComposerMedia = FakeComposerMedia(),
         val profiles: FakeProfileService = FakeProfileService(),
         val haptics: HapticsPreference = HapticsPreference(inMemorySettings()),
+        scope: CoroutineScope = CoroutineScope(Job()),
     ) {
         val voices = FakeVoiceForms()
+        val karma = KarmaNotificationService(scope)
         val viewModel =
             EditMomentViewModel(
                 moments = read,
@@ -73,6 +82,7 @@ class EditMomentViewModelTest {
                 media = media,
                 profiles = profiles,
                 haptics = haptics,
+                karma = karma,
                 voices = voices.controllers,
             )
         val voiceForm get() = viewModel.voiceForm
@@ -112,6 +122,50 @@ class EditMomentViewModelTest {
         store.put("edit", viewModel)
         store.clear()
     }
+
+    /** Words added to a completed pebble whose total goes from [before] to [after]. */
+    private fun TestScope.tellLater(
+        before: Int?,
+        after: Int?,
+        pebble: MomentPebble? = UiFixtures.momentPebble(),
+    ): Harness {
+        val h = Harness(scope = backgroundScope)
+        h.writes.karmaTotalBefore = before
+        h.writes.karmaTotalAfter = after
+        h.read.moments = mapOf("moment-1" to UiFixtures.momentDetail(pebble = pebble))
+        h.viewModel.start("moment-1")
+        runCurrent()
+        h.viewModel.onDraftChange(h.content.draft.copy(description = "Told at last"))
+        h.viewModel.save()
+        runCurrent()
+        assertEquals(1, h.writes.saved.size)
+        return h
+    }
+
+    @Test
+    fun `a pebble told later says what it earned`() =
+        runTest {
+            val h = tellLater(before = 4, after = 5)
+            assertEquals(listOf("pebble-1", "pebble-1"), h.writes.karmaTotalReads)
+            assertEquals(KarmaEarnedContent(1, KarmaReason.PEBBLE_ENRICHED), h.karma.activeCapsule)
+        }
+
+    @Test
+    fun `an edit that earns nothing, or whose karma read failed, says nothing`() =
+        runTest {
+            assertNull(tellLater(before = 5, after = 5).karma.activeCapsule)
+            assertNull(tellLater(before = null, after = 5).karma.activeCapsule)
+            assertNull(tellLater(before = 4, after = null).karma.activeCapsule)
+        }
+
+    @Test
+    fun `a high-distress pebble stays quiet, and a bare moment reads no karma`() =
+        runTest {
+            val quiet = tellLater(before = 4, after = 5, pebble = UiFixtures.momentPebble(valence = Valence.LOWLIGHT_LARGE))
+            assertNull(quiet.karma.activeCapsule)
+            assertTrue(quiet.writes.karmaTotalReads.isEmpty())
+            assertTrue(tellLater(before = 4, after = 5, pebble = null).writes.karmaTotalReads.isEmpty())
+        }
 
     @Test
     fun `saving writes the moment only, with every moment key`() =

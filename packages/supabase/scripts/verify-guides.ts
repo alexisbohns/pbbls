@@ -82,6 +82,11 @@ try {
     anonRows.filter((g) => SEEDED.includes(g.slug)).every((g) => g.title_fr && g.summary_fr && g.body_md_en),
     JSON.stringify(anonRows.filter((g) => SEEDED.includes(g.slug) && !(g.title_fr && g.summary_fr)).map((g) => g.slug)));
 
+  const karma = anonRows.find((g) => g.slug === "karma");
+  check("the karma guide speaks both languages and promises no printed book (#1944)",
+    !!karma?.body_md_en && !!karma?.body_md_fr && !/book|livre/i.test(`${karma.body_md_en} ${karma.body_md_fr}`),
+    JSON.stringify([karma?.body_md_en, karma?.body_md_fr]));
+
   user = await signUp("a");
   const u = user.client;
   const userRead = await u.from("guides").select("slug").order("sort_order");
