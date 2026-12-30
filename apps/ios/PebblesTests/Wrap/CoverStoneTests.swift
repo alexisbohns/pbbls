@@ -16,7 +16,7 @@ struct CoverStoneTests {
                 pebble(1, intensity: 2, polarity: .neutral), pebble(2, intensity: 3, polarity: .highlight)
             ])
         ],
-        soulsInOrder: [], soulsByPresence: [], inks: [], papers: [])
+        soulsInOrder: [], soulsByPresence: [])
 
     private static func pebble(_ at: Int, intensity: Int, polarity: ValencePolarity) -> CoverPebble {
         CoverPebble(momentId: ids[at], emotionId: "emotion-\(at)", intensity: intensity, polarity: polarity)
@@ -74,7 +74,7 @@ struct CoverStoneTests {
             days: [CoverDay(day: 30, pebbles: [
                 Self.pebble(0, intensity: 0, polarity: .neutral), Self.pebble(1, intensity: 4, polarity: .neutral)
             ])],
-            soulsInOrder: [], soulsByPresence: [], inks: [], papers: [])
+            soulsInOrder: [], soulsByPresence: [])
         #expect(CoverStone.pebbles(cover) == [.init(day: 31, intensity: 1), .init(day: 31, intensity: 3)])
     }
 
@@ -119,6 +119,17 @@ struct CoverStoneTests {
         #expect(stone.inputs.strokes == Self.drawing)
         #expect(stone.inputs.families == ["peace", "joy"])
         #expect(stone.inputs.positiveness == 1)
+    }
+
+    @Test("opened from Home, which has moments for the cover alone, the stones are there and felt")
+    func fromHome() {
+        var home = Self.loaded
+        home.moment = { _ in nil }
+        #expect(Self.stones(home).isEmpty)
+        home.coverMoment = { try? Self.moment($0) }
+        #expect(Self.stones(home).count == 3)
+        let felt = CoverStone.beats(Self.cover, seats: Self.seats, lookups: home).map(\.isSeen)
+        #expect(felt == [true, true, true])
     }
 
     @Test("the lowest stones are drawn last")

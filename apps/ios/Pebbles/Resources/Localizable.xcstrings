@@ -12531,23 +12531,6 @@
         }
       }
     },
-    "path.month.amp" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ & %2$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ & %2$@"
-          }
-        }
-      }
-    },
     "path.month.byWeek" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12882,74 +12865,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "les personnes, en détail"
-          }
-        }
-      }
-    },
-    "path.month.personsLabel" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "the persons, in order of appearance"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "les personnes, dans l'ordre d'apparition"
-          }
-        }
-      }
-    },
-    "path.month.printed" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Printed in %1$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Imprimé en %1$@"
-          }
-        }
-      }
-    },
-    "path.month.printedOn" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "on %1$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "sur %1$@"
-          }
-        }
-      }
-    },
-    "path.month.printedWith" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "with %1$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "avec %1$@"
           }
         }
       }

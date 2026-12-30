@@ -182,28 +182,6 @@ enum WrapCopy {
                             NumberWords.ordinal(month.month, locale: locale, gender: .feminine))
     }
 
-    static func personsInOrderLabel(locale: Locale) -> String {
-        SpineStrings.string("path.month.personsLabel", locale: locale)
-    }
-
-    /// "Printed in joy, peace & pride, with anger, sadness & fear, on family,
-    /// identity & friends." The inks are the server's ranked families (three,
-    /// then the rest), the papers its top domains.
-    static func colophon(inks: [String], papers: [String], locale: Locale) -> String {
-        var parts: [String] = []
-        if !inks.isEmpty {
-            parts.append(SpineStrings.format("path.month.printed", locale: locale, amp(Array(inks.prefix(3)), locale)))
-        }
-        if inks.count > 3 {
-            parts.append(SpineStrings.format("path.month.printedWith", locale: locale,
-                                             amp(Array(inks.dropFirst(3)), locale)))
-        }
-        if !papers.isEmpty {
-            parts.append(SpineStrings.format("path.month.printedOn", locale: locale, amp(papers, locale)))
-        }
-        return WeekOpening.sentenceCase(parts.joined(separator: ", ") + ".", locale: locale)
-    }
-
     static func weeksHeader(_ count: Int, locale: Locale) -> String {
         SpineStrings.format("path.month.weeks", locale: locale, words(count, locale: locale, gender: .feminine), count)
     }
@@ -309,16 +287,6 @@ enum WrapCopy {
         var short = calendar(locale).shortMonthSymbols[month.month - 1]
         if short.hasSuffix(".") { short.removeLast() }
         return short.prefix(1).uppercased(with: locale) + short.dropFirst()
-    }
-
-    private static func amp(_ items: [String], _ locale: Locale) -> String {
-        switch items.count {
-        case 0: return ""
-        case 1: return items[0]
-        default:
-            return SpineStrings.format("path.month.amp", locale: locale, items.dropLast().joined(separator: ", "),
-                                       items[items.count - 1])
-        }
     }
 
     // MARK: - Months

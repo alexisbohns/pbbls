@@ -17,23 +17,20 @@ struct IntroHapticsTests {
                                                     IntroHapticEvent(at: 0.05, tick: .facet)])
     }
 
-    @Test("a 31-day garland keeps its name, every day and its leaf")
-    func garland() {
-        let beats = IntroScore.cover(days: [], daysInMonth: 31, numbered: [], souls: 0, lines: [])
-        #expect(IntroHaptics.events(for: beats).count == 33)
-    }
-
-    @Test("a 31-day garland with two pebbles on every day still ticks every day, its name and its leaf")
-    func stackedGarland() throws {
-        let pebble = { (intensity: Int) in
-            CoverPebble(momentId: "m", emotionId: nil, intensity: intensity, polarity: .highlight)
+    @Test("every stone of a crowded month is felt: with its own tick, or in the firmer one it lands with")
+    func crowdedCover() throws {
+        let stones = (0..<60).map {
+            IntroCoverStone(turn: (Double($0 / 2) + 1) / 32 + Double($0 % 2) / 200, intensity: $0 % 3 + 1)
         }
-        let days = (0..<31).map { CoverDay(day: $0, pebbles: [pebble(1), pebble(3)]) }
-        let beats = IntroScore.cover(days: days, daysInMonth: 31, numbered: [], souls: 0, lines: [])
-        let ticked = Set(IntroHaptics.events(for: beats).map(\.at))
-        for key in (0..<31).map(IntroKey.slot) + [.monthName, .leaf] {
-            let beat = try #require(beats.first { $0.key == key })
-            #expect(ticked.contains(beat.at), "\(key) lost its tick")
+        let beats = IntroScore.cover(stones: stones, band: true)
+        let events = IntroHaptics.events(for: beats)
+        // Nothing the score ticks is lost to the floor.
+        #expect(events.count == beats.filter { $0.tick != nil }.count)
+        for (rank, stone) in stones.enumerated() {
+            let beat = try #require(beats.first { $0.key == .stone(rank) })
+            let least = IntroTick.seal(stone.intensity).intensity
+            #expect(events.contains { abs($0.at - beat.at) < IntroHaptics.floor && $0.tick.intensity >= least },
+                    "stone \(rank) is not felt")
         }
     }
 

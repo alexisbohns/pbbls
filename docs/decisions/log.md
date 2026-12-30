@@ -2608,3 +2608,17 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** The score stays the package's, the same numbers as iOS; only its rendering differs. The waveform for the other phones was not judged by hand.
 - **Supersedes / Superseded-by:** the order of Task 9 in the plan, which put the ready-made blows first.
 - **Refs:** #1692, #1939, `docs/superpowers/plans/2026-12-29-stone-ceremonies.md`.
+
+## 2026-12-30 — The month's cover is sand and cotton on white paper (#1934)
+
+- **Status:** taken
+- **Scope:** ios (Android and web to follow)
+- **Context:** The wrap's cover was a garland of vector stones on cream paper, over a list of names. The new stones and the cloth engine allow one object: stones in raked sand, with a band of cotton.
+- **Decision:**
+  - The paper is white by day, as every card of the deck, and the sand is made for it; by night the sand is at 55 % of that strength.
+  - The band carries the most present people, five at most and fewer when names are long. It sits low and never outweighs the ring. Nothing is attached to a glyph.
+  - The month's opening uncovers the sand as a clock's hand, from the foot, each stone landing when its own place is raked, then the band. It waits 0.6 s at most, and shows nothing half drawn.
+- **Why:** All judged on the iPhone 15. Coloured sands read as vinyl records and laid thread as clutter; a large band swallowed the ring; flat stand-ins looked worse than an empty card.
+- **Consequences:** The cover needs the month's moments, for each stone's drawing: a screen without them has to read them first, as Home does. The cover no longer says the summary line nor who was printed when.
+- **Supersedes / Superseded-by:** supersedes the garland and the persons "in order of appearance" on the month's cover (#1241, D11). Home's small card keeps its garland.
+- **Refs:** #1934, `docs/superpowers/plans/2026-12-30-wrap-cover.md`.

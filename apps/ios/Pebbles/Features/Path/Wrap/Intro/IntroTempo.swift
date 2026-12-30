@@ -9,7 +9,7 @@ import Foundation
 /// against the haptics' 25 ms floor, so only a slower tempo keeps those
 /// ticks clear of it. `factor(_:)` reads a smaller one as 1.
 struct IntroTempo: Hashable, Sendable {
-    /// ×1.45 takes the garland from 1.5 s to about 2.2 s.
+    /// ×1.45 takes the sand from 1.5 s to about 2.2 s.
     var cover: Double = 1.45
     var sections: Double = 2.5
 

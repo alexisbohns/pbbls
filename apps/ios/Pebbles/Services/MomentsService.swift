@@ -21,6 +21,14 @@ struct MomentsService {
         try await client.rpc("path_moments").execute().value
     }
 
+    /// The part of the Path between two instants.
+    func pathMoments(from start: Date, to end: Date) async throws -> [MomentSummary] {
+        try await client.rpc("path_moments")
+            .gte("happened_at", value: start.ISO8601Format())
+            .lt("happened_at", value: end.ISO8601Format())
+            .execute().value
+    }
+
     func moment(id: UUID) async throws -> MomentDetail {
         try await client
             .from("v_moments_full")

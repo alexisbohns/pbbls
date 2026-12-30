@@ -2,7 +2,8 @@ import Foundation
 
 /// What Home's wraps resolve their ids against: the reference data and the
 /// palettes, as the Path builds them, minus the moments (Home holds no feed,
-/// so `moment` stays nil and a milestone has no card to open here).
+/// so `moment` stays nil and a milestone has no card to open here). The
+/// month's sheet adds the moments of the cover's stones (`coverMoment`).
 enum HomeLookups {
     @MainActor static func make(palettes: EmotionPaletteService, refs: ReferenceDataService) -> WrapLookups {
         let families = Dictionary(EmotionFamilies.of(palettes.byEmotionId.values).map { ($0.slug, $0) },

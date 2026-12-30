@@ -10,7 +10,6 @@ import Testing
         #expect(sept.revealedAt == nil && sept.isFolded)
         #expect(sept.cover.days.map(\.day) == [2, 11, 19, 27])
         #expect(sept.cover.soulsInOrder.count == 1)
-        #expect(sept.cover.inks.count == 1 && sept.cover.papers.count == 2)
         #expect(wraps.months == wraps.months.sorted { $0.month > $1.month })
     }
     @Test func aRevealedMonthParsesItsWholeSecondTimestamp() throws {

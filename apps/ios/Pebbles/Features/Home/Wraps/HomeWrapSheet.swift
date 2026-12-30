@@ -13,6 +13,10 @@ struct HomeWrapSheet: View {
     @Environment(SupabaseService.self) private var supabase
     @Environment(\.dismiss) private var dismiss
     @State private var wrap: MonthWrap?
+    /// The moments the cover's stones are drawn from, by lowercase id; nil until they came, failed or took too long.
+    @State private var stones: [String: MomentSummary]?
+    /// Longer than this, the month is shown and its stones join it.
+    private static let longestWait = Duration.seconds(3)
     @State private var isLoading = false
     @State private var error: String?
     @State private var revealing = false
@@ -40,6 +44,13 @@ struct HomeWrapSheet: View {
                 }
             }
             .task(id: month?.isFolded) { if month?.isFolded == false { await loadDeck() } }
+            // From the start, folded or not: unfolding then has nothing to wait for.
+            .task { await loadStones() }
+            .task(id: wrap == nil) {
+                guard wrap != nil, stones == nil else { return }
+                do { try await Task.sleep(for: Self.longestWait) } catch { return }
+                if stones == nil { stones = [:] }
+            }
             .onAppear { if month == nil { dismiss() } }
             .onChange(of: month == nil) { _, gone in if gone { dismiss() } }
             .pebblesToolbarTitle(WrapCopy.monthName(monthId, locale: locale))
@@ -56,8 +67,8 @@ struct HomeWrapSheet: View {
 
     @ViewBuilder
     private var deck: some View {
-        if let wrap {
-            MonthPage(wrap: wrap, lookups: lookups, isFocused: true, returnFocus: .constant(nil),
+        if let wrap, stones != nil {
+            MonthPage(wrap: wrap, lookups: withStones, isFocused: true, returnFocus: .constant(nil),
                       onWeek: { day in dismiss(); onWeek(day) }, onOpen: { _ in },
                       intro: IntroContext(ledger: model.introLedger, haptics: IntroHaptics.shared))
         } else if let error {
@@ -69,6 +80,27 @@ struct HomeWrapSheet: View {
         } else {
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private var withStones: WrapLookups {
+        var lookups = lookups
+        let stones = stones ?? [:]
+        lookups.coverMoment = { stones[$0.lowercased()] }
+        return lookups
+    }
+
+    private func loadStones() async {
+        do {
+            // A day more on each side: the month is the reader's, the instants are not.
+            let start = monthId.firstDay.date(in: .gmt) ?? .distantPast
+            let moments = try await MomentsService(client: supabase.client)
+                .pathMoments(from: start.addingTimeInterval(-86_400), to: start.addingTimeInterval(33 * 86_400))
+            stones = Dictionary(moments.map { ($0.id.uuidString.lowercased(), $0) },
+                                uniquingKeysWith: { first, _ in first })
+        } catch {
+            logger.warning("month stones failed: \(error.localizedDescription, privacy: .public)")
+            if stones == nil { stones = [:] }
         }
     }
 

@@ -9,19 +9,24 @@ extension References {
     @Suite("Wrap intro references")
     @MainActor
     struct WrapIntroReferences {
-        /// The cover 1.15 s in: the name up, the garland about half drawn.
+        /// The cover with its sand half way round, and the stones on it.
         @Test
-        func garlandHalf() throws {
+        func coverHalf() async throws {
             let wrap = try MonthPayloadFixture.october()
             let lookups = MonthPayloadFixture.lookups(wrap)
+            let cover = try #require(wrap.cover)
+            let seats = await ClothRings.shared.seats(CoverStone.pebbles(cover))
+            let stones = CoverStone.beats(cover, seats: seats, lookups: lookups)
             let clock = IntroClock.frozen(month: wrap.month, sequence: .cover,
-                                          beats: MonthCoverView.introBeats(wrap: wrap, lookups: lookups),
-                                          elapsed: 1.15)
-            let view = MonthCoverView(wrap: wrap, lookups: lookups)
-                .padding(.bottom, 24)
-                .background(Color.pebbles.surface)
-                .environment(\.introClock, clock)
-            ReferenceImage.renderAndSave(view, named: "intro-garland-half", config: ReferenceConfig(scheme: .paper))
+                                          beats: IntroScore.cover(stones: stones, band: true),
+                                          elapsed: IntroScore.sandAt + IntroScore.sandSpan / 2)
+            let ring = CoverRing(wrap: wrap, cover: cover, lookups: lookups, seats: seats, side: ClothSand.monthSide)
+            _ = await ClothPictures.shared.picture(ClothJob(
+                piece: CoverRing.sand(cover, side: ClothSand.monthSide), names: [], displayScale: 3, colorScheme: .light))
+            await ReferenceImage.renderStonesAndSave(
+                ring.background(Color.pebbles.surface).environment(\.introClock, clock)
+                    .environment(\.introSequence, .cover),
+                named: "intro-cover-half", config: ReferenceConfig(scheme: .paper))
         }
 
         /// The persons with the first ring half drawn: the first glyph and name up, the rest to come.

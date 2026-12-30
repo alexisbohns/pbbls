@@ -30,14 +30,12 @@ enum MonthSection: String, CaseIterable, Hashable, Identifiable, Sendable {
     var id: String { rawValue }
 }
 
-/// The garland's days (only those holding a pebble), the souls in order of
-/// appearance and by presence (most pebbles first), and the colophon's inks and papers.
+/// The ring's days (only those holding a pebble), and the souls in order of
+/// appearance and by presence (most pebbles first).
 struct MonthCover: Hashable, Sendable {
     let days: [CoverDay]
     let soulsInOrder: [String]
     let soulsByPresence: [String]
-    let inks: [String]
-    let papers: [String]
 }
 
 struct CoverDay: Hashable, Sendable {
@@ -152,9 +150,7 @@ extension MonthWrapPayload {
                     },
                     soulsInOrder: cover.soulsInOrder,
                     // The persons come in the same order; a quiet month has none.
-                    soulsByPresence: cover.soulsByPresence ?? persons?.map(\.soulId) ?? cover.soulsInOrder,
-                    inks: cover.inks,
-                    papers: cover.papers
+                    soulsByPresence: cover.soulsByPresence ?? persons?.map(\.soulId) ?? cover.soulsInOrder
                 )
             },
             weeks: weeks?.map {
