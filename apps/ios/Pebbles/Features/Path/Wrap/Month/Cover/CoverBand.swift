@@ -23,14 +23,11 @@ struct CoverBand: Equatable {
     private static let below = 9.0
     /// The names' size at the usual text size: smaller than on a pebble's own band, so that the ring leads.
     static let nameSize = 13.0
-    /// How far the text size is followed.
-    private static let textScales = 1.0...1.5
 
     /// Nil when the month has nobody this phone can show, or the card has no width yet. As many people as
     /// have room, the most present first: larger text or longer names leave fewer, rather than cut them.
     static func of(_ cover: MonthCover, lookups: WrapLookups, cardWidth: Double, textScale: Double) -> CoverBand? {
-        let scale = min(max(textScale, textScales.lowerBound), textScales.upperBound)
-        let size = nameSize * scale
+        let size = nameSize * ClothLetters.followed(textScale)
         let inUse = size / ClothLettering.size
         let free = cardWidth - 2 * inset
         guard free > 0 else { return nil }
