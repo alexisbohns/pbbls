@@ -460,11 +460,20 @@ final class ClothPictureStore: @unchecked Sendable {
 | Full month's sand, worst | 100 ms | |
 | Slowest of them from the cache | 10 ms | |
 | Peak memory above rest | 40 MB | |
-| Added to the download | 1 MB | |
+| Added to the download | 1 MB | 0.22 MB (13,550,768 bytes zipped before, 13,770,615 after) |
 
 - [ ] **Step 4:** Run the full iOS suite, `lint`, and `check` in both packages. Expected: green.
 - [ ] **Step 5:** Add the decision log entry: one engine for cloth, D3, D5 and D6. Commit `docs(core): the cloth's figures and rules`. Open the PR of part 1c.
 - [ ] **Step 6:** The maintainer looks at the lab page on the phone, light and dark, and outdoors for the faint ring. Their yes opens part 2, the cover.
+
+## For part 2, the cover
+
+- **Ask early.** The first frame after a launch is always flat, and a sand's flat cloth is empty: ask for the pictures before the cover opens. `ImageRenderer` runs no task, so a shared image awaits `ClothPictures.picture(_:)` first. The order is first asked, first drawn.
+- **Lists.** Each `ClothView` holds its picture, and every delivered picture runs every `ClothView` body again: use lazy containers, and measure.
+- **Set the 40 MB store again.** A cover is about 2.3 MB: twelve months take about 28 MB in one light, 55 MB in both.
+- **Time a drawing that waits for a save.** The save runs at `.utility`. Saving and drawing at once is unmeasured: by reading alone, a band of about seven people could reach 41 MB beside a drawing.
+- **Cloth and stones on one screen** are unmeasured together. Each has its own engine.
+- **Check by hand:** sign out, sign in, open the lab's gallery; Color Copied Images; VoiceOver skips the cloth and taps go through it.
 
 ## Not in this part
 
