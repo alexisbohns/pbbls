@@ -640,6 +640,7 @@
     <string name="moment_error_empty">Add a name, a photo or a voice first.</string>
     <string name="moment_error_media_quota">Photo limit reached on this moment.</string>
     <string name="moment_error_not_found">This moment no longer exists.</string>
+    <string name="pebble_error_gone">This pebble no longer exists.</string>
     <string name="pebble_error_needs_emotion">Pick an emotion first.</string>
     <string name="pebble_error_needs_valence">Pick how it landed first.</string>
     <string name="pebble_error_needs_domain">Pick a part of life first.</string>

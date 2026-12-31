@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.pbbls.android.R
 import app.pbbls.android.core.common.UiEffects
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.AchievementsServicing
@@ -75,15 +76,20 @@ sealed interface EditPebbleUiState {
         @StringRes val saveErrorRes: Int? = null,
         /** Leaving would lose a change: the question is up. */
         val asksToLeave: Boolean = false,
+        /** Deleted on another device, or replaced: nothing here can be saved any more. */
+        val isGone: Boolean = false,
     ) : EditPebbleUiState {
         val edited: PebbleEdit get() = PebbleEdit(sentence.draft, collectionIds)
 
         val isSaving: Boolean get() = sentence.phase != SentencePhase.OPEN
 
+        /** A save got no answer, so the server may hold what it sent. */
+        val isUnsure: Boolean get() = possible.size > 1
+
         val isChanged: Boolean get() = possible.any(edited::differsFrom)
 
         /** The four answers (D2), and something to save. */
-        val canSave: Boolean get() = !isSaving && sentence.draft.isComplete && isChanged
+        val canSave: Boolean get() = !isSaving && !isGone && sentence.draft.isComplete && isChanged
     }
 }
 
@@ -101,8 +107,8 @@ sealed interface EditPebbleEffect {
  * Edit pebble (R5, F24): the sentence and the collection, written with `complete_pebble` and nothing else. The photo, the
  * words, who was there and who sees it are the moment's. No draft is kept on the phone, and no ceremony plays.
  *
- * What changed on another device since the page was read is not read again: the last write wins on the length, the feeling
- * and the emotions, and the domains and collections not touched here stay the server's.
+ * Only the answers that changed are sent, so what another device changed meanwhile stays. The pebble is looked for just
+ * before: `complete_pebble` would make a new one in place of one deleted since.
  *
  * The write and its follow-ups run under `NonCancellable`: popping the entry
  * must not abort a request the server may already have accepted (#852), and
@@ -136,6 +142,9 @@ class EditPebbleViewModel
         private val now: () -> TimeMark = time::markNow
         private var closedAt: TimeMark? = null
 
+        /** The total before the first try: trying again still says what the edit earned. */
+        private var karmaBefore: Int? = null
+
         /** The end of a double press on the way out of the sentence: Cancel and Save stand where back and ✕ were. */
         private val justClosed: Boolean get() = closedAt?.let { it.elapsedNow() < SentenceModel.SETTLE } == true
 
@@ -154,7 +163,7 @@ class EditPebbleViewModel
                         // A failure is about the answers that were sent.
                         shown.copy(
                             sentence = sentence,
-                            saveErrorRes = shown.saveErrorRes.takeIf { sentence.draft == shown.sentence.draft },
+                            saveErrorRes = shown.saveErrorRes.takeIf { shown.isGone || sentence.draft == shown.sentence.draft },
                         )
                     }
                 }
@@ -223,13 +232,14 @@ class EditPebbleViewModel
         /** One in place of all, or none. */
         fun pickCollection(id: String?) {
             page ?: return
-            updateContent { it.copy(collectionIds = listOfNotNull(id), saveErrorRes = null) }
+            updateContent { it.copy(collectionIds = listOfNotNull(id), saveErrorRes = it.saveErrorRes.takeIf { _ -> it.isGone }) }
         }
 
         fun cancel() {
             if (_uiState.value !is EditPebbleUiState.Content) return leave()
             val state = page ?: return
-            if (state.isChanged) updateContent { it.copy(asksToLeave = true) } else leave()
+            // Of a pebble that is gone, nothing is left to keep.
+            if (state.isChanged && !state.isGone) updateContent { it.copy(asksToLeave = true) } else leave()
         }
 
         fun keepEditing() = updateContent { it.copy(asksToLeave = false) }
@@ -263,7 +273,7 @@ class EditPebbleViewModel
         fun save() {
             val state = content ?: return
             val momentId = loadedMomentId ?: return
-            if ((!state.isSentenceOpen && justClosed) || !model.beginSending()) return
+            if (state.isGone || (!state.isSentenceOpen && justClosed) || !model.beginSending()) return
             if (!state.isChanged) {
                 model.cancelSending()
                 return leave()
@@ -272,38 +282,59 @@ class EditPebbleViewModel
                 withContext(NonCancellable) {
                     // R13, iOS's method: `complete_pebble` records a row only when the total
                     // moves, so the newest row may be an older save's. The difference is this one's.
-                    val karmaBefore = writes.karmaTotal(state.pebbleId)
-                    val payload = PebbleCompletePayload.edit(momentId, state.edited, state.possible)
-                    runCatchingCancellable { writes.completePebble(payload) }
-                        .fold(
-                            onSuccess = {
-                                val karmaAfter = writes.karmaTotal(state.pebbleId)
-                                if (karmaBefore != null && karmaAfter != null && karmaAfter > karmaBefore) {
-                                    karma.notifyEarned(karmaAfter - karmaBefore, KarmaReason.PEBBLE_ENRICHED)
-                                }
-                                // An edit can newly qualify an emotion_first badge; once per complete_pebble (A-7).
-                                achievements.fireCheck()
-                                model.done()
-                                effectsOut.emit(EditPebbleEffect.Saved)
-                            },
-                            onFailure = { failure ->
-                                Log.e(TAG, "complete_pebble failed", failure)
-                                fail(state.edited, failure.toDataError())
-                            },
-                        )
+                    val before = karmaBefore ?: writes.karmaTotal(state.pebbleId).also { karmaBefore = it }
+                    runCatchingCancellable {
+                        // Last before the write.
+                        if (moments.loadMoment(momentId).pebble?.id != state.pebbleId) throw PebbleGone()
+                        write(momentId, state)
+                    }.fold(
+                        onSuccess = {
+                            val after = writes.karmaTotal(state.pebbleId)
+                            if (before != null && after != null && after > before) {
+                                karma.notifyEarned(after - before, KarmaReason.PEBBLE_ENRICHED)
+                            }
+                            // An edit can newly qualify an emotion_first badge; once per complete_pebble (A-7).
+                            achievements.fireCheck()
+                            model.done()
+                            effectsOut.emit(EditPebbleEffect.Saved)
+                        },
+                        onFailure = { failure ->
+                            Log.e(TAG, "saving the pebble failed", failure)
+                            fail(failure)
+                        },
+                    )
                 }
             }
         }
 
-        /** Every answer stays, for another try. */
-        private suspend fun fail(
-            sent: PebbleEdit,
-            error: DataError,
+        /** Throws unless the pebble holds [state]'s answers: without a verdict only the answer may be lost, so it is read once. */
+        private suspend fun write(
+            momentId: String,
+            state: EditPebbleUiState.Content,
         ) {
-            // Without a verdict the write may have landed.
-            if (!error.storedNothing()) updateContent { it.copy(possible = it.possible + sent) }
+            val payload = PebbleCompletePayload.edit(momentId, state.edited, state.possible)
+            runCatchingCancellable { writes.completePebble(payload) }.onFailure { failure ->
+                if (failure.toDataError().storedNothing()) throw failure
+                updateContent { it.copy(possible = it.possible + state.edited) }
+                val found =
+                    runCatchingCancellable { moments.loadMoment(momentId).pebble }
+                        .onFailure { Log.w(TAG, "the check after a lost answer failed", it) }
+                        .getOrNull()
+                if (found == null || found.id != state.pebbleId || !payload.isHeldBy(found)) throw failure
+            }
+        }
+
+        /** Every answer stays, for another try, unless there is nothing left to save them to. */
+        private suspend fun fail(failure: Throwable) {
+            val error = failure.toDataError()
+            val gone =
+                when {
+                    failure is PebbleGone || error in NEEDS_OF_A_NEW_PEBBLE -> R.string.pebble_error_gone
+                    failure is NoSuchElementException || error in NO_MOMENT -> R.string.moment_error_not_found
+                    else -> null
+                }
             if (error == DataError.Conflict("collection_not_owned")) dropCollectionsIfGone()
-            updateContent { it.copy(saveErrorRes = momentWriteErrorRes(error)) }
+            updateContent { it.copy(saveErrorRes = gone ?: momentWriteErrorRes(error), isGone = gone != null) }
             model.sendingFailed()
         }
 
@@ -320,4 +351,14 @@ class EditPebbleViewModel
 
         private inline fun updateContent(crossinline block: (EditPebbleUiState.Content) -> EditPebbleUiState.Content) =
             _uiState.update { if (it is EditPebbleUiState.Content) block(it) else it }
+
+        /** No pebble on the moment any more, or another one. */
+        private class PebbleGone : Exception()
+
+        private companion object {
+            /** Asked for only where there is no pebble to change: it went during the write. */
+            val NEEDS_OF_A_NEW_PEBBLE =
+                setOf("pebble_needs_emotion", "pebble_needs_valence", "pebble_needs_domain").map(DataError::Conflict)
+            val NO_MOMENT = listOf(DataError.NotFound, DataError.Conflict("moment_not_found"))
+        }
     }

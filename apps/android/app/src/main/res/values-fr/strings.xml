@@ -641,6 +641,7 @@
     <string name="moment_error_empty">Ajoute d\'abord un nom, une photo ou une voix.</string>
     <string name="moment_error_media_quota">Limite de photos atteinte pour ce moment.</string>
     <string name="moment_error_not_found">Ce moment n\'existe plus.</string>
+    <string name="pebble_error_gone">Ce galet n\'existe plus.</string>
     <string name="pebble_error_needs_emotion">Choisis d\'abord une émotion.</string>
     <string name="pebble_error_needs_valence">Choisis d\'abord ce que ça t\'a fait.</string>
     <string name="pebble_error_needs_domain">Choisis d\'abord un domaine de ta vie.</string>

@@ -54,19 +54,18 @@ class PebbleEditTest {
         assertEquals(listOf(COLLECTION), plain.collectionIds)
     }
 
-    /** The emotions go whole: `emotion_id` alone would leave the server to guess what became of the second. */
+    /** What was not touched here may have changed on another device since. */
     @Test
-    fun `a new duration sends both emotions, and neither the four domains nor the two collections`() {
-        assertEquals(
-            """{"moment_id":"$MOMENT","intensity":3,"positiveness":0,"emotion_ids":["$AWE","$DISGUST"]}""",
-            wire(rich.with { copy(intensity = 3) }),
-        )
+    fun `an answer that changed is sent alone`() {
+        assertEquals("""{"moment_id":"$MOMENT","intensity":3}""", wire(rich.with { copy(intensity = 3) }))
+        assertEquals("""{"moment_id":"$MOMENT","positiveness":-1}""", wire(rich.with { copy(positiveness = -1) }))
     }
 
+    /** The emotions go whole: `emotion_id` alone would leave the server to guess what became of the second. */
     @Test
     fun `a second emotion taken off is left out of the whole answer`() {
         assertEquals(
-            """{"moment_id":"$MOMENT","intensity":2,"positiveness":0,"emotion_ids":["$DISGUST"]}""",
+            """{"moment_id":"$MOMENT","emotion_ids":["$DISGUST"]}""",
             wire(rich.with { copy(emotionIds = listOf(DISGUST)) }),
         )
     }
@@ -74,11 +73,7 @@ class PebbleEditTest {
     @Test
     fun `domains that changed are sent whole, the untouched ones among them`() {
         val body = wire(rich.with { copy(domainIds = domainIds - DOMAINS[1]) })
-        assertEquals(
-            """{"moment_id":"$MOMENT","intensity":2,"positiveness":0,"domain_ids":["${DOMAINS[0]}","${DOMAINS[2]}","$COMMUNITY"],""" +
-                """"emotion_ids":["$AWE","$DISGUST"]}""",
-            body,
-        )
+        assertEquals("""{"moment_id":"$MOMENT","domain_ids":["${DOMAINS[0]}","${DOMAINS[2]}","$COMMUNITY"]}""", body)
     }
 
     @Test
@@ -87,7 +82,7 @@ class PebbleEditTest {
         assertEquals(listOf("c-9"), picked.collectionIds)
         assertNull(picked.domainIds)
         assertEquals(
-            """{"moment_id":"$MOMENT","intensity":2,"positiveness":0,"collection_ids":[],"emotion_ids":["$AWE","$DISGUST"]}""",
+            """{"moment_id":"$MOMENT","collection_ids":[]}""",
             wire(rich.copy(collectionIds = emptyList())),
         )
     }
@@ -109,6 +104,36 @@ class PebbleEditTest {
         val back = PebbleCompletePayload.edit(MOMENT, rich, listOf(rich, lost))
         assertEquals(rich.sentence.domainIds, back.domainIds)
         assertEquals(rich.collectionIds, back.collectionIds)
+        assertNull("never sent, so never in doubt", back.intensity ?: back.positiveness ?: back.emotionIds)
+
+        val feeling = rich.with { copy(intensity = 1, positiveness = 1, emotionIds = listOf(DISGUST)) }
+        val putBack = PebbleCompletePayload.edit(MOMENT, rich, listOf(rich, feeling))
+        assertEquals(Triple(2, 0, listOf(AWE, DISGUST)), Triple(putBack.intensity, putBack.positiveness, putBack.emotionIds))
+    }
+
+    /** After a lost answer: a pebble that says what was sent was saved. What was not sent is not looked at. */
+    @Test
+    fun `a pebble holds what was sent when each key sent is what it says`() {
+        val pebble = requireNotNull(json.decodeFromString<List<MomentDetail>>(V_MOMENTS_FULL_COMPLETED).single().pebble)
+        val nothing = PebbleCompletePayload(MOMENT)
+        assertTrue(nothing.isHeldBy(pebble))
+        assertTrue(
+            nothing
+                .copy(
+                    intensity = 2,
+                    positiveness = 0,
+                    emotionIds = listOf(AWE),
+                    domainIds = listOf(COMMUNITY),
+                    collectionIds = listOf(COLLECTION),
+                ).isHeldBy(pebble),
+        )
+        listOf(
+            nothing.copy(intensity = 3),
+            nothing.copy(positiveness = 1),
+            nothing.copy(emotionIds = listOf(AWE, DISGUST)),
+            nothing.copy(domainIds = DOMAINS),
+            nothing.copy(collectionIds = emptyList()),
+        ).forEach { assertFalse("$it", it.isHeldBy(pebble)) }
     }
 
     @Test

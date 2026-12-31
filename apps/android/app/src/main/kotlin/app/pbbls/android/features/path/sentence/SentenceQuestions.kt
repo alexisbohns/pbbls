@@ -81,11 +81,12 @@ private val HANDLE_WIDTH = 38.dp
 private val HANDLE_HEIGHT = 4.dp
 private const val HANDLE_ALPHA = 0.3f
 
-/** The button after the last question. Its [error] stays until a press succeeds. */
+/** The button after the last question. Its [error] stays until a press succeeds; without [takesPress] none can, and none is offered. */
 internal class SentenceEnd(
     val label: String,
     val isBusy: Boolean,
     val error: String?,
+    val takesPress: Boolean = true,
     val onPress: () -> Unit,
 )
 
@@ -378,7 +379,8 @@ private fun QuestionBar(
     val isLast = question == SentenceQuestion.DOMAIN
     if (isLast && end.error != null) {
         Box(Modifier.padding(horizontal = Spacing.lg).padding(top = Spacing.sm)) {
-            FailedLine(end.error, stringResource(R.string.action_retry), isBusy = end.isBusy, onPress = end.onPress)
+            val retry = stringResource(R.string.action_retry).takeIf { end.takesPress }
+            FailedLine(end.error, retry, isBusy = end.isBusy, onPress = end.onPress)
         }
     }
     SentenceBar(
@@ -388,7 +390,7 @@ private fun QuestionBar(
         },
         main = { at ->
             if (isLast) {
-                PebblesPrimaryButton(end.label, end.onPress, at, enabled = draft.isComplete, isLoading = end.isBusy)
+                PebblesPrimaryButton(end.label, end.onPress, at, enabled = draft.isComplete && end.takesPress, isLoading = end.isBusy)
             } else {
                 ValidateButton(enabled = draft.emotionIds.isNotEmpty(), onClick = model::validate, at)
             }

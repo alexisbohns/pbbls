@@ -9,6 +9,7 @@ import app.pbbls.android.core.model.DomainRef
 import app.pbbls.android.core.model.EmotionRef
 import app.pbbls.android.core.model.KarmaReason
 import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.core.model.MomentPebble
 import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.PebbleCompletePayload
 import app.pbbls.android.core.model.SentenceDraft
@@ -49,6 +50,7 @@ class EditPebbleViewModelTest {
         scope: CoroutineScope,
         detail: MomentDetail = UiFixtures.momentDetail(),
     ) {
+        private val detail = detail
         val read = FakeMomentReadService(moments = mapOf("moment-1" to detail))
         val writes = FakeMomentWriteService()
         val achievements = FakeAchievementsService()
@@ -67,6 +69,11 @@ class EditPebbleViewModelTest {
             )
         val state get() = viewModel.uiState.value as EditPebbleUiState.Content
         val sent get() = writes.completed.single()
+
+        /** What another device does to the pebble: null takes it off its moment. */
+        fun elsewhere(pebble: MomentPebble?) {
+            read.moments = mapOf("moment-1" to detail.copy(pebble = pebble))
+        }
     }
 
     /** One tap on a screen that has settled. */
@@ -89,6 +96,16 @@ class EditPebbleViewModelTest {
             it.viewModel.start("moment-1")
             advanceUntilIdle()
         }
+
+    /** One answer changed, and back on the page. */
+    private fun TestScope.changeDuration(
+        h: Harness,
+        intensity: Int,
+    ) {
+        tap(h) { openAt(SentenceQuestion.DURATION) }
+        answer(h) { pickDuration(intensity) }
+        tap(h) { close() }
+    }
 
     /** Opens the domains, picks one more, and saves from there. */
     private fun TestScope.saveAChange(h: Harness) {
@@ -119,13 +136,7 @@ class EditPebbleViewModelTest {
             val effects = recordEffects(h.viewModel.effects)
             saveAChange(h)
             assertEquals(
-                PebbleCompletePayload(
-                    momentId = "moment-1",
-                    intensity = 2,
-                    positiveness = 1,
-                    domainIds = listOf("domain-1", "domain-9"),
-                    emotionIds = listOf(UiFixtures.joy.id),
-                ),
+                PebbleCompletePayload(momentId = "moment-1", domainIds = listOf("domain-1", "domain-9")),
                 h.sent,
             )
             assertTrue(h.writes.saved.isEmpty())
@@ -139,17 +150,13 @@ class EditPebbleViewModelTest {
         }
 
     @Test
-    fun `an edit of the duration keeps the second emotion, the four domains and the two collections`() =
+    fun `an edit of the duration sends nothing else, whatever another device changed meanwhile`() =
         runTest {
             val h = opened(rich)
-            tap(h) { openAt(SentenceQuestion.DURATION) }
-            answer(h) { pickDuration(3) }
-            tap(h) { close() }
+            changeDuration(h, 3)
+            h.elsewhere(rich.pebble?.copy(positiveness = -1, secondaryEmotion = null))
             tap(h) { save() }
-            assertEquals(3, h.sent.intensity)
-            assertEquals(listOf(UiFixtures.joy.id, "emotion-fear"), h.sent.emotionIds)
-            assertNull(h.sent.domainIds)
-            assertNull(h.sent.collectionIds)
+            assertEquals(PebbleCompletePayload("moment-1", intensity = 3), h.sent)
         }
 
     @Test
@@ -332,10 +339,11 @@ class EditPebbleViewModelTest {
             tap(h) { openAt(SentenceQuestion.EMOTION) }
             answer(h) { toggleEmotion("emotion-fear") }
             answer(h) { validate() }
-            h.writes.failOnComplete = postgrestException("pebble_needs_domain")
+            h.writes.failOnComplete = postgrestException("no", sqlState = "42501", status = HttpStatusCode.Forbidden)
             val effects = recordEffects(h.viewModel.effects)
             tap(h) { save() }
-            assertEquals(R.string.pebble_error_needs_domain, h.state.saveErrorRes)
+            assertEquals(R.string.record_signed_out_error, h.state.saveErrorRes)
+            assertFalse(h.state.isGone || h.state.isUnsure)
             assertFalse(h.state.isSaving)
             assertTrue(h.state.isSentenceOpen)
             assertEquals(listOf(UiFixtures.joy.id), h.state.sentence.draft.emotionIds)
@@ -352,9 +360,9 @@ class EditPebbleViewModelTest {
     fun `an answer changed after a failure takes its line away`() =
         runTest {
             val h = opened()
-            h.writes.failOnComplete = postgrestException("pebble_needs_domain")
+            h.writes.failOnComplete = IOException("offline")
             saveAChange(h)
-            assertEquals(R.string.pebble_error_needs_domain, h.state.saveErrorRes)
+            assertEquals(R.string.moment_save_error_generic, h.state.saveErrorRes)
             answer(h) { toggleDomain("domain-8") }
             assertNull(h.state.saveErrorRes)
         }
@@ -398,8 +406,7 @@ class EditPebbleViewModelTest {
             assertEquals(R.string.pebble_error_collection_gone, h.state.saveErrorRes)
 
             tap(h) { save() }
-            assertEquals(3, h.sent.intensity)
-            assertNull("those of the pebble are not erased", h.sent.collectionIds)
+            assertEquals("those of the pebble are not erased", PebbleCompletePayload("moment-1", intensity = 3), h.sent)
         }
 
     @Test
@@ -411,6 +418,192 @@ class EditPebbleViewModelTest {
             tap(h) { save() }
             assertEquals(1, h.refs.refreshCollectionsCount)
             assertEquals(listOf("c-wins"), h.state.collectionIds)
+        }
+
+    // --- changed or removed elsewhere (contract, point 13) ---
+
+    /** Nothing is written, nothing is offered again, and there is nothing left to ask about on the way out. */
+    private fun TestScope.assertGone(
+        h: Harness,
+        line: Int = R.string.pebble_error_gone,
+        writes: Int = 0,
+    ) {
+        assertEquals(writes, h.writes.completed.size)
+        assertEquals(line, h.state.saveErrorRes)
+        assertTrue(h.state.isGone)
+        assertFalse(h.state.isSaving || h.state.canSave)
+        changeDuration(h, 1)
+        assertEquals("another answer does not bring it back", line, h.state.saveErrorRes)
+        tap(h) { save() }
+        assertEquals(writes, h.writes.completed.size)
+        val effects = recordEffects(h.viewModel.effects)
+        tap(h) { back() }
+        assertFalse(h.state.asksToLeave)
+        assertTrue(effects.values.contains(EditPebbleEffect.Dismissed))
+        effects.stop()
+        assertEquals(0, h.achievements.fireCheckCount)
+    }
+
+    @Test
+    fun `a pebble deleted elsewhere is not made again`() =
+        runTest {
+            val h = opened()
+            changeDuration(h, 3)
+            h.elsewhere(null)
+            tap(h) { save() }
+            assertGone(h)
+        }
+
+    @Test
+    fun `a pebble deleted then made again elsewhere is left alone`() =
+        runTest {
+            val h = opened()
+            changeDuration(h, 3)
+            h.elsewhere(UiFixtures.momentPebble(id = "pebble-2"))
+            tap(h) { save() }
+            assertGone(h)
+        }
+
+    @Test
+    fun `the pebble is looked for last, nothing is read between that and the write`() =
+        runTest {
+            val h = opened()
+            changeDuration(h, 3)
+            h.writes.onKarmaTotal = { h.elsewhere(null) }
+            tap(h) { save() }
+            assertGone(h)
+        }
+
+    /** The server asks for what a new pebble needs only when there is none to change. */
+    @Test
+    fun `a pebble deleted during the write is gone too`() =
+        runTest {
+            for (missing in listOf("pebble_needs_emotion", "pebble_needs_valence", "pebble_needs_domain")) {
+                val h = opened()
+                changeDuration(h, 3)
+                h.writes.failOnComplete = postgrestException(missing)
+                tap(h) { save() }
+                assertGone(h)
+            }
+        }
+
+    @Test
+    fun `a moment deleted elsewhere says so`() =
+        runTest {
+            val before = opened()
+            changeDuration(before, 3)
+            before.read.moments = emptyMap()
+            tap(before) { save() }
+            assertGone(before, R.string.moment_error_not_found)
+
+            val during = opened()
+            changeDuration(during, 3)
+            during.writes.failOnComplete = postgrestException("moment_not_found", sqlState = "P0002")
+            tap(during) { save() }
+            assertGone(during, R.string.moment_error_not_found)
+        }
+
+    @Test
+    fun `without the read nothing is sent, the answers stay and it can be tried again`() =
+        runTest {
+            val h = opened()
+            changeDuration(h, 3)
+            h.read.failNext = IOException("offline")
+            tap(h) { save() }
+            assertTrue(h.writes.completed.isEmpty())
+            assertEquals(R.string.moment_save_error_generic, h.state.saveErrorRes)
+            assertEquals(3, h.state.sentence.draft.intensity)
+            assertTrue(h.state.canSave)
+            assertFalse("nothing was sent", h.state.isGone || h.state.isUnsure)
+            tap(h) { save() }
+            assertEquals(3, h.sent.intensity)
+        }
+
+    // --- lost answers ---
+
+    @Test
+    fun `a lost answer is looked for once, and not said to fail when the pebble holds what was sent`() =
+        runTest {
+            val h = opened()
+            val effects = recordEffects(h.viewModel.effects)
+            h.writes.karmaTotalBefore = 7
+            h.writes.karmaTotalAfter = 8
+            changeDuration(h, 3)
+            h.writes.loseCompleteAnswer = true
+            h.writes.onComplete = { h.elsewhere(UiFixtures.momentPebble().copy(intensity = 3)) }
+            tap(h) { save() }
+            assertNull(h.state.saveErrorRes)
+            assertEquals(1, effects.values.count { it == EditPebbleEffect.Saved })
+            assertEquals(KarmaEarnedContent(1, KarmaReason.PEBBLE_ENRICHED), h.karma.activeCapsule)
+            assertEquals(1, h.achievements.fireCheckCount)
+            assertEquals("the page, before the write, after it", 3, h.read.loadedMomentIds.size)
+            effects.stop()
+        }
+
+    @Test
+    fun `another pebble that holds the same is not this save`() =
+        runTest {
+            val h = opened()
+            changeDuration(h, 3)
+            h.writes.failOnComplete = IOException("the answer was lost")
+            h.writes.onComplete = { h.elsewhere(UiFixtures.momentPebble(id = "pebble-2").copy(intensity = 3)) }
+            tap(h) { save() }
+            assertEquals(R.string.moment_save_error_generic, h.state.saveErrorRes)
+            assertTrue(h.state.isUnsure)
+            tap(h) { save() }
+            assertGone(h)
+        }
+
+    /** The answer is lost, and so is the check: the server may hold what was sent. */
+    private fun TestScope.loseASave(h: Harness) {
+        h.writes.loseCompleteAnswer = true
+        h.writes.onComplete = { h.read.failMoment = IOException("offline") }
+        tap(h) { save() }
+        h.writes.onComplete = {}
+        h.read.failMoment = null
+        assertEquals(R.string.moment_save_error_generic, h.state.saveErrorRes)
+    }
+
+    @Test
+    fun `an answer put back after an unanswered save is sent again`() =
+        runTest {
+            val h = opened()
+            changeDuration(h, 3)
+            loseASave(h)
+            changeDuration(h, 2)
+            assertTrue(h.state.canSave)
+            tap(h) { save() }
+            assertEquals(listOf(3, 2).map { PebbleCompletePayload("moment-1", intensity = it) }, h.writes.completed)
+        }
+
+    @Test
+    fun `trying again after an unanswered save says what the edit earned`() =
+        runTest {
+            val h = opened()
+            h.writes.karmaTotalBefore = 7
+            h.writes.karmaTotalAfter = 8
+            changeDuration(h, 3)
+            loseASave(h)
+            tap(h) { save() }
+            assertEquals(2, h.writes.completed.size)
+            assertEquals(KarmaEarnedContent(1, KarmaReason.PEBBLE_ENRICHED), h.karma.activeCapsule)
+        }
+
+    @Test
+    fun `leaving says that nothing is saved only when that is known`() =
+        runTest {
+            val h = opened()
+            changeDuration(h, 3)
+            h.read.failNext = IOException("offline")
+            tap(h) { save() }
+            tap(h) { cancel() }
+            assertTrue(h.state.asksToLeave)
+            assertFalse(h.state.isUnsure)
+            tap(h) { keepEditing() }
+            loseASave(h)
+            tap(h) { cancel() }
+            assertTrue(h.state.asksToLeave)
+            assertTrue(h.state.isUnsure)
         }
 
     // --- karma ---

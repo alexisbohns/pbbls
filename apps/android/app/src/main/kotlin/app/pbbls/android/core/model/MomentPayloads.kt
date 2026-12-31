@@ -101,8 +101,8 @@ data class VoiceSavePayload(
  * [momentId]. A key left null is omitted from the JSON, and the server keeps
  * what it is not sent; an empty list clears. [from] sends the four answers, and
  * the collection only when one was chosen: an empty list would erase those of a
- * pebble made meanwhile on another device. [edit] omits a set the user left as
- * it was read, and one emptied by hand is sent empty. `new_souls`, `new_collections` and `cards` are never sent (A-6), nor `visibility`: who sees the
+ * pebble made meanwhile on another device. [edit] omits every answer the
+ * user left as it was read, and a set emptied by hand is sent empty. `new_souls`, `new_collections` and `cards` are never sent (A-6), nor `visibility`: who sees the
  * moment is `set_moment_audience`'s (#1849), nor `soul_ids`: who was there is `set_moment_souls`'s (#1871). A stale
  * edit must never share again what was withdrawn on another device, nor bring back someone taken off. [skin] rides the first completion
  * (the proposal) and the picker's second call ([skinOnly]); neither [from] nor [edit] sets it.
@@ -123,6 +123,14 @@ data class PebbleCompletePayload(
     @SerialName("emotion_ids")
     val emotionIds: List<String>? = null,
 ) {
+    /** [pebble] says what every key sent here says. A key left out is not looked at, nor is the card, which the server may keep. */
+    fun isHeldBy(pebble: MomentPebble): Boolean =
+        (intensity == null || intensity == pebble.intensity) &&
+            (positiveness == null || positiveness == pebble.positiveness) &&
+            (emotionIds == null || emotionIds == listOfNotNull(pebble.emotion, pebble.secondaryEmotion).map { it.id.lowercase() }) &&
+            (domainIds == null || domainIds.toSet() == pebble.domains.map { it.id.lowercase() }.toSet()) &&
+            (collectionIds == null || collectionIds.toSet() == pebble.collections.map { it.id.lowercase() }.toSet())
+
     companion object {
         /** A first completion, from a complete sentence. Its pending people are not here: they are the moment's. */
         fun from(
@@ -147,8 +155,9 @@ data class PebbleCompletePayload(
         ): PebbleCompletePayload = PebbleCompletePayload(momentId, skin = skin)
 
         /**
-         * Edit pebble: the emotions whole, and the domains or the collections only when they changed, since absent means keep.
-         * A fourth old domain survives an edit of the duration, and collections all taken off are an empty list.
+         * Edit pebble: only the answers that changed, since absent means keep. A fourth old domain survives an edit of the
+         * duration, and so does what another device changed meanwhile. The emotions go whole, and collections all taken off
+         * are an empty list.
          *
          * @param possible what the server may hold: the pebble as it was read, and every edit whose answer was lost.
          */
@@ -159,6 +168,9 @@ data class PebbleCompletePayload(
         ): PebbleCompletePayload {
             val whole = from(momentId, edited.sentence)
             return whole.copy(
+                intensity = whole.intensity.takeIf { possible.any { it.sentence.intensity != edited.sentence.intensity } },
+                positiveness = whole.positiveness.takeIf { possible.any { it.sentence.positiveness != edited.sentence.positiveness } },
+                emotionIds = whole.emotionIds.takeIf { possible.any { it.sentence.emotionIds != edited.sentence.emotionIds } },
                 domainIds = whole.domainIds.takeIf { possible.any(edited::hasOtherDomains) },
                 collectionIds = edited.collectionIds.map { it.lowercase() }.takeIf { possible.any(edited::hasOtherCollections) },
             )

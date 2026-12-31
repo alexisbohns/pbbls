@@ -81,19 +81,20 @@ class EditPebbleTest {
             hasLoaded = true,
         )
     private val writes = FakeMomentWriteService()
+    private val detail =
+        UiFixtures.momentDetail(
+            pebble =
+                UiFixtures
+                    .momentPebble(domains = slugs.map { DomainRef("d-$it", it, it) }, collections = collections)
+                    .copy(secondaryEmotion = EmotionRef("emotion-fear", "fear", "Fear")),
+        )
+    private val reads = FakeMomentReadService(moments = mapOf(detail.id to detail))
     private var left = 0
 
     private fun open() {
-        val detail =
-            UiFixtures.momentDetail(
-                pebble =
-                    UiFixtures
-                        .momentPebble(domains = slugs.map { DomainRef("d-$it", it, it) }, collections = collections)
-                        .copy(secondaryEmotion = EmotionRef("emotion-fear", "fear", "Fear")),
-            )
         val viewModel =
             EditPebbleViewModel(
-                moments = FakeMomentReadService(moments = mapOf(detail.id to detail)),
+                moments = reads,
                 writes = writes,
                 karma = KarmaNotificationService(CoroutineScope(SupervisorJob())),
                 achievements = FakeAchievementsService(),
@@ -161,7 +162,7 @@ class EditPebbleTest {
 
         val sent = writes.completed.single()
         assertEquals(-1, sent.positiveness)
-        assertEquals(listOf("emotion-joy", "emotion-fear"), sent.emotionIds)
+        assertNull("the emotions were only looked at", sent.emotionIds)
         assertNull(sent.domainIds)
         assertNull(sent.collectionIds)
         assertEquals(1, left)
@@ -183,6 +184,7 @@ class EditPebbleTest {
 
         systemBack()
         text(R.string.edit_pebble_discard_title).assertIsDisplayed()
+        text(R.string.edit_pebble_discard_text).assertIsDisplayed()
         text(R.string.edit_pebble_keep_editing).press()
         text(R.string.edit_pebble_discard_title).assertDoesNotExist()
         text(R.string.action_cancel).press()
@@ -226,6 +228,42 @@ class EditPebbleTest {
         text(R.string.moment_save_error_generic).assertIsDisplayed()
         text(R.string.action_retry).press()
         assertEquals(emptyList<String>(), writes.completed.single().collectionIds)
+        assertEquals(1, left)
+    }
+
+    @Test
+    fun `a pebble deleted elsewhere is said without a retry, and leaving asks nothing`() {
+        open()
+        reads.moments = mapOf(detail.id to detail.copy(pebble = null))
+        line(R.string.sentence_stem_duration).performScrollTo().press()
+        compose.figure(R.string.sentence_duration_month).press()
+        named(R.string.action_close).press()
+        text(R.string.action_save).press()
+        text(R.string.pebble_error_gone).assertIsDisplayed()
+        text(R.string.action_retry).assertDoesNotExist()
+        text(R.string.action_save).assertIsNotEnabled()
+
+        line(R.string.sentence_stem_domain).performScrollTo().press()
+        text(R.string.pebble_error_gone).assertIsDisplayed()
+        text(R.string.action_retry).assertDoesNotExist()
+        text(R.string.action_save).assertIsNotEnabled()
+        systemBack()
+        systemBack()
+        assertEquals(1, left)
+        assertTrue(writes.completed.isEmpty())
+    }
+
+    @Test
+    fun `after an unanswered save the question on leaving no longer says that nothing is saved`() {
+        open()
+        compose.onNodeWithText("Wins, Walks").performScrollTo().press()
+        text(R.string.create_none).press()
+        writes.failOnComplete = IOException("the answer was lost")
+        text(R.string.action_save).press()
+        text(R.string.action_cancel).press()
+        text(R.string.edit_pebble_discard_title).assertIsDisplayed()
+        text(R.string.edit_pebble_discard_text).assertDoesNotExist()
+        text(R.string.edit_pebble_discard).press()
         assertEquals(1, left)
     }
 

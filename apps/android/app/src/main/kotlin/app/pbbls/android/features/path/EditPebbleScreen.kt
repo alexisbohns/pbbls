@@ -179,7 +179,7 @@ fun EditPebbleContent(
             }
         }
     }
-    if (content?.asksToLeave == true) DiscardDialog(actions)
+    if (content?.asksToLeave == true) DiscardDialog(content.isUnsure, actions)
 }
 
 @Composable
@@ -205,6 +205,7 @@ private fun EditSentence(
                 isBusy = content.isSaving,
                 error = content.saveErrorRes?.let { stringResource(it) },
                 onPress = actions.onSave,
+                takesPress = !content.isGone,
             ),
         modifier = Modifier.readableWidth(),
     )
@@ -291,9 +292,12 @@ private fun PebbleFields(
     }
 }
 
-/** A change would be lost: said before leaving, by the bar or by back. */
+/** A change would be lost: said before leaving, by the bar or by back. What an unanswered save sent may be saved all the same. */
 @Composable
-private fun DiscardDialog(actions: EditPebbleActions) {
+private fun DiscardDialog(
+    isUnsure: Boolean,
+    actions: EditPebbleActions,
+) {
     val colors = MaterialTheme.colorScheme
     AlertDialog(
         // A tap outside keeps the changes.
@@ -306,13 +310,18 @@ private fun DiscardDialog(actions: EditPebbleActions) {
                 color = colors.onSurface,
             )
         },
-        text = {
-            Text(
-                stringResource(R.string.edit_pebble_discard_text),
-                style = MaterialTheme.typography.bodyLarge,
-                color = colors.onSurfaceVariant,
-            )
-        },
+        text =
+            if (isUnsure) {
+                null
+            } else {
+                {
+                    Text(
+                        stringResource(R.string.edit_pebble_discard_text),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+            },
         confirmButton = {
             TextButton(onClick = actions.onDiscard) {
                 Text(stringResource(R.string.edit_pebble_discard), style = MaterialTheme.typography.bodyLarge, color = colors.error)

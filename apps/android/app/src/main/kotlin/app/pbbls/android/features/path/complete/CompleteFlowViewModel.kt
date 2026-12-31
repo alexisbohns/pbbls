@@ -763,11 +763,7 @@ class CompleteFlowViewModel
     }
 
 /**
- * Whether [pebble] is what this payload made. Edited elsewhere since, it is no longer: it is then left as it was found. Its
- * card is not asked, since the server may keep one of its own.
+ * Whether [pebble] is what this payload made. Edited elsewhere since, it is no longer: it is then left as it was found. Filed
+ * elsewhere since, it still is.
  */
-private fun PebbleCompletePayload.made(pebble: MomentPebble): Boolean =
-    intensity == pebble.intensity &&
-        positiveness == pebble.positiveness &&
-        emotionIds == listOfNotNull(pebble.emotion, pebble.secondaryEmotion).map { it.id.lowercase() } &&
-        domainIds.orEmpty().toSet() == pebble.domains.map { it.id.lowercase() }.toSet()
+private fun PebbleCompletePayload.made(pebble: MomentPebble): Boolean = copy(collectionIds = null).isHeldBy(pebble)
