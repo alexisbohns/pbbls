@@ -41,9 +41,10 @@ class CaptureKeepTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private val lea = connection("c-1", "Léa")
+    // No random id can hold this one: a test looks for it in what is stored.
+    private val lea = connection("lea-1", "Léa")
     private val tom = connection("c-2", "Tom")
-    private val withLea = MomentSharing.of(MomentAudience.PEOPLE, setOf("c-1"))
+    private val withLea = MomentSharing.of(MomentAudience.PEOPLE, setOf("lea-1"))
     private val personGone = postgrestException("connection_not_found", sqlState = "P0002")
 
     /** The moment page with Léa and Tom to pick, a name typed. */
@@ -79,7 +80,7 @@ class CaptureKeepTest {
     fun keepAndShowSendsSaveThenAudienceOnce() =
         runTest {
             val h = page()
-            h.viewModel.choice.tapPerson("c-1")
+            h.viewModel.choice.tapPerson("lea-1")
             val ends = h.ends(this) { h.viewModel.save() }
             assertEquals(1, h.writes.saved.size)
             assertEquals(listOf("moment-new" to withLea), h.writes.audiences)
@@ -99,7 +100,7 @@ class CaptureKeepTest {
     fun twoTapsStillSendOneOfEach() =
         runTest {
             val h = page()
-            h.viewModel.choice.tapPerson("c-1")
+            h.viewModel.choice.tapPerson("lea-1")
             val gate = CompletableDeferred<Unit>()
             h.writes.audienceGate = gate
             h.viewModel.save()
@@ -137,7 +138,7 @@ class CaptureKeepTest {
             advanceUntilIdle()
             settle()
             assertTrue("no question at Me", h.ui.canSaveNow)
-            h.viewModel.choice.tapPerson("c-1")
+            h.viewModel.choice.tapPerson("lea-1")
             advanceUntilIdle()
             assertTrue(h.ui.choice.waitsForPhotoAnswer)
             assertFalse(h.ui.canSaveNow)
@@ -155,7 +156,7 @@ class CaptureKeepTest {
             h.viewModel.save()
             advanceUntilIdle()
             assertEquals(
-                listOf("moment-new" to MomentSharing.of(MomentAudience.PEOPLE, setOf("c-1"), photosShared = true)),
+                listOf("moment-new" to MomentSharing.of(MomentAudience.PEOPLE, setOf("lea-1"), photosShared = true)),
                 h.writes.audiences,
             )
             assertEquals(listOf(true), h.profiles.setUsualPhotoAnswerCalls)
@@ -168,7 +169,7 @@ class CaptureKeepTest {
             recordAndKeep(h)
             advanceUntilIdle()
             assertTrue("a voice can be kept", h.ui.canSaveNow)
-            h.viewModel.choice.tapPerson("c-1")
+            h.viewModel.choice.tapPerson("lea-1")
             advanceUntilIdle()
             assertTrue(h.ui.choice.showsNothing)
             assertFalse(h.ui.canSaveNow)
@@ -201,7 +202,7 @@ class CaptureKeepTest {
                 advanceUntilIdle()
                 settle()
                 val first = (h.ui.snap as FormSnap.Pending).snap.id
-                h.viewModel.choice.tapPerson("c-1")
+                h.viewModel.choice.tapPerson("lea-1")
                 assertEquals(change, true, h.viewModel.choice.state.value.photo.value)
                 h.viewModel.choice.answerPhoto(false)
                 act(h)
@@ -222,7 +223,7 @@ class CaptureKeepTest {
         runTest {
             val h = page(name = "")
             assertTrue(h.viewModel.isPageUntouched)
-            h.viewModel.choice.tapPerson("c-1")
+            h.viewModel.choice.tapPerson("lea-1")
             assertFalse("the page is for Léa now", h.viewModel.isPageUntouched)
 
             assertNotNull(h.viewModel.onCameraRequested())
@@ -233,7 +234,7 @@ class CaptureKeepTest {
             assertNotNull(h.ui.snap)
             assertNotNull(h.ui.voice)
             assertTrue("nothing is kept for the person alone", h.writes.saved.isEmpty())
-            assertEquals(listOf("c-1"), h.pick.people)
+            assertEquals(listOf("lea-1"), h.pick.people)
         }
 
     @Test
@@ -256,7 +257,7 @@ class CaptureKeepTest {
         arm: Harness.() -> Unit = {},
     ): PendingShare {
         val h = page()
-        h.viewModel.choice.tapPerson("c-1")
+        h.viewModel.choice.tapPerson("lea-1")
         h.viewModel.choice.tapPerson("c-2")
         h.connections.connections = connectionsAfter
         h.writes.failOnAudience = failure
@@ -273,7 +274,7 @@ class CaptureKeepTest {
     fun aRefusedShareKeepsTheMomentAndSaysSo() =
         runTest {
             val owed = keptAfter(postgrestException("audience_not_allowed"))
-            assertEquals("never widened, never dropped", listOf("c-1", "c-2"), owed.choice.pick.people)
+            assertEquals("never widened, never dropped", listOf("lea-1", "c-2"), owed.choice.pick.people)
             assertFalse(owed.choice.isUnchecked)
             assertFalse(owed.choice.mustReadPeople)
         }
@@ -296,7 +297,7 @@ class CaptureKeepTest {
     fun `someone gone and no list to tell who, the page reads the people before it shares`() =
         runTest {
             val owed = keptAfter(personGone) { connections.failNext = IOException("offline") }
-            assertEquals(listOf("c-1", "c-2"), owed.choice.pick.people)
+            assertEquals(listOf("lea-1", "c-2"), owed.choice.pick.people)
             assertTrue(owed.choice.mustReadPeople)
         }
 
@@ -368,7 +369,7 @@ class CaptureKeepTest {
             val prefs = InMemoryPrefs()
             val handle = SavedStateHandle()
             val h = page(handle, prefs)
-            h.viewModel.choice.tapPerson("c-1")
+            h.viewModel.choice.tapPerson("lea-1")
             h.writes.audienceGate = CompletableDeferred()
             h.viewModel.save()
             advanceUntilIdle()
@@ -378,7 +379,7 @@ class CaptureKeepTest {
             val again = Harness(copy, prefs = prefs)
             assertTrue(again.ui.isAlreadyKept)
             // Nothing of the moment is on the disk.
-            assertFalse(prefs.all.values.any { it.toString().contains("Swim") || it.toString().contains("c-1") })
+            assertFalse(prefs.all.values.any { it.toString().contains("Swim") || it.toString().contains("lea-1") })
         }
 
     @Test
@@ -430,7 +431,7 @@ class CaptureKeepTest {
             val h = page()
             recordAndKeep(h)
             advanceUntilIdle()
-            h.viewModel.choice.tapPerson("c-1")
+            h.viewModel.choice.tapPerson("lea-1")
             val gate = CompletableDeferred<Unit>()
             h.writes.audienceGate = gate
             h.viewModel.save()
@@ -453,7 +454,7 @@ class CaptureKeepTest {
             val h = page(name = "")
             recordAndKeep(h)
             settle()
-            h.viewModel.choice.tapPerson("c-1")
+            h.viewModel.choice.tapPerson("lea-1")
             advanceUntilIdle()
             h.viewModel.onCloseRequested()
             assertTrue(h.ui.isCloseConfirmPresented)
@@ -533,11 +534,11 @@ class CaptureKeepTest {
             advanceUntilIdle()
             assertEquals("Cold water", server.moments.single().description)
 
-            val chosen = madeAgainDuringTheSave(FakeMomentServer()) { it.viewModel.choice.tapPerson("c-1") }
+            val chosen = madeAgainDuringTheSave(FakeMomentServer()) { it.viewModel.choice.tapPerson("lea-1") }
             chosen.viewModel.onResumed()
             settle()
             assertFalse(chosen.ui.isAlreadyKept)
-            assertEquals(listOf("c-1"), chosen.pick.people)
+            assertEquals(listOf("lea-1"), chosen.pick.people)
         }
 
     // ---- The photo ----

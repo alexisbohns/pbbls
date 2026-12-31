@@ -52,7 +52,8 @@ class CaptureAtOnceTest {
         atStart: Boolean = false,
     ): Harness {
         val h = Harness(handle, server, prefs)
-        h.connections.connections = listOf(connection("c-1", "Léa"))
+        // No random id can hold this one: a test looks for it in what is stored.
+        h.connections.connections = listOf(connection("lea-1", "Léa"))
         h.viewModel.start(startsAtMomentPage = !atStart)
         advanceUntilIdle()
         settle()
@@ -121,7 +122,7 @@ class CaptureAtOnceTest {
                     "a name" to { it.viewModel.machine().setName("Swim") },
                     "words" to { it.viewModel.machine().setDescription("Cold") },
                     "a date" to { it.viewModel.machine().setHappenedAt(OffsetDateTime.parse("2026-10-11T18:05:27+02:00")) },
-                    "Léa" to { it.viewModel.choice.tapPerson("c-1") },
+                    "Léa" to { it.viewModel.choice.tapPerson("lea-1") },
                 )
             for ((what, touch) in touches) {
                 val h = page()
@@ -317,10 +318,10 @@ class CaptureAtOnceTest {
         runTest {
             val handle = SavedStateHandle()
             val before = page(handle)
-            before.viewModel.choice.tapPerson("c-1")
+            before.viewModel.choice.tapPerson("lea-1")
             assertNotNull(before.viewModel.onCameraRequested())
             val copy = bundleOf(handle)
-            assertFalse("no id", copy.keys().any { copy.get<Any>(it).toString().contains("c-1") })
+            assertFalse("no id", copy.keys().any { copy.get<Any>(it).toString().contains("lea-1") })
 
             val again = Harness(copy)
             again.photos.onDisk += "/cache/camera/shot-1.jpg"
