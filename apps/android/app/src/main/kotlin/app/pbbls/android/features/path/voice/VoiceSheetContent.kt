@@ -132,6 +132,8 @@ fun VoiceListeningSheetContent(
     onRetry: () -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
+    /** It is sliding away: what fails from now on is for the page to say. */
+    isLeaving: Boolean = false,
     machine: @Composable (Modifier) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -142,7 +144,7 @@ fun VoiceListeningSheetContent(
     VoiceSheetColumn(modifier) {
         VoiceSheetBar(
             // A question over the sheet hides it too: said once the question is gone.
-            start = { AnnouncedFailures(failure(R.string.voice_upload_failed.takeIf { hasFailed && isNews })) },
+            start = { AnnouncedFailures(failure(R.string.voice_upload_failed.takeIf { hasFailed && isNews && !isLeaving })) },
             end = { VoiceBarButton(stringResource(R.string.voice_done), onDone) },
         )
         VoiceMachineRow(machine)

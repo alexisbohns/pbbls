@@ -26,10 +26,9 @@ class AnnouncedFailuresTest {
 
     private var photo by mutableStateOf<Failure?>(null)
     private var save by mutableStateOf<Failure?>(null)
-    private var isCovered by mutableStateOf(false)
     private var isBehind by mutableStateOf(false)
 
-    private fun show() = compose.setContent { PageWindow(isFocused = !isBehind) { AnnouncedFailures(photo, save, isCovered = isCovered) } }
+    private fun show() = compose.setContent { PageWindow(isFocused = !isBehind) { AnnouncedFailures(photo, save) } }
 
     @Test
     fun `a failure is said after the page is there, once`() {
@@ -81,11 +80,10 @@ class AnnouncedFailuresTest {
 
     @Test
     fun `what a question over the page says is not said here, then or after`() {
-        isCovered = true
-        save = Failure("No answer.")
+        save = Failure("No answer.", isSaidOver = true)
         show()
         assertEquals(emptyList<String>(), compose.announced())
-        isCovered = false
+        save = Failure("No answer.")
         assertEquals(emptyList<String>(), compose.announced())
         save = Failure("No answer.", times = 1)
         assertEquals(listOf("No answer."), compose.announced())

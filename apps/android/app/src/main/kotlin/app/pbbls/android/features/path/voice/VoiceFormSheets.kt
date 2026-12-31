@@ -70,7 +70,9 @@ fun VoiceFormSheets(
     var shown by remember(controller) { mutableStateOf(state.sheet) }
     if (shown == null) LaunchedEffect(state.sheet) { shown = state.sheet }
     val says by rememberUpdatedState(onSays)
-    val hasFailed = shown == VoiceSheet.LISTENING && controller.listeningMachine.source.upload == AttachedVoice.UploadState.FAILED
+    // Not while it slides away, nor under its question, which may take it away: it might never say it.
+    val canSay = shown == VoiceSheet.LISTENING && state.sheet == VoiceSheet.LISTENING && state.question == null
+    val hasFailed = canSay && controller.listeningMachine.source.upload == AttachedVoice.UploadState.FAILED
     LaunchedEffect(hasFailed) { says(VoiceBlock.FAILED.messageRes.takeIf { hasFailed }) }
     shown?.let { sheet ->
         key(sheet) {
@@ -158,6 +160,7 @@ private fun VoiceSheetWindow(
                     onDone = controller::closeListening,
                     onRetry = { controller.retryFromSheet() },
                     onRemove = controller::askToRemove,
+                    isLeaving = isLeaving,
                 ) { modifier -> VoiceMachineHost(controller.listeningMachine, haptic, modifier) }
             }
         }

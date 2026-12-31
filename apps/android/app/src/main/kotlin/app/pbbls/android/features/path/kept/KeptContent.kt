@@ -193,9 +193,12 @@ private fun KeptAnnounced(
     asked: ShowProposal?,
 ) {
     val failures = content?.failures ?: KeptFailures()
+    // The question speaks of the text, and of nothing else that fails under it.
+    val asksAboutText = wayOut == KeptWayOut.ASKS
+    val unread = R.string.moment_save_error_generic
     AnnouncedFailures(
-        failure(R.string.moment_save_error_generic.takeIf { content == null && wayOut != KeptWayOut.FREE }),
-        failure(content?.fieldsErrorRes, failures.fields),
+        failure(unread.takeIf { content == null && wayOut != KeptWayOut.FREE }, saidOver = unread.takeIf { asksAboutText }),
+        failure(content?.fieldsErrorRes, failures.fields, saidOver = content?.fieldsErrorRes.takeIf { asksAboutText }),
         failure(content?.takeErrorRes, failures.take, saidOver = saidBySheet),
         content?.notice?.takeIf { content.isNoticeSettled }?.let {
             // The sharing sheet may have said the same sentence of the same save.
@@ -205,7 +208,6 @@ private fun KeptAnnounced(
         failure(content?.peopleErrorRes, failures.reads),
         failure(R.string.connections_error_generic.takeIf { content?.hasQuestionProblem == true }, failures.share),
         showToNews(asked, isHidden = content?.question == null),
-        isCovered = wayOut == KeptWayOut.ASKS,
     )
 }
 

@@ -682,4 +682,45 @@ class SpokenFailuresTest {
         val line = listOf(str(R.string.sharing_unchecked))
         assertSaid(openedPage, Opened() to emptyList(), unsure to line, unsure.copy(failedChecks = 1) to line)
     }
+
+    /** The question about leaving speaks of the text alone. */
+    @Test
+    fun `a voice that fails under the leaving question is said once the person goes on editing`() {
+        val text = kept.copy(fieldsErrorRes = R.string.moment_save_error_generic, failures = KeptFailures(fields = 1))
+        val both = text.copy(takeErrorRes = R.string.voice_save_error_failed, failures = KeptFailures(fields = 2, take = 1))
+        assertSaid<Pair<KeptUiState, KeptWayOut>>(
+            { (page, wayOut) ->
+                PageWindow(isFocused = wayOut != KeptWayOut.ASKS) {
+                    KeptContent(page, keptAtOnce = true, actions = KeptActions(), wayOut = wayOut, drawing = { null })
+                }
+            },
+            (text to KeptWayOut.HELD) to listOf(str(R.string.moment_save_error_generic)),
+            (text.copy(failures = KeptFailures(fields = 2)) to KeptWayOut.ASKS) to emptyList(),
+            (both to KeptWayOut.ASKS) to emptyList(),
+            (both to KeptWayOut.HELD) to listOf(str(R.string.voice_save_error_failed)),
+            // Before the page is read, its first line is the text's too.
+            (KeptUiState.Loading to KeptWayOut.ASKS) to emptyList(),
+            (KeptUiState.Loading to KeptWayOut.HELD) to emptyList(),
+        )
+    }
+
+    @Test
+    fun `the listening sheet says nothing as it leaves`() {
+        val failed = AttachedVoice.UploadState.FAILED
+        assertSaid<Pair<AttachedVoice.UploadState, Boolean>>(
+            { (upload, isLeaving) ->
+                VoiceListeningSheetContent(
+                    upload = upload,
+                    isLoading = false,
+                    isUnavailable = false,
+                    onDone = {},
+                    onRetry = {},
+                    onRemove = {},
+                    isLeaving = isLeaving,
+                ) {}
+            },
+            (AttachedVoice.UploadState.UPLOADING to true) to listOf(str(R.string.voice_uploading)),
+            (failed to true) to emptyList(),
+        )
+    }
 }
