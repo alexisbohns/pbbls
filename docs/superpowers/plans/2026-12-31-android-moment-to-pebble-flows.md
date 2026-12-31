@@ -15,7 +15,7 @@ Source paths are relative to `apps/android/app/src/main/kotlin/app/pbbls/android
 ## Global Constraints
 
 - Read `apps/android/CLAUDE.md` first. `core/` never imports `features/`; a feature never imports another. Home reaches these screens by a `PebblesKey`.
-- "Me" is selected at the start, always. A share is never restored: neither the faces nor the photo answer goes in `SavedStateHandle`.
+- "Me" is selected at the start, always. A share is never restored: neither the faces nor the photo answer goes in `SavedStateHandle`. The draft goes as soon as the save is answered, before the share is sent: cleared later, a kill in between brings a kept moment back as a draft. The photo answer given on a moment stays when its photo is replaced; a No is never undone by the app (contract 6).
 - `save_moment` then `set_moment_audience`: two calls, never folded together.
 - `complete_pebble` never carries `soul_ids` or `new_souls`. People are written with `set_moment_souls`, the whole set, so an old list can erase someone noted elsewhere (contract 12): read the moment's people just before each write, apply only what was changed on this phone, and write nothing if that read fails. After a lost answer, settle what that write did from the choice made here, not from the set sent, and send again even if the sets match; neither the chooser nor the sentence opens until the moment has been read again. Only a tap, or `soul_not_owned` then a fresh list, takes someone off.
 - The id of a photo and of a voice is made once and reused by every attempt. `save_moment` accepts an `id` for an **update only**: an unknown one is refused with `moment_not_found`, so the phone cannot choose a new moment's id.
@@ -230,6 +230,8 @@ suggestions refused by the server → the newest connections
 ```kotlin
 aPickLandsOnTheMomentPageWithoutTheCropEditor(); cropOpensFromTheButtonOnThePhoto()
 aRestoredPageIsAtMeWithNoPhotoAnswer()                 // restartAfterProcessDeath()
+aKeptMomentNeverComesBackAsADraft()                    // process death during the audience call
+aNoForThePhotoStaysWhenThePhotoChanges()               // with a usual answer of yes
 theButtonWaitsForThePhotoAnswerTheFirstTime()
 nothingToShowBlocksTheButtonAndSaysWhy(); oneLetterIsEnough()
 keepAndShowSendsSaveThenAudienceOnce(); twoTapsStillSendOneOfEach()
@@ -335,7 +337,7 @@ fun firstQuestion(draft: SentenceDraft): SentenceQuestion
 Also: both domain orders of F19 verbatim; the seven families hold the 38 slugs once and the four groups the 18 slugs once; an outsider takes the last unpicked cell, two outsiders the last two; a cell just cleared stays in place. Every slug has its sentence form in both languages, from the spec's appendix.
 
 - [ ] **Step 2: Implement** (oracle `apps/web/lib/record/sentence-choices.ts`; `EmotionCategoryOrdering.order` already gives the web's family order). Commit.
-- [ ] **Step 3: Failing model and draft tests** (oracle `apps/web/lib/record/sentence.ts` and its test; port every case). The pale defaults store nothing until accepted; a tap within 300 ms of a change does nothing; a third emotion or a fourth domain does nothing; clearing the main emotion promotes the second; changing answer 1 or 2 keeps the emotions; validating the domain list returns to the sentence. Drafts: a duration alone and a polarity alone both survive; an older snapshot (`emotion_id`, `domain_id`, `soul_ids`) restores its answers; its people are added to the moment's and stay in the draft until written, someone taken off here leaves the draft too, and nothing is written when the moment's people cannot be read; four stored domains are cut to three; an untouched sentence is no draft. The keys are the web's (`emotion_ids`, `domain_ids`, `soul_ids`, `collection_ids`); `emotion_id`, `domain_id` and `collection_id` are still read.
+- [ ] **Step 3: Failing model and draft tests** (oracle `apps/web/lib/record/sentence.ts` and its test; port every case). The pale defaults store nothing until accepted; a tap within 300 ms of a change does nothing; a third emotion or a fourth domain does nothing; clearing the main emotion promotes the second; changing answer 1 or 2 keeps the emotions; validating the domain list returns to the sentence. Drafts: a duration alone and a polarity alone both survive; an older snapshot (`emotion_id`, `domain_id`, `soul_ids`) restores its answers; its people are added to the moment's and stay in the draft until written, also when the sentence was started before the draft could be read, someone taken off here leaves the draft too, and nothing is written when the moment's people cannot be read; four stored domains are cut to three; an untouched sentence is no draft. The keys are the web's (`emotion_ids`, `domain_ids`, `soul_ids`, `collection_ids`); `emotion_id`, `domain_id` and `collection_id` are still read.
 - [ ] **Step 4: Failing flow tests**
 
 ```kotlin
@@ -440,7 +442,7 @@ acceptShow: Me, no photo → Share people [Tom]; Me with a photo → Sheet(Tom);
 
 ## Open points against iOS
 
-Aligned on 2026-12-31 with the contract, points 1 to 17, as amended in `3cda35cde` (points 3, 4, 8 and 14) and `af8504d90` (points 3, 5 and 12). Nothing in it is contested. The sentence stays one part here where iOS cuts it in two (contract 1).
+Aligned on 2026-12-31 with the contract, points 1 to 17, as amended in `3cda35cde` (points 3, 4, 8 and 14), `af8504d90` (points 3, 5 and 12) and `ef598e8ea` (points 6 and 12). Nothing in it is contested. The sentence stays one part here where iOS cuts it in two (contract 1).
 
 **Settled by the maintainer on 2026-12-31, on both phones:** the attach rule and the voice kept on stop (contract 2), the two sentences of contract 8, and Parts 3 and 4 merged together.
 
