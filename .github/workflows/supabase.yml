@@ -409,6 +409,12 @@ jobs:
         working-directory: packages/supabase
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/sql/karma-scale.sql
 
+      # Who the admin analytics count: an address and a sign-in provider can
+      # only be staged by the owner role, here.
+      - name: Analytics accounts (SQL)
+        working-directory: packages/supabase
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/sql/analytics-accounts.sql
+
       # AGENTS.md makes regenerating and committing types/database.ts mandatory
       # after any migration change, and nothing enforced it: a forgotten
       # regeneration stays invisible until a client reads a column the generated
