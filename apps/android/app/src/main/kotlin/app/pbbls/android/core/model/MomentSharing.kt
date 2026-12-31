@@ -10,7 +10,7 @@ enum class MomentAudience(
     PUBLIC("public"),
     ;
 
-    /** The levels at which someone else can see a photo: all but Only me. */
+    /** The levels at which someone else can see a photo: all but Only you. */
     val canCarryPhoto: Boolean get() = this != SECRET
 
     companion object {
@@ -35,7 +35,7 @@ data class MomentSharing private constructor(
     companion object {
         val ONLY_ME = of(MomentAudience.SECRET)
 
-        /** `people` with nobody left (their connections were removed) is read by nobody, so it is Only me here. */
+        /** `people` with nobody left (their connections were removed) is read by nobody, so it is Only you here. */
         fun of(
             level: MomentAudience,
             connectionIds: Set<String> = emptySet(),

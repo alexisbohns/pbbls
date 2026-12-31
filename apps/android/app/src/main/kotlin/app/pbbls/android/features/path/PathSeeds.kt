@@ -84,7 +84,7 @@ internal fun PathMoment.toSeedDetail(): MomentDetail? {
         snaps = firstSnapPath?.let { listOf(MomentSnap("seed-$id", it, 0)) } ?: emptyList(),
         pebble = seedPebble,
         voice = null,
-        // A secret pebble's moment is Only me for certain, so its row is there from the first frame; the other
+        // A secret pebble's moment is Only you for certain, so its row is there from the first frame; the other
         // grades wait for the load.
         audience = MomentAudience.SECRET.wire.takeIf { pebble?.visibility == Visibility.SECRET },
     )
