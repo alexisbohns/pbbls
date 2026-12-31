@@ -13,6 +13,8 @@ struct SharingSheet: View {
     let onSaved: (MomentSharing, String) -> Void
     /// The moment was deleted meanwhile, and the sheet closes. Nil: the sheet says it.
     var onGone: (() -> Void)?
+    /// A save was not answered: who sees the moment is not known. The sheet stays up.
+    var onUnsure: (MomentSharing) -> Void = { _ in }
 
     @Environment(\.dismiss) private var dismiss
     @State private var path: [Route] = []
@@ -67,6 +69,7 @@ struct SharingSheet: View {
 
     private func save() async {
         guard let saved = await model.save() else {
+            if let asked = model.unanswered { onUnsure(asked) }
             if model.isGone, let onGone {
                 onGone()
                 dismiss()

@@ -2,9 +2,10 @@ import SwiftUI
 
 /// Who can see the moment, as the opened page's row says it.
 struct SharingLine {
-    /// "Only you", "Léa and Tom", "My connections"…
-    let label: String
-    let level: MomentAudience
+    /// "Only you", "Léa and Tom", "My connections"… Nil when it is not known: the
+    /// row then only asks.
+    let label: String?
+    let level: MomentAudience?
     /// The moment is shared and its photo is not.
     var photoStaysPrivate = false
     /// Opens the sharing sheet; nil while the page cannot (a seed, the print).
@@ -142,12 +143,14 @@ struct MomentPageBlocks<Voice: View>: View {
     }
 
     private func sharingLabel(_ sharing: SharingLine) -> some View {
-        rowLabel(sharing.level.glyph, Text(verbatim: sharing.label))
+        let label = sharing.label ?? ""
+        return rowLabel(sharing.level?.glyph ?? .abstractKey,
+                        sharing.label.map { Text(verbatim: $0) } ?? Text("Who can see it"))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("Who can see it"))
             .accessibilityValue(sharing.photoStaysPrivate
-                                ? Text(verbatim: sharing.label + ". ") + Text("The photo stays private.")
-                                : Text(verbatim: sharing.label))
+                                ? Text(verbatim: label + ". ") + Text("The photo stays private.")
+                                : Text(verbatim: label))
     }
 
     /// One line that opens a sheet: its glyph, what it says, a chevron.

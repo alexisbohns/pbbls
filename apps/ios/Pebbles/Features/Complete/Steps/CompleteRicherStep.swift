@@ -44,8 +44,8 @@ struct CompleteRicherStep: View {
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var collectionId: UUID?
-    /// How the sharing row reads; nil when it is not known.
-    @State private var sharingLabel: String?
+    /// Who the sheet that saved could name.
+    @State private var namedConnections: [Connection] = []
     /// The sharing sheet's model while it is up.
     @State private var sharing: SharingModel?
     @State private var hasWords: Bool
@@ -91,7 +91,6 @@ struct CompleteRicherStep: View {
         self.onEdited = onEdited
         self.onWordsAdded = onWordsAdded
         _collectionId = State(initialValue: draft.collectionId)
-        _sharingLabel = State(initialValue: result.sharing?.summary(connections: []))
         _hasWords = State(initialValue: hasWords)
         if let frozen {
             // Never starts a clock or a haptic. Every wave has ended by the pause, so no reach is needed.
@@ -167,10 +166,14 @@ struct CompleteRicherStep: View {
             CrisisResourcesSheet()
         }
         .sheet(item: $sharing) { model in
-            SharingSheet(model: model, opening: .choices) { _, label in
-                sharingLabel = label
+            SharingSheet(model: model, opening: .choices, onSaved: { saved, _ in
+                namedConnections = model.connections
+                PendingShares.shared.saved(saved, for: momentId)
                 onEdited()
-            }
+            }, onUnsure: { asked in
+                PendingShares.shared.set(.init(sharing: asked, failure: .unchecked, names: []), for: momentId)
+                onEdited()
+            })
         }
         .sheet(item: $words) { detail in
             EditMomentSheet(detail: detail, onSaved: {
@@ -461,6 +464,11 @@ struct CompleteRicherStep: View {
         }
     }
 
+    /// How the sharing row reads; nil when it is not known.
+    private var sharingLabel: String? {
+        PendingShares.shared.sharing(for: momentId, otherwise: result.sharing)?.summary(connections: namedConnections)
+    }
+
     private var sharingRow: some View {
         Button {
             Task { await openSharing() }
@@ -540,7 +548,9 @@ struct CompleteRicherStep: View {
         isEditing = true
         defer { isEditing = false }
         do {
-            return try await MomentsService(client: supabase.client).moment(id: momentId)
+            return try await PendingShares.shared.read(momentId, isCheck: true) {
+                try await MomentsService(client: supabase.client).moment(id: momentId)
+            }
         } catch {
             logger.error("moment(id:) for an edit failed: \(error.localizedDescription, privacy: .private)")
             editError = String(localized: "Something went wrong. Please try again.")

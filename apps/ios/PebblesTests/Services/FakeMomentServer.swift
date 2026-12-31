@@ -64,6 +64,9 @@ final class FakeMomentServer {
     /// Who was there, by moment.
     var souls: [UUID: [MomentDetail.SoulRef]] = [:]
 
+    /// Runs once, between a kept page's read and its answer.
+    var beforeAnswer: (() async -> Void)?
+
     /// The moment as `v_moments_full` answers it; a deleted one is not found.
     func detail(_ id: UUID) throws -> MomentDetail {
         try read("moment \(id)")

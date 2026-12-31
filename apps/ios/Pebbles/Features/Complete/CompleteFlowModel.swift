@@ -11,7 +11,7 @@ struct CompletionResult: Equatable {
     /// so the memberwise initialiser keeps its three-argument form.
     var skin: String?
     /// Who can read the moment, as read before the write; completing it changes
-    /// nothing there. Nil when it could not be read.
+    /// nothing there. Nil when it is not known.
     var sharing: MomentSharing?
 }
 

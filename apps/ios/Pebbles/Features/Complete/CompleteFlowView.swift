@@ -376,18 +376,22 @@ struct CompleteFlowView: View {
     /// none, nil when it can't be read, R13: show nothing rather than a wrong
     /// number) and its stored skin, so the first call keeps a skin already chosen.
     private func readBeforeWrite(_ service: MomentsService) async -> BeforeWrite {
+        let shares = PendingShares.shared
         do {
-            let moment = try await service.moment(id: momentId)
+            // A sharing may still be on its way: this read does not say how it ended.
+            let moment = try await shares.read(momentId, isCheck: false) { try await service.moment(id: momentId) }
+            let sharing = shares.sharing(for: momentId, otherwise: moment.sharing)
             guard let pebble = moment.pebble else {
-                return BeforeWrite(karma: 0, existing: .none, sharing: moment.sharing,
+                return BeforeWrite(karma: 0, existing: .none, sharing: sharing,
                                    content: content.holding(second: nil))
             }
             return BeforeWrite(karma: await karmaTotal(service, refId: pebble.id),
-                               existing: .pebble(skin: pebble.skin), sharing: moment.sharing,
+                               existing: .pebble(skin: pebble.skin), sharing: sharing,
                                content: content.holding(second: pebble.secondaryEmotion))
         } catch {
             logger.warning("pre-completion moment read failed: \(error.localizedDescription, privacy: .private)")
-            return BeforeWrite(karma: nil, existing: .unknown, sharing: nil, content: content)
+            return BeforeWrite(karma: nil, existing: .unknown,
+                               sharing: shares.sharing(for: momentId, otherwise: nil), content: content)
         }
     }
 

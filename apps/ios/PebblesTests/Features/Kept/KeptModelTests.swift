@@ -37,7 +37,13 @@ struct KeptModelTests: KeepFixtures {
             var changed: () -> Void = {}
             model = KeptModel(
                 moment: try server.detail(id), isAtOnce: isAtOnce, audience: choice,
-                store: .init(read: { try server.detail(id) }, save: { _ = try await store.save($0) },
+                store: .init(read: {
+                    let seen = try server.detail(id)
+                    let waits = server.beforeAnswer
+                    server.beforeAnswer = nil
+                    await waits?()
+                    return seen
+                }, save: { _ = try await store.save($0) },
                              share: { await flow.share(id, $0) }),
                 pendings: pendings,
                 background: BackgroundTime {
@@ -241,6 +247,37 @@ struct KeptModelTests: KeepFixtures {
         let landed = try await shown(.lostAnswer)
         #expect(await landed.model.read())
         #expect(landed.model.pending == nil && landed.model.sharing?.isShared == true)
+    }
+
+    @Test("of a read and a check side by side, the one begun later says who sees it")
+    func laterReadWins() async throws {
+        // The older read lands last.
+        let read = try await shown(.neverArrived)
+        read.server.beforeAnswer = {
+            _ = await read.server.flow().share(read.id, people(Self.lea))
+            await read.model.checkSharing()
+        }
+        await read.model.read()
+        #expect(read.model.sharing?.connectionIds == [Self.lea] && read.model.pending == nil)
+        // The older check does.
+        let check = try await shown(.neverArrived)
+        check.server.beforeAnswer = {
+            _ = await check.server.flow().share(check.id, people(Self.lea))
+            await check.model.read()
+        }
+        await check.model.checkSharing()
+        // Not as asked, photo included, but begun after the person asked: it counts.
+        #expect(check.model.sharing?.connectionIds == [Self.lea] && check.model.pending == nil)
+    }
+
+    @Test("what the page learns of who sees it is known to the next one")
+    func toldToTheNextPage() async throws {
+        let rig = try await photoPage()
+        rig.model.audience.tap(Self.lea)
+        await rig.model.show()
+        rig.server.readsFail = true
+        rig.model.sharingSaved(MomentSharing(level: .public))
+        #expect(rig.pendings.sharing(for: rig.id, otherwise: nil)?.level == .public)
     }
 
     @Test("Check again cannot read: the line stays")
