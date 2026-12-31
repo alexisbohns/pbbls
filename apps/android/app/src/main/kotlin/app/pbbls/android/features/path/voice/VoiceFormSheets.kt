@@ -149,7 +149,7 @@ private fun VoiceSheetWindow(
                     isLoading = player == VoicePlayerState.Loading,
                     isUnavailable = player == VoicePlayerState.Unavailable,
                     onDone = controller::closeListening,
-                    onRetry = controller::retryUpload,
+                    onRetry = { controller.retryUpload() },
                     onRemove = controller::askToRemove,
                 ) { modifier -> VoiceMachineHost(controller.listeningMachine, haptic, modifier) }
             }

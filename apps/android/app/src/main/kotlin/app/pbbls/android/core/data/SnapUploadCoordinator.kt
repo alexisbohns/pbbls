@@ -42,6 +42,9 @@ class SnapUploadCoordinator(
 
     private var lifecycle = Lifecycle.OPEN
 
+    /** The account the pending snap was attached for: its files are in that folder, and nobody else sends them. */
+    private var owner: String? = null
+
     /** The pending snap a save sent: no cleanup ever deletes it. */
     private var committedSnapId: String? = null
 
@@ -174,6 +177,7 @@ class SnapUploadCoordinator(
                 ),
             )
         processedForRetry = processed
+        owner = userId
         if (replaced != null) {
             onLog("replacing pending snap ${replaced.id}", null)
             withContext(NonCancellable) { repo.discardUnused(snapId = replaced.id, userId = userId) }
@@ -190,13 +194,15 @@ class SnapUploadCoordinator(
 
     /**
      * Re-run the upload after a user tap on the chip's retry button. Only
-     * valid while pending with retained bytes; no-op otherwise.
+     * valid while pending with retained bytes; no-op otherwise. False when the photo is another account's: it stays failed.
      */
-    suspend fun retryCurrent(userId: String) {
-        val pending = formSnap as? FormSnap.Pending ?: return
-        val processed = processedForRetry ?: return
+    suspend fun retryCurrent(userId: String): Boolean {
+        val pending = formSnap as? FormSnap.Pending ?: return true
+        val processed = processedForRetry ?: return true
+        if (owner != userId) return false
         formSnap = FormSnap.Pending(pending.snap.copy(state = AttachedSnap.UploadState.UPLOADING))
         performUpload(processed = processed, snapId = pending.snap.id, userId = userId)
+        return true
     }
 
     /**

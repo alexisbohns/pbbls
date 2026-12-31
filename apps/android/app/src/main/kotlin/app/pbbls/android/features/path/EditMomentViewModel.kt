@@ -317,8 +317,10 @@ class EditMomentViewModel
         }
 
         fun onRetryPhoto() {
-            val id = userId ?: return
-            viewModelScope.launch { snaps.retryCurrent(id) }
+            val id = userId
+            viewModelScope.launch {
+                if (id == null || !snaps.retryCurrent(id)) updateContent { it.refused(R.string.record_signed_out_error) }
+            }
         }
 
         fun onRemovePhoto() {

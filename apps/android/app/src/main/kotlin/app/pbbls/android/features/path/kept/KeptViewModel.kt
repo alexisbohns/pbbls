@@ -652,7 +652,13 @@ class KeptViewModel
 
         fun onRetryTake() {
             if (take.value != Take.FAILED) return
-            if (voiceForm.payload != null) saveTake() else voiceForm.retryUpload()
+            when {
+                voiceForm.payload != null -> saveTake()
+                !voiceForm.retryUpload() -> {
+                    failTake(R.string.record_signed_out_error)
+                    publish()
+                }
+            }
         }
 
         private fun endTake() {

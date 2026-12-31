@@ -94,6 +94,7 @@ class KeptViewModelTest {
         val id = server.moments.firstOrNull()?.id ?: server.add(moment)
         val voices = FakeVoiceForms(mainDispatcherRule.dispatcher)
         val achievements = FakeAchievementsService()
+        val supabase = FakeSupabaseService(session = testSession("user-1"))
         val peopleWrites = PeopleWrites()
         val snapshots = FakeCompleteSnapshotStore()
         val profiles = FakeProfileService().apply { usualPhotoAnswer = false }
@@ -102,7 +103,7 @@ class KeptViewModelTest {
                 savedState = handle,
                 moments = server,
                 writes = server,
-                supabase = FakeSupabaseService(session = testSession("user-1")),
+                supabase = supabase,
                 audiences = audiences,
                 pendingShares = pendings,
                 peopleWrites = peopleWrites,
@@ -1639,6 +1640,26 @@ class KeptViewModelTest {
             page.vm.onRetryTake()
             advanceUntilIdle()
             assertNull(page.ui.takeErrorRes)
+            assertNotNull(page.stored.voice)
+        }
+
+    @Test
+    fun `a voice that failed is sent again only by the account that recorded it`() =
+        runTest {
+            val page = open(keptAtOnce = false)
+            page.voices.repo.uploadResults += List(2) { IOException("offline") }
+            record(page)
+            advanceUntilIdle()
+            val sent = page.voices.repo.uploads.size
+            page.supabase.session = testSession("user-2")
+            page.vm.onRetryTake()
+            advanceUntilIdle()
+            assertEquals(R.string.record_signed_out_error, page.ui.takeErrorRes)
+            assertEquals(sent, page.voices.repo.uploads.size)
+            assertTrue("the page stays with it", page.ends(this) { page.vm.onDone() }.isEmpty())
+            page.supabase.session = testSession("user-1")
+            page.vm.onRetryTake()
+            advanceUntilIdle()
             assertNotNull(page.stored.voice)
         }
 

@@ -362,10 +362,8 @@ class VoiceFormController internal constructor(
         mutableState.update { if (it.sheet == null) it.copy(question = VoiceQuestion.REMOVE) else it }
     }
 
-    fun retryUpload() {
-        if (isLocked) return
-        userId()?.let(uploads::retry)
-    }
+    /** False when nobody, or another account than the one that recorded it, is signed in: the voice stays failed. */
+    fun retryUpload(): Boolean = isLocked || userId()?.let(uploads::retry) ?: false
 
     /** From the recording when this form made it, else signed and downloaded now, never before. */
     private fun playVoice() {

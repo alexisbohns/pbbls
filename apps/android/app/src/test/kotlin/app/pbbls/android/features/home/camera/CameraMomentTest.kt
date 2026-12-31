@@ -222,6 +222,62 @@ class CameraMomentTest {
         }
 
     @Test
+    fun `a photo that failed is sent again only by the account that took it`() =
+        runTest {
+            val refused = CameraMomentUiState(errorRes = R.string.record_signed_out_error, canRetry = true)
+            val camera = camera()
+            snapRepo.failUploads = IOException("offline")
+            camera.start()
+            camera.onResult(taken = true)
+            advanceUntilIdle()
+            snapRepo.failUploads = null
+            val sent = snapRepo.uploaded.size
+            for (other in listOf("user-2", null)) {
+                user = other
+                camera.retry()
+                advanceUntilIdle()
+                assertEquals("$other", refused, camera.state.value)
+                assertEquals("$other", sent, snapRepo.uploaded.size)
+            }
+            user = "user-1"
+            camera.retry()
+            advanceUntilIdle()
+            assertEquals(1, writes.saved.size)
+            assertEquals(CameraMomentUiState(), camera.state.value)
+        }
+
+    @Test
+    fun `an account that changed during the upload, or while a lost save was looked for, saves nothing`() =
+        runTest {
+            val refused = CameraMomentUiState(errorRes = R.string.record_signed_out_error, canRetry = true)
+            val uploading = camera()
+            snapRepo.uploadGate = CompletableDeferred()
+            uploading.start()
+            uploading.onResult(taken = true)
+            runCurrent()
+            user = "user-2"
+            snapRepo.uploadGate?.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(refused, uploading.state.value)
+            assertTrue(writes.saved.isEmpty())
+
+            user = "user-1"
+            snapRepo.uploadGate = null
+            val looking = camera(server = server)
+            server.faults += Fault.NeverArrived
+            looking.start()
+            looking.onResult(taken = true)
+            advanceUntilIdle()
+            val sent = server.saves.size
+            server.onLookup = { user = "user-2" }
+            looking.retry()
+            advanceUntilIdle()
+            assertEquals(refused, looking.state.value)
+            assertEquals(sent, server.saves.size)
+            assertTrue(server.moments.isEmpty())
+        }
+
+    @Test
     fun aLostSaveDeletesNothing() =
         runTest {
             snapRepo.momentOf = server::momentIdOfSnap

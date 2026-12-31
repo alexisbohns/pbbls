@@ -877,6 +877,33 @@ class EditMomentViewModelTest {
         }
 
     @Test
+    fun `a photo that failed is sent again only by the account that took it`() =
+        runTest {
+            val h = Harness(scope = backgroundScope)
+            h.media.processed = ProcessedImage(original = byteArrayOf(1), thumb = byteArrayOf(2))
+            h.read.moments = mapOf("moment-1" to UiFixtures.momentDetail(pebble = null))
+            h.viewModel.start("moment-1")
+            runCurrent()
+            h.snapRepo.failUploads = IOException("offline")
+            h.viewModel.onPhotoPicked(Uri.parse("content://media/picked/1"))
+            runCurrent()
+            h.viewModel.onCropDone()
+            advanceUntilIdle()
+            h.snapRepo.failUploads = null
+            val sent = h.snapRepo.uploaded.size
+            assertTrue(sent > 0)
+            h.supabase.session = testSession("user-2")
+            h.viewModel.onRetryPhoto()
+            advanceUntilIdle()
+            assertEquals(sent, h.snapRepo.uploaded.size)
+            assertEquals(R.string.record_signed_out_error, h.content.saveErrorRes)
+            h.supabase.session = testSession("user-1")
+            h.viewModel.onRetryPhoto()
+            advanceUntilIdle()
+            assertEquals(sent + 1, h.snapRepo.uploaded.size)
+        }
+
+    @Test
     fun `a voice being recorded, kept or taken off is a change`() =
         runTest {
             val recording = Harness()

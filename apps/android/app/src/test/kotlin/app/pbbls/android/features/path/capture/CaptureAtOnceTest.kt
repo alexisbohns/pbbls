@@ -14,6 +14,7 @@ import app.pbbls.android.testing.MainDispatcherRule
 import app.pbbls.android.testing.connection
 import app.pbbls.android.testing.postgrestException
 import app.pbbls.android.testing.recordEffects
+import app.pbbls.android.testing.testSession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -226,6 +227,27 @@ class CaptureAtOnceTest {
                     val ends = ends(h) { h.viewModel.onRetryAtOnce() }
                     assertEquals("$fault", listOf(server.moments.single().id), ends.map { (it as CaptureFlowEffect.Kept).momentId })
                 }
+            }
+        }
+
+    /** The page is back with it, and says why: only the account that took it can send it (contract 5). */
+    @Test
+    fun `what another account took is not sent again, at once or from its page`() =
+        runTest {
+            for (act in listOf<(Harness) -> Unit>({ shot(it) }, { voice(it) })) {
+                val h = page()
+                h.snapRepo.failUploads = IOException("offline")
+                h.voices.repo.uploadResults += List(2) { IOException("offline") }
+                ends(h) { act(h) }
+                val sent = h.voices.repo.uploads.size + h.snapRepo.uploaded.size
+                h.snapRepo.failUploads = null
+                h.supabase.session = testSession("user-2")
+                assertEquals(emptyList<CaptureFlowEffect>(), ends(h) { h.viewModel.onRetryAtOnce() })
+                assertNull(h.ui.atOnce)
+                assertEquals(R.string.record_signed_out_error, h.ui.photoErrorRes)
+                if (h.ui.snap != null) ends(h) { h.viewModel.onRetryPhoto() } else ends(h) { h.voiceForm.retryUpload() }
+                assertEquals(sent, h.voices.repo.uploads.size + h.snapRepo.uploaded.size)
+                assertTrue(h.writes.saved.isEmpty())
             }
         }
 

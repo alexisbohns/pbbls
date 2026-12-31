@@ -763,7 +763,8 @@ class CaptureFlowViewModel
             savesWhenLanded = true
             when {
                 snaps.hasFailed -> onRetryPhoto()
-                voiceForm.block == VoiceBlock.FAILED -> voiceForm.retryUpload()
+                voiceForm.block == VoiceBlock.FAILED ->
+                    if (!voiceForm.retryUpload()) showPhotoError(R.string.record_signed_out_error)
                 else -> saveOnceLanded()
             }
         }
@@ -863,7 +864,8 @@ class CaptureFlowViewModel
         fun onRetryPhoto() {
             if (model.isFrozen) return
             val id = userId ?: return showPhotoError(R.string.record_signed_out_error)
-            photoJob = viewModelScope.launch { snaps.retryCurrent(id) }
+            photoJob =
+                viewModelScope.launch { if (!snaps.retryCurrent(id)) showPhotoError(R.string.record_signed_out_error) }
         }
 
         /** The cross on the photo. The date it gave stays: only the credit goes. */

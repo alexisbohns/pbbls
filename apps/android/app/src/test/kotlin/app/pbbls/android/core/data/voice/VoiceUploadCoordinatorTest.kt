@@ -125,6 +125,26 @@ class VoiceUploadCoordinatorTest {
             assertEquals(3, repo.uploads.size)
         }
 
+    /** Its file is in the folder of who recorded it (contract 5). */
+    @Test
+    fun `a voice that failed is sent again only by the account that recorded it`() =
+        runTest {
+            val repo = FakeVoiceRepository()
+            repo.uploadResults += listOf(IOException("a"), IOException("b"))
+            val coordinator = coordinator(repo)
+            coordinator.attach(recording(), userId)
+            advanceUntilIdle()
+
+            assertFalse(coordinator.retry("another"))
+            advanceUntilIdle()
+            assertTrue(coordinator.hasFailed)
+            assertEquals(2, repo.uploads.size)
+
+            assertTrue("still there for its own", coordinator.retry(userId))
+            advanceUntilIdle()
+            assertNotNull(coordinator.payloadVoice)
+        }
+
     @Test
     fun `a retry that finds the object already stored counts as uploaded`() =
         runTest {
