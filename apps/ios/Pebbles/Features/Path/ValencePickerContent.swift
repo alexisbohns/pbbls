@@ -30,6 +30,10 @@ struct ValencePickerContent: View {
     /// How far the column labels hang below the canvas (their offset plus
     /// one meta line), so a host that clips the fan can keep them.
     static let columnLabelTail: CGFloat = Spacing.sm + 14
+    /// The axis labels sit in the fan's fixed geometry, where a larger size
+    /// breaks the words over the stones. They stop here; VoiceOver hears both
+    /// axes on each stone.
+    private static let labelCeiling = DynamicTypeSize.xLarge
 
     var body: some View {
         VStack(spacing: Spacing.md) {
@@ -92,6 +96,7 @@ struct ValencePickerContent: View {
         }
         .pebblesFont(.meta)
         .foregroundStyle(Color.pebbles.onSurfaceVariant)
+        .dynamicTypeSize(...Self.labelCeiling)
         .padding(.horizontal, Spacing.sm)
         .offset(y: Spacing.sm)
         .accessibilityHidden(true)
@@ -116,6 +121,7 @@ struct ValencePickerContent: View {
         )
         .pebblesFont(.meta)
         .foregroundStyle(Color.pebbles.onSurfaceVariant)
+        .dynamicTypeSize(...Self.labelCeiling)
         .accessibilityHidden(true)
     }
 

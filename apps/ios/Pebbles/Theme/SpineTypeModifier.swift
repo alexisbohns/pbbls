@@ -46,6 +46,8 @@ extension SpineType {
             uiFont = UIFont.pebblesCaveat(size: size, weight: weight)
         case .inclusive:
             uiFont = InclusiveFace.uiFont(size: size, weight: weight, italic: style.italic)
+        case .reenieBeanie:
+            uiFont = UIFont.bundled("ReenieBeanie", size: size)
         case .mono:
             uiFont = UIFont.monospacedSystemFont(ofSize: size, weight: systemWeight(weight))
         }

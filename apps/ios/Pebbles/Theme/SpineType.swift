@@ -17,16 +17,17 @@ import SwiftUI
 enum SpineType {
     enum Face: Equatable {
         /// `mono`: the system's monospaced face, for a moment object's dates (#1751).
-        case ysabeau, caveat, inclusive, mono
+        case ysabeau, caveat, inclusive, reenieBeanie, mono
 
         /// The heaviest weight Bold Text may reach: the spec's 800 for Ysabeau
         /// (its axis runs to 1000), Caveat's and Inclusive Sans's axis maximum,
-        /// 700, and the system mono's heavy, 800.
+        /// 700, the system mono's heavy, 800, and Reenie Beanie's single cut, 400.
         var maxWeight: Int {
             switch self {
             case .ysabeau:   return 800
             case .caveat:    return 700
             case .inclusive: return 700
+            case .reenieBeanie: return 400
             case .mono:      return 800
             }
         }
@@ -144,6 +145,12 @@ extension SpineType.Style {
     static let rollNumeral = Self(size: 14, weight: 600, trackingEm: 0.1, features: [.smallCaps, .lining],
                                   scaling: .text(.footnote))
     static let still = Self(size: 15, weight: 380, italic: true, scaling: .text(.subheadline))
+
+    /// The "+N karma" pastille.
+    static let karmaEarned = Self(size: 16, weight: 600, features: [.lining], scaling: .text(.body))
+    /// The success step's "Untitled", in the true italic at `PebblesFont.title`'s size.
+    static let untitledTitle = Self(size: 28, weight: 600, trackingEm: -0.02, italic: true, features: [.lining],
+                                    scaling: .text(.title))
 
     // MARK: - Home and You (#1382)
 

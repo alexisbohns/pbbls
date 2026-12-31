@@ -6,6 +6,12 @@ import Testing
 /// affordances promise.
 @Suite("Valence roll")
 struct ValenceRollTests {
+    @Test("the neighbour words move out as the text grows, never in")
+    @MainActor func polarityStepScales() {
+        #expect(ValenceRollView.polarityStep(at: .large) == 220)
+        #expect(ValenceRollView.polarityStep(at: .xSmall) == 220)
+        #expect(ValenceRollView.polarityStep(at: .accessibility2) > 220)
+    }
 
     @Test("the size ladder runs large at the top to small at the bottom")
     func ladderOrder() {

@@ -88,49 +88,24 @@ extension View {
 private struct PebblesFontModifier: ViewModifier {
     let token: PebblesFont
 
-    @ViewBuilder
     func body(content: Content) -> some View {
-        if let style = token.inclusiveStyle {
-            // Inclusive Sans ranks scale with Dynamic Type and thicken under Bold Text (#1382 D1).
-            content.spineType(style)
-        } else {
-            content
-                .font(token.font)
-                .tracking(token.tracking)
-        }
+        content.spineType(token.style)
     }
 }
 
-// MARK: - The Inclusive Sans tokens
+// MARK: - Token → rank
 
 extension PebblesFont {
-    /// The token's face at `dynamicTypeSize`: the Inclusive ranks through the
-    /// Spine resolver, the others at their fixed size. What `FontTokensTests` reads.
+    /// The token's face at `dynamicTypeSize`, resolved like any Spine rank.
+    /// What `FontTokensTests` reads.
     func resolvedUIFont(dynamicTypeSize: DynamicTypeSize = .large) -> UIFont {
-        guard let style = inclusiveStyle else { return fixedUIFont }
-        return SpineType.resolve(style, dynamicTypeSize: dynamicTypeSize, legibilityWeight: nil).uiFont
+        SpineType.resolve(style, dynamicTypeSize: dynamicTypeSize, legibilityWeight: nil).uiFont
     }
 
-    /// The Ysabeau and handwritten tokens, which keep a fixed size; the
-    /// Inclusive ones go through `inclusiveStyle` (never read for them).
-    var fixedUIFont: UIFont {
-        switch self {
-        case .title:             YsabeauFace.uiFont(size: 28, weight: 600, italic: false, features: [.lining])
-        case .bodyLeadHand:      UIFont.bundled("ReenieBeanie", size: 22)
-        case .largeTitleHand:    UIFont.bundled("ReenieBeanie", size: 60)
-        case .nameInputHand:     UIFont.bundled("Caveat-Regular", size: 36)
-        case .valenceWordSmall:  UIFont.pebblesCaveat(size: 34, weight: 700)
-        case .valenceWordMedium: UIFont.pebblesCaveat(size: 44, weight: 700)
-        case .valenceWordLarge:  UIFont.pebblesCaveat(size: 56, weight: 700)
-        case .buttonLabel:       YsabeauFace.uiFont(size: 17, weight: 600, italic: false, features: [.lining])
-        // The Inclusive tokens resolve through `inclusiveStyle` and never read this.
-        default:                 YsabeauFace.uiFont(size: 17, weight: 600, italic: false, features: [.lining])
-        }
-    }
-
-    /// The Inclusive Sans tokens (spec D3) as Spine ranks: scaled by the resolver,
-    /// thickened by Bold Text. Nil for the Ysabeau and handwritten tokens.
-    var inclusiveStyle: SpineType.Style? {
+    /// Every token is a Spine rank (spec D3, #1274): scaled with Dynamic Type up
+    /// to `SpineType.dynamicTypeCeiling` and thickened by Bold Text where the
+    /// face has a heavier cut.
+    var style: SpineType.Style {
         switch self {
         case .body:                  .inclusive(17, 400)
         case .bodyEmphasized:        .inclusive(17, 600)
@@ -145,7 +120,17 @@ extension PebblesFont {
         case .cardHeading:           .inclusive(15, 600, caps: true)
         case .cardHeadingEmphasized: .inclusive(15, 700, caps: true)
         case .captionEmphasized:     .inclusive(12, 600)
-        default:                     nil
+        case .title:                 .token(28, 600, trackingEm: -0.02, face: .ysabeau, features: [.lining])
+        case .buttonLabel:           .token(17, 600, trackingEm: 0.02, face: .ysabeau, features: [.lining])
+        // Reenie Beanie sits loose by default; these tighten it toward
+        // connected handwriting (issue #515 speced -2%, dialed in on review).
+        case .bodyLeadHand:          .token(22, 400, trackingEm: -1.0 / 22, face: .reenieBeanie)
+        case .largeTitleHand:        .token(60, 400, trackingEm: -0.075, face: .reenieBeanie)
+        // Caveat is already tightly connected; no extra tracking.
+        case .nameInputHand:         .token(36, 400, face: .caveat)
+        case .valenceWordSmall:      .token(34, 700, face: .caveat)
+        case .valenceWordMedium:     .token(44, 700, face: .caveat)
+        case .valenceWordLarge:      .token(56, 700, face: .caveat)
         }
     }
 }
@@ -157,25 +142,14 @@ extension SpineType.Style {
         Self(size: size, weight: weight, trackingEm: caps ? 0.08 : 0,
              scaling: .text(SpineType.textStyle(forSize: size)), face: .inclusive, isUppercase: caps)
     }
-}
 
-// MARK: - Token → font / tracking / case mapping
-
-private extension PebblesFont {
-    var font: Font { Font(fixedUIFont) }
-
-    /// Tracking in points (the spec is in % of font size; converted here).
-    var tracking: CGFloat {
-        switch self {
-        case .buttonLabel:                                        return 0.34   // 2% of 17
-        case .title:                                              return -0.56  // -2% of 28
-        // Reenie Beanie sits loose by default; these tighten it toward
-        // connected handwriting (issue #515 speced -2%, dialed in on review).
-        case .bodyLeadHand:                                       return -1.0   // 22pt
-        case .largeTitleHand:                                     return -4.5   // 60pt, -0.075 em
-        // Caveat is already tightly connected; no extra tracking.
-        default:                                                  return 0
-        }
+    /// A Ysabeau or handwritten `PebblesFont` token, scaling with its size band.
+    fileprivate static func token(
+        _ size: CGFloat, _ weight: Int, trackingEm: CGFloat = 0, face: SpineType.Face,
+        features: Set<YsabeauFeature> = []
+    ) -> Self {
+        Self(size: size, weight: weight, trackingEm: trackingEm, features: features,
+             scaling: .text(SpineType.textStyle(forSize: size)), face: face)
     }
 }
 
@@ -185,14 +159,11 @@ extension Font {
     /// Ysabeau at weight 600 with lining, proportional figures (`lnum, pnum`),
     /// so digits align to the cap height. The variable roman since #1158
     /// (`YsabeauFace`); the old static SemiBold cut is gone.
+    ///
+    /// A fixed size: the caller scales it (`@ScaledMetric`). Text otherwise
+    /// takes `pebblesFont` or `spineType`.
     static func ysabeauSemibold(_ size: CGFloat) -> Font {
         Font(YsabeauFace.uiFont(size: size, weight: 600, italic: false, features: [.lining]))
-    }
-
-    /// Ysabeau's true italic at weight 600, beside `ysabeauSemibold` at the
-    /// same colour and with the same figures.
-    static func ysabeauSemiboldItalic(_ size: CGFloat) -> Font {
-        Font(YsabeauFace.uiFont(size: size, weight: 600, italic: true, features: [.lining]))
     }
 }
 

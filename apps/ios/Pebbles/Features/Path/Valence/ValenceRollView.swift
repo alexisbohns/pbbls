@@ -22,14 +22,26 @@ struct ValenceRollView: View {
     let onChange: (Valence) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// Finger travel per step. Also the distance the neighbour words sit out
-    /// at, because the two have to agree for the roll to feel 1:1.
-    private static let polarityStep: CGFloat = 220
+    /// Finger travel per step at the default text size. Also the distance the
+    /// neighbour words sit out at, because the two have to agree for the roll to
+    /// feel 1:1.
+    private static let basePolarityStep: CGFloat = 220
     private static let sizeStep: CGFloat = 90
     /// How far past the last step the content will stretch.
     private static let overscroll: CGFloat = 34
     private static let neighbourOpacity: Double = 0.22
+
+    /// The step, grown as the words grow, so a neighbour never runs into the
+    /// centred word at the large text sizes.
+    static func polarityStep(at dynamicTypeSize: DynamicTypeSize) -> CGFloat {
+        let token = PebblesFont.valenceWordLarge
+        let scaled = token.resolvedUIFont(dynamicTypeSize: dynamicTypeSize).pointSize
+        return basePolarityStep * max(1, scaled / token.style.size)
+    }
+
+    private var polarityStep: CGFloat { Self.polarityStep(at: dynamicTypeSize) }
 
     private enum Axis { case polarity, size }
 
@@ -69,10 +81,10 @@ struct ValenceRollView: View {
     private var wordRow: some View {
         ZStack {
             if let before = valence.polarityBefore {
-                neighbour(before, at: -Self.polarityStep)
+                neighbour(before, at: -polarityStep)
             }
             if let after = valence.polarityAfter {
-                neighbour(after, at: Self.polarityStep)
+                neighbour(after, at: polarityStep)
             }
             ValenceHeadlineView(valence: valence, showsSpan: false)
         }
@@ -131,7 +143,7 @@ struct ValenceRollView: View {
                 if self.axis == nil { self.axis = axis }
 
                 let travel = axis == .polarity ? value.translation.width : value.translation.height
-                let step = axis == .polarity ? Self.polarityStep : Self.sizeStep
+                let step = axis == .polarity ? polarityStep : Self.sizeStep
 
                 // Content follows the finger, so dragging left brings the value
                 // on the right to centre: the index moves against the travel.

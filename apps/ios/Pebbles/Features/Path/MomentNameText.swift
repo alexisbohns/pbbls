@@ -5,21 +5,21 @@ import SwiftUI
 /// untitled moment never reads as a title (R3).
 ///
 /// `.italic()` only works on a font with an italic face. Callers that set
-/// Ysabeau pass its true italic as `untitledFont`
-/// (`.ysabeauSemiboldItalic(_:)`); without one the caller's font is italicised.
+/// Ysabeau pass an italic rank as `untitledStyle`; without one the caller's
+/// font is italicised.
 struct MomentNameText: View {
     let name: String?
     var color: Color = Color.pebbles.onSurface
     var untitledColor: Color = Color.pebbles.onSurfaceVariant
-    var untitledFont: Font? = nil
+    var untitledStyle: SpineType.Style? = nil
 
     var body: some View {
         if let display = MomentName.display(name) {
             // User-authored, never localized.
             Text(verbatim: display).foregroundStyle(color)
-        } else if let untitledFont {
+        } else if let untitledStyle {
             Text("Untitled")
-                .font(untitledFont)
+                .spineType(untitledStyle)
                 .foregroundStyle(untitledColor)
         } else {
             Text("Untitled")

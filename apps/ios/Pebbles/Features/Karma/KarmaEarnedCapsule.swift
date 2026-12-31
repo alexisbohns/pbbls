@@ -18,7 +18,7 @@ struct KarmaEarnedCapsule: View {
         HStack(spacing: 6) {
             PbblsGlyphView(.karmaDot, .inline, style: AnyShapeStyle(Color.pebbles.primary))
             Text("+\(content.amount) karma")
-                .font(.ysabeauSemibold(16))
+                .spineType(.karmaEarned)
                 .foregroundStyle(Color.pebbles.onSurface)
         }
         .padding(.horizontal, 18)

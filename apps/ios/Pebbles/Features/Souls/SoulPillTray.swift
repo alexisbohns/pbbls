@@ -113,7 +113,7 @@ struct SoulTrayButtonStyle: ButtonStyle {
             .pebblesFont(.buttonLabel)
             .foregroundStyle(outlined ? Color.pebbles.primary : Color.pebbles.onPrimary)
             .padding(.horizontal, Spacing.xl)
-            .frame(height: 48)
+            .frame(minHeight: 48)
             .background(Capsule().fill(outlined ? Color.clear : Color.pebbles.primary))
             .overlay(Capsule().strokeBorder(Color.pebbles.primary, lineWidth: outlined ? 1.5 : 0))
             .opacity(configuration.isPressed ? 0.85 : 1)
