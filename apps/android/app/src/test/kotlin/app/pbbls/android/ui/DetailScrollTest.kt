@@ -53,7 +53,7 @@ class DetailScrollTest : AppUiTest() {
         val foot = readToTheFoot(pebble = null)
 
         onText(R.string.complete_cta).performSemanticsAction(SemanticsActions.OnClick)
-        onText(R.string.record_valence_title).assertExists()
+        onText(R.string.sentence_stem_duration).assertExists()
         pressBack()
 
         assertEquals(foot, scroll(), 0.5f)

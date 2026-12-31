@@ -378,7 +378,6 @@ fun EntryProviderScope<NavKey>.pebblesEntries(
         // entry's ViewModel: the ViewModel forgets that it was leaving when the screen resumes.
         CompleteFlowScreen(
             momentId = key.momentId,
-            origin = key.origin,
             onDismiss = navigator::goBack,
             onFinished = { if (key.origin.landsOnPath) navigator.landOnMoment(key.momentId) else navigator.goBack() },
             onOpenSupport = { navigator.navigate(PebblesKey.CrisisResources) },

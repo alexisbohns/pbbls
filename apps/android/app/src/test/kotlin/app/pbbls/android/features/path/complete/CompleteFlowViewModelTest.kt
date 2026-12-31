@@ -12,14 +12,17 @@ import app.pbbls.android.core.data.SnapUrls
 import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.model.CompleteSnapshot
 import app.pbbls.android.core.model.Domain
+import app.pbbls.android.core.model.DomainRef
+import app.pbbls.android.core.model.EmotionRef
 import app.pbbls.android.core.model.KarmaReason
 import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.MomentSnap
-import app.pbbls.android.core.model.PebbleAnswers
 import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.PebbleCompletePayload
+import app.pbbls.android.core.model.SentenceDraft
+import app.pbbls.android.core.model.SentenceQuestion
 import app.pbbls.android.core.model.SoulRef
 import app.pbbls.android.core.model.Valence
 import app.pbbls.android.core.model.VoiceNote
@@ -29,17 +32,19 @@ import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjects
 import app.pbbls.android.features.path.objects.logic.ObjectSoul
 import app.pbbls.android.features.path.people.PeopleWrites
+import app.pbbls.android.features.path.sentence.SentenceModel
+import app.pbbls.android.features.path.sentence.SentencePhase
 import app.pbbls.android.features.path.sharing.AudienceKnowledge
+import app.pbbls.android.testing.EmotionRows
 import app.pbbls.android.testing.FakeAchievementsService
 import app.pbbls.android.testing.FakeCompleteSnapshotStore
-import app.pbbls.android.testing.FakeComposerMedia
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
-import app.pbbls.android.testing.FakeRecordFlowMemory
 import app.pbbls.android.testing.FakeReferenceDataService
 import app.pbbls.android.testing.FakeSupabaseService
 import app.pbbls.android.testing.MainDispatcherRule
 import app.pbbls.android.testing.UiFixtures
+import app.pbbls.android.testing.UnhurriedTime
 import app.pbbls.android.testing.fakeEmotionPaletteService
 import app.pbbls.android.testing.inMemorySettings
 import app.pbbls.android.testing.postgrestException
@@ -65,6 +70,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TestTimeSource
+import kotlin.time.TimeSource
 
 class CompleteFlowViewModelTest {
     @get:Rule
@@ -102,8 +110,6 @@ class CompleteFlowViewModelTest {
 
         suspend fun loseShare() = share(MomentSharing.of(MomentAudience.PUBLIC)) { throw IOException("the answer was lost") }
 
-        val memory = FakeRecordFlowMemory()
-
         /** What a probe of a photo's bounds answers, by the thumb's url (which the provider below makes the storage prefix). */
         var bounds: (String) -> Pair<Int, Int>? = { null }
 
@@ -128,6 +134,11 @@ class CompleteFlowViewModelTest {
                     },
             )
 
+        val palettes = fakeEmotionPaletteService(EmotionRows("fear", "joy").engine)
+
+        /** Every tap comes on a settled screen, unless a test takes this clock over. */
+        var time: TimeSource = UnhurriedTime()
+
         fun newViewModel() =
             CompleteFlowViewModel(
                 reads = read,
@@ -137,26 +148,26 @@ class CompleteFlowViewModelTest {
                 karma = KarmaNotificationService(scope),
                 achievements = achievements,
                 supabase = supabase,
-                media = FakeComposerMedia(),
                 focusRequests = focusRequests,
                 haptics = HapticsPreference(inMemorySettings()),
-                memory = memory,
                 snapAspect = snapAspect,
-                palettes = fakeEmotionPaletteService(),
+                palettes = palettes,
                 peopleWrites = peopleWrites,
                 audiences = audiences,
+                time = time,
             )
 
-        val viewModel = newViewModel()
+        val viewModel by lazy { newViewModel() }
 
         /** The card model the one completion carried; null when none was sent. */
         val sentSkin: String? get() = write.completed.single().skin
 
         fun answerEverything(valence: Valence = Valence.LOWLIGHT_MEDIUM) {
             val m = viewModel.machine()
-            m.selectValence(valence)
-            m.advance()
-            m.selectEmotion("e-1")
+            m.pickDuration(valence.intensity)
+            m.pickPolarity(valence.positiveness)
+            if ("e-1" !in m.state.value.draft.emotionIds) m.toggleEmotion("e-1")
+            m.validate()
             m.toggleDomain("d-1")
         }
     }
@@ -174,7 +185,14 @@ class CompleteFlowViewModelTest {
             advanceUntilIdle()
 
             assertEquals(
-                PebbleCompletePayload("m-1", "e-1", 2, -1, listOf("d-1"), skin = "tag"),
+                PebbleCompletePayload(
+                    "m-1",
+                    emotionIds = listOf("e-1"),
+                    intensity = 2,
+                    positiveness = -1,
+                    domainIds = listOf("d-1"),
+                    skin = "tag",
+                ),
                 h.write.completed.single(),
             )
             assertTrue(h.snapshots.stored.isEmpty())
@@ -184,8 +202,8 @@ class CompleteFlowViewModelTest {
             h.viewModel.onCeremonySettled()
             h.viewModel.onCeremonySettled()
             assertEquals(1, h.achievements.fireCheckCount)
-            val flow = h.viewModel.uiState.value.flow
-            assertEquals(CompleteStep.SUCCESS, flow.step)
+            val flow = h.viewModel.uiState.value
+            assertTrue(flow.completed != null)
             assertEquals(CompleteResult("pebble-new", 5, UiFixtures.pebbleGlyph()), flow.completed)
             assertEquals("Swim", h.viewModel.uiState.value.momentName)
         }
@@ -207,23 +225,10 @@ class CompleteFlowViewModelTest {
             h.viewModel.onCeremonySettled()
 
             assertEquals(0, h.achievements.fireCheckCount)
-            val flow = h.viewModel.uiState.value.flow
-            assertEquals(CompleteStep.SUCCESS, flow.step)
+            val flow = h.viewModel.uiState.value
+            assertTrue(flow.completed != null)
             // The server still granted the karma; only the client celebration is withheld.
             assertEquals(5, flow.completed?.karmaDelta)
-        }
-
-    @Test
-    fun `a completion does not leave an autosave behind, even one debounced before it`() =
-        runTest {
-            val h = harness()
-            h.viewModel.start("m-1")
-            advanceUntilIdle()
-            h.answerEverything()
-            advanceTimeBy(AUTOSAVE_DEBOUNCE_MS / 2)
-            h.viewModel.complete()
-            advanceUntilIdle()
-            assertTrue(h.snapshots.stored.isEmpty())
         }
 
     @Test
@@ -252,49 +257,6 @@ class CompleteFlowViewModelTest {
         }
 
     @Test
-    fun `a completion records its domains for the next RECENT row, and a refusal records none`() =
-        runTest {
-            val h = harness()
-            h.memory.recordDomains(listOf("d-old"), "user-1")
-            h.viewModel.start("m-1")
-            advanceUntilIdle()
-            assertEquals(listOf("d-old"), h.viewModel.uiState.value.recentDomainIds)
-            h.answerEverything()
-            h.viewModel.machine().toggleDomain("d-2")
-            h.write.failOnComplete = java.io.IOException("offline")
-            h.viewModel.complete()
-            advanceUntilIdle()
-            assertEquals(listOf("d-old"), h.memory.recentDomainIds("user-1"))
-
-            h.write.failOnComplete = null
-            h.viewModel.complete()
-            advanceUntilIdle()
-            assertEquals(listOf("d-1", "d-2", "d-old"), h.memory.recentDomainIds("user-1"))
-        }
-
-    @Test
-    fun `a failure without copy of its own says the moment is saved, and the button retries`() =
-        runTest {
-            val h = harness()
-            h.viewModel.start("m-1")
-            advanceUntilIdle()
-            h.answerEverything()
-            h.write.failOnComplete = java.io.IOException("offline")
-            h.viewModel.complete()
-            advanceUntilIdle()
-            val flow = h.viewModel.uiState.value.flow
-            assertEquals(CompleteStep.LIFE, flow.step)
-            assertEquals(R.string.complete_partial_failure, flow.errorRes)
-            assertFalse(flow.isCompleting)
-
-            h.write.failOnComplete = null
-            h.viewModel.complete()
-            advanceUntilIdle()
-            assertEquals(CompleteStep.SUCCESS, h.viewModel.uiState.value.flow.step)
-            assertNull(h.viewModel.uiState.value.flow.errorRes)
-        }
-
-    @Test
     fun `a missing glyph or karma row still reaches success`() =
         runTest {
             val h = harness()
@@ -305,7 +267,7 @@ class CompleteFlowViewModelTest {
             h.answerEverything()
             h.viewModel.complete()
             advanceUntilIdle()
-            assertEquals(CompleteResult("pebble-new", null, null), h.viewModel.uiState.value.flow.completed)
+            assertEquals(CompleteResult("pebble-new", null, null), h.viewModel.uiState.value.completed)
         }
 
     @Test
@@ -315,12 +277,11 @@ class CompleteFlowViewModelTest {
             h.viewModel.start("m-1")
             advanceUntilIdle()
             h.answerEverything()
-            advanceTimeBy(AUTOSAVE_DEBOUNCE_MS + 1)
             h.write.failOnComplete = postgrestException("collection_not_owned", sqlState = "42501", status = HttpStatusCode.Forbidden)
             h.viewModel.complete()
             advanceUntilIdle()
-            val flow = h.viewModel.uiState.value.flow
-            assertEquals(CompleteStep.LIFE, flow.step)
+            val flow = h.viewModel.uiState.value
+            assertEquals(SentenceQuestion.DOMAIN, flow.sentence.question)
             assertEquals(R.string.pebble_error_collection_gone, flow.errorRes)
             assertEquals(
                 "e-1",
@@ -337,7 +298,7 @@ class CompleteFlowViewModelTest {
     fun `a draft's collection missing from the list is sent, and leaves once the server refuses it and a fresh list lacks it`() =
         runTest {
             val h = harness()
-            h.snapshots.save("m-1", "user-1", CompleteSnapshot.from(PebbleAnswers(collectionId = "c-1")))
+            h.snapshots.save("m-1", "user-1", CompleteSnapshot.from(SentenceDraft(collectionId = "c-1")))
             h.viewModel.start("m-1")
             advanceUntilIdle()
             h.answerEverything()
@@ -348,7 +309,7 @@ class CompleteFlowViewModelTest {
                 h.viewModel.complete()
             }
             val collection = {
-                h.viewModel.uiState.value.flow.answers.collectionId
+                h.viewModel.uiState.value.sentence.draft.collectionId
             }
 
             h.refs.refreshFails = true
@@ -364,7 +325,7 @@ class CompleteFlowViewModelTest {
             refuse()
             advanceUntilIdle()
             assertNull(collection())
-            assertEquals(R.string.pebble_error_collection_gone, h.viewModel.uiState.value.flow.errorRes)
+            assertEquals(R.string.pebble_error_collection_gone, h.viewModel.uiState.value.errorRes)
             assertEquals(
                 emptyList<String>(),
                 h.snapshots.stored["m-1"]
@@ -390,10 +351,10 @@ class CompleteFlowViewModelTest {
                 val h = harness()
                 h.refs.domains = listOf(family)
                 h.refs.prepare()
-                h.snapshots.save("m-1", "user-1", CompleteSnapshot.from(PebbleAnswers(domainIds = listOf("d-new", "d-1"))))
+                h.snapshots.save("m-1", "user-1", CompleteSnapshot.from(SentenceDraft(domainIds = listOf("d-new", "d-1"))))
                 h.viewModel.start("m-1")
                 advanceUntilIdle()
-                return h.viewModel.uiState.value.flow.answers.domainIds
+                return h.viewModel.uiState.value.sentence.draft.domainIds
             }
             assertEquals("added since", listOf("d-new", "d-1"), restored { domainsOnRefresh = listOf(family, pets) })
             assertEquals("no answer proves nothing", listOf("d-new", "d-1"), restored { refreshFails = true })
@@ -404,7 +365,7 @@ class CompleteFlowViewModelTest {
     fun `a draft's collection this phone does not know is sent with the pebble`() =
         runTest {
             val h = harness()
-            h.snapshots.save("m-1", "user-1", CompleteSnapshot.from(PebbleAnswers(collectionId = "c-other-device")))
+            h.snapshots.save("m-1", "user-1", CompleteSnapshot.from(SentenceDraft(collectionId = "c-other-device")))
             h.viewModel.start("m-1")
             advanceUntilIdle()
             h.answerEverything()
@@ -419,258 +380,14 @@ class CompleteFlowViewModelTest {
         }
 
     @Test
-    fun `a refusal right after the last pick still keeps that pick on the device`() =
-        runTest {
-            val h = harness()
-            h.viewModel.start("m-1")
-            advanceUntilIdle()
-            h.answerEverything()
-            h.viewModel.machine().toggleSoul("s-9")
-            // The write outlasts the debounce, which skips while completing, so
-            // the last pick is only in memory when the write fails.
-            val gate = CompletableDeferred<Unit>()
-            h.write.gate = gate
-            // The pick is a person: theirs is the write that is refused.
-            h.write.failOnPeople = java.io.IOException("offline")
-            h.viewModel.complete()
-            advanceTimeBy(AUTOSAVE_DEBOUNCE_MS + 1)
-            assertEquals(
-                null,
-                h.snapshots.stored["m-1"]
-                    ?.second
-                    ?.soulIds,
-            )
-            gate.complete(Unit)
-            advanceUntilIdle()
-            assertEquals(
-                listOf("s-9"),
-                h.snapshots.stored["m-1"]
-                    ?.second
-                    ?.soulIds,
-            )
-        }
-
-    @Test
-    fun `answers autosave per moment after the debounce`() =
-        runTest {
-            val h = harness()
-            h.viewModel.start("m-1")
-            advanceUntilIdle()
-            h.viewModel.machine().goTo(CompleteStep.EMOTION)
-            h.viewModel.machine().selectEmotion("e-1")
-            advanceTimeBy(AUTOSAVE_DEBOUNCE_MS - 1)
-            assertNull(h.snapshots.stored["m-1"])
-            advanceTimeBy(2)
-            assertEquals("user-1" to CompleteSnapshot(emotionIds = listOf("e-1")), h.snapshots.stored["m-1"])
-        }
-
-    @Test
-    fun `reopening restores silently at the first gap, with every person`() =
-        runTest {
-            val h = harness()
-            h.refs.souls = listOf(UiFixtures.soul(id = "s-1"))
-            h.snapshots.save(
-                "m-1",
-                "user-1",
-                CompleteSnapshot.from(
-                    PebbleAnswers(valence = Valence.HIGHLIGHT_SMALL, emotionId = "e-1", soulIds = listOf("s-1", "s-gone")),
-                ),
-            )
-            h.viewModel.start("m-1")
-            advanceUntilIdle()
-            val flow = h.viewModel.uiState.value.flow
-            assertEquals(CompleteStep.LIFE, flow.step)
-            assertEquals("only the server can say someone is gone", listOf("s-1", "s-gone"), flow.answers.soulIds)
-        }
-
-    @Test
-    fun `a restore never lands over a pick made while it waited`() =
-        runTest {
-            val h = harness()
-            h.snapshots.save("m-1", "user-1", CompleteSnapshot.from(PebbleAnswers(valence = Valence.HIGHLIGHT_SMALL, emotionId = "e-1")))
-            h.viewModel.start("m-1")
-            h.viewModel.machine().selectValence(Valence.LOWLIGHT_LARGE)
-            advanceUntilIdle()
-            assertEquals(Valence.LOWLIGHT_LARGE, h.viewModel.uiState.value.flow.answers.valence)
-            assertNull(h.viewModel.uiState.value.flow.answers.emotionId)
-        }
-
-    @Test
-    fun `a restored snapshot with a valence restores it, one without shows none`() =
-        runTest {
-            val withValence = harness()
-            withValence.snapshots.save("m-1", "user-1", CompleteSnapshot.from(PebbleAnswers(valence = Valence.HIGHLIGHT_SMALL)))
-            withValence.viewModel.start("m-1")
-            advanceUntilIdle()
-            assertEquals(Valence.HIGHLIGHT_SMALL, withValence.viewModel.uiState.value.flow.answers.valence)
-            assertEquals(CompleteStep.EMOTION, withValence.viewModel.uiState.value.flow.step)
-
-            val without = harness()
-            without.snapshots.save("m-1", "user-1", CompleteSnapshot.from(PebbleAnswers(soulIds = listOf("s-1"))))
-            without.refs.souls = listOf(UiFixtures.soul(id = "s-1"))
-            without.viewModel.start("m-1")
-            advanceUntilIdle()
-            assertNull(without.viewModel.uiState.value.flow.answers.valence)
-            assertEquals(CompleteStep.VALENCE, without.viewModel.uiState.value.flow.step)
-        }
-
-    @Test
-    fun `a first pebble opens the help once, marks it seen on open, and a back-out never reopens it`() =
-        runTest {
-            val h = harness()
-            h.viewModel.start("m-1")
-            // Not yet: the read waits behind the restore, and nothing is open until the step asks.
-            assertFalse(h.viewModel.uiState.value.isFirstPebble)
-            advanceUntilIdle()
-            assertEquals(1, h.read.loadPathCount)
-            assertTrue(h.viewModel.uiState.value.isFirstPebble)
-            assertFalse(h.viewModel.uiState.value.valenceHelpOpen)
-            assertFalse(h.memory.isValenceHelpSeen("user-1"))
-
-            h.viewModel.showFirstPebbleHelp()
-            assertTrue(h.viewModel.uiState.value.valenceHelpOpen)
-            assertTrue(h.memory.isValenceHelpSeen("user-1"))
-
-            h.viewModel.closeValenceHelp()
-            h.viewModel.showFirstPebbleHelp()
-            assertFalse(h.viewModel.uiState.value.valenceHelpOpen)
-        }
-
-    @Test
-    fun `a completed pebble on the account keeps the help closed`() =
-        runTest {
-            val h = harness()
-            h.read.path = listOf(UiFixtures.pathMoment(id = "old", name = "Old"))
-            h.viewModel.start("m-1")
-            advanceUntilIdle()
-            assertFalse(h.viewModel.uiState.value.isFirstPebble)
-            h.viewModel.showFirstPebbleHelp()
-            assertFalse(h.viewModel.uiState.value.valenceHelpOpen)
-            assertTrue(h.memory.isValenceHelpSeen("user-1")) // settled for good by the read
-        }
-
-    @Test
-    fun `a failed read keeps the help closed and unmarked`() =
-        runTest {
-            val h = harness()
-            h.read.failPath = java.io.IOException("offline")
-            h.viewModel.start("m-1")
-            advanceUntilIdle()
-            assertFalse(h.viewModel.uiState.value.isFirstPebble)
-            h.viewModel.showFirstPebbleHelp()
-            assertFalse(h.viewModel.uiState.value.valenceHelpOpen)
-            assertFalse(h.memory.isValenceHelpSeen("user-1"))
-        }
-
-    @Test
-    fun `no session means no read and no help`() =
-        runTest {
-            val h = harness()
-            h.supabase.session = null
-            h.viewModel.start("m-1")
-            advanceUntilIdle()
-            assertEquals(0, h.read.loadPathCount)
-            assertFalse(h.viewModel.uiState.value.isFirstPebble)
-            h.viewModel.showFirstPebbleHelp()
-            assertFalse(h.viewModel.uiState.value.valenceHelpOpen)
-        }
-
-    @Test
-    fun `a seen flag means no read at all`() =
-        runTest {
-            val h = harness()
-            h.memory.markValenceHelpSeen("user-1")
-            h.viewModel.start("m-1")
-            advanceUntilIdle()
-            assertEquals(0, h.read.loadPathCount)
-            assertFalse(h.viewModel.uiState.value.isFirstPebble)
-        }
-
-    @Test
-    fun `a slow read never holds the restore up`() =
-        runTest {
-            val h = harness()
-            h.snapshots.save("m-1", "user-1", CompleteSnapshot.from(PebbleAnswers(valence = Valence.HIGHLIGHT_SMALL)))
-            val gate = CompletableDeferred<Unit>()
-            h.read.pathGate = gate
-            h.viewModel.start("m-1")
-            advanceUntilIdle()
-            // The read is parked, the draft is already back.
-            assertEquals(Valence.HIGHLIGHT_SMALL, h.viewModel.uiState.value.flow.answers.valence)
-            assertFalse(h.viewModel.uiState.value.isFirstPebble)
-            gate.complete(Unit)
-            advanceUntilIdle()
-            assertTrue(h.viewModel.uiState.value.isFirstPebble)
-        }
-
-    @Test
-    fun `the help never opens over another step, and opens on the way back if still unseen`() =
-        runTest {
-            val h = harness()
-            h.snapshots.save("m-1", "user-1", CompleteSnapshot.from(PebbleAnswers(valence = Valence.HIGHLIGHT_SMALL)))
-            h.viewModel.start("m-1")
-            advanceUntilIdle()
-            // The restore jumped to emotion; the read landed after. The exiting valence step's effect fires now.
-            assertEquals(CompleteStep.EMOTION, h.viewModel.uiState.value.flow.step)
-            assertTrue(h.viewModel.uiState.value.isFirstPebble)
-            h.viewModel.showFirstPebbleHelp()
-            assertFalse(h.viewModel.uiState.value.valenceHelpOpen)
-            assertFalse(h.memory.isValenceHelpSeen("user-1"))
-
-            // Back on valence the step's effect fires on entry, and the sheet opens.
-            h.viewModel.machine().back()
-            h.viewModel.showFirstPebbleHelp()
-            assertTrue(h.viewModel.uiState.value.valenceHelpOpen)
-            assertTrue(h.memory.isValenceHelpSeen("user-1"))
-        }
-
-    @Test
-    fun `a settled read that finds a completed pebble settles it for good`() =
-        runTest {
-            val h = harness()
-            h.read.path = listOf(UiFixtures.pathMoment(id = "old", name = "Old"))
-            h.viewModel.start("m-1")
-            advanceUntilIdle()
-            assertEquals(1, h.read.loadPathCount)
-            assertTrue(h.memory.isValenceHelpSeen("user-1"))
-
-            // The next flow open reads nothing at all.
-            val second = h.newViewModel()
-            second.start("m-1")
-            advanceUntilIdle()
-            assertEquals(1, h.read.loadPathCount)
-            assertFalse(second.uiState.value.isFirstPebble)
-        }
-
-    @Test
-    fun `an empty settled read leaves the flag for the sheet to mark on open`() =
-        runTest {
-            val h = harness()
-            h.viewModel.start("m-1")
-            advanceUntilIdle()
-            assertFalse(h.memory.isValenceHelpSeen("user-1"))
-        }
-
-    @Test
-    fun `the callout opens the help without touching the flag`() =
-        runTest {
-            val h = harness()
-            h.viewModel.openValenceHelp()
-            assertTrue(h.viewModel.uiState.value.valenceHelpOpen)
-            assertFalse(h.memory.isValenceHelpSeen("user-1"))
-            h.viewModel.closeValenceHelp()
-            assertFalse(h.viewModel.uiState.value.valenceHelpOpen)
-        }
-
-    @Test
     fun `closing keeps the answers and dismisses without asking`() =
         runTest {
             val h = harness()
             val effects = recordEffects(h.viewModel.effects)
             h.viewModel.start("m-1")
             advanceUntilIdle()
-            h.viewModel.machine().goTo(CompleteStep.EMOTION)
-            h.viewModel.machine().selectEmotion("e-1")
+            h.viewModel.machine().goTo(SentenceQuestion.EMOTION)
+            h.viewModel.machine().toggleEmotion("e-1")
             h.viewModel.onClose()
             advanceUntilIdle()
             assertEquals(
@@ -680,19 +397,6 @@ class CompleteFlowViewModelTest {
                     ?.emotionIds
                     ?.single(),
             )
-            assertTrue(CompleteFlowEffect.Dismiss in effects.values)
-            effects.stop()
-        }
-
-    @Test
-    fun `back on the first step closes`() =
-        runTest {
-            val h = harness()
-            val effects = recordEffects(h.viewModel.effects)
-            h.viewModel.start("m-1")
-            advanceUntilIdle()
-            h.viewModel.onSystemBack()
-            advanceUntilIdle()
             assertTrue(CompleteFlowEffect.Dismiss in effects.values)
             effects.stop()
         }
@@ -840,10 +544,10 @@ class CompleteFlowViewModelTest {
             val asked = mutableListOf<Triple<String, String?, Valence?>>()
             h.viewModel.dressStone { result, answers ->
                 asked += Triple(result.pebbleId, result.glyph?.id, answers.valence)
-                assertNull("the step does not show yet", h.viewModel.uiState.value.flow.completed)
+                assertNull("the step does not show yet", h.viewModel.uiState.value.completed)
             }
             finished(h)
-            val completed = h.viewModel.uiState.value.flow.completed!!
+            val completed = h.viewModel.uiState.value.completed!!
             assertEquals(listOf(Triple(completed.pebbleId, completed.glyph?.id, Valence.LOWLIGHT_MEDIUM)), asked)
         }
 
@@ -861,8 +565,8 @@ class CompleteFlowViewModelTest {
                     if (isStuck) awaitCancellation() else error("no stone")
                 }
                 h.viewModel.complete()
-                while (h.viewModel.uiState.value.flow.completed == null && currentTime < 60_000) advanceTimeBy(10)
-                assertEquals(CompleteStep.SUCCESS, h.viewModel.uiState.value.flow.step)
+                while (h.viewModel.uiState.value.completed == null && currentTime < 60_000) advanceTimeBy(10)
+                assertTrue(h.viewModel.uiState.value.completed != null)
                 assertEquals(if (isStuck) 300f else 0f, (currentTime - began).toFloat(), 20f)
             }
         }
@@ -885,7 +589,7 @@ class CompleteFlowViewModelTest {
                 ),
                 h.write.completed,
             )
-            assertNull(h.viewModel.uiState.value.flow.answers.collectionId)
+            assertNull(h.viewModel.uiState.value.sentence.draft.collectionId)
         }
 
     @Test
@@ -905,7 +609,7 @@ class CompleteFlowViewModelTest {
             effects.stop()
 
             val ui = h.viewModel.uiState.value
-            assertEquals("c-2", ui.flow.answers.collectionId)
+            assertEquals("c-2", ui.sentence.draft.collectionId)
             assertEquals(R.string.moment_save_error_generic, ui.editErrorRes)
             assertEquals(false, ui.isEditing)
 
@@ -913,7 +617,7 @@ class CompleteFlowViewModelTest {
             h.viewModel.editCollection("c-1")
             advanceUntilIdle()
             assertNull(h.viewModel.uiState.value.editErrorRes)
-            assertEquals("c-1", h.viewModel.uiState.value.flow.answers.collectionId)
+            assertEquals("c-1", h.viewModel.uiState.value.sentence.draft.collectionId)
         }
 
     @Test
@@ -932,7 +636,7 @@ class CompleteFlowViewModelTest {
             advanceUntilIdle()
 
             assertEquals(listOf(PebbleCompletePayload("m-1", collectionIds = listOf("c-1"))), h.write.completed)
-            assertEquals("c-1", h.viewModel.uiState.value.flow.answers.collectionId)
+            assertEquals("c-1", h.viewModel.uiState.value.sentence.draft.collectionId)
         }
 
     @Test
@@ -999,12 +703,12 @@ class CompleteFlowViewModelTest {
             assertEquals(0, h.achievements.fireCheckCount)
             assertEquals(
                 5,
-                h.viewModel.uiState.value.flow.completed
+                h.viewModel.uiState.value.completed
                     ?.karmaDelta,
             )
             assertEquals(
                 true,
-                h.viewModel.uiState.value.flow.answers.valence
+                h.viewModel.uiState.value.sentence.draft.valence
                     ?.quietSuccess,
             )
         }
@@ -1029,7 +733,7 @@ class CompleteFlowViewModelTest {
             advanceUntilIdle()
             effects.stop()
             assertTrue(h.write.completed.isEmpty())
-            assertEquals(false, h.viewModel.uiState.value.flow.isCompleting)
+            assertEquals(SentencePhase.OPEN, h.viewModel.uiState.value.sentence.phase)
         }
 
     @Test
@@ -1057,7 +761,7 @@ class CompleteFlowViewModelTest {
             effects.stop()
 
             assertTrue(CompleteFlowEffect.Dismiss !in effects.values)
-            assertEquals(CompleteStep.SUCCESS, h.viewModel.uiState.value.flow.step)
+            assertTrue(h.viewModel.uiState.value.completed != null)
         }
 
     @Test
@@ -1111,7 +815,13 @@ class CompleteFlowViewModelTest {
         )
 
     /** The moment as the server holds it once a pebble with this card exists. */
-    private fun storedWithSkin(skin: String?) = UiFixtures.momentDetail(id = "m-1", pebble = UiFixtures.momentPebble().copy(skin = skin))
+    private fun storedWithSkin(skin: String?) = UiFixtures.momentDetail(id = "m-1", pebble = ownPebble.copy(skin = skin))
+
+    /** What [Harness.answerEverything] makes. */
+    private val ownPebble =
+        UiFixtures
+            .momentPebble(valence = Valence.LOWLIGHT_MEDIUM, domains = listOf(DomainRef("d-1", "family", "Family")))
+            .copy(emotion = EmotionRef("e-1", "joy", "Joy"))
 
     @Test
     fun `a completion sends the proposal with the pebble's domains`() =
@@ -1138,7 +848,7 @@ class CompleteFlowViewModelTest {
             h.viewModel.complete()
             advanceUntilIdle()
             assertNull(h.sentSkin)
-            assertEquals(CompleteStep.SUCCESS, h.viewModel.uiState.value.flow.step)
+            assertTrue(h.viewModel.uiState.value.completed != null)
         }
 
     @Test
@@ -1178,7 +888,7 @@ class CompleteFlowViewModelTest {
             // Plus the retry's own read before its write, and the read after it.
             assertEquals(listOf("m-1", "m-1", "m-1", "m-1"), h.read.loadedMomentIds)
             assertNull(h.sentSkin)
-            assertEquals(CompleteStep.SUCCESS, h.viewModel.uiState.value.flow.step)
+            assertTrue(h.viewModel.uiState.value.completed != null)
         }
 
     @Test
@@ -1232,8 +942,8 @@ class CompleteFlowViewModelTest {
 
             assertTrue(h.write.completed.isEmpty())
             assertTrue(CompleteFlowEffect.Dismiss in effects.values)
-            assertFalse(h.viewModel.uiState.value.flow.isCompleting)
-            assertEquals(CompleteStep.LIFE, h.viewModel.uiState.value.flow.step)
+            assertEquals(SentencePhase.OPEN, h.viewModel.uiState.value.sentence.phase)
+            assertEquals(SentenceQuestion.DOMAIN, h.viewModel.uiState.value.sentence.question)
         }
 
     @Test
@@ -1252,7 +962,7 @@ class CompleteFlowViewModelTest {
 
             assertTrue(h.write.completed.isEmpty())
             assertTrue(CompleteFlowEffect.Dismiss in effects.values)
-            assertFalse(h.viewModel.uiState.value.flow.isCompleting)
+            assertEquals(SentencePhase.OPEN, h.viewModel.uiState.value.sentence.phase)
         }
 
     @Test
@@ -1295,7 +1005,7 @@ class CompleteFlowViewModelTest {
             assertTrue(h.write.completed.isEmpty())
             advanceUntilIdle()
             assertEquals("tag", h.sentSkin)
-            assertEquals(CompleteStep.SUCCESS, h.viewModel.uiState.value.flow.step)
+            assertTrue(h.viewModel.uiState.value.completed != null)
         }
 
     @Test
@@ -1374,7 +1084,7 @@ class CompleteFlowViewModelTest {
             h.viewModel.complete()
             advanceUntilIdle()
             assertNull(h.sentSkin)
-            assertEquals(CompleteStep.SUCCESS, h.viewModel.uiState.value.flow.step)
+            assertTrue(h.viewModel.uiState.value.completed != null)
         }
 
     @Test
@@ -1402,7 +1112,7 @@ class CompleteFlowViewModelTest {
             advanceUntilIdle()
 
             assertEquals(1, h.write.completed.size)
-            assertEquals(CompleteStep.SUCCESS, h.viewModel.uiState.value.flow.step)
+            assertTrue(h.viewModel.uiState.value.completed != null)
         }
 
     // --- "Sa carte" -------------------------------------------------------------------------------------
@@ -1435,7 +1145,7 @@ class CompleteFlowViewModelTest {
             assertEquals("tag", card.drawn)
             assertEquals("tag", card.selection)
             assertEquals(listOf("tag", "classic"), card.options)
-            assertEquals(SuccessPhase.RICHER, h.viewModel.uiState.value.flow.successPhase)
+            assertEquals(SuccessPhase.RICHER, h.viewModel.uiState.value.successPhase)
         }
 
     @Test
@@ -1522,11 +1232,11 @@ class CompleteFlowViewModelTest {
             h.read.momentGate = CompletableDeferred()
             h.write.gate?.complete(Unit)
             advanceTimeBy(2_900)
-            assertTrue(h.viewModel.uiState.value.flow.step != CompleteStep.SUCCESS)
+            assertNull(h.viewModel.uiState.value.completed)
             // Just past the cap, the end screen is up: the cap is three seconds, not more.
             advanceTimeBy(200)
             runCurrent()
-            assertEquals(CompleteStep.SUCCESS, h.viewModel.uiState.value.flow.step)
+            assertTrue(h.viewModel.uiState.value.completed != null)
             assertTrue(
                 h.viewModel.uiState.value.card!!
                     .snapshot.hasPebble,
@@ -1541,12 +1251,12 @@ class CompleteFlowViewModelTest {
             val effects = recordEffects(h.viewModel.effects)
             finish(h)
             assertNull(h.viewModel.uiState.value.card)
-            assertEquals(CompleteStep.SUCCESS, h.viewModel.uiState.value.flow.step)
+            assertTrue(h.viewModel.uiState.value.completed != null)
             h.viewModel.onDone()
             advanceUntilIdle()
             effects.stop()
             assertTrue(CompleteFlowEffect.Finished in effects.values)
-            assertEquals(SuccessPhase.RICHER, h.viewModel.uiState.value.flow.successPhase)
+            assertEquals(SuccessPhase.RICHER, h.viewModel.uiState.value.successPhase)
         }
 
     @Test
@@ -1557,7 +1267,7 @@ class CompleteFlowViewModelTest {
             finish(h)
             h.viewModel.onDone()
             advanceUntilIdle()
-            assertEquals(SuccessPhase.CARD, h.viewModel.uiState.value.flow.successPhase)
+            assertEquals(SuccessPhase.CARD, h.viewModel.uiState.value.successPhase)
             assertTrue(CompleteFlowEffect.Finished !in effects.values)
 
             h.viewModel.confirmCard()
@@ -2005,11 +1715,20 @@ class CompleteFlowViewModelTest {
             val h = harness()
             h.read.glyph = UiFixtures.pebbleGlyph()
             h.refs.souls = listOf(UiFixtures.soul(id = "s-1", name = "Ana"), UiFixtures.soul(id = "s-2", name = "Bo"))
+            h.snapshots.save("m-1", "user-1", CompleteSnapshot(soulIds = listOf("s-2", "s-1")))
             h.viewModel.start("m-1")
             advanceUntilIdle()
+            // The older draft's people are the moment's by now.
+            h.read.moments =
+                mapOf(
+                    "m-1" to
+                        UiFixtures.momentDetail(
+                            id = "m-1",
+                            pebble = null,
+                            souls = listOf(SoulRef("s-2", "Bo"), SoulRef("s-1", "Ana")),
+                        ),
+                )
             h.answerEverything()
-            h.viewModel.machine().toggleSoul("s-2")
-            h.viewModel.machine().toggleSoul("s-1")
             h.write.gate = CompletableDeferred()
             h.viewModel.complete()
             advanceUntilIdle()
@@ -2105,7 +1824,331 @@ class CompleteFlowViewModelTest {
             assertEquals(PebbleCompletePayload.skinOnly("m-1", "classic"), h.write.completed.last())
         }
 
-    // --- who was there (#1871, #1915) ----------------------------------------------------------------------------
+    // --- the sentence (F17 to F23) ---------------------------------------------------------------------------------
+
+    @Test
+    fun seeMyPebbleSendsOneCompleteWithEmotionIds() =
+        runTest {
+            val h = harness()
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            h.viewModel.machine().goTo(SentenceQuestion.EMOTION)
+            h.viewModel.machine().toggleEmotion("e-2")
+            h.viewModel.complete()
+            advanceUntilIdle()
+
+            val sent = h.write.completed.single()
+            assertEquals(listOf("e-1", "e-2"), sent.emotionIds)
+            assertNull("one key says it, not two", sent.emotionId)
+            assertNull("nobody chose a collection, so nothing may erase one", sent.collectionIds)
+        }
+
+    @Test
+    fun twoTapsSendOne() =
+        runTest {
+            val h = harness()
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            h.write.gate = CompletableDeferred()
+            h.viewModel.complete()
+            h.viewModel.complete()
+            advanceUntilIdle()
+            h.viewModel.complete()
+            h.viewModel.onSystemBack()
+            h.viewModel.onClose()
+            assertEquals(SentencePhase.SENDING, h.viewModel.uiState.value.sentence.phase)
+            h.write.gate?.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(1, h.write.completed.size)
+        }
+
+    @Test
+    fun aFailureKeepsTheSentenceWithRetry() =
+        runTest {
+            val h = harness()
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            advanceUntilIdle()
+            val sentence = h.viewModel.uiState.value.sentence
+            h.write.failOnComplete = IOException("offline")
+            h.viewModel.complete()
+            advanceUntilIdle()
+            assertEquals("whole, on its last question", sentence, h.viewModel.uiState.value.sentence)
+            assertEquals(R.string.complete_partial_failure, h.viewModel.uiState.value.errorRes)
+            assertEquals(CompleteSnapshot.from(sentence.draft), h.snapshots.stored["m-1"]?.second)
+
+            h.write.gate = CompletableDeferred()
+            h.viewModel.complete()
+            runCurrent()
+            assertEquals("the reason stays while it is tried again", R.string.complete_partial_failure, h.viewModel.uiState.value.errorRes)
+            h.write.gate?.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(
+                "pebble-new",
+                h.viewModel.uiState.value.completed
+                    ?.pebbleId,
+            )
+            assertNull(h.viewModel.uiState.value.errorRes)
+        }
+
+    /** Review Focus 5: our own first try got no answer, and another device made the pebble meanwhile. */
+    @Test
+    fun aPebbleMadeElsewhereIsNotOverwritten() =
+        runTest {
+            val others =
+                listOf(
+                    ownPebble.copy(intensity = 3),
+                    ownPebble.copy(positiveness = 1),
+                    ownPebble.copy(emotion = EmotionRef("e-7", "calm", "Calm")),
+                    ownPebble.copy(secondaryEmotion = EmotionRef("e-7", "calm", "Calm")),
+                    ownPebble.copy(domains = listOf(DomainRef("d-7", "work", "Work"))),
+                )
+            for (other in others) {
+                val h = harness()
+                val effects = recordEffects(h.viewModel.effects)
+                h.viewModel.start("m-1")
+                advanceUntilIdle()
+                h.answerEverything()
+                h.write.failOnComplete = IOException("the answer was lost")
+                h.viewModel.complete()
+                advanceUntilIdle()
+                h.read.moments = mapOf("m-1" to UiFixtures.momentDetail(id = "m-1", pebble = other))
+                h.viewModel.complete()
+                advanceUntilIdle()
+                effects.stop()
+                assertTrue("$other", h.write.completed.isEmpty())
+                assertTrue("$other", CompleteFlowEffect.Dismiss in effects.values)
+            }
+        }
+
+    /** The first try landed and its answer was lost; the answers then changed. Either try may be the one the server holds. */
+    @Test
+    fun `a pebble any unanswered try made is this flow's own`() =
+        runTest {
+            val h = harness()
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            h.write.failOnComplete = IOException("the answer was lost")
+            h.viewModel.complete()
+            advanceUntilIdle()
+            h.viewModel.machine().toggleDomain("d-2")
+            h.write.failOnComplete = IOException("the answer was lost")
+            h.viewModel.complete()
+            advanceUntilIdle()
+            h.read.moments = mapOf("m-1" to storedWithSkin(null))
+            h.viewModel.complete()
+            advanceUntilIdle()
+            assertEquals(
+                listOf("d-1", "d-2"),
+                h.write.completed
+                    .single()
+                    .domainIds,
+            )
+        }
+
+    @Test
+    fun negativeAndMyMonthStillTakesTheQuietBranch() =
+        runTest {
+            val h = harness()
+            h.write.karma = 5
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything(Valence.LOWLIGHT_LARGE)
+            advanceUntilIdle()
+            assertEquals(
+                true,
+                h.viewModel.uiState.value.sentence.draft.valence
+                    ?.quietSuccess,
+            )
+            h.viewModel.complete()
+            advanceUntilIdle()
+            h.viewModel.onCeremonySettled()
+            assertEquals(0, h.achievements.fireCheckCount)
+        }
+
+    @Test
+    fun theCardIsDrawnWithTheMomentsPeopleAndBothEmotions() =
+        runTest {
+            val h = harness()
+            h.momentWith(lea)
+            h.draftWith("s-tom")
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            assertEquals(listOf("m-1" to listOf("s-lea", "s-tom")), h.write.people)
+            h.momentWith(lea, SoulRef("s-tom", "Tom"))
+            h.palettes.load()
+            h.viewModel.machine().run {
+                pickDuration(2)
+                pickPolarity(1)
+                toggleEmotion("emotion-fear")
+                // Off: the draft had it.
+                toggleEmotion("e-1")
+                toggleEmotion("emotion-joy")
+                validate()
+                toggleDomain("d-1")
+            }
+            h.write.gate = CompletableDeferred()
+            h.viewModel.complete()
+            advanceUntilIdle()
+            // No read after the write: what the card shows is what the flow knows.
+            h.read.moments = emptyMap()
+            h.write.gate?.complete(Unit)
+            advanceUntilIdle()
+            val card =
+                h.viewModel.uiState.value.card!!
+                    .snapshot
+            assertEquals(listOf(ObjectSoul("s-lea", "Léa"), ObjectSoul("s-tom", "Tom")), card.souls)
+            assertEquals("emotion-fear", card.emotion?.id)
+            assertEquals("emotion-joy", card.secondaryEmotion?.id)
+        }
+
+    @Test
+    fun aStartedSentenceReopensOnItsFirstOpenQuestion() =
+        runTest {
+            val cases =
+                mapOf(
+                    SentenceDraft(intensity = 2) to SentenceQuestion.POLARITY,
+                    SentenceDraft(positiveness = 1) to SentenceQuestion.DURATION,
+                    SentenceDraft(intensity = 2, positiveness = 0) to SentenceQuestion.EMOTION,
+                    SentenceDraft(intensity = 2, positiveness = 0, emotionIds = listOf("e-1")) to SentenceQuestion.DOMAIN,
+                )
+            for ((draft, question) in cases) {
+                val h = harness()
+                h.snapshots.save("m-1", "user-1", CompleteSnapshot.from(draft))
+                val effects = recordEffects(h.viewModel.effects)
+                h.viewModel.start("m-1")
+                advanceUntilIdle()
+                effects.stop()
+                assertEquals(question, h.viewModel.uiState.value.sentence.question)
+                assertEquals(draft, h.viewModel.uiState.value.sentence.draft)
+                assertTrue("coming back is silent", effects.values.isEmpty())
+            }
+        }
+
+    @Test
+    fun `a draft of another account is never shown, nor left for it to find`() =
+        runTest {
+            val h = harness()
+            h.snapshots.save("m-1", "user-2", CompleteSnapshot(intensity = 3))
+            h.snapshots.save("m-2", "user-1", CompleteSnapshot(intensity = 2))
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            assertEquals(SentenceDraft(), h.viewModel.uiState.value.sentence.draft)
+        }
+
+    @Test
+    fun `each answer is on the device as soon as it is given, and an untouched sentence never is`() =
+        runTest {
+            val h = harness()
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.viewModel.onStopped()
+            assertNull(h.snapshots.stored["m-1"])
+            h.viewModel.machine().pickDuration(2)
+            runCurrent()
+            assertEquals("user-1" to CompleteSnapshot(intensity = 2), h.snapshots.stored["m-1"])
+            h.viewModel.machine().pickPolarity(0)
+            runCurrent()
+            assertEquals("user-1" to CompleteSnapshot(intensity = 2, positiveness = 0), h.snapshots.stored["m-1"])
+        }
+
+    @Test
+    fun `an answer given while the screen goes away is on the device`() =
+        runTest {
+            val h = harness()
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.viewModel.machine().pickDuration(2)
+            // Nothing else runs before the app stops.
+            h.viewModel.onStopped()
+            assertEquals("user-1" to CompleteSnapshot(intensity = 2), h.snapshots.stored["m-1"])
+        }
+
+    @Test
+    fun `once the pebble exists nothing puts the draft back`() =
+        runTest {
+            val h = harness()
+            finish(h)
+            h.viewModel.editCollection("c-1")
+            advanceUntilIdle()
+            h.viewModel.onStopped()
+            assertEquals("c-1", h.viewModel.uiState.value.sentence.draft.collectionId)
+            assertTrue(h.snapshots.stored.isEmpty())
+        }
+
+    @Test
+    fun `a restore never lands over an answer given while it waited`() =
+        runTest {
+            val h = harness()
+            h.snapshots.save("m-1", "user-1", CompleteSnapshot(intensity = 1, positiveness = 1, emotionIds = listOf("e-1")))
+            h.viewModel.start("m-1")
+            h.viewModel.machine().pickDuration(3)
+            advanceUntilIdle()
+            assertEquals(SentenceDraft(intensity = 3), h.viewModel.uiState.value.sentence.draft)
+        }
+
+    @Test
+    fun backClosesTheListThenGoesOneQuestionBackThenLeaves() =
+        runTest {
+            val h = harness()
+            val effects = recordEffects(h.viewModel.effects)
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.viewModel.machine().pickDuration(2)
+            h.viewModel.machine().pickPolarity(1)
+            h.viewModel.machine().openList()
+
+            val seen = mutableListOf<Pair<SentenceQuestion, Boolean>>()
+            repeat(3) {
+                h.viewModel.onSystemBack()
+                advanceUntilIdle()
+                h.viewModel.uiState.value.sentence
+                    .let { seen += it.question to it.isListOpen }
+            }
+            assertEquals(
+                listOf(SentenceQuestion.EMOTION to false, SentenceQuestion.POLARITY to false, SentenceQuestion.DURATION to false),
+                seen,
+            )
+            assertTrue(CompleteFlowEffect.Dismiss !in effects.values)
+            h.viewModel.onSystemBack()
+            advanceUntilIdle()
+            effects.stop()
+            assertTrue(CompleteFlowEffect.Dismiss in effects.values)
+            assertEquals("nothing was erased", CompleteSnapshot(intensity = 2, positiveness = 1), h.snapshots.stored["m-1"]?.second)
+        }
+
+    @Test
+    fun `a second tap within 300 ms answers nothing`() =
+        runTest {
+            val h = harness()
+            val clock = TestTimeSource()
+            h.time = clock
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            clock += SentenceModel.SETTLE
+            h.viewModel.machine().pickDuration(2)
+            clock += SentenceModel.SETTLE - 1.milliseconds
+            h.viewModel.machine().pickPolarity(1)
+            assertNull(
+                h.viewModel
+                    .machine()
+                    .state.value.draft.positiveness,
+            )
+            clock += 1.milliseconds
+            h.viewModel.machine().pickPolarity(1)
+            assertEquals(
+                1,
+                h.viewModel
+                    .machine()
+                    .state.value.draft.positiveness,
+            )
+        }
+
+    // --- who was there (#1871, #1915): the moment's, and an older draft's to add ----------------------------------------
 
     private val lea = SoulRef("s-lea", "Léa")
     private val tom = SoulRef("s-tom", "Tom")
@@ -2115,78 +2158,76 @@ class CompleteFlowViewModelTest {
         refs.souls = listOf(UiFixtures.soul(id = "s-lea", name = "Léa"), UiFixtures.soul(id = "s-tom", name = "Tom"))
     }
 
-    private val Harness.souls get() = viewModel.uiState.value.flow.answers.soulIds
+    /** A draft from a build that asked who was there. */
+    private fun Harness.draftWith(vararg soulIds: String) =
+        snapshots.save("m-1", "user-1", CompleteSnapshot(emotionIds = listOf("e-1"), soulIds = soulIds.toList()))
+
+    private val Harness.people get() = viewModel.uiState.value.people
+
+    private val Harness.draftPeople get() =
+        snapshots.stored["m-1"]
+            ?.second
+            ?.soulIds
 
     @Test
-    fun `the life step starts from the moment's people, and leaving them alone writes none and keeps no draft`() =
+    fun `the moment's people are the sentence's, and are not written again`() =
         runTest {
             val h = harness()
             h.momentWith(lea)
             h.viewModel.start("m-1")
             advanceUntilIdle()
-            assertEquals(listOf("s-lea"), h.souls)
+            assertEquals(listOf("s-lea"), h.people)
             assertNull("an untouched flow is no draft", h.snapshots.stored["m-1"])
-
             h.answerEverything()
             h.viewModel.complete()
             advanceUntilIdle()
-            assertTrue(h.write.people.isEmpty())
             assertEquals(listOf("pebble"), h.write.order)
         }
 
     @Test
-    fun `an old draft adds its people after the moment's, whichever read answers first`() =
+    fun `an old draft adds its people after the moment's as the flow opens, whichever read answers first`() =
         runTest {
             for (isLoadLate in listOf(false, true)) {
                 val h = harness()
                 h.momentWith(lea)
-                h.snapshots.save(
-                    "m-1",
-                    "user-1",
-                    CompleteSnapshot.from(PebbleAnswers(valence = Valence.HIGHLIGHT_SMALL, soulIds = listOf("s-tom", "s-lea"))),
-                )
+                h.draftWith("s-tom", "s-lea")
                 if (isLoadLate) h.read.momentGate = CompletableDeferred()
                 h.viewModel.start("m-1")
                 advanceUntilIdle()
                 h.read.momentGate?.complete(Unit)
                 advanceUntilIdle()
-                assertEquals("late load: $isLoadLate", listOf("s-lea", "s-tom"), h.souls)
-                assertEquals(CompleteStep.EMOTION, h.viewModel.uiState.value.flow.step)
+                assertEquals("late load: $isLoadLate", listOf("m-1" to listOf("s-lea", "s-tom")), h.write.people)
+                assertEquals("late load: $isLoadLate", listOf("s-lea", "s-tom"), h.people)
+                assertEquals(
+                    "they left the draft, its answers stay",
+                    CompleteSnapshot(emotionIds = listOf("e-1")),
+                    h.snapshots.stored["m-1"]?.second,
+                )
             }
         }
 
     @Test
-    fun `a changed set is written whole, before the pebble, and the card draws it`() =
+    fun olderDraftPeopleAreWrittenBeforeCompleting() =
         runTest {
             val h = harness()
             h.momentWith(lea)
+            h.draftWith("s-tom")
+            // Offline as the flow opened.
+            h.write.failOnPeople = IOException("offline")
             h.viewModel.start("m-1")
             advanceUntilIdle()
+            assertEquals(listOf("s-tom"), h.draftPeople)
+            assertNull("nobody asked for anything yet", h.viewModel.uiState.value.errorRes)
             h.answerEverything()
-            h.viewModel.machine().toggleSoul("s-tom")
+            // The app dies between the two writes.
+            h.write.onPeople = { h.write.gate = CompletableDeferred() }
             h.viewModel.complete()
-            advanceUntilIdle()
-
+            runCurrent()
             assertEquals(listOf("m-1" to listOf("s-lea", "s-tom")), h.write.people)
+            assertEquals("written, they leave the draft at once", emptyList<String>(), h.draftPeople)
+            h.write.gate?.complete(Unit)
+            advanceUntilIdle()
             assertEquals(listOf("people", "pebble"), h.write.order)
-            val card =
-                h.viewModel.uiState.value.card!!
-                    .snapshot
-            assertEquals(listOf(ObjectSoul("s-lea", "Léa"), ObjectSoul("s-tom", "Tom")), card.souls)
-        }
-
-    @Test
-    fun `everyone taken off is an empty set`() =
-        runTest {
-            val h = harness()
-            h.momentWith(lea)
-            h.viewModel.start("m-1")
-            advanceUntilIdle()
-            h.answerEverything()
-            h.viewModel.machine().toggleSoul("s-lea")
-            h.viewModel.complete()
-            advanceUntilIdle()
-            assertEquals(listOf("m-1" to emptyList<String>()), h.write.people)
         }
 
     @Test
@@ -2194,25 +2235,19 @@ class CompleteFlowViewModelTest {
         runTest {
             val h = harness()
             h.momentWith(lea)
+            h.draftWith("s-tom")
+            h.write.failOnPeople = IOException("offline")
             h.viewModel.start("m-1")
             advanceUntilIdle()
             h.answerEverything()
-            h.viewModel.machine().toggleSoul("s-tom")
-            h.write.failOnPeople = java.io.IOException("offline")
+            h.write.failOnPeople = IOException("offline")
             h.viewModel.complete()
             advanceUntilIdle()
-
             assertTrue(h.write.completed.isEmpty())
-            val flow = h.viewModel.uiState.value.flow
-            assertEquals(CompleteStep.LIFE, flow.step)
-            assertEquals(R.string.complete_partial_failure, flow.errorRes)
-            assertFalse(flow.isCompleting)
-            assertEquals(
-                listOf("s-tom"),
-                h.snapshots.stored["m-1"]
-                    ?.second
-                    ?.soulIds,
-            )
+            assertEquals(SentenceQuestion.DOMAIN, h.viewModel.uiState.value.sentence.question)
+            assertEquals(SentencePhase.OPEN, h.viewModel.uiState.value.sentence.phase)
+            assertEquals(R.string.complete_partial_failure, h.viewModel.uiState.value.errorRes)
+            assertEquals(listOf("s-tom"), h.draftPeople)
 
             h.viewModel.complete()
             advanceUntilIdle()
@@ -2224,20 +2259,17 @@ class CompleteFlowViewModelTest {
         runTest {
             val h = harness()
             h.momentWith(lea)
+            h.draftWith("s-tom")
             h.viewModel.start("m-1")
             advanceUntilIdle()
             h.answerEverything()
-            h.viewModel.machine().toggleSoul("s-tom")
             h.write.failOnComplete = postgrestException("collection_not_owned", sqlState = "42501", status = HttpStatusCode.Forbidden)
             h.viewModel.complete()
             advanceUntilIdle()
-            // The next read fails: the start read behind it must not pass for what the server now holds.
-            h.read.moments = emptyMap()
             h.viewModel.complete()
             advanceUntilIdle()
             assertEquals(1, h.write.people.size)
             assertEquals(1, h.write.completed.size)
-            assertEquals(listOf("s-lea", "s-tom"), h.souls)
         }
 
     @Test
@@ -2245,287 +2277,117 @@ class CompleteFlowViewModelTest {
         runTest {
             val h = harness()
             h.momentWith(lea)
+            h.draftWith("s-tom")
+            h.write.failOnPeople = IOException("offline")
             h.viewModel.start("m-1")
             advanceUntilIdle()
             h.answerEverything()
-            h.viewModel.machine().toggleSoul("s-tom")
-            h.momentWith(lea, SoulRef("s-new", "Inès"))
+            h.momentWith(lea, SoulRef("s-ines", "Inès"))
             h.viewModel.complete()
             advanceUntilIdle()
-            assertEquals(listOf("m-1" to listOf("s-lea", "s-new", "s-tom")), h.write.people)
+            assertEquals(listOf("m-1" to listOf("s-lea", "s-ines", "s-tom")), h.write.people)
         }
 
     @Test
-    fun `people to add on a moment whose own cannot be read write nothing`() =
+    fun `people to add to a moment that cannot be read write nothing`() =
         runTest {
             val h = harness()
-            h.read.moments = emptyMap()
+            h.momentWith(lea)
+            h.draftWith("s-tom")
+            h.read.failMoment = IOException("offline")
             h.viewModel.start("m-1")
             advanceUntilIdle()
             h.answerEverything()
-            h.viewModel.machine().toggleSoul("s-tom")
             h.viewModel.complete()
             advanceUntilIdle()
             assertTrue(h.write.order.isEmpty())
-            assertEquals(R.string.complete_partial_failure, h.viewModel.uiState.value.flow.errorRes)
+            assertEquals(R.string.complete_partial_failure, h.viewModel.uiState.value.errorRes)
+            assertEquals(listOf("s-tom"), h.draftPeople)
         }
 
     @Test
-    fun `a person who is gone is dropped from the choice, and the next try passes`() =
+    fun `a person who is gone is dropped, and the next try passes`() =
         runTest {
             val h = harness()
             h.momentWith()
+            h.draftWith("s-lea", "s-tom")
+            h.write.failOnPeople = IOException("offline")
             h.viewModel.start("m-1")
             advanceUntilIdle()
             h.answerEverything()
-            h.viewModel.machine().toggleSoul("s-lea")
-            h.viewModel.machine().toggleSoul("s-tom")
             h.refs.soulsOnRefresh = listOf(UiFixtures.soul(id = "s-lea", name = "Léa"))
             h.write.failOnPeople = postgrestException("soul_not_owned", sqlState = "42501", status = HttpStatusCode.Forbidden)
             h.viewModel.complete()
             advanceUntilIdle()
-            assertEquals(R.string.pebble_error_soul_gone, h.viewModel.uiState.value.flow.errorRes)
-            assertEquals(listOf("s-lea"), h.souls)
+            assertEquals(R.string.pebble_error_soul_gone, h.viewModel.uiState.value.errorRes)
+            assertEquals(listOf("s-lea"), h.draftPeople)
 
             h.viewModel.complete()
             advanceUntilIdle()
             assertEquals(listOf("m-1" to listOf("s-lea")), h.write.people)
-        }
-
-    @Test
-    fun `after a lost answer nothing is written until the moment is read again, and an undone pick is undone there too`() =
-        runTest {
-            val h = harness()
-            h.momentWith(lea)
-            h.viewModel.start("m-1")
-            advanceUntilIdle()
-            h.answerEverything()
-            h.viewModel.machine().toggleSoul("s-tom")
-            h.write.losePeopleAnswer = true
-            h.viewModel.complete()
-            advanceUntilIdle()
-            assertEquals(1, h.write.people.size)
-            assertTrue(h.write.completed.isEmpty())
-
-            h.viewModel.machine().toggleSoul("s-tom")
-            h.read.moments = emptyMap()
-            h.viewModel.complete()
-            advanceUntilIdle()
-            assertEquals(1, h.write.people.size)
-            assertTrue(h.write.completed.isEmpty())
-            assertEquals(R.string.complete_partial_failure, h.viewModel.uiState.value.flow.errorRes)
-
-            // It had landed.
-            h.momentWith(lea, tom)
-            h.viewModel.complete()
-            advanceUntilIdle()
-            assertEquals("m-1" to listOf("s-lea"), h.write.people.last())
             assertEquals(1, h.write.completed.size)
         }
 
     @Test
-    fun `a person tapped while the pebble is being made is not taken in`() =
-        runTest {
-            val h = harness()
-            h.momentWith(lea)
-            h.viewModel.start("m-1")
-            advanceUntilIdle()
-            h.answerEverything()
-            val gate = CompletableDeferred<Unit>()
-            h.write.gate = gate
-            h.viewModel.complete()
-            advanceTimeBy(1)
-            h.viewModel.machine().toggleSoul("s-tom")
-            h.viewModel.machine().setSouls(listOf("s-tom"))
-            assertEquals(listOf("s-lea"), h.souls)
-            gate.complete(Unit)
-            advanceUntilIdle()
-            assertTrue(h.write.people.isEmpty())
-            assertEquals(listOf("s-lea"), h.souls)
-        }
-
-    @Test
-    fun `a changed choice is not written from the start read when the fresh one fails, an unchanged one still makes the pebble`() =
-        runTest {
-            val h = harness()
-            h.momentWith(lea)
-            h.viewModel.start("m-1")
-            advanceUntilIdle()
-            h.answerEverything()
-            h.viewModel.machine().toggleSoul("s-tom")
-            h.read.failMoment = java.io.IOException("offline")
-            h.viewModel.complete()
-            advanceUntilIdle()
-            assertTrue(h.write.order.isEmpty())
-            assertEquals(R.string.complete_partial_failure, h.viewModel.uiState.value.flow.errorRes)
-            assertEquals(listOf("s-lea", "s-tom"), h.souls)
-
-            h.viewModel.machine().toggleSoul("s-tom")
-            h.viewModel.complete()
-            advanceUntilIdle()
-            assertEquals(listOf("pebble"), h.write.order)
-        }
-
-    @Test
-    fun `a refresh that fails takes nobody off the choice`() =
+    fun `a refresh that fails takes nobody off`() =
         runTest {
             val h = harness()
             h.momentWith()
-            h.refs.souls = listOf(UiFixtures.soul(id = "s-lea", name = "Léa"))
-            h.viewModel.start("m-1")
-            advanceUntilIdle()
-            h.answerEverything()
-            h.viewModel.machine().setSouls(listOf("s-lea", "s-web"))
+            h.draftWith("s-lea", "s-web")
             h.refs.refreshFails = true
             h.write.failOnPeople = postgrestException("soul_not_owned", sqlState = "42501", status = HttpStatusCode.Forbidden)
-            h.viewModel.complete()
+            h.viewModel.start("m-1")
             advanceUntilIdle()
-            assertEquals(listOf("s-lea", "s-web"), h.souls)
-            assertTrue(h.write.completed.isEmpty())
+            assertEquals(listOf("s-lea", "s-web"), h.draftPeople)
         }
 
     @Test
-    fun `a lost write may still land, so undoing the pick is written though the read shows the old list`() =
+    fun `after a lost answer the people are sent again though the moment already has them`() =
         runTest {
             val h = harness()
             h.momentWith(lea)
+            h.draftWith("s-tom")
+            h.write.losePeopleAnswer = true
             h.viewModel.start("m-1")
             advanceUntilIdle()
+            assertEquals(listOf("s-tom"), h.draftPeople)
+            h.momentWith(lea, tom)
             h.answerEverything()
-            h.viewModel.machine().toggleSoul("s-tom")
-            h.write.losePeopleAnswer = true
             h.viewModel.complete()
             advanceUntilIdle()
-            h.viewModel.machine().toggleSoul("s-tom")
-            h.viewModel.complete()
-            advanceUntilIdle()
-            assertEquals("m-1" to listOf("s-lea"), h.write.people.last())
             assertEquals(listOf("people", "people", "pebble"), h.write.order)
         }
 
     @Test
-    fun `left after a lost answer, the page underneath is told its people are unsure, and not once they are written`() =
-        runTest {
-            for (retries in listOf(false, true)) {
-                val h = harness()
-                h.momentWith(lea)
-                h.viewModel.start("m-1")
-                advanceUntilIdle()
-                h.answerEverything()
-                h.viewModel.machine().toggleSoul("s-tom")
-                h.write.losePeopleAnswer = true
-                h.viewModel.complete()
-                advanceUntilIdle()
-                if (retries) h.viewModel.complete() else h.viewModel.onClose()
-                advanceUntilIdle()
-                assertEquals("retried: $retries", !retries, h.peopleWrites.takeStalePage("m-1"))
-            }
-        }
-
-    @Test
-    fun `after a lost answer, someone noted elsewhere before it is not taken for a pick made here`() =
-        runTest {
-            val zoe = SoulRef("s-zoe", "Zoé")
-            for (landed in listOf(true, false)) {
-                val h = harness()
-                h.momentWith(lea)
-                h.viewModel.start("m-1")
-                advanceUntilIdle()
-                h.answerEverything()
-                h.viewModel.machine().toggleSoul("s-tom")
-                h.momentWith(lea, zoe)
-                h.write.losePeopleAnswer = true
-                h.viewModel.complete()
-                advanceUntilIdle()
-
-                if (landed) h.momentWith(lea, tom, zoe)
-                h.viewModel.complete()
-                advanceUntilIdle()
-                assertEquals("landed $landed", 2, h.write.people.size)
-                assertEquals(
-                    "landed $landed",
-                    setOf("s-lea", "s-tom", "s-zoe"),
-                    h.write.people
-                        .last()
-                        .second
-                        .toSet(),
-                )
-                assertEquals(1, h.write.completed.size)
-            }
-        }
-
-    // --- the draft and its people (#1914, #1915) ---
-
-    private val Harness.draftPeople get() =
-        snapshots.stored["m-1"]
-            ?.second
-            ?.soulIds
-
-    @Test
-    fun `a person created in the chooser is in the draft at once, and leaves it if the chooser is left without Done`() =
+    fun `left after a lost answer, the page underneath is told its people are unsure`() =
         runTest {
             val h = harness()
+            h.momentWith(lea)
+            h.draftWith("s-tom")
+            h.write.losePeopleAnswer = true
             h.viewModel.start("m-1")
             advanceUntilIdle()
-            h.answerEverything()
-            h.viewModel.onSoulCreated("s-ana")
-            assertEquals(listOf("s-ana"), h.draftPeople)
-            h.viewModel.onChooserClosed()
-            assertEquals(emptyList<String>(), h.draftPeople)
-
-            h.viewModel.machine().setSouls(listOf("s-ana"))
-            h.viewModel.onChooserClosed()
-            assertEquals("no wait for the autosave", listOf("s-ana"), h.draftPeople)
+            h.viewModel.onClose()
+            advanceUntilIdle()
+            assertTrue(h.peopleWrites.takeStalePage("m-1"))
         }
 
     @Test
-    fun `someone the cache does not know is kept from the draft, whatever a refresh says`() =
-        runTest {
-            for (refreshes in listOf(false, true)) {
-                val h = harness()
-                h.momentWith()
-                h.refs.refreshFails = !refreshes
-                h.snapshots.save("m-1", "user-1", CompleteSnapshot.from(PebbleAnswers(emotionId = "e-1", soulIds = listOf("s-ana"))))
-                h.viewModel.start("m-1")
-                advanceUntilIdle()
-                assertEquals(listOf("s-ana"), h.souls)
-            }
-        }
-
-    @Test
-    fun `leaving before the draft is back does not erase it, and a first pick does not lose its people`() =
-        runTest {
-            for (leaves in listOf(true, false)) {
-                val h = harness()
-                h.momentWith()
-                h.refs.hasLoaded = false
-                h.refs.loadGate = CompletableDeferred()
-                h.snapshots.save("m-1", "user-1", CompleteSnapshot.from(PebbleAnswers(emotionId = "e-1", soulIds = listOf("s-ana"))))
-                h.viewModel.start("m-1")
-                runCurrent()
-                if (leaves) h.viewModel.onClose() else h.viewModel.machine().selectValence(Valence.HIGHLIGHT_SMALL)
-                assertEquals(listOf("s-ana"), h.draftPeople)
-                h.refs.loadGate?.complete(Unit)
-                advanceUntilIdle()
-                assertEquals("leaves $leaves", listOf("s-ana"), h.draftPeople)
-            }
-        }
-
-    @Test
-    fun `once written on the moment, people leave the draft before the pebble is made`() =
+    fun `closed while the people are on their way, they still leave the draft`() =
         runTest {
             val h = harness()
-            h.momentWith()
+            h.momentWith(lea)
+            h.draftWith("s-tom")
+            val running = h.peopleWrites.lockOf("m-1")
+            running.lock()
             h.viewModel.start("m-1")
-            advanceUntilIdle()
-            h.answerEverything()
-            h.viewModel.machine().setSouls(listOf("s-tom"))
-            advanceUntilIdle()
-            assertEquals(listOf("s-tom"), h.draftPeople)
-            // The app dies here: the pebble's write has not answered.
-            h.write.onPeople = { h.write.gate = CompletableDeferred() }
-            h.viewModel.complete()
             runCurrent()
+            running.unlock()
+            h.write.gate = CompletableDeferred()
+            runCurrent()
+            h.viewModel.viewModelScope.cancel()
+            h.write.gate?.complete(Unit)
+            advanceUntilIdle()
             assertEquals(1, h.write.people.size)
             assertEquals(emptyList<String>(), h.draftPeople)
         }
@@ -2535,13 +2397,10 @@ class CompleteFlowViewModelTest {
         runTest {
             val h = harness()
             h.momentWith(lea)
-            h.viewModel.start("m-1")
-            advanceUntilIdle()
-            h.answerEverything()
-            h.viewModel.machine().toggleSoul("s-tom")
+            h.draftWith("s-tom")
             val running = h.peopleWrites.lockOf("m-1")
             running.lock()
-            h.viewModel.complete()
+            h.viewModel.start("m-1")
             advanceUntilIdle()
             assertTrue(h.write.order.isEmpty())
             h.momentWith()
@@ -2551,90 +2410,29 @@ class CompleteFlowViewModelTest {
         }
 
     @Test
-    fun `opened after a lost answer on the page, the flow sends the people even when they match`() =
+    fun `leaving before the draft is back does not erase it, and a first answer does not lose its people`() =
         runTest {
-            val h = harness()
-            h.momentWith(lea, tom)
-            // The page took Léa off without an answer; the write may still land.
-            h.peopleWrites.lost("m-1", setOf("s-lea"))
-            h.viewModel.start("m-1")
-            advanceUntilIdle()
-            h.answerEverything()
-            // It lands now: Léa was seen here, and nobody took her off again.
-            h.momentWith(tom)
-            h.viewModel.complete()
-            advanceUntilIdle()
-            assertEquals(
-                setOf("s-lea", "s-tom"),
-                h.write.people
-                    .single()
-                    .second
-                    .toSet(),
-            )
-            assertTrue(h.peopleWrites.unsure("m-1").isEmpty())
-        }
-
-    @Test
-    fun `opened after a lost answer with no read, the flow shows nobody of the old list and writes nothing`() =
-        runTest {
-            val h = harness()
-            h.peopleWrites.lost("m-1", setOf("s-lea"))
-            h.read.failMoment = java.io.IOException("offline")
-            h.viewModel.start("m-1")
-            advanceUntilIdle()
-            h.answerEverything()
-            assertTrue(h.souls.isEmpty())
-            h.viewModel.complete()
-            advanceUntilIdle()
-            assertTrue(h.write.order.isEmpty())
-            assertEquals(R.string.complete_partial_failure, h.viewModel.uiState.value.flow.errorRes)
-        }
-
-    @Test
-    fun `a draft's person taken off here is taken off the moment too, if it gained them since`() =
-        runTest {
-            val h = harness()
-            h.momentWith()
-            h.snapshots.save("m-1", "user-1", CompleteSnapshot.from(PebbleAnswers(emotionId = "e-1", soulIds = listOf("s-lea"))))
-            h.viewModel.start("m-1")
-            advanceUntilIdle()
-            h.answerEverything()
-            h.viewModel.machine().toggleSoul("s-lea")
-            h.momentWith(lea, tom)
-            h.viewModel.complete()
-            advanceUntilIdle()
-            assertEquals(listOf("m-1" to listOf("s-tom")), h.write.people)
-            assertEquals(1, h.write.completed.size)
-        }
-
-    @Test
-    fun `an undo whose answer is lost too is sent again, and no pebble is made before an answer`() =
-        runTest {
-            val h = harness()
-            h.momentWith(lea)
-            h.viewModel.start("m-1")
-            advanceUntilIdle()
-            h.answerEverything()
-            repeat(2) {
-                h.viewModel.machine().toggleSoul("s-tom")
-                h.write.losePeopleAnswer = true
-                h.viewModel.complete()
+            for (leaves in listOf(true, false)) {
+                val h = harness()
+                val gate = h.slowDraft("s-ana")
+                h.write.failOnPeople = IOException("offline")
+                h.viewModel.start("m-1")
+                runCurrent()
+                if (leaves) h.viewModel.onClose() else h.viewModel.machine().pickDuration(1)
+                assertEquals(listOf("s-ana"), h.draftPeople)
+                gate.complete(Unit)
                 advanceUntilIdle()
-                assertTrue(h.write.completed.isEmpty())
+                assertEquals("leaves $leaves", listOf("s-ana"), h.draftPeople)
             }
-            h.viewModel.complete()
-            advanceUntilIdle()
-            assertEquals(listOf(listOf("s-lea", "s-tom"), listOf("s-lea"), listOf("s-lea")), h.write.people.map { it.second })
-            assertEquals(1, h.write.completed.size)
         }
 
     /** The draft is being read back until the gate opens. */
-    private fun Harness.slowDraft(soulIds: List<String>): CompletableDeferred<Unit> {
+    private fun Harness.slowDraft(vararg soulIds: String): CompletableDeferred<Unit> {
         val gate = CompletableDeferred<Unit>()
         momentWith()
         refs.hasLoaded = false
         refs.loadGate = gate
-        snapshots.save("m-1", "user-1", CompleteSnapshot.from(PebbleAnswers(emotionId = "e-9", soulIds = soulIds)))
+        snapshots.save("m-1", "user-1", CompleteSnapshot(emotionIds = listOf("e-9"), soulIds = soulIds.toList()))
         return gate
     }
 
@@ -2642,7 +2440,7 @@ class CompleteFlowViewModelTest {
     fun `a pebble made before the draft is back waits for it, and its people are written`() =
         runTest {
             val h = harness()
-            val gate = h.slowDraft(listOf("s-ana"))
+            val gate = h.slowDraft("s-ana")
             h.viewModel.start("m-1")
             runCurrent()
             h.answerEverything()
@@ -2653,67 +2451,34 @@ class CompleteFlowViewModelTest {
             advanceUntilIdle()
             assertEquals(listOf("m-1" to listOf("s-ana")), h.write.people)
             assertEquals(
-                "e-1",
+                listOf("e-1"),
                 h.write.completed
                     .single()
-                    .emotionId,
+                    .emotionIds,
             )
             assertTrue(h.snapshots.stored.isEmpty())
         }
 
     @Test
-    fun `a person created before the draft is back joins it, and leaves it if the chooser is left without Done`() =
-        runTest {
-            val h = harness()
-            h.slowDraft(listOf("s-ana"))
-            h.viewModel.start("m-1")
-            runCurrent()
-            h.viewModel.onSoulCreated("s-new")
-            assertEquals(listOf("s-ana", "s-new"), h.draftPeople)
-            h.viewModel.onChooserClosed()
-            assertEquals("user-1" to CompleteSnapshot(emotionIds = listOf("e-9"), soulIds = listOf("s-ana")), h.snapshots.stored["m-1"])
-        }
-
-    @Test
-    fun `the moment loading behind the chooser does not take a person just created out of the draft`() =
-        runTest {
-            val h = harness()
-            h.momentWith(lea)
-            val gate = CompletableDeferred<Unit>()
-            h.read.momentGate = gate
-            h.viewModel.start("m-1")
-            advanceUntilIdle()
-            h.answerEverything()
-            advanceUntilIdle()
-            h.viewModel.onSoulCreated("s-new")
-            gate.complete(Unit)
-            advanceUntilIdle()
-            assertEquals(listOf("s-lea"), h.souls)
-            assertEquals(listOf("s-new"), h.draftPeople)
-            h.viewModel.onChooserClosed()
-            assertEquals(emptyList<String>(), h.draftPeople)
-        }
-
-    @Test
     fun `a slow read is waited for when the people depend on it, and only then`() =
         runTest {
-            for (case in listOf("changed", "lost before", "unchanged")) {
+            for (hasPending in listOf(true, false)) {
                 val h = harness()
                 h.momentWith(lea)
-                if (case == "lost before") h.peopleWrites.lost("m-1", setOf("s-tom"))
+                if (hasPending) h.draftWith("s-tom")
+                h.write.failOnPeople = IOException("offline")
                 h.viewModel.start("m-1")
                 advanceUntilIdle()
                 h.answerEverything()
-                if (case == "changed") h.viewModel.machine().toggleSoul("s-tom")
                 val gate = CompletableDeferred<Unit>()
                 h.read.momentGate = gate
                 h.viewModel.complete()
                 advanceTimeBy(8_000)
-                assertEquals(case, if (case == "unchanged") listOf("pebble") else emptyList(), h.write.order)
-                assertNull(case, h.viewModel.uiState.value.flow.errorRes)
+                assertEquals("$hasPending", if (hasPending) emptyList() else listOf("pebble"), h.write.order)
+                assertNull("$hasPending", h.viewModel.uiState.value.errorRes)
                 gate.complete(Unit)
                 advanceUntilIdle()
-                assertEquals(case, if (case == "unchanged") listOf("pebble") else listOf("people", "pebble"), h.write.order)
+                assertEquals("$hasPending", if (hasPending) listOf("people", "pebble") else listOf("pebble"), h.write.order)
             }
         }
 
@@ -2721,7 +2486,7 @@ class CompleteFlowViewModelTest {
     fun `cleared while waiting for the draft, no pebble is made and the draft stays`() =
         runTest {
             val h = harness()
-            h.slowDraft(listOf("s-ana"))
+            h.slowDraft("s-ana")
             h.viewModel.start("m-1")
             runCurrent()
             h.answerEverything()
@@ -2738,7 +2503,7 @@ class CompleteFlowViewModelTest {
         runTest {
             for (hasDraft in listOf(false, true)) {
                 val h = harness()
-                val gate = h.slowDraft(listOf("s-ana"))
+                val gate = h.slowDraft("s-ana")
                 h.refs.loadFails = true
                 if (hasDraft) gate.complete(Unit) else h.snapshots.clear("m-1")
                 h.viewModel.start("m-1")

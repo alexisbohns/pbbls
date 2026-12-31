@@ -641,7 +641,6 @@
     <string name="valence_help_line_4">No wrong stone. You can change it later.</string>
     <string name="valence_help_got_it">Got it</string>
     <string name="emotion_load_error">Couldn\'t load feelings</string>
-    <string name="complete_after_save">Moment saved · 3 questions to make it a pebble</string>
     <!-- The held card (#1135) -->
     <string name="card_collections_a11y">Collections: %1$s</string>
     <string name="bare_place_started">You started this</string>
@@ -995,7 +994,7 @@
     <string name="record_life_title">What part of life?</string>
     <string name="record_life_recent">RECENT</string>
     <string name="record_life_all">ALL</string>
-    <string name="complete_partial_failure">Moment saved, pebble not made yet · Try again</string>
+    <string name="complete_partial_failure">Moment saved, pebble not made yet.</string>
     <string name="record_success_title">Your pebble</string>
     <string name="record_action_skip">Skip</string>
     <string name="record_action_continue">Continue</string>
@@ -1394,6 +1393,23 @@
     <string name="sentence_group_me">Me</string>
     <string name="sentence_group_days">My days</string>
     <string name="sentence_group_world">The world</string>
+    <string name="sentence_stem_open_emotion">I felt…</string>
+    <string name="sentence_stem_open_domain">It\'s about…</string>
+    <string name="sentence_hint_emotion">one, or two if you like</string>
+    <string name="sentence_hint_domain">up to three</string>
+    <string name="sentence_all_emotion">All</string>
+    <string name="sentence_all_domain">All</string>
+    <string name="sentence_validate">Validate</string>
+    <string name="sentence_see_my_pebble">See my pebble</string>
+    <string name="sentence_previous">Previous question</string>
+    <string name="sentence_families">Families</string>
+    <string name="sentence_group_other">Others</string>
+    <string name="sentence_search">Search emotions</string>
+    <string name="sentence_search_clear">Clear the search</string>
+    <string name="sentence_search_close">Close the search</string>
+    <string name="sentence_search_none">No emotion matches.</string>
+    <string name="sentence_emotions_failed">The emotions couldn\'t be loaded.</string>
+    <string name="sentence_domains_failed">The domains couldn\'t be loaded.</string>
     <string name="sentence_emotion_joyful">joy</string>
     <string name="sentence_emotion_happy">happy</string>
     <string name="sentence_emotion_amused">amused</string>

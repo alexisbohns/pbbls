@@ -13,7 +13,7 @@ import app.pbbls.android.core.model.SoulWithGlyph
  * In-memory [ReferenceDataServicing] (#848). See [PebblesTestHarness] for where
  * these live and why.
  *
- * [souls] is Compose state because an open chooser follows it; the other state properties are plain `var`s.
+ * What an open screen follows is Compose state; [collections] is a plain `var`.
  *
  * **It cannot be made to throw, deliberately.** Every method on the real
  * [app.pbbls.android.core.data.ReferenceDataService] swallows its own failure:
@@ -28,13 +28,16 @@ import app.pbbls.android.core.model.SoulWithGlyph
  * modelled by leaving the lists empty.
  */
 class FakeReferenceDataService(
-    override var domains: List<Domain> = emptyList(),
+    domains: List<Domain> = emptyList(),
     souls: List<SoulWithGlyph> = emptyList(),
     override var collections: List<PebbleCollection> = emptyList(),
-    override var hasLoaded: Boolean = false,
-    override var loadFailed: Boolean = false,
+    hasLoaded: Boolean = false,
+    loadFailed: Boolean = false,
 ) : ReferenceDataServicing {
-    /** Compose state, as the real cache's: the open chooser follows a refresh. */
+    /** Compose state, as the real cache's: an open chooser and the sentence follow a load. */
+    override var domains: List<Domain> by mutableStateOf(domains)
+    override var hasLoaded: Boolean by mutableStateOf(hasLoaded)
+    override var loadFailed: Boolean by mutableStateOf(loadFailed)
     override var souls: List<SoulWithGlyph> by mutableStateOf(souls)
 
     /**

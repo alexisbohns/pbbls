@@ -105,6 +105,15 @@ object SentenceStrings {
             SentenceQuestion.DOMAIN -> R.string.sentence_stem_domain
         }
 
+    /** The stem of a question with no answer to show, whole on its own; null for the first two, which always have one. */
+    @StringRes
+    fun openStem(question: SentenceQuestion): Int? =
+        when (question) {
+            SentenceQuestion.DURATION, SentenceQuestion.POLARITY -> null
+            SentenceQuestion.EMOTION -> R.string.sentence_stem_open_emotion
+            SentenceQuestion.DOMAIN -> R.string.sentence_stem_open_domain
+        }
+
     @StringRes
     fun duration(intensity: Int): Int =
         when (intensity) {

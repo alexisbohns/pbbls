@@ -21,7 +21,7 @@ class PageTypographyTest {
 
     @Test
     fun theSetHoldsEveryRankOfTheSpec() {
-        assertEquals(26, ranks.size)
+        assertEquals(30, ranks.size)
     }
 
     @Test

@@ -35,6 +35,7 @@ import app.pbbls.android.core.data.voice.VoiceFileStore
 import app.pbbls.android.core.data.voice.VoiceMachineFactory
 import app.pbbls.android.core.data.voice.VoiceMicrophone
 import app.pbbls.android.core.data.voice.VoiceRepositing
+import app.pbbls.android.di.ClockModule
 import app.pbbls.android.di.IoApplicationScope
 import app.pbbls.android.di.MainDispatcher
 import app.pbbls.android.di.ServiceBindings
@@ -64,11 +65,12 @@ import kotlinx.coroutines.CoroutineScope
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Singleton
+import kotlin.time.TimeSource
 
 /**
  * The Hilt graph every Robolectric UI test runs against (#857).
  *
- * It replaces the three production modules that reach a network or a
+ * It replaces the clock and the three production modules that reach a network or a
  * `BuildConfig` secret, and leaves the rest of the graph real:
  *
  * - [ServiceBindings]: every `…Servicing` seam is bound to its in-memory fake.
@@ -81,6 +83,7 @@ import javax.inject.Singleton
  *   empty JSON array — so a test is deterministic with no network, and a fork
  *   PR with no secrets runs the same suite. [unexpectedRequests] records every
  *   URL, which is what to read when a screen seems to be waiting on nothing.
+ * - [ClockModule]: no journey waits for a screen to settle ([UnhurriedTime]).
  * - [ServiceModule]: the snapshot store, snap writer and signed-URL cache are
  *   replaced with fakes; the real ones write to disk and Storage.
  *
@@ -89,7 +92,7 @@ import javax.inject.Singleton
 @Module
 @TestInstallIn(
     components = [SingletonComponent::class],
-    replaces = [ServiceBindings::class, SupabaseModule::class, ServiceModule::class],
+    replaces = [ServiceBindings::class, SupabaseModule::class, ServiceModule::class, ClockModule::class],
 )
 object FakeServicesModule {
     /** Every URL a concrete (unfaked) service requested, in order. Cleared per process, not per test. */
@@ -133,6 +136,9 @@ object FakeServicesModule {
             install(Storage)
             install(Functions)
         }
+
+    @Provides
+    fun provideTimeSource(): TimeSource = UnhurriedTime()
 
     // ---- Fakes under their own type (what a test injects) ----
 

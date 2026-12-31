@@ -29,30 +29,26 @@ import app.pbbls.android.core.model.GlyphStroke
 import app.pbbls.android.core.model.PebbleAnswers
 import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.PebbleGlyph
+import app.pbbls.android.core.model.SentenceDraft
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.Valence
+import app.pbbls.android.core.model.firstQuestion
 import app.pbbls.android.features.path.complete.CompleteFlowContent
-import app.pbbls.android.features.path.complete.CompleteFlowModel
-import app.pbbls.android.features.path.complete.CompleteFlowState
 import app.pbbls.android.features.path.complete.CompleteFlowUiState
 import app.pbbls.android.features.path.complete.CompleteResult
-import app.pbbls.android.features.path.complete.CompleteStep
-import app.pbbls.android.features.path.create.pickers.EmotionPickerBody
 import app.pbbls.android.features.path.flow.RecordFlowChrome
-import app.pbbls.android.features.path.flow.RecordStepScaffold
 import app.pbbls.android.features.path.flow.steps.RecordLifeStep
+import app.pbbls.android.features.path.sentence.SentenceModel
+import app.pbbls.android.features.path.sentence.SentenceState
 import app.pbbls.android.features.path.valence.ValenceHelpContent
-import app.pbbls.android.navigation.CompleteOrigin
 import com.android.tools.screenshot.PreviewTest
 import java.time.LocalDateTime
 import java.time.ZoneId
 
 /**
- * Previews for the Complete flow (#1048), one per step through the stateless
- * [CompleteFlowContent], plus the privacy error and the success screen with
- * and without karma and glyph. The emotion step is not here: its body reads
- * `LocalEmotionPaletteService`, which a preview cannot provide, and
- * `CreateScreenshots` already renders that body (`EmotionPicker*`).
+ * Previews for the Complete flow (#1048): its end screen, with and
+ * without karma, words and collections. Its questions are `SentenceScreenshots`. The Life page
+ * and the valence help are the old steps' own, still used by Edit pebble.
  *
  * Render-to-view, not a regression gate — see `apps/android/CLAUDE.md`.
  */
@@ -155,7 +151,10 @@ private val answered =
 
 private val lifeAnswered = answered.copy(domainIds = listOf("d-health", "d-family"), soulIds = listOf("s1"))
 
-/** The Life page under the flow's chrome. Not through [CompleteFlowContent]: the caption is the step's own state, seeded here. */
+private val answeredSentence =
+    SentenceDraft(intensity = 2, positiveness = 1, emotionIds = listOf("e-joy"), domainIds = listOf("d-health"))
+
+/** The Life page under the flow's chrome. The caption is the step's own state, seeded here. */
 @Composable
 private fun LifePreview(
     answers: PebbleAnswers,
@@ -188,33 +187,26 @@ private fun LifePreview(
 }
 
 @Composable
-private fun CompletePreview(
-    step: CompleteStep,
-    answers: PebbleAnswers = answered,
-    @StringRes errorRes: Int? = null,
-    completed: CompleteResult? = null,
-    momentName: String? = "Swim at the lake",
-    origin: CompleteOrigin = CompleteOrigin.CARD,
-    ui: (CompleteFlowUiState) -> CompleteFlowUiState = { it },
-    collections: List<PebbleCollection> = completeCollections,
-    onRecordAnother: (() -> Unit)? = null,
+private fun EndPreview(
+    draft: SentenceDraft,
+    completed: CompleteResult,
+    momentName: String?,
+    ui: (CompleteFlowUiState) -> CompleteFlowUiState,
+    collections: List<PebbleCollection>,
+    onRecordAnother: (() -> Unit)?,
 ) {
-    val flow = CompleteFlowState(answers = answers, step = step, completed = completed, errorRes = errorRes)
-    // Previews are not interactions: the machine is there for the callbacks only, so it never buzzes.
-    val model = CompleteFlowModel(haptic = {}, initial = flow)
+    val sentence = SentenceState(draft, firstQuestion(draft))
     CompositionLocalProvider(
         LocalReferenceDataService provides
-            PreviewReferenceData(domains = completeDomains, souls = completeSouls, collections = completeCollections),
+            PreviewReferenceData(domains = completeDomains, souls = completeSouls, collections = collections),
     ) {
         CompleteFlowContent(
-            uiState = ui(CompleteFlowUiState(flow = flow, momentName = momentName, isMomentLoaded = true)),
-            origin = origin,
-            model = model,
-            domains = completeDomains,
+            uiState = ui(CompleteFlowUiState(sentence, completed, momentName = momentName, isMomentLoaded = true)),
+            model = SentenceModel(haptic = {}, initial = sentence),
             souls = completeSouls,
-            isSoulsLoaded = true,
             palette = completePalette,
             families = listOf("joy"),
+            onBack = {},
             onClose = {},
             onComplete = {},
             onDone = {},
@@ -236,24 +228,22 @@ private fun CompleteFlowUiState.richer(
 
 @Composable
 private fun RicherPreview(
-    answers: PebbleAnswers = answered,
+    draft: SentenceDraft = answeredSentence,
     karma: Int? = 3,
     momentName: String? = "Coffee with Léa",
     collections: List<PebbleCollection> = completeCollections,
     hasWords: Boolean = false,
     @StringRes editErrorRes: Int? = null,
-    origin: CompleteOrigin = CompleteOrigin.CAPTURE,
+    isFromCard: Boolean = false,
 ) {
     PebblesTheme {
-        CompletePreview(
-            CompleteStep.SUCCESS,
-            answers = answers,
+        EndPreview(
+            draft = draft,
             completed = success(karma, MomentPreviewFixtures.pebbleGlyph()),
             momentName = momentName,
-            origin = origin,
             collections = collections,
             ui = { it.richer(hasWords = hasWords, editErrorRes = editErrorRes) },
-            onRecordAnother = if (origin == CompleteOrigin.CARD) null else ({}),
+            onRecordAnother = if (isFromCard) null else ({}),
         )
     }
 }
@@ -262,52 +252,6 @@ private fun success(
     karma: Int?,
     glyph: PebbleGlyph?,
 ) = CompleteResult(pebbleId = "p-1", karmaDelta = karma, glyph = glyph)
-
-/** The empty step (D7): all nine stones, the labels, the ghost stone and its prompt, Continue off. */
-@PreviewTest
-@Preview(showBackground = true, heightDp = 720)
-@PreviewLargeFontTall
-@Composable
-fun Complete_Valence() {
-    PebblesTheme { CompletePreview(CompleteStep.VALENCE, answers = PebbleAnswers()) }
-}
-
-/** The Pixel 8's height: the whole fan, the prompt and the "How to read this" callout above Continue. */
-@PreviewTest
-@Preview(showBackground = true, heightDp = 915)
-@Composable
-fun Complete_ValenceTall() {
-    PebblesTheme { CompletePreview(CompleteStep.VALENCE, answers = PebbleAnswers()) }
-}
-
-@PreviewTest
-@Preview(name = "fr", showBackground = true, heightDp = 720, locale = "fr")
-@Composable
-fun Complete_ValenceFr() {
-    PebblesTheme { CompletePreview(CompleteStep.VALENCE, answers = PebbleAnswers()) }
-}
-
-@PreviewTest
-@Preview(showBackground = true, heightDp = 720, uiMode = UI_MODE_NIGHT_YES)
-@Composable
-fun Complete_ValenceDark() {
-    PebblesTheme { CompletePreview(CompleteStep.VALENCE, answers = PebbleAnswers()) }
-}
-
-/** A stone chosen, after a save: the roll under the fan, the "Moment saved" subtitle, Continue on. */
-@PreviewTest
-@Preview(showBackground = true, heightDp = 720)
-@Preview(name = "fr", showBackground = true, heightDp = 720, locale = "fr")
-@Composable
-fun Complete_ValencePicked() {
-    PebblesTheme {
-        CompletePreview(
-            CompleteStep.VALENCE,
-            answers = PebbleAnswers(valence = Valence.HIGHLIGHT_MEDIUM),
-            origin = CompleteOrigin.CAPTURE,
-        )
-    }
-}
 
 /**
  * The help sheet's content in a sheet's place, at the Pixel 8's height: a sheet cannot render in a
@@ -336,22 +280,6 @@ private fun HelpInSheet() {
 @Composable
 fun Complete_ValenceHelp() {
     PebblesTheme { HelpInSheet() }
-}
-
-/** The palette fetch failed and nothing is cached: the message and Retry in place of the grid (D9). */
-@PreviewTest
-@Preview(showBackground = true, heightDp = 720)
-@Preview(name = "fr", showBackground = true, heightDp = 720, locale = "fr")
-@PreviewLargeFontTall
-@Composable
-fun Complete_EmotionFailed() {
-    PebblesTheme {
-        Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-            RecordStepScaffold(title = stringResource(R.string.record_emotion_title), contentScrolls = false) {
-                EmotionPickerBody(groups = emptyList(), stagedId = null, onToggle = {}, loadFailed = true, onRetry = {})
-            }
-        }
-    }
 }
 
 /** What part of life, and who was there: two domains and one person picked, the last tap's description in the bar. */
@@ -418,7 +346,7 @@ fun Complete_Richer() {
 @Preview(name = "fr", showBackground = true, heightDp = 915, locale = "fr")
 @Composable
 fun Complete_RicherQuiet() {
-    RicherPreview(answers = answered.copy(valence = Valence.LOWLIGHT_LARGE), karma = 5)
+    RicherPreview(answeredSentence.copy(intensity = 3, positiveness = -1), karma = 5)
 }
 
 /** An account with no collections: that row is gone. A pebble from the card offers no Record another. */
@@ -426,7 +354,7 @@ fun Complete_RicherQuiet() {
 @Preview(showBackground = true, heightDp = 915)
 @Composable
 fun Complete_RicherNoCollections() {
-    RicherPreview(collections = emptyList(), origin = CompleteOrigin.CARD)
+    RicherPreview(collections = emptyList(), isFromCard = true)
 }
 
 /** The moment already has words (or just got them): that row is gone; a collection is set; the last edit failed. */
@@ -436,7 +364,7 @@ fun Complete_RicherNoCollections() {
 @Composable
 fun Complete_RicherWordsDone() {
     RicherPreview(
-        answers = answered.copy(collectionId = "c-wins"),
+        answeredSentence.copy(collectionId = "c-wins"),
         hasWords = true,
         karma = null,
         momentName = null,

@@ -80,7 +80,7 @@ class CaptureFlowTest : AppUiTest() {
 
         onText(R.string.complete_cta).performClick()
 
-        onText(R.string.record_valence_title).assertIsDisplayed()
+        onText(R.string.sentence_stem_duration).assertIsDisplayed()
         assertEquals("Walk", writes.saved.single().name)
 
         pressBack()

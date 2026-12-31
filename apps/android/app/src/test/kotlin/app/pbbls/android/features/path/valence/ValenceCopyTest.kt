@@ -67,8 +67,6 @@ class ValenceCopyTest {
     fun `the step copy matches iOS`() {
         assertEquals("Swipe or tap to choose", en["valence_ghost_prompt"])
         assertEquals("Glisse ou touche pour choisir", fr["valence_ghost_prompt"])
-        assertEquals("Moment saved · 3 questions to make it a pebble", en["complete_after_save"])
-        assertEquals("Moment enregistré · 3 questions pour en faire un galet", fr["complete_after_save"])
         assertEquals("Couldn't load feelings", en["emotion_load_error"])
         assertEquals("Impossible de charger les émotions", fr["emotion_load_error"])
         assertEquals("Got it", en["valence_help_got_it"])

@@ -1,9 +1,11 @@
 package app.pbbls.android.core.designsystem
 
 import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -130,4 +132,22 @@ object PageTypography {
 
     /** The community callout's line. */
     val calloutLine = inclusive(15.sp, 400)
+
+    /** The question of the sentence that makes a pebble, and its answer under it. */
+    val sentenceQuestion = ysabeau(34.sp, 500, lineHeight = 44.2.sp).copy(lineBreak = LineBreak.Heading)
+
+    /** The question before it, faded; and the same words in a full list's bar. */
+    val sentenceBefore = ysabeau(24.sp, 500, lineHeight = 31.2.sp).copy(lineBreak = LineBreak.Heading)
+
+    /** An answer that was given, in any of the ranks above. */
+    val sentenceAnswer = SpanStyle(fontFamily = ysabeauAt(600), fontWeight = FontWeight(600))
+
+    /** The pale answer the sentence proposes. */
+    val sentenceProposal = SpanStyle(fontFamily = ysabeauAt(400), fontWeight = FontWeight(400))
+
+    /** The words under a figure. */
+    val sentenceFigure = ysabeau(21.sp, 600, lineHeight = 25.sp)
+
+    /** A family of emotions or a group of domains, in a full list. */
+    val sentenceSection = ysabeau(20.sp, 600, lineHeight = 26.sp)
 }

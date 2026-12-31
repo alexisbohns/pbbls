@@ -637,7 +637,6 @@
     <string name="valence_help_line_4">Pas de mauvais galet. Tu pourras le changer.</string>
     <string name="valence_help_got_it">Compris</string>
     <string name="emotion_load_error">Impossible de charger les émotions</string>
-    <string name="complete_after_save">Moment enregistré · 3 questions pour en faire un galet</string>
     <!-- The held card (#1135) -->
     <string name="card_collections_a11y">Collections : %1$s</string>
     <string name="bare_place_started">Tu avais commencé</string>
@@ -995,7 +994,7 @@
     <string name="record_life_title">Quel domaine de ta vie ?</string>
     <string name="record_life_recent">RÉCENTS</string>
     <string name="record_life_all">TOUS</string>
-    <string name="complete_partial_failure">Moment enregistré, pas encore de galet · Réessayer</string>
+    <string name="complete_partial_failure">Moment enregistré, pas encore de galet.</string>
     <string name="record_success_title">Ton galet</string>
     <string name="record_action_skip">Ignorer</string>
     <string name="record_action_continue">Continuer</string>
@@ -1403,6 +1402,23 @@
     <string name="sentence_group_me">Moi</string>
     <string name="sentence_group_days">Mes journées</string>
     <string name="sentence_group_world">Le monde</string>
+    <string name="sentence_stem_open_emotion">J’ai ressenti…</string>
+    <string name="sentence_stem_open_domain">Ça touche…</string>
+    <string name="sentence_hint_emotion">une, ou deux si tu veux</string>
+    <string name="sentence_hint_domain">jusqu’à trois</string>
+    <string name="sentence_all_emotion">Toutes</string>
+    <string name="sentence_all_domain">Tous</string>
+    <string name="sentence_validate">Valider</string>
+    <string name="sentence_see_my_pebble">Voir mon galet</string>
+    <string name="sentence_previous">Question précédente</string>
+    <string name="sentence_families">Familles</string>
+    <string name="sentence_group_other">Autres</string>
+    <string name="sentence_search">Chercher une émotion</string>
+    <string name="sentence_search_clear">Effacer la recherche</string>
+    <string name="sentence_search_close">Fermer la recherche</string>
+    <string name="sentence_search_none">Aucune émotion ne correspond.</string>
+    <string name="sentence_emotions_failed">Les émotions n’ont pas pu être chargées.</string>
+    <string name="sentence_domains_failed">Les domaines n’ont pas pu être chargés.</string>
     <string name="sentence_emotion_joyful">de la joie</string>
     <string name="sentence_emotion_happy">du bonheur</string>
     <string name="sentence_emotion_amused">de l’amusement</string>

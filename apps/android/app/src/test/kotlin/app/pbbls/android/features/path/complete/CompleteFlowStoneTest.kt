@@ -11,18 +11,14 @@ import app.pbbls.android.core.data.SnapURLCache
 import app.pbbls.android.core.data.SnapUrls
 import app.pbbls.android.core.data.stones.StonePictureJob
 import app.pbbls.android.core.designsystem.PebblesTheme
-import app.pbbls.android.core.model.Valence
 import app.pbbls.android.features.path.PathFocusRequests
 import app.pbbls.android.features.path.people.PeopleWrites
 import app.pbbls.android.features.path.sharing.AudienceKnowledge
-import app.pbbls.android.navigation.CompleteOrigin
 import app.pbbls.android.testing.EmotionRows
 import app.pbbls.android.testing.FakeAchievementsService
 import app.pbbls.android.testing.FakeCompleteSnapshotStore
-import app.pbbls.android.testing.FakeComposerMedia
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
-import app.pbbls.android.testing.FakeRecordFlowMemory
 import app.pbbls.android.testing.FakeReferenceDataService
 import app.pbbls.android.testing.FakeServices
 import app.pbbls.android.testing.FakeStonePictures
@@ -30,6 +26,7 @@ import app.pbbls.android.testing.FakeSupabaseService
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import app.pbbls.android.testing.UiFixtures
+import app.pbbls.android.testing.UnhurriedTime
 import app.pbbls.android.testing.fakeEmotionPaletteService
 import app.pbbls.android.testing.fakeSharing
 import app.pbbls.android.testing.inMemorySettings
@@ -78,10 +75,8 @@ class CompleteFlowStoneTest {
             karma = KarmaNotificationService(scope),
             achievements = FakeAchievementsService(),
             supabase = FakeSupabaseService(session = testSession("user-1")),
-            media = FakeComposerMedia(),
             focusRequests = PathFocusRequests(),
             haptics = HapticsPreference(inMemorySettings()),
-            memory = FakeRecordFlowMemory(),
             snapAspect =
                 SnapAspectCache(
                     urls = SnapURLCache(urls, scope, nowMillis = { 0L }),
@@ -91,6 +86,7 @@ class CompleteFlowStoneTest {
             palettes = palettes,
             peopleWrites = PeopleWrites(),
             audiences = AudienceKnowledge(),
+            time = UnhurriedTime(),
         )
     }
 
@@ -101,7 +97,6 @@ class CompleteFlowStoneTest {
                 PebblesTestHarness(graph = FakeServices(referenceData = refs), palettes = palettes, stones = stones) {
                     CompleteFlowScreen(
                         momentId = "m-1",
-                        origin = CompleteOrigin.entries.first(),
                         onDismiss = {},
                         onFinished = {},
                         onOpenSupport = {},
@@ -115,9 +110,11 @@ class CompleteFlowStoneTest {
         compose.waitForIdle()
         compose.runOnIdle {
             vm.machine().run {
-                selectValence(Valence.HIGHLIGHT_LARGE)
-                advance()
-                selectEmotion("emotion-fear")
+                pickDuration(3)
+                pickPolarity(1)
+                toggleEmotion("emotion-fear")
+                toggleEmotion("emotion-joy")
+                validate()
                 toggleDomain("d-1")
             }
         }
@@ -132,16 +129,16 @@ class CompleteFlowStoneTest {
             assertEquals("and again as the pebble is saved", 2, stones.awaitedBirths.size)
             save.complete(Unit)
         }
-        compose.waitUntil(5_000) { vm.uiState.value.flow.step == CompleteStep.SUCCESS }
+        compose.waitUntil(5_000) { vm.uiState.value.completed != null }
         compose.waitForIdle()
 
         val made: StonePictureJob = stones.warmed.first().first
         assertEquals("what the end screen asks for", stones.warmed.map { it.first }.toSet(), stones.asked.toSet())
         assertEquals("the hero and the landing, and their patience", listOf(300L, 300L), stones.warmed.map { it.second })
         assertEquals(setOf(made.inputs.displayed), stones.awaitedBirths.map { it.displayed }.toSet())
-        assertEquals(setOf(listOf("fear")), stones.awaitedBirths.map { it.families }.toSet())
+        assertEquals(setOf(listOf("fear", "joy")), stones.awaitedBirths.map { it.families }.toSet())
         assertEquals(isNight, made.night)
-        assertEquals(listOf("fear"), made.inputs.families)
+        assertEquals(listOf("fear", "joy"), made.inputs.families)
         assertEquals("pebble-new", made.inputs.pebbleId)
     }
 
