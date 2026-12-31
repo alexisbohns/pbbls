@@ -199,7 +199,10 @@ class CaptureFlowTest : AppUiTest() {
         writes.failOnAudience = IOException("timed out")
         onText(string(R.string.sharing_keep_one, "Léa")).performClick()
         compose.waitForIdle()
-        // The page's own read left after that answer was lost, and settles it: the moment is still at Me.
+        // The page's own read found it at Me, and the share may still land: only the person's read settles it.
+        onText(R.string.sharing_unchecked).assertIsDisplayed()
+        onText(R.string.kept_check_again).performClick()
+        compose.waitForIdle()
         onText(string(R.string.sharing_kept_one, "Léa")).assertIsDisplayed()
 
         writes.failOnAudience = IOException("timed out")
