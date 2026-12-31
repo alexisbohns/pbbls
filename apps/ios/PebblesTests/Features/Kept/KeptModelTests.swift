@@ -530,6 +530,51 @@ struct KeptModelTests: KeepFixtures {
         #expect(left == [nil] && wasBusy && rig.model.pending?.failure == .refused)
     }
 
+    @Test("while a sharing is being sent, every way out waits, and nothing opens over its refusal",
+          arguments: [KeptModel.Way.done, .people, .pebble, .sharing])
+    func everyWayWaitsForTheSharing(way: KeptModel.Way) async throws {
+        let rig = try await photoPage()
+        rig.model.edit(name: "The lake")
+        rig.model.audience.tap(Self.lea)
+        rig.server.shareFaults = [.refused("not_authorized")]
+        var opened: KeptModel.Opening?
+        var recorded = true
+        rig.server.duringSave = {
+            opened = await rig.model.go(way)
+            recorded = rig.model.openRecorder()
+        }
+        await rig.model.show()
+        #expect(opened == nil && !recorded && rig.model.pending?.failure == .refused)
+    }
+
+    @Test("Show is taken at the tap: no way opens while the keyboard closes",
+          arguments: [KeptModel.Way.done, .people, .pebble, .sharing])
+    func showIsTakenAtTheTap(way: KeptModel.Way) async throws {
+        let rig = try await photoPage()
+        rig.model.edit(name: "The lak")
+        rig.model.audience.tap(Self.lea)
+        var opened: KeptModel.Opening?
+        var recorded = true
+        await rig.model.show {
+            opened = await rig.model.go(way)
+            recorded = rig.model.openRecorder()
+            // The keyboard's last correction still gets in.
+            rig.model.edit(name: "The lake")
+        }
+        #expect(opened == nil && !recorded)
+        #expect(rig.server.shares.count == 1 && rig.name() == "The lake")
+    }
+
+    @Test("a way is taken at the tap too: nothing is shared from behind the page it opens")
+    func aWayIsTakenAtTheTap() async throws {
+        let rig = try await photoPage()
+        rig.model.edit(name: "The lake")
+        rig.model.audience.tap(Self.lea)
+        #expect(await rig.model.go(.people) { await rig.model.show() } != nil)
+        #expect(rig.server.shares.isEmpty)
+        #expect(!rig.model.isBusy)
+    }
+
     @Test("a failed save keeps the page, while the first read is still running included",
           arguments: [KeptModel.Way.done, .people, .pebble, .sharing])
     func failedSaveDuringTheFirstRead(way: KeptModel.Way) async throws {
@@ -691,6 +736,37 @@ struct KeptModelTests: KeepFixtures {
         rig.server.readsFail = false
         #expect(await rig.model.read())
         #expect(rig.model.doors.contains(.voice))
+    }
+
+    /// Whatever Done refuses for a voice is on screen, with its Retry and Discard.
+    private func expectBlockedAndShown(_ rig: Rig, _ when: Comment) async {
+        #expect(await rig.model.go(.done) == nil, when)
+        #expect(rig.model.comingVoice?.isFailed == true, when)
+    }
+
+    @Test("a voice that failed is shown for as long as it blocks Done", arguments: [false, true])
+    func failedVoiceIsShown(isUnsure: Bool) async throws {
+        let rig = try await photoPage()
+        rig.server.faults = [isUnsure ? .neverArrived : .refused("not_authorized")]
+        await rig.model.add(try rig.recording())
+        await expectBlockedAndShown(rig, "as it fails")
+        rig.server.readsFail = true
+        await rig.model.read()
+        await expectBlockedAndShown(rig, "after a read that failed")
+        rig.model.edit(words: "Cold.")
+        rig.server.faults = [.neverArrived]
+        #expect(await !rig.model.fields.flush())
+        await expectBlockedAndShown(rig, "beside a text that was not saved")
+        rig.server.readsFail = false
+        rig.server.elsewhere { $0.voice = voice() }
+        await rig.model.read()
+        #expect(rig.model.moment.voice != nil)
+        await expectBlockedAndShown(rig, "beside another voice, added elsewhere")
+        rig.server.readsFail = true
+        await rig.model.discardVoice()
+        #expect(rig.model.comingVoice == nil)
+        #expect(await rig.model.go(.done) == .close)
+        #expect(rig.server.moments.first?.payload.description == "Cold.")
     }
 
     @Test("a voice that landed without an answer is found by any read, and the page can be left")

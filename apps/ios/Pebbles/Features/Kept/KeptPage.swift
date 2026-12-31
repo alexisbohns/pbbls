@@ -169,7 +169,7 @@ struct KeptPage: View {
             }
             MomentWordsField(text: draft.words, focus: fieldFocus) { model.edit(words: $0) }
         }
-        .disabled(model.going != nil || model.isSharing)
+        .disabled(model.locksFields)
         if !isTyping, !moment.snaps.isEmpty { machine }
     }
 
@@ -328,8 +328,7 @@ struct KeptPage: View {
         Button {
             let asks = asksAboutPhoto
             Task {
-                await settleKeyboard()
-                if !asks { await model.show() }
+                if asks { await settleKeyboard() } else { await model.show(after: settleKeyboard) }
             }
         } label: {
             Text(verbatim: asksAboutPhoto ? String(localized: "And the photo?") : model.audience.words.show)
@@ -368,9 +367,8 @@ struct KeptPage: View {
 
     private func take(_ way: KeptModel.Way) {
         Task {
-            await settleKeyboard()
             guard !isCovered, !isLeaving else { return }
-            switch await model.go(way) {
+            switch await model.go(way, after: settleKeyboard) {
             case .close:
                 isLeaving = true
                 onDone()

@@ -53,6 +53,8 @@ final class KeptModel: Identifiable {
     /// A Done stayed on a failed save, and nothing was typed since.
     @ObservationIgnored private var hasStayed = false
     private var isAsking = false
+    /// A tap was taken, and waits for the keyboard.
+    private var isSettling = false
     private let card: HeldCardModel
     private let seed: MomentDetail
     private let pendings: PendingShares
@@ -113,7 +115,12 @@ final class KeptModel: Identifiable {
     /// One thing at a time.
     var isBusy: Bool { going != nil || isSharing || isRecording || isGone }
 
-    var canShow: Bool { isAtMe && !isBusy && audience.pick.level != .secret && audience.isReady }
+    /// Not while the keyboard gives its last correction.
+    var locksFields: Bool { !isSettling && (going != nil || isSharing) }
+
+    var canShow: Bool { !isBusy && mayShow }
+
+    private var mayShow: Bool { isAtMe && !isGone && audience.pick.level != .secret && audience.isReady }
 
     /// What the page holds, for who sees it.
     private func followFields() {
@@ -185,11 +192,13 @@ final class KeptModel: Identifiable {
     // MARK: - Leaving and opening
 
     /// Saves what was typed, then says where to go; nil keeps the page, and the
-    /// page says why.
-    func go(_ way: Way) async -> Opening? {
+    /// page says why. The way is taken at the tap, and `settled` closes the
+    /// keyboard: nothing else can open, nor be shared, in between.
+    func go(_ way: Way, after settled: () async -> Void = {}) async -> Opening? {
         guard !isBusy else { return nil }
         going = way
         defer { going = nil }
+        await letKeyboardSettle(settled)
         problem = nil
         // A voice on its way, or that failed, would be lost with the page.
         if way == .done || way == .pebble {
@@ -220,6 +229,12 @@ final class KeptModel: Identifiable {
     func leave() {
         isAsking = false
         fields.giveUp()
+    }
+
+    private func letKeyboardSettle(_ keyboard: () async -> Void) async {
+        isSettling = true
+        await keyboard()
+        isSettling = false
     }
 
     private func voiceIsSettled() async -> Bool {
@@ -273,9 +288,14 @@ final class KeptModel: Identifiable {
 
     // MARK: - Who sees it
 
-    /// "Show to Léa": first what is on screen is saved, then it is shown.
-    func show() async {
-        guard canShow else { return }
+    /// "Show to Léa": first what is on screen is saved, then it is shown. Taken at
+    /// the tap, as in `go`: the share never leaves from behind another page.
+    func show(after settled: () async -> Void = {}) async {
+        guard !isBusy else { return }
+        isSharing = true
+        defer { isSharing = false }
+        await letKeyboardSettle(settled)
+        guard mayShow else { return }
         await share(audience.sharing, names: audience.names(of: audience.pick.people))
     }
 
