@@ -405,9 +405,8 @@ class VoiceFormController internal constructor(
     }
 
     /**
-     * The form is given up: a take made in it is deleted everywhere, a saved voice stays. After a save that got no
-     * answer the take may be a saved voice unknown to this form; the bucket then refuses the delete (migration
-     * 20261208022744), which is what makes cancelling safe.
+     * The form is given up: a take made in it is deleted everywhere, a saved voice stays. So does a take a moment uses,
+     * by a save that got no answer: nothing in Storage goes before a read says it is unused.
      */
     fun cancel() {
         dropTake()
@@ -442,7 +441,7 @@ private val DataError.isRefusal: Boolean
     get() =
         when (this) {
             is DataError.Conflict, DataError.NotFound, DataError.Quota, DataError.Unauthorized -> true
-            DataError.Network, is DataError.Unknown -> false
+            DataError.Duplicate, DataError.Network, is DataError.Unknown -> false
         }
 
 /** The voice as Storage knows it. */

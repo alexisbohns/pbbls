@@ -218,6 +218,7 @@ internal fun consentErrorMessage(error: DataError): Int =
         DataError.Unauthorized,
         DataError.NotFound,
         DataError.Quota,
+        DataError.Duplicate,
         is DataError.Conflict,
         is DataError.Unknown,
         -> R.string.consent_gate_error

@@ -215,6 +215,7 @@ fun glyphMarketErrorMessage(error: DataError): Int =
         DataError.Unauthorized,
         DataError.NotFound,
         DataError.Quota,
+        DataError.Duplicate,
         is DataError.Unknown,
         -> R.string.glyph_error_generic
     }

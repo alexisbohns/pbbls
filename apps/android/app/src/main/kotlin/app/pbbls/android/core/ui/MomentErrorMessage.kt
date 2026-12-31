@@ -3,6 +3,8 @@ package app.pbbls.android.core.ui
 import androidx.annotation.StringRes
 import app.pbbls.android.R
 import app.pbbls.android.core.data.DataError
+import app.pbbls.android.core.data.isRefusal
+import app.pbbls.android.core.data.toDataError
 
 /**
  * The one mapping from a `save_moment` or `complete_pebble` failure to copy,
@@ -12,6 +14,14 @@ import app.pbbls.android.core.data.DataError
  */
 @StringRes
 fun momentWriteErrorRes(error: DataError): Int = momentWriteKnownErrorRes(error) ?: R.string.moment_save_error_generic
+
+/**
+ * The copy for a new moment's failed save ([app.pbbls.android.core.data.KeepOnce]). A refusal has its own words; without
+ * an answer the moment may be kept, so the line says it could not be checked, and that trying again is safe.
+ */
+@StringRes
+fun momentKeepErrorRes(error: Throwable): Int =
+    if (error.isRefusal()) momentWriteErrorRes(error.toDataError()) else R.string.moment_error_unchecked
 
 /**
  * The copy of a failure that has its own, and null for what reads as the generic line. The Complete flow
@@ -34,5 +44,5 @@ fun momentWriteKnownErrorRes(error: DataError): Int? =
                 "collection_not_owned" -> R.string.pebble_error_collection_gone
                 else -> null
             }
-        DataError.Network, is DataError.Unknown -> null
+        DataError.Duplicate, DataError.Network, is DataError.Unknown -> null
     }

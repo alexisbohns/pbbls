@@ -4,6 +4,7 @@ import app.pbbls.android.core.data.MomentWriteService.Companion.wire
 import app.pbbls.android.core.data.voice.PebbleVoiceRepository
 import app.pbbls.android.core.model.KarmaReason
 import app.pbbls.android.testing.FakeCompleteSnapshotStore
+import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeSnapWriteRepository
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.annotations.SupabaseInternal
@@ -94,7 +95,7 @@ class MomentWriteServiceTest {
             supabase = supabase,
             snapFiles = FakeSnapWriteRepository(),
             completeSnapshots = snapshots,
-            voiceFiles = PebbleVoiceRepository(supabase, StandardTestDispatcher(testScheduler)),
+            voiceFiles = PebbleVoiceRepository(supabase, FakeMomentReadService(), StandardTestDispatcher(testScheduler)),
         )
     }
 

@@ -4,6 +4,7 @@ import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.PebbleGlyph
+import java.time.OffsetDateTime
 
 class FakeMomentReadService(
     var path: List<PathMoment> = emptyList(),
@@ -60,6 +61,31 @@ class FakeMomentReadService(
     override suspend fun loadMomentsInCollection(collectionId: String): List<MomentDetail> {
         armed.fire()
         return inCollection
+    }
+
+    /** The moment each photo or voice id is on, for the look-ups that ask before a file goes or a save is sent again. */
+    val momentOfMedia = mutableMapOf<String, String>()
+    var named: List<MomentDetail> = emptyList()
+
+    /** Fails every look-up while set. */
+    var failLookups: Exception? = null
+
+    override suspend fun momentIdOfSnap(snapId: String): String? {
+        failLookups?.let { throw it }
+        return momentOfMedia[snapId]
+    }
+
+    override suspend fun momentIdOfVoice(voiceId: String): String? {
+        failLookups?.let { throw it }
+        return momentOfMedia[voiceId]
+    }
+
+    override suspend fun momentsNamed(
+        name: String,
+        happenedAt: OffsetDateTime,
+    ): List<MomentDetail> {
+        failLookups?.let { throw it }
+        return named
     }
 
     override suspend fun resolveGlyph(pebbleId: String): PebbleGlyph? {

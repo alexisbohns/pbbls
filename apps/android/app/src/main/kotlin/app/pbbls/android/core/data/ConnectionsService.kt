@@ -260,5 +260,5 @@ fun connectionsErrorMessage(error: DataError): Int =
             }
 
         DataError.NotFound -> R.string.connections_error_invite_unusable
-        DataError.Quota, is DataError.Unknown -> R.string.connections_error_generic
+        DataError.Quota, DataError.Duplicate, is DataError.Unknown -> R.string.connections_error_generic
     }
