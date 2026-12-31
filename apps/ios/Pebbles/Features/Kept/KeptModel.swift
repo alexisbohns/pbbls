@@ -61,6 +61,8 @@ final class KeptModel: Identifiable {
     @ObservationIgnored private let store: Store
     @ObservationIgnored private let background: BackgroundTime
     @ObservationIgnored private let onChanged: () -> Void
+    @ObservationIgnored private let onPebbleMade: () -> Void
+    @ObservationIgnored private let say: @MainActor (String) -> Void
     /// The number of the read "Check again" waits for.
     @ObservationIgnored private var checkNumber: Int?
     /// When a voice nobody answered for was let go, as reads are numbered: until a
@@ -70,7 +72,8 @@ final class KeptModel: Identifiable {
 
     init(moment: MomentDetail, isAtOnce: Bool, audience: AudienceChoice, store: Store,
          pendings: PendingShares = .shared, background: BackgroundTime = .live,
-         onChanged: @escaping () -> Void = {}) {
+         onChanged: @escaping () -> Void = {}, onPebbleMade: @escaping () -> Void = {},
+         say: @escaping @MainActor (String) -> Void = { SpokenFailure.say($0) }) {
         id = moment.id
         seed = moment
         self.isAtOnce = isAtOnce
@@ -79,12 +82,19 @@ final class KeptModel: Identifiable {
         self.pendings = pendings
         self.background = background
         self.onChanged = onChanged
+        self.onPebbleMade = onPebbleMade
+        self.say = say
         fields = KeptFieldsSaver(saved: moment) { payload in
             try await store.save(payload)
             onChanged()
         }
         card = HeldCardModel(momentId: moment.id, origin: .path, onChanged: {})
         followFields()
+        fields.onFailure = { [weak self] failure in
+            // The second Done opens an alert, which says it.
+            guard let self, !(going == .done && hasStayed) else { return }
+            say(failure)
+        }
     }
 
     // MARK: - What the page shows
@@ -180,9 +190,16 @@ final class KeptModel: Identifiable {
     private func land(_ fresh: MomentDetail, _ reading: Reading) {
         fields.hasMedia = !fresh.snaps.isEmpty || fresh.voice != nil
         fields.adopt(fresh, since: reading.writes)
+        let wasKept = voice?.isKept
         voice?.found(on: fresh)
+        var foundVoice = voice?.isKept != wasKept
         // Only once the page draws it: the door follows what it shows.
-        if let voiceDoubt, reading.number > voiceDoubt, card.detail == fresh { self.voiceDoubt = nil }
+        if let voiceDoubt, reading.number > voiceDoubt, card.detail == fresh {
+            self.voiceDoubt = nil
+            foundVoice = foundVoice || fresh.voice != nil
+        }
+        // Whoever opened the page has not heard of it: no save of it was answered.
+        if foundVoice { onChanged() }
         followFields()
         // A read begun since the person asked counts as the check.
         let isCheck = checkNumber.map { reading.number >= $0 } ?? false
@@ -276,7 +293,16 @@ final class KeptModel: Identifiable {
 
     private func cannotOpen() {
         guard !isGone else { return }
-        problem = String(localized: "Something went wrong. Please try again.")
+        let message = String(localized: "Something went wrong. Please try again.")
+        problem = message
+        say(message)
+    }
+
+    /// Why the moment is not shown to whom it was asked, with who is left out.
+    private func saySharing() {
+        guard !isGone else { return }
+        let lines = [pending?.message, note].compactMap { $0 }
+        if !lines.isEmpty { say(lines.joined(separator: "\n")) }
     }
 
     /// The app leaves the screen: what was typed goes now.
@@ -325,6 +351,7 @@ final class KeptModel: Identifiable {
                                  photosShared: asked.photosShared)
         keepRefused(left, asked: asked, names: audience.names(among: left, otherwise: pending.names))
         if note != nil { audience.lossIsSaid() }
+        saySharing()
     }
 
     /// What a Retry may still ask for, or that nobody is left to ask for.
@@ -366,9 +393,11 @@ final class KeptModel: Identifiable {
                         names: someoneLeft ? audience.names(among: left, otherwise: names) : names)
             // Last: the names above are of people it takes off the row.
             await audience.refused(without: asked.connectionIds.subtracting(left.connectionIds))
+            saySharing()
         case let .keptShareUnchecked(_, sharing):
             note = nil
             pendings.set(.init(sharing: sharing, failure: .unchecked, names: names), for: id)
+            saySharing()
         case .gone:
             foundGone = true
         case .refused, .unanswered, nil:
@@ -385,8 +414,9 @@ final class KeptModel: Identifiable {
         checkNumber = reading.number
         defer { checkNumber = nil }
         // Not `read`, which does nothing while another read still waits for its answer.
-        guard let fresh = try? await fetch() else { return }
-        land(fresh, reading)
+        if let fresh = try? await fetch() { land(fresh, reading) }
+        // Still not known, or known to be left undone.
+        if pending != nil { saySharing() }
     }
 
     /// The sharing sheet saved.
@@ -402,6 +432,7 @@ final class KeptModel: Identifiable {
         let names = (audience.connections ?? []).filter { asked.connectionIds.contains($0.id) }.map(\.displayName)
         note = nil
         pendings.set(.init(sharing: asked, failure: .unchecked, names: names), for: id)
+        saySharing()
     }
 
     // MARK: - Who was there
@@ -420,7 +451,10 @@ final class KeptModel: Identifiable {
     func deletedElsewhere() { foundGone = true }
 
     /// Its pebble is made: whoever holds the moment reloads it.
-    func pebbleMade() { onChanged() }
+    func pebbleMade() {
+        onPebbleMade()
+        onChanged()
+    }
 
     // MARK: - A voice
 

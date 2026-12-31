@@ -451,6 +451,11 @@ extension References {
                                                            size: Page.small)))
             ReferenceImage.renderHostedAndSave(view, named: "keptPhotoShowSmall", config: config,
                                                height: Self.windowHeight(Page.small.height))
+            // At Public, the most there is to say under the button.
+            let open = await Self.keptPage(Kept(page: Page(name: "The canal with Léa", level: .public, usual: true,
+                                                           size: Page.small)))
+            ReferenceImage.renderHostedAndSave(open, named: "keptPhotoPublicSmall", config: config,
+                                               height: Self.windowHeight(Page.small.height))
             let typing = await Self.keptPage(Kept(page: Page(
                 name: "The canal wi", hasPhoto: false, voice: Self.voice, focus: .name,
                 size: CGSize(width: Page.small.width, height: Page.overKeyboard.height))))

@@ -25,6 +25,8 @@ struct HomeView: View {
     /// The photo just taken, until the camera has closed: two covers never race.
     @State private var taken: TakenPhoto?
     @State private var shot: TakenPhoto?
+    /// What was done under the camera's cover.
+    @State private var underShot = KeptUnderCover()
     private let logger = Logger(subsystem: "app.pbbls.ios", category: "home")
     @State private var completing: CompleteTarget?
     @State private var openWrap: CalendarMonth?
@@ -116,11 +118,15 @@ struct HomeView: View {
             .ignoresSafeArea()
         })
         // Kept at once, and named on the page that follows (F5).
-        .fullScreenCover(item: $shot, onDismiss: { achievements.fireCheck() }, content: { photo in
-            CaptureFlowView(entry: .shot(photo.image, photo.takenAt), onMomentChanged: { _ in
+        .fullScreenCover(item: $shot, onDismiss: {
+            if underShot.needsCheck { achievements.fireCheck() }
+            underShot = KeptUnderCover()
+        }, content: { photo in
+            CaptureFlowView(entry: .shot(photo.image, photo.takenAt), onMomentChanged: { id in
+                underShot.changed(id)
                 revision.bump(from: .home)
                 reloadChecklist()
-            })
+            }, onPebbleMade: { underShot.pebbleMade() })
         })
         .alert("home.camera.unavailable", isPresented: $showsCameraUnavailable) {
             Button("OK", role: .cancel) {}
@@ -243,7 +249,7 @@ struct HomeView: View {
     }
 
     /// The pebble task completes the newest bare moment; with none (or an
-    /// unreadable Path) it records one and chains into Complete. The row is only
+    /// unreadable Path) it records one, whose page offers the pebble. The row is only
     /// undone for a user who has never completed a pebble, so the first moment of
     /// the feed is the answer and the read is bounded in practice.
     private func completeNewestBare() async {

@@ -101,7 +101,7 @@ struct RecordMomentStep: View {
                 } else {
                     if !typeSize.isAccessibilitySize { WhoSeesIt(choice: choice) }
                     keepButton
-                    if choice.pick.level != .secret { staysYours }
+                    StaysYours(level: choice.pick.level)
                 }
             }
             .disabled(model.isSaving)
@@ -155,18 +155,6 @@ struct RecordMomentStep: View {
         // While it saves only a wheel is drawn, which has no name.
         .accessibilityLabel(Text(verbatim: keepTitle))
         .disabled(asksAboutPhoto ? false : !canKeep || !choice.isReady)
-    }
-
-    private var staysYours: some View {
-        VStack(spacing: Spacing.xs) {
-            if choice.pick.level == .public { Text("Anyone with the link").bold() }
-            Text("Your pebble, voices and cards stay yours.")
-        }
-        .pebblesFont(.subhead)
-        .foregroundStyle(Color.pebbles.onSurfaceVariant)
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity)
     }
 
     private func closeKeyboard() { focus = nil }

@@ -19,6 +19,25 @@ struct WhoSeesIt: View {
     }
 }
 
+/// Under the button that shows a moment: how far it goes, and what never does.
+struct StaysYours: View {
+    let level: MomentAudience
+
+    var body: some View {
+        if level != .secret {
+            VStack(spacing: Spacing.xs) {
+                if level == .public { Text("Anyone with the link").bold() }
+                Text("Your pebble, voices and cards stay yours.")
+            }
+            .pebblesFont(.subhead)
+            .foregroundStyle(Color.pebbles.onSurfaceVariant)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+        }
+    }
+}
+
 /// The orange reason the button waits, or a plain hint.
 struct AudienceNotice: View {
     let choice: AudienceChoice

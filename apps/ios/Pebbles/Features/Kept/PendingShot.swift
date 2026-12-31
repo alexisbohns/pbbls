@@ -53,12 +53,14 @@ final class PendingShot {
     private(set) var userId: UUID?
 
     let media: Media
+    private var processed: UIImage?
     @ObservationIgnored private let account: () -> UUID?
     @ObservationIgnored private let takenAt: Date
     @ObservationIgnored private let momentId: UUID?
     @ObservationIgnored private let save: (SaveMomentPayload, UUID) async throws -> UUID
     @ObservationIgnored private let draft: CaptureDraftAutosaver?
     @ObservationIgnored private let background: BackgroundTime
+    @ObservationIgnored private let say: @MainActor (String) -> Void
     @ObservationIgnored private var running: Task<Void, Never>?
     @ObservationIgnored private var attempted: SaveMomentPayload?
     @ObservationIgnored private let logger = Logger(subsystem: "app.pbbls.ios", category: "pending-shot")
@@ -67,6 +69,7 @@ final class PendingShot {
     /// file; none for a voice on a moment that exists: restored, it would make another.
     init(_ media: Media, takenAt: Date, account: @escaping () -> UUID?, onto momentId: UUID? = nil,
          draft: CaptureDraftAutosaver? = nil, background: BackgroundTime = .live,
+         say: @escaping @MainActor (String) -> Void = { SpokenFailure.say($0) },
          save: @escaping (SaveMomentPayload, UUID) async throws -> UUID) {
         self.media = media
         self.takenAt = Date(timeIntervalSince1970: takenAt.timeIntervalSince1970.rounded(.down))
@@ -74,17 +77,21 @@ final class PendingShot {
         self.momentId = momentId
         self.draft = draft
         self.background = background
+        self.say = say
         self.save = save
     }
 
     /// A moment by itself: kept once whatever the network does, with a file of
     /// its own for what was sent.
     convenience init(_ media: Media, takenAt: Date, account: @escaping () -> UUID?, drafts: CaptureDraftStore,
-                     background: BackgroundTime = .live, store: @escaping (UUID) -> KeepStore) {
+                     background: BackgroundTime = .live,
+                     say: @escaping @MainActor (String) -> Void = { SpokenFailure.say($0) },
+                     store: @escaping (UUID) -> KeepStore) {
         let draft = CaptureDraftAutosaver(store: drafts, slot: .shot(UUID()), ownerId: account)
         draft.enabled = true
         var once: KeepOnce?
-        self.init(media, takenAt: takenAt, account: account, draft: draft, background: background) { payload, userId in
+        self.init(media, takenAt: takenAt, account: account, draft: draft, background: background,
+                  say: say) { payload, userId in
             let keep = once ?? KeepOnce(store: store(userId), onTrace: { draft.record($0) })
             once = keep
             return try await keep.save(payload)
@@ -143,10 +150,10 @@ final class PendingShot {
 
     var isFailed: Bool { state == .failed }
 
-    /// The photo, for its page.
+    /// The photo, for its page: the one that is sent, once it is ready.
     var photo: UIImage? {
-        if case .photo(let image, _) = media { return image }
-        return nil
+        guard case .photo(let image, _) = media else { return nil }
+        return processed ?? image
     }
 
     /// The recording's length, for its page.
@@ -169,12 +176,17 @@ final class PendingShot {
     }
 
     private func send() async {
-        guard let userId = account() else {
-            logger.error("a shot was taken without a user")
+        // Its file is in the folder of who took it: nobody else sends it.
+        guard let userId = account(), self.userId == nil || self.userId == userId else {
+            logger.error("a shot without its user")
             return fail(MomentWriteError.notAuthenticated.userMessage)
         }
         self.userId = userId
         await upload(userId)
+        guard account() == userId else {
+            logger.error("the account changed while a shot went up; nothing saved")
+            return fail(MomentWriteError.notAuthenticated.userMessage)
+        }
         guard let payload = payload(userId) else {
             logger.error("a shot did not upload; nothing saved")
             return fail(uploadMessage)
@@ -203,6 +215,8 @@ final class PendingShot {
     private func fail(_ message: String) {
         self.message = message
         state = .failed
+        // The page of a moment that is gone says that instead.
+        if momentId == nil || failure != .refused(.momentNotFound) { say(message) }
     }
 
     private func upload(_ userId: UUID) async {
@@ -217,6 +231,7 @@ final class PendingShot {
                 image.jpegData(compressionQuality: 0.9)
             }.value
             if let data { await snaps.handleCaptured(data, userId: userId) }
+            processed = snaps.processedForRetry.flatMap { UIImage(data: $0.original) }
         case .voice(let recorded, let voices):
             if voices.formVoice == nil {
                 voices.attach(recorded, userId: userId)

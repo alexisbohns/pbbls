@@ -17,6 +17,9 @@ struct KeptModelTests: KeepFixtures {
         let model: KeptModel
         var backgrounds: [String] = []
         var changes = 0
+        /// What VoiceOver was told.
+        var said: [String] = []
+        var pebbles = 0
         let voices = FakeVoiceRepository()
 
         init(_ payload: SaveMomentPayload, isAtOnce: Bool = true) async throws {
@@ -35,6 +38,8 @@ struct KeptModelTests: KeepFixtures {
             await choice.load()
             var log: (String) -> Void = { _ in }
             var changed: () -> Void = {}
+            var say: (String) -> Void = { _ in }
+            var made: () -> Void = {}
             model = KeptModel(
                 moment: try server.detail(id), isAtOnce: isAtOnce, audience: choice,
                 store: .init(read: {
@@ -50,9 +55,11 @@ struct KeptModelTests: KeepFixtures {
                     log("begin")
                     return { log("end") }
                 },
-                onChanged: { changed() })
+                onChanged: { changed() }, onPebbleMade: { made() }, say: { say($0) })
             log = { [unowned self] in backgrounds.append($0) }
             changed = { [unowned self] in changes += 1 }
+            say = { [unowned self] in said.append($0) }
+            made = { [unowned self] in pebbles += 1 }
         }
 
         func name() -> String? { server.moments.first?.payload.name }
@@ -64,7 +71,7 @@ struct KeptModelTests: KeepFixtures {
             return PendingShot(
                 .voice(RecordedVoice(fileURL: file, durationMs: 4_000),
                        VoiceUploadCoordinator(repo: voices, retryDelay: .milliseconds(1))),
-                takenAt: .now, account: { owner }, onto: id, background: .none,
+                takenAt: .now, account: { owner }, onto: id, background: .none, say: { self.said.append($0) },
                 save: { payload, _ in try await self.server.store.save(payload) })
         }
     }
@@ -630,6 +637,77 @@ struct KeptModelTests: KeepFixtures {
         #expect(!rig.model.isAtMe)
     }
 
+    // MARK: - VoiceOver
+
+    @Test("a text that could not be saved is said once a try, but not under the alert that asks to leave")
+    func saysAFailedSave() async throws {
+        let rig = try await offline()
+        #expect(await rig.model.go(.done) == nil)
+        #expect(rig.said == [try #require(rig.model.fields.failure)])
+        #expect(await rig.model.go(.done) == nil)
+        #expect(rig.model.asksToLeave && rig.said.count == 1)
+        rig.model.keepEditing()
+        #expect(await !rig.model.fields.flush())
+        #expect(rig.said.count == 2)
+    }
+
+    @Test("a moment that is gone is said by its alert alone", arguments: [false, true])
+    func saysNothingOfAGoneMoment(byAVoice: Bool) async throws {
+        let rig = try await Rig(payload("Swim"), isAtOnce: false)
+        rig.server.delete(rig.id)
+        if byAVoice { await rig.model.add(try rig.recording()) } else {
+            rig.model.edit(words: "Cold.")
+            _ = await rig.model.go(.done)
+        }
+        #expect(rig.model.isGone && rig.said.isEmpty)
+    }
+
+    @Test("a sharing refused or not answered is said once, and again when a check cannot tell")
+    func saysASharing() async throws {
+        let refused = try await shown(.refused("not_authorized"))
+        #expect(refused.said == [ShareWords.one("Léa").notYet])
+        let unchecked = try await shown(.lostAnswer)
+        #expect(unchecked.said == [unansweredShareMessage])
+        unchecked.server.readsFail = true
+        await unchecked.model.checkSharing()
+        #expect(unchecked.said == [unansweredShareMessage, unansweredShareMessage])
+        let sheet = try await photoPage()
+        sheet.model.sharingUnsure(people(Self.lea))
+        #expect(sheet.said == [unansweredShareMessage])
+    }
+
+    @Test("who is left out is said with the refusal, or alone when nobody is left")
+    func saysTheNote() async throws {
+        let rig = try await photoPage()
+        await rig.model.settle(.keptShareRefused(rig.id, people(Self.tom)), asked: people(Self.lea, Self.tom),
+                               names: ["Léa", "Tom"])
+        let note = try #require(rig.model.note)
+        #expect(rig.said == ["\(ShareWords.one("Tom").notYet)\n\(note)"])
+        await rig.model.settle(.keptShareRefused(rig.id, .onlyMe), asked: people(Self.tom), names: ["Tom"])
+        #expect(rig.said.last == rig.model.note && rig.said.count == 2)
+    }
+
+    @Test("a door that cannot open is said, and a voice that failed")
+    func saysADoorAndAVoice() async throws {
+        let rig = try await Rig(payload("Swim"), isAtOnce: false)
+        rig.server.readsFail = true
+        #expect(await rig.model.go(.people) == nil)
+        #expect(rig.said == [try #require(rig.model.problem)])
+        rig.server.readsFail = false
+        rig.server.faults = [.neverArrived]
+        await rig.model.add(try rig.recording())
+        #expect(rig.said.last == unansweredKeepMessage && rig.said.count == 2)
+    }
+
+    @Test("its pebble made is told apart from a change")
+    func pebbleMade() async throws {
+        let rig = try await photoPage()
+        rig.model.pebbleMade()
+        #expect(rig.pebbles == 1 && rig.changes == 1)
+        rig.model.peopleSaved([])
+        #expect(rig.pebbles == 1 && rig.changes == 2)
+    }
+
     // MARK: - Deleted elsewhere
 
     @Test("a moment deleted elsewhere is found gone by any way on",
@@ -777,6 +855,10 @@ struct KeptModelTests: KeepFixtures {
         #expect(rig.model.comingVoice?.isFailed == true)
         #expect(await rig.model.read())
         #expect(rig.model.comingVoice == nil && rig.model.moment.voice != nil)
+        // Home and the Path have not heard of it either.
+        #expect(rig.changes == 1)
+        #expect(await rig.model.read())
+        #expect(rig.changes == 1)
         #expect(await rig.model.go(.done) == .close)
         #expect(rig.voices.deletedPaths.isEmpty)
     }
@@ -788,6 +870,9 @@ struct KeptModelTests: KeepFixtures {
         await rig.model.add(try rig.recording())
         await rig.model.discardVoice()
         #expect(rig.model.moment.voice != nil && !rig.model.doors.contains(.voice))
+        #expect(rig.changes == 1)
+        #expect(await rig.model.read())
+        #expect(rig.changes == 1)
     }
 
     @Test("a voice sent to a moment deleted elsewhere finds it gone")

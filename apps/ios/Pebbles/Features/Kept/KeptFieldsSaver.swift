@@ -28,6 +28,9 @@ final class KeptFieldsSaver {
     /// may have been answered from before the save.
     @ObservationIgnored private(set) var writes = 0
 
+    /// Told each time a save did not go through, unless the moment is gone.
+    @ObservationIgnored var onFailure: (String) -> Void = { _ in }
+
     @ObservationIgnored private var held: Held
     /// Edited since the last save that worked.
     @ObservationIgnored private var unsaved: Draft?
@@ -82,6 +85,7 @@ final class KeptFieldsSaver {
                 // A newer text takes the failed one's place.
                 guard unsaved != nil, !isGone else {
                     unsaved = unsaved ?? sending
+                    if !isGone, let failure { onFailure(failure) }
                     return false
                 }
             }

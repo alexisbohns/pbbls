@@ -24,16 +24,21 @@ struct PendingShotTests {
         var page: CaptureDraftSnapshot.Saved? { drafts.load(ownerId: owner) }
         /// Nil once signed out.
         lazy var session: UUID? = owner
+        /// What VoiceOver was told.
+        var said: [String] = []
 
         /// A shot with a `KeepOnce` of its own.
-        func shot(at date: Date = Date(timeIntervalSince1970: 1_700_000_000.7)) -> PendingShot {
-            let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { context in
+        func shot(at date: Date = Date(timeIntervalSince1970: 1_700_000_000.7), side: CGFloat = 8) -> PendingShot {
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            let size = CGSize(width: side, height: side)
+            let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
                 UIColor.gray.setFill()
-                context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+                context.fill(CGRect(origin: .zero, size: size))
             }
             return PendingShot(.photo(image, SnapUploadCoordinator(repo: photos, retryDelay: .milliseconds(1))),
                                takenAt: date, account: { self.session }, drafts: drafts, background: .none,
-                               store: { _ in self.server.store })
+                               say: { self.said.append($0) }, store: { _ in self.server.store })
         }
 
         func recording(onto moment: UUID? = nil) throws -> (PendingShot, URL) {
@@ -44,7 +49,8 @@ struct PendingShotTests {
             let takenAt = Date(timeIntervalSince1970: 1_700_000_000)
             guard let moment else {
                 return (PendingShot(media, takenAt: takenAt, account: { self.session }, drafts: drafts,
-                                    background: .none, store: { _ in self.server.store }), file)
+                                    background: .none, say: { self.said.append($0) },
+                                    store: { _ in self.server.store }), file)
             }
             return (PendingShot(media, takenAt: takenAt, account: { self.session }, onto: moment,
                                 background: .none,
@@ -129,7 +135,28 @@ struct PendingShotTests {
         #expect(phone.server.saves.allSatisfy { $0.id == id && $0.happenedAt == nil })
     }
 
+    @Test("the page shows the photo as it was sent, not the camera's")
+    func showsWhatWasSent() async throws {
+        let phone = Phone(), shot = phone.shot(side: 2_000)
+        #expect(shot.photo?.size.width == 2_000)
+        await shot.start()
+        #expect(shot.photo?.size.width == 1_024)
+    }
+
     // MARK: - Failed
+
+    @Test("each failure is said once, when it happens")
+    func says() async throws {
+        let phone = Phone(), shot = phone.shot()
+        phone.photos.uploadResults = [.failure(Boom()), .failure(Boom())]
+        await shot.start()
+        #expect(phone.said == [String(localized: "home.camera.uploadFailed")])
+        phone.server.faults = [.lostAnswer]
+        await shot.retry()
+        #expect(phone.said == [String(localized: "home.camera.uploadFailed"), unansweredKeepMessage])
+        await shot.retry()
+        #expect(phone.said.count == 2)
+    }
 
     @Test("a failed upload saves nothing and keeps the photo; Retry sends the same one")
     func failedUpload() async throws {
@@ -313,6 +340,21 @@ struct PendingShotTests {
     }
 
     // MARK: - Signed out
+
+    @Test("signed out, or another account, by the end of the upload: nothing is saved", arguments: [false, true])
+    func accountChanges(toAnother: Bool) async throws {
+        let phone = Phone(), (shot, _) = try phone.recording()
+        phone.voices.onUpload = { _ in phone.session = toAnother ? UUID() : nil }
+        await shot.start()
+        #expect(phone.server.saves.isEmpty && phone.server.moments.isEmpty)
+        #expect(shot.isFailed && shot.message == MomentWriteError.notAuthenticated.userMessage)
+        // Nor by a Retry of the other one: the file is not theirs.
+        await shot.retry()
+        #expect(phone.server.saves.isEmpty && phone.voices.uploads.count == 1)
+        phone.session = phone.owner
+        await shot.retry()
+        #expect(phone.server.moments.count == 1 && phone.voices.uploads.count == 1)
+    }
 
     @Test("without a session nothing is lost: it says so, and Retry sends it once someone is signed in")
     func noSession() async throws {

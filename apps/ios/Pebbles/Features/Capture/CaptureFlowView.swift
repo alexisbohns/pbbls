@@ -14,6 +14,8 @@ struct CaptureFlowView: View {
     /// Fired once the moment is kept and after each change made to it on its
     /// page, so the Path reloads and focuses its week (A5).
     let onMomentChanged: (UUID) -> Void
+    /// A moment kept here became a pebble, whose own flow checks the achievements.
+    let onPebbleMade: () -> Void
 
     /// The onboarding's hand-off (#1510 D9): replaces the moment page's title and nothing else. It
     /// attaches nobody: `save_moment` cannot hold a soul. "Record another" starts without it.
@@ -93,9 +95,10 @@ struct CaptureFlowView: View {
 
     private var currentUserId: UUID? { supabase.session?.user.id }
 
-    init(entry: RecordEntry, onMomentChanged: @escaping (UUID) -> Void) {
+    init(entry: RecordEntry, onMomentChanged: @escaping (UUID) -> Void, onPebbleMade: @escaping () -> Void = {}) {
         self.entry = entry
         self.onMomentChanged = onMomentChanged
+        self.onPebbleMade = onPebbleMade
         _prompt = State(initialValue: entry.prompt)
         _model = State(initialValue: CaptureFlowModel(startingAt: entry.step))
         if case let .shot(image, takenAt) = entry {
@@ -470,7 +473,7 @@ extension CaptureFlowView {
                 read: { try await moments.momentIfThere(id: id) },
                 save: { _ = try await moments.saveMoment($0) },
                 share: { await flow.share(id, $0) }),
-            onChanged: { [onMomentChanged] in onMomentChanged(id) })
+            onChanged: { [onMomentChanged] in onMomentChanged(id) }, onPebbleMade: onPebbleMade)
         kept = page
         onMomentChanged(id)
         return page

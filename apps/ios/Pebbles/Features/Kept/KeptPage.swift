@@ -223,6 +223,7 @@ struct KeptPage: View {
                 KeptNotice(text: pending.message, action: pending.failure == .refused ? "Retry" : "Check again",
                            isRunning: model.isSharing || model.isChecking) {
                     Task {
+                        guard !isCovered, !isLeaving else { return }
                         if pending.failure == .refused { await model.retryShare() } else { await model.checkSharing() }
                     }
                 }
@@ -296,6 +297,7 @@ struct KeptPage: View {
                     } else {
                         if !typeSize.isAccessibilitySize { WhoSeesIt(choice: model.audience) }
                         showButton
+                        StaysYours(level: model.audience.pick.level)
                     }
                 }
                 .disabled(model.isBusy)
@@ -332,6 +334,7 @@ struct KeptPage: View {
         Button {
             let asks = asksAboutPhoto
             Task {
+                guard !isCovered, !isLeaving else { return }
                 if asks { await settleKeyboard() } else { await model.show(after: settleKeyboard) }
             }
         } label: {
