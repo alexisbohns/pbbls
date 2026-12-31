@@ -369,4 +369,22 @@ class BatchKeepingTest {
             world.settle()
             assertEquals(1, world.achievements)
         }
+
+    /** The count is what makes the second one heard. */
+    @Test
+    fun `a retry that fails twice is counted twice`() =
+        runTest {
+            val world = BatchWorld(this)
+            val model = world.ready(1)
+            val only = model.ui.items[0].snapId
+            world.storage.fail(only, *Array(6) { offline })
+            model.keepAll()
+            world.settle()
+            repeat(2) { place ->
+                model.retry()
+                world.settle()
+                assertEquals(1, model.ui.failed)
+                assertEquals(place + 1, model.ui.retries)
+            }
+        }
 }
