@@ -94,6 +94,9 @@ private const val KEY_SHOT = "capture-shot"
 /** The camera was opened from a page with something on it, who it is for included: its shot joins that page. */
 private const val KEY_SHOT_JOINS = "capture-shot-joins"
 
+/** A batch was opened over this page, and it has not been back on screen since. */
+private const val KEY_SEVERAL = "capture-several"
+
 /** How long a pick stays visible on the photo screen before the page takes over (D3). */
 private const val PHOTO_ADVANCE_BEAT_MS = 400L
 
@@ -226,6 +229,9 @@ class CaptureFlowViewModel
          * starts: that collector writes the step at once, and would make every start look restored.
          */
         private val hasRestoredStep: Boolean = savedState.contains(KEY_STEP)
+
+        /** The process died under a batch, or under a moment opened from it: what [BatchHandOver.left] said went with it. */
+        private var wasLeftUnderBatch: Boolean = savedState.contains(KEY_SEVERAL)
 
         /** The key's step is applied once, and never over a restored one. */
         private var hasAppliedKeyStep = false
@@ -534,7 +540,10 @@ class CaptureFlowViewModel
             if (startsAtMomentPage && !hasRestoredStep && !hasAppliedKeyStep) model.goTo(CaptureStep.MOMENT)
             hasAppliedKeyStep = true
             // After a batch: what was written is on the moment page, and the start page would look like a new moment.
-            if (batches.takeLeft() && !isPageUntouched) model.goTo(CaptureStep.MOMENT)
+            val isLeft = batches.takeLeft() || wasLeftUnderBatch
+            wasLeftUnderBatch = false
+            savedState.remove<Boolean>(KEY_SEVERAL)
+            if (isLeft && !isPageUntouched) model.goTo(CaptureStep.MOMENT)
             // The flow too, now: its collector runs a beat later, and the first frame must already be the page.
             _uiState.update {
                 it.copy(
@@ -582,6 +591,7 @@ class CaptureFlowViewModel
                 photos.size == 1 -> onPhotoPicked(photos.single())
                 else -> {
                     batches.give(photos)
+                    savedState[KEY_SEVERAL] = true
                     effectsOut.emit(CaptureFlowEffect.Several(keepsPage = !isPageUntouched))
                 }
             }

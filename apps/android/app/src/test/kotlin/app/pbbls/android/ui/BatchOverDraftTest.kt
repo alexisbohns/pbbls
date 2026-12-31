@@ -17,6 +17,7 @@ import app.pbbls.android.core.common.JourneyTags
 import app.pbbls.android.core.data.ProcessedImage
 import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.MomentSharing
+import app.pbbls.android.features.path.batch.BatchHandOver
 import app.pbbls.android.testing.AppUiTest
 import app.pbbls.android.testing.FakeComposerMedia
 import app.pbbls.android.testing.FakeMomentReadService
@@ -57,6 +58,8 @@ class BatchOverDraftTest : AppUiTest() {
     @Inject lateinit var microphone: FakeVoiceMicrophone
 
     @Inject lateinit var refs: FakeReferenceDataService
+
+    @Inject lateinit var handOver: BatchHandOver
 
     private fun uri(place: Int): Uri = Uri.parse("content://photos/$place")
 
@@ -190,6 +193,31 @@ class BatchOverDraftTest : AppUiTest() {
         compose.waitForIdle()
         onText(R.string.kept_done).performClick()
         assertTheDraftIsThere()
+    }
+
+    /** With a photo or a voice in Storage the page opens there anyway: only a name is what could look lost. */
+    @Test
+    fun `a process death over a moment of the summary, then Done, comes back to the draft`() {
+        skipOnboarding()
+        launch()
+        signIn()
+        openPath()
+        compose.onNodeWithTag(JourneyTags.NEW_PEBBLE).performClick()
+        onText(R.string.capture_just_write).performClick()
+        name().performTextInput("Walk")
+        key(R.string.record_back_a11y).performClick()
+        onText(R.string.batch_several).performClick()
+        answerPhotoPicker(List(2, ::uri))
+        keepAndFinishLater()
+        openTheFirst()
+        // The test's singletons outlive its process death; the phone's do not.
+        compose.runOnIdle { handOver.takeLeft() }
+        restartAfterProcessDeath()
+        signIn()
+        onText(R.string.kept_done).performClick()
+        compose.waitForIdle()
+        onText(R.string.capture_moment_title).assertIsDisplayed()
+        compose.onNodeWithText("Walk").assertExists()
     }
 
     @Test

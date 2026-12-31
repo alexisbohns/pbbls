@@ -2,6 +2,7 @@ package app.pbbls.android.features.path.capture
 
 import android.app.Application
 import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
 import app.pbbls.android.R
 import app.pbbls.android.testing.MainDispatcherRule
 import app.pbbls.android.testing.recordEffects
@@ -198,5 +199,44 @@ class CaptureSeveralTest {
             empty.handOver.left()
             empty.viewModel.start()
             assertEquals(CaptureStep.PHOTO, empty.ui.flow.step)
+        }
+
+    /** Whatever was over the page when the process died, a moment of the summary included. */
+    @Test
+    fun `a draft with only a name opens on the moment page after a process death over it`() =
+        runTest {
+            val handle = SavedStateHandle()
+            val before = Harness(handle)
+            before.viewModel.machine().setName("Walk")
+            settle()
+            before.viewModel.start()
+            before.viewModel.onSeveralPicked(several)
+            settle()
+
+            val after = Harness(bundleOf(handle))
+            after.viewModel.start()
+            assertEquals("Walk", after.ui.flow.draft.name)
+            assertEquals(CaptureStep.MOMENT, after.ui.flow.step)
+            // Once: the start page can be gone back to.
+            after.viewModel.machine().goTo(CaptureStep.PHOTO)
+            after.viewModel.start()
+            assertEquals(CaptureStep.PHOTO, after.ui.flow.step)
+        }
+
+    @Test
+    fun `back from the board, a process death later finds the page where it was`() =
+        runTest {
+            val handle = SavedStateHandle()
+            val before = Harness(handle)
+            before.viewModel.machine().setName("Walk")
+            before.viewModel.start()
+            before.viewModel.onSeveralPicked(several)
+            before.viewModel.start()
+            settle()
+            assertEquals(CaptureStep.PHOTO, before.ui.flow.step)
+
+            val after = Harness(bundleOf(handle))
+            after.viewModel.start()
+            assertEquals(CaptureStep.PHOTO, after.ui.flow.step)
         }
 }
