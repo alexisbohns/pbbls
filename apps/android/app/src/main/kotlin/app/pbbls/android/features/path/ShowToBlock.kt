@@ -66,14 +66,12 @@ internal fun ShowToAnnounced(
     line: ShowToLine,
     isAudienceUnsure: Boolean,
     failures: Int,
-    isCovered: Boolean,
 ) {
     AnnouncedFailures(
         failure(R.string.sharing_unchecked.takeIf { isAudienceUnsure }, failures),
         line.refused?.let { Failure(it, failures) },
         line.gone?.let { Failure(it, failures) },
         line.problem?.let { Failure(it, failures) },
-        isHeldBack = isCovered,
     )
     Announced(line.question?.let { showToQuestion(it) })
 }
