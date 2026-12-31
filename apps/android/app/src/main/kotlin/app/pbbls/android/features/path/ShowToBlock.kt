@@ -102,7 +102,7 @@ internal fun ShowToBlock(
         line.refused?.let {
             FailedLine(
                 text = it,
-                button = stringResource(R.string.action_retry),
+                button = stringResource(R.string.flow_retry),
                 isBusy = state.isRunning,
                 onPress = { state.owed?.let(actions.onRetry) },
             )

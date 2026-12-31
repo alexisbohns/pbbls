@@ -645,7 +645,6 @@
     <string name="edit_pebble_discard_title">Discard changes?</string>
     <string name="edit_pebble_discard_text">Your edits won’t be saved.</string>
     <string name="edit_pebble_discard">Discard</string>
-    <string name="edit_pebble_keep_editing">Keep editing</string>
 
     <!-- ==== Pebble photos (M42 · Android Snaps) ==== -->
     <string name="create_photo_header">Photo</string>
@@ -690,7 +689,6 @@
     <string name="complete_page_name">Make it a pebble, one question at a time</string>
     <string name="kept_leave_title">What you wrote on one moment isn’t saved.</string>
     <string name="kept_leave">Leave</string>
-    <string name="kept_keep_editing">Keep editing</string>
     <string name="kept_done">Done</string>
     <string name="kept_more">If you like</string>
     <string name="kept_people_detail">Just for you, nobody is told</string>
@@ -788,6 +786,7 @@
     <string name="lab_reaction_count_a11y">%1$d upvotes</string>
     <!-- ==== Shared actions ==== -->
     <string name="action_retry">Try again</string>
+    <string name="action_keep_editing">Keep editing</string>
     <string name="action_delete">Delete</string>
     <!-- ==== Connections (M49) ==== -->
     <string name="action_close">Close</string>
@@ -993,7 +992,7 @@
     <string name="record_action_continue">Continue</string>
     <string name="record_back_a11y">Back</string>
     <string name="record_name_remaining_a11y">%1$d characters left</string>
-    <string name="record_photo_retry">Retry</string>
+    <string name="flow_retry">Retry</string>
     <string name="record_close_keep_going">Keep going</string>
     <string name="record_close_discard">Discard</string>
     <string name="record_karma">+%1$d karma</string>

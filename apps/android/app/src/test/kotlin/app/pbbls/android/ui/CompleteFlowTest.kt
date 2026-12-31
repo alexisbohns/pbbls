@@ -20,6 +20,7 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -247,7 +248,7 @@ class CompleteFlowTest : AppUiTest() {
         compose.cell(work).assertIsOn()
         assertEquals(0, writes.completed.size)
 
-        onText(R.string.action_retry).performClick()
+        compose.onNodeWithText("Retry").performClick()
         compose.passTheCeremony(string(R.string.record_action_continue))
         assertEquals("moment-1", writes.completed.single().momentId)
     }

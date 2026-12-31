@@ -62,7 +62,7 @@ fun CameraMomentStatus(
             }
             if (state.canRetry) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    TextButton(onClick = onRetry) { Text(text = stringResource(R.string.record_photo_retry)) }
+                    TextButton(onClick = onRetry) { Text(text = stringResource(R.string.flow_retry)) }
                     TextButton(onClick = onDiscard) { Text(text = stringResource(R.string.record_close_discard)) }
                 }
             }

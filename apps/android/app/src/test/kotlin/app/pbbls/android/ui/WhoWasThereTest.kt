@@ -295,7 +295,7 @@ class WhoWasThereTest : AppUiTest() {
         val said = string(R.string.kept_not_added, "Tom")
         assertEquals(1, compose.announced().count { it == said })
         compose.onNodeWithText(said).assertExists()
-        onText(R.string.action_retry).performScrollTo().performClick()
+        compose.onNodeWithText("Retry").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(listOf("moment-1" to withBoth), writes.audiences)
         compose.onNodeWithText(said).assertDoesNotExist()
@@ -332,7 +332,7 @@ class WhoWasThereTest : AppUiTest() {
 
         val landing = CompletableDeferred<Unit>()
         writes.audienceGate = landing
-        onText(R.string.action_retry).performScrollTo().performClick()
+        onText(R.string.flow_retry).performScrollTo().performClick()
         compose.waitForIdle()
         Espresso.pressBack()
         compose.waitForIdle()

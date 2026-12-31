@@ -262,11 +262,11 @@ class KeptPageTest {
             compose.waitForIdle()
         }
         back()
-        compose.onNodeWithText(str(R.string.action_retry)).assertIsDisplayed()
+        compose.onNodeWithText("Retry").assertIsDisplayed()
         compose.onNodeWithText(str(R.string.kept_leave_title)).assertDoesNotExist()
         back()
         compose.onNodeWithText(str(R.string.kept_leave_title)).assertIsDisplayed()
-        compose.onNodeWithText(str(R.string.kept_keep_editing)).performClick()
+        compose.onNodeWithText(str(R.string.action_keep_editing)).performClick()
         compose.waitForIdle()
         compose.onNodeWithText(str(R.string.kept_leave_title)).assertDoesNotExist()
         assertTrue(calls.isEmpty())
@@ -287,7 +287,7 @@ class KeptPageTest {
         name.performTextInput("Le ")
         compose.onNodeWithText(str(R.string.kept_done)).performClick()
         compose.waitForIdle()
-        compose.onNodeWithText(str(R.string.action_retry)).assertIsDisplayed()
+        compose.onNodeWithText(str(R.string.flow_retry)).assertIsDisplayed()
     }
 
     /** On a short window the lines scroll with the page, to leave room to the fields: Done brings them back. */
@@ -301,7 +301,7 @@ class KeptPageTest {
         compose.onNodeWithText(str(R.string.complete_cta)).performScrollTo()
         compose.onNodeWithText(str(R.string.kept_done)).performClick()
         compose.waitForIdle()
-        compose.onNodeWithText(str(R.string.action_retry)).assertIsDisplayed()
+        compose.onNodeWithText(str(R.string.flow_retry)).assertIsDisplayed()
     }
 
     @Test
@@ -334,7 +334,7 @@ class KeptPageTest {
         gate.complete(Unit)
         compose.waitForIdle()
         assertTrue(calls.isEmpty())
-        compose.onNodeWithText(str(R.string.action_retry)).assertIsDisplayed()
+        compose.onNodeWithText(str(R.string.flow_retry)).assertIsDisplayed()
         compose.onNodeWithText(str(R.string.kept_done)).performClick()
         compose.waitForIdle()
         assertEquals(listOf("done"), calls)
@@ -434,7 +434,7 @@ class KeptPageTest {
             compose.onNodeWithText("player of v-1").assertExists()
             compose.onNodeWithText(str(R.string.voice_save_error_failed)).assertIsDisplayed()
             val screen = compose.onRoot().getUnclippedBoundsInRoot()
-            for (button in listOf(R.string.action_retry, R.string.voice_remove_confirm)) {
+            for (button in listOf(R.string.flow_retry, R.string.voice_remove_confirm)) {
                 val node = compose.onNodeWithText(str(button))
                 if (isCramped) node.performScrollTo()
                 node.assertIsDisplayed().assertHeightIsAtLeast(48.dp)

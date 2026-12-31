@@ -100,7 +100,7 @@ class EditMomentTest {
         compose.waitForIdle()
         text(R.string.edit_pebble_discard_title).assertIsDisplayed()
         text(R.string.edit_pebble_discard_text).assertIsDisplayed()
-        text(R.string.edit_pebble_keep_editing).press()
+        text(R.string.action_keep_editing).press()
         text(R.string.edit_pebble_discard_title).assertDoesNotExist()
         compose.onNodeWithText("Basin").assertIsDisplayed()
         assertEquals(0, left)

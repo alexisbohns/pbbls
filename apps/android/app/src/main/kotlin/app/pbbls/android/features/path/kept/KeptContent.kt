@@ -235,7 +235,7 @@ private fun LeaveDialog(actions: KeptActions) {
         dismissButton = {
             TextButton(onClick = actions.onKeepEditing) {
                 Text(
-                    stringResource(R.string.kept_keep_editing),
+                    stringResource(R.string.action_keep_editing),
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.onSurfaceVariant,
                 )
@@ -439,7 +439,7 @@ private fun HoldsDone(
     actions: KeptActions,
     modifier: Modifier = Modifier,
 ) {
-    val retry = stringResource(R.string.action_retry)
+    val retry = stringResource(R.string.flow_retry)
     if (uiState.fieldsErrorRes == null && uiState.takeErrorRes == null) return
     Column(
         modifier = Modifier.readableWidth().then(modifier),
@@ -474,7 +474,7 @@ private fun Rest(
     uiState.peopleErrorRes?.let {
         FailedLine(
             text = stringResource(it),
-            button = stringResource(R.string.action_retry),
+            button = stringResource(R.string.flow_retry),
             isBusy = uiState.isChecking,
             onPress = actions.onCheckAgain,
         )
@@ -544,7 +544,7 @@ private fun Notice(
         ShareNotice.Refused, is ShareNotice.NotAdded ->
             FailedLine(
                 text = text,
-                button = stringResource(R.string.action_retry),
+                button = stringResource(R.string.flow_retry),
                 isBusy = uiState.isSharing,
                 enabled = uiState.canRetryShare,
                 onPress = {

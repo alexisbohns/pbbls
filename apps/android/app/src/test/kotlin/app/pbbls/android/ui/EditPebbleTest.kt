@@ -197,12 +197,27 @@ class EditPebbleTest {
         systemBack()
         text(R.string.edit_pebble_discard_title).assertIsDisplayed()
         text(R.string.edit_pebble_discard_text).assertIsDisplayed()
-        text(R.string.edit_pebble_keep_editing).press()
+        text(R.string.action_keep_editing).press()
         text(R.string.edit_pebble_discard_title).assertDoesNotExist()
         text(R.string.action_cancel).press()
         text(R.string.edit_pebble_discard).press()
         assertEquals(1, left)
         assertTrue(writes.completed.isEmpty())
+    }
+
+    /** The kept page's words, where the web says only « Continuer ». */
+    @Test
+    @Config(qualifiers = "fr-w412dp-h915dp-port-420dpi")
+    fun `in French, staying on an edit is said as on the kept page`() {
+        open()
+        line(R.string.sentence_stem_duration).performScrollTo().press()
+        compose.figure(R.string.sentence_duration_month).press()
+        named(R.string.action_close).press()
+        systemBack()
+        text(R.string.edit_pebble_discard_title).assertIsDisplayed()
+        compose.onNodeWithText("Continuer à modifier").press()
+        text(R.string.edit_pebble_discard_title).assertDoesNotExist()
+        assertEquals(0, left)
     }
 
     @Test
@@ -238,7 +253,8 @@ class EditPebbleTest {
 
         line(R.string.sentence_stem_domain).performScrollTo().press()
         text(R.string.moment_save_error_generic).assertIsDisplayed()
-        text(R.string.action_retry).press()
+        // The word of every page of the flow, on every surface.
+        compose.onNodeWithText("Retry").press()
         assertEquals(emptyList<String>(), writes.completed.single().collectionIds)
         assertEquals(1, left)
     }
@@ -252,12 +268,12 @@ class EditPebbleTest {
         named(R.string.action_close).press()
         text(R.string.action_save).press()
         text(R.string.pebble_error_gone).assertIsDisplayed()
-        text(R.string.action_retry).assertDoesNotExist()
+        text(R.string.flow_retry).assertDoesNotExist()
         text(R.string.action_save).assertIsNotEnabled()
 
         line(R.string.sentence_stem_domain).performScrollTo().press()
         text(R.string.pebble_error_gone).assertIsDisplayed()
-        text(R.string.action_retry).assertDoesNotExist()
+        text(R.string.flow_retry).assertDoesNotExist()
         text(R.string.action_save).assertIsNotEnabled()
         systemBack()
         systemBack()

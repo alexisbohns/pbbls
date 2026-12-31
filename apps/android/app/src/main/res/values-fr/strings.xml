@@ -646,7 +646,6 @@
     <string name="edit_pebble_discard_title">Abandonner les modifications ?</string>
     <string name="edit_pebble_discard_text">Tes modifications ne seront pas enregistrées.</string>
     <string name="edit_pebble_discard">Abandonner</string>
-    <string name="edit_pebble_keep_editing">Continuer</string>
 
     <!-- ==== Photos de pebble (M42 · Android Snaps) ==== -->
     <string name="create_photo_header">Photo</string>
@@ -691,7 +690,6 @@
     <string name="complete_page_name">En faire un galet, une question à la fois</string>
     <string name="kept_leave_title">Ce que tu as écrit sur un moment n’est pas enregistré.</string>
     <string name="kept_leave">Quitter</string>
-    <string name="kept_keep_editing">Continuer à modifier</string>
     <string name="kept_done">Terminé</string>
     <string name="kept_more">Et si tu veux</string>
     <string name="kept_people_detail">Pour toi seulement, personne n\'est prévenu</string>
@@ -789,6 +787,7 @@
     <string name="lab_reaction_count_a11y">%1$d rocks</string>
     <!-- ==== Shared actions ==== -->
     <string name="action_retry">Réessayer</string>
+    <string name="action_keep_editing">Continuer à modifier</string>
     <string name="action_delete">Supprimer</string>
     <!-- ==== Connexions (M49) ==== -->
     <string name="action_close">Fermer</string>
@@ -998,7 +997,7 @@
     <string name="record_action_continue">Continuer</string>
     <string name="record_back_a11y">Retour</string>
     <string name="record_name_remaining_a11y">Il reste %1$d caractères</string>
-    <string name="record_photo_retry">Réessayer</string>
+    <string name="flow_retry">Réessayer</string>
     <string name="record_close_keep_going">Continuer l\'édition</string>
     <string name="record_close_discard">Abandonner</string>
     <string name="record_karma">+%1$d karma</string>

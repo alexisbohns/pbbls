@@ -116,7 +116,7 @@ private fun Failed(
                 color = colors.error,
                 modifier = Modifier.fillMaxWidth(),
             )
-            PebblesPrimaryButton(text = stringResource(R.string.record_photo_retry), onClick = onRetry)
+            PebblesPrimaryButton(text = stringResource(R.string.flow_retry), onClick = onRetry)
             TextButton(onClick = onDiscard, modifier = Modifier.heightIn(min = MIN_TARGET)) {
                 Text(stringResource(R.string.record_close_discard), style = MaterialTheme.typography.labelLarge, color = colors.primary)
             }

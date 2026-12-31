@@ -430,10 +430,10 @@ class SentenceTest {
         emotionRows.isUp = false
         open(answered)
         withKeyboard()
-        text(R.string.action_retry).requestFocus()
-        text(R.string.action_retry).assertIsFocused()
+        text(R.string.flow_retry).requestFocus()
+        text(R.string.flow_retry).assertIsFocused()
         emotionRows.isUp = true
-        text(R.string.action_retry).performClick()
+        text(R.string.flow_retry).performClick()
         compose.waitUntil(5_000) { palettes.byEmotionId.isNotEmpty() }
         heading(R.string.sentence_stem_open_emotion).assertIsFocused()
     }
@@ -589,7 +589,7 @@ class SentenceTest {
 
         // One press asks for both.
         emotionRows.isUp = true
-        text(R.string.action_retry).performClick()
+        text(R.string.flow_retry).performClick()
         compose.waitUntil(5_000) { palettes.byEmotionId.isNotEmpty() }
         compose.waitForIdle()
         assertEquals("once as it opened, once for the press", 2, refs.loadCount)
@@ -600,7 +600,7 @@ class SentenceTest {
         model.validate()
         compose.waitForIdle()
         text(R.string.sentence_domains_failed).assertIsDisplayed()
-        text(R.string.action_retry).performClick()
+        text(R.string.flow_retry).performClick()
         compose.runOnIdle { refs.domains = listOf(Domain("d-work", "work", "Work", "")) }
         compose.cell(work).assertIsDisplayed()
     }
@@ -615,7 +615,7 @@ class SentenceTest {
         open(answered)
         assertEquals(listOf(str(R.string.sentence_emotions_failed)), compose.announced())
         compose.afterAnnouncement()
-        text(R.string.action_retry).performClick()
+        text(R.string.flow_retry).performClick()
         compose.waitUntil(5_000) { compose.announced().isNotEmpty() }
         assertEquals(listOf(str(R.string.sentence_emotions_failed)), compose.liveTexts())
     }
@@ -654,7 +654,7 @@ class SentenceTest {
         emotionRows.isUp = true
         refs.loadFails = false
         refs.domainsOnLoad = domains
-        text(R.string.action_retry).performClick()
+        text(R.string.flow_retry).performClick()
         compose.waitUntil(5_000) { palettes.byEmotionId.isNotEmpty() }
         compose.waitForIdle()
         text(R.string.sentence_emotions_failed).assertDoesNotExist()
@@ -673,7 +673,7 @@ class SentenceTest {
         val before = emotionRows.requests
         val path = CoroutineScope(Dispatchers.Default).launch { palettes.load() }
         compose.waitUntil(5_000) { emotionRows.requests > before }
-        text(R.string.action_retry).performClick()
+        text(R.string.flow_retry).performClick()
         assertEquals("nothing has failed yet", emptyList<String>(), compose.announced())
         gate.complete(true)
         compose.waitUntil(5_000) { palettes.byEmotionId.isNotEmpty() }
@@ -687,14 +687,14 @@ class SentenceTest {
         emotionRows.gate = CompletableDeferred()
         open(answered, loads = false)
         text(R.string.sentence_loading).assertIsDisplayed()
-        text(R.string.action_retry).assertDoesNotExist()
+        text(R.string.flow_retry).assertDoesNotExist()
     }
 
     @Test
     fun `a failure stays by the button, whose words do not change`() {
         open(almostDone.copy(domainIds = listOf("d-work")), error = "Not made yet")
         compose.onNodeWithText("Not made yet").assertIsDisplayed()
-        text(R.string.action_retry).performClick()
+        text(R.string.flow_retry).performClick()
         assertEquals(1, sent)
     }
 

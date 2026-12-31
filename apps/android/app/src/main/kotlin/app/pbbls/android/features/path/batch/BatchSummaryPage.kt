@@ -204,7 +204,7 @@ private fun Trouble(
     onRetry: () -> Unit,
 ) = FailedLine(
     text = text,
-    button = stringResource(R.string.action_retry),
+    button = stringResource(R.string.flow_retry),
     isBusy = uiState.isRetrying,
     enabled = !uiState.isLeaving,
     onPress = onRetry,
