@@ -51,8 +51,10 @@ import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.data.rememberTapHaptics
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.SoulWithGlyph
+import app.pbbls.android.core.ui.Announced
 import app.pbbls.android.core.ui.AnnouncedFailures
 import app.pbbls.android.core.ui.Failure
+import app.pbbls.android.core.ui.failure
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -87,6 +89,8 @@ fun SoulChooserSheet(
     failures: Int = 0,
     gone: Set<String> = emptySet(),
     onCreated: (SoulWithGlyph) -> Unit = {},
+    /** Asks whether someone just chosen is a connection (F16); only "Who was there?" does. */
+    linking: SoulLinking? = null,
 ) {
     val refs = LocalReferenceDataService.current
     val scope = rememberCoroutineScope()
@@ -97,13 +101,13 @@ fun SoulChooserSheet(
             isLoaded = refs.hasLoaded,
             selection = currentSelection,
         )
-    val mayLeave by rememberUpdatedState(!isSaving)
+    val mayLeave by rememberUpdatedState(!isSaving && linking?.isSaving != true)
     val sheetState =
         rememberModalBottomSheetState(
             skipPartiallyExpanded = !startsPartial,
             confirmValueChange = { target -> target != SheetValue.Hidden || mayLeave },
         )
-    val onCreate = rememberSoulCreate(state, refs, onAchievementCheck, onCreated)
+    val create = rememberSoulCreate(state, refs, onAchievementCheck, onCreated, linking)
     // From the first frame of any way out, Done rests: a write that failed then would have no sheet to say so on.
     var isLeaving by remember { mutableStateOf(false) }
     val hide: () -> Unit = {
@@ -113,7 +117,7 @@ fun SoulChooserSheet(
         }
     }
 
-    SideEffect { state.isLocked = isSaving }
+    SideEffect { state.isLocked = !mayLeave }
     LaunchedEffect(Unit) { refs.refreshSouls() }
     LaunchedEffect(gone) { state.drop(gone) }
     // The field and the keyboard need the height; a half sheet would leave them a sliver.
@@ -143,11 +147,13 @@ fun SoulChooserSheet(
             hapticsOn = hapticsOn,
             onBack = hide,
             onDone = { if (!isLeaving && sheetState.targetValue != SheetValue.Hidden) onConfirm(state.selection) },
-            onCreate = onCreate,
+            onCreate = { create(it) },
+            onCreateAs = create,
             onRetry = { scope.launch { refs.load() } },
             isSaving = isSaving,
             error = error,
             failures = failures,
+            linking = linking,
             modifier = if (startsPartial) Modifier.keepAboveScreenEdge(sheetState) else Modifier.fillMaxHeight(),
         )
     }
@@ -216,9 +222,13 @@ fun SoulChooserSheetContent(
     isSaving: Boolean = false,
     error: String? = null,
     failures: Int = 0,
+    linking: SoulLinking? = null,
+    onCreateAs: (String, SoulCreation) -> Unit = { name, _ -> onCreate(name) },
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        AnnouncedFailures(error?.let { Failure(it, failures) })
+        val linkFailure = linking?.shownFailure(state.selection)
+        AnnouncedFailures(error?.let { Failure(it, failures) }, failure(linkFailure?.messageRes, linkFailure?.times ?: 0))
+        Announced(linking?.takeIf { !state.isSearching }?.let { linkNews(it, state.selection) })
         if (state.isSearching) {
             SoulChooserSearchField(
                 state = state,
@@ -258,8 +268,17 @@ fun SoulChooserSheetContent(
                 onCreate = onCreate,
                 onHaptic = onHaptic,
                 hapticsOn = hapticsOn,
+                linking = linking,
+                onCreateAs = onCreateAs,
             )
         }
-        SoulChooserTray(state = state, onDone = onDone, onHaptic = onHaptic, isSaving = isSaving, error = error)
+        SoulChooserTray(
+            state = state,
+            onDone = onDone,
+            onHaptic = onHaptic,
+            isSaving = isSaving,
+            error = error,
+            linking = linking,
+        )
     }
 }

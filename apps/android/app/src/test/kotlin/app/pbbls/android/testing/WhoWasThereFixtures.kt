@@ -15,6 +15,8 @@ fun fakeWhoWasThere(
     karma: KarmaNotificationService = KarmaNotificationService(CoroutineScope(SupervisorJob())),
     achievements: FakeAchievementsService = FakeAchievementsService(),
     peopleWrites: PeopleWrites = PeopleWrites(),
+    connections: FakeConnectionsService = FakeConnectionsService(),
+    declines: FakeLinkDeclines = FakeLinkDeclines(),
 ) = WhoWasThereViewModel(
     reads = reads,
     writes = writes,
@@ -25,4 +27,6 @@ fun fakeWhoWasThere(
     achievements = achievements,
     haptics = HapticsPreference(inMemorySettings()),
     peopleWrites = peopleWrites,
+    connections = connections,
+    declines = declines,
 )

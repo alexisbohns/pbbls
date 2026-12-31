@@ -63,6 +63,8 @@ fun SoulChooserBody(
     modifier: Modifier = Modifier,
     onLongClickSoul: ((SoulWithGlyph, SoulChooserSlot) -> Unit)? = null,
     itemMenu: (@Composable (SoulWithGlyph, SoulChooserSlot) -> Unit)? = null,
+    linking: SoulLinking? = null,
+    onCreateAs: (String, SoulCreation) -> Unit = { name, _ -> onCreate(name) },
 ) {
     val browse = state.mode == SoulChooserMode.Browse
     val showsSelection = !browse
@@ -96,9 +98,9 @@ fun SoulChooserBody(
                     contentPadding = PaddingValues(bottom = FAB_CLEARANCE),
                 ) {
                     if (state.isSearching && state.trimmedQuery.isNotEmpty()) {
-                        searchItems(state, showsSelection, tap, longTap, hapticsOn, itemMenu, onCreate)
+                        searchItems(state, showsSelection, tap, longTap, hapticsOn, itemMenu, onCreate, linking, onCreateAs)
                     } else {
-                        browseItems(state, perRow, showsSelection, tap, longTap, hapticsOn, itemMenu)
+                        browseItems(state, perRow, showsSelection, tap, longTap, hapticsOn, itemMenu, linking)
                     }
                 }
         }
@@ -138,6 +140,8 @@ private fun LazyListScope.searchItems(
     hapticsOn: Boolean,
     itemMenu: (@Composable (SoulWithGlyph, SoulChooserSlot) -> Unit)?,
     onCreate: (String) -> Unit,
+    linking: SoulLinking?,
+    onCreateAs: (String, SoulCreation) -> Unit,
 ) {
     val results = state.results
     // Matches first, so the Add row never pushes the person you typed down; alone when nobody matches.
@@ -147,6 +151,7 @@ private fun LazyListScope.searchItems(
                 soul = soul,
                 isSelected = state.isSelected(soul.id),
                 showsSelection = showsSelection,
+                isLinked = linking?.isLinked(soul.id) == true,
                 highlight = SoulRanking.matchRange(soul.name, state.query),
                 onClick = { tap(soul) },
                 onLongClick = longTap?.let { { it(soul, SoulChooserSlot.ROW) } },
@@ -156,7 +161,20 @@ private fun LazyListScope.searchItems(
         }
     }
     if (state.canAdd) {
-        item(key = "add") { SoulAddRow(name = state.trimmedQuery, onClick = { onCreate(state.trimmedQuery) }) }
+        val name = state.trimmedQuery
+        val connection = linking?.match(name)
+        if (connection == null) {
+            item(key = "add") { SoulAddRow(name = name, onClick = { onCreate(name) }) }
+        } else {
+            item(key = "add-linked") {
+                SoulAddLinkedRow(
+                    name,
+                    connection.peer.displayName.orEmpty(),
+                    onClick = { onCreateAs(name, SoulCreation.Linked(connection)) },
+                )
+            }
+            item(key = "add-apart") { SoulAddApartRow(name, onClick = { onCreateAs(name, SoulCreation.Apart(connection)) }) }
+        }
     }
 }
 
@@ -168,6 +186,7 @@ private fun LazyListScope.browseItems(
     longTap: ((SoulWithGlyph, SoulChooserSlot) -> Unit)?,
     hapticsOn: Boolean,
     itemMenu: (@Composable (SoulWithGlyph, SoulChooserSlot) -> Unit)?,
+    linking: SoulLinking?,
 ) {
     val usual = state.usual
     usual.chunked(perRow).forEachIndexed { index, line ->
@@ -182,6 +201,7 @@ private fun LazyListScope.browseItems(
                             soul = soul,
                             isSelected = state.isSelected(soul.id),
                             showsSelection = showsSelection,
+                            isLinked = linking?.isLinked(soul.id) == true,
                             onClick = { tap(soul) },
                             onLongClick = longTap?.let { { it(soul, SoulChooserSlot.TILE) } },
                             hapticsOn = hapticsOn,
@@ -215,6 +235,7 @@ private fun LazyListScope.browseItems(
                     soul = soul,
                     isSelected = state.isSelected(soul.id),
                     showsSelection = showsSelection,
+                    isLinked = linking?.isLinked(soul.id) == true,
                     highlight = null,
                     onClick = { tap(soul) },
                     onLongClick = longTap?.let { { it(soul, SoulChooserSlot.ROW) } },

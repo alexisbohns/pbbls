@@ -56,7 +56,8 @@ private const val WRAP_FONT_SCALE = 1.5f
  * bottom edge and the content sits above the gesture bar, unless a host already consumed that inset
  * (then it adds nothing); a raised keyboard replaces the bar, so it is not counted twice. The last write's [error] sits
  * over them, and the button retries it; [isSaving] rests the button, and so does a person being
- * created: the choice would leave without them.
+ * created: the choice would leave without them. Over the chips, whether someone just chosen is a connection ([linking]);
+ * nothing else moves while that is written.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -67,6 +68,7 @@ fun SoulChooserTray(
     modifier: Modifier = Modifier,
     isSaving: Boolean = false,
     error: String? = null,
+    linking: SoulLinking? = null,
 ) {
     val button = state.button ?: return
     val trayInsets = WindowInsets.navigationBars.exclude(WindowInsets.ime)
@@ -87,7 +89,7 @@ fun SoulChooserTray(
     }
     val doneButton: @Composable () -> Unit = {
         Button(
-            enabled = !isSaving && !state.isCreating,
+            enabled = !isSaving && !state.isCreating && linking?.isSaving != true,
             onClick = {
                 onHaptic(TapHaptic.ADVANCE)
                 onDone()
@@ -104,7 +106,7 @@ fun SoulChooserTray(
             )
         }
     }
-    val errorLine: @Composable () -> Unit = {
+    val lines: @Composable () -> Unit = {
         if (error != null) {
             Text(
                 text = error,
@@ -113,6 +115,8 @@ fun SoulChooserTray(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+        // The search is about someone else, and the keyboard needs the room.
+        if (linking != null && !state.isSearching) LinkQuestionLine(linking, state, isEnabled = !isSaving)
     }
     if (wraps) {
         Column(
@@ -124,7 +128,7 @@ fun SoulChooserTray(
                     .padding(space.lg),
             verticalArrangement = Arrangement.spacedBy(space.sm),
         ) {
-            errorLine()
+            lines()
             if (chosen.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(space.sm)) { chips() }
             }
@@ -140,7 +144,7 @@ fun SoulChooserTray(
                     .padding(horizontal = space.lg, vertical = space.md),
             verticalArrangement = Arrangement.spacedBy(space.sm),
         ) {
-            errorLine()
+            lines()
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(space.md),
