@@ -381,6 +381,26 @@ class CompleteFlowViewModelTest {
         }
 
     @Test
+    fun `a draft's domain missing from an older list is kept, and only a fresh list proves it retired`() =
+        runTest {
+            val family = Domain("d-1", "family", "Family", "Family")
+            val pets = Domain("d-new", "pets", "Pets", "Pets")
+
+            suspend fun restored(prepare: FakeReferenceDataService.() -> Unit): List<String> {
+                val h = harness()
+                h.refs.domains = listOf(family)
+                h.refs.prepare()
+                h.snapshots.save("m-1", "user-1", CompleteSnapshot.from(PebbleAnswers(domainIds = listOf("d-new", "d-1"))))
+                h.viewModel.start("m-1")
+                advanceUntilIdle()
+                return h.viewModel.uiState.value.flow.answers.domainIds
+            }
+            assertEquals("added since", listOf("d-new", "d-1"), restored { domainsOnRefresh = listOf(family, pets) })
+            assertEquals("no answer proves nothing", listOf("d-new", "d-1"), restored { refreshFails = true })
+            assertEquals("retired", listOf("d-1"), restored { domainsOnRefresh = listOf(family) })
+        }
+
+    @Test
     fun `a draft's collection this phone does not know is sent with the pebble`() =
         runTest {
             val h = harness()

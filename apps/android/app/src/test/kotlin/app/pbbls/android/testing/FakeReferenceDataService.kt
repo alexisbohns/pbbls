@@ -81,6 +81,15 @@ class FakeReferenceDataService(
     /** A refresh gets no answer: the list stays as it was. */
     var refreshFails = false
 
+    /** What the server holds, when it is not [domains]: a refresh brings it. */
+    var domainsOnRefresh: List<Domain>? = null
+
+    override suspend fun refreshDomains(): Boolean {
+        if (refreshFails) return false
+        domainsOnRefresh?.let { domains = it }
+        return true
+    }
+
     override suspend fun refreshSouls(): Boolean {
         refreshSoulsCount += 1
         if (refreshFails) return false

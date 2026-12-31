@@ -114,5 +114,7 @@ internal class PreviewReferenceData(
 
     override suspend fun refreshCollections() = true
 
+    override suspend fun refreshDomains() = true
+
     override suspend fun createSoul(name: String): SoulWithGlyph? = null
 }

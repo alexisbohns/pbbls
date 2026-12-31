@@ -20,6 +20,7 @@ import app.pbbls.android.core.data.ReferenceDataServicing
 import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.TapHaptic
+import app.pbbls.android.core.data.domainsToTrust
 import app.pbbls.android.core.data.storedNothing
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.CompleteSnapshot
@@ -389,8 +390,7 @@ class CompleteFlowViewModel
         fun closeValenceHelp() = _uiState.update { it.copy(valenceHelpOpen = false) }
 
         /**
-         * Silent restore (A-5). Only a retired domain is left out, and only once reference data has loaded: see
-         * [CompleteSnapshot.toSentence].
+         * Silent restore (A-5). Only a retired domain is left out: see [domainsToTrust].
          */
         private suspend fun restore(id: String) {
             val owner = userId ?: return
@@ -398,11 +398,7 @@ class CompleteFlowViewModel
             if (!refs.hasLoaded) {
                 runCatchingCancellable { refs.load() }.onFailure { Log.w(TAG, "reference data load failed; restoring unsanitized", it) }
             }
-            val knownDomainIds =
-                refs.domains
-                    .map { it.id }
-                    .toSet()
-                    .takeIf { refs.hasLoaded }
+            val knownDomainIds = refs.domainsToTrust(snapshot.domainIds)
             // Checked after the wait on reference data: a pick made meanwhile must not be overwritten (as iOS).
             // The moment's own people are not a pick: the load may have put them there first.
             val restored = snapshot.toAnswers(knownDomainIds)
