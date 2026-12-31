@@ -526,6 +526,27 @@ struct SentenceFlowTests: KeepFixtures {
         #expect(phone.file?.pendingSoulIds == [])
     }
 
+    /// The first read is slow, and the pebble is made meanwhile: its older answer is not the last word.
+    @Test func aSlowReadDoesNotUndoWhoWasWritten() async throws {
+        let phone = phone()
+        let ana = UUID()
+        phone.server.known = [ana: "Ana"]
+        var draft = answered()
+        draft.pendingSoulIds = [ana]
+        try waiting(draft, on: phone)
+        let model = phone.launch()
+        var result: CompletionResult?
+        phone.server.duringPeopleRead = {
+            phone.server.duringPeopleRead = {}
+            phone.wait()
+            result = await self.made(model)
+        }
+        await phone.open(model, people: nil)
+        #expect(result != nil)
+        #expect(phone.server.souls[phone.moment]?.map(\.name) == ["Ana"])
+        #expect(model.peopleShown == [ana])
+    }
+
     @Test func thePeopleUnknownToThePageAreRead() async {
         let phone = phone()
         let lea = UUID()

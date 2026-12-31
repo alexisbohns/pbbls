@@ -13,6 +13,8 @@ struct SentenceLine: View {
     let size: CGFloat
     /// The question before the one on screen.
     var isPast = false
+    /// Its second line keeps its place before there is an answer: over a list, the first pick moves nothing.
+    var keepsRoom = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -27,7 +29,7 @@ struct SentenceLine: View {
                     .spineType(style(600))
                     .foregroundStyle(isPast ? Color.pebbles.onSurfaceVariant : Color.pebbles.onSurface)
             case nil:
-                EmptyView()
+                if keepsRoom { Text(verbatim: " ").spineType(style(600)).accessibilityHidden(true) }
             }
         }
         .multilineTextAlignment(.center)
@@ -56,10 +58,11 @@ struct SentenceLines {
         self.isDark = isDark
     }
 
-    func line(_ question: SentenceQuestion, size: CGFloat, isPast: Bool = false) -> SentenceLine {
+    func line(_ question: SentenceQuestion, size: CGFloat, isPast: Bool = false,
+              keepsRoom: Bool = false) -> SentenceLine {
         let answer = answer(question)
         return SentenceLine(stem: SentenceCopy.stem(question, isAnswered: answer != nil), answer: answer,
-                            size: size, isPast: isPast)
+                            size: size, isPast: isPast, keepsRoom: keepsRoom)
     }
 
     private func answer(_ question: SentenceQuestion) -> SentenceLine.Answer? {

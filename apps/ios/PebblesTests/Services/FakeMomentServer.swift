@@ -162,6 +162,8 @@ final class FakeMomentServer {
     /// The caller's souls, by id.
     var known: [UUID: String] = [:]
     var onPeople: () async -> Void = {}
+    /// Runs once the people were read and before that answer comes back.
+    var duringPeopleRead: () async -> Void = {}
 
     /// `set_moment_souls`: the whole set, refused whole if someone in it is not the caller's.
     func setPeople(_ ids: [UUID], on moment: UUID) async throws {
@@ -183,7 +185,9 @@ final class FakeMomentServer {
             moment: { try self.detail(moment) },
             people: {
                 try self.read("people")
-                return self.souls[moment] ?? []
+                let answer = self.souls[moment] ?? []
+                await self.duringPeopleRead()
+                return answer
             },
             setPeople: { try await self.setPeople($0, on: moment) },
             complete: { try await self.complete($0) },

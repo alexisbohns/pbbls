@@ -28,7 +28,7 @@ struct AllEmotionsSheet: View {
     private var families: some View {
         ScrollViewReader { scroller in
             VStack(spacing: 0) {
-                SentenceBar(line: lines.line(.emotion, size: 23)) { send(.closeAll) }
+                SentenceBar(line: lines.line(.emotion, size: 23, keepsRoom: true)) { send(.closeAll) }
                     .padding(.top, Spacing.lg)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 0) {
@@ -45,9 +45,9 @@ struct AllEmotionsSheet: View {
                         }
                     }
                     .padding(.horizontal, Spacing.sm)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(Text("Families"))
                 }
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel(Text("Families"))
                 Divider().overlay(Color.pebbles.outlineVariant)
                 ScrollView {
                     VStack(alignment: .leading, spacing: Spacing.xl) {
@@ -58,7 +58,7 @@ struct AllEmotionsSheet: View {
                                     .accessibilityFocused($focusedFamily, equals: section.family)
                                 EmotionCells(rows: section.rows, picked: picked) { send(.emotion($0)) }
                             }
-                            .id(section.family)
+                            .id(FamilyPlace(family: section.family))
                         }
                     }
                     .padding(.horizontal, 20)
@@ -91,8 +91,13 @@ struct AllEmotionsSheet: View {
     }
 
     private func go(to family: String, _ scroller: ScrollViewProxy) {
-        withAnimation(reduceMotion ? nil : .snappy) { scroller.scrollTo(family, anchor: .top) }
+        withAnimation(reduceMotion ? nil : .snappy) { scroller.scrollTo(FamilyPlace(family: family), anchor: .top) }
         focusedFamily = family
+    }
+
+    /// Where a family is in the list. Its shortcut already has the family's own id.
+    private struct FamilyPlace: Hashable {
+        let family: String
     }
 
     // MARK: - Search
@@ -100,16 +105,18 @@ struct AllEmotionsSheet: View {
     private func search(_ query: String) -> some View {
         let found = SentenceChoices.search(sections.flatMap(\.rows), for: query, name: \.localizedName)
         let isAsked = !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let isNothing = isAsked && found.isEmpty
         return VStack(spacing: 0) {
             SentenceBar(name: name) { self.query = nil }
                 .padding(.top, Spacing.lg)
             ScrollView {
                 VStack(spacing: Spacing.xl) {
                     lines.line(.emotion, size: 34).padding(.top, Spacing.xl)
-                    if isAsked, found.isEmpty {
+                    if isNothing {
                         Text("No emotion matches.")
                             .pebblesFont(.subhead)
                             .foregroundStyle(Color.pebbles.onSurfaceVariant)
+                            .multilineTextAlignment(.center)
                     }
                     EmotionCells(rows: found, picked: picked) { id in
                         send(.emotion(id))
@@ -124,6 +131,11 @@ struct AllEmotionsSheet: View {
             .scrollBounceBehavior(.basedOnSize)
             Divider().overlay(Color.pebbles.outlineVariant)
             field(query)
+        }
+        .onChange(of: isNothing) {
+            if isNothing {
+                AccessibilityNotification.Announcement(String(localized: "No emotion matches.")).post()
+            }
         }
         .task { isSearching = true }
     }
@@ -141,6 +153,7 @@ struct AllEmotionsSheet: View {
                 Image(systemName: "xmark")
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(Color.pebbles.onSurface)
+                    .dynamicTypeSize(.large)
                     .frame(width: 44, height: 48)
                     .contentShape(Rectangle())
             }

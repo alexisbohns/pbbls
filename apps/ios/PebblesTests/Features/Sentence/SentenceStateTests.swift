@@ -1,3 +1,4 @@
+import Supabase
 import SwiftUI
 import Testing
 @testable import Pebbles
@@ -196,5 +197,27 @@ struct SentenceLinesTests {
         let row = { (slug: String) in try #require(SentenceFixtures.emotions.first { $0.slug == slug }).palette }
         #expect(try row("ashamed").ink == row("ashamed").shaded)
         #expect(try row("calm").ink == row("calm").primary)
+    }
+}
+
+/// What the page does around its last button and its lists.
+@Suite("Sentence page")
+struct SentencePageTests {
+    @Test func aMomentThatIsGoneLeavesNothingToPress() {
+        let gone = PostgrestError(code: "P0002", message: "moment_not_found")
+        #expect(!end(failure: SentenceFailure(gone)).takesPress)
+        #expect(end(failure: SentenceFailure(URLError(.notConnectedToInternet))).takesPress)
+        #expect(end(failure: nil).takesPress)
+        #expect(!end(failure: nil, isBusy: true).takesPress)
+    }
+
+    @Test func afterAListVoiceOverGoesToTheNewQuestionOrBackToAll() {
+        #expect(SentenceView.Focus(closedOn: .domain, openedOn: .emotion) == .question)
+        #expect(SentenceView.Focus(closedOn: .emotion, openedOn: .emotion) == .all)
+        #expect(SentenceView.Focus(closedOn: .domain, openedOn: .domain) == .all)
+    }
+
+    private func end(failure: SentenceFailure?, isBusy: Bool = false) -> SentenceEnd {
+        SentenceEnd(label: "See my pebble", isBusy: isBusy, failure: failure) {}
     }
 }

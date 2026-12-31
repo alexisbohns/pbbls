@@ -7,6 +7,9 @@ struct SentenceEnd {
     /// Stays shown until a press succeeds.
     var failure: SentenceFailure?
     let press: () -> Void
+
+    /// Not while a press is under way, nor once there is nothing left to try.
+    var takesPress: Bool { !isBusy && failure?.canRetry != false }
 }
 
 struct SentenceActions {
@@ -23,6 +26,15 @@ struct SentenceActions {
 /// answer: the rules are `SentenceState`'s, the clock and the draft its owner's. Nothing here shows
 /// the stone.
 struct SentenceView: View {
+    enum Focus {
+        case question, all
+
+        /// Where VoiceOver goes once a full list has left.
+        init(closedOn question: SentenceQuestion, openedOn opener: SentenceQuestion) {
+            self = question == opener ? .all : .question
+        }
+    }
+
     let state: SentenceState
     /// Someone is noted on the moment: the domains start with them (F19).
     let withPeople: Bool
@@ -45,7 +57,9 @@ struct SentenceView: View {
     /// The question before the last change: which way the next one comes.
     @State private var cameFrom: SentenceQuestion?
     @State private var isLoadingAgain = false
-    @AccessibilityFocusState private var isQuestionFocused: Bool
+    /// The question whose full list is up, until that list has left the screen.
+    @State private var listOpener: SentenceQuestion?
+    @AccessibilityFocusState private var focus: Focus?
 
     private var emotions: [EmotionWithPalette] { Array(palettes.byEmotionId.values) }
     private var lines: SentenceLines {
@@ -66,7 +80,7 @@ struct SentenceView: View {
             .clipped()
         }
         .accessibilityAction(.escape, actions.back)
-        .sheet(item: list) { question in
+        .sheet(item: list, onDismiss: focusAfterList) { question in
             Group {
                 if question == .emotion {
                     AllEmotionsSheet(lines: lines, name: name, rows: emotions, send: actions.send)
@@ -80,21 +94,28 @@ struct SentenceView: View {
         }
         .onChange(of: shownEmotions, initial: true) { emotionCells = $1 }
         .onChange(of: shownDomains, initial: true) { domainCells = $1 }
-        .onChange(of: state.question) { cameFrom = $1 }
-        .onChange(of: isMissing) { if !isMissing, isLoadingAgain { isQuestionFocused = true } }
+        .onChange(of: state.question, initial: true) { cameFrom = $1 }
+        .onChange(of: state.showsAll) { if state.showsAll { listOpener = state.question } }
+        .onChange(of: isMissing) { if !isMissing, isLoadingAgain { focus = .question } }
         .onChange(of: end.failure) { _, failure in
             if let failure { AccessibilityNotification.Announcement(failure.message).post() }
         }
-        // The question is read out as it comes.
+        // The question is read out as it comes; after a list, once that list has left.
         .task(id: state.question) {
-            isQuestionFocused = false
+            focus = nil
             try? await Task.sleep(for: .milliseconds(450))
-            if !Task.isCancelled { isQuestionFocused = true }
+            if !Task.isCancelled, listOpener == nil { focus = .question }
         }
     }
 
     private var list: Binding<SentenceQuestion?> {
         Binding(get: { state.showsAll ? state.question : nil }, set: { if $0 == nil { actions.closeAll() } })
+    }
+
+    private func focusAfterList() {
+        guard let opener = listOpener else { return }
+        listOpener = nil
+        focus = Focus(closedOn: state.question, openedOn: opener)
     }
 
     // MARK: - One question
@@ -174,7 +195,7 @@ struct SentenceView: View {
     private var question: some View {
         lines.line(state.question, size: 34)
             .accessibilityAddTraits(.isHeader)
-            .accessibilityFocused($isQuestionFocused)
+            .accessibilityFocused($focus, equals: .question)
             .modifier(ArrivingOffset(distance: 64))
     }
 
@@ -296,7 +317,9 @@ struct SentenceView: View {
                         Text(end.label).multilineTextAlignment(.center).minimumScaleFactor(0.75)
                     }
                     .buttonStyle(PebblesPrimaryButtonStyle(isLoading: end.isBusy))
-                    .disabled(!state.draft.isComplete || end.isBusy)
+                    .disabled(!state.draft.isComplete || !end.takesPress)
+                    // While it works, the spinner takes the words' place.
+                    .accessibilityLabel(Text(end.label))
                 }
             }
             .pebblesFont(.headline)
@@ -313,6 +336,7 @@ struct SentenceView: View {
         }
         .buttonStyle(SentenceQuietButtonStyle())
         .disabled(isMissing)
+        .accessibilityFocused($focus, equals: .all)
     }
 
     // MARK: - Moving between questions

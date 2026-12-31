@@ -26,7 +26,7 @@ struct AllDomainsSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SentenceBar(line: lines.line(.domain, size: 23)) { send(.closeAll) }
+            SentenceBar(line: lines.line(.domain, size: 23, keepsRoom: true)) { send(.closeAll) }
                 .padding(.top, Spacing.lg)
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.xl) {

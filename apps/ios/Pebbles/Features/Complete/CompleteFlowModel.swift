@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftUI
 import os
 
 /// What a completion produced, for the success screen (A4).
@@ -95,7 +96,11 @@ final class CompleteFlowModel {
         keep()
         rest()
         do {
-            if people.start == nil { people.start(from: try await readPeople(server)) }
+            if people.start == nil {
+                let read = try await readPeople(server)
+                // Written meanwhile, by a pebble made before this answer: that is the newer one.
+                if people.start == nil { people.start(from: read) }
+            }
             showPeople()
             try await settlePeople()
         } catch {
@@ -114,7 +119,8 @@ final class CompleteFlowModel {
         hasRestored = true
         guard case .draft(let waiting) = reading else { return }
         if draft.isEmpty, sentence.question == .duration {
-            sentence = SentenceState(reopening: waiting)
+            // At once: the first question must not be seen leaving as the page opens.
+            withTransaction(\.disablesAnimations, true) { sentence = SentenceState(reopening: waiting) }
         } else {
             sentence.draft.fill(from: waiting)
         }
