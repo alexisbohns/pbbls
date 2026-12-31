@@ -11,14 +11,17 @@ name: iOS
 #            setup only, and SwiftLint is not even installed there.
 #
 # Three ways into `test`:
-#   • a PR labelled `ci-ios` that touches the paths below → runs on the label
-#     and on every later push
-#   • manual "Run workflow" on any branch
+#   • a PR labelled `ci-ios` that touches the paths below → runs on every push
+#   • manual "Run workflow" on any branch, which is also how to start it when
+#     the label arrives after the last push
 #   • full.yml, every night on main, from a clean build
 #
 # A pull request without the label runs `verify` alone: the test proof for a
 # native change is the local run on the branch, and the label asks for a second
-# one on a clean checkout before the merge.
+# one on a clean checkout before the merge. Adding a label starts nothing by
+# itself, on purpose: a `labeled` trigger fires for every label, and each of
+# those runs would replace the last real result on the pull request with a
+# skipped one.
 #
 # `packages/supabase/**` is in the path filter on purpose. The database is the
 # contract between four clients, so a migration that changes a shape iOS decodes
@@ -26,7 +29,6 @@ name: iOS
 # touches no apps/ios file. Label it `ci-ios`.
 on:
   pull_request:
-    types: [opened, reopened, synchronize, labeled]
     paths:
       - 'apps/ios/**'
       - 'packages/supabase/**'
@@ -50,10 +52,8 @@ on:
         type: boolean
         default: false
 
-# A `labeled` event for any other label gets a group of its own, so adding
-# `quality` to a pull request never cancels the run in progress.
 concurrency:
-  group: ios-${{ github.ref }}-${{ github.event.action == 'labeled' && github.event.label.name != 'ci-ios' && github.run_id || 'run' }}
+  group: ios-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -63,10 +63,8 @@ jobs:
   verify:
     name: privacy manifests · colour contrast · colour drift
     # Not at night (full.yml): these read committed files, and the pull request
-    # that changed them already ran them. Not for a label other than `ci-ios`.
-    if: >-
-      github.event_name != 'schedule' &&
-      (github.event.action != 'labeled' || github.event.label.name == 'ci-ios')
+    # that changed them already ran them.
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -122,8 +120,7 @@ jobs:
     if: >-
       github.event_name != 'pull_request' ||
       (github.event.pull_request.head.repo.fork != true &&
-       contains(github.event.pull_request.labels.*.name, 'ci-ios') &&
-       (github.event.action != 'labeled' || github.event.label.name == 'ci-ios'))
+       contains(github.event.pull_request.labels.*.name, 'ci-ios'))
     runs-on: [self-hosted, macOS, pbbls]
     timeout-minutes: 45
     env:

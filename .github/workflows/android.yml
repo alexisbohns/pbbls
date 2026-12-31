@@ -6,9 +6,10 @@ name: Android
 # minutes and the Gradle caches stay warm between runs.
 #
 # Three ways in:
-#   • a PR labelled `ci-android` that touches the paths below → runs on the
-#     label and on every later push
-#   • manual "Run workflow" on any branch
+#   • a PR labelled `ci-android` that touches the paths below → runs on every
+#     push
+#   • manual "Run workflow" on any branch, which is also how to start it when
+#     the label arrives after the last push (ios.yml says why)
 #   • full.yml, every night on main, with `full: true`
 #
 # A pull request without the label starts nothing: the test proof for a native
@@ -25,7 +26,6 @@ name: Android
 # strings when secrets.properties is absent (D8).
 on:
   pull_request:
-    types: [opened, reopened, synchronize, labeled]
     paths:
       - 'apps/android/**'
       - 'packages/stones/golden/**'
@@ -42,10 +42,8 @@ on:
         type: boolean
         default: false
 
-# A `labeled` event for any other label gets a group of its own, so adding
-# `quality` to a pull request never cancels the run in progress.
 concurrency:
-  group: android-${{ github.ref }}-${{ github.event.action == 'labeled' && github.event.label.name != 'ci-android' && github.run_id || 'run' }}
+  group: android-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -58,8 +56,7 @@ jobs:
     if: >-
       github.event_name != 'pull_request' ||
       (github.event.pull_request.head.repo.fork != true &&
-       contains(github.event.pull_request.labels.*.name, 'ci-android') &&
-       (github.event.action != 'labeled' || github.event.label.name == 'ci-android'))
+       contains(github.event.pull_request.labels.*.name, 'ci-android'))
     runs-on: [self-hosted, macOS, pbbls]
     timeout-minutes: 45
     steps:
