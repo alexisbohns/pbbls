@@ -758,6 +758,13 @@ class CompleteFlowViewModel
                         model.cancelComplete()
                         return@withContext
                     }
+                    // The flow was cleared during that wait: the draft stays for next time, whole. A restore that ran to its
+                    // end has set this, whatever it found.
+                    if (!isRestored) {
+                        Log.w(TAG, "cleared before the draft was back; no pebble is made")
+                        model.cancelComplete()
+                        return@withContext
+                    }
                     // Read before every write, as iOS: a pebble made elsewhere since `start` (with a card of its
                     // own) must never be overwritten by this flow's answers and proposal.
                     // One write of the moment's people at a time on this phone: the read it is built on comes after the last one.

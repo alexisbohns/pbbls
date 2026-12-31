@@ -66,11 +66,14 @@ class FakeReferenceDataService(
     override suspend fun load() {
         loadCount += 1
         loadGate?.await()
-        hasLoaded = true
+        if (loadFails) loadFailed = !hasLoaded else hasLoaded = true
     }
 
     /** What the server holds, when it is not [souls]: a refresh brings it. */
     var soulsOnRefresh: List<SoulWithGlyph>? = null
+
+    /** The load gets no answer, which the real one swallows: [hasLoaded] stays as it was. */
+    var loadFails = false
 
     /** Parks the load until completed. */
     var loadGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null

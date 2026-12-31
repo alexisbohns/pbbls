@@ -2532,4 +2532,37 @@ class CompleteFlowViewModelTest {
                 assertEquals(case, if (case == "unchanged") listOf("pebble") else listOf("people", "pebble"), h.write.order)
             }
         }
+
+    @Test
+    fun `cleared while waiting for the draft, no pebble is made and the draft stays`() =
+        runTest {
+            val h = harness()
+            h.slowDraft(listOf("s-ana"))
+            h.viewModel.start("m-1")
+            runCurrent()
+            h.answerEverything()
+            h.viewModel.complete()
+            runCurrent()
+            h.viewModel.viewModelScope.cancel()
+            advanceUntilIdle()
+            assertTrue(h.write.order.isEmpty())
+            assertEquals(listOf("s-ana"), h.draftPeople)
+        }
+
+    @Test
+    fun `no draft, or one restored without the reference lists, does not hold the pebble up`() =
+        runTest {
+            for (hasDraft in listOf(false, true)) {
+                val h = harness()
+                val gate = h.slowDraft(listOf("s-ana"))
+                h.refs.loadFails = true
+                if (hasDraft) gate.complete(Unit) else h.snapshots.clear("m-1")
+                h.viewModel.start("m-1")
+                runCurrent()
+                h.answerEverything()
+                h.viewModel.complete()
+                advanceUntilIdle()
+                assertEquals("draft $hasDraft", if (hasDraft) listOf("people", "pebble") else listOf("pebble"), h.write.order)
+            }
+        }
 }
