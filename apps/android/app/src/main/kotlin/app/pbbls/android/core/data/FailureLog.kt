@@ -4,6 +4,7 @@ import android.util.Log
 import io.github.jan.supabase.SupabaseClientBuilder
 import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.logging.LogLevel
+import io.github.jan.supabase.logging.SupabaseLoggingProcessor
 import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -50,7 +51,31 @@ private val CONDITION = Regex("[a-z]+(_[a-z]+)+")
 
 private const val MAX_CAUSES = 4
 
-/** The library's own logger quotes the answers it cannot read, from `INFO` down: a gateway's page may hold the URL. */
-fun SupabaseClientBuilder.logNoAnswers() {
+/**
+ * The library's own lines quote the answers it cannot read and, when a token has expired, the whole session with the
+ * account's address. So of its warnings and errors only the part that speaks and the failure are printed.
+ */
+fun SupabaseClientBuilder.logWithoutWords() {
     defaultLogLevel = LogLevel.WARNING
+    defaultLoggingFactory = ::WordlessLog
+}
+
+private class WordlessLog(
+    private val from: LogLevel,
+) : SupabaseLoggingProcessor {
+    override fun isEnabled(level: LogLevel) = level >= from && level != LogLevel.NONE
+
+    override fun processLog(
+        level: LogLevel,
+        tag: String,
+        throwable: Throwable?,
+        message: String,
+    ) {
+        val priority = if (level == LogLevel.ERROR) Log.ERROR else Log.WARN
+        if (throwable == null) {
+            Log.println(priority, tag, "said by supabase-kt, its words left out")
+        } else {
+            logFailure(tag, "said by supabase-kt", throwable, priority)
+        }
+    }
 }

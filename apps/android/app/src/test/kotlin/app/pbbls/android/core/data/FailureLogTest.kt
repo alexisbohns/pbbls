@@ -7,6 +7,8 @@ import app.pbbls.android.testing.FakeMomentWriteService
 import app.pbbls.android.testing.MockSupabase
 import app.pbbls.android.testing.MockSupabase.Companion.json
 import app.pbbls.android.testing.postgrestException
+import app.pbbls.android.testing.testSession
+import io.github.jan.supabase.auth.auth
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.TestScope
@@ -23,6 +25,7 @@ import org.robolectric.shadows.ShadowLog
 import java.io.IOException
 import java.time.OffsetDateTime
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Instant
 
 /** What a failure leaves in the log: never a name, words, a user id, a URL or a piece of an answer. */
 @RunWith(RobolectricTestRunner::class)
@@ -41,7 +44,7 @@ class FailureLogTest {
 
     private fun assertNothingOfTheMoment() {
         val printed = printed()
-        for (secret in listOf("Zanzibar", "Il pleuvait", "user-zed", "fake.supabase.test", "http")) {
+        for (secret in listOf("Zanzibar", "Il pleuvait", "user-zed", "zed@", "fake.supabase.test", "http")) {
             assertFalse("\"$secret\" is in the log:\n$printed", secret in printed)
         }
     }
@@ -86,6 +89,23 @@ class FailureLogTest {
 
             assertTrue(runCatching { reads().momentsNamed("Zanzibar", eight) }.isFailure)
 
+            assertNothingOfTheMoment()
+        }
+
+    /** A phone out of sleep: the library then prints the session, with the account's address, before it refreshes it. */
+    @Test
+    fun `an expired session is not printed`() =
+        runTest {
+            val old =
+                testSession("user-zed").let {
+                    it.copy(user = it.user?.copy(email = "zed@example.test"), expiresAt = Instant.fromEpochSeconds(0))
+                }
+            supabase.client.auth.importSession(old, autoRefresh = false)
+            supabase.answer = { respond("{}", HttpStatusCode.InternalServerError) }
+
+            runCatching { reads().momentsNamed("Zanzibar", eight) }
+
+            assertTrue("it is logged", ShadowLog.getLogs().isNotEmpty())
             assertNothingOfTheMoment()
         }
 
