@@ -43,6 +43,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** The moment page with the keyboard up, which Robolectric's own keyboard never is. */
@@ -54,6 +56,9 @@ class MomentPageTest {
 
     private val calls = mutableListOf<String>()
     private val at = OffsetDateTime.parse("2026-10-11T18:05:27+02:00")
+
+    /** The page tells the time where the phone is, and CI is not where a laptop is. */
+    private val shownTime = at.atZoneSameInstant(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("h:mm"))
     private val lea = SharingChoiceState(connections = listOf(connection("c-1", "Léa")), people = PeoplePhase.LOADED)
     private val asking =
         lea.copy(
@@ -117,7 +122,7 @@ class MomentPageTest {
     fun `while the words are typed the name stays editable, with the date under it`() {
         val model = host(typing = MomentField.WORDS)
         compose.onNodeWithContentDescription(str(R.string.capture_when_a11y)).assertDoesNotExist()
-        compose.onNodeWithText("6:05", substring = true).assertIsDisplayed()
+        compose.onNodeWithText(shownTime, substring = true).assertIsDisplayed()
         compose.onNodeWithContentDescription(str(R.string.capture_field_name)).assertIsDisplayed().performTextInput("!")
         assertEquals("Walk!", model.draft.name)
     }
