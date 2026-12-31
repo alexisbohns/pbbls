@@ -3,9 +3,9 @@ import Testing
 import UIKit
 @testable import Pebbles
 
-/// #1382 D3–D4: every token resolves to a bundled family, never the system
-/// rounded design, and the former SF Pro Rounded tokens are Inclusive Sans
-/// ranks that scale with Dynamic Type. Theme files sit outside the literal scan
+/// #1382 D3–D4, #1274: every token resolves to a bundled family, never the
+/// system rounded design, scales with Dynamic Type, and the former SF Pro
+/// Rounded tokens are Inclusive Sans ranks. Theme files sit outside the literal scan
 /// (`ThemeLiteralsTests`), so this suite covers the token file itself.
 @Suite("Font tokens")
 struct FontTokensTests {
@@ -45,8 +45,8 @@ struct FontTokensTests {
     ]
 
     @Test("each Inclusive token matches the spec's table", arguments: table)
-    func row(_ row: Row) throws {
-        let style = try #require(row.token.inclusiveStyle)
+    func row(_ row: Row) {
+        let style = row.token.style
         #expect(style.face == .inclusive)
         #expect(style.size == row.size)
         #expect(style.weight == row.weight)
@@ -57,8 +57,19 @@ struct FontTokensTests {
 
     @Test("only the former SF tokens are Inclusive")
     func inclusiveSet() {
-        let inclusive = PebblesFont.allCases.filter { $0.inclusiveStyle != nil }
+        let inclusive = PebblesFont.allCases.filter { $0.style.face == .inclusive }
         #expect(inclusive.count == Self.table.count)
+    }
+
+    /// #1274: no token may keep a fixed size.
+    @Test("every token grows with Dynamic Type up to the ceiling", arguments: PebblesFont.allCases)
+    func grows(token: PebblesFont) {
+        let large = token.resolvedUIFont(dynamicTypeSize: .large).pointSize
+        let ax2 = token.resolvedUIFont(dynamicTypeSize: .accessibility2).pointSize
+        let ax5 = token.resolvedUIFont(dynamicTypeSize: .accessibility5).pointSize
+        #expect(large == token.style.size, "\(token) moved at the default size")
+        #expect(ax2 > large, "\(token) does not scale")
+        #expect(ax5 == ax2)
     }
 
     @Test("body is 17 pt at .large and stops growing at .accessibility2")

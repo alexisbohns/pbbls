@@ -10,6 +10,8 @@ struct PebblesTonalButtonStyle: ButtonStyle {
         configuration.label
             .pebblesFont(.buttonLabel)
             .foregroundStyle(Color.pebbles.onPrimaryContainer)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, Spacing.lg)
             .frame(maxWidth: .infinity)
             .frame(minHeight: minHeight)
             .background(Capsule().fill(Color.pebbles.primaryContainer))

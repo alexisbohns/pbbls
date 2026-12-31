@@ -290,7 +290,7 @@ struct CompleteRicherStep: View {
                     .ceremonyColumn()
             }
             VStack(spacing: Spacing.sm) {
-                MomentNameText(name: name, untitledFont: .ysabeauSemiboldItalic(28))
+                MomentNameText(name: name, untitledStyle: .untitledTitle)
                     .pebblesFont(.title)
                     .multilineTextAlignment(.center)
                     .opacity(frame.nameOpacity)

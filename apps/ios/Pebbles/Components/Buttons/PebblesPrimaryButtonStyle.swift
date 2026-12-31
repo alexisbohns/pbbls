@@ -20,6 +20,9 @@ struct PebblesPrimaryButtonStyle: ButtonStyle {
                 configuration.label
                     .fontWeight(.medium)
                     .foregroundStyle(isEnabled ? Color.pebbles.onPrimary : Color.pebbles.onSurface.opacity(0.38))
+                    // A label that wraps at the large sizes stays inside the pill.
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, Spacing.lg)
             }
         }
         .frame(maxWidth: .infinity)
