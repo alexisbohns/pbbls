@@ -142,14 +142,21 @@ class KeptFieldsSaver(
     ): KeptFields {
         val merged =
             KeptFields(
-                name = if (held.hasName(typed)) fresh.name else typed.name,
-                description = if (held.hasDescription(typed)) fresh.description else typed.description,
+                name = merged(typed.name, fresh.name, isHeld = held.hasName(typed)),
+                description = merged(typed.description, fresh.description, isHeld = held.hasDescription(typed)),
                 happenedAt = if (held.hasDate(typed)) fresh.happenedAt else typed.happenedAt,
             )
         held = HeldFields(fresh)
         return merged
     }
 }
+
+/** A space at the end is being typed over: the same text once trimmed is left as it is on screen. */
+private fun merged(
+    typed: String,
+    fresh: String,
+    isHeld: Boolean,
+) = if (isHeld && typed.trim() != fresh.trim()) fresh else typed
 
 /** Saves one after another; what is typed meanwhile goes next, and only the last of it. Main thread only. */
 class SaveQueue<T : Any>(
@@ -180,17 +187,22 @@ class SaveQueue<T : Any>(
 
     private suspend fun run(): Boolean {
         var saved = true
-        while (true) {
-            val sending = unsaved ?: break
-            unsaved = null
-            saved = runCatchingCancellable { save(sending) }.isSuccess
-            if (!saved && unsaved == null) {
-                unsaved = sending
-                break
+        try {
+            while (true) {
+                val sending = unsaved ?: break
+                unsaved = null
+                saved = false
+                try {
+                    saved = runCatchingCancellable { save(sending) }.isSuccess
+                } finally {
+                    if (!saved && unsaved == null) unsaved = sending
+                }
+                if (!saved && unsaved === sending) break
             }
+        } finally {
+            // Before anything else runs: a text typed from here on starts a flush of its own.
+            isRunning = false
         }
-        // Before anything else runs: a text typed from here on starts a flush of its own.
-        isRunning = false
         return saved
     }
 }

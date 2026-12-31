@@ -20,6 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 import java.time.OffsetDateTime
+import kotlin.coroutines.cancellation.CancellationException
 
 /** The cases of `apps/web/lib/record/{kept,save-queue}.test.ts`. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -203,6 +204,23 @@ class KeptModelTest {
             queue.edit("a")
             assertFalse(queue.flush())
             fails = false
+            assertTrue(queue.flush())
+            assertEquals(listOf("a", "a"), sent)
+        }
+
+    @Test
+    fun `a save whose request was dropped keeps the text, and the next one goes`() =
+        runTest {
+            var drops = true
+            val sent = mutableListOf<String>()
+            val queue =
+                SaveQueue<String>(this) {
+                    sent += it
+                    if (drops) throw CancellationException("dropped")
+                }
+            queue.edit("a")
+            assertTrue(runCatching { queue.flush() }.isFailure)
+            drops = false
             assertTrue(queue.flush())
             assertEquals(listOf("a", "a"), sent)
         }
