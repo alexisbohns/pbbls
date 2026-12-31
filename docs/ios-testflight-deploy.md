@@ -53,7 +53,7 @@ configuration.
 
 | Setting | Value | Why |
 |---|---|---|
-| Xcode version | **26.3** | The same pin as `ios.yml`. Anything below 26 cannot compile the `.glassEffect` branch; anything else ships a binary the PR gate never built |
+| Xcode version | **26.3** | Anything below 26 cannot compile the `.glassEffect` branch. The tests (`ios.yml`) run on the maintainer's Mac with the Xcode selected there, which can be newer |
 | macOS version | the newest that Xcode 26.3 accepts | |
 | Clean | On | |
 | `PBBLS_SUPABASE_URL` | the production Supabase URL, **Secret** | Plain `https://…` is fine; the script escapes it |
@@ -76,7 +76,7 @@ Cloud reserves.
    branch.
 
 Remove any **Pull Request Changes** condition. It would archive every PR, and
-`ios.yml` already covers PRs.
+`ios.yml` covers PRs, on the `ci-ios` label.
 
 ## Step 3 — Actions and post-actions
 
@@ -87,7 +87,7 @@ Remove any **Pull Request Changes** condition. It would archive every PR, and
   internal group automatically (the post-action below). Offering one to an
   external group stays a manual choice in TestFlight, and the first build of
   each version waits for Beta App Review there. Delete any **Test** action; it
-  would spend compute hours re-running what `ios.yml` already gated.
+  would spend compute hours re-running what `ios.yml` and the night run (`full.yml`) cover.
 - **Post-actions**: **TestFlight Internal Testing → Private** (the internal
   group). Internal testers must be App Store Connect users on the team.
 

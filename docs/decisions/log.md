@@ -2644,3 +2644,14 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** A new privileged `profiles` column goes into both guard functions, the update trigger's column list and `PINNED` in `verify-profiles-privileged-guard.ts`. A denial harness that probes strangers cannot see this class: probe as the owner, on update, insert, upsert and delete.
 - **Supersedes / Superseded-by:** extends the entry on #739; it does not replace it.
 - **Refs:** #739, `packages/supabase/supabase/migrations/20270104090000_profiles_insert_delete_guard.sql`.
+
+## 2026-12-31 — The native tests run on the maintainer's Mac, on a label and every night
+
+- **Status:** taken
+- **Scope:** facility, ios, android
+- **Context:** In 41 hours, 600 workflow runs spent about 13 hours of GitHub macOS runner and 6 hours of Linux on the native gates. Every native push ran them, and every merge ran them again; the runs after merge failed twice. On a private repository that time is billed, macOS at ten times the Linux rate.
+- **Decision:** `ios.yml`'s test job, `android.yml` and the two render workflows run on a self-hosted runner on the maintainer's Mac. A pull request runs them on each push while it carries `ci-ios` or `ci-android`, or from a manual run; adding the label starts nothing by itself. `full.yml` runs both every night on `main`, iOS from a clean build, Android with the coverage report and the release bundle. Nothing runs on push to `main` any more. The JavaScript job, the database harnesses and the static iOS checks stay on GitHub's Linux runners.
+- **Why:** The local run on the branch, on real devices, is already the proof for a native change; the CI run repeated it at a price. The night run keeps one clean, independent check a day.
+- **Consequences:** A native pull request is merged on its local proof, or labelled when a second run on a clean checkout is wanted. A red night run is the first thing to look at in the morning. The runner executes branch code on the maintainer's machine, so it is registered only while the repository is private, and the jobs refuse forks. The iOS tests use the Xcode selected on the Mac, no longer a pinned 26.3. Android Lint results no longer go to code scanning.
+- **Supersedes / Superseded-by:** supersedes the every-push native gates of #789 (iOS) and #845 (Android).
+- **Refs:** #1989, `.github/workflows/ios.yml`, `.github/workflows/android.yml`, `.github/workflows/full.yml`.

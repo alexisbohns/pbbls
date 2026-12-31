@@ -2,23 +2,31 @@ name: iOS
 
 # Two jobs, split by what they actually need:
 #
-#   verify — static checks needing no Xcode, on ubuntu in seconds. Paying for
-#            macOS to assert that a file exists is how such a check ends up
-#            disabled.
+#   verify — static checks needing no Xcode, on a GitHub ubuntu runner in
+#            seconds, on every pull request that touches the paths below.
 #   test   — SwiftLint and the Swift Testing suite, which need a Mac and a
-#            simulator. Until #789 nothing ran either on a pull request: the
-#            suite and the lint config both existed and neither was a gate, so
-#            an iOS regression merged green-by-absence and shipped at the next
-#            TestFlight build. Xcode Cloud does not close this — ci_scripts/
-#            covers build setup only, and SwiftLint is not even installed there.
+#            simulator. They run on the self-hosted runner of the maintainer's
+#            Mac (#1989), where the packages and the build stay warm between
+#            runs. Xcode Cloud does not replace them: ci_scripts/ covers build
+#            setup only, and SwiftLint is not even installed there.
+#
+# Three ways into `test`:
+#   • a PR labelled `ci-ios` that touches the paths below → runs on every push
+#   • manual "Run workflow" on any branch, which is also how to start it when
+#     the label arrives after the last push
+#   • full.yml, every night on main, from a clean build
+#
+# A pull request without the label runs `verify` alone: the test proof for a
+# native change is the local run on the branch, and the label asks for a second
+# one on a clean checkout before the merge. Adding a label starts nothing by
+# itself, on purpose: a `labeled` trigger fires for every label, and each of
+# those runs would replace the last real result on the pull request with a
+# skipped one.
 #
 # `packages/supabase/**` is in the path filter on purpose. The database is the
 # contract between four clients, so a migration that changes a shape iOS decodes
-# is exactly the change that should run the iOS decoding tests — and that PR
-# touches no apps/ios file, which is how the hole stayed open. The cost is that
-# a supabase-only PR also runs the two ubuntu checks; they pass in seconds.
-#
-# macOS minutes are free on public repositories, so the gate is not billed.
+# is exactly the change that should run the iOS decoding tests, and that PR
+# touches no apps/ios file. Label it `ci-ios`.
 on:
   pull_request:
     paths:
@@ -32,19 +40,17 @@ on:
       - 'apps/web/scripts/generate-ios-colors.ts'
       - 'apps/android/app/src/main/res/font/**'
       - '.github/workflows/ios.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'apps/ios/**'
-      - 'packages/supabase/**'
-      # The iOS colours are generated from the Android palette by a web script,
-      # so a palette change that touches no apps/ios file must still run the
-      # drift check below (js.yml catches it too, via Vitest).
-      - 'apps/android/app/src/main/kotlin/app/pbbls/android/core/designsystem/ColorSchemes.kt'
-      - 'apps/web/lib/theme/**'
-      - 'apps/web/scripts/generate-ios-colors.ts'
-      - 'apps/android/app/src/main/res/font/**'
-      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+    inputs:
+      clean:
+        description: 'Build from scratch instead of the warm build folder'
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      clean:
+        type: boolean
+        default: false
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -56,6 +62,9 @@ permissions:
 jobs:
   verify:
     name: privacy manifests · colour contrast · colour drift
+    # Not at night (full.yml): these read committed files, and the pull request
+    # that changed them already ran them.
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -107,101 +116,94 @@ jobs:
 
   test:
     name: swiftlint · unit tests
-    # macos-26 is the arm64 image. Xcode 26 is a floor, not a preference: the
-    # karma pastille compiles `.glassEffect` behind an `if #available(iOS 26, *)`
-    # guard, which needs the iOS 26 SDK to build at all.
-    runs-on: macos-26
-    # One pinned device and runtime (#1159): iPhone 17 on iOS 26.2, the runtime
-    # Xcode 26.3's SDK targets on this image, so two runs of the suite compare.
-    # ios-renders.yml carries the same pins; change them together.
+    # Never a fork: a self-hosted runner executes what the branch holds.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.fork != true &&
+       contains(github.event.pull_request.labels.*.name, 'ci-ios'))
+    runs-on: [self-hosted, macOS, pbbls]
+    timeout-minutes: 45
     env:
-      SIM_DEVICE: iPhone 17
-      SIM_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-26-2
       TEST_RUNNER_TZ: Europe/Paris
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # Pinned for the same reason project.yml pins its packages: a gate that
-      # compiles something other than what ships is not evidence about what
-      # ships. 26.3 (17C529) is the build the maintainer's machine runs. The
-      # image default, 26.6, fails BannerAspectTests.cgRatioValues() on an exact
-      # CGFloat comparison that passes on 26.3 — unexplained, tracked in #793.
-      # Raising this pin is that issue's job, not a drive-by.
-      - name: Select Xcode 26.3
+      # The runner is a background service: it does not read the shell profile,
+      # so Homebrew's folder is added by hand. The Xcode is the one the Mac has
+      # selected, the same one every local run and device build uses; Xcode 26
+      # is the floor (`.glassEffect` needs the iOS 26 SDK to build at all).
+      #
+      # The build folder lives outside the checkout, which `actions/checkout`
+      # wipes on every run: that is what keeps the packages and the compiled
+      # objects warm. ios-renders.yml shares it.
+      - name: Find the tools
         run: |
-          if [ ! -d /Applications/Xcode_26.3.app ]; then
-            echo "Xcode 26.3 is gone from the runner image. Installed:"
-            ls -d /Applications/Xcode*.app
-            echo "Pick the closest version and update #793 rather than silently taking the default."
-            exit 1
-          fi
-          sudo xcode-select -s /Applications/Xcode_26.3.app
+          echo "/opt/homebrew/bin" >> "$GITHUB_PATH"
+          echo "DERIVED=$HOME/Library/Caches/pbbls-ci/ios" >> "$GITHUB_ENV"
           xcodebuild -version
+          for tool in xcodegen swiftlint node; do
+            if ! PATH="/opt/homebrew/bin:$PATH" command -v "$tool" >/dev/null; then
+              echo "::error::$tool is missing on the runner. Install it with: brew install $tool"
+              exit 1
+            fi
+          done
 
-      # Neither tool ships on the runner image. XcodeGen is the same install
-      # Xcode Cloud's ci_post_clone.sh does.
-      - name: Install XcodeGen and SwiftLint
-        run: brew install xcodegen swiftlint
+      # After `xcodegen`, xcodebuild has served stale objects before. The night
+      # run always starts from an empty build; the fetched packages stay.
+      - name: Empty the build folder
+        if: ${{ inputs.clean }}
+        run: rm -rf "$DERIVED/Build"
 
       # Config/Secrets.xcconfig is git-ignored, and project.yml names it as the
       # base config file for both shippable targets, so it has to exist before
-      # the project is generated. The values are placeholders rather than repo
-      # secrets: the suite is offline, and the only thing that reads them is
-      # AppEnvironment, which fatalErrors on an EMPTY value (SupabaseService()
-      # is constructed in a test) and never dials the URL. Placeholders also
-      # mean the job works on a fork PR, where secrets are unavailable. If a
-      # test ever needs to reach a real project, that is the moment to swap in
-      # secrets.SUPABASE_URL / secrets.SUPABASE_ANON_KEY — not before.
+      # the project is generated. The values are placeholders: the suite is
+      # offline, and the only thing that reads them is AppEnvironment, which
+      # fatalErrors on an EMPTY value and never dials the URL.
       #
       # The $() escape is required: xcconfig parses // as a comment.
       - name: Write placeholder Secrets.xcconfig
         working-directory: apps/ios
         run: |
-          cat > Config/Secrets.xcconfig <<'EOF'
+          cat > Config/Secrets.xcconfig <<'XCCONFIG'
           SUPABASE_URL = https:/$()/placeholder.supabase.co
           SUPABASE_ANON_KEY = placeholder-anon-key
-          EOF
+          XCCONFIG
 
       - name: Generate Xcode project
         working-directory: apps/ios
         run: xcodegen generate
 
       # Runs the committed .swiftlint.yml, which is tuned so that error severity
-      # means "defect" and warnings stay advisory — see the note at the top of
-      # that file. Non-blocking warnings still print here.
+      # means "defect" and warnings stay advisory.
       - name: SwiftLint
         working-directory: apps/ios
         run: swiftlint
 
-      # Pinned, not resolved: a suite run on whatever iPhone the image carries
-      # makes a drift impossible to bisect. Fails loudly when the image drops the
-      # pin, like the Xcode check above.
-      - name: Resolve the pinned simulator
+      # A simulator of its own (`pbbls-ci`), created the first time, so a run
+      # never fights a session that is driving another one by hand.
+      - name: Find the simulator
         id: sim
+        working-directory: apps/ios
         run: |
-          udid=$(xcrun simctl list devices available --json | python3 -c '
-          import json, os, sys
-          devices = json.load(sys.stdin)["devices"].get(os.environ["SIM_RUNTIME"], [])
-          match = [d["udid"] for d in devices if d["name"] == os.environ["SIM_DEVICE"]]
-          if not match:
-              raise SystemExit("%s on %s is gone from the runner image; raise the pin in its own PR" % (os.environ["SIM_DEVICE"], os.environ["SIM_RUNTIME"]))
-          print(match[0])
-          ')
+          udid=$(sh Scripts/ci-simulator.sh)
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
           xcrun simctl list devices available | grep -F "$udid"
 
-      # CODE_SIGNING_ALLOWED=NO because project.yml carries a DEVELOPMENT_TEAM
-      # and the runner holds no identity; a simulator build needs neither.
+      # CODE_SIGNING_ALLOWED=NO: a simulator build needs no identity, and the
+      # run must not depend on the maintainer's keychain being unlocked.
+      # The old result bundles go first, so the step that names the failing
+      # tests can only read this run's.
       # The reference renders compile here but skip themselves: they run on
       # demand only (ios-renders.yml), never as a gate.
       - name: Run tests
         working-directory: apps/ios
         run: |
+          rm -rf "$DERIVED/Logs/Test"
           xcodebuild test \
             -scheme Pebbles \
             -destination "id=${{ steps.sim.outputs.udid }}" \
-            -derivedDataPath build \
+            -derivedDataPath "$DERIVED" \
             -skipMacroValidation \
             -quiet \
             CODE_SIGNING_ALLOWED=NO
@@ -216,20 +218,20 @@ jobs:
 
       # -quiet keeps the log short, but it also reduces a red run to
       # "** TEST FAILED **". This names each failing @Test and its message in
-      # the log and on the run's summary page, so nobody has to download the
-      # bundle below to learn what broke.
+      # the log and on the run's summary page.
       - name: Name the failing tests
         if: failure()
         working-directory: apps/ios
-        run: node Scripts/test-summary.mjs build/Logs/Test
+        run: node Scripts/test-summary.mjs "$DERIVED/Logs/Test"
 
       # The .xcresult is the full account of a failure (attachments, timings).
-      # Kept only on a red run; -derivedDataPath above is what makes the
-      # location predictable.
+      # Kept only on a red run, and only three days: the bundle also stays on
+      # the Mac until the next run.
       - name: Upload test results
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: xcresult
-          path: apps/ios/build/Logs/Test/*.xcresult
+          path: ~/Library/Caches/pbbls-ci/ios/Logs/Test/*.xcresult
           if-no-files-found: ignore
+          retention-days: 3
