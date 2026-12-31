@@ -304,9 +304,11 @@ class EditMomentViewModel
             loadJob?.cancel()
             updateContent { it.copy(cropping = null) }
             voiceForm.cancel()
-            viewModelScope.launch {
-                userId?.let { snaps.cancelAndCleanup(it) }
+            val id = userId
+            viewModelScope.launch(start = CoroutineStart.ATOMIC) {
+                // The screen closes at once: the cleanup reads whether the moment uses the photo, and outlives it.
                 effectsOut.emit(EditMomentEffect.Dismissed)
+                withContext(NonCancellable) { id?.let { snaps.cancelAndCleanup(it) } }
             }
         }
 

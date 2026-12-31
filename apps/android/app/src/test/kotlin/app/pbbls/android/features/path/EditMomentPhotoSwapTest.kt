@@ -3,6 +3,7 @@ package app.pbbls.android.features.path
 import android.app.Application
 import android.net.Uri
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.lifecycle.ViewModelStore
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.KarmaNotificationService
 import app.pbbls.android.core.data.ProcessedImage
@@ -10,6 +11,7 @@ import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.PebbleSnapPayload
+import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent
 import app.pbbls.android.testing.FakeComposerMedia
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
@@ -26,6 +28,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -37,6 +40,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.IOException
 
 /**
  * Edit moment's photo swap (R6). Under Robolectric only because a pick takes a
@@ -57,6 +61,7 @@ class EditMomentPhotoSwapTest {
         val media: FakeComposerMedia = FakeComposerMedia(),
         val profiles: FakeProfileService = FakeProfileService(),
     ) {
+        val voices = FakeVoiceForms()
         val viewModel =
             EditMomentViewModel(
                 moments = read,
@@ -67,7 +72,7 @@ class EditMomentPhotoSwapTest {
                 profiles = profiles,
                 haptics = HapticsPreference(inMemorySettings()),
                 karma = KarmaNotificationService(CoroutineScope(Job())),
-                voices = FakeVoiceForms().controllers,
+                voices = voices.controllers,
             )
     }
 
@@ -228,5 +233,75 @@ class EditMomentPhotoSwapTest {
             val state = swapShared(Harness(), MomentSharing.ONLY_ME)
             assertFalse(state.asksPhoto)
             assertTrue(state.canSave)
+        }
+
+    // ---- The screen torn down while its save runs (F5) ----
+
+    /** Whatever the save's answer, the photo and the take it names are the moment's, or may be. */
+    @Test
+    fun aFileNamedByASaveInFlightIsNotDiscarded() =
+        runTest {
+            for (failure in listOf(null, IOException("the answer was lost"))) {
+                val h = Harness()
+                swapToNewPhoto(h)
+                h.viewModel.voiceForm.openRecorder()
+                h.viewModel.voiceForm.recorderMachine
+                    .send(VoiceMachineIntent.RECORD)
+                advanceTimeBy(5_000)
+                h.viewModel.voiceForm.recorderMachine
+                    .send(VoiceMachineIntent.STOP)
+                runCurrent()
+                h.viewModel.voiceForm.keep()
+                runCurrent()
+                val gate = CompletableDeferred<Unit>()
+                h.writes.gate = gate
+                h.writes.failNext = failure
+                h.viewModel.save()
+                runCurrent()
+
+                h.viewModel.dismiss()
+                ViewModelStore().run {
+                    put("edit", h.viewModel)
+                    clear()
+                }
+                advanceUntilIdle()
+                assertTrue(h.snapRepo.deletedSnapIds.isEmpty())
+                assertTrue(
+                    h.voices.repo.deletedPaths
+                        .isEmpty(),
+                )
+
+                gate.complete(Unit)
+                advanceUntilIdle()
+                assertTrue("$failure", h.snapRepo.deletedSnapIds.isEmpty())
+                assertTrue(
+                    "$failure",
+                    h.voices.repo.deletedPaths
+                        .isEmpty(),
+                )
+            }
+        }
+
+    @Test
+    fun `leaving after a lost answer keeps the new photo the moment uses, and does not wait to know`() =
+        runTest {
+            val h = Harness()
+            val snapB = swapToNewPhoto(h)
+            h.writes.failNext = IOException("the answer was lost")
+            h.viewModel.save()
+            advanceUntilIdle()
+            val answer = CompletableDeferred<Unit>()
+            h.snapRepo.momentOf = { id ->
+                answer.await()
+                "moment-1".takeIf { id == snapB }
+            }
+            val effects = recordEffects(h.viewModel.effects)
+            h.viewModel.dismiss()
+            runCurrent()
+            assertEquals(listOf<EditMomentEffect>(EditMomentEffect.Dismissed), effects.values)
+            answer.complete(Unit)
+            advanceUntilIdle()
+            assertTrue(h.snapRepo.deletedSnapIds.isEmpty())
+            effects.stop()
         }
 }
