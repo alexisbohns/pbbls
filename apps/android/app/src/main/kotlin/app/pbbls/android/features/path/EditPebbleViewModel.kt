@@ -340,8 +340,7 @@ class EditPebbleViewModel
                 it.copy(
                     saveErrorRes = gone ?: momentWriteErrorRes(error),
                     saveFailures = it.saveFailures + 1,
-                    isGone =
-                        gone != null,
+                    isGone = gone != null,
                 )
             }
             model.sendingFailed()

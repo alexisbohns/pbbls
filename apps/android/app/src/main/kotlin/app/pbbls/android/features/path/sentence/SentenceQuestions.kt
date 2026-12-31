@@ -94,7 +94,10 @@ private val CELLS = HANDLE_HEIGHT + Spacing.sm + CHOICES
 private val BAR = PebblesActionHeight + Spacing.md * 2
 private const val HANDLE_ALPHA = 0.3f
 
-/** The button after the last question. Its [error], which the host says to a screen reader, stays until a press succeeds; without [takesPress] none can, and none is offered. */
+/**
+ * The button after the last question. Its [error], which the host says to a screen reader, stays until a press succeeds;
+ * without [takesPress] none can, and none is offered.
+ */
 internal class SentenceEnd(
     val label: String,
     val isBusy: Boolean,
