@@ -269,8 +269,8 @@ class WhoWasThereViewModel
                     ?.user
                     ?.id ?: return
             val draft = snapshots.load(momentId, owner) ?: return
-            val left = draft.soulIds - people.toSet()
-            if (left != draft.soulIds) snapshots.save(momentId, owner, draft.copy(soulIds = left))
+            val rest = draft.withoutPeople(people)
+            if (rest != draft) snapshots.save(momentId, owner, rest)
         }
 
         private suspend fun onSaveFailed(

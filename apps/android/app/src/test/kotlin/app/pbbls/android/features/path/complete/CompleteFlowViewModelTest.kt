@@ -325,7 +325,8 @@ class CompleteFlowViewModelTest {
                 "e-1",
                 h.snapshots.stored["m-1"]
                     ?.second
-                    ?.emotionId,
+                    ?.emotionIds
+                    ?.single(),
             )
             assertEquals(0, h.achievements.fireCheckCount)
         }
@@ -373,7 +374,7 @@ class CompleteFlowViewModelTest {
             advanceTimeBy(AUTOSAVE_DEBOUNCE_MS - 1)
             assertNull(h.snapshots.stored["m-1"])
             advanceTimeBy(2)
-            assertEquals("user-1" to CompleteSnapshot(emotionId = "e-1"), h.snapshots.stored["m-1"])
+            assertEquals("user-1" to CompleteSnapshot(emotionIds = listOf("e-1")), h.snapshots.stored["m-1"])
         }
 
     @Test
@@ -589,7 +590,8 @@ class CompleteFlowViewModelTest {
                 "e-1",
                 h.snapshots.stored["m-1"]
                     ?.second
-                    ?.emotionId,
+                    ?.emotionIds
+                    ?.single(),
             )
             assertTrue(CompleteFlowEffect.Dismiss in effects.values)
             effects.stop()
@@ -2582,7 +2584,7 @@ class CompleteFlowViewModelTest {
             h.viewModel.onSoulCreated("s-new")
             assertEquals(listOf("s-ana", "s-new"), h.draftPeople)
             h.viewModel.onChooserClosed()
-            assertEquals("user-1" to CompleteSnapshot(emotionId = "e-9", soulIds = listOf("s-ana")), h.snapshots.stored["m-1"])
+            assertEquals("user-1" to CompleteSnapshot(emotionIds = listOf("e-9"), soulIds = listOf("s-ana")), h.snapshots.stored["m-1"])
         }
 
     @Test

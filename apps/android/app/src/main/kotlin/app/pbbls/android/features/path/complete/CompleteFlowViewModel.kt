@@ -25,7 +25,6 @@ import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.CompleteSnapshot
 import app.pbbls.android.core.model.EmotionRef
 import app.pbbls.android.core.model.KarmaReason
-import app.pbbls.android.core.model.KnownDraftIds
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.PebbleAnswers
@@ -273,7 +272,7 @@ class CompleteFlowViewModel
             val moment = momentId ?: return
             val owner = userId ?: return
             val draft = snapshots.load(moment, owner) ?: return
-            if (draft.soulIds.any { it in refused }) snapshots.save(moment, owner, draft.copy(soulIds = draft.soulIds - refused))
+            if (draft.soulIds.any { it in refused }) snapshots.save(moment, owner, draft.withoutPeople(refused))
         }
 
         /** Whoever was created in the open chooser: not in the answers before Done, and kept in the draft until it closes. */
@@ -386,8 +385,8 @@ class CompleteFlowViewModel
         fun closeValenceHelp() = _uiState.update { it.copy(valenceHelpOpen = false) }
 
         /**
-         * Silent restore (A-5). Collections are sanitized only once reference data has loaded: sanitizing against an
-         * empty cache would drop every one of them (#647). People never are, see [KnownDraftIds].
+         * Silent restore (A-5). Only a retired domain is left out, and only once reference data has loaded: see
+         * [CompleteSnapshot.toSentence].
          */
         private suspend fun restore(id: String) {
             val owner = userId ?: return
@@ -395,18 +394,14 @@ class CompleteFlowViewModel
             if (!refs.hasLoaded) {
                 runCatchingCancellable { refs.load() }.onFailure { Log.w(TAG, "reference data load failed; restoring unsanitized", it) }
             }
-            val known =
-                if (refs.hasLoaded) {
-                    KnownDraftIds(
-                        domainIds = refs.domains.map { it.id }.toSet(),
-                        collectionIds = refs.collections.map { it.id }.toSet(),
-                    )
-                } else {
-                    null
-                }
+            val knownDomainIds =
+                refs.domains
+                    .map { it.id }
+                    .toSet()
+                    .takeIf { refs.hasLoaded }
             // Checked after the wait on reference data: a pick made meanwhile must not be overwritten (as iOS).
             // The moment's own people are not a pick: the load may have put them there first.
-            val restored = snapshot.toAnswers(known)
+            val restored = snapshot.toAnswers(knownDomainIds)
             draftPeople = restored.soulIds.toSet()
             val people = mergePeople(model.answers.soulIds, restored.soulIds)
             if (model.step != CompleteStep.VALENCE || model.answers.copy(soulIds = emptyList()) != PebbleAnswers()) {
