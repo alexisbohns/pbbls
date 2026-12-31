@@ -113,6 +113,7 @@ struct CompleteLifeStep: View {
             }
             UsualSoulsStrip(souls: refs.souls, selection: model.draft.soulIds,
                             onToggle: { model.toggleSoul($0) }, onMore: { showsPicker = true })
+                .disabled(model.isCompleting)
             if let error = model.completeError {
                 Text(verbatim: error)
                     .pebblesFont(.callout)

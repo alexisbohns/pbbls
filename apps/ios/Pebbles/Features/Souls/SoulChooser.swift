@@ -37,7 +37,6 @@ struct SoulChooser<Header: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var addError: String?
-    @State private var isAdding = false
 
     private let logger = Logger(subsystem: "app.pbbls.ios", category: "souls.chooser")
 
@@ -109,14 +108,15 @@ struct SoulChooser<Header: View>: View {
                     label: confirmError == nil ? label : .retry,
                     isBusy: isConfirming,
                     onRemove: { model.remove($0) },
-                    onConfirm: onConfirm,
+                    onConfirm: { model.confirm(onConfirm) },
+                    isConfirmDisabled: model.isAdding,
                     scrolls: scrolls
                 )
                 .padding(.horizontal, Spacing.lg)
             }
             SoulChooserBottomBar(model: model, onAdd: { name in Task { await add(name) } }, addError: addError,
                                  rendersStatic: !scrolls)
-                .disabled(isAdding)
+                .disabled(model.isAdding)
         }
         .padding(.vertical, Spacing.sm)
         .background(
@@ -224,12 +224,11 @@ struct SoulChooser<Header: View>: View {
     }
 
     private func add(_ name: String) async {
-        guard !isAdding else { return }
         guard let userId = supabase.session?.user.id else {
             logger.error("inline soul create without a session")
             return
         }
-        isAdding = true
+        guard model.beginAdding() else { return }
         addError = nil
         do {
             let created = try await SoulInlineCreate.create(name: name, userId: userId, client: supabase.client)
@@ -241,7 +240,7 @@ struct SoulChooser<Header: View>: View {
             logger.error("inline soul create failed: \(error.localizedDescription, privacy: .private)")
             addError = String(localized: "Couldn't save the soul. Please try again.")
         }
-        isAdding = false
+        model.endAdding()
     }
 }
 

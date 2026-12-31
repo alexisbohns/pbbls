@@ -18,6 +18,21 @@ struct SoulChooserModelTests {
 
     private func names(_ souls: [SoulWithGlyph]) -> [String] { souls.map(\.name) }
 
+    @Test("Done waits for a person being created, then takes them along")
+    func confirmDuringAnAdd() {
+        let ana = soul("Ana", 1), tom = soul("Tom", 0)
+        let model = SoulChooserModel(mode: .pick(allowsSkip: false), souls: [ana], selection: [ana.id])
+        var confirmed: [[UUID]] = []
+        #expect(model.beginAdding())
+        #expect(!model.beginAdding(), "one create at a time")
+        model.confirm { confirmed.append(model.selection) }
+        #expect(confirmed.isEmpty)
+        model.didCreate(tom)
+        model.endAdding()
+        model.confirm { confirmed.append(model.selection) }
+        #expect(confirmed == [[ana.id, tom.id]])
+    }
+
     @Test("usual = count desc then name asc, capped at eight, zero counts excluded")
     func usual() {
         let souls = [soul("Zoé", 3), soul("Adèle", 3), soul("Ben", 0), soul("Camille", 29),

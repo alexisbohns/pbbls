@@ -50,6 +50,9 @@ final class HeldCardModel {
     /// Set before the close a delete triggers, so that close never flies (E4).
     private(set) var leaving = false
 
+    /// The load generation at which the people were last put in doubt; nil when they are known.
+    private var doubtedAt: Int?
+
     @ObservationIgnored let momentId: UUID
     /// Only the latest load applies: a save's reload and a pebble delete's can
     /// run at once, and the slower fetch must not land last.
@@ -83,6 +86,7 @@ final class HeldCardModel {
             let fresh = try await fetch()
             guard !Task.isCancelled, generation == loadGeneration else { return }
             apply(fresh)
+            if let doubtedAt, generation > doubtedAt { self.doubtedAt = nil }
             phase = .loaded
         } catch {
             guard !Task.isCancelled, generation == loadGeneration else { return }
@@ -136,6 +140,17 @@ final class HeldCardModel {
         }
     }
 
+    /// The people on the page may not be the moment's: a write failed, perhaps only
+    /// its answer. Nothing may start from them until a read says who is there, or
+    /// the next whole set would erase someone.
+    var peopleInDoubt: Bool { doubtedAt != nil }
+
+    /// Only a load begun after this ends the doubt: one under way may have read
+    /// the moment before the write.
+    func doubtPeople() {
+        doubtedAt = loadGeneration
+    }
+
     /// Who was there, as just written. The page and the next choice start from it
     /// even if the reload fails: an old set would erase someone at the next write.
     func peopleSaved(_ ids: [UUID], names: [UUID: String]) {
@@ -146,6 +161,7 @@ final class HeldCardModel {
             .map { id in known[id] ?? .init(id: id, name: names[id] ?? "") }
             .sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
         self.loaded = Loaded(detail: detail, completion: loaded.completion)
+        doubtedAt = nil
     }
 
     /// A save, a delete or a completion: the opener reloads its list, and the

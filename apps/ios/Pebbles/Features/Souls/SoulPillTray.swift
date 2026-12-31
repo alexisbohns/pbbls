@@ -11,6 +11,8 @@ struct SoulPillTray: View {
     var isBusy = false
     let onRemove: (UUID) -> Void
     let onConfirm: () -> Void
+    /// A person is being created: the choice is not complete yet.
+    var isConfirmDisabled = false
     /// Reference renders only: `ImageRenderer` draws neither ScrollView content nor TextFields.
     var scrolls = true
 
@@ -90,8 +92,14 @@ struct SoulPillTray: View {
         .accessibilityLabel(Text("Remove \(soul.name)"))
     }
 
-    @ViewBuilder
     private var button: some View {
+        confirmButton
+            .disabled(isConfirmDisabled)
+            .opacity(isConfirmDisabled ? 0.4 : 1)
+    }
+
+    @ViewBuilder
+    private var confirmButton: some View {
         switch label {
         case .done(let count):
             filled(Text("Done · \(count)"))

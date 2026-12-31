@@ -25,6 +25,9 @@ final class CompleteFlowModel {
     var draft = CompleteDraft()
     /// Who the moment holds, as last read or written; nil until that is known.
     private(set) var momentPeople: [UUID]?
+    /// The last write of the people failed, perhaps only its answer: the moment
+    /// may hold either set.
+    private(set) var peopleUnsure = false
     private(set) var step: CompleteStep = .valence
     private(set) var completed: CompletionResult?
     private(set) var isCompleting = false
@@ -121,6 +124,7 @@ final class CompleteFlowModel {
     }
 
     func toggleSoul(_ id: UUID) {
+        guard !isCompleting else { return }
         haptic(.selection)
         if let index = draft.soulIds.firstIndex(of: id) {
             draft.soulIds.remove(at: index)
@@ -131,7 +135,7 @@ final class CompleteFlowModel {
 
     /// The chooser owns the order and plays the tap haptic; the draft mirrors it.
     func setSouls(_ ids: [UUID]) {
-        guard ids != draft.soulIds else { return }
+        guard !isCompleting, ids != draft.soulIds else { return }
         draft.soulIds = ids
     }
 
@@ -153,8 +157,10 @@ final class CompleteFlowModel {
     func savePeople(read: () async throws -> [UUID], write: ([UUID]) async throws -> Void) async throws -> Bool {
         if momentPeople == nil { start(people: try await read()) }
         let chosen = draft.soulIds
-        guard Set(chosen) != Set(momentPeople ?? []) else { return false }
+        guard peopleUnsure || Set(chosen) != Set(momentPeople ?? []) else { return false }
+        peopleUnsure = true
         try await write(chosen)
+        peopleUnsure = false
         momentPeople = chosen
         return true
     }

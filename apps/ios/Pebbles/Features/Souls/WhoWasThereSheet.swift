@@ -8,6 +8,9 @@ struct WhoWasThereSheet: View {
     let detail: MomentDetail
     /// The set was written, and this is it; an unchanged one closes the sheet without it.
     let onSaved: ([UUID]) -> Void
+    /// A write failed, perhaps only its answer: the moment may hold either set, and
+    /// `detail` can no longer be trusted once the sheet closes.
+    let onUnsure: () -> Void
     /// The moment was deleted meanwhile. The sheet closes by itself.
     let onGone: () -> Void
 
@@ -40,7 +43,7 @@ struct WhoWasThereSheet: View {
         guard let model else { return false }
         model.selection = ids
         let isDone = await model.done()
-        if model.momentIsGone { onGone() }
+        if model.momentIsGone { onGone() } else if model.isUnsure { onUnsure() }
         return isDone || model.momentIsGone
     }
 

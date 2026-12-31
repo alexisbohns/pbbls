@@ -27,6 +27,9 @@ struct CompleteFlowView: View {
     /// The people were written but the pebble was not made: the host's copy of
     /// the moment is behind. A success says so through `onCompleted`.
     var onPeopleSaved: ([UUID]) -> Void = { _ in }
+    /// The write of the people failed, perhaps only its answer: the host's copy
+    /// may be behind.
+    var onPeopleUnsure: () -> Void = {}
     /// Where "Looks good" lands (plan Decision 10): the Path's held card, or
     /// nowhere for the held card itself, whose print is the landing.
     var landing: CompleteLanding = .openOnPath
@@ -329,7 +332,11 @@ struct CompleteFlowView: View {
             // what still stands: the moment is saved, the pebble is not (D6).
             model.fail(knownMomentWriteError(error)?.userMessage
                 ?? String(localized: "Moment saved, pebble not made yet · Try again"))
-            if peopleWritten { onPeopleSaved(model.draft.soulIds) }
+            if peopleWritten, let written = model.momentPeople {
+                onPeopleSaved(written)
+            } else if model.peopleUnsure {
+                onPeopleUnsure()
+            }
             if knownMomentWriteError(error) == .soulNotOwned { await dropGoneSouls() }
         }
     }

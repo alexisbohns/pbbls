@@ -385,4 +385,36 @@ extension CompleteFlowModelTests {
         model.keepSouls(among: [lea])
         #expect(model.draft.soulIds == [lea])
     }
+
+    @Test("after a lost answer the strip is written again, even set back to what it was")
+    func lostPeopleAnswer() async throws {
+        let lea = UUID(), ana = UUID()
+        let (model, _) = model()
+        model.start(people: [lea])
+        model.setSouls([lea, ana])
+        await #expect(throws: Offline.self) {
+            try await model.savePeople(read: { [] }, write: { _ in throw Offline() })
+        }
+        #expect(model.peopleUnsure)
+        model.setSouls([lea])
+        var writes: [[UUID]] = []
+        try await model.savePeople(read: { [] }, write: { writes.append($0) })
+        #expect(writes == [[lea]])
+        #expect(!model.peopleUnsure)
+    }
+
+    @Test("the strip does not move while the pebble is being made")
+    func stripIsStillWhileCompleting() {
+        let lea = UUID(), ana = UUID()
+        let (model, _) = model()
+        model.start(people: [lea])
+        model.beginCompleting()
+        model.toggleSoul(ana)
+        #expect(model.draft.soulIds == [lea])
+        model.setSouls([])
+        #expect(model.draft.soulIds == [lea])
+        model.fail("x")
+        model.toggleSoul(ana)
+        #expect(model.draft.soulIds == [lea, ana])
+    }
 }

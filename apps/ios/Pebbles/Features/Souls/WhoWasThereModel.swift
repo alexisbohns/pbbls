@@ -23,6 +23,10 @@ final class WhoWasThereModel {
     /// The moment was deleted meanwhile: there is nothing left to ask about.
     private(set) var momentIsGone = false
 
+    /// A write failed and none has gone through since. Its answer may be all that
+    /// was lost, so the moment may hold either set.
+    private(set) var isUnsure = false
+
     /// What the moment holds, as last read or written.
     private var saved: [UUID]
     private let write: (UUID, [UUID]) async throws -> Void
@@ -47,15 +51,17 @@ final class WhoWasThereModel {
         guard !isSaving else { return false }
         saveError = nil
         let chosen = selection
-        guard Set(chosen) != Set(saved) else { return true }
+        guard isUnsure || Set(chosen) != Set(saved) else { return true }
         isSaving = true
         defer { isSaving = false }
         do {
             try await write(momentId, chosen)
             saved = chosen
+            isUnsure = false
             return true
         } catch {
             logger.error("set_moment_souls failed: \(error.localizedDescription, privacy: .private)")
+            isUnsure = true
             saveError = userMessageForMomentWriteError(error)
             await recover(from: knownMomentWriteError(error))
             return false

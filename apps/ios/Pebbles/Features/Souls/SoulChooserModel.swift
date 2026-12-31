@@ -48,6 +48,26 @@ final class SoulChooserModel {
         self.selection = selection
     }
 
+    // MARK: Confirming
+
+    /// A person is being created: they join the selection when the server has them.
+    private(set) var isAdding = false
+
+    /// False while another create runs.
+    func beginAdding() -> Bool {
+        guard !isAdding else { return false }
+        isAdding = true
+        return true
+    }
+
+    func endAdding() { isAdding = false }
+
+    /// Done, unless a person is still being created: they would be left out.
+    func confirm(_ host: () -> Void) {
+        guard !isAdding else { return }
+        host()
+    }
+
     // MARK: Ranking and grouping (S1)
 
     /// The most-tagged people: count descending, name ascending, at most eight,

@@ -84,6 +84,22 @@ struct WhoWasThereModelTests {
         #expect(server.writes == [[tom], [tom]])
     }
 
+    @Test("after a lost answer the moment may hold the new set: Done on the old one writes it")
+    func lostAnswer() async {
+        let server = Server()
+        server.failure = URLError(.networkConnectionLost)
+        let model = model(server, saved: [lea])
+        #expect(!model.isUnsure)
+        model.selection = [lea, tom]
+        #expect(await !model.done())
+        #expect(model.isUnsure)
+        server.failure = nil
+        model.selection = [lea]
+        #expect(await model.done())
+        #expect(server.writes == [[lea, tom], [lea]])
+        #expect(!model.isUnsure)
+    }
+
     @Test("someone deleted meanwhile leaves the choice, the others stay, and nothing is written by itself")
     func soulGone() async {
         let server = Server()

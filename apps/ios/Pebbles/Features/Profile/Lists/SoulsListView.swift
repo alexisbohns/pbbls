@@ -67,6 +67,10 @@ struct SoulsListView: View {
                         await load()
                         await refs.refreshSouls()
                     }
+                }, onUnsure: {
+                    // The write may have landed. "Who?" reads the moment again each time.
+                    revision.bump(from: .people)
+                    Task { await load() }
                 }, onGone: {
                     revision.bump(from: .people)
                     Task { await load() }
