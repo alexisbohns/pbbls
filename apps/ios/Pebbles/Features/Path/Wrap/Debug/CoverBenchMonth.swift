@@ -14,7 +14,25 @@ struct CoverBenchMonth {
         (15, 2), (18, 1), (19, 1), (21, 2), (21, 2), (24, 1), (26, 2), (27, 1), (29, 2), (30, 2), (31, 3)
     ]
 
-    private static let names = [
+    /// Who the month is shared with.
+    enum Names: String, CaseIterable {
+        case usual
+        /// Five long names that leave no more than the least gap between two, on the cards of 351 and of 369.
+        case full351, full369
+        /// Names left to the font, among sewn ones.
+        case scripts
+
+        func list(_ people: Int) -> [String] {
+            switch self {
+            case .usual: CoverBenchMonth.usual[people] ?? []
+            case .full351: ["Alexandre", "Maximilienne", "Charlotte", "Sébastien", "Mathilde"]
+            case .full369: ["Alexandre", "Marguerite", "Sébastien", "Jean-Pierre", "Anne-Sophie"]
+            case .scripts: ["Mara", "李娜", "Elio", "محمد", "Zoé"]
+            }
+        }
+    }
+
+    private static let usual = [
         1: ["Mara"], 3: ["Mara", "Elio", "Jules"], 5: ["Mara", "Elio", "Jules", "Inès", "Zoé"],
         9: ["Maximilienne", "Grand-Maman", "Jean-Baptiste", "Elio", "Jules", "Inès", "Béa", "Bruno", "Zoé"]
     ]
@@ -24,7 +42,7 @@ struct CoverBenchMonth {
 
     private static let families = ["joy", "peace", "pride", "sadness", "anger", "fear", "shame"]
 
-    init(people: Int, pebbles: Int, loaded: Bool) {
+    init(people: Int, pebbles: Int, loaded: Bool, named: Names = .usual) {
         // Days as the cover counts them, from 0.
         let shape: [(day: Int, intensity: Int)] = switch pebbles {
         case 1: [(day: 6, intensity: 3)]
@@ -61,7 +79,7 @@ struct CoverBenchMonth {
                 [Self.families[(Int(moment.id.uuidString.suffix(4)) ?? 0) % Self.families.count]]
             }
         }
-        let names = Self.names[people] ?? []
+        let names = named.list(people)
         let at = { (id: String) in souls.firstIndex(of: id) }
         lookups.soulName = { at($0).flatMap { names.indices.contains($0) ? names[$0] : nil } }
         lookups.soulGlyph = { at($0).map(Self.strokes) }

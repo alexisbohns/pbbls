@@ -18,8 +18,8 @@ export const LETTERING = {
   size: 17,
   /** Added after each letter. */
   spacing: -0.15,
-  /** The width of the round stroke that thickens the letters enough to be sewn. */
-  stroke: 0.35,
+  /** The width of the round stroke that thickens the letters: a stem comes out as wide as a sewn name's thread. */
+  stroke: 0.1,
   /** The height of the strip the names are written in, and how far under its top their line lies. */
   strip: 26,
   baseline: 18,

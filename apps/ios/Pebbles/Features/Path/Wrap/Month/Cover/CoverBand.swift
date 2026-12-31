@@ -14,7 +14,7 @@ struct CoverBand: Equatable {
     private static let overhang = 3.0
     /// What people keep clear of the card's edges.
     private static let inset = 16.0
-    private static let gaps = (least: 10.0, most: 38.0)
+    private static let gaps = (least: 6.0, most: 38.0)
     /// The room of a person, however short their name.
     private static let room = 46.0
     private static let glyph = (side: 36.0, centre: 31.0)

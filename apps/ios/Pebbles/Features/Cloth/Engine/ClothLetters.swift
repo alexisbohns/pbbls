@@ -18,8 +18,15 @@ enum ClothLetters {
 
     /// The name as it can be sewn: without what has colours of its own, then cut to `widest` points.
     static func sewn(_ name: String, size: Double, widest: Double = ClothLettering.widest) -> String {
-        let plain = String(name.filter { !isColoured($0, size: size) })
-            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        // A sign of the alphabet is never an emoji: only the others are worth asking the font about.
+        let kept = String(name.filter {
+            ClothAlphabet.width(String($0), size: size) != nil || !isColoured($0, size: size)
+        })
+        // A sign that shows nothing, pasted with a name, must not send it to the font. A name the alphabet
+        // cannot sew anyway keeps them: Persian and Hindi shape their letters with them.
+        let bare = spaced(String(String.UnicodeScalarView(
+            kept.unicodeScalars.filter { !$0.properties.isDefaultIgnorableCodePoint })))
+        let plain = ClothAlphabet.width(bare, size: size) == nil ? spaced(kept) : bare
         guard width(plain, size: size) > widest else { return plain }
         // The most letters that fit, looked for by halves.
         var fits = 0, over = plain.count
@@ -28,6 +35,11 @@ enum ClothLetters {
             if width(cut(plain, to: count), size: size) <= widest { fits = count } else { over = count }
         }
         return cut(plain, to: fits)
+    }
+
+    /// One space between words, none around them.
+    private static func spaced(_ text: String) -> String {
+        text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
     private static func cut(_ text: String, to count: Int) -> String {
@@ -150,8 +162,24 @@ enum ClothLetters {
     }
 
     /// Ysabeau, and for the scripts it lacks the system's fonts at the same weight: left to itself,
-    /// Core Text takes their regular.
-    private static func written(size: Double) -> UIFont {
+    /// Core Text takes their regular. Kept for a size: asking for the list is slow, and the cover measures
+    /// its names at every evaluation of its body.
+    static func written(size: Double) -> UIFont {
+        let key = NSNumber(value: size)
+        if let kept = writingFonts.object(forKey: key) { return kept }
+        let font = cascading(size: size)
+        writingFonts.setObject(font, forKey: key)
+        return font
+    }
+
+    /// Safe from any thread. Bounded: the sizes are few, but the text size moves them.
+    private static let writingFonts: NSCache<NSNumber, UIFont> = {
+        let cache = NSCache<NSNumber, UIFont>()
+        cache.countLimit = 16
+        return cache
+    }()
+
+    private static func cascading(size: Double) -> UIFont {
         let font = YsabeauFace.uiFont(size: size, weight: ClothLettering.weight, italic: false, features: [])
         let system = UIFont.systemFont(ofSize: size, weight: YsabeauFace.nearestSystemWeight(ClothLettering.weight))
         let cascade = CTFontCopyDefaultCascadeListForLanguages(system, Locale.preferredLanguages as CFArray)

@@ -112,6 +112,15 @@ struct CoverBandTests {
         #expect(try #require(Self.band(["Mara", "Elio", "Jules", "Inès", "Zoé"])).people.count == 5)
     }
 
+    /// A sewn name is wider than the font's was: the row closes up rather than lose its last person.
+    @Test("five everyday names all keep their place on a card of 361")
+    func fiveEverydayNames() throws {
+        let names = ["Grand-Maman", "Alexandre", "Camille", "Benjamin", "Clémentine"]
+        let band = try #require(Self.band(names, card: 361))
+        #expect(band.names.map(\.text) == names)
+        for gap in try Self.gaps(band) { #expect(gap >= 6 - 0.001) }
+    }
+
     @Test("whatever the names and the text, people keep apart and inside the card", arguments: [
         ["Marie-Antoinette de la Bartholomé", "Maximilienne de la Grand-Fontaine",
          "Jean-Baptiste de la Rochefoucauld"],
@@ -123,7 +132,7 @@ struct CoverBandTests {
             let band = try #require(Self.band(names, card: card, textScale: textScale))
             let cloth = try Self.cloth(band)
             #expect(band.names.count == band.people.count)
-            for gap in try Self.gaps(band) { #expect(gap >= 10 - 0.001) }
+            for gap in try Self.gaps(band) { #expect(gap >= 6 - 0.001) }
             let edges = try Self.edges(band)
             let first = try #require(edges.first), last = try #require(edges.last)
             // 16 inside the card, which starts 3 inside the band.

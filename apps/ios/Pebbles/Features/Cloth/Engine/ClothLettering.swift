@@ -5,7 +5,7 @@ enum ClothLettering {
     static let weight: Int = 500
     static let size: Double = 17
     static let spacing: Double = -0.15
-    static let stroke: Double = 0.35
+    static let stroke: Double = 0.1
     static let strip: Double = 26
     static let baseline: Double = 18
     static let margin: Double = 1

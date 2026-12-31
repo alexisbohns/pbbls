@@ -6,7 +6,8 @@ import os
 /// months made up here. No network. Verbatim text throughout.
 ///
 /// `--cover` opens it at launch in place of the app, with `--cover-people 0|1|3|5|9`,
-/// `--cover-pebbles 1|24|60`, `--cover-card 351x440|369x640|416x740`, `--cover-text usual|larger|accessibility`,
+/// `--cover-pebbles 1|24|60`, `--cover-names usual|full351|full369|scripts`,
+/// `--cover-card 351x440|369x640|416x740`, `--cover-text usual|larger|accessibility`,
 /// `--cover-unloaded` for moments not yet loaded, `--cover-bare` for the card without the controls, and
 /// `--night`. `--cover-intro` plays the opening at launch, everything drawn anew.
 /// `--cover-measure` says what it costs, on screen, in the log and in Documents/cover-measures.txt.
@@ -17,6 +18,7 @@ struct CoverBench: View {
     private static let logger = Logger(subsystem: "app.pbbls.ios", category: "bench")
 
     @State private var people: Int
+    @State private var names: CoverBenchMonth.Names
     @State private var pebbles: Int
     @State private var card: Card
     @State private var text: TextSize
@@ -62,6 +64,7 @@ struct CoverBench: View {
             arguments.firstIndex(of: name).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
         }
         _people = State(initialValue: asked("--cover-people").flatMap(Int.init) ?? 9)
+        _names = State(initialValue: asked("--cover-names").flatMap(CoverBenchMonth.Names.init) ?? .usual)
         _pebbles = State(initialValue: asked("--cover-pebbles").flatMap(Int.init) ?? 24)
         _card = State(initialValue: asked("--cover-card").flatMap(Card.init) ?? .phone)
         _text = State(initialValue: asked("--cover-text").flatMap(TextSize.init) ?? .usual)
@@ -121,13 +124,14 @@ struct CoverBench: View {
     }
 
     private var cover: some View {
-        let month = CoverBenchMonth(people: people, pebbles: pebbles, loaded: loaded)
+        let month = CoverBenchMonth(people: people, pebbles: pebbles, loaded: loaded, named: names)
         return MonthCoverCard(wrap: month.wrap, cover: month.cover, lookups: month.lookups)
     }
 
     private var controls: some View {
         VStack(spacing: 6) {
             picker("People", $people, [0, 1, 3, 5, 9]) { "\($0)" }
+            picker("Names", $names, CoverBenchMonth.Names.allCases) { $0.rawValue }
             picker("Pebbles", $pebbles, [1, 24, 60]) { "\($0)" }
             picker("Card", $card, Card.allCases) { $0.rawValue }
             picker("Text", $text, TextSize.allCases) { $0.rawValue }

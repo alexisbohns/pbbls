@@ -6,7 +6,9 @@ import SwiftUI
 ///
 /// `--band` opens it at launch in place of the app, with `--band-people 0|1|2|3|4|6|12|60`,
 /// `--band-object classic|instant|old-print|tag|telegram|cassette`, `--band-no-photo`,
-/// `--band-stitch back|stem|satin|mix`, `--band-text usual|larger|accessibility`, `--band-night`, `--band-rtl`,
+/// `--band-stitch back|stem|satin|mix`,
+/// `--band-scripts` for Chinese and Arabic names among the others, `--band-night`, `--band-rtl`,
+/// `--band-text usual|larger|accessibility`,
 /// `--band-bare` for the page without the controls, and `--band-play` to play the opening at launch.
 /// `--band-hard` puts the nine difficult drawings on the band: the package's `golden/inputs.json`, copied to
 /// `Documents/golden` as for the cloth bench.
@@ -26,6 +28,11 @@ struct PebbleBandBench: View {
         "Mara", "Alexandre", "Grand-Maman", "Elio", "Béa", "Bruno",
         "Jules", "Inès", "Maximilienne", "Zoé", "Bartholomé", "Marguerite"
     ]
+    /// Among these, the names the font writes, since the thread's alphabet lacks their signs.
+    private static let scripts = [
+        "Mara", "李娜", "Alexandre", "محمد", "Zoé", "王小明",
+        "Elio", "فاطمة", "Grand-Maman", "张伟", "Béa", "عبد الله"
+    ]
     private static let drawings = SpineFixtureMarks.strokes.sorted { $0.key < $1.key }.map(\.value)
     private static let difficult = ["trait", "point", "fouillis", "mot", "coin", "spirale", "long", "points", "epais"]
 
@@ -37,6 +44,7 @@ struct PebbleBandBench: View {
     @State private var night: Bool
     @State private var rightToLeft: Bool
     @State private var hard: Bool
+    @State private var foreign: Bool
     /// Off to see them arrive after the band is drawn: it changes once, with nothing between.
     @State private var drawn = true
     /// The opening, as the host's: the object's flight and what fades in under it.
@@ -59,6 +67,7 @@ struct PebbleBandBench: View {
         _text = State(initialValue: asked("--band-text").flatMap(CoverBench.TextSize.init) ?? .usual)
         _night = State(initialValue: arguments.contains("--band-night"))
         _rightToLeft = State(initialValue: arguments.contains("--band-rtl"))
+        _foreign = State(initialValue: arguments.contains("--band-scripts"))
         _hard = State(initialValue: arguments.contains("--band-hard"))
         bare = arguments.contains("--band-bare")
         difficultPeople = Self.loadDifficult()
@@ -136,8 +145,9 @@ struct PebbleBandBench: View {
             }
         }
         return (0..<count).map { number in
-            let turn = number / Self.names.count
-            let name = Self.names[number % Self.names.count] + (turn > 0 ? " \(turn + 1)" : "")
+            let known = foreign ? Self.scripts : Self.names
+            let turn = number / known.count
+            let name = known[number % known.count] + (turn > 0 ? " \(turn + 1)" : "")
             return PebbleBand.Person(
                 id: "\(number)", name: name, strokes: drawn ? Self.drawings[number % Self.drawings.count] : nil,
                 stitch: sewing.stitch(number))
@@ -178,6 +188,7 @@ struct PebbleBandBench: View {
             HStack {
                 Toggle(isOn: $drawn) { Text(verbatim: "Drawings") }
                 Toggle(isOn: $hard) { Text(verbatim: "Difficult") }
+                Toggle(isOn: $foreign) { Text(verbatim: "Scripts") }
                 Button { Task { await play() } } label: { Text(verbatim: "Play") }
             }
         }
