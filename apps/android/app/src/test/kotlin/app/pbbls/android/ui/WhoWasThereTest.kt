@@ -20,6 +20,7 @@ import app.pbbls.android.core.common.JourneyTags
 import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSharing
+import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.SoulLink
 import app.pbbls.android.core.model.SoulRef
 import app.pbbls.android.core.ui.QUESTION_SETTLES_MS
@@ -239,13 +240,16 @@ class WhoWasThereTest : AppUiTest() {
     private val question get() = string(R.string.show_too_ask, "Tom")
 
     /** The page of a moment shared with Léa, with Tom just noted there. */
-    private fun noteTom(sharing: MomentSharing = withLea) {
+    private fun noteTom(
+        sharing: MomentSharing = withLea,
+        snaps: List<MomentSnap> = emptyList(),
+    ) {
         connections.connections = listOf(connection("c-lea", "Léa"), connection("c-tom", "Tom"))
         connections.links = listOf(SoulLink("soul-lea", "Léa", "c-lea"), SoulLink("soul-tom", "Tom", "c-tom"))
-        openPage(bare().withSharing(sharing))
+        openPage(bare().copy(snaps = snaps).withSharing(sharing))
         openChooser()
         toggle("Tom")
-        writes.onPeople = { moments.moments = mapOf("moment-1" to bare(tom).withSharing(sharing)) }
+        writes.onPeople = { moments.moments = mapOf("moment-1" to bare(tom).copy(snaps = snaps).withSharing(sharing)) }
         onText(R.string.souls_done_count, 1).performClick()
         compose.waitForIdle()
         compose.mainClock.advanceTimeBy(QUESTION_SETTLES_MS + 50)
@@ -337,5 +341,28 @@ class WhoWasThereTest : AppUiTest() {
         compose.waitForIdle()
         row(string(R.string.people_row_a11y, "Tom")).assertDoesNotExist()
         assertEquals(1, writes.audiences.size)
+    }
+
+    @Test
+    fun `at Me with a photo Show opens the sharing sheet and sends nothing, and the question is over`() {
+        noteTom(MomentSharing.ONLY_ME, snaps = listOf(MomentSnap("snap-1", "user-1/snap-1")))
+        show()
+        compose.onNodeWithText("Tom", substring = true).assertExists()
+        onText(R.string.sharing_photo_keep).assertExists()
+        assertTrue(writes.audiences.isEmpty())
+        Espresso.pressBack()
+        compose.waitForIdle()
+        compose.onNodeWithText(question).assertDoesNotExist()
+    }
+
+    @Test
+    fun `behind the people sheet nothing is asked, and it comes back with the page`() {
+        noteTom()
+        row(string(R.string.people_row_a11y, "Tom")).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(question).assertDoesNotExist()
+        Espresso.pressBack()
+        compose.waitForIdle()
+        compose.onNodeWithText(question).assertExists()
     }
 }
