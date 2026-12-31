@@ -30,6 +30,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.IOException
+import java.time.OffsetDateTime
 
 /** Keep, then show: the moment page's one button over [CaptureFlowViewModel] (F8, F12). Robolectric for the picked `Uri`. */
 @RunWith(RobolectricTestRunner::class)
@@ -93,9 +94,11 @@ class CaptureKeepTest {
         }
 
     @Test
-    fun `a pebble right away is shared first, then handed to Complete`() =
+    fun `on Home's chain the moment is shared first, then handed to Complete`() =
         runTest {
             val h = page()
+            // Its one button names who is picked and goes on to Complete.
+            h.viewModel.start(chainsComplete = true)
             h.viewModel.choice.tapPerson("c-1")
             val ends = h.ends(this) { h.viewModel.save(thenComplete = true) }
             assertEquals(listOf("moment-new" to withLea), h.writes.audiences)
@@ -113,7 +116,7 @@ class CaptureKeepTest {
             h.viewModel.save(thenComplete = false)
             advanceUntilIdle()
             // The moment is kept, its audience is on its way: a tap now is still the same press.
-            h.viewModel.save(thenComplete = true)
+            h.viewModel.save(thenComplete = false)
             h.viewModel.onCloseRequested()
             h.viewModel.onSystemBack()
             advanceUntilIdle()
@@ -244,7 +247,7 @@ class CaptureKeepTest {
         }
 
     @Test
-    fun aPhotoOnItsWayOrALostSaveIsNotAnUntouchedPage() =
+    fun aLostSaveIsNotAnUntouchedPage() =
         runTest {
             val server = FakeMomentServer()
             val h = page(server = server)
@@ -278,6 +281,8 @@ class CaptureKeepTest {
         runTest {
             for (thenComplete in listOf(false, true)) {
                 val h = page()
+                // Someone is picked: only Home's chain, whose button names them, goes on to Complete.
+                h.viewModel.start(chainsComplete = thenComplete, startsAtMomentPage = true)
                 h.viewModel.choice.tapPerson("c-1")
                 h.writes.failOnAudience = postgrestException("audience_not_allowed")
                 h.viewModel.save(thenComplete)
@@ -355,6 +360,7 @@ class CaptureKeepTest {
                 h.viewModel.choice.answerPhoto(true)
                 h.connections.connections = listOf(tom)
                 h.writes.failOnAudience = personGone
+                h.viewModel.start(chainsComplete = true, startsAtMomentPage = true)
                 h.viewModel.save(thenComplete = true)
                 advanceUntilIdle()
                 val ends = h.ends(this) { leave(h.viewModel) }
@@ -504,5 +510,170 @@ class CaptureKeepTest {
                 h.voices.repo.deletedPaths
                     .isEmpty(),
             )
+        }
+
+    // ---- Noted as kept after the page was made again ----
+
+    /** The activity went during a save and the process did not: a new page over the old one's draft, then the answer. */
+    private fun TestScope.madeAgainDuringTheSave(
+        server: FakeMomentServer,
+        onNewPage: (Harness) -> Unit = {},
+    ): Harness {
+        val prefs = InMemoryPrefs()
+        val handle = SavedStateHandle()
+        val h = page(handle, prefs, server)
+        pickPhoto(h.viewModel)
+        advanceUntilIdle()
+        settle()
+        val answer = CompletableDeferred<Unit>()
+        server.gate = answer
+        h.viewModel.save(thenComplete = false)
+        runCurrent()
+        val again = Harness(bundleOf(handle), server, prefs)
+        again.connections.connections = listOf(lea, tom)
+        again.viewModel.start(chainsComplete = false, startsAtMomentPage = true)
+        again.viewModel.onResumed()
+        settle()
+        assertEquals("a draft, for now", "Swim", again.ui.flow.draft.name)
+        onNewPage(again)
+        settle()
+        answer.complete(Unit)
+        advanceUntilIdle()
+        return again
+    }
+
+    @Test
+    fun aFormNotedMeanwhileIsFinishedAtThePressOrTheResume() =
+        runTest {
+            val ways =
+                mapOf<String, (CaptureFlowViewModel) -> Unit>(
+                    "the press" to { it.save(thenComplete = false) },
+                    "the resume" to { it.onResumed() },
+                )
+            for ((way, act) in ways) {
+                val server = FakeMomentServer()
+                val again = madeAgainDuringTheSave(server)
+                val ends = again.ends(this) { act(again.viewModel) }
+                settle()
+                assertEquals(way, listOf<CaptureFlowEffect>(CaptureFlowEffect.Dismiss), ends)
+                assertTrue(way, again.ui.isAlreadyKept)
+                assertEquals("$way: nothing is sent again", 1, server.saves.size)
+                assertTrue("$way: the photo is the moment's", again.snapRepo.deletedSnapIds.isEmpty())
+            }
+        }
+
+    @Test
+    fun `what was written or chosen on the page made again is not lost with the old draft`() =
+        runTest {
+            val server = FakeMomentServer()
+            val again = madeAgainDuringTheSave(server) { it.viewModel.machine().setDescription("Cold water") }
+            again.viewModel.onResumed()
+            settle()
+            assertFalse(again.ui.isAlreadyKept)
+            again.viewModel.save(thenComplete = false)
+            advanceUntilIdle()
+            assertEquals("Cold water", server.moments.single().description)
+
+            val chosen = madeAgainDuringTheSave(FakeMomentServer()) { it.viewModel.choice.tapPerson("c-1") }
+            chosen.viewModel.onResumed()
+            settle()
+            assertFalse(chosen.ui.isAlreadyKept)
+            assertEquals(listOf("c-1"), chosen.pick.people)
+        }
+
+    @Test
+    fun `a resume while the kept moment waits for its people changes nothing`() =
+        runTest {
+            val h = page()
+            h.viewModel.choice.tapPerson("c-1")
+            h.writes.failOnAudience = postgrestException("audience_not_allowed")
+            h.viewModel.save(thenComplete = false)
+            advanceUntilIdle()
+            assertTrue(h.ends(this) { h.viewModel.onResumed() }.isEmpty())
+            assertEquals(Unshared(isUnchecked = false), h.ui.unshared)
+        }
+
+    @Test
+    fun `a restored page kept with nobody left to show it to still goes where a save goes`() =
+        runTest {
+            val handle = SavedStateHandle()
+            page(handle)
+            settle()
+            val again = Harness(bundleOf(handle))
+            again.connections.connections = listOf(lea)
+            again.viewModel.start(chainsComplete = false, startsAtMomentPage = true)
+            settle()
+            again.viewModel.choice.tapPerson("c-1")
+            again.connections.connections = listOf(tom)
+            again.writes.failOnAudience = personGone
+            again.viewModel.save(thenComplete = false)
+            advanceUntilIdle()
+            assertEquals(Pick.ME, again.pick)
+            assertEquals("Swim", again.ui.flow.draft.name)
+            // Its own save noted the form: that is not a page made again.
+            assertTrue(again.ends(this) { again.viewModel.onResumed() }.isEmpty())
+            val ends = again.ends(this) { again.viewModel.save(thenComplete = false) }
+            assertEquals(listOf<CaptureFlowEffect>(CaptureFlowEffect.QuickSaved("moment-new")), ends)
+        }
+
+    // ---- The photo ----
+
+    @Test
+    fun `signed out, the cross and Retry on the photo say so`() =
+        runTest {
+            for (act in listOf<(CaptureFlowViewModel) -> Unit>({ it.onRemovePhoto() }, { it.onRetryPhoto() })) {
+                val h = page()
+                pickPhoto(h.viewModel)
+                advanceUntilIdle()
+                settle()
+                h.supabase.session = null
+                act(h.viewModel)
+                settle()
+                assertEquals(R.string.record_signed_out_error, h.ui.photoErrorRes)
+                assertNotNull(h.ui.snap)
+            }
+        }
+
+    @Test
+    fun `a photo that cannot be made ready leaves the date alone, one that can gives its own`() =
+        runTest {
+            val taken = OffsetDateTime.parse("2026-10-11T18:05:27+02:00")
+            val h = page()
+            val before = h.ui.flow.draft.happenedAt
+            h.media.captureDateResult = taken
+            h.media.processGates += CompletableDeferred<Unit>().apply { completeExceptionally(IOException("no renditions")) }
+            pickPhoto(h.viewModel)
+            advanceUntilIdle()
+            settle()
+            assertEquals(R.string.photo_unreadable, h.ui.photoErrorRes)
+            assertEquals(before, h.ui.flow.draft.happenedAt)
+            assertEquals(WhenSource.NOW, h.ui.flow.whenSource)
+
+            pickPhoto(h.viewModel)
+            advanceUntilIdle()
+            settle()
+            assertEquals(taken, h.ui.flow.draft.happenedAt)
+            assertEquals(WhenSource.PHOTO, h.ui.flow.whenSource)
+        }
+
+    @Test
+    fun aPhotoOnItsWayIsNotAnUntouchedPage() =
+        runTest {
+            val h = page(name = "")
+            val read = CompletableDeferred<Unit>()
+            val made = CompletableDeferred<Unit>()
+            h.media.loadGates += read
+            h.media.processGates += made
+            pickPhoto(h.viewModel)
+            settle()
+            assertFalse("being read", h.viewModel.isPageUntouched)
+            read.complete(Unit)
+            settle()
+            assertFalse("being made ready", h.viewModel.isPageUntouched)
+            assertNull(h.ui.snap)
+            made.completeExceptionally(IOException("no renditions"))
+            advanceUntilIdle()
+            settle()
+            assertTrue("it never came", h.viewModel.isPageUntouched)
         }
 }

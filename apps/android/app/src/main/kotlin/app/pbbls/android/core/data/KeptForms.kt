@@ -1,9 +1,9 @@
 package app.pbbls.android.core.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
-import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
@@ -35,7 +35,11 @@ class KeptForms internal constructor(
     /** On the disk before this returns: the process may die at the next network call. */
     fun note(formId: String) {
         val last = (ids() + formId).distinct().takeLast(CAP)
-        prefs.edit(commit = true) { putString(KEY, Json.encodeToString(serializer, last)) }
+
+        // Not the ktx `edit(commit = true)`, which drops the answer.
+        @SuppressLint("UseKtx")
+        val isOnDisk = prefs.edit().putString(KEY, Json.encodeToString(serializer, last)).commit()
+        if (!isOnDisk) Log.e(TAG, "a kept form could not be noted: after a kill it would come back as a draft")
     }
 
     private fun ids(): List<String> {

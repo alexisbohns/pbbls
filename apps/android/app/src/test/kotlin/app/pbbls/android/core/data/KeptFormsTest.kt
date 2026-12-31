@@ -1,10 +1,19 @@
 package app.pbbls.android.core.data
 
+import android.app.Application
+import android.util.Log
 import app.pbbls.android.testing.InMemoryPrefs
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
 
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class KeptFormsTest {
     private val prefs = InMemoryPrefs()
 
@@ -34,4 +43,18 @@ class KeptFormsTest {
         kept.note("a")
         assertTrue(kept.isKept("a"))
     }
+
+    @Test
+    fun `a note is on the disk before it returns, and one that is not is logged`() {
+        KeptForms(prefs).note("a")
+        assertEquals(1, prefs.commits)
+        assertEquals(0, prefs.applies)
+        assertTrue(errors().isEmpty())
+
+        prefs.commitsFail = true
+        KeptForms(prefs).note("b")
+        assertEquals(1, errors().size)
+    }
+
+    private fun errors() = ShadowLog.getLogsForTag("kept-forms").filter { it.type == Log.ERROR }
 }

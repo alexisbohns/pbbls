@@ -218,7 +218,7 @@ class CaptureFlowViewModel
             savedState.get<String>(KEY_FORM) ?: UUID.randomUUID().toString().also { savedState[KEY_FORM] = it }
 
         /** The system's copy of this form is older than its save: the draft in it is a moment already kept. */
-        private val isAlreadyKept: Boolean = keptForms.isKept(formId).also { if (it) forgetDraft() }
+        private var isAlreadyKept: Boolean = keptForms.isKept(formId).also { if (it) forgetDraft() }
 
         /** An uploaded photo's id from before the process died: its files are in Storage, its bytes are gone. */
         private val restoredSnap: FormSnap? =
@@ -284,6 +284,9 @@ class CaptureFlowViewModel
         /** The moment once its save was answered, and whether that save goes on to Complete. */
         private var keptId: String? = null
         private var keptThenComplete = false
+
+        /** What the page held when it was made, to tell whether anything was written on it since. */
+        private val madeWith = model.state.value.draft
 
         /** The pick a sharing message was about: another one takes the message away. */
         private var messagePick: Pick? = null
@@ -375,6 +378,36 @@ class CaptureFlowViewModel
                     pick = choice.state.value.pick,
                     hasUnansweredSave = savedState.contains(KEY_UNANSWERED),
                 )
+
+        /**
+         * The activity can go during a save while the process stays: the page made again reads the draft before the old
+         * one notes its form. Found at the next press or resume, the page leaves as one that came back finished. One
+         * that was changed since stays: [keep] finds the moment and adds what is new to it.
+         */
+        private fun leaveIfKeptMeanwhile(): Boolean {
+            if (isAlreadyKept) return true
+            if (!isAsMade() || !keptForms.isKept(formId)) return false
+            isAlreadyKept = true
+            dropShot()
+            clearDraft()
+            // The files are the moment's: forget them without deleting.
+            snaps.reset()
+            model.alreadyKept()
+            _uiState.update { it.copy(isAlreadyKept = true) }
+            effectsOut.emit(CaptureFlowEffect.Dismiss)
+            return true
+        }
+
+        private fun isAsMade(): Boolean {
+            val state = model.state.value
+            return !state.isFrozen &&
+                state.draft == madeWith &&
+                !isPicking &&
+                !cropGate.isActive &&
+                (snaps.formSnap as? FormSnap.Pending)?.snap?.id == (restoredSnap as? FormSnap.Pending)?.snap?.id &&
+                voiceForm.payload?.id == restoredVoice?.id &&
+                choice.state.value.pick.isMe
+        }
 
         /** What the choice has to know of the moment. */
         private fun tellChoice(flow: CaptureFlowState) =
@@ -552,9 +585,10 @@ class CaptureFlowViewModel
         fun onResumed() {
             if (savedState.contains(KEY_SHOT)) Log.w(TAG, "a camera shot came back without a result; dropped")
             dropShot()
+            if (leaveIfKeptMeanwhile()) return
             // Back from the invite screen, a first connection may be there.
             val now = choice.state.value
-            if (!isAlreadyKept && (now.hasNoConnection || now.people == PeoplePhase.FAILED)) choice.load()
+            if (now.hasNoConnection || now.people == PeoplePhase.FAILED) choice.load()
         }
 
         private fun dropShot() {
@@ -594,11 +628,11 @@ class CaptureFlowViewModel
                         when {
                             !current -> Log.i(TAG, "photo dropped: superseded or removed while loading")
                             source == null -> showPhotoError(R.string.photo_unreadable)
-                            else -> {
-                                // Read before the decode, which keeps no metadata (M58 D7).
-                                model.applyCaptureDate(source.captureDate)
-                                attachPhoto(source, token) { media.processWhole(source) }
-                            }
+                            // The date was read before the decode, which keeps no metadata (M58 D7).
+                            else ->
+                                attachPhoto(source, token, onReady = { model.applyCaptureDate(source.captureDate) }) {
+                                    media.processWhole(source)
+                                }
                         }
                         publishPick()
                     } finally {
@@ -649,11 +683,13 @@ class CaptureFlowViewModel
          * One photo made from [source]: [prepare] processes it, and only once it has bytes does it cancel the pick
          * before it and [SnapUploadCoordinator.attach] it, which deletes the photo it replaces. A photo that cannot be
          * processed therefore leaves the photo that was there exactly as it was, uploading or not. ATOMIC, so a job
-         * cancelled before it starts still reaches its `finally` and releases its gate [token].
+         * cancelled before it starts still reaches its `finally` and releases its gate [token]. [onReady] runs as the photo
+         * goes on the page: one that never does gives nothing to the moment.
          */
         private fun attachPhoto(
             source: CropSource,
             token: Long,
+            onReady: () -> Unit = {},
             prepare: suspend () -> ProcessedImage,
         ) {
             val id =
@@ -674,7 +710,10 @@ class CaptureFlowViewModel
                         runCatchingCancellable {
                             val processed = prepare()
                             previous?.cancelAndJoin()
-                            if (generation == latestGeneration) madeFrom = processed to source
+                            if (generation == latestGeneration) {
+                                madeFrom = processed to source
+                                onReady()
+                            }
                             snaps.attach(processed, id, generation)
                         }.onFailure {
                             Log.e(TAG, "photo processing failed", it)
@@ -700,14 +739,14 @@ class CaptureFlowViewModel
 
         fun onRetryPhoto() {
             if (model.isFrozen) return
-            val id = userId ?: return
+            val id = userId ?: return showPhotoError(R.string.record_signed_out_error)
             photoJob = viewModelScope.launch { snaps.retryCurrent(id) }
         }
 
         /** The cross on the photo. The date it gave stays: only the credit goes. */
         fun onRemovePhoto() {
             if (model.isFrozen) return
-            val id = userId ?: return
+            val id = userId ?: return showPhotoError(R.string.record_signed_out_error)
             // Whatever is still on its way for this photo goes with it: a read, a crop, an upload.
             loadJob?.cancel()
             cropGate.clear()
@@ -728,7 +767,7 @@ class CaptureFlowViewModel
 
         /** The one button: keep the moment, then show it to who it names. Once it is kept, only the second half is left. */
         fun save(thenComplete: Boolean) {
-            if (voiceForm.isSheetOpen) return
+            if (voiceForm.isSheetOpen || leaveIfKeptMeanwhile()) return
             if (model.state.value.isKept) {
                 shareKept(thenComplete)
                 return

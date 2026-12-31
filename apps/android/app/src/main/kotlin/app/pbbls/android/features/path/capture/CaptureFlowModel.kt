@@ -91,6 +91,9 @@ class CaptureFlowModel(
         _state.update { it.copy(isSaving = false, isSaved = true) }
     }
 
+    /** The page came back over a form already finished: it leaves without a word. */
+    fun alreadyKept() = _state.update { it.copy(isSaved = true) }
+
     /** A save can start from the close dialog on any step, and its error shows on the page, so a failure lands there to be seen. */
     fun fail(messageRes: Int) {
         haptic(TapHaptic.WARNING)
