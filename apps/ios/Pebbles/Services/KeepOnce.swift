@@ -28,6 +28,10 @@ extension KeepStore {
 ///
 /// One instance per moment being written: what it remembers belongs to that
 /// moment, and would send the next one's photo and words over it.
+///
+/// Never two saves at once. While one is in flight, the same payload again (a
+/// second tap) sends nothing and gets the first one's answer; any other payload
+/// throws `StillSaving`, so its words are never taken for saved.
 @MainActor
 final class KeepOnce {
 
@@ -36,6 +40,9 @@ final class KeepOnce {
     struct CouldNotCheck: Error {
         let reason: Error
     }
+
+    /// Another payload's save is in flight: this one was not sent.
+    struct StillSaving: Error {}
 
     /// The moment an earlier save made.
     private struct Kept {
@@ -50,6 +57,7 @@ final class KeepOnce {
     private var lost: SaveMomentPayload?
     /// The moment of `lost`, once found, until a save onto it is answered.
     private var kept: Kept?
+    private var inFlight: (payload: SaveMomentPayload, answer: Task<UUID, Error>)?
     private let logger = Logger(subsystem: "app.pbbls.ios", category: "keep-once")
 
     init(store: KeepStore) {
@@ -60,6 +68,20 @@ final class KeepOnce {
         // Its id is known already: the same save twice is the same moment.
         guard payload.id == nil else { return try await store.save(payload) }
 
+        if let inFlight {
+            guard inFlight.payload == payload else { throw StillSaving() }
+            return try await inFlight.answer.value
+        }
+        let answer = Task {
+            // Before the answer is given, so whoever waits for it can save again.
+            defer { inFlight = nil }
+            return try await saveNew(payload)
+        }
+        inFlight = (payload, answer)
+        return try await answer.value
+    }
+
+    private func saveNew(_ payload: SaveMomentPayload) async throws -> UUID {
         if let lost {
             kept = try await checked { try await find(lost) }
             self.lost = nil

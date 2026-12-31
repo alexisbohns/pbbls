@@ -437,8 +437,9 @@ struct CaptureFlowView: View {
         savingThenComplete = thenComplete
         model.beginSaving()
         // From here until the save settles, no pick or Remove can change the
-        // photo the payload sends.
+        // photo or the voice the payload sends.
         snaps?.beginCommit()
+        voices?.beginCommit()
         var payload = SaveMomentPayload(capture: model.draft, formSnap: snaps?.formSnap, userId: userId)
         // Capture never removes a voice: `removeVoice` stays unset.
         payload.voice = voices?.payloadVoice(userId: userId)
@@ -465,9 +466,10 @@ struct CaptureFlowView: View {
                 if startsAtMomentPage { showOnPath(momentId) }
             }
         } catch {
-            // A2: the uploaded photo stays so a retry can use it.
+            // A2: the uploaded photo and voice stay so a retry can use them.
             logger.error("save_moment failed: \(error.localizedDescription, privacy: .private)")
             snaps?.abortCommit()
+            voices?.abortCommit()
             failSave(userMessageForKeepError(error))
         }
     }

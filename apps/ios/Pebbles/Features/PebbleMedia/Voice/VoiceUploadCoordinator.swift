@@ -4,8 +4,12 @@ import os
 /// Single source of truth for the voice note attached to an in-progress moment
 /// form: the form-layer state (`formVoice`) and every transition (record →
 /// upload → retry → replace → remove → cancel). It is `SnapUploadCoordinator`
-/// for one audio file, without the commit lock: the form sends the voice in
-/// `save_moment` and a failed save simply leaves the form open.
+/// for one audio file, sent in `save_moment`.
+///
+/// Every form that saves a voice calls `beginCommit()` right before the save,
+/// then `markSaved(userId:)` once it succeeded or `abortCommit()` once it
+/// failed. In between, the voice can be neither removed, replaced, detached nor
+/// cleaned up: its row may not exist yet, so a read would find it unused.
 ///
 /// Storage deletes happen in exactly two situations: a pending upload the user
 /// discarded or replaced (only once a read shows no moment uses it, F5:
@@ -39,6 +43,9 @@ final class VoiceUploadCoordinator {
     /// Recordings of voices `markSaved` turned into saved notes, kept for
     /// local playback until `discardLocalFiles()`.
     @ObservationIgnored private var retainedLocalFiles: [URL] = []
+
+    /// True from `beginCommit()` until `markSaved(userId:)` or `abortCommit()`.
+    @ObservationIgnored private var isCommitLocked = false
 
     @ObservationIgnored private var uploadTasks: [Task<Void, Never>] = []
 
@@ -85,7 +92,13 @@ final class VoiceUploadCoordinator {
     /// A finished recording: it replaces whatever voice the form holds and
     /// starts uploading under a fresh id. A saved note it replaces is queued
     /// for `purgeDetached()`; a pending one it replaces loses its files now.
+    /// While a save is in flight it is turned away, and its recording deleted.
     func attach(_ recorded: RecordedVoice, userId: UUID) {
+        guard !isCommitLocked else {
+            Self.logger.notice("voice ignored: the form is saving")
+            deleteLocalFile(recorded.fileURL)
+            return
+        }
         // A saved note this replaces is no longer played from disk.
         discardRetainedLocalFiles()
         switch formVoice {
@@ -126,9 +139,10 @@ final class VoiceUploadCoordinator {
     }
 
     /// Remove the pending voice, delete its Storage file and its local
-    /// recording. Safe in any state. No-op unless the voice is `.pending`.
+    /// recording. Safe in any state. No-op unless the voice is `.pending`, and
+    /// while a save is in flight.
     func removePending(userId: UUID) async {
-        guard case .pending(let voice) = formVoice else { return }
+        guard !isCommitLocked, case .pending(let voice) = formVoice else { return }
         formVoice = nil
         deleteLocalFile(voice.localURL)
         await discardUncancelled(voice.id, userId: userId)
@@ -136,9 +150,9 @@ final class VoiceUploadCoordinator {
 
     /// Remove the saved note from the form. No RPC: the next `save_moment`
     /// carries `remove_voice` and the file goes in `purgeDetached()`. No-op
-    /// unless the voice is `.existing`.
+    /// unless the voice is `.existing`, and while a save is in flight.
     func detachExisting() {
-        guard case .existing(let note) = formVoice else { return }
+        guard !isCommitLocked, case .existing(let note) = formVoice else { return }
         detachedStoragePaths.append(note.storagePath)
         formVoice = nil
     }
@@ -186,17 +200,31 @@ final class VoiceUploadCoordinator {
         return nil
     }
 
+    /// Called by the form right before its save RPC: until `markSaved` or
+    /// `abortCommit`, the voice stays as the save sends it.
+    func beginCommit() {
+        isCommitLocked = true
+    }
+
+    /// Called by the form when its save failed: the form is open again and keeps
+    /// its voice for a retry. Letting go of it then goes through `discardUnused`,
+    /// as the save may have landed without an answer.
+    func abortCommit() {
+        isCommitLocked = false
+    }
+
     /// The save that sent `payloadVoice` succeeded: the pending, uploaded voice
     /// is now the moment's saved note (`.existing`), so cancel, remove and
     /// replace treat it as one: nothing deletes its file before a later save
     /// drops its row (`attach` queues it for `purgeDetached`). Its recording
-    /// stays for playback until `discardLocalFiles()`. A no-op in any other
-    /// state, including while the upload is still running.
+    /// stays for playback until `discardLocalFiles()`. In any other state,
+    /// including while the upload is still running, it only opens the form again.
     ///
     /// Call after `purgeDetached()`: that is what consumed the detached list
     /// the save carried, so nothing is cleared here (and a list not yet purged
     /// is never lost).
     func markSaved(userId: UUID) {
+        isCommitLocked = false
         guard case .pending(let voice) = formVoice, voice.state == .uploaded else { return }
         if let url = voice.localURL { retainedLocalFiles.append(url) }
         formVoice = .existing(VoiceNote(
@@ -208,8 +236,10 @@ final class VoiceUploadCoordinator {
 
     /// The form was cancelled. A pending voice loses its Storage file and its
     /// local recording; a saved note is never touched, and the notes the form
-    /// had detached stay where they are.
+    /// had detached stay where they are. No-op while a save is in flight: the
+    /// voice is the save's.
     func cancelAndCleanup(userId: UUID) async {
+        guard !isCommitLocked else { return }
         detachedStoragePaths = []
         discardRetainedLocalFiles()
         guard case .pending(let voice) = formVoice else {

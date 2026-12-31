@@ -87,11 +87,11 @@ struct MomentsService {
         _ = try await client.auth.session
     }
 
-    /// This user's own moments with this name at this second, still at Me and
-    /// without a voice, newest first. Filtered by owner here, whatever the view
-    /// lets the caller read. The audience and the voice are the server's to
-    /// check: `MomentDetail` reads `people` with nobody left as Only me, and a
-    /// voice it does not understand as none.
+    /// This user's own moments with this name at this second, still at Me, with
+    /// neither voice nor pebble, newest first. Filtered by owner here, whatever
+    /// the view lets the caller read. The rest is the server's to check:
+    /// `MomentDetail` reads `people` with nobody left as Only me, a voice it does
+    /// not understand as none, and one pebble it cannot read fails the whole list.
     func moments(named name: String, at happenedAt: Date, ownedBy userId: UUID) async throws -> [MomentDetail] {
         try await requireSession()
         return try await client
@@ -102,6 +102,7 @@ struct MomentsService {
             .eq("happened_at", value: ISO8601Flexible.string(from: happenedAt))
             .eq("audience", value: MomentAudience.secret.rawValue)
             .is("voice", value: nil)
+            .is("pebble", value: nil)
             .order("created_at", ascending: false)
             .execute()
             .value
