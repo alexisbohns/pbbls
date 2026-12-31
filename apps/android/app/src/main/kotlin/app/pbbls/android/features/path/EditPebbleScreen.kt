@@ -45,6 +45,7 @@ import app.pbbls.android.R
 import app.pbbls.android.core.common.ObserveUiEffects
 import app.pbbls.android.core.data.LocalEmotionPaletteService
 import app.pbbls.android.core.data.LocalReferenceDataService
+import app.pbbls.android.core.data.loadMissingLists
 import app.pbbls.android.core.data.rememberTapHaptics
 import app.pbbls.android.core.designsystem.Spacing
 import app.pbbls.android.core.designsystem.readableWidth
@@ -102,10 +103,12 @@ fun EditPebbleScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val palettes = LocalEmotionPaletteService.current
+    val refs = LocalReferenceDataService.current
     // Each buzz asks Pebbles' haptics switch (#1242 D23).
     val haptic = rememberTapHaptics { viewModel.hapticsOn }
 
     LaunchedEffect(momentId) { viewModel.start(momentId) }
+    LaunchedEffect(Unit) { loadMissingLists(palettes, refs) }
 
     ObserveUiEffects(viewModel.effects) { effect ->
         when (effect) {

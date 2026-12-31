@@ -307,7 +307,13 @@ class CompleteFlowViewModel
         /** The one thing a draft may hold that nothing could undo: see [domainsToTrust]. It may wait for the lists. */
         private suspend fun takeOffRetired(older: CompleteSnapshot) {
             if (!refs.hasLoaded) {
-                runCatchingCancellable { refs.load() }.onFailure { Log.w(TAG, "reference data load failed; the draft stays unchecked", it) }
+                runCatchingCancellable { refs.loadIfMissing() }.onFailure {
+                    Log.w(
+                        TAG,
+                        "reference data load failed; the draft stays unchecked",
+                        it,
+                    )
+                }
             }
             val kept = older.toSentence(refs.domainsToTrust(older.domainIds)).domainIds
             model.takeOffRetired(restored = older.toSentence(knownDomainIds = null).domainIds, kept = kept)

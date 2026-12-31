@@ -15,6 +15,10 @@ import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -31,7 +35,11 @@ interface ReferenceDataServicing {
     /** The last [load] failed and nothing is cached: a picker shows Retry rather than spin (souls spec S7). */
     val loadFailed: Boolean
 
+    /** One at a time: during another it waits, and loads only if that one brought nothing. */
     suspend fun load()
+
+    /** Waits for the [load] under way, if there is one, then loads once if nothing has loaded. */
+    suspend fun loadIfMissing()
 
     /** Whether [domains] is what the server has now, as [refreshSouls]. */
     suspend fun refreshDomains(): Boolean
@@ -62,8 +70,9 @@ suspend fun ReferenceDataServicing.domainsToTrust(ids: List<String>): Set<String
 /**
  * Session cache of the three reference lists the pebble form needs (domains,
  * souls, collections) — ports ReferenceDataService.swift. `load()` is kicked from
- * RootScreen once a user id is present (souls/collections are RLS-scoped). No
- * retry: a failed load leaves empty lists (empty pickers), recovers next launch.
+ * RootScreen once a user id is present (souls/collections are RLS-scoped). A
+ * failed load leaves empty lists; a page that needs them asks again as it opens
+ * ([loadMissingLists]), and its Retry after that.
  * `refreshSouls()` closes iOS's stale-list gap after inline soul creation (D11).
  */
 @Singleton
@@ -87,7 +96,20 @@ class ReferenceDataService
         override var loadFailed: Boolean by mutableStateOf(false)
             private set
 
+        /** Held by the load in flight. */
+        private val loading = Mutex()
+
+        /** The loads that succeeded. */
+        private var loads = 0
+
         override suspend fun load() {
+            val before = loads
+            loading.withLock { if (loads == before) attempt() }
+        }
+
+        override suspend fun loadIfMissing() = loading.withLock { if (!hasLoaded) attempt() }
+
+        private suspend fun attempt() {
             try {
                 coroutineScope {
                     val domainsDeferred = async { fetchDomains() }
@@ -98,10 +120,14 @@ class ReferenceDataService
                     collections = collectionsDeferred.await()
                     hasLoaded = true
                     loadFailed = false
+                    loads += 1
                 }
                 Log.i(TAG, "loaded ${domains.size} domains, ${souls.size} souls, ${collections.size} collections")
             } catch (e: CancellationException) {
-                throw e
+                Log.w(TAG, "reference data load was given up", e)
+                // A request the client dropped by itself is a failure: only the caller's own end may travel.
+                currentCoroutineContext().ensureActive()
+                loadFailed = !hasLoaded
             } catch (e: Exception) {
                 Log.e(TAG, "reference data load failed; pickers offer a retry", e)
                 loadFailed = !hasLoaded

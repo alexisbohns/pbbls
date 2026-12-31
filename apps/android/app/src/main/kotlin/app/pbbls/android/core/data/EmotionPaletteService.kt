@@ -10,6 +10,9 @@ import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.EmotionWithPalette
 import app.pbbls.android.core.model.EmotionWithPaletteRow
 import io.github.jan.supabase.postgrest.from
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
@@ -74,6 +77,11 @@ class EmotionPaletteService
             isLoading = true
             try {
                 fetch()
+            } catch (e: CancellationException) {
+                Log.w(TAG, "palette load was given up", e)
+                // A request the client dropped by itself is a failure: only the caller's own end may travel.
+                currentCoroutineContext().ensureActive()
+                loadFailed = true
             } finally {
                 isLoading = false
             }

@@ -73,6 +73,7 @@ import app.pbbls.android.testing.contrastRatio
 import app.pbbls.android.testing.fakeEmotionPaletteService
 import app.pbbls.android.testing.figure
 import app.pbbls.android.testing.liveTexts
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -588,7 +589,7 @@ class SentenceTest {
         text(R.string.action_retry).performClick()
         compose.waitUntil(5_000) { palettes.byEmotionId.isNotEmpty() }
         compose.waitForIdle()
-        assertEquals(1, refs.loadCount)
+        assertEquals("once as it opened, once for the press", 2, refs.loadCount)
         text(R.string.sentence_emotions_failed).assertDoesNotExist()
         text(R.string.sentence_all_emotion).assertIsEnabled()
 
@@ -616,8 +617,50 @@ class SentenceTest {
         assertEquals(listOf(str(R.string.sentence_emotions_failed)), compose.liveTexts())
     }
 
+    /** The launch's load may have ended with nothing said: the sentence does not wait for a load nobody is doing. */
+    @Test
+    fun `it opens on lists that nobody is loading, and loads them`() {
+        val domains = refs.domains
+        refs.domains = emptyList()
+        refs.hasLoaded = false
+        refs.domainsOnLoad = domains
+        open(answered, loads = false)
+        compose.waitUntil(5_000) { palettes.byEmotionId.isNotEmpty() }
+        compose.waitForIdle()
+        assertEquals(1, emotionRows.requests)
+        assertEquals(1, refs.loadCount)
+        text(R.string.sentence_loading).assertDoesNotExist()
+        model.toggleEmotion("emotion-joy")
+        model.validate()
+        compose.waitForIdle()
+        compose.cell(work).assertIsDisplayed()
+    }
+
+    @Test
+    fun `it opens on lists that nobody is loading and that cannot be, and Retry brings them`() {
+        val domains = refs.domains
+        refs.domains = emptyList()
+        refs.hasLoaded = false
+        refs.loadFails = true
+        emotionRows.isUp = false
+        open(answered, loads = false)
+        compose.waitUntil(5_000) { palettes.loadFailed && !palettes.isLoading }
+        compose.waitForIdle()
+        text(R.string.sentence_emotions_failed).assertIsDisplayed()
+
+        emotionRows.isUp = true
+        refs.loadFails = false
+        refs.domainsOnLoad = domains
+        text(R.string.action_retry).performClick()
+        compose.waitUntil(5_000) { palettes.byEmotionId.isNotEmpty() }
+        compose.waitForIdle()
+        text(R.string.sentence_emotions_failed).assertDoesNotExist()
+        assertEquals(domains, refs.domains)
+    }
+
     @Test
     fun `while they load nothing is said to have failed`() {
+        emotionRows.gate = CompletableDeferred()
         open(answered, loads = false)
         text(R.string.sentence_loading).assertIsDisplayed()
         text(R.string.action_retry).assertDoesNotExist()

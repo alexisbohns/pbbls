@@ -60,6 +60,8 @@ import androidx.compose.ui.unit.dp
 import app.pbbls.android.R
 import app.pbbls.android.core.data.LocalEmotionPaletteService
 import app.pbbls.android.core.data.LocalReferenceDataService
+import app.pbbls.android.core.data.isMissingLists
+import app.pbbls.android.core.data.loadMissingLists
 import app.pbbls.android.core.designsystem.PageTypography
 import app.pbbls.android.core.designsystem.PebblesActionHeight
 import app.pbbls.android.core.designsystem.PebblesPrimaryButton
@@ -480,17 +482,29 @@ private fun rememberSources(): SentenceSources {
     val scope = rememberCoroutineScope()
     // Asked once, the line stays with its progress until the cells come.
     var hasAsked by remember { mutableStateOf(false) }
+    // The opening's own try is over: whatever is still missing is nobody's to bring, so Retry and never a wait for nothing.
+    var hasTried by remember { mutableStateOf(false) }
     var isAsking by remember { mutableStateOf(false) }
     var failures by remember { mutableIntStateOf(0) }
     val noEmotions = palettes.byEmotionId.isEmpty()
     val noDomains = refs.domains.isEmpty()
+    LaunchedEffect(Unit) {
+        if (isAsking || !isMissingLists(palettes, refs)) return@LaunchedEffect
+        isAsking = true
+        try {
+            loadMissingLists(palettes, refs)
+            hasTried = true
+        } finally {
+            isAsking = false
+        }
+    }
     return SentenceSources(
         missing =
             setOfNotNull(SentenceQuestion.EMOTION.takeIf { noEmotions }, SentenceQuestion.DOMAIN.takeIf { noDomains }),
         failed =
             setOfNotNull(
-                SentenceQuestion.EMOTION.takeIf { hasAsked || palettes.loadFailed || palettes.hasLoaded },
-                SentenceQuestion.DOMAIN.takeIf { hasAsked || refs.loadFailed || refs.hasLoaded },
+                SentenceQuestion.EMOTION.takeIf { hasAsked || hasTried || palettes.loadFailed || palettes.hasLoaded },
+                SentenceQuestion.DOMAIN.takeIf { hasAsked || hasTried || refs.loadFailed || refs.hasLoaded },
             ),
         isAsking = isAsking,
         hasAsked = hasAsked,

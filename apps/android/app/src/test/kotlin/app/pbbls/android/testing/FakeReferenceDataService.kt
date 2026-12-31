@@ -69,8 +69,20 @@ class FakeReferenceDataService(
     override suspend fun load() {
         loadCount += 1
         loadGate?.await()
-        if (loadFails) loadFailed = !hasLoaded else hasLoaded = true
+        if (loadFails) {
+            loadFailed = !hasLoaded
+        } else {
+            domainsOnLoad?.let { domains = it }
+            hasLoaded = true
+        }
     }
+
+    override suspend fun loadIfMissing() {
+        if (!hasLoaded) load()
+    }
+
+    /** What the server holds, when it is not [domains]: a load brings it. */
+    var domainsOnLoad: List<Domain>? = null
 
     /** What the server holds, when it is not [souls]: a refresh brings it. */
     var soulsOnRefresh: List<SoulWithGlyph>? = null
