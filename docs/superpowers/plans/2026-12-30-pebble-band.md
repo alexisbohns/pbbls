@@ -10,7 +10,15 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-29-cloth-cover-band-patch-design.md`, sections C4 and C5, and the lines of "Proof" about the band.
 
-**Status:** approved by the maintainer on 2026-12-31. Part 3a first; it stops at their choice of size (Task 3, Step 8).
+**Status, 2026-12-31:** Part 3a (Tasks 1 to 3) is merged (#1969). The maintainer refused its look on the phone, and `2026-12-31-three-stitches.md` replaced it: they approved the new one. Part 3b (Tasks 4 and 5) is next, as Part C of that plan. **Where the two differ, that plan wins:**
+
+| Here | Now |
+|---|---|
+| Band 146 high, 34 behind the object's foot | 150 high, 24 behind (`PebbleBand.overlap`) |
+| Drawings 54 wide, centred at 76 | 48 wide, centred at 84 |
+| Names' strip from 108, baseline at 126, 16 points | From 114, baseline at 132, 17 points, sewn in thread |
+| `PebbleBand.Size`, approved and smaller (D8) | Gone |
+| D6, about 29 people on 2,800 points | About 26 with ordinary names, then "+N" |
 
 ## The stack
 
@@ -96,12 +104,12 @@ struct ClothRow: Equatable {
 struct ClothBandScroll<Cloth: View>: View { let people: [ClosedRange<Double>]; @ViewBuilder let cloth: Cloth }
 ```
 
-- [ ] **Step 1: Write the failing package tests.** `stopsOf` gives what `ClothBandStops.stops` gives today: six people of 90, 26 apart, on 393 points, stop at `0, 116, 232, 329`. A cloth no wider than the screen has the one stop 0. `golden/row.json` is among `outputs`, so CI fails when it is stale.
-- [ ] **Step 2: Implement.** The golden file holds, for 0, 1, 2, 3, 4, 6, 12 and 29 people, short, mixed and 120-point names, on screens of 320, 375, 393, 402, 430 and 440: what is asked, `rowOf`'s answer and `stopsOf`'s.
-- [ ] **Step 3: Run** `npm run generate`, `check`, `test` and `jsc` with `--workspace=@pbbls/cloth`. Expected: PASS. The engine's version changes, so phones draw their kept pictures again, once. `git diff --stat` must show no shader changed.
-- [ ] **Step 4: Write the failing Swift test**, `matchesThePackage`: every case of `row.json` gives the same width, centres, scrolls and stops, to 0.001.
-- [ ] **Step 5: Port `rowOf`, move the scroll, drop `settles`.** The band always settles on a person.
-- [ ] **Step 6: Run** the cloth suites. Expected: PASS. **Commit** `feat(ios): place a band's people as the cloth's own rules do`.
+- [x] **Step 1: Write the failing package tests.** `stopsOf` gives what `ClothBandStops.stops` gives today: six people of 90, 26 apart, on 393 points, stop at `0, 116, 232, 329`. A cloth no wider than the screen has the one stop 0. `golden/row.json` is among `outputs`, so CI fails when it is stale.
+- [x] **Step 2: Implement.** The golden file holds, for 0, 1, 2, 3, 4, 6, 12 and 29 people, short, mixed and 120-point names, on screens of 320, 375, 393, 402, 430 and 440: what is asked, `rowOf`'s answer and `stopsOf`'s.
+- [x] **Step 3: Run** `npm run generate`, `check`, `test` and `jsc` with `--workspace=@pbbls/cloth`. Expected: PASS. The engine's version changes, so phones draw their kept pictures again, once. `git diff --stat` must show no shader changed.
+- [x] **Step 4: Write the failing Swift test**, `matchesThePackage`: every case of `row.json` gives the same width, centres, scrolls and stops, to 0.001.
+- [x] **Step 5: Port `rowOf`, move the scroll, drop `settles`.** The band always settles on a person.
+- [x] **Step 6: Run** the cloth suites. Expected: PASS. **Commit** `feat(ios): place a band's people as the cloth's own rules do`.
 
 ### Task 2: Who is on the band, and where
 
@@ -129,13 +137,13 @@ struct PebbleBand: Equatable {
 }
 ```
 
-- [ ] **Step 1: Write the failing tests about people.**
+- [x] **Step 1: Write the failing tests about people.**
   - The order is the object's: `people(...)` gives the ids of `ObjectPeople.line(for:soulNames:order:locale:namedInFull:)` with nobody folded, for the Path's order and for `[]`.
   - A blank name is skipped, as on the object. Two people called "Léa" are two people. A repeated id counts once.
   - A person whose drawing this phone does not have yet has `strokes: nil`: their name is sewn under bare cloth, and nothing stands for the drawing.
   - Someone with a name of emoji alone is there with their drawing, and is left out without one.
   - A moment without a pebble gives nobody.
-- [ ] **Step 2: Write the failing tests about places.**
+- [x] **Step 2: Write the failing tests about places.**
   - Nobody, or a width of 0: nil.
   - 1, 2 and 3 people on 393 points: centred, width 393, `scrolls` false. 12 people: wider than the screen, the first person's place starting at 26, `scrolls` true.
   - `ends` is false, marks are 54 wide centred at 76, the strip starts at 108, the height is 146.
@@ -143,8 +151,8 @@ struct PebbleBand: Equatable {
   - `textScale` 1.5: names of 24, strip 39 high, height 159, names cut at 180. `textScale` 3: the same. `textScale` 0.8: as 1.
   - 60 people: at most 2,800 points wide, the last name is "+" and the number left out, and its mark has no strokes.
   - `seen` is centred on each mark, as wide as the wider of the name and the drawing.
-- [ ] **Step 3: Implement.** `Size.smaller` is 118 high, drawings of 44 centred at 64, strip from 86. Its overlap is 34 too. It exists for the lab alone and goes with Task 4.
-- [ ] **Step 4: Run the tests.** Expected: PASS. **Commit** `feat(ios): measure a pebble's band`.
+- [x] **Step 3: Implement.** `Size.smaller` is 118 high, drawings of 44 centred at 64, strip from 86. Its overlap is 34 too. It exists for the lab alone and goes with Task 4.
+- [x] **Step 4: Run the tests.** Expected: PASS. **Commit** `feat(ios): measure a pebble's band`.
 
 ### Task 3: The band, in the lab
 
@@ -157,18 +165,18 @@ struct PebbleBand: Equatable {
 - Consumes: Tasks 1 and 2.
 - Produces: `struct PebbleBandView: View { let people: [PebbleBand.Person]; var size: PebbleBand.Size = .approved }`. It takes the width it is given and its own height, and shows nothing without people.
 
-- [ ] **Step 1: Write the failing view tests**, with a stand-in for the engine:
+- [x] **Step 1: Write the failing view tests**, with a stand-in for the engine:
   - `heldFromTheFirstFrame`: the view has its height before any picture is there, and nothing is drawn in it.
   - `noBlink`: a band is shown, then a person gets their drawing. Until the new picture is ready the former one stays, then the new one takes its place, in one frame.
   - `oneAskOnly`: on a 402-point screen, only a band 402 wide is asked for, never one of the 393 points a page assumes at first.
   - `leavesWithItsPeople`: from two people to nobody, the view is gone at once.
-- [ ] **Step 2: Implement.** The height does not depend on the width, so it is held by a frame; the width is read inside it. `@ScaledMetric` gives the text scale. `ClothView` is asked with `awaited: .nothing`. The scroll is cut at the screen's sides but not above or below, where the shadow falls, so that no cloth shows beside a page that slides away.
-- [ ] **Step 3: VoiceOver and held text.** The band is one element, `WrapCopy.withPeople` with every name in full, "With Mara, Alexandre and Grand-Maman". Held, the same words show large (`accessibilityShowsLargeContentViewer`).
-- [ ] **Step 4: Write the foot's test.** For each of the six objects, with and without a photo, drawn opened at 361 points: along the line where the band's top passes, 34 above the foot, and down to the foot's own edge, the middle half of the object is opaque. An object that lets the band's top hem show is a stop: show it to the maintainer before giving it a figure of its own.
-- [ ] **Step 5: Add the bench page.** Each object over its band; 0, 1, 2, 3, 4, 6, 12 and 60 people; the approved size and the smaller; text usual, larger and accessibility; day and night; right to left; the nine difficult drawings as people. A button plays the opening with the real `FlightEffect` and the page's own times. No network.
-- [ ] **Step 6: Look.** Beside `b-r-six-droit` and `-nuit` of the spec's assets, on the reserved simulator, day and night, at three pixels a point. Then film hard flings past both ends: cloth at both edges in every frame, by night too, which the lab's first trial had not checked.
-- [ ] **Step 7: Run** the iOS suite and SwiftLint. **Commit** `feat(ios): lay a pebble's band out in the lab`. Open 3a.
-- [ ] **Step 8: Show the bench to the maintainer on the iPhone 15. Stop here until they choose the size**, and until the band's top looks right behind each object.
+- [x] **Step 2: Implement.** The height does not depend on the width, so it is held by a frame; the width is read inside it. `@ScaledMetric` gives the text scale. `ClothView` is asked with `awaited: .nothing`. The scroll is cut at the screen's sides but not above or below, where the shadow falls, so that no cloth shows beside a page that slides away.
+- [x] **Step 3: VoiceOver and held text.** The band is one element, `WrapCopy.withPeople` with every name in full, "With Mara, Alexandre and Grand-Maman". Held, the same words show large (`accessibilityShowsLargeContentViewer`).
+- [x] **Step 4: Write the foot's test.** For each of the six objects, with and without a photo, drawn opened at 361 points: along the line where the band's top passes, 34 above the foot, and down to the foot's own edge, the middle half of the object is opaque. An object that lets the band's top hem show is a stop: show it to the maintainer before giving it a figure of its own.
+- [x] **Step 5: Add the bench page.** Each object over its band; 0, 1, 2, 3, 4, 6, 12 and 60 people; the approved size and the smaller; text usual, larger and accessibility; day and night; right to left; the nine difficult drawings as people. A button plays the opening with the real `FlightEffect` and the page's own times. No network.
+- [x] **Step 6: Look.** Beside `b-r-six-droit` and `-nuit` of the spec's assets, on the reserved simulator, day and night, at three pixels a point. Then film hard flings past both ends: cloth at both edges in every frame, by night too, which the lab's first trial had not checked.
+- [x] **Step 7: Run** the iOS suite and SwiftLint. **Commit** `feat(ios): lay a pebble's band out in the lab`. Open 3a.
+- [x] **Step 8: Show the bench to the maintainer on the iPhone 15. Stop here until they choose the size**, and until the band's top looks right behind each object.
 
 ## Part 3b
 
