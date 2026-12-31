@@ -1,5 +1,6 @@
 package app.pbbls.android.features.path.kept
 
+import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSavePayload
 import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.SoulRef
@@ -50,19 +51,30 @@ class KeptModelTest {
 
     // ---- What a save sends ----
 
+    /** What saving [typed] over [held] sends; null when nothing leaves. */
+    private fun sentBy(
+        held: MomentDetail,
+        typed: KeptFields,
+    ): MomentSavePayload? {
+        var sent: MomentSavePayload? = null
+        val hasMedia = held.snaps.isNotEmpty() || held.voice != null
+        runBlocking { KeptFieldsSaver(held.id, KeptFields.of(held), { hasMedia }) { sent = it }.save(typed) }
+        return sent
+    }
+
     @Test
     fun `nothing changed sends nothing, blanks and fractions of a second aside`() {
-        assertNull(keptFieldsPayload(held, typed))
-        assertNull(keptFieldsPayload(held, typed.copy(name = " Le canal ", happenedAt = noon.plusNanos(400_000_000))))
-        assertNull(keptFieldsPayload(held.copy(name = null, description = null), typed.copy(name = " ", description = "")))
+        assertNull(sentBy(held, typed))
+        assertNull(sentBy(held, typed.copy(name = " Le canal ", happenedAt = noon.plusNanos(400_000_000))))
+        assertNull(sentBy(held.copy(name = null, description = null), typed.copy(name = " ", description = "")))
     }
 
     @Test
     fun `only what changed is sent, without the photos nor the voice`() {
-        assertEquals(MomentSavePayload(id = "abc-1", name = "La Seine"), keptFieldsPayload(held, typed.copy(name = " La Seine ")))
-        assertEquals(MomentSavePayload(id = "abc-1", description = ""), keptFieldsPayload(held, typed.copy(description = "")))
+        assertEquals(MomentSavePayload(id = "abc-1", name = "La Seine"), sentBy(held, typed.copy(name = " La Seine ")))
+        assertEquals(MomentSavePayload(id = "abc-1", description = ""), sentBy(held, typed.copy(description = "")))
         val later = OffsetDateTime.parse("2026-12-24T08:00:00.900Z")
-        val payload = keptFieldsPayload(held, typed.copy(happenedAt = later))!!
+        val payload = sentBy(held, typed.copy(happenedAt = later))!!
         assertEquals(OffsetDateTime.parse("2026-12-24T08:00:00Z"), payload.happenedAt)
         assertNull(payload.name)
         assertNull(payload.description)
@@ -70,15 +82,15 @@ class KeptModelTest {
 
     @Test
     fun `the same second in another zone is the same date`() {
-        assertNull(keptFieldsPayload(held, typed.copy(happenedAt = OffsetDateTime.parse("2026-12-24T13:00:00+01:00"))))
+        assertNull(sentBy(held, typed.copy(happenedAt = OffsetDateTime.parse("2026-12-24T13:00:00+01:00"))))
     }
 
     @Test
     fun `the name of a photo or a voice may go, that of a moment with nothing else may not`() {
         val cleared = typed.copy(name = "")
-        assertEquals("", keptFieldsPayload(held, cleared)?.name)
-        assertEquals("", keptFieldsPayload(held.copy(snaps = emptyList(), voice = voice), cleared)?.name)
-        assertNull(keptFieldsPayload(held.copy(snaps = emptyList()), cleared))
+        assertEquals("", sentBy(held, cleared)?.name)
+        assertEquals("", sentBy(held.copy(snaps = emptyList(), voice = voice), cleared)?.name)
+        assertThrows(EmptyMomentException::class.java) { sentBy(held.copy(snaps = emptyList()), cleared) }
     }
 
     // ---- One page's saves ----

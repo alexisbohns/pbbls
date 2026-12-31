@@ -45,27 +45,6 @@ fun saveWords(
 /** What the button does: keep a new moment, or show one already kept. */
 enum class SaveVerb { KEEP, SHOW }
 
-/** @property idle there is nothing to do yet, so the button cannot be pressed. */
-data class ButtonWords(
-    val verb: SaveVerb,
-    val idle: Boolean,
-)
-
-/**
- * Which of the two sets of words the button reads. A moment already kept and left at Me has nothing to show; taken back
- * to Me, it is kept for you.
- */
-fun buttonWords(
-    verb: SaveVerb,
-    words: SaveWords,
-    changed: Boolean,
-): ButtonWords =
-    when {
-        verb == SaveVerb.KEEP || words != SaveWords.Me -> ButtonWords(verb, idle = false)
-        changed -> ButtonWords(SaveVerb.KEEP, idle = false)
-        else -> ButtonWords(verb, idle = true)
-    }
-
 /** The button's label. */
 internal fun SaveWords.text(
     resources: Resources,

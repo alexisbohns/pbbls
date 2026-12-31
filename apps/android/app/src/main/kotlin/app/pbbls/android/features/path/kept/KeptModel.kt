@@ -104,6 +104,10 @@ fun restoredFields(
     happenedAt = happenedAt?.takeIf { fresh.happenedAt.toEpochSecond() in own.dates } ?: fresh.happenedAt,
 )
 
+/**
+ * Only what changed, so a field left alone here never undoes another device's edit; no `snaps` nor `voice` key, so both
+ * stay. Null when nothing changed.
+ */
 private fun changesOf(
     momentId: String,
     held: HeldFields,
@@ -123,17 +127,6 @@ private fun empties(
     typed: KeptFields,
     hasMedia: Boolean,
 ) = !hasMedia && typed.name.isBlank()
-
-private val MomentDetail.hasMedia: Boolean get() = snaps.isNotEmpty() || voice != null
-
-/**
- * Only what changed, so a field left alone here never undoes another device's edit; no `snaps` nor `voice` key, so both
- * stay. Null when nothing changed, or when it would empty the moment.
- */
-fun keptFieldsPayload(
-    held: MomentDetail,
-    typed: KeptFields,
-): MomentSavePayload? = changesOf(held.id, HeldFields(KeptFields.of(held)), typed).takeUnless { empties(typed, held.hasMedia) }
 
 /** The text would leave the moment with nothing: said here, as the server's `moment_empty` would be. */
 class EmptyMomentException : Exception("the moment would be empty")
