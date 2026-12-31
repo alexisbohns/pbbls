@@ -1,0 +1,84 @@
+import inputs from "./inputs.json"
+import { CLOTH } from "./src/colours"
+import { TRIAL, planOf } from "./src/plan"
+import { ClothRenderer } from "./src/renderer"
+const D=3, PEOPLE=[["Mara","mara"],["Alexandre","elio"],["Grand-Maman","jules"],["Elio","toi"]]
+const P:any=inputs.people
+const mk=(w:number,h:number)=>{const c=document.createElement("canvas");c.width=w;c.height=h;return{c,x:c.getContext("2d",{willReadFrequently:true})!}}
+const r=ClothRenderer.create()!
+// --- centre lines of a written name
+function lines(text:string,size:number,weight:number,spacing:number){
+ const q=12,{c,x}=mk(1,1);x.font=`${weight} ${size}px Ysabeau`;x.letterSpacing=spacing+"px";const w=x.measureText(text).width
+ c.width=Math.ceil((w+8)*q);c.height=Math.ceil(size*1.7*q);x.setTransform(q,0,0,q,4*q,size*1.15*q);x.font=`${weight} ${size}px Ysabeau`;x.letterSpacing=spacing+"px";x.fillText(text,0,0)
+ const W=c.width,H=c.height,d=x.getImageData(0,0,W,H).data,b=new Uint8Array(W*H);for(let i=0;i<W*H;i++)b[i]=d[i*4+3]>127?1:0
+ const nb=(i:number)=>[b[i-W],b[i-W+1],b[i+1],b[i+W+1],b[i+W],b[i+W-1],b[i-1],b[i-W-1]]
+ for(let go=true;go;){go=false;for(const s of[0,1]){const del:number[]=[]
+  for(let y=1;y<H-1;y++)for(let X=1;X<W-1;X++){const i=y*W+X;if(!b[i])continue;const n=nb(i),k=n.reduce((a,v)=>a+v,0);if(k<2||k>6)continue
+   let t=0;for(let j=0;j<8;j++)if(!n[j]&&n[(j+1)%8])t++;if(t!==1)continue
+   if(s===0?(n[0]*n[2]*n[4]||n[2]*n[4]*n[6]):(n[0]*n[2]*n[6]||n[0]*n[4]*n[6]))continue;del.push(i)}
+  if(del.length){go=true;del.forEach(i=>b[i]=0)}}}
+ const O=[-W,1,W,-1,-W+1,W+1,W-1,-W-1],adj=(i:number)=>{const f=O.map(o=>i+o).filter(j=>b[j]);const four=[-W,1,W,-1].map(o=>i+o).filter(j=>b[j]);return f.filter(j=>four.includes(j)||!four.some(k=>Math.abs(k-j)===1||Math.abs(k-j)===W))}
+ const all:number[]=[];for(let i=0;i<W*H;i++)if(b[i])all.push(i)
+ const node=new Set(all.filter(i=>adj(i).length!==2)),seen=new Set<string>(),paths:number[][]=[]
+ const walk=(a:number,n:number)=>{const p=[a,n];let prev=a,cur=n;while(!node.has(cur)&&cur!==a){const nx=adj(cur).find(j=>j!==prev);if(nx===undefined)break;prev=cur;cur=nx;p.push(cur)}return p}
+ const used=new Set<number>()
+ for(const a of node){used.add(a);if(!adj(a).length)paths.push([a,a]);for(const n of adj(a)){if(seen.has(a+">"+n))continue;const p=walk(a,n);seen.add(a+">"+n);seen.add(p.at(-1)+">"+p.at(-2));p.forEach(i=>used.add(i));paths.push(p)}}
+ for(const a of all)if(!used.has(a)){const p=walk(a,adj(a)[0]);p.forEach(i=>used.add(i));paths.push(p)}
+ // clusters of nodes near each other count as one
+ const key=(i:number)=>{for(const n of node)if(Math.hypot(n%W-i%W,(n/W|0)-(i/W|0))<q*.22)return n;return i}
+ const deg=new Map<number,number>();paths.forEach(p=>{for(const e of[p[0],p.at(-1)!]){const k=key(e);deg.set(k,(deg.get(k)??0)+1)}})
+ let ps=paths.filter(p=>{if(p.length<=2&&p[0]===p[1])return true;const a=deg.get(key(p[0]))!,z=deg.get(key(p.at(-1)!))!,L=p.length/q
+   if(L<.25&&key(p[0])===key(p.at(-1)!))return false
+   return !((a===1)!==(z===1)&&L<size*.062)}).map(p=>p.map(i=>[(i%W)/q-4,(i/W|0)/q-size*1.15]))
+ // join what goes on straight
+ const dir=(p:number[][],end:boolean)=>{const m=Math.min(p.length-1,q*.8|0),a=end?p.at(-1)!:p[0],o=end?p[p.length-1-m]:p[m],l=Math.hypot(a[0]-o[0],a[1]-o[1])||1;return[(a[0]-o[0])/l,(a[1]-o[1])/l]}
+ for(;;){let best=-.55,pick:any=null;for(let i=0;i<ps.length;i++)for(let j=i+1;j<ps.length;j++)for(const ei of[false,true])for(const ej of[false,true]){
+   const a=ei?ps[i].at(-1)!:ps[i][0],z=ej?ps[j].at(-1)!:ps[j][0];if(Math.hypot(a[0]-z[0],a[1]-z[1])>.35||ps[i].length<4||ps[j].length<4)continue
+   const u=dir(ps[i],ei),v=dir(ps[j],ej),k=u[0]*v[0]+u[1]*v[1];if(k<best){best=k;pick=[i,j,ei,ej]}}
+  if(!pick)break;const[i,j,ei,ej]=pick,A=ei?ps[i]:[...ps[i]].reverse(),B=ej?[...ps[j]].reverse():ps[j];ps=ps.filter((_,k)=>k!==i&&k!==j);ps.push([...A,...B])}
+ const out=ps.map(p=>{let s=p;for(let t=0;t<10;t++)s=s.map((v,i)=>i&&i<s.length-1?[(s[i-1][0]+2*v[0]+s[i+1][0])/4,(s[i-1][1]+2*v[1]+s[i+1][1])/4]:v)
+  const o=[s[0]];let run=0;for(let i=1;i<s.length;i++){run+=Math.hypot(s[i][0]-s[i-1][0],s[i][1]-s[i-1][1]);if(run>=.7){o.push(s[i]);run=0}}if(o.length>1&&run<.35)o.pop();o.push(s.at(-1)!);return o})
+ return{w,out}}
+function written(text:string,cx:number,base:number,size:number,weight:number,sp:number,pen:number,stitch:number){
+ const{w,out}=lines(text,size,weight,sp),ends:number[]=[],along:number[]=[],my=-size*.35;let hw=0,hh=0
+ for(const p of out){const L=p.slice(1).map((v,i)=>Math.hypot(v[0]-p[i][0],v[1]-p[i][1])),whole=L.reduce((a,v)=>a+v,0);let s=0
+  L.forEach((l,i)=>{ends.push(p[i][0]-w/2,p[i][1]-my,p[i+1][0]-w/2,p[i+1][1]-my);along.push(s,whole,0,0);s+=l})}
+ ends.forEach((v,i)=>i%2?hh=Math.max(hh,Math.abs(v)):hw=Math.max(hw,Math.abs(v)))
+ return{thread:{ends:new Float32Array(ends),along:new Float32Array(along),count:ends.length/4},x:cx,y:base+my,halfWidth:hw,halfHeight:hh,pen,stitch:-stitch}}
+interface V{name:string;style:number;stitch:number;penK:number;yarn:[any,any];cast:number;names:"old"|"satin"|"thread";lay:number;size:number;weight:number;npen:number;nst:number;geo:"old"|"new"}
+function band(v:V,night:boolean){
+ const g=v.geo==="old"?{side:54,h:146,cy:76,base:126,over:34}:{side:48,h:150,cy:84,base:132,over:24}
+ Object.assign(TRIAL,{mixed:(v as any).mixed,style:v.style,stitch:v.stitch,penK:v.penK,yarn:v.yarn[night?1:0],cast:v.cast,nstyle:v.nstyle??v.style,ink:v.ink??1,lay:v.lay})
+ const m=mk(1,1).x,font=`${v.weight} ${v.size}px Ysabeau`;m.font=font;const sp=v.names==="thread"?.35:v.names==="satin"?.1:-.15;m.letterSpacing=sp+"px"
+ let x=26;const cs=PEOPLE.map(([n])=>{const w=Math.max(g.side+14,m.measureText(n).width),c=x+w/2;x+=w+26;return c})
+ const piece:any={kind:"band",width:430,height:g.h,centre:g.cy,ends:false,marks:PEOPLE.map(([,k],i)=>({x:cs[i],side:g.side,strokes:P[k]})),names:v.names==="thread"?null:{top:g.base-18,height:26},
+  written:v.names==="thread"?PEOPLE.map(([n],i)=>written(n,cs[i],g.base,v.size,v.weight,sp,v.npen,v.nst)):[]}
+ const c=document.createElement("canvas")
+ r.draw(c,piece,{density:D,night},v.names==="thread"?undefined:x=>{x.font=font;x.letterSpacing=sp+"px";x.textAlign="center";x.lineWidth=v.names==="old"?.35:.1;x.lineJoin="round";PEOPLE.forEach(([n],i)=>{x.fillText(n,cs[i],g.base);x.strokeText(n,cs[i],g.base)})})
+ return{c,g}}
+const load=async(s:string)=>{const i=new Image();i.src=s;await i.decode();return i}
+/** The object's foot over the band, its shadow multiplied. */
+export async function scene(v:V,night:boolean,obj:any){
+ const raw=await load(`/${obj.file}-${night?"night":"day"}.png`),k0=obj.scale??1,im=mk(1206,2622),foot=obj.foot;im.x.drawImage(raw,3,2500,1,1,0,0,1206,2622);im.x.drawImage(raw,0,0,1206,foot+140,603-603*k0,foot-foot*k0,1206*k0,(foot+140)*k0);const img=im.c,top=foot-3*obj.above,H=3*(obj.above+(v.geo==="old"?112:126)+22)
+ const{c,x}=mk(1206,H);x.drawImage(img,0,top,1206,H,0,0,1206,H);const shot=x.getImageData(0,0,1206,H),gr=img&&[...(()=>{const t=mk(1,1);t.x.drawImage(img,3,2500,1,1,0,0,1,1);return t.x.getImageData(0,0,1,1).data})()]
+ const b=band(v,night),l=mk(1206,H);l.x.fillStyle=`rgb(${gr[0]},${gr[1]},${gr[2]})`;l.x.fillRect(0,0,1206,H);l.x.drawImage(b.c,-36,(obj.above-b.g.over-12)*3)
+ const o=l.x.getImageData(0,0,1206,H),R=30
+ const row=(y:number)=>{const m=[0,0,0];for(let X=300;X<900;X++)for(let k=0;k<3;k++)m[k]=Math.max(m[k],shot.data[(y*1206+X)*4+k]);return m}
+ for(let y=0;y<H;y++){const rw=row(y);for(let X=0;X<1206;X++){const i=(y*1206+X)*4;let inside=X>=obj.l&&X<obj.r&&y<3*obj.above
+  if(inside){const dx=Math.max(obj.l+obj.rad-X,X-(obj.r-1-obj.rad),0),dy=Math.max(y-(3*obj.above-1-obj.rad),0);if(Math.hypot(dx,dy)>obj.rad)inside=false}
+  for(let k=0;k<3;k++)o.data[i+k]=inside?shot.data[i+k]:y<3*(obj.above+60)?Math.min(255,o.data[i+k]*Math.min(1,(y>3*obj.above+36&&X>110&&X<1096?rw[k]:shot.data[i+k])/gr[k])):o.data[i+k]}}
+ x.putImageData(o,0,0);return c}
+const NIGHT=[240,231,212]
+const send=(name:string,c:HTMLCanvasElement)=>new Promise<void>(ok=>c.toBlob(async b=>{await fetch("/save?f="+name,{method:"POST",body:b});ok()},"image/png"))
+async function main(){
+ const f=await new FontFace("Ysabeau","url(/Ysabeau.ttf)",{weight:"1 1000"}).load();document.fonts.add(f)
+ const cfg=await(await fetch("/cfg.json")).json()
+ const out:any={};for(const k of cfg.measure)for(const night of[false,true]){const v={...cfg.base,...cfg.v[k]},b=band(v,night),x=b.c.getContext("2d")!,d=x.getImageData(36,(12+b.g.base-12)*3,b.c.width-72,36).data,L:number[]=[]
+   const lin=(c:number)=>(c/=255)<=.04045?c/12.92:((c+.055)/1.055)**2.4
+   for(let i=0;i<d.length;i+=4)L.push(.2126*lin(d[i])+.7152*lin(d[i+1])+.0722*lin(d[i+2]))
+   const srt=[...L].sort((a,z)=>a-z),cloth=srt[srt.length>>1],ext=night?srt[srt.length*.998|0]:srt[srt.length*.002|0],m=(cloth+ext)/2,th=L.filter(l=>night?l>m:l<m),t=th.reduce((a,l)=>a+l,0)/th.length;out[k+(night?"-nuit":"-jour")]=((Math.max(t,cloth)+.05)/(Math.min(t,cloth)+.05)).toFixed(2)}
+ await fetch("/log?"+encodeURIComponent(JSON.stringify(out)))
+ for(const s of cfg.sheets){const cs=[];for(const it of s.items){const v={...cfg.base,...cfg.v[it.v]};const sc=await scene(v,!!it.night,cfg.obj[it.obj??"classic"]),hd=mk(sc.width,sc.height+110);hd.x.fillStyle=it.night?'#2a2a2e':'#fff';hd.x.fillRect(0,0,sc.width,110);hd.x.fillStyle=it.night?'#eee':'#222';hd.x.font='600 46px Ysabeau';hd.x.fillText(it.t,48,72);hd.x.drawImage(sc,0,110);cs.push(hd.c)}
+  const W=cs[0].width*(s.cols??1),rows=Math.ceil(cs.length/(s.cols??1)),h=Math.max(...cs.map(c=>c.height)),{c,x}=mk(W,rows*h);x.fillStyle=s.items[0].night?'#121214':'#fff';x.fillRect(0,0,W,rows*h);cs.forEach((k,i)=>x.drawImage(k,(i%(s.cols??1))*1206,(i/(s.cols??1)|0)*h+(s.cols?h-k.height:0)));await send(s.name,c)}
+ await fetch("/done",{method:"POST"})}
+main().catch(e=>fetch("/fail?"+encodeURIComponent(e.stack??e),{method:"POST"}))
