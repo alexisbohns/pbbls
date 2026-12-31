@@ -74,6 +74,8 @@ private fun EditPebblePreview(
     @StringRes saveErrorRes: Int? = null,
     asksToLeave: Boolean = false,
     isSaving: Boolean = false,
+    isGone: Boolean = false,
+    isUnsure: Boolean = false,
 ) {
     val sentence = SentenceState(edit.sentence, question, phase = if (isSaving) SentencePhase.SENDING else SentencePhase.OPEN)
     PebblesTheme {
@@ -83,7 +85,7 @@ private fun EditPebblePreview(
                     EditPebbleUiState.Content(
                         sentence = sentence,
                         collectionIds = edit.collectionIds,
-                        possible = listOf(stored),
+                        possible = if (isUnsure) listOf(stored, edit) else listOf(stored),
                         glyph = MomentPreviewFixtures.pebbleGlyph(),
                         pebbleId = "preview",
                         momentName = "Le canal",
@@ -91,6 +93,7 @@ private fun EditPebblePreview(
                         openedAt = openedAt ?: SentenceQuestion.DURATION,
                         saveErrorRes = saveErrorRes,
                         asksToLeave = asksToLeave,
+                        isGone = isGone,
                     ),
                 model = SentenceModel(haptic = {}, initial = sentence),
                 families = listOf("joy"),
@@ -150,6 +153,35 @@ fun EditPebble_LastQuestion() {
 @Composable
 fun EditPebble_Discard() {
     EditPebblePreview(rich, asksToLeave = true)
+}
+
+/** A save got no answer: that nothing will be saved is not known, so it is not said. */
+@PreviewTest
+@PreviewSentence
+@Composable
+fun EditPebble_DiscardUnsure() {
+    EditPebblePreview(rich, saveErrorRes = R.string.moment_save_error_generic, asksToLeave = true, isUnsure = true)
+}
+
+/** Deleted on another device: said without a retry, and nothing can be saved. */
+@PreviewTest
+@PreviewSentence
+@Composable
+fun EditPebble_Gone() {
+    EditPebblePreview(rich, saveErrorRes = R.string.pebble_error_gone, isGone = true)
+}
+
+@PreviewTest
+@PreviewSentence
+@Composable
+fun EditPebble_GoneAtTheLastQuestion() {
+    EditPebblePreview(
+        rich,
+        openedAt = SentenceQuestion.EMOTION,
+        question = SentenceQuestion.DOMAIN,
+        saveErrorRes = R.string.pebble_error_gone,
+        isGone = true,
+    )
 }
 
 private val momentDraft =
