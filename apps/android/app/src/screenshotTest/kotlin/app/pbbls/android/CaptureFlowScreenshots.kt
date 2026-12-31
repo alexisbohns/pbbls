@@ -17,6 +17,7 @@ import app.pbbls.android.core.model.AttachedVoice
 import app.pbbls.android.core.model.FormSnap
 import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.core.model.MomentAudience
+import app.pbbls.android.features.path.capture.AtOnce
 import app.pbbls.android.features.path.capture.CaptureDraft
 import app.pbbls.android.features.path.capture.CaptureFlowContent
 import app.pbbls.android.features.path.capture.CaptureFlowModel
@@ -100,6 +101,7 @@ private fun CapturePreview(
     typing: MomentField? = null,
     @StringRes photoErrorRes: Int? = null,
     startsAtMomentPage: Boolean = false,
+    atOnce: AtOnce? = null,
 ) {
     val flow =
         CaptureFlowState(
@@ -130,6 +132,7 @@ private fun CapturePreview(
                     },
                 offersVoice = offersVoice,
                 startsAtMomentPage = startsAtMomentPage,
+                atOnce = atOnce,
                 photo = (snap as? FormSnap.Pending)?.snap?.localThumb?.takeIf { it.isNotEmpty() },
                 canCrop = snap != null && !isPicking,
                 photoErrorRes = photoErrorRes,
@@ -542,4 +545,44 @@ fun Capture_MomentPhotoUnreadable() {
     PebblesTheme {
         CapturePreview(CaptureStep.MOMENT, cameraAvailable = true, photoErrorRes = R.string.photo_unreadable, startsAtMomentPage = true)
     }
+}
+
+/** Kept at once: a photo on its way, then one that did not go through, and the same for a voice. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, widthDp = 390, heightDp = 780, locale = "fr")
+@Composable
+fun Capture_AtOncePhotoGoing() {
+    PebblesTheme { CapturePreview(CaptureStep.MOMENT, snap = pendingSnap(AttachedSnap.UploadState.UPLOADING), atOnce = AtOnce.PHOTO) }
+}
+
+@PreviewTest
+@Preview(name = "fr", showBackground = true, widthDp = 390, heightDp = 780, locale = "fr")
+@Preview(
+    name = "fr fs2 night",
+    showBackground = true,
+    widthDp = 390,
+    heightDp = 844,
+    locale = "fr",
+    fontScale = 2f,
+    uiMode = UI_MODE_NIGHT_YES,
+)
+@Composable
+fun Capture_AtOncePhotoFailed() {
+    PebblesTheme { CapturePreview(CaptureStep.MOMENT, snap = pendingSnap(AttachedSnap.UploadState.FAILED), atOnce = AtOnce.PHOTO) }
+}
+
+@PreviewTest
+@Preview(name = "fr", showBackground = true, widthDp = 390, heightDp = 780, locale = "fr")
+@Preview(
+    name = "fr fs2 night",
+    showBackground = true,
+    widthDp = 390,
+    heightDp = 844,
+    locale = "fr",
+    fontScale = 2f,
+    uiMode = UI_MODE_NIGHT_YES,
+)
+@Composable
+fun Capture_AtOnceVoiceFailed() {
+    PebblesTheme { CapturePreview(CaptureStep.MOMENT, voice = pendingVoice(AttachedVoice.UploadState.FAILED), atOnce = AtOnce.VOICE) }
 }

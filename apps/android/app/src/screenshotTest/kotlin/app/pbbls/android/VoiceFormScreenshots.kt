@@ -24,10 +24,11 @@ internal fun pendingVoice(state: AttachedVoice.UploadState) =
 private fun RecorderSheet(
     stage: VoiceRecorderStage,
     machine: VoiceMachineSnapshot,
+    keepsAtOnce: Boolean = false,
 ) {
     PebblesTheme {
         Surface(color = MaterialTheme.colorScheme.surface) {
-            VoiceRecorderSheetContent(stage, onCancel = {}, onKeep = {}, onOpenSettings = {}) { modifier ->
+            VoiceRecorderSheetContent(stage, onCancel = {}, onKeep = {}, onOpenSettings = {}, keepsAtOnce = keepsAtOnce) { modifier ->
                 VoiceMachine(snapshot = { machine }, onIntent = { false }, modifier = modifier, reduceMotion = false)
             }
         }
@@ -123,3 +124,11 @@ fun VoiceListeningSheet_Loading() = ListeningSheet(voiceMachineAt(VoiceMachinePh
 @PreviewFrench
 @Composable
 fun VoiceListeningSheet_Unavailable() = ListeningSheet(voiceMachineAt(VoiceMachinePhase.UNAVAILABLE, canPlay = true), isUnavailable = true)
+
+/** Over an empty page the stop keeps the take: a line stands where Keep would. */
+@PreviewTest
+@Preview(name = "fr", locale = "fr")
+@Preview(name = "fr fs2 dark", locale = "fr", fontScale = 2f, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun VoiceRecorderSheet_AtOnce() =
+    RecorderSheet(VoiceRecorderStage.RECORDING, voiceMachineAt(VoiceMachinePhase.RECORDING, elapsedSeconds = 20), keepsAtOnce = true)

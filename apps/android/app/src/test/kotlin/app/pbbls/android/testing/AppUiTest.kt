@@ -1,5 +1,6 @@
 package app.pbbls.android.testing
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -221,6 +222,16 @@ abstract class AppUiTest {
      */
     protected fun pressBack() {
         sendBack()
+        compose.waitForIdle()
+    }
+
+    /** The camera app, in front since the last tap, answers with a photo. */
+    protected fun answerCamera() {
+        val activity = checkNotNull(controller) { "launch() first" }.get()
+        compose.runOnUiThread {
+            val shadow = shadowOf(activity)
+            shadow.receiveResult(shadow.nextStartedActivityForResult.intent, Activity.RESULT_OK, null)
+        }
         compose.waitForIdle()
     }
 

@@ -8,6 +8,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import app.pbbls.android.core.data.Connection
 import app.pbbls.android.core.data.ConnectionPeer
 import app.pbbls.android.core.data.LocalReferenceDataService
+import app.pbbls.android.core.data.voice.VoicePlayerState
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentDetail
@@ -24,6 +25,7 @@ import app.pbbls.android.features.path.sharing.PhotoAnswer
 import app.pbbls.android.features.path.sharing.Pick
 import app.pbbls.android.features.path.sharing.SharingChoiceState
 import app.pbbls.android.features.path.voice.MomentVoiceContent
+import app.pbbls.android.features.path.voice.VoiceBand
 import app.pbbls.android.features.path.voice.machine.VoiceMachine
 import app.pbbls.android.features.path.voice.machine.VoiceMachinePhase
 import com.android.tools.screenshot.PreviewTest
@@ -57,6 +59,8 @@ private fun KeptPreview(
     notice: ShareNotice? = null,
     typing: MomentField? = null,
     @StringRes fieldsErrorRes: Int? = null,
+    asksToLeave: Boolean = false,
+    player: VoicePlayerState = VoicePlayerState.Idle,
 ) {
     val fields = KeptFields.of(detail)
     CompositionLocalProvider(LocalReferenceDataService provides detailPreviewRefs) {
@@ -75,6 +79,7 @@ private fun KeptPreview(
                             hasVoice = detail.voice != null,
                         ),
                     notice = notice,
+                    asksToLeave = asksToLeave,
                 ),
             keptAtOnce = keptAtOnce,
             actions = KeptActions(),
@@ -88,6 +93,7 @@ private fun KeptPreview(
                     VoiceMachine(snapshot = { snapshot }, onIntent = { false }, modifier = modifier, reduceMotion = false)
                 }
             },
+            voiceBand = { VoiceBand(it.durationMs, player, onPlay = {}, onStop = {}) },
         )
     }
 }
@@ -176,4 +182,44 @@ fun Kept_AtOnceTypingName() {
             fieldsErrorRes = R.string.moment_save_error_generic,
         )
     }
+}
+
+/** The voice plays while the words are written; at night and in a large text, one that cannot be heard. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, widthDp = 390, heightDp = 508, locale = "fr")
+@Composable
+fun Kept_AtOnceTypingOverAVoice() {
+    PebblesTheme { KeptPreview(spoken, keptAtOnce = true, typing = MomentField.WORDS, player = VoicePlayerState.Playing) }
+}
+
+@PreviewTest
+@Preview(
+    name = "fr fs2 night",
+    showBackground = true,
+    widthDp = 390,
+    heightDp = 800,
+    locale = "fr",
+    fontScale = 2f,
+    uiMode = UI_MODE_NIGHT_YES,
+)
+@Composable
+fun Kept_AtOnceTypingUnheard() {
+    PebblesTheme { KeptPreview(spoken, keptAtOnce = true, typing = MomentField.NAME, player = VoicePlayerState.Unavailable) }
+}
+
+/** The second way out with a text that will not save. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, widthDp = 390, heightDp = 844, locale = "fr")
+@Preview(
+    name = "fr fs2 night",
+    showBackground = true,
+    widthDp = 390,
+    heightDp = 844,
+    locale = "fr",
+    fontScale = 2f,
+    uiMode = UI_MODE_NIGHT_YES,
+)
+@Composable
+fun Kept_AsksToLeave() {
+    PebblesTheme { KeptPreview(photo, keptAtOnce = true, fieldsErrorRes = R.string.moment_save_error_generic, asksToLeave = true) }
 }

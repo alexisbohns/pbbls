@@ -147,6 +147,24 @@ class HomeJourneyTest : AppUiTest() {
         onText(R.string.kept_more).assertDoesNotExist()
     }
 
+    /** One tap and one photo: the moment is kept, for the person alone, and its page opens over Home (F5). */
+    @Test
+    fun `Camera from Home keeps the photo and opens its page, whose Done lands back on Home`() {
+        writes.nextMomentId = "moment-shot"
+        path.moments = mapOf("moment-shot" to UiFixtures.momentDetail(id = "moment-shot", name = null, pebble = null))
+        skipOnboarding()
+        launch()
+        signIn()
+
+        onText(R.string.home_shortcut_camera).performClick()
+        answerCamera()
+        assertEquals(1, writes.saved.single().snaps?.size)
+        compose.onNodeWithContentDescription(string(R.string.capture_field_name)).assertIsDisplayed()
+        onText(R.string.kept_done).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(JourneyTags.HOME).assertIsDisplayed()
+    }
+
     @Test
     fun `Quick moment asks before back throws a typed name away`() {
         skipOnboarding()

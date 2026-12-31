@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,6 +51,7 @@ private val MIN_TARGET = 48.dp
  * written or chosen before the moment has its own page. When it did not go through, Retry sends the same one again and
  * Discard gives it up; [onClose] asks first.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun AtOncePage(
     uiState: CaptureFlowUiState,
@@ -80,7 +83,10 @@ internal fun AtOncePage(
                         MomentPhoto(uiState.snap, uiState.photo, uiState.photoPath, uiState.isPicking || uiState.flow.isSaving),
                         Modifier.fillMaxSize().clip(MaterialTheme.shapes.large),
                     )
-                AtOnce.VOICE -> uiState.voice?.let { VoiceChip(it, onClick = {}, enabled = false) }
+                AtOnce.VOICE -> {
+                    uiState.voice?.let { VoiceChip(it, onClick = {}, enabled = false) }
+                    if (uiState.atOnceFailureRes == null) LoadingIndicator(Modifier.align(Alignment.Center))
+                }
             }
         }
         uiState.atOnceFailureRes?.let { Failed(it, onRetry, onDiscard) }
