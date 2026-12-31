@@ -507,12 +507,7 @@ class KeptViewModel
             }
             whenFree {
                 val isShareRead = awaitShare()
-                var isSaved = flush()
-                if (take.value == Take.GOING) {
-                    take.first { it != Take.GOING }
-                    // What was typed while the voice was on its way too.
-                    isSaved = flush()
-                }
+                val isSaved = flushWithTake()
                 when {
                     isOver -> Unit
                     take.value != Take.NONE -> holds += 1
@@ -521,6 +516,14 @@ class KeptViewModel
                     else -> stayWithText()
                 }
             }
+        }
+
+        /** [flush], once a voice on its way has landed or failed: what was typed meanwhile too. */
+        private suspend fun flushWithTake(): Boolean {
+            val isSaved = flush()
+            if (take.value != Take.GOING) return isSaved
+            take.first { it != Take.GOING }
+            return flush()
         }
 
         /**
@@ -570,7 +573,8 @@ class KeptViewModel
                         // Never on people nobody can say.
                         detail?.takeIf { people == People.KNOWN }?.let { effectsOut.emit(KeptEffect.AskPeople(it)) }
                     }
-                KeptDoor.PEBBLE -> afterSaving { effectsOut.emit(KeptEffect.MakePebble) }
+                // The pebble's end closes this page too, whichever way it goes on: a voice not on the moment would go with it.
+                KeptDoor.PEBBLE -> afterSaving(withTake = true) { effectsOut.emit(KeptEffect.MakePebble) }
                 // The recorder opens over the page, which stays: the text has not to be waited for.
                 KeptDoor.VOICE -> {
                     startFlush()
@@ -596,17 +600,19 @@ class KeptViewModel
             }
         }
 
-        /** Goes on once a share on its way was answered and everything typed is saved. */
-        private fun afterSaving(then: suspend () -> Unit) =
-            whenFree {
-                val isShareRead = awaitShare()
-                val isSaved = flush()
-                when {
-                    isOver -> Unit
-                    isSaved && isShareRead -> then()
-                    else -> holds += 1
-                }
+        /** Goes on once a share on its way was answered and everything typed is saved; [withTake], the voice too. */
+        private fun afterSaving(
+            withTake: Boolean = false,
+            then: suspend () -> Unit,
+        ) = whenFree {
+            val isShareRead = awaitShare()
+            val isSaved = if (withTake) flushWithTake() else flush()
+            when {
+                isOver -> Unit
+                isSaved && isShareRead && (!withTake || take.value == Take.NONE) -> then()
+                else -> holds += 1
             }
+        }
 
         /** A second press meanwhile is the same press. */
         private fun whenFree(press: suspend () -> Unit) {

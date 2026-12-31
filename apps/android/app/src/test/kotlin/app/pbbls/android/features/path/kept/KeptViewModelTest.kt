@@ -1428,6 +1428,47 @@ class KeptViewModelTest {
             assertNotNull(page.stored.voice)
         }
 
+    /** The pebble's end closes this page too, and an unsent take goes with it. */
+    @Test
+    fun `the pebble's door waits for the voice, and one that failed keeps the page`() =
+        runTest {
+            for (keptAtOnce in listOf(true, false)) {
+                val page = open(keptAtOnce = keptAtOnce)
+                record(page)
+                val effects = recordEffects(page.vm.effects)
+                page.vm.onDoor(KeptDoor.PEBBLE)
+                runCurrent()
+                assertTrue("not before the voice is on the moment", effects.values.isEmpty() || page.stored.voice != null)
+                advanceUntilIdle()
+                effects.stop()
+                assertEquals(listOf<KeptEffect>(KeptEffect.MakePebble), effects.values)
+                assertNotNull(page.stored.voice)
+            }
+            val page = open(keptAtOnce = false)
+            page.voices.repo.uploadResults += List(2) { IOException("offline") }
+            record(page)
+            assertTrue("it failed meanwhile", page.ends(this) { page.vm.onDoor(KeptDoor.PEBBLE) }.isEmpty())
+            assertNotNull(page.ui.takeErrorRes)
+            assertEquals("and its line comes into view", 1, page.ui.holds)
+            assertTrue("it had failed", page.ends(this) { page.vm.onDoor(KeptDoor.PEBBLE) }.isEmpty())
+            assertEquals(2, page.ui.holds)
+            page.vm.onRetryTake()
+            runCurrent()
+            assertEquals(listOf<KeptEffect>(KeptEffect.MakePebble), page.ends(this) { page.vm.onDoor(KeptDoor.PEBBLE) })
+            assertNotNull(page.stored.voice)
+        }
+
+    @Test
+    fun `the doors that come back to the page do not wait for the voice`() =
+        runTest {
+            val page = open(keptAtOnce = false)
+            page.voices.repo.uploadResults += List(2) { IOException("offline") }
+            record(page)
+            advanceUntilIdle()
+            assertTrue(page.ends(this) { page.vm.onDoor(KeptDoor.PEOPLE) }.single() is KeptEffect.AskPeople)
+            assertTrue(page.ends(this) { page.vm.onSharingRow() }.single() is KeptEffect.ChangeSharing)
+        }
+
     @Test
     fun `offline, a failed voice whose page loses its people still says why, and removing it leaves`() =
         runTest {
