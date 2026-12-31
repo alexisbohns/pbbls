@@ -281,7 +281,7 @@ describe("renderIosColorsets' Swift file", () => {
 })
 
 // The drift gate (§8): the committed iOS files must be exactly what the
-// generator writes from the committed Kotlin. Runs in web.yml on every PR.
+// generator writes from the committed Kotlin. Runs in js.yml on every PR.
 describe("committed iOS colours", () => {
   const webRoot = fileURLToPath(new URL("../..", import.meta.url))
   const iosRoot = path.join(webRoot, IOS_ROOT_FROM_WEB)

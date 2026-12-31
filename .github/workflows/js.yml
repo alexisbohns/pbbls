@@ -1,0 +1,129 @@
+name: JS
+
+# Every JavaScript workspace in one job, with one install: the three packages
+# whose committed outputs must stay fresh (stones, cloth, icons), then the two
+# Next.js apps (web, admin). They used to be five workflows, each paying its own
+# checkout and `npm ci` to run a few seconds of checks (#1981).
+#
+# No `paths:` filter, deliberately: a workflow skipped by a path filter never
+# reports a status, so a required check would stay pending forever on every PR
+# that misses the filter. An honest filter would cover most of the repo anyway:
+# admin types come from packages/supabase, cloth reads packages/stones, and the
+# wobble golden fixture the web suite asserts against lives in apps/ios/.
+#
+# Pull requests only. A PR runs on its merge with main, and the same checks
+# re-run after the merge never failed once in the hundred runs counted for
+# #1981. `workflow_dispatch` runs them on any branch, main included.
+#
+# The job keeps the name `eslint · vitest`: it is the required check of the
+# `main` ruleset, which matches on that name. Renaming it here without changing
+# the ruleset first would block every merge.
+#
+# Each step after the install runs under `!cancelled()`, so one red run names
+# every problem at once instead of one per push. A red `fresh` step is fixed by
+# `npm run generate --workspace=<package>` and a commit, never by editing the
+# generated file or this workflow.
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: js-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: eslint · vitest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      # packages/stones: the one description of a stone. The files it writes
+      # into the apps are committed there, so no app needs node at build time.
+      - name: Stones · typecheck
+        if: '!cancelled()'
+        run: npm run build --workspace=@pbbls/stones
+
+      - name: Stones · vitest
+        if: '!cancelled()'
+        run: npm run test --workspace=@pbbls/stones
+
+      - name: Stones · committed copies are fresh
+        if: '!cancelled()'
+        run: npm run check --workspace=@pbbls/stones
+
+      # packages/cloth: the sand, the cotton, the thread and the patch. It
+      # reads a drawing through packages/stones, so a change there lands here.
+      - name: Cloth · typecheck
+        if: '!cancelled()'
+        run: npm run build --workspace=@pbbls/cloth
+
+      - name: Cloth · vitest
+        if: '!cancelled()'
+        run: npm run test --workspace=@pbbls/cloth
+
+      - name: Cloth · generated files are fresh
+        if: '!cancelled()'
+        run: npm run check --workspace=@pbbls/cloth
+
+      # packages/icons: the hand-drawn set and its generator. Its outputs (React
+      # components, the iOS asset catalog, the Android drawables) are committed
+      # into each app; `check` regenerates in memory and fails on any missing,
+      # stale or orphaned owned file.
+      - name: Icons · lint the sources
+        if: '!cancelled()'
+        run: npm run lint --workspace=@pbbls/icons
+
+      - name: Icons · typecheck
+        if: '!cancelled()'
+        run: npm run build --workspace=@pbbls/icons
+
+      - name: Icons · vitest
+        if: '!cancelled()'
+        run: npm run test --workspace=@pbbls/icons
+
+      - name: Icons · generated outputs are fresh
+        if: '!cancelled()'
+        run: npm run check --workspace=@pbbls/icons
+
+      - name: Icons · migrated surfaces name no replaced symbol
+        if: '!cancelled()'
+        run: npm run lint:replaces --workspace=@pbbls/icons
+
+      # apps/web: ESLint enforces the no-restricted-imports data-layer boundary
+      # and no-explicit-any. No deploy build sees either: Next 16 removed
+      # linting from `next build`
+      # (node_modules/next/dist/docs/01-app/02-guides/upgrading/version-16.md:1084).
+      - name: Web · eslint
+        if: '!cancelled()'
+        run: npm run lint --workspace=apps/web
+
+      - name: Web · vitest
+        if: '!cancelled()'
+        run: npm run test --workspace=apps/web
+
+      # apps/admin: its types come from packages/supabase, so a schema change
+      # can break the back-office without touching a file under apps/admin.
+      - name: Admin · eslint
+        if: '!cancelled()'
+        run: npm run lint --workspace=apps/admin
+
+      - name: Admin · vitest
+        if: '!cancelled()'
+        run: npm run test --workspace=apps/admin
+
+      # The Supabase URL and key are read inside request-time helpers, never at
+      # module scope, so the build needs no secrets.
+      - name: Admin · build
+        if: '!cancelled()'
+        run: npm run build --workspace=apps/admin
