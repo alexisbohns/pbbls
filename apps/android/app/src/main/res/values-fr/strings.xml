@@ -850,6 +850,30 @@
     <string name="sharing_unavailable">Impossible d\'ouvrir qui peut le voir. Réessaie.</string>
     <string name="sharing_photo_failed_title">La photo est encore privée</string>
     <string name="sharing_photo_failed_message">Ton moment est enregistré, mais sa photo n\'a pas pu être partagée.</string>
+    <string name="sharing_face_me">Moi</string>
+    <string name="sharing_face_connections">Connexions</string>
+    <string name="sharing_face_public">Public</string>
+    <string name="sharing_face_other">Autre</string>
+    <string name="sharing_keep_me">Garder pour moi</string>
+    <string name="sharing_keep_one">Garder et montrer à %1$s</string>
+    <string name="sharing_keep_two">Garder et montrer à %1$s et %2$s</string>
+    <plurals name="sharing_keep_many">
+        <item quantity="one">Garder et montrer à %1$d personne</item>
+        <item quantity="many">Garder et montrer à %1$d personnes</item>
+        <item quantity="other">Garder et montrer à %1$d personnes</item>
+    </plurals>
+    <string name="sharing_keep_connections">Garder et montrer à mes connexions</string>
+    <string name="sharing_keep_public">Garder et rendre public</string>
+    <string name="sharing_show_me">Montrer à…</string>
+    <string name="sharing_show_one">Montrer à %1$s</string>
+    <string name="sharing_show_two">Montrer à %1$s et %2$s</string>
+    <plurals name="sharing_show_many">
+        <item quantity="one">Montrer à %1$d personne</item>
+        <item quantity="many">Montrer à %1$d personnes</item>
+        <item quantity="other">Montrer à %1$d personnes</item>
+    </plurals>
+    <string name="sharing_show_connections">Montrer à mes connexions</string>
+    <string name="sharing_show_public">Rendre public</string>
 
     <!-- Report (#839) -->
     <string name="report_reason_harassment">Harcèlement</string>
