@@ -41,6 +41,9 @@ final class PhotoAnswer {
     var mustPick: Bool { preselected == nil }
     var isLoading: Bool { current == nil && usual == .loading }
 
+    /// No usual answer yet: this pick becomes it.
+    var setsUsual: Bool { mustPick && usual == .known(nil) }
+
     func pick(_ answer: Bool) { picked = answer }
 
     func load(_ read: () async throws -> Bool?) async {
@@ -58,7 +61,7 @@ final class PhotoAnswer {
     /// Writes the first answer as the usual one. Best effort: when it fails the
     /// question is simply asked again next time.
     func remember(_ write: (Bool) async throws -> Void) async {
-        guard mustPick, usual == .known(nil), let picked else { return }
+        guard setsUsual, let picked else { return }
         do {
             try await write(picked)
         } catch {
@@ -84,12 +87,7 @@ struct PhotoAnswerSection: View {
                 SharingChoiceRow(title: "Keep the photo private", glyph: .lock,
                                  isSelected: answer.value == false) { answer.pick(false) }
                     .pebblesListRow(position: .bottom)
-                // A plain row, not a `footer:`: a plain-style list draws footers as opaque cells.
-                Text("Pick one. Your answer is kept for next time, and you can change it in Settings.")
-                    .pebblesFont(.subhead)
-                    .foregroundStyle(Color.pebbles.onSurfaceVariant)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+                UsualAnswerLine()
             } else {
                 Toggle(isOn: Binding(get: { answer.value ?? false }, set: { answer.pick($0) })) {
                     Text("Share the photo too").foregroundStyle(Color.pebbles.onSurface)
@@ -100,6 +98,18 @@ struct PhotoAnswerSection: View {
         } header: {
             Text("Photo").pebblesSectionHeader()
         }
+    }
+}
+
+/// Said with the first question. A plain row, not a `footer:`: a plain-style
+/// list draws footers as opaque cells.
+struct UsualAnswerLine: View {
+    var body: some View {
+        Text("Pick one. Your answer is kept for next time, and you can change it in Settings.")
+            .pebblesFont(.subhead)
+            .foregroundStyle(Color.pebbles.onSurfaceVariant)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
     }
 }
 

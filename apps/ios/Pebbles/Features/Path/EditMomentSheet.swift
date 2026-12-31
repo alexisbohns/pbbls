@@ -488,6 +488,7 @@ extension EditMomentSheet {
             Section {
                 NewPhotoQuestion(answer: photoAnswer, sharing: shownSharing, connections: connections)
                     .pebblesListRow(position: .only)
+                if photoAnswer.setsUsual { UsualAnswerLine() }
             } header: {
                 Text("Photo").pebblesSectionHeader()
             }
