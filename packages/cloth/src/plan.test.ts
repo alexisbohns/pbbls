@@ -190,6 +190,12 @@ describe("the names", () => {
     expect(second[0]).toBe(6)
   })
 
+  it("stand on their strip's own line, however high the strip is", () => {
+    const high = { top: 114, height: 39 }
+    const [[at]] = namesOf(planOf(band({ marks: people(1), names: { ...high, texts: [{ text: "Mara", x: 60 }] } }), DAY))
+    expect(at[1] + at[3]).toBeCloseTo(12 + high.top + (high.height * LETTERING.baseline) / LETTERING.strip - NAME.pen, 0)
+  })
+
   it("need no strip once all are sewn, and keep it whole for those a sign is missing from", () => {
     expect(planOf(named("Mara", "Zoé"), DAY).columns.every(({ letters }) => letters === null)).toBe(true)
     const mixed = planOf(named("Mara", "李娜", "Zoé 李"), DAY)

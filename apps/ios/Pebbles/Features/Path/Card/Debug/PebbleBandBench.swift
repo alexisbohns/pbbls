@@ -6,12 +6,21 @@ import SwiftUI
 ///
 /// `--band` opens it at launch in place of the app, with `--band-people 0|1|2|3|4|6|12|60`,
 /// `--band-object classic|instant|old-print|tag|telegram|cassette`, `--band-no-photo`,
-/// `--band-size approved|smaller`, `--band-text usual|larger|accessibility`, `--band-night`, `--band-rtl`,
+/// `--band-stitch back|stem|satin|mix`, `--band-text usual|larger|accessibility`, `--band-night`, `--band-rtl`,
 /// `--band-bare` for the page without the controls, and `--band-play` to play the opening at launch.
 /// `--band-hard` puts the nine difficult drawings on the band: the package's `golden/inputs.json`, copied to
 /// `Documents/golden` as for the cloth bench.
 struct PebbleBandBench: View {
     static var isAsked: Bool { ProcessInfo.processInfo.arguments.contains("--band") }
+
+    /// Everyone's stitch, or one of each in turn.
+    private enum Sewing: String, CaseIterable {
+        case back, stem, satin, mix
+
+        func stitch(_ number: Int) -> ClothBand.Stitch {
+            ClothBand.Stitch(rawValue: rawValue) ?? ClothBand.Stitch.allCases[number % ClothBand.Stitch.allCases.count]
+        }
+    }
 
     private static let names = [
         "Mara", "Alexandre", "Grand-Maman", "Elio", "Béa", "Bruno",
@@ -23,7 +32,7 @@ struct PebbleBandBench: View {
     @State private var count: Int
     @State private var slug: String
     @State private var photo: Bool
-    @State private var smaller: Bool
+    @State private var sewing: Sewing
     @State private var text: CoverBench.TextSize
     @State private var night: Bool
     @State private var rightToLeft: Bool
@@ -46,7 +55,7 @@ struct PebbleBandBench: View {
         _count = State(initialValue: asked("--band-people").flatMap(Int.init) ?? 6)
         _slug = State(initialValue: asked("--band-object") ?? ClassicObject.slug)
         _photo = State(initialValue: !arguments.contains("--band-no-photo"))
-        _smaller = State(initialValue: asked("--band-size") == "smaller")
+        _sewing = State(initialValue: asked("--band-stitch").flatMap(Sewing.init) ?? .back)
         _text = State(initialValue: asked("--band-text").flatMap(CoverBench.TextSize.init) ?? .usual)
         _night = State(initialValue: arguments.contains("--band-night"))
         _rightToLeft = State(initialValue: arguments.contains("--band-rtl"))
@@ -86,7 +95,7 @@ struct PebbleBandBench: View {
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { rest = $0 }
                 // Over the band, with its own shadow.
                 .zIndex(1)
-            PebbleBandView(people: people, size: smaller ? .smaller : .approved)
+            PebbleBandView(people: people)
                 .padding(.top, -PebbleBand.overlap)
                 .opacity(chrome)
             Text(verbatim: hard && difficultPeople == nil
@@ -119,12 +128,19 @@ struct PebbleBandBench: View {
     }
 
     private var people: [PebbleBand.Person] {
-        if hard { return difficultPeople ?? [] }
+        if hard {
+            return (difficultPeople ?? []).enumerated().map { number, person in
+                var person = person
+                person.stitch = sewing.stitch(number)
+                return person
+            }
+        }
         return (0..<count).map { number in
             let turn = number / Self.names.count
             let name = Self.names[number % Self.names.count] + (turn > 0 ? " \(turn + 1)" : "")
             return PebbleBand.Person(
-                id: "\(number)", name: name, strokes: drawn ? Self.drawings[number % Self.drawings.count] : nil)
+                id: "\(number)", name: name, strokes: drawn ? Self.drawings[number % Self.drawings.count] : nil,
+                stitch: sewing.stitch(number))
         }
     }
 
@@ -152,7 +168,7 @@ struct PebbleBandBench: View {
         VStack(spacing: 6) {
             picker("Object", $slug, MomentObjects.all.map { $0.slug }) { $0 }
             picker("People", $count, [0, 1, 2, 3, 4, 6, 12, 60]) { "\($0)" }
-            picker("Size", $smaller, [false, true]) { $0 ? "smaller" : "approved" }
+            picker("Stitch", $sewing, Sewing.allCases) { $0.rawValue }
             picker("Text", $text, CoverBench.TextSize.allCases) { $0.rawValue }
             HStack {
                 Toggle(isOn: $photo) { Text(verbatim: "Photo") }

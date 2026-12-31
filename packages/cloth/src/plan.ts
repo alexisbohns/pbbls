@@ -250,7 +250,8 @@ function bandCloth(band: Band, night: boolean): Cloth {
     const name = threadOfName(text, size)
     if (!name) unsewn.push(i)
     if (!name || name === "bare") return []
-    const line = COTTON_PAD + (names?.top ?? 0) + LETTERING.baseline
+    // Where the app writes the other names, a strip grown with the text moves the line down.
+    const line = COTTON_PAD + (names ? names.top + (names.height * LETTERING.baseline) / LETTERING.strip : 0)
     return [around(name.thread, COTTON_PAD + x + name.x, line + name.y, (NAME.pen * size) / NAME.size, STITCHES.name.code)]
   })
   // With every name sewn, no strip is read.

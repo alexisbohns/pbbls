@@ -13,9 +13,9 @@ export const NAME = {
  * `ClothLettering.swift`, since it measures names before any plan.
  */
 export const LETTERING = {
-  /** The font's, Ysabeau. */
-  weight: 600,
-  size: 16,
+  /** The font's, Ysabeau: that of the letters the thread was traced from, and their size. */
+  weight: 500,
+  size: 17,
   /** Added after each letter. */
   spacing: -0.15,
   /** The width of the round stroke that thickens the letters enough to be sewn. */

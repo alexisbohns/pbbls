@@ -97,6 +97,9 @@ struct CoverBandTests {
         #expect(cloth.marks.map(\.side) == [36, 36, 36])
         #expect(band.names.map(\.centre) == cloth.marks.map(\.x))
         #expect(band.names.map(\.size) == [13, 13, 13])
+        #expect(cloth.marks.map(\.stitch) == [.back, .back, .back])
+        // As low as it was before names were sewn: its strip and its foot have not moved.
+        #expect(cloth.height == 81.125 && cloth.names == ClothBand.Strip(top: 51, height: 21.125))
         for gap in try Self.gaps(band) { #expect(abs(gap - 38) < 0.001) }
     }
 

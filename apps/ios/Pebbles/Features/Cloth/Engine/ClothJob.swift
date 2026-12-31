@@ -44,10 +44,19 @@ struct ClothBand: Encodable, Hashable, Sendable {
         let strokes: [GlyphStroke]?
     }
 
+    /// A name as the script reads it: the package's `Name`.
+    struct NameText: Encodable, Hashable, Sendable {
+        let text: String
+        let x: Double
+        let size: Double
+    }
+
     /// The strip the names are written in, from the band's top. Nothing of them shows outside it.
     struct Strip: Encodable, Hashable, Sendable {
         let top: Double
         let height: Double
+        /// The names the script may sew. Only `ClothJob.asked` says them, from the job's names.
+        var texts: [NameText]?
     }
 
     let width: Double
@@ -57,7 +66,7 @@ struct ClothBand: Encodable, Hashable, Sendable {
     /// The cloth folds out of sight at both ends; otherwise it runs past the picture.
     let ends: Bool
     let marks: [Mark]
-    let names: Strip?
+    var names: Strip?
 }
 
 struct ClothTongue: Encodable, Hashable, Sendable {
@@ -114,6 +123,16 @@ struct ClothJob: Encodable, Hashable, Sendable {
     /// Device pixels per point, three at most.
     let density: Double
     let night: Bool
+}
+
+extension ClothJob {
+    /// The job as the script reads it: the band says its names, so that the script sews those whose signs
+    /// its alphabet has, and names the others for the app to write.
+    var asked: ClothJob {
+        guard case .band(var band) = piece, band.names != nil else { return self }
+        band.names?.texts = names.map { .init(text: $0.text, x: $0.centre, size: $0.size) }
+        return ClothJob(piece: .band(band), names: names, density: density, night: night)
+    }
 }
 
 enum ClothError: Error {

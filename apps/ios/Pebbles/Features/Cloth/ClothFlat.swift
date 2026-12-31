@@ -118,10 +118,16 @@ struct ClothFlatShapes {
         }
         guard let strip = band.names else { return }
         let place = CGRect(x: pad, y: pad + strip.top, width: band.width, height: strip.height)
-        let letters = CGMutablePath()
-        for name in names { letters.addPath(ClothLetters.outline(name, in: place, perPoint: 1)) }
-        layers.append(Layer(path: letters, ink: .names))
-        layers.append(Layer(path: letters, ink: .names, line: ClothLettering.stroke))
+        // A sewn name is a fine thread: the font's letters alone are as fine. The others are thickened, as
+        // they are when written on the picture.
+        let fine = CGMutablePath(), thick = CGMutablePath()
+        for name in names {
+            let isSewn = ClothAlphabet.width(name.text, size: name.size) != nil
+            (isSewn ? fine : thick).addPath(ClothLetters.outline(name, in: place, perPoint: 1))
+        }
+        layers.append(Layer(path: fine, ink: .names))
+        layers.append(Layer(path: thick, ink: .names))
+        layers.append(Layer(path: thick, ink: .names, line: ClothLettering.stroke))
     }
 
     private mutating func add(_ tongue: ClothTongue) {

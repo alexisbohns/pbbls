@@ -10,8 +10,8 @@ struct ClothMask {
     let bytes: Data
 }
 
-/// The names of a band, which only the app can write, since only it has the font.
-/// They follow the package's rules, `ClothLettering`, as `packages/cloth/scripts/pictures-page.ts` does.
+/// The names of a band. The script sews those whose signs its alphabet has (`ClothAlphabet`). The app
+/// writes the others with the font, and every name on the flat cloth, by the package's rules, `ClothLettering`.
 enum ClothLetters {
     /// How far a band's names follow the text size: it grows with larger text, and never shrinks.
     static func followed(_ textScale: Double) -> Double { min(max(textScale, 1), 1.5) }
@@ -34,8 +34,9 @@ enum ClothLetters {
         text.prefix(count).trimmingCharacters(in: .whitespaces) + "…"
     }
 
+    /// As wide as its thread; as wide as the font writes it for a name the alphabet lacks a sign of.
     static func width(_ text: String, size: Double) -> Double {
-        CTLineGetTypographicBounds(line(text, size: size), nil, nil, nil)
+        ClothAlphabet.width(text, size: size) ?? CTLineGetTypographicBounds(line(text, size: size), nil, nil, nil)
     }
 
     /// A name as it is written: its letters' cover, and where they stand in the picture's pixels.
@@ -136,10 +137,26 @@ enum ClothLetters {
         return letters.copy(using: &place) ?? letters
     }
 
+    /// The fonts a name is written in: the app's, and whatever takes over for the signs it lacks.
+    static func fonts(of text: String, size: Double) -> [CTFont] {
+        runs(of: line(text, size: size)).compactMap(font(of:))
+    }
+
+    /// A name the script sews is spaced as its thread, so that the flat cloth has it where it will lie.
     private static func line(_ text: String, size: Double) -> CTLine {
-        let font = YsabeauFace.uiFont(size: size, weight: ClothLettering.weight, italic: false, features: [])
+        let spacing = ClothAlphabet.width(text, size: size) == nil ? ClothLettering.spacing : ClothAlphabet.spacing
         return CTLineCreateWithAttributedString(
-            NSAttributedString(string: text, attributes: [.font: font, .kern: ClothLettering.spacing]))
+            NSAttributedString(string: text, attributes: [.font: written(size: size), .kern: spacing]))
+    }
+
+    /// Ysabeau, and for the scripts it lacks the system's fonts at the same weight: left to itself,
+    /// Core Text takes their regular.
+    private static func written(size: Double) -> UIFont {
+        let font = YsabeauFace.uiFont(size: size, weight: ClothLettering.weight, italic: false, features: [])
+        let system = UIFont.systemFont(ofSize: size, weight: YsabeauFace.nearestSystemWeight(ClothLettering.weight))
+        let cascade = CTFontCopyDefaultCascadeListForLanguages(system, Locale.preferredLanguages as CFArray)
+        guard let cascade else { return font }
+        return UIFont(descriptor: font.fontDescriptor.addingAttributes([.cascadeList: cascade]), size: size)
     }
 
     private static func runs(of line: CTLine) -> [CTRun] { CTLineGetGlyphRuns(line) as? [CTRun] ?? [] }

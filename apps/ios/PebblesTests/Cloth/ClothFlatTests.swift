@@ -285,3 +285,36 @@ struct ClothFlatTests {
         #expect(flat.width == 361 * 3 && flat.bytes.allSatisfy { $0 == 0 })
     }
 }
+
+extension ClothFlatTests {
+    /// The waiting cloth must not jump when the thread takes its place.
+    @Test("a sewn name waits where its thread will lie, as wide", .enabled(if: hasMetal),
+          arguments: ["Grand-Maman", "Zoé", "Maximilienne"], [17.0, 25.5])
+    func sewnNamesInPlace(name: String, size: Double) async throws {
+        let band = ClothPiece.band(ClothBand(
+            width: 393, height: 163, centre: 84, ends: false, marks: [],
+            names: .init(top: 114, height: 26 * size / 17)))
+        let bare = ClothJob(piece: band, names: [], density: 3, night: false)
+        let named = ClothJob(
+            piece: band, names: [ClothName(text: name, centre: 196.5, size: size)], density: 3, night: false)
+        func ink(_ named: ClothPixels, _ bare: ClothPixels, over least: Int) -> CGRect {
+            var ink = CGRect.null
+            for row in 0..<named.height {
+                for column in 0..<named.width where named.distance(column, row, to: bare) > least {
+                    ink = ink.union(CGRect(x: column, y: row, width: 1, height: 1))
+                }
+            }
+            return ink
+        }
+        let waiting = ink(try flat(named), try flat(bare), over: 150)
+        let drawer = try await Self.drawer.value
+        let sewn = ink(
+            try ClothPixels(try await drawer.paint(named)), try ClothPixels(try await drawer.paint(bare)), over: 90)
+        // A point and a half: the thread's shadow reaches farther than the letter.
+        for (mine, theirs) in [
+            (waiting.minX, sewn.minX), (waiting.maxX, sewn.maxX), (waiting.minY, sewn.minY), (waiting.maxY, sewn.maxY)
+        ] {
+            #expect(abs(mine - theirs) <= 4.5, "\(waiting) for \(sewn)")
+        }
+    }
+}

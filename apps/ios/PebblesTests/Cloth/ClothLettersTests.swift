@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreText
 import Foundation
 import Testing
 @testable import Pebbles
@@ -75,6 +76,21 @@ struct ClothLettersTests {
         #expect(ClothLetters.width(long, size: 16) <= 120)
         // Written as it is, it is not cut again.
         #expect(ClothLetters.sewn(long, size: 16) == long)
+    }
+
+    @Test("a name the alphabet knows is as wide as its thread, another as wide as the font writes it")
+    func widths() throws {
+        #expect(ClothLetters.width("Grand-Maman", size: 17) == ClothAlphabet.width("Grand-Maman", size: 17))
+        #expect(ClothLetters.width("李娜", size: 17) > 20)
+        #expect(ClothLettering.size == ClothAlphabet.size)
+    }
+
+    /// Ysabeau lacks these: the system takes over, at the weight of the sewn names.
+    @Test("a script the font lacks is written in the system's medium", arguments: ["李娜", "محمد"])
+    func otherScripts(name: String) {
+        let fonts = ClothLetters.fonts(of: name, size: 17)
+        #expect(!fonts.isEmpty)
+        for font in fonts { #expect((CTFontCopyPostScriptName(font) as String).contains("Medium"), "\(font)") }
     }
 
     @Test("a name with no letters leaves an empty mask")

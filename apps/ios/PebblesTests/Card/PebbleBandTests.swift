@@ -97,10 +97,8 @@ struct PebbleBandTests {
         names.enumerated().map { .init(id: id($0.offset), name: $0.element, strokes: drawing) }
     }
 
-    private static func band(
-        _ names: [String], width: Double = 393, textScale: Double = 1, size: PebbleBand.Size = .approved
-    ) throws -> PebbleBand {
-        try #require(PebbleBand.of(persons(names), width: width, textScale: textScale, size: size))
+    private static func band(_ names: [String], width: Double = 393, textScale: Double = 1) throws -> PebbleBand {
+        try #require(PebbleBand.of(persons(names), width: width, textScale: textScale))
     }
 
     private static func cloth(_ band: PebbleBand) throws -> ClothBand {
@@ -148,43 +146,49 @@ struct PebbleBandTests {
         }
     }
 
-    @Test("the band's measures", arguments: [
-        (PebbleBand.Size.approved, 146.0, 54.0, 76.0, 108.0),
-        (PebbleBand.Size.smaller, 118.0, 44.0, 64.0, 86.0)
-    ])
-    func measures(size: PebbleBand.Size, height: Double, side: Double, centre: Double, strip: Double) throws {
-        let band = try Self.band(["Mara", "Elio"], size: size)
+    @Test("the band's measures")
+    func measures() throws {
+        let band = try Self.band(["Mara", "Elio"])
         let cloth = try Self.cloth(band)
         #expect(!cloth.ends)
-        #expect(cloth.height == height && band.height == height)
-        #expect(cloth.centre == centre)
-        #expect(cloth.marks.map(\.side) == [side, side])
-        #expect(cloth.names == ClothBand.Strip(top: strip, height: 26))
-        #expect(band.names.map(\.size) == [16, 16])
+        #expect(cloth.height == 150 && band.height == 150)
+        #expect(cloth.centre == 84)
+        #expect(cloth.marks.map(\.side) == [48, 48])
+        // The names' line is 132 from the band's top.
+        #expect(cloth.names == ClothBand.Strip(top: 114, height: 26))
+        #expect(band.names.map(\.size) == [17, 17])
         #expect(band.names.map(\.centre) == cloth.marks.map(\.x))
     }
 
-    @Test("a very long name is cut, and more of it shows with larger text")
-    func longName() throws {
-        let name = "Bartholomé-Maximilien de la Tour"
-        for (textScale, size, widest) in [(1.0, 16.0, 120.0), (1.5, 24.0, 180.0)] {
-            let sewn = try #require(Self.band([name], textScale: textScale).names.first)
-            #expect(sewn.text.hasSuffix("…"))
-            let width = ClothLetters.width(sewn.text, size: size)
-            #expect(width <= widest && width > widest - 20)
-        }
+    /// The object's foot covers the band's first 24 points, and no drawing comes near its shadow.
+    @Test("a drawing stands 36 points clear under the object")
+    func clearOfTheObject() throws {
+        let cloth = try Self.cloth(try Self.band(["Mara"]))
+        let mark = try #require(cloth.marks.first)
+        #expect(PebbleBand.overlap == 24)
+        #expect(cloth.centre - mark.side / 2 - PebbleBand.overlap == 36)
     }
 
-    @Test("larger text grows the names and the band, up to one and a half; smaller changes nothing")
-    func textSizes() throws {
-        let names = ["Mara", "Elio"]
-        let usual = try Self.band(names), large = try Self.band(names, textScale: 1.5)
-        #expect(large.names.map(\.size) == [24, 24])
-        #expect(try Self.cloth(large).names == ClothBand.Strip(top: 108, height: 39))
-        #expect(large.height == 159)
-        #expect(try Self.cloth(large).height == 159)
-        #expect(try Self.band(names, textScale: 3) == large)
-        #expect(try Self.band(names, textScale: 0.8) == usual)
+    @Test("each person is sewn in their own stitch, back stitch when nothing says otherwise")
+    func stitches() throws {
+        var people = Self.persons(["Mara", "Elio", "Jules"])
+        people[1].stitch = .stem
+        people[2].stitch = .satin
+        let band = try #require(PebbleBand.of(people, width: 393, textScale: 1))
+        #expect(try Self.cloth(band).marks.map(\.stitch) == [.back, .stem, .satin])
+    }
+
+    @Test("a name is as wide as its thread, and an emoji never keeps it from being sewn")
+    func threadWidths() throws {
+        let band = try Self.band(["Maximilienne 🌸", "李娜 et Maximilienne"])
+        #expect(band.names.first?.text == "Maximilienne")
+        let sewn = try #require(ClothAlphabet.width("Maximilienne", size: 17))
+        let seen = try #require(band.seen.first)
+        #expect(abs(seen.upperBound - seen.lowerBound - sewn) < 0.001)
+        // A name the alphabet lacks is measured with the font, and cut by the same widths.
+        let other = try #require(band.names.last)
+        #expect(ClothAlphabet.width(other.text, size: 17) == nil)
+        #expect(ClothLetters.width(other.text, size: 17) <= 120)
     }
 
     @Test("past the longest cloth, the last place counts everyone left out", arguments: [1.0, 1.5])
@@ -217,9 +221,9 @@ struct PebbleBandTests {
     func seen() throws {
         let band = try Self.band(["Al", "Maximilienne", "🌸"])
         let marks = try Self.cloth(band).marks
-        let long = ClothLetters.width("Maximilienne", size: 16)
-        #expect(long > 68)
-        let widths = [54, long, 54]
+        let long = ClothLetters.width("Maximilienne", size: 17)
+        #expect(long > 62)
+        let widths = [48, long, 48]
         #expect(band.seen.count == 3)
         for (range, (mark, width)) in zip(band.seen, zip(marks, widths)) {
             #expect(abs(range.lowerBound - (mark.x - width / 2)) < 0.001)

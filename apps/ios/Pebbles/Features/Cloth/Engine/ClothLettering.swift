@@ -2,8 +2,8 @@
 
 /// How a band's names are written, in points: `packages/cloth/src/lettering.ts`, which says what each one is.
 enum ClothLettering {
-    static let weight: Int = 600
-    static let size: Double = 16
+    static let weight: Int = 500
+    static let size: Double = 17
     static let spacing: Double = -0.15
     static let stroke: Double = 0.35
     static let strip: Double = 26

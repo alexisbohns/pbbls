@@ -4,7 +4,8 @@ import Metal
 import Testing
 @testable import Pebbles
 
-/// The names as Core Text writes them, read as `contrastOf` in `packages/cloth/scripts/pictures-page.ts` does.
+/// The names, read as `contrastOf` in `packages/cloth/scripts/pictures-page.ts` does: where a name is
+/// sewn, its letters are the lines of its thread.
 @Suite("Cloth contrast", .enabled(if: MTLCreateSystemDefaultDevice() != nil))
 struct ClothContrastTests {
     private static let density = 3
@@ -64,6 +65,38 @@ struct ClothContrastTests {
         }
     }
 
+    /// The thread of the sewn names as the script lays it, in the pixels of `slice`, twice as fine as the picture.
+    private func thread(_ job: ClothJob, slice: CGRect) throws -> ClothMask {
+        let sheet = try ClothScript(bundle: .main).sheet(job)
+        #expect(sheet.plan.unsewn.isEmpty)
+        let table = try #require(sheet.thread).withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+        let width = try #require(sheet.plan.thread).width
+        let (across, down) = (Int(slice.width), Int(slice.height))
+        let context = try #require(CGContext(
+            data: nil, width: across, height: down, bitsPerComponent: 8, bytesPerRow: across,
+            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue))
+        // Row 0 at the top, and points of the picture from there on.
+        context.concatenate(CGAffineTransform(a: 6, b: 0, c: 0, d: -6, tx: -slice.minX, ty: slice.maxY))
+        context.setLineCap(.round)
+        for uniforms in sheet.uniforms {
+            // `ClothUniforms`: six float2 and three float4, then the eight marks and their pens.
+            let numbers = uniforms.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+            for mark in 0..<8 where numbers[56 + mark * 4 + 3] == 3 {
+                let (x, y) = (numbers[24 + mark * 4], numbers[24 + mark * 4 + 1])
+                let row = Int(numbers[56 + mark * 4]), count = Int(numbers[56 + mark * 4 + 1])
+                context.setLineWidth(Double(numbers[56 + mark * 4 + 2]) * 2)
+                for segment in 0..<count {
+                    let at = (row * width + segment) * 4
+                    context.move(to: CGPoint(x: Double(x + table[at]), y: Double(y + table[at + 1])))
+                    context.addLine(to: CGPoint(x: Double(x + table[at + 2]), y: Double(y + table[at + 3])))
+                }
+                context.strokePath()
+            }
+        }
+        let start = try #require(context.data)
+        return ClothMask(width: across, height: down, bytes: Data(bytes: start, count: across * down))
+    }
+
     /// One a name.
     private func measure(_ job: ClothJob, _ pixels: ClothPixels) throws -> [Around] {
         guard case .band(let band) = job.piece, let names = band.names else { throw ClothError.unavailable }
@@ -71,8 +104,7 @@ struct ClothContrastTests {
             pixels.width, (Int(names.top) + 12) * Self.density, Int(names.height) * Self.density)
         let strip = CGRect(x: 12, y: names.top + 12, width: Double(width) / 3 - 24, height: names.height)
         let slice = CGRect(x: 0, y: top * 2, width: width * 2, height: height * 2)
-        let written = try #require(ClothLetters.written(job.names, strip: strip, perPoint: 6))
-        let mask = try #require(ClothLetters.mask(written, slice: slice))
+        let mask = try thread(job, slice: slice)
         // Twice as fine as the picture: the mean of four, as the picture's own.
         let cover = (0..<width * height).map { at in
             let from = (at / width * 2) * mask.width + at % width * 2

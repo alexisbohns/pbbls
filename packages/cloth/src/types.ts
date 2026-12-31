@@ -33,7 +33,7 @@ export interface Band {
   ends: boolean
   marks: readonly Mark[]
   /**
-   * The names, on a line `LETTERING.baseline` under `top`. One whose signs the engine knows is sewn along their lines.
+   * The names, on a line `LETTERING.baseline` under `top` when the strip is `LETTERING.strip` high, and as far down it in a higher one. One whose signs the engine knows is sewn along their lines.
    * The others are written by whoever has the font, in the strip `height` high: nothing of them shows outside it.
    * Without `texts`, all are. Null without names.
    */
