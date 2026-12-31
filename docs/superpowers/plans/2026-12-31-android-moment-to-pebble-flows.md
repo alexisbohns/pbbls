@@ -453,7 +453,7 @@ acceptShow: Me, no photo → Share people [Tom]; Me with a photo → Sheet(Tom);
 
 ## Open points against iOS
 
-Aligned on 2026-12-31 with the contract, points 1 to 17, as amended in `3cda35cde` (points 3, 4, 8 and 14), `af8504d90` (points 3, 5 and 12), `ef598e8ea` (points 6 and 12) , `4ba9638b3` and `f5f5a9399` (point 3), `b822e9994` (point 7) and `717d14e04` (points 7 and 13). Nothing in it is contested. The sentence stays one part here where iOS cuts it in two (contract 1).
+Aligned on 2026-12-31 with the contract, points 1 to 17, as amended in `3cda35cde` (points 3, 4, 8 and 14), `af8504d90` (points 3, 5 and 12), `ef598e8ea` (points 6 and 12) , `4ba9638b3` and `f5f5a9399` (point 3), `b822e9994` (point 7), `717d14e04` (points 7 and 13) and `2dda3e14e` (points 7 and 14). One difference with point 14: when a text cannot be saved, the first Done or back stays on the kept page, and the next one asks before leaving without it (point 11), so nobody is held there offline. Nothing in it is contested. The sentence stays one part here where iOS cuts it in two (contract 1).
 
 **Settled by the maintainer on 2026-12-31, on both phones:** the attach rule and the voice kept on stop (contract 2), the two sentences of contract 8, and Parts 3 and 4 merged together.
 
