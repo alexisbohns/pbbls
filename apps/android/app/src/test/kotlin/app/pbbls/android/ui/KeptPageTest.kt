@@ -1,9 +1,11 @@
 package app.pbbls.android.ui
 
 import android.app.Application
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -11,6 +13,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
@@ -52,7 +57,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.Duration
 
 /** The page of a moment kept at once, over its real ViewModel and a server that keeps what it is sent. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -71,6 +78,8 @@ class KeptPageTest {
         vararg args: Any,
     ): String = ApplicationProvider.getApplicationContext<Application>().getString(id, *args)
 
+    private lateinit var voices: FakeVoiceForms
+
     private fun host(keptAtOnce: Boolean = true): KeptViewModel {
         val id =
             server.add(
@@ -78,7 +87,7 @@ class KeptPageTest {
                     .withSharing(MomentSharing.ONLY_ME),
             )
         val audiences = AudienceKnowledge()
-        val voices = FakeVoiceForms(UnconfinedTestDispatcher())
+        voices = FakeVoiceForms(UnconfinedTestDispatcher())
         val connections = FakeConnectionsService(listOf(connection("c-1", "Léa")))
         val viewModel =
             KeptViewModel(
@@ -120,6 +129,15 @@ class KeptPageTest {
         }
         compose.waitForIdle()
         return viewModel
+    }
+
+    private fun raiseKeyboard() {
+        compose.activityRule.scenario.onActivity {
+            val ime = WindowInsetsCompat.Type.ime()
+            val up = WindowInsetsCompat.Builder().setInsets(ime, Insets.of(0, 0, 0, 600)).setVisible(ime, true).build()
+            ViewCompat.dispatchApplyWindowInsets(it.window.decorView, up)
+        }
+        compose.waitForIdle()
     }
 
     private val name get() = compose.onNodeWithContentDescription(str(R.string.capture_field_name))
@@ -170,6 +188,50 @@ class KeptPageTest {
         assertEquals(1, names.size)
         assertEquals(listOf("done"), calls)
         assertTrue(server.audiences.isEmpty())
+    }
+
+    /** Offline, back is not a wall: it tries, then it asks, and it can go without the text. */
+    @Test
+    fun `offline the second back asks, Keep editing stays and Discard leaves`() {
+        host()
+        server.faults += List(9) { FakeMomentServer.Fault.NeverArrived }
+        name.performClick()
+        name.performTextInput("Le ")
+        val back = {
+            compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            compose.waitForIdle()
+        }
+        back()
+        compose.onNodeWithText(str(R.string.action_retry)).assertIsDisplayed()
+        compose.onNodeWithText(str(R.string.kept_leave_title)).assertDoesNotExist()
+        back()
+        compose.onNodeWithText(str(R.string.kept_leave_title)).assertIsDisplayed()
+        compose.onNodeWithText(str(R.string.carve_keep_editing)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(str(R.string.kept_leave_title)).assertDoesNotExist()
+        assertTrue(calls.isEmpty())
+        back()
+        compose.onNodeWithText(str(R.string.record_close_discard)).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("done"), calls)
+        assertEquals("Canal", server.moments.single().name)
+    }
+
+    /** iOS case 4: the machine goes under the keyboard, the voice does not. */
+    @Test
+    fun aVoiceCanStillBeHeardWhileTyping() {
+        host()
+        name.performClick()
+        raiseKeyboard()
+        compose.onNodeWithContentDescription(str(R.string.voice_key_play)).performClick()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300))
+        compose.waitForIdle()
+        name.assertIsFocused()
+        assertEquals(1, voices.machines.engines.engines.size)
+        compose.onNodeWithContentDescription(str(R.string.voice_key_stop)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription(str(R.string.voice_key_play)).assertIsDisplayed()
+        name.assertIsFocused()
     }
 
     @Test

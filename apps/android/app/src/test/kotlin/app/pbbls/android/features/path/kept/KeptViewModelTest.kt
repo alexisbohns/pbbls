@@ -224,6 +224,101 @@ class KeptViewModelTest {
             }
         }
 
+    /** Offline for good: the first Done tries, the next one asks, and the page can be left without the text. */
+    @Test
+    fun offlineTheSecondDoneAsksAndThePageCanBeLeftWithoutSaving() =
+        runTest {
+            val page = open()
+            page.server.faults += List(9) { Fault.NeverArrived }
+            page.vm.onNameChange("La Seine")
+            assertTrue("a try first", page.ends(this) { page.vm.onDone() }.isEmpty())
+            assertNotNull(page.ui.fieldsErrorRes)
+            assertFalse(page.ui.asksToLeave)
+            assertTrue(page.ends(this) { page.vm.onDone() }.isEmpty())
+            assertTrue(page.ui.asksToLeave)
+            val sent = page.sent.size
+            val ends =
+                page.ends(this) {
+                    page.vm.onLeaveWithoutSaving()
+                    page.vm.onLeaveWithoutSaving()
+                    // The field loses the focus and the app may stop as the page goes.
+                    page.vm.onFieldLeft()
+                    page.vm.onAppStopped()
+                }
+            assertEquals(listOf<KeptEffect>(KeptEffect.Done), ends)
+            assertEquals("the text was given up", sent, page.sent.size)
+            assertEquals("Le canal", page.stored.name)
+            assertTrue(page.handle.keys().none { page.handle.get<Any>(it) == "La Seine" })
+            assertEquals(1, page.achievements.fireCheckCount)
+            assertTrue(page.server.audiences.isEmpty())
+        }
+
+    @Test
+    fun keepEditingKeepsTheText() =
+        runTest {
+            val page = open()
+            page.server.faults += List(9) { Fault.NeverArrived }
+            page.vm.onNameChange("La Seine")
+            page.vm.onDone()
+            advanceUntilIdle()
+            page.vm.onDone()
+            advanceUntilIdle()
+            assertTrue(page.ui.asksToLeave)
+            assertTrue(page.ends(this) { page.vm.onKeepEditing() }.isEmpty())
+            assertFalse(page.ui.asksToLeave)
+            assertEquals("La Seine", page.ui.fields.name)
+            assertNotNull("Retry is still there", page.ui.fieldsErrorRes)
+            // A door and Show wait as before: only a way out asks.
+            page.vm.onPerson("c-1")
+            for (way in listOf<(KeptViewModel) -> Unit>({ it.onDoor(KeptDoor.PEBBLE) }, { it.onSharingRow() }, { it.onShow() })) {
+                assertTrue(page.ends(this) { way(page.vm) }.isEmpty())
+                assertFalse(page.ui.asksToLeave)
+            }
+            assertTrue(page.server.audiences.isEmpty())
+        }
+
+    @Test
+    fun backOnlineRetryThenDoneLeavesWithoutAsking() =
+        runTest {
+            val page = open()
+            page.server.faults += List(2) { Fault.NeverArrived }
+            page.vm.onNameChange("La Seine")
+            repeat(2) {
+                page.vm.onDone()
+                advanceUntilIdle()
+            }
+            page.vm.onKeepEditing()
+            page.vm.onRetryFields()
+            advanceUntilIdle()
+            assertNull(page.ui.fieldsErrorRes)
+            assertEquals(listOf<KeptEffect>(KeptEffect.Done), page.ends(this) { page.vm.onDone() })
+            assertEquals("La Seine", page.stored.name)
+        }
+
+    /** The save lands while the question is up: there is nothing left to lose. */
+    @Test
+    fun `the question goes once the text is saved, and a later failure gets its own try first`() =
+        runTest {
+            val page = open()
+            page.server.faults += List(2) { Fault.NeverArrived }
+            page.vm.onNameChange("La Seine")
+            repeat(2) {
+                page.vm.onDone()
+                advanceUntilIdle()
+            }
+            assertTrue(page.ui.asksToLeave)
+            page.vm.onAppStopped()
+            advanceUntilIdle()
+            assertFalse(page.ui.asksToLeave)
+            assertEquals("La Seine", page.stored.name)
+
+            page.server.faults += Fault.NeverArrived
+            page.vm.onNameChange("La Seine, le soir")
+            page.vm.onDone()
+            advanceUntilIdle()
+            assertFalse(page.ui.asksToLeave)
+        }
+
     @Test
     fun `a lost save is sent again even when the text is set back, and never said to be saved`() =
         runTest {

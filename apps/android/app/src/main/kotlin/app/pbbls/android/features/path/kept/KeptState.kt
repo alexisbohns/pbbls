@@ -39,6 +39,7 @@ sealed interface KeptUiState {
      * @property take a voice recorded here and not on the moment yet.
      * @property isSharing a share, or the read that must come before one, is on its way.
      * @property isLeaving a button waits for the last text, or for a voice, to be saved.
+     * @property asksToLeave a second way out was tried with a text that will not save: leave without it, or keep editing.
      */
     @Immutable
     data class Content(
@@ -55,6 +56,7 @@ sealed interface KeptUiState {
         val isSharing: Boolean = false,
         val isChecking: Boolean = false,
         val isLeaving: Boolean = false,
+        val asksToLeave: Boolean = false,
     ) : KeptUiState {
         val doors: List<KeptDoor> by lazy { keptDoors(detail, canRecord).filterNot { it == KeptDoor.VOICE && take != null } }
 

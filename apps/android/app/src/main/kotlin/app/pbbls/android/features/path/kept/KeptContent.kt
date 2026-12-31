@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
@@ -57,7 +58,6 @@ import app.pbbls.android.core.designsystem.PebblesTopBarTextButton
 import app.pbbls.android.core.designsystem.Spacing
 import app.pbbls.android.core.designsystem.readableWidth
 import app.pbbls.android.core.model.FormSnap
-import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.SoulWithGlyph
@@ -105,6 +105,7 @@ internal fun KeptContent(
     soulsById: Map<String, SoulWithGlyph> = emptyMap(),
     initialField: MomentField? = null,
     voice: (@Composable (VoiceNote) -> Unit)? = null,
+    voiceBand: (@Composable (VoiceNote) -> Unit)? = null,
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
 ) {
     val content = uiState as? KeptUiState.Content
@@ -130,17 +131,43 @@ internal fun KeptContent(
                 }
             },
         )
+        if (content?.asksToLeave == true) LeaveDialog(actions)
         when (uiState) {
             KeptUiState.Loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { LoadingIndicator() }
             KeptUiState.Error -> EditLoadError(actions.onRetryLoad)
             is KeptUiState.Content ->
                 if (uiState.keptAtOnce) {
-                    FieldsPage(uiState, actions, isKeyboardUp, initialField, voice)
+                    FieldsPage(uiState, actions, isKeyboardUp, initialField, voice, voiceBand)
                 } else {
                     ObjectPage(uiState, actions, ratio, soulsById, voice, drawing)
                 }
         }
     }
+}
+
+/** What was typed will not save, and leaving would lose it: its title says so, as on the web's pebble editor. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun LeaveDialog(actions: KeptActions) {
+    val colors = MaterialTheme.colorScheme
+    AlertDialog(
+        // A tap outside keeps the text.
+        onDismissRequest = actions.onKeepEditing,
+        containerColor = colors.surfaceContainerHigh,
+        title = {
+            Text(stringResource(R.string.kept_leave_title), style = MaterialTheme.typography.titleMediumEmphasized, color = colors.onSurface)
+        },
+        confirmButton = {
+            TextButton(onClick = actions.onLeaveWithoutSaving) {
+                Text(stringResource(R.string.record_close_discard), style = MaterialTheme.typography.bodyLarge, color = colors.error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = actions.onKeepEditing) {
+                Text(stringResource(R.string.carve_keep_editing), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+            }
+        },
+    )
 }
 
 private fun titleOf(
@@ -191,6 +218,7 @@ private fun FieldsPage(
     isKeyboardUp: Boolean,
     initialField: MomentField?,
     voice: (@Composable (VoiceNote) -> Unit)?,
+    voiceBand: (@Composable (VoiceNote) -> Unit)?,
 ) {
     val detail = uiState.detail
     var focused by remember { mutableStateOf(initialField) }
@@ -223,7 +251,12 @@ private fun FieldsPage(
                     .padding(top = Spacing.sm, bottom = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            if (photo == null && typing == null) machine()
+            // The machine has no room over the keyboard: a band stands for it, and plays the same voice.
+            if (typing != null) {
+                detail.voice?.let { note -> voiceBand?.invoke(note) }
+            } else if (photo == null) {
+                machine()
+            }
             RecordMomentStep(
                 draft = CaptureDraft(fields.name, fields.description, fields.happenedAt),
                 whenSource = WhenSource.NOW,
@@ -237,8 +270,7 @@ private fun FieldsPage(
                             canRemove = false,
                         )
                     },
-                // The chip stands for the machine while the keyboard is up: a tap puts it away, and the machine is back.
-                actions = MomentMediaActions(onOpenVoice = { focus.clearFocus() }),
+                actions = MomentMediaActions(),
                 typing = typing,
                 onFieldFocus = { field, isFocused ->
                     if (isFocused) {
@@ -253,7 +285,6 @@ private fun FieldsPage(
                 onWhenChange = actions.onWhen,
                 enabled = uiState.fieldsEnabled,
                 isShared = uiState.showsBar,
-                voice = detail.voice?.takeIf { typing != null }?.let(FormVoice::Existing),
                 offersPhoto = false,
                 isKept = true,
                 textVersion = uiState.fieldsVersion,

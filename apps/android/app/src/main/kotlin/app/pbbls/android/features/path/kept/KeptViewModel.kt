@@ -71,7 +71,8 @@ private enum class Take { NONE, GOING, FAILED }
  * (Home's camera, a voice) has its fields here too, and "Show to…".
  *
  * - **Fields** save on leaving them, on OK, when the date's picker closes, before every door, Done and Show, and when the
- *   app stops, always through one [SaveQueue]. Only what changed is sent. A save that failed keeps the page and the text.
+ *   app stops, always through one [SaveQueue]. Only what changed is sent. A save that failed keeps the page and the text;
+ *   a second way out then asks.
  * - **Who sees it** is what [AudienceKnowledge] can say and nothing else. A share that failed is taken up from
  *   [PendingShares]; only [onShow], a tap on a button that names them, ever shows the moment to anyone.
  * - **Reads** come at the start, on each resume and after each write. One that crossed a save of the fields says nothing
@@ -129,6 +130,10 @@ class KeptViewModel
         private var fieldsVersion = 0
 
         @StringRes private var fieldsErrorRes: Int? = null
+
+        /** A way out was tried and the text would not save: the next one that fails too asks. */
+        private var hasTriedToLeave = false
+        private var asksToLeave = false
         private val queue = SaveQueue<KeptFields>(viewModelScope, ::saveFields)
 
         // ---- A voice ----
@@ -292,6 +297,7 @@ class KeptViewModel
                 isSharing = shareJob?.isActive == true,
                 isChecking = checkJob?.isActive == true,
                 isLeaving = leaving?.isActive == true,
+                asksToLeave = asksToLeave,
             )
 
         // MARK: - The fields
@@ -322,7 +328,8 @@ class KeptViewModel
         suspend fun flush(): Boolean = queue.flush()
 
         private fun startFlush() {
-            queue.start()
+            // A text given up is not sent as the page goes.
+            if (!isOver) queue.start()
         }
 
         private fun edit(change: (KeptFields) -> KeptFields) {
@@ -360,6 +367,8 @@ class KeptViewModel
                 throw failure
             }
             fields?.let(::keepTyped)
+            hasTriedToLeave = false
+            asksToLeave = false
             publish()
         }
 
@@ -394,7 +403,11 @@ class KeptViewModel
             }
             val merged = known.merge(shown, fresh)
             // The save whose answer was lost had landed.
-            if (known.changes(merged) == null) fieldsErrorRes = null
+            if (known.changes(merged) == null) {
+                fieldsErrorRes = null
+                hasTriedToLeave = false
+                asksToLeave = false
+            }
             if (merged != shown) {
                 fields = merged
                 fieldsVersion += 1
@@ -427,19 +440,47 @@ class KeptViewModel
 
         /**
          * Done, ✕ and system back: they show the moment to nobody. A voice on its way is waited for; one that failed keeps
-         * the page, which offers to send it again or to remove it.
+         * the page, which offers to send it again or to remove it. So does a text that will not save, the first time; the
+         * second time the page asks whether to leave without it, or nobody could go offline.
          */
         fun onDone() =
-            afterSaving {
-                // What was typed while the voice was on its way too.
-                if (take.first { it != Take.GOING } == Take.NONE && flush()) {
-                    isOver = true
-                    player.stop()
-                    // A first moment ticks the checklist, here rather than over the page.
-                    achievements.fireCheck()
-                    effectsOut.emit(KeptEffect.Done)
+            whenFree {
+                var isSaved = flush()
+                if (take.value == Take.GOING) {
+                    take.first { it != Take.GOING }
+                    // What was typed while the voice was on its way too.
+                    isSaved = flush()
+                }
+                when {
+                    isOver || take.value != Take.NONE -> Unit
+                    isSaved -> leave()
+                    hasTriedToLeave -> asksToLeave = true
+                    else -> hasTriedToLeave = true
                 }
             }
+
+        /** The question's Discard: what was typed is given up, and the moment stays as it was last saved. */
+        fun onLeaveWithoutSaving() {
+            if (!asksToLeave || isOver) return
+            asksToLeave = false
+            forgetTyped()
+            leave()
+            publish()
+        }
+
+        fun onKeepEditing() {
+            asksToLeave = false
+            publish()
+        }
+
+        private fun leave() {
+            if (isOver) return
+            isOver = true
+            player.stop()
+            // A first moment ticks the checklist, here rather than over the page.
+            achievements.fireCheck()
+            effectsOut.emit(KeptEffect.Done)
+        }
 
         fun onDoor(door: KeptDoor) {
             player.stop()
@@ -465,13 +506,13 @@ class KeptViewModel
             }
         }
 
-        /** Goes on once everything typed is saved; a second press meanwhile is the same press. */
-        private fun afterSaving(then: suspend () -> Unit) {
+        /** Goes on once everything typed is saved. */
+        private fun afterSaving(then: suspend () -> Unit) = whenFree { if (flush() && !isOver) then() }
+
+        /** A second press meanwhile is the same press. */
+        private fun whenFree(press: suspend () -> Unit) {
             if (isOver || leaving?.isActive == true) return
-            leaving =
-                viewModelScope.launch {
-                    if (flush() && !isOver) then()
-                }
+            leaving = viewModelScope.launch { press() }
             leaving?.invokeOnCompletion { publish() }
             publish()
         }

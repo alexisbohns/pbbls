@@ -32,6 +32,7 @@ import app.pbbls.android.features.path.sharing.PeopleFacesSheet
 import app.pbbls.android.features.path.sharing.SharingPage
 import app.pbbls.android.features.path.sharing.SharingSheet
 import app.pbbls.android.features.path.sharing.SharingViewModel
+import app.pbbls.android.features.path.voice.MomentVoiceBand
 import app.pbbls.android.features.path.voice.MomentVoiceMachine
 import app.pbbls.android.features.path.voice.OnAppStopped
 import app.pbbls.android.features.path.voice.OnLeft
@@ -41,6 +42,8 @@ import java.time.OffsetDateTime
 /** What the kept page reports; every default is a no-op, for previews. */
 class KeptActions(
     val onDone: () -> Unit = {},
+    val onLeaveWithoutSaving: () -> Unit = {},
+    val onKeepEditing: () -> Unit = {},
     val onDoor: (KeptDoor) -> Unit = {},
     val onPeople: () -> Unit = {},
     val onSharing: () -> Unit = {},
@@ -60,7 +63,7 @@ class KeptActions(
 
 /**
  * The kept page (F4, F5, F12): a full-screen modal entry. [onDone] goes back to where the flow started, system back
- * included, once everything typed is saved; [onGone] closes the page of a moment deleted elsewhere; [onMakePebble] opens
+ * included, once everything typed is saved or given up; [onGone] closes the page of a moment deleted elsewhere; [onMakePebble] opens
  * the flow that makes its pebble, over this page; [onInvite] is where Other leads with no connection to pick.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -131,6 +134,8 @@ fun KeptScreen(
         actions =
             KeptActions(
                 onDone = { leaving(viewModel::onDone) },
+                onLeaveWithoutSaving = viewModel::onLeaveWithoutSaving,
+                onKeepEditing = viewModel::onKeepEditing,
                 onDoor = { door -> leaving { viewModel.onDoor(door) } },
                 onPeople = { leaving(viewModel::onPeopleRow) },
                 onSharing = { leaving(viewModel::onSharingRow) },
@@ -163,6 +168,7 @@ fun KeptScreen(
                 hapticsOn = { viewModel.hapticsOn },
             )
         },
+        voiceBand = { note -> MomentVoiceBand(note, viewModel.player, onFirstPlay = viewModel::playVoice) },
         modifier = modifier,
     )
 
