@@ -37,6 +37,8 @@ sealed interface KeptUiState {
      * @property fields what is on screen when the moment was [keptAtOnce]; [fieldsVersion] moves when it was changed from
      *   elsewhere than the keyboard.
      * @property take a voice recorded here and not on the moment yet.
+     * @property peopleErrorRes nobody knows who is noted, and the moment could not be read: said in place of their row.
+     * @property arePeopleKnown false while who is noted is in doubt: [detail] then names nobody, and their door is closed.
      * @property isSharing a share, or the read that must come before one, is on its way.
      * @property isLeaving a button waits for the last text, a voice or a share.
      * @property holds how many presses ended with the page held by something that failed: each one brings its line into view.
@@ -53,12 +55,18 @@ sealed interface KeptUiState {
         @StringRes val takeErrorRes: Int? = null,
         val choice: SharingChoiceState = SharingChoiceState(),
         val notice: ShareNotice? = null,
+        @StringRes val peopleErrorRes: Int? = null,
+        val arePeopleKnown: Boolean = true,
         val isSharing: Boolean = false,
         val isChecking: Boolean = false,
         val isLeaving: Boolean = false,
         val holds: Int = 0,
     ) : KeptUiState {
-        val doors: List<KeptDoor> by lazy { keptDoors(detail, canRecord).filterNot { it == KeptDoor.VOICE && take != null } }
+        val doors: List<KeptDoor> by lazy {
+            keptDoors(detail, canRecord).filterNot {
+                (it == KeptDoor.VOICE && take != null) || (it == KeptDoor.PEOPLE && !arePeopleKnown)
+            }
+        }
 
         /** "Show to…": while the moment kept at once is for the person alone. It stays through its own share. */
         val showsBar: Boolean

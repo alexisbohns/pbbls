@@ -69,6 +69,9 @@ private val TYPED_KEYS = listOf(KEY_NAME, KEY_WORDS, KEY_WHEN)
 /** A voice recorded here, on its way to the moment. */
 private enum class Take { NONE, GOING, FAILED }
 
+/** Whether the page can say who is noted. */
+private enum class People { KNOWN, READING, UNREADABLE }
+
 /**
  * The page a moment is on once it is kept (F4, F5, F12): what it is, who sees it, and three doors. A moment kept at once
  * (Home's camera, a voice) has its fields here too, and "Show to…".
@@ -123,6 +126,10 @@ class KeptViewModel
         private var hasFailed = false
         private var loadJob: Job? = null
         private var resumeCount = 0
+        private var people = People.KNOWN
+
+        /** Moves when the people stop being known: a read begun before says nothing of them. */
+        private var peopleTurn = 0
 
         /** The page is closing for good: nothing more is said or done. */
         private var isOver = false
@@ -207,9 +214,16 @@ class KeptViewModel
         /** @param isAsked by the person, not by the page itself: see [AudienceKnowledge.read]. */
         private fun load(isAsked: Boolean = false) {
             hasFailed = false
-            detail = null
             publish()
             reload(isAsked)
+        }
+
+        /** The people on the page are not to be trusted: they go, the rest of it stays, and the moment is read again. */
+        private fun reloadPeople() {
+            people = People.READING
+            peopleTurn += 1
+            publish()
+            reload()
         }
 
         private fun reload(isAsked: Boolean = false): Job {
@@ -221,7 +235,7 @@ class KeptViewModel
         fun onResumed() {
             resumeCount += 1
             if (resumeCount == 1 || momentId.isEmpty() || isOver) return
-            if (peopleWrites.takeStalePage(momentId)) load() else reload()
+            if (peopleWrites.takeStalePage(momentId)) reloadPeople() else reload()
             val now = choice.state.value
             if (now.hasNoConnection || now.people == PeoplePhase.FAILED) choice.load(momentId)
         }
@@ -230,11 +244,15 @@ class KeptViewModel
         private suspend fun fetch(isAsked: Boolean = false): Boolean {
             peopleWrites.awaitIdle(momentId)
             val turn = saver?.turn
+            val peopleBefore = peopleTurn
             val read = runCatchingCancellable { audiences.read(momentId, isAsked) { moments.loadMoment(momentId) } }
             read
-                .onSuccess { onRead(it, crossedASave = turn != saver?.turn) }
-                .onFailure {
+                .onSuccess {
+                    if (peopleBefore == peopleTurn) people = People.KNOWN
+                    onRead(it, crossedASave = turn != saver?.turn)
+                }.onFailure {
                     Log.e(TAG, "moment load failed", it)
+                    if (people == People.READING) people = People.UNREADABLE
                     if (it is NoSuchElementException) onGone() else hasFailed = detail == null
                 }
             publish()
@@ -286,7 +304,9 @@ class KeptViewModel
 
         private fun contentOf(moment: MomentDetail) =
             KeptUiState.Content(
-                detail = moment.withSharing(audiences.of(moment.id)),
+                detail = moment.withSharing(audiences.of(moment.id)).let { if (people == People.KNOWN) it else it.withPeople(emptyList()) },
+                peopleErrorRes = R.string.souls_load_error.takeIf { people == People.UNREADABLE },
+                arePeopleKnown = people == People.KNOWN,
                 keptAtOnce = keptAtOnce,
                 canRecord = voiceForm.canRecord,
                 fields = fields ?: KeptFields.of(moment),
@@ -465,9 +485,7 @@ class KeptViewModel
                 return
             }
             whenFree {
-                // Its answer comes within the client's time limit, offline too.
-                val share = shareJob?.takeIf { it.isActive }
-                share?.join()
+                val isShareRead = awaitShare()
                 var isSaved = flush()
                 if (take.value == Take.GOING) {
                     take.first { it != Take.GOING }
@@ -477,12 +495,21 @@ class KeptViewModel
                 when {
                     isOver -> Unit
                     take.value != Take.NONE -> holds += 1
-                    // It just failed: said once before the page goes.
-                    isSaved && share != null && noticeNow() != null -> holds += 1
+                    isSaved && !isShareRead -> holds += 1
                     isSaved -> leave()
                     else -> stayWithText()
                 }
             }
+        }
+
+        /**
+         * Every way on or out waits for a share on its way: its answer comes within the client's time limit, offline too.
+         * False when it has just failed: the page stays once, for that to be read.
+         */
+        private suspend fun awaitShare(): Boolean {
+            val share = shareJob?.takeIf { it.isActive } ?: return true
+            share.join()
+            return noticeNow() == null
         }
 
         /** A text is not saved: the first way out stays and the page says why, the next one asks. */
@@ -517,12 +544,22 @@ class KeptViewModel
         fun onDoor(door: KeptDoor) {
             player.stop()
             when (door) {
-                KeptDoor.PEOPLE -> afterSaving { detail?.let { effectsOut.emit(KeptEffect.AskPeople(it)) } }
+                KeptDoor.PEOPLE ->
+                    afterSaving {
+                        // Never on people nobody can say.
+                        detail?.takeIf { people == People.KNOWN }?.let { effectsOut.emit(KeptEffect.AskPeople(it)) }
+                    }
                 KeptDoor.PEBBLE -> afterSaving { effectsOut.emit(KeptEffect.MakePebble) }
-                // The recorder opens over the page, which stays: nothing has to wait.
+                // The recorder opens over the page, which stays: the text has not to be waited for.
                 KeptDoor.VOICE -> {
                     startFlush()
-                    voiceForm.openRecorder()
+                    whenFree {
+                        when {
+                            isOver -> Unit
+                            awaitShare() -> voiceForm.openRecorder()
+                            else -> holds += 1
+                        }
+                    }
                 }
             }
         }
@@ -538,13 +575,22 @@ class KeptViewModel
             }
         }
 
-        /** Goes on once everything typed is saved. */
-        private fun afterSaving(then: suspend () -> Unit) = whenFree { if (flushOrHold() && !isOver) then() }
+        /** Goes on once a share on its way was answered and everything typed is saved. */
+        private fun afterSaving(then: suspend () -> Unit) =
+            whenFree {
+                val isShareRead = awaitShare()
+                val isSaved = flush()
+                when {
+                    isOver -> Unit
+                    isSaved && isShareRead -> then()
+                    else -> holds += 1
+                }
+            }
 
         /** A second press meanwhile is the same press. */
         private fun whenFree(press: suspend () -> Unit) {
             if (isOver || leaving?.isActive == true) return
-            leaving = viewModelScope.launch { press() }
+            leaving = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) { press() }
             leaving?.invokeOnCompletion { publish() }
             publish()
         }
@@ -792,17 +838,18 @@ class KeptViewModel
         ) {
             if (id != momentId) return
             detail = detail?.withPeople(people)
+            this.people = People.KNOWN
             publish()
             pathChanges.send(PathChange.People(id))
             choice.load(id)
             reload()
         }
 
-        /** Nobody knows who is noted now: the page loads afresh rather than show an old list. What was typed stays. */
+        /** Nobody knows who is noted now: the moment is read again, and no old list shows meanwhile. */
         fun onPeopleUnknown(id: String) {
             if (id != momentId) return
             pathChanges.send(PathChange.People(id))
-            load()
+            reloadPeople()
         }
 
         fun onMomentGone(id: String) {

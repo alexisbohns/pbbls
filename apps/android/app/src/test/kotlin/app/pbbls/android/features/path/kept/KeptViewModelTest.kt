@@ -87,6 +87,7 @@ class KeptViewModelTest {
         val id = server.moments.firstOrNull()?.id ?: server.add(moment)
         val voices = FakeVoiceForms(mainDispatcherRule.dispatcher)
         val achievements = FakeAchievementsService()
+        val peopleWrites = PeopleWrites()
         val profiles = FakeProfileService().apply { usualPhotoAnswer = false }
         val vm =
             KeptViewModel(
@@ -96,7 +97,7 @@ class KeptViewModelTest {
                 supabase = FakeSupabaseService(session = testSession("user-1")),
                 audiences = audiences,
                 pendingShares = pendings,
-                peopleWrites = PeopleWrites(),
+                peopleWrites = peopleWrites,
                 pathChanges = PathChanges(),
                 achievements = achievements,
                 haptics = HapticsPreference(inMemorySettings()),
@@ -534,7 +535,7 @@ class KeptViewModelTest {
         }
 
     @Test
-    fun `with the page gone from the screen the first way out says why, and the second asks`() =
+    fun `with the people unknown and the page unreadable the first way out says why, and the second asks`() =
         runTest {
             val page = open()
             page.server.faults += List(9) { Fault.NeverArrived }
@@ -542,7 +543,7 @@ class KeptViewModelTest {
             page.vm.onNameChange("La Seine")
             page.vm.onPeopleUnknown(page.id)
             advanceUntilIdle()
-            assertEquals(KeptUiState.Error, page.vm.uiState.value)
+            assertEquals("the page stays", "La Seine", page.ui.fields.name)
             assertTrue(page.ends(this) { page.vm.onDone() }.isEmpty())
             assertEquals(KeptWayOut.HELD, page.vm.wayOut.value)
             assertTrue(page.ends(this) { page.vm.onDone() }.isEmpty())
@@ -617,6 +618,47 @@ class KeptViewModelTest {
                 assertEquals(notice, page.ui.notice)
                 assertFalse(page.ui.isLeaving)
                 assertEquals("$fault", listOf<KeptEffect>(KeptEffect.Done), page.ends(this) { page.vm.onDone() })
+            }
+        }
+
+    @Test
+    fun `no way on opens during a share, and a share that fails is read first`() =
+        runTest {
+            val ways =
+                mapOf<String, (KeptViewModel) -> Unit>(
+                    "people" to { it.onDoor(KeptDoor.PEOPLE) },
+                    "the people row" to { it.onPeopleRow() },
+                    "pebble" to { it.onDoor(KeptDoor.PEBBLE) },
+                    "voice" to { it.onDoor(KeptDoor.VOICE) },
+                    "sharing" to { it.onSharingRow() },
+                )
+            for ((way, act) in ways) {
+                for (fault in listOf(refused, Fault.LostAnswer, null)) {
+                    val page = open()
+                    val gate = CompletableDeferred<Unit>()
+                    page.server.audienceGate = gate
+                    page.server.audienceFaults += fault
+                    page.vm.onPerson("c-1")
+                    page.vm.onShow()
+                    runCurrent()
+                    val effects = recordEffects(page.vm.effects)
+
+                    fun hasGoneOn() = effects.values.isNotEmpty() || page.vm.voiceForm.state.value.sheet != null
+                    act(page.vm)
+                    runCurrent()
+                    assertFalse("$way waits", hasGoneOn())
+                    gate.complete(Unit)
+                    advanceUntilIdle()
+                    if (fault != null) {
+                        assertFalse("$way, $fault: it is there to be read", hasGoneOn())
+                        assertNotNull(page.ui.notice)
+                        assertEquals("brought into view", 1, page.ui.holds)
+                        act(page.vm)
+                        advanceUntilIdle()
+                    }
+                    assertTrue("$way, $fault: it goes on", hasGoneOn())
+                    effects.stop()
+                }
             }
         }
 
@@ -1236,9 +1278,54 @@ class KeptViewModelTest {
             val page = open()
             page.vm.onNameChange("La Seine")
             page.vm.onPeopleUnknown(page.id)
-            assertEquals(KeptUiState.Loading, page.vm.uiState.value)
+            assertEquals("La Seine", page.ui.fields.name)
             advanceUntilIdle()
             assertEquals("La Seine", page.ui.fields.name)
+        }
+
+    /** Both ways the page learns it: from its own chooser, and on coming back from the sentence. */
+    @Test
+    fun `people nobody can say are not shown nor opened, and the page stays offline`() =
+        runTest {
+            val old = listOf(SoulRef("s-1", "Léa"))
+            val ways =
+                mapOf<String, (Page) -> Unit>(
+                    "the chooser" to { it.vm.onPeopleUnknown(it.id) },
+                    "the sentence" to {
+                        it.peopleWrites.pageIsStale(it.id)
+                        it.vm.onResumed()
+                    },
+                )
+            for ((way, act) in ways) {
+                val page = open(Page(moment = photoMoment().withPeople(old)), keptAtOnce = false)
+                page.vm.onResumed()
+                advanceUntilIdle()
+                page.server.readsFail = true
+                act(page)
+                assertTrue(
+                    way,
+                    page.ui.detail.people
+                        .isEmpty(),
+                )
+                assertNull("being read", page.ui.peopleErrorRes)
+                advanceUntilIdle()
+                assertTrue(
+                    way,
+                    page.ui.detail.people
+                        .isEmpty(),
+                )
+                assertNotNull("$way: it is said", page.ui.peopleErrorRes)
+                assertFalse("$way: no door on an old list", KeptDoor.PEOPLE in page.ui.doors)
+                assertTrue(way, page.ends(this) { page.vm.onPeopleRow() }.isEmpty())
+
+                val now = listOf(SoulRef("s-2", "Tom"))
+                page.server.readsFail = false
+                page.server.change(page.id) { it.withPeople(now) }
+                page.vm.onCheckAgain()
+                advanceUntilIdle()
+                assertEquals(way, now, page.ui.detail.people)
+                assertNull(page.ui.peopleErrorRes)
+            }
         }
 
     // ---- A voice ----
@@ -1292,6 +1379,33 @@ class KeptViewModelTest {
                     .size,
             )
             assertNotNull(page.stored.voice)
+        }
+
+    @Test
+    fun `offline, a failed voice whose page loses its people still says why, and removing it leaves`() =
+        runTest {
+            val page = open(keptAtOnce = false)
+            page.voices.repo.uploadResults += List(4) { IOException("offline") }
+            record(page)
+            advanceUntilIdle()
+            page.server.readsFail = true
+            page.vm.onPeopleUnknown(page.id)
+            advanceUntilIdle()
+            assertTrue(page.ends(this) { page.vm.onDone() }.isEmpty())
+            assertEquals("Done says why", R.string.voice_save_error_failed, page.ui.takeErrorRes)
+            assertEquals(1, page.ui.holds)
+            page.vm.onRetryTake()
+            runCurrent()
+            assertNotNull("on its way, it is still shown", page.ui.take)
+            advanceUntilIdle()
+            assertNotNull(page.ui.takeErrorRes)
+
+            page.vm.voiceForm.openListening()
+            page.vm.voiceForm.askToRemove()
+            page.vm.voiceForm.confirmQuestion()
+            advanceUntilIdle()
+            assertNull(page.ui.take)
+            assertEquals(listOf<KeptEffect>(KeptEffect.Done), page.ends(this) { page.vm.onDone() })
         }
 
     @Test

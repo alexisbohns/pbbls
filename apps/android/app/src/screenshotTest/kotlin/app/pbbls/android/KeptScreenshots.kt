@@ -62,6 +62,7 @@ private fun KeptPreview(
     @StringRes fieldsErrorRes: Int? = null,
     @StringRes takeErrorRes: Int? = null,
     wayOut: KeptWayOut = KeptWayOut.FREE,
+    @StringRes peopleErrorRes: Int? = null,
     player: VoicePlayerState = VoicePlayerState.Idle,
 ) {
     val fields = KeptFields.of(detail)
@@ -74,6 +75,8 @@ private fun KeptPreview(
                     canRecord = true,
                     fields = fields,
                     fieldsErrorRes = fieldsErrorRes,
+                    peopleErrorRes = peopleErrorRes,
+                    arePeopleKnown = peopleErrorRes == null,
                     takeErrorRes = takeErrorRes,
                     choice =
                         choice.copy(
@@ -251,4 +254,20 @@ fun Kept_AtOnceBothFailed() {
 @Composable
 fun Kept_AsksToLeave() {
     PebblesTheme { KeptPreview(photo, keptAtOnce = true, fieldsErrorRes = R.string.moment_save_error_generic, wayOut = KeptWayOut.ASKS) }
+}
+
+/** Offline after a voice and the people both failed: the page stays, each line with its answer. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, widthDp = 390, heightDp = 900, locale = "fr")
+@Preview(name = "fr fs2", showBackground = true, widthDp = 390, heightDp = 1800, locale = "fr", fontScale = 2f)
+@Composable
+fun Kept_VoiceAndPeopleFailed() {
+    PebblesTheme {
+        KeptPreview(
+            photo,
+            notice = ShareNotice.Unchecked,
+            takeErrorRes = R.string.voice_save_error_failed,
+            peopleErrorRes = R.string.souls_load_error,
+        )
+    }
 }

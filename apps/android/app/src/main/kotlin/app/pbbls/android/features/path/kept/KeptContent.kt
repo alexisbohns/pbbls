@@ -412,9 +412,20 @@ private fun Rest(
     actions: KeptActions,
     said: BringIntoViewRequester,
 ) {
-    uiState.take?.let { VoiceChip(voice = it, onClick = actions.onOpenTake) }
+    val going = remember { BringIntoViewRequester() }
+    // Done waits for the voice: it is what the page shows meanwhile.
+    LaunchedEffect(uiState.isLeaving) { if (uiState.isLeaving && uiState.take != null) going.bringIntoView() }
+    uiState.take?.let { Box(Modifier.bringIntoViewRequester(going)) { VoiceChip(voice = it, onClick = actions.onOpenTake) } }
     uiState.notice?.let { Box(Modifier.bringIntoViewRequester(said)) { Notice(it, uiState, actions) } }
     uiState.seenBy?.let { SharingLine(it, uiState, actions.onSharing) }
+    uiState.peopleErrorRes?.let {
+        FailedLine(
+            text = stringResource(it),
+            button = stringResource(R.string.action_retry),
+            isBusy = uiState.isChecking,
+            onPress = actions.onCheckAgain,
+        )
+    }
     peopleNames(uiState.detail.people)?.let { names ->
         PageRow(PbblsGlyph.PEOPLE, names, stringResource(R.string.people_row_a11y, names), detail = null, actions.onPeople)
     }

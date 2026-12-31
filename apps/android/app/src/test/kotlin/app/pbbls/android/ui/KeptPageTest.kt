@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -23,6 +24,8 @@ import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.R
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.core.model.AttachedVoice
+import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.VoiceNote
@@ -37,6 +40,7 @@ import app.pbbls.android.features.path.kept.PendingShares
 import app.pbbls.android.features.path.people.PeopleWrites
 import app.pbbls.android.features.path.sharing.AudienceKnowledge
 import app.pbbls.android.features.path.sharing.SharingChoiceFactory
+import app.pbbls.android.features.path.voice.VoiceTimeFormat
 import app.pbbls.android.testing.FakeAchievementsService
 import app.pbbls.android.testing.FakeConnectionsService
 import app.pbbls.android.testing.FakeMomentServer
@@ -66,6 +70,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Duration
+import java.util.Locale
 
 /** The page of a moment kept at once, over its real ViewModel and a server that keeps what it is sent. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -289,6 +294,24 @@ class KeptPageTest {
         compose.onNodeWithText(str(R.string.kept_done)).performClick()
         compose.waitForIdle()
         assertEquals(listOf("done"), calls)
+    }
+
+    /** Its chip is down the page, and Done is only a spinner meanwhile. */
+    @Test
+    @Config(qualifiers = "w390dp-h500dp-xhdpi")
+    fun `a voice Done waits for is brought into view`() {
+        val take = AttachedVoice("v-2", "user-1/v-2/voice.m4a", null, 5_000, AttachedVoice.UploadState.UPLOADING)
+        val moment = momentDetail(name = "Canal", pebble = null, souls = emptyList()).withSharing(MomentSharing.ONLY_ME)
+        val state = mutableStateOf(KeptUiState.Content(moment, take = FormVoice.Pending(take)))
+        compose.setContent {
+            PebblesTheme { KeptContent(state.value, keptAtOnce = false, actions = KeptActions()) }
+        }
+        compose.waitForIdle()
+        val chip = compose.onNodeWithContentDescription(str(R.string.voice_chip_a11y, VoiceTimeFormat.spoken(5_000, Locale.ENGLISH)))
+        chip.assertIsNotDisplayed()
+        state.value = state.value.copy(isLeaving = true)
+        compose.waitForIdle()
+        chip.assertIsDisplayed()
     }
 
     /** iOS case 4: the machine goes under the keyboard, the voice does not. */
