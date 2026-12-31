@@ -569,6 +569,11 @@ class PebbleDetailViewModel
             reload()
         }
 
+        /** Showing the moment to one more person had no answer: the row says that nobody can be named, and the page stays. */
+        fun onOneMoreUnchecked() {
+            pathChanges.send(PathChange.Audience(momentId ?: return))
+        }
+
         /** The sharing sheet's save had no answer: the page loads afresh rather than say who sees the moment. */
         fun onAudienceUnknown() {
             val id = momentId ?: return

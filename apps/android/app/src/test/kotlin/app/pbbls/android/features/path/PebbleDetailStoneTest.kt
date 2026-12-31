@@ -52,6 +52,7 @@ import app.pbbls.android.testing.PebblesTestHarness
 import app.pbbls.android.testing.UiFixtures
 import app.pbbls.android.testing.fakeEmotionPaletteService
 import app.pbbls.android.testing.fakeSharing
+import app.pbbls.android.testing.fakeShowing
 import app.pbbls.android.testing.fakeWhoWasThere
 import app.pbbls.android.testing.inMemorySettings
 import app.pbbls.android.testing.testSession
@@ -136,7 +137,13 @@ class PebbleDetailStoneTest {
         compose.setContent {
             PebblesTheme {
                 PebblesTestHarness(palettes = palettes, stones = stones) {
-                    PebbleDetailScreen(momentId = detail.id, viewModel = vm, sharing = fakeSharing(), people = fakeWhoWasThere())
+                    PebbleDetailScreen(
+                        momentId = detail.id,
+                        viewModel = vm,
+                        sharing = fakeSharing(),
+                        people = fakeWhoWasThere(),
+                        showing = fakeShowing(),
+                    )
                 }
             }
         }

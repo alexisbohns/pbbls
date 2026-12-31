@@ -17,14 +17,22 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.espresso.Espresso
 import app.pbbls.android.R
 import app.pbbls.android.core.common.JourneyTags
+import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.core.model.MomentSharing
+import app.pbbls.android.core.model.SoulLink
 import app.pbbls.android.core.model.SoulRef
+import app.pbbls.android.core.ui.QUESTION_SETTLES_MS
 import app.pbbls.android.testing.AppUiTest
+import app.pbbls.android.testing.FakeConnectionsService
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
 import app.pbbls.android.testing.FakeReferenceDataService
 import app.pbbls.android.testing.FakeSoulsService
 import app.pbbls.android.testing.UiFixtures
+import app.pbbls.android.testing.afterAnnouncement
+import app.pbbls.android.testing.announced
+import app.pbbls.android.testing.connection
 import app.pbbls.android.testing.postgrestException
 import dagger.hilt.android.testing.HiltAndroidTest
 import io.ktor.http.HttpStatusCode
@@ -46,6 +54,8 @@ class WhoWasThereTest : AppUiTest() {
     @Inject lateinit var refs: FakeReferenceDataService
 
     @Inject lateinit var souls: FakeSoulsService
+
+    @Inject lateinit var connections: FakeConnectionsService
 
     private val lea = SoulRef("soul-lea", "Léa")
     private val tom = SoulRef("soul-tom", "Tom")
@@ -220,5 +230,112 @@ class WhoWasThereTest : AppUiTest() {
         onText(R.string.profile_retry).performClick()
         compose.waitForIdle()
         row(string(R.string.people_row_a11y, "Léa")).assertExists()
+    }
+
+    // ---- "Show this moment to Tom too?" (F15) ----
+
+    private val withLea = MomentSharing.of(MomentAudience.PEOPLE, setOf("c-lea"))
+    private val withBoth = MomentSharing.of(MomentAudience.PEOPLE, setOf("c-lea", "c-tom"))
+    private val question get() = string(R.string.show_too_ask, "Tom")
+
+    /** The page of a moment shared with Léa, with Tom just noted there. */
+    private fun noteTom(sharing: MomentSharing = withLea) {
+        connections.connections = listOf(connection("c-lea", "Léa"), connection("c-tom", "Tom"))
+        connections.links = listOf(SoulLink("soul-lea", "Léa", "c-lea"), SoulLink("soul-tom", "Tom", "c-tom"))
+        openPage(bare().withSharing(sharing))
+        openChooser()
+        toggle("Tom")
+        writes.onPeople = { moments.moments = mapOf("moment-1" to bare(tom).withSharing(sharing)) }
+        onText(R.string.souls_done_count, 1).performClick()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(QUESTION_SETTLES_MS + 50)
+        compose.waitForIdle()
+    }
+
+    private fun show() {
+        onText(R.string.show_too_yes).performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `who was just noted is asked about, and Show adds them alone`() {
+        noteTom()
+        compose.onNodeWithText(question).performScrollTo().assertIsDisplayed()
+        assertTrue(writes.audiences.isEmpty())
+        show()
+        assertEquals(listOf("moment-1" to withBoth), writes.audiences)
+        compose.onNodeWithText(question).assertDoesNotExist()
+    }
+
+    @Test
+    fun `No shows it to nobody`() {
+        noteTom()
+        onText(R.string.people_question_no).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(question).assertDoesNotExist()
+        assertTrue(writes.audiences.isEmpty())
+    }
+
+    @Test
+    fun `at Public nothing is asked`() {
+        noteTom(MomentSharing.of(MomentAudience.PUBLIC))
+        compose.onNodeWithText(question).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a refusal names them once, and Try again adds them`() {
+        noteTom()
+        compose.afterAnnouncement()
+        writes.failOnAudience = postgrestException("rate_limited")
+        show()
+        val said = string(R.string.kept_not_added, "Tom")
+        assertEquals(1, compose.announced().count { it == said })
+        compose.onNodeWithText(said).assertExists()
+        onText(R.string.action_retry).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("moment-1" to withBoth), writes.audiences)
+        compose.onNodeWithText(said).assertDoesNotExist()
+    }
+
+    @Test
+    fun `without an answer nobody is named, and Check again settles it`() {
+        noteTom()
+        compose.afterAnnouncement()
+        writes.failOnAudience = IOException("lost")
+        show()
+        val said = string(R.string.sharing_unchecked)
+        assertEquals(1, compose.announced().count { it == said })
+        compose.onNodeWithText(string(R.string.kept_not_added, "Tom")).assertDoesNotExist()
+        onText(R.string.kept_check_again).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(string(R.string.kept_not_added, "Tom")).assertExists()
+        assertTrue(writes.audiences.isEmpty())
+    }
+
+    @Test
+    fun `back waits for the share, then leaves, and stays for a refusal`() {
+        noteTom()
+        val refusal = CompletableDeferred<Unit>()
+        writes.audienceGate = refusal
+        writes.failOnAudience = postgrestException("rate_limited")
+        show()
+        Espresso.pressBack()
+        compose.waitForIdle()
+        row(string(R.string.people_row_a11y, "Tom")).assertExists()
+        refusal.complete(Unit)
+        compose.waitForIdle()
+        compose.onNodeWithText(string(R.string.kept_not_added, "Tom")).assertExists()
+
+        val landing = CompletableDeferred<Unit>()
+        writes.audienceGate = landing
+        onText(R.string.action_retry).performScrollTo().performClick()
+        compose.waitForIdle()
+        Espresso.pressBack()
+        compose.waitForIdle()
+        row(string(R.string.people_row_a11y, "Tom")).assertExists()
+        landing.complete(Unit)
+        compose.waitForIdle()
+        row(string(R.string.people_row_a11y, "Tom")).assertDoesNotExist()
+        assertEquals(1, writes.audiences.size)
     }
 }

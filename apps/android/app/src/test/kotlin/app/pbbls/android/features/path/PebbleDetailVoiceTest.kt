@@ -38,6 +38,7 @@ import app.pbbls.android.testing.LooperTimeSource
 import app.pbbls.android.testing.PebblesTestHarness
 import app.pbbls.android.testing.UiFixtures
 import app.pbbls.android.testing.fakeSharing
+import app.pbbls.android.testing.fakeShowing
 import app.pbbls.android.testing.fakeWhoWasThere
 import app.pbbls.android.testing.inMemorySettings
 import app.pbbls.android.testing.testSession
@@ -153,6 +154,7 @@ class PebbleDetailVoiceTest {
                         momentId = "m1",
                         viewModel = viewModel,
                         sharing = fakeSharing(),
+                        showing = fakeShowing(),
                         people = fakeWhoWasThere(),
                         onEditMoment = { edits += 1 },
                         onBack = { backs += 1 },
@@ -252,6 +254,7 @@ class PebbleDetailVoiceTest {
                         momentId = "m1",
                         viewModel = viewModel,
                         sharing = fakeSharing(),
+                        showing = fakeShowing(),
                         people = fakeWhoWasThere(),
                     )
                 }

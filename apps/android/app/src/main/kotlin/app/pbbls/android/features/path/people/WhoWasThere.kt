@@ -21,6 +21,8 @@ internal data class WhoWasThereLine(
     val names: String?,
     /** Opens the chooser; null while the page cannot (the print). */
     val onTap: (() -> Unit)? = null,
+    /** What follows from who was there, under the row. */
+    val below: (@Composable () -> Unit)? = null,
 )
 
 /** Their names as one phrase in this language, or null when there is none. */
@@ -39,7 +41,7 @@ internal fun WhoWasThereSheet(
     haptics: (TapHaptic) -> Unit,
     onPeople: (String, List<SoulRef>) -> Unit,
     /** Who was added by the Done that was just written, in the order chosen. */
-    onAdded: (String, List<String>) -> Unit = { _, _ -> },
+    onAdded: (String, List<String>) -> Unit,
     onPeopleUnknown: (String) -> Unit,
     onMomentGone: (String) -> Unit,
 ) {
