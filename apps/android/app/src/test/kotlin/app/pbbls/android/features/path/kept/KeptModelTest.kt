@@ -119,11 +119,11 @@ class KeptModelTest {
             val page = Page(held = typed)
             page.fails = IOException("offline")
             assertThrows(IOException::class.java) { runBlocking { page.saver.save(typed.copy(name = "La Seine")) } }
-            assertTrue("nobody knows what is there", page.saver.isUnsaved(typed))
+            assertEquals("nobody knows what is there", "Le canal", page.saver.changes(typed)?.name)
             page.fails = null
             page.saver.save(typed)
             assertEquals(MomentSavePayload(id = "m", name = "Le canal"), page.sent.last())
-            assertFalse(page.saver.isUnsaved(typed))
+            assertNull(page.saver.changes(typed))
         }
 
     @Test
@@ -147,8 +147,23 @@ class KeptModelTest {
         val fresh = KeptFields("Le quai", "Réécrit ailleurs", noon.plusHours(1))
         val merged = page.saver.merge(typed.copy(name = "La Seine"), fresh)
         assertEquals(KeptFields("La Seine", "Réécrit ailleurs", noon.plusHours(1)), merged)
-        assertEquals(MomentSavePayload(id = "m", name = "La Seine"), page.saver.payloadFor(merged))
+        assertEquals(MomentSavePayload(id = "m", name = "La Seine"), page.saver.changes(merged))
     }
+
+    @Test
+    fun `a read during a save keeps what it brought from another device`() =
+        runTest {
+            lateinit var saver: KeptFieldsSaver
+            val typedHere = typed.copy(name = "La Seine")
+            var merged = typedHere
+            saver =
+                KeptFieldsSaver("m", typed, { true }) {
+                    merged = saver.merge(typedHere, typed.copy(description = "Réécrit ailleurs"))
+                }
+            saver.save(typedHere)
+            assertEquals("Réécrit ailleurs", merged.description)
+            assertNull("nothing goes back over it", saver.changes(merged))
+        }
 
     // ---- The queue ----
 

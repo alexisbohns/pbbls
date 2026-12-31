@@ -58,14 +58,12 @@ private data class HeldFields(
     fun holds(typed: KeptFields) = hasName(typed) && hasDescription(typed) && hasDate(typed)
 }
 
-/** Without a photo or a voice, a moment needs its name. */
-private fun payloadOf(
+private fun changesOf(
     momentId: String,
     held: HeldFields,
-    hasMedia: Boolean,
     typed: KeptFields,
 ): MomentSavePayload? {
-    if (held.holds(typed) || (!hasMedia && typed.name.isBlank())) return null
+    if (held.holds(typed)) return null
     return MomentSavePayload(
         id = momentId.lowercase(),
         name = typed.name.trim().takeUnless { held.hasName(typed) },
@@ -73,6 +71,12 @@ private fun payloadOf(
         happenedAt = typed.happenedAt.truncatedTo(ChronoUnit.SECONDS).takeUnless { held.hasDate(typed) },
     )
 }
+
+/** Without a photo or a voice, a moment needs its name. */
+private fun empties(
+    typed: KeptFields,
+    hasMedia: Boolean,
+) = !hasMedia && typed.name.isBlank()
 
 private val MomentDetail.hasMedia: Boolean get() = snaps.isNotEmpty() || voice != null
 
@@ -83,7 +87,7 @@ private val MomentDetail.hasMedia: Boolean get() = snaps.isNotEmpty() || voice !
 fun keptFieldsPayload(
     held: MomentDetail,
     typed: KeptFields,
-): MomentSavePayload? = payloadOf(held.id, HeldFields(KeptFields.of(held)), held.hasMedia, typed)
+): MomentSavePayload? = changesOf(held.id, HeldFields(KeptFields.of(held)), typed).takeUnless { empties(typed, held.hasMedia) }
 
 /** The text would leave the moment with nothing: said here, as the server's `moment_empty` would be. */
 class EmptyMomentException : Exception("the moment would be empty")
@@ -104,12 +108,12 @@ class KeptFieldsSaver(
     var turn = 0
         private set
 
-    fun isUnsaved(typed: KeptFields): Boolean = !held.holds(typed)
-
-    fun payloadFor(typed: KeptFields): MomentSavePayload? = payloadOf(momentId, held, hasMedia(), typed)
+    /** What of [typed] the server is not known to hold; null when it holds it all. */
+    fun changes(typed: KeptFields): MomentSavePayload? = changesOf(momentId, held, typed)
 
     suspend fun save(typed: KeptFields) {
-        val payload = payloadFor(typed) ?: if (isUnsaved(typed)) throw EmptyMomentException() else return
+        val payload = changes(typed) ?: return
+        if (empties(typed, hasMedia())) throw EmptyMomentException()
         held =
             HeldFields(
                 name = held.name.takeIf { payload.name == null },
@@ -119,7 +123,13 @@ class KeptFieldsSaver(
         turn += 1
         send(payload)
         turn += 1
-        held = HeldFields(typed)
+        // Only what was sent: a read meanwhile may have brought the rest from another device.
+        held =
+            HeldFields(
+                name = if (payload.name != null) typed.name else held.name,
+                description = if (payload.description != null) typed.description else held.description,
+                happenedAt = if (payload.happenedAt != null) typed.happenedAt else held.happenedAt,
+            )
     }
 
     /**

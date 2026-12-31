@@ -5,6 +5,7 @@ import app.pbbls.android.core.data.MomentWriteServicing
 import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSavePayload
+import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.model.WholeSecondTimestampSerializer
@@ -103,7 +104,43 @@ class FakeMomentServer :
         if (readsFail) throw IOException("offline")
     }
 
+    /** Every audience asked for, landed or not. */
+    val audiences = mutableListOf<MomentSharing>()
+
+    /** One per audience, as [faults]. */
+    val audienceFaults = ArrayDeque<Fault?>()
+    var audienceGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun setAudience(
+        momentId: String,
+        sharing: MomentSharing,
+    ) {
+        audiences += sharing
+        audienceGate?.await()
+        val fault = audienceFaults.removeFirstOrNull()
+        if (fault is Fault.Refused) throw postgrestException(fault.slug)
+        if (fault is Fault.NeverArrived) throw IOException("offline")
+        change(momentId) { it.withSharing(sharing) }
+        if (fault is Fault.LostAnswer) throw IOException("the answer was lost")
+    }
+
+    /** What another device does to the moment. */
+    fun change(
+        momentId: String,
+        to: (MomentDetail) -> MomentDetail,
+    ) {
+        val index = moments.indexOfFirst { it.id == momentId }
+        if (index < 0) throw postgrestException("moment_not_found", "P0002")
+        moments[index] = to(moments[index])
+    }
+
+    /** Holds a read once it has seen the moment, so that something may cross it. */
+    var readGate: CompletableDeferred<Unit>? = null
+
     override suspend fun loadMoment(momentId: String): MomentDetail {
+        val seen = moments.firstOrNull { it.id == momentId }
+        readGate?.await()
+        if (seen != null && !readsFail) return seen
         if (readsFail) throw IOException("offline")
         return moments.first { it.id == momentId }
     }
