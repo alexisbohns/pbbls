@@ -645,6 +645,10 @@
     <string name="karma_flash_a11y">%1$d karma gagné, %2$s</string>
     <!-- ==== Edit pebble (sub-project D) ==== -->
     <string name="edit_pebble_title">Modifier le caillou</string>
+    <string name="edit_pebble_discard_title">Abandonner les modifications ?</string>
+    <string name="edit_pebble_discard_text">Tes modifications ne seront pas enregistrées.</string>
+    <string name="edit_pebble_discard">Abandonner</string>
+    <string name="edit_pebble_keep_editing">Continuer</string>
 
     <!-- ==== Photos de pebble (M42 · Android Snaps) ==== -->
     <string name="create_photo_header">Photo</string>

@@ -172,8 +172,31 @@ class SentenceModelTest {
     }
 
     @Test
-    fun `going to a question closes the list and erases nothing`() {
-        assertEquals(SentenceState(answered, DURATION), model(DOMAIN, isListOpen = true).tap { goTo(DURATION) })
+    fun `opening at a question closes the list and erases nothing`() {
+        assertEquals(SentenceState(answered, DURATION), model(DOMAIN, isListOpen = true).tap { openAt(DURATION) })
+    }
+
+    /** Edit pebble's page was over it: the tap that opened it must not answer it too. */
+    @Test
+    fun `opened again at the question it was left on, it settles again`() {
+        val model = model(DURATION)
+        model.openAt(DURATION)
+        model.pickDuration(3)
+        assertEquals(answered, model.draft)
+        assertEquals(listOf(TapHaptic.ADVANCE), haptics)
+        assertEquals(3, model.tap { pickDuration(3) }.draft.intensity)
+    }
+
+    @Test
+    fun `back stops at the question it was opened at`() {
+        val model = model(DOMAIN, isListOpen = true)
+        assertTrue(model.back(first = EMOTION))
+        settle()
+        assertTrue(model.back(first = EMOTION))
+        assertTrue("the same tap", model.back(first = EMOTION))
+        settle()
+        assertFalse(model.back(first = EMOTION))
+        assertEquals(EMOTION, model.question)
     }
 
     @Test
@@ -290,7 +313,7 @@ class SentenceModelTest {
     }
 
     private fun everyTap(model: SentenceModel) {
-        SentenceQuestion.entries.forEach { question -> model.tap { goTo(question) } }
+        SentenceQuestion.entries.forEach { question -> model.tap { openAt(question) } }
         model.tap { accept() }
         model.tap { validate() }
         model.tap { openList() }

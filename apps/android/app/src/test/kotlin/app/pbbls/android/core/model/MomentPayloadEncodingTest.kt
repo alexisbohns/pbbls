@@ -5,7 +5,6 @@ import app.pbbls.android.core.data.momentSoulsParams
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.time.OffsetDateTime
@@ -137,70 +136,7 @@ class MomentPayloadEncodingTest {
         )
     }
 
-    @Test
-    fun `complete leaves the collections out when none was chosen, and never sends people, a glyph, card or inline creation key`() {
-        val answers =
-            PebbleAnswers(
-                valence = Valence.LOWLIGHT_LARGE,
-                emotionId = "e-1",
-                domainIds = listOf("d-1", "d-2"),
-                soulIds = listOf("s-1", "s-2"),
-                collectionId = null,
-            )
-        val expected =
-            """
-            {"moment_id":"m-1","emotion_id":"e-1","intensity":3,"positiveness":-1,
-             "domain_ids":["d-1","d-2"]}
-            """.trimIndent()
-        assertEquals(
-            Json.parseToJsonElement(expected),
-            MomentWireJson.encodeToJsonElement(PebbleCompletePayload.serializer(), PebbleCompletePayload.from("m-1", answers)),
-        )
-    }
-
-    @Test
-    fun `from and edit never send a skin, nor who can see the moment`() {
-        val answers =
-            PebbleAnswers(
-                valence = Valence.LOWLIGHT_LARGE,
-                emotionId = "e-1",
-                domainIds = listOf("d-1"),
-                soulIds = emptyList(),
-                collectionId = null,
-            )
-        val create = MomentWireJson.encodeToString(PebbleCompletePayload.serializer(), PebbleCompletePayload.from("m-1", answers))
-        val edit = MomentWireJson.encodeToString(PebbleCompletePayload.serializer(), PebbleCompletePayload.edit("m-1", draft))
-        for (body in listOf(create, edit)) assertFalse(body, body.contains("\"skin\"") || body.contains("visibility"))
-    }
-
-    private val draft =
-        PebbleDraft(
-            emotionId = "e-1",
-            valence = Valence.LOWLIGHT_LARGE,
-            domainId = "d-1",
-            collectionId = "c-1",
-            prefillDomainId = "d-1",
-            prefillCollectionId = "c-1",
-            prefilled = true,
-        )
-
     private fun wire(p: PebbleCompletePayload) = MomentWireJson.encodeToString(PebbleCompletePayload.serializer(), p)
-
-    @Test
-    fun `an edit that left domains and collection alone omits both keys`() {
-        assertEquals(
-            """{"moment_id":"m","emotion_id":"e-1","intensity":3,"positiveness":-1}""",
-            wire(PebbleCompletePayload.edit("m", draft)),
-        )
-    }
-
-    @Test
-    fun `an edit that changed the domain replaces the set with the pick`() {
-        assertEquals(
-            """{"moment_id":"m","emotion_id":"e-1","intensity":3,"positiveness":-1,"domain_ids":["d9"]}""",
-            wire(PebbleCompletePayload.edit("m", draft.copy(domainId = "d9"))),
-        )
-    }
 
     private val sentence =
         SentenceDraft(3, -1, listOf("E-MAIN", "e-second"), listOf("D-2", "d-1"), collectionId = null, pendingSoulIds = listOf("s-1"))
@@ -220,9 +156,6 @@ class MomentPayloadEncodingTest {
             """{"moment_id":"m","intensity":3,"positiveness":-1,"domain_ids":["d-2","d-1"],"collection_ids":["c-1"],"emotion_ids":["e-main"]}""",
             wire(PebbleCompletePayload.from("m", sentence.copy(emotionIds = listOf("e-main"), collectionId = "C-1"))),
         )
-        val answers = draft.answers
-        assertEquals(listOf("c-1"), PebbleCompletePayload.from("m", answers).collectionIds)
-        assertNull(PebbleCompletePayload.from("m", answers.copy(collectionId = null)).collectionIds)
     }
 
     @Test
@@ -237,35 +170,22 @@ class MomentPayloadEncodingTest {
         }
     }
 
-    @Test
-    fun `a removed collection sends an empty list`() {
-        assertEquals(
-            """{"moment_id":"m","collection_ids":[]}""",
-            wire(PebbleCompletePayload(momentId = "m", collectionIds = emptyList())),
-        )
-        val removed = PebbleCompletePayload.edit("m", draft.copy(collectionId = null))
-        assertEquals(emptyList<String>(), removed.collectionIds)
-        assertNull(removed.domainIds)
-    }
+    private val stored = PebbleEdit(sentence.copy(emotionIds = listOf("e-main"), pendingSoulIds = emptyList()), listOf("c-1"))
 
+    /**
+     * People belong to the moment (#1871), who sees it to `set_moment_audience`, the card to its picker: a stale pebble write
+     * must never bring back someone taken off, nor share again what was withdrawn.
+     */
     @Test
-    fun `a draft with no prefill always sends both sets`() {
-        val fresh = PebbleCompletePayload.edit("m", draft.copy(prefilled = false, prefillDomainId = null, prefillCollectionId = null))
-        assertEquals(listOf("d-1"), fresh.domainIds)
-        assertEquals(listOf("c-1"), fresh.collectionIds)
-    }
-
-    /** People belong to the moment (#1871): a stale pebble write must never bring back someone taken off it. */
-    @Test
-    fun `no pebble write carries people`() {
-        val answers = draft.answers.copy(soulIds = listOf("s-1"))
-        val bodies =
-            listOf(
-                PebbleCompletePayload.from("m", answers),
-                PebbleCompletePayload.edit("m", draft),
-                PebbleCompletePayload.skinOnly("m", "tag"),
-            ).map(::wire)
-        for (body in bodies) assertFalse(body, body.contains("soul_ids") || body.contains("new_souls"))
+    fun `no pebble write carries people, who can see the moment, or a card it was not asked for`() {
+        val create = wire(PebbleCompletePayload.from("m", sentence.copy(collectionId = "c-1")))
+        val edit = wire(PebbleCompletePayload.edit("m", PebbleEdit(sentence, emptyList()), listOf(stored)))
+        for (body in listOf(create, edit, wire(PebbleCompletePayload.skinOnly("m", "tag")))) {
+            for (key in listOf("soul_ids", "new_souls", "visibility", "new_collections", "glyph")) {
+                assertFalse(body, body.contains("\"$key"))
+            }
+        }
+        for (body in listOf(create, edit)) assertFalse(body, body.contains("\"skin\""))
     }
 
     @Test

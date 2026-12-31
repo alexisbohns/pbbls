@@ -102,7 +102,7 @@ data class VoiceSavePayload(
  * what it is not sent; an empty list clears. [from] sends the four answers, and
  * the collection only when one was chosen: an empty list would erase those of a
  * pebble made meanwhile on another device. [edit] omits a set the user left as
- * prefilled, and one emptied by hand is sent empty. `new_souls`, `new_collections` and `cards` are never sent (A-6), nor `visibility`: who sees the
+ * it was read, and one emptied by hand is sent empty. `new_souls`, `new_collections` and `cards` are never sent (A-6), nor `visibility`: who sees the
  * moment is `set_moment_audience`'s (#1849), nor `soul_ids`: who was there is `set_moment_souls`'s (#1871). A stale
  * edit must never share again what was withdrawn on another device, nor bring back someone taken off. [skin] rides the first completion
  * (the proposal) and the picker's second call ([skinOnly]); neither [from] nor [edit] sets it.
@@ -166,20 +166,20 @@ data class PebbleCompletePayload(
         }
 
         /**
-         * Edit pebble (#1099 D8, as iOS): a set left as prefilled is omitted, and absent means keep,
-         * so a pebble with three domains survives an edit of its emotion. Touching the field replaces
-         * the set with the pick. A draft with no prefill (nothing loaded) always sends.
+         * Edit pebble: the emotions whole, and the domains or the collections only when they changed, since absent means keep.
+         * A fourth old domain survives an edit of the duration, and collections all taken off are an empty list.
+         *
+         * @param possible what the server may hold: the pebble as it was read, and every edit whose answer was lost.
          */
         fun edit(
             momentId: String,
-            draft: PebbleDraft,
+            edited: PebbleEdit,
+            possible: List<PebbleEdit>,
         ): PebbleCompletePayload {
-            val full = from(momentId, draft.answers)
-            val domainsUntouched = draft.prefilled && draft.domainId == draft.prefillDomainId
-            val collectionUntouched = draft.prefilled && draft.collectionId == draft.prefillCollectionId
-            return full.copy(
-                domainIds = if (domainsUntouched) null else full.domainIds,
-                collectionIds = if (collectionUntouched) null else listOfNotNull(draft.collectionId),
+            val whole = from(momentId, edited.sentence)
+            return whole.copy(
+                domainIds = whole.domainIds.takeIf { possible.any(edited::hasOtherDomains) },
+                collectionIds = edited.collectionIds.map { it.lowercase() }.takeIf { possible.any(edited::hasOtherCollections) },
             )
         }
     }

@@ -6,15 +6,18 @@ import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.KarmaNotificationService
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.EmotionRef
-import app.pbbls.android.core.model.Valence
+import app.pbbls.android.core.model.SentenceQuestion
+import app.pbbls.android.features.path.sentence.SentenceModel
 import app.pbbls.android.testing.EmotionRows
 import app.pbbls.android.testing.FakeAchievementsService
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
+import app.pbbls.android.testing.FakeReferenceDataService
 import app.pbbls.android.testing.FakeStonePictures
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import app.pbbls.android.testing.UiFixtures
+import app.pbbls.android.testing.UnhurriedTime
 import app.pbbls.android.testing.fakeEmotionPaletteService
 import app.pbbls.android.testing.inMemorySettings
 import kotlinx.coroutines.CoroutineScope
@@ -27,7 +30,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** The stone above Edit pebble: the one `complete_pebble` would leave, were the draft saved now. */
+/** The stone above Edit pebble: the one `complete_pebble` would leave, were the answers saved now. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w390dp-h800dp-xhdpi", sdk = [PIXEL_TEST_SDK])
 class EditPebbleStoneTest {
@@ -37,7 +40,7 @@ class EditPebbleStoneTest {
     private val stones = FakeStonePictures()
 
     @Test
-    fun `it follows the draft, and keeps the second emotion until the main one is the same`() {
+    fun `it follows the answers, and its second emotion with them`() {
         val fear = EmotionRef(id = "emotion-fear", slug = "fear", name = "Fear")
         val detail = UiFixtures.momentDetail(pebble = UiFixtures.momentPebble().copy(secondaryEmotion = fear))
         val viewModel =
@@ -47,30 +50,43 @@ class EditPebbleStoneTest {
                 karma = KarmaNotificationService(CoroutineScope(SupervisorJob())),
                 achievements = FakeAchievementsService(),
                 haptics = HapticsPreference(inMemorySettings()),
+                refs = FakeReferenceDataService(hasLoaded = true),
+                time = UnhurriedTime(),
             )
         val palettes = fakeEmotionPaletteService(EmotionRows("joy", "fear", "peace").engine).also { runBlocking { it.load() } }
         compose.setContent {
             PebblesTestHarness(palettes = palettes, stones = stones) {
-                PebblesTheme { EditPebbleScreen(momentId = detail.id, onDismiss = {}, onSaved = {}, viewModel = viewModel) }
+                PebblesTheme { EditPebbleScreen(momentId = detail.id, onLeave = {}, viewModel = viewModel) }
             }
         }
         compose.waitForIdle()
 
         fun asked() = stones.asked.last().inputs
 
-        fun edit(change: (EditPebbleUiState.Content) -> EditPebbleUiState.Content) {
-            compose.runOnIdle { viewModel.onDraftChange(change(viewModel.uiState.value as EditPebbleUiState.Content).draft) }
+        fun answer(
+            question: SentenceQuestion,
+            change: SentenceModel.() -> Unit,
+        ) {
+            compose.runOnIdle { viewModel.openAt(question) }
+            compose.waitForIdle()
+            compose.runOnIdle { viewModel.machine().change() }
+            compose.waitForIdle()
+            compose.runOnIdle { viewModel.close() }
             compose.waitForIdle()
         }
         assertEquals("pebble-1" to listOf("joy", "fear"), asked().pebbleId to asked().families)
 
-        edit { it.copy(draft = it.draft.copy(emotionId = "emotion-peace")) }
-        assertEquals(listOf("peace", "fear"), asked().families)
+        answer(SentenceQuestion.EMOTION) {
+            toggleEmotion("emotion-joy")
+            toggleEmotion("emotion-peace")
+        }
+        assertEquals(listOf("fear", "peace"), asked().families)
 
-        edit { it.copy(draft = it.draft.copy(emotionId = "emotion-fear")) }
+        answer(SentenceQuestion.EMOTION) { toggleEmotion("emotion-peace") }
         assertEquals(listOf("fear"), asked().families)
 
-        edit { it.copy(draft = it.draft.copy(valence = Valence.LOWLIGHT_LARGE)) }
+        answer(SentenceQuestion.DURATION) { pickDuration(3) }
+        answer(SentenceQuestion.POLARITY) { pickPolarity(-1) }
         assertEquals(Triple(-1, 3, 260), Triple(asked().positiveness, asked().intensity, asked().displayed))
     }
 }

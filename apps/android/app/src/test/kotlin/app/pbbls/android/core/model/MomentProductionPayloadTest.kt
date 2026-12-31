@@ -319,7 +319,7 @@ class MomentProductionPayloadTest {
         assertEquals("M196.4,46.87 L211.07,38.6", glyph.strokes.last().d)
     }
 
-    private companion object {
+    companion object {
         const val COMPLETED_ID = "a951736e-9a07-4605-bf13-e779d6f0d43a"
         const val PHOTO_ONLY_ID = "1eb35b06-46a4-4068-a91b-5321c71e50e7"
         const val NAMED_ID = "ffd58f73-0339-4590-ad0e-84b894a266d8"

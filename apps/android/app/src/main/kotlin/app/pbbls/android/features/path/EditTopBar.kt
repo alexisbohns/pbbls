@@ -2,7 +2,6 @@ package app.pbbls.android.features.path
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -14,6 +13,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.R
 
@@ -39,13 +40,14 @@ internal fun EditTopBar(
                 color = colors.primary,
             )
         }
-        Spacer(Modifier.weight(1f))
+        // What the buttons leave: in a large text it goes to a second line, and they stay whole.
         Text(
             title,
-            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.weight(1f),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelLarge.copy(hyphens = Hyphens.Auto),
             color = colors.onSurface,
         )
-        Spacer(Modifier.weight(1f))
         if (isSaving) {
             Box(Modifier.size(48.dp), Alignment.Center) {
                 LoadingIndicator(

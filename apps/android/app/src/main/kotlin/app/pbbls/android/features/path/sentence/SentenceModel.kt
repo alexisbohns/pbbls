@@ -107,22 +107,25 @@ class SentenceModel(
         }
     }
 
-    /** Closes the list, else goes one question back, erasing nothing. False on the first question: leaving is the caller's. */
-    fun back(): Boolean {
+    /** Closes the list, else goes one question back, erasing nothing. False on the [first] question: leaving is the caller's. */
+    fun back(first: SentenceQuestion = SentenceQuestion.DURATION): Boolean {
         if (current.phase != SentencePhase.OPEN) return true
         if (current.isListOpen) {
             closeList()
             return true
         }
         if (!isListening) return true
+        if (current.question == first) return false
         val previous = SentenceQuestion.entries.getOrNull(current.question.ordinal - 1) ?: return false
         show(current.copy(question = previous), TapHaptic.ADVANCE)
         return true
     }
 
-    fun goTo(question: SentenceQuestion) {
-        if (!isListening || (question == current.question && !current.isListOpen)) return
+    /** Opens the sentence at [question], over a page of its own: a new screen, even at the question it was left on. */
+    fun openAt(question: SentenceQuestion) {
+        if (!isListening) return
         show(current.copy(question = question, isListOpen = false), TapHaptic.ADVANCE)
+        screenSince = time.markNow()
     }
 
     /**

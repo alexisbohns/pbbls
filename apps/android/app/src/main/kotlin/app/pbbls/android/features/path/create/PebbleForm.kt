@@ -2,83 +2,47 @@ package app.pbbls.android.features.path.create
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.R
-import app.pbbls.android.core.designsystem.DashedPlaceholder
 import app.pbbls.android.core.designsystem.PbblsGlyph
 import app.pbbls.android.core.designsystem.PbblsGlyphImage
 import app.pbbls.android.core.designsystem.PbblsGlyphSize
-import app.pbbls.android.core.model.Domain
-import app.pbbls.android.core.model.EmotionWithPalette
 import app.pbbls.android.core.model.FormSnap
 import app.pbbls.android.core.model.FormVoice
-import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.PebbleDraft
-import app.pbbls.android.core.model.Valence
 import app.pbbls.android.core.model.ValencePolarity
-import app.pbbls.android.core.ui.ReferenceStrings
-import app.pbbls.android.core.ui.ReferenceType
-import app.pbbls.android.core.ui.render.ValenceGlyph
-import app.pbbls.android.features.path.create.pickers.EmotionPickerSheet
-import app.pbbls.android.features.path.create.pickers.ValencePickerSheet
 import app.pbbls.android.features.path.voice.VoiceChip
 
-/** Which picker sheet is open — exactly one `ModalBottomSheet` at a time (D5). */
-enum class PickerKind { EMOTION, VALENCE }
-
 /**
- * The shared pebble form (D6) — ports iOS `PebbleFormView`. Pure UI: it takes
- * the draft plus reference lists and the already-resolved [selectedEmotion]
- * (the shell reads the palette service so this stays previewable), and reports
- * every edit through [onDraftChange]. It hosts the picker sheets and the
- * `When` dialogs, opening exactly one at a time. Reused by the create screen
- * (both halves) and the two edit screens (R5): Edit moment shows only the
- * moment fields, Edit pebble only the pebble fields under its stone [header].
- * Pebbles carry no glyph since the split (A-11), so there is no glyph row.
+ * Edit moment's form (R5): when, name, description, and the photo and voice sections. Pure UI: it reports every edit through
+ * [onDraftChange]. Edit pebble's half is its sentence.
  */
 @Composable
 fun PebbleForm(
     draft: PebbleDraft,
     onDraftChange: (PebbleDraft) -> Unit,
-    domains: List<Domain>,
-    collections: List<PebbleCollection>,
-    selectedEmotion: EmotionWithPalette?,
     saveError: String?,
-    /** Pebbles' haptics switch (#1242 D23), from the host's ViewModel: the valence picker asks it. */
-    hapticsOn: () -> Boolean,
     modifier: Modifier = Modifier,
-    /** Above the fields: Edit pebble's stone. */
-    header: (@Composable () -> Unit)? = null,
-    /** When, name, description, and the photo and voice sections: Edit moment (R5). */
-    showMomentFields: Boolean = true,
-    /** Mood and the optional section: Edit pebble (R5). People belong to the moment's page (#1871). */
-    showPebbleFields: Boolean = true,
     formSnap: FormSnap? = null,
     onAddPhoto: () -> Unit = {},
     onRetryPending: () -> Unit = {},
@@ -92,8 +56,6 @@ fun PebbleForm(
     onAddVoice: () -> Unit = {},
     onOpenVoice: () -> Unit = {},
 ) {
-    var activePicker by remember { mutableStateOf<PickerKind?>(null) }
-
     Column(
         modifier =
             modifier
@@ -103,69 +65,48 @@ fun PebbleForm(
                 .padding(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        header?.invoke()
-        if (showMomentFields) {
-            WhenRow(
-                happenedAt = draft.happenedAt,
-                onChange = { onDraftChange(draft.copy(happenedAt = it)) },
-            )
-            OutlinedTextField(
-                value = draft.name,
-                onValueChange = { onDraftChange(draft.copy(name = it)) },
-                label = { Text(stringResource(R.string.create_name_placeholder)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = draft.description,
-                onValueChange = { onDraftChange(draft.copy(description = it)) },
-                label = { Text(stringResource(R.string.create_description_placeholder)) },
-                maxLines = 5,
-                modifier = Modifier.fillMaxWidth(),
-            )
+        WhenRow(
+            happenedAt = draft.happenedAt,
+            onChange = { onDraftChange(draft.copy(happenedAt = it)) },
+        )
+        OutlinedTextField(
+            value = draft.name,
+            onValueChange = { onDraftChange(draft.copy(name = it)) },
+            label = { Text(stringResource(R.string.create_name_placeholder)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = draft.description,
+            onValueChange = { onDraftChange(draft.copy(description = it)) },
+            label = { Text(stringResource(R.string.create_description_placeholder)) },
+            maxLines = 5,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        // Photo section (M42) before the inline error (iOS order).
+        FormSectionHeader(stringResource(R.string.create_photo_header))
+        when (formSnap) {
+            null -> AddMediaRow(PbblsGlyph.CAMERA, stringResource(R.string.photo_add), onClick = onAddPhoto)
+            is FormSnap.Existing ->
+                ExistingSnapRow(
+                    storagePath = formSnap.storagePath,
+                    isRemoving = false,
+                    onRemove = onRemoveExistingSnap,
+                )
+            is FormSnap.Pending ->
+                AttachedPhotoView(
+                    snap = formSnap.snap,
+                    onRetry = onRetryPending,
+                    onRemove = onRemovePending,
+                )
         }
-        if (showPebbleFields) {
-            FormSectionHeader(stringResource(R.string.create_mood_header))
-            EmotionRow(selectedEmotion = selectedEmotion, onTap = { activePicker = PickerKind.EMOTION })
-            DomainRow(
-                domains = domains,
-                selectedId = draft.domainId,
-                onSelect = { onDraftChange(draft.copy(domainId = it)) },
-            )
-            ValenceRow(valence = draft.valence, onTap = { activePicker = PickerKind.VALENCE })
-            FormSectionHeader(stringResource(R.string.create_optional_header))
-            CollectionRow(
-                collections = collections,
-                selectedId = draft.collectionId,
-                onSelect = { onDraftChange(draft.copy(collectionId = it)) },
-            )
-        }
-        if (showMomentFields) {
-            // Photo section (M42) — after Optional, before the inline error (iOS order).
-            FormSectionHeader(stringResource(R.string.create_photo_header))
-            when (formSnap) {
-                null -> AddMediaRow(PbblsGlyph.CAMERA, stringResource(R.string.photo_add), onClick = onAddPhoto)
-                is FormSnap.Existing ->
-                    ExistingSnapRow(
-                        storagePath = formSnap.storagePath,
-                        isRemoving = false,
-                        onRemove = onRemoveExistingSnap,
-                    )
-                is FormSnap.Pending ->
-                    AttachedPhotoView(
-                        snap = formSnap.snap,
-                        onRetry = onRetryPending,
-                        onRemove = onRemovePending,
-                    )
-            }
-            photoSharing?.invoke()
-            if (voice != null || offersVoice) {
-                FormSectionHeader(stringResource(R.string.voice_section))
-                if (voice != null) {
-                    VoiceChip(voice = voice, onClick = onOpenVoice)
-                } else {
-                    AddMediaRow(PbblsGlyph.MICROPHONE, stringResource(R.string.voice_add), onClick = onAddVoice)
-                }
+        photoSharing?.invoke()
+        if (voice != null || offersVoice) {
+            FormSectionHeader(stringResource(R.string.voice_section))
+            if (voice != null) {
+                VoiceChip(voice = voice, onClick = onOpenVoice)
+            } else {
+                AddMediaRow(PbblsGlyph.MICROPHONE, stringResource(R.string.voice_add), onClick = onAddVoice)
             }
         }
         if (saveError != null) {
@@ -176,30 +117,6 @@ fun PebbleForm(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-    }
-
-    when (activePicker) {
-        PickerKind.EMOTION ->
-            EmotionPickerSheet(
-                currentEmotionId = draft.emotionId,
-                valence = draft.valence,
-                onDismiss = { activePicker = null },
-                onSelected = {
-                    onDraftChange(draft.copy(emotionId = it))
-                    activePicker = null
-                },
-            )
-        PickerKind.VALENCE ->
-            ValencePickerSheet(
-                current = draft.valence,
-                onDismiss = { activePicker = null },
-                onSelected = {
-                    onDraftChange(draft.copy(valence = it))
-                    activePicker = null
-                },
-                hapticsOn = hapticsOn,
-            )
-        null -> Unit
     }
 }
 
@@ -215,6 +132,7 @@ internal fun FormRow(
     value: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
     Row(
@@ -222,17 +140,23 @@ internal fun FormRow(
             modifier
                 .fillMaxWidth()
                 .clip(MaterialTheme.shapes.medium)
-                .clickable(onClick = onClick)
+                .clickable(enabled = enabled, onClick = onClick)
                 .padding(vertical = 12.dp, horizontal = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leading()
         Text(label, style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
-        Spacer(Modifier.weight(1f))
-        if (value != null) {
-            Text(value, style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant, maxLines = 1)
-        }
+        // A long value gives way, never the chevron.
+        Text(
+            value.orEmpty(),
+            style = MaterialTheme.typography.bodyLarge,
+            color = colors.onSurfaceVariant,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
         Icon(
             painter = painterResource(R.drawable.ic_chevron_right),
             contentDescription = null,
@@ -243,7 +167,7 @@ internal fun FormRow(
 }
 
 @Composable
-private fun FormSectionHeader(
+internal fun FormSectionHeader(
     text: String,
     modifier: Modifier = Modifier,
 ) {
@@ -287,163 +211,7 @@ private fun AddMediaRow(
     }
 }
 
-@Composable
-private fun EmotionRow(
-    selectedEmotion: EmotionWithPalette?,
-    onTap: () -> Unit,
-) {
-    val value =
-        selectedEmotion?.let {
-            ReferenceStrings.referenceName(ReferenceType.EMOTION, it.slug, it.name)
-        } ?: stringResource(R.string.create_choose)
-    FormRow(
-        leading = {
-            if (selectedEmotion != null) {
-                Text(text = selectedEmotion.emoji, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.size(32.dp))
-            } else {
-                DashedPlaceholder()
-            }
-        },
-        label = stringResource(R.string.create_emotion_label),
-        value = value,
-        onClick = onTap,
-    )
-}
-
-@Composable
-private fun ValenceRow(
-    valence: Valence?,
-    onTap: () -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    val value =
-        valence?.let {
-            stringResource(valencePolarityLabelRes(it.polarity))
-        } ?: stringResource(R.string.create_choose)
-    FormRow(
-        leading = {
-            if (valence != null) {
-                ValenceGlyph(
-                    size = valence.sizeGroup,
-                    polarity = valence.polarity,
-                    tintColor = colors.onSurfaceVariant,
-                    modifier = Modifier.size(32.dp),
-                )
-            } else {
-                DashedPlaceholder()
-            }
-        },
-        label = stringResource(R.string.create_valence_label),
-        value = value,
-        onClick = onTap,
-    )
-}
-
-@Composable
-private fun DomainRow(
-    domains: List<Domain>,
-    selectedId: String?,
-    onSelect: (String?) -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    var expanded by remember { mutableStateOf(false) }
-    val selected = domains.firstOrNull { it.id == selectedId }
-    val value =
-        selected?.let {
-            ReferenceStrings.referenceName(ReferenceType.DOMAIN, it.slug, it.name)
-        } ?: stringResource(R.string.create_choose)
-    Box {
-        FormRow(
-            leading = {
-                Icon(
-                    painter = painterResource(R.drawable.ic_pebble_domain),
-                    contentDescription = null,
-                    tint = colors.primary,
-                    modifier = Modifier.size(28.dp),
-                )
-            },
-            label = stringResource(R.string.create_domain_label),
-            value = value,
-            onClick = { expanded = true },
-        )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            domains.forEach { domain ->
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = ReferenceStrings.referenceName(ReferenceType.DOMAIN, domain.slug, domain.name),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = colors.onSurface,
-                        )
-                    },
-                    onClick = {
-                        onSelect(domain.id)
-                        expanded = false
-                    },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun CollectionRow(
-    collections: List<PebbleCollection>,
-    selectedId: String?,
-    onSelect: (String?) -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    var expanded by remember { mutableStateOf(false) }
-    val selected = collections.firstOrNull { it.id == selectedId }
-    val value = selected?.name ?: stringResource(R.string.create_none)
-    Box {
-        FormRow(
-            leading = {
-                PbblsGlyphImage(
-                    glyph = PbblsGlyph.COLLECTION,
-                    size = PbblsGlyphSize.TILE,
-                    contentDescription = null,
-                    tint = colors.primary,
-                )
-            },
-            label = stringResource(R.string.create_collection_label),
-            value = value,
-            onClick = { expanded = true },
-        )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = {
-                    Text(
-                        text = stringResource(R.string.create_none),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = colors.onSurface,
-                    )
-                },
-                onClick = {
-                    onSelect(null)
-                    expanded = false
-                },
-            )
-            collections.forEach { collection ->
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = collection.name,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = colors.onSurface,
-                        )
-                    },
-                    onClick = {
-                        onSelect(collection.id)
-                        expanded = false
-                    },
-                )
-            }
-        }
-    }
-}
-
-/** Polarity → localized label; `internal` so [ValencePickerSheet] reuses it. */
+/** Polarity → localized label; `internal` so the valence picker reuses it. */
 internal fun valencePolarityLabelRes(polarity: ValencePolarity): Int =
     when (polarity) {
         ValencePolarity.HIGHLIGHT -> R.string.valence_highlight

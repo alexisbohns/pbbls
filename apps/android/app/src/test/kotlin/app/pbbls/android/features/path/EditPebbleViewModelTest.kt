@@ -4,19 +4,28 @@ import app.pbbls.android.R
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.KarmaEarnedContent
 import app.pbbls.android.core.data.KarmaNotificationService
+import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.model.DomainRef
 import app.pbbls.android.core.model.EmotionRef
 import app.pbbls.android.core.model.KarmaReason
+import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.PebbleCompletePayload
+import app.pbbls.android.core.model.SentenceDraft
+import app.pbbls.android.core.model.SentenceQuestion
+import app.pbbls.android.core.model.SoulRef
+import app.pbbls.android.features.path.sentence.SentenceModel
 import app.pbbls.android.testing.FakeAchievementsService
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
+import app.pbbls.android.testing.FakeReferenceDataService
 import app.pbbls.android.testing.MainDispatcherRule
 import app.pbbls.android.testing.UiFixtures
 import app.pbbls.android.testing.inMemorySettings
 import app.pbbls.android.testing.postgrestException
 import app.pbbls.android.testing.recordEffects
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -28,18 +37,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TestTimeSource
 
-/** Edit pebble (R5): the pebble half of a moment, written with `complete_pebble` and nothing else. */
+/** Edit pebble (R5): the pebble half of a moment on its sentence, written with `complete_pebble` and nothing else. */
 class EditPebbleViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
     private class Harness(
         scope: CoroutineScope,
-        val read: FakeMomentReadService = FakeMomentReadService(),
-        val writes: FakeMomentWriteService = FakeMomentWriteService(),
-        val achievements: FakeAchievementsService = FakeAchievementsService(),
+        detail: MomentDetail = UiFixtures.momentDetail(),
     ) {
+        val read = FakeMomentReadService(moments = mapOf("moment-1" to detail))
+        val writes = FakeMomentWriteService()
+        val achievements = FakeAchievementsService()
+        val refs = FakeReferenceDataService(collections = listOf(wins, walks), hasLoaded = true)
+        val time = TestTimeSource()
         val karma = KarmaNotificationService(scope)
         val viewModel =
             EditPebbleViewModel(
@@ -48,252 +62,477 @@ class EditPebbleViewModelTest {
                 karma = karma,
                 achievements = achievements,
                 haptics = HapticsPreference(inMemorySettings()),
+                refs = refs,
+                time = time,
             )
+        val state get() = viewModel.uiState.value as EditPebbleUiState.Content
+        val sent get() = writes.completed.single()
+    }
+
+    /** One tap on a screen that has settled. */
+    private fun TestScope.tap(
+        h: Harness,
+        act: EditPebbleViewModel.() -> Unit,
+    ) {
+        h.time += 300.milliseconds
+        h.viewModel.act()
+        advanceUntilIdle()
+    }
+
+    private fun TestScope.answer(
+        h: Harness,
+        act: SentenceModel.() -> Unit,
+    ) = tap(h) { machine().act() }
+
+    private fun TestScope.opened(detail: MomentDetail = UiFixtures.momentDetail()): Harness =
+        Harness(backgroundScope, detail).also {
+            it.viewModel.start("moment-1")
+            advanceUntilIdle()
+        }
+
+    /** Opens the domains, picks one more, and saves from there. */
+    private fun TestScope.saveAChange(h: Harness) {
+        tap(h) { openAt(SentenceQuestion.DOMAIN) }
+        answer(h) { toggleDomain("domain-9") }
+        tap(h) { save() }
     }
 
     @Test
-    fun `loads the pebble into the form`() =
+    fun `loads both emotions, the main one first, and every domain and collection`() =
         runTest {
-            val h = Harness(backgroundScope)
-            h.read.moments = mapOf("moment-1" to UiFixtures.momentDetail())
-
+            val h = Harness(backgroundScope, rich)
             h.viewModel.start("moment-1")
             assertEquals(EditPebbleUiState.Loading, h.viewModel.uiState.value)
             advanceUntilIdle()
 
-            val draft = (h.viewModel.uiState.value as EditPebbleUiState.Content).draft
-            assertEquals(UiFixtures.joy.id, draft.emotionId)
-            assertEquals("domain-1", draft.domainId)
+            assertEquals(SentenceDraft(2, 1, listOf(UiFixtures.joy.id, "emotion-fear"), FOUR), h.state.sentence.draft)
+            assertEquals(listOf("c-wins", "c-walks"), h.state.collectionIds)
+            assertEquals(listOf("soul-1"), h.state.peopleIds)
+            assertFalse(h.state.isSentenceOpen)
+            assertFalse("nothing to save yet", h.state.canSave)
         }
 
     @Test
     fun `saving writes the pebble only, reads the karma total around it and checks achievements once`() =
         runTest {
-            val h = Harness(backgroundScope)
-            h.read.moments = mapOf("moment-1" to UiFixtures.momentDetail())
+            val h = opened()
             val effects = recordEffects(h.viewModel.effects)
-            h.viewModel.start("moment-1")
-            advanceUntilIdle()
-            val state = h.viewModel.uiState.value as EditPebbleUiState.Content
-            h.viewModel.onDraftChange(state.draft.copy(domainId = "domain-9"))
-            h.viewModel.save()
-            advanceUntilIdle()
+            saveAChange(h)
             assertEquals(
-                PebbleCompletePayload("moment-1", UiFixtures.joy.id, 2, 1, listOf("domain-9")),
-                h.writes.completed.single(),
+                PebbleCompletePayload(
+                    momentId = "moment-1",
+                    intensity = 2,
+                    positiveness = 1,
+                    domainIds = listOf("domain-1", "domain-9"),
+                    emotionIds = listOf(UiFixtures.joy.id),
+                ),
+                h.sent,
             )
             assertTrue(h.writes.saved.isEmpty())
+            assertTrue("people are the moment's", h.writes.people.isEmpty())
+            assertTrue("and so is who sees it", h.writes.audiences.isEmpty())
             assertEquals(listOf("pebble-1", "pebble-1"), h.writes.karmaTotalReads)
             assertTrue(h.writes.karmaReads.isEmpty())
             assertEquals(1, h.achievements.fireCheckCount)
-            assertTrue(effects.values.contains(EditPebbleEffect.Saved))
+            assertEquals(1, effects.values.count { it == EditPebbleEffect.Saved })
             effects.stop()
         }
 
     @Test
-    fun `an edit of the emotion on a pebble with three domains omits domain_ids`() =
+    fun `an edit of the duration keeps the second emotion, the four domains and the two collections`() =
         runTest {
-            val h = Harness(backgroundScope)
-            val three = listOf("d-a", "d-b", "d-c").map { DomainRef(id = it, slug = "health", name = it) }
-            h.read.moments = mapOf("moment-1" to UiFixtures.momentDetail(pebble = UiFixtures.momentPebble(domains = three)))
-            h.viewModel.start("moment-1")
+            val h = opened(rich)
+            tap(h) { openAt(SentenceQuestion.DURATION) }
+            answer(h) { pickDuration(3) }
+            tap(h) { close() }
+            tap(h) { save() }
+            assertEquals(3, h.sent.intensity)
+            assertEquals(listOf(UiFixtures.joy.id, "emotion-fear"), h.sent.emotionIds)
+            assertNull(h.sent.domainIds)
+            assertNull(h.sent.collectionIds)
+        }
+
+    @Test
+    fun `a collection removed by hand sends an empty list, one picked replaces them`() =
+        runTest {
+            val none = opened(rich)
+            tap(none) { pickCollection(null) }
+            tap(none) { save() }
+            assertEquals(emptyList<String>(), none.sent.collectionIds)
+            assertNull(none.sent.domainIds)
+
+            val one = opened(rich)
+            tap(one) { pickCollection("c-walks") }
+            tap(one) { save() }
+            assertEquals(listOf("c-walks"), one.sent.collectionIds)
+        }
+
+    @Test
+    fun `two taps on save send one`() =
+        runTest {
+            val h = opened()
+            tap(h) { pickCollection("c-wins") }
+            h.writes.gate = CompletableDeferred()
+            h.time += 300.milliseconds
+            repeat(2) { h.viewModel.save() }
             advanceUntilIdle()
-            val state = h.viewModel.uiState.value as EditPebbleUiState.Content
-            h.viewModel.onDraftChange(state.draft.copy(emotionId = "e-other"))
+            assertTrue(h.state.isSaving)
+            tap(h) { save() }
+            h.writes.gate?.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(1, h.writes.completed.size)
+        }
+
+    @Test
+    fun `while it saves nothing moves, back included`() =
+        runTest {
+            val h = opened()
+            val effects = recordEffects(h.viewModel.effects)
+            tap(h) { pickCollection("c-wins") }
+            h.writes.gate = CompletableDeferred()
+            tap(h) { save() }
+            val saving = h.state
+            tap(h) { back() }
+            tap(h) { cancel() }
+            tap(h) { pickCollection(null) }
+            tap(h) { openAt(SentenceQuestion.EMOTION) }
+            assertEquals(saving, h.state)
+            assertFalse(effects.values.contains(EditPebbleEffect.Dismissed))
+            h.writes.gate?.complete(Unit)
+            advanceUntilIdle()
+            effects.stop()
+        }
+
+    @Test
+    fun `save with nothing changed leaves without writing`() =
+        runTest {
+            val h = opened()
+            val effects = recordEffects(h.viewModel.effects)
+            tap(h) { openAt(SentenceQuestion.DOMAIN) }
+            tap(h) { save() }
+            assertTrue(h.writes.completed.isEmpty())
+            assertTrue(effects.values.contains(EditPebbleEffect.Dismissed))
+            effects.stop()
+        }
+
+    @Test
+    fun `the tap that validated the emotions does not save`() =
+        runTest {
+            val h = opened()
+            val effects = recordEffects(h.viewModel.effects)
+            tap(h) { openAt(SentenceQuestion.EMOTION) }
+            answer(h) { validate() }
+            h.time += 299.milliseconds
             h.viewModel.save()
             advanceUntilIdle()
-            val sent = h.writes.completed.single()
-            assertNull(sent.domainIds)
-            assertNull(sent.collectionIds)
-            assertEquals("e-other", sent.emotionId)
+            assertEquals(SentenceQuestion.DOMAIN, h.state.sentence.question)
+            assertFalse(effects.values.contains(EditPebbleEffect.Dismissed))
+            effects.stop()
+        }
+
+    // --- the ways back ---
+
+    @Test
+    fun `back closes the list, then walks to the question it was opened at, then closes the sentence, then leaves`() =
+        runTest {
+            val h = opened()
+            val effects = recordEffects(h.viewModel.effects)
+            tap(h) { openAt(SentenceQuestion.POLARITY) }
+            answer(h) { accept() }
+            answer(h) { openList() }
+            assertTrue(h.state.sentence.isListOpen)
+
+            tap(h) { back() }
+            assertFalse(h.state.sentence.isListOpen)
+            assertEquals(SentenceQuestion.EMOTION, h.state.sentence.question)
+            tap(h) { back() }
+            assertEquals(SentenceQuestion.POLARITY, h.state.sentence.question)
+            assertTrue(h.state.isSentenceOpen)
+            tap(h) { back() }
+            assertFalse(h.state.isSentenceOpen)
+            assertFalse(effects.values.contains(EditPebbleEffect.Dismissed))
+            tap(h) { back() }
+            assertTrue(effects.values.contains(EditPebbleEffect.Dismissed))
+            effects.stop()
         }
 
     @Test
-    fun `the preview keeps the second emotion, unless the draft's main one is now the same`() =
+    fun `closing the sentence keeps its answers, and a double press closes it once`() =
         runTest {
-            val h = Harness(backgroundScope)
-            val second = EmotionRef(id = "emotion-fear", slug = "fear", name = "Fear")
-            h.read.moments =
-                mapOf("moment-1" to UiFixtures.momentDetail(pebble = UiFixtures.momentPebble().copy(secondaryEmotion = second)))
-            h.viewModel.start("moment-1")
+            val h = opened()
+            val effects = recordEffects(h.viewModel.effects)
+            tap(h) { openAt(SentenceQuestion.DURATION) }
+            answer(h) { pickDuration(1) }
+            tap(h) { close() }
+            // Cancel and Save stand where back and ✕ were.
+            h.time += 299.milliseconds
+            h.viewModel.cancel()
+            h.viewModel.save()
+            h.viewModel.back()
+            h.viewModel.openAt(SentenceQuestion.DOMAIN)
             advanceUntilIdle()
-
-            fun state() = h.viewModel.uiState.value as EditPebbleUiState.Content
-            assertEquals("pebble-1", state().pebbleId)
-            assertEquals(second.id, state().secondEmotionId)
-
-            h.viewModel.onDraftChange(state().draft.copy(emotionId = "emotion-other"))
-            assertEquals("kept under another main one", second.id, state().secondEmotionId)
-
-            h.viewModel.onDraftChange(state().draft.copy(emotionId = second.id))
-            assertNull("the same twice is once", state().secondEmotionId)
-
-            // Nothing is saved yet: going back brings it back.
-            h.viewModel.onDraftChange(state().draft.copy(emotionId = UiFixtures.joy.id))
-            assertEquals(second.id, state().secondEmotionId)
+            assertEquals(1, h.state.sentence.draft.intensity)
+            assertFalse(h.state.isSentenceOpen || h.state.asksToLeave || h.state.isSaving)
+            assertEquals(listOf<EditPebbleEffect>(), effects.values.filterNot { it is EditPebbleEffect.Haptic })
+            assertTrue(h.state.canSave)
+            effects.stop()
         }
 
     @Test
-    fun `changing the domain sends the pick`() =
+    fun `a question opened again settles again`() =
         runTest {
-            val h = Harness(backgroundScope)
-            val three = listOf("d-a", "d-b", "d-c").map { DomainRef(id = it, slug = "health", name = it) }
-            h.read.moments = mapOf("moment-1" to UiFixtures.momentDetail(pebble = UiFixtures.momentPebble(domains = three)))
-            h.viewModel.start("moment-1")
-            advanceUntilIdle()
-            val state = h.viewModel.uiState.value as EditPebbleUiState.Content
-            h.viewModel.onDraftChange(state.draft.copy(domainId = "d-9"))
+            val h = opened()
+            tap(h) { openAt(SentenceQuestion.DOMAIN) }
+            tap(h) { close() }
+            tap(h) { openAt(SentenceQuestion.DOMAIN) }
+            h.viewModel.machine().toggleDomain("domain-9")
             h.viewModel.save()
             advanceUntilIdle()
-            assertEquals(
-                listOf("d-9"),
-                h.writes.completed
-                    .single()
-                    .domainIds,
-            )
+            assertEquals(listOf("domain-1"), h.state.sentence.draft.domainIds)
+            assertTrue(h.state.isSentenceOpen)
+            assertFalse(h.state.isSaving)
         }
 
     @Test
-    fun `a moment without your pebble has no pebble to edit`() =
+    fun `leaving with a change asks first, and an answer put back is no change`() =
         runTest {
-            val h = Harness(backgroundScope)
-            h.read.moments = mapOf("moment-1" to UiFixtures.momentDetail(pebble = null))
-            h.viewModel.start("moment-1")
-            advanceUntilIdle()
-            assertEquals(EditPebbleUiState.Error, h.viewModel.uiState.value)
+            val h = opened()
+            val effects = recordEffects(h.viewModel.effects)
+            tap(h) { pickCollection("c-wins") }
+            tap(h) { back() }
+            assertTrue(h.state.asksToLeave)
+            tap(h) { keepEditing() }
+            assertFalse(h.state.asksToLeave)
+            assertEquals(listOf("c-wins"), h.state.collectionIds)
+            assertFalse(effects.values.contains(EditPebbleEffect.Dismissed))
+
+            tap(h) { cancel() }
+            assertTrue(h.state.asksToLeave)
+            tap(h) { discard() }
+            assertTrue(effects.values.contains(EditPebbleEffect.Dismissed))
+            assertTrue(h.writes.completed.isEmpty())
+            effects.stop()
+
+            val undone = opened()
+            val left = recordEffects(undone.viewModel.effects)
+            tap(undone) { pickCollection("c-wins") }
+            tap(undone) { pickCollection(null) }
+            tap(undone) { back() }
+            assertFalse(undone.state.asksToLeave)
+            assertTrue(left.values.contains(EditPebbleEffect.Dismissed))
+            left.stop()
         }
 
+    // --- what goes wrong ---
+
     @Test
-    fun `a refusal shows the shared copy and checks nothing`() =
+    fun `a refusal keeps every answer, shows the shared copy and checks nothing`() =
         runTest {
-            val h = Harness(backgroundScope)
-            h.read.moments = mapOf("moment-1" to UiFixtures.momentDetail())
-            h.viewModel.start("moment-1")
-            advanceUntilIdle()
-            h.writes.failOnComplete = postgrestException("soul_not_owned", sqlState = "42501", status = HttpStatusCode.Forbidden)
-            h.viewModel.save()
-            advanceUntilIdle()
-            val state = h.viewModel.uiState.value as EditPebbleUiState.Content
-            assertEquals(R.string.pebble_error_soul_gone, state.saveErrorRes)
-            assertFalse(state.isSaving)
+            val h = opened(rich)
+            tap(h) { openAt(SentenceQuestion.EMOTION) }
+            answer(h) { toggleEmotion("emotion-fear") }
+            answer(h) { validate() }
+            h.writes.failOnComplete = postgrestException("pebble_needs_domain")
+            val effects = recordEffects(h.viewModel.effects)
+            tap(h) { save() }
+            assertEquals(R.string.pebble_error_needs_domain, h.state.saveErrorRes)
+            assertFalse(h.state.isSaving)
+            assertTrue(h.state.isSentenceOpen)
+            assertEquals(listOf(UiFixtures.joy.id), h.state.sentence.draft.emotionIds)
+            assertTrue(effects.values.contains(EditPebbleEffect.Haptic(TapHaptic.WARNING)))
             assertEquals(0, h.achievements.fireCheckCount)
             assertTrue(h.writes.karmaReads.isEmpty())
+            effects.stop()
+
+            tap(h) { save() }
+            assertEquals(listOf(UiFixtures.joy.id), h.sent.emotionIds)
         }
+
+    @Test
+    fun `an answer changed after a failure takes its line away`() =
+        runTest {
+            val h = opened()
+            h.writes.failOnComplete = postgrestException("pebble_needs_domain")
+            saveAChange(h)
+            assertEquals(R.string.pebble_error_needs_domain, h.state.saveErrorRes)
+            answer(h) { toggleDomain("domain-8") }
+            assertNull(h.state.saveErrorRes)
+        }
+
+    /** The server may hold the new collection: none put back is a change again, and is said. */
+    @Test
+    fun `after a lost answer the first answers can still be saved back`() =
+        runTest {
+            val h = opened()
+            tap(h) { pickCollection("c-wins") }
+            h.writes.failOnComplete = IOException("the answer was lost")
+            tap(h) { save() }
+            assertEquals(R.string.moment_save_error_generic, h.state.saveErrorRes)
+            assertEquals(listOf("c-wins"), h.state.collectionIds)
+            tap(h) { pickCollection(null) }
+            assertTrue(h.state.canSave)
+            tap(h) { save() }
+            assertEquals(emptyList<String>(), h.sent.collectionIds)
+        }
+
+    @Test
+    fun `a refused collection leaves only once a fresh list no longer has it`() =
+        runTest {
+            val gone = postgrestException("collection_not_owned", sqlState = "42501", status = HttpStatusCode.Forbidden)
+            val h = opened(rich)
+            tap(h) { openAt(SentenceQuestion.DURATION) }
+            answer(h) { pickDuration(3) }
+            tap(h) { close() }
+            tap(h) { pickCollection("c-gone") }
+
+            h.refs.refreshFails = true
+            h.writes.failOnComplete = gone
+            tap(h) { save() }
+            assertEquals("no fresh list, no verdict", listOf("c-gone"), h.state.collectionIds)
+            assertEquals(R.string.pebble_error_collection_gone, h.state.saveErrorRes)
+
+            h.refs.refreshFails = false
+            h.writes.failOnComplete = gone
+            tap(h) { save() }
+            assertEquals("back to what the pebble has", listOf("c-wins", "c-walks"), h.state.collectionIds)
+            assertEquals(R.string.pebble_error_collection_gone, h.state.saveErrorRes)
+
+            tap(h) { save() }
+            assertEquals(3, h.sent.intensity)
+            assertNull("those of the pebble are not erased", h.sent.collectionIds)
+        }
+
+    @Test
+    fun `a collection still on the fresh list stays picked`() =
+        runTest {
+            val h = opened()
+            tap(h) { pickCollection("c-wins") }
+            h.writes.failOnComplete = postgrestException("collection_not_owned", sqlState = "42501", status = HttpStatusCode.Forbidden)
+            tap(h) { save() }
+            assertEquals(1, h.refs.refreshCollectionsCount)
+            assertEquals(listOf("c-wins"), h.state.collectionIds)
+        }
+
+    // --- karma ---
 
     /** `complete_pebble` records a row only when the total moves (R13): an unchanged total shows nothing. */
     @Test
     fun `a save that earns no karma notifies nothing`() =
         runTest {
-            val h = Harness(backgroundScope)
+            val h = opened()
             h.writes.karmaTotalBefore = 7
             h.writes.karmaTotalAfter = 7
             saveAChange(h)
-
             assertNull(h.karma.activeCapsule)
         }
 
     @Test
     fun `a save that earns karma notifies what that save earned`() =
         runTest {
-            val h = Harness(backgroundScope)
+            val h = opened()
             h.writes.karmaTotalBefore = 7
             h.writes.karmaTotalAfter = 8
             saveAChange(h)
-
             assertEquals(KarmaEarnedContent(1, KarmaReason.PEBBLE_ENRICHED), h.karma.activeCapsule)
         }
 
     @Test
     fun `a failed karma read notifies nothing`() =
         runTest {
-            val before = Harness(backgroundScope)
+            val before = opened()
             before.writes.karmaTotalBefore = null
             before.writes.karmaTotalAfter = 8
             saveAChange(before)
             assertNull(before.karma.activeCapsule)
 
-            val after = Harness(backgroundScope)
+            val after = opened()
             after.writes.karmaTotalBefore = 7
             after.writes.karmaTotalAfter = null
             saveAChange(after)
             assertNull(after.karma.activeCapsule)
         }
 
-    private fun TestScope.saveAChange(h: Harness) {
-        h.read.moments = mapOf("moment-1" to UiFixtures.momentDetail())
-        h.viewModel.start("moment-1")
-        advanceUntilIdle()
-        val state = h.viewModel.uiState.value as EditPebbleUiState.Content
-        h.viewModel.onDraftChange(state.draft.copy(domainId = "domain-9"))
-        h.viewModel.save()
-        advanceUntilIdle()
-    }
+    // --- the load ---
+
+    @Test
+    fun `a moment without your pebble has no pebble to edit`() =
+        runTest {
+            val h = opened(UiFixtures.momentDetail(pebble = null))
+            assertEquals(EditPebbleUiState.Error, h.viewModel.uiState.value)
+        }
 
     @Test
     fun `an incomplete pebble cannot be saved`() =
         runTest {
-            val h = Harness(backgroundScope)
-            h.read.moments = mapOf("moment-1" to UiFixtures.momentDetail())
-            h.viewModel.start("moment-1")
-            advanceUntilIdle()
-            val state = h.viewModel.uiState.value as EditPebbleUiState.Content
-            h.viewModel.onDraftChange(state.draft.copy(domainId = null))
-
-            assertFalse((h.viewModel.uiState.value as EditPebbleUiState.Content).canSave)
-            h.viewModel.save()
-            advanceUntilIdle()
+            val h = opened()
+            tap(h) { openAt(SentenceQuestion.DOMAIN) }
+            answer(h) { toggleDomain("domain-1") }
+            assertFalse(h.state.canSave)
+            tap(h) { save() }
             assertTrue(h.writes.completed.isEmpty())
+            assertFalse(h.state.isSaving)
         }
 
     /** A rotation re-runs the screen's `LaunchedEffect`; it must not discard edits. */
     @Test
     fun `reopening the same moment does not reload over edits in progress`() =
         runTest {
-            val h = Harness(backgroundScope)
-            h.read.moments = mapOf("moment-1" to UiFixtures.momentDetail())
+            val h = opened()
+            tap(h) { openAt(SentenceQuestion.DOMAIN) }
+            answer(h) { toggleDomain("domain-9") }
             h.viewModel.start("moment-1")
             advanceUntilIdle()
-            val edited = (h.viewModel.uiState.value as EditPebbleUiState.Content).draft.copy(domainId = "domain-9")
-            h.viewModel.onDraftChange(edited)
-
-            h.viewModel.start("moment-1")
-            advanceUntilIdle()
-
             assertEquals(listOf("moment-1"), h.read.loadedMomentIds)
-            assertEquals("domain-9", (h.viewModel.uiState.value as EditPebbleUiState.Content).draft.domainId)
+            assertEquals(listOf("domain-1", "domain-9"), h.state.sentence.draft.domainIds)
         }
 
     @Test
     fun `a failed load is the error state and retry recovers`() =
         runTest {
             val h = Harness(backgroundScope)
-            h.read.moments = mapOf("moment-1" to UiFixtures.momentDetail())
             h.read.failNext = IOException("offline")
-
             h.viewModel.start("moment-1")
             advanceUntilIdle()
             assertEquals(EditPebbleUiState.Error, h.viewModel.uiState.value)
 
             h.viewModel.retry()
             advanceUntilIdle()
-
-            assertTrue(h.viewModel.uiState.value is EditPebbleUiState.Content)
+            assertEquals(
+                listOf(UiFixtures.joy.id),
+                h.state.sentence.draft.emotionIds,
+            )
         }
 
     @Test
-    fun `dismissing reports it and writes nothing`() =
+    fun `leaving before it is loaded, or untouched, asks nothing and writes nothing`() =
         runTest {
             val h = Harness(backgroundScope)
-            h.read.moments = mapOf("moment-1" to UiFixtures.momentDetail())
             val effects = recordEffects(h.viewModel.effects)
-
             h.viewModel.start("moment-1")
+            h.viewModel.back()
             advanceUntilIdle()
-            h.viewModel.dismiss()
-            advanceUntilIdle()
-
             assertTrue(effects.values.contains(EditPebbleEffect.Dismissed))
+            tap(h) { cancel() }
+            assertFalse(h.state.asksToLeave)
             assertTrue(h.writes.completed.isEmpty())
             effects.stop()
         }
+
+    private companion object {
+        val wins = PebbleCollection(id = "c-wins", name = "Wins")
+        val walks = PebbleCollection(id = "c-walks", name = "Walks")
+        val FOUR = listOf("d-1", "d-2", "d-3", "d-4")
+
+        /** What an older build or the web may have stored. */
+        val rich =
+            UiFixtures.momentDetail(
+                souls = listOf(SoulRef("soul-1", "Maya")),
+                pebble =
+                    UiFixtures
+                        .momentPebble(
+                            domains = FOUR.map { DomainRef(id = it, slug = "health", name = it) },
+                            collections = listOf(wins, walks),
+                        ).copy(secondaryEmotion = EmotionRef(id = "emotion-fear", slug = "fear", name = "Fear")),
+            )
+    }
 }
