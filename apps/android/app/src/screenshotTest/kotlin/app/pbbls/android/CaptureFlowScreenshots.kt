@@ -36,9 +36,9 @@ import java.time.OffsetDateTime
 
 /**
  * Previews for Capture (#1048, #1515), one per step through the stateless
- * [CaptureFlowContent]: the photo step, the moment page empty, filled, uploading, failed and
- * chaining into Complete, and the close dialog with and without Save moment (R2). A fixed
- * date: no clock in the screenshot path.
+ * [CaptureFlowContent]: the photo step, the moment page empty, filled, uploading and failed,
+ * and the close dialog with and without Save moment (R2). A fixed date: no clock in the
+ * screenshot path.
  *
  * Render-to-view, not a regression gate — see `apps/android/CLAUDE.md`.
  */

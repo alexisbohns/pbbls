@@ -57,6 +57,7 @@ import app.pbbls.android.core.designsystem.PebblesTopBarTextButton
 import app.pbbls.android.core.designsystem.Spacing
 import app.pbbls.android.core.designsystem.readableWidth
 import app.pbbls.android.core.model.FormSnap
+import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.SoulWithGlyph
@@ -175,8 +176,9 @@ private fun ObjectPage(
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         // The stone is a reward, never shown here: the object is the bare moment's, whatever the moment carries.
-        BareObject(uiState.detail, ratio, soulsById, drawing = drawing)
-        uiState.detail.voice?.let { note -> voice?.let { draw -> key(note.id) { draw(note) } } }
+        // Room for its shadow, which the next block would cut.
+        Box(Modifier.padding(bottom = Spacing.sm)) { BareObject(uiState.detail, ratio, soulsById, drawing = drawing) }
+        Voice(uiState.detail, voice)
         Rest(uiState, actions)
     }
 }
@@ -202,9 +204,7 @@ private fun FieldsPage(
     val fields = uiState.fields
     val nameOnly = fields.name.isNotBlank() && fields.description.isBlank()
     // It takes the photo's place, or its own under the words.
-    val machine: @Composable () -> Unit = {
-        detail.voice?.let { note -> voice?.let { draw -> key(note.id) { draw(note) } } }
-    }
+    val machine: @Composable () -> Unit = { Voice(detail, voice) }
 
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(
@@ -237,7 +237,8 @@ private fun FieldsPage(
                             canRemove = false,
                         )
                     },
-                actions = MomentMediaActions(),
+                // The chip stands for the machine while the keyboard is up: a tap puts it away, and the machine is back.
+                actions = MomentMediaActions(onOpenVoice = { focus.clearFocus() }),
                 typing = typing,
                 onFieldFocus = { field, isFocused ->
                     if (isFocused) {
@@ -252,6 +253,7 @@ private fun FieldsPage(
                 onWhenChange = actions.onWhen,
                 enabled = uiState.fieldsEnabled,
                 isShared = uiState.showsBar,
+                voice = detail.voice?.takeIf { typing != null }?.let(FormVoice::Existing),
                 offersPhoto = false,
                 isKept = true,
                 textVersion = uiState.fieldsVersion,
@@ -285,6 +287,16 @@ private fun FieldsPage(
             )
         }
     }
+}
+
+/** The moment's voice machine, with room for its shadow. */
+@Composable
+private fun Voice(
+    detail: MomentDetail,
+    machine: (@Composable (VoiceNote) -> Unit)?,
+) {
+    val note = detail.voice ?: return
+    machine?.let { draw -> Box(Modifier.padding(bottom = Spacing.sm)) { key(note.id) { draw(note) } } }
 }
 
 /** What both drawings share: what failed, who sees the moment, who was there, and the doors. */
@@ -351,23 +363,36 @@ private fun FailedLine(
     onPress: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
+    // In a large text the button would leave the sentence no width: it goes under it.
+    val isStacked = LocalDensity.current.fontScale >= LARGE_TEXT
+    val said: @Composable (Modifier) -> Unit = { at ->
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = at.padding(vertical = Spacing.md).semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+    val answer: @Composable (Modifier) -> Unit = { at ->
+        when {
+            button == null -> Unit
+            isBusy -> LoadingIndicator(at.size(MIN_TARGET))
+            else ->
+                TextButton(onClick = onPress, modifier = at.heightIn(min = MIN_TARGET)) {
+                    Text(button, style = MaterialTheme.typography.labelLarge, color = colors.onErrorContainer)
+                }
+        }
+    }
     Surface(shape = MaterialTheme.shapes.large, color = colors.errorContainer, contentColor = colors.onErrorContainer) {
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = MIN_TARGET).padding(start = Spacing.lg, end = Spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f).padding(vertical = Spacing.md).semantics { liveRegion = LiveRegionMode.Polite },
-            )
-            when {
-                button == null -> Unit
-                isBusy -> LoadingIndicator(Modifier.size(MIN_TARGET))
-                else ->
-                    TextButton(onClick = onPress, modifier = Modifier.heightIn(min = MIN_TARGET)) {
-                        Text(button, style = MaterialTheme.typography.labelLarge, color = colors.onErrorContainer)
-                    }
+        val room = Modifier.fillMaxWidth().heightIn(min = MIN_TARGET).padding(start = Spacing.lg, end = Spacing.sm)
+        if (isStacked) {
+            Column(room) {
+                said(Modifier.padding(end = Spacing.sm))
+                answer(Modifier.align(Alignment.End))
+            }
+        } else {
+            Row(room, verticalAlignment = Alignment.CenterVertically) {
+                said(Modifier.weight(1f))
+                answer(Modifier)
             }
         }
     }
