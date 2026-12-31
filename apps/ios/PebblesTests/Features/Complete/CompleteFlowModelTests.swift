@@ -313,7 +313,7 @@ extension CompleteFlowModelTests {
         #expect(model.draft.soulIds == [lea, tom, ana])
 
         var writes: [[UUID]] = []
-        try await model.savePeople(read: { throw Offline() }, write: { writes.append($0) })
+        try await model.savePeople(read: { [lea, tom] }, write: { writes.append($0) })
         #expect(writes == [[lea, tom, ana]])
         // A retry after a failed completion does not write them again.
         try await model.savePeople(read: { throw Offline() }, write: { writes.append($0) })
@@ -340,10 +340,10 @@ extension CompleteFlowModelTests {
         model.toggleSoul(ana)
         #expect(model.draftToAutosave.soulIds == [ana])
         await #expect(throws: Offline.self) {
-            try await model.savePeople(read: { [] }, write: { _ in throw Offline() })
+            try await model.savePeople(read: { [lea] }, write: { _ in throw Offline() })
         }
         #expect(model.draftToAutosave.soulIds == [ana])
-        try await model.savePeople(read: { [] }, write: { _ in })
+        try await model.savePeople(read: { [lea] }, write: { _ in })
         #expect(model.draftToAutosave.soulIds.isEmpty)
     }
 
@@ -354,10 +354,10 @@ extension CompleteFlowModelTests {
         model.start(people: [lea, tom])
         model.setSouls([tom, lea])
         var writes: [[UUID]] = []
-        try await model.savePeople(read: { [] }, write: { writes.append($0) })
+        try await model.savePeople(read: { [lea, tom] }, write: { writes.append($0) })
         #expect(writes.isEmpty)
         model.setSouls([])
-        try await model.savePeople(read: { [] }, write: { writes.append($0) })
+        try await model.savePeople(read: { [lea, tom] }, write: { writes.append($0) })
         #expect(writes == [[]])
     }
 
@@ -379,11 +379,14 @@ extension CompleteFlowModelTests {
 
     @Test("someone deleted meanwhile leaves the strip, the others stay")
     func goneSoulLeavesTheStrip() {
-        let lea = UUID(), tom = UUID()
+        let lea = UUID(), tom = UUID(), ana = UUID()
         let (model, _) = model()
-        model.start(people: [lea, tom])
-        model.keepSouls(among: [lea])
-        #expect(model.draft.soulIds == [lea])
+        model.start(people: [lea])
+        model.toggleSoul(tom)
+        model.toggleSoul(ana)
+        // Léa is the moment's own: a list without her proves nothing.
+        model.keepSouls(among: [ana])
+        #expect(model.draft.soulIds == [lea, ana])
     }
 
     @Test("after a lost answer the strip is written again, even set back to what it was")
@@ -393,12 +396,12 @@ extension CompleteFlowModelTests {
         model.start(people: [lea])
         model.setSouls([lea, ana])
         await #expect(throws: Offline.self) {
-            try await model.savePeople(read: { [] }, write: { _ in throw Offline() })
+            try await model.savePeople(read: { [lea] }, write: { _ in throw Offline() })
         }
         #expect(model.peopleUnsure)
         model.setSouls([lea])
         var writes: [[UUID]] = []
-        try await model.savePeople(read: { [] }, write: { writes.append($0) })
+        try await model.savePeople(read: { [lea, ana] }, write: { writes.append($0) })
         #expect(writes == [[lea]])
         #expect(!model.peopleUnsure)
     }
@@ -416,5 +419,38 @@ extension CompleteFlowModelTests {
         model.fail("x")
         model.toggleSoul(ana)
         #expect(model.draft.soulIds == [lea, ana])
+    }
+
+    @Test("someone noted on another device while the flow was open stays, and joins the strip")
+    func flowKeepsWhoWasNotedElsewhere() async throws {
+        let lea = UUID(), tom = UUID(), ana = UUID(), zoe = UUID()
+        let (model, _) = model()
+        model.start(people: [lea, tom])
+        var saved = CompleteDraft()
+        saved.soulIds = [ana]
+        model.restore(saved, known: .init(soulIds: [ana], collectionIds: []))
+        model.toggleSoul(lea)
+        var writes: [[UUID]] = []
+        let wrote = try await model.savePeople(read: { [lea, tom, zoe] }, write: { writes.append($0) })
+        #expect(wrote)
+        #expect(writes == [[tom, zoe, ana]])
+        #expect(model.momentPeople == [tom, zoe, ana])
+        #expect(model.draft.soulIds == [tom, zoe, ana])
+    }
+
+    @Test("the read before the write fails: nothing is written, the strip and its draft stay")
+    func flowWritesNothingUnread() async throws {
+        let lea = UUID(), ana = UUID()
+        let (model, _) = model()
+        model.start(people: [lea])
+        model.toggleSoul(ana)
+        var writes: [[UUID]] = []
+        await #expect(throws: Offline.self) {
+            try await model.savePeople(read: { throw Offline() }, write: { writes.append($0) })
+        }
+        #expect(writes.isEmpty)
+        #expect(model.draft.soulIds == [lea, ana])
+        #expect(model.draftToAutosave.soulIds == [ana])
+        #expect(!model.peopleUnsure)
     }
 }

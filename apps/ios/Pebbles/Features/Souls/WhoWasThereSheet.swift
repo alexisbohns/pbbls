@@ -6,10 +6,10 @@ import os
 /// earned and runs `check_achievements`, as an edit does.
 struct WhoWasThereSheet: View {
     let detail: MomentDetail
-    /// The set was written, and this is it; an unchanged one closes the sheet without it.
-    let onSaved: ([UUID]) -> Void
-    /// A write failed, perhaps only its answer: the moment may hold either set, and
-    /// `detail` can no longer be trusted once the sheet closes.
+    /// Who the moment holds now, people noted elsewhere included; an unchanged
+    /// choice closes the sheet without it.
+    let onSaved: ([MomentDetail.SoulRef]) -> Void
+    /// A write failed, perhaps only its answer: `detail` may be behind.
     let onUnsure: () -> Void
     /// The moment was deleted meanwhile. The sheet closes by itself.
     let onGone: () -> Void
@@ -23,6 +23,9 @@ struct WhoWasThereSheet: View {
     /// Built in `.task`, where the environment is.
     @State private var model: WhoWasThereModel?
 
+    /// Who the moment held just before the last write, with the names this phone may not have.
+    @State private var readPeople: [MomentDetail.SoulRef] = []
+
     private let logger = Logger(subsystem: "app.pbbls.ios", category: "who-was-there")
 
     private var people: [UUID] { detail.people.map(\.id) }
@@ -30,21 +33,34 @@ struct WhoWasThereSheet: View {
     var body: some View {
         SoulChooserSheet(title: "Who was there?", currentSelection: people, allowsSkip: false,
                          detents: [.medium, .large], isConfirming: model?.isSaving ?? false,
-                         confirmError: model?.saveError, onConfirm: confirm)
+                         confirmError: model?.saveError, gone: model?.goneSouls ?? [], onConfirm: confirm)
             .task {
                 guard model == nil else { return }
-                model = WhoWasThereModel(momentId: detail.id, saved: people, write: save, reloadSouls: {
+                model = WhoWasThereModel(momentId: detail.id, saved: people, read: read, write: save, reloadSouls: {
                     await refs.refreshSouls() ? refs.souls.map(\.id) : nil
                 })
             }
+    }
+
+    private func read(_ momentId: UUID) async throws -> [UUID] {
+        readPeople = try await MomentsService(client: supabase.client).people(momentId: momentId)
+        return readPeople.map(\.id)
     }
 
     private func confirm(_ ids: [UUID]) async -> Bool {
         guard let model else { return false }
         model.selection = ids
         let isDone = await model.done()
-        if model.momentIsGone { onGone() } else if model.isUnsure { onUnsure() }
-        return isDone || model.momentIsGone
+        if model.momentIsGone {
+            onGone()
+            return true
+        }
+        guard isDone else {
+            if model.isUnsure { onUnsure() }
+            return false
+        }
+        if let written = model.written { settle(written, chosen: ids) }
+        return true
     }
 
     private func save(_ momentId: UUID, _ ids: [UUID]) async throws {
@@ -54,13 +70,18 @@ struct WhoWasThereSheet: View {
         if let before, let after = await karmaTotal(service) {
             karma.notifyEarned(amount: after - before, reason: .pebbleEnriched)
         }
+    }
+
+    /// The moment holds `written`, by this Done or by one whose answer was lost.
+    private func settle(_ written: [UUID], chosen: [UUID]) {
         if detail.pebble != nil { achievements.fireCheck() }
         // An unfinished pebble must not bring back someone just removed. Those
         // this choice never saw stay in it until they are saved (F23).
         if let owner = supabase.session?.user.id {
-            completeDrafts.forgetPeople(Set(people + ids), momentId: momentId, ownerId: owner)
+            completeDrafts.forgetPeople(Set(people + chosen + written), momentId: detail.id, ownerId: owner)
         }
-        onSaved(ids)
+        onSaved(MomentPeople.named(
+            written, in: readPeople + detail.people + refs.souls.map { .init(id: $0.id, name: $0.name) }))
     }
 
     /// What the moment's pebble has earned; nil when there is nothing to

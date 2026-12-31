@@ -14,6 +14,8 @@ struct SoulChooserSheet: View {
     var isConfirming = false
     /// Why the last Done failed; the button then offers to try again.
     var confirmError: String?
+    /// People who no longer exist: they leave the choice.
+    var gone: Set<UUID> = []
     /// True closes the sheet; false keeps it open, with its choice.
     let onConfirm: ([UUID]) async -> Bool
 
@@ -36,6 +38,7 @@ struct SoulChooserSheet: View {
         .presentationDragIndicator(.visible)
         .presentationBackground(Color.pebbles.surface)
         .interactiveDismissDisabled(isConfirming)
+        .onChange(of: gone) { _, gone in model?.drop(gone) }
         .task {
             if model == nil {
                 model = SoulChooserModel(mode: .pick(allowsSkip: allowsSkip), souls: refs.souls,

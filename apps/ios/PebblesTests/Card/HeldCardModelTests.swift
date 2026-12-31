@@ -37,41 +37,13 @@ struct HeldCardModelTests {
         let fresh = try detail()
         await model.load { fresh }
         let ana = try #require(fresh.people.first), ben = UUID(), abel = UUID()
-        model.peopleSaved([ana.id, ben, abel], names: [ben: "Ben", abel: "Abel"])
+        model.peopleSaved(MomentPeople.named(
+            [ana.id, ben, abel], in: [ana, .init(id: ben, name: "Ben"), .init(id: abel, name: "Abel")]))
         await model.load { throw Failure() }
         #expect(model.detail?.people.map(\.name) == ["Abel", "Ana", "Ben"])
         #expect(model.detail?.people.contains(ana) == true)
-        model.peopleSaved([], names: [:])
+        model.peopleSaved([])
         #expect(model.detail?.people.isEmpty == true)
-    }
-
-    @Test("people in doubt stay so until a read begun after the doubt lands")
-    func peopleInDoubt() async throws {
-        let model = model()
-        let fresh = try detail()
-        await model.load { fresh }
-        #expect(!model.peopleInDoubt)
-        // Began before the write failed: what it read may be the old set.
-        await model.load {
-            model.doubtPeople()
-            return fresh
-        }
-        #expect(model.peopleInDoubt)
-        await model.load { throw Failure() }
-        #expect(model.peopleInDoubt)
-        await model.load { fresh }
-        #expect(!model.peopleInDoubt)
-    }
-
-    @Test("a write that went through ends the doubt")
-    func doubtEndsWithAWrite() async throws {
-        let model = model()
-        let fresh = try detail()
-        await model.load { fresh }
-        model.doubtPeople()
-        #expect(model.peopleInDoubt)
-        model.peopleSaved([], names: [:])
-        #expect(!model.peopleInDoubt)
     }
 
     @Test("a failed first load fails; a failed reload keeps the page")

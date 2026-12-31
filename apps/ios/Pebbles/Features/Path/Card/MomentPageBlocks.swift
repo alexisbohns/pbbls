@@ -19,7 +19,9 @@ struct WhoWasThereLine {
     var onTap: (() -> Void)?
 
     init(people: [MomentDetail.SoulRef], locale: Locale = SpineStrings.appLocale, onTap: (() -> Void)? = nil) {
-        names = people.isEmpty ? nil : people.map(\.name).formatted(.list(type: .and).locale(locale))
+        // Someone noted elsewhere may have no name here until the moment reloads.
+        let known = people.map(\.name).filter { !$0.isEmpty }
+        names = known.isEmpty ? nil : known.formatted(.list(type: .and).locale(locale))
         self.onTap = onTap
     }
 }

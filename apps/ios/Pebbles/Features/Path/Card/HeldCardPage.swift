@@ -46,9 +46,8 @@ struct HeldCardPage: View {
     @State private var choosingAudience: SharingModel?
     /// "Who was there?" is up (the row).
     @State private var isAskingWho = false
-    /// The moment is read again before it can be asked (`HeldCardModel.peopleInDoubt`).
-    @State private var isRereadingPeople = false
-    @State private var askFailed = false
+    /// A write failed, perhaps only its answer: the page reloads once the sheet closes.
+    @State private var peopleMayBeOld = false
     /// The moment was deleted while it was asked: the page leaves with the sheet.
     @State private var momentIsGone = false
     /// The caller's connections, read when the moment is shared with named people.
@@ -131,7 +130,7 @@ struct HeldCardPage: View {
         }
         .sheet(isPresented: $isAskingWho, onDismiss: askedWho) {
             if let detail = model.detail {
-                WhoWasThereSheet(detail: detail, onSaved: peopleSaved, onUnsure: model.doubtPeople,
+                WhoWasThereSheet(detail: detail, onSaved: peopleSaved, onUnsure: { peopleMayBeOld = true },
                                  onGone: { momentIsGone = true })
             }
         }
@@ -167,30 +166,22 @@ struct HeldCardPage: View {
             CompleteFlowView(
                 momentId: request.momentId,
                 momentName: model.detail?.name,
-                content: model.detail.map { CompletingContent(detail: $0, peopleInDoubt: model.peopleInDoubt) }
+                content: model.detail.map(CompletingContent.init(detail:))
                     ?? CompletingContent(description: nil, photoPath: nil, hasVoice: false),
                 onCompleted: { _ in
-                    // In place, behind the end screen. The flow may have written the
-                    // people too: only this read says who is there.
-                    model.doubtPeople()
+                    // In place, behind the end screen.
                     saved()
                 },
                 momentHappenedAt: model.detail?.happenedAt,
                 momentHasWords: !(model.detail?.description ?? "").trimmingCharacters(in: .whitespaces).isEmpty,
                 onPeopleSaved: peopleSaved,
-                onPeopleUnsure: {
-                    model.doubtPeople()
-                    saved()
-                },
+                onPeopleUnsure: saved,
                 // The card is open already: its print is the landing.
                 landing: .stayOnHost,
                 // ✕ can beat the card save: the print waits for it (its reload, or its failure).
                 onCardSaveStarted: { model.holdPrint() },
                 onCardSaveFailed: { model.releasePrint() }
             )
-        }
-        .alert("Something went wrong. Please try again.", isPresented: $askFailed) {
-            Button("OK", role: .cancel) {}
         }
         .momentDeleteDialog(target: $pendingDeletion) { target, option in
             Task { await delete(option, on: target) }
@@ -583,33 +574,12 @@ extension HeldCardPage {
     /// Nil on a bare seed: the Path does not say who was at a moment without a pebble.
     fileprivate func peopleLine(_ detail: MomentDetail) -> WhoWasThereLine? {
         guard model.detail != nil || detail.pebble != nil else { return nil }
-        return WhoWasThereLine(people: detail.people, onTap: isIdle ? askWho : nil)
+        return WhoWasThereLine(people: detail.people, onTap: isIdle ? { isAskingWho = true } : nil)
     }
 
-    /// Opens the choice, on people the page is sure of: after a failed write it
-    /// reads the moment first, and stays closed if that fails.
-    private func askWho() {
-        guard model.peopleInDoubt else {
-            isAskingWho = true
-            return
-        }
-        guard !isRereadingPeople else { return }
-        isRereadingPeople = true
-        Task {
-            await reload()
-            isRereadingPeople = false
-            // The page may have closed or opened something else meanwhile.
-            guard host.phase == .open, isIdle, !isCovered else { return }
-            if model.peopleInDoubt {
-                askFailed = true
-            } else {
-                isAskingWho = true
-            }
-        }
-    }
-
-    fileprivate func peopleSaved(_ ids: [UUID]) {
-        model.peopleSaved(ids, names: Dictionary(refs.souls.map { ($0.id, $0.name) }, uniquingKeysWith: { $1 }))
+    fileprivate func peopleSaved(_ people: [MomentDetail.SoulRef]) {
+        peopleMayBeOld = false
+        model.peopleSaved(people)
         saved()
         // The unfinished pebble let go of them, and may have held nothing else.
         refreshDraftCheck()
@@ -620,7 +590,8 @@ extension HeldCardPage {
     fileprivate func askedWho() {
         guard momentIsGone else {
             // Closed on a failed write: the moment may hold the new set all the same.
-            if model.peopleInDoubt { saved() }
+            if peopleMayBeOld { saved() }
+            peopleMayBeOld = false
             return
         }
         model.changed(revision)

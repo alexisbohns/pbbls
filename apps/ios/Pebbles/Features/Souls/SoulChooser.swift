@@ -64,7 +64,7 @@ struct SoulChooser<Header: View>: View {
         }
         .disabled(isConfirming)
         .task {
-            // A failed refetch must not take anyone out of a host-seeded selection.
+            // An empty cache after a failed refetch is not a journal without anyone.
             if await refs.refreshSouls() { model.replaceSouls(refs.souls) }
         }
         .onChange(of: refs.souls) { _, souls in model.replaceSouls(souls) }

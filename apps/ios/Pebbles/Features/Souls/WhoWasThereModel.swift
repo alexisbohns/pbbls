@@ -2,16 +2,8 @@ import Foundation
 import Observation
 import os
 
-/// The people of a moment as a set, in the order they were added (F14).
-enum MomentPeople {
-    /// `current`, then whoever `adding` brings that is not in it yet.
-    static func merged(_ current: [UUID], adding: [UUID]) -> [UUID] {
-        var seen: Set<UUID> = []
-        return (current + adding).filter { seen.insert($0).inserted }
-    }
-}
-
-/// "Who was there?" (F14): a set chosen here and written once, whole, on Done.
+/// "Who was there?" (F14): a set chosen here and written once on Done, over who
+/// the moment has by then (`MomentPeopleWriter`).
 /// Leaving any other way writes nothing; a failed write keeps the choice.
 @Observable
 @MainActor
@@ -23,24 +15,31 @@ final class WhoWasThereModel {
     /// The moment was deleted meanwhile: there is nothing left to ask about.
     private(set) var momentIsGone = false
 
-    /// A write failed and none has gone through since. Its answer may be all that
-    /// was lost, so the moment may hold either set.
-    private(set) var isUnsure = false
+    /// The people the last Done left on the moment; nil when it changed nothing.
+    private(set) var written: [UUID]?
+    /// People added here that no longer exist: the server refused the set, and a
+    /// fresh list is without them.
+    private(set) var goneSouls: Set<UUID> = []
+    /// A write failed, perhaps only its answer: the moment may hold it.
+    var isUnsure: Bool { writer.isUnsure }
 
-    /// What the moment holds, as last read or written.
-    private var saved: [UUID]
+    private let writer: MomentPeopleWriter
+    private let read: (UUID) async throws -> [UUID]
     private let write: (UUID, [UUID]) async throws -> Void
     private let reloadSouls: () async -> [UUID]?
     private let logger = Logger(subsystem: "app.pbbls.ios", category: "who-was-there")
 
-    /// `reloadSouls` reads the owner's souls again and returns those that still
-    /// exist, nil when they cannot be read: the server's refusal names nobody.
+    /// `read` says who the moment holds now, just before a write. `reloadSouls`
+    /// reads the owner's souls again and returns those that still exist, nil when
+    /// they cannot be read: the server's refusal names nobody.
     init(momentId: UUID, saved: [UUID],
+         read: @escaping (UUID) async throws -> [UUID],
          write: @escaping (UUID, [UUID]) async throws -> Void,
          reloadSouls: @escaping () async -> [UUID]?) {
         self.momentId = momentId
-        self.saved = saved
+        writer = MomentPeopleWriter(start: saved)
         selection = saved
+        self.read = read
         self.write = write
         self.reloadSouls = reloadSouls
     }
@@ -50,18 +49,16 @@ final class WhoWasThereModel {
     func done() async -> Bool {
         guard !isSaving else { return false }
         saveError = nil
-        let chosen = selection
-        guard isUnsure || Set(chosen) != Set(saved) else { return true }
+        written = nil
         isSaving = true
         defer { isSaving = false }
         do {
-            try await write(momentId, chosen)
-            saved = chosen
-            isUnsure = false
+            written = try await writer.write(selection, read: { try await read(momentId) },
+                                             send: { try await write(momentId, $0) })
+            if let written { selection = written }
             return true
         } catch {
-            logger.error("set_moment_souls failed: \(error.localizedDescription, privacy: .private)")
-            isUnsure = true
+            logger.error("saving who was there failed: \(error.localizedDescription, privacy: .private)")
             saveError = userMessageForMomentWriteError(error)
             await recover(from: knownMomentWriteError(error))
             return false
@@ -73,9 +70,12 @@ final class WhoWasThereModel {
         case .momentNotFound:
             momentIsGone = true
         case .soulNotOwned:
-            // They leave the choice; writing the others waits for another Done.
+            // They leave the choice; writing the others waits for another Done. The
+            // moment's own people stay: a list without them proves nothing.
             guard let known = await reloadSouls() else { return }
-            selection = selection.filter { known.contains($0) }
+            let gone = Set(selection).subtracting(writer.start ?? []).subtracting(known)
+            selection.removeAll(where: gone.contains)
+            goneSouls.formUnion(gone)
         default:
             break
         }

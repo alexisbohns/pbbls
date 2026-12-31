@@ -26,7 +26,7 @@ struct CompleteFlowView: View {
     var onRecordAnother: (() -> Void)?
     /// The people were written but the pebble was not made: the host's copy of
     /// the moment is behind. A success says so through `onCompleted`.
-    var onPeopleSaved: ([UUID]) -> Void = { _ in }
+    var onPeopleSaved: ([MomentDetail.SoulRef]) -> Void = { _ in }
     /// The write of the people failed, perhaps only its answer: the host's copy
     /// may be behind.
     var onPeopleUnsure: () -> Void = {}
@@ -59,6 +59,8 @@ struct CompleteFlowView: View {
     @State private var isFirstPebble = false
     /// `content` with the second emotion read before the write.
     @State private var readContent: CompletingContent?
+    /// Who the moment held just before the people were written, with their names.
+    @State private var readPeople: [MomentDetail.SoulRef] = []
     /// Drives the step transition direction so back slides back.
     @State private var isMovingBack = false
 
@@ -333,7 +335,8 @@ struct CompleteFlowView: View {
             model.fail(knownMomentWriteError(error)?.userMessage
                 ?? String(localized: "Moment saved, pebble not made yet · Try again"))
             if peopleWritten, let written = model.momentPeople {
-                onPeopleSaved(written)
+                onPeopleSaved(MomentPeople.named(
+                    written, in: readPeople + refs.souls.map { .init(id: $0.id, name: $0.name) }))
             } else if model.peopleUnsure {
                 onPeopleUnsure()
             }
@@ -343,7 +346,10 @@ struct CompleteFlowView: View {
 
     private func savePeople(_ service: MomentsService) async throws -> Bool {
         try await model.savePeople(
-            read: { try await service.moment(id: momentId).people.map(\.id) },
+            read: {
+                readPeople = try await service.people(momentId: momentId)
+                return readPeople.map(\.id)
+            },
             write: { try await service.setSouls(momentId: momentId, soulIds: $0) }
         )
     }

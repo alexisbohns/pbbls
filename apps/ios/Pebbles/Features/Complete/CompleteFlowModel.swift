@@ -23,11 +23,11 @@ struct CompletionResult: Equatable {
 final class CompleteFlowModel {
 
     var draft = CompleteDraft()
+    private let people = MomentPeopleWriter()
     /// Who the moment holds, as last read or written; nil until that is known.
-    private(set) var momentPeople: [UUID]?
-    /// The last write of the people failed, perhaps only its answer: the moment
-    /// may hold either set.
-    private(set) var peopleUnsure = false
+    var momentPeople: [UUID]? { people.start }
+    /// The last write of the people failed, perhaps only its answer.
+    var peopleUnsure: Bool { people.isUnsure }
     private(set) var step: CompleteStep = .valence
     private(set) var completed: CompletionResult?
     private(set) var isCompleting = false
@@ -142,32 +142,29 @@ final class CompleteFlowModel {
     // MARK: Who was there
 
     /// The strip starts from the moment's people, joined to those a restored
-    /// draft brings. Nil: the host does not know them, and `savePeople` reads them.
-    func start(people: [UUID]?) {
-        guard momentPeople == nil, let people else { return }
-        momentPeople = people
-        draft.soulIds = MomentPeople.merged(people, adding: draft.soulIds)
+    /// draft brings. Nil: the host does not know them, and the strip only adds.
+    func start(people known: [UUID]?) {
+        guard momentPeople == nil, let known else { return }
+        people.start(from: known)
+        draft.soulIds = MomentPeople.merged(known, adding: draft.soulIds)
     }
 
-    /// Writes the strip's people on the moment, when they differ from its own,
-    /// before the pebble is made. People still unknown are read first; if that
-    /// fails it throws and nothing is written, so nobody is erased. True when
-    /// it wrote.
+    /// Applies the strip's changes to who the moment has now, before the pebble is
+    /// made, and takes the set that results. When the moment cannot be read it
+    /// throws and nothing is written, so nobody is erased. False when nothing was
+    /// changed here.
     @discardableResult
     func savePeople(read: () async throws -> [UUID], write: ([UUID]) async throws -> Void) async throws -> Bool {
-        if momentPeople == nil { start(people: try await read()) }
-        let chosen = draft.soulIds
-        guard peopleUnsure || Set(chosen) != Set(momentPeople ?? []) else { return false }
-        peopleUnsure = true
-        try await write(chosen)
-        peopleUnsure = false
-        momentPeople = chosen
+        guard let written = try await people.write(draft.soulIds, read: read, send: write) else { return false }
+        draft.soulIds = written
         return true
     }
 
-    /// Someone deleted meanwhile leaves the strip; the others stay.
+    /// The server refused someone deleted meanwhile, and `known` is a fresh list:
+    /// whoever was added here and is not in it leaves the strip. The moment's own
+    /// people stay, since a list without them proves nothing.
     func keepSouls(among known: [UUID]) {
-        draft.soulIds.removeAll { !known.contains($0) }
+        draft.soulIds.removeAll { !known.contains($0) && momentPeople?.contains($0) != true }
     }
 
     // MARK: Autosave and restore (A3)

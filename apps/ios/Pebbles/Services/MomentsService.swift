@@ -39,6 +39,25 @@ struct MomentsService {
             .value
     }
 
+    /// Who the moment holds now, read just before a write of its people.
+    func people(momentId: UUID) async throws -> [MomentDetail.SoulRef] {
+        let rows: [MomentPeopleRow] = try await client
+            .from("v_moments_full")
+            .select("souls")
+            .eq("id", value: momentId)
+            .execute()
+            .value
+        return try Self.people(in: rows)
+    }
+
+    /// No row is a moment deleted meanwhile, said as `set_moment_souls` says it.
+    static func people(in rows: [MomentPeopleRow]) throws -> [MomentDetail.SoulRef] {
+        guard let row = rows.first else {
+            throw PostgrestError(code: "P0002", message: MomentWriteError.momentNotFound.rawValue)
+        }
+        return row.souls
+    }
+
     /// Moments this soul was at, with or without a pebble (F14). Two reads, no
     /// write: the link ids, intersected with the Path the caller already reads.
     func moments(taggedWithSoul soulId: UUID) async throws -> [MomentSummary] {
@@ -155,6 +174,11 @@ struct MomentsService {
 /// `{ "payload": … }`, the single jsonb argument of both writers.
 struct PayloadParams<Payload: Encodable>: Encodable {
     let payload: Payload
+}
+
+/// The people of a moment alone, as `v_moments_full` answers them.
+struct MomentPeopleRow: Decodable {
+    let souls: [MomentDetail.SoulRef]
 }
 
 /// `set_moment_souls`'s arguments. The array is always present, even empty.
