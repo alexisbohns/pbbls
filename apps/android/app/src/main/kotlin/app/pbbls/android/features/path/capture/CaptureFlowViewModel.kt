@@ -524,7 +524,7 @@ class CaptureFlowViewModel
         fun machine(): CaptureFlowModel = model
 
         /**
-         * The key's arguments, from the screen before its first frame. Idempotent. A quick moment
+         * The key's arguments, from the screen before its first frame, each time it comes back. Idempotent. A quick moment
          * (D13) lands on the page, unless a step was restored: then it stays where it was.
          */
         fun start(
@@ -533,6 +533,8 @@ class CaptureFlowViewModel
         ) {
             if (startsAtMomentPage && !hasRestoredStep && !hasAppliedKeyStep) model.goTo(CaptureStep.MOMENT)
             hasAppliedKeyStep = true
+            // After a batch: what was written is on the moment page, and the start page would look like a new moment.
+            if (batches.takeLeft() && !isPageUntouched) model.goTo(CaptureStep.MOMENT)
             // The flow too, now: its collector runs a beat later, and the first frame must already be the page.
             _uiState.update {
                 it.copy(

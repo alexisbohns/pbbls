@@ -535,8 +535,9 @@ private fun BatchEntry(
             when (exit) {
                 is BatchExit.Moment ->
                     if (key.keepsPage) {
-                        // Over the moment still being written, which Done comes back to.
-                        navigator.navigate(PebblesKey.Kept(exit.momentId))
+                        // Over the moment still being written, which Done comes back to. So does its pebble, as from a card:
+                        // landing on the Path, or another start page, would lose or cover what is written.
+                        navigator.navigate(PebblesKey.Kept(exit.momentId, CompleteOrigin.CARD))
                     } else {
                         navigator.openAtRoot(PebblesKey.Path)
                         navigator.navigateToDetail(PebblesKey.PebbleDetail(exit.momentId))

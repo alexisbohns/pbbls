@@ -44,6 +44,16 @@ class BatchHandOver
         }
 
         fun take(): List<Uri> = photos.also { photos = emptyList() }
+
+        private var isLeft = false
+
+        /** The batch was left for the pages behind it, or lost with its process: not by back from its board. */
+        fun left() {
+            isLeft = true
+        }
+
+        /** Said once, to the page under it. */
+        fun takeLeft(): Boolean = isLeft.also { isLeft = false }
     }
 
 sealed interface BatchEffect {
@@ -70,7 +80,7 @@ sealed interface BatchEffect {
 class BatchViewModel
     @Inject
     constructor(
-        handOver: BatchHandOver,
+        private val handOver: BatchHandOver,
         supabase: SupabaseServicing,
         media: ComposerMedia,
         snapRepo: SnapWriteRepositing,
@@ -126,6 +136,7 @@ class BatchViewModel
         init {
             if (uiState.value.items.isEmpty()) {
                 Log.w(TAG, "no photo was handed over; the batch closes")
+                handOver.left()
                 effectsOut.emit(BatchEffect.Lost)
             } else {
                 model.read()
@@ -151,6 +162,7 @@ class BatchViewModel
                 is BatchExit.Path -> exit.momentId
                 is BatchExit.Moment -> exit.momentId
             }?.let(focusRequests::request)
+            handOver.left()
             effectsOut.emit(BatchEffect.Leave(exit))
         }
 

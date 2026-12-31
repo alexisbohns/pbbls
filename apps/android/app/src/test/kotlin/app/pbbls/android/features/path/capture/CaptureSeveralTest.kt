@@ -177,4 +177,26 @@ class CaptureSeveralTest {
             settle()
             assertNull(h.ui.startLineRes)
         }
+
+    /** Asked as the page is drawn again: it opens on what it holds, once. */
+    @Test
+    fun `left for the pages behind, a batch gives the page back where its text shows`() =
+        runTest {
+            val h = Harness()
+            h.viewModel.machine().setName("Walk")
+            settle()
+            h.viewModel.start()
+            assertEquals(CaptureStep.PHOTO, h.ui.flow.step)
+            h.handOver.left()
+            h.viewModel.start()
+            assertEquals(CaptureStep.MOMENT, h.ui.flow.step)
+            h.viewModel.machine().goTo(CaptureStep.PHOTO)
+            h.viewModel.start()
+            assertEquals(CaptureStep.PHOTO, h.ui.flow.step)
+
+            val empty = Harness()
+            empty.handOver.left()
+            empty.viewModel.start()
+            assertEquals(CaptureStep.PHOTO, empty.ui.flow.step)
+        }
 }
