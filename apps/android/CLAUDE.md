@@ -588,7 +588,8 @@ Do not bring it back for a single asset.
 - **Android Lint is a gate, not a report (#845).** `abortOnError`,
   `warningsAsErrors`, `checkDependencies`, and a committed baseline
   (`app/lint-baseline.xml`). `./gradlew lint` is green on main and `android.yml`
-  runs it on every PR, so a *new* finding fails the PR. Regenerate the baseline
+  runs it on a PR labelled `ci-android` and every night on main, so a *new*
+  finding fails that run. Run it locally before opening the PR. Regenerate the baseline
   with `./gradlew updateLintBaseline` only when a finding is deliberately
   accepted, never to silence one you introduced. The baseline keys on file
   path, so a pure file move un-filters accepted findings: regenerate and diff
@@ -620,9 +621,8 @@ Do not bring it back for a single asset.
 - **No instrumented tests.** `:baselineprofile`'s on-device journey is a
   profiling tool run by hand, not a test suite.
 - **Coverage is reported, not gated (#857).** Kover measures
-  `testDebugUnitTest` (Robolectric included); `android.yml` posts the totals
-  and a per-package table to the run summary and uploads the HTML report as
-  `android-coverage`. Locally: `./gradlew koverHtmlReportDebug`. Add a `verify`
+  `testDebugUnitTest` (Robolectric included); the night run (`full.yml`) posts the totals
+  and a per-package table to its summary. Locally: `./gradlew koverHtmlReportDebug`. Add a `verify`
   floor only once a few PRs of numbers say where it belongs.
 
 ### Screenshot renders (on demand)
@@ -633,7 +633,7 @@ looking at a screen, not a gate: nothing is compared and no render is committed
 (decision log, "The native reference renders are an on-demand tool").
 
 - **`android.yml` only compiles the previews** (`compileDebugScreenshotTestKotlin`),
-  so a preview that stops compiling still fails the PR.
+  so a preview that stops compiling still fails a labelled PR and the night run.
 - **Render with `android-renders.yml`** (Actions tab, uploads an
   `android-renders` artifact) or `./gradlew updateDebugScreenshotTest`
   locally. Both write to the git-ignored `app/src/screenshotTestDebug/reference/`.
@@ -674,8 +674,9 @@ Regenerate by hand when startup or Path changes shape. The commands, the
   Ktor, kotlinx-serialization, coroutines, Coil and OkHttp all ship their
   own, and supabase-kt, AndroidSVG and zxing use no reflection at all. A
   redundant `-keep` is not free: it widens the keep radius and undoes the
-  shrinking. `android.yml` runs an **unsigned `bundleRelease`** on every PR
-  because R8 and `lintVitalRelease` run nowhere else. It cannot catch
+  shrinking. The night run (`full.yml`) builds an **unsigned `bundleRelease`**,
+  and `android-release.yml` a signed one after every merge: R8 and
+  `lintVitalRelease` run nowhere else. It cannot catch
   reflection R8 strips *silently*, so **adding a library that reflects means
   smoke-testing a minified build by hand** before merge.
 - **Obfuscated stack traces need the mapping file.** `-keepattributes

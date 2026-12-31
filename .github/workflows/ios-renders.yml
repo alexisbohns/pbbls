@@ -10,8 +10,9 @@ name: iOS renders (on demand)
 # by spaces or commas (HomeReferences, VoiceReferences …); empty renders all of
 # them. The French pass renders only the references that declare French.
 #
-# The pins are ios.yml's: the same image, Xcode, device and runtime, so a render
-# here matches what the test job builds. Change them together.
+# It runs on the self-hosted runner of the maintainer's Mac (#1989), with the
+# Xcode, the simulator and the build folder of ios.yml's test job, so a render
+# here matches what that job builds and starts from a warm build.
 on:
   workflow_dispatch:
     inputs:
@@ -34,10 +35,9 @@ permissions:
 jobs:
   render:
     name: Render the iOS reference suites
-    runs-on: macos-26
+    runs-on: [self-hosted, macOS, pbbls]
+    timeout-minutes: 60
     env:
-      SIM_DEVICE: iPhone 17
-      SIM_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-26-2
       TEST_RUNNER_TZ: Europe/Paris
       # Read by ReferenceImage: without it the References suite skips itself.
       TEST_RUNNER_PBBLS_RECORD_REFERENCES: '1'
@@ -45,19 +45,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Select Xcode 26.3
+      # The runner is a background service: it does not read the shell profile.
+      - name: Find the tools
         run: |
-          if [ ! -d /Applications/Xcode_26.3.app ]; then
-            echo "Xcode 26.3 is gone from the runner image. Installed:"
-            ls -d /Applications/Xcode*.app
-            echo "Raise the pin in ios.yml and here in one PR."
-            exit 1
-          fi
-          sudo xcode-select -s /Applications/Xcode_26.3.app
+          echo "/opt/homebrew/bin" >> "$GITHUB_PATH"
+          echo "DERIVED=$HOME/Library/Caches/pbbls-ci/ios" >> "$GITHUB_ENV"
           xcodebuild -version
-
-      - name: Install XcodeGen
-        run: brew install xcodegen
 
       # Placeholders, as in ios.yml: the suite is offline.
       # The $() escape is required: xcconfig parses // as a comment.
@@ -73,17 +66,11 @@ jobs:
         working-directory: apps/ios
         run: xcodegen generate
 
-      - name: Resolve the pinned simulator
+      - name: Find the simulator
         id: sim
+        working-directory: apps/ios
         run: |
-          udid=$(xcrun simctl list devices available --json | python3 -c '
-          import json, os, sys
-          devices = json.load(sys.stdin)["devices"].get(os.environ["SIM_RUNTIME"], [])
-          match = [d["udid"] for d in devices if d["name"] == os.environ["SIM_DEVICE"]]
-          if not match:
-              raise SystemExit("%s on %s is gone from the runner image; raise the pin in its own PR" % (os.environ["SIM_DEVICE"], os.environ["SIM_RUNTIME"]))
-          print(match[0])
-          ')
+          udid=$(sh Scripts/ci-simulator.sh)
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
           xcrun simctl list devices available | grep -F "$udid"
 
@@ -107,8 +94,8 @@ jobs:
           [ -n "$args" ] || args="-only-testing:PebblesTests/References"
           echo "args=$args" >> "$GITHUB_OUTPUT"
           {
-            echo "Runner image: \`${ImageOS:-unknown}\` \`${ImageVersion:-unknown}\`."
-            echo "Simulator: $SIM_DEVICE on \`$SIM_RUNTIME\`."
+            echo "Xcode: $(xcodebuild -version | tr '\n' ' ')."
+            echo "Simulator: $(xcrun simctl list devices available | grep -F "${{ steps.sim.outputs.udid }}" | sed 's/^ *//')."
             echo "Suites: ${SUITES:-all}."
             echo
           } >> "$GITHUB_STEP_SUMMARY"
@@ -119,7 +106,7 @@ jobs:
           xcodebuild test \
             -scheme Pebbles \
             -destination "id=${{ steps.sim.outputs.udid }}" \
-            -derivedDataPath build \
+            -derivedDataPath "$DERIVED" \
             -skipMacroValidation \
             ${{ steps.only.outputs.args }} \
             -quiet \
@@ -135,7 +122,7 @@ jobs:
           xcodebuild test-without-building \
             -scheme Pebbles \
             -destination "id=${{ steps.sim.outputs.udid }}" \
-            -derivedDataPath build \
+            -derivedDataPath "$DERIVED" \
             -testLanguage fr \
             -testRegion FR \
             ${{ steps.only.outputs.args }} \
@@ -155,4 +142,4 @@ jobs:
           name: ios-renders
           path: apps/ios/build/references/**
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 3

@@ -1,87 +1,110 @@
 name: Android
 
-# The repository's first CI workflow (D12). Path-filtered to the Android app, and
-# to the reference stones its unit tests read, so it stays dormant for
-# web/admin/ios changes. No secrets needed: the build
-# defaults BuildConfig values to empty strings when secrets.properties is absent
-# (D8).
+# The Android gates, on the self-hosted runner of the maintainer's Mac (#1989).
+# They used to be three GitHub Linux jobs on every push of an Android pull
+# request and again after the merge. On the Mac the unit tests take under two
+# minutes and the Gradle caches stay warm between runs.
 #
-# This workflow is the PRE-MERGE gate; android-release.yml only runs after merge.
-# So everything that can break the shipped artifact has to be exercised here:
-# Android Lint (baselined, warnings-as-errors) and an UNSIGNED `bundleRelease`,
-# which is what runs R8 and lint-vital. A broken keep rule or a lint-vital error
-# fails the PR instead of failing the deploy (#845).
+# Three ways in:
+#   • a PR labelled `ci-android` that touches the paths below → runs on the
+#     label and on every later push
+#   • manual "Run workflow" on any branch
+#   • full.yml, every night on main, with `full: true`
 #
-# The three gates run as parallel jobs, not one after the other: they share no
-# outputs, and each restores the Gradle cache that main's runs write. The run
-# lasts as long as the slowest job (tests) instead of the sum of all three.
+# A pull request without the label starts nothing: the test proof for a native
+# change is the local run on the branch, and the label asks for a second one on
+# a clean checkout before the merge.
+#
+# `full` adds what a pull request does not need on every push: the Kover
+# coverage report and an UNSIGNED `bundleRelease`, the only task that runs R8
+# and lint-vital. android-release.yml builds the signed bundle after every
+# merge, so a broken keep rule still stops a release; the night run finds it
+# first.
+#
+# No secrets are required: the build defaults BuildConfig values to empty
+# strings when secrets.properties is absent (D8).
 on:
   pull_request:
+    types: [opened, reopened, synchronize, labeled]
     paths:
       - 'apps/android/**'
       - 'packages/stones/golden/**'
       - '.github/workflows/android.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'apps/android/**'
-      - 'packages/stones/golden/**'
-      - '.github/workflows/android.yml'
+  workflow_dispatch:
+    inputs:
+      full:
+        description: 'Also the coverage report and the release bundle (R8)'
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      full:
+        type: boolean
+        default: false
 
+# A `labeled` event for any other label gets a group of its own, so adding
+# `quality` to a pull request never cancels the run in progress.
 concurrency:
-  group: android-${{ github.ref }}
+  group: android-${{ github.ref }}-${{ github.event.action == 'labeled' && github.event.label.name != 'ci-android' && github.run_id || 'run' }}
   cancel-in-progress: true
 
 permissions:
   contents: read
-  # Android Lint publishes its SARIF report to GitHub code scanning.
-  security-events: write
 
 jobs:
-  test:
-    name: unit tests · assemble
-    runs-on: ubuntu-latest
+  check:
+    name: ktlint · lint · unit tests · assemble
+    # Never a fork: a self-hosted runner executes what the branch holds.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.fork != true &&
+       contains(github.event.pull_request.labels.*.name, 'ci-android') &&
+       (github.event.action != 'labeled' || github.event.label.name == 'ci-android'))
+    runs-on: [self-hosted, macOS, pbbls]
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Set up JDK 21
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '21'
+      # The runner is a background service: it does not read the shell profile.
+      # Its own `.env` file may set these; the defaults are this Mac's paths.
+      - name: Point at the JDK and the Android SDK
+        run: |
+          echo "/opt/homebrew/bin" >> "$GITHUB_PATH"
+          echo "JAVA_HOME=${JAVA_HOME:-/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home}" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=${ANDROID_HOME:-$HOME/Library/Android/sdk}" >> "$GITHUB_ENV"
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          # Validate the committed wrapper JAR against known-good checksums.
-          validate-wrappers: true
+      # Validate the committed wrapper JAR against known-good checksums.
+      - name: Validate the Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v6
 
-      # Bake the Supabase config into the debug APK from repo Actions secrets so
-      # the CI artifact is installable-and-functional (the maintainer has no
-      # local Android SDK). build.gradle.kts reads these env vars when
-      # secrets.properties is absent. Both values are publishable — the anon key
-      # already ships in the web and iOS clients — so a downloadable debug
-      # artifact adds no exposure. If the secrets are unset (e.g. a fork), the
-      # values default to empty and AppEnvironment fails loud at launch (D8).
-      #
-      # testDebugUnitTest also runs the Robolectric Compose UI suite (#857) —
-      # whole-app tests over fakes, no emulator. The Kover reports ride the same
-      # invocation so the tests run once, instrumented.
-      #
-      # compileDebugScreenshotTestKotlin keeps the @PreviewTest sources
-      # compiling. They are no longer rendered or compared here: the renders
-      # run on demand in android-renders.yml (decision log 2026-12-17).
-      - name: Unit tests, coverage, assemble debug APK
+      # One invocation, so the tests run once:
+      #   ktlintCheck lint  — Android Lint with `warningsAsErrors` and a committed
+      #                       baseline (apps/android/app/lint-baseline.xml);
+      #                       anything new fails. Regenerate the baseline with
+      #                       `./gradlew updateLintBaseline` only when an issue
+      #                       is deliberately accepted.
+      #   testDebugUnitTest — also the Robolectric Compose UI suite (#857),
+      #                       whole-app tests over fakes, no emulator.
+      #   compileDebugScreenshotTestKotlin — keeps the @PreviewTest sources
+      #                       compiling; they render on demand only
+      #                       (android-renders.yml, decision log 2026-12-17).
+      # The Supabase values are publishable (the anon key ships in every
+      # client); they make the debug APK installable and functional.
+      - name: ktlint, Android Lint, unit tests, debug APK
         working-directory: apps/android
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-        run: ./gradlew testDebugUnitTest koverXmlReportDebug koverHtmlReportDebug assembleDebug compileDebugScreenshotTestKotlin
+          FULL: ${{ inputs.full }}
+        run: |
+          tasks="ktlintCheck lint testDebugUnitTest assembleDebug compileDebugScreenshotTestKotlin"
+          if [ "$FULL" = "true" ]; then
+            tasks="$tasks koverXmlReportDebug koverHtmlReportDebug bundleRelease"
+          fi
+          ./gradlew $tasks
 
-      # The console log names a failing test but not its stack trace. Keep the
-      # HTML report and the JUnit XML when this job fails, so a test that is only
-      # red once in a while can still be diagnosed after the run.
+      # The console log names a failing test but not its stack trace.
       - name: Upload test report on failure
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7
@@ -91,23 +114,14 @@ jobs:
             apps/android/app/build/reports/tests/testDebugUnitTest/
             apps/android/app/build/test-results/testDebugUnitTest/**/*.xml
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 3
 
       # Coverage is reported, not gated (#857): the totals and a per-package
-      # table go to this run's summary, the HTML report to an artifact. Runs even
-      # when a test failed, so a red run still says what it covered.
+      # table go to the run's summary. Night run only.
       - name: Coverage summary
-        if: ${{ !cancelled() && hashFiles('apps/android/app/build/reports/kover/reportDebug.xml') != '' }}
+        if: ${{ !cancelled() && inputs.full && hashFiles('apps/android/app/build/reports/kover/reportDebug.xml') != '' }}
         working-directory: apps/android
         run: python3 scripts/kover-summary.py app/build/reports/kover/reportDebug.xml >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload coverage report
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: android-coverage
-          path: apps/android/app/build/reports/kover/
-          if-no-files-found: ignore
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v7
@@ -115,73 +129,4 @@ jobs:
           name: app-debug
           path: apps/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-
-  lint:
-    name: ktlint · lint
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          # Validate the committed wrapper JAR against known-good checksums.
-          validate-wrappers: true
-
-      # Android Lint with `warningsAsErrors` + a committed baseline
-      # (apps/android/app/lint-baseline.xml). Anything already in the baseline is
-      # filtered out; anything new fails the PR. Regenerate the baseline with
-      # `./gradlew updateLintBaseline` only when an issue is deliberately accepted.
-      - name: ktlint and Android Lint
-        working-directory: apps/android
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-        run: ./gradlew ktlintCheck lint
-
-      # Fork PRs get a read-only GITHUB_TOKEN, so the code-scanning upload would
-      # fail there; the lint step above has already failed the job on any real
-      # finding, so skipping the upload loses no signal.
-      - name: Upload lint SARIF to code scanning
-        if: ${{ always() && github.event.pull_request.head.repo.fork != true }}
-        uses: github/codeql-action/upload-sarif@v4
-        with:
-          sarif_file: apps/android/app/build/reports/lint-results-debug.sarif
-          category: android-lint
-
-  bundle:
-    name: release bundle (R8)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          # Validate the committed wrapper JAR against known-good checksums.
-          validate-wrappers: true
-
-      # The real reason this step exists: `bundleRelease` is the only task that
-      # runs R8 and lintVitalRelease. Without a keystore the AAB comes out
-      # unsigned (the D8 fail-soft contract) and nothing is published — this is a
-      # build gate, not a release. android-release.yml still owns publishing.
-      - name: Assemble release bundle (R8 + lint-vital gate)
-        working-directory: apps/android
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-        run: ./gradlew bundleRelease
+          retention-days: 3

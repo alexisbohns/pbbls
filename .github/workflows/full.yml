@@ -1,0 +1,63 @@
+name: Full (nightly)
+
+# Everything, on main, once a night, on the self-hosted runner of the
+# maintainer's Mac (#1989): the iOS suite from a clean build, and the Android
+# gates with the coverage report and the release bundle. It replaces the runs
+# that used to follow every merge, which re-did what the pull request had just
+# shown and failed twice in six hundred runs.
+#
+# A night with no new commit on main does nothing. A Mac that is asleep leaves
+# the run queued; it starts when the Mac wakes, and GitHub drops it after a day.
+#
+# Manual "Run workflow" does the same on any branch, whatever its last commit.
+on:
+  schedule:
+    - cron: '37 3 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: full-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  fresh:
+    name: anything new since last night
+    runs-on: [self-hosted, macOS, pbbls]
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.age.outputs.run }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # 26 hours, not 24: a run that starts late must still see yesterday's
+      # last merge.
+      - name: Age of the last commit
+        id: age
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != "schedule" ] || [ -n "$(git log -1 --since='26 hours ago' --format=%h)" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "No commit on this branch in the last 26 hours: nothing to run." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  ios:
+    needs: fresh
+    if: needs.fresh.outputs.run == 'true'
+    uses: ./.github/workflows/ios.yml
+    with:
+      clean: true
+
+  android:
+    needs: fresh
+    if: needs.fresh.outputs.run == 'true'
+    uses: ./.github/workflows/android.yml
+    with:
+      full: true
+    secrets: inherit
