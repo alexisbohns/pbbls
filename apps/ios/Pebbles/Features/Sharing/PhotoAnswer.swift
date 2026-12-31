@@ -87,7 +87,7 @@ struct PhotoAnswerSection: View {
                 SharingChoiceRow(title: "Keep the photo private", glyph: .lock,
                                  isSelected: answer.value == false) { answer.pick(false) }
                     .pebblesListRow(position: .bottom)
-                UsualAnswerLine()
+                if answer.setsUsual { UsualAnswerLine() }
             } else {
                 Toggle(isOn: Binding(get: { answer.value ?? false }, set: { answer.pick($0) })) {
                     Text("Share the photo too").foregroundStyle(Color.pebbles.onSurface)

@@ -136,18 +136,24 @@ struct RecordMomentStep: View {
     /// someone types: the button says so, and closes the keyboard on it.
     private var asksAboutPhoto: Bool { isTyping && choice.photoIsDue }
 
+    private var keepTitle: String {
+        asksAboutPhoto ? String(localized: "And the photo?") : choice.words.keep
+    }
+
     private var keepButton: some View {
         Button {
             closeKeyboard()
             if !asksAboutPhoto { actions.keep() }
         } label: {
-            Text(verbatim: asksAboutPhoto ? String(localized: "And the photo?") : choice.words.keep)
+            Text(verbatim: keepTitle)
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
                 .minimumScaleFactor(0.75)
                 .padding(.horizontal, Spacing.md)
         }
         .buttonStyle(PebblesPrimaryButtonStyle(isLoading: model.isSaving))
+        // While it saves only a wheel is drawn, which has no name.
+        .accessibilityLabel(Text(verbatim: keepTitle))
         .disabled(asksAboutPhoto ? false : !canKeep || !choice.isReady)
     }
 

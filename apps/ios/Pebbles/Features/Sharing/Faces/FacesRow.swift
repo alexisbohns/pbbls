@@ -39,7 +39,7 @@ struct AudienceNotice: View {
 }
 
 /// The row, from closed to open (F7): Me, two people or a stack, Other,
-/// Connections, Public. At the largest text sizes it breaks into lines of three.
+/// Connections, Public. At the large text sizes it breaks into lines.
 struct FacesRow: View {
     private enum Opened: String, Identifiable {
         case people, invite
@@ -54,8 +54,20 @@ struct FacesRow: View {
     /// How far a stacked hexagon slides under the next one.
     private static let overlap: CGFloat = 13
 
+    /// Nil: all on one line. From `.xxLarge` the names no longer fit side by side.
+    /// Three a line; four beside a stack, which takes three: it would have a line of
+    /// its own, and the bar would leave a small phone no page.
+    static func columns(for typeSize: DynamicTypeSize, hasStack: Bool) -> CGFloat? {
+        guard typeSize >= .xxLarge else { return nil }
+        return hasStack && !typeSize.isAccessibilitySize ? 4 : 3
+    }
+
+    private var hasStack: Bool {
+        choice.faces.contains { if case .stack = $0 { true } else { false } }
+    }
+
     var body: some View {
-        FacesLayout(columns: typeSize.isAccessibilitySize ? 3 : nil, lineSpacing: Spacing.md) {
+        FacesLayout(columns: Self.columns(for: typeSize, hasStack: hasStack), lineSpacing: Spacing.md) {
             ForEach(Array(choice.faces.enumerated()), id: \.element.key) { _, face in
                 button(for: face)
             }

@@ -130,4 +130,16 @@ struct FaceRulesTests {
         #expect(box.width > 40 && box.height > 40)
         #expect(outline.path(in: CGRect(x: 10, y: 10, width: 104, height: 104)).boundingRect.width > 80)
     }
+
+    @Test("three faces a line from the size where their names would be cut")
+    func columns() {
+        for hasStack in [false, true] {
+            #expect(FacesRow.columns(for: .large, hasStack: hasStack) == nil)
+            #expect(FacesRow.columns(for: .xLarge, hasStack: hasStack) == nil)
+            #expect(FacesRow.columns(for: .accessibility5, hasStack: hasStack) == 3)
+        }
+        #expect(FacesRow.columns(for: .xxLarge, hasStack: false) == 3)
+        // A stack takes three by itself: Me stays beside it.
+        #expect(FacesRow.columns(for: .xxxLarge, hasStack: true) == 4)
+    }
 }

@@ -192,7 +192,7 @@ private struct SharingNotices: View {
                      ? Text("Nothing would show: this moment has no name or description, and its photo stays private.")
                      : Text("Nothing would show: this moment has no name or description."))
             }
-            line(Text("Your emotions, voice notes and cards stay private."))
+            line(Text("Your pebble, voices and cards stay yours."))
         }
     }
 

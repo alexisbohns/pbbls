@@ -30,6 +30,22 @@ struct CaptureFlowModelTests {
         #expect(!isUntouched(hasUnansweredSave: true))
     }
 
+    @Test("each failure is said once, when it happens")
+    func says() {
+        var said: [String] = []
+        let model = CaptureFlowModel(haptic: { _ in }, say: { said.append($0) })
+        model.fail(on: .moment, "Not kept")
+        #expect(said == ["Not kept"] && model.saveError == "Not kept")
+        model.failPick("Unreadable")
+        #expect(said == ["Not kept", "Unreadable"] && model.pickError == "Unreadable")
+        model.clearPickError()
+        #expect(model.pickError == nil && said.count == 2)
+        // The same words again are another failure.
+        model.beginSaving()
+        model.fail("Not kept")
+        #expect(said.last == "Not kept" && said.count == 3)
+    }
+
     @Test("photo advances to the moment page, which is the last step")
     func advance() {
         let (model, recorder) = model()

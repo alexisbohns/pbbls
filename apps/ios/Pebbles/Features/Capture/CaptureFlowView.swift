@@ -67,8 +67,6 @@ struct CaptureFlowView: View {
     /// save and close cannot race a slow load and a later pick supersedes an
     /// earlier one.
     @State private var pickGate = CropPickGate()
-    /// The last pick or shot could not be read. Said until the next one, or a save.
-    @State private var pickError: String?
     @State private var showsCamera = false
     /// The library in a sheet, from the moment page's "Add a photo".
     @State private var showsLibrary = false
@@ -105,23 +103,12 @@ struct CaptureFlowView: View {
         }
     }
 
-    /// Non-nil while the attached photo blocks saving: a snap must be neither
-    /// in flight nor failed. A pick still being read counts as uploading.
-    private var snapBlockedMessage: String? {
-        if snaps?.isUploading == true || pickGate.isActive { return String(localized: "Photo is still uploading.") }
-        if snaps?.hasFailed == true { return String(localized: "Photo upload failed. Retry or remove it.") }
-        return nil
+    private var wait: CaptureWait {
+        CaptureWait(photoIsBeingRead: pickGate.isActive, snaps: snaps, voices: voices)
     }
 
-    /// Non-nil while the voice blocks saving: it must be neither in flight nor failed.
-    private var voiceBlockedMessage: String? {
-        if voices?.isUploading == true { return String(localized: "Voice is still uploading.") }
-        if voices?.hasFailed == true { return String(localized: "Voice upload failed. Retry or remove it.") }
-        return nil
-    }
-
-    /// What keeps the button off: the photo first, then the voice.
-    private var blockedMessage: String? { snapBlockedMessage ?? voiceBlockedMessage }
+    /// What keeps the button off.
+    private var blockedMessage: String? { wait.reason }
 
     private var canSaveNow: Bool {
         model.canSave && blockedMessage == nil && !model.isSaving && audience?.isReady == true
@@ -228,7 +215,7 @@ struct CaptureFlowView: View {
         switch model.step {
         case .photo:
             RecordStartPage(
-                pickError: pickError,
+                pickError: model.pickError,
                 onJustWrite: { model.advance() },
                 onCamera: openCamera,
                 onVoice: openVoiceRecorder
@@ -252,7 +239,7 @@ struct CaptureFlowView: View {
                 RecordMomentStep(
                     model: model, choice: audience, photo: pagePhoto,
                     voice: voices?.formVoice, player: voicePlayer,
-                    blockedMessage: blockedMessage, pickError: pickError,
+                    blockedMessage: blockedMessage, pickError: model.pickError,
                     actions: pageActions
                 )
             }
@@ -315,6 +302,8 @@ struct CaptureFlowView: View {
                 scheduleAutosave()
             }
             .onDisappear { voicePlayer.stop() }
+            .onChange(of: wait.photoFailure) { _, failure in if let failure { SpokenFailure.say(failure) } }
+            .onChange(of: wait.voiceFailure) { _, failure in if let failure { SpokenFailure.say(failure) } }
             .onChange(of: snapIsComing) { _, hasSnap in model.hasSnap = hasSnap }
             .onChange(of: shownMoment) { _, moment in audience?.moment = moment }
             .onChange(of: pickedPhoto) { _, picked in
@@ -393,6 +382,11 @@ struct CaptureFlowView: View {
                 }
                 Button("Discard", role: .destructive) { discard() }
                 Button("Keep going", role: .cancel) {}
+            } message: {
+                // Why there is no way to keep it here.
+                if !canSaveNow, let reason = wait.reasonNotToKeep(canSave: model.canSave, audience: audience) {
+                    Text(verbatim: reason)
+                }
             }
     }
 
@@ -447,7 +441,7 @@ extension CaptureFlowView {
             return
         }
         guard audience.isReady else { return }
-        pickError = nil
+        model.clearPickError()
         // The page as it is sent. The keep writes it to disk, with what it sends, before the save leaves.
         scheduleAutosave()
         voicePlayer.stop()
@@ -676,7 +670,7 @@ extension CaptureFlowView {
     /// up whole. Nothing opens by itself (F3); its source stays for "Crop".
     private func take(load: @escaping () async -> CropSource?) {
         guard !model.isSaving else { return }
-        pickError = nil
+        model.clearPickError()
         let token = pickGate.begin()
         Task {
             let source = await load()
@@ -687,8 +681,8 @@ extension CaptureFlowView {
             guard let source, let userId = currentUserId, let snaps else {
                 // Unreadable or unsupported (logged by the source): the same
                 // pick can be tried again.
-                pickError = source == nil
-                    ? String(localized: "Couldn't read the image.") : MomentWriteError.notAuthenticated.userMessage
+                model.failPick(source == nil
+                    ? String(localized: "Couldn't read the image.") : MomentWriteError.notAuthenticated.userMessage)
                 pickGate.release(token)
                 resetPicker()
                 return
@@ -726,7 +720,7 @@ extension CaptureFlowView {
 
     private func removePhoto() {
         guard !model.isSaving else { return }
-        pickError = nil
+        model.clearPickError()
         pickGate.clear()
         resetPicker()
         cropSource = nil
@@ -747,7 +741,6 @@ extension CaptureFlowView {
         kept = nil
         shot = nil
         keptPhoto = nil
-        pickError = nil
         model = CaptureFlowModel(startingAt: entry.step)
         resetPicker()
         cropping = nil

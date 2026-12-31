@@ -3913,23 +3913,6 @@
         }
       }
     },
-    "Your emotions, voice notes and cards stay private." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your emotions, voice notes and cards stay private."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tes émotions, tes notes vocales et tes cartes restent privées."
-          }
-        }
-      }
-    },
     "Check again" : {
       "extractionState" : "manual",
       "localizations" : {

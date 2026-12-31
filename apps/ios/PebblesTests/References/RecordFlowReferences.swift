@@ -587,6 +587,17 @@ extension References {
                          "momentPageSmall", scheme)
         }
 
+        /// The large sizes under the accessibility ones, on an iPhone SE: three faces a line, in the bar.
+        @Test(arguments: [(DynamicTypeSize.xLarge, "XL"), (.xxLarge, "XXL"), (.xxxLarge, "XXXL")])
+        func momentPageLarge(typeSize: DynamicTypeSize, suffix: String) async {
+            for (name, picked) in [("momentPageMe", 0), ("momentPageStack", 8)] {
+                let view = await Self.momentPage(Page(name: "The canal with Léa", picked: picked, answer: false,
+                                                      size: Page.small))
+                ReferenceImage.renderAndSave(view.environment(\.dynamicTypeSize, typeSize), named: name + suffix,
+                                             config: ReferenceConfig(scheme: .paper, locales: [.en, .fr]))
+            }
+        }
+
         /// The largest text: the row goes into the page, in lines of three.
         @Test
         func momentPageAx2() async {
