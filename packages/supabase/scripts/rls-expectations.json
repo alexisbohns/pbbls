@@ -837,7 +837,7 @@
         "select": "own",
         "insert": "own",
         "update": "own",
-        "delete": "own"
+        "delete": "none"
       },
       "seed": {
         "via": "trigger",
@@ -853,7 +853,7 @@
       "update": {
         "display_name": "rls-probe"
       },
-      "note": "One row per user. Strangers read profiles only through get_public_profile (the jsonb allowlist), never the table."
+      "note": "One row per user. No client deletes it: the row goes with the account, through purge_account. Strangers read profiles only through get_public_profile (the jsonb allowlist), never the table."
     },
     "public.promise_letters": {
       "anon": {

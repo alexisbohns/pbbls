@@ -2633,3 +2633,14 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** One clock times both: change the stones' pace and the sand's follows. Tests hold that no sand shows at a stone's place before it lands, and that both end together.
 - **Supersedes / Superseded-by:** supersedes the order and the start of the opening in "The month's cover is sand and cotton on white paper" of this day. The rest of that entry stands.
 - **Refs:** #1934, `docs/superpowers/plans/2026-12-30-wrap-cover.md` (D7 bis).
+
+## 2026-12-31 — A privileged column is guarded on every write verb, and no client deletes a profile
+
+- **Status:** taken
+- **Scope:** db
+- **Context:** The guard of 2026-09-02 pinned the privileged `profiles` columns on update only, while the row's owner could also delete and insert.
+- **Decision:** Clients lose DELETE on `profiles`; the row goes with the account, through `purge_account`. An insert by a client must carry the defaults on every pinned column, and on `public_profile`.
+- **Why:** Guarding one verb protects nothing when another verb reaches the same column. INSERT stays open because the web app still creates a missing row with it.
+- **Consequences:** A new privileged `profiles` column goes into both guard functions, the update trigger's column list and `PINNED` in `verify-profiles-privileged-guard.ts`. A denial harness that probes strangers cannot see this class: probe as the owner, on update, insert, upsert and delete.
+- **Supersedes / Superseded-by:** extends the entry on #739; it does not replace it.
+- **Refs:** #739, `packages/supabase/supabase/migrations/20270104090000_profiles_insert_delete_guard.sql`.
