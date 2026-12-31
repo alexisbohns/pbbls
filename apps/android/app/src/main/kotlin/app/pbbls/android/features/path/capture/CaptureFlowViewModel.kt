@@ -35,6 +35,7 @@ import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.ui.momentKeepErrorRes
 import app.pbbls.android.features.path.ComposerMedia
 import app.pbbls.android.features.path.PathFocusRequests
+import app.pbbls.android.features.path.batch.BatchHandOver
 import app.pbbls.android.features.path.crop.CropPickGate
 import app.pbbls.android.features.path.crop.CropSession
 import app.pbbls.android.features.path.kept.PendingShare
@@ -108,6 +109,11 @@ sealed interface CaptureFlowEffect {
         val keptAtOnce: Boolean = false,
     ) : CaptureFlowEffect
 
+    /** Several photos were picked: the host opens the batch over this page, which stays after it if it holds something. */
+    data class Several(
+        val keepsPage: Boolean,
+    ) : CaptureFlowEffect
+
     data object Dismiss : CaptureFlowEffect
 }
 
@@ -163,6 +169,8 @@ data class CaptureFlowUiState(
     /** The close dialog's button is the bar's own: never offered when that one cannot be pressed (R2). */
     val closeOffersSave: Boolean get() = canSaveNow
 
+    val isUploading: Boolean get() = (snap as? FormSnap.Pending)?.snap?.state == AttachedSnap.UploadState.UPLOADING
+
     /** Why [atOnce] is not kept yet; null while it is on its way. */
     @get:StringRes
     val atOnceFailureRes: Int?
@@ -200,6 +208,7 @@ class CaptureFlowViewModel
         sharing: SharingChoiceFactory,
         private val keptForms: KeptForms,
         private val pendingShares: PendingShares,
+        private val batches: BatchHandOver,
     ) : ViewModel() {
         private val effectsOut = UiEffects<CaptureFlowEffect>(viewModelScope)
         val effects: Flow<CaptureFlowEffect> = effectsOut.flow
@@ -536,6 +545,19 @@ class CaptureFlowViewModel
             bringPhoto { media.cropSource(uri) }
         }
 
+        /** What "Several" brought back: a batch of its own (F6), or an ordinary moment when it is one photo. */
+        fun onSeveralPicked(photos: List<Uri>) {
+            when {
+                photos.isEmpty() || model.isFrozen -> Unit
+                isPhotoOnItsWay -> showPhotoError(R.string.pebble_save_error_photo_uploading)
+                photos.size == 1 -> onPhotoPicked(photos.single())
+                else -> {
+                    batches.give(photos)
+                    effectsOut.emit(CaptureFlowEffect.Several(keepsPage = !isPageUntouched))
+                }
+            }
+        }
+
         /**
          * The camera button: the shot's content URI to launch the camera with, or null (frozen, no camera app, a
          * shot already out, or no room for a file). The path is saved state, because the camera is another process
@@ -644,6 +666,8 @@ class CaptureFlowViewModel
                     }
                 }
         }
+
+        private val isPhotoOnItsWay: Boolean get() = isPicking || cropGate.isActive || snaps.isUploading
 
         private fun showPhotoError(
             @StringRes messageRes: Int?,
@@ -903,7 +927,7 @@ class CaptureFlowViewModel
         @StringRes
         private fun blockedBySnap(): Int? =
             when {
-                isPicking || cropGate.isActive || snaps.isUploading -> R.string.pebble_save_error_photo_uploading
+                isPhotoOnItsWay -> R.string.pebble_save_error_photo_uploading
                 snaps.hasFailed -> R.string.pebble_save_error_photo_failed
                 else -> null
             }

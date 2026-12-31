@@ -1432,4 +1432,63 @@
     <string name="sentence_domain_travel">my travels</string>
     <string name="sentence_domain_weather">the weather</string>
     <string name="sentence_domain_currentevents">world events</string>
+
+    <!-- ==== Several photos (F6, #1915) — web record.batch ==== -->
+    <string name="batch_several">Several</string>
+    <string name="batch_several_a11y">Keep several photos</string>
+    <string name="batch_title">%1$d moments</string>
+    <string name="batch_now">now</string>
+    <string name="batch_secret_for_now">Secret by default at this step</string>
+    <string name="batch_keep_all">Keep all %1$d for me</string>
+    <string name="batch_progress">%1$d of %2$d kept</string>
+    <string name="batch_leave_title">Some photos are still on their way</string>
+    <string name="batch_leave_detail">Those already kept stay kept. The others may not make it.</string>
+    <string name="batch_stay">Stay</string>
+    <string name="batch_finish_later">Finish later</string>
+    <string name="batch_name_them">Name your photos:</string>
+    <string name="batch_position">%1$d of %2$d</string>
+    <string name="batch_photo_alt">The photo to name</string>
+    <string name="batch_words_placeholder">Optional</string>
+    <string name="batch_already_kept">Already kept, only for you</string>
+    <string name="batch_skip">Skip</string>
+    <string name="batch_none_kept">No moment kept</string>
+    <string name="batch_kept_detail">Only for you. Open a moment to show it.</string>
+    <string name="batch_open">Open %1$s</string>
+    <string name="batch_not_sent">Not sent</string>
+    <string name="batch_all_failed">Your photos didn’t go through.</string>
+    <string name="batch_retrying">Trying again.</string>
+    <string name="batch_retry_done">Everything is saved.</string>
+    <string name="batch_retry_failed">Some of it still didn’t go through.</string>
+    <plurals name="batch_left_out" tools:ignore="ImpliedQuantity">
+        <item quantity="one">20 photos at a time: one was left out.</item>
+        <item quantity="other">20 photos at a time: %1$d were left out.</item>
+    </plurals>
+    <plurals name="batch_kept">
+        <item quantity="one">%1$d moment kept</item>
+        <item quantity="other">%1$d moments kept</item>
+    </plurals>
+    <plurals name="batch_failed" tools:ignore="ImpliedQuantity">
+        <item quantity="one">One photo didn’t go through.</item>
+        <item quantity="other">%1$d photos didn’t go through.</item>
+    </plurals>
+    <plurals name="batch_safe" tools:ignore="ImpliedQuantity">
+        <item quantity="one">The other one is safe.</item>
+        <item quantity="other">The other %1$d are safe.</item>
+    </plurals>
+    <plurals name="batch_unsaved" tools:ignore="ImpliedQuantity">
+        <item quantity="one">What you wrote on one moment isn’t saved.</item>
+        <item quantity="other">What you wrote on %1$d moments isn’t saved.</item>
+    </plurals>
+    <plurals name="batch_unnamed" tools:ignore="ImpliedQuantity">
+        <item quantity="one">One still has no name. You’ll find it at its date, on your path.</item>
+        <item quantity="other">%1$d still have no name. You’ll find them at their dates, on your path.</item>
+    </plurals>
+    <plurals name="batch_name_others" tools:ignore="ImpliedQuantity">
+        <item quantity="one">Name the other one</item>
+        <item quantity="other">Name the other %1$d</item>
+    </plurals>
+    <plurals name="batch_name_all" tools:ignore="ImpliedQuantity">
+        <item quantity="one">Name it</item>
+        <item quantity="other">Name all %1$d</item>
+    </plurals>
 </resources>

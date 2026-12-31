@@ -1446,4 +1446,71 @@
     <string name="sentence_domain_travel">mes voyages</string>
     <string name="sentence_domain_weather">la météo</string>
     <string name="sentence_domain_currentevents">l’actualité</string>
+
+    <!-- ==== Several photos (F6, #1915) — web record.batch ==== -->
+    <string name="batch_several">Plusieurs</string>
+    <string name="batch_several_a11y">Garder plusieurs photos</string>
+    <string name="batch_title">%1$d moments</string>
+    <string name="batch_now">maintenant</string>
+    <string name="batch_secret_for_now">Secrets par défaut à cette étape</string>
+    <string name="batch_keep_all">Garder les %1$d pour moi</string>
+    <string name="batch_progress">%1$d sur %2$d gardées</string>
+    <string name="batch_leave_title">Des photos sont encore en route</string>
+    <string name="batch_leave_detail">Celles déjà gardées le restent. Les autres risquent de ne pas partir.</string>
+    <string name="batch_stay">Rester</string>
+    <string name="batch_finish_later">Finir plus tard</string>
+    <string name="batch_name_them">Nommer tes photos :</string>
+    <string name="batch_position">%1$d sur %2$d</string>
+    <string name="batch_photo_alt">La photo à nommer</string>
+    <string name="batch_words_placeholder">Facultatif</string>
+    <string name="batch_already_kept">Déjà gardé, pour toi seulement</string>
+    <string name="batch_skip">Passer</string>
+    <string name="batch_none_kept">Aucun moment gardé</string>
+    <string name="batch_kept_detail">Pour toi seulement. Ouvre un moment pour le montrer.</string>
+    <string name="batch_open">Ouvrir %1$s</string>
+    <string name="batch_not_sent">Pas partie</string>
+    <string name="batch_all_failed">Tes photos ne sont pas parties.</string>
+    <string name="batch_retrying">Nouvel essai en cours.</string>
+    <string name="batch_retry_done">Tout est enregistré.</string>
+    <string name="batch_retry_failed">Tout n’est pas encore passé.</string>
+    <plurals name="batch_left_out" tools:ignore="ImpliedQuantity">
+        <item quantity="one">20 photos à la fois : une est restée de côté.</item>
+        <item quantity="many">20 photos à la fois : %1$d sont restées de côté.</item>
+        <item quantity="other">20 photos à la fois : %1$d sont restées de côté.</item>
+    </plurals>
+    <plurals name="batch_kept">
+        <item quantity="one">%1$d moment gardé</item>
+        <item quantity="many">%1$d moments gardés</item>
+        <item quantity="other">%1$d moments gardés</item>
+    </plurals>
+    <plurals name="batch_failed" tools:ignore="ImpliedQuantity">
+        <item quantity="one">Une photo n’est pas partie.</item>
+        <item quantity="many">%1$d photos ne sont pas parties.</item>
+        <item quantity="other">%1$d photos ne sont pas parties.</item>
+    </plurals>
+    <plurals name="batch_safe" tools:ignore="ImpliedQuantity">
+        <item quantity="one">L’autre est en sécurité.</item>
+        <item quantity="many">Les %1$d autres sont en sécurité.</item>
+        <item quantity="other">Les %1$d autres sont en sécurité.</item>
+    </plurals>
+    <plurals name="batch_unsaved" tools:ignore="ImpliedQuantity">
+        <item quantity="one">Ce que tu as écrit sur un moment n’est pas enregistré.</item>
+        <item quantity="many">Ce que tu as écrit sur %1$d moments n’est pas enregistré.</item>
+        <item quantity="other">Ce que tu as écrit sur %1$d moments n’est pas enregistré.</item>
+    </plurals>
+    <plurals name="batch_unnamed" tools:ignore="ImpliedQuantity">
+        <item quantity="one">Un est encore sans nom. Tu le retrouveras à sa date, sur ton chemin.</item>
+        <item quantity="many">%1$d sont encore sans nom. Tu les retrouveras à leur date, sur ton chemin.</item>
+        <item quantity="other">%1$d sont encore sans nom. Tu les retrouveras à leur date, sur ton chemin.</item>
+    </plurals>
+    <plurals name="batch_name_others" tools:ignore="ImpliedQuantity">
+        <item quantity="one">Nommer l’autre</item>
+        <item quantity="many">Nommer les %1$d autres</item>
+        <item quantity="other">Nommer les %1$d autres</item>
+    </plurals>
+    <plurals name="batch_name_all" tools:ignore="ImpliedQuantity">
+        <item quantity="one">Le nommer</item>
+        <item quantity="many">Nommer les %1$d</item>
+        <item quantity="other">Nommer les %1$d</item>
+    </plurals>
 </resources>

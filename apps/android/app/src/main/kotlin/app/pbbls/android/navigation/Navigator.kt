@@ -97,6 +97,20 @@ class Navigator(
         }
     }
 
+    /**
+     * Closes a finished batch, and the start page it was opened from unless that one still holds a moment. Idempotent,
+     * as [closeReport]; true when it closed something.
+     */
+    fun closeBatch(key: PebblesKey.Batch): Boolean {
+        val stack = state.currentStack
+        if (stack.size <= 1 || stack.last() != key) return false
+        stack.removeAt(stack.lastIndex)
+        if (!key.keepsPage && stack.size > 1 && (stack.last() is PebblesKey.Capture || stack.last() is PebblesKey.QuickMoment)) {
+            stack.removeAt(stack.lastIndex)
+        }
+        return true
+    }
+
     /** Closes the open detail of [momentId], if it is the one on top. */
     fun closeMomentDetail(momentId: String) {
         val stack = state.currentStack

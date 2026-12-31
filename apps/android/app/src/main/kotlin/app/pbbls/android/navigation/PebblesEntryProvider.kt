@@ -39,6 +39,8 @@ import app.pbbls.android.features.path.EditMomentScreen
 import app.pbbls.android.features.path.EditPebbleScreen
 import app.pbbls.android.features.path.PathScreen
 import app.pbbls.android.features.path.PebbleDetailScreen
+import app.pbbls.android.features.path.batch.BatchExit
+import app.pbbls.android.features.path.batch.BatchScreen
 import app.pbbls.android.features.path.capture.CaptureFlowScreen
 import app.pbbls.android.features.path.complete.CompleteFlowScreen
 import app.pbbls.android.features.path.kept.KeptScreen
@@ -359,6 +361,9 @@ fun EntryProviderScope<NavKey>.pebblesEntries(
         CaptureEntry(key.asCapture, navigator)
     }
 
+    // Several photos at once, over the start page: left, it lands on the Path or on the page of one of its moments.
+    entry<PebblesKey.Batch>(metadata = NavTransitions.forKey(PebblesKey.Batch())) { key -> BatchEntry(key, navigator) }
+
     // The moment just kept. Done goes back to where its flow started; the pebble's flow opens over it and comes back.
     // Closing is idempotent: Done and Back together must not pop what is beneath.
     entry<PebblesKey.Kept>(metadata = NavTransitions.forKey(PebblesKey.Kept(""))) { key ->
@@ -513,6 +518,32 @@ private fun CaptureEntry(
             navigator.goBack()
             navigator.navigate(PebblesKey.Kept(momentId, origin, keptAtOnce))
         },
+        onSeveral = { keepsPage -> navigator.navigateOnce(PebblesKey.Batch(keepsPage)) },
         onInvite = { navigator.navigate(PebblesKey.Invite) },
     )
 }
+
+/** Every way out is said once, and the page it leads to is opened only by the one that closed the batch. */
+@Composable
+private fun BatchEntry(
+    key: PebblesKey.Batch,
+    navigator: Navigator,
+) = BatchScreen(
+    onBack = { navigator.closeDetail(key) },
+    onExit = { exit ->
+        if (navigator.closeBatch(key)) {
+            when (exit) {
+                is BatchExit.Moment ->
+                    if (key.keepsPage) {
+                        // Over the moment still being written, which Done comes back to.
+                        navigator.navigate(PebblesKey.Kept(exit.momentId))
+                    } else {
+                        navigator.openAtRoot(PebblesKey.Path)
+                        navigator.navigateToDetail(PebblesKey.PebbleDetail(exit.momentId))
+                    }
+                is BatchExit.Path -> if (exit.momentId != null && !key.keepsPage) navigator.openAtRoot(PebblesKey.Path)
+            }
+        }
+    },
+    onLost = { if (navigator.closeBatch(key) && !key.keepsPage) navigator.openAtRoot(PebblesKey.Path) },
+)

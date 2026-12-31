@@ -20,10 +20,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -32,7 +35,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,12 +60,14 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -76,6 +83,7 @@ import app.pbbls.android.core.designsystem.Spacing
 import app.pbbls.android.core.designsystem.readableWidth
 import app.pbbls.android.core.designsystem.rememberReduceMotion
 import app.pbbls.android.core.ui.onboardingPromptForSlug
+import app.pbbls.android.features.path.batch.BATCH_MAX
 import app.pbbls.android.features.path.crop.PhotoCropEditor
 import app.pbbls.android.features.path.flow.steps.MomentField
 import app.pbbls.android.features.path.flow.steps.MomentMediaActions
@@ -113,6 +121,7 @@ fun CaptureFlowScreen(
     onDismiss: () -> Unit,
     onKept: (momentId: String, keptAtOnce: Boolean) -> Unit,
     onInvite: () -> Unit,
+    onSeveral: (keepsPage: Boolean) -> Unit,
     modifier: Modifier = Modifier,
     startsAtMomentPage: Boolean = false,
     promptReason: String? = null,
@@ -132,6 +141,7 @@ fun CaptureFlowScreen(
         when (effect) {
             is CaptureFlowEffect.Haptic -> haptic(effect.flavor)
             is CaptureFlowEffect.Kept -> onKept(effect.momentId, effect.keptAtOnce)
+            is CaptureFlowEffect.Several -> onSeveral(effect.keepsPage)
             CaptureFlowEffect.Dismiss -> onDismiss()
         }
     }
@@ -145,6 +155,9 @@ fun CaptureFlowScreen(
         rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             uri?.let(viewModel::onPhotoPicked)
         }
+
+    val severalPicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(BATCH_MAX), viewModel::onSeveralPicked)
 
     // The camera is another process: its answer may reach a new ViewModel, which finds the shot in saved state.
     val camera =
@@ -171,6 +184,7 @@ fun CaptureFlowScreen(
             media =
                 MomentMediaActions(
                     onPick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    onSeveral = { severalPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     onTake =
                         {
                             viewModel.onCameraRequested()?.let { uri ->
@@ -341,12 +355,10 @@ private fun StartPage(
                     .padding(bottom = Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            Text(
-                text = stringResource(R.string.record_photo_title),
-                style = MaterialTheme.typography.headlineMediumEmphasized,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.fillMaxWidth().semantics { heading() },
+            StartTitle(
+                // One on its way comes first: it may be this moment's.
+                canPickSeveral = !flow.isFrozen && !uiState.isPicking && !uiState.isUploading,
+                onSeveral = media.onSeveral,
             )
             RecordPhotoStep(
                 snap = uiState.snap,
@@ -380,6 +392,55 @@ private fun StartPage(
                         .readableWidth()
                         .padding(horizontal = Spacing.lg, vertical = Spacing.md),
             )
+        }
+    }
+}
+
+/** The title and, beside it, the way to several photos at once (F6); under it when a large text leaves no room. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun StartTitle(
+    canPickSeveral: Boolean,
+    onSeveral: () -> Unit,
+) {
+    val title: @Composable (Modifier) -> Unit = { at ->
+        Text(
+            text = stringResource(R.string.record_photo_title),
+            style = MaterialTheme.typography.headlineMediumEmphasized,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = at.semantics { heading() },
+        )
+    }
+    val spoken = stringResource(R.string.batch_several_a11y)
+    val several = @Composable {
+        FilledTonalButton(
+            onClick = onSeveral,
+            enabled = canPickSeveral,
+            colors =
+                ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+            contentPadding = PaddingValues(horizontal = Spacing.lg),
+            modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = spoken },
+        ) {
+            Text(stringResource(R.string.batch_several), style = MaterialTheme.typography.labelLarge)
+        }
+    }
+    if (LocalDensity.current.fontScale >= LARGE_TEXT) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            title(Modifier.fillMaxWidth())
+            several()
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            title(Modifier.weight(1f))
+            several()
         }
     }
 }

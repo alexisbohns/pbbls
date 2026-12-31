@@ -24,6 +24,12 @@ internal object DayDates {
         locale: Locale,
     ): String = ObjectDates.format("EEEEMMMMd", date.atNoonUtc(), UTC, locale)
 
+    /** "Monday, October 5, 2026", "lundi 5 octobre 2026": the same, of another year. */
+    fun longDayAndYear(
+        date: LocalDate,
+        locale: Locale,
+    ): String = ObjectDates.fullDate(date.atNoonUtc(), UTC, locale)
+
     /** ICU knows `UTC`, not the offset `Z`. */
     private val UTC: ZoneId = ZoneId.of("UTC")
 

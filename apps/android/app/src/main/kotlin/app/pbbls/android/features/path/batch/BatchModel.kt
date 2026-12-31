@@ -191,7 +191,7 @@ class BatchModel(
     fun retry() {
         if (ui.phase != BatchPhase.SUMMARY || ui.isRetrying || ui.isLeaving || isLeft) return
         val hasPhotos = ui.failed > 0
-        _state.update { it.copy(isRetrying = true, isSending = hasPhotos) }
+        _state.update { it.copy(isRetrying = true, hasRetried = true, isSending = hasPhotos) }
         scope.launch {
             coroutineScope {
                 if (hasPhotos) launch { send() }
@@ -324,7 +324,7 @@ class BatchModel(
     // ---- The end ----
 
     private fun sumUp() {
-        _state.update { it.copy(phase = BatchPhase.SUMMARY, naming = null, draft = BatchTexts(), picture = null) }
+        _state.update { it.copy(phase = BatchPhase.SUMMARY, naming = null, draft = BatchTexts(), picture = null, hasRetried = false) }
         pageCame = time.markNow()
         celebrate()
     }

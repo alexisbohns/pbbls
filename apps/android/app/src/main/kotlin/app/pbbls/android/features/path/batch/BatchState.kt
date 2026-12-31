@@ -96,6 +96,8 @@ data class BatchUiState(
     /** Photos are on their way. */
     val isSending: Boolean = false,
     val isRetrying: Boolean = false,
+    /** The summary on screen has tried again: what came of it is said. */
+    val hasRetried: Boolean = false,
     val question: BatchQuestion? = null,
     /** On the way out: the texts are being saved. */
     val isLeaving: Boolean = false,

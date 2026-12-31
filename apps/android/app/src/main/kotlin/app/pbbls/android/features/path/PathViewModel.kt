@@ -506,6 +506,8 @@ class PathViewModel
                 is PathChange.Audience -> moment
                 // The page has names and no glyph ids: the reload brings the pebble's people.
                 is PathChange.People -> moment
+                // Not on the Path yet, as a rule: the reload brings it.
+                is PathChange.Kept -> moment
                 is PathChange.PebbleDeleted -> moment.copy(pebble = null)
                 is PathChange.MomentDeleted -> null
             }

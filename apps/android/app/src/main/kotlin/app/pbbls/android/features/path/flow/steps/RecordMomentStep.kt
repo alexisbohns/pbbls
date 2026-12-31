@@ -120,6 +120,8 @@ data class MomentPhoto(
 /** What the page reports about its photo and voice; every default is a no-op, for previews. */
 class MomentMediaActions(
     val onPick: () -> Unit = {},
+    /** Several photos at once, from the start page only. */
+    val onSeveral: () -> Unit = {},
     /** Null when no camera app answers. */
     val onTake: (() -> Unit)? = null,
     val onCrop: () -> Unit = {},
@@ -274,12 +276,12 @@ private fun WordsLeft(
 }
 
 @Composable
-private fun FieldLabel(label: String) =
+internal fun FieldLabel(label: String) =
     Text(text = label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /** The rounded block a field sits in; [isBare] keeps the field and drops the block. */
 @Composable
-private fun FieldBlock(
+internal fun FieldBlock(
     isFocused: Boolean,
     isBare: Boolean = false,
     content: @Composable () -> Unit,
