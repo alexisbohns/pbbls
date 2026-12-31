@@ -62,7 +62,6 @@ import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.PebblesTopBar
 import app.pbbls.android.core.designsystem.PebblesTopBarTextButton
 import app.pbbls.android.core.model.MomentAudience
-import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.ui.PeerGlyphMark
 
 /** Two names and a large font must leave the part its own title. */
@@ -88,7 +87,7 @@ class SharingActions(
 internal fun SharingSheet(
     viewModel: SharingViewModel,
     haptics: (TapHaptic) -> Unit,
-    onSaved: (MomentSharing) -> Unit,
+    onSaved: () -> Unit,
     onUnchecked: () -> Unit,
     onUnavailable: () -> Unit = {},
 ) {
@@ -97,7 +96,7 @@ internal fun SharingSheet(
         when (effect) {
             is SharingEffect.Saved -> {
                 haptics(TapHaptic.SELECTION)
-                onSaved(effect.sharing)
+                onSaved()
             }
             is SharingEffect.Unchecked -> onUnchecked()
             SharingEffect.Unavailable -> onUnavailable()

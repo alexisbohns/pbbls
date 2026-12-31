@@ -1,6 +1,8 @@
 package app.pbbls.android.features.path.sharing
 
 import app.pbbls.android.R
+import app.pbbls.android.core.data.Connection
+import app.pbbls.android.core.data.ConnectionsServicing
 import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.MomentSnap
@@ -16,7 +18,9 @@ import app.pbbls.android.testing.postgrestException
 import app.pbbls.android.testing.recordEffects
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -308,5 +312,74 @@ class SharingViewModelTest {
             vm.nameRow(people)
             advanceUntilIdle()
             assertEquals(1, connections.listCount)
+        }
+
+    @Test
+    fun `the sheet starts from the latest that is known, not from an older read that answers late`() =
+        runTest {
+            val audiences = AudienceKnowledge()
+            val opening = fakeSharing(connections, profiles, reads, writes, audiences)
+            val public = MomentSharing.of(MomentAudience.PUBLIC)
+            reads.moments = mapOf("moment-1" to detail(hasPhoto = false))
+            val old = CompletableDeferred<Unit>()
+            reads.momentGate = old
+            opening.open("moment-1", SharingPage.CHOICES)
+            runCurrent()
+            audiences.send("moment-1", public) {}
+            old.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(public, opening.sheet.value!!.saved)
+            assertEquals(MomentAudience.PUBLIC, opening.sheet.value!!.level)
+        }
+
+    @Test
+    fun `a sharing without an answer leaves the sheet nothing to start from`() =
+        runTest {
+            val audiences = AudienceKnowledge()
+            val opening = fakeSharing(connections, profiles, reads, writes, audiences)
+            reads.moments = mapOf("moment-1" to detail(hasPhoto = false))
+            val answer = CompletableDeferred<Unit>()
+            launch { audiences.send("moment-1", MomentSharing.of(MomentAudience.PUBLIC)) { answer.await() } }
+            runCurrent()
+            val effects = recordEffects(opening.effects)
+            opening.open("moment-1", SharingPage.CHOICES)
+            runCurrent()
+            effects.stop()
+            assertNull(opening.sheet.value)
+            assertEquals(listOf<SharingEffect>(SharingEffect.Unavailable), effects.values)
+            answer.complete(Unit)
+        }
+
+    @Test
+    fun `an older list of people that answers late never brings back someone gone`() =
+        runTest {
+            val gates = ArrayDeque<CompletableDeferred<List<Connection>>>()
+            val slow =
+                object : ConnectionsServicing by connections {
+                    override suspend fun list() = CompletableDeferred<List<Connection>>().also(gates::addLast).await()
+                }
+            val lea = connection("c-1", "Léa")
+            val tom = connection("c-2", "Tom")
+            val held = fakeSharing(slow, profiles, reads, writes)
+            held.open(detail(hasPhoto = false), SharingPage.CHOICES)
+            runCurrent()
+            // A second read of the list, then the save that says someone is gone.
+            held.retryPeople()
+            runCurrent()
+            gates[1].complete(listOf(lea, tom))
+            runCurrent()
+            held.choose(MomentAudience.PEOPLE)
+            held.toggle("c-1")
+            writes.failOnAudience = personGone
+            held.save()
+            runCurrent()
+            assertEquals(3, gates.size)
+            gates[0].complete(listOf(lea, tom))
+            runCurrent()
+            assertEquals(listOf(tom), held.sheet.value!!.connections)
+            gates[2].complete(listOf(tom))
+            advanceUntilIdle()
+            assertEquals(listOf(tom), held.sheet.value!!.connections)
+            assertEquals(listOf(tom), held.connections.value)
         }
 }

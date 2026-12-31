@@ -61,6 +61,7 @@ class SharingViewModel
         private val profiles: ProfileServicing,
         private val reads: MomentReadServicing,
         private val writes: MomentWriteServicing,
+        private val audiences: AudienceKnowledge,
     ) : ViewModel() {
         private val _sheet = MutableStateFlow<SharingState?>(null)
 
@@ -78,14 +79,19 @@ class SharingViewModel
         private var opening: Job? = null
         private var naming: Job? = null
 
+        /** The lists of people asked for, and the latest shown: an older one that answers late never brings someone back. */
+        private var listsAsked = 0
+        private var listShown = 0
+
         /** The row is about to print [sharing]: named people need their names. A failed read leaves "Some people". */
         fun nameRow(sharing: MomentSharing?) {
             val ids = sharing?.connectionIds.orEmpty()
             if (naming?.isActive == true || _connections.value.map { it.connectionId }.containsAll(ids)) return
             naming =
                 viewModelScope.launch {
+                    val turn = ++listsAsked
                     runCatchingCancellable { connectionsService.list() }
-                        .onSuccess { _connections.value = it }
+                        .onSuccess { if (isLatest(turn)) _connections.value = it }
                         .onFailure { Log.w(TAG, "names for the sharing row failed", it) }
                 }
         }
@@ -105,7 +111,7 @@ class SharingViewModel
             viewModelScope.launch { loadPeople(detail.id) }
         }
 
-        /** Reads the moment first, for a screen that does not hold it as it stands. */
+        /** Reads the moment first, for a screen that does not hold it as it stands: the sheet starts from who sees it now. */
         fun open(
             momentId: String,
             root: SharingPage,
@@ -113,8 +119,13 @@ class SharingViewModel
             if (opening?.isActive == true) return
             opening =
                 viewModelScope.launch {
-                    runCatchingCancellable { reads.loadMoment(momentId) }
-                        .onSuccess { open(it, root) }
+                    runCatchingCancellable {
+                        val detail = audiences.read(momentId) { reads.loadMoment(momentId) }
+                        val now = audiences.of(momentId)
+                        // A share crossed this read and has no answer: nobody can say what the sheet should start from.
+                        check(now != null || detail.sharing == null) { "who sees the moment is not known yet" }
+                        now?.let(detail::withSharing) ?: detail
+                    }.onSuccess { open(it, root) }
                         .onFailure {
                             Log.e(TAG, "moment read for the sharing sheet failed", it)
                             effectsOut.emit(SharingEffect.Unavailable)
@@ -161,12 +172,13 @@ class SharingViewModel
             _sheet.value = state.copy(isSaving = true, errorRes = null)
             viewModelScope.launch {
                 withContext(NonCancellable) {
-                    runCatchingCancellable { writes.setAudience(state.momentId, choice) }
-                        .onSuccess {
-                            if (state.asksPhoto) profiles.remember(state.photo)
-                            _sheet.value = null
-                            effectsOut.emit(SharingEffect.Saved(state.momentId, choice))
-                        }.onFailure { onSaveFailed(state, it) }
+                    runCatchingCancellable {
+                        audiences.send(state.momentId, choice) { writes.setAudience(state.momentId, choice) }
+                    }.onSuccess {
+                        if (state.asksPhoto) profiles.remember(state.photo)
+                        _sheet.value = null
+                        effectsOut.emit(SharingEffect.Saved(state.momentId, choice))
+                    }.onFailure { onSaveFailed(state, it) }
                 }
             }
         }
@@ -202,9 +214,13 @@ class SharingViewModel
             if (isLost) effectsOut.emit(SharingEffect.Unchecked(state.momentId))
         }
 
+        private fun isLatest(turn: Int): Boolean = (turn >= listShown).also { if (it) listShown = turn }
+
         private suspend fun loadPeople(momentId: String) {
+            val turn = ++listsAsked
             runCatchingCancellable { connectionsService.list() }
                 .onSuccess { people ->
+                    if (!isLatest(turn)) return
                     _connections.value = people
                     val known = people.mapTo(mutableSetOf()) { it.connectionId }
                     // Someone removed since: the server would refuse the whole choice.
@@ -221,6 +237,8 @@ class SharingViewModel
         }
 
         private fun SharingState.without(connectionId: String): SharingState {
+            // A list on its way is older than what the server just said.
+            listShown = listsAsked + 1
             val left = connections.filter { it.connectionId != connectionId }
             _connections.value = left
             return copy(connections = left, selectedIds = selectedIds - connectionId)

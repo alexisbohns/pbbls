@@ -105,9 +105,10 @@ class SharingChoiceFactory
         private val connections: ConnectionsServicing,
         private val profiles: ProfileServicing,
         private val writes: MomentWriteServicing,
+        private val audiences: AudienceKnowledge,
     ) {
         /** [scope] is the ViewModel's. */
-        fun create(scope: CoroutineScope) = SharingChoice(connections, profiles, writes, scope)
+        fun create(scope: CoroutineScope) = SharingChoice(connections, profiles, writes, audiences, scope)
     }
 
 /**
@@ -128,6 +129,7 @@ class SharingChoice internal constructor(
     private val connectionsService: ConnectionsServicing,
     private val profiles: ProfileServicing,
     private val writes: MomentWriteServicing,
+    private val audiences: AudienceKnowledge,
     private val scope: CoroutineScope,
 ) {
     private val mutableState = MutableStateFlow(SharingChoiceState())
@@ -249,7 +251,7 @@ class SharingChoice internal constructor(
         if (now.pick != asked) return ShareOutcome.PersonGone
         if (!now.changed) return ShareOutcome.Shared
         try {
-            writes.setAudience(momentId, now.sharing)
+            audiences.send(momentId, now.sharing) { writes.setAudience(momentId, now.sharing) }
         } catch (failure: Exception) {
             // A cancellation too: nothing cancels this block, so it is the request that was dropped, answer unknown.
             Log.e(TAG, "set_moment_audience failed", failure)

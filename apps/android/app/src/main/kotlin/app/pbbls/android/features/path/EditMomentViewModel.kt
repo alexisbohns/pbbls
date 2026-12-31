@@ -28,6 +28,7 @@ import app.pbbls.android.core.model.PebbleSnapPayload
 import app.pbbls.android.core.ui.momentWriteErrorRes
 import app.pbbls.android.features.path.crop.CropPickGate
 import app.pbbls.android.features.path.crop.CropSession
+import app.pbbls.android.features.path.sharing.AudienceKnowledge
 import app.pbbls.android.features.path.sharing.PhotoAnswer
 import app.pbbls.android.features.path.sharing.readUsualPhotoAnswer
 import app.pbbls.android.features.path.sharing.remember
@@ -99,6 +100,7 @@ class EditMomentViewModel
         private val haptics: HapticsPreference,
         private val karma: KarmaNotificationService,
         voices: VoiceFormControllerFactory,
+        private val audiences: AudienceKnowledge,
     ) : ViewModel() {
         private val effectsOut = UiEffects<EditMomentEffect>(viewModelScope)
         val effects: Flow<EditMomentEffect> = effectsOut.flow
@@ -417,7 +419,8 @@ class EditMomentViewModel
                 runCatchingCancellable {
                     val now = moments.loadMoment(momentId).sharing
                     if (now?.level?.canCarryPhoto == true) {
-                        writes.setAudience(momentId, MomentSharing.of(now.level, now.connectionIds, photosShared = true))
+                        val withPhoto = MomentSharing.of(now.level, now.connectionIds, photosShared = true)
+                        audiences.send(momentId, withPhoto) { writes.setAudience(momentId, withPhoto) }
                     }
                 }.onFailure {
                     Log.e(TAG, "sharing the new photo failed", it)

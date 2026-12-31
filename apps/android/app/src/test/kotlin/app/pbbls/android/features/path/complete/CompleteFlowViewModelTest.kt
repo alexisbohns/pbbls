@@ -28,6 +28,7 @@ import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjects
 import app.pbbls.android.features.path.objects.logic.ObjectSoul
 import app.pbbls.android.features.path.people.PeopleWrites
+import app.pbbls.android.features.path.sharing.AudienceKnowledge
 import app.pbbls.android.testing.FakeAchievementsService
 import app.pbbls.android.testing.FakeCompleteSnapshotStore
 import app.pbbls.android.testing.FakeComposerMedia
@@ -49,6 +50,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -82,6 +84,23 @@ class CompleteFlowViewModelTest {
         val supabase = FakeSupabaseService(session = testSession("user-1"))
         val focusRequests = PathFocusRequests()
         val peopleWrites = PeopleWrites()
+        val audiences = AudienceKnowledge()
+
+        /** What the sheet over the end screen does: [answer] is the write. */
+        suspend fun share(
+            sharing: MomentSharing,
+            answer: suspend () -> Unit = {},
+        ) {
+            try {
+                audiences.send("m-1", sharing, answer)
+                viewModel.onAudienceSaved()
+            } catch (_: IOException) {
+                viewModel.onAudienceUnknown()
+            }
+        }
+
+        suspend fun loseShare() = share(MomentSharing.of(MomentAudience.PUBLIC)) { throw IOException("the answer was lost") }
+
         val memory = FakeRecordFlowMemory()
 
         /** What a probe of a photo's bounds answers, by the thumb's url (which the provider below makes the storage prefix). */
@@ -124,6 +143,7 @@ class CompleteFlowViewModelTest {
                 snapAspect = snapAspect,
                 palettes = fakeEmotionPaletteService(),
                 peopleWrites = peopleWrites,
+                audiences = audiences,
             )
 
         val viewModel = newViewModel()
@@ -643,7 +663,8 @@ class CompleteFlowViewModelTest {
             finished(h)
             assertEquals(people, h.viewModel.uiState.value.sharing)
 
-            h.viewModel.onAudienceSaved(MomentSharing.ONLY_ME)
+            h.share(MomentSharing.ONLY_ME)
+            advanceUntilIdle()
             assertEquals(MomentSharing.ONLY_ME, h.viewModel.uiState.value.sharing)
             // The sheet did the writing.
             assertTrue(h.write.completed.isEmpty())
@@ -656,16 +677,55 @@ class CompleteFlowViewModelTest {
             h.read.moments = mapOf("m-1" to UiFixtures.momentDetail(id = "m-1", pebble = null, sharing = MomentSharing.ONLY_ME))
             finished(h)
             h.read.failMoment = IOException("offline")
-            h.viewModel.onAudienceUnknown()
+            h.loseShare()
             advanceUntilIdle()
             assertNull(h.viewModel.uiState.value.sharing)
 
             val public = MomentSharing.of(MomentAudience.PUBLIC)
             h.read.failMoment = null
             h.read.moments = mapOf("m-1" to UiFixtures.momentDetail(id = "m-1", pebble = null, sharing = public))
-            h.viewModel.onAudienceUnknown()
+            h.loseShare()
             advanceUntilIdle()
             assertEquals(public, h.viewModel.uiState.value.sharing)
+        }
+
+    @Test
+    fun `a read that left before a second sharing never says who sees the moment`() =
+        runTest {
+            val h = harness()
+            h.read.moments = mapOf("m-1" to UiFixtures.momentDetail(id = "m-1", pebble = null, sharing = MomentSharing.ONLY_ME))
+            finished(h)
+            val first = CompletableDeferred<Unit>()
+            h.read.momentGate = first
+            h.loseShare()
+            runCurrent()
+
+            // Unknown again: only a read that left after counts.
+            val second = CompletableDeferred<Unit>()
+            h.read.momentGate = second
+            h.loseShare()
+            runCurrent()
+            first.complete(Unit)
+            advanceUntilIdle()
+            assertNull(h.viewModel.uiState.value.sharing)
+
+            // Then a sharing that lands.
+            val public = MomentSharing.of(MomentAudience.PUBLIC)
+            val third = CompletableDeferred<Unit>()
+            h.read.momentGate = third
+            h.share(public)
+            runCurrent()
+            second.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(public, h.viewModel.uiState.value.sharing)
+
+            // The read it cut leaves again: the words added meanwhile are still found.
+            h.read.moments =
+                mapOf("m-1" to UiFixtures.momentDetail(id = "m-1", pebble = null, sharing = public).copy(description = "Cold water"))
+            third.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(public, h.viewModel.uiState.value.sharing)
+            assertEquals(true, h.viewModel.uiState.value.hasWords)
         }
 
     @Test
@@ -2584,5 +2644,60 @@ class CompleteFlowViewModelTest {
                 advanceUntilIdle()
                 assertEquals("draft $hasDraft", if (hasDraft) listOf("people", "pebble") else listOf("pebble"), h.write.order)
             }
+        }
+
+    @Test
+    fun `while a sharing waits for its answer the end screen names nobody, whatever a read brings`() =
+        runTest {
+            val h = harness()
+            h.read.moments = mapOf("m-1" to UiFixtures.momentDetail(id = "m-1", pebble = null, sharing = MomentSharing.ONLY_ME))
+            finished(h)
+            h.viewModel.onResumed()
+            val public = MomentSharing.of(MomentAudience.PUBLIC)
+            for (lost in listOf(true, false)) {
+                val read = CompletableDeferred<Unit>()
+                h.read.momentGate = read
+                h.viewModel.onResumed()
+                runCurrent()
+                val answer = CompletableDeferred<Unit>()
+                launch { h.share(public) { answer.await() } }
+                runCurrent()
+                assertNull(h.viewModel.uiState.value.sharing)
+                read.complete(Unit)
+                runCurrent()
+                assertNull("a read that left before the share", h.viewModel.uiState.value.sharing)
+                h.viewModel.onResumed()
+                runCurrent()
+                assertNull("a read that left before the answer", h.viewModel.uiState.value.sharing)
+
+                h.read.failMoment = IOException("offline")
+                if (lost) answer.completeExceptionally(IOException("lost")) else answer.complete(Unit)
+                advanceUntilIdle()
+                assertEquals(if (lost) null else public, h.viewModel.uiState.value.sharing)
+                h.read.failMoment = null
+            }
+        }
+
+    @Test
+    fun `of two re-reads the older one never brings its words back`() =
+        runTest {
+            val h = harness()
+            val bare = UiFixtures.momentDetail(id = "m-1", pebble = null)
+            h.read.moments = mapOf("m-1" to bare.copy(description = null))
+            finished(h)
+            h.viewModel.onResumed()
+            val older = CompletableDeferred<Unit>()
+            h.read.momentGate = older
+            h.viewModel.onResumed()
+            runCurrent()
+            h.read.momentGate = null
+            h.read.moments = mapOf("m-1" to bare.copy(description = "Cold water"))
+            h.viewModel.onResumed()
+            runCurrent()
+            assertEquals(true, h.viewModel.uiState.value.hasWords)
+            h.read.moments = mapOf("m-1" to bare.copy(description = null))
+            older.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(true, h.viewModel.uiState.value.hasWords)
         }
 }

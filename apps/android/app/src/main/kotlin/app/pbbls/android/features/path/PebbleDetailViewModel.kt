@@ -19,7 +19,6 @@ import app.pbbls.android.core.data.voice.VoicePlayer
 import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.MomentDeleteChoice
 import app.pbbls.android.core.model.MomentDetail
-import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SoulRef
 import app.pbbls.android.di.DefaultDispatcher
@@ -34,6 +33,7 @@ import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjects
 import app.pbbls.android.features.path.objects.logic.ObjectGrain
 import app.pbbls.android.features.path.people.PeopleWrites
+import app.pbbls.android.features.path.sharing.AudienceKnowledge
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -137,6 +138,8 @@ class PebbleDetailViewModel
         @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
         /** The people's writes under way, whichever screen made them. */
         private val peopleWrites: PeopleWrites = PeopleWrites(),
+        /** Who sees the moment, for every label of the page: never the loaded moment's own columns. */
+        private val audiences: AudienceKnowledge = AudienceKnowledge(),
     ) : ViewModel() {
         /** The page's one player: the voice is only ever listened to here. */
         val player: VoicePlayer = machines.player(viewModelScope)
@@ -222,6 +225,12 @@ class PebbleDetailViewModel
                 snapshotFlow { reference.domains }.collect { domains ->
                     val moment = detail ?: return@collect
                     withContext(defaultDispatcher) { pressSeals(moment, domains, sealSidePx) }
+                }
+            }
+            // Only the audience of what is drawn: a loaded moment still warming up is not published early.
+            viewModelScope.launch {
+                audiences.named.collect {
+                    _uiState.update { if (it is PebbleDetailUiState.Content) it.copy(detail = it.detail.asKnown()) else it }
                 }
             }
         }
@@ -316,7 +325,7 @@ class PebbleDetailViewModel
 
         private suspend fun fetch(id: String) {
             peopleWrites.awaitIdle(id)
-            runCatchingCancellable { moments.loadMoment(id) }
+            runCatchingCancellable { audiences.read(id) { moments.loadMoment(id) } }
                 .fold(
                     onSuccess = {
                         // Only a refresh of the same moment can complete it: a
@@ -384,13 +393,15 @@ class PebbleDetailViewModel
             }
         }
 
+        private fun MomentDetail.asKnown(): MomentDetail = withSharing(audiences.of(id))
+
         private fun publish() {
             val current = detail
             _uiState.value =
                 when {
                     hasFailed -> PebbleDetailUiState.Error
                     !isLoaded || current == null -> PebbleDetailUiState.Loading
-                    else -> PebbleDetailUiState.Content(current, completing = completing, hasDraft = hasDraft)
+                    else -> PebbleDetailUiState.Content(current.asKnown(), completing = completing, hasDraft = hasDraft)
                 }
         }
 
@@ -508,12 +519,9 @@ class PebbleDetailViewModel
             _cardChoice.value = null
         }
 
-        /** The sharing sheet saved: the row says it at once, then the page re-reads. */
-        fun onAudienceSaved(sharing: MomentSharing) {
+        /** The sharing sheet saved: the row says it already ([audiences]), and the page re-reads. */
+        fun onAudienceSaved() {
             val id = momentId ?: return
-            // Null while the page loads afresh after a lost answer.
-            detail = detail?.withSharing(sharing)
-            publish()
             pathChanges.send(PathChange.Audience(id))
             reload()
         }

@@ -20,6 +20,7 @@ import app.pbbls.android.core.model.Valence
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.model.VoiceSavePayload
 import app.pbbls.android.core.model.crop.CropRatio
+import app.pbbls.android.features.path.sharing.AudienceKnowledge
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent
 import app.pbbls.android.testing.FakeComposerMedia
 import app.pbbls.android.testing.FakeMomentReadService
@@ -84,6 +85,7 @@ class EditMomentViewModelTest {
                 haptics = haptics,
                 karma = karma,
                 voices = voices.controllers,
+                audiences = AudienceKnowledge(),
             )
         val voiceForm get() = viewModel.voiceForm
         val content get() = viewModel.uiState.value as EditMomentUiState.Content

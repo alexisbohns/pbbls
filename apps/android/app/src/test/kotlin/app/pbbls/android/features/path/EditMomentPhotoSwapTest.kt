@@ -11,6 +11,7 @@ import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.PebbleSnapPayload
+import app.pbbls.android.features.path.sharing.AudienceKnowledge
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent
 import app.pbbls.android.testing.FakeComposerMedia
 import app.pbbls.android.testing.FakeMomentReadService
@@ -73,6 +74,7 @@ class EditMomentPhotoSwapTest {
                 haptics = HapticsPreference(inMemorySettings()),
                 karma = KarmaNotificationService(CoroutineScope(Job())),
                 voices = voices.controllers,
+                audiences = AudienceKnowledge(),
             )
     }
 

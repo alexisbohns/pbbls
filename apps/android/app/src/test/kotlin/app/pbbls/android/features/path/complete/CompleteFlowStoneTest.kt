@@ -14,6 +14,7 @@ import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.Valence
 import app.pbbls.android.features.path.PathFocusRequests
 import app.pbbls.android.features.path.people.PeopleWrites
+import app.pbbls.android.features.path.sharing.AudienceKnowledge
 import app.pbbls.android.navigation.CompleteOrigin
 import app.pbbls.android.testing.EmotionRows
 import app.pbbls.android.testing.FakeAchievementsService
@@ -89,6 +90,7 @@ class CompleteFlowStoneTest {
                 ),
             palettes = palettes,
             peopleWrites = PeopleWrites(),
+            audiences = AudienceKnowledge(),
         )
     }
 

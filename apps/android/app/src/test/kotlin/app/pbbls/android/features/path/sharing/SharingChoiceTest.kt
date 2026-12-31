@@ -45,7 +45,7 @@ class SharingChoiceTest {
     private fun TestScope.choice(
         scope: CoroutineScope = backgroundScope,
         service: ConnectionsServicing = connections,
-    ) = SharingChoiceFactory(service, profiles, writes).create(scope)
+    ) = SharingChoiceFactory(service, profiles, writes, AudienceKnowledge()).create(scope)
 
     /** Loaded, with something to show. */
     private fun TestScope.loaded(
@@ -184,7 +184,7 @@ class SharingChoiceTest {
                         profiles.setUsualPhotoAnswer(share)
                     }
                 }
-            val choice = SharingChoiceFactory(connections, slow, writes).create(backgroundScope)
+            val choice = SharingChoiceFactory(connections, slow, writes, AudienceKnowledge()).create(backgroundScope)
             choice.contentChanged("Swim", null, hasPhoto = true, hasVoice = false)
             settle()
             choice.choose(PUBLIC)
