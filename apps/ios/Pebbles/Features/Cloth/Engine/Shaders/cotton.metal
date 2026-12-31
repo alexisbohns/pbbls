@@ -29,20 +29,21 @@ float3 edgeAt(float2 p){
  float top=p.y-U_.uCloth.y,bottom=U_.uCloth.w-p.y,inside=min(top+wander,bottom-wander);
  if(U_.uEnds>.5)inside=min(inside,min(p.x-U_.uCloth.x,U_.uCloth.z-p.x));
  return float3(inside,min(top,bottom),p.x);}
-struct Sewn{float d;float along;float across;float whole;float w;};  
+struct Sewn{float d;float along;float across;float whole;float w;float stitch;};  
 Sewn sewnAt(float2 p){
- float best=1e9,w=1.;int2 at=int2(-1,0);float2 from=float2(0);
+ float best=1e9,w=1.,stitch=0.;int2 at=int2(-1,0);float2 from=float2(0);
  for(int m=0;m<U_.uMarkN;m++){
   float2 q=p-U_.uMarks[m].xy,beyond=abs(q)-U_.uMarks[m].zw;if(max(beyond.x,beyond.y)>U_.uReach)continue;
   int row=int(U_.uPens[m].x),count=int(U_.uPens[m].y);
   for(int i=0;i<count;i++){
    float4 s=FETCH(tThread,int2(i,row),0);float2 v=s.zw-s.xy,a=q-s.xy;
    a-=v*clamp(dot(a,v)/max(dot(v,v),1e-10),0.,1.);float d=dot(a,a);  
-   if(d<best){best=d;at=int2(i,row);from=q;w=U_.uPens[m].z;}}}
- if(at.x<0)return Sewn{99.,0.,0.,1.,1.};
+   if(d<best){best=d;at=int2(i,row);from=q;w=U_.uPens[m].z;stitch=U_.uPens[m].w;}}}
+ if(at.x<0)return Sewn{99.,0.,0.,1.,1.,0.};
  float4 s=FETCH(tThread,at,0),way=FETCH(tThread,at+int2(0,1),0);
  float2 v=s.zw-s.xy,a=from-s.xy;float len=length(v),d=sqrt(best);float2 dir=v/max(len,1e-5);
- return Sewn{d,way.x+clamp(dot(a,dir),0.,len),dir.x*a.y-dir.y*a.x<0.?-d:d,way.y,w};}
+ return Sewn{d,way.x+clamp(dot(a,dir),0.,len),dir.x*a.y-dir.y*a.x<0.?-d:d,way.y,w,stitch};}
+float3 yarnAt(float t){return mix(U_.uYarn*.84,mix(U_.uYarn,WARM,.3),clamp(t,0.,1.));}
 float3 cottonAt(float soft,float slub,float twill){
  return mix(U_.uDark,U_.uLight,U_.uNight>.5?.25+.3*soft+.2*slub+.25*twill:.3+.25*soft+.2*slub+.25*twill);}
 float creaseAt(float2 p,float place,float k){
@@ -51,11 +52,35 @@ float creaseAt(float2 p,float place,float k){
 void hem(float3 edge,thread float3& a,thread float& h){
  float c=gmod(edge.z,4.2),e=length(float2(max(0.,abs(c-2.1)-.95),edge.y-5.));if(e>=.45)return;
  h+=.3*sqrt(1.-sq(e/.45));a=mix(a,U_.uHem,.55);}
+bool backStitch(Sewn s,thread float3& a,thread float& h){
+ float n=max(1.,floor(s.whole/5.2+.5)),span=max(s.whole/n,.01),no=min(floor(s.along/span),n-1.),e=(s.along/span-no-.5)*span;
+ float gap=.1*s.w+.12,lo=no<.5?0.:gap,hi=no>n-1.5?0.:gap,mid=(lo-hi)*.5,halfSpan=(span-lo-hi)*.5;
+ float dx=max(0.,abs(e-mid)-max(halfSpan-s.w*.62,0.)),k=length(float2(dx*1.5,s.d))/s.w;
+ h-=.34*exp(-sq(s.d/(s.w*1.5)));
+ if(k>=1.){
+  float joint=(e<0.?no<.5:no>n-1.5)?9.:length(float2(span*.5-abs(e),s.d));
+  if(s.d<s.w&&s.whole>.4){h-=.45*exp(-sq(joint/(.55*s.w)));a*=1.-.22*exp(-sq(joint/(.5*s.w)));}
+  return false;}
+ float ply=wave((s.across+e*.5)/(s.w*.78)),v=hash(float2(no+floor(s.whole*7.),3.));
+ h+=s.w*.8*sqrt(max(1.-k*k,0.))*(.9+.1*ply)+.07*ply;
+ a=yarnAt(.2+.42*ply+.3*v);return true;}
+bool stemStitch(Sewn s,float every,float ink,thread float3& a,thread float& h){
+ float lean=(s.along+s.across*1.25)/every,c=fract(lean),v=hash(float2(floor(lean),9.));
+ h-=.36*exp(-sq(s.d/(s.w*1.6)));if(s.d>=s.w*(.9+.1*sin(3.1416*c)))return false;
+ float k=s.d/s.w,swell=pow(max(sin(3.1416*c),0.),.6),ply=wave((s.across-s.along*.35)/(s.w*.62));
+ h+=s.w*.72*sqrt(max(1.-k*k,0.))*(.5+.5*swell)+.05*ply;
+ a=ink*yarnAt(.02+.55*swell+.2*ply+.23*v);return true;}
+bool satinStitch(Sewn s,thread float3& a,thread float& h){
+ float lean=(s.along+s.across*.3)/1.02,c=fract(lean),v=hash(float2(floor(lean),11.)),w=s.w*(.93+.14*v);
+ h-=.3*exp(-sq(s.d/(s.w*1.4)));if(s.d>=w)return false;
+ float k=s.d/w,swell=pow(max(sin(3.1416*c),0.),.7);
+ h+=s.w*.5*sqrt(max(1.-k*k,0.))+.2*swell;
+ a=yarnAt(.05+.5*swell+.4*v);return true;}
 bool sew(Sewn s,thread float3& a,thread float& h){
- h-=.5*exp(-sq(s.d/(s.w*1.9)));if(s.d>=s.w)return false;
- float k=s.d/s.w,lay=wave(s.along/(s.w*1.25)+s.across/s.w*.62),fine=wave(s.along/.55+s.across/s.w*1.4);
- h+=s.w*.62*pow(max(1.-k*k,0.),.42)*(.84+.16*lay)+.045*fine;
- a=mix(mix(U_.uYarn,float3(0),.22),mix(U_.uYarn,WARM,.2),.3+.3*lay+.4*fine);return true;}
+ if(s.stitch>2.5)return stemStitch(s,1.9,U_.uInk,a,h);
+ if(s.stitch>1.5)return satinStitch(s,a,h);
+ if(s.stitch>0.5)return stemStitch(s,3.3,1.,a,h);
+ return backStitch(s,a,h);}
 bool inLetter(int2 at){
  int2 q=at-int2(U_.uNames.xy),size=int2(U_.uNames.zw);
  if(q.x<0||q.y<0||q.x>=size.x||q.y>=size.y)return false;
@@ -68,9 +93,9 @@ float depthAt(){
  return depth;}
 bool letter(float2 p,thread float3& a,thread float& h){
  float depth=depthAt();if(depth<=0.)return false;
- float row=(p.y+p.x*.22)/.62,st=wave(row),v=hash(float2(floor(row+.5),5.));
- h+=.3+.75*sqrt(min(1.,depth/.95))+.07*st;
- a=mix(mix(U_.uYarn,float3(0),.2),mix(U_.uYarn,WARM,.2),.2+.6*st+.2*v);return true;}
+ float row=(p.y+p.x*.3)/1.02,st=pow(max(sin(3.1416*fract(row)),0.),.7),v=hash(float2(floor(row),5.));
+ h+=.14+.34*sqrt(min(1.,depth/.8))+.17*st;
+ a=U_.uInk*yarnAt(.05+.5*st+.4*v);return true;}
 void main_(){
  float2 p=place();float3 edge=edgeAt(p);o0=float4(0,edge.x,0,1);o1=float4(0);if(edge.x<-.3)return;
  float twill=wave((p.x+p.y)/1.15);
@@ -145,7 +170,7 @@ void main_(){
  if(cover>0.){
   float4 dye=FETCH(tDye,at,0);
   float lit=.5+.5*min(1.6,lampOn(slopeAt(at).xy));
-  if(dye.a<.5)lit*=1.-.34*behindThread(at);
+  if(dye.a<.5)lit*=1.-.2*behindThread(at);
   if(U_.uEnds>.5)lit*=turnAt(p.x);
   if(U_.uNight>.5)lit*=.84;
   c=min(float3(1),dye.rgb*lit);}

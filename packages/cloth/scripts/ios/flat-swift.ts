@@ -21,8 +21,11 @@ const number = (value: number) => String(Number(value.toFixed(4)))
 const fields = (values: Record<string, number>) => Object.entries(values).map(([name, value]) => `${name}: ${number(value)}`).join(", ")
 const colour = (c: readonly number[]) => `Colour(${fields({ red: c[0], green: c[1], blue: c[2] })})`
 
-const colours = (indent: string, { cloth, thread }: FlatColours, hem?: number[]) =>
-  `Colours(\n${indent}    cloth: ${colour(cloth)},\n${indent}    thread: ${colour(thread)},\n${indent}    hem: ${hem ? colour(hem) : "nil"})`
+function colours(indent: string, { cloth, thread, names }: FlatColours, hem?: number[]): string {
+  const own = { cloth, thread, names, hem }
+  const lines = Object.entries(own).map(([name, value]) => `${indent}    ${name}: ${value ? colour(value) : "nil"}`)
+  return `Colours(\n${lines.join(",\n")})`
+}
 
 const bound = (name: string, own: FlatColours) => `    static let ${name} = ${colours("    ", own, own.hem)}`
 
@@ -37,7 +40,7 @@ const cases = (all: ReadonlyArray<readonly [name: string, value: string]>) => al
 
 export function flatSwift(): string {
   const { small, dot } = sewing()
-  const { cotton, patch } = pens()
+  const { cotton, stitches, patch } = pens()
   const pad = {
     cotton: padOf({ kind: "tongue", end: "round" }),
     patch: padOf({ kind: "patch", radius: 30, shape: "round", threads: "ecru", ground: "plain", stitching: 1, scallop: null, strokes: null }),
@@ -48,8 +51,8 @@ export function flatSwift(): string {
 enum ClothFlatRules {
     /// From 0 to 1.
     struct Colour: Hashable { let red: Double, green: Double, blue: Double }
-    /// \`hem\` is a patch's border. That of the cotton is too thin to be drawn flat.
-    struct Colours: Hashable { let cloth: Colour, thread: Colour, hem: Colour? }
+    /// \`names\` are the cotton's only. \`hem\` is a patch's border: that of the cotton is too thin to be drawn flat.
+    struct Colours: Hashable { let cloth: Colour, thread: Colour, names: Colour?, hem: Colour? }
     /// The tongue hangs from above; \`cut\` is how deep its foot is split.
     struct Tongue { let width: Double, height: Double, cut: Double }
 
@@ -65,6 +68,12 @@ enum ClothFlatRules {
 
     /// Half the width of the thread of a mark \`side\` points across.
     static func cottonPen(side: Double) -> Double { min(${number(cotton.most)}, max(${number(cotton.least)}, ${number(cotton.share)} * side)) }
+    /// The share of that width each stitch takes.
+    static func stitchWidth(_ stitch: ClothBand.Stitch) -> Double {
+        switch stitch {
+${cases(Object.entries(stitches).map(([name, width]) => [name, number(width)]))}
+        }
+    }
     static func patchPen(radius: Double) -> Double { max(${number(patch.least)}, ${number(patch.share)} * radius) }
 
     /// The width of a patch's border, as a share of its radius.

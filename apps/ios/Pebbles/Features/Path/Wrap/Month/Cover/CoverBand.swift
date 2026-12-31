@@ -14,7 +14,7 @@ struct CoverBand: Equatable {
     private static let overhang = 3.0
     /// What people keep clear of the card's edges.
     private static let inset = 16.0
-    private static let gaps = (least: 10.0, most: 38.0)
+    private static let gaps = (least: 6.0, most: 38.0)
     /// The room of a person, however short their name.
     private static let room = 46.0
     private static let glyph = (side: 36.0, centre: 31.0)
@@ -23,12 +23,15 @@ struct CoverBand: Equatable {
     private static let below = 9.0
     /// The names' size at the usual text size: smaller than on a pebble's own band, so that the ring leads.
     static let nameSize = 13.0
+    /// The names' size the cover's strip and widest name were drawn against: a pebble's band has since grown
+    /// its own, and the cover keeps its height.
+    private static let drawnFor = 16.0
 
     /// Nil when the month has nobody this phone can show, or the card has no width yet. As many people as
     /// have room, the most present first: larger text or longer names leave fewer, rather than cut them.
     static func of(_ cover: MonthCover, lookups: WrapLookups, cardWidth: Double, textScale: Double) -> CoverBand? {
         let size = nameSize * ClothLetters.followed(textScale)
-        let inUse = size / ClothLettering.size
+        let inUse = size / drawnFor
         let free = cardWidth - 2 * inset
         guard free > 0 else { return nil }
         let widest = min(ClothLettering.widest * inUse, free)

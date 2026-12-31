@@ -4,7 +4,8 @@
  * package's own words. The titles and notes are read by the maintainer.
  */
 import inputs from "../golden/inputs.json"
-import type { Drawing, Ground, Patch, RGB, RingPebble, Sand, Shape, ThreadSet, Tongue } from "../src/types"
+import traced from "../src/data/letters.json"
+import type { Drawing, Ground, Patch, RGB, RingPebble, Sand, Shape, Stitch, ThreadSet, Tongue } from "../src/types"
 
 type Person = keyof typeof inputs.people
 
@@ -12,6 +13,7 @@ type Person = keyof typeof inputs.people
 export interface Someone {
   name: string
   sewn: Drawing
+  stitch: Stitch
   patch: Patch | null
 }
 
@@ -35,19 +37,33 @@ export interface TongueRecipe extends Tongue {
   boardWidth: number
 }
 
+/** Signs of the alphabet of thread, or whole names, `row` of them side by side. */
+export interface SignsRecipe {
+  kind: "signs"
+  signs: readonly string[]
+  apart: number
+  row: number
+  /** The top of the names' strip. */
+  names: number
+}
+
 export interface Picture {
   /** Its path among the approved pictures, without the extension. */
   file: string
   title: string
   night: boolean
-  what: BandRecipe | TongueRecipe | Patch | Sand
+  what: BandRecipe | TongueRecipe | SignsRecipe | Patch | Sand
   /** Where the two are meant to differ, or still do. */
   note?: string
+  /** False where no approved picture is the look any more: ours is shown, and compared with nothing. */
+  compared?: false
 }
 
 export interface Group {
   title: string
   intro: string
+  /** The trial's pictures to show above ours, by their names among those kept with the design. */
+  trial?: readonly string[]
   pictures: readonly Picture[]
 }
 
@@ -58,22 +74,22 @@ const drawingOf = (who: Person): Drawing => inputs.people[who]
 const patch = (change: Partial<Patch>): Patch => ({
   kind: "patch", radius: 54, shape: "pentagon", threads: "garance", ground: "rays", stitching: 4, scallop: null, strokes: drawingOf("toi"), ...change,
 })
-const sewn = (name: string, who: Person): Someone => ({ name, sewn: drawingOf(who), patch: null })
-const connected = (name: string, own: Patch): Someone => ({ name, sewn: null, patch: own })
+const sewn = (name: string, who: Person, stitch: Stitch = "back"): Someone => ({ name, sewn: drawingOf(who), stitch, patch: null })
+const connected = (name: string, own: Patch): Someone => ({ name, sewn: null, stitch: "back", patch: own })
 
 const MARA = connected("Mara", patch({ radius: 30, shape: "pebble", threads: "sapin", scallop: [GOLD], strokes: drawingOf("mara") }))
 const BEA = connected("Béa", patch({ radius: 29, shape: "hexagon", threads: "ciel", stitching: 3, strokes: drawingOf("bea") }))
 
 export const SIX: BandRecipe = {
   kind: "people",
-  people: [sewn("Alexandre", "hugo"), MARA, sewn("Grand-Maman", "dora"), sewn("Elio", "elio"), BEA, sewn("Bruno", "bruno")],
+  people: [sewn("Alexandre", "hugo"), MARA, sewn("Grand-Maman", "dora", "stem"), sewn("Elio", "elio", "satin"), BEA, sewn("Bruno", "bruno")],
   width: null, height: 146, centre: 76, side: 54, gap: 26, baseline: 126, ends: false,
 }
 /** No picture of it was approved: it is there for its length. */
 export const TWELVE: BandRecipe = {
   ...SIX,
   people: [
-    ...SIX.people, sewn("Jules", "jules"), sewn("Inès", "ines"), sewn("Maximilienne", "hugo"), sewn("Zoé", "dora"), sewn("Bartholomé", "elio"), sewn("Marguerite", "bruno"),
+    ...SIX.people, sewn("Jules", "jules", "stem"), sewn("Inès", "ines", "satin"), sewn("Maximilienne", "hugo"), sewn("Zoé", "dora", "stem"), sewn("Bartholomé", "elio", "satin"), sewn("Marguerite", "bruno"),
   ],
 }
 export const COVER: BandRecipe = {
@@ -83,6 +99,58 @@ export const COVER: BandRecipe = {
 }
 export const tongue = (end: Tongue["end"]): TongueRecipe => ({ kind: "tongue", end, patch: patch({ radius: 60, scallop: DUO }), boardWidth: 224 })
 export const sand = (month: keyof typeof inputs.months): Sand => ({ kind: "sand", side: 361, pebbles: inputs.months[month].pebbles as RingPebble[] })
+
+/** The trial's band: its people and its sizes, one stitch each in turn when none is given. */
+export function trialBand(stitch: Stitch | null): BandRecipe {
+  const turn: readonly Stitch[] = ["back", "stem", "satin"]
+  const people = ([["Mara", "mara"], ["Alexandre", "elio"], ["Grand-Maman", "jules"], ["Elio", "toi"]] as const)
+    .map(([name, who], i) => sewn(name, who, stitch ?? turn[i % turn.length]))
+  return { kind: "people", people, width: null, height: 150, centre: 84, side: 48, gap: 26, baseline: 132, ends: false }
+}
+
+/** The nine difficult drawings, without names, in one stitch. */
+export function hardBand(stitch: Stitch): BandRecipe {
+  const people = Object.values(inputs.hard).map((strokes): Someone => ({ name: "", sewn: strokes, stitch, patch: null }))
+  return { kind: "people", people, width: null, height: 100, centre: 50, side: 48, gap: 16, baseline: 90, ends: false }
+}
+
+const STITCHED: readonly [string, string, Stitch | null][] = [
+  ["mix", "Les trois points sur une même bande", null],
+  ["arriere", "Point arrière", "back"],
+  ["tige", "Point de tige", "stem"],
+  ["plat", "Passé plat", "satin"],
+]
+const MOMENTS: readonly [string, string, boolean][] = [["", "", false], ["-nuit", ", la nuit", true]]
+const stitched: readonly Picture[] = MOMENTS.flatMap(([suffix, when, night]) => [
+  ...STITCHED.map(([file, title, stitch]): Picture => ({ file: `point/${file}${suffix}`, title: title + when, night, what: trialBand(stitch), compared: false })),
+  ...STITCHED.flatMap(([file, title, stitch]): Picture[] =>
+    stitch ? [{ file: `point/dur-${file}${suffix}`, title: `Les neuf dessins difficiles, ${title.toLowerCase()}${when}`, night, what: hardBand(stitch), compared: false }] : [],
+  ),
+])
+
+/** Names that put the alphabet to the test: accents, marks, three scripts, and two it leaves to the font. */
+const HARD_NAMES = ["Zoé", "Øystein", "D’Arcy", "Łukasz", "Nguyễn Ánh", "Straße", "Ελένη", "Юлія", "Jean-Rémy", "Françoise", "李娜", "محمد"]
+const WHO = ["mara", "elio", "jules", "toi", "bea", "bruno"] as const
+export const NAMES: BandRecipe = { ...trialBand(null), people: HARD_NAMES.map((name, i) => sewn(name, WHO[i % WHO.length])) }
+
+const EVERY_NAME = [
+  "Mara", "Alexandre", "Grand-Maman", "Elio", "Béa", "Bruno", "Jules", "Inès", "Maximilienne", "Bartholomé", "Marguerite", "William", "Günther", "Søren", "Åsa", "Ñusta",
+  "Kevin", "Yvette", "Quentin", "Xavier", "Papa", "Tata Jojo", "Frédéric", "Hugo & Zélie", "O’Neill", "Şebnem", "Đorđe", "Þórunn", "Αλέξανδρος", "Γιώργος", "Дмитрий", "Екатерина", "Оксана", "Zofia 2", "Mme Roy", "Dr. K.",
+]
+const all = Object.keys(traced.signs).filter((sign) => sign.trim() !== "")
+const plain = (sign: string) => sign.normalize("NFD") === sign
+const ALPHABET: readonly [string, string, string[]][] = [
+  ["latin", "Lettres latines", all.filter((sign) => /\p{Script=Latin}/u.test(sign) && plain(sign))],
+  ["latin-accents", "Lettres latines avec accents", all.filter((sign) => /\p{Script=Latin}/u.test(sign) && !plain(sign))],
+  ["grec", "Grec", all.filter((sign) => /\p{Script=Greek}/u.test(sign))],
+  ["cyrillique", "Cyrillique", all.filter((sign) => /\p{Script=Cyrillic}/u.test(sign))],
+  ["signes", "Chiffres et signes", all.filter((sign) => !/[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}]/u.test(sign))],
+]
+const letters: readonly Picture[] = MOMENTS.flatMap(([suffix, when, night]) => [
+  { file: `lettres/prenoms${suffix}`, title: `Des prénoms${when}`, night, what: { kind: "signs", signs: EVERY_NAME, apart: 118, row: 4, names: 6 }, compared: false },
+  { file: `lettres/bande${suffix}`, title: `Des prénoms difficiles, et deux que l'alphabet n'a pas${when}`, night, what: NAMES, compared: false },
+  ...ALPHABET.map(([file, title, signs]): Picture => ({ file: `lettres/${file}${suffix}`, title: title + when, night, what: { kind: "signs", signs, apart: 24, row: 18, names: 6 }, compared: false })),
+])
 
 const GOLD_NOTE = "Voulu : la bordure dorée de l'écusson de Mara perd son reflet de métal, c'est du fil ordinaire."
 const hanging = (shift: number) =>
@@ -120,6 +188,17 @@ const STAGES: readonly [Patch["stitching"], string, string?][] = [
 
 export const GROUPS: readonly Group[] = [
   {
+    title: "Les trois points",
+    intro: "En haut, les planches de l'essai, choisies le 31 décembre 2026. En dessous, le moteur.",
+    trial: ["trois-jour", "trois-nuit"],
+    pictures: stitched,
+  },
+  {
+    title: "L'alphabet de fil",
+    intro: "Chaque lettre est cousue d'un seul fil, le long de son milieu. Ici à la taille d'un prénom, 17 points, montrée trois fois plus grande.",
+    pictures: letters,
+  },
+  {
     title: "Le sable",
     intro: "Le sable est un calque transparent, montré ici sur le papier blanc de la carte. Il a été choisi sur l'iPhone le 30 décembre 2026, sans ses cailloux.",
     pictures: [
@@ -133,9 +212,9 @@ export const GROUPS: readonly Group[] = [
     title: "Le coton",
     intro: "Les bandes et les langues, avec leurs écussons posés dessus.",
     pictures: [
-      { file: "b-r-couv", title: "La bande de la couverture", night: false, what: COVER, note: GOLD_NOTE },
-      { file: "b-r-six-droit", title: "Six personnes", night: false, what: SIX, note: GOLD_NOTE },
-      { file: "b-r-six-droit-nuit", title: "Six personnes, la nuit", night: true, what: SIX, note: GOLD_NOTE },
+      { file: "b-r-couv", compared: false, title: "La bande de la couverture", night: false, what: COVER, note: GOLD_NOTE },
+      { file: "b-r-six-droit", compared: false, title: "Six personnes", night: false, what: SIX, note: GOLD_NOTE },
+      { file: "b-r-six-droit-nuit", compared: false, title: "Six personnes, la nuit", night: true, what: SIX, note: GOLD_NOTE },
       { file: "b-r-langue-rond", title: "La langue ronde", night: false, what: tongue("round"), note: hanging(14) },
       { file: "b-r-langue-fendu-nuit", title: "La langue fendue, la nuit", night: true, what: tongue("split"), note: hanging(18) },
     ],

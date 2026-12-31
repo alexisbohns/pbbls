@@ -17,8 +17,8 @@ afterEach(() => rmSync(folder, { recursive: true, force: true }))
 
 describe("the version", () => {
   it("is read from what a cloth is drawn from: no test, no way in, not itself", () => {
-    for (const file of ["plan.ts", "plan.test.ts", "index.ts", "version.ts", "glsl/cotton.ts", "glsl/programs.test.ts", "notes.md"]) put(file, "")
-    expect(drawnFrom(folder)).toEqual(["glsl/cotton.ts", "plan.ts"])
+    for (const file of ["plan.ts", "plan.test.ts", "index.ts", "version.ts", "glsl/cotton.ts", "glsl/programs.test.ts", "data/letters.json", "notes.md"]) put(file, "")
+    expect(drawnFrom(folder)).toEqual(["data/letters.json", "glsl/cotton.ts", "plan.ts"])
   })
 
   it("changes with the text of a file and with its name, and with nothing else", () => {

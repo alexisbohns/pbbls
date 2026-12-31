@@ -146,6 +146,27 @@ struct ClothEngineTests {
         #expect(changed.count == 6 && changed.values.allSatisfy { $0 > 200 })
     }
 
+    /// The script sews the names its alphabet knows, and leaves the app the others alone.
+    @Test("a band says its names to the script, which says which the app must still write")
+    func namesGoToTheScript() throws {
+        let script = try ClothScript(bundle: .main)
+        func plan(_ texts: [String]) throws -> ClothPlan {
+            let names = texts.enumerated().map {
+                ClothName(text: $0.element, centre: 60 + 100 * Double($0.offset), size: 17)
+            }
+            let band = ClothBand(
+                width: 393, height: 150, centre: 84, ends: false, marks: [], names: .init(top: 114, height: 26))
+            return try script.plan(ClothJob(piece: .band(band), names: names, density: 3, night: false))
+        }
+        let sewn = try plan(["Mara", "Zoé"])
+        #expect(sewn.unsewn == [])
+        #expect(sewn.columns.allSatisfy { $0.letters == nil })
+        #expect(sewn.thread != nil)
+        let mixed = try plan(["Mara", "李娜", "Zoé 李"])
+        #expect(mixed.unsewn == [1, 2])
+        #expect(mixed.columns.allSatisfy { $0.letters != nil })
+    }
+
     @Test("names without a strip to write them in are refused, not lost")
     func namesNeedAStrip() async throws {
         let engine = try await Self.drawer.value

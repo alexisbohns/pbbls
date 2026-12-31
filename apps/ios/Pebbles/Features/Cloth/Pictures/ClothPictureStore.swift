@@ -8,7 +8,7 @@ import os
 enum ClothPictureKey {
     /// The engine's version counts neither `ClothLetters`, nor `ClothPainter`, nor the font:
     /// raise this when a change to one of them moves a picture.
-    static let revision = 1
+    static let revision = 2
 
     /// Read once, when a picture is first looked for.
     static let version: String = {

@@ -5,20 +5,40 @@ import { figure, missed, pageOf } from "./pictures-html"
 import { GROUPS } from "./pictures-set"
 
 const APPROVED = fileURLToPath(new URL("../../../docs/superpowers/specs/assets/2026-12-29-cloth", import.meta.url))
+/** Pictures with nothing approved beside them: the stitches one by one, and the letters. */
+const added = (file: string) => file.startsWith("point/") || file.startsWith("lettres/")
 const files = GROUPS.flatMap(({ pictures }) => pictures.map(({ file }) => file))
 
 describe("the page of pairs", () => {
   it("draws every approved picture once, under the same name", () => {
     const approved = readdirSync(APPROVED, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".webp"))
-    expect(files).toHaveLength(30)
-    expect(files.map((file) => `${file}.webp`).sort()).toEqual(approved.map((file) => file.replaceAll("\\", "/")).sort())
+    const pictures = GROUPS.flatMap((group) => group.pictures)
+    const drawn = pictures.filter(({ file }) => !added(file))
+    expect(drawn).toHaveLength(30)
+    expect(drawn.map(({ file }) => `${file}.webp`).sort()).toEqual(approved.map((file) => file.replaceAll("\\", "/")).sort())
+  })
+
+  it("compares no band with a picture that is no longer the look", () => {
+    const alone = GROUPS.flatMap((group) => group.pictures).filter(({ compared }) => compared === false)
+    expect(alone.map(({ file }) => file).filter((file) => !added(file))).toEqual(["b-r-couv", "b-r-six-droit", "b-r-six-droit-nuit"])
+    expect(new Set(files).size).toBe(files.length)
+  })
+
+  it("holds names to 4.5 and drawings to 3", () => {
+    const contrast = { title: "Six", night: false, all: 3.2, name: "Elio", least: 3.1, letters: [0, 0, 0], cloth: [255, 255, 255] }
+    expect(missed({ contrasts: [{ ...contrast, drawings: true }], seams: [] })).toEqual([])
+    expect(missed({ contrasts: [contrast], seams: [] })).toHaveLength(1)
   })
 
   it("shows both of each pair from its own folder, and says when a limit is missed", () => {
     const contrast = { title: "Six", night: false, all: 9, name: "Elio", least: 4.4, letters: [0, 0, 0], cloth: [255, 255, 255] }
     const seam = { title: "Bande", night: false, density: 3, columns: 4, against: 1, largest: 1 }
-    const html = pageOf({ graphics: "a <chip>", times: [], gaps: [{ file: files[0], mean: 0.66, worst: 7 }], contrasts: [contrast], seams: [seam] })
-    for (const file of files) for (const folder of ["approuvee", "moteur"]) expect(html).toContain(`<img src="${folder}/${file}.webp"`)
+    const paired = "seul-type"
+    const html = pageOf({ graphics: "a <chip>", times: [], gaps: [{ file: paired, mean: 0.66, worst: 7 }], contrasts: [contrast], seams: [seam] })
+    for (const { file, compared } of GROUPS.flatMap((group) => group.pictures)) {
+      expect(html).toContain(`<img src="moteur/${file}.webp"`)
+      expect(html.includes(`<img src="approuvee/${file}.webp"`), file).toBe(compared !== false)
+    }
     expect(html).toContain("Écart moyen\u00a0: 0,7 niveau sur 255")
     expect(html).toContain("a &lt;chip&gt;")
     expect(html.match(/<strong>manqué<\/strong>/g)).toHaveLength(1)
@@ -35,7 +55,7 @@ describe("the page of pairs", () => {
       JSON.stringify({
         graphics: "?",
         times: [{ title: "Sable", first: NaN, next: NaN }],
-        gaps: [{ file: files[0], mean: NaN, worst: NaN }],
+        gaps: [{ file: "seul-type", mean: NaN, worst: NaN }],
         contrasts: [{ title: "Six", night: false, all: NaN, name: "Elio", least: NaN, letters: [NaN, NaN, NaN], cloth: [NaN, NaN, NaN] }],
         seams: [{ title: "Bande", night: false, density: 3, columns: 4, against: 1, largest: NaN }],
       }),

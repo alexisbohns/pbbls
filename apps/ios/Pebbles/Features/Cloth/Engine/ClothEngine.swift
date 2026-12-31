@@ -78,7 +78,8 @@ final class ClothEngine: ClothPainting, @unchecked Sendable {
         }
     }
 
-    /// The names' slice of each column. Names that would not show are an error, never a band without them.
+    /// Each column's slice of the names the script left to the font. Names that would not show are an error,
+    /// never a band without them.
     private static func letters(
         of job: ClothJob, for plan: ClothPlan, painter: ClothPainter
     ) throws -> [MTLTexture?] {
@@ -87,7 +88,8 @@ final class ClothEngine: ClothPainting, @unchecked Sendable {
             return plan.columns.map { _ in nil }
         }
         let strip = CGRect(x: plan.pad, y: plan.pad + names.top, width: band.width, height: names.height)
-        let written = autoreleasepool { ClothLetters.written(job.names, strip: strip, perPoint: plan.perPoint) }
+        let left = plan.unsewn.map { job.names[$0] }
+        let written = autoreleasepool { ClothLetters.written(left, strip: strip, perPoint: plan.perPoint) }
         guard let written else { throw ClothError.gpu("cloth: no memory for the names") }
         return try plan.columns.map { column in
             guard let slice = column.letters else { return nil }

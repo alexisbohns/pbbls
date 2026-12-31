@@ -9,7 +9,7 @@ import { planOf } from "../../src/plan"
 import { ClothRenderer } from "../../src/renderer"
 import type { Patch, Piece } from "../../src/types"
 import { clothOutputs } from "../outputs"
-import { clothFlat, clothOutline, clothPlan, clothRing, clothRow, clothThread, clothTongues, clothUniforms } from "./entry"
+import { clothFlat, clothNameWidth, clothOutline, clothPlan, clothRing, clothRow, clothThread, clothTongues, clothUniforms } from "./entry"
 import { scallopOf } from "./flat"
 import { metalFiles } from "./metal"
 import { COTTON, TIMED } from "./pieces"
@@ -171,6 +171,17 @@ describe("the phone's cloth script", () => {
     expect(() => clothUniforms(columns.length)).toThrow(/column/)
   })
 
+  it("sews the names it can, says which it cannot, and counts none as a drawing", () => {
+    const names = { top: 60, height: 26, texts: [{ text: "Zoé", x: 60 }, { text: "李", x: 160 }] }
+    const piece = { kind: "band", width: 300, height: 100, centre: 30, ends: false, marks: [], names }
+    const { unsewn, thread } = clothPlan(JSON.stringify({ piece, density: DENSITY, night: false }))
+    expect(unsewn).toEqual([1])
+    expect(thread?.height).toBe(2)
+    expect(clothFlat(JSON.stringify(piece), false).drawings).toEqual([])
+    expect(clothNameWidth("李", 17)).toBeNull()
+    expect(clothNameWidth("Zoé", 34)).toBeGreaterThan((clothNameWidth("Zoé", 17) ?? 0) * 1.9)
+  })
+
   it("places a ring, a row and the tongues", () => {
     expect(clothRing(JSON.stringify([{ day: 3, intensity: 2 }]))).toHaveLength(1)
     expect(clothRow(JSON.stringify({ widths: [40, 40], side: 54, gap: 26, end: 26, viewport: 393 })).centres).toHaveLength(2)
@@ -202,10 +213,10 @@ describe("the phone's cloth script", () => {
   it("says where each drawing is sewn, once, even one that two columns share", () => {
     // The diagonal of a square, so as wide as its room.
     const strokes = [{ d: "M0,0 L100,100" }]
-    const marks = Array.from({ length: 12 }, (_, i) => ({ x: 40 + i * 60, side: 40, strokes: i === 3 ? null : strokes }))
+    const marks = Array.from({ length: 12 }, (_, i) => ({ x: 40 + i * 60, side: 40, stitch: "back", strokes: i === 3 ? null : strokes }))
     const { drawings } = clothFlat(JSON.stringify({ kind: "band", width: 760, height: 100, centre: 45, ends: true, marks, names: null }), false)
     expect(drawings.map(({ x }) => Math.round(x))).toEqual(marks.filter((mark) => mark.strokes).map(({ x }) => x))
-    for (const { y, halfWidth, halfHeight, pen } of drawings) expect([y, halfWidth, halfHeight, pen].map((n) => Number(n.toFixed(4)))).toEqual([45, 20, 20, 1.05])
+    for (const { y, halfWidth, halfHeight, pen } of drawings) expect([y, halfWidth, halfHeight, pen].map((n) => Number(n.toFixed(4)))).toEqual([45, 20, 20, 0.9975])
 
     const [own] = clothFlat(JSON.stringify(patch), false).drawings
     expect(own.x).toBeCloseTo(patch.radius)
@@ -249,7 +260,7 @@ describe("what iOS gets", () => {
     const apps = fileURLToPath(new URL("../../../../apps/ios/Pebbles/", import.meta.url))
     const stones = ["Resources/Stones", "Features/Path/Stone/Engine/Shaders"].flatMap((folder) => readdirSync(apps + folder))
     const own = (await clothOutputs()).filter(([path]) => path.startsWith("apps/ios/")).map(([path]) => basename(path))
-    expect(own).toHaveLength(9)
+    expect(own).toHaveLength(10)
     const stem = (name: string) => name.replace(/\.(metal|h)$/, "").toLowerCase()
     for (const name of own) expect(stones.map(stem)).not.toContain(stem(name))
   })

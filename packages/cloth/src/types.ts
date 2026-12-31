@@ -7,10 +7,21 @@ export type Shape = "round" | "pebble" | "pentagon" | "hexagon" | "shield"
 export type Ground = "rays" | "plain" | "chevrons" | "waves"
 export type ThreadSet = "garance" | "sapin" | "nuit" | "ocre" | "prune" | "ecru" | "ciel" | "rose" | "encre"
 
+/** Back stitch, stem stitch, satin stitch. */
+export type Stitch = "back" | "stem" | "satin"
+
 export interface Mark {
   x: number
   side: number
+  stitch: Stitch
   strokes: Drawing // null: bare cloth, a patch goes there
+}
+
+/** A name to sew: its text, its middle from the band's left, and the size of its letters, `NAME.size` when it does not say. */
+export interface Name {
+  text: string
+  x: number
+  size?: number
 }
 
 export interface Band {
@@ -21,8 +32,12 @@ export interface Band {
   /** The cloth folds out of sight at both ends (the cover); otherwise it runs past the picture. */
   ends: boolean
   marks: readonly Mark[]
-  /** The strip the names are written in, from the band's top: nothing of them shows outside it. Null without names. */
-  names: { top: number; height: number } | null
+  /**
+   * The names, on a line `LETTERING.baseline` under `top` when the strip is `LETTERING.strip` high, and as far down it in a higher one. One whose signs the engine knows is sewn along their lines.
+   * The others are written by whoever has the font, in the strip `height` high: nothing of them shows outside it.
+   * Without `texts`, all are. Null without names.
+   */
+  names: { top: number; height: number; texts?: readonly Name[] } | null
 }
 
 export interface Tongue {

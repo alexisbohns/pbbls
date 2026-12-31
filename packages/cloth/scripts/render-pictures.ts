@@ -1,6 +1,6 @@
 /**
  * Draws the approved pictures again and writes a page that sets each beside its
- * original, with the contrast of the names, the joins of the columns and the
+ * original (the bands beside the trial of the stitches), with the contrast of the names and drawings, the joins of the columns and the
  * times. Nothing of it is committed: `build` is ignored by git.
  *
  *   CHROME=/path/to/chrome npm run pictures --workspace=@pbbls/cloth -- build/pictures
@@ -20,8 +20,11 @@ import { GROUPS } from "./pictures-set"
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 const APPROVED = here("../../../docs/superpowers/specs/assets/2026-12-29-cloth")
+const TRIAL = here("../../../docs/superpowers/specs/assets/2026-12-31-stitches")
 const FONT = here("../../../apps/ios/Pebbles/Resources/Ysabeau.ttf")
-const FILES = GROUPS.flatMap(({ pictures }) => pictures.map(({ file }) => file))
+const PICTURES = GROUPS.flatMap(({ pictures }) => pictures)
+const FILES = PICTURES.map(({ file }) => file)
+const COMPARED = PICTURES.flatMap(({ file, compared }) => (compared === false ? [] : [file]))
 
 const folder = process.argv[2]
 if (!folder) throw new Error("name the folder to write the page in")
@@ -43,8 +46,8 @@ const drawn = new Set<string>()
 function report({ gaps, contrasts, seams, times, graphics }: Measures): void {
   console.log("Difference from the approved picture, in levels of 255, over cells of 8 pixels:")
   for (const { file, mean, worst } of gaps) console.log(`  ${file.padEnd(28)} mean ${figure(mean, 2)}  worst ${figure(worst, 1)}`)
-  for (const { title, night, all, name, least } of contrasts) {
-    console.log(`Contrast ${title}, ${night ? "night" : "day"}: ${figure(all, 2)}, ${name} ${figure(least, 2)}`)
+  for (const { title, night, drawings, all, name, least } of contrasts) {
+    console.log(`Contrast ${title}${drawings ? ", drawings" : ""}, ${night ? "night" : "day"}: ${figure(all, 2)}, ${name} ${figure(least, 2)}`)
   }
   for (const { title, night, density, columns, against, largest } of seams) {
     console.log(`Seam ${title}, ${night ? "night" : "day"}, density ${density}, ${columns} columns against ${against}: ${figure(largest, 0)}`)
@@ -74,18 +77,19 @@ const server = createServer(async (request, response) => {
       const file = FILES.find((name) => name === url.searchParams.get("file"))
       if (!file) return stop("a picture nobody asked for")
       writeFileSync(place(`moteur/${file}.webp`), body)
-      copyFileSync(join(APPROVED, `${file}.webp`), place(`approuvee/${file}.webp`))
+      if (COMPARED.includes(file)) copyFileSync(join(APPROVED, `${file}.webp`), place(`approuvee/${file}.webp`))
       drawn.add(file)
       return
     }
     if (drawn.size !== FILES.length) return stop(`${drawn.size} pictures of ${FILES.length}`)
     const measures: Measures = JSON.parse(body.toString())
+    for (const name of GROUPS.flatMap(({ trial }) => trial ?? [])) copyFileSync(join(TRIAL, `${name}.jpg`), place(`essai/${name}.jpg`))
     writeFileSync(place("index.html"), pageOf(measures))
     report(measures)
     const problems = missed(measures)
     return stop(problems.length ? `the page is written, but a limit is missed\n  ${problems.join("\n  ")}` : null)
   }
-  const approved = FILES.find((file) => url.pathname === `/approved/${file}.webp`)
+  const approved = COMPARED.find((file) => url.pathname === `/approved/${file}.webp`)
   if (url.pathname === "/") return send("text/html", '<!doctype html><meta charset="utf-8"><script type="module" src="/page.js"></script>')
   if (url.pathname === "/page.js") return send("text/javascript", script)
   if (url.pathname === "/Ysabeau.ttf" && existsSync(FONT)) return send("font/ttf", readFileSync(FONT))

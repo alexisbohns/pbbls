@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreText
 import Foundation
 import Testing
 @testable import Pebbles
@@ -75,6 +76,61 @@ struct ClothLettersTests {
         #expect(ClothLetters.width(long, size: 16) <= 120)
         // Written as it is, it is not cut again.
         #expect(ClothLetters.sewn(long, size: 16) == long)
+    }
+
+    @Test("a sign that shows nothing does not send a name to the font", arguments: [
+        "Zoé\u{200B}", "Zoé\u{FE0F}", "\u{200F}Zoé", "Zoé \u{200B}", "Zo\u{200D}é", "Zo\u{AD}é"
+    ])
+    func invisibleSigns(name: String) {
+        let sewn = ClothLetters.sewn(name, size: 17)
+        #expect(Array(sewn.unicodeScalars) == Array("Zoé".unicodeScalars))
+        #expect(ClothAlphabet.width(sewn, size: 17) != nil)
+    }
+
+    /// Persian and Hindi: the joiner changes the letters beside it.
+    @Test("a name left to the font keeps its joiners", arguments: ["می\u{200C}شود", "क्\u{200D}ष"])
+    func joiners(name: String) {
+        #expect(Array(ClothLetters.sewn(name, size: 17).unicodeScalars) == Array(name.unicodeScalars))
+    }
+
+    @Test("a name of invisible signs alone is nothing to sew")
+    func invisibleAlone() {
+        #expect(ClothLetters.sewn("\u{200B}\u{200F}", size: 17).isEmpty)
+    }
+
+    @Test("the font names are written in is built once for a size")
+    func fontKept() {
+        #expect(ClothLetters.written(size: 17) === ClothLetters.written(size: 17))
+        #expect(ClothLetters.written(size: 13).pointSize == 13)
+    }
+
+    /// A letter of one stem, written by the font, beside the thread that sews the same letter.
+    @Test("a name left to the font is no bolder than a sewn one", arguments: [13.0, 17])
+    func asLightAsThread(size: Double) throws {
+        let name = ClothName(text: "l", centre: 196.5, size: size)
+        let written = try #require(ClothLetters.written([name], strip: Self.strip, perPoint: Self.perPoint))
+        let cover = try #require(written.first?.cover)
+        let row = cover.height / 2
+        let ink = (0..<cover.width).reduce(0) { $0 + Int(cover.bytes[row * cover.width + $1]) }
+        let stem = Double(ink) / 255 / Self.perPoint
+        let thread = 2 * ClothAlphabet.pen * size / ClothAlphabet.size
+        #expect(stem <= thread * 1.15, "\(stem) against \(thread)")
+        #expect(stem >= thread * 0.85, "\(stem) against \(thread)")
+    }
+
+    @Test("a name the alphabet knows is as wide as its thread, another as wide as the font writes it")
+    func widths() throws {
+        #expect(ClothLetters.width("Grand-Maman", size: 17) == ClothAlphabet.width("Grand-Maman", size: 17))
+        #expect(ClothLetters.width("李娜", size: 17) > 20)
+        #expect(ClothLettering.size == ClothAlphabet.size)
+    }
+
+    /// Ysabeau lacks these: the system takes over, at the weight of the sewn names.
+    @Test("a script the font lacks is written in the system's medium", arguments: ["李娜", "محمد"])
+    func otherScripts(name: String) {
+        let fonts = ClothLetters.fonts(of: name, size: 17)
+        #expect(!fonts.isEmpty)
+        for font in fonts { #expect((CTFontCopyPostScriptName(font) as String).contains("Medium"), "\(font)") }
     }
 
     @Test("a name with no letters leaves an empty mask")

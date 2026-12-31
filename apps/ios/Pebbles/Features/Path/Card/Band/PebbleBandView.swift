@@ -4,12 +4,11 @@ import SwiftUI
 /// its height from the first frame, so the page never moves. Without people there is nothing of it.
 struct PebbleBandView: View {
     let people: [PebbleBand.Person]
-    var size: PebbleBand.Size = .approved
     var pictures: ClothPictures?
 
     var body: some View {
         if !people.isEmpty {
-            PebbleBandCloth(people: people, size: size, pictures: pictures)
+            PebbleBandCloth(people: people, pictures: pictures)
                 // Gone with its people: nothing of it fades behind them.
                 .transition(.identity)
         }
@@ -19,7 +18,6 @@ struct PebbleBandView: View {
 /// The band while there is someone on it: what it holds goes when they all do.
 private struct PebbleBandCloth: View {
     let people: [PebbleBand.Person]
-    let size: PebbleBand.Size
     let pictures: ClothPictures?
 
     @ScaledMetric(relativeTo: .body) private var nameSize: CGFloat = ClothLettering.size
@@ -40,11 +38,11 @@ private struct PebbleBandCloth: View {
         let textScale = nameSize / ClothLettering.size
         let spoken = Text(verbatim: WrapCopy.withPeople(people.map(\.name), locale: SpineStrings.appLocale))
         GeometryReader { room in
-            if let band = memo.band(people, width: room.size.width, textScale: textScale, size: size) {
+            if let band = memo.band(people, width: room.size.width, textScale: textScale) {
                 held(until: band)
             }
         }
-        .frame(height: PebbleBand.height(textScale: textScale, size: size))
+        .frame(height: PebbleBand.height(textScale: textScale))
         // The names stay on the cloth at every text size; held, they show large as the system does it.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
@@ -88,18 +86,16 @@ private final class PebbleBandMemo {
     private struct Asked: Equatable {
         let people: [PebbleBand.Person]
         let width, textScale: Double
-        let size: PebbleBand.Size
     }
 
     private var asked: Asked?
     private var band: PebbleBand?
 
-    func band(_ people: [PebbleBand.Person], width: Double, textScale: Double,
-              size: PebbleBand.Size) -> PebbleBand? {
-        let next = Asked(people: people, width: width, textScale: textScale, size: size)
+    func band(_ people: [PebbleBand.Person], width: Double, textScale: Double) -> PebbleBand? {
+        let next = Asked(people: people, width: width, textScale: textScale)
         if next != asked {
             asked = next
-            band = PebbleBand.of(people, width: width, textScale: textScale, size: size)
+            band = PebbleBand.of(people, width: width, textScale: textScale)
         }
         return band
     }

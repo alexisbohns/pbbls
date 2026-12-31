@@ -49,6 +49,8 @@ struct ClothPlan: Decodable {
     let reduce: String?
     let thread: Size?
     let outline: Size?
+    /// The places, among the job's names, of those the script cannot sew: the app writes them.
+    let unsewn: [Int]
 }
 
 /// Where one stone sits on the month's ring, and how wide it is: points in a 361 square.
@@ -85,7 +87,7 @@ final class ClothScript {
 
     /// Works one picture out. The script answers for the last plan until the next.
     func plan(_ job: ClothJob) throws -> ClothPlan {
-        try answer("clothPlan", to: job, asked: "the job", answered: "the plan")
+        try answer("clothPlan", to: job.asked, asked: "the job", answered: "the plan")
     }
 
     /// Where the month's stones sit, one seat for each pebble, in the order given.

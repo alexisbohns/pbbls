@@ -12,10 +12,11 @@ const LETTER = 9
 const END = 26
 const SCREEN = 393
 
-function bandOf({ people, width, height, centre, side, gap, ends, baseline }: BandRecipe): Band {
+function bandOf({ people, width, height, centre, side, gap, ends, baseline }: BandRecipe, sewn = false): Band {
   const row = rowOf({ widths: people.map(({ name }) => name.length * LETTER), side, gap, end: END, viewport: width ?? SCREEN })
-  const marks = people.map(({ sewn }, i) => ({ x: row.centres[i], side, strokes: sewn }))
-  return { kind: "band", width: row.width, height, centre, ends, marks, names: { top: baseline - LETTERING.baseline, height: LETTERING.strip } }
+  const marks = people.map(({ sewn }, i) => ({ x: row.centres[i], side, stitch: "back" as const, strokes: sewn }))
+  const texts = people.map(({ name }, i) => ({ text: name, x: row.centres[i] }))
+  return { kind: "band", width: row.width, height, centre, ends, marks, names: { top: baseline - LETTERING.baseline, height: LETTERING.strip, ...(sewn && { texts }) } }
 }
 
 const endOf = (end: Tongue["end"]): Tongue => ({ kind: "tongue", end })
@@ -34,7 +35,9 @@ const patch: Patch = tongue("round").patch
 /** Everything a plan is timed on. */
 export const TIMED: ReadonlyArray<readonly [name: string, piece: Piece, night: boolean]> = [
   ...COTTON,
+  ["six, names sewn", bandOf(SIX, true), false],
   ["twelve", bandOf(TWELVE), false],
+  ["twelve, names sewn", bandOf(TWELVE, true), false],
   ["patch", patch, false],
   ["small patch", { ...patch, radius: 30 }, false],
   ["light month", sand("leger"), false],

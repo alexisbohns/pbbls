@@ -39,7 +39,7 @@ struct PebbleBandViewTests {
     }
 
     @Test("its height is held before any picture, and nothing is drawn in it", arguments: [
-        (DynamicTypeSize.large, 146.0), (.accessibility3, 159.0)
+        (DynamicTypeSize.large, 150.0), (.accessibility3, 163.0)
     ])
     func heldFromTheFirstFrame(text: DynamicTypeSize, height: Double) async throws {
         painter.hold()
