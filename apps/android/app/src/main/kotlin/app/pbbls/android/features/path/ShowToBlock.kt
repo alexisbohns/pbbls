@@ -70,11 +70,12 @@ internal fun ShowToAnnounced(
     line: ShowToLine,
     isAudienceUnsure: Boolean,
     failures: Int,
+    failedChecks: Int,
     @StringRes saidBySheet: Int?,
 ) {
     AnnouncedFailures(
         // The sharing sheet may have said the same sentence of the same save.
-        failure(R.string.sharing_unchecked.takeIf { isAudienceUnsure }, failures, saidOver = saidBySheet),
+        failure(R.string.sharing_unchecked.takeIf { isAudienceUnsure }, failures + failedChecks, saidOver = saidBySheet),
         line.refused?.let { Failure(it, failures) },
         line.gone?.let { Failure(it, failures) },
         line.problem?.let { Failure(it, failures) },

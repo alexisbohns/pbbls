@@ -80,6 +80,8 @@ sealed interface PebbleDetailUiState {
         /** Nobody can say who sees the moment, and a read could: the page says so and offers it ([PebbleDetailViewModel.checkAudience]). */
         val isAudienceUnsure: Boolean = false,
         val isCheckingAudience: Boolean = false,
+        /** How many checks left it so: each is said. */
+        val failedChecks: Int = 0,
     ) : PebbleDetailUiState
 }
 
@@ -212,6 +214,7 @@ class PebbleDetailViewModel
         private var isLoaded = false
         private var loadJob: Job? = null
         private var checkJob: Job? = null
+        private var failedChecks = 0
         private var resumeCount = 0
 
         /** A completion the screen has not shown yet; cleared by [onCompletionShown]. */
@@ -289,7 +292,11 @@ class PebbleDetailViewModel
             if (checkJob?.isActive == true) return
             reload(isAsked = true)
             checkJob = loadJob
-            loadJob?.invokeOnCompletion { publish() }
+            loadJob?.invokeOnCompletion { given ->
+                // Given up for another read, it says nothing.
+                if (given == null && momentId?.let(audiences::isUnsure) == true) failedChecks += 1
+                publish()
+            }
             publish()
         }
 
@@ -444,6 +451,7 @@ class PebbleDetailViewModel
                             hasDraft = hasDraft,
                             isAudienceUnsure = audiences.isUnsure(current.id),
                             isCheckingAudience = checkJob?.isActive == true,
+                            failedChecks = failedChecks,
                         )
                 }
         }

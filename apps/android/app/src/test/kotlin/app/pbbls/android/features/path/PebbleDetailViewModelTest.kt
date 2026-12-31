@@ -1765,4 +1765,25 @@ class PebbleDetailViewModelTest {
             advanceUntilIdle()
             assertEquals(MomentSharing.ONLY_ME, page.label)
         }
+
+    @Test
+    fun `a check that fails too is counted, to be said again, and one that works is not`() =
+        runTest {
+            val page = opened()
+            page.service.failMoment = IOException("offline")
+            page.viewModel.onResumed()
+            advanceUntilIdle()
+
+            fun checks() = (page.viewModel.uiState.value as PebbleDetailUiState.Content).failedChecks
+            assertEquals("the page's own read is no check", 0, checks())
+            repeat(2) {
+                page.viewModel.checkAudience()
+                advanceUntilIdle()
+                assertEquals(it + 1, checks())
+            }
+            page.service.failMoment = null
+            page.viewModel.checkAudience()
+            advanceUntilIdle()
+            assertEquals(2, checks())
+        }
 }

@@ -632,7 +632,13 @@ internal fun PebbleDetailContent(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface),
     ) {
-        ShowToAnnounced(asked, isAudienceUnsure = content?.isAudienceUnsure == true, failures = showTo.failures, saidBySheet)
+        ShowToAnnounced(
+            asked,
+            isAudienceUnsure = content?.isAudienceUnsure == true,
+            showTo.failures,
+            content?.failedChecks ?: 0,
+            saidBySheet,
+        )
         val locale = LocalConfiguration.current.locales[0]
         // The Path's pressed moment, as a detail with what the Path knew: drawn while the moment loads, in the very place
         // the loaded card takes, so the object that flew in is one node from the first frame to the loaded page.

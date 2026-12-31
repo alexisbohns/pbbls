@@ -570,12 +570,13 @@ class SpokenFailuresTest {
         val hasSheet: Boolean = false,
         val isKeyboardUp: Boolean = false,
         val saidBySheet: Int? = null,
+        val failedChecks: Int = 0,
     )
 
     private val openedPage: @Composable (Opened) -> Unit = {
         PageWindow(isFocused = !it.hasSheet) {
             PebbleDetailContent(
-                uiState = PebbleDetailUiState.Content(kept.detail, isAudienceUnsure = it.isUnsure),
+                uiState = PebbleDetailUiState.Content(kept.detail, isAudienceUnsure = it.isUnsure, failedChecks = it.failedChecks),
                 palette = null,
                 families = null,
                 onEditMoment = {},
@@ -674,4 +675,11 @@ class SpokenFailuresTest {
 
     @Test
     fun `the opened page says once that whom to show it to could not be read`() = assertProblemSaidOnce(openedPage)
+
+    @Test
+    fun `the opened page says each time that nobody could check who sees the moment`() {
+        val unsure = Opened(isUnsure = true)
+        val line = listOf(str(R.string.sharing_unchecked))
+        assertSaid(openedPage, Opened() to emptyList(), unsure to line, unsure.copy(failedChecks = 1) to line)
+    }
 }
