@@ -202,6 +202,7 @@ fun CaptureFlowScreen(
             onSaveFromClose = viewModel::onSaveFromClose,
             onKeepGoing = viewModel::onKeepGoing,
             onDiscard = viewModel::onDiscard,
+            onRetryAtOnce = viewModel::onRetryAtOnce,
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -242,6 +243,7 @@ fun CaptureFlowContent(
     media: MomentMediaActions = MomentMediaActions(),
     faces: FaceActions = FaceActions(),
     onPhotoAnswer: (Boolean) -> Unit = {},
+    onRetryAtOnce: () -> Unit = {},
     isKeyboardUp: Boolean = WindowInsets.isImeVisible,
     /** The field focused before any is, for the previews. */
     initialField: MomentField? = null,
@@ -257,6 +259,10 @@ fun CaptureFlowContent(
     ) {
         // The moment of this form is kept: the screen is only on its way out, and must not look like a new one.
         if (uiState.isAlreadyKept) return@Column
+        uiState.atOnce?.let {
+            AtOncePage(uiState, it, onRetry = onRetryAtOnce, onDiscard = onDiscard, onClose = onClose)
+            return@Column
+        }
         val goesBack = flow.step.previous != null && !uiState.startsAtMomentPage
         PebblesTopBar(
             title = stringResource(flow.step.titleRes),

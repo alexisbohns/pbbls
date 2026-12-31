@@ -511,7 +511,7 @@ private fun SmallPhoto(
 /** One element for TalkBack, with its state; the spinner stands over it while it is on its way to Storage. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PhotoPicture(
+internal fun PhotoPicture(
     photo: MomentPhoto,
     modifier: Modifier = Modifier,
 ) {

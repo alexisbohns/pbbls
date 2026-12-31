@@ -41,6 +41,7 @@ fun VoiceChip(
     voice: FormVoice,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
     val upload = (voice as? FormVoice.Pending)?.voice?.state
@@ -53,6 +54,7 @@ fun VoiceChip(
     val label = stringResource(R.string.voice_chip_a11y, VoiceTimeFormat.spoken(voice.durationMs, LocalConfiguration.current.locales[0]))
     Surface(
         onClick = onClick,
+        enabled = enabled,
         shape = CircleShape,
         color = colors.surfaceContainerHigh,
         modifier =
