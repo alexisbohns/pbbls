@@ -14,7 +14,7 @@ const SCREEN = 393
 
 function bandOf({ people, width, height, centre, side, gap, ends, baseline }: BandRecipe): Band {
   const row = rowOf({ widths: people.map(({ name }) => name.length * LETTER), side, gap, end: END, viewport: width ?? SCREEN })
-  const marks = people.map(({ sewn }, i) => ({ x: row.centres[i], side, strokes: sewn }))
+  const marks = people.map(({ sewn }, i) => ({ x: row.centres[i], side, stitch: "back" as const, strokes: sewn }))
   return { kind: "band", width: row.width, height, centre, ends, marks, names: { top: baseline - LETTERING.baseline, height: LETTERING.strip } }
 }
 

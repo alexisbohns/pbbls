@@ -1,7 +1,7 @@
 /** Everything a drawing needs, worked out before any pixel: its size, its columns, and what its shaders receive. */
 import { CLOTH, THREAD_SETS } from "./colours"
 import { LETTERING } from "./lettering"
-import { MAX_MARKS, MAX_SCALLOP, OUTLINE_STEPS, STONES_A_ROW } from "./limits"
+import { MAX_MARKS, MAX_SCALLOP, OUTLINE_STEPS, STITCHES, STONES_A_ROW } from "./limits"
 import { lobesOf, outlineTable } from "./outline"
 import { ringOf } from "./ring"
 import { threadOf, threadRadius, type Thread } from "./thread"
@@ -89,13 +89,15 @@ interface Sewn {
   halfHeight: number
   /** Half the thread's width. */
   pen: number
+  /** The stitch's code, see `STITCHES`. A patch keeps its own thread: 0. */
+  stitch: number
 }
 
-function sewn(strokes: Drawing, room: number, x: number, y: number, pen: number): Sewn[] {
+function sewn(strokes: Drawing, room: number, x: number, y: number, pen: number, stitch = 0): Sewn[] {
   const thread = threadOf(strokes, room)
   if (!thread) return []
   const farthest = (axis: 0 | 1) => thread.ends.reduce((far, end, i) => (i % 2 === axis ? Math.max(far, Math.abs(end)) : far), 0)
-  return [{ thread, x, y, halfWidth: farthest(0), halfHeight: farthest(1), pen }]
+  return [{ thread, x, y, halfWidth: farthest(0), halfHeight: farthest(1), pen, stitch }]
 }
 
 function threadTexture(marks: readonly Sewn[]): Plan["thread"] {
@@ -191,7 +193,7 @@ function planCloth(cloth: Cloth, { density, night }: Look, columnPixels: number)
       uReach: reach,
       uMarkN: held.length,
       uMarks: held.flatMap((i) => [marks[i].x, marks[i].y, marks[i].halfWidth, marks[i].halfHeight]),
-      uPens: held.flatMap((i) => [i * 2, marks[i].thread.count, marks[i].pen, 0]),
+      uPens: held.flatMap((i) => [i * 2, marks[i].thread.count, marks[i].pen, marks[i].stitch]),
     }
   })
   return { material, width, height, pad, columns: columns.map(({ column }) => column), uniforms, thread: threadTexture(marks), outline }
@@ -203,7 +205,7 @@ function cotton(
   own: { ends: boolean; tongue: readonly [halfWidth: number, cut: number]; names: Band["names"]; marks: readonly Sewn[] },
   night: boolean,
 ): Cloth {
-  const { cloth, thread, hem } = night ? CLOTH.night : CLOTH.day
+  const { cloth, thread, names: ink, hem } = night ? CLOTH.night : CLOTH.day
   const { width, height, centre } = size
   const pad = COTTON_PAD
   return {
@@ -223,6 +225,7 @@ function cotton(
       uDark: unit(cloth.dark),
       uLight: unit(cloth.light),
       uYarn: unit(thread),
+      uInk: ink,
       uHem: unit(hem),
     },
   }
@@ -230,7 +233,10 @@ function cotton(
 
 function bandCloth(band: Band, night: boolean): Cloth {
   const { ends, names, centre } = band
-  const marks = band.marks.flatMap(({ x, side, strokes }) => sewn(strokes, side, COTTON_PAD + x, COTTON_PAD + centre, threadRadius(side)))
+  const marks = band.marks.flatMap(({ x, side, stitch, strokes }) => {
+    const { code, width } = STITCHES[stitch]
+    return sewn(strokes, side, COTTON_PAD + x, COTTON_PAD + centre, threadRadius(side) * width, code)
+  })
   return cotton(band, { ends, names, marks, tongue: [0, 0] }, night)
 }
 

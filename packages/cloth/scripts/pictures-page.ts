@@ -4,13 +4,15 @@
  */
 import { CLOTH } from "../src/colours"
 import { LETTERING } from "../src/lettering"
+import { STITCHES } from "../src/limits"
 import { planOf, type Look } from "../src/plan"
 import { ClothRenderer, type WriteNames } from "../src/renderer"
 import { ringOf } from "../src/ring"
+import { threadOf, threadRadius } from "../src/thread"
 import { TONGUES } from "../src/tongue"
 import type { Band, Patch, Piece } from "../src/types"
 import type { Contrast, Gap, Measures, Seam, Time } from "./pictures-html"
-import { COVER, GROUPS, sand, SIX, tongue, TWELVE, type BandRecipe, type Picture, type TongueRecipe } from "./pictures-set"
+import { COVER, GROUPS, sand, SIX, tongue, trialBand, TWELVE, type BandRecipe, type Picture, type TongueRecipe } from "./pictures-set"
 
 const DENSITY = 3
 const FONT = `${LETTERING.weight} ${LETTERING.size}px Ysabeau`
@@ -67,7 +69,7 @@ function place(recipe: BandRecipe): Placed {
     return middle
   })
   const top = baseline - LETTERING.baseline
-  const marks = people.map(({ sewn }, i) => ({ x: centres[i], side, strokes: sewn }))
+  const marks = people.map(({ sewn, stitch }, i) => ({ x: centres[i], side, stitch, strokes: sewn }))
   const piece: Band = { kind: "band", width, height, centre, ends, marks, names: { top, height: STRIP } }
   const write: WriteNames = (context) => {
     context.font = FONT
@@ -248,6 +250,55 @@ function contrastOf(title: string, recipe: BandRecipe, night: boolean): Contrast
   }
 }
 
+/**
+ * The same for the drawings: the middle half of each thread's width, the gaps of the back stitch included, against
+ * the cloth within 3 points of the thread.
+ */
+function drawingContrastOf(title: string, recipe: BandRecipe, night: boolean): Contrast {
+  const { piece } = place(recipe)
+  const picture = drawBand(recipe, lookOf(night))
+  const pixels = pixelsOf(picture)
+  const { pad } = planOf(piece, lookOf(night))
+  const found = piece.marks.flatMap(({ x, side, stitch, strokes }, i) => {
+    const thread = threadOf(strokes, side)
+    if (!thread) return []
+    const width = 2 * threadRadius(side) * STITCHES[stitch].width
+    const lineOf = (wide: number) => {
+      const { context } = canvasOf(picture.width, picture.height)
+      context.setTransform(DENSITY, 0, 0, DENSITY, (pad + x) * DENSITY, (pad + piece.centre) * DENSITY)
+      context.lineCap = "round"
+      context.lineWidth = wide
+      context.beginPath()
+      for (let at = 0; at < thread.ends.length; at += 4) {
+        context.moveTo(thread.ends[at], thread.ends[at + 1])
+        context.lineTo(thread.ends[at + 2], thread.ends[at + 3])
+      }
+      context.stroke()
+      return context.getImageData(0, 0, picture.width, picture.height).data
+    }
+    const [core, whole, around] = [lineOf(width / 2), lineOf(width), lineOf(width + 6)]
+    const [letters, cloth] = [[0, 0, 0, 0], [0, 0, 0, 0]]
+    for (let at = 0; at < core.length; at += 4) {
+      const sum = core[at + 3] >= 128 ? letters : around[at + 3] >= 128 && whole[at + 3] === 0 ? cloth : null
+      if (!sum) continue
+      for (let c = 0; c < 3; c++) sum[c] += pixels[at + c]
+      sum[3]++
+    }
+    return [{ letters, cloth, name: recipe.people[i].name }]
+  })
+  const mean = (sums: readonly number[][]) => [0, 1, 2].map((c) => sums.reduce((all, sum) => all + sum[c], 0) / sums.reduce((all, sum) => all + sum[3], 0))
+  const ratio = (some: typeof found) => {
+    const [low, high] = [luminance(mean(some.map(({ letters }) => letters))), luminance(mean(some.map(({ cloth }) => cloth)))].sort((a, b) => a - b)
+    return (high + 0.05) / (low + 0.05)
+  }
+  const each = found.map((one) => ratio([one]))
+  const least = Math.min(...each)
+  return {
+    title, night, drawings: true, all: ratio(found), least, name: found[each.indexOf(least)].name,
+    letters: mean(found.map(({ letters }) => letters)), cloth: mean(found.map(({ cloth }) => cloth)),
+  }
+}
+
 /** The same piece in its columns and in the widest ones that fit: the largest difference of any channel of any pixel. */
 function seamOf(title: string, piece: Piece, look: Look, names?: WriteNames): Seam {
   const other = document.createElement("canvas")
@@ -338,7 +389,7 @@ async function start(): Promise<void> {
   const gaps: Gap[] = []
   for (const picture of GROUPS.flatMap(({ pictures }) => pictures)) {
     const canvas = drawPicture(picture)
-    gaps.push(await gapOf(picture, canvas))
+    if (picture.compared !== false) gaps.push(await gapOf(picture, canvas))
     // The sand is kept on its paper, as the approved one: its grain, transparent, would weigh ten times more.
     const kept = picture.what.kind === "sand" ? onPaper(canvas, paperOf(picture.night)).canvas : canvas
     const blob = await new Promise<Blob | null>((resolve) => kept.toBlob(resolve, "image/webp", 0.9))
@@ -348,6 +399,10 @@ async function start(): Promise<void> {
   const contrasts = [false, true].flatMap((night) => [
     contrastOf("Six personnes", SIX, night),
     contrastOf("Douze personnes", TWELVE, night),
+    contrastOf("Bande de l'essai", trialBand(null), night),
+    drawingContrastOf("Six personnes", SIX, night),
+    drawingContrastOf("Douze personnes", TWELVE, night),
+    ...(["back", "stem", "satin"] as const).map((stitch) => drawingContrastOf(`Bande de l'essai, ${stitch}`, trialBand(stitch), night)),
   ])
   const measures: Measures = { graphics: graphics(), times, gaps, contrasts, seams: measureSeams() }
   renderer.dispose()

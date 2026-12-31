@@ -7,9 +7,13 @@ export type Shape = "round" | "pebble" | "pentagon" | "hexagon" | "shield"
 export type Ground = "rays" | "plain" | "chevrons" | "waves"
 export type ThreadSet = "garance" | "sapin" | "nuit" | "ocre" | "prune" | "ecru" | "ciel" | "rose" | "encre"
 
+/** Back stitch, stem stitch, satin stitch. */
+export type Stitch = "back" | "stem" | "satin"
+
 export interface Mark {
   x: number
   side: number
+  stitch: Stitch
   strokes: Drawing // null: bare cloth, a patch goes there
 }
 

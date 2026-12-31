@@ -50,7 +50,9 @@ struct ClothFlatTests {
     }
 
     private func expect(_ found: ClothFlatRules.Colours, _ want: [String: Any], _ what: String) throws {
-        for (colour, name) in [(found.cloth, "cloth"), (found.thread, "thread"), (found.hem, "hem")] {
+        for (colour, name) in [
+            (found.cloth, "cloth"), (found.thread, "thread"), (found.names, "names"), (found.hem, "hem")
+        ] {
             guard let colour else { continue }
             let want = try #require(want[name] as? [Double])
             for (mine, theirs) in zip([colour.red, colour.green, colour.blue], want) {
@@ -129,9 +131,12 @@ struct ClothFlatTests {
     func drawingsLieWhereTheyAreSewn(name: String) throws {
         let read = try #require(Self.drawings[name])
         let strokes = try read()
-        let marks = [60.0, 30].enumerated().map { ClothBand.Mark(x: 50 + 90 * Double($0), side: $1, strokes: strokes) }
+        let sewn: [(Double, ClothBand.Stitch)] = [(60, .back), (30, .stem), (54, .satin)]
+        let marks = sewn.enumerated().map { at, one in
+            ClothBand.Mark(x: 50 + 90 * Double(at), side: one.0, stitch: one.1, strokes: strokes)
+        }
         var pieces = [ClothPiece.band(
-            ClothBand(width: 200, height: 146, centre: 76, ends: false, marks: marks, names: nil))]
+            ClothBand(width: 280, height: 146, centre: 76, ends: false, marks: marks, names: nil))]
         for shape in ClothPatch.Shape.allCases { pieces.append(try ClothGolden.patch(shape: shape, strokes: strokes)) }
         for stitching in ClothPatch.Stitching.allCases {
             pieces.append(try ClothGolden.patch(radius: 20, stitching: stitching, strokes: strokes))

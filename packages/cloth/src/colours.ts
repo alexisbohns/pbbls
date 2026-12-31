@@ -4,6 +4,8 @@ import type { RGB, ThreadSet } from "./types"
 interface Cloth {
   cloth: { dark: RGB; light: RGB }
   thread: RGB
+  /** The share of the thread's colour that sews the names: darker by day, so that they can be read. */
+  names: number
   /** The stitches that hold the hem. */
   hem: RGB
   /**
@@ -17,13 +19,15 @@ interface Cloth {
 export const CLOTH: { day: Cloth; night: Cloth } = {
   day: {
     cloth: { dark: [233, 223, 203], light: [248, 241, 227] },
-    thread: [44, 60, 98],
+    thread: [82, 104, 150],
+    names: 0.72,
     hem: [206, 190, 160],
     paper: [255, 255, 255],
   },
   night: {
     cloth: { dark: [44, 43, 46], light: [68, 67, 71] },
-    thread: [240, 231, 212],
+    thread: [232, 221, 200],
+    names: 1,
     hem: [128, 125, 124],
     paper: [27, 27, 30],
   },

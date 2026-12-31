@@ -3,19 +3,22 @@ import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 import { CLOTH, THREAD_SETS } from "./colours"
 
-// The appendix of docs/superpowers/specs/2026-12-29-cloth-cover-band-patch-design.md, value by value.
+// The appendix of docs/superpowers/specs/2026-12-29-cloth-cover-band-patch-design.md, value by value,
+// but for the thread of the cotton: docs/superpowers/plans/2026-12-31-three-stitches.md.
 describe("colours", () => {
   it("holds the cloth and its thread, day and night", () => {
     expect(CLOTH).toEqual({
       day: {
         cloth: { dark: [233, 223, 203], light: [248, 241, 227] },
-        thread: [44, 60, 98],
+        thread: [82, 104, 150],
+        names: 0.72,
         hem: [206, 190, 160],
         paper: [255, 255, 255],
       },
       night: {
         cloth: { dark: [44, 43, 46], light: [68, 67, 71] },
-        thread: [240, 231, 212],
+        thread: [232, 221, 200],
+        names: 1,
         hem: [128, 125, 124],
         paper: [27, 27, 30],
       },

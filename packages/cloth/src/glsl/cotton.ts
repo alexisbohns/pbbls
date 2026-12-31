@@ -1,4 +1,7 @@
 /** The cotton of the bands and tongues: its weave, its hem, the drawings sewn on it and the names. */
+import { STITCHES } from "../limits"
+
+const { back, stem, satin, name } = STITCHES
 
 /** The cloth's edge, which both passes read. Lengths are points in the picture, y down. */
 export const COTTON_EDGE = `
@@ -27,7 +30,9 @@ export const COTTON_WEAVE = `
 uniform sampler2D tNames;  // R: the letters' cover, one texel a pixel, over the slice uNames
 uniform vec4 uNames;       // left, top, width, height, among the pixels of the whole cloth; no height: no names
 uniform vec3 uDark,uLight,uYarn,uHem;
-uniform float uNight;
+uniform float uNight,uInk;
+// A thread takes the light unevenly: \`t\` goes from its shaded plies to its bright ones.
+vec3 yarnAt(float t){return mix(uYarn*.84,mix(uYarn,WARM,.3),clamp(t,0.,1.));}
 vec3 cottonAt(float soft,float slub,float twill){
  // The night's cloth was dyed: it is a little more uneven.
  return mix(uDark,uLight,uNight>.5?.25+.3*soft+.2*slub+.25*twill:.3+.25*soft+.2*slub+.25*twill);}
@@ -39,17 +44,45 @@ float creaseAt(vec2 p,float place,float k){
 void hem(vec3 edge,inout vec3 a,inout float h){
  float c=mod(edge.z,4.2),e=length(vec2(max(0.,abs(c-2.1)-.95),edge.y-5.));if(e>=.45)return;
  h+=.3*sqrt(1.-sq(e/.45));a=mix(a,uHem,.55);}
-// The thread lies in the cloth and pulls it down on both sides.
+// Every thread lies in the cloth and pulls it down on both sides. A stitch that leaves the cloth bare says false.
+// Short pieces laid end to end, a whole number to a line, so that no line starts or ends on a gap.
+bool backStitch(Sewn s,inout vec3 a,inout float h){
+ float n=max(1.,floor(s.whole/${back.length}+.5)),span=max(s.whole/n,.01),no=min(floor(s.along/span),n-1.),e=(s.along/span-no-.5)*span;
+ float gap=.1*s.w+.12,lo=no<.5?0.:gap,hi=no>n-1.5?0.:gap,mid=(lo-hi)*.5,halfSpan=(span-lo-hi)*.5;
+ float dx=max(0.,abs(e-mid)-max(halfSpan-s.w*.62,0.)),k=length(vec2(dx*1.5,s.d))/s.w;
+ h-=.34*exp(-sq(s.d/(s.w*1.5)));
+ if(k>=1.){
+  // Between two pieces the thread goes through the cloth, and leaves a small hole.
+  float joint=(e<0.?no<.5:no>n-1.5)?9.:length(vec2(span*.5-abs(e),s.d));
+  if(s.d<s.w&&s.whole>.4){h-=.45*exp(-sq(joint/(.55*s.w)));a*=1.-.22*exp(-sq(joint/(.5*s.w)));}
+  return false;}
+ float ply=wave((s.across+e*.5)/(s.w*.78)),v=hash(vec2(no+floor(s.whole*7.),3.));
+ h+=s.w*.8*sqrt(max(1.-k*k,0.))*(.9+.1*ply)+.07*ply;
+ a=yarnAt(.2+.42*ply+.3*v);return true;}
+// A cord of slanted pieces that lap over one another, one \`every\` so many points.
+bool stemStitch(Sewn s,float every,float ink,inout vec3 a,inout float h){
+ float lean=(s.along+s.across*1.25)/every,c=fract(lean),v=hash(vec2(floor(lean),9.));
+ h-=.36*exp(-sq(s.d/(s.w*1.6)));if(s.d>=s.w*(.9+.1*sin(3.1416*c)))return false;
+ float k=s.d/s.w,swell=pow(max(sin(3.1416*c),0.),.6),ply=wave((s.across-s.along*.35)/(s.w*.62));
+ h+=s.w*.72*sqrt(max(1.-k*k,0.))*(.5+.5*swell)+.05*ply;
+ a=ink*yarnAt(.02+.55*swell+.2*ply+.23*v);return true;}
+// Threads side by side across the line, none quite as wide as its neighbour.
+bool satinStitch(Sewn s,inout vec3 a,inout float h){
+ float lean=(s.along+s.across*.3)/${satin.length},c=fract(lean),v=hash(vec2(floor(lean),11.)),w=s.w*(.93+.14*v);
+ h-=.3*exp(-sq(s.d/(s.w*1.4)));if(s.d>=w)return false;
+ float k=s.d/w,swell=pow(max(sin(3.1416*c),0.),.7);
+ h+=s.w*.5*sqrt(max(1.-k*k,0.))+.2*swell;
+ a=yarnAt(.05+.5*swell+.4*v);return true;}
 bool sew(Sewn s,inout vec3 a,inout float h){
- h-=.5*exp(-sq(s.d/(s.w*1.9)));if(s.d>=s.w)return false;
- float k=s.d/s.w,lay=wave(s.along/(s.w*1.25)+s.across/s.w*.62),fine=wave(s.along/.55+s.across/s.w*1.4);
- h+=s.w*.62*pow(max(1.-k*k,0.),.42)*(.84+.16*lay)+.045*fine;
- a=mix(mix(uYarn,vec3(0),.22),mix(uYarn,WARM,.2),.3+.3*lay+.4*fine);return true;}
+ if(s.stitch>${name.code - 0.5})return stemStitch(s,${name.length},uInk,a,h);
+ if(s.stitch>${satin.code - 0.5})return satinStitch(s,a,h);
+ if(s.stitch>${stem.code - 0.5})return stemStitch(s,${stem.length},1.,a,h);
+ return backStitch(s,a,h);}
 bool inLetter(ivec2 at){
  ivec2 q=at-ivec2(uNames.xy),size=ivec2(uNames.zw);
  if(q.x<0||q.y<0||q.x>=size.x||q.y>=size.y)return false;
  return texelFetch(tNames,q,0).r>=.5;}
-// How far inside its letter a point stands. Past .95 the thread is at its full height, so nothing farther is searched.
+// How far inside its letter a point stands. Past .8 the thread is at its full height, so nothing farther is searched.
 // It goes by whole pixels, six in a point at most, so that two slices never disagree.
 float depthAt(){
  ivec2 at=ivec2(pixel());if(!inLetter(at))return 0.;
@@ -57,12 +90,12 @@ float depthAt(){
  for(int j=-6;j<=6;j++)for(int i=-6;i<=6;i++){
   float e=length(vec2(float(i),float(j)))/uPerPoint;if(e<depth&&!inLetter(at+ivec2(i,j)))depth=e;}
  return depth;}
-// Small letters: threads side by side across the stem, a touch slanted.
+// A name the engine has only as letters: threads side by side across the stem, a touch slanted, in low relief.
 bool letter(vec2 p,inout vec3 a,inout float h){
  float depth=depthAt();if(depth<=0.)return false;
- float row=(p.y+p.x*.22)/.62,st=wave(row),v=hash(vec2(floor(row+.5),5.));
- h+=.3+.75*sqrt(min(1.,depth/.95))+.07*st;
- a=mix(mix(uYarn,vec3(0),.2),mix(uYarn,WARM,.2),.2+.6*st+.2*v);return true;}
+ float row=(p.y+p.x*.3)/1.02,st=pow(max(sin(3.1416*fract(row)),0.),.7),v=hash(vec2(floor(row),5.));
+ h+=.14+.34*sqrt(min(1.,depth/.8))+.17*st;
+ a=uInk*yarnAt(.05+.5*st+.4*v);return true;}
 void main(){
  vec2 p=place();vec3 edge=edgeAt(p);o0=vec4(0,edge.x,0,1);o1=vec4(0);if(edge.x<-.3)return;
  float twill=wave((p.x+p.y)/1.15);

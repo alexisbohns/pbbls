@@ -67,7 +67,7 @@ private final class ClothFlatCache {
 /// `ClothFlatRules`; what is done with them follows `src/plan.ts` and the shaders' edges.
 struct ClothFlatShapes {
     enum Ink {
-        case cloth, thread, hem
+        case cloth, thread, names, hem
         /// A colour of the piece's own scallop.
         case own(ClothFlatRules.Colour)
     }
@@ -111,7 +111,8 @@ struct ClothFlatShapes {
         for mark in band.marks {
             let middle = CGPoint(x: pad + mark.x, y: pad + band.centre)
             guard let path = Self.sewn(mark.strokes ?? [], room: mark.side, at: middle) else { continue }
-            let thread = Thread(path: path, width: ClothFlatRules.cottonPen(side: mark.side) * 2)
+            let thread = Thread(path: path, width: ClothFlatRules.cottonPen(side: mark.side)
+                * ClothFlatRules.stitchWidth(mark.stitch) * 2)
             threads.append(thread)
             layers.append(Layer(path: path, ink: .thread, line: thread.width))
         }
@@ -119,8 +120,8 @@ struct ClothFlatShapes {
         let place = CGRect(x: pad, y: pad + strip.top, width: band.width, height: strip.height)
         let letters = CGMutablePath()
         for name in names { letters.addPath(ClothLetters.outline(name, in: place, perPoint: 1)) }
-        layers.append(Layer(path: letters, ink: .thread))
-        layers.append(Layer(path: letters, ink: .thread, line: ClothLettering.stroke))
+        layers.append(Layer(path: letters, ink: .names))
+        layers.append(Layer(path: letters, ink: .names, line: ClothLettering.stroke))
     }
 
     private mutating func add(_ tongue: ClothTongue) {
@@ -292,6 +293,7 @@ extension ClothFlatShapes.Layer {
         let colour: ClothFlatRules.Colour? = switch ink {
         case .cloth: colours.cloth
         case .thread: colours.thread
+        case .names: colours.names
         case .hem: colours.hem
         case .own(let own):
             ClothFlatRules.Colour(red: own.red * light, green: own.green * light, blue: own.blue * light)

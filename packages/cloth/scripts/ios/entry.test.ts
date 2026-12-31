@@ -202,10 +202,10 @@ describe("the phone's cloth script", () => {
   it("says where each drawing is sewn, once, even one that two columns share", () => {
     // The diagonal of a square, so as wide as its room.
     const strokes = [{ d: "M0,0 L100,100" }]
-    const marks = Array.from({ length: 12 }, (_, i) => ({ x: 40 + i * 60, side: 40, strokes: i === 3 ? null : strokes }))
+    const marks = Array.from({ length: 12 }, (_, i) => ({ x: 40 + i * 60, side: 40, stitch: "back", strokes: i === 3 ? null : strokes }))
     const { drawings } = clothFlat(JSON.stringify({ kind: "band", width: 760, height: 100, centre: 45, ends: true, marks, names: null }), false)
     expect(drawings.map(({ x }) => Math.round(x))).toEqual(marks.filter((mark) => mark.strokes).map(({ x }) => x))
-    for (const { y, halfWidth, halfHeight, pen } of drawings) expect([y, halfWidth, halfHeight, pen].map((n) => Number(n.toFixed(4)))).toEqual([45, 20, 20, 1.05])
+    for (const { y, halfWidth, halfHeight, pen } of drawings) expect([y, halfWidth, halfHeight, pen].map((n) => Number(n.toFixed(4)))).toEqual([45, 20, 20, 0.9975])
 
     const [own] = clothFlat(JSON.stringify(patch), false).drawings
     expect(own.x).toBeCloseTo(patch.radius)

@@ -11,6 +11,8 @@ export interface Gap {
 export interface Contrast {
   title: string
   night: boolean
+  /** Of the drawings' thread rather than of the names: `letters` is then the thread's colour. */
+  drawings?: true
   all: number
   /** The least readable name, and its own contrast. */
   name: string
@@ -43,6 +45,7 @@ export interface Measures {
 
 /** The limits of the plan. */
 export const LEAST_CONTRAST = 4.5
+export const LEAST_DRAWING_CONTRAST = 3
 export const LARGEST_SEAM = 1
 
 /** A figure for the console. JSON turns one that is not a number into null. */
@@ -50,11 +53,12 @@ export const figure = (value: number, digits: number) => (Number.isFinite(value)
 
 /** What misses its limit, in words. Empty when all is held. */
 export const missed = ({ contrasts, seams }: Pick<Measures, "contrasts" | "seams">): string[] => [
-  ...contrasts.filter(({ all, least }) => !holdsContrast(all, least)).map(({ title, night, name, all, least }) => `contrast, ${title}, ${night ? "night" : "day"}: ${name} ${figure(Number.isFinite(all) ? least : all, 2)}`),
+  ...contrasts.filter((contrast) => !holdsContrast(contrast)).map(({ title, night, name, all, least }) => `contrast, ${title}, ${night ? "night" : "day"}: ${name} ${figure(Number.isFinite(all) ? least : all, 2)}`),
   ...seams.filter(({ largest }) => !holdsSeam(largest)).map(({ title, night, density, largest }) => `seam, ${title}, ${night ? "night" : "day"}, density ${density}: ${figure(largest, 0)}`),
 ]
 // A figure that is not a number is missed too: null would pass as 0.
-const holdsContrast = (all: number, least: number) => [all, least].every((ratio) => Number.isFinite(ratio) && ratio >= LEAST_CONTRAST)
+const holdsContrast = ({ all, least, drawings }: Contrast) =>
+  [all, least].every((ratio) => Number.isFinite(ratio) && ratio >= (drawings ? LEAST_DRAWING_CONTRAST : LEAST_CONTRAST))
 const holdsSeam = (largest: number) => Number.isFinite(largest) && largest <= LARGEST_SEAM
 
 const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;")
@@ -71,13 +75,13 @@ const table = (head: readonly string[], rows: ReadonlyArray<readonly string[]>) 
 ${rows.map(([first, ...rest]) => `<tr><th scope="row">${first}</th>${rest.map((cell) => `<td>${cell}</td>`).join("")}</tr>`).join("\n")}
 </tbody></table></div>`
 
-function pair({ file, title, night, note, what }: Picture, gaps: readonly Gap[]): string {
+function pair({ file, title, night, note, what, compared }: Picture, gaps: readonly Gap[]): string {
   const gap = gaps.find((one) => one.file === file)
   const side = (folder: string, label: string) =>
     `<figure><a href="${folder}/${file}.webp"><img src="${folder}/${file}.webp" alt="${escape(`${title}, ${label}`)}" loading="lazy"></a><figcaption>${label}</figcaption></figure>`
   return `<article class="${what.kind === "patch" ? "small" : "large"} ${night ? "night" : "day"}">
 <h3>${escape(title)}</h3>
-<div class="pair">${side("approuvee", "Planche approuvée")}${side("moteur", "Moteur")}</div>
+<div class="${compared === false ? "alone" : "pair"}">${compared === false ? "" : side("approuvee", "Planche approuvée")}${side("moteur", "Moteur")}</div>
 ${note ? `<p class="note">${escape(note)}</p>` : ""}
 ${gap ? `<p class="note">Écart moyen : ${measure(gap.mean, `${gap.mean < 2 ? "niveau" : "niveaux"} sur 255`)}.</p>` : ""}
 </article>`
@@ -87,13 +91,16 @@ function measured({ graphics, times, contrasts, seams }: Measures): string {
   const verdict = (good: boolean) => (good ? "tenu" : "<strong>manqué</strong>")
   return `<section>
 <h2>Les mesures</h2>
-<h3>Les prénoms se lisent-ils ?</h3>
-<p>Contraste entre la couleur moyenne des lettres et celle du tissu à moins de 3 points d'elles, sur deux bandes entières. Un prénom absent aurait un contraste de 1. Il faut au moins ${number(LEAST_CONTRAST)} pour 1.</p>
+<h3>Les prénoms et les dessins se lisent-ils ?</h3>
+<p>Contraste entre la couleur moyenne des lettres, ou du cœur du fil d'un dessin, et celle du tissu à moins de 3 points. Il faut au moins ${number(LEAST_CONTRAST)} pour 1 aux prénoms, et ${number(LEAST_DRAWING_CONTRAST)} pour 1 aux dessins.</p>
 ${table(
-  ["Bande", "Moment", "Contraste", "Prénom le moins lisible", "Lettres", "Tissu", "Limite"],
-  contrasts.map(({ title, night, all, name, least, letters, cloth }) => [
-    escape(title), moment(night), measure(all, "pour 1", 2), `${escape(name)}, ${measure(least, "pour 1", 2)}`, rgb(letters), rgb(cloth), verdict(holdsContrast(all, least)),
-  ]),
+  ["Bande", "Moment", "Contraste", "Le moins lisible", "Fil", "Tissu", "Limite"],
+  contrasts.map((contrast) => {
+    const { title, night, drawings, all, name, least, letters, cloth } = contrast
+    return [
+    escape(drawings ? `${title}, les dessins` : title), moment(night), measure(all, "pour 1", 2), `${escape(name)}, ${measure(least, "pour 1", 2)}`, rgb(letters), rgb(cloth), verdict(holdsContrast(contrast)),
+    ]
+  }),
 )}
 <h3>Voit-on une couture entre deux colonnes ?</h3>
 <p>Une grande pièce est dessinée en plusieurs colonnes. On la dessine aussi en colonnes plus larges, d'un seul tenant quand elle y tient, puis on cherche le pixel qui diffère le plus, sur 255 niveaux. Il faut au plus ${LARGEST_SEAM} niveau.</p>
@@ -123,6 +130,7 @@ p{max-width:72ch;margin:0 0 16px}
 .pairs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:32px 28px;margin-top:20px}
 .large{grid-column:1/-1}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.trial{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
 figure{margin:0;min-width:0}
 figure a{display:flex;overflow:hidden;justify-content:center;border-radius:10px;background:${rgb(CLOTH.day.paper)};border:1px solid var(--line)}
 .night figure a{background:${rgb(CLOTH.night.paper)}}
@@ -154,9 +162,10 @@ ${french(`<h1>Le moteur du tissu, face aux planches approuvées</h1>
 <p>Sous une paire, une note commence par « Voulu » quand la différence a été décidée, et par « Reste » quand elle ne l'a pas été et que c'est à vous d'en juger. Sans note, les deux images doivent se confondre, à un quart de pixel près.</p>
 <p>L'écart moyen dit de combien les couleurs diffèrent, par petits carrés de 8 pixels. Autour de 1 sur 255, l'œil ne voit rien : c'est ce quart de pixel et la compression des images. Les cailloux du sable ne comptent pas.</p>
 ${GROUPS.map(
-  ({ title, intro, pictures }) => `<section>
+  ({ title, intro, pictures, trial }) => `<section>
 <h2>${escape(title)}</h2>
 <p>${escape(intro)}</p>
+${trial ? `<div class="trial">${trial.map((name) => `<figure><a href="essai/${name}.jpg"><img src="essai/${name}.jpg" alt="${escape(name)}, essai" loading="lazy"></a><figcaption>Essai</figcaption></figure>`).join("")}</div>` : ""}
 <div class="pairs">
 ${pictures.map((picture) => pair(picture, measures.gaps)).join("\n")}
 </div>

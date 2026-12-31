@@ -16,7 +16,7 @@ export const UNIFORMS: ReadonlyArray<Uniform> = [
   uniform("uPens", "float4", MAX_MARKS),
   ...each("float3", "uDark", "uLight", "uYarn", "uHem", "uBase", "uEdge", "uRound", "uPaper"),
   uniform("uScallop", "float3", MAX_SCALLOP),
-  ...each("float", "uPerPoint", "uNight", "uReach", "uEnds", "uRadius"),
+  ...each("float", "uPerPoint", "uNight", "uReach", "uEnds", "uRadius", "uInk"),
   ...each("int", "uMarkN", "uStitching", "uGround", "uScallopN", "uStoneN"),
 ]
 

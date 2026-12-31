@@ -5,6 +5,7 @@ The engine of the raked sand, the cotton with its thread and names, the tongue a
 - `src/types.ts` is what can be asked for: a `Piece`. Lengths are points, never pixels.
 - `src/plan.ts` works out everything before any pixel: sizes, columns, and what the shaders receive. `src/glsl/` holds the shaders; `src/renderer.ts` only runs a plan through WebGL2.
 - `src/ring.ts` places a month's stones, `src/row.ts` a band's people, `src/outline.ts` a patch's edge, `src/tongue.ts` the two tongues. `src/thread.ts` turns a drawing into thread with the stones' own reading of it (`@pbbls/stones/sign`), so a change there moves cloth too.
+- A drawing on cotton is sewn in back, stem or satin stitch (`Mark.stitch`); their lengths and widths are `STITCHES` in `src/limits.ts`, and the shader reads a mark's from `uPens`. A patch keeps its own thread. The look was chosen on `docs/superpowers/specs/assets/2026-12-31-stitches/`, which replaces the approved bands.
 - `src/colours.ts` holds every colour, `src/limits.ts` the sizes that shaders and plan share, `src/lettering.ts` how the names are written.
 - `scripts/ios/uniform-table.ts` is the only list of uniforms, and its order is a memory layout.
 - `src/version.ts` is generated: a digest of everything that changes a drawing. Run `generate` after any change in `src/` or `scripts/ios/`. It does not count the hand-written Swift (`ClothLetters`, `ClothPainter`) nor the font.

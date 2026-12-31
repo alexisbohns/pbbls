@@ -176,7 +176,7 @@ export function clothFlat(piece: string, night: boolean): Flat {
   if (asked.kind !== "sand") return { ...cottonColours(night), drawings, outline: null }
   // The sand is light and shade on the paper: flat, it is the paper.
   const paper = unit((night ? CLOTH.night : CLOTH.day).paper)
-  return { cloth: paper, thread: paper, hem: paper, drawings, outline: null }
+  return { cloth: paper, thread: paper, names: null, hem: paper, drawings, outline: null }
 }
 
 Object.assign(globalThis, { clothPlan, clothUniforms, clothThread, clothOutline, clothRing, clothRow, clothTongues, clothFlat })

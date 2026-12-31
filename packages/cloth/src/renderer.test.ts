@@ -45,7 +45,7 @@ function pretend() {
 const look = { density: 3, night: false }
 const strokes = [{ d: "M0,0 L100,100" }]
 const plain = planOf({ kind: "tongue", end: "round" }, look)
-const named = planOf({ kind: "band", width: 393, height: 146, centre: 76, ends: false, marks: [{ x: 100, side: 54, strokes }], names: { top: 108, height: 26 } }, look)
+const named = planOf({ kind: "band", width: 393, height: 146, centre: 76, ends: false, marks: [{ x: 100, side: 54, stitch: "back", strokes }], names: { top: 108, height: 26 } }, look)
 
 describe("a renderer", () => {
   it("asks for the names once a column, and keeps no texture", () => {

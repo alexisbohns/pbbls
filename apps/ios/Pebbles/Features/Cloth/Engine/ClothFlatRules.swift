@@ -4,8 +4,8 @@
 enum ClothFlatRules {
     /// From 0 to 1.
     struct Colour: Hashable { let red: Double, green: Double, blue: Double }
-    /// `hem` is a patch's border. That of the cotton is too thin to be drawn flat.
-    struct Colours: Hashable { let cloth: Colour, thread: Colour, hem: Colour? }
+    /// `names` are the cotton's only. `hem` is a patch's border: that of the cotton is too thin to be drawn flat.
+    struct Colours: Hashable { let cloth: Colour, thread: Colour, names: Colour?, hem: Colour? }
     /// The tongue hangs from above; `cut` is how deep its foot is split.
     struct Tongue { let width: Double, height: Double, cut: Double }
 
@@ -21,6 +21,14 @@ enum ClothFlatRules {
 
     /// Half the width of the thread of a mark `side` points across.
     static func cottonPen(side: Double) -> Double { min(2.5, max(1.05, 0.025 * side)) }
+    /// The share of that width each stitch takes.
+    static func stitchWidth(_ stitch: ClothBand.Stitch) -> Double {
+        switch stitch {
+        case .back: 0.95
+        case .stem: 1.05
+        case .satin: 1.35
+        }
+    }
     static func patchPen(radius: Double) -> Double { max(1.15, 0.05 * radius) }
 
     /// The width of a patch's border, as a share of its radius.
@@ -34,11 +42,13 @@ enum ClothFlatRules {
     static func cotton(night: Bool) -> Colours { night ? cottonNight : cottonDay }
     static let cottonDay = Colours(
         cloth: Colour(red: 0.9431, green: 0.9098, blue: 0.8431),
-        thread: Colour(red: 0.2563, green: 0.3059, blue: 0.4236),
+        thread: Colour(red: 0.4122, green: 0.4692, blue: 0.5882),
+        names: Colour(red: 0.2968, green: 0.3378, blue: 0.4235),
         hem: nil)
     static let cottonNight = Colours(
         cloth: Colour(red: 0.1911, green: 0.1876, blue: 0.1996),
-        thread: Colour(red: 0.7118, green: 0.6888, blue: 0.6404),
+        thread: Colour(red: 0.6805, green: 0.652, blue: 0.5976),
+        names: Colour(red: 0.6805, green: 0.652, blue: 0.5976),
         hem: nil)
 
     static func patch(_ threads: ClothPatch.Threads, night: Bool) -> Colours {
@@ -57,74 +67,92 @@ enum ClothFlatRules {
     static let garanceDay = Colours(
         cloth: Colour(red: 0.5722, green: 0.2033, blue: 0.1732),
         thread: Colour(red: 0.8718, green: 0.8471, blue: 0.7906),
+        names: nil,
         hem: Colour(red: 0.812, green: 0.7642, blue: 0.6755))
     static let garanceNight = Colours(
         cloth: Colour(red: 0.4947, green: 0.1758, blue: 0.1497),
         thread: Colour(red: 0.7555, green: 0.7341, blue: 0.6852),
+        names: nil,
         hem: Colour(red: 0.7, green: 0.6588, blue: 0.5824))
     static let sapinDay = Colours(
         cloth: Colour(red: 0.1656, green: 0.2861, blue: 0.2409),
         thread: Colour(red: 0.8647, green: 0.84, blue: 0.7729),
+        names: nil,
         hem: Colour(red: 0.7369, green: 0.5868, blue: 0.3002))
     static let sapinNight = Colours(
         cloth: Colour(red: 0.1432, green: 0.2474, blue: 0.2083),
         thread: Colour(red: 0.7494, green: 0.728, blue: 0.6699),
+        names: nil,
         hem: Colour(red: 0.6353, green: 0.5059, blue: 0.2588))
     static let nuitDay = Colours(
         cloth: Colour(red: 0.1506, green: 0.1995, blue: 0.3238),
         thread: Colour(red: 0.8647, green: 0.84, blue: 0.7729),
+        names: nil,
         hem: Colour(red: 0.7438, green: 0.5118, blue: 0.3275))
     static let nuitNight = Colours(
         cloth: Colour(red: 0.1302, green: 0.1725, blue: 0.2799),
         thread: Colour(red: 0.7494, green: 0.728, blue: 0.6699),
+        names: nil,
         hem: Colour(red: 0.6412, green: 0.4412, blue: 0.2824))
     static let ocreDay = Colours(
         cloth: Colour(red: 0.7906, green: 0.5873, blue: 0.2635),
         thread: Colour(red: 0.2118, green: 0.1482, blue: 0.1271),
+        names: nil,
         hem: Colour(red: 0.2388, green: 0.1638, blue: 0.1296))
     static let ocreNight = Colours(
         cloth: Colour(red: 0.6835, green: 0.5078, blue: 0.2278),
         thread: Colour(red: 0.1835, green: 0.1285, blue: 0.1101),
+        names: nil,
         hem: Colour(red: 0.2059, green: 0.1412, blue: 0.1118))
     static let pruneDay = Colours(
         cloth: Colour(red: 0.3689, green: 0.2184, blue: 0.3238),
         thread: Colour(red: 0.8682, green: 0.8118, blue: 0.7553),
+        names: nil,
         hem: Colour(red: 0.7779, green: 0.5868, blue: 0.5186))
     static let pruneNight = Colours(
         cloth: Colour(red: 0.319, green: 0.1888, blue: 0.2799),
         thread: Colour(red: 0.7525, green: 0.7035, blue: 0.6546),
+        names: nil,
         hem: Colour(red: 0.6706, green: 0.5059, blue: 0.4471))
     static let ecruDay = Colours(
         cloth: Colour(red: 0.9073, green: 0.8734, blue: 0.7944),
         thread: Colour(red: 0.5365, green: 0.1906, blue: 0.1624),
+        names: nil,
         hem: Colour(red: 0.1365, green: 0.1808, blue: 0.2934))
     static let ecruNight = Colours(
         cloth: Colour(red: 0.7844, green: 0.7551, blue: 0.6868),
         thread: Colour(red: 0.4649, green: 0.1652, blue: 0.1407),
+        names: nil,
         hem: Colour(red: 0.1176, green: 0.1559, blue: 0.2529))
     static let cielDay = Colours(
         cloth: Colour(red: 0.5045, green: 0.6249, blue: 0.6852),
         thread: Colour(red: 0.1271, green: 0.1765, blue: 0.2682),
+        names: nil,
         hem: Colour(red: 0.8393, green: 0.8154, blue: 0.7574))
     static let cielNight = Colours(
         cloth: Colour(red: 0.4362, green: 0.5403, blue: 0.5924),
         thread: Colour(red: 0.1101, green: 0.1529, blue: 0.2325),
+        names: nil,
         hem: Colour(red: 0.7235, green: 0.7029, blue: 0.6529))
     static let roseDay = Colours(
         cloth: Colour(red: 0.8659, green: 0.6776, blue: 0.6475),
         thread: Colour(red: 0.4306, green: 0.1765, blue: 0.2188),
+        names: nil,
         hem: Colour(red: 0.4162, green: 0.1706, blue: 0.2115))
     static let roseNight = Colours(
         cloth: Colour(red: 0.7486, green: 0.5859, blue: 0.5598),
         thread: Colour(red: 0.3732, green: 0.1529, blue: 0.1896),
+        names: nil,
         hem: Colour(red: 0.3588, green: 0.1471, blue: 0.1824))
     static let encreDay = Colours(
         cloth: Colour(red: 0.1656, green: 0.1581, blue: 0.1732),
         thread: Colour(red: 0.8259, green: 0.72, blue: 0.5506),
+        names: nil,
         hem: Colour(red: 0.6755, green: 0.3275, blue: 0.232))
     static let encreNight = Colours(
         cloth: Colour(red: 0.1432, green: 0.1367, blue: 0.1497),
         thread: Colour(red: 0.7158, green: 0.624, blue: 0.4772),
+        names: nil,
         hem: Colour(red: 0.5824, green: 0.2824, blue: 0.2))
 
     static func tongue(_ end: ClothTongue.End) -> Tongue {

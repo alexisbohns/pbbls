@@ -39,7 +39,7 @@ void main(){
  if(cover>0.){
   vec4 dye=texelFetch(tDye,at,0);
   float lit=.5+.5*min(1.6,lampOn(slopeAt(at).xy));
-  if(dye.a<.5)lit*=1.-.34*behindThread(at);
+  if(dye.a<.5)lit*=1.-.2*behindThread(at);
   if(uEnds>.5)lit*=turnAt(p.x);
   if(uNight>.5)lit*=.84;
   c=min(vec3(1),dye.rgb*lit);}

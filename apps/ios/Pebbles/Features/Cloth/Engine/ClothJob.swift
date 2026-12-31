@@ -32,9 +32,14 @@ enum ClothPiece: Encodable, Hashable, Sendable {
 }
 
 struct ClothBand: Encodable, Hashable, Sendable {
+    /// How a drawing is sewn: the package's `Stitch`.
+    enum Stitch: String, Encodable, CaseIterable, Sendable { case back, stem, satin }
+
     struct Mark: Encodable, Hashable, Sendable {
         let x: Double
         let side: Double
+        /// Everyone starts in back stitch.
+        var stitch: Stitch = .back
         /// Nil is bare cloth: a patch goes there.
         let strokes: [GlyphStroke]?
     }

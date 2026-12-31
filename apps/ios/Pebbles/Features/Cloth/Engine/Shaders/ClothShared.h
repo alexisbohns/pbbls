@@ -28,6 +28,7 @@ struct ClothUniforms {
   float uReach;
   float uEnds;
   float uRadius;
+  float uInk;
   int uMarkN;
   int uStitching;
   int uGround;

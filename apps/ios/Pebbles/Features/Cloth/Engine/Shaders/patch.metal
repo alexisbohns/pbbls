@@ -26,20 +26,20 @@ Rim rimAt(float2 q){
  if(U_.uScallopN==0)return Rim{inside,inside-borderOf(),inside,angle,b.z};
  float cloth=inside<-.5?min(-.5,(b.w*.975*U_.uRadius-rho)*a.y):inside;
  return Rim{inside,(b.w*.875*U_.uRadius-rho)*a.y,cloth,angle,b.z};}
-struct Sewn{float d;float along;float across;float whole;float w;};  
+struct Sewn{float d;float along;float across;float whole;float w;float stitch;};  
 Sewn sewnAt(float2 p){
- float best=1e9,w=1.;int2 at=int2(-1,0);float2 from=float2(0);
+ float best=1e9,w=1.,stitch=0.;int2 at=int2(-1,0);float2 from=float2(0);
  for(int m=0;m<U_.uMarkN;m++){
   float2 q=p-U_.uMarks[m].xy,beyond=abs(q)-U_.uMarks[m].zw;if(max(beyond.x,beyond.y)>U_.uReach)continue;
   int row=int(U_.uPens[m].x),count=int(U_.uPens[m].y);
   for(int i=0;i<count;i++){
    float4 s=FETCH(tThread,int2(i,row),0);float2 v=s.zw-s.xy,a=q-s.xy;
    a-=v*clamp(dot(a,v)/max(dot(v,v),1e-10),0.,1.);float d=dot(a,a);  
-   if(d<best){best=d;at=int2(i,row);from=q;w=U_.uPens[m].z;}}}
- if(at.x<0)return Sewn{99.,0.,0.,1.,1.};
+   if(d<best){best=d;at=int2(i,row);from=q;w=U_.uPens[m].z;stitch=U_.uPens[m].w;}}}
+ if(at.x<0)return Sewn{99.,0.,0.,1.,1.,0.};
  float4 s=FETCH(tThread,at,0),way=FETCH(tThread,at+int2(0,1),0);
  float2 v=s.zw-s.xy,a=from-s.xy;float len=length(v),d=sqrt(best);float2 dir=v/max(len,1e-5);
- return Sewn{d,way.x+clamp(dot(a,dir),0.,len),dir.x*a.y-dir.y*a.x<0.?-d:d,way.y,w};}
+ return Sewn{d,way.x+clamp(dot(a,dir),0.,len),dir.x*a.y-dir.y*a.x<0.?-d:d,way.y,w,stitch};}
 float3 shade(float3 c,float k){return k<0.?mix(c,float3(0),-k):mix(c,WARM,k);}
 void embroider(float2 q,Rim r,Sewn s,thread float3& a,thread float& h){
  float R=U_.uRadius,B=R*.15,P=R*.42,up=.13;int k=0;
