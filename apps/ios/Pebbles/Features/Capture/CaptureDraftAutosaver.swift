@@ -111,6 +111,14 @@ final class CaptureDraftAutosaver {
         store.save(saved, ownerId: owner, slot)
     }
 
+    /// Lets the page go. True when a save of it was never answered: a moment may
+    /// be there, and the pages that show moments have to look.
+    func abandon() -> Bool {
+        let mayBeKept = !trace.isEmpty
+        clear()
+        return mayBeKept
+    }
+
     /// Stops the autosave for good (until re-enabled) and deletes the file.
     func clear() {
         // Also once signed out: the page says whose file it is.

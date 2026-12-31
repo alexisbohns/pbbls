@@ -42,8 +42,6 @@ struct RecordStartPage<Pictures: View>: View {
     let onJustWrite: () -> Void
     let onCamera: () -> Void
     let onVoice: () -> Void
-    /// False while a single picture is on its way.
-    var isSeveralReady = true
     /// Several pictures at once, each one a moment (F6).
     let onSeveral: () -> Void
     @ViewBuilder let pictures: () -> Pictures
@@ -93,8 +91,6 @@ struct RecordStartPage<Pictures: View>: View {
                 .background(Capsule().fill(Color.pebbles.surfaceContainerHigh))
         }
         .buttonStyle(.plain)
-        .disabled(!isSeveralReady)
-        .opacity(isSeveralReady ? 1 : 0.4)
         .fixedSize()
     }
 }

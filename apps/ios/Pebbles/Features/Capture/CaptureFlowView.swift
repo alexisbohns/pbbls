@@ -233,8 +233,7 @@ struct CaptureFlowView: View {
                 onJustWrite: { model.advance() },
                 onCamera: openCamera,
                 onVoice: openVoiceRecorder,
-                isSeveralReady: !isPhotoOnItsWay,
-                onSeveral: { if !model.isSaving, !isPhotoOnItsWay { showsSeveral = true } }
+                onSeveral: { if model.mayTakeSeveral(waitingOn: blockedMessage) { showsSeveral = true } }
             ) {
                 RecordPhotoStep(selection: $pickedPhoto)
                     .id(pickerEpoch)
@@ -261,10 +260,6 @@ struct CaptureFlowView: View {
             }
         }
     }
-
-    /// A single photo being read or going up lands on the page behind, which stops
-    /// saving itself while a batch covers it: no batch opens until it has landed.
-    private var isPhotoOnItsWay: Bool { pickGate.isActive || snaps?.isUploading == true }
 
     private var pagePhoto: RecordPagePhoto {
         let snap = snaps?.formSnap
@@ -322,6 +317,7 @@ struct CaptureFlowView: View {
                 scheduleAutosave()
             }
             .onDisappear { voicePlayer.stop() }
+            .onChange(of: blockedMessage) { old, _ in model.waitChanged(from: old) }
             .onChange(of: wait.photoFailure) { _, failure in if let failure { SpokenFailure.say(failure) } }
             .onChange(of: wait.voiceFailure) { _, failure in if let failure { SpokenFailure.say(failure) } }
             .onChange(of: snapIsComing) { _, hasSnap in model.hasSnap = hasSnap }
@@ -434,7 +430,8 @@ struct CaptureFlowView: View {
     private func discard() {
         guard !model.isSaving, !isLeaving else { return }
         isLeaving = true
-        autosaver?.clear()
+        // Left on a save nobody answered: Home and the Path look for its moment.
+        if autosaver?.abandon() == true { onMomentChanged(nil) }
         // A photo still loading must land nowhere once the cover is gone.
         pickGate.clear()
         voicePlayer.stop()
@@ -583,6 +580,7 @@ extension CaptureFlowView {
     private func discard(_ failed: PendingShot) {
         // Retry was pressed just before: it is being sent.
         guard failed.discard() != nil else { return }
+        if failed.isUnsure { onMomentChanged(nil) }
         // Home's photo has no page behind it.
         if hasRestored { shot = nil } else { dismiss() }
     }
@@ -604,14 +602,9 @@ extension CaptureFlowView {
         guard let first = picked.first else { return }
         // Picking the same ones again must count as a pick.
         pickedSeveral = []
-        guard !model.isSaving, !isLeaving, batch == nil else { return }
-        // Tapped just before "Several", and read since.
-        guard !isPhotoOnItsWay else {
-            pickError = String(localized: "Photo is still uploading.")
-            return
-        }
+        // Asked again: a photo tapped just before "Several" may have been read since.
+        guard !isLeaving, batch == nil, model.mayTakeSeveral(waitingOn: blockedMessage) else { return }
         guard picked.count > 1 else { return take { await CropSource.make(from: first) } }
-        pickError = nil
         // The page behind keeps what it had, on the device.
         autosaver?.flush()
         let moments = MomentsService(client: supabase.client)
