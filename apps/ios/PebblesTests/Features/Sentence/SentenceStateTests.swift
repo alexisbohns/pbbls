@@ -208,21 +208,46 @@ struct SentenceOverAListTests {
         (SentenceQuestion.emotion, [[], ["embarrassed"], ["embarrassed", "indifferent"]]),
         (SentenceQuestion.domain, [[], ["friends"], ["friends", "work"], ["health", "selfcare", "spirituality"]])
     ])
-    func noPickChangesItsHeight(question: SentenceQuestion, picks: [[String]]) {
-        let heights = picks.map { height(question, $0) }
+    func noPickChangesItsHeight(question: SentenceQuestion, picks: [[String]]) throws {
+        let heights = try picks.map { try height(question, $0) }
         #expect((heights.max() ?? 0) - (heights.min() ?? 0) < 0.5, "\(heights)")
     }
 
-    private func height(_ question: SentenceQuestion, _ slugs: [String]) -> CGFloat {
+    /// A longer sentence takes all the height it needs: nothing is drawn over what is under it.
+    @Test(arguments: [DynamicTypeSize.large, .xxxLarge, .accessibility2, .accessibility5])
+    func aLongSentenceHasItsWholeHeight(type: DynamicTypeSize) throws {
+        for (question, slugs) in [(SentenceQuestion.emotion, ["joyful", "amazed"]),
+                                  (.domain, ["health", "selfcare", "spirituality"])] {
+            let needed = try height(question, slugs, type: type, page: 3000)
+            let given = try height(question, slugs, type: type, page: 300)
+            #expect(given >= needed - 0.5, "\(given) for \(needed)")
+        }
+    }
+
+    private func height(_ question: SentenceQuestion, _ slugs: [String], type: DynamicTypeSize = .large,
+                        page: CGFloat = 647) throws -> CGFloat {
         var draft = CompleteDraft()
         let ids = slugs.map(SentenceFixtures.id)
         if question == .emotion { draft.emotionIds = ids } else { draft.domainIds = ids }
         let lines = SentenceLines(draft: draft, emotions: SentenceFixtures.emotions,
                                   domains: SentenceFixtures.domains, isDark: false)
-        let bar = SentenceBar(line: lines.line(question, size: 23, keepsRoom: true)) {}
-            .frame(width: 375)
-            .dynamicTypeSize(.large)
-        return UIHostingController(rootView: bar).sizeThatFits(in: CGSize(width: 375, height: 2000)).height
+        // As in the sheets: a list shares the height with it.
+        var height: CGFloat = 0
+        let sheet = VStack(spacing: 0) {
+            SentenceBar(line: lines.line(question, size: 23, keepsRoom: true)) {}
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            ScrollView { Color.clear.frame(height: 2000) }
+        }
+        .dynamicTypeSize(type)
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 375, height: page)
+        window.rootViewController = UIHostingController(rootView: sheet)
+        window.isHidden = false
+        defer { window.isHidden = true }
+        window.layoutIfNeeded()
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+        return try #require(height > 0 ? height : nil)
     }
 }
 

@@ -30,6 +30,8 @@ struct SentenceBar: View {
                 Color.clear.frame(width: 44, height: 1)
             }
         }
+        // A long sentence keeps its height: the list under it is what gives way.
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, Spacing.lg)
         .padding(.vertical, Spacing.xs + 2)
     }
