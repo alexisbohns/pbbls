@@ -139,7 +139,7 @@ assertTrue("souls" in COLUMNS.split(",").map(String::trim))
 - `class KeepOnce(writes: MomentWriteServicing, reads: MomentReadServicing, unanswered: UnansweredSave? = null, onUnanswered: (UnansweredSave?) -> Unit = {})` with `suspend fun save(payload: MomentSavePayload): String`; it throws `SaveUnchecked` when the look-up fails
 - `enum class Discarded { REMOVED, IN_USE, UNKNOWN }`; `suspend fun discardUnused(owner: suspend () -> String?, deleteFiles: suspend () -> Unit): Discarded`
 
-**The rule** (contract 3). `KeepOnce` remembers the last payload whose save got no answer. Before the next save it looks for that moment: by its photo id, else its voice id, else by name. Found: it saves onto that id, `name` and `description` always sent (`""` clears), `snaps` only when they differ from the remembered ones. Not found: an ordinary save. The look-up fails: nothing is saved, and the screen says it could not be checked. A `Duplicate` takes the same path; with no row found, it is thrown again. One save at a time per moment: the same one asked twice shares its answer, a different one is not sent. A row the look-up cannot decode is skipped. Kept on purpose, as on iOS: if the save never reached the server and an identical bare moment exists, the retry reuses it.
+**The rule** (contract 3). `KeepOnce` remembers the last payload whose save got no answer. Before the next save it looks for that moment: by its photo id, else its voice id, else by name. Found: it saves onto that id only what was changed on this phone since that attempt (photo, voice, name, words, date), so nothing added or changed from another device is removed or overwritten; `""` clears a name or words emptied here. With no memory of the attempt, nothing is removed or cleared. The attempt is remembered before the save leaves and until one is answered, through later edits and a process death. Not found: an ordinary save. The look-up fails: nothing is saved, and the screen says it could not be checked. A `Duplicate` takes the same path; with no row found, it is thrown again. One save at a time per moment: the same one asked twice shares its answer, a different one is not sent. A row the look-up cannot decode is skipped. Kept on purpose, as on iOS: if the save never reached the server and an identical bare moment exists, the retry reuses it; and if the photo or voice was replaced, or the moment deleted, from another device before the retry, nothing is found and a new moment is made.
 
 **A match by name** is exactly what the lost save would have made: same trimmed name, same `happened_at` to the second, same words (none equals none), no photo, no voice, no pebble, nobody noted, still at Me. A date set by hand stops at the minute, so name and date alone could find an older moment, and new words would overwrite it, or show to whoever sees it. Everything is compared with the *remembered* payload, not with what is typed now. Several matches: the newest.
 
@@ -160,6 +160,10 @@ noSessionIsAFailedRead()                      // for the look-up and for discard
 twoSavesAtOnceMakeOneMoment(); aDifferentSaveMeanwhileIsNotSent(); anUnreadableRowIsSkipped()
 aFileNamedByASaveInFlightIsNotDiscarded()     // Edit moment torn down while it saves
 theUnansweredSaveSurvivesProcessDeath()                            // through SavedStateHandle
+aPhotoAddedElsewhereOutlivesARestoredKeep()                         // a voice alone was kept
+aPhotoReplacedElsewhereIsNotPutBack()                              // found through the voice
+aNameWordsOrDateChangedElsewhereAreNotUndone()
+anEditCarriedByASecondLostSaveIsStillSent()
 discardRemovesUnusedFiles(); discardKeepsAUsedFile(); discardKeepsFilesWhenTheReadFails()
 alreadyExistsIsUploaded()                    // either file; the other one is still awaited; any other error fails
 namedConditionWith23505StaysAConflict()      // connection_already_linked
@@ -442,7 +446,7 @@ acceptShow: Me, no photo → Share people [Tom]; Me with a photo → Sheet(Tom);
 
 ## Open points against iOS
 
-Aligned on 2026-12-31 with the contract, points 1 to 17, as amended in `3cda35cde` (points 3, 4, 8 and 14), `af8504d90` (points 3, 5 and 12) and `ef598e8ea` (points 6 and 12). Nothing in it is contested. The sentence stays one part here where iOS cuts it in two (contract 1).
+Aligned on 2026-12-31 with the contract, points 1 to 17, as amended in `3cda35cde` (points 3, 4, 8 and 14), `af8504d90` (points 3, 5 and 12), `ef598e8ea` (points 6 and 12) and `4ba9638b3` (point 3). Nothing in it is contested. The sentence stays one part here where iOS cuts it in two (contract 1).
 
 **Settled by the maintainer on 2026-12-31, on both phones:** the attach rule and the voice kept on stop (contract 2), the two sentences of contract 8, and Parts 3 and 4 merged together.
 
