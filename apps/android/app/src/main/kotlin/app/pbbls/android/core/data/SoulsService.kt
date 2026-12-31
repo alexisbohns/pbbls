@@ -59,7 +59,7 @@ class SoulsService
             supabase.client
                 .from("souls")
                 .select(
-                    Columns.raw("id, name, glyph_id, glyphs(id, name, strokes, view_box), pebbles_count:pebble_souls(count)"),
+                    Columns.raw("id, name, glyph_id, glyphs(id, name, strokes, view_box), pebbles_count:moment_souls(count)"),
                 ) {
                     order("name", Order.ASCENDING)
                 }.decodeList<SoulRow>()
@@ -70,7 +70,7 @@ class SoulsService
             supabase.client
                 .from("souls")
                 .select(
-                    Columns.raw("id, name, glyph_id, glyphs(id, name, strokes, view_box), pebbles_count:pebble_souls(count)"),
+                    Columns.raw("id, name, glyph_id, glyphs(id, name, strokes, view_box), pebbles_count:moment_souls(count)"),
                 ) {
                     filter { eq("id", soulId) }
                 }.decodeSingle<SoulRow>()
@@ -95,7 +95,7 @@ class SoulsService
                 ) {
                     select(
                         Columns.raw(
-                            "id, name, glyph_id, glyphs(id, name, strokes, view_box), pebbles_count:pebble_souls(count)",
+                            "id, name, glyph_id, glyphs(id, name, strokes, view_box), pebbles_count:moment_souls(count)",
                         ),
                     )
                 }.decodeSingle<SoulRow>()

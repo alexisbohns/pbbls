@@ -42,6 +42,15 @@ interface MomentWriteServicing {
         sharing: MomentSharing,
     )
 
+    /**
+     * `set_moment_souls`: who was there, always the whole set; empty is nobody. The moment needs no pebble, and one it
+     * has follows on the server.
+     */
+    suspend fun setMomentSouls(
+        momentId: String,
+        soulIds: List<String>,
+    )
+
     /** `delete_pebble`: the pebble only, the moment stays. Takes a PEBBLE id. */
     suspend fun deletePebble(pebbleId: String)
 
@@ -90,6 +99,13 @@ class MomentWriteService
             sharing: MomentSharing,
         ) {
             supabase.client.postgrest.rpc("set_moment_audience", momentAudienceParams(momentId, sharing))
+        }
+
+        override suspend fun setMomentSouls(
+            momentId: String,
+            soulIds: List<String>,
+        ) {
+            supabase.client.postgrest.rpc("set_moment_souls", momentSoulsParams(momentId, soulIds))
         }
 
         override suspend fun deletePebble(pebbleId: String) {
@@ -166,6 +182,16 @@ internal fun momentAudienceParams(
             putJsonArray("p_connection_ids") { sharing.connectionIds.sorted().forEach { add(it) } }
         }
         put("p_share_photos", sharing.photosShared)
+    }
+
+/** Lowercased, as the database writes ids. Pure; JVM-tested. */
+internal fun momentSoulsParams(
+    momentId: String,
+    soulIds: List<String>,
+): JsonObject =
+    buildJsonObject {
+        put("p_moment_id", momentId.lowercase())
+        putJsonArray("p_soul_ids") { soulIds.forEach { add(it.lowercase()) } }
     }
 
 @Serializable
