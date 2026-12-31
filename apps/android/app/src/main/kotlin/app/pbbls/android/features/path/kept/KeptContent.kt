@@ -1,5 +1,6 @@
 package app.pbbls.android.features.path.kept
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,10 +17,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
@@ -28,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -83,7 +88,9 @@ import app.pbbls.android.features.path.sharing.SaveVerb
 import app.pbbls.android.features.path.sharing.WhoSeesIt
 import app.pbbls.android.features.path.sharing.glyph
 import app.pbbls.android.features.path.sharing.notYetText
+import app.pbbls.android.features.path.sharing.nothingWords
 import app.pbbls.android.features.path.sharing.sharingSummary
+import app.pbbls.android.features.path.sharing.text
 import app.pbbls.android.features.path.sharing.words
 import app.pbbls.android.features.path.voice.VoiceChip
 import kotlinx.coroutines.launch
@@ -100,6 +107,7 @@ internal fun KeptContent(
     keptAtOnce: Boolean,
     actions: KeptActions,
     modifier: Modifier = Modifier,
+    wayOut: KeptWayOut = KeptWayOut.FREE,
     isKeyboardUp: Boolean = false,
     ratio: Float? = null,
     soulsById: Map<String, SoulWithGlyph> = emptyMap(),
@@ -109,6 +117,8 @@ internal fun KeptContent(
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
 ) {
     val content = uiState as? KeptUiState.Content
+    val isCramped =
+        LocalDensity.current.fontScale >= LARGE_TEXT || LocalWindowInfo.current.containerDpSize.height < SHORT_WINDOW
     Column(
         modifier =
             modifier
@@ -121,7 +131,8 @@ internal fun KeptContent(
             title = stringResource(titleOf(content?.detail, keptAtOnce)),
             trailing = {
                 if (content?.isLeaving == true) {
-                    LoadingIndicator(Modifier.size(MIN_TARGET))
+                    val waiting = stringResource(R.string.voice_loading)
+                    LoadingIndicator(Modifier.size(MIN_TARGET).semantics { contentDescription = waiting })
                 } else {
                     PebblesTopBarTextButton(
                         text = stringResource(R.string.kept_done),
@@ -131,23 +142,31 @@ internal fun KeptContent(
                 }
             },
         )
-        if (content?.asksToLeave == true) LeaveDialog(actions)
+        if (wayOut == KeptWayOut.ASKS) LeaveDialog(actions)
+        // Not read yet, or not readable: no line of the page can say why it stays.
+        if (content == null && wayOut != KeptWayOut.FREE) {
+            Box(Modifier.readableWidth().padding(horizontal = Spacing.lg, vertical = Spacing.sm)) {
+                FailedLine(stringResource(R.string.moment_save_error_generic))
+            }
+        }
         // Over the keyboard the bar says it.
-        if (content != null && !isKeyboardUp) HoldsDone(content, actions)
+        if (content != null && !isKeyboardUp && !isCramped) {
+            HoldsDone(content, actions, Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm))
+        }
         when (uiState) {
             KeptUiState.Loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { LoadingIndicator() }
             KeptUiState.Error -> EditLoadError(actions.onRetryLoad)
             is KeptUiState.Content ->
                 if (uiState.keptAtOnce) {
-                    FieldsPage(uiState, actions, isKeyboardUp, initialField, voice, voiceBand)
+                    FieldsPage(uiState, actions, isCramped, isKeyboardUp, initialField, voice, voiceBand)
                 } else {
-                    ObjectPage(uiState, actions, ratio, soulsById, voice, drawing)
+                    ObjectPage(uiState, actions, isCramped, ratio, soulsById, voice, drawing)
                 }
         }
     }
 }
 
-/** What was typed will not save, and leaving would lose it: its title says so, as on the web's pebble editor. */
+/** What was typed will not save, and leaving gives it up, and nothing else: the moment stays kept. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LeaveDialog(actions: KeptActions) {
@@ -165,13 +184,13 @@ private fun LeaveDialog(actions: KeptActions) {
         },
         confirmButton = {
             TextButton(onClick = actions.onLeaveWithoutSaving) {
-                Text(stringResource(R.string.record_close_discard), style = MaterialTheme.typography.bodyLarge, color = colors.error)
+                Text(stringResource(R.string.kept_leave), style = MaterialTheme.typography.bodyLarge, color = colors.error)
             }
         },
         dismissButton = {
             TextButton(onClick = actions.onKeepEditing) {
                 Text(
-                    stringResource(R.string.carve_keep_editing),
+                    stringResource(R.string.kept_keep_editing),
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.onSurfaceVariant,
                 )
@@ -196,27 +215,32 @@ private fun titleOf(
 private fun ObjectPage(
     uiState: KeptUiState.Content,
     actions: KeptActions,
+    isCramped: Boolean,
     ratio: Float?,
     soulsById: Map<String, SoulWithGlyph>,
     voice: (@Composable (VoiceNote) -> Unit)?,
     drawing: (MomentObjectSpec) -> MomentObject?,
 ) {
+    val scroll = rememberScrollState()
+    val said = remember { BringIntoViewRequester() }
+    WhenHeld(uiState, scroll, said)
     Column(
         modifier =
             Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                 .readableWidth()
                 .padding(horizontal = Spacing.lg)
                 .padding(top = Spacing.sm, bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
+        if (isCramped) HoldsDone(uiState, actions)
         // The stone is a reward, never shown here: the object is the bare moment's, whatever the moment carries.
         // Room for its shadow, which the next block would cut.
         Box(Modifier.padding(bottom = Spacing.sm)) { BareObject(uiState.detail, ratio, soulsById, drawing = drawing) }
         Voice(uiState.detail, voice)
-        Rest(uiState, actions)
+        Rest(uiState, actions, said)
     }
 }
 
@@ -225,6 +249,7 @@ private fun ObjectPage(
 private fun FieldsPage(
     uiState: KeptUiState.Content,
     actions: KeptActions,
+    isCramped: Boolean,
     isKeyboardUp: Boolean,
     initialField: MomentField?,
     voice: (@Composable (VoiceNote) -> Unit)?,
@@ -236,8 +261,8 @@ private fun FieldsPage(
     val focus = LocalFocusManager.current
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
-    val barHoldsFaces =
-        LocalDensity.current.fontScale < LARGE_TEXT && LocalWindowInfo.current.containerDpSize.height >= SHORT_WINDOW
+    val said = remember { BringIntoViewRequester() }
+    WhenHeld(uiState, scroll, said)
     val photo = detail.sortedSnaps.firstOrNull()
     val fields = uiState.fields
     val nameOnly = fields.name.isNotBlank() && fields.description.isBlank()
@@ -261,6 +286,7 @@ private fun FieldsPage(
                     .padding(top = Spacing.sm, bottom = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
+            if (isCramped && !isKeyboardUp) HoldsDone(uiState, actions)
             // The machine has no room over the keyboard: a band stands for it, and plays the same voice.
             if (typing != null) {
                 detail.voice?.let { note -> voiceBand?.invoke(note) }
@@ -301,8 +327,8 @@ private fun FieldsPage(
             )
             if (typing == null) {
                 if (photo != null) machine()
-                Rest(uiState, actions)
-                if (uiState.showsBar && !barHoldsFaces) {
+                Rest(uiState, actions, said)
+                if (uiState.showsBar && isCramped) {
                     WhoSeesIt(uiState.choice, actions.faces, actions.onPhotoAnswer, nameOnly)
                 }
             }
@@ -314,7 +340,7 @@ private fun FieldsPage(
                 onPhotoAnswer = actions.onPhotoAnswer,
                 onUnfold = {
                     focus.clearFocus()
-                    if (!barHoldsFaces) scope.launch { scroll.animateScrollTo(scroll.maxValue) }
+                    if (isCramped) scope.launch { scroll.animateScrollTo(scroll.maxValue) }
                 },
                 canKeep = uiState.canShow,
                 isKeeping = uiState.isSharing,
@@ -323,7 +349,7 @@ private fun FieldsPage(
                 nameOnly = nameOnly,
                 // Over the keyboard the page's own line is out of sight.
                 note = uiState.fieldsErrorRes?.takeIf { typing != null }?.let { KeepNote(stringResource(it)) },
-                holdsFaces = barHoldsFaces,
+                holdsFaces = !isCramped,
                 verb = SaveVerb.SHOW,
             )
         }
@@ -340,20 +366,42 @@ private fun Voice(
     machine?.let { draw -> Box(Modifier.padding(bottom = Spacing.sm)) { key(note.id) { draw(note) } } }
 }
 
-/** What keeps Done from leaving, by the button itself: down the page it would be out of sight, and Done would look dead. */
+/** A press the page did not follow would look dead: what holds it comes into view, wherever the page was scrolled to. */
+@Composable
+private fun WhenHeld(
+    uiState: KeptUiState.Content,
+    scroll: ScrollState,
+    said: BringIntoViewRequester,
+) {
+    // Back from a door, nothing moves for a press that is over.
+    val before = remember { uiState.holds }
+    LaunchedEffect(uiState.holds) {
+        when {
+            uiState.holds == before -> Unit
+            uiState.fieldsErrorRes != null || uiState.takeErrorRes != null -> scroll.animateScrollTo(0)
+            uiState.notice != null -> said.bringIntoView()
+        }
+    }
+}
+
+/**
+ * What keeps Done from leaving, by the button itself: down the page it would be out of sight, and Done would look dead.
+ * With little room it scrolls with the page, or it would leave none to the fields ([WhenHeld] brings it back).
+ */
 @Composable
 private fun HoldsDone(
     uiState: KeptUiState.Content,
     actions: KeptActions,
+    modifier: Modifier = Modifier,
 ) {
     val retry = stringResource(R.string.action_retry)
     if (uiState.fieldsErrorRes == null && uiState.takeErrorRes == null) return
     Column(
-        modifier = Modifier.readableWidth().padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+        modifier = Modifier.readableWidth().then(modifier),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        uiState.fieldsErrorRes?.let { FailedLine(stringResource(it), retry, isBusy = false, actions.onRetryFields) }
-        uiState.takeErrorRes?.let { FailedLine(stringResource(it), retry, isBusy = false, actions.onRetryTake) }
+        uiState.fieldsErrorRes?.let { FailedLine(stringResource(it), retry, onPress = actions.onRetryFields) }
+        uiState.takeErrorRes?.let { FailedLine(stringResource(it), retry, onPress = actions.onRetryTake) }
     }
 }
 
@@ -362,9 +410,10 @@ private fun HoldsDone(
 private fun Rest(
     uiState: KeptUiState.Content,
     actions: KeptActions,
+    said: BringIntoViewRequester,
 ) {
     uiState.take?.let { VoiceChip(voice = it, onClick = actions.onOpenTake) }
-    uiState.notice?.let { Notice(it, uiState, actions) }
+    uiState.notice?.let { Box(Modifier.bringIntoViewRequester(said)) { Notice(it, uiState, actions) } }
     uiState.seenBy?.let { SharingLine(it, uiState, actions.onSharing) }
     peopleNames(uiState.detail.people)?.let { names ->
         PageRow(PbblsGlyph.PEOPLE, names, stringResource(R.string.people_row_a11y, names), detail = null, actions.onPeople)
@@ -389,9 +438,27 @@ private fun Notice(
     val retry = stringResource(R.string.action_retry)
     when (notice) {
         ShareNotice.Refused ->
-            FailedLine(uiState.choice.words().notYetText(LocalResources.current), retry, uiState.isSharing, actions.onShow)
+            {
+                val words = uiState.choice.words()
+                val resources = LocalResources.current
+                // With the bar, the bar says why nothing can be shown.
+                val why = nothingWords(uiState.choice, words)?.takeUnless { uiState.showsBar }?.text(resources)
+                FailedLine(
+                    text = listOfNotNull(words.notYetText(resources), why).joinToString(". "),
+                    button = retry,
+                    isBusy = uiState.isSharing,
+                    enabled = uiState.canRetryShare,
+                    onPress = actions.onShow,
+                )
+            }
         is ShareNotice.NotAdded ->
-            FailedLine(stringResource(R.string.kept_not_added, notice.name), retry, uiState.isSharing, actions.onShow)
+            FailedLine(
+                text = stringResource(R.string.kept_not_added, notice.name),
+                button = retry,
+                isBusy = uiState.isSharing,
+                enabled = uiState.canRetryShare,
+                onPress = actions.onShow,
+            )
         ShareNotice.Unchecked ->
             FailedLine(
                 text = stringResource(R.string.sharing_unchecked),
@@ -411,6 +478,7 @@ private fun FailedLine(
     text: String,
     button: String? = null,
     isBusy: Boolean = false,
+    enabled: Boolean = true,
     onPress: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
@@ -428,8 +496,13 @@ private fun FailedLine(
             button == null -> Unit
             isBusy -> LoadingIndicator(at.size(MIN_TARGET))
             else ->
-                TextButton(onClick = onPress, modifier = at.heightIn(min = MIN_TARGET)) {
-                    Text(button, style = MaterialTheme.typography.labelLarge, color = colors.onErrorContainer)
+                TextButton(
+                    onClick = onPress,
+                    enabled = enabled,
+                    colors = ButtonDefaults.textButtonColors(contentColor = colors.onErrorContainer),
+                    modifier = at.heightIn(min = MIN_TARGET),
+                ) {
+                    Text(button, style = MaterialTheme.typography.labelLarge)
                 }
         }
     }

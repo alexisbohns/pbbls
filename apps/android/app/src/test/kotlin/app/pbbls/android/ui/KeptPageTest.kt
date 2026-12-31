@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
@@ -26,8 +27,12 @@ import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.features.path.PathChanges
+import app.pbbls.android.features.path.kept.KeptActions
+import app.pbbls.android.features.path.kept.KeptContent
 import app.pbbls.android.features.path.kept.KeptScreen
+import app.pbbls.android.features.path.kept.KeptUiState
 import app.pbbls.android.features.path.kept.KeptViewModel
+import app.pbbls.android.features.path.kept.KeptWayOut
 import app.pbbls.android.features.path.kept.PendingShares
 import app.pbbls.android.features.path.people.PeopleWrites
 import app.pbbls.android.features.path.sharing.AudienceKnowledge
@@ -47,6 +52,7 @@ import app.pbbls.android.testing.fakeWhoWasThere
 import app.pbbls.android.testing.inMemorySettings
 import app.pbbls.android.testing.noSnapRatios
 import app.pbbls.android.testing.testSession
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -197,7 +203,7 @@ class KeptPageTest {
 
     /** Offline, back is not a wall: it tries, then it asks, and it can go without the text. */
     @Test
-    fun `offline the second back asks, Keep editing stays and Discard leaves`() {
+    fun `offline the second back asks, Keep editing stays and Leave leaves`() {
         host()
         server.faults += List(9) { FakeMomentServer.Fault.NeverArrived }
         name.performClick()
@@ -211,12 +217,12 @@ class KeptPageTest {
         compose.onNodeWithText(str(R.string.kept_leave_title)).assertDoesNotExist()
         back()
         compose.onNodeWithText(str(R.string.kept_leave_title)).assertIsDisplayed()
-        compose.onNodeWithText(str(R.string.carve_keep_editing)).performClick()
+        compose.onNodeWithText(str(R.string.kept_keep_editing)).performClick()
         compose.waitForIdle()
         compose.onNodeWithText(str(R.string.kept_leave_title)).assertDoesNotExist()
         assertTrue(calls.isEmpty())
         back()
-        compose.onNodeWithText(str(R.string.record_close_discard)).performClick()
+        compose.onNodeWithText(str(R.string.kept_leave)).performClick()
         compose.waitForIdle()
         assertEquals(listOf("done"), calls)
         assertEquals("Canal", server.moments.single().name)
@@ -233,6 +239,56 @@ class KeptPageTest {
         compose.onNodeWithText(str(R.string.kept_done)).performClick()
         compose.waitForIdle()
         compose.onNodeWithText(str(R.string.action_retry)).assertIsDisplayed()
+    }
+
+    /** On a short window the lines scroll with the page, to leave room to the fields: Done brings them back. */
+    @Test
+    @Config(qualifiers = "w360dp-h500dp-xhdpi")
+    fun `on a short window what did not save comes back into view at Done`() {
+        host()
+        server.faults += List(9) { FakeMomentServer.Fault.NeverArrived }
+        name.performScrollTo().performClick()
+        name.performTextInput("Le ")
+        compose.onNodeWithText(str(R.string.complete_cta)).performScrollTo()
+        compose.onNodeWithText(str(R.string.kept_done)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(str(R.string.action_retry)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `while Done waits, what stands in its place is said`() {
+        host()
+        server.gate = CompletableDeferred()
+        name.performClick()
+        name.performTextInput("Le ")
+        compose.onNodeWithText(str(R.string.kept_done)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(str(R.string.kept_done)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(str(R.string.voice_loading)).assertIsDisplayed()
+        server.gate?.complete(Unit)
+        compose.waitForIdle()
+        assertEquals(listOf("done"), calls)
+    }
+
+    /** The line is down the page: Done, held back by it, brings it into view. */
+    @Test
+    @Config(qualifiers = "w390dp-h800dp-xhdpi")
+    fun `a share that fails while Done waits is there to be read, and the next Done leaves`() {
+        host()
+        compose.onNodeWithText("Léa").performClick()
+        val gate = CompletableDeferred<Unit>()
+        server.audienceGate = gate
+        server.audienceFaults += FakeMomentServer.Fault.Refused("audience_not_allowed")
+        compose.onNodeWithText(str(R.string.sharing_show_one, "Léa")).performClick()
+        compose.onNodeWithText(str(R.string.kept_done)).performClick()
+        compose.waitForIdle()
+        gate.complete(Unit)
+        compose.waitForIdle()
+        assertTrue(calls.isEmpty())
+        compose.onNodeWithText(str(R.string.action_retry)).assertIsDisplayed()
+        compose.onNodeWithText(str(R.string.kept_done)).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("done"), calls)
     }
 
     /** iOS case 4: the machine goes under the keyboard, the voice does not. */
@@ -287,6 +343,25 @@ class KeptPageTest {
         name.performImeAction()
         compose.waitForIdle()
         assertTrue(server.saves.isEmpty())
+    }
+
+    /** After a kill, the text is asked about before the page is there, or when it cannot be read. */
+    @Test
+    fun `the question shows without the page`() {
+        val state = mutableStateOf<KeptUiState>(KeptUiState.Loading)
+        val wayOut = mutableStateOf(KeptWayOut.HELD)
+        compose.setContent {
+            PebblesTheme { KeptContent(state.value, keptAtOnce = true, actions = KeptActions(), wayOut = wayOut.value) }
+        }
+        for (each in listOf(KeptUiState.Loading, KeptUiState.Error)) {
+            state.value = each
+            wayOut.value = KeptWayOut.HELD
+            compose.waitForIdle()
+            compose.onNodeWithText(str(R.string.moment_save_error_generic)).assertIsDisplayed()
+            wayOut.value = KeptWayOut.ASKS
+            compose.waitForIdle()
+            compose.onNodeWithText(str(R.string.kept_leave_title)).assertIsDisplayed()
+        }
     }
 
     @Test

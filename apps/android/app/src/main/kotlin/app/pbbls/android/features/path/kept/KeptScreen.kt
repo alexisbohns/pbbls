@@ -81,6 +81,7 @@ fun KeptScreen(
     people: WhoWasThereViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val wayOut by viewModel.wayOut.collectAsStateWithLifecycle()
     val haptic = rememberTapHaptics { viewModel.hapticsOn }
     val focus = LocalFocusManager.current
     LaunchedEffect(momentId) { viewModel.start(momentId, keptAtOnce) }
@@ -157,6 +158,7 @@ fun KeptScreen(
                         onPeople = { if (content?.choice?.hasNoConnection == true) onInvite() else picksPeople = true },
                     ),
             ),
+        wayOut = wayOut,
         isKeyboardUp = WindowInsets.isImeVisible,
         ratio = ratio,
         soulsById = remember(souls) { souls.associateBy { it.id } },

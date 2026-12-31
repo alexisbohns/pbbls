@@ -19,6 +19,7 @@ import app.pbbls.android.features.path.kept.KeptActions
 import app.pbbls.android.features.path.kept.KeptContent
 import app.pbbls.android.features.path.kept.KeptFields
 import app.pbbls.android.features.path.kept.KeptUiState
+import app.pbbls.android.features.path.kept.KeptWayOut
 import app.pbbls.android.features.path.kept.ShareNotice
 import app.pbbls.android.features.path.sharing.PeoplePhase
 import app.pbbls.android.features.path.sharing.PhotoAnswer
@@ -59,7 +60,8 @@ private fun KeptPreview(
     notice: ShareNotice? = null,
     typing: MomentField? = null,
     @StringRes fieldsErrorRes: Int? = null,
-    asksToLeave: Boolean = false,
+    @StringRes takeErrorRes: Int? = null,
+    wayOut: KeptWayOut = KeptWayOut.FREE,
     player: VoicePlayerState = VoicePlayerState.Idle,
 ) {
     val fields = KeptFields.of(detail)
@@ -72,6 +74,7 @@ private fun KeptPreview(
                     canRecord = true,
                     fields = fields,
                     fieldsErrorRes = fieldsErrorRes,
+                    takeErrorRes = takeErrorRes,
                     choice =
                         choice.copy(
                             hasText = fields.name.isNotBlank() || fields.description.isNotBlank(),
@@ -79,10 +82,10 @@ private fun KeptPreview(
                             hasVoice = detail.voice != null,
                         ),
                     notice = notice,
-                    asksToLeave = asksToLeave,
                 ),
             keptAtOnce = keptAtOnce,
             actions = KeptActions(),
+            wayOut = wayOut,
             isKeyboardUp = typing != null,
             ratio = if (detail.snaps.isEmpty()) null else PebbleCardFixtures.ROOFTOP_RATIO,
             soulsById = PebbleCardFixtures.soulsById,
@@ -115,6 +118,15 @@ fun Kept_Plain() {
 @Composable
 fun Kept_Refused() {
     PebblesTheme { KeptPreview(photo, choice = picks("c-lea", "c-tom"), notice = ShareNotice.Refused) }
+}
+
+/** Refused, and there is nothing to show any more: the line says why Try again waits. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, widthDp = 390, heightDp = 1000, locale = "fr")
+@Composable
+fun Kept_RefusedNothingToShow() {
+    val choice = picks("c-lea").copy(photo = PhotoAnswer(usual = PhotoAnswer.Usual.Known(false)))
+    PebblesTheme { KeptPreview(photo.copy(name = null), choice = choice, notice = ShareNotice.Refused) }
 }
 
 /** The answer was lost: no audience is named. */
@@ -207,6 +219,23 @@ fun Kept_AtOnceTypingUnheard() {
     PebblesTheme { KeptPreview(spoken, keptAtOnce = true, typing = MomentField.NAME, player = VoicePlayerState.Unavailable) }
 }
 
+/** Both failures at once on a small phone, in a large text: the fields stay within reach. */
+@PreviewTest
+@Preview(name = "fr fs2", showBackground = true, widthDp = 360, heightDp = 640, locale = "fr", fontScale = 2f)
+@Preview(name = "fr", showBackground = true, widthDp = 360, heightDp = 640, locale = "fr")
+@Composable
+fun Kept_AtOnceBothFailed() {
+    PebblesTheme {
+        KeptPreview(
+            photo,
+            keptAtOnce = true,
+            choice = picks("c-lea"),
+            fieldsErrorRes = R.string.moment_save_error_generic,
+            takeErrorRes = R.string.voice_save_error_failed,
+        )
+    }
+}
+
 /** The second way out with a text that will not save. */
 @PreviewTest
 @Preview(name = "fr", showBackground = true, widthDp = 390, heightDp = 844, locale = "fr")
@@ -221,5 +250,5 @@ fun Kept_AtOnceTypingUnheard() {
 )
 @Composable
 fun Kept_AsksToLeave() {
-    PebblesTheme { KeptPreview(photo, keptAtOnce = true, fieldsErrorRes = R.string.moment_save_error_generic, asksToLeave = true) }
+    PebblesTheme { KeptPreview(photo, keptAtOnce = true, fieldsErrorRes = R.string.moment_save_error_generic, wayOut = KeptWayOut.ASKS) }
 }

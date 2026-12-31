@@ -690,7 +690,9 @@
     <string name="delete_moment_too">Delete the moment too</string>
     <string name="delete_moment">Delete moment</string>
     <string name="complete_cta">Make it a pebble</string>
-    <string name="kept_leave_title">Discard changes?</string>
+    <string name="kept_leave_title">What you wrote on one moment isn’t saved.</string>
+    <string name="kept_leave">Leave</string>
+    <string name="kept_keep_editing">Keep editing</string>
     <string name="kept_done">Done</string>
     <string name="kept_more">If you like</string>
     <string name="kept_people_detail">Just for you, nobody is told</string>

@@ -38,8 +38,8 @@ sealed interface KeptUiState {
      *   elsewhere than the keyboard.
      * @property take a voice recorded here and not on the moment yet.
      * @property isSharing a share, or the read that must come before one, is on its way.
-     * @property isLeaving a button waits for the last text, or for a voice, to be saved.
-     * @property asksToLeave a second way out was tried with a text that will not save: leave without it, or keep editing.
+     * @property isLeaving a button waits for the last text, a voice or a share.
+     * @property holds how many presses ended with the page held by something that failed: each one brings its line into view.
      */
     @Immutable
     data class Content(
@@ -56,7 +56,7 @@ sealed interface KeptUiState {
         val isSharing: Boolean = false,
         val isChecking: Boolean = false,
         val isLeaving: Boolean = false,
-        val asksToLeave: Boolean = false,
+        val holds: Int = 0,
     ) : KeptUiState {
         val doors: List<KeptDoor> by lazy { keptDoors(detail, canRecord).filterNot { it == KeptDoor.VOICE && take != null } }
 
@@ -72,9 +72,24 @@ sealed interface KeptUiState {
         val canShow: Boolean
             get() = !isSharing && !isLeaving && !choice.pick.isMe && choice.isReady && !choice.isHeld && !choice.isUnchecked
 
+        /** Try again on a share that failed: pressed, it always sends something or reads who it was for. */
+        val canRetryShare: Boolean
+            get() = !isSharing && !isLeaving && (notice is ShareNotice.NotAdded || choice.mustReadPeople || choice.isReady)
+
         /** What was sent is what they see: nothing is typed while the moment is being shown. */
         val fieldsEnabled: Boolean get() = !isSharing
     }
+}
+
+/** How far the person is from leaving with a text that will not save. Apart from the page, which may not be read yet. */
+enum class KeptWayOut {
+    FREE,
+
+    /** One way out was tried, and the page stayed. */
+    HELD,
+
+    /** A second one failed too: leave without the text, or keep editing. */
+    ASKS,
 }
 
 sealed interface KeptEffect {

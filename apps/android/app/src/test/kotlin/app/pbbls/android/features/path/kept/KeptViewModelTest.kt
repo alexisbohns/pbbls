@@ -13,6 +13,7 @@ import app.pbbls.android.core.model.SoulRef
 import app.pbbls.android.features.path.PathChanges
 import app.pbbls.android.features.path.people.PeopleWrites
 import app.pbbls.android.features.path.sharing.AudienceKnowledge
+import app.pbbls.android.features.path.sharing.PhotoAnswer
 import app.pbbls.android.features.path.sharing.Pick
 import app.pbbls.android.features.path.sharing.SharingChoiceFactory
 import app.pbbls.android.features.path.sharing.SharingChoiceState
@@ -105,6 +106,7 @@ class KeptViewModelTest {
                 machines = voices.machines,
             )
         val ui get() = vm.uiState.value as KeptUiState.Content
+        val asks get() = vm.wayOut.value == KeptWayOut.ASKS
         val sent get() = server.saves.toList()
         val stored get() = server.moments.first { it.id == id }
     }
@@ -233,9 +235,9 @@ class KeptViewModelTest {
             page.vm.onNameChange("La Seine")
             assertTrue("a try first", page.ends(this) { page.vm.onDone() }.isEmpty())
             assertNotNull(page.ui.fieldsErrorRes)
-            assertFalse(page.ui.asksToLeave)
+            assertFalse(page.asks)
             assertTrue(page.ends(this) { page.vm.onDone() }.isEmpty())
-            assertTrue(page.ui.asksToLeave)
+            assertTrue(page.asks)
             val sent = page.sent.size
             val ends =
                 page.ends(this) {
@@ -263,16 +265,16 @@ class KeptViewModelTest {
             advanceUntilIdle()
             page.vm.onDone()
             advanceUntilIdle()
-            assertTrue(page.ui.asksToLeave)
+            assertTrue(page.asks)
             assertTrue(page.ends(this) { page.vm.onKeepEditing() }.isEmpty())
-            assertFalse(page.ui.asksToLeave)
+            assertFalse(page.asks)
             assertEquals("La Seine", page.ui.fields.name)
             assertNotNull("Retry is still there", page.ui.fieldsErrorRes)
             // A door and Show wait as before: only a way out asks.
             page.vm.onPerson("c-1")
             for (way in listOf<(KeptViewModel) -> Unit>({ it.onDoor(KeptDoor.PEBBLE) }, { it.onSharingRow() }, { it.onShow() })) {
                 assertTrue(page.ends(this) { way(page.vm) }.isEmpty())
-                assertFalse(page.ui.asksToLeave)
+                assertFalse(page.asks)
             }
             assertTrue(page.server.audiences.isEmpty())
         }
@@ -295,6 +297,35 @@ class KeptViewModelTest {
             assertEquals("La Seine", page.stored.name)
         }
 
+    @Test
+    fun `the second way out tries again, and leaves without a question once online`() =
+        runTest {
+            val page = open()
+            page.server.faults += List(2) { Fault.NeverArrived }
+            page.vm.onNameChange("La Seine")
+            page.vm.onFieldLeft()
+            advanceUntilIdle()
+            assertTrue(page.ends(this) { page.vm.onDone() }.isEmpty())
+            assertEquals(listOf<KeptEffect>(KeptEffect.Done), page.ends(this) { page.vm.onDone() })
+            assertFalse(page.asks)
+            assertEquals("La Seine", page.stored.name)
+        }
+
+    @Test
+    fun `typing between two ways out starts over`() =
+        runTest {
+            val page = open()
+            page.server.faults += List(9) { Fault.NeverArrived }
+            page.vm.onNameChange("La Seine")
+            page.vm.onDone()
+            advanceUntilIdle()
+            page.vm.onNameChange("La Seine, le soir")
+            assertTrue(page.ends(this) { page.vm.onDone() }.isEmpty())
+            assertEquals("it stays once more", KeptWayOut.HELD, page.vm.wayOut.value)
+            assertTrue(page.ends(this) { page.vm.onDone() }.isEmpty())
+            assertTrue(page.asks)
+        }
+
     /** The save lands while the question is up: there is nothing left to lose. */
     @Test
     fun `the question goes once the text is saved, and a later failure gets its own try first`() =
@@ -306,17 +337,17 @@ class KeptViewModelTest {
                 page.vm.onDone()
                 advanceUntilIdle()
             }
-            assertTrue(page.ui.asksToLeave)
+            assertTrue(page.asks)
             page.vm.onAppStopped()
             advanceUntilIdle()
-            assertFalse(page.ui.asksToLeave)
+            assertFalse(page.asks)
             assertEquals("La Seine", page.stored.name)
 
             page.server.faults += Fault.NeverArrived
             page.vm.onNameChange("La Seine, le soir")
             page.vm.onDone()
             advanceUntilIdle()
-            assertFalse(page.ui.asksToLeave)
+            assertFalse(page.asks)
         }
 
     @Test
@@ -438,6 +469,101 @@ class KeptViewModelTest {
             assertEquals("Réécrit ailleurs", page.stored.description)
         }
 
+    /** What an earlier process had typed and not saved, on a page that is not read yet. */
+    private fun TestScope.killedWith(name: String?): SavedStateHandle {
+        val page = open()
+        page.server.faults += List(9) { Fault.NeverArrived }
+        name?.let(page.vm::onNameChange)
+        page.vm.onAppStopped()
+        advanceUntilIdle()
+        return SavedStateHandle(page.handle.keys().associateWith { page.handle.get<Any>(it) })
+    }
+
+    @Test
+    fun `after a kill, a way out before the page is read asks about the text`() =
+        runTest {
+            val states = mapOf("still loading" to false, "the read failed" to true)
+            for ((state, hasFailed) in states) {
+                val page = Page(handle = killedWith("La Seine"))
+                val gate = CompletableDeferred<Unit>()
+                page.server.readsFail = hasFailed
+                page.server.readGate = gate.takeUnless { hasFailed }
+                page.vm.start(page.id, keptAtOnce = true)
+                advanceUntilIdle()
+                assertEquals(state, if (hasFailed) KeptUiState.Error else KeptUiState.Loading, page.vm.uiState.value)
+                assertTrue(state, page.ends(this) { page.vm.onDone() }.isEmpty())
+                assertEquals("$state, the first one says why", KeptWayOut.HELD, page.vm.wayOut.value)
+                assertTrue(state, page.ends(this) { page.vm.onDone() }.isEmpty())
+                assertTrue(state, page.asks)
+                assertTrue("$state, keep editing", page.ends(this) { page.vm.onKeepEditing() }.isEmpty())
+                assertFalse(state, page.asks)
+                page.vm.onDone()
+                advanceUntilIdle()
+                assertEquals(state, listOf<KeptEffect>(KeptEffect.Done), page.ends(this) { page.vm.onLeaveWithoutSaving() })
+                assertTrue(state, page.handle.keys().none { page.handle.get<Any>(it) == "La Seine" })
+                gate.complete(Unit)
+                advanceUntilIdle()
+                assertTrue("$state, the text was given up", page.sent.isEmpty())
+            }
+        }
+
+    @Test
+    fun `after a kill with nothing unsaved, a way out before the page is read leaves`() =
+        runTest {
+            val page = Page(handle = killedWith(null))
+            page.server.readsFail = true
+            page.vm.start(page.id, keptAtOnce = true)
+            assertEquals(listOf<KeptEffect>(KeptEffect.Done), page.ends(this) { page.vm.onDone() })
+            assertFalse(page.asks)
+        }
+
+    @Test
+    fun `a restored text the moment already has asks nothing, and is not restored again`() =
+        runTest {
+            val page = Page(handle = killedWith("La Seine"))
+            page.server.change(page.id) { it.copy(name = "La Seine") }
+            page.server.readGate = CompletableDeferred()
+            page.vm.start(page.id, keptAtOnce = true)
+            repeat(2) { page.vm.onDone() }
+            runCurrent()
+            assertTrue(page.asks)
+            page.server.readGate?.complete(Unit)
+            advanceUntilIdle()
+            assertEquals("its save had landed", KeptWayOut.FREE, page.vm.wayOut.value)
+            assertTrue(page.handle.keys().none { page.handle.get<Any>(it) == "La Seine" })
+        }
+
+    @Test
+    fun `with the page gone from the screen the first way out says why, and the second asks`() =
+        runTest {
+            val page = open()
+            page.server.faults += List(9) { Fault.NeverArrived }
+            page.server.readsFail = true
+            page.vm.onNameChange("La Seine")
+            page.vm.onPeopleUnknown(page.id)
+            advanceUntilIdle()
+            assertEquals(KeptUiState.Error, page.vm.uiState.value)
+            assertTrue(page.ends(this) { page.vm.onDone() }.isEmpty())
+            assertEquals(KeptWayOut.HELD, page.vm.wayOut.value)
+            assertTrue(page.ends(this) { page.vm.onDone() }.isEmpty())
+            assertTrue(page.asks)
+        }
+
+    @Test
+    fun `a space typed at the end stays through a read`() =
+        runTest {
+            val page = open()
+            page.vm.onResumed()
+            page.vm.onNameChange("Dinner with ")
+            page.vm.onWordsChange("It was ")
+            page.vm.onAppStopped()
+            page.vm.onResumed()
+            advanceUntilIdle()
+            assertEquals("Dinner with ", page.ui.fields.name)
+            assertEquals("It was ", page.ui.fields.description)
+            assertEquals("the field is not drawn again", 0, page.ui.fieldsVersion)
+        }
+
     // ---- The ways out ----
 
     @Test
@@ -463,6 +589,64 @@ class KeptViewModelTest {
                     assertTrue(way, page.server.audiences.isEmpty())
                 }
             }
+        }
+
+    // ---- Done during a share ----
+
+    @Test
+    fun doneWaitsForTheShareAndStaysOnceWhenItFails() =
+        runTest {
+            val failures = mapOf(refused to ShareNotice.Refused, Fault.LostAnswer to ShareNotice.Unchecked)
+            for ((fault, notice) in failures) {
+                val page = open()
+                val gate = CompletableDeferred<Unit>()
+                page.server.audienceGate = gate
+                page.server.audienceFaults += fault
+                page.vm.onPerson("c-1")
+                page.vm.onShow()
+                runCurrent()
+                val effects = recordEffects(page.vm.effects)
+                page.vm.onDone()
+                runCurrent()
+                assertTrue("$fault: it waits", effects.values.isEmpty())
+                assertTrue(page.ui.isLeaving)
+                gate.complete(Unit)
+                advanceUntilIdle()
+                effects.stop()
+                assertTrue("$fault: it is there to be read", effects.values.isEmpty())
+                assertEquals(notice, page.ui.notice)
+                assertFalse(page.ui.isLeaving)
+                assertEquals("$fault", listOf<KeptEffect>(KeptEffect.Done), page.ends(this) { page.vm.onDone() })
+            }
+        }
+
+    @Test
+    fun `done during a share that goes through leaves after it`() =
+        runTest {
+            val page = open()
+            val gate = CompletableDeferred<Unit>()
+            page.server.audienceGate = gate
+            page.vm.onPerson("c-1")
+            page.vm.onShow()
+            runCurrent()
+            val effects = recordEffects(page.vm.effects)
+            page.vm.onDone()
+            runCurrent()
+            assertTrue(effects.values.isEmpty())
+            gate.complete(Unit)
+            advanceUntilIdle()
+            effects.stop()
+            assertEquals(listOf<KeptEffect>(KeptEffect.Done), effects.values)
+        }
+
+    @Test
+    fun `a share that had failed before does not hold done`() =
+        runTest {
+            val page = Page()
+            page.pendings.set(page.id, failed("c-1"))
+            open(page, keptAtOnce = false)
+            assertEquals(ShareNotice.Refused, page.ui.notice)
+            assertEquals(listOf<KeptEffect>(KeptEffect.Done), page.ends(this) { page.vm.onDone() })
         }
 
     @Test
@@ -575,6 +759,55 @@ class KeptViewModelTest {
             assertNull(page.ui.notice)
             assertEquals(withLea, page.ui.seenBy)
             assertNull(page.pendings.get(page.id))
+        }
+
+    /** [failed], pressed with the photo's answer the person usually gives. */
+    private fun pressedWith(
+        usual: Boolean,
+        hasText: Boolean = true,
+    ) = failed("c-1").let {
+        it.copy(
+            choice =
+                it.choice.copy(
+                    hasPhoto = true,
+                    hasText = hasText,
+                    photo = PhotoAnswer(usual = PhotoAnswer.Usual.Known(usual)),
+                ),
+        )
+    }
+
+    @Test
+    fun `try again sends the photo's answer it was pressed with, whatever is read since`() =
+        runTest {
+            val reads =
+                mapOf<String, (FakeProfileService) -> Unit>(
+                    "the read fails" to { it.usualPhotoAnswerFailure = IOException("offline") },
+                    "it is Yes now" to { it.usualPhotoAnswer = true },
+                    "it is No now" to { it.usualPhotoAnswer = false },
+                )
+            for ((read, set) in reads) {
+                for (pressed in listOf(true, false)) {
+                    val page = Page()
+                    set(page.profiles)
+                    page.pendings.set(page.id, pressedWith(pressed))
+                    open(page, keptAtOnce = false)
+                    assertTrue(read, page.ui.canRetryShare)
+                    page.vm.onShow()
+                    advanceUntilIdle()
+                    val sent = MomentSharing.of(MomentAudience.PEOPLE, setOf("c-1"), photosShared = pressed)
+                    assertEquals("$read, pressed with $pressed", listOf(sent), page.server.audiences)
+                }
+            }
+        }
+
+    @Test
+    fun `try again is not offered while there is nothing to show`() =
+        runTest {
+            val page = Page(moment = photoMoment(name = null))
+            page.pendings.set(page.id, pressedWith(false))
+            open(page, keptAtOnce = false)
+            assertEquals(ShareNotice.Refused, page.ui.notice)
+            assertFalse(page.ui.canRetryShare)
         }
 
     @Test
@@ -856,6 +1089,22 @@ class KeptViewModelTest {
         }
 
     @Test
+    fun `after the sheet said Only you, the bar is back at Me`() =
+        runTest {
+            val page = open()
+            page.vm.onPerson("c-1")
+            page.vm.onShow()
+            advanceUntilIdle()
+            assertFalse(page.ui.showsBar)
+            page.audiences.send(page.id, MomentSharing.ONLY_ME) { page.server.setAudience(page.id, MomentSharing.ONLY_ME) }
+            page.vm.onAudienceSaved()
+            advanceUntilIdle()
+            assertTrue(page.ui.showsBar)
+            assertEquals(Pick.ME, page.ui.choice.pick)
+            assertFalse(page.ui.canShow)
+        }
+
+    @Test
     fun `a sheet whose save had no answer leaves the line until a read`() =
         runTest {
             val page = open(keptAtOnce = false)
@@ -967,6 +1216,38 @@ class KeptViewModelTest {
                     .distinct()
                     .size,
             )
+            assertNotNull(page.stored.voice)
+        }
+
+    @Test
+    fun `a voice that did not join the moment can be retried or removed, and a refusal has its own words`() =
+        runTest {
+            val lines =
+                mapOf(
+                    Fault.NeverArrived to R.string.voice_save_error_failed,
+                    Fault.Refused("moment_empty") to R.string.moment_error_empty,
+                )
+            for ((fault, line) in lines) {
+                val page = open(keptAtOnce = false)
+                page.server.faults += fault
+                record(page)
+                advanceUntilIdle()
+                assertEquals("$fault", line, page.ui.takeErrorRes)
+            }
+        }
+
+    /** The client drops a request with a cancellation of its own: the page's work goes on. */
+    @Test
+    fun `a voice whose request was dropped can be sent again`() =
+        runTest {
+            val page = open(keptAtOnce = false)
+            page.server.faults += Fault.Dropped
+            record(page)
+            advanceUntilIdle()
+            assertEquals(R.string.voice_save_error_failed, page.ui.takeErrorRes)
+            page.vm.onRetryTake()
+            advanceUntilIdle()
+            assertNull(page.ui.takeErrorRes)
             assertNotNull(page.stored.voice)
         }
 

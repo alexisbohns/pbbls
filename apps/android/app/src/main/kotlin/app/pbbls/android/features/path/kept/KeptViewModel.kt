@@ -28,6 +28,7 @@ import app.pbbls.android.core.model.SoulRef
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.model.VoiceSavePayload
 import app.pbbls.android.core.ui.momentWriteErrorRes
+import app.pbbls.android.core.ui.momentWriteKnownErrorRes
 import app.pbbls.android.features.path.PathChange
 import app.pbbls.android.features.path.PathChanges
 import app.pbbls.android.features.path.capture.CaptureFlowModel
@@ -62,6 +63,7 @@ private const val TAG = "kept"
 private const val KEY_NAME = "kept-name"
 private const val KEY_WORDS = "kept-words"
 private const val KEY_WHEN = "kept-when-epoch"
+private val TYPED_KEYS = listOf(KEY_NAME, KEY_WORDS, KEY_WHEN)
 
 /** A voice recorded here, on its way to the moment. */
 private enum class Take { NONE, GOING, FAILED }
@@ -131,9 +133,8 @@ class KeptViewModel
 
         @StringRes private var fieldsErrorRes: Int? = null
 
-        /** A way out was tried and the text would not save: the next one that fails too asks. */
-        private var hasTriedToLeave = false
-        private var asksToLeave = false
+        private val mutableWayOut = MutableStateFlow(KeptWayOut.FREE)
+        val wayOut: StateFlow<KeptWayOut> = mutableWayOut.asStateFlow()
         private val queue = SaveQueue<KeptFields>(viewModelScope, ::saveFields)
 
         // ---- A voice ----
@@ -170,6 +171,7 @@ class KeptViewModel
         private var shareJob: Job? = null
         private var checkJob: Job? = null
         private var leaving: Job? = null
+        private var holds = 0
 
         init {
             viewModelScope.launch { audiences.named.collect { publish() } }
@@ -297,7 +299,7 @@ class KeptViewModel
                 isSharing = shareJob?.isActive == true,
                 isChecking = checkJob?.isActive == true,
                 isLeaving = leaving?.isActive == true,
-                asksToLeave = asksToLeave,
+                holds = holds,
             )
 
         // MARK: - The fields
@@ -327,6 +329,9 @@ class KeptViewModel
         /** True once everything typed is saved; false keeps the page, which says why. */
         suspend fun flush(): Boolean = queue.flush()
 
+        /** [flush] for a press, which a failure ends. */
+        private suspend fun flushOrHold(): Boolean = flush().also { if (!it) holds += 1 }
+
         private fun startFlush() {
             // A text given up is not sent as the page goes.
             if (!isOver) queue.start()
@@ -338,6 +343,8 @@ class KeptViewModel
             if (isOver || shareJob?.isActive == true) return
             val now = change(before)
             fields = now
+            // Another text: its own way out is to be tried first.
+            mutableWayOut.value = KeptWayOut.FREE
             keepTyped(now)
             queue.edit(now)
             tellChoice()
@@ -367,8 +374,7 @@ class KeptViewModel
                 throw failure
             }
             fields?.let(::keepTyped)
-            hasTriedToLeave = false
-            asksToLeave = false
+            mutableWayOut.value = KeptWayOut.FREE
             publish()
         }
 
@@ -398,15 +404,20 @@ class KeptViewModel
                     )
                 val typed = typedBefore(fresh)
                 fields = typed
-                if (typed != fresh) queue.edit(typed)
+                if (saver?.changes(typed) != null) {
+                    queue.edit(typed)
+                } else {
+                    // Its save had landed.
+                    forgetTyped()
+                    mutableWayOut.value = KeptWayOut.FREE
+                }
                 return
             }
             val merged = known.merge(shown, fresh)
             // The save whose answer was lost had landed.
             if (known.changes(merged) == null) {
                 fieldsErrorRes = null
-                hasTriedToLeave = false
-                asksToLeave = false
+                mutableWayOut.value = KeptWayOut.FREE
             }
             if (merged != shown) {
                 fields = merged
@@ -423,7 +434,10 @@ class KeptViewModel
             savedState[KEY_WHEN] = now.happenedAt.toEpochSecond().takeIf { changes?.happenedAt != null }
         }
 
-        private fun forgetTyped() = listOf(KEY_NAME, KEY_WORDS, KEY_WHEN).forEach { savedState.remove<Any>(it) }
+        private fun forgetTyped() = TYPED_KEYS.forEach { savedState.remove<Any>(it) }
+
+        /** A key holds a value only while its field is not saved. */
+        private fun hasTypedBefore(): Boolean = TYPED_KEYS.any { savedState.get<Any>(it) != null }
 
         /** Over the moment as read, what an earlier process had typed and not seen saved. */
         private fun typedBefore(fresh: KeptFields): KeptFields {
@@ -441,10 +455,19 @@ class KeptViewModel
         /**
          * Done, ✕ and system back: they show the moment to nobody. A voice on its way is waited for; one that failed keeps
          * the page, which offers to send it again or to remove it. So does a text that will not save, the first time; the
-         * second time the page asks whether to leave without it, or nobody could go offline.
+         * second time the page asks whether to leave without it, or nobody could go offline. A share on its way is waited
+         * for too; one that fails then keeps the page once, to be read.
          */
-        fun onDone() =
+        fun onDone() {
+            // Not read yet: what an earlier process had typed is not in the queue, and nothing here can save it.
+            if (saver == null && hasTypedBefore()) {
+                if (!isOver) stayWithText()
+                return
+            }
             whenFree {
+                // Its answer comes within the client's time limit, offline too.
+                val share = shareJob?.takeIf { it.isActive }
+                share?.join()
                 var isSaved = flush()
                 if (take.value == Take.GOING) {
                     take.first { it != Take.GOING }
@@ -452,24 +475,33 @@ class KeptViewModel
                     isSaved = flush()
                 }
                 when {
-                    isOver || take.value != Take.NONE -> Unit
+                    isOver -> Unit
+                    take.value != Take.NONE -> holds += 1
+                    // It just failed: said once before the page goes.
+                    isSaved && share != null && noticeNow() != null -> holds += 1
                     isSaved -> leave()
-                    hasTriedToLeave -> asksToLeave = true
-                    else -> hasTriedToLeave = true
+                    else -> stayWithText()
                 }
             }
+        }
 
-        /** The question's Discard: what was typed is given up, and the moment stays as it was last saved. */
+        /** A text is not saved: the first way out stays and the page says why, the next one asks. */
+        private fun stayWithText() {
+            mutableWayOut.value = if (wayOut.value == KeptWayOut.FREE) KeptWayOut.HELD else KeptWayOut.ASKS
+            holds += 1
+        }
+
+        /** The question's Leave: what was typed is given up, and the moment stays as it was last saved. */
         fun onLeaveWithoutSaving() {
-            if (!asksToLeave || isOver) return
-            asksToLeave = false
+            if (wayOut.value != KeptWayOut.ASKS || isOver) return
+            mutableWayOut.value = KeptWayOut.FREE
             forgetTyped()
             leave()
             publish()
         }
 
         fun onKeepEditing() {
-            asksToLeave = false
+            if (wayOut.value == KeptWayOut.ASKS) mutableWayOut.value = KeptWayOut.HELD
             publish()
         }
 
@@ -507,7 +539,7 @@ class KeptViewModel
         }
 
         /** Goes on once everything typed is saved. */
-        private fun afterSaving(then: suspend () -> Unit) = whenFree { if (flush() && !isOver) then() }
+        private fun afterSaving(then: suspend () -> Unit) = whenFree { if (flushOrHold() && !isOver) then() }
 
         /** A second press meanwhile is the same press. */
         private fun whenFree(press: suspend () -> Unit) {
@@ -565,8 +597,16 @@ class KeptViewModel
             voiceForm.beginCommit()
             viewModelScope.launch(start = CoroutineStart.ATOMIC) {
                 withContext(NonCancellable) {
-                    val failure = runCatchingCancellable { sendTake(payload) }.exceptionOrNull()
-                    isSavingTake = false
+                    val failure =
+                        try {
+                            sendTake(payload)
+                            null
+                        } catch (failure: Exception) {
+                            // A cancellation too: nothing cancels this block, so it is the request that was dropped.
+                            failure
+                        } finally {
+                            isSavingTake = false
+                        }
                     if (failure == null) {
                         detail = detail?.copy(voice = VoiceNote(payload.id, payload.storagePath, payload.durationMs))
                         voiceForm.completeCommit()
@@ -575,9 +615,15 @@ class KeptViewModel
                         reload()
                     } else {
                         Log.e(TAG, "save_moment of the voice failed", failure)
-                        val error = failure.toDataError()
+                        val error = if (failure is CancellationException) DataError.Unknown(failure) else failure.toDataError()
                         voiceForm.abortCommit(error)
-                        if (error == DataError.NotFound) onGone() else failTake(momentWriteErrorRes(error))
+                        if (error ==
+                            DataError.NotFound
+                        ) {
+                            onGone()
+                        } else {
+                            failTake(momentWriteKnownErrorRes(error) ?: R.string.voice_save_error_failed)
+                        }
                     }
                     publish()
                 }
@@ -657,9 +703,9 @@ class KeptViewModel
             runShare {
                 when {
                     now.mustReadPeople -> choice.readPeople()
-                    adds != null -> if (flush() && takeUpAdding(adds)) share(adds)
+                    adds != null -> if (flushOrHold() && takeUpAdding(adds)) share(adds)
                     now.pick.isMe || !now.isReady || !choice.hold() -> Unit
-                    flush() -> share(adds = null)
+                    flushOrHold() -> share(adds = null)
                     else -> choice.release()
                 }
             }
@@ -723,6 +769,8 @@ class KeptViewModel
         fun onAudienceSaved() {
             forgetShare()
             settleShare()
+            // The button names nobody the sheet has just left out.
+            if (audiences.of(momentId)?.isShared == false) choice.choose(MomentAudience.SECRET)
             pathChanges.send(PathChange.Audience(momentId))
             publish()
             reload()

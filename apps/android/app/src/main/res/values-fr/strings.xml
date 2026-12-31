@@ -686,7 +686,9 @@
     <string name="delete_moment_too">Supprimer aussi le moment</string>
     <string name="delete_moment">Supprimer le moment</string>
     <string name="complete_cta">En faire un galet</string>
-    <string name="kept_leave_title">Abandonner les modifications ?</string>
+    <string name="kept_leave_title">Ce que tu as écrit sur un moment n’est pas enregistré.</string>
+    <string name="kept_leave">Quitter</string>
+    <string name="kept_keep_editing">Continuer à modifier</string>
     <string name="kept_done">Terminé</string>
     <string name="kept_more">Et si tu veux</string>
     <string name="kept_people_detail">Pour toi seulement, personne n\'est prévenu</string>

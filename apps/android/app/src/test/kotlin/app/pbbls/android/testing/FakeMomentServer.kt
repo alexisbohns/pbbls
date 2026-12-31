@@ -12,6 +12,7 @@ import app.pbbls.android.core.model.WholeSecondTimestampSerializer
 import kotlinx.coroutines.CompletableDeferred
 import java.io.IOException
 import java.time.OffsetDateTime
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * `save_moment` and the reads around it, with the real primary keys: a photo or a voice id is written once, an unknown
@@ -24,6 +25,9 @@ class FakeMomentServer :
         data object LostAnswer : Fault
 
         data object NeverArrived : Fault
+
+        /** The client gave the request up, with a cancellation that is not the caller's. */
+        data object Dropped : Fault
 
         data class Refused(
             val slug: String,
@@ -56,6 +60,7 @@ class FakeMomentServer :
         val fault = faults.removeFirstOrNull()
         if (fault is Fault.Refused) throw postgrestException(fault.slug)
         if (fault is Fault.NeverArrived) throw IOException("offline")
+        if (fault is Fault.Dropped) throw CancellationException("dropped")
         val id = write(payload)
         if (fault is Fault.LostAnswer) throw IOException("the answer was lost")
         return id
