@@ -13,29 +13,6 @@ import os
 @Observable
 @MainActor
 final class BatchModel {
-    enum Phase { case board, keeping, naming, summary }
-    enum Question { case photos, texts }
-    /// Where the person goes from here.
-    enum Exit: Equatable { case path(UUID?), moment(UUID) }
-
-    struct Texts: Equatable {
-        var name = ""
-        var words = ""
-    }
-
-    struct Naming: Equatable {
-        let ids: [UUID]
-        var at: Int
-
-        var id: UUID { ids[at] }
-    }
-
-    struct Server {
-        var photo: BatchPhoto.Server
-        /// `save_moment` on a moment that is there.
-        var saveText: (SaveMomentPayload) async throws -> Void
-    }
-
     private(set) var phase: Phase = .board
     /// Oldest first, once they are read.
     private(set) var items: [BatchItem]
@@ -345,7 +322,10 @@ extension BatchModel {
     /// Asks before photos on their way are dropped, or a text that cannot be
     /// saved. Where to go; nil while it asks, or when another press is on its way.
     func leave(to momentId: UUID? = nil) async -> Exit? {
-        guard !isLeaving, !isLeft, question == nil else { return nil }
+        guard !isLeaving, !isLeft, question != .photos else { return nil }
+        // An alert covers the page: this press says the one about the texts never came
+        // up, right after the other. It is asked again, or Done would be dead.
+        question = nil
         asked = momentId.map(Exit.moment)
         if isSending {
             question = .photos
