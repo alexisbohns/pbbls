@@ -89,6 +89,7 @@ abstract class AppUiTest {
     @Before
     fun injectFakes() {
         hilt.inject()
+        compose.registerIdlingResource(TopWindowFocus())
         // The Path warms its grain tiles on the real `Dispatchers.Default`. Robolectric's native runtime aborts the whole test
         // process when its first `java.nio` lookup comes from such a thread, so the tiles are made here, on the test's.
         ObjectGrainTiles.prewarm(ObjectGrain.entries.toSet())
