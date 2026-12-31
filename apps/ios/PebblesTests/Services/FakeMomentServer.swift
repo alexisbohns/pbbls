@@ -44,6 +44,8 @@ final class FakeMomentServer {
     private(set) var shares: [(id: UUID, sharing: MomentSharing)] = []
     /// One per share, in order; an empty queue answers.
     var shareFaults: [Fault?] = []
+    /// Runs as a share reaches the server: the last thing a killed app did.
+    var onShare: () -> Void = {}
     /// The caller's connections: a share naming anyone else is refused whole.
     var connections: [UUID] = []
 
@@ -61,6 +63,7 @@ final class FakeMomentServer {
 
     private func share(_ id: UUID, _ sharing: MomentSharing) throws {
         shares.append((id, sharing))
+        onShare()
         let fault = shareFaults.isEmpty ? nil : shareFaults.removeFirst()
         if case .refused(let slug) = fault { throw PostgrestError(code: "P0001", message: slug) }
         if case .neverArrived = fault { throw URLError(.notConnectedToInternet) }

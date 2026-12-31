@@ -43,9 +43,6 @@ final class PhotoAnswer {
 
     func pick(_ answer: Bool) { picked = answer }
 
-    /// The photo it was given for is gone: back to the usual answer, or none.
-    func forget() { picked = nil }
-
     func load(_ read: () async throws -> Bool?) async {
         guard usual == .loading else { return }
         do {

@@ -112,7 +112,74 @@ struct KeepFlowTests: KeepFixtures {
         #expect(await flow.keep(payload(), sharing: .onlyMe) == nil)
     }
 
+    // MARK: - Kept, before anyone sees it
+
+    @Test("kept is said once, before the share is sent, whatever becomes of the share",
+          arguments: [nil, .refused("not_authorized"), .lostAnswer, .neverArrived] as [FakeMomentServer.Fault?])
+    func keptBeforeShare(fault: FakeMomentServer.Fault?) async {
+        let server = FakeMomentServer()
+        server.connections = [lea]
+        server.shareFaults = [fault]
+        var order: [String] = []
+        server.onShare = { order.append("share") }
+        let flow = server.flow()
+        _ = await flow.keep(payload(), sharing: people(lea)) { order.append("kept") }
+        #expect(order == ["kept", "share"])
+        _ = await flow.keep(payload(), sharing: people(lea)) { order.append("kept") }
+        #expect(order == ["kept", "share", "share"])
+    }
+
+    @Test("kept is said at Me too, and never for a save that failed or was not answered")
+    func keptOnlyWhenKept() async {
+        let server = FakeMomentServer()
+        server.faults = [.refused("moment_empty"), .lostAnswer]
+        var kept = 0
+        let flow = server.flow()
+        _ = await flow.keep(payload(), sharing: .onlyMe) { kept += 1 }
+        _ = await flow.keep(payload(), sharing: .onlyMe) { kept += 1 }
+        #expect(kept == 0)
+        _ = await flow.keep(payload(), sharing: .onlyMe) { kept += 1 }
+        #expect(kept == 1)
+    }
+
+    /// The app is killed while the share is on its way: the moment is kept, so
+    /// its page may not come back, as a second moment or as new words on a
+    /// moment Léa already sees.
+    @Test("a kill during the share leaves no draft, even with an edit still waiting to be written")
+    func killDuringShare() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("keep-flow-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let drafts = CaptureDraftStore(directory: dir), owner = UUID()
+        var draft = CaptureDraft()
+        draft.name = "Swim"
+        let page = CaptureDraftSnapshot.Saved(draft: draft, hasEditedDate: false, snap: nil)
+        drafts.save(page, ownerId: owner)
+        let autosaver = CaptureDraftAutosaver(store: drafts, debounce: .milliseconds(20), ownerId: { owner })
+        autosaver.enabled = true
+        autosaver.schedule(page)
+
+        let server = FakeMomentServer()
+        server.connections = [lea]
+        var onDisk: CaptureDraftSnapshot.Saved?? = .none
+        server.onShare = { onDisk = .some(drafts.load(ownerId: owner)) }
+        _ = await server.flow().keep(payload(snap: snap()), sharing: people(lea)) { autosaver.clear() }
+        #expect(try #require(onDisk) == nil)
+        autosaver.schedule(page)
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(drafts.load(ownerId: owner) == nil)
+    }
+
     // MARK: - Someone gone
+
+    @Test("a refusal says that someone left, only when someone did and someone stays")
+    func saysWhoLeft() {
+        let id = UUID(), both = people(lea, tom)
+        #expect(KeepOutcome.keptShareRefused(id, people(tom)).lostSomeone(from: both))
+        #expect(!KeepOutcome.keptShareRefused(id, both).lostSomeone(from: both))
+        // "Nobody you picked is still connected with you" says it already.
+        #expect(!KeepOutcome.keptShareRefused(id, .onlyMe).lostSomeone(from: both))
+        #expect(!KeepOutcome.keptShareUnchecked(id, both).lostSomeone(from: both))
+    }
 
     @Test("someone gone leaves the pick, which is never widened nor sent by itself")
     func personGone() async throws {

@@ -67,10 +67,14 @@ struct CaptureFlowView: View {
     /// save and close cannot race a slow load and a later pick supersedes an
     /// earlier one.
     @State private var pickGate = CropPickGate()
+    /// The last pick or shot could not be read. Said until the next one, or a save.
+    @State private var pickError: String?
     @State private var showsCamera = false
     /// The library in a sheet, from the moment page's "Add a photo".
     @State private var showsLibrary = false
     @State private var isCloseConfirmPresented = false
+    /// Discarded: the cover is closing, and nothing on it counts any more.
+    @State private var isLeaving = false
     /// Drives the step transition direction so back slides back.
     @State private var isMovingBack = false
     /// Set once the moment is kept by "Save & make it a pebble": the cover then
@@ -100,6 +104,8 @@ struct CaptureFlowView: View {
         let sharing: MomentSharing
         /// No answer: the sharing may be there, so it is not asked again.
         let isUnchecked: Bool
+        /// Someone picked is no longer a connection, and is off `sharing`.
+        var lostSomeone = false
         let next: CompleteTarget?
     }
 
@@ -216,6 +222,7 @@ struct CaptureFlowView: View {
         switch model.step {
         case .photo:
             RecordStartPage(
+                pickError: pickError,
                 onJustWrite: { model.advance() },
                 onCamera: openCamera,
                 onVoice: openVoiceRecorder
@@ -239,7 +246,7 @@ struct CaptureFlowView: View {
                 RecordMomentStep(
                     model: model, choice: audience, photo: pagePhoto,
                     voice: voices?.formVoice, player: voicePlayer,
-                    blockedMessage: blockedMessage, isMakingPebble: savingThenComplete,
+                    blockedMessage: blockedMessage, pickError: pickError, isMakingPebble: savingThenComplete,
                     actions: pageActions
                 )
             }
@@ -375,7 +382,7 @@ struct CaptureFlowView: View {
                 if canSaveNow, let audience {
                     Button(audience.words.keep) { Task { await save(thenComplete: false) } }
                 }
-                Button("Discard", role: .destructive) { Task { await discard() } }
+                Button("Discard", role: .destructive) { discard() }
                 Button("Keep going", role: .cancel) {}
             }
             .alert(
@@ -389,6 +396,8 @@ struct CaptureFlowView: View {
                 } else {
                     Button("OK") { finish(moment.momentId, next: moment.next) }
                 }
+            } message: { moment in
+                if moment.lostSomeone { Text("Someone you picked is no longer a connection.") }
             }
     }
 
@@ -401,26 +410,26 @@ struct CaptureFlowView: View {
         if hasSomethingToKeep {
             isCloseConfirmPresented = true
         } else {
-            Task { await discard() }
+            discard()
         }
     }
 
     /// Lets go of the uploaded photo and voice, restored ones included: they are
     /// re-seeded as pending uploads. The coordinators delete the files only once
-    /// a read shows no moment uses them (F5).
-    private func discard() async {
-        guard !model.isSaving else { return }
+    /// a read shows no moment uses them (F5). The page closes at once: nobody
+    /// waits for those reads, and nothing on it can be pressed meanwhile.
+    private func discard() {
+        guard !model.isSaving, !isLeaving else { return }
+        isLeaving = true
         autosaver?.clear()
         // A photo still loading must land nowhere once the cover is gone.
         pickGate.clear()
-        if let userId = currentUserId, let snaps {
-            await snaps.cancelAndCleanup(userId: userId)
-        }
+        voicePlayer.stop()
         // Only a real discard reaches here, never a save, so a saved note is never
         // touched: the coordinator deletes a pending voice's files and nothing else.
-        voicePlayer.stop()
-        if let userId = currentUserId, let voices {
-            await voices.cancelAndCleanup(userId: userId)
+        if let userId = currentUserId {
+            if let snaps { Task { await snaps.cancelAndCleanup(userId: userId) } }
+            if let voices { Task { await voices.cancelAndCleanup(userId: userId) } }
         }
         dismiss()
     }
@@ -432,7 +441,7 @@ extension CaptureFlowView {
     private func save(thenComplete: Bool) async {
         // Before any commit lock: a second press, or a recorder about to change
         // the voice, sends nothing.
-        guard !model.isSaving, !showsVoiceRecorder, let audience else { return }
+        guard !model.isSaving, !isLeaving, !showsVoiceRecorder, let audience else { return }
         guard let userId = currentUserId else {
             logger.error("save_moment: no current user id")
             failSave(MomentWriteError.notAuthenticated.userMessage)
@@ -444,6 +453,7 @@ extension CaptureFlowView {
         }
         guard audience.isReady else { return }
         savingThenComplete = thenComplete
+        pickError = nil
         model.beginSaving()
         // From here until the save settles, no pick or Remove can change the
         // photo or the voice the payload sends.
@@ -458,7 +468,9 @@ extension CaptureFlowView {
             photoPath: SaveMomentPayload.snaps(for: snaps?.formSnap, userId: userId).first?.storagePath,
             hasVoice: model.hasVoice,
             people: [])
-        switch await keepFlow(userId: userId).keep(payload, sharing: audience.sharing) {
+        let sharing = audience.sharing
+        let outcome = await keepFlow(userId: userId).keep(payload, sharing: sharing) { markKept(userId: userId) }
+        switch outcome {
         case nil:
             // Another press still runs: the photo and the voice are its own to let go.
             model.stopSaving()
@@ -467,17 +479,23 @@ extension CaptureFlowView {
         case .unanswered:
             reopen(saying: unansweredKeepMessage)
         case let outcome?:
-            // Kept: the photo and the voice are the moment's, and a kill must not
-            // bring the page back.
-            snaps?.markCommitted()
-            autosaver?.clear()
-            await finishVoiceAfterSave(userId: userId)
-            await settle(outcome) { id in
+            settle(outcome, asked: sharing) { id in
                 thenComplete
                     ? CompleteTarget(momentId: id, name: MomentName.display(model.draft.name), content: content)
                     : nil
             }
         }
+    }
+
+    /// Kept, and nobody shown it yet: the photo and the voice are the moment's,
+    /// and a kill from here on must not bring the page back.
+    private func markKept(userId: UUID) {
+        autosaver?.clear()
+        snaps?.markCommitted()
+        // A new moment replaced no saved voice, so there is no old file to purge.
+        voicePlayer.stop()
+        voices?.markSaved(userId: userId)
+        voices?.discardLocalFiles()
     }
 
     /// The save failed (A2): the uploaded photo and voice stay so a retry can use them.
@@ -488,13 +506,14 @@ extension CaptureFlowView {
     }
 
     /// The moment is kept; the page stays locked until the flow leaves it.
-    private func settle(_ outcome: KeepOutcome, next: (UUID) -> CompleteTarget?) async {
+    private func settle(_ outcome: KeepOutcome, asked: MomentSharing, next: (UUID) -> CompleteTarget?) {
         switch outcome {
         case .kept(let id):
-            await audience?.rememberPhotoAnswer()
+            audience?.rememberPhotoAnswer()
             finish(id, next: next(id))
         case let .keptShareRefused(id, sharing):
-            unshared = UnsharedMoment(momentId: id, sharing: sharing, isUnchecked: false, next: next(id))
+            unshared = UnsharedMoment(momentId: id, sharing: sharing, isUnchecked: false,
+                                      lostSomeone: outcome.lostSomeone(from: asked), next: next(id))
             showsUnshared = true
         case let .keptShareUnchecked(id, sharing):
             unshared = UnsharedMoment(momentId: id, sharing: sharing, isUnchecked: true, next: next(id))
@@ -513,7 +532,7 @@ extension CaptureFlowView {
         }
         // The alert that was answered must be gone before another can come.
         try? await Task.sleep(for: .milliseconds(400))
-        await settle(outcome) { _ in moment.next }
+        settle(outcome, asked: moment.sharing) { _ in moment.next }
     }
 
     private func unsharedTitle(_ moment: UnsharedMoment) -> String {
@@ -656,17 +675,6 @@ extension CaptureFlowView {
         guard !model.isSaving, let userId = currentUserId else { return }
         voices?.retryCurrent(userId: userId)
     }
-
-    /// After a SUCCESSFUL save only, in this order: drop the files of notes the
-    /// form detached, turn the pending voice into the saved note, let go of the
-    /// player, then delete the local recording. A failed save does none of it.
-    private func finishVoiceAfterSave(userId: UUID) async {
-        guard let voices else { return }
-        await voices.purgeDetached()
-        voices.markSaved(userId: userId)
-        voicePlayer.stop()
-        voices.discardLocalFiles()
-    }
 }
 
 // MARK: - Photo
@@ -688,6 +696,7 @@ extension CaptureFlowView {
     /// up whole. Nothing opens by itself (F3); its source stays for "Crop".
     private func take(load: @escaping () async -> CropSource?) {
         guard !model.isSaving else { return }
+        pickError = nil
         let token = pickGate.begin()
         Task {
             let source = await load()
@@ -698,12 +707,11 @@ extension CaptureFlowView {
             guard let source, let userId = currentUserId, let snaps else {
                 // Unreadable or unsupported (logged by the source): the same
                 // pick can be tried again.
+                if source == nil { pickError = String(localized: "Couldn't read the image.") }
                 pickGate.release(token)
                 resetPicker()
                 return
             }
-            // The answer about the photo was given for the one that leaves.
-            audience?.photoChanged()
             comingSource = source
             // Never cancelled: once the cover closes or saves, the coordinator
             // rejects the pick and deletes what it uploaded.
@@ -737,11 +745,11 @@ extension CaptureFlowView {
 
     private func removePhoto() {
         guard !model.isSaving else { return }
+        pickError = nil
         pickGate.clear()
         resetPicker()
         cropSource = nil
         comingSource = nil
-        audience?.photoChanged()
         // A restored photo is pending too, so this deletes its files.
         if let userId = currentUserId, let snaps {
             Task { await snaps.removePending(userId: userId) }
@@ -758,6 +766,7 @@ extension CaptureFlowView {
         completing = nil
         unshared = nil
         showsUnshared = false
+        pickError = nil
         model = CaptureFlowModel(startingAt: entry.step)
         resetPicker()
         cropping = nil

@@ -96,7 +96,7 @@ struct AudienceChoiceTests {
         choice.photo.pick(true)
         #expect(choice.isAnswered && choice.isReady)
         #expect(choice.sharing == MomentSharing(level: .people, connectionIds: [lea.id], photosShared: true))
-        await choice.rememberPhotoAnswer()
+        await choice.rememberPhotoAnswer()?.value
         #expect(server.usualWrites == [true])
     }
 
@@ -107,17 +107,30 @@ struct AudienceChoiceTests {
         choice.choose(.public)
         #expect(choice.isAnswered && choice.sharing.photosShared)
         choice.photo.pick(false)
-        await choice.rememberPhotoAnswer()
+        await choice.rememberPhotoAnswer()?.value
         #expect(server.usualWrites.isEmpty)
     }
 
-    @Test("an answer given for a photo does not serve the next one")
+    @Test("a No stays when the photo is replaced, though the usual answer is Yes")
     func photoChanged() async {
-        let choice = await choice(server(), photo: true, name: "Swim")
-        choice.choose(.connections)
-        choice.photo.pick(true)
-        choice.photoChanged()
-        #expect(!choice.isAnswered && !choice.sharing.photosShared)
+        let choice = await choice(server(usual: true), photo: true, name: "Swim")
+        choice.tap(lea.id)
+        choice.photo.pick(false)
+        choice.moment.hasPhoto = false
+        choice.moment.hasPhoto = true
+        #expect(choice.isAnswered && !choice.sharing.photosShared)
+    }
+
+    @Test("the first answer is written though the page has gone on")
+    func remembersAfterLeaving() async {
+        let server = server()
+        var choice: AudienceChoice? = await choice(server, photo: true, name: "Swim")
+        choice?.tap(lea.id)
+        choice?.photo.pick(true)
+        let write = choice?.rememberPhotoAnswer()
+        choice = nil
+        await write?.value
+        #expect(server.usualWrites == [true])
     }
 
     @Test("an answer left at Me shares no photo and is not remembered")
@@ -128,7 +141,7 @@ struct AudienceChoiceTests {
         choice.photo.pick(true)
         choice.tap(lea.id)
         #expect(choice.pick == .me && choice.sharing == .onlyMe)
-        await choice.rememberPhotoAnswer()
+        await choice.rememberPhotoAnswer()?.value
         #expect(server.usualWrites.isEmpty)
     }
 

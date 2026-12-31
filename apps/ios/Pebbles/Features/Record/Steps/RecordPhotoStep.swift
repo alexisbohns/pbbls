@@ -37,6 +37,8 @@ struct RecordPhotoStep: View {
 
 /// The start page: its heading, the pictures, and the ways past them.
 struct RecordStartPage<Pictures: View>: View {
+    /// The last pick could not be read.
+    var pickError: String?
     let onJustWrite: () -> Void
     let onCamera: () -> Void
     let onVoice: () -> Void
@@ -50,6 +52,13 @@ struct RecordStartPage<Pictures: View>: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Spacing.lg)
                 .accessibilityAddTraits(.isHeader)
+            if let pickError {
+                Text(verbatim: pickError)
+                    .pebblesFont(.subheadEmphasized)
+                    .foregroundStyle(Color.pebbles.error)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, Spacing.lg)
+            }
             pictures()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()

@@ -135,9 +135,6 @@ final class AudienceChoice {
         lostSomeone = false
     }
 
-    /// Another photo, or none: the answer was given for the one that left.
-    func photoChanged() { photo.forget() }
-
     // MARK: Reads and the write
 
     func load() async {
@@ -156,9 +153,11 @@ final class AudienceChoice {
     }
 
     /// The first answer becomes the usual one, once the moment is shared with it.
-    func rememberPhotoAnswer() async {
-        guard asksPhoto else { return }
-        await photo.remember(store.setUsualPhotoAnswer)
+    /// Best effort, so nobody waits for it, and it outlives the page.
+    @discardableResult
+    func rememberPhotoAnswer() -> Task<Void, Never>? {
+        guard asksPhoto else { return nil }
+        return Task { [photo, store] in await photo.remember(store.setUsualPhotoAnswer) }
     }
 
     private func suggestionsOrNil() async -> [UUID]? {

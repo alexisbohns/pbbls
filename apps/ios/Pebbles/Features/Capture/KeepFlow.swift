@@ -14,6 +14,13 @@ enum KeepOutcome: Equatable {
     case refused(String)
     /// The save was not answered: the moment may be there.
     case unanswered
+
+    /// Someone left the pick and someone is still on it. With nobody left the
+    /// outcome says it all by itself.
+    func lostSomeone(from asked: MomentSharing) -> Bool {
+        guard case .keptShareRefused(_, let left) = self, left.isShared else { return false }
+        return !asked.connectionIds.isSubset(of: left.connectionIds)
+    }
 }
 
 /// One press of the button: `save_moment`, then `set_moment_audience` when
@@ -42,7 +49,12 @@ final class KeepFlow {
 
     /// Nil when nothing was started: a press is still running. The page keeps
     /// what is on it, and says nothing.
-    func keep(_ payload: SaveMomentPayload, sharing: MomentSharing) async -> KeepOutcome? {
+    ///
+    /// `onKept` runs once, as soon as the moment is known to be kept and before
+    /// anyone is shown it: the page's draft must be gone by then. Brought back
+    /// after a kill it would make a second moment, or put words meant for Me on
+    /// a moment someone already sees.
+    func keep(_ payload: SaveMomentPayload, sharing: MomentSharing, onKept: () -> Void = {}) async -> KeepOutcome? {
         guard !isRunning else { return nil }
         isRunning = true
         defer { isRunning = false }
@@ -50,6 +62,7 @@ final class KeepFlow {
         do {
             let id = try await store.save(payload)
             keptId = id
+            onKept()
             return await send(sharing, for: id)
         } catch is KeepOnce.StillSaving {
             return nil

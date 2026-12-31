@@ -45,6 +45,8 @@ struct RecordMomentStep: View {
     let player: VoicePlayer
     /// The photo or the voice is not ready to be kept.
     let blockedMessage: String?
+    /// The last pick could not be read. What the page holds can still be kept.
+    var pickError: String?
     /// The save in flight was started by the bridge's second button.
     var isMakingPebble = false
     let actions: RecordPageActions
@@ -124,7 +126,7 @@ struct RecordMomentStep: View {
     /// What keeps the moment from being kept, or how the last try ended.
     @ViewBuilder
     private var messages: some View {
-        if let error = model.saveError {
+        if let error = pickError ?? model.saveError {
             message(Text(verbatim: error), color: Color.pebbles.error)
         } else if let blockedMessage {
             message(Text(verbatim: blockedMessage), color: Color.pebbles.onSurfaceVariant)
