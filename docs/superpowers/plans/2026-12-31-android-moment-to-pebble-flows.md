@@ -22,6 +22,7 @@ Source paths are relative to `apps/android/app/src/main/kotlin/app/pbbls/android
 - **Refusal or lost answer** (contract 4): an answer carrying a server code is a refusal; anything else is a lost answer.
 - An uploaded file is deleted only on Discard or replacement, and only after a read shows no row uses it. If the read fails, the file stays. A read without a signed-in session counts as failed: the server answers "no rows", which proves nothing (contract 3 and 5). A photo or a recording is locked while its save runs.
 - After a lost answer the app never says "only you can see it", and never offers to share again until the moment has been read (contract 8).
+- Every button that shares names who will see the moment, the leaving question's included; one that cannot keeps for the person alone or is not offered. A label never says fewer people than the truth: a read begun before a share was sent or answered does not change it, a saved share is what it shows even if the next read fails, and after a lost answer no screen names an audience until the moment has been read again (contract 7).
 - No stone, glyph or result colour in the flow before "See my pebble".
 - A sentence's stem and answer are two strings, never joined in code. The list of domains uses `android.icu.text.ListFormatter`.
 - Every gesture has a tap or a button that does the same. Back is `NavigationBackHandler`. Where typed text would be lost, **every** way out asks first: back gesture, back button, ✕.
@@ -249,7 +250,7 @@ aSavedQuickMomentKeyStillOpensTheMomentPage()
 ```
 
 - [ ] **Step 4: Build.** Start page: "Start with a picture", the button to the system photo picker, "Just write", camera, microphone. Moment page in the order of F3, one `KeepBar`. With the keyboard up (`WindowInsets.isImeVisible`) the bar is one line above it, its left part clears the focus, and the photo shrinks beside the name; when a photo answer is due the button reads `sharing.andPhoto` and closes the keyboard on the question. A crop makes a new photo id; a photo restored after a process death has no source left, so no "Crop". The "+1 karma" line under the words goes. The own level reads "Only you" / « Pour toi seulement » everywhere.
-- [ ] **Step 5: Until Part 4**, a save leaves as today, "Save & make it a pebble" and Home's `chainsComplete` still work, and a refused share is said in a dialog with Retry, an unchecked one in the same dialog without it.
+- [ ] **Step 5: Until Part 4**, a save leaves as today, "Save & make it a pebble" (offered only while the moment stays at Me) and Home's `chainsComplete` still work, and a refused share is said in a dialog with Retry, an unchecked one in the same dialog without it.
 - [ ] **Step 6: Gate, screen check, commit.**
 
 **Done when:** every entry of F1 reaches its page, and one button keeps the moment and shows it to the people it names.
@@ -449,7 +450,7 @@ acceptShow: Me, no photo → Share people [Tom]; Me with a photo → Sheet(Tom);
 
 ## Open points against iOS
 
-Aligned on 2026-12-31 with the contract, points 1 to 17, as amended in `3cda35cde` (points 3, 4, 8 and 14), `af8504d90` (points 3, 5 and 12), `ef598e8ea` (points 6 and 12) and `4ba9638b3` and `f5f5a9399` (point 3). Nothing in it is contested. The sentence stays one part here where iOS cuts it in two (contract 1).
+Aligned on 2026-12-31 with the contract, points 1 to 17, as amended in `3cda35cde` (points 3, 4, 8 and 14), `af8504d90` (points 3, 5 and 12), `ef598e8ea` (points 6 and 12) , `4ba9638b3` and `f5f5a9399` (point 3), and `b822e9994` (point 7). Nothing in it is contested. The sentence stays one part here where iOS cuts it in two (contract 1).
 
 **Settled by the maintainer on 2026-12-31, on both phones:** the attach rule and the voice kept on stop (contract 2), the two sentences of contract 8, and Parts 3 and 4 merged together.
 
