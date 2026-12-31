@@ -185,7 +185,7 @@ private fun UnsureRow(sharing: SharingLine) {
     Column(Modifier.fillMaxWidth().padding(horizontal = CardLayout.FOOTER_PADDING_H, vertical = CardLayout.FOOTER_PADDING_V)) {
         Text(
             text = sharing.label,
-            style = SpineTypography.cardFooterGrade,
+            style = MaterialTheme.typography.bodyMedium,
             color = colors.ink,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
