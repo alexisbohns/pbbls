@@ -4,6 +4,7 @@ import app.pbbls.android.R
 import app.pbbls.android.core.data.DisplayPreferences
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.HomeShortcutsPreference
+import app.pbbls.android.core.data.LandedMoments
 import app.pbbls.android.core.data.TabIntent
 import app.pbbls.android.core.data.TabIntents
 import app.pbbls.android.core.model.home.HomeWrapMonth
@@ -97,6 +98,7 @@ class HomeWrapViewModelTest {
                     HapticsPreference(settings),
                     FakeAchievementsService(),
                     FakeMomentReadService(),
+                    LandedMoments(),
                 )
             homeViewModel.onResumed()
             sheet.start(october)

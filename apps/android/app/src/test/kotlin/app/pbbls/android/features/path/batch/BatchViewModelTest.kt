@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.ViewModelStore
 import app.pbbls.android.core.data.HapticsPreference
+import app.pbbls.android.core.data.LandedMoments
 import app.pbbls.android.core.data.ProcessedImage
 import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.features.path.PathChange
@@ -56,6 +57,7 @@ class BatchViewModelTest {
         val achievements = FakeAchievementsService()
         val focusRequests = PathFocusRequests()
         val pathChanges = PathChanges()
+        val landed = LandedMoments()
         val application = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(test.testScheduler))
         private val time = test.testScheduler.timeSource
 
@@ -76,6 +78,7 @@ class BatchViewModelTest {
                 achievements = achievements,
                 focusRequests = focusRequests,
                 pathChanges = pathChanges,
+                landed = landed,
                 haptics = HapticsPreference(inMemorySettings()),
                 time = time,
                 scope = application,
@@ -201,6 +204,7 @@ class BatchViewModelTest {
         runTest {
             val phone = Phone(this)
             val heard = recordEffects(phone.pathChanges.changes)
+            val atHome = recordEffects(phone.landed.flow)
             phone.snapRepo.uploadGate = CompletableDeferred()
             val viewModel = phone.open(5)
             runCurrent()
@@ -211,6 +215,8 @@ class BatchViewModelTest {
             runCurrent()
             assertEquals(2, phone.server.saves.size)
             assertEquals(1, heard.values.size)
+            assertEquals(1, atHome.values.size)
+            atHome.stop()
             // Nobody asked for that week.
             assertNull(phone.focusRequests.consume())
             assertEquals(1, phone.achievements.fireCheckCount)

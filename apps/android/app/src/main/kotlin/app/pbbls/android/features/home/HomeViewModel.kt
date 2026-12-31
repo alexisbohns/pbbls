@@ -11,6 +11,7 @@ import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.HomeServicing
 import app.pbbls.android.core.data.HomeShortcut
 import app.pbbls.android.core.data.HomeShortcutsPreference
+import app.pbbls.android.core.data.LandedMoments
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.PathWrapServicing
 import app.pbbls.android.core.data.TabIntent
@@ -66,6 +67,8 @@ class HomeViewModel
         private val achievements: AchievementsServicing,
         /** `path_moments`, for the pebble task's newest bare moment (D11). */
         private val moments: MomentReadServicing,
+        /** Photos of a batch left on their way land with Home already in front. */
+        landed: LandedMoments,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(HomeUiState(shortcuts = shortcutsStyle()))
         val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
@@ -84,6 +87,12 @@ class HomeViewModel
             viewModelScope.launch {
                 snapshotFlow { shortcutsStyle() }
                     .collect { style -> _uiState.update { it.copy(shortcuts = style) } }
+            }
+            viewModelScope.launch {
+                landed.flow.collect {
+                    onMomentSaved()
+                    retryWraps()
+                }
             }
         }
 

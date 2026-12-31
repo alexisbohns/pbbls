@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import app.pbbls.android.core.common.UiEffects
 import app.pbbls.android.core.data.AchievementsServicing
 import app.pbbls.android.core.data.HapticsPreference
+import app.pbbls.android.core.data.LandedMoments
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
 import app.pbbls.android.core.data.SnapWriteRepositing
@@ -78,6 +79,7 @@ class BatchViewModel
         achievements: AchievementsServicing,
         private val focusRequests: PathFocusRequests,
         pathChanges: PathChanges,
+        landed: LandedMoments,
         private val haptics: HapticsPreference,
         time: TimeSource,
         @ApplicationScope scope: CoroutineScope,
@@ -97,7 +99,10 @@ class BatchViewModel
                 time = time,
                 haptic = { effectsOut.emit(BatchEffect.Haptic(it)) },
                 onAchievements = achievements::fireCheck,
-                onLanded = { pathChanges.send(PathChange.Kept(it.orEmpty())) },
+                onLanded = {
+                    pathChanges.send(PathChange.Kept(it.orEmpty()))
+                    landed.tell()
+                },
                 onExit = ::leave,
             )
         val uiState: StateFlow<BatchUiState> = model.state

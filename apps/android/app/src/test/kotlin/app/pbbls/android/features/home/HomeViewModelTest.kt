@@ -7,6 +7,7 @@ import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.HomeShortcut
 import app.pbbls.android.core.data.HomeShortcutsLayout
 import app.pbbls.android.core.data.HomeShortcutsPreference
+import app.pbbls.android.core.data.LandedMoments
 import app.pbbls.android.core.data.TabIntent
 import app.pbbls.android.core.data.TabIntents
 import app.pbbls.android.core.model.home.GuideIllustration
@@ -57,7 +58,9 @@ class HomeViewModelTest {
     private val achievements = FakeAchievementsService()
     private val moments = FakeMomentReadService()
 
-    private fun viewModel() = HomeViewModel(home, wraps, tabIntents, shortcuts, HapticsPreference(settings), achievements, moments)
+    private val landed = LandedMoments()
+
+    private fun viewModel() = HomeViewModel(home, wraps, tabIntents, shortcuts, HapticsPreference(settings), achievements, moments, landed)
 
     /** The server's own month, moved to the live one, [pebbles] telling two reads apart. */
     private fun month(pebbles: Int): MonthWrap =
@@ -623,5 +626,20 @@ class HomeViewModelTest {
 
             assertEquals(HomeSection.Ready(listOf(stones, souls)), viewModel.uiState.value.guides)
             assertEquals(2, home.guidesCalls)
+        }
+
+    /** Photos left on their way land when Home is already in front. */
+    @Test
+    fun `moments that land by themselves are read, without a resume`() =
+        runTest {
+            wraps.months[YearMonth.now()] = month(pebbles = 1)
+            val viewModel = viewModel()
+            viewModel.onResumed()
+            advanceUntilIdle()
+            wraps.months[YearMonth.now()] = month(pebbles = 3)
+            landed.tell()
+            advanceUntilIdle()
+            val shown = (viewModel.uiState.value.month as HomeSection.Ready).value
+            assertEquals(month(pebbles = 3), shown)
         }
 }
