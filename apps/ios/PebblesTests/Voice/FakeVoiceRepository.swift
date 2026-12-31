@@ -43,10 +43,23 @@ final class FakeVoiceRepository: PebbleVoiceRepositoryProtocol {
     /// Voices a moment holds: the row the live repository reads.
     var usedVoiceIds: Set<UUID> = []
 
+    /// Voices whose read was made, and whatever followed from it done.
+    private(set) var settledDiscards: [UUID] = []
+
     func discardUnused(voiceId: UUID, userId: UUID) async -> DiscardOutcome {
-        await DiscardOutcome.discard(
+        let outcome = await DiscardOutcome.discard(
             isUsed: { usedVoiceIds.contains(voiceId) },
             remove: { await deleteFile(storagePath: VoicePath.make(userId: userId, voiceId: voiceId)) })
+        settledDiscards.append(voiceId)
+        return outcome
+    }
+
+    /// Lets a replaced voice go, on a task nobody holds: two seconds at most.
+    func settles(_ voiceId: UUID) async -> Bool {
+        for _ in 0..<1_000 where !settledDiscards.contains(voiceId) {
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+        return settledDiscards.contains(voiceId)
     }
 
     func signedURL(storagePath: String) async throws -> URL {

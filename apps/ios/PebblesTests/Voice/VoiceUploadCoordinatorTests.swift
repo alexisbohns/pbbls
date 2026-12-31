@@ -314,8 +314,8 @@ struct VoiceUploadCoordinatorTests {
 
         coordinator.attach(try makeRecording(), userId: userId)
         await coordinator.settleUploads()
-        await Task.yield()
 
+        #expect(await repo.settles(first.id))
         #expect(repo.deletedPaths == [VoicePath.make(userId: userId, voiceId: first.id)])
         #expect(!exists(firstRecording.fileURL))
     }
@@ -634,7 +634,6 @@ struct VoiceUploadCoordinatorTests {
         let replace: (VoiceUploadCoordinator) async throws -> Void = {
             $0.attach(try makeRecording(), userId: userId)
             await $0.settleUploads()
-            await Task.yield()
         }
         for letGo in [remove, cancel, replace] {
             let repo = FakeVoiceRepository()
@@ -643,6 +642,8 @@ struct VoiceUploadCoordinatorTests {
 
             try await letGo(coordinator)
 
+            // The read ran, and found it used.
+            #expect(await repo.settles(voice.id))
             #expect(repo.deletedPaths.isEmpty)
         }
     }
