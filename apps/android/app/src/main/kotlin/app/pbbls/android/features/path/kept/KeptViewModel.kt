@@ -919,6 +919,8 @@ class KeptViewModel
         /** They are shown what is on screen, as [onShow]. Whatever is then left on the page keeps a Done that waited. */
         private fun showToOneMore() {
             isOneMoreHeld = false
+            // What was said of an earlier share is not true of this one.
+            lastWord = null
             runShare {
                 if (!flushOrHold()) {
                     oneMore.release()

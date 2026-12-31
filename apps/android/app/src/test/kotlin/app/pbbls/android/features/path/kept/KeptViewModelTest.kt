@@ -1947,4 +1947,31 @@ class KeptViewModelTest {
             advanceUntilIdle()
             assertEquals(sent, page.server.audiences.size)
         }
+
+    /** "Your moment is kept, for you only", over a row that names Tom. */
+    @Test
+    fun `what was said of an earlier share goes once someone is shown the moment, and holds no Done`() =
+        runTest {
+            val page = Page(moment = wordsMoment(MomentSharing.ONLY_ME))
+            page.pendings.set(page.id, failed("c-1"))
+            open(page, keptAtOnce = false)
+            page.connections.connections = listOf(tom)
+            page.connections.links = listOf(SoulLink("s-tom", "Tommy", "c-2"))
+            page.server.audienceFaults += personGone
+            page.vm.onShow()
+            advanceUntilIdle()
+            assertEquals(ShareNotice.StaysWithYou, page.ui.notice)
+            page.server.change(page.id) { it.withPeople(listOf(tommy)) }
+            page.vm.onPeople(page.id, listOf(tommy))
+            page.vm.onAdded(page.id, listOf("s-tom"))
+            advanceUntilIdle()
+            val gate = CompletableDeferred<Unit>()
+            page.server.audienceGate = gate
+            page.vm.onShowToo(page.ui.question!!)
+            advanceUntilIdle()
+            page.vm.onDone()
+            assertEquals(listOf<KeptEffect>(KeptEffect.Done), page.ends(this) { gate.complete(Unit) })
+            assertEquals(people("c-2"), page.ui.seenBy)
+            assertNull(page.ui.notice)
+        }
 }
