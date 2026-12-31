@@ -69,7 +69,10 @@ import javax.inject.Inject
 
 private const val TAG = "complete-flow"
 
-/** The reads before and after the write wait this long: a slow network must not hold a pebble or its end screen up. */
+/**
+ * The reads before and after the write wait this long: a slow network must not hold a pebble or its end screen up. Not the
+ * one a write of the people is built on: without it nothing can be written.
+ */
 private const val MOMENT_READ_TIMEOUT_MS = 3_000L
 
 /** Long enough that tapping through tiles does not thrash SharedPreferences. */
@@ -162,6 +165,7 @@ class CompleteFlowViewModel
 
         /** The moment's load: [complete] waits for its answer, whichever it is. */
         private var momentLoad: Job? = null
+        private var draftRestore: Job? = null
 
         /** The load found a pebble on a moment this flow did not complete: nothing here may write. */
         private var isFinishedElsewhere = false
@@ -238,15 +242,34 @@ class CompleteFlowViewModel
             val moment = momentId ?: return
             val owner = userId ?: return
             // In the draft before Done: the app may die with the chooser open.
-            if (!isRestored || model.isCompleting || model.completed != null) return
-            val answers = model.answers
-            snapshots.save(moment, owner, draftOf(answers.copy(soulIds = mergePeople(answers.soulIds, listOf(id)))))
+            if (model.isCompleting || model.completed != null) return
+            createdPeople = createdPeople + id
+            if (isRestored) {
+                flushNow()
+            } else {
+                // The draft still being read back stays whole.
+                val draft = snapshots.load(moment, owner) ?: CompleteSnapshot()
+                snapshots.save(moment, owner, draft.copy(soulIds = mergePeople(draft.soulIds, listOf(id))))
+            }
         }
 
         /** The Life step's chooser closed, with Done or without: the draft says what was kept, without waiting for the autosave. */
         fun onChooserClosed() {
-            if (!model.isCompleting) flushNow()
+            val refused = createdPeople - model.answers.soulIds.toSet()
+            createdPeople = emptySet()
+            if (model.isCompleting) return
+            if (isRestored) {
+                flushNow()
+                return
+            }
+            val moment = momentId ?: return
+            val owner = userId ?: return
+            val draft = snapshots.load(moment, owner) ?: return
+            if (draft.soulIds.any { it in refused }) snapshots.save(moment, owner, draft.copy(soulIds = draft.soulIds - refused))
         }
+
+        /** Whoever was created in the open chooser: not in the answers before Done, and kept in the draft until it closes. */
+        private var createdPeople: Set<String> = emptySet()
 
         /** The draft has been read back; before that, saving would erase it. */
         private var isRestored = false
@@ -297,9 +320,14 @@ class CompleteFlowViewModel
                             }
                         }.onFailure { Log.w(TAG, "moment load failed; the end screen shows no name, week or words row", it) }
                 }
+            val restoring =
+                viewModelScope.launch {
+                    restore(id)
+                    isRestored = true
+                }
+            draftRestore = restoring
             viewModelScope.launch {
-                restore(id)
-                isRestored = true
+                restoring.join()
                 // After the restore, and on its own: a slow read must never hold a draft up.
                 launch { readFirstPebble() }
                 autosave(id)
@@ -374,8 +402,8 @@ class CompleteFlowViewModel
             draftPeople = restored.soulIds.toSet()
             val people = mergePeople(model.answers.soulIds, restored.soulIds)
             if (model.step != CompleteStep.VALENCE || model.answers.copy(soulIds = emptyList()) != PebbleAnswers()) {
-                // The picks win, and its people still come: they are only ever added.
-                if (!model.isCompleting && model.completed == null) model.settleSouls(people)
+                // The picks win, and its people still come: they are only ever added. `complete` waits for them.
+                model.settleSouls(people)
                 return
             }
             model.resume(restored.copy(soulIds = people))
@@ -400,7 +428,9 @@ class CompleteFlowViewModel
          * flow opened and left untouched is no draft, and a draft never brings back someone taken off meanwhile.
          */
         private fun draftOf(answers: PebbleAnswers): CompleteSnapshot =
-            CompleteSnapshot.from(answers.copy(soulIds = answers.soulIds - momentPeople.orEmpty().toSet()))
+            CompleteSnapshot.from(
+                answers.copy(soulIds = mergePeople(answers.soulIds, createdPeople.toList()) - momentPeople.orEmpty().toSet()),
+            )
 
         private fun flushNow() {
             val id = momentId ?: return
@@ -540,14 +570,20 @@ class CompleteFlowViewModel
         private fun startRead(): MomentDetail? = before.takeUnless { attemptedWrite }
 
         /**
-         * One read of the moment, null when it failed or took more than 3 s: a slow network must hold nothing up.
+         * One read of the moment, null when it failed or, when [isLimited], took more than 3 s: a slow network must hold nothing up.
          * The timeout wraps the catch: it must not be swallowed as a cancellation.
          */
         private suspend fun readWithin(
             id: String,
             what: String,
+            isLimited: Boolean = true,
         ): MomentDetail? {
-            val attempt = withTimeoutOrNull(MOMENT_READ_TIMEOUT_MS) { runCatchingCancellable { reads.loadMoment(id) } }
+            val attempt =
+                if (isLimited) {
+                    withTimeoutOrNull(MOMENT_READ_TIMEOUT_MS) { runCatchingCancellable { reads.loadMoment(id) } }
+                } else {
+                    runCatchingCancellable { reads.loadMoment(id) }
+                }
             if (attempt == null) Log.w(TAG, "$what moment read timed out")
             attempt?.onFailure { Log.w(TAG, "$what moment read failed", it) }
             return attempt?.getOrNull()
@@ -638,6 +674,10 @@ class CompleteFlowViewModel
             if (prefix != null && ratio == null) viewModelScope.launch { card.settleRatio(snapAspect) }
         }
 
+        /** Whether the people have to be written, or may have to: that write is built on a fresh read. */
+        private fun needsFreshPeople(id: String): Boolean =
+            peopleWrites.unsure(id).isNotEmpty() || model.answers.soulIds.toSet() != momentPeople.orEmpty().toSet()
+
         /**
          * Writes the people the Life step holds, when they are not the moment's already; false when that failed, and then
          * nothing may be completed. The pebble itself never carries them. [fresh] is the moment's people read just now, null
@@ -648,9 +688,8 @@ class CompleteFlowViewModel
             fresh: List<String>?,
         ): Boolean {
             val chosen = model.answers.soulIds
-            val isSure = peopleWrites.unsure(id).isEmpty()
             if (fresh == null) {
-                if (isSure && chosen.toSet() == momentPeople.orEmpty().toSet()) return true
+                if (!needsFreshPeople(id)) return true
                 Log.w(TAG, "the moment's people could not be read; nothing is written")
                 model.fail(R.string.complete_partial_failure)
                 flushNow()
@@ -660,7 +699,7 @@ class CompleteFlowViewModel
             momentPeople = start
             val refused = draftPeople - chosen.toSet()
             val people = changedPeople(start, chosen, fresh - refused)
-            if (!isSure || people.toSet() != fresh.toSet()) {
+            if (peopleWrites.unsure(id).isNotEmpty() || people.toSet() != fresh.toSet()) {
                 runCatchingCancellable { writes.setMomentSouls(id, people) }.onFailure {
                     onPeopleFailed(id, touchedPeople(start, chosen) + refused, it)
                     return false
@@ -713,6 +752,8 @@ class CompleteFlowViewModel
                 withContext(NonCancellable) {
                     // Never before the load has answered; a failed load answers too, and must not block making a pebble.
                     momentLoad?.join()
+                    // Nor before the draft is back: its people are to be written, and the pebble clears it.
+                    draftRestore?.join()
                     if (isFinishedElsewhere) {
                         model.cancelComplete()
                         return@withContext
@@ -722,7 +763,7 @@ class CompleteFlowViewModel
                     // One write of the moment's people at a time on this phone: the read it is built on comes after the last one.
                     val read =
                         peopleWrites.lockOf(id).withLock {
-                            val fresh = readWithin(id, "pre-write")
+                            val fresh = readWithin(id, "pre-write", isLimited = !needsFreshPeople(id))
                             val read = fresh ?: startRead()
                             // A pebble this flow did not make is never overwritten, as `start` decides for its own read.
                             if (read?.pebble != null && !attemptedWrite) {

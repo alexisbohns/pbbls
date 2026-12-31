@@ -2422,4 +2422,114 @@ class CompleteFlowViewModelTest {
             assertEquals(listOf("m-1" to listOf("s-tom")), h.write.people)
             assertEquals(1, h.write.completed.size)
         }
+
+    @Test
+    fun `an undo whose answer is lost too is sent again, and no pebble is made before an answer`() =
+        runTest {
+            val h = harness()
+            h.momentWith(lea)
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            repeat(2) {
+                h.viewModel.machine().toggleSoul("s-tom")
+                h.write.losePeopleAnswer = true
+                h.viewModel.complete()
+                advanceUntilIdle()
+                assertTrue(h.write.completed.isEmpty())
+            }
+            h.viewModel.complete()
+            advanceUntilIdle()
+            assertEquals(listOf(listOf("s-lea", "s-tom"), listOf("s-lea"), listOf("s-lea")), h.write.people.map { it.second })
+            assertEquals(1, h.write.completed.size)
+        }
+
+    /** The draft is being read back until the gate opens. */
+    private fun Harness.slowDraft(soulIds: List<String>): CompletableDeferred<Unit> {
+        val gate = CompletableDeferred<Unit>()
+        momentWith()
+        refs.hasLoaded = false
+        refs.loadGate = gate
+        snapshots.save("m-1", "user-1", CompleteSnapshot.from(PebbleAnswers(emotionId = "e-9", soulIds = soulIds)))
+        return gate
+    }
+
+    @Test
+    fun `a pebble made before the draft is back waits for it, and its people are written`() =
+        runTest {
+            val h = harness()
+            val gate = h.slowDraft(listOf("s-ana"))
+            h.viewModel.start("m-1")
+            runCurrent()
+            h.answerEverything()
+            h.viewModel.complete()
+            advanceUntilIdle()
+            assertTrue(h.write.order.isEmpty())
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(listOf("m-1" to listOf("s-ana")), h.write.people)
+            assertEquals(
+                "e-1",
+                h.write.completed
+                    .single()
+                    .emotionId,
+            )
+            assertTrue(h.snapshots.stored.isEmpty())
+        }
+
+    @Test
+    fun `a person created before the draft is back joins it, and leaves it if the chooser is left without Done`() =
+        runTest {
+            val h = harness()
+            h.slowDraft(listOf("s-ana"))
+            h.viewModel.start("m-1")
+            runCurrent()
+            h.viewModel.onSoulCreated("s-new")
+            assertEquals(listOf("s-ana", "s-new"), h.draftPeople)
+            h.viewModel.onChooserClosed()
+            assertEquals("user-1" to CompleteSnapshot(emotionId = "e-9", soulIds = listOf("s-ana")), h.snapshots.stored["m-1"])
+        }
+
+    @Test
+    fun `the moment loading behind the chooser does not take a person just created out of the draft`() =
+        runTest {
+            val h = harness()
+            h.momentWith(lea)
+            val gate = CompletableDeferred<Unit>()
+            h.read.momentGate = gate
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            advanceUntilIdle()
+            h.viewModel.onSoulCreated("s-new")
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(listOf("s-lea"), h.souls)
+            assertEquals(listOf("s-new"), h.draftPeople)
+            h.viewModel.onChooserClosed()
+            assertEquals(emptyList<String>(), h.draftPeople)
+        }
+
+    @Test
+    fun `a slow read is waited for when the people depend on it, and only then`() =
+        runTest {
+            for (case in listOf("changed", "lost before", "unchanged")) {
+                val h = harness()
+                h.momentWith(lea)
+                if (case == "lost before") h.peopleWrites.lost("m-1", setOf("s-tom"))
+                h.viewModel.start("m-1")
+                advanceUntilIdle()
+                h.answerEverything()
+                if (case == "changed") h.viewModel.machine().toggleSoul("s-tom")
+                val gate = CompletableDeferred<Unit>()
+                h.read.momentGate = gate
+                h.viewModel.complete()
+                advanceTimeBy(8_000)
+                assertEquals(case, if (case == "unchanged") listOf("pebble") else emptyList(), h.write.order)
+                assertNull(case, h.viewModel.uiState.value.flow.errorRes)
+                gate.complete(Unit)
+                advanceUntilIdle()
+                assertEquals(case, if (case == "unchanged") listOf("pebble") else listOf("people", "pebble"), h.write.order)
+            }
+        }
 }

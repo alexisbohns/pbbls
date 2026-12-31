@@ -302,7 +302,8 @@ class WhoWasThereViewModel
             val unsure = state.copy(unsure = state.unsure + touched)
             val now = readPeople(state.momentId).getOrNull()
             val settled = now?.let { unsure.settledOn(it) }
-            if (now != null && settled?.before?.ids()?.toSet() == chosen.toSet()) {
+            // Only a change shows in a read: the old list sent again and found there proves nothing of an earlier write.
+            if (now != null && touched.isNotEmpty() && settled?.before?.ids()?.toSet() == chosen.toSet()) {
                 saved(settled, now, karmaBefore)
                 return
             }

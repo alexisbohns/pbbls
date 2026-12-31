@@ -567,4 +567,27 @@ class WhoWasThereViewModelTest {
             assertEquals(WhoWasThereEffect.Unknown("moment-1"), effects.values.last())
             effects.stop()
         }
+
+    @Test
+    fun `an undo whose answer is lost too is not said saved because the read shows the old list`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            h.open(moment(lea))
+            h.writes.losePeopleAnswer = true
+            h.viewModel.save(listOf("s-lea", "s-tom"))
+            advanceUntilIdle()
+            h.writes.losePeopleAnswer = true
+            h.viewModel.save(listOf("s-lea"))
+            advanceUntilIdle()
+            assertNotNull(
+                "Tom's write may still land",
+                h.viewModel.sheet.value
+                    ?.errorRes,
+            )
+
+            h.viewModel.save(listOf("s-lea"))
+            advanceUntilIdle()
+            assertEquals(listOf(listOf("s-lea", "s-tom"), listOf("s-lea"), listOf("s-lea")), h.writes.people.map { it.second })
+            assertNull(h.viewModel.sheet.value)
+        }
 }
