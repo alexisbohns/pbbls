@@ -659,6 +659,8 @@
     <string name="photo_remove_a11y">Retirer la photo</string>
     <string name="pebble_save_error_photo_uploading">La photo est encore en cours d\'envoi.</string>
     <string name="pebble_save_error_photo_failed">L\'envoi de la photo a échoué. Réessayez ou retirez-la.</string>
+    <string name="photo_unreadable">Impossible de lire cette photo.</string>
+    <string name="photo_crop">Cadrer</string>
     <string name="moment_save_error_generic">Impossible d\'enregistrer. Réessaie.</string>
     <!-- A save of a new moment that got no answer, or whose look-up failed (F5): it may be kept, and a retry never makes a second one. -->
     <string name="moment_error_unchecked">On n\'a pas pu vérifier que ton moment a été gardé. Réessaie : il ne sera pas gardé deux fois.</string>
@@ -687,10 +689,12 @@
     <string name="capture_save">Garder le moment</string>
     <string name="capture_close_title">Tu gardes ce moment ?</string>
     <string name="capture_moment_title">Ton moment</string>
+    <string name="capture_new_title">Nouveau moment</string>
     <string name="capture_field_name">NOM</string>
+    <string name="capture_name_placeholder">Tu l\'appelles comment ?</string>
     <string name="capture_field_when">QUAND</string>
     <string name="capture_field_words">QUELQUES MOTS</string>
-    <string name="capture_words_placeholder">Que s’est-il passé ?</string>
+    <string name="capture_words_placeholder">Qu’est-ce qui s’est passé ?</string>
     <string name="capture_words_karma">+1 karma en galet</string>
     <string name="capture_change_photo">Changer la photo</string>
     <string name="capture_photo_uploading">Envoi en cours…</string>
@@ -840,7 +844,7 @@
     <string name="sharing_photo_keep">Garder la photo privée</string>
     <string name="sharing_photo_first_time">Choisis. Ta réponse est gardée pour la prochaine fois, et tu peux la changer dans les Réglages.</string>
     <string name="sharing_photo_stays_private">La photo reste privée.</string>
-    <string name="sharing_always_private">Tes émotions, tes notes vocales et tes cartes restent privées.</string>
+    <string name="sharing_always_private">Ton galet, tes voix et tes cartes restent à toi.</string>
     <string name="sharing_pick_someone">Choisis au moins une personne.</string>
     <string name="sharing_shows_nothing">Rien ne serait visible : ce moment n\'a ni nom ni description.</string>
     <string name="sharing_shows_nothing_photo">Rien ne serait visible : ce moment n\'a ni nom ni description, et sa photo reste privée.</string>
@@ -877,6 +881,14 @@
     <string name="sharing_unheard">Personne n\'entendra ta voix. Sans nom ni mots, il n\'y aurait rien à voir.</string>
     <string name="sharing_unchecked">Ton moment est gardé, mais on n\'a pas pu vérifier qui le voit.</string>
     <string name="sharing_stays_with_you">Ton moment est gardé, pour toi seulement. Aucune personne choisie n\'est plus en connexion avec toi.</string>
+    <string name="sharing_someone_gone">Une personne choisie n\'est plus en connexion avec toi.</string>
+    <string name="sharing_and_photo">Et la photo ?</string>
+    <string name="sharing_photo_too">La photo aussi ?</string>
+    <string name="sharing_photo_yes">Oui</string>
+    <string name="sharing_photo_no">Non</string>
+    <string name="sharing_voice_not_seen">%1$s verra le nom et la date. Pas ta voix.</string>
+    <string name="sharing_stack_a11y">%1$s. Changer les personnes choisies</string>
+    <string name="sharing_unfold_a11y">Qui le voit : %1$s. Changer</string>
     <string name="sharing_kept_one">Gardé pour toi. %1$s ne le voit pas encore</string>
     <string name="sharing_kept_two">Gardé pour toi. %1$s et %2$s ne le voient pas encore</string>
     <string name="sharing_kept_connections">Gardé pour toi. Tes connexions ne le voient pas encore</string>
@@ -970,7 +982,7 @@
 
     <!-- Flow step copy (M58): the record flow's steps, shared by Capture and Complete (#1048).
          Ports the iOS `Features/Record` copy; FR keeps the informal "tu". -->
-    <string name="record_photo_title">Commence par une photo</string>
+    <string name="record_photo_title">Commence par une image</string>
     <string name="record_photo_subtitle">Choisis-en une, ou écris de mémoire.</string>
     <string name="record_valence_title">Ça t\'a fait quoi ?</string>
     <string name="record_emotion_title">Tu as ressenti quoi ?</string>
@@ -1032,7 +1044,7 @@
     <string name="home_shortcut_quick">Moment rapide</string>
     <!-- The quick moment sheet (#1717, iOS QuickMomentForm). -->
     <string name="quick_moment_title">Moment rapide</string>
-    <string name="quick_moment_name_placeholder">Que s’est-il passé ?</string>
+    <string name="quick_moment_name_placeholder">Qu’est-ce qui s’est passé ?</string>
     <string name="quick_moment_note_placeholder">Quelques mots</string>
     <string name="quick_moment_add_note">Ajouter une note</string>
     <string name="quick_moment_take_photo">Prendre une photo</string>

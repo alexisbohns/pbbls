@@ -62,11 +62,20 @@ class FakeMomentWriteService : MomentWriteServicing {
     /** Thrown by the next `setAudience` only: "the moment is saved, its photo is not shared". */
     var failOnAudience: Exception? = null
 
+    /** Holds every audience in flight until completed, the save's answer being there. */
+    var audienceGate: CompletableDeferred<Unit>? = null
+
+    /** Every audience asked for, landed or not. */
+    var audienceCalls = 0
+        private set
+
     override suspend fun setAudience(
         momentId: String,
         sharing: MomentSharing,
     ) {
+        audienceCalls += 1
         gate?.await()
+        audienceGate?.await()
         failOnAudience?.let {
             failOnAudience = null
             throw it

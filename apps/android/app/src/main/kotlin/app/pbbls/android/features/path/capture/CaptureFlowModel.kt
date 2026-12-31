@@ -1,5 +1,6 @@
 package app.pbbls.android.features.path.capture
 
+import androidx.annotation.StringRes
 import app.pbbls.android.core.common.takeSafely
 import app.pbbls.android.core.data.TapHaptic
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,14 +56,34 @@ class CaptureFlowModel(
     /** The user's own edit of the when chip: from here a photo's date never overrides it (D4). */
     fun setHappenedAt(value: OffsetDateTime) = _state.update { it.copy(draft = it.draft.copy(happenedAt = value), hasEditedDate = true) }
 
-    /** Seeds when from a photo's date (EXIF or the shutter), unless the user already chose one. */
-    fun applyCaptureDate(date: OffsetDateTime?) {
-        if (date == null) return
-        _state.update { if (it.hasEditedDate) it else it.copy(draft = it.draft.copy(happenedAt = date), seededFromPhoto = true) }
-    }
+    /**
+     * Seeds when from a photo's date (EXIF or the shutter), unless the user already chose one. Null, for a photo without
+     * one or no photo any more: the date on screen stays, and is no longer said to be the photo's.
+     */
+    fun applyCaptureDate(date: OffsetDateTime?) =
+        _state.update {
+            if (it.hasEditedDate) {
+                it
+            } else {
+                it.copy(draft = it.draft.copy(happenedAt = date ?: it.draft.happenedAt), seededFromPhoto = date != null)
+            }
+        }
 
     fun beginSave(thenComplete: Boolean = false) =
         _state.update { it.copy(isSaving = true, savingThenComplete = thenComplete, errorRes = null) }
+
+    /** The save was answered; its sharing goes on. */
+    fun kept() = _state.update { it.copy(isKept = true) }
+
+    /** The moment is kept and its sharing needs the person: the page waits, [messageRes] saying why when it is there. */
+    fun waitForSharing(
+        @StringRes messageRes: Int?,
+    ) {
+        haptic(TapHaptic.WARNING)
+        _state.update { it.copy(step = CaptureStep.MOMENT, isSaving = false, savingThenComplete = false, errorRes = messageRes) }
+    }
+
+    fun clearError() = _state.update { it.copy(errorRes = null) }
 
     fun saved() {
         haptic(TapHaptic.SUCCESS)

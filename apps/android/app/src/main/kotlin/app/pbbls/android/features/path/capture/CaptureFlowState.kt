@@ -22,6 +22,8 @@ data class CaptureFlowState(
     val isSaving: Boolean = false,
     /** Whether the save in flight is the one that goes on to Complete: it picks which button spins. */
     val savingThenComplete: Boolean = false,
+    /** The moment exists and its sharing is still open: nothing on the page can change but who sees it. */
+    val isKept: Boolean = false,
     /** Terminal: the moment exists, and the form waits only for the screen to leave. */
     val isSaved: Boolean = false,
     /** A user edit always wins over the photo's date (D4). */
@@ -29,8 +31,8 @@ data class CaptureFlowState(
     val seededFromPhoto: Boolean = false,
     @StringRes val errorRes: Int? = null,
 ) {
-    /** Saving or saved: no step change, photo change, save or close until the screen leaves. */
-    val isFrozen: Boolean get() = isSaving || isSaved
+    /** Saving, kept or saved: no step change, photo change, or save of its content. */
+    val isFrozen: Boolean get() = isSaving || isKept || isSaved
 
     /** D3: a moment needs a name, a photo or a voice. Words alone do not make one. */
     val canSave: Boolean get() = !isFrozen && (draft.name.isNotBlank() || hasSnap || hasVoice)

@@ -65,8 +65,10 @@ class CaptureFlowModelTest {
         model.applyCaptureDate(taken)
         assertEquals(taken, model.draft.happenedAt)
         assertEquals(WhenSource.PHOTO, model.state.value.whenSource)
+        // A photo without a date keeps the one on screen, and takes no credit for it.
         model.applyCaptureDate(null)
         assertEquals(taken, model.draft.happenedAt)
+        assertEquals(WhenSource.NOW, model.state.value.whenSource)
     }
 
     @Test

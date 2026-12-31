@@ -1,39 +1,22 @@
 package app.pbbls.android.features.path.capture
 
 import android.app.Application
-import android.net.Uri
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.ViewModelStore
 import app.pbbls.android.R
-import app.pbbls.android.core.data.HapticsPreference
-import app.pbbls.android.core.data.ProcessedImage
 import app.pbbls.android.core.model.AttachedSnap
 import app.pbbls.android.core.model.AttachedVoice
 import app.pbbls.android.core.model.FormSnap
-import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.core.model.MomentSavePayload
 import app.pbbls.android.core.model.PebbleSnapPayload
 import app.pbbls.android.core.model.VoiceSavePayload
 import app.pbbls.android.core.model.crop.CropRatio
-import app.pbbls.android.features.path.PathFocusRequests
 import app.pbbls.android.features.path.voice.VoiceQuestion
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent
-import app.pbbls.android.testing.FakeAchievementsService
-import app.pbbls.android.testing.FakeCameraPhotos
-import app.pbbls.android.testing.FakeComposerMedia
-import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentServer
 import app.pbbls.android.testing.FakeMomentServer.Fault
-import app.pbbls.android.testing.FakeMomentWriteService
-import app.pbbls.android.testing.FakeSnapWriteRepository
-import app.pbbls.android.testing.FakeSupabaseService
-import app.pbbls.android.testing.FakeVoiceForms
 import app.pbbls.android.testing.MainDispatcherRule
-import app.pbbls.android.testing.inMemorySettings
 import app.pbbls.android.testing.postgrestException
 import app.pbbls.android.testing.recordEffects
-import app.pbbls.android.testing.testSession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -61,82 +44,6 @@ import java.time.OffsetDateTime
 class CaptureFlowViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
-
-    private class Harness(
-        handle: SavedStateHandle = SavedStateHandle(),
-        /** A server that keeps what it is sent and can lose an answer; without one, [writes] takes the saves. */
-        server: FakeMomentServer? = null,
-    ) {
-        val writes = FakeMomentWriteService()
-        val snapRepo = FakeSnapWriteRepository().apply { if (server != null) momentOf = server::momentIdOfSnap }
-        val media = FakeComposerMedia().apply { processed = ProcessedImage(original = byteArrayOf(1), thumb = byteArrayOf(2)) }
-        val focusRequests = PathFocusRequests()
-        val photos = FakeCameraPhotos()
-        val achievements = FakeAchievementsService()
-        val voices = FakeVoiceForms().apply { if (server != null) repo.momentOf = server::momentIdOfVoice }
-        val viewModel =
-            CaptureFlowViewModel(
-                savedState = handle,
-                writes = server ?: writes,
-                reads = server ?: FakeMomentReadService(),
-                supabase = FakeSupabaseService(session = testSession("user-1")),
-                media = media,
-                focusRequests = focusRequests,
-                snapRepo = snapRepo,
-                haptics = HapticsPreference(inMemorySettings()),
-                photos = photos,
-                achievements = achievements,
-                voices = voices.controllers,
-            )
-        val voiceForm get() = viewModel.voiceForm
-        val pendingVoice get() = (viewModel.uiState.value.voice as FormVoice.Pending).voice
-    }
-
-    /** Opens the recorder, records five seconds and keeps them. */
-    private fun TestScope.recordAndKeep(h: Harness) {
-        recordTake(h)
-        h.voiceForm.keep()
-        runCurrent()
-    }
-
-    private fun TestScope.recordTake(h: Harness) {
-        h.voices.machines.capture.recordedMs = 5_000
-        h.voiceForm.openRecorder()
-        h.voiceForm.recorderMachine.send(VoiceMachineIntent.RECORD)
-        advanceTimeBy(5_000)
-        h.voiceForm.recorderMachine.send(VoiceMachineIntent.STOP)
-        runCurrent()
-    }
-
-    /** What the system calls when the screen is gone for good. */
-    private fun clear(viewModel: CaptureFlowViewModel) {
-        val store = ViewModelStore()
-        store.put("capture", viewModel)
-        store.clear()
-    }
-
-    private val pick: Uri = Uri.parse("content://media/picked/1")
-
-    /** A library pick through the crop editor (#1659): read, then Done on the framing it opened with. */
-    private fun TestScope.pickAndCrop(viewModel: CaptureFlowViewModel) {
-        viewModel.onPhotoPicked(pick)
-        runCurrent()
-        viewModel.onCropDone()
-    }
-
-    /** A shot through the crop editor: read, then Done. */
-    private fun TestScope.shootAndCrop(viewModel: CaptureFlowViewModel) {
-        viewModel.onCameraResult(taken = true)
-        runCurrent()
-        viewModel.onCropDone()
-    }
-
-    /** The coordinator's photo state reaches the flow through `snapshotFlow`, which waits for an apply. */
-    private fun TestScope.settle() {
-        runCurrent()
-        Snapshot.sendApplyNotifications()
-        runCurrent()
-    }
 
     @Test
     fun `saving sends a whole-second save_moment and dismisses`() =
@@ -272,7 +179,7 @@ class CaptureFlowViewModelTest {
         runTest {
             val h = Harness()
             h.media.captureDateResult = OffsetDateTime.parse("2026-10-11T18:05:27Z")
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             val state = h.viewModel.uiState.value
             assertEquals(OffsetDateTime.parse("2026-10-11T18:05:27Z"), state.flow.draft.happenedAt)
@@ -284,7 +191,7 @@ class CaptureFlowViewModelTest {
     fun `a photo-only moment sends its uploaded snap and no name`() =
         runTest {
             val h = Harness()
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             h.viewModel.machine().goTo(CaptureStep.MOMENT)
             h.viewModel.save(thenComplete = false)
@@ -301,7 +208,7 @@ class CaptureFlowViewModelTest {
     fun `a failed save keeps the uploaded files for the retry`() =
         runTest {
             val h = Harness()
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             h.writes.failNext = postgrestException("media_quota_exceeded")
             h.viewModel.machine().goTo(CaptureStep.MOMENT)
@@ -316,7 +223,7 @@ class CaptureFlowViewModelTest {
         runTest {
             val h = Harness()
             val effects = recordEffects(h.viewModel.effects)
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             h.viewModel.onCloseRequested()
             assertTrue(h.viewModel.uiState.value.isCloseConfirmPresented)
@@ -370,7 +277,7 @@ class CaptureFlowViewModelTest {
         runTest {
             val h = Harness()
             h.snapRepo.uploadGate = CompletableDeferred()
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             h.viewModel.onCloseRequested()
             assertTrue(h.viewModel.uiState.value.isCloseConfirmPresented)
@@ -408,7 +315,7 @@ class CaptureFlowViewModelTest {
         runTest {
             val h = Harness()
             h.snapRepo.uploadGate = CompletableDeferred()
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             h.viewModel.machine().goTo(CaptureStep.MOMENT)
             h.viewModel.machine().setName("Walk")
@@ -424,7 +331,7 @@ class CaptureFlowViewModelTest {
             val h = Harness()
             val gate = CompletableDeferred<Unit>()
             h.snapRepo.uploadGate = gate
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             h.viewModel.machine().goTo(CaptureStep.MOMENT)
             settle()
@@ -439,7 +346,7 @@ class CaptureFlowViewModelTest {
         runTest {
             val h = Harness()
             h.snapRepo.failNext = IllegalStateException("upload refused")
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             // The coordinator retries once after a pause; that one fails too.
             h.snapRepo.failNext = IllegalStateException("upload refused again")
@@ -470,7 +377,7 @@ class CaptureFlowViewModelTest {
         runTest {
             val h = Harness()
             h.snapRepo.uploadGate = CompletableDeferred()
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             h.viewModel.machine().goTo(CaptureStep.PHOTO)
             h.viewModel.save(thenComplete = false)
@@ -496,7 +403,7 @@ class CaptureFlowViewModelTest {
             h.viewModel.onCloseRequested()
             h.viewModel.onSystemBack()
             h.viewModel.machine().back()
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             advanceUntilIdle()
             settle()
 
@@ -515,7 +422,7 @@ class CaptureFlowViewModelTest {
             val effects = recordEffects(h.viewModel.effects)
             val gate = CompletableDeferred<Unit>()
             h.snapRepo.uploadGate = gate
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             h.viewModel.onCloseRequested()
             h.viewModel.onDiscard()
@@ -537,7 +444,7 @@ class CaptureFlowViewModelTest {
             val effects = recordEffects(h.viewModel.effects)
             val read = CompletableDeferred<Unit>()
             h.media.processGate = read
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             h.viewModel.onCloseRequested()
             assertTrue(h.viewModel.uiState.value.isCloseConfirmPresented)
@@ -560,7 +467,7 @@ class CaptureFlowViewModelTest {
             h.media.processGate = CompletableDeferred()
             h.viewModel.machine().goTo(CaptureStep.MOMENT)
             h.viewModel.machine().setName("Walk")
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             assertEquals(R.string.pebble_save_error_photo_uploading, h.viewModel.uiState.value.snapBlockedMessageRes)
             assertFalse(h.viewModel.uiState.value.canSaveNow)
@@ -604,7 +511,7 @@ class CaptureFlowViewModelTest {
         runTest {
             val handle = SavedStateHandle()
             val first = Harness(handle)
-            pickAndCrop(first.viewModel)
+            pickPhoto(first.viewModel)
             settle()
             val snapId = first.snapRepo.uploaded.single()
             assertEquals(snapId, handle.get<String>("capture-snap-id"))
@@ -626,7 +533,7 @@ class CaptureFlowViewModelTest {
             val handle = SavedStateHandle()
             val h = Harness(handle)
             h.snapRepo.uploadGate = CompletableDeferred()
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             assertNull(handle.get<String>("capture-snap-id"))
         }
@@ -793,7 +700,7 @@ class CaptureFlowViewModelTest {
         runTest {
             val handle = SavedStateHandle()
             val first = Harness(handle)
-            pickAndCrop(first.viewModel)
+            pickPhoto(first.viewModel)
             settle()
             val snapId = first.snapRepo.uploaded.single()
 
@@ -812,7 +719,7 @@ class CaptureFlowViewModelTest {
         runTest {
             val handle = SavedStateHandle()
             val h = Harness(handle)
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             h.viewModel.machine().setName("Walk")
             h.writes.failNext = postgrestException("moment_empty")
@@ -832,7 +739,7 @@ class CaptureFlowViewModelTest {
     fun `once saved, the screen keeps the photo it showed`() =
         runTest {
             val h = Harness()
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             h.viewModel.save(thenComplete = false)
             advanceUntilIdle()
@@ -846,7 +753,7 @@ class CaptureFlowViewModelTest {
     fun `a new pick advances to the page after the beat`() =
         runTest {
             val h = Harness()
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             assertEquals(CaptureStep.PHOTO, h.viewModel.machine().step)
             advanceTimeBy(399)
@@ -863,7 +770,7 @@ class CaptureFlowViewModelTest {
             val h = Harness()
             val gate = CompletableDeferred<Unit>()
             h.snapRepo.uploadGate = gate
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             gate.complete(Unit)
             settle()
@@ -889,7 +796,7 @@ class CaptureFlowViewModelTest {
         runTest {
             val h = Harness()
             h.snapRepo.failNext = RuntimeException("offline")
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             advanceUntilIdle()
             settle()
@@ -904,7 +811,7 @@ class CaptureFlowViewModelTest {
             runCurrent()
             assertEquals("FAILED to UPLOADED is the same snap", CaptureStep.PHOTO, h.viewModel.machine().step)
             val first = (h.viewModel.uiState.value.snap as FormSnap.Pending).snap.id
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             advanceUntilIdle()
             settle()
             advanceTimeBy(1_000)
@@ -918,7 +825,7 @@ class CaptureFlowViewModelTest {
     fun `leaving the step during the beat cancels the advance`() =
         runTest {
             val h = Harness()
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             h.viewModel.machine().advance() // Just write, within the beat
             settle()
@@ -934,7 +841,7 @@ class CaptureFlowViewModelTest {
         runTest {
             val h = Harness()
             h.viewModel.machine().goTo(CaptureStep.PHOTO)
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             h.viewModel.machine().beginSave()
             advanceTimeBy(1_000)
@@ -948,7 +855,7 @@ class CaptureFlowViewModelTest {
             val handle = SavedStateHandle()
             val h = Harness(handle)
             val effects = recordEffects(h.viewModel.effects)
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             h.viewModel.onCloseRequested()
             h.viewModel.onDiscard()
@@ -990,7 +897,7 @@ class CaptureFlowViewModelTest {
             val handle = SavedStateHandle()
             val h = Harness(handle)
             h.viewModel.onCameraRequested()
-            shootAndCrop(h.viewModel)
+            shoot(h.viewModel)
             advanceUntilIdle()
             settle()
             // The page takes over after the beat.
@@ -1025,7 +932,7 @@ class CaptureFlowViewModelTest {
             val h = Harness()
             h.photos.processed = null
             h.viewModel.onCameraRequested()
-            shootAndCrop(h.viewModel)
+            shoot(h.viewModel)
             advanceUntilIdle()
             settle()
             assertEquals(listOf("/cache/camera/shot-1.jpg"), h.photos.deleted)
@@ -1040,7 +947,7 @@ class CaptureFlowViewModelTest {
             Harness(handle).viewModel.onCameraRequested()
             // The process dies with the camera in front; the registry hands the answer to the new one.
             val second = Harness(handle)
-            shootAndCrop(second.viewModel)
+            shoot(second.viewModel)
             advanceUntilIdle()
             settle()
             assertTrue(second.viewModel.uiState.value.flow.hasSnap)
@@ -1053,7 +960,7 @@ class CaptureFlowViewModelTest {
         runTest {
             val handle = SavedStateHandle()
             val h = Harness(handle)
-            shootAndCrop(h.viewModel)
+            shoot(h.viewModel)
             advanceUntilIdle()
             assertFalse(h.viewModel.uiState.value.flow.hasSnap)
             assertTrue(h.photos.deleted.isEmpty())
@@ -1083,7 +990,7 @@ class CaptureFlowViewModelTest {
             val gate = CompletableDeferred<Unit>()
             h.photos.processGate = gate
             h.viewModel.onCameraRequested()
-            shootAndCrop(h.viewModel)
+            shoot(h.viewModel)
             settle()
             h.viewModel.onCloseRequested()
             h.viewModel.onDiscard()
@@ -1102,7 +1009,7 @@ class CaptureFlowViewModelTest {
             val h = Harness()
             h.viewModel.onCameraRequested()
             h.viewModel.machine().beginSave()
-            shootAndCrop(h.viewModel)
+            shoot(h.viewModel)
             advanceUntilIdle()
             assertEquals(listOf("/cache/camera/shot-1.jpg"), h.photos.deleted)
             assertNull(h.viewModel.onCameraRequested())
@@ -1114,11 +1021,11 @@ class CaptureFlowViewModelTest {
             val h = Harness()
             val gate = CompletableDeferred<Unit>()
             h.snapRepo.uploadGate = gate
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             val first = (h.viewModel.uiState.value.snap as FormSnap.Pending).snap.id
             h.snapRepo.uploadGate = null
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             advanceUntilIdle()
             settle()
             val now = (h.viewModel.uiState.value.snap as FormSnap.Pending).snap
@@ -1135,12 +1042,12 @@ class CaptureFlowViewModelTest {
             val h = Harness()
             val gate = CompletableDeferred<Unit>()
             h.snapRepo.uploadGate = gate
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             val first = (h.viewModel.uiState.value.snap as FormSnap.Pending).snap.id
             // The next pick is a corrupt image.
             h.media.processed = null
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             advanceUntilIdle()
             settle()
             assertEquals(first, (h.viewModel.uiState.value.snap as FormSnap.Pending).snap.id)
@@ -1162,7 +1069,7 @@ class CaptureFlowViewModelTest {
             val h = Harness()
             val read = CompletableDeferred<Unit>()
             h.media.processGate = read
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             assertTrue(h.viewModel.uiState.value.isPicking)
             read.complete(Unit)
@@ -1170,7 +1077,7 @@ class CaptureFlowViewModelTest {
             settle()
             assertFalse(h.viewModel.uiState.value.isPicking)
             h.viewModel.onCameraRequested()
-            shootAndCrop(h.viewModel)
+            shoot(h.viewModel)
             advanceUntilIdle()
             assertEquals(0, h.viewModel.uiState.value.flow.draft.happenedAt.nano)
         }
@@ -1183,9 +1090,9 @@ class CaptureFlowViewModelTest {
             val b = CompletableDeferred<Unit>()
             val c = CompletableDeferred<Unit>()
             h.media.processGates.addAll(listOf(a, b, c))
-            pickAndCrop(h.viewModel)
-            pickAndCrop(h.viewModel)
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
+            pickPhoto(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             c.complete(Unit)
             advanceUntilIdle()
@@ -1207,7 +1114,7 @@ class CaptureFlowViewModelTest {
             val h = Harness()
             val gates = List(3) { CompletableDeferred<Unit>() }
             h.media.processGates.addAll(gates)
-            repeat(3) { pickAndCrop(h.viewModel) }
+            repeat(3) { pickPhoto(h.viewModel) }
             settle()
             h.viewModel.onCloseRequested()
             h.viewModel.onDiscard()
@@ -1225,7 +1132,7 @@ class CaptureFlowViewModelTest {
         runTest {
             val handle = SavedStateHandle()
             val h = Harness(handle)
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             val id = handle.get<String>("capture-snap-id")
             assertTrue(id != null)
@@ -1247,54 +1154,33 @@ class CaptureFlowViewModelTest {
             assertTrue(h.snapRepo.deletedSnapIds.isEmpty())
         }
 
-    // The crop editor (#1659)
+    // ---- The photo on the page (F3) ----
 
     @Test
-    fun `a pick opens the editor, nothing uploads before Done, and Cancel attaches nothing`() =
+    fun aPickLandsOnTheMomentPageWithoutTheCropEditor() =
         runTest {
             val h = Harness()
-            h.viewModel.onPhotoPicked(pick)
-            runCurrent()
-            assertTrue("the editor opened", h.viewModel.uiState.value.cropping != null)
-            assertTrue(h.snapRepo.uploaded.isEmpty())
-            // In the editor the photo is still coming: saving waits, and closing asks.
-            assertEquals(R.string.pebble_save_error_photo_uploading, h.viewModel.uiState.value.snapBlockedMessageRes)
-            h.viewModel.onCropCancelled()
-            advanceUntilIdle()
+            pickPhoto(h.viewModel)
             settle()
-            val state = h.viewModel.uiState.value
-            assertNull(state.cropping)
-            assertNull(state.snapBlockedMessageRes)
-            assertFalse(state.isPicking)
-            assertFalse(state.flow.hasSnap)
-            assertEquals(CaptureStep.PHOTO, h.viewModel.machine().step)
-            assertTrue(h.snapRepo.uploaded.isEmpty())
-            // The same photo can be picked again.
-            h.viewModel.onPhotoPicked(pick)
-            runCurrent()
-            assertTrue(h.viewModel.uiState.value.cropping != null)
-        }
-
-    @Test
-    fun `back in the editor is its Cancel, and the flow stays where it was`() =
-        runTest {
-            val h = Harness()
-            h.viewModel.onPhotoPicked(pick)
-            runCurrent()
-            h.viewModel.onSystemBack()
+            assertNull(h.ui.cropping)
             advanceUntilIdle()
-            assertNull(h.viewModel.uiState.value.cropping)
-            assertFalse(h.viewModel.uiState.value.isCloseConfirmPresented)
+            assertEquals(CaptureStep.MOMENT, h.viewModel.machine().step)
+            assertEquals("it goes up whole", 1, h.media.wholes.size)
+            assertTrue(h.media.renderedGeometries.isEmpty())
+            assertEquals(1, h.snapRepo.uploaded.size)
+            assertTrue(h.ui.canCrop)
         }
 
     @Test
-    fun `Done crops what the window shows and seeds the date from the original`() =
+    fun cropOpensFromTheButtonOnThePhoto() =
         runTest {
             val h = Harness()
-            h.media.captureDateResult = OffsetDateTime.parse("2026-10-11T18:05:27+02:00")
-            h.viewModel.onPhotoPicked(pick)
-            runCurrent()
-            val session = h.viewModel.uiState.value.cropping!!
+            pickPhoto(h.viewModel)
+            settle()
+            val whole = h.snapRepo.uploaded.single()
+            h.viewModel.onCropRequested()
+            val session = h.ui.cropping!!
+            assertTrue("it opens on the pick itself", session.source === h.media.wholes.single())
             session.state.select(CropRatio.FOUR_FIVE)
             session.state.turnQuarter()
             h.viewModel.onCropDone()
@@ -1303,8 +1189,61 @@ class CaptureFlowViewModelTest {
             val rendered = h.media.renderedGeometries.single()
             assertEquals(CropRatio.FIVE_FOUR, rendered.ratio)
             assertEquals(1, rendered.quarterTurns)
-            assertEquals(1, h.snapRepo.uploaded.size)
-            assertEquals(WhenSource.PHOTO, h.viewModel.uiState.value.flow.whenSource)
+            // The crop is a photo of its own, and the whole one's files go.
+            assertEquals(2, h.snapRepo.uploaded.size)
+            assertEquals(listOf(whole), h.snapRepo.deletedSnapIds)
+            // A second crop starts again from the pick, and can take back what the first one cut.
+            h.viewModel.onCropRequested()
+            assertTrue(h.ui.cropping?.source === session.source)
+        }
+
+    @Test
+    fun `cancel and back in the editor leave the photo as it was`() =
+        runTest {
+            for (leave in listOf<(CaptureFlowViewModel) -> Unit>({ it.onCropCancelled() }, { it.onSystemBack() })) {
+                val h = Harness()
+                pickPhoto(h.viewModel)
+                advanceUntilIdle()
+                settle()
+                h.viewModel.onCropRequested()
+                assertEquals(R.string.pebble_save_error_photo_uploading, h.ui.snapBlockedMessageRes)
+                leave(h.viewModel)
+                advanceUntilIdle()
+                settle()
+                assertNull(h.ui.cropping)
+                assertNull(h.ui.snapBlockedMessageRes)
+                assertFalse(h.ui.isCloseConfirmPresented)
+                assertEquals(1, h.snapRepo.uploaded.size)
+                assertTrue(h.snapRepo.deletedSnapIds.isEmpty())
+                assertEquals(CaptureStep.MOMENT, h.viewModel.machine().step)
+            }
+        }
+
+    @Test
+    fun `a restored photo has no source left, so no crop`() =
+        runTest {
+            val h = Harness(SavedStateHandle(mapOf("capture-snap-id" to "snap-restored")))
+            settle()
+            assertFalse(h.ui.canCrop)
+            h.viewModel.onCropRequested()
+            assertNull(h.ui.cropping)
+        }
+
+    @Test
+    fun `the date comes from the original, and a crop leaves it alone`() =
+        runTest {
+            val h = Harness()
+            h.media.captureDateResult = OffsetDateTime.parse("2026-10-11T18:05:27+02:00")
+            pickPhoto(h.viewModel)
+            settle()
+            assertEquals(WhenSource.PHOTO, h.ui.flow.whenSource)
+            val chosen = OffsetDateTime.parse("2026-10-14T10:30:00Z")
+            h.viewModel.machine().setHappenedAt(chosen)
+            h.viewModel.onCropRequested()
+            h.viewModel.onCropDone()
+            advanceUntilIdle()
+            settle()
+            assertEquals(chosen, h.ui.flow.draft.happenedAt)
         }
 
     @Test
@@ -1314,98 +1253,157 @@ class CaptureFlowViewModelTest {
             h.media.loadGate = CompletableDeferred()
             h.viewModel.onPhotoPicked(pick)
             runCurrent()
-            val state = h.viewModel.uiState.value
-            assertTrue(state.isPicking)
-            assertEquals(R.string.pebble_save_error_photo_uploading, state.snapBlockedMessageRes)
+            assertTrue(h.ui.isPicking)
+            assertEquals(R.string.pebble_save_error_photo_uploading, h.ui.snapBlockedMessageRes)
             h.viewModel.onCloseRequested()
-            assertTrue(h.viewModel.uiState.value.isCloseConfirmPresented)
+            assertTrue(h.ui.isCloseConfirmPresented)
         }
 
     @Test
-    fun `only the latest pick opens the editor, even when an earlier one is read last`() =
+    fun `only the latest pick is attached, even when an earlier one is read last`() =
         runTest {
             val h = Harness()
             val first = CompletableDeferred<Unit>()
             val second = CompletableDeferred<Unit>()
             h.media.loadGates += first
             h.media.loadGates += second
-            h.viewModel.onPhotoPicked(pick)
-            runCurrent()
-            h.viewModel.onPhotoPicked(pick)
-            runCurrent()
+            pickPhoto(h.viewModel)
+            pickPhoto(h.viewModel)
             second.complete(Unit)
-            runCurrent()
-            val opened = h.viewModel.uiState.value.cropping
-            assertTrue(opened != null)
+            advanceUntilIdle()
+            settle()
+            val attached = (h.ui.snap as FormSnap.Pending).snap.id
             first.complete(Unit)
             advanceUntilIdle()
-            assertTrue("a superseded read replaced the editor", h.viewModel.uiState.value.cropping === opened)
+            settle()
+            assertEquals(attached, (h.ui.snap as FormSnap.Pending).snap.id)
+            assertEquals(listOf(attached), h.snapRepo.uploaded)
         }
 
     @Test
-    fun `a read that lands under the close dialog waits for it - Keep going opens the editor`() =
+    fun `a read that lands after Discard uploads nothing, one under the close dialog is kept`() =
         runTest {
-            val h = Harness()
-            val gate = CompletableDeferred<Unit>()
-            h.media.loadGate = gate
-            h.viewModel.onPhotoPicked(pick)
-            runCurrent()
-            h.viewModel.onCloseRequested()
-            gate.complete(Unit)
-            advanceUntilIdle()
-            assertNull("the editor opened over the dialog", h.viewModel.uiState.value.cropping)
-            h.viewModel.onKeepGoing()
-            assertTrue(h.viewModel.uiState.value.cropping != null)
+            for (discards in listOf(true, false)) {
+                val h = Harness()
+                val gate = CompletableDeferred<Unit>()
+                h.media.loadGate = gate
+                pickPhoto(h.viewModel)
+                h.viewModel.onCloseRequested()
+                if (discards) h.viewModel.onDiscard()
+                gate.complete(Unit)
+                advanceUntilIdle()
+                settle()
+                if (!discards) h.viewModel.onKeepGoing()
+                assertEquals(if (discards) 0 else 1, h.snapRepo.uploaded.size)
+                assertEquals(!discards, h.ui.flow.hasSnap)
+            }
         }
 
     @Test
-    fun `a read that lands after Discard opens nothing and uploads nothing`() =
-        runTest {
-            val h = Harness()
-            val effects = recordEffects(h.viewModel.effects)
-            val gate = CompletableDeferred<Unit>()
-            h.media.loadGate = gate
-            h.viewModel.onPhotoPicked(pick)
-            runCurrent()
-            h.viewModel.onCloseRequested()
-            h.viewModel.onDiscard()
-            gate.complete(Unit)
-            advanceUntilIdle()
-            assertNull(h.viewModel.uiState.value.cropping)
-            assertTrue(h.snapRepo.uploaded.isEmpty())
-            assertTrue(effects.values.contains(CaptureFlowEffect.Dismiss))
-            effects.stop()
-        }
-
-    @Test
-    fun `a photo that cannot be read releases the gate`() =
+    fun `a photo that cannot be read says so and lets go`() =
         runTest {
             val h = Harness()
             h.media.failNextRead = IllegalStateException("not an image")
-            h.viewModel.onPhotoPicked(pick)
+            pickPhoto(h.viewModel)
             advanceUntilIdle()
-            val state = h.viewModel.uiState.value
-            assertNull(state.cropping)
-            assertFalse(state.isPicking)
-            assertNull(state.snapBlockedMessageRes)
+            assertEquals(R.string.photo_unreadable, h.ui.photoErrorRes)
+            assertFalse(h.ui.isPicking)
+            assertNull(h.ui.snapBlockedMessageRes)
+            // The next pick takes the line away.
+            pickPhoto(h.viewModel)
+            assertNull(h.ui.photoErrorRes)
         }
 
     @Test
-    fun `a shot opens the editor, its file goes once read, and Cancel keeps the date`() =
+    fun `a photo that cannot be read never hides that you are signed out`() =
+        runTest {
+            val h = Harness()
+            h.viewModel.machine().goTo(CaptureStep.MOMENT)
+            h.viewModel.machine().setName("Swim")
+            h.supabase.session = null
+            h.viewModel.save(thenComplete = false)
+            h.media.failNextRead = IllegalStateException("not an image")
+            pickPhoto(h.viewModel)
+            advanceUntilIdle()
+            assertEquals(R.string.record_signed_out_error, h.ui.flow.errorRes)
+            // Nor does the pick itself blame the photo.
+            assertEquals(R.string.record_signed_out_error, h.ui.photoErrorRes)
+        }
+
+    /** Read, processed or uploading: whatever is still on its way when the cross is pressed never lands. */
+    @Test
+    fun `a photo removed never comes back`() =
+        runTest {
+            val stages =
+                mapOf<String, (Harness, CompletableDeferred<Unit>) -> Unit>(
+                    "read" to { h, gate -> h.media.loadGate = gate },
+                    "processed" to { h, gate -> h.media.processGate = gate },
+                    "uploaded" to { h, gate -> h.snapRepo.uploadGate = gate },
+                )
+            for ((stage, hold) in stages) {
+                val handle = SavedStateHandle()
+                val h = Harness(handle)
+                val gate = CompletableDeferred<Unit>()
+                hold(h, gate)
+                pickPhoto(h.viewModel)
+                settle()
+                h.viewModel.onRemovePhoto()
+                settle()
+                gate.complete(Unit)
+                advanceUntilIdle()
+                settle()
+                assertNull(stage, h.ui.snap)
+                assertFalse(stage, h.ui.flow.hasSnap)
+                assertFalse(stage, h.ui.isPicking)
+                assertNull(stage, h.ui.snapBlockedMessageRes)
+                assertFalse(stage, h.ui.canCrop)
+                assertNull(stage, handle.get<String>("capture-snap-id"))
+                assertEquals(stage, h.snapRepo.uploaded.toSet(), h.snapRepo.deletedSnapIds.toSet() intersect h.snapRepo.uploaded.toSet())
+            }
+        }
+
+    @Test
+    fun `a crop still rendering when the photo is removed brings nothing back, nor does a restore`() =
         runTest {
             val handle = SavedStateHandle()
             val h = Harness(handle)
-            h.viewModel.onCameraRequested()
-            h.viewModel.onCameraResult(taken = true)
-            runCurrent()
-            assertTrue(h.viewModel.uiState.value.cropping != null)
-            assertEquals(listOf("/cache/camera/shot-1.jpg"), h.photos.deleted)
-            h.viewModel.onCropCancelled()
+            h.media.captureDateResult = OffsetDateTime.parse("2026-10-11T18:05:27Z")
+            pickPhoto(h.viewModel)
             advanceUntilIdle()
             settle()
-            assertFalse(h.viewModel.uiState.value.flow.hasSnap)
-            assertTrue(h.snapRepo.uploaded.isEmpty())
-            assertEquals(WhenSource.NOW, h.viewModel.uiState.value.flow.whenSource)
+            val gate = CompletableDeferred<Unit>()
+            h.media.processGate = gate
+            h.viewModel.onCropRequested()
+            h.viewModel.onCropDone()
+            runCurrent()
+            h.viewModel.onRemovePhoto()
+            // At once: the app may be stopped before anything else runs.
+            assertNull(bundleOf(handle).get<String>("capture-snap-id"))
+            gate.complete(Unit)
+            advanceUntilIdle()
+            settle()
+            assertNull(h.ui.snap)
+            assertFalse(h.ui.flow.hasSnap)
+            // The date it gave stays, without crediting a photo that is gone.
+            assertEquals(OffsetDateTime.parse("2026-10-11T18:05:27Z"), h.ui.flow.draft.happenedAt)
+            assertEquals(WhenSource.NOW, h.ui.flow.whenSource)
+            assertNull(
+                Harness(bundleOf(handle))
+                    .viewModel.uiState.value.snap,
+            )
+        }
+
+    @Test
+    fun `a shot goes up whole, dated by the shutter, and its file goes once read`() =
+        runTest {
+            val h = Harness()
+            h.viewModel.onCameraRequested()
+            shoot(h.viewModel)
+            settle()
+            assertNull(h.ui.cropping)
+            assertEquals(listOf("/cache/camera/shot-1.jpg"), h.photos.deleted)
+            assertEquals(1, h.snapRepo.uploaded.size)
+            assertEquals(WhenSource.PHOTO, h.ui.flow.whenSource)
         }
 
     // ---- A voice (#1729) ----
@@ -1477,6 +1475,7 @@ class CaptureFlowViewModelTest {
             val voice = before.pendingVoice
 
             val after = Harness(handle)
+            after.viewModel
             runCurrent()
             assertEquals(CaptureStep.MOMENT, after.viewModel.uiState.value.flow.step)
             assertEquals(voice.copy(localFile = null), after.pendingVoice)
@@ -1633,7 +1632,7 @@ class CaptureFlowViewModelTest {
     fun `a screen that goes as the save starts still saves, and leaves no recording and no lock`() =
         runTest {
             val h = Harness()
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             recordAndKeep(h)
             val voice = h.pendingVoice
@@ -1691,14 +1690,14 @@ class CaptureFlowViewModelTest {
         }
 
     @Test
-    fun `a quick moment and a phone without a microphone offer no voice`() =
+    fun `the moment page offers a voice too, a phone without a microphone never does`() =
         runTest {
             val full = Harness()
             full.viewModel.start(chainsComplete = false)
             assertTrue(full.viewModel.uiState.value.offersVoice)
             val quick = Harness()
             quick.viewModel.start(chainsComplete = false, startsAtMomentPage = true)
-            assertFalse(quick.viewModel.uiState.value.offersVoice)
+            assertTrue(quick.viewModel.uiState.value.offersVoice)
             val deaf = Harness()
             deaf.voices.microphone.exists = false
             deaf.viewModel.start(chainsComplete = false)
@@ -1725,7 +1724,7 @@ class CaptureFlowViewModelTest {
 
     /** A photo, a voice and a name, saved; the server has the moment and its answer is lost. */
     private fun TestScope.loseTheAnswer(h: Harness) {
-        pickAndCrop(h.viewModel)
+        pickPhoto(h.viewModel)
         settle()
         recordAndKeep(h)
         h.viewModel.machine().setName("Swim")
@@ -1849,9 +1848,6 @@ class CaptureFlowViewModelTest {
             assertFalse(handle.contains("capture-unanswered"))
         }
 
-    /** What the system holds once the app has stopped: a copy, which no later answer changes. */
-    private fun bundleOf(handle: SavedStateHandle) = SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })
-
     /** Keep is pressed and the app stops before the answer; the save lands, and the process is killed. */
     private fun TestScope.killedMidSave(
         handle: SavedStateHandle,
@@ -1878,7 +1874,7 @@ class CaptureFlowViewModelTest {
                 server.moments.clear()
                 val handle = SavedStateHandle()
                 val h = Harness(handle, server)
-                if (withPhoto) pickAndCrop(h.viewModel) else recordAndKeep(h)
+                if (withPhoto) pickPhoto(h.viewModel) else recordAndKeep(h)
                 settle()
                 h.viewModel.machine().setName("Swim")
                 val again = killedMidSave(handle, h)
@@ -1918,7 +1914,7 @@ class CaptureFlowViewModelTest {
         runTest {
             val handle = SavedStateHandle()
             val h = Harness(handle, server)
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             h.viewModel.machine().setName("Swim")
             val again = killedMidSave(handle, h)
@@ -1929,7 +1925,7 @@ class CaptureFlowViewModelTest {
                     .single()
                     .id
 
-            pickAndCrop(again.viewModel)
+            pickPhoto(again.viewModel)
             settle()
             again.viewModel.save(thenComplete = false)
             advanceUntilIdle()
@@ -1949,7 +1945,7 @@ class CaptureFlowViewModelTest {
         runTest {
             val handle = SavedStateHandle()
             val h = Harness(handle, server)
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             h.viewModel.machine().setName("Swim")
             val again = killedMidSave(handle, h, Fault.NeverArrived)
@@ -2023,7 +2019,7 @@ class CaptureFlowViewModelTest {
         runTest {
             val h = Harness()
             val effects = recordEffects(h.viewModel.effects)
-            pickAndCrop(h.viewModel)
+            pickPhoto(h.viewModel)
             settle()
             val answer = CompletableDeferred<String?>()
             h.snapRepo.momentOf = { answer.await() }

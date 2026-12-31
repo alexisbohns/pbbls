@@ -663,6 +663,8 @@
     <string name="photo_remove_a11y">Remove photo</string>
     <string name="pebble_save_error_photo_uploading">Photo is still uploading.</string>
     <string name="pebble_save_error_photo_failed">Photo upload failed. Retry or remove it.</string>
+    <string name="photo_unreadable">Couldn\'t read this photo.</string>
+    <string name="photo_crop">Crop</string>
     <string name="moment_save_error_generic">Couldn\'t save. Please try again.</string>
     <!-- A save of a new moment that got no answer, or whose look-up failed (F5): it may be kept, and a retry never makes a second one. -->
     <string name="moment_error_unchecked">We couldn\'t check that your moment was kept. Try again: it won\'t be kept twice.</string>
@@ -691,7 +693,9 @@
     <string name="capture_save">Save moment</string>
     <string name="capture_close_title">Keep this moment?</string>
     <string name="capture_moment_title">Your moment</string>
+    <string name="capture_new_title">New moment</string>
     <string name="capture_field_name">NAME</string>
+    <string name="capture_name_placeholder">What do you call it?</string>
     <string name="capture_field_when">WHEN</string>
     <string name="capture_field_words">A FEW WORDS</string>
     <string name="capture_words_placeholder">What happened?</string>
@@ -844,7 +848,7 @@
     <string name="sharing_photo_keep">Keep the photo private</string>
     <string name="sharing_photo_first_time">Pick one. Your answer is kept for next time, and you can change it in Settings.</string>
     <string name="sharing_photo_stays_private">The photo stays private.</string>
-    <string name="sharing_always_private">Your emotions, voice notes and cards stay private.</string>
+    <string name="sharing_always_private">Your pebble, voices and cards stay yours.</string>
     <string name="sharing_pick_someone">Pick at least one person.</string>
     <string name="sharing_shows_nothing">Nothing would show: this moment has no name or description.</string>
     <string name="sharing_shows_nothing_photo">Nothing would show: this moment has no name or description, and its photo stays private.</string>
@@ -879,6 +883,14 @@
     <string name="sharing_unheard">Nobody will hear your voice. Without a name or words, there would be nothing to see.</string>
     <string name="sharing_unchecked">Your moment is kept, but we couldn\'t check who can see it.</string>
     <string name="sharing_stays_with_you">Your moment is kept, for you only. Nobody you picked is still connected with you.</string>
+    <string name="sharing_someone_gone">Someone you picked is no longer a connection.</string>
+    <string name="sharing_and_photo">And the photo?</string>
+    <string name="sharing_photo_too">The photo too?</string>
+    <string name="sharing_photo_yes">Yes</string>
+    <string name="sharing_photo_no">No</string>
+    <string name="sharing_voice_not_seen">%1$s will see the name and date. Not your voice.</string>
+    <string name="sharing_stack_a11y">%1$s. Change who is picked</string>
+    <string name="sharing_unfold_a11y">Who sees it: %1$s. Change</string>
     <string name="sharing_kept_one">Kept for you. %1$s can\'t see it yet</string>
     <string name="sharing_kept_two">Kept for you. %1$s and %2$s can\'t see it yet</string>
     <string name="sharing_kept_connections">Kept for you. Your connections can\'t see it yet</string>
