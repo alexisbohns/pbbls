@@ -308,7 +308,7 @@ class CompleteFlowViewModel
                 runCatchingCancellable { refs.load() }.onFailure { Log.w(TAG, "reference data load failed; the draft stays unchecked", it) }
             }
             val kept = older.toSentence(refs.domainsToTrust(older.domainIds)).domainIds
-            model.takeOffDomains(older.toSentence(knownDomainIds = null).domainIds.toSet() - kept.toSet())
+            model.takeOffRetired(restored = older.toSentence(knownDomainIds = null).domainIds, kept = kept)
         }
 
         /** A pebble this flow did not make. */

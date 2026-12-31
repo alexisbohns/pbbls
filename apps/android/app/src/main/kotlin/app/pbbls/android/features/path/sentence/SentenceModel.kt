@@ -132,10 +132,19 @@ class SentenceModel(
         return true
     }
 
-    /** Silent: retired since the draft was kept. Nothing could untick them, and the server would refuse them for ever. */
-    fun takeOffDomains(ids: Set<String>) {
-        if (current.phase == SentencePhase.DONE || current.draft.domainIds.none(ids::contains)) return
-        show(current.copy(draft = current.draft.copy(domainIds = current.draft.domainIds - ids)))
+    /**
+     * Silent: some domains were retired since the draft was kept. Nothing could untick them, and the server would refuse them
+     * for ever. An older draft may hold more than fit, so [kept] is not only [restored] with fewer: it stands as it is while
+     * the domains are still the restored ones.
+     */
+    fun takeOffRetired(
+        restored: List<String>,
+        kept: List<String>,
+    ) {
+        val now = current.draft.domainIds
+        val next = if (now == restored) kept else now - (restored.toSet() - kept.toSet())
+        if (current.phase == SentencePhase.DONE || next == now) return
+        show(current.copy(draft = current.draft.copy(domainIds = next)))
     }
 
     /**

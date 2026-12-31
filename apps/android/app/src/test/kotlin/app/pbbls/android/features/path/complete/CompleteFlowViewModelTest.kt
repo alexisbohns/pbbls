@@ -362,6 +362,18 @@ class CompleteFlowViewModelTest {
         }
 
     @Test
+    fun `an older draft of four domains keeps the three that are left once one proves retired`() =
+        runTest {
+            val h = harness()
+            val left = listOf("d-1", "d-2", "d-3")
+            h.refs.domains = left.map { Domain(it, it, it, "") }
+            h.snapshots.save("m-1", "user-1", CompleteSnapshot(2, 1, listOf("e-1"), listOf("d-gone") + left))
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            assertEquals(left, h.viewModel.uiState.value.sentence.draft.domainIds)
+        }
+
+    @Test
     fun `a draft's collection this phone does not know is sent with the pebble`() =
         runTest {
             val h = harness()

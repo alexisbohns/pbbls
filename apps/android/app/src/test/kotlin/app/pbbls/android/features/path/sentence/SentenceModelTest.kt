@@ -249,12 +249,28 @@ class SentenceModelTest {
     fun `domains are taken off silently`() {
         val model = model(DOMAIN, answered.copy(domainIds = listOf("d1", "d2")))
         assertTrue(model.beginSending())
-        model.takeOffDomains(setOf("d1", "d9"))
+        model.takeOffRetired(restored = listOf("d1", "d2"), kept = listOf("d2"))
         assertEquals(listOf("d2"), model.draft.domainIds)
         assertTrue(haptics.isEmpty())
         val now = model.state.value
-        model.takeOffDomains(setOf("d1"))
+        model.takeOffRetired(restored = listOf("d1", "d2"), kept = listOf("d2"))
         assertSame(now, model.state.value)
+    }
+
+    /** An older draft may hold more than three: the cut to three came before anyone knew one was retired. */
+    @Test
+    fun `a domain cut from an older draft comes back in the retired one's place, unless the domains were touched`() {
+        val older = listOf("gone", "d1", "d2")
+        val kept = listOf("d1", "d2", "d3")
+        val untouched = model(DOMAIN, answered.copy(domainIds = older))
+        untouched.takeOffRetired(older, kept)
+        assertEquals(kept, untouched.draft.domainIds)
+
+        val touched = model(DOMAIN, answered.copy(domainIds = older))
+        touched.toggleDomain("d2")
+        touched.takeOffRetired(older, kept)
+        assertEquals(listOf("d1"), touched.draft.domainIds)
+        assertTrue(haptics.size == 1)
     }
 
     @Test
