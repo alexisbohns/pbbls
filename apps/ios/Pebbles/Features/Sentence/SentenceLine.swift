@@ -23,6 +23,7 @@ struct SentenceLine: View {
         VStack(spacing: 0) {
             Text(stem)
                 .spineType(style(500))
+                .underline(underlinesStem, color: Color.pebbles.outline)
                 .foregroundStyle(isPast ? Color.pebbles.onSurfaceVariant : Color.pebbles.onSurface)
             switch answer {
             case .pale(let words):
@@ -43,6 +44,9 @@ struct SentenceLine: View {
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
     }
+
+    /// With no answer to underline, the question shows that it can be pressed.
+    var underlinesStem: Bool { isLink && answer == nil }
 
     private var answerLines: PartialRangeFrom<Int> { keepsRoom ? 2... : 1... }
 

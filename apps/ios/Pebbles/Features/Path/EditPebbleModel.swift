@@ -160,9 +160,9 @@ final class EditPebbleModel: Identifiable {
         isSaving = true
         failure = nil
         do {
-            // First: without a pebble there, `complete_pebble` would make a new one.
-            guard try await server.moment().pebble?.id == pebbleId else { throw PebbleGone() }
             if karmaBefore == nil { karmaBefore = await karma() }
+            // Last before the write: without a pebble there, `complete_pebble` would make a new one.
+            guard try await server.moment().pebble?.id == pebbleId else { throw PebbleGone() }
             try await write(payload)
             let before = karmaBefore
             return .written(karma: await karma().flatMap { after in before.map { after - $0 } })

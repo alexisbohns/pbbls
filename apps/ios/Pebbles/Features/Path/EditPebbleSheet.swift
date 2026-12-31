@@ -26,8 +26,20 @@ struct EditPebbleSheet: View {
             PebbleFormView(draft: model.draft, collections: refs.collections, failure: model.failure, focus: $focus,
                            onOpen: model.open, onFile: model.file, onRetry: save)
                 .disabled(model.isSaving)
-                .pebblesToolbarTitle("Edit pebble")
+                .navigationTitle("Edit pebble")
+                .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
+                    // `pebblesToolbarTitle` on two lines: in French the buttons leave no room for one.
+                    ToolbarItem(placement: .principal) {
+                        Text("Edit pebble")
+                            .pebblesFont(.meta)
+                            .foregroundStyle(Color.pebbles.onSurfaceVariant)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2)
+                            // Larger, "MODIFIER" would break between the larger buttons.
+                            .dynamicTypeSize(...DynamicTypeSize.large)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     ToolbarItem(placement: .cancellationAction) {
                         PebbleToolbarButton("Cancel", action: leave)
                             .disabled(model.isSaving)
@@ -47,6 +59,8 @@ struct EditPebbleSheet: View {
         .alert("Discard changes?", isPresented: $model.asksToLeave) {
             Button("Keep editing", role: .cancel) {}
             Button("Discard", role: .destructive, action: discard)
+        } message: {
+            Text("Your edits won't be saved.")
         }
         .fullScreenCover(isPresented: isOpen, onDismiss: { focus = model.openedAt }, content: {
             EditPebbleSentence(model: model, onSave: save)

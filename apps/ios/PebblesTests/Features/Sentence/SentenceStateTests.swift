@@ -291,3 +291,16 @@ struct SentencePageTests {
         SentenceEnd(label: "See my pebble", isBusy: isBusy, failure: failure) {}
     }
 }
+
+@Suite("Written sentence") @MainActor
+struct WrittenSentenceTests {
+    @Test("every line shows it can be pressed, one with no answer too")
+    func underlined() {
+        var draft = CompleteDraft()
+        draft.intensity = 2
+        let lines = SentenceLines(draft: draft, emotions: [], domains: [], isDark: false)
+        #expect(lines.link(.domain, size: 24).underlinesStem)
+        #expect(!lines.link(.duration, size: 24).underlinesStem, "its answer is")
+        #expect(!lines.line(.domain, size: 24).underlinesStem, "nothing to press")
+    }
+}

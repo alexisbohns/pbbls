@@ -3947,6 +3947,23 @@
         }
       }
     },
+    "Your edits won't be saved." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your edits won't be saved."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos modifications ne seront pas enregistrées."
+          }
+        }
+      }
+    },
     "Check again" : {
       "extractionState" : "manual",
       "localizations" : {

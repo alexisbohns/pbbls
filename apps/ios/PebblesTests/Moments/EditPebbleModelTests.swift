@@ -17,6 +17,7 @@ struct EditPebbleModelTests: KeepFixtures {
         /// What the pebble earned: each new answer that reaches the server adds one.
         var karma = 4
         var whileSettling: () async -> Void = {}
+        var onKarma: () -> Void = {}
 
         init(_ payload: SaveMomentPayload, _ pebble: FakeMomentServer.Pebble) {
             server.seed(payload)
@@ -38,7 +39,10 @@ struct EditPebbleModelTests: KeepFixtures {
                         defer { if self.pebble != before { self.karma += 1 } }
                         return try await self.server.complete(payload)
                     },
-                    karma: { _ in self.karma }),
+                    karma: { _ in
+                        self.onKarma()
+                        return self.karma
+                    }),
                 haptic: { self.taps.append($0) }, now: { self.clock },
                 pause: {
                     await self.whileSettling()
@@ -210,9 +214,11 @@ struct EditPebbleModelTests: KeepFixtures {
         _ = await model.save()
         #expect(phone.pebble == before, "both collections too")
     }
+}
 
-    // MARK: Changed or removed elsewhere
+// MARK: Changed or removed elsewhere
 
+extension EditPebbleModelTests {
     @Test func aPebbleRemovedElsewhereIsNotMadeAgain() async throws {
         let phone = phone()
         let model = try phone.edit()
@@ -236,6 +242,17 @@ struct EditPebbleModelTests: KeepFixtures {
         #expect(await model.save() == nil)
         #expect(model.gone == .pebble)
         #expect(phone.server.pebbles.isEmpty)
+    }
+
+    @Test("the pebble is looked for last: nothing is read between that and the write")
+    func aPebbleRemovedDuringTheReadsIsNotMadeAgain() async throws {
+        let phone = phone()
+        let model = try phone.edit()
+        await change(model, on: phone)
+        phone.onKarma = { phone.server.pebbles = [:] }
+        #expect(await model.save() == nil)
+        #expect(model.gone == .pebble)
+        #expect(phone.server.completions.isEmpty)
     }
 
     @Test func aPebbleRemovedThenMadeAgainElsewhereIsLeftAlone() async throws {
