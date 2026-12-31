@@ -63,7 +63,6 @@ extension References {
                 .frame(width: ReferenceConfig.phoneWidth, height: height)
                 .background(Color.pebbles.surface)
                 // The sweep is clocked from .now: two recordings would differ.
-                .environment(\.stoneSweeps, false)
         }
 
         private static func glyph(forPerson people: [OnboardingPerson]) -> (Int) -> Glyph? {

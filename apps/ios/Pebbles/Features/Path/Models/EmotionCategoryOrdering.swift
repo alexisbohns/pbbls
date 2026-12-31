@@ -1,7 +1,7 @@
 import Foundation
 
 /// Static curation data: the order in which the 7 emotion categories
-/// surface in `EmotionPickerSheet`, indexed by the form's currently-selected
+/// surface in the sentence and its full list, indexed by the first two answers'
 /// `Valence`.
 ///
 /// The valence enum lives only in iOS, so this ordering deliberately lives

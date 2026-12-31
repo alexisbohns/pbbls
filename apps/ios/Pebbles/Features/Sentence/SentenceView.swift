@@ -42,6 +42,8 @@ struct SentenceView: View {
     let name: String?
     /// Who was there, beside the name.
     var people: [UUID] = []
+    /// The first question here: nothing is shown before it, and Back from it leaves.
+    var opensAt = SentenceQuestion.duration
     let end: SentenceEnd
     let actions: SentenceActions
 
@@ -62,6 +64,9 @@ struct SentenceView: View {
     @AccessibilityFocusState private var focus: Focus?
 
     private var emotions: [EmotionWithPalette] { Array(palettes.byEmotionId.values) }
+    private var previousQuestion: SentenceQuestion? {
+        state.question == opensAt ? nil : state.question.previous
+    }
     private var lines: SentenceLines {
         SentenceLines(draft: state.draft, emotions: emotions, domains: refs.domains, isDark: scheme == .dark)
     }
@@ -69,7 +74,7 @@ struct SentenceView: View {
     var body: some View {
         VStack(spacing: 0) {
             SentenceBar(name: name, souls: people.compactMap { id in refs.souls.first { $0.id == id } },
-                        onBack: actions.back, onClose: state.question.previous == nil ? nil : actions.close)
+                        onBack: actions.back, onClose: previousQuestion == nil ? nil : actions.close)
             ZStack {
                 page
                     .id(state.question)
@@ -178,7 +183,7 @@ struct SentenceView: View {
 
     @ViewBuilder
     private var previous: some View {
-        if let previous = state.question.previous {
+        if let previous = previousQuestion {
             Button(action: actions.back) {
                 lines.line(previous, size: 24, isPast: true)
                     .frame(minHeight: 44)
@@ -358,7 +363,7 @@ struct SentenceView: View {
         DragGesture(minimumDistance: 20).onEnded { drag in
             switch SentenceSwipe(drag.translation) {
             case .up: if !isMissing { actions.send(.accept) }
-            case .down: if state.question.previous != nil { actions.back() }
+            case .down: if previousQuestion != nil { actions.back() }
             case nil: break
             }
         }

@@ -10,23 +10,6 @@ struct ValenceSizeGroupTests {
         #expect(ValenceSizeGroup.allCases == [.small, .medium, .large])
     }
 
-    @Test("name copy matches the spec")
-    func nameCopy() {
-        #expect(String(localized: ValenceSizeGroup.small.name) == "Day event")
-        #expect(String(localized: ValenceSizeGroup.medium.name) == "Week event")
-        #expect(String(localized: ValenceSizeGroup.large.name) == "Month event")
-    }
-
-    @Test("description copy matches the spec")
-    func descriptionCopy() {
-        #expect(String(localized: ValenceSizeGroup.small.description) ==
-            "This moment impacted my day")
-        #expect(String(localized: ValenceSizeGroup.medium.description) ==
-            "This moment impacted my whole week")
-        #expect(String(localized: ValenceSizeGroup.large.description) ==
-            "This moment impacted my whole month")
-    }
-
     @Test("id matches rawValue")
     func idMatchesRawValue() {
         for group in ValenceSizeGroup.allCases {
@@ -71,33 +54,6 @@ struct ValenceHelpersTests {
         #expect(Valence.highlightSmall.polarity   == .highlight)
         #expect(Valence.highlightMedium.polarity  == .highlight)
         #expect(Valence.highlightLarge.polarity   == .highlight)
-    }
-
-    @Test("assetName matches the imagesets in Assets.xcassets/Valence")
-    func assetNameMatchesAssets() {
-        for valence in Valence.allCases {
-            let name = valence.assetName
-            #expect(name == "valence-\(valence.rawValue)")
-            #expect(!name.isEmpty)
-        }
-    }
-
-    @Test("headline copy matches the spec")
-    func headlineCopy() {
-        #expect(String(localized: Valence.lowlightSmall.headline.word) == "Negative")
-        #expect(String(localized: Valence.neutralMedium.headline.word) == "Neutral")
-        #expect(String(localized: Valence.highlightLarge.headline.word) == "Positive")
-
-        #expect(String(localized: Valence.neutralSmall.headline.span) == "OF MY DAY")
-        #expect(String(localized: Valence.neutralMedium.headline.span) == "OF MY WEEK")
-        #expect(String(localized: Valence.neutralLarge.headline.span) == "OF MY MONTH")
-    }
-
-    @Test("shortLabel reflects polarity")
-    func shortLabel() {
-        #expect(String(localized: Valence.lowlightSmall.shortLabel)  == "Negative")
-        #expect(String(localized: Valence.neutralMedium.shortLabel)  == "Neutral")
-        #expect(String(localized: Valence.highlightLarge.shortLabel) == "Positive")
     }
 
     @Test("Lookup by (sizeGroup, polarity) is unique for every cell")

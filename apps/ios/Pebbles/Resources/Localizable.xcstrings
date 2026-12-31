@@ -867,6 +867,23 @@
         }
       }
     },
+    "Discard changes?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard changes?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abandonner les modifications ?"
+          }
+        }
+      }
+    },
     "Done · %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3210,6 +3227,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ce moment n'existe plus."
+          }
+        }
+      }
+    },
+    "This pebble no longer exists." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This pebble no longer exists."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce galet n'existe plus."
           }
         }
       }
@@ -5827,23 +5861,6 @@
         }
       }
     },
-    "Choose" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisir"
-          }
-        }
-      }
-    },
     "Choose a glyph" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5857,40 +5874,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choisir un glyphe"
-          }
-        }
-      }
-    },
-    "Choose a valence" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose a valence"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisir une valence"
-          }
-        }
-      }
-    },
-    "Choose…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisir…"
           }
         }
       }
@@ -6254,23 +6237,6 @@
         }
       }
     },
-    "Couldn't load feelings" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't load feelings"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de charger les \u00e9motions"
-          }
-        }
-      }
-    },
     "Couldn't load glyphs" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6547,40 +6513,6 @@
         }
       }
     },
-    "Day" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Day"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jour"
-          }
-        }
-      }
-    },
-    "Day event" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Day event"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Événement du jour"
-          }
-        }
-      }
-    },
     "Days" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6849,23 +6781,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Découvrir"
-          }
-        }
-      }
-    },
-    "Domain" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Domain"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Domaine"
           }
         }
       }
@@ -13142,40 +13057,6 @@
         }
       }
     },
-    "Month" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Month"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mois"
-          }
-        }
-      }
-    },
-    "Month event" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Month event"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Événement du mois"
-          }
-        }
-      }
-    },
     "Mood" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13278,57 +13159,6 @@
         }
       }
     },
-    "Negative — large" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Negative — large"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Négatif · grand"
-          }
-        }
-      }
-    },
-    "Negative — medium" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Negative — medium"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Négatif · moyen"
-          }
-        }
-      }
-    },
-    "Negative — small" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Negative — small"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Négatif · petit"
-          }
-        }
-      }
-    },
     "Neutral" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13342,57 +13172,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Neutre"
-          }
-        }
-      }
-    },
-    "Neutral — large" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neutral — large"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neutre · grand"
-          }
-        }
-      }
-    },
-    "Neutral — medium" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neutral — medium"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neutre · moyen"
-          }
-        }
-      }
-    },
-    "Neutral — small" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neutral — small"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neutre · petit"
           }
         }
       }
@@ -13746,57 +13525,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rien d'acquis pour l'instant"
-          }
-        }
-      }
-    },
-    "OF MY DAY" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OF MY DAY"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DE MA JOURNÉE"
-          }
-        }
-      }
-    },
-    "OF MY MONTH" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OF MY MONTH"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DE MON MOIS"
-          }
-        }
-      }
-    },
-    "OF MY WEEK" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OF MY WEEK"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DE MA SEMAINE"
           }
         }
       }
@@ -17243,57 +16971,6 @@
         }
       }
     },
-    "Positive — large" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Positive — large"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Positif · grand"
-          }
-        }
-      }
-    },
-    "Positive — medium" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Positive — medium"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Positif · moyen"
-          }
-        }
-      }
-    },
-    "Positive — small" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Positive — small"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Positif · petit"
-          }
-        }
-      }
-    },
     "Privacy Policy" : {
       "comment" : "Link in the LegalDisclaimerText that navigates to the Privacy Policy.",
       "isCommentAutoGenerated" : true,
@@ -18384,23 +18061,6 @@
         }
       }
     },
-    "Swipe or tap to choose" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Swipe or tap to choose"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Glisse ou touche pour choisir"
-          }
-        }
-      }
-    },
     "Tag" : {
       "comment" : "Name of the tag moment object model: a kraft luggage tag on a string, with the pebble laid on it",
       "extractionState" : "manual",
@@ -18755,57 +18415,6 @@
         }
       }
     },
-    "This moment impacted my day" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This moment impacted my day"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce moment a marqué ma journée"
-          }
-        }
-      }
-    },
-    "This moment impacted my whole month" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This moment impacted my whole month"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce moment a marqué tout mon mois"
-          }
-        }
-      }
-    },
-    "This moment impacted my whole week" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This moment impacted my whole week"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce moment a marqué toute ma semaine"
-          }
-        }
-      }
-    },
     "This permanently deletes your account and everything in it: pebbles, snaps, souls, collections, glyphs and karma. Glyphs other pebblers bought stay available to them, without your name attached. This cannot be undone." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19011,23 +18620,6 @@
         }
       }
     },
-    "Valence" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valence"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valence"
-          }
-        }
-      }
-    },
     "Vibrations" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19096,23 +18688,6 @@
         }
       }
     },
-    "Week" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Week"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Semaine"
-          }
-        }
-      }
-    },
     "Week %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19144,23 +18719,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Semaine %1$lld, %2$lld pebbles"
-          }
-        }
-      }
-    },
-    "Week event" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Week event"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Événement de la semaine"
           }
         }
       }

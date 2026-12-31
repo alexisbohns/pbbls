@@ -56,35 +56,6 @@ extension References {
             }
         }()
 
-        /// The held card's three souls, by the ids its fixtures name.
-        private static let souls: [SoulWithGlyph] = [
-            ("Ana", "44444444-4444-4444-8444-444444444401"), ("Elio", "44444444-4444-4444-8444-444444444402"),
-            ("Mara", "44444444-4444-4444-8444-444444444403")
-        ].map { name, id in
-            SoulWithGlyph(id: UUID(uuidString: id) ?? UUID(), name: name, glyphId: SoulFixtures.glyph.id,
-                          glyph: SoulFixtures.glyph, pebblesCount: 5)
-        }
-
-        private static let collections = [PebbleCollection(id: HeldCardFixtures.autumn, name: "Autumn")]
-
-        @Test(arguments: ReferenceScheme.allCases)
-        func emotionPicker(scheme: ReferenceScheme) {
-            let selected = Self.emotions.first { $0.slug == "grateful" }?.id
-            let view = EmotionPickerSheet(currentEmotionId: selected, valence: nil, onSelected: { _ in })
-            ReferenceImage.renderHostedAndSave(ScreenHost.wrap(view, emotions: Self.emotions), named: "emotionPicker",
-                                               config: ReferenceConfig(scheme: scheme))
-        }
-
-        @Test(arguments: ReferenceScheme.allCases)
-        func editPebble(scheme: ReferenceScheme) throws {
-            let detail = HeldCardFixtures.f1
-            let pebble = try #require(detail.pebble)
-            let view = EditPebbleSheet(momentId: detail.id, pebble: pebble, onSaved: {})
-            let host = ScreenHost.wrap(view, domains: HeldCardFixtures.domains, souls: Self.souls,
-                                       collections: Self.collections, emotions: Self.emotions)
-            ReferenceImage.renderHostedAndSave(host, named: "editPebble", config: ReferenceConfig(scheme: scheme))
-        }
-
         @Test(arguments: ReferenceScheme.allCases)
         func editMoment(scheme: ReferenceScheme) {
             let view = EditMomentSheet(detail: HeldCardFixtures.f3, onSaved: {}, onUnsure: {})

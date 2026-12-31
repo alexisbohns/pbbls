@@ -28,6 +28,14 @@ struct SentenceFailure: Equatable {
     /// The moment is gone: nothing is left to try.
     var canRetry = true
 
+    /// The pebble being edited was removed, or replaced, on another device.
+    static let pebbleGone = SentenceFailure(String(localized: "This pebble no longer exists."), canRetry: false)
+
+    private init(_ message: String, canRetry: Bool) {
+        self.message = message
+        self.canRetry = canRetry
+    }
+
     init(_ error: Error) {
         switch WriteFailure(error) {
         case .refused(.momentNotFound):
@@ -35,6 +43,8 @@ struct SentenceFailure: Equatable {
             canRetry = false
         case .refused(.notAuthenticated):
             message = MomentWriteError.notAuthenticated.userMessage
+        case .refused(.collectionNotOwned):
+            message = MomentWriteError.collectionNotOwned.userMessage
         case .refused:
             message = String(localized: "Couldn't save. Please try again.")
         case .unanswered:
@@ -45,10 +55,12 @@ struct SentenceFailure: Equatable {
 }
 
 extension MomentDetail.Pebble {
-    /// The pebble says what `payload` asked for.
+    /// The pebble says everything `payload` asked for. What it does not carry was not asked.
     func holds(_ payload: CompletePebblePayload) -> Bool {
-        intensity == payload.intensity && positiveness == payload.positiveness
-            && [emotion.id, secondaryEmotion?.id].compactMap { $0 } == payload.emotionIds
-            && Set(domains.map(\.id)) == Set(payload.domainIds ?? [])
+        payload.intensity.map { $0 == intensity } != false
+            && payload.positiveness.map { $0 == positiveness } != false
+            && payload.emotionIds.map { $0 == [emotion.id, secondaryEmotion?.id].compactMap { $0 } } != false
+            && payload.domainIds.map { Set($0) == Set(domains.map(\.id)) } != false
+            && payload.collectionIds.map { Set($0) == Set(collections.map(\.id)) } != false
     }
 }

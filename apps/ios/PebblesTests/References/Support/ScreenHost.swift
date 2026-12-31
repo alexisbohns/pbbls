@@ -28,7 +28,6 @@ enum ScreenHost {
             .environment(ConnectionsService(supabase: supabase))
             // SettingsSheet's Developer section reads it in a Debug build.
             .environment(OnboardingGateModel(defaults: UserDefaults(suiteName: "screen-host-\(UUID())") ?? .standard))
-            .environment(\.stoneSweeps, false)
     }
 
     /// A stable id for a fixture row.

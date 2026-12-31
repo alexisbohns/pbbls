@@ -4,35 +4,6 @@ import Testing
 
 @Suite("Polarity words")
 struct PolarityWordsTests {
-    private func fr(_ resource: LocalizedStringResource) -> String {
-        var copy = resource
-        copy.locale = Locale(identifier: "fr")
-        return String(localized: copy)
-    }
-
-    private func en(_ resource: LocalizedStringResource) -> String {
-        var copy = resource
-        copy.locale = Locale(identifier: "en")
-        return String(localized: copy)
-    }
-
-    @Test func axisLabels() {
-        #expect(ValencePolarity.allCases.map { en($0.axisLabel) } == ["Negative", "Neutral", "Positive"])
-        #expect(ValencePolarity.allCases.map { fr($0.axisLabel) } == ["Négatif", "Neutre", "Positif"])
-    }
-
-    @Test func headlineWord() {
-        #expect(fr(Valence.highlightLarge.headline.word) == "Positif")
-        #expect(fr(Valence.lowlightSmall.headline.word) == "Négatif")
-    }
-
-    @Test func optionLabels() {
-        #expect(fr(Valence.lowlightMedium.label) == "Négatif · moyen")
-        #expect(fr(Valence.highlightSmall.label) == "Positif · petit")
-        #expect(en(Valence.highlightLarge.label) == "Positive — large")
-        #expect(en(Valence.lowlightSmall.label) == "Negative — small")
-    }
-
     @Test func noOldWordLeft() throws {
         // Every value of every catalog entry, both languages, minus the photo filter's "Highlights".
         let words = ["Temps fort", "Creux", "Highlight", "Lowlight", "temps fort", "creux", "highlight", "lowlight"]
