@@ -83,7 +83,7 @@ struct FacesRow: View {
         case .other:
             tile(isOn: false, label: Text("Other")) {
                 FaceMark(shape: .person, tone: .add) { ink, size in
-                    Image(systemName: "plus").font(.system(size: size * 0.8)).foregroundStyle(ink)
+                    PbblsGlyphView(.plusCircle, size: size, style: AnyShapeStyle(ink))
                 }
             } action: { open() }
         case .stack(let ids, let more): stack(ids, more: more)
