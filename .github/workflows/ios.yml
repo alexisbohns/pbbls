@@ -26,7 +26,7 @@ on:
       - 'packages/supabase/**'
       # The iOS colours are generated from the Android palette by a web script,
       # so a palette change that touches no apps/ios file must still run the
-      # drift check below (web.yml catches it too, via Vitest).
+      # drift check below (js.yml catches it too, via Vitest).
       - 'apps/android/app/src/main/kotlin/app/pbbls/android/core/designsystem/ColorSchemes.kt'
       - 'apps/web/lib/theme/**'
       - 'apps/web/scripts/generate-ios-colors.ts'
@@ -39,7 +39,7 @@ on:
       - 'packages/supabase/**'
       # The iOS colours are generated from the Android palette by a web script,
       # so a palette change that touches no apps/ios file must still run the
-      # drift check below (web.yml catches it too, via Vitest).
+      # drift check below (js.yml catches it too, via Vitest).
       - 'apps/android/app/src/main/kotlin/app/pbbls/android/core/designsystem/ColorSchemes.kt'
       - 'apps/web/lib/theme/**'
       - 'apps/web/scripts/generate-ios-colors.ts'
