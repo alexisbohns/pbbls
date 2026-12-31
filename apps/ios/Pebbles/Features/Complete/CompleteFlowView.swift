@@ -63,7 +63,7 @@ struct CompleteFlowView: View {
             if model.step == .success, let result = model.completed {
                 VStack(spacing: 0) {
                     // ✕ alone: the ceremony owns the step, and closing works throughout (D9).
-                    RecordFlowChrome(dotCount: 0, dotIndex: nil, canGoBack: false, onBack: {}, onClose: close)
+                    RecordFlowChrome(onClose: close)
                     successBody(result)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }

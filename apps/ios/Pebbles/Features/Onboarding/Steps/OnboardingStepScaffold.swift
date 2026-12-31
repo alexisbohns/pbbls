@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// Shared geometry for the onboarding steps: a left-aligned title and lead, a content slot and a
-/// footer pinned below it. `RecordStepScaffold` centres its title in another rank, so this is the
-/// mock's left-aligned sibling.
+/// footer pinned below it.
 struct OnboardingStepScaffold<Content: View, Footer: View>: View {
     let title: LocalizedStringResource
     var lead: LocalizedStringResource?
