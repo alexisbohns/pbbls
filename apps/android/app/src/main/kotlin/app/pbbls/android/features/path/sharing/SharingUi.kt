@@ -1,5 +1,6 @@
 package app.pbbls.android.features.path.sharing
 
+import android.content.res.Resources
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -74,19 +76,28 @@ internal data class SharingLine(
     val isChecking: Boolean = false,
 )
 
-/** "Only you", "Léa and Tom", "My connections"… Until the names are known, "Some people". */
+/** "Only you", "Léa and Tom", "My connections"… Whoever has no known name is counted, never left out. */
 @Composable
 internal fun sharingSummary(
     sharing: MomentSharing,
     connections: List<Connection>,
+): String = sharing.summary(LocalResources.current, connections)
+
+internal fun MomentSharing.summary(
+    resources: Resources,
+    connections: List<Connection>,
 ): String {
-    val someone = stringResource(R.string.connections_unnamed_peer)
-    val names = connections.filter { it.connectionId in sharing.connectionIds }.map { it.peer.displayName ?: someone }
+    val label = resources.getString(level.labelRes)
+    if (level != MomentAudience.PEOPLE) return label
+    val someone = resources.getString(R.string.connections_unnamed_peer)
+    val names = faceNames(connections.map { it.connectionId }.filter { it in connectionIds }, connections, someone)
+    val count = connectionIds.size
     return when {
-        sharing.level != MomentAudience.PEOPLE || names.isEmpty() -> stringResource(sharing.level.labelRes)
-        names.size == 1 -> names[0]
-        names.size == 2 -> stringResource(R.string.sharing_two_people, names[0], names[1])
-        else -> stringResource(R.string.sharing_many_people, names[0], names[1], names.size - 2)
+        names.isEmpty() -> if (count == 1) someone else "$label ($count)"
+        names.size == count && count <= 2 ->
+            if (count == 1) names[0] else resources.getString(R.string.sharing_two_people, names[0], names[1])
+        names.size == 1 -> stackLabel(names, more = count - 1)
+        else -> resources.getString(R.string.sharing_many_people, names[0], names[1], count - 2)
     }
 }
 
