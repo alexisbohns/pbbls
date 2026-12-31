@@ -146,6 +146,9 @@ class EditMomentViewModel
         private var loaded: MomentDetail? = null
         private var detachedSnap: FormSnap.Existing? = null
 
+        /** The error on the page is a Retry's, not a save's. */
+        private var isRetryRefused = false
+
         /**
          * The pebble whose karma a save may announce: words or a voice added later earn 1 (#1944). Null without a
          * pebble, and on a high-distress one: the server still pays it, the app stays quiet.
@@ -170,18 +173,25 @@ class EditMomentViewModel
 
         /** The moment's voice: the saved one, or the take that replaces it at the save. */
         val voiceForm: VoiceFormController =
-            voices.create(scope = viewModelScope, userId = { userId }, isFrozen = { content?.isSaving != false })
+            voices.create(
+                scope = viewModelScope,
+                userId = { userId },
+                isFrozen = { content?.isSaving != false },
+                onRetryRefused = ::refuseRetry,
+            )
 
         init {
             viewModelScope.launch {
                 voiceForm.voice.collect { voice ->
                     updateContent { it.copy(voice = voice) }
+                    endRefusedRetry()
                     endWaits()
                 }
             }
             viewModelScope.launch {
                 snapshotFlow { snaps.formSnap }.collect { snap ->
                     updateContent { it.copy(snap = snap) }
+                    endRefusedRetry()
                     endWaits()
                     readUsualAnswer()
                 }
@@ -342,8 +352,21 @@ class EditMomentViewModel
         fun onRetryPhoto() {
             val id = userId
             viewModelScope.launch {
-                if (id == null || !snaps.retryCurrent(id)) updateContent { it.refused(R.string.record_signed_out_error) }
+                if (id == null || !snaps.retryCurrent(id)) refuseRetry()
             }
+        }
+
+        /** Only the account that took the photo or the voice sends it. */
+        private fun refuseRetry() {
+            isRetryRefused = true
+            updateContent { it.refused(R.string.record_signed_out_error) }
+        }
+
+        /** The photo or the voice went, or is on its way at last: the line leaves with it, and a save's own answer stays. */
+        private fun endRefusedRetry() {
+            if (!isRetryRefused) return
+            isRetryRefused = false
+            updateContent { if (it.saveErrorRes == R.string.record_signed_out_error) it.copy(saveErrorRes = null) else it }
         }
 
         fun onRemovePhoto() {

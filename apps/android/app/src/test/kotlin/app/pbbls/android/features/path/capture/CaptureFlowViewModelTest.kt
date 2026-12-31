@@ -17,6 +17,7 @@ import app.pbbls.android.testing.FakeMomentServer.Fault
 import app.pbbls.android.testing.MainDispatcherRule
 import app.pbbls.android.testing.postgrestException
 import app.pbbls.android.testing.recordEffects
+import app.pbbls.android.testing.testSession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -2021,5 +2022,65 @@ class CaptureFlowViewModelTest {
             advanceUntilIdle()
             assertEquals(1, h.snapRepo.deletedSnapIds.size)
             effects.stop()
+        }
+
+    /** The count is what makes the second one heard. */
+    @Test
+    fun `a photo that cannot be read twice is counted twice`() =
+        runTest {
+            val h = Harness()
+            repeat(2) { place ->
+                h.media.failNextRead = IllegalStateException("not an image")
+                pickPhoto(h.viewModel)
+                advanceUntilIdle()
+                assertEquals(place + 1, h.ui.photoFailures)
+            }
+        }
+
+    @Test
+    fun `several asked for twice too soon is counted twice`() =
+        runTest {
+            val h = Harness()
+            h.snapRepo.uploadGate = CompletableDeferred()
+            pickPhoto(h.viewModel)
+            settle()
+            repeat(2) { place ->
+                assertFalse(h.viewModel.onSeveralRequested())
+                assertEquals(place + 1, h.ui.severalRefusals)
+            }
+        }
+
+    @Test
+    fun `a save that fails twice is counted twice`() =
+        runTest {
+            val h = Harness()
+            h.viewModel.machine().goTo(CaptureStep.MOMENT)
+            h.viewModel.machine().setName("Walk")
+            repeat(2) { place ->
+                h.writes.failNext = IllegalStateException("boom")
+                h.viewModel.save()
+                advanceUntilIdle()
+                assertEquals(place + 1, h.ui.flow.failures)
+            }
+        }
+
+    @Test
+    fun `another account's Retry in the voice's sheet is said by the page, until the voice goes`() =
+        runTest {
+            val h = Harness()
+            h.voices.repo.uploadResults += List(2) { IOException("offline") }
+            recordAndKeep(h)
+            advanceUntilIdle()
+            h.supabase.session = testSession("user-2")
+            h.voiceForm.openListening()
+            h.voiceForm.retryFromSheet()
+            advanceUntilIdle()
+            assertFalse(h.voiceForm.isSheetOpen)
+            assertEquals(R.string.record_signed_out_error, h.ui.photoErrorRes)
+            h.voiceForm.openListening()
+            h.voiceForm.askToRemove()
+            h.voiceForm.confirmQuestion()
+            advanceUntilIdle()
+            assertNull(h.ui.photoErrorRes)
         }
 }

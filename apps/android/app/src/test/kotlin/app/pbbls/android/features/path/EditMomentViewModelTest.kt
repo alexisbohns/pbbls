@@ -1028,4 +1028,76 @@ class EditMomentViewModelTest {
             effects.stop()
             assertEquals(listOf<EditMomentEffect>(EditMomentEffect.Dismissed), effects.values)
         }
+
+    /** Only the account that took it can send it: said when Retry is refused, and gone with what it was about. */
+    @Test
+    fun `a refused Retry is said until the photo goes or is sent`() =
+        runTest {
+            val ends =
+                mapOf<String, (Harness) -> Unit>(
+                    "it is taken off" to { it.viewModel.onRemovePhoto() },
+                    "it is sent" to { it.viewModel.onRetryPhoto() },
+                )
+            for ((name, end) in ends) {
+                val h = Harness(scope = backgroundScope)
+                h.media.processed = ProcessedImage(original = byteArrayOf(1), thumb = byteArrayOf(2))
+                h.read.moments = mapOf("moment-1" to UiFixtures.momentDetail(pebble = null))
+                h.viewModel.start("moment-1")
+                runCurrent()
+                h.snapRepo.failUploads = IOException("offline")
+                h.viewModel.onPhotoPicked(Uri.parse("content://media/picked/1"))
+                runCurrent()
+                h.viewModel.onCropDone()
+                advanceUntilIdle()
+                Snapshot.sendApplyNotifications()
+                advanceUntilIdle()
+                h.snapRepo.failUploads = null
+                h.supabase.session = testSession("user-2")
+                h.viewModel.onRetryPhoto()
+                advanceUntilIdle()
+                assertEquals(name, R.string.record_signed_out_error, h.content.saveErrorRes)
+                h.supabase.session = testSession("user-1")
+                Snapshot.sendApplyNotifications()
+                advanceUntilIdle()
+                assertEquals(name, R.string.record_signed_out_error, h.content.saveErrorRes)
+                end(h)
+                advanceUntilIdle()
+                Snapshot.sendApplyNotifications()
+                advanceUntilIdle()
+                assertNull(name, h.content.saveErrorRes)
+            }
+        }
+
+    @Test
+    fun `another account's Retry in the voice's sheet is said by the page, until the voice goes`() =
+        runTest {
+            val h = Harness(scope = backgroundScope)
+            loadVoice(h)
+            h.voices.repo.uploadResults += List(2) { IOException("offline") }
+            recordAndKeep(h)
+            advanceUntilIdle()
+            h.supabase.session = testSession("user-2")
+            h.voiceForm.openListening()
+            h.voiceForm.retryFromSheet()
+            advanceUntilIdle()
+            assertFalse(h.voiceForm.isSheetOpen)
+            assertEquals(R.string.record_signed_out_error, h.content.saveErrorRes)
+            remove(h)
+            advanceUntilIdle()
+            assertNull(h.content.saveErrorRes)
+        }
+
+    /** The count is what makes the second one heard. */
+    @Test
+    fun `a save that fails twice is counted twice`() =
+        runTest {
+            val h = Harness(scope = backgroundScope)
+            loadVoice(h)
+            repeat(2) { place ->
+                h.writes.failNext = postgrestException("moment_empty")
+                h.viewModel.save()
+                advanceUntilIdle()
+                assertEquals(place + 1, h.content.saveFailures)
+            }
+        }
 }

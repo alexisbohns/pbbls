@@ -1664,6 +1664,23 @@ class KeptViewModelTest {
         }
 
     @Test
+    fun `another account's Retry in the voice's sheet is said by the page`() =
+        runTest {
+            val page = open(keptAtOnce = false)
+            page.voices.repo.uploadResults += List(2) { IOException("offline") }
+            record(page)
+            advanceUntilIdle()
+            val times = page.ui.failures.take
+            page.supabase.session = testSession("user-2")
+            page.vm.voiceForm.openListening()
+            page.vm.voiceForm.retryFromSheet()
+            advanceUntilIdle()
+            assertFalse(page.vm.voiceForm.isSheetOpen)
+            assertEquals(R.string.record_signed_out_error, page.ui.takeErrorRes)
+            assertEquals("said, as any failure", times + 1, page.ui.failures.take)
+        }
+
+    @Test
     fun `the name may go once a voice is there`() =
         runTest {
             val page = open(Page(moment = photoMoment().copy(snaps = emptyList())))

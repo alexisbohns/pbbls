@@ -323,12 +323,15 @@ class CaptureFlowViewModel
         private val snaps = SnapUploadCoordinator(repo = snapRepo, initialSnap = restoredSnap)
 
         /** The moment's voice, from the record key to the save. A kept take goes to the page, as on iOS. */
+        private var isVoiceRetryRefused = false
+
         val voiceForm: VoiceFormController =
             voices.create(
                 scope = viewModelScope,
                 userId = { userId },
                 isFrozen = { model.isFrozen },
                 keepsAtOnce = { isPageUntouched },
+                onRetryRefused = ::refuseVoiceRetry,
                 onKept = { atOnce ->
                     model.goTo(CaptureStep.MOMENT)
                     if (atOnce) beginAtOnce(AtOnce.VOICE)
@@ -520,6 +523,7 @@ class CaptureFlowViewModel
                     // As for the photo: the screen keeps what it showed through the exit animation.
                     if (model.state.value.isSaved) return@collect
                     model.hasVoice = voice != null
+                    endRefusedVoiceRetry()
                     endWaits()
                     if (persistsDraft) keepVoice(voice)
                     _uiState.update { it.copy(voice = voice, voiceBlockedMessageRes = voiceForm.block?.messageRes) }
@@ -767,6 +771,18 @@ class CaptureFlowViewModel
             save()
         }
 
+        /** Only the account that recorded the voice sends it. Said until the voice goes, or is on its way at last. */
+        private fun refuseVoiceRetry() {
+            isVoiceRetryRefused = true
+            showPhotoError(R.string.record_signed_out_error)
+        }
+
+        private fun endRefusedVoiceRetry() {
+            if (!isVoiceRetryRefused) return
+            isVoiceRetryRefused = false
+            _uiState.update { if (it.photoErrorRes == R.string.record_signed_out_error) it.copy(photoErrorRes = null) else it }
+        }
+
         /** Retry on what is kept at once: its upload if that is what failed, under the same id, then its save. */
         fun onRetryAtOnce() {
             if (_uiState.value.atOnce == null || model.isFrozen) return
@@ -774,7 +790,7 @@ class CaptureFlowViewModel
             when {
                 snaps.hasFailed -> onRetryPhoto()
                 voiceForm.block == VoiceBlock.FAILED ->
-                    if (!voiceForm.retryUpload()) showPhotoError(R.string.record_signed_out_error)
+                    if (!voiceForm.retryUpload()) refuseVoiceRetry()
                 else -> saveOnceLanded()
             }
         }

@@ -45,12 +45,13 @@ class VoiceFormControllerTest {
         var isFrozen = false
         var keeps = 0
         var asks = 0
+        var refusals = 0
 
         /** The page is empty: a take would be a moment by itself. */
         var keepsAtOnce = false
         val keptAtOnce = mutableListOf<Boolean>()
         val controller =
-            forms.controllers.create(scope, { userId }, { isFrozen }, { keepsAtOnce }) {
+            forms.controllers.create(scope, { userId }, { isFrozen }, { keepsAtOnce }, { refusals += 1 }) {
                 keeps += 1
                 keptAtOnce += it
             }
@@ -625,6 +626,31 @@ class VoiceFormControllerTest {
             runCurrent()
             assertNull(rig.controller.block)
             assertEquals(VoiceMachinePhase.RECORDED, rig.controller.listeningMachine.snapshot.phase)
+        }
+
+    /** The sheet has no line for it: it goes, and the page says why. */
+    @Test
+    fun `another account's Retry in the sheet closes it and tells the page`() =
+        voiceTest { rig ->
+            rig.repo.uploadResults += listOf(IOException("offline"), IOException("offline"))
+            rig.keepTake()
+            advanceTimeBy(2_001)
+            rig.controller.openListening()
+            val sent = rig.repo.uploads.size
+            rig.userId = "user-2"
+            rig.controller.retryFromSheet()
+            runCurrent()
+            assertEquals(sent, rig.repo.uploads.size)
+            assertNull(rig.sheet)
+            assertEquals(1, rig.refusals)
+
+            rig.userId = "user-1"
+            rig.controller.openListening()
+            rig.controller.retryFromSheet()
+            runCurrent()
+            assertEquals("the sheet stays with its upload", VoiceSheet.LISTENING, rig.sheet)
+            assertNull(rig.controller.block)
+            assertEquals(1, rig.refusals)
         }
 
     // ---- The save, and a screen that goes ----

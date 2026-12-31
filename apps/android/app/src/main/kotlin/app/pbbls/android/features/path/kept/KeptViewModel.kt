@@ -163,6 +163,7 @@ class KeptViewModel
                         ?.id
                 },
                 isFrozen = { isSavingTake || isOver },
+                onRetryRefused = ::refuseTakeRetry,
                 // Now, and not when its state is heard of: a Done pressed at once must find it.
                 onKept = { _ ->
                     take.value = Take.GOING
@@ -654,11 +655,14 @@ class KeptViewModel
             if (take.value != Take.FAILED) return
             when {
                 voiceForm.payload != null -> saveTake()
-                !voiceForm.retryUpload() -> {
-                    failTake(R.string.record_signed_out_error)
-                    publish()
-                }
+                !voiceForm.retryUpload() -> refuseTakeRetry()
             }
+        }
+
+        /** Only the account that recorded it sends it. */
+        private fun refuseTakeRetry() {
+            failTake(R.string.record_signed_out_error)
+            publish()
         }
 
         private fun endTake() {
