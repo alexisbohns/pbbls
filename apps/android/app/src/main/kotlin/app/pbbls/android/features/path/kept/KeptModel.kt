@@ -58,6 +58,52 @@ private data class HeldFields(
     fun holds(typed: KeptFields) = hasName(typed) && hasDescription(typed) && hasDate(typed)
 }
 
+/**
+ * What of the fields may be on the server because of this phone: the value typed over, and those sent since without an
+ * answer. A page that comes back after a kill knows by it what another device wrote.
+ */
+data class OwnFields(
+    val names: List<String>,
+    val descriptions: List<String>,
+    /** Epoch seconds. */
+    val dates: List<Long>,
+) {
+    constructor(fields: KeptFields) :
+        this(listOf(fields.name.trim()), listOf(fields.description.trim()), listOf(fields.happenedAt.toEpochSecond()))
+
+    /** With what [payload] sends of them. */
+    fun with(payload: MomentSavePayload) =
+        OwnFields(
+            names = (names + listOfNotNull(payload.name)).distinct(),
+            descriptions = (descriptions + listOfNotNull(payload.description)).distinct(),
+            dates = (dates + listOfNotNull(payload.happenedAt?.toEpochSecond())).distinct(),
+        )
+
+    /** Once [payload] is saved: of what it sent, nothing else can be there. */
+    fun saved(payload: MomentSavePayload) =
+        OwnFields(
+            names = payload.name?.let(::listOf) ?: names,
+            descriptions = payload.description?.let(::listOf) ?: descriptions,
+            dates = payload.happenedAt?.let { listOf(it.toEpochSecond()) } ?: dates,
+        )
+}
+
+/**
+ * [fresh], but for what an earlier process had typed (null: nothing) over a value of its [own] that is still there. Any
+ * other value is another device's, and newer: the text may have been saved before the process went, and changed since.
+ */
+fun restoredFields(
+    fresh: KeptFields,
+    name: String?,
+    description: String?,
+    happenedAt: OffsetDateTime?,
+    own: OwnFields,
+) = KeptFields(
+    name = name?.takeIf { fresh.name.trim() in own.names } ?: fresh.name,
+    description = description?.takeIf { fresh.description.trim() in own.descriptions } ?: fresh.description,
+    happenedAt = happenedAt?.takeIf { fresh.happenedAt.toEpochSecond() in own.dates } ?: fresh.happenedAt,
+)
+
 private fun changesOf(
     momentId: String,
     held: HeldFields,
@@ -104,6 +150,10 @@ class KeptFieldsSaver(
 ) {
     private var held = HeldFields(held)
 
+    /** What the server may hold that came from here, or was typed over here. */
+    var own = OwnFields(held)
+        private set
+
     /** Moves as a save leaves and as it lands: a read that crossed one says nothing of the fields. */
     var turn = 0
         private set
@@ -120,9 +170,11 @@ class KeptFieldsSaver(
                 description = held.description.takeIf { payload.description == null },
                 happenedAt = held.happenedAt.takeIf { payload.happenedAt == null },
             )
+        own = own.with(payload)
         turn += 1
         send(payload)
         turn += 1
+        own = own.saved(payload)
         // Only what was sent: a read meanwhile may have brought the rest from another device.
         held =
             HeldFields(
@@ -147,6 +199,7 @@ class KeptFieldsSaver(
                 happenedAt = if (held.hasDate(typed)) fresh.happenedAt else typed.happenedAt,
             )
         held = HeldFields(fresh)
+        own = OwnFields(fresh)
         return merged
     }
 }

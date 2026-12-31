@@ -493,6 +493,78 @@ class KeptViewModelTest {
             assertEquals("Réécrit ailleurs", page.stored.description)
         }
 
+    /** What the system copied of the page as the app stopped, given back to a new process. */
+    private fun SavedStateHandle.copied() = SavedStateHandle(keys().associateWith { get<Any>(it) })
+
+    @Test
+    fun `after a kill, a text whose save landed never goes back over a newer one`() =
+        runTest {
+            val typed = OffsetDateTime.parse("2026-10-11T18:05:00+02:00")
+            val later = typed.plusHours(2)
+            val page = open()
+            page.server.gate = CompletableDeferred()
+            page.vm.onNameChange("La Seine")
+            page.vm.onWordsChange("Froid")
+            page.vm.onWhenChange(typed)
+            page.vm.onAppStopped()
+            runCurrent()
+            // The copy is taken while the save is on its way; it lands, and the process goes later.
+            val copy = page.handle.copied()
+            page.server.gate?.complete(Unit)
+            advanceUntilIdle()
+            assertEquals("La Seine", page.stored.name)
+            page.server.change(page.id) { it.copy(name = "La Seine, le soir", description = "Froid et beau", happenedAt = later) }
+            val before = page.sent.size
+
+            val again = open(Page(handle = copy, server = page.server))
+            assertEquals(KeptFields("La Seine, le soir", "Froid et beau", later), again.ui.fields)
+            assertEquals(listOf<KeptEffect>(KeptEffect.Done), again.ends(this) { again.vm.onDone() })
+            assertEquals("nothing is sent", before, page.sent.size)
+        }
+
+    /** Typed over a text of this page's own whose save landed unheard: no other device wrote, so what was typed stays. */
+    @Test
+    fun `after a kill, a text typed during a save that landed comes back over it`() =
+        runTest {
+            val page = open()
+            page.server.gate = CompletableDeferred()
+            page.vm.onNameChange("La Seine")
+            page.vm.onAppStopped()
+            page.vm.onNameChange("La Seine, le soir")
+            runCurrent()
+            val copy = page.handle.copied()
+            // It lands, and the process goes before what follows it leaves.
+            page.server.faults += listOf(Fault.LostAnswer, Fault.NeverArrived)
+            page.server.gate?.complete(Unit)
+            advanceUntilIdle()
+            assertEquals("La Seine", page.stored.name)
+
+            val again = open(Page(handle = copy, server = page.server))
+            assertEquals("La Seine, le soir", again.ui.fields.name)
+            again.vm.onDone()
+            advanceUntilIdle()
+            assertEquals("La Seine, le soir", page.stored.name)
+        }
+
+    /** Each field for itself: the words were changed elsewhere, the name was not. */
+    @Test
+    fun `after a kill, only the field another device changed takes its value`() =
+        runTest {
+            val page = open()
+            page.server.faults += Fault.NeverArrived
+            page.vm.onNameChange("La Seine")
+            page.vm.onWordsChange("Froid")
+            page.vm.onAppStopped()
+            advanceUntilIdle()
+            page.server.change(page.id) { it.copy(description = "Réécrit ailleurs") }
+            val again = open(Page(handle = page.handle.copied(), server = page.server))
+            assertEquals("La Seine", again.ui.fields.name)
+            assertEquals("Réécrit ailleurs", again.ui.fields.description)
+            again.vm.onDone()
+            advanceUntilIdle()
+            assertEquals(MomentSavePayload(id = page.id, name = "La Seine"), page.sent.last())
+        }
+
     /** The web's `sentence-door.ts`: the page a pebble was begun from says so, before any read. */
     @Test
     fun aStartedSentenceSaysSoOnTheKeptPageToo() =

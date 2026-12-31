@@ -77,6 +77,12 @@ private const val KEY_WORDS = "kept-words"
 private const val KEY_WHEN = "kept-when-epoch"
 private val TYPED_KEYS = listOf(KEY_NAME, KEY_WORDS, KEY_WHEN)
 
+/** Beside each, what the server may hold of it that is not another device's ([OwnFields]). */
+private const val KEY_OWN_NAMES = "kept-own-names"
+private const val KEY_OWN_WORDS = "kept-own-words"
+private const val KEY_OWN_WHENS = "kept-own-when-epochs"
+private val OWN_KEYS = listOf(KEY_OWN_NAMES, KEY_OWN_WORDS, KEY_OWN_WHENS)
+
 /** A voice recorded here, on its way to the moment. */
 private enum class Take { NONE, GOING, FAILED }
 
@@ -465,6 +471,8 @@ class KeptViewModel
         }
 
         private suspend fun sendFields(payload: MomentSavePayload) {
+            // Before it leaves: the app may be stopping, and killed before the answer.
+            fields?.let(::keepTyped)
             writes.saveMoment(payload)
             detail =
                 detail?.let { moment ->
@@ -518,23 +526,32 @@ class KeptViewModel
             savedState[KEY_NAME] = now.name.takeIf { changes?.name != null }
             savedState[KEY_WORDS] = now.description.takeIf { changes?.description != null }
             savedState[KEY_WHEN] = now.happenedAt.toEpochSecond().takeIf { changes?.happenedAt != null }
+            val own = saver?.own
+            savedState[KEY_OWN_NAMES] = own?.names?.takeIf { changes?.name != null }?.let(::ArrayList)
+            savedState[KEY_OWN_WORDS] = own?.descriptions?.takeIf { changes?.description != null }?.let(::ArrayList)
+            savedState[KEY_OWN_WHENS] = own?.dates?.takeIf { changes?.happenedAt != null }?.toLongArray()
         }
 
-        private fun forgetTyped() = TYPED_KEYS.forEach { savedState.remove<Any>(it) }
+        private fun forgetTyped() = (TYPED_KEYS + OWN_KEYS).forEach { savedState.remove<Any>(it) }
 
         /** A key holds a value only while its field is not saved. */
         private fun hasTypedBefore(): Boolean = TYPED_KEYS.any { savedState.get<Any>(it) != null }
 
-        /** Over the moment as read, what an earlier process had typed and not seen saved. */
-        private fun typedBefore(fresh: KeptFields): KeptFields {
-            val epoch = savedState.get<Long>(KEY_WHEN)
-            return KeptFields(
-                name = savedState.get<String>(KEY_NAME) ?: fresh.name,
-                description = savedState.get<String>(KEY_WORDS) ?: fresh.description,
+        /** Over the moment as read, what an earlier process had typed and not seen saved, unless another device wrote since. */
+        private fun typedBefore(fresh: KeptFields): KeptFields =
+            restoredFields(
+                fresh = fresh,
+                name = savedState[KEY_NAME],
+                description = savedState[KEY_WORDS],
                 happenedAt =
-                    epoch?.let { OffsetDateTime.ofInstant(Instant.ofEpochSecond(it), ZoneId.systemDefault()) } ?: fresh.happenedAt,
+                    savedState.get<Long>(KEY_WHEN)?.let { OffsetDateTime.ofInstant(Instant.ofEpochSecond(it), ZoneId.systemDefault()) },
+                own =
+                    OwnFields(
+                        names = savedState.get<ArrayList<String>>(KEY_OWN_NAMES).orEmpty(),
+                        descriptions = savedState.get<ArrayList<String>>(KEY_OWN_WORDS).orEmpty(),
+                        dates = savedState.get<LongArray>(KEY_OWN_WHENS)?.toList().orEmpty(),
+                    ),
             )
-        }
 
         // MARK: - The ways out
 
