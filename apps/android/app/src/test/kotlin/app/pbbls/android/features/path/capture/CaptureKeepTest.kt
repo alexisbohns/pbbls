@@ -16,6 +16,7 @@ import app.pbbls.android.testing.MainDispatcherRule
 import app.pbbls.android.testing.connection
 import app.pbbls.android.testing.postgrestException
 import app.pbbls.android.testing.recordEffects
+import app.pbbls.android.testing.testSession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -637,5 +638,29 @@ class CaptureKeepTest {
             assertTrue("it is logged", logs.any { it.tag == "capture-flow" })
             val printed = logs.joinToString("\n") { "${it.msg} ${it.throwable?.stackTraceToString().orEmpty()}" }
             assertFalse(printed, "Zanzibar" in printed || "https" in printed)
+        }
+
+    /** The look-up takes time, and the account may change meanwhile: this moment is nobody else's. */
+    @Test
+    fun `a moment is not kept in the journal of whoever signed in while it was looked for`() =
+        runTest {
+            val server = FakeMomentServer().apply { faults += Fault.NeverArrived }
+            val h = page(server = server)
+            h.viewModel.save()
+            advanceUntilIdle()
+            assertEquals(1, server.saves.size)
+            for ((now, session) in mapOf("another account" to testSession("user-2"), "nobody" to null)) {
+                server.onLookup = { h.supabase.session = session }
+                h.supabase.session = testSession("user-1")
+                h.viewModel.save()
+                advanceUntilIdle()
+                assertEquals("$now gets nothing", 1, server.saves.size)
+                assertEquals(now, R.string.record_signed_out_error, h.ui.flow.errorRes)
+            }
+            // Back to the account it is for, it goes.
+            server.onLookup = {}
+            h.supabase.session = testSession("user-1")
+            assertEquals(1, h.ends(this) { h.viewModel.save() }.size)
+            assertEquals("Swim", server.moments.single().name)
         }
 }

@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import app.pbbls.android.R
 import app.pbbls.android.core.common.UiEffects
 import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.core.data.AnotherAccount
 import app.pbbls.android.core.data.CameraPhotos
 import app.pbbls.android.core.data.CropSource
 import app.pbbls.android.core.data.HapticsPreference
@@ -17,6 +18,7 @@ import app.pbbls.android.core.data.KeepOnce
 import app.pbbls.android.core.data.KeptForms
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
+import app.pbbls.android.core.data.OwnedWrites
 import app.pbbls.android.core.data.ProcessedImage
 import app.pbbls.android.core.data.SnapUploadCoordinator
 import app.pbbls.android.core.data.SnapWriteRepositing
@@ -312,7 +314,11 @@ class CaptureFlowViewModel
          * a save's start included: the system copies that state when the app stops, and an answer that comes later is
          * not in the copy.
          */
-        private val keep = KeepOnce(writes, reads, restoredUnanswered, ::keepUnanswered)
+        private val keep =
+            KeepOnce(OwnedWrites(writes) { userId != null && userId == savingFor }, reads, restoredUnanswered, ::keepUnanswered)
+
+        /** The account whose press is being kept. */
+        private var savingFor: String? = null
 
         /** Who the moment is for: at Me each time this ViewModel is made, and never in saved state. */
         val choice: SharingChoice = sharing.create(viewModelScope)
@@ -941,6 +947,7 @@ class CaptureFlowViewModel
             val voice = voiceForm.payload
             val atOnce = _uiState.value.atOnce != null
             savesWhenLanded = false
+            savingFor = id
             model.beginSave()
             snaps.beginCommit()
             voiceForm.beginCommit()
@@ -974,7 +981,7 @@ class CaptureFlowViewModel
                             snaps.abortCommit()
                             voiceForm.abortCommit(error)
                             choice.release()
-                            model.fail(momentKeepErrorRes(it))
+                            model.fail(if (it is AnotherAccount) R.string.record_signed_out_error else momentKeepErrorRes(it))
                         },
                     )
                 }

@@ -4,10 +4,12 @@ import android.util.Log
 import androidx.annotation.StringRes
 import app.pbbls.android.R
 import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.core.data.AnotherAccount
 import app.pbbls.android.core.data.CameraPhotos
 import app.pbbls.android.core.data.KeepOnce
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
+import app.pbbls.android.core.data.OwnedWrites
 import app.pbbls.android.core.data.ProcessedImage
 import app.pbbls.android.core.data.SnapUploadCoordinator
 import app.pbbls.android.core.data.UnansweredSave
@@ -34,8 +36,6 @@ import java.time.OffsetDateTime
 import java.time.temporal.ChronoUnit
 
 private const val TAG = "home-camera"
-
-private class AnotherAccount : Exception("not the account this photo is for")
 
 /**
  * What Home shows of the camera moment: the camera piece is off (0.6, D6) and "Saving your photo…"
@@ -118,20 +118,10 @@ class CameraMoment(
         val isOwners get() = userId == this@CameraMoment.userId()
 
         val keep =
-            KeepOnce(OwnedWrites(this), reads, unanswered) {
+            KeepOnce(OwnedWrites(writes) { isOwners }, reads, unanswered) {
                 this.unanswered = it
                 remember()
             }
-    }
-
-    /** `save_moment` for the owner only: looking for a lost save takes time, and the account may have changed since. */
-    private inner class OwnedWrites(
-        private val shot: Shot,
-    ) : MomentWriteServicing by writes {
-        override suspend fun saveMoment(payload: MomentSavePayload): String {
-            if (!shot.isOwners) throw AnotherAccount()
-            return writes.saveMoment(payload)
-        }
     }
 
     /** What outlives the process of a photo in Storage and not known to be a moment yet. */
