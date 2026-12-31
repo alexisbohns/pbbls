@@ -2,6 +2,7 @@ package app.pbbls.android.ui
 
 import android.app.Application
 import android.os.Looper
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
@@ -591,5 +592,21 @@ class KeptPageTest {
         compose.onNodeWithText(str(R.string.complete_cta)).performClick()
         compose.waitForIdle()
         assertEquals(listOf("pebble"), calls)
+    }
+
+    @Test
+    fun `nothing is asked while the recorder is up, and the question comes back once it is gone`() {
+        Settings.Global.putFloat(compose.activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        val page = host(voice = null, sharing = shareWithLea())
+        page.noteTom()
+        compose.onNodeWithText(question).assertExists()
+        page.onDoor(KeptDoor.VOICE)
+        compose.waitForIdle()
+        compose.onNodeWithText(str(R.string.voice_recorder_title)).assertExists()
+        compose.onNodeWithText(question).assertDoesNotExist()
+        Espresso.pressBack()
+        compose.waitForIdle()
+        compose.onNodeWithText(str(R.string.voice_recorder_title)).assertDoesNotExist()
+        compose.onNodeWithText(question).assertExists()
     }
 }
