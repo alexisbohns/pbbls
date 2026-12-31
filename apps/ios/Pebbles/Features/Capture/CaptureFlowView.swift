@@ -305,7 +305,12 @@ struct CaptureFlowView: View {
               name: model.draft.name, words: model.draft.description)
     }
 
+    /// In two halves: one chain this long is more than the compiler can type.
     private func observingDraft<V: View>(_ content: V) -> some View {
+        observingPhoto(observingPage(content))
+    }
+
+    private func observingPage<V: View>(_ content: V) -> some View {
         content
             .onChange(of: model.step) { old, new in
                 isMovingBack = new.rawValue < old.rawValue
@@ -322,6 +327,10 @@ struct CaptureFlowView: View {
             .onChange(of: wait.voiceFailure) { _, failure in if let failure { SpokenFailure.say(failure) } }
             .onChange(of: snapIsComing) { _, hasSnap in model.hasSnap = hasSnap }
             .onChange(of: shownMoment) { _, moment in audience?.moment = moment }
+    }
+
+    private func observingPhoto<V: View>(_ content: V) -> some View {
+        content
             .onChange(of: pickedPhoto) { _, picked in
                 guard let picked else { return }
                 take { await CropSource.make(from: picked) }
