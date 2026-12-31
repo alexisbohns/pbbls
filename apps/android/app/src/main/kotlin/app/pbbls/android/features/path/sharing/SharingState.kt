@@ -65,13 +65,14 @@ data class SharingState(
     companion object {
         fun of(
             detail: MomentDetail,
+            saved: MomentSharing,
             root: SharingPage,
         ): SharingState =
             SharingState(
                 momentId = detail.id,
                 hasPhoto = detail.snaps.isNotEmpty(),
                 hasText = !detail.name.isNullOrBlank() || detail.hasWords,
-                saved = detail.sharing ?: MomentSharing.ONLY_ME,
+                saved = saved,
                 root = root,
             )
     }

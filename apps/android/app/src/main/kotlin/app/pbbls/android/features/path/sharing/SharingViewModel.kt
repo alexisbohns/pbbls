@@ -96,12 +96,15 @@ class SharingViewModel
                 }
         }
 
+        /** Opens on [detail]; one that does not say who sees it is read again first. */
         fun open(
             detail: MomentDetail,
             root: SharingPage,
         ) {
             if (_sheet.value != null) return
-            _sheet.value = SharingState.of(detail, root)
+            // Never from Only you by default: who sees the moment is read first.
+            val saved = detail.sharing ?: return open(detail.id, root)
+            _sheet.value = SharingState.of(detail, saved, root)
             if (detail.snaps.isNotEmpty()) {
                 viewModelScope.launch {
                     val usual = profiles.readUsualPhotoAnswer()
@@ -121,10 +124,9 @@ class SharingViewModel
                 viewModelScope.launch {
                     runCatchingCancellable {
                         val detail = audiences.read(momentId) { reads.loadMoment(momentId) }
-                        val now = audiences.of(momentId)
-                        // A share crossed this read and has no answer: nobody can say what the sheet should start from.
-                        check(now != null || detail.sharing == null) { "who sees the moment is not known yet" }
-                        now?.let(detail::withSharing) ?: detail
+                        // A share crossed this read and has no answer, or this build does not know the level: nobody can
+                        // say what the sheet should start from.
+                        detail.withSharing(checkNotNull(audiences.of(momentId)) { "who sees the moment is not known" })
                     }.onSuccess { open(it, root) }
                         .onFailure {
                             Log.e(TAG, "moment read for the sharing sheet failed", it)

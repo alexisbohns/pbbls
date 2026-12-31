@@ -19,6 +19,7 @@ import app.pbbls.android.core.data.voice.VoicePlayer
 import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.MomentDeleteChoice
 import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SoulRef
 import app.pbbls.android.di.DefaultDispatcher
@@ -146,6 +147,12 @@ class PebbleDetailViewModel
 
         /** Pebbles' haptics switch (#1242 D23), asked at each press so Settings applies at once. */
         val hapticsOn: Boolean get() = haptics.isOn
+
+        /** Moves when what can be said of who sees a moment does; [audienceOf] reads it. */
+        val audiencesNamed: StateFlow<*> = audiences.named
+
+        /** Who sees [id], for the page while it loads; null when nobody can say, and the page then says nothing. */
+        fun audienceOf(id: String): MomentSharing? = audiences.of(id)
 
         private val _uiState = MutableStateFlow<PebbleDetailUiState>(PebbleDetailUiState.Loading)
         val uiState: StateFlow<PebbleDetailUiState> = _uiState.asStateFlow()

@@ -109,8 +109,8 @@ class CompleteFlowTest : AppUiTest() {
             )
         moments.moments =
             mapOf(
-                "moment-1" to UiFixtures.momentDetail(id = "moment-1", name = "Swim", pebble = null),
-                "moment-2" to UiFixtures.momentDetail(id = "moment-2", name = "Hike", pebble = null),
+                "moment-1" to UiFixtures.momentDetail(id = "moment-1", name = "Swim", pebble = null, sharing = MomentSharing.ONLY_ME),
+                "moment-2" to UiFixtures.momentDetail(id = "moment-2", name = "Hike", pebble = null, sharing = MomentSharing.ONLY_ME),
             )
     }
 

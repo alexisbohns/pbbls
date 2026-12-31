@@ -98,6 +98,7 @@ import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SharedPebbleLink
 import app.pbbls.android.core.model.SoulWithGlyph
@@ -201,6 +202,7 @@ fun PebbleDetailScreen(
     val isDeleting by viewModel.isDeleting.collectAsStateWithLifecycle()
     val didDeleteFail by viewModel.didDeleteFail.collectAsStateWithLifecycle()
     val connections by sharing.connections.collectAsStateWithLifecycle()
+    var sharingUnavailable by rememberSaveable { mutableStateOf(false) }
     val palettes = LocalEmotionPaletteService.current
     val context = LocalContext.current
 
@@ -268,7 +270,10 @@ fun PebbleDetailScreen(
     val pebble = detail?.pebble
     val palette = pebble?.emotion?.id?.let(palettes::palette)
     val families = rememberFamilies(pebble?.let { palettes.familiesOf(it) })
-    LaunchedEffect(detail?.sharing) { sharing.nameRow(detail?.sharing) }
+    val audiencesNamed by viewModel.audiencesNamed.collectAsStateWithLifecycle()
+    val seedSharing = remember(audiencesNamed, momentId) { viewModel.audienceOf(momentId) }
+    val namedSharing = if (detail != null) detail.sharing else seedSharing
+    LaunchedEffect(namedSharing) { sharing.nameRow(namedSharing) }
 
     // The cover photo's ratio, from the same process-wide probe as the Path's; the object signs the photo itself.
     // Keyed on the prefix, so an edit that swaps the photo never keeps the last one's. While the moment loads, the
@@ -386,6 +391,7 @@ fun PebbleDetailScreen(
         // card while it loads with nothing seeded to draw.
         flightMomentId = momentId,
         seed = seed,
+        seedSharing = seedSharing,
         seedPalette =
             remember(seed, palettes) {
                 seed
@@ -435,7 +441,11 @@ fun PebbleDetailScreen(
         haptics = haptics,
         onSaved = viewModel::onAudienceSaved,
         onUnchecked = viewModel::onAudienceUnknown,
+        onUnavailable = { sharingUnavailable = true },
     )
+    if (sharingUnavailable) {
+        DeleteErrorDialog(message = stringResource(R.string.sharing_unavailable), onDismiss = { sharingUnavailable = false })
+    }
 
     WhoWasThereSheet(
         viewModel = people,
@@ -483,6 +493,7 @@ fun PebbleDetailScreen(
  *   spinner alone.
  * @param seed the moment the Path pressed to open this page, drawn as its object where the blank card would stand
  *   ([CardPlaceholder]); null for any other way in.
+ * @param seedSharing who sees the seed's moment, when this phone can say it; null says nothing until the load.
  * @param seedPalette the seed's emotion palette.
  * @param seedFamilies the seed's emotions' families.
  * @param leaving the moment has been deleted and the page is closing: the card does not fly.
@@ -519,6 +530,7 @@ internal fun PebbleDetailContent(
     printed: Boolean = false,
     flightMomentId: String? = null,
     seed: PathMoment? = null,
+    seedSharing: MomentSharing? = null,
     seedPalette: EmotionPalette? = null,
     seedFamilies: List<String>? = null,
     leaving: Boolean = false,
@@ -562,7 +574,7 @@ internal fun PebbleDetailContent(
         val locale = LocalConfiguration.current.locales[0]
         // The Path's pressed moment, as a detail with what the Path knew: drawn while the moment loads, in the very place
         // the loaded card takes, so the object that flew in is one node from the first frame to the loaded page.
-        val seeded = remember(seed) { seed?.toSeedDetail() }
+        val seeded = remember(seed, seedSharing) { seed?.toSeedDetail()?.withSharing(seedSharing) }
         // The header's date is there from that first frame too (iOS `shownDetail`); none with no seed, or on error.
         val dated = detail ?: seeded.takeIf { uiState is PebbleDetailUiState.Loading }
         DetailTopBar(
