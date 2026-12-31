@@ -14,6 +14,8 @@ import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.SoulLink
+import app.pbbls.android.features.path.PathChange
+import app.pbbls.android.features.path.PathChanges
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -91,8 +93,9 @@ class ShowToOneMoreFactory
         private val writes: MomentWriteServicing,
         private val audiences: AudienceKnowledge,
         private val pendings: PendingShares,
+        private val pathChanges: PathChanges,
     ) {
-        fun create() = ShowToOneMore(connections, moments, writes, audiences, pendings)
+        fun create() = ShowToOneMore(connections, moments, writes, audiences, pendings, pathChanges)
     }
 
 /**
@@ -111,6 +114,7 @@ class ShowToOneMore internal constructor(
     private val writes: MomentWriteServicing,
     private val audiences: AudienceKnowledge,
     private val pendings: PendingShares,
+    private val pathChanges: PathChanges,
 ) {
     private val mutableState = MutableStateFlow(ShowToState())
     val state: StateFlow<ShowToState> = mutableState.asStateFlow()
@@ -257,6 +261,7 @@ class ShowToOneMore internal constructor(
             return when {
                 !failure.isRefusal() -> {
                     owe(id, person, isUnsure = true)
+                    tellPath(id)
                     ShowOutcome.Unchecked
                 }
                 failure.isConnectionGone() && isGone(person) -> leave(id, person, isGone = true)
@@ -270,8 +275,12 @@ class ShowToOneMore internal constructor(
         leave(id, person)
         // The moment is shared: whatever was still to be is over.
         pendings.clear(id)
+        tellPath(id)
         return ShowOutcome.Shown
     }
+
+    /** From here and not from the page, which may be gone: another moment pressed in the list beside it takes its place. */
+    private fun tellPath(id: String) = pathChanges.send(PathChange.Audience(id))
 
     /** The server says that someone is gone, not who. */
     private suspend fun isGone(person: AddedPerson): Boolean =

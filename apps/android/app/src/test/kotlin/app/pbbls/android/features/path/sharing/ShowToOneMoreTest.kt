@@ -6,6 +6,7 @@ import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.SoulLink
 import app.pbbls.android.core.model.SoulRef
+import app.pbbls.android.features.path.PathChanges
 import app.pbbls.android.testing.FakeConnectionsService
 import app.pbbls.android.testing.FakeMomentServer
 import app.pbbls.android.testing.FakeMomentServer.Fault
@@ -59,7 +60,15 @@ class ShowToOneMoreTest {
                         souls = listOf(SoulRef("s-tom", "Tommy"), SoulRef("s-ines", "Inès")),
                     ).withSharing(sharing),
             )
-        val model = ShowToOneMoreFactory(connections, server, server, audiences, pendings).create().apply { start(this@Rig.id) }
+        val model =
+            ShowToOneMoreFactory(
+                connections,
+                server,
+                server,
+                audiences,
+                pendings,
+                PathChanges(),
+            ).create().apply { start(this@Rig.id) }
         val state get() = model.state.value
         val stored get() = server.moments.first { it.id == id }
         var page: MomentDetail = stored
@@ -349,7 +358,7 @@ class ShowToOneMoreTest {
     fun `refused, another page of the moment still says it`() =
         runTest {
             val rig = refused()
-            val other = ShowToOneMoreFactory(rig.connections, rig.server, rig.server, rig.audiences, rig.pendings).create()
+            val other = ShowToOneMoreFactory(rig.connections, rig.server, rig.server, rig.audiences, rig.pendings, PathChanges()).create()
             other.start(rig.id)
             assertEquals(
                 "Tom",

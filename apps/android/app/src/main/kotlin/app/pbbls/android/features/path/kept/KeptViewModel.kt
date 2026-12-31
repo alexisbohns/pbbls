@@ -933,9 +933,8 @@ class KeptViewModel
                 isOneMoreHeld = oneMore.state.value.failures != failuresBefore || outcome is ShowOutcome.Sheet
                 when (outcome) {
                     ShowOutcome.Gone -> onGone()
-                    ShowOutcome.Shown, ShowOutcome.Unchecked -> pathChanges.send(PathChange.Audience(momentId))
                     is ShowOutcome.Sheet -> effectsOut.emit(KeptEffect.ChangeSharing(outcome.detail, outcome.picked))
-                    ShowOutcome.Nothing -> Unit
+                    ShowOutcome.Shown, ShowOutcome.Unchecked, ShowOutcome.Nothing -> Unit
                 }
                 // A lost answer is settled by Check again, and so is a read that has just failed: another one, unasked for,
                 // would take back the line that says it. A refusal may be of a moment that is gone.

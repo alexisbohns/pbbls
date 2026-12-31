@@ -18,9 +18,6 @@ sealed interface ShowToEffect {
     /** The moment is to be read again: they see it now, or it is not as the page shows it. */
     data object Changed : ShowToEffect
 
-    /** The answer was lost: only a check says who sees the moment. */
-    data object Unchecked : ShowToEffect
-
     data class Gone(
         val momentId: String,
     ) : ShowToEffect
@@ -102,7 +99,8 @@ class ShowToViewModel
                     settle()
                     when (outcome) {
                         ShowOutcome.Gone -> effectsOut.emit(ShowToEffect.Gone(id))
-                        ShowOutcome.Unchecked -> effectsOut.emit(ShowToEffect.Unchecked)
+                        // Only a check says who sees the moment, and the page offers it.
+                        ShowOutcome.Unchecked -> Unit
                         is ShowOutcome.Sheet -> effectsOut.emit(ShowToEffect.ChangeSharing(outcome.detail, outcome.picked))
                         // Not read again over a read that has just failed: the page says so.
                         ShowOutcome.Nothing -> if (!audiences.isUnsure(id)) effectsOut.emit(ShowToEffect.Changed)

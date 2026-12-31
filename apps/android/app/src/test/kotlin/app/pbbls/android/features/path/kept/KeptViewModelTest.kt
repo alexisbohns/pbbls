@@ -13,6 +13,7 @@ import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.SoulLink
 import app.pbbls.android.core.model.SoulRef
 import app.pbbls.android.core.model.VoiceNote
+import app.pbbls.android.features.path.PathChange
 import app.pbbls.android.features.path.PathChanges
 import app.pbbls.android.features.path.people.PeopleWrites
 import app.pbbls.android.features.path.sharing.AddedPerson
@@ -99,6 +100,7 @@ class KeptViewModelTest {
         val achievements = FakeAchievementsService()
         val supabase = FakeSupabaseService(session = testSession("user-1"))
         val peopleWrites = PeopleWrites()
+        val pathChanges = PathChanges()
         val snapshots = FakeCompleteSnapshotStore()
         val profiles = FakeProfileService().apply { usualPhotoAnswer = false }
         val vm =
@@ -110,13 +112,13 @@ class KeptViewModelTest {
                 audiences = audiences,
                 pendingShares = pendings,
                 peopleWrites = peopleWrites,
-                pathChanges = PathChanges(),
+                pathChanges = pathChanges,
                 snapshots = snapshots,
                 achievements = achievements,
                 haptics = HapticsPreference(inMemorySettings()),
                 snapAspect = noSnapRatios(CoroutineScope(mainDispatcherRule.dispatcher)),
                 sharing = SharingChoiceFactory(connections, profiles, server, audiences),
-                showing = ShowToOneMoreFactory(connections, server, server, audiences, pendings),
+                showing = ShowToOneMoreFactory(connections, server, server, audiences, pendings, pathChanges),
                 voices = voices.controllers,
                 machines = voices.machines,
             )
@@ -2059,5 +2061,22 @@ class KeptViewModelTest {
             advanceUntilIdle()
             assertEquals(1, page.server.audiences.size)
             assertNull(page.pendings.get(page.id))
+        }
+
+    @Test
+    fun `the Path hears once of someone shown the moment, answered or not`() =
+        runTest {
+            for (fault in listOf(null, Fault.LostAnswer)) {
+                val page = noted()
+                val seen = mutableListOf<PathChange>()
+                backgroundScope.launch { page.pathChanges.changes.collect { seen += it } }
+                runCurrent()
+                page.server.audienceFaults += fault
+                page.vm.onShowToo(page.ui.question!!)
+                advanceUntilIdle()
+                // The collector is in the background, which advanceUntilIdle does not wait for.
+                runCurrent()
+                assertEquals("$fault", listOf<PathChange>(PathChange.Audience(page.id)), seen)
+            }
         }
 }

@@ -5,6 +5,7 @@ import app.pbbls.android.core.data.ConnectionPeer
 import app.pbbls.android.core.data.ConnectionsServicing
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
+import app.pbbls.android.features.path.PathChanges
 import app.pbbls.android.features.path.sharing.AudienceKnowledge
 import app.pbbls.android.features.path.sharing.PendingShares
 import app.pbbls.android.features.path.sharing.SharingViewModel
@@ -27,7 +28,8 @@ fun fakeShowing(
     writes: MomentWriteServicing = FakeMomentWriteService(),
     audiences: AudienceKnowledge = AudienceKnowledge(),
     pendings: PendingShares = PendingShares(),
-) = ShowToViewModel(ShowToOneMoreFactory(connections, reads, writes, audiences, pendings), audiences)
+    pathChanges: PathChanges = PathChanges(),
+) = ShowToViewModel(ShowToOneMoreFactory(connections, reads, writes, audiences, pendings, pathChanges), audiences)
 
 fun connection(
     id: String,

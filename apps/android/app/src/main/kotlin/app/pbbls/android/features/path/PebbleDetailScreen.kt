@@ -267,8 +267,7 @@ fun PebbleDetailScreen(
     NavigationBackHandler(state = backState, isBackEnabled = showTo.isRunning) { showing.leaveOnceSent() }
     ObserveUiEffects(showing.effects) { effect ->
         when (effect) {
-            ShowToEffect.Changed -> viewModel.onAudienceSaved()
-            ShowToEffect.Unchecked -> viewModel.onOneMoreUnchecked()
+            ShowToEffect.Changed -> viewModel.onOneMoreAnswered()
             is ShowToEffect.Gone -> viewModel.onMomentGone(effect.momentId)
             is ShowToEffect.ChangeSharing -> sharing.open(effect.detail, SharingPage.PARTS, effect.picked)
             ShowToEffect.Leave -> back()

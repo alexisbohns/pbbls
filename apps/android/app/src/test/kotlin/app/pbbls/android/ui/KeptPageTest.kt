@@ -147,7 +147,7 @@ class KeptPageTest {
                 haptics = HapticsPreference(inMemorySettings()),
                 snapAspect = noSnapRatios(CoroutineScope(Dispatchers.Main)),
                 sharing = SharingChoiceFactory(connections, FakeProfileService(), server, audiences),
-                showing = ShowToOneMoreFactory(connections, server, server, audiences, pendings),
+                showing = ShowToOneMoreFactory(connections, server, server, audiences, pendings, PathChanges()),
                 voices = voices.controllers,
                 machines = voices.machines,
             )
