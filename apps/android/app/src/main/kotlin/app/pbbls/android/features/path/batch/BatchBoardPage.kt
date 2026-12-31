@@ -99,11 +99,7 @@ internal fun ColumnScope.BatchBoardPage(
             isLoading = !uiState.isRead,
             modifier =
                 when {
-                    !uiState.isRead ->
-                        Modifier.semantics {
-                            contentDescription = keep
-                            stateDescription = reading
-                        }
+                    !uiState.isRead -> Modifier.semantics { stateDescription = reading }
                     // Only a count by then: it does nothing, but it must stay readable.
                     isKeeping -> Modifier.alpha(COUNTING_ALPHA).semantics { disabled() }
                     else -> Modifier

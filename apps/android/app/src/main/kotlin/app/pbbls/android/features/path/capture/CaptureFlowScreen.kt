@@ -100,6 +100,7 @@ import app.pbbls.android.features.path.sharing.PeopleFacesSheet
 import app.pbbls.android.features.path.sharing.SHORT_WINDOW
 import app.pbbls.android.features.path.sharing.SaveVerb
 import app.pbbls.android.features.path.sharing.WhoSeesIt
+import app.pbbls.android.features.path.sharing.nothingWords
 import app.pbbls.android.features.path.sharing.text
 import app.pbbls.android.features.path.sharing.words
 import app.pbbls.android.features.path.voice.VoiceFormSheets
@@ -329,17 +330,29 @@ fun CaptureFlowContent(
     }
 
     if (uiState.isCloseConfirmPresented) {
-        CaptureCloseDialog(
-            keepText =
-                uiState.choice
-                    .words()
-                    .text(LocalResources.current, SaveVerb.KEEP)
-                    .takeIf { uiState.closeOffersSave },
-            onSave = onSaveFromClose,
-            onDiscard = onDiscard,
-            onKeepGoing = onKeepGoing,
-        )
+        CaptureCloseQuestion(uiState, onSave = onSaveFromClose, onDiscard = onDiscard, onKeepGoing = onKeepGoing)
     }
+}
+
+/** [CaptureCloseDialog] for the page as it stands: it keeps the moment, or says what stops that. */
+@Composable
+internal fun CaptureCloseQuestion(
+    uiState: CaptureFlowUiState,
+    onSave: () -> Unit,
+    onDiscard: () -> Unit,
+    onKeepGoing: () -> Unit,
+) {
+    CaptureCloseDialog(
+        keepText =
+            uiState.choice
+                .words()
+                .text(LocalResources.current, SaveVerb.KEEP)
+                .takeIf { uiState.closeOffersSave },
+        reason = if (uiState.closeOffersSave) null else reasonNotToKeep(uiState),
+        onSave = onSave,
+        onDiscard = onDiscard,
+        onKeepGoing = onKeepGoing,
+    )
 }
 
 /** What failed on the page on screen. A photo or a voice still on its way is a wait, said only to who asked for "Several". */
@@ -561,11 +574,28 @@ private fun isOnItsWay(
     @StringRes line: Int,
 ) = line == R.string.pebble_save_error_photo_uploading || line == R.string.voice_save_error_uploading
 
+/** What the photo or the voice still needs, in the page's own words. */
+@get:StringRes
+private val CaptureFlowUiState.waitRes: Int? get() = snapBlockedMessageRes ?: voiceBlockedMessageRes
+
+/** Why closing offers no way to keep the moment: the page's own line, or what its bar waits for. */
+@Composable
+private fun reasonNotToKeep(uiState: CaptureFlowUiState): String? {
+    val choice = uiState.choice
+    val waitRes = uiState.waitRes
+    return when {
+        waitRes != null -> stringResource(waitRes)
+        !uiState.flow.canSave -> stringResource(R.string.moment_error_empty)
+        choice.asksPhoto && choice.photo.value == null -> stringResource(R.string.sharing_photo_too)
+        else -> nothingWords(choice, choice.words())?.text(LocalResources.current)
+    }
+}
+
 /** What the page itself has to say over the button, the last save's answer first. */
 @Composable
 private fun pageNote(uiState: CaptureFlowUiState): KeepNote? {
     val flow = uiState.flow
-    val blocked = uiState.snapBlockedMessageRes ?: uiState.voiceBlockedMessageRes
+    val blocked = uiState.waitRes
     return when {
         flow.errorRes != null -> KeepNote(stringResource(flow.errorRes))
         blocked != null -> KeepNote(stringResource(blocked), isProblem = !isOnItsWay(blocked))
@@ -576,7 +606,7 @@ private fun pageNote(uiState: CaptureFlowUiState): KeepNote? {
 
 /**
  * "Keep this moment?" (R2). [keepText] is the bar's button, who will see the moment included: it keeps and shows in the
- * same tap, over a page where no face may be drawn. Null when that button cannot be pressed now;
+ * same tap, over a page where no face may be drawn. Null when that button cannot be pressed now, which [reason] explains;
  * Discard deletes the uploaded photo; Keep going stays. Material lays out two
  * action slots and the dialog needs three, so the two exits share the confirm
  * slot, stacked, and the stay-put option keeps the dismiss slot.
@@ -585,6 +615,7 @@ private fun pageNote(uiState: CaptureFlowUiState): KeepNote? {
 @Composable
 internal fun CaptureCloseDialog(
     keepText: String?,
+    reason: String?,
     onSave: () -> Unit,
     onDiscard: () -> Unit,
     onKeepGoing: () -> Unit,
@@ -601,6 +632,7 @@ internal fun CaptureCloseDialog(
                 color = colors.onSurface,
             )
         },
+        text = reason?.let { why -> { Text(why, style = MaterialTheme.typography.bodyLarge) } },
         confirmButton = {
             Column(horizontalAlignment = Alignment.End) {
                 if (keepText != null) {
