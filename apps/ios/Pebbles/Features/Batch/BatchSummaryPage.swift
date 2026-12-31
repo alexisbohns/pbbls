@@ -123,7 +123,8 @@ struct BatchSummaryPage: View {
     /// Two sentences: how many failed, and that the others did not.
     private var failedLine: String {
         guard kept > 0 else { return String(localized: "Your photos didn’t go through.") }
-        return [String(localized: "\(failed) photos didn’t go through."), String(localized: "The other \(kept) are safe.")]
+        return [String(localized: "\(failed) photos didn’t go through."),
+                String(localized: "The other \(kept) are safe.")]
             .joined(separator: " ")
     }
 

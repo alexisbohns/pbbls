@@ -100,7 +100,7 @@ final class BatchPhoto {
         do {
             return try await send(picture, at: date)
         } catch where !isLeft && !(error is Failure) && WriteFailure(error) == .unanswered {
-            logger.notice("a photo of a batch had no answer, asked again: \(error.localizedDescription, privacy: .private)")
+            logger.notice("a photo of a batch got no answer, asking again: \(error, privacy: .private)")
             return try await send(picture, at: date)
         }
     }

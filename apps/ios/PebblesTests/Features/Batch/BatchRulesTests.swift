@@ -35,7 +35,8 @@ struct BatchRulesTests {
         let evening = try item("2026-12-19T23:30:00Z"), noon = try item("2026-12-20T11:00:00Z")
         let morning = try item("2026-12-19T09:00:00Z")
         let all = [noon, evening, morning]
-        #expect(BatchRules.byDay(all, calendar: try calendar("Europe/Paris")).map(\.items) == [[morning], [evening, noon]])
+        let days = BatchRules.byDay(all, calendar: try calendar("Europe/Paris"))
+        #expect(days.map(\.items) == [[morning], [evening, noon]])
         #expect(BatchRules.byDay(all, calendar: try calendar("UTC")).map(\.items) == [[morning, evening], [noon]])
     }
 

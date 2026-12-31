@@ -83,7 +83,8 @@ final class BatchModel {
     /// Photos that land after that make both run once more. `rest`: a second tap is
     /// not a tap on the page that has just come.
     init(_ picked: [() async -> Data?], now: Date = .now, server: Server, background: BackgroundTime = .live,
-         rest: Duration = .milliseconds(300), haptic: @escaping @MainActor (TapHaptic) -> Void = { TapHaptics.play($0) },
+         rest: Duration = .milliseconds(300),
+         haptic: @escaping @MainActor (TapHaptic) -> Void = { TapHaptics.play($0) },
          onAchievements: @escaping () -> Void, onChanged: @escaping (UUID) -> Void) {
         let (taken, left) = BatchRules.take(picked)
         let photos = taken.map { BatchPhoto(load: $0, server: server.photo) }
@@ -209,9 +210,11 @@ final class BatchModel {
         haptic(failedCount == 0 && unsavedCount == 0 ? .success : .warning)
         if phase == .summary { celebrate() }
     }
+}
 
-    // MARK: - Naming
+// MARK: - Naming
 
+extension BatchModel {
     private func nameThese(_ these: [BatchItem]) {
         guard !these.isEmpty else { return sumUp() }
         show(Naming(ids: these.map(\.id), at: 0))
@@ -305,9 +308,11 @@ final class BatchModel {
         for saver in savers.values { _ = await saver.flush() }
         return unsavedCount == 0
     }
+}
 
-    // MARK: - The end
+// MARK: - The end
 
+extension BatchModel {
     private func sumUp() {
         naming = nil
         draft = Texts()

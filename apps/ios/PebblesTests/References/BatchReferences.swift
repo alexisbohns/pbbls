@@ -15,7 +15,9 @@ extension References {
                                     "2026:12:20 09:12:00", "2026:12:20 13:05:00", "2026:12:20 18:31:00"]
 
         /// A sky over a ground, in other colours each time.
-        private static let pictures: [UIImage] = [(0.55, 0.12), (0.08, 0.62), (0.6, 0.3), (0.1, 0.05), (0.75, 0.5), (0.5, 0.9)]
+        private static let pictures: [UIImage] = [
+            (0.55, 0.12), (0.08, 0.62), (0.6, 0.3), (0.1, 0.05), (0.75, 0.5), (0.5, 0.9)
+        ]
             .map { sky, ground in
                 let size = CGSize(width: 600, height: 450)
                 return UIGraphicsImageRenderer(size: size).image { context in
@@ -64,7 +66,8 @@ extension References {
 
             save(review(world().batch(dates)), "reading")
             save(review(await read(world())), "board")
-            save(review(await read(world(), Array(repeating: nil, count: 3) + (0..<22).map { dates[$0 % 6] })), "boardLeftOut")
+            let many = Array(repeating: nil, count: 3) + (0..<22).map { dates[$0 % 6] }
+            save(review(await read(world(), many)), "boardLeftOut")
 
             // Two kept, two on their way.
             let sending = world(), going = await read(sending)
