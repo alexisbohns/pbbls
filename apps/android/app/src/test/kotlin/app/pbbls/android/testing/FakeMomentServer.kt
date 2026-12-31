@@ -113,7 +113,8 @@ class FakeMomentServer :
     private fun read(lookup: String) {
         lookups += lookup
         onLookup()
-        if (readsFail) throw IOException("offline")
+        // As supabase-kt words it: what is looked for is in the URL.
+        if (readsFail) throw IOException("HTTP request to https://fake.supabase.test/?$lookup failed")
     }
 
     /** Every audience asked for, landed or not. */

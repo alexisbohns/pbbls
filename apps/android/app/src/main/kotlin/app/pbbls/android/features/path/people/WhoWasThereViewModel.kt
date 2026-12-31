@@ -17,6 +17,7 @@ import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
 import app.pbbls.android.core.data.ReferenceDataServicing
 import app.pbbls.android.core.data.SupabaseServicing
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.storedNothing
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.KarmaReason
@@ -231,7 +232,7 @@ class WhoWasThereViewModel
         /** The moment's people now; a failure is a [NoSuchElementException] when there is no such moment any more. */
         private suspend fun readPeople(momentId: String): Result<List<SoulRef>> =
             runCatchingCancellable { reads.loadMoment(momentId).people }
-                .onFailure { Log.w(TAG, "the moment's people could not be read", it) }
+                .onFailure { logFailure(TAG, "the moment's people could not be read", it, Log.WARN) }
 
         /** The choice starts from what [now] says of the writes that had no answer. */
         private fun WhoWasThereState.settledOn(now: List<SoulRef>): WhoWasThereState {
@@ -302,7 +303,7 @@ class WhoWasThereViewModel
             karmaBefore: Int?,
             failure: Throwable,
         ) {
-            Log.e(TAG, "set_moment_souls failed", failure)
+            logFailure(TAG, "set_moment_souls failed", failure)
             val error = failure.toDataError()
             if (error == DataError.NotFound) {
                 gone(state.momentId)

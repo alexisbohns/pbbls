@@ -10,6 +10,7 @@ import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
 import app.pbbls.android.core.data.isConnectionGone
 import app.pbbls.android.core.data.isRefusal
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSharing
@@ -146,7 +147,7 @@ class ShowToOneMore internal constructor(
         }.onSuccess { (links, connections) ->
             if (id == momentId) mutableState.update { it.knowing(links, connections) }
         }.onFailure { failure ->
-            Log.w(TAG, "whom to show a moment to is not known", failure)
+            logFailure(TAG, "whom to show a moment to is not known", failure, Log.WARN)
             // Asked much later, by another Done, it would come from nowhere.
             if (id == momentId) mutableState.update { it.without(souls.toSet()) }
         }
@@ -223,7 +224,7 @@ class ShowToOneMore internal constructor(
     ): ShowOutcome {
         val (moment, connections) =
             runCatchingCancellable { readNow(id) }.getOrElse { failure ->
-                Log.e(TAG, "the reads before a share failed", failure)
+                logFailure(TAG, "the reads before a share failed", failure)
                 return if (failure is NoSuchElementException) ShowOutcome.Gone else problem(id, person)
             }
         // Taken off elsewhere: nobody is left to ask for.
@@ -257,7 +258,7 @@ class ShowToOneMore internal constructor(
             audiences.send(id, sharing) { writes.setAudience(id, sharing) }
         } catch (failure: Exception) {
             // A cancellation too: nothing cancels this, so it is the request that was dropped, answer unknown.
-            Log.e(TAG, "set_moment_audience failed", failure)
+            logFailure(TAG, "set_moment_audience failed", failure)
             return when {
                 !failure.isRefusal() -> {
                     owe(id, person, isUnsure = true)

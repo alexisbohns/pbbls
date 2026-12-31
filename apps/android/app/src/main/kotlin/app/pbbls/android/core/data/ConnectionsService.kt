@@ -1,6 +1,5 @@
 package app.pbbls.android.core.data
 
-import android.util.Log
 import androidx.annotation.StringRes
 import app.pbbls.android.R
 import app.pbbls.android.core.model.GlyphStroke
@@ -152,7 +151,7 @@ class ConnectionsService
                 supabase.client.postgrest
                     .rpc("list_shared_moments", sharedMomentsParams(connectionId, after))
                     .decodeAs<JsonArray>(),
-            ) { Log.e(TAG, "unreadable shared moment", it) }
+            ) { logFailure(TAG, "unreadable shared moment", it) }
 
         /**
          * Read with the caller's own session, so the server checks the share on every read. No signed link is

@@ -16,6 +16,7 @@ import app.pbbls.android.core.data.SoulLinkRefusal
 import app.pbbls.android.core.data.connectionOf
 import app.pbbls.android.core.data.isRefusal
 import app.pbbls.android.core.data.linkQuestion
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.matching
 import app.pbbls.android.core.data.soulLinkErrorMessage
 import app.pbbls.android.core.model.SoulLink
@@ -121,7 +122,7 @@ class SoulLinking(
                         val links = async { service.soulLinks() }
                         connections.await() to links.await()
                     }
-                }.onFailure { Log.w(TAG, "the links could not be read", it) }.getOrThrow()
+                }.onFailure { logFailure(TAG, "the links could not be read", it, Log.WARN) }.getOrThrow()
             if (crossed != writes) continue
             connections = people
             links = fresh + newcomers.filter { new -> fresh.none { it.id == new.id } }
@@ -295,7 +296,7 @@ class SoulLinking(
         try {
             service.linkSoul(soulId, connectionId)
         } catch (failure: Exception) {
-            Log.e(TAG, "link_soul failed", failure)
+            logFailure(TAG, "link_soul failed", failure)
             throw failure
         } finally {
             // Unanswered too: it may have landed.

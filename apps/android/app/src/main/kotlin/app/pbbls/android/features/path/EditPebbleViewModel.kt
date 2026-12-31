@@ -15,6 +15,7 @@ import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
 import app.pbbls.android.core.data.ReferenceDataServicing
 import app.pbbls.android.core.data.TapHaptic
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.storedNothing
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.KarmaReason
@@ -198,7 +199,7 @@ class EditPebbleViewModel
                                 }
                         },
                         onFailure = {
-                            Log.e(TAG, "edit pebble load failed", it)
+                            logFailure(TAG, "edit pebble load failed", it)
                             _uiState.value = EditPebbleUiState.Error
                         },
                     )
@@ -301,7 +302,7 @@ class EditPebbleViewModel
                             effectsOut.emit(EditPebbleEffect.Saved)
                         },
                         onFailure = { failure ->
-                            Log.e(TAG, "saving the pebble failed", failure)
+                            logFailure(TAG, "saving the pebble failed", failure)
                             fail(failure)
                         },
                     )
@@ -320,7 +321,7 @@ class EditPebbleViewModel
                 updateContent { it.copy(possible = it.possible + state.edited) }
                 val found =
                     runCatchingCancellable { moments.loadMoment(momentId).pebble }
-                        .onFailure { Log.w(TAG, "the check after a lost answer failed", it) }
+                        .onFailure { logFailure(TAG, "the check after a lost answer failed", it, Log.WARN) }
                         .getOrNull()
                 if (found == null || found.id != state.pebbleId || !payload.isHeldBy(found)) throw failure
             }

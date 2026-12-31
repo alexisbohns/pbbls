@@ -16,6 +16,7 @@ import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.PathWrapServicing
 import app.pbbls.android.core.data.TabIntent
 import app.pbbls.android.core.data.TabIntents
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.features.home.checklist.ChecklistTask
 import app.pbbls.android.features.home.checklist.HomeChecklist
 import app.pbbls.android.features.home.shortcuts.HomeShortcutsStyle
@@ -172,7 +173,7 @@ class HomeViewModel
                 onSuccess = { checklist ->
                     if (generation == checklistGeneration) _uiState.update { it.copy(checklist = checklist) }
                 },
-                onFailure = { Log.w(TAG, "home checklist failed", it) },
+                onFailure = { logFailure(TAG, "home checklist failed", it, Log.WARN) },
             )
         }
 
@@ -196,7 +197,7 @@ class HomeViewModel
                         }
                     },
                     onFailure = { error ->
-                        Log.e(TAG, "claim_blue_pebble failed", error)
+                        logFailure(TAG, "claim_blue_pebble failed", error)
                         _uiState.update { it.copy(claim = ClaimStatus.FAILED) }
                     },
                 )
@@ -235,7 +236,7 @@ class HomeViewModel
             runCatchingCancellable { moments.loadPath() }.fold(
                 onSuccess = { path -> path.firstOrNull { !it.isCompleted }?.let { HomeEffect.OpenComplete(it.id) } },
                 onFailure = {
-                    Log.e(TAG, "path_moments for the pebble task failed", it)
+                    logFailure(TAG, "path_moments for the pebble task failed", it)
                     null
                 },
             ) ?: HomeEffect.OpenCapture
@@ -271,7 +272,7 @@ class HomeViewModel
             runCatchingCancellable { wraps.monthWrap(month, zone) }.fold(
                 onSuccess = { wrap -> _uiState.update { it.copy(month = HomeSection.Ready(wrap)) } },
                 onFailure = { error ->
-                    Log.e(TAG, "path_month_wrap for $month failed", error)
+                    logFailure(TAG, "path_month_wrap for $month failed", error)
                     if (shownMonth() != month) _uiState.update { it.copy(month = HomeSection.Failed) }
                 },
             )
@@ -286,7 +287,7 @@ class HomeViewModel
             runCatchingCancellable { home.wraps(zone) }.fold(
                 onSuccess = { months -> _uiState.update { it.copy(wraps = HomeSection.Ready(HomeWraps(months))) } },
                 onFailure = { error ->
-                    Log.e(TAG, "home_wraps failed", error)
+                    logFailure(TAG, "home_wraps failed", error)
                     _uiState.update { state ->
                         val shown = state.wraps
                         state.copy(
@@ -312,7 +313,7 @@ class HomeViewModel
             runCatchingCancellable { home.guides() }.fold(
                 onSuccess = { guides -> _uiState.update { it.copy(guides = HomeSection.Ready(guides)) } },
                 onFailure = { error ->
-                    Log.e(TAG, "guides read failed", error)
+                    logFailure(TAG, "guides read failed", error)
                     _uiState.update { state -> if (state.guides is HomeSection.Ready) state else state.copy(guides = HomeSection.Failed) }
                 },
             )

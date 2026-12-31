@@ -1,6 +1,7 @@
 package app.pbbls.android.di
 
 import app.pbbls.android.AppEnvironment
+import app.pbbls.android.core.data.logNoAnswers
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -36,6 +37,7 @@ object SupabaseModule {
             supabaseUrl = AppEnvironment.supabaseUrl,
             supabaseKey = AppEnvironment.supabaseAnonKey,
         ) {
+            logNoAnswers()
             // Google hosted OAuth returns via the pebbles://auth-callback deep
             // link; PKCE + this scheme/host are the D15/D16 contract. Shared
             // with iOS, so the dashboard allowlist is unchanged.

@@ -20,6 +20,7 @@ import app.pbbls.android.core.data.SnapUploadCoordinator
 import app.pbbls.android.core.data.SnapWriteRepositing
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.isRefusal
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.FormSnap
 import app.pbbls.android.core.model.FormVoice
@@ -246,7 +247,7 @@ class EditMomentViewModel
                                 )
                         },
                         onFailure = {
-                            Log.e(TAG, "edit moment load failed", it)
+                            logFailure(TAG, "edit moment load failed", it)
                             _uiState.value = EditMomentUiState.Error
                         },
                     )
@@ -270,7 +271,7 @@ class EditMomentViewModel
         private suspend fun readNames() {
             runCatchingCancellable { connectionsService.list() }
                 .onSuccess { people -> updateContent { it.copy(connections = people) } }
-                .onFailure { Log.w(TAG, "names for the photo's question failed", it) }
+                .onFailure { logFailure(TAG, "names for the photo's question failed", it, Log.WARN) }
         }
 
         fun onPhotoAnswer(share: Boolean) {
@@ -487,7 +488,7 @@ class EditMomentViewModel
                         },
                         onFailure = { failure ->
                             val error = failure.toDataError()
-                            Log.e(TAG, "save_moment failed", failure)
+                            logFailure(TAG, "save_moment failed", failure)
                             // Uploaded files stay for the retry; dismiss is the cleanup (A-3).
                             snaps.abortCommit()
                             voiceForm.abortCommit(error)
@@ -544,7 +545,7 @@ class EditMomentViewModel
                         }
                     }
                 shared.onFailure {
-                    Log.e(TAG, "sharing the new photo failed", it)
+                    logFailure(TAG, "sharing the new photo failed", it)
                     updateContent { state -> state.copy(photoShareFailed = true) }
                     return
                 }

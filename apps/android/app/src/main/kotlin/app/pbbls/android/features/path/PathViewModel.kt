@@ -1,6 +1,5 @@
 package app.pbbls.android.features.path
 
-import android.util.Log
 import androidx.annotation.StringRes
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
@@ -23,6 +22,7 @@ import app.pbbls.android.core.data.SoulsServicing
 import app.pbbls.android.core.data.TabIntent
 import app.pbbls.android.core.data.TabIntents
 import app.pbbls.android.core.data.delete
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.stones.StonePicturing
 import app.pbbls.android.core.model.MomentDeleteChoice
 import app.pbbls.android.core.model.PathMoment
@@ -403,7 +403,7 @@ class PathViewModel
                     val loadedSouls =
                         async {
                             runCatchingCancellable { souls.list() }.getOrElse {
-                                Log.e(TAG, "souls list failed", it)
+                                logFailure(TAG, "souls list failed", it)
                                 emptyList()
                             }
                         }
@@ -412,7 +412,7 @@ class PathViewModel
                     val loadedStrip =
                         async {
                             runCatchingCancellable { wraps.strip(zone) }.getOrElse {
-                                Log.e(TAG, "path_strip failed", it)
+                                logFailure(TAG, "path_strip failed", it)
                                 null
                             }
                         }
@@ -455,7 +455,7 @@ class PathViewModel
                     loadEmotionsStillMissing()
                 },
                 onFailure = {
-                    Log.e(TAG, "path_moments load failed", it)
+                    logFailure(TAG, "path_moments load failed", it)
                     // A failed *refresh* keeps the timeline that is already up:
                     // replacing real pebbles with an error because a background
                     // reload lost the network would be a regression.
@@ -582,7 +582,7 @@ class PathViewModel
                     runCatchingCancellable { fetch() }.fold(
                         onSuccess = { states[key] = WrapState.Ready(it) },
                         onFailure = {
-                            Log.e(TAG, "wrap for $page failed", it)
+                            logFailure(TAG, "wrap for $page failed", it)
                             states[key] = WrapState.Failed(states[key]?.shown)
                         },
                     )
@@ -667,7 +667,7 @@ class PathViewModel
                     .fold(
                         onSuccess = { reload() },
                         onFailure = {
-                            Log.e(TAG, "delete ($choice) failed", it)
+                            logFailure(TAG, "delete ($choice) failed", it)
                             _covers.update { covers -> covers.copy(didDeleteFail = true) }
                         },
                     )

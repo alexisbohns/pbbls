@@ -8,6 +8,7 @@ import app.pbbls.android.core.data.MomentWriteServicing
 import app.pbbls.android.core.data.PebbleSnapRepository
 import app.pbbls.android.core.data.SnapWriteRepositing
 import app.pbbls.android.core.data.isRefusal
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.model.MomentSavePayload
 import app.pbbls.android.core.model.PebbleSnapPayload
 import app.pbbls.android.features.path.ReadPhoto
@@ -135,7 +136,7 @@ class BatchPhoto(
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
                 if (isLeft || !e.isUnanswered()) throw e
-                Log.i(TAG, "a photo of a batch got no answer, asking again", e)
+                logFailure(TAG, "a photo of a batch got no answer, asking again", e, Log.INFO)
                 send(picture, at)
             }
         } finally {

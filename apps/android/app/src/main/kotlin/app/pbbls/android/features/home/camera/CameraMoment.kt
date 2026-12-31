@@ -12,6 +12,7 @@ import app.pbbls.android.core.data.ProcessedImage
 import app.pbbls.android.core.data.SnapUploadCoordinator
 import app.pbbls.android.core.data.UnansweredSave
 import app.pbbls.android.core.data.isRefusal
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.model.AttachedSnap
 import app.pbbls.android.core.model.FormSnap
 import app.pbbls.android.core.model.MomentSavePayload
@@ -162,7 +163,7 @@ class CameraMoment(
             val photo = AttachedSnap(id = sent.snapId, localThumb = ByteArray(0), state = AttachedSnap.UploadState.UPLOADED)
             val snaps = makeSnaps().apply { seedExisting(FormSnap.Pending(photo)) }
             Shot(null, WholeSecondTimestampSerializer.parse(sent.shutter), sent.userId, snaps, sent.unanswered)
-        }.onFailure { Log.e(TAG, "the photo of another process could not be found again", it) }.getOrNull()
+        }.onFailure { logFailure(TAG, "the photo of another process could not be found again", it) }.getOrNull()
 
     /** To saved state as it changes, and before a save is sent: the process can go at any point of it. */
     private fun remember() {
@@ -327,7 +328,7 @@ class CameraMoment(
                 null
             },
             onFailure = { error ->
-                Log.e(TAG, "camera save_moment failed", error)
+                logFailure(TAG, "camera save_moment failed", error)
                 when {
                     error is AnotherAccount -> R.string.record_signed_out_error
                     error.isRefusal() -> R.string.home_quick_error

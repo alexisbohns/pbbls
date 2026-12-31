@@ -1,6 +1,5 @@
 package app.pbbls.android
 
-import android.util.Log
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -16,6 +15,7 @@ import app.pbbls.android.core.data.LinkDeclining
 import app.pbbls.android.core.data.ProfileServicing
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.WrapDiskCaching
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.stones.StonePictureStoring
 import app.pbbls.android.core.data.stones.StonePicturing
 import app.pbbls.android.features.path.sharing.PendingShares
@@ -237,7 +237,7 @@ class RootViewModel
             viewModelScope.launch {
                 runCatchingCancellable { profile.loadProfile().onboardingCompleted }
                     .onSuccess { done -> _uiState.update { s -> if (s.userId == userId) s.copy(onboardingCompleted = done) else s } }
-                    .onFailure { Log.e(TAG, "profile read for the onboarding gate failed", it) }
+                    .onFailure { logFailure(TAG, "profile read for the onboarding gate failed", it) }
             }
         }
 

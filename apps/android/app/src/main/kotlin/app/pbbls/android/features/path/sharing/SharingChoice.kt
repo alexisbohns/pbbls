@@ -10,6 +10,7 @@ import app.pbbls.android.core.data.MomentWriteServicing
 import app.pbbls.android.core.data.ProfileServicing
 import app.pbbls.android.core.data.isConnectionGone
 import app.pbbls.android.core.data.isRefusal
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentSharing
 import kotlinx.coroutines.CoroutineScope
@@ -285,7 +286,7 @@ class SharingChoice internal constructor(
             audiences.send(momentId, now.sharing) { writes.setAudience(momentId, now.sharing) }
         } catch (failure: Exception) {
             // A cancellation too: nothing cancels this block, so it is the request that was dropped, answer unknown.
-            Log.e(TAG, "set_moment_audience failed", failure)
+            logFailure(TAG, "set_moment_audience failed", failure)
             return outcomeOf(failure)
         }
         mutableState.update { it.copy(saved = now.sharing) }
@@ -334,7 +335,7 @@ class SharingChoice internal constructor(
                     it.copy(connections = read, people = PeoplePhase.LOADED, pick = it.pick.among(read), mustReadPeople = false)
                 }
             }.onFailure { failure ->
-                Log.e(TAG, "connections for sharing failed", failure)
+                logFailure(TAG, "connections for sharing failed", failure)
                 // A list already read stands.
                 mutableState.update { if (it.connections == null) it.copy(people = PeoplePhase.FAILED) else it }
             }
@@ -343,7 +344,7 @@ class SharingChoice internal constructor(
     private suspend fun readSuggestions(momentId: String?) {
         val answer =
             runCatchingCancellable { connectionsService.sharingSuggestions(momentId) }
-                .onFailure { Log.w(TAG, "suggestions failed", it) }
+                .onFailure { logFailure(TAG, "suggestions failed", it, Log.WARN) }
                 .getOrNull()
         mutableState.update {
             val shown = it.suggested

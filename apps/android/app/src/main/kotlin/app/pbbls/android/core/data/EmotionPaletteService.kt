@@ -78,7 +78,7 @@ class EmotionPaletteService
             try {
                 fetch()
             } catch (e: CancellationException) {
-                Log.w(TAG, "palette load was given up", e)
+                logFailure(TAG, "palette load was given up", e, Log.WARN)
                 // A request the client dropped by itself is a failure: only the caller's own end may travel.
                 currentCoroutineContext().ensureActive()
                 loadFailed = true
@@ -108,7 +108,11 @@ class EmotionPaletteService
                 Log.i(TAG, "loaded ${valid.size} palette rows")
             }.onFailure {
                 loadFailed = true
-                Log.e(TAG, "palette load failed — pebbles fall back to accent until a retry, the Path's next load or the next launch", it)
+                logFailure(
+                    TAG,
+                    "palette load failed — pebbles fall back to accent until a retry, the Path's next load or the next launch",
+                    it,
+                )
             }
         }
 

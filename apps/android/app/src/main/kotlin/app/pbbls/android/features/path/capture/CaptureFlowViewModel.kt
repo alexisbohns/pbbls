@@ -23,6 +23,7 @@ import app.pbbls.android.core.data.SnapWriteRepositing
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.data.UnansweredSave
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.AttachedSnap
 import app.pbbls.android.core.model.AttachedSnap.UploadState.UPLOADED
@@ -302,7 +303,7 @@ class CaptureFlowViewModel
         private val restoredUnanswered: UnansweredSave? =
             savedState.get<String>(KEY_UNANSWERED)?.let { saved ->
                 runCatchingCancellable { Json.decodeFromString<UnansweredSave>(saved) }
-                    .onFailure { Log.e(TAG, "the unanswered save could not be restored", it) }
+                    .onFailure { logFailure(TAG, "the unanswered save could not be restored", it) }
                     .getOrNull()
             }
 
@@ -968,7 +969,7 @@ class CaptureFlowViewModel
                         },
                         onFailure = {
                             val error = it.toDataError()
-                            Log.e(TAG, "save_moment failed", it)
+                            logFailure(TAG, "save_moment failed", it)
                             // Files stay for the retry; discarding is the cleanup (A-3). The form is open again.
                             snaps.abortCommit()
                             voiceForm.abortCommit(error)
@@ -988,7 +989,7 @@ class CaptureFlowViewModel
                     choice.share(momentId)
                 } catch (e: CancellationException) {
                     // The screen went while the share was on its way; it was sent, and no page of the moment follows.
-                    Log.i(TAG, "the screen went before its share was answered", e)
+                    logFailure(TAG, "the screen went before its share was answered", e, Log.INFO)
                     voiceForm.completeCommit()
                     return
                 }

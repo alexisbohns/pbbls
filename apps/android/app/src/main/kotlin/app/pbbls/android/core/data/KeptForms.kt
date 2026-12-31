@@ -47,7 +47,7 @@ class KeptForms internal constructor(
         return try {
             Json.decodeFromString(serializer, raw)
         } catch (e: IllegalArgumentException) {
-            Log.w(TAG, "discarding unreadable kept forms", e)
+            logFailure(TAG, "discarding unreadable kept forms", e, Log.WARN)
             emptyList()
         }
     }

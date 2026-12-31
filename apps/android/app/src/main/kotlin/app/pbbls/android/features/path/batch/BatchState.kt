@@ -3,6 +3,7 @@ package app.pbbls.android.features.path.batch
 import android.net.Uri
 import android.util.Log
 import androidx.compose.runtime.Immutable
+import app.pbbls.android.core.data.logFailure
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -179,9 +180,9 @@ private suspend fun keptOrFailed(
         item.copy(status = BatchStatus.KEPT, momentId = keep(item))
     } catch (e: CancellationException) {
         currentCoroutineContext().ensureActive()
-        Log.w(TAG, "a request for a photo of a batch was given up", e)
+        logFailure(TAG, "a request for a photo of a batch was given up", e, Log.WARN)
         item.copy(status = BatchStatus.FAILED)
     } catch (e: Exception) {
-        Log.e(TAG, "keeping a photo of a batch failed", e)
+        logFailure(TAG, "keeping a photo of a batch failed", e)
         item.copy(status = BatchStatus.FAILED)
     }

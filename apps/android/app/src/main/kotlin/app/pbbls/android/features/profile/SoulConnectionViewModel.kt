@@ -1,6 +1,5 @@
 package app.pbbls.android.features.profile
 
-import android.util.Log
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
@@ -13,6 +12,7 @@ import app.pbbls.android.core.data.ConnectionsServicing
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.SoulLinkRefusal
 import app.pbbls.android.core.data.connectionOf
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.matching
 import app.pbbls.android.core.data.otherOn
 import app.pbbls.android.core.data.soulLinkErrorMessage
@@ -140,7 +140,7 @@ class SoulConnectionViewModel
         fun link() {
             val picked = state.pickedId?.takeIf { state.canLink } ?: return
             write(picked) { failure ->
-                Log.e(TAG, "link_soul failed", failure)
+                logFailure(TAG, "link_soul failed", failure)
                 _uiState.update {
                     it.copy(linkErrorRes = soulLinkErrorMessage(failure, R.string.soul_link_error), failures = it.failures + 1)
                 }
@@ -153,7 +153,7 @@ class SoulConnectionViewModel
         fun unlink(connection: Connection) {
             if (state.isSaving || state.linked?.connectionId != connection.connectionId) return
             write(null) { failure ->
-                Log.e(TAG, "link_soul failed to undo", failure)
+                logFailure(TAG, "link_soul failed to undo", failure)
                 _uiState.update {
                     it.copy(unlinkErrorRes = soulLinkErrorMessage(failure, R.string.soul_link_undo_error), failures = it.failures + 1)
                 }
@@ -210,7 +210,7 @@ class SoulConnectionViewModel
                                 }
                             if (stands) fresh else fresh.copy(pickedId = null)
                         }
-                    }.onFailure { Log.e(TAG, "reading a person's link failed", it) }
+                    }.onFailure { logFailure(TAG, "reading a person's link failed", it) }
                 }
         }
     }

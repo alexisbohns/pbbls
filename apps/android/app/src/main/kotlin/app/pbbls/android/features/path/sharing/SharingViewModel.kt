@@ -13,6 +13,7 @@ import app.pbbls.android.core.data.MomentWriteServicing
 import app.pbbls.android.core.data.ProfileServicing
 import app.pbbls.android.core.data.isConnectionGone
 import app.pbbls.android.core.data.isRefusal
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentDetail
@@ -92,7 +93,7 @@ class SharingViewModel
                     val turn = ++listsAsked
                     runCatchingCancellable { connectionsService.list() }
                         .onSuccess { if (isLatest(turn)) _connections.value = it }
-                        .onFailure { Log.w(TAG, "names for the sharing row failed", it) }
+                        .onFailure { logFailure(TAG, "names for the sharing row failed", it, Log.WARN) }
                 }
         }
 
@@ -132,7 +133,7 @@ class SharingViewModel
                         detail.withSharing(checkNotNull(audiences.of(momentId)) { "who sees the moment is not known" })
                     }.onSuccess { open(it, root, picked) }
                         .onFailure {
-                            Log.e(TAG, "moment read for the sharing sheet failed", it)
+                            logFailure(TAG, "moment read for the sharing sheet failed", it)
                             effectsOut.emit(SharingEffect.Unavailable)
                         }
                 }
@@ -193,7 +194,7 @@ class SharingViewModel
             state: SharingState,
             failure: Throwable,
         ) {
-            Log.e(TAG, "set_moment_audience failed", failure)
+            logFailure(TAG, "set_moment_audience failed", failure)
             val someoneIsGone = failure.isConnectionGone()
             if (someoneIsGone) {
                 // The only one picked is the one gone, whatever the read below answers.
@@ -234,7 +235,7 @@ class SharingViewModel
                         it.copy(connections = people, people = PeoplePhase.LOADED, selectedIds = it.selectedIds intersect known)
                     }
                 }.onFailure { failure ->
-                    Log.e(TAG, "connections for sharing failed", failure)
+                    logFailure(TAG, "connections for sharing failed", failure)
                     // A list already read stands.
                     edit(
                         momentId,

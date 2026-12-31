@@ -3,6 +3,7 @@ package app.pbbls.android.core.ui
 import app.pbbls.android.R
 import app.pbbls.android.core.data.DataError
 import app.pbbls.android.core.data.SaveUnchecked
+import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.testing.FakeMomentServer
 import app.pbbls.android.testing.postgrestException
 import io.ktor.http.HttpStatusCode
@@ -47,7 +48,7 @@ class MomentErrorMessageTest {
     fun `a new moment's save without an answer says it could not be checked, a refusal keeps its own words`() {
         listOf(
             IOException("offline"),
-            SaveUnchecked(postgrestException("permission denied", "42501")),
+            SaveUnchecked(postgrestException("permission denied", "42501").toDataError()),
             postgrestException("bad gateway", sqlState = null, status = HttpStatusCode.BadGateway),
         ).forEach { assertEquals(it.toString(), R.string.moment_error_unchecked, momentKeepErrorRes(it)) }
         assertEquals(R.string.moment_error_media_quota, momentKeepErrorRes(postgrestException("media_quota_exceeded")))

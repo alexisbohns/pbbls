@@ -71,7 +71,7 @@ class CompleteSnapshotStore
                 try {
                     json.decodeFromString(OwnedCompleteSnapshot.serializer(), raw)
                 } catch (e: IllegalArgumentException) {
-                    Log.w(TAG, "discarding an unreadable snapshot", e)
+                    logFailure(TAG, "discarding an unreadable snapshot", e, Log.WARN)
                     clear(momentId)
                     return null
                 }

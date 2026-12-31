@@ -135,7 +135,7 @@ class MomentWriteService
                         filter { eq("ref_id", pebbleId) }
                     }.decodeList<KarmaDeltaRow>()
                     .sumOf { it.delta }
-            }.onFailure { Log.w(TAG, "karma total read failed for $pebbleId", it) }
+            }.onFailure { logFailure(TAG, "karma total read failed for $pebbleId", it, Log.WARN) }
                 .getOrNull()
 
         /** Mirrors `functions/_shared/karma-delta.ts`: newest row for (ref_id, reason). */
@@ -156,7 +156,7 @@ class MomentWriteService
                     }.decodeList<KarmaDeltaRow>()
                     .firstOrNull()
                     ?.delta
-            }.onFailure { Log.w(TAG, "karma read-back failed for $pebbleId", it) }
+            }.onFailure { logFailure(TAG, "karma read-back failed for $pebbleId", it, Log.WARN) }
                 .getOrNull()
 
         companion object {

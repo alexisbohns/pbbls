@@ -31,6 +31,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
 import java.io.IOException
 import java.time.OffsetDateTime
 
@@ -618,5 +619,23 @@ class CaptureKeepTest {
             gate.complete(Unit)
             advanceUntilIdle()
             assertNull(h.pendingShares.get(server.moments.single().id))
+        }
+
+    @Test
+    fun `a look-up that fails leaves nothing of the moment in the log`() =
+        runTest {
+            ShadowLog.clear()
+            val server = FakeMomentServer().apply { faults += Fault.LostAnswer }
+            val h = page(server = server, name = "Zanzibar")
+            h.viewModel.save()
+            advanceUntilIdle()
+            server.readsFail = true
+            h.viewModel.save()
+            advanceUntilIdle()
+            assertEquals(listOf("name Zanzibar"), server.lookups)
+            val logs = ShadowLog.getLogs()
+            assertTrue("it is logged", logs.any { it.tag == "capture-flow" })
+            val printed = logs.joinToString("\n") { "${it.msg} ${it.throwable?.stackTraceToString().orEmpty()}" }
+            assertFalse(printed, "Zanzibar" in printed || "https" in printed)
         }
 }

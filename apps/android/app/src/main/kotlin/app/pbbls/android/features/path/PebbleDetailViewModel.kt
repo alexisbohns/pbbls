@@ -1,6 +1,5 @@
 package app.pbbls.android.features.path
 
-import android.util.Log
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -15,6 +14,7 @@ import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.delete
 import app.pbbls.android.core.data.forgetAnswers
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.voice.VoiceMachineFactory
 import app.pbbls.android.core.data.voice.VoicePlayer
 import app.pbbls.android.core.model.Domain
@@ -393,7 +393,7 @@ class PebbleDetailViewModel
                         warmPage(it)
                     },
                     onFailure = {
-                        Log.e(TAG, "moment load failed", it)
+                        logFailure(TAG, "moment load failed", it)
                         // A failed post-resume refresh keeps the detail that is
                         // already up, rather than replacing it with the error state.
                         if (!isLoaded) hasFailed = true
@@ -662,7 +662,7 @@ class PebbleDetailViewModel
                                 }
                             },
                             onFailure = {
-                                Log.e(TAG, "delete ($choice) failed", it)
+                                logFailure(TAG, "delete ($choice) failed", it)
                                 _isDeleting.value = false
                                 _didDeleteFail.value = true
                             },

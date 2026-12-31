@@ -18,6 +18,7 @@ import app.pbbls.android.core.data.MomentWriteServicing
 import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.forgetAnswers
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.data.voice.VoiceMachineFactory
 import app.pbbls.android.core.data.voice.VoicePlayer
@@ -282,7 +283,7 @@ class KeptViewModel
                     if (peopleBefore == peopleTurn) people = People.KNOWN
                     onRead(it, crossedASave = turn != saver?.turn)
                 }.onFailure {
-                    Log.e(TAG, "moment load failed", it)
+                    logFailure(TAG, "moment load failed", it)
                     if (people == People.READING) people = People.UNREADABLE
                     if (it is NoSuchElementException) onGone() else hasFailed = detail == null
                 }
@@ -443,7 +444,7 @@ class KeptViewModel
                 saver.save(typed)
             } catch (failure: Exception) {
                 if (failure is CancellationException) throw failure
-                Log.e(TAG, "save_moment of the fields failed", failure)
+                logFailure(TAG, "save_moment of the fields failed", failure)
                 if (failure.toDataError() == DataError.NotFound) {
                     onGone()
                 } else {
@@ -741,7 +742,7 @@ class KeptViewModel
                         tellChoice()
                         reload()
                     } else {
-                        Log.e(TAG, "save_moment of the voice failed", failure)
+                        logFailure(TAG, "save_moment of the voice failed", failure)
                         val error = if (failure is CancellationException) DataError.Unknown(failure) else failure.toDataError()
                         voiceForm.abortCommit(error)
                         if (error ==
@@ -868,7 +869,7 @@ class KeptViewModel
                 try {
                     choice.share(momentId)
                 } catch (e: CancellationException) {
-                    Log.i(TAG, "the page went before its share was answered", e)
+                    logFailure(TAG, "the page went before its share was answered", e, Log.INFO)
                     return
                 }
             // A lost answer is settled by Check again. The rest is read again: a refusal may be of a moment that is gone.

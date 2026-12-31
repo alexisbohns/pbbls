@@ -1,9 +1,9 @@
 package app.pbbls.android.features.path.batch
 
 import android.net.Uri
-import android.util.Log
 import app.pbbls.android.core.common.takeSafely
 import app.pbbls.android.core.data.TapHaptic
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.features.path.capture.CaptureFlowModel
 import app.pbbls.android.features.path.kept.KeptFields
 import app.pbbls.android.features.path.kept.KeptFieldsSaver
@@ -71,7 +71,7 @@ class BatchModel(
                 hasFailed = true
                 throw IOException(e)
             } catch (e: Exception) {
-                Log.e(TAG, "the text of a photo was not saved", e)
+                logFailure(TAG, "the text of a photo was not saved", e)
                 hasFailed = true
                 throw e
             } finally {
