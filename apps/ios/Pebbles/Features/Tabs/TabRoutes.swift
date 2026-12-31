@@ -44,6 +44,8 @@ enum TabIntent: Equatable {
     case focusWeek(CalendarDay)
     /// The quick moment's Save (D13): the Path on the saved moment's week, its held card open.
     case openMoment(UUID)
+    /// Several photos kept at once (F6): the Path on the week of the latest one.
+    case showMoment(UUID)
 }
 
 /// Routes carry ids, never models (#903 §3): `SoulWithGlyph` and `Collection`

@@ -46,6 +46,25 @@ struct CaptureDraftAutosaverTests {
         #expect(store.load(ownerId: owner) == nil)
     }
 
+    @Test("let go, the page says whether a save of it was never answered", arguments: [nil, .lostAnswer]
+          as [FakeMomentServer.Fault?])
+    func abandon(fault: FakeMomentServer.Fault?) async throws {
+        let (store, dir) = store()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let owner = UUID(), server = FakeMomentServer()
+        let autosaver = CaptureDraftAutosaver(store: store, ownerId: { owner })
+        autosaver.enabled = true
+        autosaver.schedule(saved(name: "Lake"))
+        if let fault {
+            server.faults = [fault]
+            _ = await server.flow { autosaver.record($0) }
+                .keep(SaveMomentPayload(capture: saved(name: "Lake").draft, formSnap: nil, userId: owner),
+                      sharing: .onlyMe) {}
+        }
+        #expect(autosaver.abandon() == (fault != nil))
+        #expect(store.load(ownerId: owner) == nil && autosaver.trace.isEmpty)
+    }
+
     @Test("clear deletes the file and stops later writes")
     func clear() {
         let (store, dir) = store()

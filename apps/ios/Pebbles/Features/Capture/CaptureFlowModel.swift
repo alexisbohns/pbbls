@@ -137,4 +137,21 @@ final class CaptureFlowModel {
     }
 
     func clearPickError() { pickError = nil }
+
+    /// Several photos take the place of the page, which `reason` still holds: what
+    /// is on its way or failed would be lost behind them. Refused, it says why.
+    func mayTakeSeveral(waitingOn reason: String?) -> Bool {
+        guard !isSaving else { return false }
+        if let reason {
+            failPick(reason)
+            return false
+        }
+        clearPickError()
+        return true
+    }
+
+    /// The page waits for something else now, or for nothing.
+    func waitChanged(from old: String?) {
+        if let old, pickError == old { clearPickError() }
+    }
 }

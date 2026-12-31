@@ -42,16 +42,27 @@ struct RecordStartPage<Pictures: View>: View {
     let onJustWrite: () -> Void
     let onCamera: () -> Void
     let onVoice: () -> Void
+    /// Several pictures at once, each one a moment (F6).
+    let onSeveral: () -> Void
     @ViewBuilder let pictures: () -> Pictures
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
+        let heading = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.sm))
+            : AnyLayout(HStackLayout(spacing: Spacing.sm))
         VStack(alignment: .leading, spacing: Spacing.md) {
-            Text("Start with a picture")
-                .pebblesFont(.title)
-                .foregroundStyle(Color.pebbles.onSurface)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, Spacing.lg)
-                .accessibilityAddTraits(.isHeader)
+            heading {
+                Text("Start with a picture")
+                    .pebblesFont(.title)
+                    .foregroundStyle(Color.pebbles.onSurface)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                several
+            }
+            .padding(.horizontal, Spacing.lg)
             if let pickError {
                 Text(verbatim: pickError)
                     .pebblesFont(.subheadEmphasized)
@@ -68,6 +79,19 @@ struct RecordStartPage<Pictures: View>: View {
                 RecordPhotoControls(onJustWrite: onJustWrite, onCamera: onCamera, onVoice: onVoice)
             }
         }
+    }
+
+    private var several: some View {
+        Button(action: onSeveral) {
+            Text("Several")
+                .pebblesFont(.subheadEmphasized)
+                .foregroundStyle(Color.pebbles.onSurface)
+                .padding(.horizontal, Spacing.lg)
+                .frame(minHeight: 44)
+                .background(Capsule().fill(Color.pebbles.surfaceContainerHigh))
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
     }
 }
 

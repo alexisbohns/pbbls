@@ -60,6 +60,23 @@ struct CaptureWaitTests {
         #expect(wait.reasonNotToKeep(canSave: true, audience: audience()) == photoFailed)
     }
 
+    @Test("a failed voice or photo on the page behind keeps Several away, and says why", arguments: [false, true])
+    func holdsSeveral(isPhoto: Bool) async {
+        var said: [String] = []
+        let model = CaptureFlowModel(haptic: { _ in }, say: { said.append($0) })
+        #expect(model.mayTakeSeveral(waitingOn: wait.reason) && said.isEmpty)
+        if isPhoto { failPhoto() } else { await failVoice() }
+        let reason = isPhoto ? photoFailed : voiceFailed
+        #expect(!model.mayTakeSeveral(waitingOn: wait.reason))
+        #expect(model.pickError == reason && said == [reason])
+        // Gone or tried again: the line would be stale on the page.
+        model.waitChanged(from: reason)
+        #expect(model.pickError == nil)
+        model.failPick("Unreadable")
+        model.waitChanged(from: reason)
+        #expect(model.pickError == "Unreadable")
+    }
+
     @Test("closing says what is missing: the photo's answer, something to keep, something to show")
     func closing() async {
         #expect(wait.reasonNotToKeep(canSave: false, audience: audience())
