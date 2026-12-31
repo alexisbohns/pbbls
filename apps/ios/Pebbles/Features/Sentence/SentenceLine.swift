@@ -13,7 +13,8 @@ struct SentenceLine: View {
     let size: CGFloat
     /// The question before the one on screen.
     var isPast = false
-    /// Its second line keeps its place before there is an answer: over a list, the first pick moves nothing.
+    /// The answer has two lines from the start, given or not: over a list, picking moves nothing at the
+    /// ordinary text sizes.
     var keepsRoom = false
 
     var body: some View {
@@ -27,15 +28,20 @@ struct SentenceLine: View {
             case .given(let words):
                 Text(words)
                     .spineType(style(600))
+                    .lineLimit(answerLines)
                     .foregroundStyle(isPast ? Color.pebbles.onSurfaceVariant : Color.pebbles.onSurface)
             case nil:
-                if keepsRoom { Text(verbatim: " ").spineType(style(600)).accessibilityHidden(true) }
+                if keepsRoom {
+                    Text(verbatim: " ").spineType(style(600)).lineLimit(answerLines).accessibilityHidden(true)
+                }
             }
         }
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
     }
+
+    private var answerLines: PartialRangeFrom<Int> { keepsRoom ? 2... : 1... }
 
     private func style(_ weight: Int) -> SpineType.Style {
         SpineType.Style(size: size, weight: weight, lineHeight: size * 1.22,

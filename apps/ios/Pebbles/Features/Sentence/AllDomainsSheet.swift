@@ -26,11 +26,10 @@ struct AllDomainsSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SentenceList {
-                SentenceBar(line: lines.line(.domain, size: 23, keepsRoom: true)) { send(.closeAll) }
-                    .padding(.top, Spacing.lg)
-                Divider().overlay(Color.pebbles.outlineVariant)
-            } rows: {
+            SentenceBar(line: lines.line(.domain, size: 23, keepsRoom: true)) { send(.closeAll) }
+                .padding(.top, Spacing.lg)
+            Divider().overlay(Color.pebbles.outlineVariant)
+            ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.xl) {
                     ForEach(sections) { section in
                         VStack(alignment: .leading, spacing: 6) {

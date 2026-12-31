@@ -200,6 +200,32 @@ struct SentenceLinesTests {
     }
 }
 
+/// The line over the full lists.
+@Suite("Sentence over a list") @MainActor
+struct SentenceOverAListTests {
+    /// At the ordinary text size, on the narrowest phone.
+    @Test(arguments: [
+        (SentenceQuestion.emotion, [[], ["embarrassed"], ["embarrassed", "indifferent"]]),
+        (SentenceQuestion.domain, [[], ["friends"], ["friends", "work"], ["health", "selfcare", "spirituality"]])
+    ])
+    func noPickChangesItsHeight(question: SentenceQuestion, picks: [[String]]) {
+        let heights = picks.map { height(question, $0) }
+        #expect((heights.max() ?? 0) - (heights.min() ?? 0) < 0.5, "\(heights)")
+    }
+
+    private func height(_ question: SentenceQuestion, _ slugs: [String]) -> CGFloat {
+        var draft = CompleteDraft()
+        let ids = slugs.map(SentenceFixtures.id)
+        if question == .emotion { draft.emotionIds = ids } else { draft.domainIds = ids }
+        let lines = SentenceLines(draft: draft, emotions: SentenceFixtures.emotions,
+                                  domains: SentenceFixtures.domains, isDark: false)
+        let bar = SentenceBar(line: lines.line(question, size: 23, keepsRoom: true)) {}
+            .frame(width: 375)
+            .dynamicTypeSize(.large)
+        return UIHostingController(rootView: bar).sizeThatFits(in: CGSize(width: 375, height: 2000)).height
+    }
+}
+
 /// What the page does around its last button and its lists.
 @Suite("Sentence page")
 struct SentencePageTests {
