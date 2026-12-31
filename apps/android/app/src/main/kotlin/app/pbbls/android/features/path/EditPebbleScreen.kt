@@ -179,7 +179,7 @@ fun EditPebbleContent(
             }
         }
     }
-    if (content?.asksToLeave == true) DiscardDialog(content.isUnsure, actions)
+    if (content?.asksToLeave == true) DiscardDialog(content.isUnsure, actions.onKeepEditing, actions.onDiscard)
 }
 
 @Composable
@@ -294,14 +294,15 @@ private fun PebbleFields(
 
 /** A change would be lost: said before leaving, by the bar or by back. What an unanswered save sent may be saved all the same. */
 @Composable
-private fun DiscardDialog(
+internal fun DiscardDialog(
     isUnsure: Boolean,
-    actions: EditPebbleActions,
+    onKeepEditing: () -> Unit,
+    onDiscard: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     AlertDialog(
         // A tap outside keeps the changes.
-        onDismissRequest = actions.onKeepEditing,
+        onDismissRequest = onKeepEditing,
         containerColor = colors.surfaceContainerHigh,
         title = {
             Text(
@@ -323,12 +324,12 @@ private fun DiscardDialog(
                 }
             },
         confirmButton = {
-            TextButton(onClick = actions.onDiscard) {
+            TextButton(onClick = onDiscard) {
                 Text(stringResource(R.string.edit_pebble_discard), style = MaterialTheme.typography.bodyLarge, color = colors.error)
             }
         },
         dismissButton = {
-            TextButton(onClick = actions.onKeepEditing) {
+            TextButton(onClick = onKeepEditing) {
                 Text(
                     stringResource(R.string.edit_pebble_keep_editing),
                     style = MaterialTheme.typography.bodyLarge,

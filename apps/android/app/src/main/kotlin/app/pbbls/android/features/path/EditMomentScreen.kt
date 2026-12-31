@@ -48,8 +48,8 @@ import app.pbbls.android.features.path.voice.VoiceFormSheets
  * voice" in the same write (R6), so Save stays disabled, with the hint shown,
  * while the trimmed name is empty and neither is attached.
  *
- * Keeps a `NavigationBackHandler` like Edit pebble: `viewModel.dismiss()`
- * runs the pending-upload cleanup a bare `Navigator.goBack()` would skip.
+ * Cancel and back ask before losing a change, like Edit pebble; leaving runs the pending-upload cleanup a bare
+ * `Navigator.goBack()` would skip.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -83,7 +83,7 @@ fun EditMomentScreen(
         EditMomentContent(
             uiState = uiState,
             onDraftChange = viewModel::onDraftChange,
-            onCancel = viewModel::dismiss,
+            onCancel = viewModel::cancel,
             onSave = viewModel::save,
             onRetry = viewModel::retry,
             onAddPhoto = {
@@ -116,6 +116,9 @@ fun EditMomentScreen(
             audience = sharingSummary(audience, (uiState as EditMomentUiState.Content).connections),
             onAnswer = viewModel::answerPhotoAgain,
         )
+    }
+    (uiState as? EditMomentUiState.Content)?.takeIf { it.asksToLeave }?.let { content ->
+        DiscardDialog(isUnsure = content.isUnsure, onKeepEditing = viewModel::keepEditing, onDiscard = viewModel::dismiss)
     }
     VoiceFormSheets(viewModel.voiceForm, hapticsOn = { viewModel.hapticsOn })
 }

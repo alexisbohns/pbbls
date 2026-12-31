@@ -16,6 +16,7 @@ import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentPebble
 import app.pbbls.android.core.model.MomentSavePayload
 import app.pbbls.android.core.model.MomentSnap
+import app.pbbls.android.core.model.PebbleDraft
 import app.pbbls.android.core.model.PebbleSnapPayload
 import app.pbbls.android.core.model.Valence
 import app.pbbls.android.core.model.VoiceNote
@@ -57,6 +58,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.IOException
 import java.time.OffsetDateTime
+import java.time.temporal.ChronoUnit
 
 /** Edit moment (R5, R6): one `save_moment`, the photo removal riding it, and nothing else. Robolectric: a pick takes a `Uri`. */
 @RunWith(RobolectricTestRunner::class)
@@ -759,5 +761,189 @@ class EditMomentViewModelTest {
             advanceUntilIdle()
             assertEquals(R.string.moment_save_error_generic, h.content.saveErrorRes)
             assertFalse(h.content.isUnsure)
+        }
+
+    /** Whether leaving by [way] asks; when it does, the form is still there. */
+    private fun TestScope.asks(
+        h: Harness,
+        way: () -> Unit,
+    ): Boolean {
+        val effects = recordEffects(h.viewModel.effects)
+        way()
+        runCurrent()
+        effects.stop()
+        val asks = h.content.asksToLeave
+        assertEquals(if (asks) emptyList() else listOf<EditMomentEffect>(EditMomentEffect.Dismissed), effects.values)
+        return asks
+    }
+
+    @Test
+    fun `nothing changed asks nothing, spaces at the ends and an opened date picker included`() =
+        runTest {
+            val changes =
+                listOf<(PebbleDraft) -> PebbleDraft>(
+                    { it },
+                    { it.copy(name = " Canal ", description = " ") },
+                    // What its picker gives back for the same minute.
+                    { it.copy(happenedAt = it.happenedAt.truncatedTo(ChronoUnit.MINUTES)) },
+                )
+            for (change in changes) {
+                for (isBack in listOf(true, false)) {
+                    val h = Harness()
+                    open(h, UiFixtures.momentDetail(name = "Canal").copy(happenedAt = OffsetDateTime.parse("2026-12-30T14:32:07Z")))
+                    h.viewModel.onDraftChange(change(h.content.draft))
+                    assertFalse(asks(h) { if (isBack) h.viewModel.onSystemBack() else h.viewModel.cancel() })
+                }
+            }
+        }
+
+    @Test
+    fun `a change asks first, on Cancel and on back, and staying keeps it`() =
+        runTest {
+            val changes =
+                listOf<(PebbleDraft) -> PebbleDraft>(
+                    { it.copy(name = "Basin") },
+                    { it.copy(description = "At dusk") },
+                    { it.copy(happenedAt = it.happenedAt.minusDays(1)) },
+                )
+            for (change in changes) {
+                for (isBack in listOf(true, false)) {
+                    val h = Harness()
+                    open(h)
+                    h.viewModel.onDraftChange(change(h.content.draft))
+                    val typed = h.content.draft
+                    assertTrue(asks(h) { if (isBack) h.viewModel.onSystemBack() else h.viewModel.cancel() })
+                    h.viewModel.keepEditing()
+                    assertFalse(h.content.asksToLeave)
+                    assertEquals(typed, h.content.draft)
+
+                    val effects = recordEffects(h.viewModel.effects)
+                    h.viewModel.cancel()
+                    h.viewModel.dismiss()
+                    runCurrent()
+                    effects.stop()
+                    assertEquals(listOf<EditMomentEffect>(EditMomentEffect.Dismissed), effects.values)
+                    assertTrue(h.writes.saved.isEmpty())
+                }
+            }
+        }
+
+    @Test
+    fun `a photo picked, being read, cropped or sent, or taken off, is a change`() =
+        runTest {
+            val uri = Uri.parse("content://media/picked/1")
+            val photo = UiFixtures.momentDetail(snaps = listOf(MomentSnap("snap-a", "user-1/snap-a", 0)))
+
+            fun harness() = Harness().apply { media.processed = ProcessedImage(original = byteArrayOf(1), thumb = byteArrayOf(2)) }
+
+            val reading = harness()
+            open(reading)
+            reading.media.loadGate = CompletableDeferred()
+            reading.viewModel.onPhotoPicked(uri)
+            runCurrent()
+            assertTrue("being read", asks(reading) { reading.viewModel.cancel() })
+
+            val cropping = harness()
+            open(cropping)
+            cropping.viewModel.onPhotoPicked(uri)
+            runCurrent()
+            assertTrue("in the editor", asks(cropping) { cropping.viewModel.cancel() })
+            cropping.viewModel.keepEditing()
+            // Back is the editor's own Cancel first; then nothing is changed any more.
+            cropping.viewModel.onSystemBack()
+            assertFalse(cropping.content.asksToLeave)
+            assertFalse("the crop was cancelled", asks(cropping) { cropping.viewModel.onSystemBack() })
+
+            val sending = harness()
+            open(sending)
+            sending.snapRepo.uploadGate = CompletableDeferred()
+            sending.viewModel.onPhotoPicked(uri)
+            runCurrent()
+            sending.viewModel.onCropDone()
+            runCurrent()
+            assertTrue("being sent", asks(sending) { sending.viewModel.cancel() })
+            sending.viewModel.dismiss()
+            sending.snapRepo.uploadGate?.complete(Unit)
+
+            val removed = harness()
+            open(removed, photo)
+            removed.viewModel.onRemoveExistingSnap()
+            runCurrent()
+            assertTrue("taken off", asks(removed) { removed.viewModel.cancel() })
+
+            val untouched = harness()
+            open(untouched, photo)
+            assertFalse("the saved one", asks(untouched) { untouched.viewModel.cancel() })
+        }
+
+    @Test
+    fun `a voice being recorded, kept or taken off is a change`() =
+        runTest {
+            val recording = Harness()
+            open(recording)
+            recording.voiceForm.openRecorder()
+            assertFalse("the recorder is only open", asks(recording) { recording.viewModel.cancel() })
+            val again = Harness()
+            open(again)
+            again.voiceForm.openRecorder()
+            again.voiceForm.recorderMachine.send(VoiceMachineIntent.RECORD)
+            advanceTimeBy(2_000)
+            assertTrue("being recorded", asks(again) { again.viewModel.cancel() })
+            again.voiceForm.recorderMachine.send(VoiceMachineIntent.STOP)
+            runCurrent()
+            again.viewModel.keepEditing()
+            assertTrue("waiting to be kept", asks(again) { again.viewModel.cancel() })
+            again.viewModel.dismiss()
+            runCurrent()
+
+            val kept = Harness()
+            loadVoice(kept)
+            recordAndKeep(kept)
+            assertTrue("another voice", asks(kept) { kept.viewModel.cancel() })
+
+            val removed = Harness()
+            open(removed, UiFixtures.momentDetail(voice = savedVoice))
+            remove(removed)
+            runCurrent()
+            assertTrue("taken off", asks(removed) { removed.viewModel.cancel() })
+        }
+
+    @Test
+    fun `after a save with no answer leaving asks, even with everything put back`() =
+        runTest {
+            val h = Harness()
+            open(h)
+            val before = h.content.draft
+            h.viewModel.onDraftChange(before.copy(name = "Basin"))
+            h.writes.failNext = IOException("the answer was lost")
+            h.viewModel.save()
+            advanceUntilIdle()
+            h.viewModel.onDraftChange(before)
+            assertTrue(asks(h) { h.viewModel.onSystemBack() })
+        }
+
+    @Test
+    fun `nothing asks while the save runs, nor before the moment is read`() =
+        runTest {
+            val h = Harness()
+            open(h)
+            h.viewModel.onDraftChange(h.content.draft.copy(name = "Basin"))
+            val gate = CompletableDeferred<Unit>()
+            h.writes.gate = gate
+            h.viewModel.save()
+            runCurrent()
+            h.viewModel.cancel()
+            assertFalse(h.content.asksToLeave)
+            gate.complete(Unit)
+
+            val unread = Harness()
+            unread.read.failNext = IOException("offline")
+            unread.viewModel.start("moment-1")
+            runCurrent()
+            val effects = recordEffects(unread.viewModel.effects)
+            unread.viewModel.onSystemBack()
+            runCurrent()
+            effects.stop()
+            assertEquals(listOf<EditMomentEffect>(EditMomentEffect.Dismissed), effects.values)
         }
 }

@@ -24,6 +24,7 @@ import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.FormSnap
 import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.core.model.KarmaReason
+import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSavePayload
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.PebbleDraft
@@ -48,6 +49,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 
 private const val TAG = "edit-moment"
@@ -80,6 +82,8 @@ sealed interface EditMomentUiState {
         val asksPhotoAgain: Boolean = false,
         /** A save got no answer: the moment may hold what it sent, whatever the later ones were told. */
         val isUnsure: Boolean = false,
+        /** Leaving would lose a change, or was not told whether one is saved. */
+        val asksToLeave: Boolean = false,
     ) : EditMomentUiState {
         val asksPhoto: Boolean get() = audience != null && snap is FormSnap.Pending
 
@@ -87,6 +91,14 @@ sealed interface EditMomentUiState {
         val hasContent: Boolean by lazy { draft.name.isNotBlank() || snap != null || voice != null }
         val canSave: Boolean by lazy { !isSaving && hasContent && (!asksPhoto || photoAnswer.value != null) }
     }
+}
+
+/** A minute is all its picker shows, and spaces at the ends are not kept anyway. */
+private fun PebbleDraft.differsFrom(moment: MomentDetail): Boolean {
+    val saved = PebbleDraft.from(moment)
+
+    fun PebbleDraft.minute() = happenedAt.toInstant().truncatedTo(ChronoUnit.MINUTES)
+    return name.trim() != saved.name.trim() || description.trim() != saved.description.trim() || minute() != saved.minute()
 }
 
 sealed interface EditMomentEffect {
@@ -123,6 +135,9 @@ class EditMomentViewModel
         val uiState: StateFlow<EditMomentUiState> = _uiState.asStateFlow()
 
         private var loadedMomentId: String? = null
+
+        /** What the edit started from. */
+        private var loaded: MomentDetail? = null
         private var detachedSnap: FormSnap.Existing? = null
 
         /**
@@ -181,6 +196,7 @@ class EditMomentViewModel
                         onSuccess = { detail ->
                             // At most one photo (M42 D1).
                             val existing = detail.sortedSnaps.firstOrNull()?.let { FormSnap.Existing(it.id, it.storagePath) }
+                            loaded = detail
                             snaps.seedExisting(existing)
                             voiceForm.seedExisting(detail.voice)
                             karmaPebbleId = detail.pebble?.takeUnless { it.valence.quietSuccess }?.id
@@ -312,17 +328,41 @@ class EditMomentViewModel
             updateContent { it.copy(snap = snaps.formSnap) }
         }
 
-        /** Back: the editor's Cancel while it is open, else a dismissal. */
+        /** Back: the editor's Cancel while it is open, else the form's. */
         fun onSystemBack() {
-            if (content?.cropping != null) onCropCancelled() else dismiss()
+            if (content?.cropping != null) onCropCancelled() else cancel()
         }
+
+        /** Leaves, or asks first when a change would be lost or a save got no answer. */
+        fun cancel() {
+            val state = content
+            when {
+                state == null -> dismiss()
+                state.isSaving -> Unit
+                state.isUnsure || isChanged(state) -> updateContent { it.copy(asksToLeave = true) }
+                else -> dismiss()
+            }
+        }
+
+        /** A photo or a voice still on its way in counts: it would be lost too. */
+        private fun isChanged(state: EditMomentUiState.Content): Boolean {
+            val loaded = loaded ?: return false
+            return state.draft.differsFrom(loaded) ||
+                cropGate.isActive ||
+                (snaps.formSnap as? FormSnap.Existing)?.id != loaded.sortedSnaps.firstOrNull()?.id ||
+                snaps.formSnap is FormSnap.Pending ||
+                voiceForm.isTaking ||
+                voiceForm.voice.value != loaded.voice?.let(FormVoice::Existing)
+        }
+
+        fun keepEditing() = updateContent { it.copy(asksToLeave = false) }
 
         fun dismiss() {
             if (content?.isSaving == true) return
             // A photo still loading or open in the editor opens nothing once the form is gone.
             cropGate.clear()
             loadJob?.cancel()
-            updateContent { it.copy(cropping = null) }
+            updateContent { it.copy(cropping = null, asksToLeave = false) }
             voiceForm.cancel()
             val id = userId
             viewModelScope.launch(start = CoroutineStart.ATOMIC) {

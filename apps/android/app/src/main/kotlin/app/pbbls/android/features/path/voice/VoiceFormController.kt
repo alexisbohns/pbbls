@@ -164,6 +164,9 @@ class VoiceFormController internal constructor(
     /** False on a device without a microphone: nothing there offers to record. */
     val canRecord: Boolean get() = microphone.exists
 
+    /** A take is being made, or waits to be kept: the form does not hold it yet. */
+    val isTaking: Boolean get() = recorder.state.value.let { it is VoiceRecorderState.Recording || it is VoiceRecorderState.Finished }
+
     /** A save waits for the sheet to close: what it holds is not settled. */
     val isSheetOpen: Boolean get() = state.value.sheet != null
 
