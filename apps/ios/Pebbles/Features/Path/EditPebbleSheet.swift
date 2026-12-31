@@ -117,6 +117,7 @@ struct EditPebbleSentence: View {
             state: model.sentence,
             withPeople: !model.people.isEmpty,
             name: model.name,
+            untitled: "Edit pebble",
             people: model.people,
             opensAt: model.openedAt,
             end: SentenceEnd(label: "Save", isBusy: model.isSaving, failure: model.failure, press: onSave),

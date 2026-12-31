@@ -6513,23 +6513,6 @@
         }
       }
     },
-    "day" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "day"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "jour"
-          }
-        }
-      }
-    },
     "Days" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13057,23 +13040,6 @@
         }
       }
     },
-    "month" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "month"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "mois"
-          }
-        }
-      }
-    },
     "Mood" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18684,23 +18650,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible de supprimer votre compte. Rien n'a été supprimé. Veuillez réessayer."
-          }
-        }
-      }
-    },
-    "week" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "week"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "semaine"
           }
         }
       }

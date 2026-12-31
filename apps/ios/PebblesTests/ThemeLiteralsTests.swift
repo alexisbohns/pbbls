@@ -66,6 +66,7 @@ struct ThemeLiteralsTests {
         "Features/Connections/InviteSheet.swift": (1, "QR quiet zone must be white for scanners"),
         "Features/Capture/CaptureFlowView.swift": (1, "role: .destructive in a system dialog"),
         "Features/Kept/KeptPage.swift": (1, "role: .destructive in a system dialog"),
+        "Features/Path/EditMomentSheet.swift": (1, "role: .destructive in a system alert"),
         "Features/Path/EditPebbleSheet.swift": (1, "role: .destructive in a system dialog"),
         "Features/Path/MomentDeleteDialog.swift": (1, "role: .destructive in a system dialog"),
         "Features/Account/AccountDeletion.swift": (1, "role: .destructive in a system dialog"),

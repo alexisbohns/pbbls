@@ -87,29 +87,6 @@ extension Valence {
         case .highlightSmall, .highlightMedium, .highlightLarge: return .highlight
         }
     }
-
-    /// The size as one lowercase word: "week".
-    var spanWord: LocalizedStringResource {
-        switch sizeGroup {
-        case .small:  return "day"
-        case .medium: return "week"
-        case .large:  return "month"
-        }
-    }
-}
-
-extension ValenceSizeGroup {
-    /// Render height in the detail / edit sheets. Scales small pebbles down
-    /// so a small render doesn't visually dominate a medium or large one —
-    /// addresses issue #286 "small pebbles are full width, they should be a
-    /// little bit smaller".
-    var renderHeight: CGFloat {
-        switch self {
-        case .small:  return 180
-        case .medium: return 220
-        case .large:  return 260
-        }
-    }
 }
 
 extension Valence {

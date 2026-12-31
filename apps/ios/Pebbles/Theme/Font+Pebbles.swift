@@ -29,49 +29,6 @@ enum PebblesFont: CaseIterable {
     /// Handwritten (Caveat) input face, 36pt. The pebble name field in the
     /// record flow — the one place the user writes on a bare page.
     case nameInputHand
-    /// Handwritten (Caveat Bold) headline word naming the picked valence.
-    /// Three sizes, one per `ValenceSizeGroup`, so the word grows with the
-    /// event the way the stones do.
-    case valenceWordSmall
-    case valenceWordMedium
-    case valenceWordLarge
-}
-
-// MARK: - Ink overhang
-
-extension PebblesFont {
-    /// Horizontal breathing room a token needs so its glyphs are not clipped
-    /// at the text's layout width.
-    ///
-    /// Caveat Bold's terminal `t` flicks to the right past the glyph's advance,
-    /// and `Text` is clipped to the advance — so a word ending in `t`, as
-    /// "Moment", loses the end of its last letter to a hard vertical cut.
-    ///
-    /// Measured with CoreText (`CTLineGetImageBounds` against
-    /// `CTLineGetTypographicBounds`): the ink runs 3–8pt past the advance on
-    /// the right at 34–56pt, and never past the ascent, so the cut is only ever
-    /// horizontal. These values round that up.
-    ///
-    /// **Padding alone does not fix it.** A frame is not what the glyphs are
-    /// clipped to, so callers pad the *string* as well — see
-    /// `PebblesFont.needsInkPadding`. This value is the belt to that's braces.
-    ///
-    /// Applied by the caller rather than by `pebblesFont`, which stays a pure
-    /// type modifier (font + tracking + case) and never touches layout.
-    var inkOverhang: CGFloat {
-        switch self {
-        case .valenceWordSmall:  return 6
-        case .valenceWordMedium: return 8
-        case .valenceWordLarge:  return 10
-        default:                 return 0
-        }
-    }
-
-    /// True for the faces whose ink escapes their advance. Callers put a space
-    /// on each side of the string: a space carries real advance width, so the
-    /// room travels with the text no matter what measures its bounds, and
-    /// padding both sides keeps the word centred.
-    var needsInkPadding: Bool { inkOverhang > 0 }
 }
 
 // MARK: - View modifier
@@ -128,9 +85,6 @@ extension PebblesFont {
         case .largeTitleHand:        .token(60, 400, trackingEm: -0.075, face: .reenieBeanie)
         // Caveat is already tightly connected; no extra tracking.
         case .nameInputHand:         .token(36, 400, face: .caveat)
-        case .valenceWordSmall:      .token(34, 700, face: .caveat)
-        case .valenceWordMedium:     .token(44, 700, face: .caveat)
-        case .valenceWordLarge:      .token(56, 700, face: .caveat)
         }
     }
 }
@@ -179,8 +133,8 @@ extension UIFont {
 
     /// Caveat at an exact `wght`. `UIFont(name:)` only resolves the variable
     /// file's default instance (400), so the axis is set explicitly; `Caveat-Bold`
-    /// is not a resolvable name. One descriptor for `PebblesFont.valenceWord*`
-    /// and SpineType's Caveat ranks. Falls back to the bold system font.
+    /// is not a resolvable name. One descriptor for SpineType's
+    /// Caveat ranks. Falls back to the bold system font.
     /// Memoised by (size, weight), like `YsabeauFace`, so a render never
     /// rebuilds the descriptor.
     static func pebblesCaveat(size: CGFloat, weight: Int) -> UIFont {

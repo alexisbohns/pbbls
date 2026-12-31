@@ -4,6 +4,8 @@ import SwiftUI
 struct AllEmotionsSheet: View {
     let lines: SentenceLines
     let name: String?
+    /// See `SentenceBar`.
+    var untitled: LocalizedStringResource = "Make it a pebble, one question at a time"
     let rows: [EmotionWithPalette]
     let send: (SentenceState.Action) -> Void
 
@@ -107,7 +109,7 @@ struct AllEmotionsSheet: View {
         let isAsked = !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let isNothing = isAsked && found.isEmpty
         return VStack(spacing: 0) {
-            SentenceBar(name: name) { self.query = nil }
+            SentenceBar(name: name, untitled: untitled) { self.query = nil }
                 .padding(.top, Spacing.lg)
             ScrollView {
                 VStack(spacing: Spacing.xl) {

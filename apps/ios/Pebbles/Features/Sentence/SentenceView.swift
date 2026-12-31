@@ -18,6 +18,8 @@ struct SentenceView: View {
     let withPeople: Bool
     /// The moment's name.
     let name: String?
+    /// See `SentenceBar`.
+    var untitled: LocalizedStringResource = "Make it a pebble, one question at a time"
     /// Who was there, beside the name.
     var people: [UUID] = []
     /// The first question here: nothing is shown before it, and Back from it leaves.
@@ -51,7 +53,8 @@ struct SentenceView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SentenceBar(name: name, souls: people.compactMap { id in refs.souls.first { $0.id == id } },
+            SentenceBar(name: name, untitled: untitled,
+                        souls: people.compactMap { id in refs.souls.first { $0.id == id } },
                         onBack: actions.back, onClose: previousQuestion == nil ? nil : actions.close)
             ZStack {
                 page
@@ -66,7 +69,7 @@ struct SentenceView: View {
         .sheet(item: list, onDismiss: focusAfterList) { question in
             Group {
                 if question == .emotion {
-                    AllEmotionsSheet(lines: lines, name: name, rows: emotions, send: actions.send)
+                    AllEmotionsSheet(lines: lines, name: name, untitled: untitled, rows: emotions, send: actions.send)
                 } else {
                     AllDomainsSheet(lines: lines, rows: refs.domains, withPeople: withPeople, send: actions.send)
                 }

@@ -6,6 +6,8 @@ struct SentenceBar: View {
     static let lineCeiling = DynamicTypeSize.accessibility1
 
     var name: String?
+    /// What VoiceOver says in place of the name, for a moment without one.
+    var untitled: LocalizedStringResource = "Make it a pebble, one question at a time"
     var souls: [SoulWithGlyph] = []
     /// The sentence itself, over a full list, in place of the name.
     var line: SentenceLine?
@@ -55,7 +57,7 @@ struct SentenceBar: View {
                     .accessibilityLabel(Text(verbatim: name))
             }
         } else {
-            Color.clear.accessibilityElement().accessibilityLabel(Text("Make it a pebble, one question at a time"))
+            Color.clear.accessibilityElement().accessibilityLabel(Text(untitled))
         }
     }
 
