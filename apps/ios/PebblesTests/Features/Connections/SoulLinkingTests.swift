@@ -15,6 +15,8 @@ struct SoulLinkingTests {
         var faults: [Fault?] = []
         var readsFail = false
         var writes: [UUID?] = []
+        /// What VoiceOver was told.
+        var said: [String] = []
         var duringWrite: () -> Void = {}
         var duringRead: () -> Void = {}
         /// Reads fail from the next write on.
@@ -74,7 +76,7 @@ struct SoulLinkingTests {
         let account = account ?? owner
         let model = SoulLinking(before: before, store: server.store, declines: .init(
             isDeclined: { declines.isDeclined($0, $1, ownerId: account) },
-            decline: { declines.decline($0, $1, ownerId: account) }))
+            decline: { declines.decline($0, $1, ownerId: account) }), say: { server.said.append($0) })
         await model.load()
         return model
     }
@@ -131,8 +133,10 @@ struct SoulLinkingTests {
         await model.undo()
         #expect(model.failure?.message == String(localized: "Couldn't undo this link. Try again."))
         #expect(model.made != nil && model.isLinked(sInes))
+        #expect(server.said == [String(localized: "Couldn't undo this link. Try again.")])
         server.faults = [.lostAnswer]
         await model.undo()
+        #expect(server.said.count == 1)
         #expect(model.made == nil && model.failure == nil && !model.isLinked(sInes))
     }
 
@@ -144,7 +148,9 @@ struct SoulLinkingTests {
         await model.link(question)
         #expect(model.failure == .init(soulId: sInes, message: String(localized: "Couldn't link. Try again.")))
         #expect(model.question(staged: [sInes]) == question && model.made == nil && !model.isSaving)
+        #expect(server.said == [String(localized: "Couldn't link. Try again.")])
         await model.link(question)
+        #expect(server.said.count == 1)
         #expect(model.failure == nil && model.isLinked(sInes))
     }
 

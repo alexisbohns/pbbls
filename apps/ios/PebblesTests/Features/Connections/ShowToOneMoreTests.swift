@@ -18,6 +18,8 @@ struct ShowToOneMoreTests: KeepFixtures {
         let model: ShowToOneMore
         var duringRead: () async -> Void = {}
         private let sharer: MomentShare
+        /// What VoiceOver was told.
+        var said: [String] = []
 
         init(_ payload: SaveMomentPayload, sharing: MomentSharing = .onlyMe) throws {
             server.seed(payload)
@@ -29,7 +31,9 @@ struct ShowToOneMoreTests: KeepFixtures {
             server.souls[id] = [.init(id: sTom, name: "Tommy"), .init(id: sInes, name: "Inès")]
             server.shareElsewhere(sharing, on: id)
             sharer = server.sharer()
-            model = ShowToOneMore(momentId: id, pendings: pendings)
+            var say: (String) -> Void = { _ in }
+            model = ShowToOneMore(momentId: id, pendings: pendings, say: { say($0) })
+            say = { [unowned self] in said.append($0) }
         }
 
         var store: ShowToOneMore.Store {
@@ -142,6 +146,28 @@ struct ShowToOneMoreTests: KeepFixtures {
         #expect(rig.server.shares.isEmpty && rig.server.sharing(of: rig.id) == now)
         #expect(try rig.question() == nil && rig.model.note == nil && rig.model.problem == nil)
         #expect(rig.pendings.sharing(for: rig.id, otherwise: nil) == now)
+    }
+
+    @Test("what was not shown is said once: unread, no longer a connection, refused, not answered")
+    func says() async throws {
+        let unread = try await asked()
+        let first = try #require(try unread.question()), seen = try unread.moment()
+        unread.server.readsFail = true
+        _ = await unread.model.show(first, on: seen, unread.store)
+        #expect(unread.said == [try #require(unread.model.problem)])
+        let gone = try await asked()
+        let tapped = try #require(try gone.question()), moment = try gone.moment()
+        gone.server.connections = [Self.lea]
+        _ = await gone.model.show(tapped, on: moment, gone.store)
+        #expect(gone.said == [try #require(gone.model.note)])
+        for fault in [FakeMomentServer.Fault.refused("not_authorized"), .lostAnswer] {
+            let rig = try await asked()
+            rig.server.shareFaults = [fault]
+            _ = try await rig.show()
+            #expect(rig.said == [try #require(rig.model.pending?.message)])
+        }
+        let shown = try await asked()
+        #expect(try await shown.show() == .shown && shown.said.isEmpty)
     }
 
     @Test("back at Me elsewhere: they alone are sent, not those the page still shows")

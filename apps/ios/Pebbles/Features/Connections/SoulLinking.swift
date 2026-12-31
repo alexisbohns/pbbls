@@ -23,6 +23,7 @@ final class SoulLinking {
     /// Someone is being linked, or created to be: nothing else may be touched or closed.
     private(set) var isSaving = false
     private(set) var failure: Failure?
+    @ObservationIgnored private let say: @MainActor (String) -> Void
 
     /// The links made here, oldest first: Undo takes back the last one.
     private var undoable: [LinkQuestion] = []
@@ -45,7 +46,9 @@ final class SoulLinking {
     @ObservationIgnored private let declines: Declines
     @ObservationIgnored private let logger = Logger(subsystem: "app.pbbls.ios", category: "soul-linking")
 
-    init(before: [UUID], store: SoulConnectionStore, declines: Declines) {
+    init(before: [UUID], store: SoulConnectionStore, declines: Declines,
+         say: @escaping @MainActor (String) -> Void = { SpokenFailure.say($0) }) {
+        self.say = say
         self.before = before
         self.store = store
         self.declines = declines
@@ -178,7 +181,7 @@ final class SoulLinking {
             isSaving = true
             defer { isSaving = false }
             guard let stands = try? await isStanding(question) else {
-                failure = Self.unknown(question)
+                fail(Self.unknown(question))
                 return
             }
             guard !stands else { return }
@@ -205,14 +208,19 @@ final class SoulLinking {
             if WriteFailure(error) == .unanswered, let stands = try? await isStanding(made), !stands {
                 return forget(made)
             }
-            failure = .init(soulId: made.soulId, message: SoulConnectionModel.message(
-                for: error, fallback: String(localized: "Couldn't undo this link. Try again.")))
+            fail(.init(soulId: made.soulId, message: SoulConnectionModel.message(
+                for: error, fallback: String(localized: "Couldn't undo this link. Try again."))))
         }
     }
 
     private func forget(_ link: LinkQuestion) {
         undoable.removeAll { $0 == link }
         answered.insert(link.soulId)
+    }
+
+    private func fail(_ failure: Failure) {
+        self.failure = failure
+        say(failure.message)
     }
 
     private static func unknown(_ question: LinkQuestion) -> Failure {
@@ -230,13 +238,13 @@ final class SoulLinking {
             if WriteFailure(error) == .unanswered {
                 guard let stands = try? await isStanding(question) else {
                     unsure.append(question)
-                    failure = Self.unknown(question)
+                    fail(Self.unknown(question))
                     return
                 }
                 if stands { return undoable.append(question) }
             }
-            failure = .init(soulId: question.soulId, message: SoulConnectionModel.message(
-                for: error, fallback: String(localized: "Couldn't link. Try again.")))
+            fail(.init(soulId: question.soulId, message: SoulConnectionModel.message(
+                for: error, fallback: String(localized: "Couldn't link. Try again."))))
             if SoulLinkRefusal(error) != nil { await load() }
         }
     }

@@ -45,9 +45,12 @@ final class ShowToOneMore {
     private var connections: [Connection] = []
     private let momentId: UUID
     private let pendings: PendingShares
+    @ObservationIgnored private let say: @MainActor (String) -> Void
     @ObservationIgnored private let logger = Logger(subsystem: "app.pbbls.ios", category: "show-to-one-more")
 
-    init(momentId: UUID, pendings: PendingShares) {
+    init(momentId: UUID, pendings: PendingShares,
+         say: @escaping @MainActor (String) -> Void = { SpokenFailure.say($0) }) {
+        self.say = say
         self.momentId = momentId
         self.pendings = pendings
     }
@@ -126,6 +129,13 @@ final class ShowToOneMore {
         defer { isRunning = false }
         note = nil
         problem = nil
+        let outcome = await send(person, store)
+        // A line the page draws, or nothing at all: they see it already.
+        if outcome == .nothing, let line = problem ?? note ?? pending?.message { say(line) }
+        return outcome
+    }
+
+    private func send(_ person: PendingShares.Adds, _ store: Store) async -> Outcome {
         let moment: MomentDetail, connections: [Connection]
         do {
             async let list = store.connections()
