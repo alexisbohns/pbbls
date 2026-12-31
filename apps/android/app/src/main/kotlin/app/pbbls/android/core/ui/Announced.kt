@@ -65,19 +65,19 @@ internal fun AnnouncedFailures(
 ) {
     val now = failures.toList()
     // Kept through a rotation and a page opened over this one: what was heard is not said again on the way back.
-    var heard by rememberSaveable { mutableStateOf(ArrayList<String?>()) }
+    var heard by rememberSaveable { mutableStateOf<List<String?>>(emptyList()) }
     var said by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(now, isCovered) {
         said = null
         val before = heard
-        val marks = ArrayList(now.map { it?.mark })
+        val marks = now.map { it?.mark }
         val fresh = now.filterIndexed { place, it -> it != null && it.mark != before.getOrNull(place) }
         if (fresh.isEmpty() || isCovered) {
             heard = marks
             return@LaunchedEffect
         }
         // One that went is forgotten, even if another change cuts this short.
-        heard = ArrayList(now.mapIndexed { place, it -> before.getOrNull(place).takeIf { _ -> it != null } })
+        heard = now.mapIndexed { place, it -> before.getOrNull(place).takeIf { _ -> it != null } }
         delay(ANNOUNCE_BEAT_MS)
         said = fresh.joinToString(" ") { it?.text.orEmpty() }
         delay(ANNOUNCE_BEAT_MS)
