@@ -18,8 +18,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import app.pbbls.android.core.data.EmotionPaletteService
 import app.pbbls.android.core.data.LocalReferenceDataService
 import app.pbbls.android.core.data.ReferenceDataServicing
+import app.pbbls.android.core.data.SupabaseService
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.PebbleEdit
@@ -72,6 +74,22 @@ private object LabReferenceData : ReferenceDataServicing {
 
     override suspend fun createSoul(name: String) = null
 }
+
+/**
+ * The fixtures' emotions behind the app's own service, which only a server can fill: its private setters are called
+ * instead, on an instance that is not the app's. Nothing is read.
+ */
+internal fun labPalettes(supabase: SupabaseService): EmotionPaletteService =
+    EmotionPaletteService(supabase).also { service ->
+        val type = EmotionPaletteService::class.java
+        type
+            .getDeclaredMethod(
+                "setByEmotionId",
+                Map::class.java,
+            ).apply { isAccessible = true }
+            .invoke(service, SpineFixtureWeek.emotionsById)
+        type.getDeclaredMethod("setHasLoaded", Boolean::class.javaPrimitiveType).apply { isAccessible = true }.invoke(service, true)
+    }
 
 /** Edit pebble over the fixtures: its stone follows the sentence. Nothing is saved, and nothing asks. */
 @Composable
