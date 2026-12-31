@@ -23,7 +23,9 @@ private const val TAG = "snap-coordinator"
  * Form-scoped, not app-level (design D6): Create/Edit screens construct one
  * with `remember` so an in-flight upload dies with the form. All Storage
  * side-effects are explicitly awaited — no sleep-based race in
- * [cancelAndCleanup]. [onLog] is injectable because the failure paths run in
+ * [cancelAndCleanup]. A pending photo may already be a moment's, by a save whose
+ * answer was lost: its files only ever go through [SnapWriteRepositing.discardUnused].
+ * [onLog] is injectable because the failure paths run in
  * JVM unit tests, where `android.util.Log` is unavailable (SnapURLCache rule).
  */
 class SnapUploadCoordinator(
@@ -149,7 +151,7 @@ class SnapUploadCoordinator(
      * at the pick's tap; a pick applies only if the form is open and no later pick has been tapped, and otherwise
      * touches nothing: it attaches, replaces and deletes nothing (iOS `accepts`).
      *
-     * A pending snap it replaces takes its Storage files with it (iOS `ingest`): nobody else holds them. A saved
+     * A pending snap it replaces takes its Storage files with it (iOS `ingest`), unless a moment uses them. A saved
      * (existing) one is untouched, since it is the host's to detach. The replaced snap's own upload, cancelled by
      * the caller, may still land after that delete, and so may this one if it is removed or replaced while in
      * flight: when the upload ends (or is cancelled) and the form no longer holds this snap, its files are
@@ -174,14 +176,14 @@ class SnapUploadCoordinator(
         processedForRetry = processed
         if (replaced != null) {
             onLog("replacing pending snap ${replaced.id}", null)
-            withContext(NonCancellable) { repo.deleteFiles(snapId = replaced.id, userId = userId) }
+            withContext(NonCancellable) { repo.discardUnused(snapId = replaced.id, userId = userId) }
         }
         try {
             performUpload(processed = processed, snapId = snapId, userId = userId)
         } finally {
             if ((formSnap as? FormSnap.Pending)?.snap?.id != snapId && snapId != committedSnapId) {
                 onLog("late upload: deleting orphaned $snapId", null)
-                withContext(NonCancellable) { repo.deleteFiles(snapId = snapId, userId = userId) }
+                withContext(NonCancellable) { repo.discardUnused(snapId = snapId, userId = userId) }
             }
         }
     }
@@ -198,15 +200,14 @@ class SnapUploadCoordinator(
     }
 
     /**
-     * Remove the current pending snap and fire the compensating Storage
-     * delete. Safe in any upload state; no-op when not pending.
+     * Remove the current pending snap and let its files go, unless a moment uses them. Safe in any upload state; no-op when not pending.
      */
     suspend fun removePending(userId: String) {
         if (isCommitLocked) return
         val pending = formSnap as? FormSnap.Pending ?: return
         formSnap = null
         processedForRetry = null
-        repo.deleteFiles(snapId = pending.snap.id, userId = userId)
+        repo.discardUnused(snapId = pending.snap.id, userId = userId)
     }
 
     /**
@@ -223,8 +224,8 @@ class SnapUploadCoordinator(
     }
 
     /**
-     * Cancel-button path: capture the pending id, clear state, and await the
-     * compensating delete. Storage failures are logged inside the repo, never
+     * Cancel-button path: capture the pending id, clear state, and let its files
+     * go, unless a moment uses them. Failures are logged inside the repo, never
      * thrown — Cancel must not be un-cancellable.
      */
     suspend fun cancelAndCleanup(userId: String) {
@@ -236,7 +237,7 @@ class SnapUploadCoordinator(
         formSnap = null
         processedForRetry = null
         if (pending != null && pending.snap.id != committedSnapId) {
-            repo.deleteFiles(snapId = pending.snap.id, userId = userId)
+            repo.discardUnused(snapId = pending.snap.id, userId = userId)
         }
     }
 

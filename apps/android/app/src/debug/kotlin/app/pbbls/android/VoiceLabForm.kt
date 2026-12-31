@@ -16,6 +16,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import app.pbbls.android.core.data.Discarded
 import app.pbbls.android.core.data.voice.VoiceMachineFactory
 import app.pbbls.android.core.data.voice.VoiceMicrophone
 import app.pbbls.android.core.data.voice.VoiceRepositing
@@ -54,6 +55,11 @@ class VoiceLabViewModel
                     delay(2.seconds)
                     if (uploadsFail) throw IOException("the lab's uploads fail")
                 }
+
+                override suspend fun discardUnused(
+                    voiceId: String,
+                    storagePath: String,
+                ) = Discarded.REMOVED
 
                 override suspend fun delete(storagePath: String) = Unit
 
